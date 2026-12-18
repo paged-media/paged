@@ -29,6 +29,9 @@
 /// ADR 132 — `Mutation::Set` resolution and the property read twin.
 #[path = "virtual_set.rs"]
 pub mod virtual_set;
+// Engine ADR 1389 — `ClearProperty`, beside the `Set` it resolves to.
+#[path = "virtual_set/clear.rs"]
+mod virtual_set_clear;
 /// Engine ADR 1022 — Word's fields, cross-references, tables of contents.
 #[path = "word_structure.rs"]
 pub(crate) mod word_structure;
@@ -304,6 +307,17 @@ pub struct DocumentHandle {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[tsify(optional)]
     pub composed_pages: Vec<PageId>,
+    /// v91 (engine ADR 1389) — the faces the text asks for that no face
+    /// serves, with the face that sets them instead: the load's font
+    /// alerts, known before the first page is drawn.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[tsify(optional)]
+    pub font_alerts: Vec<crate::channel::FontAlert>,
+    /// v91 (engine ADR 1389) — the document's revision as loaded: what the
+    /// revisions of the replies that change it count on from.
+    #[serde(default)]
+    #[tsify(optional)]
+    pub revision: u64,
 }
 
 /// Plan-2 §8.3 — wire shape of a ruler guide. `page_id` matches one

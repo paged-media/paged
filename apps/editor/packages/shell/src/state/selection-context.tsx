@@ -323,11 +323,15 @@ function usePlacedGeometry(
     () => learnSpreadPages(base, geometry),
     [base, geometry],
   );
-  useEffect(() => {
-    if (known !== base || learned.key !== pagesKey) {
-      setLearned({ key: pagesKey, pages: known });
-    }
-  }, [known, base, learned.key, pagesKey]);
+  // What this render learned is kept for the next, so an origin read off
+  // one selection still places the next selection's pasteboard items.
+  // Stored while rendering (React's "storing information from previous
+  // renders"): React renders again at once with it, before committing, and
+  // `learnSpreadPages` returns its input when nothing is new, so the
+  // second render stores nothing.
+  if (known !== base || learned.key !== pagesKey) {
+    setLearned({ key: pagesKey, pages: known });
+  }
 
   // Ask once per spread and page layout; a spread with no page-owned
   // item to read an origin off answers nothing, and asking again would
@@ -389,6 +393,34 @@ export function SelectionSubset(props: {
     elementGeometry: ctx.elementGeometry.filter((g) => keep(g.id)),
     placedGeometry: ctx.placedGeometry.filter((g) => keep(g.id)),
   };
+  return <Context.Provider value={value}>{props.children}</Context.Provider>;
+}
+
+/**
+ * The element selection the components below see, pinned to `ids`
+ * whatever the canvas selects (a panel locked to an object, Direct Layout
+ * 07.03): the bindings below read and write those objects, and a field's
+ * draft, keyed by its targets, stays with them. `geometry` is theirs, as
+ * the caller read it. `ids` null passes the editor's selection through,
+ * so pinning and following again keep the tree below as it is. The
+ * setters stay the editor's own: a click there still selects in the
+ * editor.
+ */
+export function SelectionPinned(props: {
+  ids: readonly ElementId[] | null;
+  geometry: readonly ElementGeometryItem[];
+  children: ReactNode;
+}) {
+  const ctx = useSelection();
+  const value: SelectionContextValue =
+    props.ids === null
+      ? ctx
+      : {
+          ...ctx,
+          elementSelection: [...props.ids],
+          elementGeometry: [...props.geometry],
+          placedGeometry: [...props.geometry],
+        };
   return <Context.Provider value={value}>{props.children}</Context.Provider>;
 }
 

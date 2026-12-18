@@ -17,17 +17,24 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The replace question (ADR 230): Save, Don't save, Cancel, asked before
-// anything replaces a document with unsaved edits. Renders the queue the
-// one guard (`state/replace-guard.ts`) fills; while this is mounted the
-// guard asks here instead of through the platform's `confirm`.
+// The replace question (ADR 230, amended 2026-12-17; Direct Layout
+// 13.14): Save, Don't save, Cancel, asked before anything replaces a
+// document with unsaved edits. Renders the queue the one guard
+// (`state/replace-guard.ts`) fills; while this is mounted the guard asks
+// here instead of through the platform's `confirm`.
+//
+// It names what the answer costs: the edits that are unsaved, where Save
+// writes, and the document that would open next, with where it was asked
+// for. Cancel is where focus starts (it was Save): a question the person
+// did not read keeps the document. A save that fails or is cancelled keeps
+// it too (the guard checks the document is clean afterwards).
 //
 // Escape, the backdrop and Cancel keep the document. Keys pressed inside
 // the prompt stay inside it, so a window shortcut (Tab's chrome toggle, a
 // tool letter) cannot act on the canvas behind a modal question.
 
 import { useEffect, useSyncExternalStore } from "react";
-import { useStrings } from "@paged-media/strings";
+import { useStrings, type Strings } from "@paged-media/strings";
 
 import { Button } from "../components/ui/button";
 import {
@@ -44,6 +51,7 @@ import {
   replacePrompts,
   type PendingReplace,
 } from "../state/replace-guard";
+import type { SaveTarget } from "../state/save-dialogs";
 import { useEditorScope } from "../state/editor-scope";
 import { REPLACE } from "./messages";
 import { richText } from "./rich";
@@ -63,6 +71,21 @@ export function ReplaceDocumentPrompt() {
   ) : null;
 }
 
+function targetText(target: SaveTarget, strings: Strings): string {
+  switch (target.kind) {
+    case "file":
+      return target.name;
+    case "ask":
+      return strings.t(REPLACE.toAsk, { source: target.source });
+    case "library":
+      return strings.t(REPLACE.toLibrary);
+    case "host":
+      return strings.t(REPLACE.toHost);
+    case "download":
+      return strings.t(REPLACE.toDownload);
+  }
+}
+
 function ReplaceQuestion({
   pending,
   openName,
@@ -71,9 +94,27 @@ function ReplaceQuestion({
   openName: string | null;
 }) {
   const strings = useStrings();
-  const title = openName
-    ? strings.t(REPLACE.titleNamed, { name: openName })
-    : strings.t(REPLACE.title);
+  const opening = pending.documentName !== null;
+  const title = opening
+    ? strings.t(REPLACE.titleOpening)
+    : openName
+      ? strings.t(REPLACE.titleNamed, { name: openName })
+      : strings.t(REPLACE.title);
+  const time = (at: number) =>
+    new Date(at).toLocaleTimeString(strings.locale, {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  const saved = pending.lastSaved;
+  const lastSaved =
+    saved === null
+      ? strings.t(REPLACE.notSaved)
+      : saved.revision === null
+        ? strings.t(REPLACE.lastSavedUndated, { time: time(saved.at) })
+        : strings.t(REPLACE.lastSaved, {
+            time: time(saved.at),
+            revision: String(saved.revision),
+          });
   return (
     <Dialog
       open
@@ -86,16 +127,11 @@ function ReplaceQuestion({
         data-testid="replace-document-dialog"
         className="max-w-md"
         onOpenAutoFocus={(e) => {
-          // The default answer is Save when there is one, else Cancel —
-          // never Don't save, which Radix would pick as the first button.
-          const root = e.currentTarget as HTMLElement;
-          const target =
-            root.querySelector<HTMLElement>(
-              '[data-testid="replace-document-save"]',
-            ) ??
-            root.querySelector<HTMLElement>(
-              '[data-testid="replace-document-keep"]',
-            );
+          // ADR 230, amended (Direct Layout 13.14): Cancel starts with
+          // focus, so Enter on an unread question keeps the document.
+          const target = (
+            e.currentTarget as HTMLElement
+          ).querySelector<HTMLElement>('[data-testid="replace-document-keep"]');
           if (target) {
             e.preventDefault();
             target.focus();
@@ -123,7 +159,8 @@ function ReplaceQuestion({
                     </strong>
                   ),
                 })
-              : pending.documentName
+              : pending.documentName &&
+                  !pending.action.includes(pending.documentName)
                 ? richText(
                     strings.t(REPLACE.replacesWith, { action: pending.action }),
                     {
@@ -135,9 +172,40 @@ function ReplaceQuestion({
                     },
                   )
                 : strings.t(REPLACE.replaces, { action: pending.action })}{" "}
-            {strings.t(REPLACE.unsaved)}
+            <span data-testid="replace-document-edits">
+              {pending.edits !== null && pending.edits > 0
+                ? strings.t(REPLACE.editsUnsaved, { count: pending.edits })
+                : strings.t(REPLACE.unsaved)}
+            </span>
           </DialogDescription>
         </DialogHeader>
+        <dl style={factsStyle}>
+          <dt style={termStyle}>{strings.t(REPLACE.current)}</dt>
+          <dd style={defStyle} data-testid="replace-document-current">
+            {openName ?? strings.t(REPLACE.thisDocument)} · {lastSaved}
+          </dd>
+          {pending.canSave && (
+            <>
+              <dt style={termStyle}>{strings.t(REPLACE.saveTo)}</dt>
+              <dd style={defStyle} data-testid="replace-document-save-to">
+                {targetText(pending.saveTo, strings)}
+              </dd>
+            </>
+          )}
+          {pending.documentName && (
+            <>
+              <dt style={termStyle}>{strings.t(REPLACE.next)}</dt>
+              <dd style={defStyle} data-testid="replace-document-next">
+                {pending.from
+                  ? strings.t(REPLACE.requestedFrom, {
+                      name: pending.documentName,
+                      from: pending.from,
+                    })
+                  : pending.documentName}
+              </dd>
+            </>
+          )}
+        </dl>
         <DialogFooter className="gap-2 sm:justify-between">
           <Button
             type="button"
@@ -145,7 +213,12 @@ function ReplaceQuestion({
             data-testid="replace-document-discard"
             onClick={() => pending.answer("discard")}
           >
-            {strings.t(REPLACE.dontSave)}
+            {strings.t(opening ? REPLACE.openWithoutSaving : REPLACE.dontSave)}
+            {pending.edits !== null && pending.edits > 0 && (
+              <span style={loseStyle}>
+                {strings.t(REPLACE.lose, { count: pending.edits })}
+              </span>
+            )}
           </Button>
           <div className="flex gap-2">
             <Button
@@ -162,7 +235,7 @@ function ReplaceQuestion({
                 data-testid="replace-document-save"
                 onClick={() => pending.answer("save")}
               >
-                {strings.t(REPLACE.save)}
+                {strings.t(opening ? REPLACE.saveAndOpen : REPLACE.save)}
               </Button>
             )}
           </div>
@@ -171,3 +244,28 @@ function ReplaceQuestion({
     </Dialog>
   );
 }
+
+const factsStyle: React.CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "max-content 1fr",
+  gap: "4px 12px",
+  margin: 0,
+  fontSize: 12.5,
+};
+
+const termStyle: React.CSSProperties = {
+  margin: 0,
+  color: "var(--pg-muted-fg)",
+};
+
+const defStyle: React.CSSProperties = {
+  margin: 0,
+  fontVariantNumeric: "tabular-nums",
+};
+
+const loseStyle: React.CSSProperties = {
+  marginLeft: 6,
+  fontSize: 11.5,
+  color: "var(--pg-muted-fg)",
+  fontWeight: 400,
+};

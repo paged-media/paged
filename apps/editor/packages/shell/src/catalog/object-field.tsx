@@ -34,16 +34,21 @@
 //   · the same DOM verdict hooks (`data-control`, `data-binding-source`,
 //     `data-binding-state`) the composition renderer stamps.
 //
-// `useObjectBindings` is the drop-in for `useBindings` over
-// `selectionProperty` maps: the same `{ value, onCommit, state,
-// provider }` shape, so a bespoke panel swaps one hook and wraps its
-// controls in frames. Its map must be a module-level constant (one hook
-// per key, in key order).
+// `useObjectBinding` is the drop-in for one entry of a `useBindings`
+// `selectionProperty` map: the same `{ value, onCommit, state, provider }`
+// shape, so a bespoke panel calls it once per entry and wraps its
+// controls in frames.
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import type { ElementId, Value } from "@paged-media/client";
-import { refusalText, status } from "@paged-media/panel-kit";
+import {
+  FIELD_STATE,
+  fieldStateText,
+  refusalText,
+  status,
+  type FieldValueState,
+} from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { Icon } from "../icons";
@@ -165,36 +170,88 @@ type ObjectBindingSpec = {
   schemaKind?: string;
 };
 
-/** `useBindings` over a `selectionProperty` map, routed through
- *  `host.objects`. `map` MUST be a module-level constant. */
-export function useObjectBindings<K extends string>(
-  map: Readonly<Record<K, ObjectBindingSpec>>,
-): Record<K, ObjectField> {
-  const out = {} as Record<K, ObjectField>;
-  for (const key of Object.keys(map) as K[]) {
-    const spec = map[key];
-    // A hook in a loop is sound here: the key set is fixed per call site.
-    out[key] = useObjectField({
-      path: spec.path,
-      scope: spec.scope,
-      targets: spec.targets,
-      schemaKind: spec.schemaKind,
-    });
-  }
-  return out;
+/** One `useBindings` entry over a `selectionProperty`, routed through
+ *  `host.objects`. */
+export function useObjectBinding(spec: ObjectBindingSpec): ObjectField {
+  return useObjectField({
+    path: spec.path,
+    scope: spec.scope,
+    targets: spec.targets,
+    schemaKind: spec.schemaKind,
+  });
 }
 
 export function Badges({
   bound,
   inferred,
+  standing = null,
+  onReset = null,
 }: {
   bound: boolean;
   inferred: boolean;
+  /** The value's standing (Direct Layout §3): inherited from a source, a
+   *  local override, locked by an owner. Shown as a mark with its words
+   *  (the mark's title, and text for assistive technology). */
+  standing?: FieldValueState | null;
+  /** A local override's reset (11.21): it takes the override off. */
+  onReset?: (() => unknown) | null;
 }) {
   const strings = useStrings();
-  if (!bound && !inferred) return null;
+  const shown =
+    standing !== null &&
+    (standing.state === "inherited" ||
+      standing.state === "local" ||
+      standing.state === "locked");
+  if (!bound && !inferred && !shown) return null;
+  const words = shown ? fieldStateText(strings, standing) : null;
+  const resetLabel =
+    standing?.state === "local"
+      ? standing.inherited !== undefined
+        ? strings.t(FIELD_STATE.resetTo, { value: standing.inherited })
+        : strings.t(FIELD_STATE.reset)
+      : null;
   return (
     <span className="ml-1 inline-flex items-center gap-[3px] align-middle">
+      {shown ? (
+        <span
+          data-badge={standing.state}
+          title={words ?? undefined}
+          className="inline-flex items-center"
+          style={{
+            color:
+              standing.state === "local"
+                ? "var(--pg-primary)"
+                : "var(--pg-muted-fg)",
+          }}
+        >
+          <Icon
+            name={
+              standing.state === "locked"
+                ? "ui-lock"
+                : standing.state === "local"
+                  ? "ui-dot"
+                  : "ui-based-on"
+            }
+            size={10}
+          />
+          <span className="sr-only" data-field-state-text="">
+            {words}
+          </span>
+        </span>
+      ) : null}
+      {resetLabel !== null && onReset ? (
+        <button
+          type="button"
+          data-property-reset=""
+          aria-label={resetLabel}
+          title={resetLabel}
+          className="inline-flex items-center bg-transparent"
+          style={{ color: "var(--pg-muted-fg)", border: "none", padding: 0 }}
+          onClick={() => void onReset()}
+        >
+          <Icon name="ui-return" size={10} />
+        </button>
+      ) : null}
       {bound && (
         <span
           data-badge="bound"

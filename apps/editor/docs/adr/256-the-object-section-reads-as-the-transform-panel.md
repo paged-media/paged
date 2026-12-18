@@ -31,7 +31,7 @@ settings first in text context and the frame's settings after them.
 - Top / Left / Bottom / Right are no longer typed anywhere in the Object section; the edge values
   stay readable through `frameBounds` (Transform panel's inner box, scripting).
 
-## Amendment (2026-12-17): one reference point (ADR 1252)
+## Amendment (2026-12-17): one reference point (ADR 1254)
 
 The geometry row's reference point is the editor's one reference point
 (`state/reference-point.ts`), the same in the Object section, the Transform panel, the control

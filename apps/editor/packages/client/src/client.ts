@@ -59,6 +59,11 @@ import {
   type LineEvidenceReport,
   type PreviewQuery,
   type PreviewReport,
+  type CheckJob,
+  type ProvenanceQuery,
+  type ProvenanceReport,
+  type StyleImpactQuery,
+  type StyleImpactReport,
   type SessionPolicy,
   type TemplateFieldProblem,
   type TemplateFieldSummary,
@@ -79,7 +84,6 @@ import {
   type PageId,
   type ParagraphBounds,
   type PathAnchorsResult,
-  type PreflightFinding,
   type ProviderTileWire,
   type ResourceTilesNeededWire,
   type SelectionMode,
@@ -111,6 +115,7 @@ import type {
   IdmlExport,
   GesturePressResult,
   EditScope,
+  PdfExportResult,
 } from "./client-impl/api";
 import { ClientCore, detachedCore } from "./client-impl/core";
 import {
@@ -156,6 +161,7 @@ export {
   type IdmlExport,
   type GesturePressResult,
   type EditScope,
+  type PdfExportResult,
 } from "./client-impl/api";
 
 export class CanvasClient {
@@ -384,6 +390,17 @@ export class CanvasClient {
     return new Promise((resolve) =>
       this.core.composition.waiters.push(resolve),
     );
+  }
+
+  /**
+   * v91 (engine ADR 1389) — stop a progressive load the user gave up on:
+   * the engine closes a document that is still composing (as a replaced one
+   * is closed) and answers whether it did; a final document is left as it
+   * is. The cancelled document's late composition steps are dropped, and
+   * {@link whenComposed} waiters wake.
+   */
+  async cancelLoad(): Promise<{ cancelled: boolean; docId: string | null }> {
+    return documentsImpl.cancelLoad(this.core);
   }
 
   /** v84 (engine ADR 1314) — `handle` (the open document's, as
@@ -769,6 +786,35 @@ export class CanvasClient {
   }
 
   /**
+   * Protocol 91 (engine ADR 1389) — where each asked property's value comes
+   * from, for many objects in one round trip: per address (a text range, a
+   * story, a page item, a paragraph, character or object style) the X-Ray
+   * facts of the asked `paths` (object-model paths, such as
+   * `characterFontSize`, or X-Ray's names; none asks for all), the style
+   * chains that apply, and for a mixed text range each run's facts. Each
+   * fact names the `path` that writes it, so a "clear" or "set on the
+   * style" action knows what to send. Stamped with the revision it read.
+   */
+  async provenance(query: ProvenanceQuery): Promise<ProvenanceReport> {
+    return readsImpl.provenance(this, query);
+  }
+
+  /**
+   * Protocol 91 (engine ADR 1389) — what a style reaches: its uses and
+   * those of the styles based on it, the uses whose own value wins for the
+   * changed property (`overridingUses`), their pages, and with a `change`
+   * the pages a dry run of it lays out differently and the page-count
+   * delta. A read. A newer request supersedes an older one: the older
+   * resolves `null` (the engine answers in order and cannot stop a dry run
+   * it began, so its answer is dropped here).
+   */
+  async styleImpact(
+    query: Omit<StyleImpactQuery, "ticket">,
+  ): Promise<StyleImpactReport | null> {
+    return readsImpl.styleImpact(this, this.core, query);
+  }
+
+  /**
    * Phase A — fetch oriented geometry (raw bounds + composed transform
    * + host page) for one or more elements. Used by the overlay to
    * draw selection chrome without re-deriving the affine math in TS.
@@ -849,6 +895,49 @@ export class CanvasClient {
    */
   get editMark(): number {
     return this.core.editCount;
+  }
+
+  /**
+   * The open document's revision as the editor counts it: the replies
+   * that may have changed it since it was opened (see {@link markSaved}
+   * for what counts). The save dialogs name the revision a library
+   * version and a file hold, and the edits between them (Direct Layout
+   * 13.12).
+   */
+  get editsSinceOpen(): number {
+    return this.core.editCount - this.core.openedAtEdit;
+  }
+
+  /** Edits since the last save, or since the document was opened when it
+   *  was never saved (the replace question names them, 13.14). */
+  get unsavedEdits(): number {
+    return (
+      this.core.editCount - (this.core.savedAtEdit ?? this.core.openedAtEdit)
+    );
+  }
+
+  /**
+   * v91 (engine ADR 1389) — the open document and its revision as the
+   * engine last said them (`documentLoaded`, then each reply of a change:
+   * mutations, undo, redo, committed gestures, scripts), or null with no
+   * document. The revision only moves forward, an undo included: a result
+   * kept with it (a preflight run, a provenance read, a style's impact) is
+   * current while the open document and its revision are those it was
+   * read at ({@link isCurrent}).
+   */
+  get documentRevision(): { docId: string; revision: number } | null {
+    return this.core.revision;
+  }
+
+  /** v91 (engine ADR 1389) — whether a result read at `at` still describes
+   *  the open document: the same document, and no change since. */
+  isCurrent(
+    at: { docId: string; revision: number } | null | undefined,
+  ): boolean {
+    const now = this.core.revision;
+    return (
+      !!at && !!now && at.docId === now.docId && at.revision === now.revision
+    );
   }
 
   /**
@@ -1087,8 +1176,16 @@ export class CanvasClient {
    */
   async beginPdfExport(
     options: ExportPdfWireOptions,
-  ): Promise<{ session: number; pageCount: number }> {
-    return exportsImpl.beginPdfExport(this, options);
+    /** v91 (engine ADR 1389) — what the export checks for (kind, standard,
+     *  profile, pages, data set, links), echoed on its finish. */
+    job?: CheckJob,
+  ): Promise<{
+    session: number;
+    pageCount: number;
+    /** v91 — the document and revision the export's build was made from. */
+    revision: { docId: string; revision: number } | null;
+  }> {
+    return exportsImpl.beginPdfExport(this, options, job);
   }
 
   /** Concept 3 — export ONE page; returns monotone progress. */
@@ -1113,11 +1210,7 @@ export class CanvasClient {
    *  `findings` (code/severity/message/pageIndex) alongside the legacy
    *  flat `diagnostics`; surface both off the typed return so callers
    *  no longer have to capture findings off the `subscribe` broadcast. */
-  async finishPdfExport(session: number): Promise<{
-    bytes: Uint8Array;
-    diagnostics: string[];
-    findings: PreflightFinding[];
-  }> {
+  async finishPdfExport(session: number): Promise<PdfExportResult> {
     return exportsImpl.finishPdfExport(this, session);
   }
 
@@ -1137,13 +1230,14 @@ export class CanvasClient {
     hooks?: {
       onProgress?: (done: number, total: number) => void;
       signal?: AbortSignal;
+      /** v91 (engine ADR 1389) — what the export checks for, echoed. */
+      job?: CheckJob;
     },
-  ): Promise<{
-    bytes: Uint8Array;
-    diagnostics: string[];
-    findings: PreflightFinding[];
-  }> {
-    const { session, pageCount } = await this.beginPdfExport(options);
+  ): Promise<PdfExportResult> {
+    const { session, pageCount } = await this.beginPdfExport(
+      options,
+      hooks?.job,
+    );
     try {
       hooks?.onProgress?.(0, pageCount);
       for (let i = 0; i < pageCount; i++) {

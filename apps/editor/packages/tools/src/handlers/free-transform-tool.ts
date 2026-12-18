@@ -40,7 +40,7 @@
 //                                                     in the Control bar
 //                                                     picks one)
 //
-// The reference point is the EDITOR's one point (editor ADR 1252,
+// The reference point is the EDITOR's one point (editor ADR 1254,
 // `state/reference-point.ts`): the origin the bar, the inspector and the
 // Transform panel show, on the item's own turned box with its mirror
 // undone, or on the union box of several. A point dragged by hand stays
@@ -244,7 +244,7 @@ export function referencePointOf(quad: BoxQuad, key: ReferenceKey): BoxPoint {
 }
 
 /** The editor's reference origin on a Free Transform box (editor ADR
- *  1252): on one item's turned box with its mirror undone, on the union
+ *  1254): on one item's turned box with its mirror undone, on the union
  *  box of several. */
 export function originPointOf(
   box: FreeTransformBox,
@@ -731,7 +731,7 @@ export function createFreeTransformHandler(): GestureHandler {
       void loadPageRects();
       const offSettings =
         paged.toolSettings.subscribe?.(FREE_TRANSFORM_TOOL_ID, redraw) ?? null;
-      // The editor's reference point moves the mark too (editor ADR 1252).
+      // The editor's reference point moves the mark too (editor ADR 1254).
       const offOrigin = scopeOf(paged).get(REFERENCE_POINT).subscribe(redraw);
       unsubscribe = () => {
         offSettings?.();

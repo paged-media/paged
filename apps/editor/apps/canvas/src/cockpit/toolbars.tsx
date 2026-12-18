@@ -29,9 +29,10 @@
 //                a live caret/range readout (honest-disabled with a
 //                tooltip when there is no text selection).
 //   • Prepress — the real working-space chip, a live preflight badge
-//                (severity counts from the last export), a Validate
-//                pill that runs the REAL PDF pipeline, and a Bleed
-//                screen-mode toggle (reflects the real screen mode).
+//                (the output job's PDF check: its counts while it holds,
+//                "Changed since check" once an edit or a job change
+//                retires it), a Validate pill that checks the job through
+//                the REAL PDF pipeline, and a Bleed screen-mode toggle.
 //   • Data     — raises the Field-mapping dock (real focus); the
 //                source/generate pills are HONEST seams (no data-
 //                publishing engine yet).
@@ -40,7 +41,11 @@
 //                collaboration backend yet).
 //   • Export   — drives the REAL PDF dialog plus the live Page-images
 //                and IDML outputs (selects the target + raises the
-//                Export Center; the run actions live there, W2.6).
+//                Export Center; the run actions live there, W2.6). The
+//                PDF group states the job it would write — preset,
+//                standard, pages, profile — and its check status, and
+//                "Review issue" goes to the first finding (the brief's
+//                09.73). A picker never writes a file.
 //
 // "soon" chips mark the deliberate honest reductions — visible,
 // disabled, never fake-interactive (brand honesty rule). A pill is
@@ -48,12 +53,17 @@
 
 import { useState, type ReactNode } from "react";
 import {
+  CHECK,
   Icon,
+  findingCounts,
+  locatorWords,
+  nextIssueIndex,
   notifyExportPdfDialog,
   useEditorScope,
   printOutputFacts,
   printStandardReason,
-  useCanvasClient,
+  formatWords,
+  pagesWords,
   useContentSelection,
   useDocument,
   useDocumentMeta,
@@ -63,12 +73,9 @@ import {
   type ModeToolbarProps,
 } from "@paged-media/shell";
 
-import {
-  runPreflightCheck,
-  severityCounts,
-  usePreflightFindings,
-} from "../panels/output/preflight-findings";
 import { setSelectedExportTarget } from "../panels/output/export-targets";
+import { useJobCheck, useRevealFinding } from "../panels/output/job-check";
+import { useObjectNames } from "../panels/output/object-names";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.cockpitToolbars", {
@@ -91,7 +98,8 @@ const M = defineMessages("app.cockpitToolbars", {
   changedSinceCheck: "Changed since check",
   workingProfile: "Working CMYK profile",
   noWorkingProfile: "No working CMYK profile",
-  validateTitle: "Run preflight — the real PDF/X validation pipeline",
+  validateTitle: "Check the output job through the real PDF pipeline",
+  openFirstFinding: "Open the first finding's object",
   validating: "Validating…",
   validate: "Validate",
   lastResult: "Last preflight result",
@@ -111,6 +119,12 @@ const M = defineMessages("app.cockpitToolbars", {
   pageImagesTitle: "Set up page-image (PNG) export in the Export Center",
   pageImages: "Page images",
   web: "Web",
+  pdfJob: "PDF job",
+  reviewIssue: "Review issue",
+  reviewIssueTitle: "Open Preflight at the job's first finding",
+  reviewFinding: "Open Preflight at the first finding: {finding} ({where})",
+  checkFirst: "Check the job before reviewing its findings",
+  exportBlocked: "Export blocked",
 });
 
 // ── tiny shared primitives (kit Pill/Chip styling) ─────────────
@@ -373,13 +387,13 @@ export function ContentToolbar(_props: ModeToolbarProps) {
 // ── Prepress — REAL working-space chip + live preflight + bleed ─
 
 export function PrepressToolbar(_props: ModeToolbarProps) {
-  const scope = useEditorScope();
   const strings = useStrings();
   const meta = useDocumentMeta();
-  const client = useCanvasClient();
   const screenMode = useScreenMode();
-  const { findings, checked, stale } = usePreflightFindings(client);
-  const [running, setRunning] = useState(false);
+  const check = useJobCheck();
+  const { view, spec } = check;
+  const reveal = useRevealFinding();
+  const running = view.running !== null;
 
   // The print-output facts (ADR 266): the PDF/X-4 checklist's "CMYK
   // working space active" row reads the same derivation. A profile the
@@ -391,8 +405,9 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
   const loaded = meta != null && meta.pageCount > 0;
   const bleedOn = screenMode.screenMode === "bleed";
 
-  const { errors, warnings } = severityCounts(findings ?? null);
-  const hasRun = checked !== null;
+  const { errors, warnings } = findingCounts(view.result?.findings ?? null);
+  const hasRun = view.result !== null;
+  const stale = view.status !== "current";
   const issueLabel = !hasRun
     ? strings.t(M.preflight)
     : stale
@@ -412,22 +427,34 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
           ? "var(--status-review)"
           : "var(--status-approved)";
 
-  // Validate runs the REAL PDF pipeline; its typed return seeds the
-  // shared findings store the Preflight panel + the Issues badge read.
-  // A promise chain, not try/finally: the React Compiler does not compile
-  // a component with a `finally` in it (ADR 229).
+  // Validate checks the output job through the REAL PDF pipeline; the
+  // result lands in the check-result store the Preflight panel, Health
+  // and this badge read. A failure is the store's to show.
   const validate = () => {
     if (!loaded || running) return;
-    setRunning(true);
-    void runPreflightCheck(scope, client)
-      .catch(() => {
-        /* surfaced in the Preflight panel; the badge stays as-is */
-      })
-      .finally(() => setRunning(false));
+    void check.run();
   };
+
+  const findings = view.result?.findings ?? [];
+  const first = nextIssueIndex(findings, -1);
 
   return (
     <>
+      {spec && meta && (
+        <span
+          data-prepress-job=""
+          data-job-blocked={check.blockers.length > 0 ? "" : undefined}
+          title={check.blockers[0]?.text}
+          className="pg-ui-xs pg-value"
+          style={{ marginRight: 8, whiteSpace: "nowrap" }}
+        >
+          {spec.name ? `${spec.name} · ` : ""}
+          {formatWords(spec.format)}
+          {" · "}
+          {pagesWords(strings, spec.range, meta.pageCount)}
+          {check.blockers.length > 0 ? ` · ${strings.t(M.exportBlocked)}` : ""}
+        </span>
+      )}
       <Chip
         icon="ui-target"
         testId="output-profile"
@@ -455,17 +482,29 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
         icon="ui-warn"
         testId="prepress-validate"
         primary
-        disabled={!loaded || running}
+        disabled={!loaded || running || !spec}
         title={strings.t(M.validateTitle)}
         onClick={() => void validate()}
       >
-        {running ? strings.t(M.validating) : strings.t(M.validate)}
+        {running
+          ? strings.t(M.validating)
+          : hasRun
+            ? strings.t(CHECK.recheck)
+            : strings.t(M.validate)}
       </Chip>
+      {/* The count opens the first finding's object (the brief's 09.71). */}
       <Chip
         icon="ui-displays"
         testId="prepress-issues"
-        title={hasRun ? strings.t(M.lastResult) : strings.t(M.runValidate)}
-        disabled
+        title={
+          first !== null
+            ? strings.t(M.openFirstFinding)
+            : hasRun
+              ? strings.t(M.lastResult)
+              : strings.t(M.runValidate)
+        }
+        disabled={first === null}
+        onClick={first !== null ? () => reveal(findings[first]!) : undefined}
       >
         {issueLabel}
         <span
@@ -547,6 +586,31 @@ export function ExportToolbar(_props: ModeToolbarProps) {
   const strings = useStrings();
   const meta = useDocumentMeta();
   const { handle } = useDocument();
+  const { spec, view, blockers } = useJobCheck();
+  const pdf = usePanelRaise("paged.preflight");
+  const { errors, warnings } = findingCounts(view.result?.findings ?? null);
+  const issues = errors + warnings;
+  // The job's first finding, named as Preflight names it (the brief's
+  // 09.71: the export summary identifies the error the Prepress count
+  // opens).
+  const exportFindings = view.result?.findings ?? [];
+  const firstIndex = nextIssueIndex(exportFindings, -1);
+  const firstFinding =
+    firstIndex !== null ? (exportFindings[firstIndex] ?? null) : null;
+  const firstNames = useObjectNames(
+    firstFinding?.item ? [firstFinding.item] : [],
+  );
+  const firstWhere = firstFinding
+    ? locatorWords(strings, firstFinding, firstNames)
+    : null;
+  const status =
+    view.status === "current"
+      ? strings.t(CHECK.findings, { count: issues })
+      : view.status === "changed"
+        ? strings.t(CHECK.changedSince)
+        : view.status === "failed"
+          ? strings.t(CHECK.failedShort)
+          : strings.t(CHECK.notChecked);
   // The image/IDML run actions live in the Export Center; the pills
   // select the target so the centre + inspector switch to it (the
   // live cross-panel store), the canonical "pick what to export"
@@ -562,6 +626,43 @@ export function ExportToolbar(_props: ModeToolbarProps) {
         onClick={() => notifyExportPdfDialog(scope, "open")}
       >
         {strings.t(M.exportPdf)}
+      </Chip>
+      {spec && meta && (
+        <span
+          data-export-pdf-job=""
+          data-check-status={view.status}
+          data-job-blocked={blockers.length > 0 ? "" : undefined}
+          className="pg-ui-xs pg-value"
+          title={strings.t(M.pdfJob)}
+          style={{ marginLeft: 8, whiteSpace: "nowrap" }}
+        >
+          {spec.name ? `${spec.name} · ` : ""}
+          {formatWords(spec.format)}
+          {" · "}
+          {pagesWords(strings, spec.range, meta.pageCount)}
+          {" · "}
+          {spec.profile ?? strings.t(CHECK.noProfile)}
+          {" · "}
+          {blockers.length > 0 ? strings.t(M.exportBlocked) : status}
+        </span>
+      )}
+      <Chip
+        icon="ui-warn"
+        testId="export-review-issue"
+        disabled={!pdf.raise || view.result === null || issues === 0}
+        title={
+          view.result === null
+            ? strings.t(M.checkFirst)
+            : firstFinding
+              ? strings.t(M.reviewFinding, {
+                  finding: firstFinding.message,
+                  where: firstWhere ?? "",
+                })
+              : strings.t(M.reviewIssueTitle)
+        }
+        onClick={pdf.raise}
+      >
+        {strings.t(M.reviewIssue)}
       </Chip>
       <Sep />
       <Chip

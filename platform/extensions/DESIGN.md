@@ -3225,7 +3225,7 @@ unitPolicy?, availability?, minWidth?, priority?, expandedSurface?, aliases?, re
   `contribute.controlGroup({ id, label, contexts[], order?, priority?, collapse?, detail?,
 compact? })`. The host allocates them in a stable order, draws groups compact first, then
   moves whole groups into More by priority, and keeps per-context pins and order (editor ADR
-  1252). Contexts are the host's `paged.layout.*` or the bundle's own edit contexts. A C1 group
+  1254). Contexts are the host's `paged.layout.*` or the bundle's own edit contexts. A C1 group
   takes the same layout fields and is laid out as one `custom` control (the adapter), its
   component told `compact`. `ToolOptionField.when / readout / preset`, `ToolContribution.family /
 subsection / hint` and `GestureHandler.hints(state)` ride in the same batch. Probes

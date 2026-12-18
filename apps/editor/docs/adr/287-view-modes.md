@@ -140,3 +140,13 @@ hidden characters and nonprinting items listed, disabled, until the engine suppo
 remembered as `paged.view.editingAids`, in View ▸ Editing aids and a control in the bottom bar.
 The Preview screen mode is Proof view: every aid and the editing chrome hidden, the pasteboard
 masked at the trim (or the bleed), the selection kept. Hidden ruler guides no longer snap.
+
+## Amendment 2026-12-17 (ADR 1248, ADR 1252)
+
+The view preferences (grid spacing, Smart guides, snapping tolerance) and the View menu's toggles
+are also pages of the Settings directory ([ADR 1252](1252-the-settings-directory.md)). A change
+there previews on the canvas at once. Escape, a press outside the window and Revert changes put
+back what Settings found when it opened: the grid, the snap step, the toggles. Done keeps the
+change. A refused field (a length that is not one, a tolerance outside 1–20 px) explains itself
+in place and keeps the last valid value. The toggles stay session-scoped and independent of one
+another, apart from the Overprint/Pixel Preview exclusion above. None of this is an undo step.

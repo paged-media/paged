@@ -17,7 +17,7 @@
  */
 
 // The selection's X / Y / W / H about the editor's one reference point
-// (editor ADR 1252), as bar fields: the current cockpit's bar and the
+// (editor ADR 1254), as bar fields: the current cockpit's bar and the
 // Direct Layout bar draw these, and the inspector's Transform section
 // (`panels/geometry/page-bounds-leaf.tsx`) reads and writes through the
 // same `usePagePosition` doors with the same origin, link and drafts, so

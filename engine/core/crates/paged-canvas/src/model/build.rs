@@ -1010,6 +1010,16 @@ impl CanvasModel {
     /// operation layer, the rebuild — and touches nothing of this model:
     /// not the scene, the build, the undo history nor the revision.
     pub fn sandbox(&self) -> Result<CanvasModel, LoadError> {
+        self.sandbox_of(self.scene.clone())
+    }
+
+    /// [`Self::sandbox`] of another scene: `scene` (a changed copy of this
+    /// document's, engine ADR 1389) in a model of its own, built cold with
+    /// this model's fonts, profiles, settings and policy.
+    pub(crate) fn sandbox_of(
+        &self,
+        scene: paged_scene::Document,
+    ) -> Result<CanvasModel, LoadError> {
         let opts = CanvasOptions {
             fonts: self.font_bytes.iter().map(|b| b.to_vec()).collect(),
             font_registry: self.font_registry.clone(),
@@ -1027,7 +1037,7 @@ impl CanvasModel {
         };
         let mut copy = Self::from_scene(
             self.doc_id.clone(),
-            self.scene.clone(),
+            scene,
             None,
             Vec::new(),
             &self.source_idml,

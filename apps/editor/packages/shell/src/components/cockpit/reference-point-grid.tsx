@@ -19,7 +19,7 @@
 
 // The 3×3 reference-point selector. `ReferencePointGrid` is the plain
 // control; `SharedReferencePointGrid` is the editor's one reference point
-// (state/reference-point.ts, editor ADR 1252): the bar, the inspector's
+// (state/reference-point.ts, editor ADR 1254): the bar, the inspector's
 // Transform section, the Transform panel and the Free Transform tool all
 // show and set the same origin through it. Arrow keys move between the
 // cells as in any radio group.
@@ -140,7 +140,7 @@ export function useOriginName(): (origin: number) => string {
   return (origin) => strings.t(CELL_NAMES[origin] ?? M.topLeft);
 }
 
-/** The editor's one reference point, shown and set (editor ADR 1252). */
+/** The editor's one reference point, shown and set (editor ADR 1254). */
 export function SharedReferencePointGrid({
   disabled,
   size,

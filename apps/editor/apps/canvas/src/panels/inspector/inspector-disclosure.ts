@@ -27,7 +27,7 @@
 
 import { useState } from "react";
 
-import { useEditorStorage, type StorageAdapter } from "@paged-media/shell";
+import { storedSetting, useEditorScope } from "@paged-media/shell";
 
 export type SectionLevel = "common" | "advanced";
 
@@ -47,15 +47,12 @@ function isStored(v: unknown): v is Stored {
   );
 }
 
-function readStored(storage: StorageAdapter): Stored {
-  try {
-    const raw = storage.getItem(DISCLOSURE_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : {};
-    return isStored(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
+/** What the user opened or closed, per inspector kind. */
+export const INSPECTOR_DISCLOSURE_SETTING = storedSetting<Stored>(
+  DISCLOSURE_KEY,
+  {},
+  isStored,
+);
 
 export interface InspectorDisclosure {
   /** Whether `section` is open for this kind: as the user left it, else
@@ -67,8 +64,10 @@ export interface InspectorDisclosure {
 
 /** The remembered disclosure of the sections of an inspector `kind`. */
 export function useInspectorDisclosure(kind: string): InspectorDisclosure {
-  const storage = useEditorStorage();
-  const [stored, setStored] = useState<Stored>(() => readStored(storage));
+  const scope = useEditorScope();
+  const [stored, setStored] = useState<Stored>(() =>
+    INSPECTOR_DISCLOSURE_SETTING.read(scope),
+  );
   return {
     isOpen: (section, level) => stored[kind]?.[section] ?? level === "common",
     setOpen: (section, open) => {
@@ -77,11 +76,8 @@ export function useInspectorDisclosure(kind: string): InspectorDisclosure {
         [kind]: { ...stored[kind], [section]: open },
       };
       setStored(next);
-      try {
-        storage.setItem(DISCLOSURE_KEY, JSON.stringify(next));
-      } catch {
-        // Storage unavailable: the choice lasts while the panel is open.
-      }
+      // Storage unavailable: the choice lasts while the panel is open.
+      INSPECTOR_DISCLOSURE_SETTING.write(scope, next);
     },
   };
 }

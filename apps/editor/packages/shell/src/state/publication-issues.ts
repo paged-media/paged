@@ -68,6 +68,13 @@ export interface PublicationIssue {
   element?: ElementId;
   /** The item's box on its page, page-local points `[x, y, w, h]`. */
   box?: readonly [number, number, number, number];
+  /** The checks that report it (the brief's 21.06): the live layout
+   *  reads, the PDF check of the output job, or both under one issue —
+   *  matched by kind of cause and the item it is about. */
+  sources?: readonly ("layout" | "pdf")[];
+  /** The PDF check's report of it no longer describes the document or the
+   *  job (Changed since check): the job needs a recheck. */
+  recheck?: boolean;
 }
 
 export interface IssuesSnapshot {
@@ -76,6 +83,15 @@ export interface IssuesSnapshot {
   active: string | null;
   /** The view before the user went to an issue, to return to. */
   returnView: Camera | null;
+  /** When the publication's own reads (the `publication` source: links,
+   *  overset, fonts, images, import losses) were last placed here, as
+   *  `Date.now()`; null before the first. The shelf states it (the
+   *  brief's 07.11); job-tied check results are the CheckResult store's
+   *  (Direct Layout plan §3, track PN). */
+  checkedAt: number | null;
+  /** How many times they were placed: a reader that saw an edit after
+   *  check `n` knows the result is current again at `n + 1`. */
+  checks: number;
 }
 
 interface IssuesSlot extends IssuesSnapshot {
@@ -93,16 +109,29 @@ const ISSUES = scoped("publicationIssues", (): IssuesSlot => ({
   issues: [],
   active: null,
   returnView: null,
+  checkedAt: null,
+  checks: 0,
   activate: null,
   listeners: new Set(),
-  snapshot: { issues: [], active: null, returnView: null },
+  snapshot: {
+    issues: [],
+    active: null,
+    returnView: null,
+    checkedAt: null,
+    checks: 0,
+  },
 }));
+
+/** The source of the publication's own reads (the default source). */
+export const PUBLICATION_SOURCE = "publication";
 
 function emit(slot: IssuesSlot): void {
   slot.snapshot = {
     issues: slot.issues,
     active: slot.active,
     returnView: slot.returnView,
+    checkedAt: slot.checkedAt,
+    checks: slot.checks,
   };
   for (const l of [...slot.listeners]) l();
 }
@@ -113,10 +142,14 @@ function emit(slot: IssuesSlot): void {
 export function setPublicationIssues(
   scope: EditorScope,
   issues: readonly PublicationIssue[],
-  source = "publication",
+  source = PUBLICATION_SOURCE,
 ): void {
   const slot = scope.get(ISSUES);
   slot.sources.set(source, issues);
+  if (source === PUBLICATION_SOURCE) {
+    slot.checkedAt = Date.now();
+    slot.checks += 1;
+  }
   slot.issues = [...slot.sources.values()].flat();
   if (slot.active && !issues.some((i) => i.id === slot.active))
     slot.active = null;

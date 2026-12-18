@@ -1772,6 +1772,61 @@
           ]
         },
         {
+          "description": "v91 (engine ADR 1389) — the document's text defaults: what new\ntext frames are set in (their first paragraph's style, its\ncharacter style, face and size). Whole-state like\n`SetDocumentDefaults` (every field IS the new default; `None`\nleaves the property to the styles), but stored IN the document (a\nlabel, so it is saved and read back with it) and undoable as one\nstep. Read back through `DocumentMeta.textDefaults`.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setTextDefaults"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "paragraphStyle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "characterStyle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "fontFamily": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "fontStyle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "pointSize": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "format": "float",
+                  "default": null
+                }
+              }
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
           "description": "Concept 2 — replace the document's colour-management\nsettings. WHOLE-STATE semantics like `SetDocumentDefaults`\n(the editor reads `DocumentMeta`, modifies, writes back the\nfull set). Not undoable (output/app configuration, not\ncontent), but unlike the defaults it FORCES a full rebuild —\nswitching the CMYK working space must visibly change the\ncanvas (AC-3).\n\n`cmyk_profile_name` resolves against the\n`RegisterColorProfile` registry; `None` restores the\nload-time profile (the `LoadDocument` `cmykIccProfile` bytes\nor a registry hit on the designmap's profile name). An\nunknown name fails the mutation. `intent` is one of the four\nICC rendering-intent names; `None` ⇒ Relative Colorimetric.\n`rgb_policy` is carried for Concept 3 (\"preserve\" |\n\"convertToWorkingSpace\" | \"off\"); display ignores it today.",
           "type": "object",
           "properties": {
@@ -3189,6 +3244,35 @@
                 "address",
                 "path",
                 "value"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v91 (engine ADR 1389) — remove the local value of one property of\nthe object `address` names, so it takes the value it inherits\nagain: a text range's character or paragraph property returns to\nits styles', a page item's to its object style's, a style\ndefinition's to the style it is based on. `address` and `path` are\n`Set`'s; the engine resolves the pair to the ONE operation that\nwrites the property and writes it unset, so it is one undo step,\nlegal in a batch, with `Set`'s inverse. Refused for a path with no\nunset state (a switch the object always carries).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "clearProperty"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "address",
+                "path"
               ]
             }
           },

@@ -57,3 +57,16 @@ said what a code meant, where it stood or whether a round trip would bring it ba
   row per report), and `UXI-T66` in `apps/canvas/tests/e2e/uxi-import-report.spec.ts` (the report
   lists exactly the engine's losses; a damaged file leaves the document and the history as they
   were).
+
+## Amendment (2026-12-17): an IDML copy with findings is reviewed before its download
+
+Amended 2026-12-17 by Direct Layout track DG (13.21), see
+[ADR 1248](1248-direct-layout-decisions.md). File ▸ Save As IDML… (Export IDML copy in the
+brief's menu) prepares the copy first. When the exporter reports converted items ("Appearance may
+differ") or items left out ("Not in the copy"), a review lists them in those two groups, with
+their area, the exporter's sentence and their pages, and names the copy and the working file;
+the browser is asked to download the copy only on **Export copy**. **Cancel**, the default
+focus, hands nothing over. A copy with nothing to review is requested at once. Either way the
+report records the export, and the working file and its save destination stay as they were.
+Code: `apps/canvas/src/app/idml-copy.tsx`; test: `apps/canvas/test/panels/idml-copy.dom.test.tsx`
+(DL-13.21).

@@ -103,11 +103,20 @@
       "pending": "The handle each picked File was read through, keyed by that File object until its load lands: a File is produced by one editor's picker and loaded only by that editor, so the entry is per editor by construction, and a WeakMap lets it go with the File."
     },
     "packages/shell/src/catalog/property-provenance.ts": {
-      "shared": "The explanations read for each target, keyed by the editor's engine client: each editor has its own client, so the cache is per editor by construction, and a WeakMap lets it go with the client.",
+      "readers": "The provenance answers and lock reads of each document state, and the questions gathered for the next batched read, keyed by the editor's engine client: each editor has its own client, so the cache is per editor by construction, and a WeakMap lets it go with the client.",
       "generations": "The document-state counter of each property model, keyed by that model object: a model belongs to one editor, so the counter is per editor by construction, and a WeakMap lets it go with the model."
     },
     "packages/shell/src/chrome/menu/placement/index.ts": {
       "index": "The lookup over the placement tables, built once on first use from module constants that never change: every editor on the page reads the same immutable table."
+    },
+    "packages/shell/src/settings/bindings.ts": {
+      "BINDINGS": "The table of setting bindings, one per inventory id: each binding is code, registered once as its owner's module loads, and takes the editor's scope on every call, so two editors on one page read and write only their own values through the same table."
+    },
+    "packages/shell/src/settings/pages.ts": {
+      "PAGES": "The Settings pages' bodies: components registered once as their owners' modules load and never changed after; what a page shows comes from the scope of the editor that renders it."
+    },
+    "packages/shell/src/settings/shell-bindings.ts": {
+      "lists": "A snapshot cache keyed by each editor's own recent-commands store (a WeakMap on a per-editor object), so it is per editor by construction and drops with the editor."
     }
   }
 }

@@ -85,6 +85,21 @@ export async function loadDocument(
   return handle;
 }
 
+/** `CanvasClient.cancelLoad`. The reply's bookkeeping (the open document
+ *  closed, composition waiters woken) is the pump's (`trackEdits`), so a
+ *  cancel sent past this method closes the document here too. */
+export async function cancelLoad(
+  core: ClientCore,
+): Promise<{ cancelled: boolean; docId: string | null }> {
+  const reply = await core.client.send({ kind: "cancelLoad" });
+  if (reply.kind !== "loadCancelled")
+    throw new Error(`unexpected reply: ${reply.kind}`);
+  return {
+    cancelled: reply.payload.cancelled,
+    docId: reply.payload.docId ?? null,
+  };
+}
+
 /** `CanvasClient.composedHandle`. */
 export function composedHandle(
   core: ClientCore,

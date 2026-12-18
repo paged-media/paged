@@ -75,11 +75,11 @@ test.describe("Output readiness panel", () => {
     await expect(linksRow).toHaveAttribute("data-readiness-pass", "false");
     await expect(linksRow).toContainText(`${missing} missing`);
 
-    // HONEST row: bleed has no wire accessor yet — a visible seam,
-    // never a fabricated verdict.
+    // HONEST row: no engine accessor measures artwork at the bleed — a
+    // visible seam, never a fabricated verdict, with Inspect to look.
     const bleedRow = page.locator('[data-readiness-row="bleed"]');
     await expect(bleedRow).toHaveAttribute("data-seam", "");
-    await expect(bleedRow).toContainText("soon");
+    await expect(bleedRow).toContainText("Inspect");
 
     // The X-4 verdict is the AND of the live checks — a failing links
     // check makes the document Not ready.

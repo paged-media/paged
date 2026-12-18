@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The editor's one reference point (editor ADR 1252): nine origins on the
+// The editor's one reference point (editor ADR 1254): nine origins on the
 // item's own turned box, its mirror undone, and a resize that keeps the
 // chosen point where it is on the page whatever the turn or the mirror.
 // The pure half; the bar-and-inspector proof over the real engine is the

@@ -19,6 +19,7 @@
 
 import { useCallback, useEffect, useEffectEvent } from "react";
 import {
+  bindLocationCamera,
   useCamera,
   useCanvasClient,
   useContentSelection,
@@ -26,10 +27,13 @@ import {
   useRegistries,
   useSelection,
   useEditContextStack,
+  type Arrival,
 } from "@paged-media/shell";
 import type { Camera } from "@paged-media/client";
 import { problemsOf } from "../../panels/review/problems-store";
 import { usePublicationIssuesSource } from "../../issues/publication-issues";
+import { useLayoutChecks } from "../../issues/layout-check";
+import { useActiveCheckJobSync } from "../../panels/output/job-check";
 import { useDesignConstraintsSource } from "../../constraints/source";
 import { useAutomaticCheckpoints } from "../../checkpoints/checkpoints";
 import { usePublicationContractSource } from "../../contract/source";
@@ -49,14 +53,17 @@ import { useTextReveal } from "./use-text-reveal";
 import { usePageGoTo } from "./use-page-go-to";
 import { usePageNavigator } from "./use-page-navigator";
 import { registerCanvasCommands } from "../register-commands";
-import { registerHostControls } from "../../control-bar/contributions";
+import {
+  registerHostControls,
+  SharedStylePreviewControl,
+} from "../../control-bar/contributions";
 import { registerSearchProviders } from "../../search/register";
 
 /**
  * Canvas-app integration: legacy keyboard + camera + text-editing
  * hooks that read from the shell contexts but key off canvas
- * specifics (page rect math, IDML mutation API). Renders nothing —
- * mounted inside PagedShell as a side-effect-only child.
+ * specifics (page rect math, IDML mutation API). Mounted inside
+ * PagedShell as a side-effect-only child: it draws nothing of its own.
  */
 export function CanvasAppIntegration() {
   const instance = useEditorInstance();
@@ -74,6 +81,10 @@ export function CanvasAppIntegration() {
   // Editor ADR 1223 — the publication's issues, gathered for the markers,
   // the page overview and Publication health.
   usePublicationIssuesSource();
+  // The check results (Direct Layout plan §3): the layout check after
+  // every change, and the PDF check's job kept the active output job.
+  useLayoutChecks();
+  useActiveCheckJobSync();
   // Editor ADR 1233 — the design constraints, evaluated as the document
   // changes; what does not hold joins those issues.
   useDesignConstraintsSource();
@@ -114,8 +125,18 @@ export function CanvasAppIntegration() {
   // (UXI-CAM-016, editor ADR "Navigation history and one current page").
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const navigateCamera = useCallback(
-    (target: Camera) => animateCamera(target, { record: true }),
+    (target: Camera, arrival?: Arrival) =>
+      animateCamera(target, { record: true, arrival }),
     [animateCamera],
+  );
+  // The location trail's returns animate as every navigation does.
+  useEffect(
+    () =>
+      bindLocationCamera(instance.scope, {
+        animate: (target) => animateCamera(target),
+        destination: cameraDestination,
+      }),
+    [instance.scope, animateCamera, cameraDestination],
   );
   // Back and Forward places belong to one document: a new one starts
   // with none.
@@ -186,7 +207,7 @@ export function CanvasAppIntegration() {
   // a registry changes. The registries' dedupe-by-id contract means
   // re-registration is safe (the dispose from the previous run drops the
   // stale handler before we add the new one).
-  // Editor ADR 1252 — the host's controls of the Direct Layout bar.
+  // Editor ADR 1254 — the host's controls of the Direct Layout bar.
   useEffect(() => registerHostControls(registries), [registries]);
   useEffect(
     () =>
@@ -228,5 +249,6 @@ export function CanvasAppIntegration() {
     return () => registration.dispose();
   }, [registries, client]);
 
-  return null;
+  // The bar's shared style preview, while a review is open (09.20).
+  return <SharedStylePreviewControl controls={registries.controls} />;
 }

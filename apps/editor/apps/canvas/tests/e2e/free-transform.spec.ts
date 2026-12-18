@@ -213,7 +213,7 @@ test.describe("Free Transform tool", () => {
 
     // ROTATE — just outside the NE corner (16 screen px out: past the
     // 6 px handle, inside the 28 px rotate zone), about the editor's
-    // reference point (editor ADR 1252; the top left unless one is picked).
+    // reference point (editor ADR 1254; the top left unless one is picked).
     const out = 16 / (await cameraScale(page));
     await drag(
       page,

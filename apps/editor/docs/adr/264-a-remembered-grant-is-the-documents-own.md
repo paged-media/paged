@@ -70,3 +70,19 @@ opened itself.
   replaced on disk by another program is a new document.
 - A browser without the File System Access picker (or under automation) opens files through the
   input fallback: nothing can be remembered there. The library path still remembers.
+
+## Amendment (2026-12-17): the prompt names the requester and the duration; Deny starts with focus
+
+Amended 2026-12-17 by Direct Layout track DG (13.24), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- The consent prompt names the plugin that asks ("Requested by …") and offers the grant's
+  duration as a choice: "Until this document closes" (the default) or "Remember for this
+  document" (only where the document can be recognised again, as above).
+- Every origin starts unchecked and Deny starts with focus: Enter on an unread prompt denies.
+  Escape, the backdrop and Deny deny every origin, in the editor that asked; each editor on a page
+  keeps its own prompt queue and its own grants.
+
+Tests: `apps/canvas/test/shell/network-consent.dom.test.tsx` (DL-13.24: two editors on one page; a
+session grant of one origin reaches neither the second editor, the unchecked origin nor a
+reopened session) and `apps/canvas/test/unit/document-identity.test.ts`.

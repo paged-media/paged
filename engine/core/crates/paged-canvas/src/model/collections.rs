@@ -752,6 +752,7 @@ impl CanvasModel {
             counts,
             mut styles,
             asked,
+            asked_runs,
             ..
         } = self.text_fonts();
         // Union in the styles the worker registered face bytes for, so
@@ -804,6 +805,7 @@ impl CanvasModel {
                 .as_ref()
                 .is_some_and(|s| s.font(family, None).is_some())
         };
+        let mut faces = self.face_resolutions(asked_runs);
         counts
             .into_iter()
             .map(|(family, reference_count)| {
@@ -815,6 +817,7 @@ impl CanvasModel {
                     .map(|s| s.iter().cloned().collect())
                     .unwrap_or_default();
                 FontSummary {
+                    faces: faces.remove(&family).unwrap_or_default(),
                     family,
                     reference_count,
                     is_missing,
@@ -822,6 +825,74 @@ impl CanvasModel {
                 }
             })
             .collect()
+    }
+
+    /// Engine ADR 1389 — the faces the text asks for that the build sets in
+    /// another face (a substitute: the family is missing, or has no face of
+    /// that style and the fallback face is not one), with that face: what a
+    /// load alerts about.
+    pub fn font_alerts(&self) -> Vec<crate::channel::FontAlert> {
+        self.face_resolutions(self.text_fonts().asked_runs)
+            .into_iter()
+            .flat_map(|(family, faces)| {
+                faces.into_iter().filter(|f| f.substituted).map(move |f| {
+                    crate::channel::FontAlert {
+                        family: family.clone(),
+                        requested_style: f.requested_style,
+                        resolved_family: f.resolved_family,
+                        resolved_style: f.resolved_style,
+                        runs: f.runs,
+                    }
+                })
+            })
+            .collect()
+    }
+
+    /// Each face the text asks of each family, and the face the build's
+    /// resolver sets it in (the face's own family and style names).
+    fn face_resolutions(
+        &self,
+        asked: std::collections::BTreeMap<(String, Option<String>), u32>,
+    ) -> std::collections::BTreeMap<String, Vec<crate::channel::FontFaceResolution>> {
+        use paged_renderer::AssetResolver as _;
+        let resolver = self.asset_resolver();
+        let mut named: HashMap<(usize, usize), (Option<String>, Option<String>)> = HashMap::new();
+        let mut out: std::collections::BTreeMap<String, Vec<crate::channel::FontFaceResolution>> =
+            std::collections::BTreeMap::new();
+        for ((family, style), runs) in asked {
+            let found = resolver
+                .as_ref()
+                .and_then(|r| r.resolve_font_traced(&family, style.as_deref()));
+            let (resolved_family, resolved_style, substituted) = match found {
+                Some(face) => {
+                    let key = (face.bytes.as_ptr() as usize, face.bytes.len());
+                    let (f, s) = named
+                        .entry(key)
+                        .or_insert_with(|| {
+                            (
+                                paged_renderer::asset::face_family_names(&face.bytes)
+                                    .into_iter()
+                                    .next(),
+                                paged_renderer::asset::FaceStyles::of(&face.bytes)
+                                    .and_then(|s| s.names().first().cloned()),
+                            )
+                        })
+                        .clone();
+                    (f, s, face.substituted)
+                }
+                None => (None, None, true),
+            };
+            out.entry(family)
+                .or_default()
+                .push(crate::channel::FontFaceResolution {
+                    requested_style: style,
+                    resolved_family,
+                    resolved_style,
+                    substituted,
+                    runs,
+                });
+        }
+        out
     }
 
     /// Every family the document's text is set in, with the number of runs
@@ -864,6 +935,9 @@ impl CanvasModel {
                 };
                 *out.counts.entry(family.clone()).or_default() += 1;
                 let style = resolved.font_style.filter(|s| !s.is_empty());
+                *out.asked_runs
+                    .entry((family.clone(), style.clone()))
+                    .or_default() += 1;
                 out.asked
                     .entry(family.clone())
                     .or_default()
@@ -905,4 +979,6 @@ struct TextFonts {
     asked: std::collections::BTreeMap<String, std::collections::BTreeSet<Option<String>>>,
     /// Runs no font is named for: set in the fallback face.
     unnamed: u32,
+    /// Engine ADR 1389 — runs per family and asked style.
+    asked_runs: std::collections::BTreeMap<(String, Option<String>), u32>,
 }

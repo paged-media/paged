@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The control bar's allocator (editor ADR 1252) at the brief's reference
+// The control bar's allocator (editor ADR 1254) at the brief's reference
 // widths, with the German labels: they are the longest the editor ships,
 // and in a two-row bar a group is as wide as its label or its fields,
 // whichever is wider. Widths are modelled (6.6 px a character of the

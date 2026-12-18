@@ -1,0 +1,120 @@
+# ADR 1253 — Embedded jobs: tagged replies, gates, one submission and one permission check
+
+- **Status:** Accepted 2026-12-17. Implements part of the EM track of
+  [`direct-layout-plan.md`](../direct-layout-plan.md) ("Embedded editors"); amends ADRs 274, 276,
+  294 and 1225 as [ADR 1248](1248-direct-layout-decisions.md) decides (its row for those four).
+- **Scope:** `apps/canvas/src/embed/` (`job.ts`, `job-session.ts`, `job-scope.ts`,
+  `submission.ts`, `revision.ts`, `diagnostics.ts`, `permissions.ts`, `host-settings.ts`,
+  `checkout.tsx`; `create-editor.ts`, `protocol.ts`, `bridge.ts`, `connect.ts`, `errors.ts`),
+  `apps/canvas/src/app/instance.tsx` (the host's Back, Close and submit),
+  `apps/canvas/src/app/save-paged.ts`, `apps/canvas/src/panels/data/template/` (progress, the
+  form's drafts and its checkout), `packages/shell/src/state/features.ts` (denials),
+  `packages/shell/src/state/compact.ts` (width bands), the drop doors
+  (`state/drop-intent.ts`, `state/use-drop-intent.ts`, `state/commands/file-commands.ts`),
+  `@paged-media/editor`'s `src/types.ts` and `test/conformance.ts`. Brief: chapter 14
+  (14.01–14.12), chapter 05's embed rules, R07 and R10 (chapters 02 and 32), 12.31.
+
+## Context
+
+A shop embeds the editor to let a customer fill a template, check a proof, see a price and put
+the result in a basket. Until now the embedding API loaded a document and reported changes, but
+nothing tied a reply to the document it was about: a slow load of job A could land after the
+host had moved on to job B, a proof read before an edit could be shown after it, and a
+submission whose reply was lost could be sent twice. The brief's R07 asks for exactly that case
+(a late proof or host reply for A after switching to B), and chapter 14 for the customer's
+states around it: review with the host's quote, the basket's status, the receipt, a guard on
+the host's Back and Close.
+
+Permissions were per door: a feature rule hid a command from menus and the palette, the
+keybindings checked it separately, a dropped file opened whatever the profile allowed, and the
+API ran a command a host had withheld.
+
+## Decision
+
+1. **A job is the unit of work.** `load({bytes, jobId, values?, product?})` returns a
+   `JobToken` (`jobId`, `docId`, `revision`); every event and bridge reply carries
+   `job: {jobId, revision} | null`. A load serialises behind the previous one, and a newer
+   request supersedes an older one still in flight (`documentRejected`). The first job opens
+   in place; a later one is first loaded in a second engine, so a document the engine rejects
+   never replaces the open job. An event or reply tagged with an older job, or an older
+   revision of the current one, is dropped by the host side (`connect.ts`).
+2. **Four gates.** `ready`, `document`, `values` and `proof`, each `pending`, `passed`,
+   `stale` or `failed` with a reason (`JobStatus.gates`). Initial values the engine refuses
+   fail `values` and the editor does not report ready: `createEditor` rejects with
+   `invalidValues` and the problems. `verify()` answers the requested and the active job and
+   whether a submission is possible now, and why not (`noJob`, `jobPending`, `jobFailed`,
+   `notReady`, `proofStale`); the brief's 14.12.
+3. **A proof id names what it proves**: document, revision, a hash of the field values, the
+   page set and the product (`proof:<docId>/r<rev>/v<hash>/p<hash>/<product>`). A proof read
+   at another revision is stale; an edit after approval clears the approval, and a changed
+   quote or proof is said in the review (`ReviewState.changed`).
+4. **One submission per request.** `submit()` sends `{jobId, requestId, proofId, quoteId,
+   idempotencyKey, revision}`. A second submit while one is pending returns the same request;
+   an unanswered one becomes `unconfirmed` after the host timeout, and `checkStatus()` asks the
+   host (`submitStatus`) before `retry()` sends the same request with the same key. Only an
+   acknowledgement whose `requestId` matches confirms it; another one is refused and reported
+   as an `ackMismatch` diagnostic. Every host action has a deadline (`hostTimeoutMs`, 30 s by
+   default) and fails with `hostTimeout`.
+5. **The revision** is the engine's (protocol 91, engine ADR 1389), read in one function
+   (`embed/revision.ts`); before the engine names a document it is the client's edit mark. The
+   engine's revision restarts with each document it opens, so a job whose document is opened
+   again (put back after a later job failed) continues from the highest revision it has named:
+   a job's tags only grow. A host save is told the revision its bytes hold, and only that
+   revision is marked saved.
+6. **Bridge messages are checked.** Every iframe message type has a shape check
+   (`checkHostMessage`, `checkFrameMessage`); a malformed or unknown one is refused with a
+   typed diagnostic instead of being half-applied. `onDiagnostic` (and the `diagnostic` event)
+   reports them with the integration's other problems: a host action named in the profile with
+   no handler, an unknown permission, a mismatched acknowledgement, a timeout, a refused job.
+   `diagnose()` returns the whole integration report; the brief's 14.11.
+7. **One permission check.** `EditorConfig.permissions` (`export`, `open`, `place`; anything
+   else is an `unknownPermission` diagnostic and grants nothing) becomes feature DENIALS, a
+   ceiling that no later `enable` lifts (`FeatureStore.deny`). The command registry's
+   `offered(id)` reads the features once, and every door asks it: shortcuts, menus, the
+   context menu, command search, the actions bar and its pins, `invoke` from the API, a plugin
+   or a script, and dropped files (a drop that would open, replace or import a document needs
+   `open`; one that places needs `place`). The API's `exportPdf` asks the same check. The
+   engine does not enforce export: `paged-template`'s `Permission` has no export entry, so a
+   withheld export is the editor's restriction until the engine holds it (the plan's EN-3).
+8. **Host-provided settings.** `EditorConfig.settings` is the Settings directory's host policy
+   ([ADR 1252](1252-the-settings-directory.md), `setHostSettingsPolicy(scope, { provided,
+   managed, collaboration })`), and `createEditor` sets it before the shell first renders: the
+   values the host provides and locks, what it manages (saving too, whenever it supplies
+   `actions.save`), its collaboration service. The settings store decides the session-only
+   marker: a browser store that refuses a write (a sandboxed frame, a full store) is replaced
+   by memory, so the window says changes last for this session. The permissions close the
+   window's routes as they close every other door: a withheld export is not offered on
+   Settings ▸ Collaboration (12.31; `embed/host-settings.ts`).
+9. **The customer's states.** The form's Finish shows the job's checkout when the editor runs
+   a job: the proof, the host's quote, a notice when either changed, Add to basket (pending
+   while its request is), Check status and Try again for an unconfirmed request, and the
+   receipt only for the matching acknowledgement, with View basket as the host's Close. Back
+   and Close ask the replace question when an edit is unsaved (14.06). Progress counts the
+   required fields only (14.03).
+
+## Consequences
+
+- `@paged-media/editor` gains the job, review, submission, diagnostic, permission and
+  host-settings types (`HostSettings`, `HostProvidedSetting`, `HostManaged`: the shell's
+  host policy), `load()` returns a `JobToken`, and the handle gains `verify`,
+  `returnTo`, `checkProof`, `setQuote`, `review`, `submission`, `acknowledge` and `diagnose`;
+  `EditorErrorCode` gains `invalidValues`, `documentRejected`, `hostTimeout` and
+  `notPermitted`. The frame bridge carries the same methods and actions.
+- Evidence: `apps/canvas/test/unit/embed/job.test.ts`, `submission.test.ts`,
+  `host-settings.test.ts`; `test/embed/host-settings.dom.test.tsx` (the Settings window of an
+  embed: session-only, the host's values, saving, a withheld export);
+  `test/embed/job-session.dom.test.ts` (real engine: DL-14.12,
+  DL-14.07, DL-R07), `bridge-messages.dom.test.ts`, `permissions.dom.test.tsx` (every door
+  against the one check; DL-14.10), `checkout.dom.test.tsx` (DL-14.08, DL-14.09),
+  `instances.dom.test.tsx` (DL-R10; Escape in a host dialog),
+  `test/unit/app/host-commands.test.ts` (DL-14.06), `test/panels/fill-touch-layout.dom.test.tsx`
+  (DL-14.03); the shell's `features.dom.test.ts` and `drop-intent.test.ts`.
+- A field whose text does not fit keeps every letter, holds Finish back and offers Show on page
+  (the frame selected and fitted in the window), the part of the brief's 14.05 a field with one
+  target allows (`template-form-panel.dom.test.tsx`).
+- Not built here: the preview as customer on a disposable copy in a second editor instance
+  (14.02; today's Preview as filler switches the live session's role), the crop sheet (14.04),
+  the author's approved remedies for a name that does not fit and the check of every side
+  (14.05), and a field with several targets with independent fit checks (14.01): those need
+  the engine's multi-target fields and remedy metadata (the plan's EN-3), as does an export
+  permission the engine holds.

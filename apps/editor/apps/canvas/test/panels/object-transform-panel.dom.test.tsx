@@ -125,7 +125,7 @@ describe("Object/Transform panel: states", () => {
     expect(anchor(h)).toBe("0");
   });
 
-  // Editor ADR 1252: several objects read the box around them all, as the
+  // Editor ADR 1254: several objects read the box around them all, as the
   // bar does; resizing several goes through Transform, so W / H are
   // read-only there.
   test("two frames of different sizes: W and H read the box around both, read-only", async () => {
@@ -164,7 +164,7 @@ describe("Object/Transform panel: states", () => {
     expect(h.root.querySelector('[data-smart-dial="Rotation"]')).not.toBeNull();
   });
 
-  // Editor ADR 1252: the link is the editor's, shared with the bar; it was
+  // Editor ADR 1254: the link is the editor's, shared with the bar; it was
   // a disabled seam until the reference point became one.
   test("link width and height: the toggle sends nothing, then W scales H too", async () => {
     covers("panel:paged.object-transform");
@@ -251,7 +251,7 @@ describe("Object/Transform panel: every control writes the selection", () => {
     await h.click(cells[4]);
     expect(anchor(h)).toBe("4");
     expect(cells[4].getAttribute("aria-checked")).toBe("true");
-    // The grid is the editor's (ADR 1252), not the model's: choosing a
+    // The grid is the editor's (ADR 1254), not the model's: choosing a
     // cell sends nothing.
     const from = h.mark();
     await h.typeInto(byLabel(h, "width"), "200");

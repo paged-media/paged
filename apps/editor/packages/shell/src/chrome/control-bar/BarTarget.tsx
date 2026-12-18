@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The control bar's target chip (editor ADR 1252; studies 07.05, 09.13):
+// The control bar's target chip (editor ADR 1254; studies 07.05, 09.13):
 // first in every layout, it says what the controls act on ("Headline ·
 // 4 words", "Rectangle", "3 objects") and, for a text frame, offers the
 // Frame | Text switch: the frame as an object, or the text inside it

@@ -2360,6 +2360,23 @@ fn frame_cases(c: &mut Vec<Case>) {
             value: Value::Lengths(vec![20.0, 200.0, 60.0]),
         }
     }));
+    // Engine ADR 1389 — the rectangle's own fill taken off: it paints
+    // what its object style gives it (here, nothing) again.
+    c.push(paints("ClearProperty", "geometry", |m| {
+        let color = fresh_color(m);
+        let id = rect_ids(m)[0].clone();
+        m.apply_mutation(&Mutation::SetElementProperty {
+            element_id: ElementId::Rectangle(id.clone()),
+            path: PropertyPath::FrameFillColor,
+            value: Value::ColorRef(Some(color)),
+        })
+        .expect("give the rectangle a fill of its own");
+        Mutation::ClearProperty {
+            address: paged_wire::Address::parse(&format!("rectangle:{id}"))
+                .expect("a rectangle address"),
+            path: "frameFillColor".into(),
+        }
+    }));
     c.push(paints("PlaceImage", "images", |m| {
         // Reuse a URI the fixture already packages, so the asset resolver
         // can actually serve it — an unreachable uri is documented to
@@ -4813,6 +4830,19 @@ fn document_cases(c: &mut Vec<Case>) {
                 stroke_color: None,
                 stroke_weight: Some(9.0),
             }
+        },
+    ));
+    c.push(inert(
+        "SetTextDefaults",
+        "geometry",
+        "the text defaults (engine ADR 1389): a document label the next new \
+         text frame's story starts in; no text on a page reads it",
+        |_| Mutation::SetTextDefaults {
+            paragraph_style: None,
+            character_style: None,
+            font_family: None,
+            font_style: None,
+            point_size: Some(11.0),
         },
     ));
     c.push(paints("SetColorSettings", "geometry", |m| {

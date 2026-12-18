@@ -33,9 +33,8 @@
 // picker with locations is SH-2's.
 
 import { useStrings } from "@paged-media/strings";
-import { useId, useState, type CSSProperties } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 
-import { cockpitActionsOf } from "../../cockpit/cockpit-state-context";
 import { FOCUS_WORKSPACE_COMMAND } from "../../cockpit/focus-workspace";
 import { PanelHost } from "../../cockpit/PanelHost";
 import { ZOOM } from "../../chrome/messages";
@@ -46,13 +45,27 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { openPanelPicker } from "../../chrome/PanelPicker";
 import { Icon } from "../../icons";
+import { useNavigationHistoryState } from "../../state/camera-context";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
-import { usePublicationIssues } from "../../state/publication-issues";
+import { useDocumentMeta } from "../../catalog/use-collection";
+import { useCheckView } from "../../state/check-results";
+import { pagesWords } from "../../chrome/checks/check-words";
 import { useRegistries } from "../../state/registries-context";
+import { useOptionalDocument } from "../../state/document-context";
+import {
+  PAGE_SELECTION,
+  pageRange,
+  pagesPhrase,
+  usePageSelection,
+} from "../../state/page-selection";
 import { useCurrentPage } from "../../state/use-current-page";
+import { useViewedSpread } from "../../state/viewed-spread";
+import { checkStatusOf, STATUS } from "./check-status";
 import { SHELF_DRAWERS, type ShelfDrawerId } from "./composition";
+import { LocationsButton } from "./LocationsPopover";
 import { DL } from "./messages";
 
 const FIT_COMMANDS: readonly (readonly [string, string])[] = [
@@ -146,6 +159,7 @@ export function Shelf() {
       </div>
       <span style={{ flex: 1 }} />
       <PageNavigator />
+      <LocationsButton />
       <span style={dividerStyle} aria-hidden />
       <FitMenu />
       <ZoomControl side="top" />
@@ -155,36 +169,124 @@ export function Shelf() {
   );
 }
 
-/** The publication's state, on Preflight's button. */
+/** The layout checks' state, on Preflight's button (the brief's 07.11):
+ *  the last completed check, its coverage, revision and age; "Changed
+ *  since check" from the moment an edit lands until a check of the new
+ *  revision completes; the previous result kept and labelled; and never a
+ *  claim about an exported PDF. */
 function PreflightState() {
   const strings = useStrings();
-  const { issues } = usePublicationIssues();
-  const errors = issues.filter((i) => i.severity === "error").length;
-  const warnings = issues.filter((i) => i.severity === "warning").length;
-  const [text, tone] =
-    errors > 0
-      ? [strings.t(DL.preflightErrors, { count: errors }), "error"]
-      : warnings > 0
-        ? [strings.t(DL.preflightWarnings, { count: warnings }), "warning"]
-        : [strings.t(DL.preflightClear), "clear"];
+  const view = useCheckView("layout");
+  const pageCount = useDocumentMeta()?.pageCount;
+  // "checked 2 minutes ago" keeps time.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const status = checkStatusOf(view, Math.max(now, view.result?.at ?? 0));
+  const result =
+    status.errors > 0
+      ? strings.t(STATUS.errors, { count: status.errors })
+      : status.warnings > 0
+        ? strings.t(STATUS.warnings, { count: status.warnings })
+        : strings.t(STATUS.clear);
+  const text =
+    status.tone === "unchecked"
+      ? strings.t(STATUS.unchecked)
+      : status.tone === "stale"
+        ? strings.t(STATUS.stale)
+        : status.tone === "failed"
+          ? strings.t(STATUS.failed)
+          : result;
+  const when =
+    status.minutesAgo === null
+      ? null
+      : status.minutesAgo < 1
+        ? strings.t(STATUS.checkedNow)
+        : status.minutesAgo < 60
+          ? strings.t(STATUS.checkedMinutes, { count: status.minutesAgo })
+          : strings.t(STATUS.checkedHours, {
+              count: Math.floor(status.minutesAgo / 60),
+            });
+  // "Last completed check · Layout checks · 1 warning · Coverage · All 96
+  // pages · Revision 48 · checked 2 minutes ago", then why it is stale and
+  // what the PDF still needs.
+  const current =
+    status.tone !== "unchecked" &&
+    status.tone !== "stale" &&
+    status.tone !== "failed";
+  const job = view.result?.job ?? view.job;
+  const detail = [
+    view.result
+      ? [
+          strings.t(STATUS.lastCompleted),
+          strings.t(STATUS.layoutChecks),
+          current ? result : null,
+          strings.t(STATUS.coverage, {
+            pages: pagesWords(strings, job?.range ?? null, pageCount),
+          }),
+          status.revision !== null
+            ? strings.t(STATUS.revision, { revision: status.revision })
+            : null,
+          when,
+        ]
+          .filter((part): part is string => part !== null)
+          .join(" · ")
+      : strings.t(STATUS.layoutChecks),
+    status.tone === "stale"
+      ? strings.t(STATUS.staleDetail, { revision: status.now ?? 0 })
+      : null,
+    status.tone === "stale" || status.tone === "failed"
+      ? view.result
+        ? strings.t(STATUS.previous, { result })
+        : null
+      : null,
+    view.failure && status.tone === "failed" ? view.failure.reason : null,
+    strings.t(STATUS.pdf),
+  ]
+    .filter((line): line is string => line !== null && line !== "")
+    .join(" ");
+  const good = status.tone === "clear";
+  const neutral = status.tone === "unchecked" || status.tone === "stale";
   return (
     <span
-      data-dl-preflight={tone}
+      data-dl-preflight={status.tone}
+      data-dl-check-detail={detail}
+      data-dl-check-revision={status.revision ?? undefined}
+      title={detail}
       className="pg-value"
       style={{
         padding: "1px 6px",
         borderRadius: "var(--density-field-radius)",
         fontSize: 11.5,
-        background:
-          tone === "clear" ? "var(--pg-success-bed)" : "var(--pg-warning-bed)",
-        color:
-          tone === "clear" ? "var(--pg-success-fg)" : "var(--pg-warning-fg)",
+        background: good
+          ? "var(--pg-success-bed)"
+          : neutral
+            ? "transparent"
+            : "var(--pg-warning-bed)",
+        color: good
+          ? "var(--pg-success-fg)"
+          : neutral
+            ? "var(--pg-text-secondary)"
+            : "var(--pg-warning-fg)",
+        border: neutral ? "1px solid var(--pg-field-outline)" : "none",
       }}
     >
       {text}
+      <span style={visuallyHidden}>{` · ${detail}`}</span>
     </span>
   );
 }
+
+const visuallyHidden: CSSProperties = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+};
 
 /** ‹ current / total ›: the page in view, and the page commands. */
 function PageNavigator() {
@@ -192,6 +294,11 @@ function PageNavigator() {
   const commands = useRegistryView(useRegistries().commands);
   const page = useCurrentPage();
   const known = page.count > 0 && page.index >= 0;
+  // The three concepts: the viewed spread (an eye) and the page selection
+  // (a page) stand apart here; the object selection is the breadcrumb's.
+  const viewed = useViewedSpread();
+  const picked = usePageSelection();
+  const order = (useOptionalDocument()?.handle?.pageIds ?? []).map(String);
   const step = (id: string, icon: string, disabled: boolean) => {
     const command = commands.get(id);
     if (!command) return null;
@@ -219,8 +326,24 @@ function PageNavigator() {
       <span
         className="pg-value"
         aria-live="polite"
-        style={{ minWidth: 56, textAlign: "center" }}
+        data-dl-viewed={known ? viewed.pageIds.join(" ") : undefined}
+        style={{
+          minWidth: 56,
+          textAlign: "center",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 4,
+        }}
       >
+        {known && (
+          <Icon
+            name="ui-eye"
+            size={12}
+            title={strings.t(PAGE_SELECTION.viewed, {
+              pages: pagesPhrase(viewed.pageIds, order),
+            })}
+          />
+        )}
         {known
           ? strings.t(DL.pageOf, {
               current: page.index + 1,
@@ -233,13 +356,33 @@ function PageNavigator() {
         "ui-chevron-right",
         !known || page.index >= page.count - 1,
       )}
+      {picked.length > 0 && (
+        <span
+          data-dl-page-selection={picked.join(" ")}
+          className="pg-value"
+          style={pickedStyle}
+        >
+          <Icon
+            name="ui-page"
+            size={12}
+            title={strings.t(PAGE_SELECTION.selected, {
+              pages: pagesPhrase(picked, order),
+            })}
+          />
+          {pageRange(picked, order)}
+        </span>
+      )}
     </div>
   );
 }
 
+/** The view before the last jump (the brief's ch03 laptop zoom). */
+const BACK_COMMAND = "paged.view.navigateBack";
+
 function FitMenu() {
   const strings = useStrings();
   const commands = useRegistryView(useRegistries().commands);
+  const history = useNavigationHistoryState();
   const fits = FIT_COMMANDS.filter(([, id]) => commands.get(id));
   if (fits.length === 0) return null;
   return (
@@ -262,6 +405,15 @@ function FitMenu() {
             {strings.t(label)}
           </DropdownMenuItem>
         ))}
+        {commands.get(BACK_COMMAND) && (
+          <DropdownMenuItem
+            data-dl-fit-item={BACK_COMMAND}
+            disabled={history.back === 0}
+            onSelect={() => void commands.invoke(BACK_COMMAND)}
+          >
+            {strings.t(DL.previousView)}
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -286,45 +438,22 @@ function FullScreenButton() {
   );
 }
 
-/** Every panel the editor offers; choosing one opens it. */
+/** Every panel the editor offers, in the All panels picker (07.01). */
 function AllPanels() {
   const strings = useStrings();
   const scope = useEditorScope();
-  const registries = useRegistries();
-  const panels = useRegistryView(registries.panels);
-  const features = useRegistryView(registries.features);
-  const list = panels
-    .list()
-    .filter((p) => !p.devOnly && features.allows("panel", p.id))
-    .sort((a, b) => a.title.localeCompare(b.title));
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        data-dl-all-panels
-        aria-label={strings.t(DL.allPanels)}
-        style={shelfButtonStyle(false)}
-      >
-        <Icon name="ui-grid" size={14} />
-        {strings.t(DL.allPanels)}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        side="top"
-        sideOffset={4}
-        aria-label={strings.t(DL.findPanel)}
-        style={{ maxHeight: 420, overflowY: "auto" }}
-      >
-        {list.map((p) => (
-          <DropdownMenuItem
-            key={p.id}
-            data-dl-all-panels-item={p.id}
-            onSelect={() => cockpitActionsOf(scope).openPanel?.(p.id)}
-          >
-            {p.title}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <button
+      type="button"
+      data-dl-all-panels
+      aria-haspopup="dialog"
+      aria-label={strings.t(DL.allPanels)}
+      onClick={() => openPanelPicker(scope, null)}
+      style={shelfButtonStyle(false)}
+    >
+      <Icon name="ui-grid" size={14} />
+      {strings.t(DL.allPanels)}
+    </button>
   );
 }
 
@@ -381,6 +510,20 @@ const iconButtonStyle: CSSProperties = {
   background: "transparent",
   color: "var(--pg-text-primary)",
   cursor: "pointer",
+};
+
+// The page selection's mark: the picked pages' range beside the viewed
+// spread, in the selection's reference colour.
+const pickedStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 4,
+  padding: "0 6px",
+  marginLeft: 4,
+  height: 20,
+  borderRadius: "var(--density-field-radius)",
+  boxShadow: "inset 0 0 0 1px var(--pg-selected-ref)",
+  color: "var(--pg-text-primary)",
 };
 
 const dividerStyle: CSSProperties = {

@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The control bar's contexts (editor ADR 1252): what the bar is FOR now,
+// The control bar's contexts (editor ADR 1254): what the bar is FOR now,
 // most specific first. The host's are `paged.layout.*`; a bundle's are its
 // edit-context types. A control or group applies when one of its contexts
 // is among these; the first is the bar's PRIMARY context, the one its

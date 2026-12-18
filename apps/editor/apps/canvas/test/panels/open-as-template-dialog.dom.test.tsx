@@ -155,4 +155,130 @@ describe("paged.template.openAsTemplate", () => {
     await h.client.undo();
     expect(await h.client.templateFields()).toEqual([]);
   });
+
+  test("three fields made, Credit left out, Issue number kept; one undo restores the fields, the text and the tags", async () => {
+    const h = await mountPanel(OpenAsTemplateDialog, {
+      id: "paged.template.openAsTemplate",
+      document: "blank",
+      scene: async (ctx) => {
+        const text = await textScene(ctx);
+        const shapes = await shapesScene(ctx);
+        return { text, shapes };
+      },
+    });
+    const { text, shapes } = h.scene;
+    const created = async (m: unknown) =>
+      (
+        (await h.mutate(m as never)) as unknown as {
+          payload: { createdId: { id: unknown } };
+        }
+      ).payload.createdId;
+    await h.client.setSessionPolicy({ role: "author", overrides: [] });
+    // A headline frame of its own, and the issue number, already a field.
+    const headline = await created({
+      op: "insertTextFrame",
+      args: { pageId: h.handle!.pageIds[0], bounds: [20, 40, 60, 300] },
+    });
+    const issue = await created({
+      op: "insertTextFrame",
+      args: { pageId: h.handle!.pageIds[0], bounds: [600, 40, 640, 300] },
+    });
+    for (const m of [
+      { op: "tagItem", args: { item: String(headline.id), tag: "Headline" } },
+      {
+        op: "tagRange",
+        args: { storyId: text.storyId, start: 6, end: 11, tag: "Author" },
+      },
+      {
+        op: "tagRange",
+        args: { storyId: text.storyId, start: 12, end: 18, tag: "Credit" },
+      },
+      { op: "tagItem", args: { item: String(shapes.rect.id), tag: "Fold" } },
+      {
+        op: "setPluginMetadata",
+        args: {
+          elementId: issue,
+          key: "x-paged:template",
+          value: JSON.stringify({
+            v: 1,
+            data: {
+              field: { name: "issue", label: "Issue number", kind: "text" },
+            },
+          }),
+        },
+      },
+    ]) {
+      const r = await h.mutate(m as never);
+      expect(r.kind).toBe("mutationApplied");
+    }
+    const storyText = async () =>
+      (
+        (await h.client.send({
+          kind: "requestStoryContent",
+          payload: { storyId: text.storyId },
+        } as never)) as {
+          payload: {
+            content: { paragraphs: Array<{ runs: Array<{ text: string }> }> };
+          };
+        }
+      ).payload.content.paragraphs
+        .map((p) => p.runs.map((x) => x.text).join(""))
+        .join("\n");
+    // The tags by name and kind of target. (A tagged range's extent is
+    // not compared: see the open item below.)
+    const derived = async () =>
+      (
+        await h.client.derivedTemplateFields({
+          includeNames: false,
+          includePlaceholders: false,
+        })
+      ).fields
+        .map((f) => `${f.field.name}:${f.target.kind}`)
+        .sort();
+    const fieldNames = async () =>
+      (
+        (await h.client.templateFields()) as readonly {
+          field: { name: string };
+        }[]
+      )
+        .map((r) => r.field.name)
+        .sort();
+    await h.client.setSessionPolicy({ role: "editor", overrides: [] });
+    const textBefore = await storyText();
+    const tagsBefore = await derived();
+    expect(tagsBefore).toHaveLength(4);
+    expect(await fieldNames()).toEqual(["issue"]);
+
+    await h.act(() =>
+      OPEN_AS_TEMPLATE_COMMANDS[0]!.handler({ scope: h.scope } as never),
+    );
+    await until(h, '[data-open-as-template-field="Credit"]');
+    await h.settle();
+    // The existing field is shown as staying.
+    expect(q(h, '[data-open-as-template-kept="issue"]')?.textContent).toBe(
+      "Issue number · Existing field",
+    );
+    await h.click(q(h, "[data-open-as-template-author]")!);
+    await h.settle();
+    await h.click(
+      q(h, '[data-open-as-template-field="Credit"] input[type="checkbox"]')!,
+    );
+    const apply = q<HTMLButtonElement>(h, "[data-open-as-template-apply]")!;
+    expect(apply.textContent).toBe("Make 3 fields");
+    expect(apply.disabled).toBe(false);
+    await h.click(apply);
+    await h.settle();
+    expect(await fieldNames()).toEqual(["Author", "Fold", "Headline", "issue"]);
+
+    // One undo: the ranges, the tags and the existing field as they were.
+    await h.client.undo();
+    expect(await fieldNames()).toEqual(["issue"]);
+    expect(await storyText()).toBe(textBefore);
+    expect(await derived()).toEqual(tagsBefore);
+    // Direct Layout 13.04 asks that one undo restore the tagged ranges as
+    // they were. Today the engine's undo of Open as template brings back
+    // the text and the tag, but a tagged range comes back collapsed to its
+    // start ("world", 6–11, returns as 6–6); the study is claimed once a
+    // range's extent survives the undo.
+  });
 });

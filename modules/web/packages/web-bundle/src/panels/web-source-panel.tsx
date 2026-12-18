@@ -48,6 +48,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useReducer,
   useRef,
   useState,
@@ -148,111 +149,15 @@ import {
 } from "./ingest";
 import { selectRange } from "./find-in-source";
 import { insertWebFrame } from "../insert";
-import { defineMessages, useStrings } from "@paged-media/strings";
+import { useStrings } from "@paged-media/strings";
+import { SOURCE_TEXT } from "./source-text";
 
 /** The source panel's id. Its title, "Web source" (HTML, CSS, preview),
  *  sits beside "Web frame properties" (the schema panel), so each title
  *  says which one it is. */
 export const SOURCE_PANEL_ID = "media.paged.web.panel.source";
 
-/** The words of the source panel (`@paged-media/strings`). */
-export const SOURCE_TEXT = defineMessages("web.source", {
-  title: "Web source",
-  startFromTemplate: "Start from a template",
-  threadInto:
-    "{count, plural, one {Thread # selected frame into a flow:} other {Thread # selected frames into a flow:}}",
-  primaryFlow: "{name} (primary)",
-  unthreadSelected: "Unthread selected",
-  overflowClip: "Clip",
-  overflowShrink: "Shrink to fit",
-  overflowGrow: "Grow frame",
-  overflowThread: "Continue into thread",
-  overflowClipNote: "Content past the frame is cut off.",
-  overflowShrinkNote: "The content is scaled down until it fits the frame.",
-  overflowGrowNote: "The frame's height follows the content.",
-  overflowThreadNote:
-    "Content continues into the frames threaded after this one.",
-  emptyNote:
-    "Insert a web frame, or select one frame to edit its HTML and CSS.",
-  insertWebFrame: "Insert web frame",
-  notMade: "Not made a web frame: {reason}",
-  documentRefused: "the document refused the change",
-  notWebFrameYet: "The selected {kind} is not a web frame yet.",
-  makeWebFrame: "Make web frame",
-  boundNotSaved: "not saved: {reason}",
-  refused: "refused",
-  fromDocumentAndData: "From the document and data",
-  documentValue: "Document value {key}",
-  set: "Set",
-  noValue: "No value",
-  boundAbout:
-    "Names you can use: doc.title, doc.pages, doc.<key> (a document value you set here), frame.page, and data.<field> (the first record of a data source). The same document values are listed under Document values in Web frame properties.",
-  notSaved: "Not saved: {reason}",
-  pastedClean: "Pasted HTML — nothing to clean (no scripts or handlers).",
-  clipboardClean: "Pasted from clipboard — nothing to clean.",
-  paintsNoBox: "<{tag}> paints no box on the canvas",
-  readClipboard: "Read HTML from the clipboard and sanitize it",
-  pasteAndSanitize: "Paste HTML and sanitize it",
-  pasteHtml: "Paste HTML",
-  pastePlaceholder: "Paste HTML here — it is sanitized on insert",
-  pasteAria: "Paste HTML to ingest",
-  htmlAria: "Web frame HTML",
-  cssAria: "Web frame CSS",
-  // `{count}` comes in its parentheses: the strings guard reads a message
-  // that ends a parameter with ")" as the end of the call.
-  tags: "Tags {count}",
-  findInSource: "Find in source {count}",
-  outlineOnCanvas: "Outline <{tag}> on the canvas (line {line} in the editor)",
-  selectAtLine: "Select <{tag}> at line {line}",
-  lineSuffix: " line {line}",
-  outlineHint:
-    "Each tag shows its line in the editor; click one to outline it on the canvas.",
-  replaceWithTemplate: "Replace with template",
-  options: "Options",
-  media: "Media",
-  print: "Print",
-  screen: "Screen",
-  mediaNote:
-    "Adds the class media-{media} to the body; @media queries still match screen.",
-  overflow: "Overflow",
-  variables: "Variables",
-  variableName: "Variable {n} name",
-  variableValue: "Variable {n} value",
-  removeVariable: "Remove variable {name}",
-  addVariable: "Add variable",
-  variableHint: "Write {example} in the HTML or CSS to insert a variable.",
-  filterAbout:
-    "A variable can pass through a filter, as in {example}. Filters: {filters}. Variables are plain text substitution; they run no scripts.",
-  preview: "Preview",
-  browserPreview: "Browser preview (sandboxed)",
-  browserPreviewNote:
-    "Your browser’s rendering of this source, with scripts blocked. The page on the canvas is the publication rendering, drawn natively by Paged’s engine; the two can differ (fonts, unsupported CSS).",
-  publicationRendering: "Publication rendering",
-  fontsShown: "The preview uses the document’s fonts.",
-  fontsShownList: "The preview uses the document’s fonts: {families}.",
-  fromDocument: "From the document: {families}",
-  fontsSubstituted: "Some fonts are browser substitutes in the preview.",
-  notInDocument: " Not in the document: {families}.",
-  previewTitle: "Web frame preview",
-  previewNote: "The canvas shows this preview once you save.",
-  previewAbout:
-    "The preview is the browser’s rendering at the frame’s size. The canvas lays text out in its bundled typeface, and “Shrink to fit” scales only on the canvas.",
-  nothingToSave: "Nothing to save: the document has these edits",
-  saveToDocument: "Save to document",
-  unsavedEdits: "Unsaved edits show only in the preview",
-  savedToDocument: "Saved to the document",
-  diagnostics: "Diagnostics",
-  opRenderFrame: "Render frame",
-  opRenderFlow: "Render flow",
-  opBake: "Bake to document",
-  flowAndRender: "Flow & render",
-  nativeItems: "{count, plural, one {# native item} other {# native items}}",
-  frames: "{count, plural, one {# frame} other {# frames}}",
-  engineNotLoaded: "engine not loaded",
-  overset: "overset",
-  fits: "fits",
-  deferred: "deferred: {list}",
-});
+export { SOURCE_TEXT };
 const S = SOURCE_TEXT;
 
 /** Trailing-edge debounce between a keystroke and the preview/lint
@@ -572,7 +477,30 @@ function FlowPicker({
   );
 }
 
-/** Overflow policy labels and what each one does, in the panel's words. */
+/** The host's element selection as a store for useSyncExternalStore: the
+ *  first read when made, a fresh read when subscribed, then each change. */
+function hostSelectionStore(host: BundleHost): {
+  get(): ElementId[];
+  subscribe(onChange: () => void): () => void;
+} {
+  let ids = host.selection.get();
+  return {
+    get: () => ids,
+    subscribe(onChange) {
+      const now = host.selection.get();
+      if (now !== ids) {
+        ids = now;
+        onChange();
+      }
+      const sub = host.selection.onDidChange((next) => {
+        ids = next;
+        onChange();
+      });
+      return () => sub.dispose();
+    },
+  };
+}
+
 const OVERFLOW_LABEL: Record<OverflowPolicy, string> = {
   clip: S.overflowClip,
   shrink: S.overflowShrink,
@@ -597,10 +525,20 @@ export function makeWebSourcePanel(
   const drafts = session.drafts;
   // The lane is stable for the host's lifetime — probe once.
   const lane = resolveEditorLane(host);
-  return function WebSourcePanel(): ReactElement {
+  // A declaration, so the React Compiler sees the component (it cannot
+  // see `return function WebSourcePanel()`, editor ADR 229).
+  function WebSourcePanel(): ReactElement {
     const { t } = useStrings();
-    const [selection, setSelection] = useState<ElementId[]>(() =>
-      host.selection.get(),
+    // The host's selection, followed through a store the render reads.
+    // Subscribing RE-READS the snapshot: the panel may mount after a
+    // selection event already passed (insert → select → open-panel), and
+    // the first read races the same React commit that delivered the new
+    // selection through the host's live handle.
+    const [selectionStore] = useState(() => hostSelectionStore(host));
+    const selection = useSyncExternalStore(
+      selectionStore.subscribe,
+      selectionStore.get,
+      selectionStore.get,
     );
     // The PERSISTED source for the selected target (document metadata
     // truth). The editing draft lives in <SourceEditor>, which remounts
@@ -617,32 +555,28 @@ export function makeWebSourcePanel(
     // single-select `source` above is null then).
     const [flowSource, setFlowSource] = useState<WebFrameSource | null>(null);
     const sourceRef = useRef<WebFrameSource | null>(source);
-    sourceRef.current = source;
+    useLayoutEffect(() => {
+      sourceRef.current = source;
+    });
     // Why the last insert / "Make web frame" was refused, shown inline.
     const [panelError, setPanelError] = useState<string | null>(null);
-    useEffect(() => setPanelError(null), [selection]);
+    // A new selection clears it (set while rendering, when it changes).
+    const [errorFor, setErrorFor] = useState(selection);
+    if (errorFor !== selection) {
+      setErrorFor(selection);
+      setPanelError(null);
+    }
 
     const target = selection.length === 1 ? asFrameTarget(selection[0]) : null;
     const key = target ? sourceKeyFor(target) : null;
 
-    // Selection → reload the source for the new target. The mount
-    // effect RE-READS the snapshot: the panel may mount after a
-    // selection event already passed (insert → select → open-panel),
-    // and the lazy useState initial races the same React commit that
-    // delivered the new selection through the host's live handle.
-    useEffect(() => {
-      setSelection(host.selection.get());
-      const sub = host.selection.onDidChange((ids) => setSelection(ids));
-      return () => sub.dispose();
-    }, []);
     // Phase D — MULTI-select: load selection[0]'s source so the flow picker
     // can offer its named flows (single-select `source` is null then). Skips
     // for a single/empty selection.
+    const multiSource = selection.length >= 2 && !!asFrameTarget(selection[0]);
+    if (!multiSource && flowSource !== null) setFlowSource(null);
     useEffect(() => {
-      if (selection.length < 2 || !asFrameTarget(selection[0])) {
-        setFlowSource(null);
-        return;
-      }
+      if (selection.length < 2 || !asFrameTarget(selection[0])) return;
       let stale = false;
       const first = selection[0];
       void (async () => {
@@ -682,15 +616,23 @@ export function makeWebSourcePanel(
       }
       return src;
     }, []);
+    // The selected frame's source, read for the selection of the render
+    // the effect runs after (the frame `key` names).
+    const loadSelected = useEffectEvent((storageKey: string) =>
+      loadFor(selection[0], storageKey),
+    );
+    // Drop the PREVIOUS target's source while rendering, so the editor
+    // never renders old content under the new key while the read is in
+    // flight.
+    const [sourceFor, setSourceFor] = useState(key);
+    if (sourceFor !== key) {
+      setSourceFor(key);
+      setSource(null);
+    }
     useEffect(() => {
       let stale = false;
-      // Drop the PREVIOUS target's source synchronously so the editor
-      // never renders old content under the new key while the read is
-      // in flight.
-      setSource(null);
-      if (!target || !key) return;
-      const id = selection[0];
-      void loadFor(id, key).then((src) => {
+      if (!key) return;
+      void loadSelected(key).then((src) => {
         if (!stale) setSource(src);
       });
       return () => {
@@ -704,11 +646,10 @@ export function makeWebSourcePanel(
     // uncommitted draft then; only a real revert bumps `generation`
     // (remounting the editor onto the reverted source).
     useEffect(() => {
-      if (!target || !key) return;
-      const id = selection[0];
+      if (!key) return;
       const sub = host.document.onDidChange((e) => {
         if (e.kind === "undoApplied" || e.kind === "redoApplied") {
-          void loadFor(id, key).then((src) => {
+          void loadSelected(key).then((src) => {
             if (JSON.stringify(sourceRef.current) === JSON.stringify(src))
               return;
             setSource(src);
@@ -717,7 +658,7 @@ export function makeWebSourcePanel(
         }
       });
       return () => sub.dispose();
-    }, [key, loadFor]);
+    }, [key]);
 
     // ---------------------------------------------------- empty states
     if (!target || !key) {
@@ -863,7 +804,8 @@ export function makeWebSourcePanel(
         onPersisted={setSource}
       />
     );
-  };
+  }
+  return WebSourcePanel;
 }
 
 /** The frame's content size in CSS px, or `null` when the host answers no
@@ -878,11 +820,13 @@ function useFrameSizePx(
     null,
   );
   const frameId = (id as { id?: unknown }).id;
+  // The frame's geometry, read for the id of the latest render: the effect
+  // follows the frame (`frameId`), not a new id object naming it.
+  const geometry = useEffectEvent(() => host.document.elementGeometry([id]));
   useEffect(() => {
     let stale = false;
     const read = (): void => {
-      void host.document
-        .elementGeometry([id])
+      void geometry()
         .then(([g]) => {
           if (stale || !g?.bounds) return;
           const [top, left, bottom, right] = g.bounds;
@@ -901,7 +845,7 @@ function useFrameSizePx(
       stale = true;
       sub.dispose();
     };
-  }, [frameId]);
+  }, [host, frameId]);
   return size;
 }
 
@@ -925,10 +869,14 @@ function useBindings(
       docSub.dispose();
       providers.dispose();
     };
-  }, []);
+  }, [host]);
+  // The bindings of the latest render's frame and source; read again when
+  // the source's markup or style changes, or the document or a provider
+  // does (`tick`).
+  const resolve = useEffectEvent(() => resolveBindings(host, id, source));
   useEffect(() => {
     let stale = false;
-    void resolveBindings(host, id, source)
+    void resolve()
       .then((b) => {
         if (!stale) setBindings((prev) => (prev.key === b.key ? prev : b));
       })
@@ -1070,6 +1018,30 @@ interface SourceEditorProps {
   onPersisted(next: WebFrameSource): void;
 }
 
+/**
+ * The full diagnostic set: template-pass warnings (§6.2 slice) + HTML
+ * policy/balance + CSS↔document font parity (W1). All lanes share the
+ * same WebDiagnostic shape so the panel list, the Problems panel, and the
+ * gutter render them uniformly. Pure web-model calls over the DEBOUNCED,
+ * RENDERED draft — the lint lane rides the same ~300 ms cadence as the
+ * preview. W-06: a family whose bytes were SHOWN drops its "not
+ * previewable" info (it IS previewable now).
+ */
+function diagnosticsOf(
+  rendered: ReturnType<typeof renderWebFrameSource>,
+  fontFamilies: readonly string[],
+  shownFamilies: readonly string[],
+): WebDiagnostic[] {
+  return [
+    ...rendered.diagnostics,
+    ...diagnoseHtml(rendered.html),
+    ...diagnoseFonts(rendered.css, fontFamilies, shownFamilies),
+    // Named-flow lint (flow-from without flow-into etc.) — built in
+    // web-model, wired here so it rides the same debounced cadence.
+    ...namedFlowDiagnostics(rendered.css),
+  ];
+}
+
 function SourceEditor({
   host,
   lane,
@@ -1094,18 +1066,18 @@ function SourceEditor({
   const [persisted, setPersisted] = useState<WebFrameSource>(initial);
   useEffect(() => {
     drafts.track(sourceKey, draft, persisted);
-  }, [draft, persisted, sourceKey]);
+  }, [drafts, draft, persisted, sourceKey]);
   // Every draft state goes into the frame's history (quick edits coalesce);
   // a step the host's undo/redo takes comes back as the draft.
   useEffect(() => {
     session.record(sourceKey, draft);
-  }, [draft, sourceKey]);
+  }, [session, draft, sourceKey]);
   useEffect(
     () =>
       session.onApply((key, next) => {
         if (key === sourceKey) setDraft(next);
       }),
-    [sourceKey],
+    [session, sourceKey],
   );
   // Why the last save was refused (shown beside the save button).
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -1186,27 +1158,18 @@ function SourceEditor({
     };
   }, [cssForFonts, familiesKey]);
 
-  // The full diagnostic set: template-pass warnings (§6.2 slice) +
-  // HTML policy/balance + CSS↔document font parity (W1). All lanes
-  // share the same WebDiagnostic shape so the panel list, the Problems
-  // panel, and the gutter render them uniformly. Pure web-model calls
-  // over the DEBOUNCED, RENDERED draft — the lint lane rides the same
-  // ~300 ms cadence as the preview. W-06: a family whose bytes were
-  // SHOWN drops its "not previewable" info (it IS previewable now).
-  const diagnostics: WebDiagnostic[] = [
-    ...rendered.diagnostics,
-    ...diagnoseHtml(rendered.html),
-    ...diagnoseFonts(rendered.css, fontFamilies, shownFamilies),
-    // Named-flow lint (flow-from without flow-into etc.) — built in
-    // web-model, wired here so it rides the same debounced cadence.
-    ...namedFlowDiagnostics(rendered.css),
-  ];
+  const diagnostics = diagnosticsOf(rendered, fontFamilies, shownFamilies);
   // Publish to the host problems lane on the same debounced cadence —
   // linting is analysis, not a document write, so it stays LIVE while
-  // typing (unlike persistence, which waits for the explicit save).
+  // typing (unlike persistence, which waits for the explicit save). The
+  // set is made again from what it is made of, so the effect follows
+  // those, not a new array.
   useEffect(() => {
-    host.diagnostics.set(sourceKey, diagnostics);
-  }, [diagnostics, sourceKey]);
+    host.diagnostics.set(
+      sourceKey,
+      diagnosticsOf(rendered, fontFamilies, shownFamilies),
+    );
+  }, [host, sourceKey, rendered, fontFamilies, shownFamilies]);
 
   // Font badge state (W-06 flip): for families whose BYTES the host
   // asset store served, the preview now shows the DOCUMENT's actual
@@ -1314,9 +1277,9 @@ function SourceEditor({
       onCanvasPick(host, (fid, index) => {
         if (fid === frameIdStr) setActiveTag(index >= 0 ? index : null);
       }),
-    [frameIdStr],
+    [host, frameIdStr],
   );
-  useEffect(() => () => clearOutlineHighlight(host), []);
+  useEffect(() => () => clearOutlineHighlight(host), [host]);
   // Web ADR 416 — the size of the element in focus: its painted boxes in
   // the inspected render of the settled source (no overlay drawn here).
   const [focusBoxes, setFocusBoxes] = useState<{

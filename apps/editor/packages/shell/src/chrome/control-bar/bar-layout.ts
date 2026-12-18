@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The control bar's allocator (editor ADR 1252; brief chapter 05, "How to
+// The control bar's allocator (editor ADR 1254; brief chapter 05, "How to
 // keep an advanced bar predictable"; studies 07.05, 07.06, 09.75). PURE:
 // given the width the bar measured, the entries of the active context in
 // their order and what each needs, it says what the bar shows, in which

@@ -32,6 +32,13 @@
 //   - the baseline lists a file that no longer matches (the copy is gone:
 //     run --write, so the baseline only ever shrinks).
 // Moving a copy to its owner is the way to empty a baseline.
+//
+// A rule looks at every tracked file of its extensions, or, with `paths`,
+// only at those under the directories it names: git glob pathspecs, each
+// ending in `/` (`apps/editor/packages/*/src/`: `*` stays within one
+// directory, everything below the named one is looked at). A capability
+// whose owner only its own component may reach (the editor's storage) is
+// held there, not over the tests and tools around it.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -66,18 +73,12 @@ const skipped = (f) =>
  *  does the reading: natively, in parallel, in a fraction of a second where
  *  reading every file from JavaScript took minutes. */
 const filesMatching = (rule, pattern, exts) => {
+  const pathspecs = rule.paths
+    ? rule.paths.flatMap((dir) => exts.map((e) => `:(glob)${dir}**/*${e}`))
+    : exts.map((e) => `*${e}`);
   const out = spawnSync(
     "git",
-    [
-      "grep",
-      "-l",
-      "-I",
-      "-P",
-      "-e",
-      pattern,
-      "--",
-      ...exts.map((e) => `*${e}`),
-    ],
+    ["grep", "-l", "-I", "-P", "-e", pattern, "--", ...pathspecs],
     { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 },
   );
   // Exit 1 is "no match"; anything else is a failure to look.

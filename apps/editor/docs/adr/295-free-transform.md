@@ -77,7 +77,7 @@ instead of rewriting the path:
 - Refused, with the reason on the canvas: text frames, placed images, groups (as before) and an
   item with no area (a straight line, whose box the effect cannot map).
 
-## Amendment (2026-12-17): the editor's one reference point (ADR 1252)
+## Amendment (2026-12-17): the editor's one reference point (ADR 1254)
 
 The tool's reference point is no longer its own setting: it reads and writes the editor's one
 reference point, which the control bar, the inspector and the Transform panel share, and redraws

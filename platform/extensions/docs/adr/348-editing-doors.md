@@ -78,9 +78,9 @@ The Direct Layout brief (editor ADR 1247) makes the control bar the host's: it f
 stable order, collapses whole groups when the bar is short, keeps a route to every displaced
 control in More, and lets the user pin and order controls per context (the brief, §05, "How to keep
 an advanced bar predictable"). A group of C1 is one opaque component, so the host could only show
-it or hide it. Editor ADR 1252 holds the host side; this amendment is the contract's (contract
-batch C1 of the Direct Layout plan; plugin-sdk and plugin-api 0.74.3-canary.158, API_VERSION
-0.2.602).
+it or hide it. Editor ADR 1254 holds the host side; this amendment is the contract's (contract
+batch C1 of the Direct Layout plan; plugin-sdk and plugin-api 0.74.3-canary.160, API_VERSION
+0.2.604).
 
 - **`contribute.control(ControlContribution)`**: one control with a stable identity: `id`,
   `label`, `icon?`, `contexts[]`, `group`, one canonical door (`property`, an object-model path,

@@ -638,3 +638,92 @@ fn swatch_library() {
         "an Adobe Swatch Exchange file"
     );
 }
+
+/// The reply of a read whose answer carries measurements (X-Ray's), cut to
+/// its kind and the payload's keys and flags, so a composer change does not
+/// churn a CLI golden.
+fn summarise_explanation(stdout: &str) -> String {
+    let v: Value = serde_json::from_str(stdout).expect("JSON");
+    let p = &v["payload"];
+    let keys: Vec<&String> = p
+        .as_object()
+        .map(|o| o.keys().collect())
+        .unwrap_or_default();
+    format!(
+        "kind: {}\nfound: {}\npayload keys: {keys:?}\nflow.overset: {}\nflow.oversetLines: {}\n",
+        v["kind"], p["found"], p["flow"]["overset"], p["flow"]["oversetLines"]
+    )
+}
+
+#[test]
+fn provenance() {
+    covers!("cli:paged read provenance");
+    let fx = seeded("read-provenance");
+    shared_errors(&fx, "provenance", &["textFrame:u1"]);
+    fx.run(&[
+        "read",
+        "provenance",
+        "doc.paged",
+        "storyRange:Story/u0@0..5",
+        "textFrame:u1",
+        "--path",
+        "characterFontSize",
+    ])
+    .code(0)
+    .golden("paged read provenance", "range-and-frame");
+}
+
+#[test]
+fn style_impact() {
+    covers!("cli:paged read style-impact");
+    let fx = seeded("read-style-impact");
+    shared_errors(
+        &fx,
+        "style-impact",
+        &["style:paragraph/ParagraphStyle/$ID/[No paragraph style]"],
+    );
+    fx.run(&[
+        "read",
+        "style-impact",
+        "doc.paged",
+        "style:paragraph/x",
+        "--path",
+        "characterFontSize",
+        "--value",
+        "{not json",
+    ])
+    .code(1)
+    .golden("paged read style-impact", "input-value-not-json");
+    fx.run(&[
+        "read",
+        "style-impact",
+        "doc.paged",
+        "style:paragraph/ParagraphStyle/$ID/[No paragraph style]",
+        "--path",
+        "characterFontSize",
+        "--value",
+        "30",
+    ])
+    .code(0)
+    .golden("paged read style-impact", "dry-run");
+}
+
+#[test]
+fn explain() {
+    covers!("cli:paged read explain");
+    let fx = seeded("read-explain");
+    shared_errors(&fx, "explain", &["textFrame:u1"]);
+    let r = fx
+        .run(&[
+            "read",
+            "explain",
+            "doc.paged",
+            "textFrame:u1",
+            "--aspect",
+            "overset",
+        ])
+        .code(0);
+    assert_eq!(r.json()["payload"]["found"], true);
+    r.map_stdout(summarise_explanation)
+        .golden("paged read explain", "frame-overset");
+}

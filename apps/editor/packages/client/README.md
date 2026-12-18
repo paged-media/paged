@@ -259,6 +259,31 @@ set the handle it was answered. Any edit ends the composition (its rebuild is
 the whole document's; the next step answers `done` with every page). Without
 `firstPages` a load is built whole, as before.
 
+`cancelLoad()` (protocol 91, engine ADR 1389) closes a document that is still
+composing and answers `{ cancelled, docId }`; a final document is left as it is.
+Each `compositionProgress` names its `docId`, and the client drops a step of a
+document that is no longer open (cancelled, or replaced by another load).
+
+## Revisions and the direct editor's reads (protocol 91)
+
+`documentRevision` is the open document and its revision as the engine last
+said them: the load's (`DocumentHandle.revision`), then each change's reply
+(`mutationApplied`, `undoApplied`, `redoApplied`, `gestureCommitted`,
+`scriptResult` carry `{ docId, revision }`). It only moves forward, an undo
+included, so `isCurrent(at)` says whether a result read at `at` still
+describes the open document. `editMark` counts replies, as before. A PDF
+export holds for the revision it began at (`beginPdfExport` and
+`finishPdfExport` answer it), echoes the `job` its begin named, and each
+finding names its page item (`item`).
+
+`provenance({ items: [{ address, paths }] })` answers where each asked
+property's value comes from, per object and per run of a mixed text range,
+keyed by the path that writes it; `styleImpact({ style, change })` answers a
+style's uses, the uses that override the changed property and, with a change,
+the pages a dry run of it lays out differently. A newer `styleImpact` call
+supersedes an older one, which resolves `null`. `preview(...)` answers
+`changedPages` and `pageCountDelta` with every dry run.
+
 ## The catalog
 
 `api-catalog.json`, shipped in this package, is the machine-readable

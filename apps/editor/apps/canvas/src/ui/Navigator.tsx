@@ -31,7 +31,7 @@
 
 import { Fragment, ViewTransition } from "react";
 
-import { useNearViewport } from "@paged-media/shell";
+import { useNearViewport, type PagePick } from "@paged-media/shell";
 import type { Camera } from "@paged-media/client";
 import type { PageId } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -53,6 +53,14 @@ export interface NavigatorProps {
   snapshots: ReadonlyMap<PageId, string>;
   viewportSize: readonly [number, number];
   onCameraChange: (cam: Camera) => void;
+  /** The page selection (the shell's `usePageSelection`), marked on the
+   *  tiles. It is not the viewed spread: picking pages moves no camera
+   *  but a plain click's jump. */
+  selected?: readonly string[];
+  /** A tile's pick: a plain click replaces the selection and jumps to the
+   *  page; Shift extends it from the last pick, Cmd/Ctrl toggles the page,
+   *  and neither moves the camera. */
+  onPick?: (pageId: string, how: PagePick) => void;
 }
 
 const THUMB_WIDTH_PX = 120;
@@ -81,13 +89,23 @@ export function Navigator(props: NavigatorProps) {
           {props.pageIds.map((id, i) => {
             const rect = rects[i];
             const url = isNear(id, i) ? props.snapshots.get(id) : undefined;
+            const picked = props.selected?.includes(String(id)) ?? false;
             return (
               <button
                 key={id}
                 data-near={id}
                 type="button"
-                onClick={() => onJumpTo(rect)}
-                style={tileStyle}
+                aria-pressed={props.onPick ? picked : undefined}
+                onClick={(event) => {
+                  const how: PagePick = event.shiftKey
+                    ? "extend"
+                    : event.metaKey || event.ctrlKey
+                      ? "toggle"
+                      : "replace";
+                  props.onPick?.(String(id), how);
+                  if (how === "replace") onJumpTo(rect);
+                }}
+                style={picked ? pickedTileStyle : tileStyle}
                 title={`${strings.t(M.jumpTo, { page: i + 1 })} (${id})`}
               >
                 <div
@@ -170,6 +188,12 @@ const tileStyle: React.CSSProperties = {
   cursor: "pointer",
   padding: 4,
   borderRadius: 4,
+};
+
+// A picked page: the selection's reference colour round the tile.
+const pickedTileStyle: React.CSSProperties = {
+  ...tileStyle,
+  boxShadow: "inset 0 0 0 2px var(--pg-selected-ref)",
 };
 
 const captionStyle: React.CSSProperties = {

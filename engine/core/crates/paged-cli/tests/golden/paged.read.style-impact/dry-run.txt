@@ -1,0 +1,35 @@
+$ paged read style-impact doc.paged 'style:paragraph/ParagraphStyle/$ID/[No paragraph style]' --path characterFontSize --value 30
+--- exit: 0
+--- stdout
+{
+  "kind": "styleImpact",
+  "payload": {
+    "applied": true,
+    "basedOnIt": [],
+    "changedPages": [
+      0
+    ],
+    "docId": "doc-1",
+    "error": null,
+    "found": true,
+    "overridingBasis": "path",
+    "overridingUses": 0,
+    "pageCountDelta": 0,
+    "pages": [
+      0
+    ],
+    "refused": null,
+    "revision": 1,
+    "stories": 1,
+    "style": {
+      "collection": "paragraph",
+      "id": "ParagraphStyle/$ID/[No paragraph style]",
+      "name": "[No paragraph style]"
+    },
+    "ticket": null,
+    "unplaced": 0,
+    "uses": 1
+  }
+}
+--- stderr
+(empty)

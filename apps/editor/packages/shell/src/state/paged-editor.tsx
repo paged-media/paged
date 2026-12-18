@@ -463,9 +463,10 @@ function PagedEditorBinder({
     ],
   );
   // Written during render on purpose, before the children render: they
-  // (plugin panels through the bundle host's `getEditor()`) may read the
-  // handle while they render, and a write after the commit would hand them
-  // the previous one. It keeps this binder uncompiled (ADR 229).
+  // (the command registry's applicability checks in the menus, the palette
+  // and the tool rail, through `getEditor()`) may read the handle while
+  // they render, and a write after the commit would hand them the previous
+  // one. It keeps this binder uncompiled (ADR 229).
   editorRef.current = editor;
 
   return (
@@ -499,6 +500,25 @@ export function usePaged(): PagedEditor {
     throw new Error("usePaged called outside PagedEditorProvider");
   }
   return ctx;
+}
+
+/**
+ * The editor handle the components below see, with its `selection` taken
+ * from the selection context where this renders when `pinned`: below
+ * `SelectionPinned`, a panel that reads `paged.selection` sees the same
+ * objects its bindings do. Unpinned, the handle passes through unchanged.
+ * Commands keep the editor's own handle.
+ */
+export function PagedEditorSelection({
+  pinned,
+  children,
+}: PropsWithChildren<{ pinned: boolean }>) {
+  const paged = useContext(EditorContext);
+  const selection = useSelection();
+  const value = paged && pinned ? { ...paged, selection } : paged;
+  return (
+    <EditorContext.Provider value={value}>{children}</EditorContext.Provider>
+  );
 }
 
 /** Same as `usePaged` but returns `null` outside the provider. */

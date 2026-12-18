@@ -504,7 +504,7 @@ function ObjectControls({ ids }: { ids: readonly ElementId[] }) {
         {(!multi && owned) || kindLabel(strings, ids)}
       </span>
       <Sep />
-      {/* Editor ADR 1252 — X / Y / W / H about the editor's one
+      {/* Editor ADR 1254 — X / Y / W / H about the editor's one
           reference point, the fields the Direct Layout bar draws too. */}
       <OriginControl />
       <GeometryField axis="x" />
@@ -629,7 +629,7 @@ export function FreeTransformControls({ ids }: { ids: readonly ElementId[] }) {
   const settings = useToolSettings();
   const client = useCanvasClient();
   const { placedGeometry } = useSelection();
-  // Editor ADR 1252 — the grid is the editor's one reference point.
+  // Editor ADR 1254 — the grid is the editor's one reference point.
   const shared = useReferencePoint();
   const reference: ReferenceKey = REFERENCE_KEYS[shared.origin] ?? "nw";
   const mode = useFreeTransformSetting("mode", "freeTransform");

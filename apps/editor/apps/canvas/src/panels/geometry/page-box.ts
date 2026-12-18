@@ -108,7 +108,7 @@ export function innerBoundsFor(
   return [box.top - ty, box.left - tx, box.bottom - ty, box.right - tx];
 }
 
-/** Can this leaf be RESIZED about a reference point (editor ADR 1252)? A
+/** Can this leaf be RESIZED about a reference point (editor ADR 1254)? A
  *  box kind that keeps a box in its own axes: turned or mirrored, but not
  *  sheared. Its inner box is written, its transform kept, so the chosen
  *  point stays where it is on the page. */

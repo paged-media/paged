@@ -26,6 +26,7 @@
 // `ml.generate@1` true once the host says it is ready.
 
 import { describe, expect, test } from "bun:test";
+import { createEditorScope, setEditorStorage } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
 import type { MlImage, PluginManifest } from "@paged-media/plugin-api";
@@ -351,10 +352,12 @@ describe("[plugin-platform.ml-service] the editor's ML service", () => {
     // The editor's storage (an embed's memory, or the page's localStorage
     // for the page entry): the service reads and writes it, nothing else.
     const values = new Map<string, string>();
-    const editor = {
+    const editor = createEditorScope();
+    setEditorStorage(editor, {
       getItem: (k: string) => values.get(k) ?? null,
       setItem: (k: string, v: string) => void values.set(k, v),
-    };
+      removeItem: (k: string) => void values.delete(k),
+    });
     const kept = service(adapterSettingsStorage(editor));
     kept.chooseVariant("paged.fixture.matte", "hard");
     expect([...values.keys()]).toEqual([ML_SETTINGS_KEY]);
@@ -368,10 +371,13 @@ describe("[plugin-platform.ml-service] the editor's ML service", () => {
     const refuse = () => {
       throw new Error("SecurityError");
     };
-    const blocked = adapterSettingsStorage({
+    const refusing = createEditorScope();
+    setEditorStorage(refusing, {
       getItem: refuse,
       setItem: refuse,
+      removeItem: refuse,
     });
+    const blocked = adapterSettingsStorage(refusing);
     expect(blocked.get()).toBeNull();
     expect(() => blocked.set("{}")).not.toThrow();
     // No storage given: nothing outlives the service.

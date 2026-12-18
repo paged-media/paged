@@ -221,6 +221,10 @@ export interface RecoverySession {
   purge(): Promise<void>;
   /** A clean close: purge and let the session go. */
   end(): Promise<void>;
+  /** Let the session go and keep its checkpoints: the next start offers
+   *  them, as after a crash. For an editor whose engine stopped and that
+   *  is started again (Direct Layout 13.25). */
+  leave(): Promise<void>;
 }
 
 export class RecoveryJournal {
@@ -311,6 +315,13 @@ export class RecoveryJournal {
           ended = true;
           meta.checkpoints = [];
           await journal.fs.removeDir(id);
+          journal.own.delete(id);
+          release();
+        }),
+      leave: () =>
+        serial(async () => {
+          if (ended) return;
+          ended = true;
           journal.own.delete(id);
           release();
         }),

@@ -44,17 +44,19 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   DemoSession,
+  createValueStore,
   demoSetGuideSide,
   type CanvasHandleLike,
+  type EditorScope,
   type SessionState,
   type SessionStatus,
   type Statement,
-  type StorageAdapter,
   useEditorKeys,
-  useEditorStorage,
+  useEditorScope,
   useEscapeHandler,
   useScoped,
 } from "@paged-media/shell";
@@ -97,8 +99,8 @@ function getParams(): {
 /** Narrow screens start collapsed: the guide would cover the work. */
 const NARROW_PX = 640;
 
-function initialPrefs(storage: StorageAdapter, embed: boolean): GuidePrefs {
-  const stored = readGuidePrefs(storage);
+function initialPrefs(scope: EditorScope, embed: boolean): GuidePrefs {
+  const stored = readGuidePrefs(scope);
   const narrow = window.innerWidth < NARROW_PX;
   return {
     // An embed (the website's hands-free demo) always starts as the pill.
@@ -107,6 +109,8 @@ function initialPrefs(storage: StorageAdapter, embed: boolean): GuidePrefs {
     script: stored.script ?? false,
   };
 }
+
+const NO_STATEMENTS: Statement[] = [];
 
 const SPEEDS = [
   { label: "0.5×", name: "Half speed", ms: 500 },
@@ -131,9 +135,9 @@ export function PlaygroundController(): React.ReactElement | null {
   const [draft, setDraft] = useState<string>(""); // editable buffer
   const [current, setCurrent] = useState<string | null>(null); // source the session runs
   const [editing, setEditing] = useState(false);
-  const storage = useEditorStorage();
+  const scope = useEditorScope();
   const [prefs, setPrefs] = useState<GuidePrefs>(() =>
-    initialPrefs(storage, embed),
+    initialPrefs(scope, embed),
   );
   const [speedMs, setSpeedMs] = useState(250);
   const [copied, setCopied] = useState(false);
@@ -144,9 +148,20 @@ export function PlaygroundController(): React.ReactElement | null {
     error: null,
   });
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [statements, setStatements] = useState<Statement[]>([]);
-  const [chapters, setChapters] = useState<Statement[]>([]);
   const sessionRef = useRef<DemoSession | null>(null);
+  // The statements and chapters of the last session made: the session is
+  // the effect's own (it drives the live canvas), so the effect publishes
+  // it to a store the render reads.
+  const [shownSession] = useState(() =>
+    createValueStore<DemoSession | null>(null),
+  );
+  const shown = useSyncExternalStore(
+    shownSession.subscribe,
+    shownSession.get,
+    shownSession.get,
+  );
+  const statements = shown?.statements ?? NO_STATEMENTS;
+  const chapters = shown?.chapters ?? NO_STATEMENTS;
   const pillRef = useRef<HTMLButtonElement | null>(null);
   const collapseRef = useRef<HTMLButtonElement | null>(null);
   const moveFocus = useRef(false);
@@ -213,14 +228,13 @@ export function PlaygroundController(): React.ReactElement | null {
       speedMs,
     });
     sessionRef.current = session;
-    setStatements(session.statements);
-    setChapters(session.chapters);
+    shownSession.set(session);
     if (autoplay) session.play();
     return () => {
       session.restart(); // abort any in-flight run
       sessionRef.current = null;
     };
-  }, [current]);
+  }, [current, shownSession]);
 
   useEffect(() => {
     sessionRef.current?.setSpeed(speedMs);
@@ -230,8 +244,8 @@ export function PlaygroundController(): React.ReactElement | null {
   // other corner while the guide is up.
   useEffect(() => {
     if (!scriptId) return;
-    writeGuidePrefs(storage, prefs);
-  }, [storage, scriptId, prefs]);
+    writeGuidePrefs(scope, prefs);
+  }, [scope, scriptId, prefs]);
   useEffect(() => {
     if (!scriptId) return;
     demoSetGuideSide(prefs.side);

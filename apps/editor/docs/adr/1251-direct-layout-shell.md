@@ -101,3 +101,42 @@ redo, the editor's panel placement, the aliases, the shelf's drawers);
 `packages/shell/test/direct-layout/` (`flag.test.ts`, `layout-model.test.ts`: the migration
 table, unknown ids and fields, the round trip, auto-collapse; `layout-store.test.ts`: storage,
 scope, refusal, the v1 blobs untouched); `packages/editor/test/conformance.ts` (`RegionId`).
+
+## Amendment 2026-12-17 (SH-2): the interactive half
+
+SH-2 builds the interactive half of the shell on SH-1's regions and store, behind the same flag.
+
+1. **Docking (DL-07.02).** A tab dragged past 6 px previews its place with an insertion line and
+   a label over every destination: a tab strip's gap, above or below a group, the bed below the
+   last group, and a closed or empty dock, which opens a transient destination while the drag
+   lasts. Escape restores and adds nothing; a drop is one workspace undo step that focuses the
+   moved tab and offers Undo. Window ▸ Move panel… (`paged.workspace.movePanel`) and the tab's ⋯
+   menu offer the same destinations as a form. Between two open groups a separator resizes the
+   upper one (role `separator`, its value, the arrows, Home, End, Enter), never under the group's
+   working minimum; the height belongs to the tab on show and is stored in v2. Undo of a step
+   keeps the sizes set since (`carryUnrecorded`): sizes stay no steps, as in SH-1.
+2. **The responsive allocator.** One pure function on the root's measurements (ADR 1208,
+   amendment of 2026-12-17); what it hides is memory only. A dock that is closed or a drawer
+   keeps its panels mounted in one tree, so a panel's own state survives it.
+3. **All panels (DL-07.01).** One picker (`chrome/PanelPicker.tsx`) from Window ▸ All panels…,
+   the shelf and a group's "+": profile-filtered before ranking, with each panel's owner and
+   location; an open panel's existing tab is shown and focused, never duplicated.
+4. **Named workspaces (DL-07.04).** Saved in v2's `workspaces` under their names, with their mode
+   and the pins they include; `selected` records which one each mode shows. Save as, Rename,
+   Delete and Reset (with a preview of what changes) are workspace undo steps, from the header's
+   selector and Window ▸ Workspace; choosing a workspace is not. A taken name offers Replace,
+   with what replacing changes, or another name. A mode's own id never becomes a named workspace.
+5. **Lock to this object (DL-07.03),** per panel and per session, through
+   `state/target-identity.ts`, which also guards a late answer against a target that changed.
+6. **Locations (DL-07.10),** the navigation history's entries as locations (ADR 1211, amendment
+   of 2026-12-17), and the three concepts (the viewed spread, the page selection and the object
+   selection) with their own marks and names.
+7. **The Focus workspace (DL-07.12)** keeps the regions chosen, and the shelf says what the
+   layout checks found and when (DL-07.11 waits for PN-1's results tied to a job).
+
+The Direct body's own menu rows (Window ▸ All panels…, Move panel…, Workspace ▸ …, View ▸ Focus
+workspace options…) are registered by the body with their paths, as SH-1's Window ▸ Undo
+workspace change: a placement table's row would be an orphan in the cockpit body, whose menu
+tree the snapshot test reads. They move into the placement tables at the flip. Studies DL-07.01,
+DL-07.02, DL-07.03, DL-07.04, DL-07.10 and DL-07.12 are claimed by their component tests in
+`apps/canvas/test/shell/direct-layout-*.dom.test.tsx`.

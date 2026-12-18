@@ -34,18 +34,34 @@ import {
   storePdfPresets,
   withSavedPreset,
 } from "../../../src/chrome/export-pdf/presets";
-import { memoryStorage, type StorageAdapter } from "../../../src/state/storage";
+import {
+  createEditorScope,
+  type EditorScope,
+} from "../../../src/state/editor-scope";
+import {
+  memoryStorage,
+  setEditorStorage,
+  type StorageAdapter,
+} from "../../../src/state/storage";
 
 const OPTIONS = "paged.exportPdf.options.v1";
 const PRESETS = "paged.exportPdf.presets.v1";
 
-function storageWith(values: Record<string, unknown>): StorageAdapter {
-  const s = memoryStorage();
-  for (const [k, v] of Object.entries(values)) s.setItem(k, JSON.stringify(v));
-  return s;
+/** An editor keeping its settings in `storage`. */
+function editorOver(storage: StorageAdapter): EditorScope {
+  const scope = createEditorScope();
+  setEditorStorage(scope, storage);
+  return scope;
 }
 
-const throwing: StorageAdapter = {
+/** An editor whose storage holds `values`, as JSON. */
+function storageWith(values: Record<string, unknown>): EditorScope {
+  const s = memoryStorage();
+  for (const [k, v] of Object.entries(values)) s.setItem(k, JSON.stringify(v));
+  return editorOver(s);
+}
+
+const throwing = editorOver({
   getItem: () => {
     throw new Error("denied");
   },
@@ -53,11 +69,11 @@ const throwing: StorageAdapter = {
     throw new Error("quota");
   },
   removeItem: () => {},
-};
+});
 
 describe("the stored form", () => {
   test("nothing stored reads as the defaults", () => {
-    expect(loadPdfForm(memoryStorage())).toEqual(PDF_FORM_DEFAULTS);
+    expect(loadPdfForm(editorOver(memoryStorage()))).toEqual(PDF_FORM_DEFAULTS);
   });
 
   test("a storage that refuses reads as the defaults", () => {
@@ -87,7 +103,7 @@ describe("the stored form", () => {
   });
 
   test("a stored form reads back as it was written", () => {
-    const s = memoryStorage();
+    const s = editorOver(memoryStorage());
     const form = {
       ...PDF_FORM_DEFAULTS,
       standard: "pdf17" as const,
@@ -177,7 +193,7 @@ describe("the presets", () => {
   });
 
   test("stored presets read back as saved", () => {
-    const s = memoryStorage();
+    const s = editorOver(memoryStorage());
     const presets = withSavedPreset([], "Web", PDF_FORM_DEFAULTS);
     storePdfPresets(s, presets);
     expect(loadPdfPresets(s)).toEqual(presets);

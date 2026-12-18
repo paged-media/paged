@@ -1,0 +1,12 @@
+$ paged read provenance
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  <DOC>
+  <ADDRESSES>...
+
+Usage: paged read provenance <DOC> <ADDRESSES>...
+
+For more information, try '--help'.

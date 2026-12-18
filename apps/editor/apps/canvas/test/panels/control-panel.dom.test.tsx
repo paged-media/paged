@@ -18,7 +18,7 @@
  */
 
 // Control (paged.control): Customize the toolbar (study 22.05, editor ADR
-// 1252) — the bar's own Customize in a panel, for the current context.
+// 1254) — the bar's own Customize in a panel, for the current context.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";

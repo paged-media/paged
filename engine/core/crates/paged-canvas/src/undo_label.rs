@@ -168,6 +168,7 @@ fn mutation_text(name: &str) -> Option<&'static str> {
         "SetContentControlValue" => "Set content control",
         "ToggleContentControl" => "Toggle checkbox",
         "ChooseContentControlItem" => "Choose list item",
+        "SetTextDefaults" => "Set text defaults",
         _ => return None,
     })
 }
@@ -176,6 +177,11 @@ fn mutation_text(name: &str) -> Option<&'static str> {
 pub fn for_mutation(m: &Mutation) -> UndoLabel {
     match m {
         Mutation::Set { path, .. } => property_label(path),
+        // Engine ADR 1389 — "Clear point size": the local value removed.
+        Mutation::ClearProperty { path, .. } => UndoLabel::derived(
+            format!("Clear {}", property_noun(path)),
+            format!("clear:{path}"),
+        ),
         Mutation::SetElementProperty { path, .. } => property_label(path.label()),
         Mutation::Batch { ops } => common(
             ops.iter()

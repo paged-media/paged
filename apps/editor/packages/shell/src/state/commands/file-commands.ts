@@ -33,7 +33,11 @@ import {
 import { importReplaceAllowed, setPendingImportSource } from "../import-source";
 import { notifyImported } from "../import-hooks";
 import { pageForPicture, pictureSize } from "../picture-size";
-import { confirmDiscard, isReplaceDeclined } from "../replace-guard";
+import {
+  confirmDiscard,
+  confirmReplace,
+  isReplaceDeclined,
+} from "../replace-guard";
 import { setCurrentLibraryDocument } from "../library-document";
 import { setOpenFileHandle } from "../open-file-handle";
 import { setupFromPayload } from "../new-document-presets";
@@ -170,7 +174,10 @@ export function buildOpenIdmlCommand(options: {
     handler: async (paged) => {
       const file = await options.pickFile();
       if (!file) return;
-      await openFile(paged as PagedEditor, file, options);
+      await openFile(paged as PagedEditor, file, {
+        ...options,
+        from: t(COMMANDS.open),
+      });
     },
   };
 }
@@ -195,6 +202,9 @@ export async function openFile(
   sinks: {
     setStatus: (s: string) => void;
     pushWarning: (w: string) => void;
+    /** Where the open was asked for ("Open recent"): the replace question
+     *  names it (Direct Layout 13.14). */
+    from?: string;
   },
 ): Promise<void> {
   const nothingOpen = !hasDocument(editor);
@@ -272,7 +282,13 @@ export async function openFile(
   // gesture the user may abandon anyway, and a plugin importer does
   // not necessarily replace the document — paged.sheet's .xlsx adds
   // a frame. This branch is the one that always replaces.
-  if (!(await confirmDiscard(editor, t(REPLACE.opening, { name: file.name }))))
+  if (
+    !(await confirmReplace(editor.scope, editor.client, {
+      action: t(REPLACE.opening, { name: file.name }),
+      documentName: file.name,
+      from: sinks.from ?? null,
+    }))
+  )
     return;
   const before = editor.client.openDocument;
   await openDocumentFile(editor, file, sinks);
@@ -363,7 +379,8 @@ export async function dropFile(
     handle &&
     handle.pageCount > 0 &&
     dropPlaces(file) &&
-    editor.registries.commands.get(PLACE_DROPPED_COMMAND)
+    editor.registries.commands.get(PLACE_DROPPED_COMMAND) &&
+    (editor.registries.commands.offered?.(PLACE_DROPPED_COMMAND) ?? true)
   ) {
     const payload: PlaceDropPayload = {
       file: {
@@ -374,6 +391,12 @@ export async function dropFile(
       at,
     };
     await editor.registries.commands.invoke(PLACE_DROPPED_COMMAND, payload);
+    return;
+  }
+  // The one permission check (editor ADR 1253): a dropped file is opened
+  // only where File ▸ Open is offered.
+  if (!opensFiles(editor)) {
+    sinks.pushWarning(t(DROP.notPermitted));
     return;
   }
   await openFile(editor, file, sinks);
@@ -438,9 +461,19 @@ export async function dropFileAs(
     case "import":
     case "open":
     case "replace-document":
+      if (!opensFiles(editor)) {
+        sinks.pushWarning(t(DROP.notPermitted));
+        return;
+      }
       await openFile(editor, file, sinks);
       return;
   }
+}
+
+/** Whether the editor offers File ▸ Open: what a dropped file that opens
+ *  or imports asks, as the menus, shortcuts and search do. */
+function opensFiles(editor: PagedEditor): boolean {
+  return editor.registries.commands.offered?.(PAGED_FILE_OPEN_IDML) ?? true;
 }
 
 /** Is a document with pages open? */

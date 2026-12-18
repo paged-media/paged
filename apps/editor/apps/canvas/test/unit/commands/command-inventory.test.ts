@@ -46,6 +46,9 @@ import { describe, expect, test } from "bun:test";
 import { buildAppCommands } from "../../../src/commands/app";
 import { buildTransformCommands } from "../../../src/commands/transform-commands";
 import { buildTransformEachDialogCommands } from "../../../src/panels/geometry/transform-each-dialog";
+import { buildCreateGuidesCommands } from "../../../src/panels/pages/create-guides-dialog";
+import { buildPrintCommands } from "../../../src/app/print-pdf";
+import { saveCopyCommands } from "../../../src/app/save-doors";
 import { buildCoreCommandEntries } from "../../../src/commands/core-command-entries";
 import { buildInsertCommands } from "../../../src/commands/insert";
 import { buildObjectCommands } from "../../../src/commands/object";
@@ -107,7 +110,7 @@ const noop = new Proxy({}, { get: () => () => {} }) as never;
  *  here: list it, and the ids it registers below. */
 const SITES: Record<string, number> = {
   // PagedShell's registrations (shell/registration/).
-  "packages/shell/src/shell/registration/useChromeToggles.ts": 4,
+  "packages/shell/src/shell/registration/useChromeToggles.ts": 5,
   "packages/shell/src/shell/registration/useDerivedContributions.ts": 1,
   "packages/shell/src/shell/registration/useFileCommands.ts": 7,
   "packages/shell/src/shell/registration/usePaletteCommand.ts": 2,
@@ -126,7 +129,11 @@ const SITES: Record<string, number> = {
   // Editor ADR 1251 — the Direct Layout workspace's preview toggle and its
   // own undo stack.
   "packages/shell/src/layout/direct/flag.ts": 1,
-  "packages/shell/src/layout/direct/direct-layout-state.tsx": 2,
+  "packages/shell/src/layout/direct/direct-layout-state.tsx": 8,
+  // The Direct Layout body's Focus workspace options (the brief's 07.12).
+  "packages/shell/src/layout/direct/FocusOptionsDialog.tsx": 1,
+  // Editor ADR 1252 — the Settings window.
+  "packages/shell/src/settings/SettingsDialog.tsx": 1,
   // The app tables, and the host actions as commands (hostCommands).
   "apps/canvas/src/app/register-commands.ts": 1,
   "apps/canvas/src/app/integration/use-host-wiring.ts": 1,
@@ -144,6 +151,7 @@ const INLINE_IDS: Record<string, string[]> = {
     "paged.chrome.togglePanels",
     "paged.preferences.tabHidesPanels",
     "paged.preferences.modifierHints",
+    "paged.preferences.chromeToggleChord",
   ],
   // The rest of PagedShell's sites register the shell builders:
   "packages/shell/src/shell/registration/useDerivedContributions.ts": [
@@ -204,7 +212,17 @@ const INLINE_IDS: Record<string, string[]> = {
   "packages/shell/src/layout/direct/direct-layout-state.tsx": [
     "paged.workspace.undo",
     "paged.workspace.redo",
+    "paged.workspace.movePanel",
+    "paged.workspace.allPanels",
+    "paged.workspace.saveAs",
+    "paged.workspace.rename",
+    "paged.workspace.delete",
+    "paged.workspace.reset",
   ],
+  "packages/shell/src/layout/direct/FocusOptionsDialog.tsx": [
+    "paged.view.focusWorkspaceOptions",
+  ],
+  "packages/shell/src/settings/SettingsDialog.tsx": ["paged.settings.open"],
   "apps/canvas/src/app/register-commands.ts": [AI_ASK_COMMAND],
   "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": [
     "paged.demo.applySwatchStroke",
@@ -253,6 +271,9 @@ function tableIds(): string[] {
     ...GLOBAL_LIGHT_COMMANDS,
     ...buildEffectMenuCommands(),
     ...buildTransformEachDialogCommands(() => []),
+    ...buildCreateGuidesCommands(),
+    ...buildPrintCommands({ sourceName: () => null }),
+    ...saveCopyCommands({ instance: { actions: {} } } as never),
     ...buildReflectCommands({
       objects: { batch: noop as never },
       selectionOf: () => [],
@@ -360,6 +381,8 @@ describe("the host command inventory", () => {
       "GLOBAL_LIGHT_COMMANDS",
       "buildEffectMenuCommands()",
       "transformEachDialogCommands",
+      "createGuidesCommands",
+      "printCommands",
       "reflectCommands",
       "buildBatchCommands()",
       "viewCommands",
@@ -367,6 +390,7 @@ describe("the host command inventory", () => {
       "SELECT_ALL_COMMAND",
       "FIND_COMMANDS",
       "buildCoreCommandEntries()",
+      "saveCopy",
     ]);
   });
 

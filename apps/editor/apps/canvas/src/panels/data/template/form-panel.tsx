@@ -26,7 +26,13 @@
 // block) reads and writes through its module (module-field.tsx). The canvas
 // shows the same values, because both read the document.
 
-import { useRef, useState, type ReactElement } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactElement,
+} from "react";
 
 import type {
   TemplateFieldSummary,
@@ -45,14 +51,19 @@ import {
   touchTargetStyle,
   useCanvasClient,
   useCollection,
+  scoped,
   useCompactLayout,
+  useEditorScope,
   useRegistries,
   useSelection,
   useTouchSized,
+  useWidthBand,
 } from "@paged-media/shell";
 
 import { useStrings } from "@paged-media/strings";
 
+import { JobCheckout } from "../../../embed/checkout";
+import { jobSessionStore } from "../../../embed/job-scope";
 import { FORM, problemText } from "./messages";
 import { fieldFilled, formProgress, nextIncomplete } from "./progress";
 import { ModuleFieldControl } from "./module-field";
@@ -142,6 +153,33 @@ function PictureInput({
   );
 }
 
+const FIT_SELECTION = "paged.view.fitSelection";
+
+/** The form's drafts and the field that had the caret, per editor: kept
+ *  while the form is mounted anew (the brief's 14.03). */
+const FIELD_DRAFTS = scoped("templateForm.drafts", () => {
+  const drafts = new Map<string, string>();
+  let held: FieldCaret | null = null;
+  return {
+    draft: (name: string) => drafts.get(name) ?? null,
+    keep(name: string, text: string | null) {
+      if (text === null) drafts.delete(name);
+      else drafts.set(name, text);
+    },
+    /** The field that had the focus when the form was taken down. */
+    held: () => held,
+    hold(caret: FieldCaret | null) {
+      held = caret;
+    },
+  };
+});
+
+interface FieldCaret {
+  readonly name: string;
+  readonly start: number | null;
+  readonly end: number | null;
+}
+
 function FieldRow({
   row,
   showMissing,
@@ -163,7 +201,43 @@ function FieldRow({
       : row.value?.kind === "image"
         ? row.value.uri
         : "";
-  const [draft, setDraft] = useState<string | null>(null);
+  // The brief's 14.03: a draft, its caret and its focus outlive the field
+  // being mounted anew, as it is when the editor crosses a width band and
+  // the form moves to another layout.
+  const kept = useEditorScope().get(FIELD_DRAFTS);
+  const [draft, keepDraft] = useState<string | null>(() =>
+    kept.draft(field.name),
+  );
+  const setDraft = (next: string | null) => {
+    kept.keep(field.name, next);
+    keepDraft(next);
+  };
+  const wrapper = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const input = wrapper.current?.querySelector<
+      HTMLInputElement | HTMLTextAreaElement
+    >("[data-field-input]");
+    const at = kept.held();
+    if (input && at?.name === field.name) {
+      kept.hold(null);
+      // Focus that went to another control meanwhile stays there.
+      const active = document.activeElement;
+      if (!active || active === document.body) {
+        input.focus();
+        if (at.start !== null)
+          input.setSelectionRange(at.start, at.end ?? at.start);
+      }
+    }
+    return () => {
+      // Taken down with the focus in it: the next mount takes it back.
+      if (input && document.activeElement === input)
+        kept.hold({
+          name: field.name,
+          start: input.selectionStart,
+          end: input.selectionEnd,
+        });
+    };
+  }, [kept, field.name]);
   const [message, setMessage] = useState<string | null>(null);
   const label = field.label ?? field.name;
   const max = field.constraints?.maxLength ?? null;
@@ -216,6 +290,19 @@ function FieldRow({
     );
     if (reply.kind === "mutationFailed")
       setMessage(refusalText(reply.payload.error));
+  };
+
+  const { setElementSelection } = useSelection();
+  const registries = useRegistries();
+  const showOnPage = async () => {
+    if (!row.elementId) return;
+    setElementSelection([row.elementId]);
+    const commands = registries.commands;
+    if (
+      commands.get(FIT_SELECTION) &&
+      commands.offered?.(FIT_SELECTION) !== false
+    )
+      await commands.invoke(FIT_SELECTION);
   };
 
   const replacePicture = async () => {
@@ -380,6 +467,7 @@ function FieldRow({
   return (
     <NamedAs name={label}>
       <div
+        ref={wrapper}
         data-template-field={field.name}
         style={{ display: "grid", gap: space[1] }}
       >
@@ -427,7 +515,18 @@ function FieldRow({
         ) : null}
         {row.overset ? (
           <StatusLine tone="warn" attr="data-field-overset">
-            {strings.t(FORM.overset)}
+            {strings.t(FORM.overset)}{" "}
+            {/* The brief's 14.05: the page shows where it does not fit. */}
+            {row.elementId ? (
+              <button
+                type="button"
+                data-field-show={field.name}
+                style={{ ...touchStyle, color: "var(--pg-link)" }}
+                onClick={() => void showOnPage()}
+              >
+                {strings.t(FORM.showOnPage)}
+              </button>
+            ) : null}
           </StatusLine>
         ) : null}
         <StatusLine tone="error" attr="data-field-problem">
@@ -494,7 +593,10 @@ function FormProgressBar({
     <div data-form-progress="" style={{ display: "grid", gap: space[1] }}>
       <div style={{ display: "flex", alignItems: "center", gap: space[2] }}>
         <span data-form-progress-text="" style={{ flex: 1, fontSize: 12 }}>
-          {strings.t(FORM.progress, { filled: p.filled, total: p.total })}
+          {strings.t(
+            p.counts === "required" ? FORM.progressRequired : FORM.progress,
+            { filled: p.filled, total: p.total },
+          )}
         </span>
         {p.next ? (
           <button
@@ -562,12 +664,21 @@ function FinishSection({
   const touch = touchTargetStyle(useTouchSized());
   const [stage, setStage] = useState<"form" | "blocked" | "ready">("form");
   const p = formProgress(rows);
+  // An embedded editor's job (editor ADR 1253): its review, basket and
+  // receipt replace the file actions.
+  const jobs = jobSessionStore(useEditorScope());
+  const checkout =
+    useSyncExternalStore(jobs.subscribe, jobs.get, jobs.get) !== null;
+  // The one permission check: a withheld export has no button either.
+  const offers = (id: string) => registries.commands.offered?.(id) !== false;
   const run = (id: string) => {
     if (registries.commands.get(id)) void registries.commands.invoke(id);
   };
   return (
     <div data-form-finish-area="" style={{ display: "grid", gap: space[2] }}>
-      {stage === "ready" && p.ready ? (
+      {stage === "ready" && p.ready && checkout ? (
+        <JobCheckout onBack={() => setStage("form")} />
+      ) : stage === "ready" && p.ready ? (
         <div
           data-form-ready=""
           role="status"
@@ -581,19 +692,21 @@ function FinishSection({
         >
           <span style={{ fontSize: 12 }}>{strings.t(FORM.ready)}</span>
           <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
-            <button
-              type="button"
-              data-form-export=""
-              style={{
-                ...sheetButton,
-                ...touch,
-                background: "var(--pg-primary)",
-                color: "var(--pg-primary-fg)",
-              }}
-              onClick={() => run("paged.file.exportPdf")}
-            >
-              {strings.t(FORM.exportPdf)}
-            </button>
+            {offers("paged.file.exportPdf") && (
+              <button
+                type="button"
+                data-form-export=""
+                style={{
+                  ...sheetButton,
+                  ...touch,
+                  background: "var(--pg-primary)",
+                  color: "var(--pg-primary-fg)",
+                }}
+                onClick={() => run("paged.file.exportPdf")}
+              >
+                {strings.t(FORM.exportPdf)}
+              </button>
+            )}
             <button
               type="button"
               data-form-save=""
@@ -792,10 +905,14 @@ function DockedForm({
   const [showMissing, setShowMissing] = useState(false);
   const [last, setLast] = useState<string | null>(null);
   const { root, focus } = useFieldFocus(rows);
+  // The customer's width band (ADR 294, amendment of 2026-12-17): the
+  // form's layout keys off it, and a host's test can read it.
+  const band = useWidthBand();
   return (
     <div
       ref={root}
       data-template-form
+      data-width-band={band}
       style={{ display: "grid", gap: space[3], padding: space[3] }}
     >
       <FormProgressBar

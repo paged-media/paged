@@ -87,8 +87,13 @@ export interface DropIntentInput {
   readonly role: "author" | "editor" | "filler" | "viewer";
   /** The importer that claims a file, if any (by name, else by type). */
   readonly importer: (file: DropFile) => { readonly title: string } | null;
-  /** A picture can be placed (the Place command is registered). */
+  /** A picture can be placed (the Place command is registered and
+   *  offered). */
   readonly canPlace: boolean;
+  /** A file may be opened or imported: the editor offers File ▸ Open. A
+   *  host that withholds it closes this door too (editor ADR 1253).
+   *  Absent: it may. */
+  readonly canOpen?: boolean;
 }
 
 export interface DropIntent {
@@ -153,11 +158,14 @@ export function resolveDropIntent(input: DropIntentInput): DropIntent {
   if (input.role === "filler")
     return reject(t(DROP.cannotDrop), t(DROP.fillerRole));
   const file = files[0]!;
+  const opens = input.canOpen ?? true;
+  const closed = () => reject(t(DROP.cannotDrop), t(DROP.notPermitted));
   const open = target.kind !== "empty";
   const named = file.name !== null;
   const name = file.name ?? "";
 
   if (isPicture(file)) {
+    if (!open && !opens) return closed();
     if (!open)
       return {
         intent: "open",
@@ -168,7 +176,7 @@ export function resolveDropIntent(input: DropIntentInput): DropIntent {
         provisional: !named,
       };
     if (!input.canPlace) {
-      const importer = input.importer(file);
+      const importer = opens ? input.importer(file) : null;
       if (importer)
         return {
           intent: "import",
@@ -215,6 +223,7 @@ export function resolveDropIntent(input: DropIntentInput): DropIntent {
   }
 
   if (isDocumentFile(file)) {
+    if (!opens) return closed();
     if (!open)
       return {
         intent: "open",
@@ -230,6 +239,7 @@ export function resolveDropIntent(input: DropIntentInput): DropIntent {
     };
   }
 
+  if (!opens) return closed();
   const importer = input.importer(file);
   if (importer) {
     if (!open)

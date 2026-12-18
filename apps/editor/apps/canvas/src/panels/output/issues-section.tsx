@@ -28,6 +28,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import {
+  CHECK,
   activateIssue,
   getViewToggle,
   issuesByPage,
@@ -269,6 +270,22 @@ function IssueRow({
             : strings.t(M.document)}
         </span>
       </button>
+      {(issue.sources?.includes("pdf") || issue.recheck) && (
+        <span
+          className="pg-ui-xs"
+          data-issue-sources={(issue.sources ?? []).join("+")}
+          data-issue-recheck={issue.recheck ? "" : undefined}
+          style={{ display: "block", paddingLeft: 15 }}
+        >
+          {strings.t(CHECK.reportedBy, {
+            sources:
+              issue.sources?.length === 2
+                ? strings.t(CHECK.layoutAndPdf)
+                : strings.t(CHECK.pdf),
+          })}
+          {issue.recheck ? ` · ${strings.t(CHECK.changedSince)}` : ""}
+        </span>
+      )}
       {active && fixes && fixes.length > 0 && (
         <div
           data-issue-fixes

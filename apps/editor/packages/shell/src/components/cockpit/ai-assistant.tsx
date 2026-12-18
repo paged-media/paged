@@ -51,6 +51,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
 import { createStrings, useStrings, type Strings } from "@paged-media/strings";
 
 import type { FontSummary, LinkSummary } from "@paged-media/client";
@@ -680,7 +681,7 @@ function AskView({
         }}
         style={{ display: "flex", flexDirection: "column", gap: 8 }}
       >
-        <textarea
+        <FieldTextarea
           value={draft}
           onChange={(e) => setAssistantDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -743,7 +744,7 @@ function BriefView({
       >
         {strings.t(M.briefIntro)}
       </div>
-      <textarea
+      <FieldTextarea
         value={draft}
         onChange={(e) => setAssistantDraft(e.target.value)}
         disabled={running}
@@ -759,7 +760,7 @@ function BriefView({
         <span style={{ color: "var(--pg-muted-fg)" }}>
           {strings.t(M.pageSize)}
         </span>
-        <select
+        <FieldSelect
           value={sizeId}
           onChange={(e) => briefSize.set(e.target.value)}
           disabled={running}
@@ -771,7 +772,7 @@ function BriefView({
               {s.key ? strings.t(s.key) : s.label}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </label>
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
         <Btn

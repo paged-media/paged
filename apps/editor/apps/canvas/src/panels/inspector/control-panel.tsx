@@ -19,7 +19,7 @@
 
 // Control (`paged.control`, study 22.05): Customize the toolbar. It was a
 // horizontal strip of the Properties sections, which competed with the
-// contextual bar; it is now the bar's own Customize (editor ADR 1252) in
+// contextual bar; it is now the bar's own Customize (editor ADR 1254) in
 // a panel: this context's controls on the bar, their order, pinning from
 // search and Reset, the same rows the bar's Customize… shows. A pinned
 // control is the bar's field: the same door, target, units, reference

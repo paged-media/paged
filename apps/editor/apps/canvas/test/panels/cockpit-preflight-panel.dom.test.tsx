@@ -17,24 +17,33 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Preflight (paged.preflight): "Validate output" runs the real PDF export
-// (the bytes are discarded) and lists the exporter's structured findings
-// by severity, each a jump to its page; the Links section lists the
-// document's placed links.
+// Preflight (paged.preflight; the brief's 21.09): "Check" runs the output
+// job's real PDF export (bytes discarded) and lists the exporter's
+// structured findings by severity, each opening its object or page; the
+// header states the job, the pages checked, the run time and the revision;
+// an edit or a change of the job retires the result at once, and a late
+// result never replaces a newer one (the check-result store). The Links
+// section lists the document's placed links.
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
-import { setCockpitPageNavigator } from "@paged-media/shell";
+import {
+  activeCheckJob,
+  beginCheckRun,
+  readOutputJob,
+  recordCheckRun,
+  setCockpitPageNavigator,
+  setOutputJob,
+} from "@paged-media/shell";
 
 import { PreflightPanel } from "../../src/panels/output/preflight-panel";
-import {
-  beginCheck,
-  recordCheck,
-  recordExportResult,
-} from "../../src/panels/output/preflight-findings";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { action, linksDocument, pill } from "./support/cockpit";
+import { CHECKS, OVERSET, checksDocument, withInter } from "./support/checks";
 
+// The output job's form is stored ("Options as last used"): each test
+// starts from the default job.
+beforeEach(() => localStorage.clear());
 afterEach(() => {
   unmountAll();
 });
@@ -44,24 +53,22 @@ type H = PanelHarness<unknown>;
 const mount = (document?: "none" | "blank" | Uint8Array) =>
   mountPanel(PreflightPanel, { id: "paged.preflight", document });
 
-/** A document load resets the module-level findings store (File ▸ Open
- *  does the same), so "not validated yet" holds whatever ran before. */
-async function freshLoad(h: H, bytes?: Uint8Array) {
-  await h.act(async () => {
-    if (bytes) await h.client.loadDocument(bytes);
-    else await h.client.newBlankDocument(612, 792);
-  });
-}
-
-async function validate(h: H) {
+async function check(h: H) {
   const from = h.mark();
   await h.click(action(h.root, "run-validation"));
   await h.settle();
   return h.sent(undefined, from);
 }
 
+const findings = (h: H) => [
+  ...h.root.querySelectorAll<HTMLButtonElement>("[data-preflight-finding]"),
+];
+
+const header = (h: H) =>
+  h.root.querySelector<HTMLElement>("[data-check-header]")!;
+
 describe("Preflight: states", () => {
-  test("no document: Validate is disabled and the links ask for a document", async () => {
+  test("no document: Check is disabled and the links ask for a document", async () => {
     covers("panel:paged.preflight");
     const h = await mount("none");
     expect(action(h.root, "run-validation").disabled).toBe(true);
@@ -69,15 +76,13 @@ describe("Preflight: states", () => {
     expect(pill(h.root, "validation-state")).toBeNull();
   });
 
-  test("a blank page: Validate is offered, nothing has run, no links", async () => {
+  test("a blank page: Check is offered, nothing has run, no links", async () => {
     covers("panel:paged.preflight");
     const h = await mount();
-    await freshLoad(h);
     expect(action(h.root, "run-validation").disabled).toBe(false);
-    expect(action(h.root, "run-validation").textContent).toBe(
-      "Validate output",
-    );
+    expect(action(h.root, "run-validation").textContent).toBe("Check");
     expect(pill(h.root, "validation-state")).toBeNull();
+    expect(header(h).getAttribute("data-check-status")).toBe("unchecked");
     expect(h.root.textContent).toContain("No placed links.");
   });
 
@@ -91,37 +96,80 @@ describe("Preflight: states", () => {
   });
 });
 
-describe("Preflight: Validate output", () => {
-  test("runs the real PDF export: begin (PDF 1.7), one call per page, finish", async () => {
+describe("Preflight: Check", () => {
+  test("runs the job's real export: the job's standard, its echo, one call per page", async () => {
     covers("panel:paged.preflight");
     const h = await mount(linksDocument());
-    const sent = await validate(h);
-    expect(sent.map((m) => [m.kind, m.payload])).toEqual([
-      ["exportPdfBegin", { options: { standard: "pdf17" } }],
-      ["exportPdfPage", { session: 1 }],
-      ["exportPdfPage", { session: 1 }],
-      ["exportPdfFinish", { session: 1 }],
+    const sent = (await check(h)).filter((m) => m.kind.startsWith("export"));
+    expect(sent.map((m) => m.kind)).toEqual([
+      "exportPdfBegin",
+      "exportPdfPage",
+      "exportPdfPage",
+      "exportPdfFinish",
     ]);
+    const begin = sent[0]!.payload as {
+      options: { standard: string };
+      job: { kind: string; standard: string };
+    };
+    // The options as last used ask for PDF/X-4; a document with no output
+    // intent meets PDF 1.7 (finding PN-305), and the check says so.
+    expect(begin.options.standard).toBe("pdf17");
+    expect(begin.job).toMatchObject({ kind: "pdf", standard: "pdf17" });
     expect(h.mutations()).toEqual([]);
   });
 
-  test("a clean document: No findings, and says it exports cleanly", async () => {
+  test("a named job keeps its standard: a Press job checks PDF/X-4, never PDF 1.7 behind its back", async () => {
     covers("panel:paged.preflight");
     const h = await mount();
-    await validate(h);
+    await h.act(() =>
+      setOutputJob(h.scope, {
+        preset: "builtin:press",
+        name: "Press edition",
+        form: { ...readOutputJob(h.scope).form, standard: "pdfx4" },
+      }),
+    );
+    expect(h.root.querySelector("[data-check-job]")?.textContent).toBe(
+      "Job · Press edition · PDF/X-4 · No output intent",
+    );
+    const sent = await check(h);
+    // No output intent: the job is refused with its reason, no export runs.
+    expect(sent.filter((m) => m.kind === "exportPdfBegin")).toEqual([]);
+    expect(header(h).getAttribute("data-check-status")).toBe("failed");
+    expect(pill(h.root, "validation-state")?.text).toBe("Check failed");
+    expect(
+      h.root.querySelector("[data-check-blocker='standard']"),
+    ).not.toBeNull();
+  });
+
+  test("a clean document: No findings, the revision and the pages it checked", async () => {
+    covers("panel:paged.preflight");
+    const h = await mount();
+    await check(h);
     expect(pill(h.root, "validation-state")).toEqual({
       text: "No findings",
       tone: "ok",
     });
     expect(h.root.querySelector("[data-preflight-clean]")?.textContent).toBe(
-      "No findings — the document exports cleanly.",
+      "No findings. The job's checks pass at this revision.",
     );
+    expect(h.root.querySelector("[data-check-pages]")?.textContent).toBe(
+      "Pages checked · All 1 pages",
+    );
+    const revision = h.client.documentRevision!.revision;
+    expect(
+      h.root
+        .querySelector("[data-preflight-checked]")
+        ?.getAttribute("data-preflight-checked"),
+    ).toBe(String(revision));
+    expect(
+      h.root.querySelector("[data-preflight-checked]")?.textContent,
+    ).toMatch(new RegExp(`^Last run · \\d\\d:\\d\\d · Rev ${revision}$`));
   });
 
-  test("missing links: two warnings, grouped, each naming its page", async () => {
+  test("missing links: two warnings, grouped, each naming its object and page", async () => {
     covers("panel:paged.preflight");
     const h = await mount(linksDocument());
-    await validate(h);
+    await check(h);
     expect(pill(h.root, "validation-state")).toEqual({
       text: "2 findings",
       tone: "warn",
@@ -130,38 +178,52 @@ describe("Preflight: Validate output", () => {
       h.root.querySelector('[data-preflight-group="warnings"]')?.textContent,
     ).toBe("Warnings · 2");
     expect(h.root.querySelector('[data-preflight-group="errors"]')).toBeNull();
-    const findings = [
-      ...h.root.querySelectorAll<HTMLButtonElement>("[data-preflight-finding]"),
-    ];
     expect(
-      findings.map((f) => [
+      findings(h).map((f) => [
         f.getAttribute("data-finding-code"),
         f.getAttribute("data-finding-page"),
-        f.title,
+        f.querySelector("[data-finding-where]")?.textContent,
         f.disabled,
       ]),
     ).toEqual([
-      ["image_link_missing", "0", "Go to page 1", false],
-      ["image_link_missing", "0", "Go to page 1", false],
+      ["image_link_missing", "0", "Rectangle, p 1Source · PDF export", false],
+      ["image_link_missing", "0", "Rectangle, p 1Source · PDF export", false],
     ]);
+    // The engine's code stays in the finding's details, never its words.
+    expect(findings(h)[0]!.title).toContain("image_link_missing");
+    expect(findings(h)[0]!.textContent).not.toContain("ulow");
   });
 
-  test("a finding with a page jumps the canvas there", async () => {
+  test("a finding about no item goes to its page", async () => {
     covers("panel:paged.preflight");
     const h = await mount(linksDocument());
     const jumps: number[][] = [];
     setCockpitPageNavigator(h.scope, (pages) => jumps.push(pages));
-    await validate(h);
-    await h.click(h.root.querySelector("[data-preflight-finding]")!);
-    expect(jumps).toEqual([[0]]);
+    await check(h);
+    const run = beginCheckRun(h.scope, "pdf", activeCheckJob(h.scope, "pdf")!);
+    await h.act(() =>
+      recordCheckRun(h.scope, run, {
+        findings: [
+          {
+            code: "page_thing",
+            severity: "warning",
+            message: "Something on page 2",
+            pageIndex: 1,
+          },
+        ],
+        diagnostics: [],
+      }),
+    );
+    await h.click(findings(h)[0]!);
+    expect(jumps).toEqual([[1]]);
   });
 
-  test("validating again replaces the findings, it does not add to them", async () => {
+  test("checking again replaces the findings, it does not add to them", async () => {
     covers("panel:paged.preflight");
     const h = await mount(linksDocument());
-    await validate(h);
-    await validate(h);
-    expect(h.root.querySelectorAll("[data-preflight-finding]").length).toBe(2);
+    await check(h);
+    await check(h);
+    expect(findings(h).length).toBe(2);
   });
 });
 
@@ -186,13 +248,32 @@ describe("Preflight: findings", () => {
     // The check itself: the 72-ppi placement is the low one.
     expect(h.root.textContent).toContain("1 of 2 placed images below 150 ppi");
   });
+
+  test("an overset story: the finding names its frame and page, and Next issue selects that frame", async () => {
+    covers("panel:paged.preflight");
+    const h = await mount(checksDocument());
+    await withInter(h);
+    await h.mutate(OVERSET);
+    await check(h);
+    const overset = findings(h).find((f) =>
+      f.getAttribute("data-finding-code")?.startsWith("overset"),
+    );
+    expect(overset).toBeDefined();
+    expect(overset!.getAttribute("data-finding-page")).toBe("1");
+    expect(overset!.querySelector("[data-finding-where]")?.textContent).toBe(
+      `${CHECKS.frameName}, p 2Source · PDF export`,
+    );
+    await h.click(action(h.root, "next-issue"));
+    await h.settle();
+    expect(h.paged.selection.elementSelection).toEqual([CHECKS.frame]);
+  });
 });
 
-describe("Preflight: a check describes one revision (R05 interim)", () => {
-  test("an edit after a clean check reads Changed since check at once; Recheck makes it current", async () => {
+describe("Preflight: a check describes one revision and one job", () => {
+  test("an edit after a clean check reads Changed since check at once, with the revision; Recheck makes it current", async () => {
     covers("panel:paged.preflight");
     const h = await mount();
-    await validate(h);
+    await check(h);
     expect(pill(h.root, "validation-state")?.text).toBe("No findings");
     const checked = h.root
       .querySelector("[data-preflight-checked]")!
@@ -221,53 +302,12 @@ describe("Preflight: a check describes one revision (R05 interim)", () => {
         .querySelector("[data-preflight-checked]")!
         .getAttribute("data-preflight-checked"),
     ).toBe(checked);
+    expect(h.root.querySelector("[data-check-changed]")?.textContent).toBe(
+      `The layout changed in revision ${h.client.documentRevision!.revision}. Recheck before exporting.`,
+    );
     expect(action(h.root, "run-validation").textContent).toBe("Recheck");
-    await validate(h);
+    await check(h);
     expect(pill(h.root, "validation-state")?.text).toBe("No findings");
     expect(h.root.querySelector("[data-preflight-stale]")).toBeNull();
-  });
-
-  test("a late reply from an earlier run does not overwrite the newer result", async () => {
-    covers("panel:paged.preflight");
-    const h = await mount(linksDocument());
-    // The panel's run is begun first and answers last.
-    const first = beginCheck(h.scope, h.client);
-    await validate(h);
-    expect(pill(h.root, "validation-state")?.text).toBe("2 findings");
-    await h.act(() => {
-      recordCheck(h.scope, first, { findings: [], diagnostics: [] });
-    });
-    expect(pill(h.root, "validation-state")?.text).toBe("2 findings");
-    expect(h.root.querySelectorAll("[data-preflight-finding]").length).toBe(2);
-  });
-
-  test("an export of one page does not clear the whole document's findings", async () => {
-    covers("panel:paged.preflight");
-    const h = await mount(linksDocument());
-    await validate(h);
-    expect(h.root.querySelectorAll("[data-preflight-finding]").length).toBe(2);
-    const stamp = {
-      docId: h.client.openDocument,
-      editMark: h.client.editMark,
-    };
-    await h.act(() =>
-      recordExportResult(h.scope, {
-        findings: [],
-        diagnostics: [],
-        job: {
-          run: 1000,
-          ...stamp,
-          standard: "pdf17",
-          pageFrom: 0,
-          pageTo: 0,
-          settled: stamp,
-        },
-      }),
-    );
-    expect(pill(h.root, "validation-state")?.text).toBe("2 findings");
-    expect(h.root.querySelectorAll("[data-preflight-finding]").length).toBe(2);
-    expect(h.root.querySelector("[data-preflight-partial]")?.textContent).toBe(
-      "Last export (Page 1 · PDF 1.7): no findings",
-    );
   });
 });

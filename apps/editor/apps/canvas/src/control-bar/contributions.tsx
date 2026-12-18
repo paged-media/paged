@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The host's controls of the Direct Layout control bar (editor ADR 1252):
+// The host's controls of the Direct Layout control bar (editor ADR 1254):
 // today's bar (`cockpit/control-bar.tsx`, `cockpit/toolbars.tsx`) re-
 // expressed as `ControlContribution`s and groups, scoped to the host's
 // layout contexts. A field the two bars both show is the same component
@@ -31,9 +31,11 @@
 //   paged.layout.object     Transform; Rotation, stroke and opacity;
 //                           Align (two or more); Arrange
 //   paged.layout.locked     Locked: Unlock all on spread (09.12)
-//   paged.layout.text, .cell  Paragraph style; Character style; Font;
-//                           Size and leading; Tracking and kerning;
-//                           Alignment; Text fill; OpenType
+//   paged.layout.text, .cell  Paragraph style (with the open "Edit
+//                           style…" review's shared style preview, 09.20);
+//                           Character style; Font; Size and leading;
+//                           Tracking and kerning; Alignment; Text fill;
+//                           OpenType
 //   paged.layout.loaded     Placing: the hint and Cancel
 //   paged.layout.tool:paged.tool.freeTransform   Free Transform
 //
@@ -44,7 +46,9 @@ import {
   BAR_CONTEXT,
   cancelPendingPlacement,
   loadingWords,
+  SharedStylePreview,
   toolContext,
+  useActiveStyleReview,
   useDocument,
   useEditorScope,
   useRegistries,
@@ -56,7 +60,7 @@ import {
 } from "@paged-media/shell";
 import { FREE_TRANSFORM_TOOL_ID } from "@paged-media/tools";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   AlignButtons,
@@ -128,6 +132,7 @@ const M = defineMessages("app.hostControls", {
   placingHint: "Click or drag to place",
   cancel: "Cancel",
   freeTransform: "Free Transform",
+  sharedStyle: "Shared style",
 });
 
 const TEXT_CONTEXTS = [BAR_CONTEXT.text, BAR_CONTEXT.cell] as const;
@@ -527,6 +532,32 @@ function controls(): ControlContribution[] {
       { minWidth: 360, render: FreeTransform },
     ),
   ];
+}
+
+/** The open "Edit style…" review's compact face (09.20): in the text
+ *  context's paragraph style group, registered only while a review is
+ *  open, so the bar allocates it only then. */
+export function SharedStylePreviewControl({
+  controls,
+}: {
+  controls: ControlRegistry;
+}) {
+  const open = useActiveStyleReview()?.state.status === "open";
+  useEffect(() => {
+    if (!open) return;
+    const reg = controls.register({
+      id: "paged.layout.sharedStylePreview",
+      group: "paged.layout.paragraphStyle",
+      label: t(M.sharedStyle),
+      contexts: TEXT_CONTEXTS,
+      type: "custom",
+      minWidth: 360,
+      aliases: ["style", "review"],
+      render: SharedStylePreview,
+    });
+    return () => reg.dispose();
+  }, [open, controls]);
+  return null;
 }
 
 /** Register the host's controls; returns the undo. */

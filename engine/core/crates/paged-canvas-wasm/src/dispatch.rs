@@ -41,6 +41,9 @@ use paged_canvas::{
     PROTOCOL_VERSION,
 };
 
+mod byte_lane;
+use byte_lane::detach_reply_bytes;
+
 /// Wall-clock source for the `rebuild_ms` instrumentation. On wasm this
 /// is `js_sys::Date::now`; native tests pass a deterministic stub. The
 /// unit is milliseconds — same as `Date.now()` — so the arithmetic in
@@ -432,6 +435,50 @@ impl WorkerCore {
         msg: MainToWorker,
         clock: &Clock<'_>,
     ) -> (WorkerToMain, CacheEffect) {
+        let (mut reply, effect) = self.dispatch_message(msg, clock);
+        self.stamp_revision(&mut reply.kind);
+        (reply, effect)
+    }
+
+    /// Engine ADR 1389 — every reply that answers a change of the document
+    /// carries the document's id and its revision after it, filled here,
+    /// in one place, from the model the change left.
+    fn stamp_revision(&self, kind: &mut WorkerToMainKind) {
+        let Some(model) = self.model.as_ref() else {
+            return;
+        };
+        let (id, rev) = (model.doc_id(), model.document_revision());
+        match kind {
+            WorkerToMainKind::MutationApplied {
+                doc_id, revision, ..
+            }
+            | WorkerToMainKind::UndoApplied {
+                doc_id, revision, ..
+            }
+            | WorkerToMainKind::RedoApplied {
+                doc_id, revision, ..
+            }
+            | WorkerToMainKind::GestureCommitted {
+                doc_id, revision, ..
+            } => {
+                *doc_id = id.to_string();
+                *revision = rev;
+            }
+            WorkerToMainKind::ScriptResult {
+                doc_id, revision, ..
+            } => {
+                *doc_id = Some(id.to_string());
+                *revision = Some(rev);
+            }
+            _ => {}
+        }
+    }
+
+    fn dispatch_message(
+        &mut self,
+        msg: MainToWorker,
+        clock: &Clock<'_>,
+    ) -> (WorkerToMain, CacheEffect) {
         let seq = Some(msg.seq);
         let msg_seq = msg.seq;
         let mut effect = CacheEffect::None;
@@ -615,6 +662,9 @@ impl WorkerCore {
                             applied_seq: outcome.applied_seq,
                             page_ids: outcome.page_ids,
                             cache_stats: stats,
+                            // Engine ADR 1389 — filled by `stamp_revision`.
+                            doc_id: String::new(),
+                            revision: 0,
                             created_id: outcome.created_id,
                             page_structure_changed: outcome.page_structure_changed,
                             page_sizes_pt,
@@ -720,6 +770,9 @@ impl WorkerCore {
                             applied_seq: model.applied_log_back().map_or(0, |r| r.applied_seq),
                             page_ids,
                             cache_stats: stats,
+                            // Engine ADR 1389 — filled by `stamp_revision`.
+                            doc_id: String::new(),
+                            revision: 0,
                             created_id: None,
                             minted: Vec::new(),
                             created_pages: Vec::new(),
@@ -1063,6 +1116,9 @@ impl WorkerCore {
                             applied_seq: outcome.applied_seq,
                             page_ids: outcome.page_ids,
                             cache_stats: stats,
+                            // Engine ADR 1389 — filled by `stamp_revision`.
+                            doc_id: String::new(),
+                            revision: 0,
                             steps: None,
                             page_structure_changed,
                             page_sizes_pt: grid.as_ref().map(|g| g.0.clone()),
@@ -1729,6 +1785,7 @@ impl WorkerCore {
                         baseline_grid_relative_to: None,
                         baseline_grid_color: None,
                         plugin_metadata: None,
+                        text_defaults: Default::default(),
                     },
                 );
                 WorkerToMainKind::DocumentMetaReply { meta }
@@ -1748,15 +1805,20 @@ impl WorkerCore {
                     error: WorkerError::NoDocument,
                 },
             },
-            MainToWorkerKind::ExportPdfBegin { options } => match self.model.as_ref() {
+            MainToWorkerKind::ExportPdfBegin { options, job } => match self.model.as_ref() {
                 Some(m) => match paged_canvas::export::CanvasExportSession::begin(m, &options) {
-                    Ok((session, page_count)) => {
+                    Ok((mut session, page_count)) => {
                         let id = self.next_export_session;
                         self.next_export_session += 1;
+                        session.set_job(job);
+                        let (doc_id, revision) = session.revision();
+                        let (doc_id, revision) = (doc_id.to_string(), revision);
                         self.export_sessions.insert(id, session);
                         WorkerToMainKind::ExportPdfBegun {
                             session: id,
                             page_count: page_count as u32,
+                            doc_id,
+                            revision,
                         }
                     }
                     Err(error) => WorkerToMainKind::ExportPdfFailed { error },
@@ -1792,6 +1854,9 @@ impl WorkerCore {
                             pdf_bytes: done.pdf_bytes.into(),
                             diagnostics: done.diagnostics,
                             findings: done.findings,
+                            doc_id: done.doc_id,
+                            revision: done.revision,
+                            job: done.job,
                         },
                         Err(error) => WorkerToMainKind::ExportPdfFailed { error },
                     },
@@ -1963,6 +2028,8 @@ impl WorkerCore {
                         writes: None,
                         page_ids: None,
                         applied_seq: None,
+                        doc_id: None,
+                        revision: None,
                     });
                 };
                 // Engine ADR 1300 — a script never starts inside a gesture:
@@ -2024,6 +2091,8 @@ impl WorkerCore {
                         writes: None,
                         page_ids: None,
                         applied_seq: None,
+                        doc_id: None,
+                        revision: None,
                     });
                 };
                 let step = script.resume(model, &answers, &committed, clock);
@@ -2113,6 +2182,9 @@ impl WorkerCore {
                             applied_seq: outcome.applied_seq,
                             page_ids: outcome.page_ids,
                             cache_stats: stats,
+                            // Engine ADR 1389 — filled by `stamp_revision`.
+                            doc_id: String::new(),
+                            revision: 0,
                             // v0.71.13 — a handle resize of one frame reports
                             // the reflow its `resizeFrame` would.
                             reflow: outcome.reflow,
@@ -2207,6 +2279,45 @@ impl WorkerCore {
                 };
                 WorkerToMainKind::Previewed(model.preview(&query))
             }
+            // v91 (engine ADR 1389) — where properties' values come from.
+            MainToWorkerKind::RequestProvenance(query) => {
+                let Some(model) = self.model.as_ref() else {
+                    reply!(WorkerToMainKind::MutationFailed {
+                        error: WorkerError::NoDocument,
+                    });
+                };
+                WorkerToMainKind::Provenance(model.provenance(&query))
+            }
+            // v91 (engine ADR 1389) — a style's reach and a change's dry run.
+            MainToWorkerKind::RequestStyleImpact(query) => {
+                let Some(model) = self.model.as_ref() else {
+                    reply!(WorkerToMainKind::MutationFailed {
+                        error: WorkerError::NoDocument,
+                    });
+                };
+                WorkerToMainKind::StyleImpact(Box::new(model.style_impact(&query)))
+            }
+            // v91 (engine ADR 1389) — a progressive load cancelled while it
+            // composes: the provisional document goes, as a replaced one
+            // does. A final document is not a load in progress.
+            MainToWorkerKind::CancelLoad => match self.model.as_ref() {
+                Some(model) if model.is_provisional() => {
+                    let doc_id = model.doc_id().to_string();
+                    self.model = None;
+                    paged_canvas::clear_decoded_images();
+                    self.script_sessions.clear();
+                    self.export_sessions.clear();
+                    effect = CacheEffect::ClearAll;
+                    WorkerToMainKind::LoadCancelled {
+                        cancelled: true,
+                        doc_id: Some(doc_id),
+                    }
+                }
+                _ => WorkerToMainKind::LoadCancelled {
+                    cancelled: false,
+                    doc_id: None,
+                },
+            },
             // v80 (engine ADR 1304) — a write that joins the run of its key.
             MainToWorkerKind::MutateCoalesced {
                 coalesce,
@@ -2288,6 +2399,14 @@ impl WorkerCore {
                             page_structure_changed: step.page_structure_changed,
                             page_sizes_pt,
                             page_origins_pt,
+                            doc_id: model.doc_id().to_string(),
+                            // Engine ADR 1389 — the load's missing faces,
+                            // again with its last step.
+                            font_alerts: if step.done {
+                                model.font_alerts()
+                            } else {
+                                Vec::new()
+                            },
                         }
                     }
                     Err(error) => WorkerToMainKind::LoadFailed { error },
@@ -2332,6 +2451,9 @@ impl WorkerCore {
                             applied_seq: outcome.applied_seq,
                             page_ids: outcome.page_ids,
                             cache_stats: stats,
+                            // Engine ADR 1389 — filled by `stamp_revision`.
+                            doc_id: String::new(),
+                            revision: 0,
                             steps: None,
                             page_structure_changed,
                             page_sizes_pt: grid.as_ref().map(|g| g.0.clone()),
@@ -2416,6 +2538,9 @@ impl WorkerCore {
                         applied_seq: last.applied_seq,
                         page_ids,
                         cache_stats: stats,
+                        // Engine ADR 1389 — filled by `stamp_revision`.
+                        doc_id: String::new(),
+                        revision: 0,
                         steps,
                         page_structure_changed,
                         page_sizes_pt,
@@ -2427,6 +2552,9 @@ impl WorkerCore {
                         applied_seq: last.applied_seq,
                         page_ids,
                         cache_stats: stats,
+                        // Engine ADR 1389 — filled by `stamp_revision`.
+                        doc_id: String::new(),
+                        revision: 0,
                         steps,
                         page_structure_changed,
                         page_sizes_pt,
@@ -2521,6 +2649,9 @@ impl WorkerCore {
                 page_ids: result.page_ids,
                 // ADR 1004 amendment — the one step the run ended in.
                 applied_seq: result.applied_seq,
+                // Engine ADR 1389 — filled by `stamp_revision`.
+                doc_id: None,
+                revision: None,
             },
             (paged_script::ScriptStep::Suspended { calls }, Some(session)) => {
                 let id = session.id();
@@ -2538,278 +2669,9 @@ impl WorkerCore {
                 writes: None,
                 page_ids: None,
                 applied_seq: None,
+                doc_id: None,
+                revision: None,
             },
         }
-    }
-
-    /// v66 — `submitSceneImageDirect`: the frame's scene layer becomes ONE
-    /// RGBA8 image, taking ownership of the transferred bytes. Reply:
-    /// `sceneLayerApplied` (`applied: false` for a malformed buffer, a
-    /// foreign owner or no document).
-    #[allow(clippy::too_many_arguments)]
-    pub fn submit_scene_image(
-        &mut self,
-        seq: u64,
-        element_id: String,
-        caller: Option<String>,
-        rgba: Vec<u8>,
-        width: u32,
-        height: u32,
-        dest: (f32, f32, f32, f32),
-    ) -> (WorkerToMain, CacheEffect) {
-        let mut effect = CacheEffect::None;
-        let applied = match self.model.as_mut() {
-            Some(m) => {
-                let before = m.pages_showing_scene_image(&element_id);
-                let ok = m
-                    .set_scene_image_as(
-                        caller.as_deref(),
-                        element_id.clone(),
-                        bytes::Bytes::from(rgba),
-                        width,
-                        height,
-                        dest,
-                    )
-                    .is_ok();
-                if ok {
-                    effect =
-                        Self::scene_image_effect(before, m.pages_showing_scene_image(&element_id));
-                }
-                ok
-            }
-            None => false,
-        };
-        (
-            Self::envelope(
-                seq,
-                WorkerToMainKind::SceneLayerApplied {
-                    element_id,
-                    applied,
-                    page_ids: Some(self.page_ids_of(&effect)),
-                    font_fallbacks: None,
-                },
-            ),
-            effect,
-        )
-    }
-
-    /// v66 — `submitSceneImageTilesDirect`: patch rectangles of the frame's
-    /// retained scene image (`rects`: `x, y, w, h` image pixels per tile;
-    /// `rgba`: the tiles' pixels back to back). Only the pages showing the
-    /// frame re-encode. Reply: `sceneLayerApplied`.
-    pub fn submit_scene_image_tiles(
-        &mut self,
-        seq: u64,
-        element_id: String,
-        caller: Option<String>,
-        rects: &[u32],
-        rgba: &[u8],
-    ) -> (WorkerToMain, CacheEffect) {
-        let mut effect = CacheEffect::None;
-        let applied = match self.model.as_mut() {
-            Some(m) => {
-                let before = m.pages_showing_scene_image(&element_id);
-                let ok = m
-                    .patch_scene_image_as(caller.as_deref(), &element_id, rects, rgba)
-                    .is_ok();
-                if ok {
-                    effect =
-                        Self::scene_image_effect(before, m.pages_showing_scene_image(&element_id));
-                }
-                ok
-            }
-            None => false,
-        };
-        (
-            Self::envelope(
-                seq,
-                WorkerToMainKind::SceneLayerApplied {
-                    element_id,
-                    applied,
-                    page_ids: Some(self.page_ids_of(&effect)),
-                    font_fallbacks: None,
-                },
-            ),
-            effect,
-        )
-    }
-
-    /// v66 — `writePagedPartDirect`: `WritePagedPart` with the bytes moved
-    /// in, not parsed out of JSON. Reply: `pagedPartWritten` /
-    /// `pagedPartFailed`.
-    pub fn write_paged_part_bytes(
-        &mut self,
-        seq: u64,
-        path: String,
-        caller: Option<String>,
-        bytes: Vec<u8>,
-        clock: &Clock<'_>,
-    ) -> (WorkerToMain, CacheEffect) {
-        self.dispatch(
-            MainToWorker {
-                seq,
-                protocol: PROTOCOL_VERSION,
-                kind: MainToWorkerKind::WritePagedPart {
-                    path,
-                    bytes: bytes.into(),
-                    caller,
-                },
-            },
-            clock,
-        )
-    }
-
-    /// v66 — `readPagedPartDirect`: a part's bytes, or `None` when absent
-    /// (or no document). The same read `ReadPagedPart` answers.
-    pub fn read_paged_part_bytes(&self, path: &str) -> Option<Vec<u8>> {
-        self.model.as_ref()?.get_paged_part(path)
-    }
-
-    /// v66 — `placedAssetBytesDirect`: `(uri, width, height, encoded)` of a
-    /// frame's placed image, the same read `RequestPlacedAssetBytes`
-    /// answers.
-    pub fn placed_asset_bytes(&self, element_id: &str) -> Option<(String, u32, u32, Vec<u8>)> {
-        self.model.as_ref()?.placed_asset_bytes(element_id)
-    }
-
-    /// v66 — `mutateWithBytesDirect`: apply `mutation_json` (one wire
-    /// `Mutation`, a `batch` included) after handing `bytes` to its FIRST
-    /// `replaceImageBytes` whose `bytes` is an empty array — the slot the
-    /// caller leaves for the transferred buffer. A mutation with no such
-    /// slot is refused rather than applied without the bytes it was sent
-    /// with. Reply: the `Mutate` reply (`mutationApplied` /
-    /// `mutationFailed`).
-    pub fn mutate_with_bytes(
-        &mut self,
-        seq: u64,
-        mutation_json: &str,
-        bytes: Vec<u8>,
-        clock: &Clock<'_>,
-    ) -> (WorkerToMain, CacheEffect) {
-        self.mutate_with_bytes_into(seq, None, mutation_json, bytes, clock)
-    }
-
-    /// v76 (engine ADR 1004, amendment 2026-10-23) —
-    /// `amendWithBytesDirect`: [`Self::mutate_with_bytes`] applied INTO the
-    /// undo step `applied_seq` names, as `AmendMutation` applies a JSON
-    /// mutation: refused with `NotAmendable` (nothing applied) once that
-    /// step is no longer the last one or an undo or a redo ran since.
-    pub fn amend_with_bytes(
-        &mut self,
-        seq: u64,
-        applied_seq: u64,
-        mutation_json: &str,
-        bytes: Vec<u8>,
-        clock: &Clock<'_>,
-    ) -> (WorkerToMain, CacheEffect) {
-        self.mutate_with_bytes_into(seq, Some(applied_seq), mutation_json, bytes, clock)
-    }
-
-    fn mutate_with_bytes_into(
-        &mut self,
-        seq: u64,
-        amend: Option<u64>,
-        mutation_json: &str,
-        bytes: Vec<u8>,
-        clock: &Clock<'_>,
-    ) -> (WorkerToMain, CacheEffect) {
-        let fail = |what: String| {
-            (
-                Self::envelope(
-                    seq,
-                    WorkerToMainKind::MutationFailed {
-                        error: WorkerError::NotImplemented { what },
-                    },
-                ),
-                CacheEffect::None,
-            )
-        };
-        let mut m: paged_canvas::channel::Mutation = match serde_json::from_str(mutation_json) {
-            Ok(m) => m,
-            Err(e) => return fail(format!("malformed mutation: {e}")),
-        };
-        let mut slot = Some(bytes);
-        fill_bytes_slot(&mut m, &mut slot);
-        if slot.is_some() {
-            return fail(
-                "mutateWithBytes: no replaceImageBytes with an empty `bytes` slot to fill".into(),
-            );
-        }
-        let kind = match amend {
-            Some(applied_seq) => MainToWorkerKind::AmendMutation {
-                applied_seq,
-                mutation: m,
-                label: None,
-            },
-            None => MainToWorkerKind::Mutate(m),
-        };
-        self.dispatch(
-            MainToWorker {
-                seq,
-                protocol: PROTOCOL_VERSION,
-                kind,
-            },
-            clock,
-        )
-    }
-}
-
-/// Take the file a reply carries out of it, leaving the field empty:
-/// `(payload field name, bytes)`. `None` for a reply without one, or
-/// whose bytes are empty (nothing to move). An IDML export's `links`
-/// stay inline: they are several buffers, each a placed file.
-fn detach_reply_bytes(kind: &mut WorkerToMainKind) -> Option<(&'static str, Vec<u8>)> {
-    let (field, bytes) = match kind {
-        WorkerToMainKind::PdfExported { pdf_bytes, .. } => {
-            ("pdfBytes", std::mem::take(&mut pdf_bytes.0))
-        }
-        WorkerToMainKind::IdmlExported { idml_bytes, .. } => {
-            ("idmlBytes", std::mem::take(&mut idml_bytes.0))
-        }
-        WorkerToMainKind::PagedExported { bytes } => ("bytes", std::mem::take(&mut bytes.0)),
-        WorkerToMainKind::SwatchLibraryExported { ase_bytes } => {
-            ("aseBytes", std::mem::take(&mut ase_bytes.0))
-        }
-        // A snapshot holds its image in exactly one of the three fields
-        // (`format`): the first that has bytes is the one.
-        WorkerToMainKind::SnapshotReady(snap) => {
-            if !snap.png_bytes.is_empty() {
-                ("pngBytes", std::mem::take(&mut snap.png_bytes))
-            } else if !snap.rgba.is_empty() {
-                ("rgba", std::mem::take(&mut snap.rgba))
-            } else {
-                ("bytes", std::mem::take(&mut snap.bytes))
-            }
-        }
-        _ => return None,
-    };
-    (!bytes.is_empty()).then_some((field, bytes))
-}
-
-/// Hand `slot` to the first `ReplaceImageBytes` or (v81, engine ADR 1308)
-/// `RelinkImage` (depth-first through batches) whose bytes are present and
-/// empty. Leaves `slot` `Some` when there is none.
-fn fill_bytes_slot(m: &mut paged_canvas::channel::Mutation, slot: &mut Option<Vec<u8>>) {
-    use paged_canvas::channel::Mutation as M;
-    if slot.is_none() {
-        return;
-    }
-    match m {
-        M::ReplaceImageBytes { bytes: Some(b), .. } | M::RelinkImage { bytes: Some(b), .. }
-            if b.as_slice().is_empty() =>
-        {
-            if let Some(v) = slot.take() {
-                *b = v.into();
-            }
-        }
-        M::Batch { ops } => {
-            for op in ops {
-                fill_bytes_slot(op, slot);
-                if slot.is_none() {
-                    return;
-                }
-            }
-        }
-        _ => {}
     }
 }

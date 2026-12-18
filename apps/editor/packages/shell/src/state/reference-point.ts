@@ -17,7 +17,7 @@
  */
 
 // THE REFERENCE POINT (Direct Layout §3, "Reference point"; editor ADR
-// 1252): one of nine origins, held once per editor and resolved against
+// 1254): one of nine origins, held once per editor and resolved against
 // whatever is selected, so the control bar's X / Y / W / H, the
 // inspector's Transform section, the Transform panel, the Free Transform
 // tool and the fields' arrow steps all turn, read and resize about the

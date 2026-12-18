@@ -47,40 +47,6 @@ export {
 } from "./state/editor-scope";
 export { TRANSFORM_MEMORY } from "./state/transform-memory";
 export {
-  boxReadout,
-  decomposeTransform,
-  DEFAULT_ORIGIN,
-  DEFAULT_TRANSFORM_REFERENCE,
-  isReferenceOrigin,
-  keepsOwnBox,
-  leafReadout,
-  linkedSize,
-  localFractions,
-  moveDelta,
-  ORIGIN_KEYS,
-  originFractions,
-  originKey,
-  originOfKey,
-  originUv,
-  pageBoxOf,
-  REFERENCE_ORIGINS,
-  REFERENCE_POINT,
-  referencePointOf,
-  resizedBounds,
-  resizedBox,
-  setLinkedProportions,
-  setReferenceOrigin,
-  useReferencePoint,
-  type ItemTransform,
-  type OriginKey,
-  type ReferenceBox,
-  type ReferenceLeaf,
-  type ReferenceOrigin,
-  type ReferenceReadout,
-  type TransformParts,
-  type TransformReference,
-} from "./state/reference-point";
-export {
   editorStorage,
   memoryStorage,
   noStorage,
@@ -89,6 +55,72 @@ export {
   useEditorStorage,
   type StorageAdapter,
 } from "./state/storage";
+export {
+  flagCodec,
+  JSON_CODEC,
+  liveSetting,
+  NUMBER_CODEC,
+  storedSetting,
+  TEXT_CODEC,
+  type LiveSetting,
+  type LiveSettingOptions,
+  type SettingChecks,
+  type SettingCodec,
+  type StoredSetting,
+  type StoredSettingOptions,
+} from "./state/stored-setting";
+export {
+  bindSetting,
+  boundSettingIds,
+  settingBinding,
+  type SettingBinding,
+} from "./settings/bindings";
+// Direct Layout ST — the Settings directory: its window, its pages, the
+// host's settings policy and the reset contract.
+export {
+  closeSettings,
+  openSettings,
+  revertSettings,
+  settingsView,
+  type SettingsTarget,
+  type SettingsView,
+} from "./settings/session";
+export {
+  applyHostSettingsPolicy,
+  hostProvided,
+  hostSettingsPolicy,
+  isHostLocked,
+  setHostSettingsPolicy,
+  useHostSettingsPolicy,
+  type HostManaged,
+  type HostProvidedSetting,
+  type HostSettingsPolicy,
+} from "./settings/host-policy";
+export { applyReset, planReset, type ResetPlan } from "./settings/reset";
+export { registerSettingsPage } from "./settings/pages";
+export {
+  Choices as SettingsChoices,
+  PageNote as SettingsNote,
+  SettingRow,
+  Toggle as SettingsToggle,
+} from "./settings/rows";
+export {
+  DIRECTORY_ENTRIES,
+  directoryEntry,
+  type DirectoryEntry,
+  type SettingsPageId,
+} from "./settings/directory";
+export { SETTINGS_COMMAND } from "./settings/SettingsDialog";
+export { useSetting } from "./settings/use-bindings";
+export {
+  DEFAULT_TEXT_SIZE,
+  getTextSize,
+  setTextSize,
+  TEXT_SIZE_SETTING,
+  TEXT_SIZES,
+  useTextSize,
+  type TextSize,
+} from "./state/text-size";
 export {
   EditorRoot,
   editorRootOf,
@@ -218,9 +250,66 @@ export {
   createNavigationHistory,
   NAVIGATION_HISTORY_LIMIT,
   sameView,
+  type Arrival,
+  type Location,
+  type LocationDoor,
+  type LocationSelection,
+  type NavigationEntry,
   type NavigationHistory,
   type NavigationHistoryState,
+  type NavigationTrail,
+  type ZoomStrategy,
 } from "./state/navigation-history";
+export {
+  elementAddress,
+  objectTarget,
+  rangeTarget,
+  requestFor,
+  sameTarget,
+  targetKey,
+  type ObjectIdentity,
+  type RangeIdentity,
+  type TargetIdentity,
+  type TargetRequest,
+} from "./state/target-identity";
+// What a style reaches and what a change of it moves (16.05, 16.06, 09.20,
+// 13.15): the one impact model of every shared-definition edit.
+// "Edit style…" as a review and its faces (16.05, 16.06, 09.20).
+export * from "./style-review";
+export * from "./control-bar";
+export {
+  createStyleImpactCheck,
+  describesNow,
+  reviewPages,
+  styleImpactOf,
+  type DocumentRevision,
+  type StyleChangeDraft,
+  type StyleImpact,
+  type StyleImpactCheck,
+  type StyleImpactCheckOptions,
+  type StyleImpactClient,
+  type StyleImpactRequest,
+  type StyleImpactState,
+} from "./state/style-impact";
+export {
+  bindLocationCamera,
+  locationText,
+  type LocationCamera,
+} from "./state/location-trail";
+// The page selection: the pages picked in the Pages panel, apart from the
+// viewed spread and the object selection.
+export {
+  clearPageSelection,
+  getPageSelection,
+  pageRange,
+  pageSelectionIn,
+  pagesPhrase,
+  pickPage,
+  setPageSelection,
+  subscribePageSelection,
+  usePageSelection,
+  type PagePick,
+} from "./state/page-selection";
 export {
   currentPageIndex,
   pageAtDocumentPoint,
@@ -396,8 +485,6 @@ export {
   layoutPageRects,
   type ShellPageRect,
 } from "./cockpit/canvas-frame/page-layout";
-// The words for a load's stage (the canvas, the header, the bar's Opening).
-export { loadingWords } from "./cockpit/canvas-frame/LoadingStatus";
 export type {
   ToolOptionsSpec,
   ToolOptionField,
@@ -581,13 +668,6 @@ export {
   activeScopeContext,
   type ControlBarGroupContribution,
   type ControlBarGroupRegistry,
-  appliesIn,
-  createControlGroupRegistry,
-  createControlRegistry,
-  type ControlContribution,
-  type ControlGroupContribution,
-  type ControlGroupRegistry,
-  type ControlRegistry,
   type DocumentContextStore,
   type StatusItemContribution,
   type StatusItemRegistry,
@@ -699,57 +779,6 @@ export {
   type FrameLevelId,
 } from "./state/frame-content";
 export { FrameLevelControl } from "./chrome/FrameLevelControl";
-// Editor ADR 1252 — the control bar's pure allocator.
-export {
-  allocateBar,
-  barFrozen,
-  type BarCollapse,
-  type BarEntry,
-  type BarLayout,
-  type BarLayoutInput,
-  type BarMode,
-} from "./chrome/control-bar/bar-layout";
-export {
-  ControlBar,
-  CustomizeBar,
-  type ControlBarProps,
-} from "./chrome/control-bar/ControlBar";
-export { BarTarget, countWords } from "./chrome/control-bar/BarTarget";
-export {
-  BAR_CONTEXT,
-  LAYOUT_CONTEXT,
-  resolveBarContexts,
-  toolContext,
-  useBarContexts,
-  type BarContextInput,
-  type BarContexts,
-} from "./chrome/control-bar/contexts";
-export {
-  barArrangementOf,
-  moveEntry,
-  offeredPrefs,
-  orderBar,
-  parseBarArrangement,
-  pinControl,
-  pinEntryId,
-  PROPERTY_PIN,
-  propertyPinId,
-  resetBar,
-  unpinControl,
-  useBarPrefs,
-  type BarArrangement,
-  type ContextBarPrefs,
-  type PinNote,
-} from "./chrome/control-bar/bar-arrangement";
-export {
-  adaptLegacyGroup,
-  applicableControls,
-  barEntryOf,
-  barGroupViews,
-  controlWidth,
-  type BarGroupView,
-  type BarOffer,
-} from "./chrome/control-bar/bar-entries";
 // Extensions ADR 1111 — what the document's pages are called.
 export {
   capitalise,
@@ -893,11 +922,14 @@ export {
   type WordedFeedback,
 } from "./state/operation-feedback";
 export { FeedbackToasts } from "./chrome/FeedbackToasts";
+export { useFeedbackWiring } from "./shell/wiring/useFeedbackWiring";
 export { setEngineRestart } from "./chrome/EngineFailureNotice";
 export {
+  lockRefusalOf,
   mutateReported,
   refusedMutationReport,
   setMutationReportSink,
+  type LockRefusal,
 } from "./state/mutate-reported";
 export {
   DialogErrorBoundary,
@@ -981,11 +1013,15 @@ export {
   purgeCheckpoints,
   recoveryAttached,
   recoveryOffers,
+  recoveryPoint,
   restoreCheckpoint,
   savedVersionOf,
   writeCheckpoint,
   type RecoveryAttachment,
+  type RecoveryClose,
   type RecoveryOffers,
+  type RecoveryPoint,
+  type RecoveryPointView,
   type SavedVersion,
 } from "./state/recovery";
 export {
@@ -1039,14 +1075,14 @@ export {
   buildExportPdfCommand,
   PAGED_FILE_EXPORT_PDF,
 } from "./state/commands/export-commands";
+export { ExportPdfDialog } from "./chrome/export-pdf/ExportPdfDialog";
 export {
-  nextPdfRun,
   notifyExportPdfDialog,
-  onPdfExported,
   PDF_EXPORT_FEEDBACK_KEY,
-  type PdfExportFindings,
-  type PdfExportJob,
 } from "./chrome/export-pdf/dialog-events";
+// The check results (Direct Layout plan §3): layout, PDF and file claims,
+// each with its job, revision, run time and findings (checks.ts).
+export * from "./checks";
 // Editor ADR 1221 — the guided export's readiness check and preview facts.
 export {
   exportAllowed,
@@ -1104,9 +1140,54 @@ export {
   type DirectLayoutRequest,
 } from "./layout/direct/flag";
 export {
+  MOVE_PANEL_COMMAND,
   WORKSPACE_REDO_COMMAND,
   WORKSPACE_UNDO_COMMAND,
 } from "./layout/direct/direct-layout-state";
+export {
+  allocateWorkspace,
+  groupMinHeight,
+  NOTHING_HIDDEN,
+  type Allocation,
+  type AllocatorInput,
+  type BarAllocation,
+} from "./layout/direct/allocator";
+export {
+  followSelection,
+  lockPanel,
+  panelLocksOf,
+  type PanelLock,
+  type PanelLocks,
+} from "./layout/direct/PanelLock";
+// The Focus workspace's regions (the brief's 07.12) and the shelf's
+// check status (07.11), SH-2.
+export {
+  DEFAULT_FOCUS_REGIONS,
+  FOCUS_REGIONS_KEY,
+  focusRegionsOf,
+  readFocusRegions,
+  setFocusRegions,
+  type FocusRegions,
+} from "./layout/direct/focus-regions";
+export { FOCUS_OPTIONS_COMMAND } from "./layout/direct/FocusOptionsDialog";
+export {
+  checkStatusOf,
+  type CheckStatus,
+  type CheckTone,
+} from "./layout/direct/check-status";
+// The panel-hide chord (ADR 1201 D-03, amendment of 2026-12-17).
+export {
+  CHROME_CHORD_KEY,
+  DEFAULT_CHROME_CHORDS,
+  checkChromeChord,
+  chordOfEvent,
+  chromeToggleChord,
+  normalizeChord,
+  setChromeToggleChord,
+  type ChordCheck,
+  type ChordRefusal,
+} from "./focus/chrome-chord";
+export { CHROME_CHORD_COMMAND } from "./shell/registration/useChromeToggles";
 
 // ── Cockpit (the fixed publishing-cockpit layout) ──────────────
 export {
@@ -1540,11 +1621,7 @@ export {
   type ApplyStyleItem,
   type ApplyStyleGroup,
 } from "./components/cockpit/apply-list";
-export {
-  ReferencePointGrid,
-  SharedReferencePointGrid,
-  useOriginName,
-} from "./components/cockpit/reference-point-grid";
+export { ReferencePointGrid } from "./components/cockpit/reference-point-grid";
 export {
   registerBuiltInCatalogEntries,
   PAGED_INPUT_LENGTH,
@@ -1581,7 +1658,7 @@ export {
 export {
   ObjectFieldFrame,
   scopedBindTarget,
-  useObjectBindings,
+  useObjectBinding,
   useObjectField,
   wireTypeFor,
   type BindScope,
@@ -1626,9 +1703,11 @@ export {
   type FieldDraftStore,
 } from "./catalog/field-draft";
 export {
-  EXPLAIN_PROPERTY,
+  clearPropertyMutation,
+  lockOwnerOf,
   provenanceOf,
   usePropertyProvenance,
+  useResetProperty,
   withProvenance,
   type PropertyProvenance,
 } from "./catalog/property-provenance";
@@ -1682,20 +1761,51 @@ export { ObjectModelError, buildObjectAutomation } from "./demo";
 export * from "./actions";
 
 export {
+  canChooseSaveLocation,
   commitOpenedFile,
+  fileRevisionOf,
   getOpenFileHandle,
   importedSourceName,
   pendWriteBackHandle,
   pickPagedDestination,
+  savesToLibraryOnly,
+  setLibraryDestination,
   setOpenFileHandle,
   supportsFileHandles,
   writeBackToOpenFile,
+  writeToChosenFile,
   writeToOpenFile,
   type DestinationChoice,
+  type FileRevision,
   type OpenedFile,
   type WritableFileHandle,
+  type WriteBackOptions,
   type WriteBackResult,
+  type WriteFailureCode,
 } from "./state/open-file-handle";
+// Direct Layout 13.11 and 13.12 — Save a working copy and Couldn't update
+// file: the questions the save asks and the doors the app answers with.
+export {
+  askWorkingCopy,
+  closeFileConflict,
+  fileConflictOf,
+  currentFileConflict,
+  lastDownloadRequest,
+  noteDownloadRequested,
+  openFileConflict,
+  saveDoorsOf,
+  saveTargetOf,
+  setSaveDoors,
+  type FileConflict,
+  type SaveTarget,
+  type PendingWorkingCopy,
+  type SaveDoors,
+  type WorkingCopyAnswer,
+  type WorkingCopyPurpose,
+  type WorkingCopyRequest,
+} from "./state/save-dialogs";
+export { SaveWorkingCopyDialog } from "./chrome/file-dialogs/SaveWorkingCopyDialog";
+export { FileConflictDialog } from "./chrome/file-dialogs/FileConflictDialog";
 
 export {
   attachFileSource,
@@ -1859,11 +1969,15 @@ export {
 export {
   COMPACT_MAX_WIDTH_PX,
   TOUCH_TARGET_PX,
+  WIDTH_BAND_MIN_PX,
   isCompactWidth,
   touchTargetStyle,
   useCompactLayout,
   useEditorWidth,
   useTouchSized,
+  useWidthBand,
+  widthBand,
+  type WidthBand,
 } from "./state/compact";
 export {
   CHROME_FEATURES,

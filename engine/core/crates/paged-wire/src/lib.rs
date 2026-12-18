@@ -60,6 +60,7 @@ use tsify_next::Tsify;
 
 mod address;
 mod find;
+mod virtual_target;
 pub use find::{FindHit, FindMode, FindSpec};
 #[cfg(all(feature = "schema", feature = "mutations"))]
 pub mod schema;
@@ -484,176 +485,6 @@ pub enum VirtualTarget {
     Element {
         element_id: ElementId,
     },
-}
-
-impl VirtualTarget {
-    /// The ADR 131 address kind this target is (`"doc"`, `"page"`, …).
-    /// Element targets answer `"frame"`, `"group"` or `"storyRange"`.
-    pub fn address_kind(&self) -> &'static str {
-        match self {
-            VirtualTarget::Doc => "doc",
-            VirtualTarget::Page { .. } => "page",
-            VirtualTarget::Layer { .. } => "layer",
-            VirtualTarget::Master { .. } => "master",
-            VirtualTarget::Story { .. } => "story",
-            VirtualTarget::Field { .. } => "field",
-            VirtualTarget::Swatch { .. } => "swatch",
-            VirtualTarget::Gradient { .. } => "gradient",
-            VirtualTarget::ColorGroup { .. } => "colorGroup",
-            VirtualTarget::NumberingList { .. } => "numberingList",
-            VirtualTarget::Style { .. } => "style",
-            VirtualTarget::Section { .. } => "section",
-            VirtualTarget::Guide { .. } => "guide",
-            VirtualTarget::Condition { .. } => "condition",
-            VirtualTarget::TextVariable { .. } => "textVariable",
-            VirtualTarget::Spread { .. } => "spread",
-            VirtualTarget::ConditionSet { .. } => "conditionSet",
-            VirtualTarget::Hyperlink { .. } => "hyperlink",
-            VirtualTarget::Table { .. } => "table",
-            VirtualTarget::Cell { .. } => "cell",
-            VirtualTarget::Element { element_id } => match element_id {
-                ElementId::Group(_) => "group",
-                ElementId::Instance(_) => "instance",
-                ElementId::StoryRange { .. } => "storyRange",
-                ElementId::Table { .. } => "table",
-                ElementId::TableCell { .. } => "cell",
-                _ => "frame",
-            },
-        }
-    }
-}
-
-/// Total: every resolved target has exactly one canonical address. This
-/// is what keeps the protocol-70 JSON target form working as an alias of
-/// the address string (and it is the inverse of the document resolver
-/// for every target that resolver produces).
-impl From<VirtualTarget> for Address {
-    fn from(t: VirtualTarget) -> Self {
-        match t {
-            VirtualTarget::Doc => Address::Doc,
-            VirtualTarget::Page { page_id } => Address::Page { id: page_id },
-            VirtualTarget::Layer { layer_id } => Address::Layer { id: layer_id },
-            VirtualTarget::Master { master_id } => Address::Master { id: master_id },
-            VirtualTarget::Story { story_id } => Address::Story { id: story_id },
-            VirtualTarget::Field { story_id, offset } => Address::Field { story_id, offset },
-            VirtualTarget::Swatch { swatch_id } => Address::Swatch { id: swatch_id },
-            VirtualTarget::Gradient { gradient_id } => Address::Gradient { id: gradient_id },
-            VirtualTarget::ColorGroup { group_id } => Address::ColorGroup { id: group_id },
-            VirtualTarget::NumberingList { list_id } => Address::NumberingList { id: list_id },
-            VirtualTarget::Style { family, style_id } => Address::Style {
-                family,
-                id: style_id,
-            },
-            VirtualTarget::Section { section_id } => Address::Section { id: section_id },
-            VirtualTarget::Guide { guide_id } => Address::Guide { id: guide_id },
-            VirtualTarget::Condition { condition_id } => Address::Condition { id: condition_id },
-            VirtualTarget::TextVariable { variable_id } => {
-                Address::TextVariable { id: variable_id }
-            }
-            VirtualTarget::Spread { spread_id } => Address::Spread { id: spread_id },
-            VirtualTarget::ConditionSet { set_id } => Address::ConditionSet { id: set_id },
-            VirtualTarget::Hyperlink { hyperlink_id } => Address::Hyperlink { id: hyperlink_id },
-            VirtualTarget::Table { table_id, .. } => Address::Table { id: table_id },
-            VirtualTarget::Cell {
-                table_id, row, col, ..
-            } => Address::Cell { table_id, row, col },
-            VirtualTarget::Element { element_id } => Address::from(element_id),
-        }
-    }
-}
-
-impl VirtualTarget {
-    /// The target an address names WITHOUT consulting a document, for
-    /// every kind whose address already carries the ids the operations
-    /// take. `Ok(None)` for the kinds that need the document to resolve —
-    /// `frame:` (its kind), `page:#n` (its id), `style:` (a display name
-    /// may stand for the `Self`), `table:` / `cell:` (the owning story);
-    /// [`query::Index::to_virtual_target`] handles those. `Err` for the
-    /// two kinds that are never a core target: a plugin object (routed by
-    /// the host registry) and an unresolved batch handle.
-    pub fn from_address_direct(a: &Address) -> Result<Option<VirtualTarget>, String> {
-        Ok(Some(match a {
-            Address::Doc => VirtualTarget::Doc,
-            Address::TextFrame { .. }
-            | Address::Rectangle { .. }
-            | Address::Oval { .. }
-            | Address::Polygon { .. }
-            | Address::GraphicLine { .. }
-            | Address::Group { .. }
-            | Address::Instance { .. }
-            | Address::StoryRange { .. } => VirtualTarget::Element {
-                element_id: a.to_element_id().expect("a page item or a story range"),
-            },
-            Address::OnMaster { item, .. } => match item.to_element_id() {
-                Some(element_id) => VirtualTarget::Element { element_id },
-                None => return Ok(None),
-            },
-            Address::Page { id } => VirtualTarget::Page {
-                page_id: id.clone(),
-            },
-            Address::Spread { id } => VirtualTarget::Spread {
-                spread_id: id.clone(),
-            },
-            Address::Layer { id } => VirtualTarget::Layer {
-                layer_id: id.clone(),
-            },
-            Address::Master { id } => VirtualTarget::Master {
-                master_id: id.clone(),
-            },
-            Address::Story { id } => VirtualTarget::Story {
-                story_id: id.clone(),
-            },
-            Address::Field { story_id, offset } => VirtualTarget::Field {
-                story_id: story_id.clone(),
-                offset: *offset,
-            },
-            Address::Swatch { id } => VirtualTarget::Swatch {
-                swatch_id: id.clone(),
-            },
-            Address::Gradient { id } => VirtualTarget::Gradient {
-                gradient_id: id.clone(),
-            },
-            Address::ColorGroup { id } => VirtualTarget::ColorGroup {
-                group_id: id.clone(),
-            },
-            Address::NumberingList { id } => VirtualTarget::NumberingList {
-                list_id: id.clone(),
-            },
-            Address::Guide { id } => VirtualTarget::Guide {
-                guide_id: id.clone(),
-            },
-            Address::Condition { id } => VirtualTarget::Condition {
-                condition_id: id.clone(),
-            },
-            Address::ConditionSet { id } => VirtualTarget::ConditionSet { set_id: id.clone() },
-            Address::Section { id } => VirtualTarget::Section {
-                section_id: id.clone(),
-            },
-            Address::Hyperlink { id } => VirtualTarget::Hyperlink {
-                hyperlink_id: id.clone(),
-            },
-            Address::TextVariable { id } => VirtualTarget::TextVariable {
-                variable_id: id.clone(),
-            },
-            Address::Frame { .. }
-            | Address::PageNumber { .. }
-            | Address::Style { .. }
-            | Address::Table { .. }
-            | Address::Cell { .. } => return Ok(None),
-            Address::Plugin { plugin_id, .. } => {
-                return Err(format!(
-                    "{a} is a {plugin_id} object, not a core one — plugin objects are set \
-                     through the host's object registry, not the engine"
-                ))
-            }
-            Address::Handle { name } => {
-                return Err(format!(
-                    "$h:{name} is a batch handle with nothing bound — a handle resolves only \
-                     inside the batch that bound it"
-                ))
-            }
-        }))
-    }
 }
 
 /// The `Set` target on the wire (ADR 131/132): the canonical address
@@ -1282,6 +1113,25 @@ pub enum Mutation {
         stroke_color: Option<String>,
         stroke_weight: Option<f32>,
     },
+    /// v91 (engine ADR 1389) — the document's text defaults: what new
+    /// text frames are set in (their first paragraph's style, its
+    /// character style, face and size). Whole-state like
+    /// `SetDocumentDefaults` (every field IS the new default; `None`
+    /// leaves the property to the styles), but stored IN the document (a
+    /// label, so it is saved and read back with it) and undoable as one
+    /// step. Read back through `DocumentMeta.textDefaults`.
+    SetTextDefaults {
+        #[serde(default)]
+        paragraph_style: Option<String>,
+        #[serde(default)]
+        character_style: Option<String>,
+        #[serde(default)]
+        font_family: Option<String>,
+        #[serde(default)]
+        font_style: Option<String>,
+        #[serde(default)]
+        point_size: Option<f32>,
+    },
     /// Concept 2 — replace the document's colour-management
     /// settings. WHOLE-STATE semantics like `SetDocumentDefaults`
     /// (the editor reads `DocumentMeta`, modifies, writes back the
@@ -1879,6 +1729,22 @@ pub enum Mutation {
         address: Address,
         path: String,
         value: paged_mutate::Value,
+    },
+    /// v91 (engine ADR 1389) — remove the local value of one property of
+    /// the object `address` names, so it takes the value it inherits
+    /// again: a text range's character or paragraph property returns to
+    /// its styles', a page item's to its object style's, a style
+    /// definition's to the style it is based on. `address` and `path` are
+    /// `Set`'s; the engine resolves the pair to the ONE operation that
+    /// writes the property and writes it unset, so it is one undo step,
+    /// legal in a batch, with `Set`'s inverse. Refused for a path with no
+    /// unset state (a switch the object always carries).
+    ClearProperty {
+        #[serde(with = "address_wire")]
+        #[tsify(type = "string")]
+        #[cfg_attr(feature = "schema", schemars(with = "String"))]
+        address: Address,
+        path: String,
     },
     /// SDK Phase 5 (v1 sweep) — Pathfinder boolean op routed
     /// through `Operation::PathfinderBoolean`. Same wire shape
@@ -2924,6 +2790,7 @@ mutation_vocabulary! {
     InsertLine,
     InsertPath,
     SetDocumentDefaults,
+    SetTextDefaults,
     SetColorSettings,
     SetProofSetup,
     ImportSwatchLibrary,
@@ -2974,6 +2841,7 @@ mutation_vocabulary! {
     LayerRemove,
     SetElementProperty,
     Set,
+    ClearProperty,
     PathfinderBoolean,
     PathfinderDivide,
     PathfinderTrim,

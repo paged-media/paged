@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The user's arrangement of the control bar, per context (editor ADR 1252;
+// The user's arrangement of the control bar, per context (editor ADR 1254;
 // study 07.06): which controls they pinned and, once they ordered the bar,
 // the order of its entries. Customize writes it; the allocator reads it.
 // Reset clears one context and leaves the others (and the tool rail) as

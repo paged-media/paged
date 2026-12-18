@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Direct Layout control bar (editor ADR 1252) over the real engine:
+// The Direct Layout control bar (editor ADR 1254) over the real engine:
 // the shell's `ControlBar` drawing the host's controls
 // (`src/control-bar/contributions.tsx`) in each context, with More,
 // Customize, the target chip and the recovering boundary.

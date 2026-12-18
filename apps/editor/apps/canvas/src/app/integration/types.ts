@@ -20,7 +20,12 @@
 // The context values the canvas app's integration hands its hooks and its
 // command registration, by the hook that returns each.
 
-import { useCamera, useDocument, useRegistries } from "@paged-media/shell";
+import {
+  useCamera,
+  useDocument,
+  useRegistries,
+  type Arrival,
+} from "@paged-media/shell";
 import type { Camera } from "@paged-media/client";
 import { useCameraTween } from "../../ui/useAnimatedCamera";
 import type { EditorInstance } from "../instance";
@@ -34,6 +39,7 @@ export type CameraTween = ReturnType<typeof useCameraTween>;
 /** An explicit navigation: the tween that records the place it leaves. */
 export type NavigateCamera = (
   target: Camera,
+  arrival?: Arrival,
 ) => ReturnType<CameraTween["animateTo"]>;
 /** The pages service the viewport doors register with. */
 export type PagesService = EditorInstance["services"]["pages"];

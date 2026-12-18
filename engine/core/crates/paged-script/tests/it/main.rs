@@ -25,6 +25,7 @@ mod data_rule;
 mod data_set;
 mod data_table;
 mod data_variable;
+mod direct_layout_reads;
 mod dtp_examples;
 mod embed;
 mod engines;

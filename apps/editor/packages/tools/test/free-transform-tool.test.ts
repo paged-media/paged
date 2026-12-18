@@ -74,7 +74,7 @@ const pathOf = (id: ElementId): PathAnchorsResult =>
     itemTransform: null,
   }) as unknown as PathAnchorsResult;
 
-/** The fake editor, with the editor's reference point (editor ADR 1252)
+/** The fake editor, with the editor's reference point (editor ADR 1254)
  *  at `settings.reference` (the centre unless a test names one): the tool
  *  reads the shared point, not a setting of its own. */
 function setup(
@@ -433,7 +433,7 @@ describe("Free Transform geometry [editor-tools.free-transform]", () => {
   });
 });
 
-describe("Free Transform and the editor's reference point (editor ADR 1252)", () => {
+describe("Free Transform and the editor's reference point (editor ADR 1254)", () => {
   it("turns about the origin the bar and the inspector chose, on the item's own box", async () => {
     const { fake, g } = setup([RECT], { reference: "se" });
     await g

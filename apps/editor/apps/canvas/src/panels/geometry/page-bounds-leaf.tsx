@@ -23,7 +23,7 @@
 //
 // UX audit F-38 / PN-252: it reads as the Transform panel does, X / Y / W
 // / H with a reference point, not Top / Left / Bottom / Right. Since editor
-// ADR 1252 the reference point is the editor's ONE point
+// ADR 1254 the reference point is the editor's ONE point
 // (`state/reference-point.ts`), shared with the control bar, the Transform
 // panel and the Free Transform tool: X / Y read where that point is and
 // move the selection (rigidly, one undo step, any selection) so it lands

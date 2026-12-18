@@ -44,18 +44,15 @@ import { useSyncExternalStore } from "react";
 import type { CanvasClient } from "@paged-media/client";
 import {
   createValueStore,
-  editorStorage,
   operationFeedbackOf,
   oneOf,
-  parseStored,
   printReadinessLabel,
   printStandardReason,
-  readStoredShape,
   scoped,
+  storedSetting,
   useScoped,
   type EditorScope,
   type ExporterContribution,
-  type StorageAdapter,
   type PrintOutputFacts,
 } from "@paged-media/shell";
 
@@ -64,6 +61,8 @@ import { defineMessages, t } from "@paged-media/strings";
 import { downloadBytes } from "../../document/shell-file-saver";
 
 const M = defineMessages("app.cockpitExportTargets", {
+  namesCollide:
+    "Two pages would write the same file name. Rename a board to export the batch.",
   comingSoon: "Coming soon",
   noDocument: "No document",
   ready: "Ready",
@@ -82,11 +81,10 @@ const M = defineMessages("app.cockpitExportTargets", {
   exportAction: "export {name}",
   exportImagesAction: "export the page images",
   nothingToExport: "the module had nothing to export for this document",
-  exportedFile: "Exported {file} · in your downloads",
-  exportedPng:
-    "Exported {count, plural, one {# PNG} other {# PNGs}} · in your downloads",
+  exportedFile: "Download started: {file}",
+  exportedPng: "Download started: {count, plural, one {# PNG} other {# PNGs}}",
   exportedJpeg:
-    "Exported {count, plural, one {# JPEG} other {# JPEGs}} · in your downloads",
+    "Download started: {count, plural, one {# JPEG} other {# JPEGs}}",
   rangeNamesNoPage: `"{range}" names no page in this {count}-page document`,
 });
 
@@ -290,28 +288,24 @@ const IMAGE_DEFAULTS: ImageSettings = {
   quality: 0.9,
 };
 
-/** The editor's image settings, read from storage when first used. */
-const IMAGE = scoped("exportImageSettings", (scope) =>
-  createValueStore<ImageSettings>(loadImageSettings(editorStorage(scope))),
-);
-
-/** The stored settings, field by field: a value the panel never offers
- *  (a DPI of "huge" or 100000, an unknown scope) reads as the default
- *  (SH-102, ADR 247). */
-function loadImageSettings(storage: StorageAdapter): ImageSettings {
-  let raw: string | null = null;
-  try {
-    raw = storage.getItem(IMAGE_KEY);
-  } catch {
-    return IMAGE_DEFAULTS;
-  }
-  return readStoredShape(parseStored(raw), IMAGE_DEFAULTS, {
+/** The last-used settings, field by field: a value the panel never
+ *  offers (a DPI of "huge" or 100000, an unknown scope) reads as the
+ *  default (SH-102, ADR 247). */
+export const EXPORT_IMAGE_SETTING = storedSetting<ImageSettings>(
+  IMAGE_KEY,
+  IMAGE_DEFAULTS,
+  {
     dpi: oneOf(72, 150, 300),
     scope: oneOf("all", "current", "range"),
     format: oneOf("png", "jpeg"),
     quality: (q) => typeof q === "number" && q > 0 && q <= 1,
-  });
-}
+  },
+);
+
+/** The editor's image settings, read from storage when first used. */
+const IMAGE = scoped("exportImageSettings", (scope) =>
+  createValueStore<ImageSettings>(EXPORT_IMAGE_SETTING.read(scope)),
+);
 
 export function setImageSettings(
   scope: EditorScope,
@@ -319,11 +313,8 @@ export function setImageSettings(
 ): void {
   const store = scope.get(IMAGE);
   const next = { ...store.get(), ...patch };
-  try {
-    editorStorage(scope).setItem(IMAGE_KEY, JSON.stringify(next));
-  } catch {
-    /* quota — last-used settings are a convenience only */
-  }
+  // A quota refusal drops it: last-used settings are a convenience only.
+  EXPORT_IMAGE_SETTING.write(scope, next);
   store.set(next);
 }
 
@@ -342,8 +333,92 @@ export interface ImageExportResult {
   /** How many PNG files were produced (one per exported page). */
   files: number;
   /** Why nothing was written, when that was a REFUSAL rather than an
-   *  empty document. `"range"` = the page range named no valid page. */
-  refused?: "range";
+   *  empty document. `"range"` = the page range named no valid page;
+   *  `"names"` = two pages would write the same file name. */
+  refused?: "range" | "names";
+}
+
+/** One file a page-image export writes. */
+export interface PlannedImage {
+  /** The page, 0-based. */
+  pageIndex: number;
+  name: string;
+  widthPx: number;
+  heightPx: number;
+}
+
+/** What a page-image export will write, before it starts (the brief's
+ *  09.74): its files, named, with their pixel size; or why it refuses. */
+export interface ImageExportPlan {
+  files: PlannedImage[];
+  refused?: "range" | "names";
+  /** The names two files would share (a refusal of the batch). */
+  collisions: string[];
+}
+
+/** The plan of a page-image export: which pages, at what pixel size,
+ *  under which unique names. A range that names no page refuses; so does
+ *  a name two pages would share (a board named like another page's
+ *  generated file), with the name. */
+export function imageExportPlan(args: {
+  pageIds: readonly string[];
+  pageSizesPt: ReadonlyArray<readonly [number, number]>;
+  settings: ImageSettings;
+  /** The page in view, 0-based. */
+  activePageIndex: number;
+  baseName?: string;
+  /** Per page, its artboard's own name (null: none). */
+  pageNames?: ReadonlyArray<string | null> | null;
+}): ImageExportPlan {
+  const { pageIds, pageSizesPt, settings } = args;
+  if (pageIds.length === 0) return { files: [], collisions: [] };
+  let indices: number[];
+  if (settings.scope === "current") {
+    indices = [Math.min(Math.max(args.activePageIndex, 0), pageIds.length - 1)];
+  } else if (settings.scope === "range") {
+    const parsed = parsePageRange(settings.range ?? "", pageIds.length);
+    // REFUSE rather than fall back to every page. A range that parses
+    // to nothing is a typo, and answering a typo with 400 files is the
+    // worst of the three possible behaviours.
+    if (parsed === null) return { files: [], refused: "range", collisions: [] };
+    indices = parsed;
+  } else {
+    indices = pageIds.map((_, i) => i);
+  }
+  const base = (args.baseName || "document").replace(/\.idml$/i, "");
+  const pad = String(pageIds.length).length;
+  const ext = settings.format === "jpeg" ? "jpg" : "png";
+  const taken = new Set<string>();
+  const collisions: string[] = [];
+  const files = indices.map((i) => {
+    const [wPt, hPt] = pageSizesPt[i] ?? [595, 842]; // A4-ish fallback
+    const own = args.pageNames?.[i] ?? null;
+    let name: string;
+    if (own) {
+      // Two boards of one name would only be counted up: a duplicate is a
+      // collision the batch states and refuses (the brief's 09.74).
+      name = artboardFileName(own, ext, taken);
+      const plain = artboardFileName(own, ext, new Set());
+      if (name !== plain) collisions.push(plain);
+    } else {
+      name =
+        indices.length === 1
+          ? `${base}.${ext}`
+          : `${base}-p${String(i + 1).padStart(pad, "0")}.${ext}`;
+      const key = name.toLowerCase();
+      if (taken.has(key)) collisions.push(name);
+      taken.add(key);
+    }
+    return {
+      pageIndex: i,
+      name,
+      widthPx: pngWidthPx(wPt, settings.dpi),
+      heightPx: pngWidthPx(hPt, settings.dpi),
+    };
+  });
+  return collisions.length > 0
+    ? { files, refused: "names", collisions }
+    : { files, collisions };
 }
 
 /**
@@ -386,36 +461,29 @@ export async function runImageExport(
   const { pageIds, pageSizesPt, settings } = args;
   if (pageIds.length === 0) return { files: 0 };
 
-  let indices: number[];
-  if (settings.scope === "current") {
-    // Finding PN-310: "Current page" is the page in view. A caller that
-    // names no index gets the document's active page, not page 1.
-    const active =
-      args.activePageIndex ?? (await activePageIndexOf(client, pageIds));
-    indices = [Math.min(Math.max(active, 0), pageIds.length - 1)];
-  } else if (settings.scope === "range") {
-    const parsed = parsePageRange(settings.range ?? "", pageIds.length);
-    // REFUSE rather than fall back to every page. A range that parses
-    // to nothing is a typo, and answering a typo with 400 files is the
-    // worst of the three possible behaviours.
-    if (parsed === null) return { files: 0, refused: "range" };
-    indices = parsed;
-  } else {
-    indices = pageIds.map((_, i) => i);
-  }
-
-  const base = (args.baseName || "document").replace(/\.idml$/i, "");
-  const pad = String(pageIds.length).length;
-  let files = 0;
-  const taken = new Set<string>();
+  // Finding PN-310: "Current page" is the page in view. A caller that
+  // names no index gets the document's active page, not page 1.
+  const active =
+    settings.scope !== "current"
+      ? 0
+      : (args.activePageIndex ?? (await activePageIndexOf(client, pageIds)));
   // Each artboard a file named after it (engine ADR 1011): the names come
   // from the pages' metadata unless the caller gave them.
   const names = args.pageNames ?? (await artboardNamesFor(client, pageIds));
+  const plan = imageExportPlan({
+    pageIds,
+    pageSizesPt,
+    settings,
+    activePageIndex: active,
+    baseName: args.baseName,
+    pageNames: names,
+  });
+  // Nothing is written when the batch would not land whole.
+  if (plan.refused) return { files: 0, refused: plan.refused };
+  let files = 0;
 
-  for (const i of indices) {
-    const pageId = pageIds[i];
-    const widthPt = pageSizesPt[i]?.[0] ?? 595; // A4-ish fallback
-    const widthPx = pngWidthPx(widthPt, settings.dpi);
+  for (const { pageIndex: i, name, widthPx } of plan.files) {
+    const pageId = pageIds[i]!;
     const snap = await client.requestSnapshot(pageId, widthPx, settings.dpi);
     const png = Uint8Array.from(snap.pngBytes);
     const encoded = await encodePageImage(
@@ -428,13 +496,7 @@ export async function runImageExport(
     // extension follows the bytes so the file is never mislabelled.
     const isJpeg = settings.format === "jpeg" && encoded !== null;
     const bytes = encoded ?? png;
-    const ext = isJpeg ? "jpg" : "png";
-    const own = names?.[i] ?? null;
-    const label = own
-      ? artboardFileName(own, ext, taken)
-      : indices.length === 1
-        ? `${base}.${ext}`
-        : `${base}-p${String(i + 1).padStart(pad, "0")}.${ext}`;
+    const label = isJpeg ? name : name.replace(/\.jpg$/, ".png");
     triggerDownload(bytes, label);
     files += 1;
   }
@@ -611,6 +673,17 @@ export function reportImageExport(
       action,
       outcome: "recoverable-failure",
       reason: result.error,
+      document: "unchanged",
+      key,
+      source: "paged.export",
+    });
+    return;
+  }
+  if (result.refused === "names") {
+    feedback.report({
+      action,
+      outcome: "invalid-input",
+      reason: t(M.namesCollide),
       document: "unchanged",
       key,
       source: "paged.export",

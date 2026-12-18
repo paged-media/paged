@@ -3128,3 +3128,156 @@ fn a_load_without_first_pages_is_final() {
     assert_eq!(loaded["kind"], "documentLoaded");
     assert!(loaded["payload"].get("provisional").is_none());
 }
+
+// ---------------------------------------------------------------------
+// Protocol 91 (engine ADR 1389) — revisions, provenance, cancel
+// ---------------------------------------------------------------------
+
+#[test]
+fn edit_replies_carry_the_document_and_a_rising_revision() {
+    let mut core = loaded_core();
+    let insert = |seq: u64, text: &str| {
+        serde_json::json!({
+            "seq": seq, "protocol": protocol(), "kind": "mutate",
+            "payload": { "op": "insertText", "args": { "storyId": "story1", "offset": 5, "text": text } }
+        })
+    };
+    let first = roundtrip(&mut core, &insert(10, ","));
+    assert_eq!(first["kind"], "mutationApplied", "{first}");
+    assert_eq!(first["payload"]["docId"], "doc-1");
+    let r1 = first["payload"]["revision"].as_u64().expect("a revision");
+    let second = roundtrip(&mut core, &insert(11, "!"));
+    let r2 = second["payload"]["revision"].as_u64().unwrap();
+    assert!(r2 > r1, "{r1} then {r2}");
+    // An undo is a change too: the revision moves on, never back.
+    let undo = roundtrip(
+        &mut core,
+        &serde_json::json!({ "seq": 12, "protocol": protocol(), "kind": "undo" }),
+    );
+    assert_eq!(undo["kind"], "undoApplied", "{undo}");
+    assert!(undo["payload"]["revision"].as_u64().unwrap() > r2);
+    assert_eq!(undo["payload"]["docId"], "doc-1");
+    // A script's reply says where it left the document.
+    let script = execute_script(
+        &mut core,
+        "paged.insertText('story1', 0, 'A');",
+        serde_json::Value::Null,
+    );
+    assert_eq!(script["kind"], "scriptResult", "{script}");
+    assert_eq!(script["payload"]["docId"], "doc-1");
+    assert!(script["payload"]["revision"].as_u64().unwrap() > r2);
+}
+
+#[test]
+fn a_pdf_export_holds_for_the_revision_it_began_at_and_echoes_its_job() {
+    let mut core = loaded_core();
+    let begun = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 20, "protocol": protocol(), "kind": "exportPdfBegin",
+            "payload": { "options": {}, "job": { "kind": "pdf", "standard": "pdfx4", "pageFrom": 1 } }
+        }),
+    );
+    assert_eq!(begun["kind"], "exportPdfBegun", "{begun}");
+    let session = begun["payload"]["session"].clone();
+    let revision = begun["payload"]["revision"].as_u64().unwrap();
+    assert_eq!(begun["payload"]["docId"], "doc-1");
+    let edit = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 21, "protocol": protocol(), "kind": "mutate",
+            "payload": { "op": "insertText", "args": { "storyId": "story1", "offset": 0, "text": "X" } }
+        }),
+    );
+    assert!(edit["payload"]["revision"].as_u64().unwrap() > revision);
+    for _ in 0..begun["payload"]["pageCount"].as_u64().unwrap() {
+        roundtrip(
+            &mut core,
+            &serde_json::json!({ "seq": 22, "protocol": protocol(), "kind": "exportPdfPage", "payload": { "session": session } }),
+        );
+    }
+    let done = roundtrip(
+        &mut core,
+        &serde_json::json!({ "seq": 23, "protocol": protocol(), "kind": "exportPdfFinish", "payload": { "session": session } }),
+    );
+    assert_eq!(done["kind"], "pdfExported");
+    assert_eq!(done["payload"]["revision"].as_u64().unwrap(), revision);
+    assert_eq!(
+        done["payload"]["job"],
+        serde_json::json!({ "kind": "pdf", "standard": "pdfx4", "pageFrom": 1 })
+    );
+}
+
+#[test]
+fn provenance_and_style_impact_answer_over_the_wire() {
+    let mut core = loaded_core();
+    let p = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 30, "protocol": protocol(), "kind": "requestProvenance",
+            "payload": { "items": [ { "address": "storyRange:story1@0..5", "paths": ["characterFontSize"] } ] }
+        }),
+    );
+    assert_eq!(p["kind"], "provenance", "{p}");
+    assert_eq!(p["payload"]["docId"], "doc-1");
+    let item = &p["payload"]["items"][0];
+    assert_eq!(item["found"], true, "{item}");
+    assert_eq!(item["facts"][0]["path"], "characterFontSize");
+    let s = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 31, "protocol": protocol(), "kind": "requestStyleImpact",
+            "payload": { "style": "style:paragraph/ParagraphStyle/$ID/NormalParagraphStyle", "ticket": 3 }
+        }),
+    );
+    assert_eq!(s["kind"], "styleImpact", "{s}");
+    assert_eq!(s["payload"]["ticket"], 3);
+    assert_eq!(s["payload"]["docId"], "doc-1");
+}
+
+#[test]
+fn cancel_load_closes_a_composing_document_and_leaves_a_final_one() {
+    let mut core = WorkerCore::new();
+    let loaded = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 1, "protocol": protocol(), "kind": "loadDocument",
+            "payload": { "bytes": two_spread_idml(), "firstPages": [0] }
+        }),
+    );
+    assert_eq!(loaded["payload"]["provisional"], true, "{loaded}");
+    let step = roundtrip(
+        &mut core,
+        &serde_json::json!({ "seq": 2, "protocol": protocol(), "kind": "composeNext", "payload": { "priority": [1] } }),
+    );
+    assert_eq!(
+        step["payload"]["docId"], loaded["payload"]["docId"],
+        "{step}"
+    );
+    let (cancelled, effect) = roundtrip_with_effect(
+        &mut core,
+        &serde_json::json!({ "seq": 3, "protocol": protocol(), "kind": "cancelLoad" }),
+    );
+    assert_eq!(cancelled["kind"], "loadCancelled", "{cancelled}");
+    assert_eq!(cancelled["payload"]["cancelled"], true);
+    assert_eq!(cancelled["payload"]["docId"], "doc-1");
+    assert!(matches!(effect, CacheEffect::ClearAll));
+    // Nothing is left to compose: the host's loop stops on the refusal.
+    let after = roundtrip(
+        &mut core,
+        &serde_json::json!({ "seq": 4, "protocol": protocol(), "kind": "composeNext", "payload": { "priority": [] } }),
+    );
+    assert_eq!(after["kind"], "mutationFailed", "{after}");
+    // A final document is not a load in progress.
+    let mut core = loaded_core();
+    let kept = roundtrip(
+        &mut core,
+        &serde_json::json!({ "seq": 5, "protocol": protocol(), "kind": "cancelLoad" }),
+    );
+    assert_eq!(kept["payload"]["cancelled"], false, "{kept}");
+    let still = roundtrip(
+        &mut core,
+        &serde_json::json!({ "seq": 6, "protocol": protocol(), "kind": "requestDocumentMeta" }),
+    );
+    assert_eq!(still["payload"]["meta"]["pageCount"], 1, "{still}");
+}

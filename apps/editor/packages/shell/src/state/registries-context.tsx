@@ -25,8 +25,7 @@ import {
   createContext,
   useContext,
   useEffect,
-  useMemo,
-  useRef,
+  useState,
   type PropsWithChildren,
 } from "react";
 
@@ -117,7 +116,7 @@ export interface ShellRegistries {
    *  segment of the control bar while its edit context is active. */
   controlBarGroups: ControlBarGroupRegistry;
   /** The control bar's controls and their groups (extensions ADR 348
-   *  amendment 2, editor ADR 1252): what the bar allocates, Customize
+   *  amendment 2, editor ADR 1254): what the bar allocates, Customize
    *  pins and search finds. */
   controls: ControlRegistry;
   controlGroups: ControlGroupRegistry;
@@ -159,6 +158,11 @@ export function createShellRegistries(
     /** Whether a key event is this editor's (its root's); absent, every
      *  key on the page (a headless editor, a test). */
     ownsKey?: (event: KeyboardEvent) => boolean;
+    /** `false`: the keybindings do not listen on the window until
+     *  `keybindings.attach()`, so building the set has no side effect
+     *  (`RegistriesProvider` builds it in a state initializer and attaches
+     *  from its mount effect). Absent: they listen from the start. */
+    listen?: boolean;
   } = {},
 ): ShellRegistries {
   const features = createFeatureStore(getEditor);
@@ -171,6 +175,7 @@ export function createShellRegistries(
     getEditor,
     features,
     options.ownsKey,
+    { listen: options.listen },
   );
   // Tools are supplied by the app via `<PagedShell tools={...}>` and
   // registered in ShellChrome (mirrors panels/overlays), so the rail
@@ -215,47 +220,45 @@ export function RegistriesProvider({
   getEditor,
   children,
 }: PropsWithChildren<{ getEditor: () => unknown }>) {
-  // Stable instances across renders. useRef beats useMemo here
-  // because we want guaranteed identity even if React invokes the
-  // memo factory twice (Strict Mode does this in dev).
-  const ref = useRef<ShellRegistries | null>(null);
   const scope = useEditorScope();
-  if (!ref.current) {
-    // The keybindings answer the keys of this editor's root only.
-    ref.current = createShellRegistries(getEditor, {
+  // One registry set for the provider's life: the identity consumers and
+  // the dispose handles registered by panels and overlays rely on. React
+  // may call the initializer twice (Strict Mode) and keep one result, so
+  // building the set has no side effect: the keybindings listen from the
+  // mount effect below, not from creation.
+  const [registries] = useState(() =>
+    createShellRegistries(getEditor, {
+      // The keybindings answer the keys of this editor's root only.
       ownsKey: (event) => ownsEvent(editorRootOf(scope), event),
-    });
-  }
+      listen: false,
+    }),
+  );
 
   // Keydown listener lifecycle — symmetric attach/detach so
   // StrictMode's mount→unmount→mount cycle re-installs the listener
-  // (the registry instance survives in the ref; only the listener
+  // (the registry instance survives in the state; only the listener
   // is torn down at unmount).
   useEffect(() => {
-    const keybindings = ref.current?.keybindings;
-    keybindings?.attach();
+    const keybindings = registries.keybindings;
+    keybindings.attach();
     return () => {
-      keybindings?.detach();
+      keybindings.detach();
     };
-  }, []);
+  }, [registries]);
 
   // A guarded binding on Escape (a module's transient mode: the Format
   // Painter's loaded brush) answers through this editor's Escape arbiter,
   // in its tier, rather than after it (editor ADR 1207, amendment
   // 2026-11-15).
-  useEffect(() => {
-    const r = ref.current;
-    if (!r) return;
-    return escapeArbiterOf(scope).register(
-      keybindingEscapeHandler(r.keybindings, r.commands),
-    );
-  }, [scope]);
+  useEffect(
+    () =>
+      escapeArbiterOf(scope).register(
+        keybindingEscapeHandler(registries.keybindings, registries.commands),
+      ),
+    [registries, scope],
+  );
 
-  // Wrap in useMemo so consumers see a stable object reference.
-  // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-  const value = useMemo(() => ref.current!, []);
-
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  return <Context.Provider value={registries}>{children}</Context.Provider>;
 }
 
 export function useRegistries(): ShellRegistries {

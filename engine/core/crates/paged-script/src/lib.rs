@@ -96,7 +96,9 @@ mod item_ops;
 mod labels;
 mod text_ops;
 use text_ops::{paged_delete_range, paged_find, paged_find_replace, paged_insert_text};
+mod console;
 mod path_ops;
+mod provenance;
 use paged_canvas::{CanvasModel, PageId};
 /// The set planner at the value level (engine ADR 1319; `paged_merge::set_plan`).
 pub use paged_merge::set_plan as plan;
@@ -1286,6 +1288,8 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
         )
         .build();
     documents::install_jobs(&paged, guarded, budget::guarded, ctx)?;
+    // Engine ADR 1389 — the direct editor's reads and writes.
+    provenance::install(&paged, guarded, ctx)?;
     // Core ADR 1015 — `paged.actions.*`: the action registry.
     let actions = actions::object(ctx, budget::guarded);
     paged.set(js_string!("actions"), actions, false, ctx)?;
@@ -1301,10 +1305,22 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
     ctx.register_global_property(js_string!("paged"), paged, Attribute::all())?;
 
     let console = ObjectInitializer::new(ctx)
-        .function(budget::guarded(console_log), js_string!("log"), 0)
-        .function(budget::guarded(console_warn), js_string!("warn"), 0)
-        .function(budget::guarded(console_error), js_string!("error"), 0)
-        .function(budget::guarded(console_info), js_string!("info"), 0)
+        .function(budget::guarded(console::console_log), js_string!("log"), 0)
+        .function(
+            budget::guarded(console::console_warn),
+            js_string!("warn"),
+            0,
+        )
+        .function(
+            budget::guarded(console::console_error),
+            js_string!("error"),
+            0,
+        )
+        .function(
+            budget::guarded(console::console_info),
+            js_string!("info"),
+            0,
+        )
         .build();
     ctx.register_global_property(js_string!("console"), console, Attribute::all())?;
 
@@ -6027,30 +6043,6 @@ fn paged_content_selection(
         Some(s) => Ok(JsValue::from(js_string!(s))),
         None => Ok(JsValue::null()),
     }
-}
-
-// ---------------------------------------------------------------- console.*
-
-fn console_log(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    emit_console("log", args, ctx);
-    Ok(JsValue::undefined())
-}
-fn console_warn(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    emit_console("warn", args, ctx);
-    Ok(JsValue::undefined())
-}
-fn console_error(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    emit_console("error", args, ctx);
-    Ok(JsValue::undefined())
-}
-fn console_info(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    emit_console("info", args, ctx);
-    Ok(JsValue::undefined())
-}
-
-fn emit_console(level: &str, args: &[JsValue], ctx: &mut Context) {
-    let parts: Vec<String> = args.iter().map(|v| format_value(v, ctx)).collect();
-    push_output(format!("[{level}] {}", parts.join(" ")));
 }
 
 // ---------------------------------------------------------------- parsing

@@ -48,7 +48,7 @@ import {
   type EditorScope,
   type ValueStore,
 } from "../state/editor-scope";
-import { editorStorage } from "../state/storage";
+import { flagCodec, liveSetting, storedSetting } from "../state/stored-setting";
 import { useRegistries } from "../state/registries-context";
 import { placed } from "../chrome/menu/placement";
 import { CANVAS_MIN_WORKING_PX, DOCK_DEFAULT_PX } from "./dock-sizing";
@@ -124,36 +124,25 @@ const ADAPTIVE_KEY = "paged.adaptiveWorkspace";
 
 export const ADAPTIVE_WORKSPACE_COMMAND = "paged.view.adaptiveWorkspace";
 
-function loadAdaptive(scope: EditorScope): boolean {
-  try {
-    return editorStorage(scope).getItem(ADAPTIVE_KEY) !== "off";
-  } catch {
-    return true;
-  }
-}
-
-const ADAPTIVE = scoped("adaptiveWorkspace", (scope): ValueStore<boolean> =>
-  createValueStore(loadAdaptive(scope)),
+/** On unless "off" is stored (any other text reads as on). */
+export const ADAPTIVE_WORKSPACE_SETTING = liveSetting(
+  storedSetting<boolean>(ADAPTIVE_KEY, true, undefined, {
+    codec: flagCodec("on", "off"),
+  }),
 );
 
 export function isAdaptiveWorkspace(scope: EditorScope): boolean {
-  return scope.get(ADAPTIVE).get();
+  return ADAPTIVE_WORKSPACE_SETTING.get(scope);
 }
 
 /** Switch it and remember the choice. */
 export function setAdaptiveWorkspace(scope: EditorScope, on: boolean): void {
-  scope.get(ADAPTIVE).set(on);
-  try {
-    editorStorage(scope).setItem(ADAPTIVE_KEY, on ? "on" : "off");
-  } catch {
-    /* persistence is a convenience only */
-  }
+  ADAPTIVE_WORKSPACE_SETTING.set(scope, on);
 }
 
 /** Whether this component's editor adapts its workspace to its width. */
 export function useAdaptiveWorkspace(): boolean {
-  const store = useScoped(ADAPTIVE);
-  return useSyncExternalStore(store.subscribe, store.get, store.get);
+  return ADAPTIVE_WORKSPACE_SETTING.use();
 }
 
 const M = defineMessages("shell.adaptiveWorkspace", {

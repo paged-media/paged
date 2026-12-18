@@ -35,7 +35,7 @@ import type { ToolContribution, ToolGroupId } from "../../registries/tool";
 import { useChromeRegions } from "../../state/chrome-regions";
 import { TOOL_RAIL } from "../messages";
 import { usePortalContainer } from "../../state/editor-root";
-import { useEditorStorage } from "../../state/storage";
+import { useEditorScope } from "../../state/editor-scope";
 import {
   deriveClusters,
   deriveSections,
@@ -132,13 +132,13 @@ export function ToolRail({
   // updated whenever a member of the group becomes effective (click,
   // flyout pick, or shortcut). Persisted in localStorage so the rail
   // faces survive a reload, alongside the dock layout.
-  const storage = useEditorStorage();
+  const scope = useEditorScope();
   const [lastUsed, setLastUsed] = useState<Record<ToolGroupId, string>>(() =>
-    readLastUsed(storage),
+    readLastUsed(scope),
   );
   useEffect(() => {
-    writeLastUsed(storage, lastUsed);
-  }, [lastUsed, storage]);
+    writeLastUsed(scope, lastUsed);
+  }, [lastUsed, scope]);
 
   // T8 v2 — torn-off flyouts: group → floating-palette position. The
   // palette is just another projection of the group, so the data model

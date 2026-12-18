@@ -59,7 +59,7 @@ import {
   ObjectFieldFrame,
   PropertyField,
   TogglePill,
-  useObjectBindings,
+  useObjectBinding,
   useObjectField,
   useObjectModel,
   useRegistries,
@@ -262,7 +262,14 @@ function CheckRow({
 
 export function AttributesPanel() {
   const strings = useStrings();
-  const resolved = useObjectBindings(BINDINGS);
+  const resolved = {
+    visible: useObjectBinding(BINDINGS.visible),
+    locked: useObjectBinding(BINDINGS.locked),
+    nonprinting: useObjectBinding(BINDINGS.nonprinting),
+    overprintFill: useObjectBinding(BINDINGS.overprintFill),
+    overprintStroke: useObjectBinding(BINDINGS.overprintStroke),
+    fillRule: useObjectBinding(BINDINGS.fillRule),
+  };
   const vis = resolved.visible;
   const visChecked = unwrapBool(vis.value);
   const lock = resolved.locked;

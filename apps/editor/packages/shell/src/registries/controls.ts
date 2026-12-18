@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Editor ADR 1252 — the control bar's CONTROLS and their GROUPS
+// Editor ADR 1254 — the control bar's CONTROLS and their GROUPS
 // (extensions ADR 348, amendment 2, Direct Layout C1). A registry is a
 // list with identity: the bar asks which apply to its contexts, Customize
 // and search list them all. The host's own (`paged.layout.*`) and a

@@ -691,6 +691,11 @@ pub struct PreflightFinding {
     /// Flat body-page index the finding was raised on; `None` for
     /// findings raised at document `finish()` (no single page).
     pub page_index: Option<usize>,
+    /// Engine ADR 1389 — the page item the finding is about (its `Self`
+    /// id): the frame of an overset story or of a missing picture, as the
+    /// build's diagnostic names it. `None` when the finding is about no
+    /// one item (a font, the document).
+    pub item: Option<String>,
 }
 
 impl PreflightFinding {
@@ -700,6 +705,7 @@ impl PreflightFinding {
             severity: d.severity(),
             message: d.message(),
             page_index,
+            item: None,
         }
     }
 
@@ -733,6 +739,7 @@ impl PreflightFinding {
             severity,
             message: d.message.clone(),
             page_index: d.page_index,
+            item: d.frame_id.clone(),
         }
     }
 }

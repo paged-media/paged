@@ -37,7 +37,8 @@ import {
   type EditorScope,
   type ValueStore,
 } from "./editor-scope";
-import { editorStorage } from "./storage";
+import { storedSetting, type SettingCodec } from "./stored-setting";
+import { bindSetting } from "../settings/bindings";
 
 const STORAGE_KEY = "paged.view.calibration";
 
@@ -58,20 +59,30 @@ function isDensity(value: unknown): value is number {
   );
 }
 
-function load(scope: EditorScope): ScreenCalibration {
-  try {
-    const stored = parseStored(editorStorage(scope).getItem(STORAGE_KEY));
-    if (isRecord(stored) && isDensity(stored.devicePxPerInch))
-      return stored.devicePxPerInch;
-  } catch {
-    /* storage unavailable: not calibrated */
-  }
-  return null;
-}
+/** Kept as `{ "devicePxPerInch": n }`; never calibrated, by the key's
+ *  absence. */
+const CALIBRATION_CODEC: SettingCodec<ScreenCalibration> = {
+  decode(raw) {
+    const stored = parseStored(raw);
+    return isRecord(stored) ? stored.devicePxPerInch : undefined;
+  },
+  encode: (devicePxPerInch) =>
+    devicePxPerInch === null ? null : JSON.stringify({ devicePxPerInch }),
+};
+
+/** This screen's density as remembered (storage unavailable, or an
+ *  implausible value: not calibrated). */
+export const SCREEN_CALIBRATION_SETTING = storedSetting<ScreenCalibration>(
+  STORAGE_KEY,
+  null,
+  isDensity,
+  { codec: CALIBRATION_CODEC },
+);
 
 const CALIBRATION = scoped(
   "zoomCalibration",
-  (scope): ValueStore<ScreenCalibration> => createValueStore(load(scope)),
+  (scope): ValueStore<ScreenCalibration> =>
+    createValueStore(SCREEN_CALIBRATION_SETTING.read(scope)),
 );
 
 export function getScreenCalibration(scope: EditorScope): ScreenCalibration {
@@ -86,16 +97,8 @@ export function setScreenCalibration(
 ): void {
   if (devicePxPerInch !== null && !isDensity(devicePxPerInch)) return;
   scope.get(CALIBRATION).set(devicePxPerInch);
-  try {
-    if (devicePxPerInch === null) editorStorage(scope).removeItem(STORAGE_KEY);
-    else
-      editorStorage(scope).setItem(
-        STORAGE_KEY,
-        JSON.stringify({ devicePxPerInch }),
-      );
-  } catch {
-    /* persistence is a convenience only */
-  }
+  // Persistence is a convenience only; null forgets by removing the key.
+  SCREEN_CALIBRATION_SETTING.write(scope, devicePxPerInch);
 }
 
 /** This editor's calibration now. */
@@ -119,3 +122,13 @@ export function densityFromMeasurement(
   const dpi = (barCssPx * devicePixelRatio) / lengthInches;
   return isDensity(dpi) ? dpi : null;
 }
+
+// The Settings directory's binding: Forget (a reset) clears only the
+// stored measurement.
+bindSetting<ScreenCalibration>("paged.view.calibration", {
+  get: getScreenCalibration,
+  set: setScreenCalibration,
+  reset: (scope) => setScreenCalibration(scope, null),
+  subscribe: (scope, listener) => scope.get(CALIBRATION).subscribe(listener),
+  defaults: null,
+});

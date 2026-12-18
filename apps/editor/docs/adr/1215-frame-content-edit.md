@@ -63,7 +63,7 @@ context was entered, so the canvas, the rulers and the docks jumped down and bac
 - The UX audit's F-45 (context labels; the control bar's selection label follows the same
   `label`) and F-48 close; F-43 is helped (one level control, the image tools only on Edit).
 
-## Amendment (2026-12-17): the trail in the Direct Layout bar (ADR 1252)
+## Amendment (2026-12-17): the trail in the Direct Layout bar (ADR 1254)
 
 §6 still holds for the cockpit's context toolbar. In the Direct Layout bar the target chip opens
 the bar: it names the target (an object's name or kind, a text range's word count) and carries

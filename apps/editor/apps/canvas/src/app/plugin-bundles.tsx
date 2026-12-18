@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import {
   setActionsDoor,
   setCommentAnchorLookup,
@@ -82,7 +82,7 @@ import {
   setDataDropHandler,
 } from "@paged-media/shell";
 import { placeDropped } from "../document/data-drop";
-import { cockpitActionsOf, editorStorage } from "@paged-media/shell";
+import { cockpitActionsOf } from "@paged-media/shell";
 import { referenceTypedCommands } from "@paged-media/helpers";
 import { referenceDoorOf } from "../commands/reference-commands";
 import { appCatalogRegistry } from "../panels/catalog-registry";
@@ -126,26 +126,27 @@ void _schemaRendererCompat;
 export function PluginBundles() {
   const { surfaces, scope, services } = useEditorInstance();
   const paged = usePaged();
-  const pagedRef = useRef(paged);
-  pagedRef.current = paged;
   const registries = useRegistries();
-  const registriesRef = useRef(registries);
-  registriesRef.current = registries;
   // ADR 323 — the editor's object registry's core seam reads this editor.
   services.objects.setEditor(paged);
   // The document context (setHandle + snapshot sinks) so a plugin importer that
   // opens a NEW document via host.nativeDocument.open activates it in the view,
-  // exactly like File▸Open. Held in a ref — the mount-once effect below reads
-  // the live setters (useState setters are stable across renders).
+  // exactly like File▸Open.
   const doc = useDocument();
-  const docRef = useRef(doc);
-  docRef.current = doc;
   // v66 — `host.shell.enterEditContext`: the same entry the double-click
-  // takes, by type. Through a ref so the mount-once effect sees the live
-  // hook (its closure tracks the registries and client).
+  // takes, by type (its closure tracks the registries and client).
   const { enterContextByType } = useEditContextEntry();
+  // The mount-once effect below hands out closures that read the live
+  // editor handle, document context and entry through these refs, each
+  // written after its render commits (ADR 229).
+  const pagedRef = useRef(paged);
+  const docRef = useRef(doc);
   const enterContextRef = useRef(enterContextByType);
-  enterContextRef.current = enterContextByType;
+  useLayoutEffect(() => {
+    pagedRef.current = paged;
+    docRef.current = doc;
+    enterContextRef.current = enterContextByType;
+  });
   // Extensions ADR 334 — `host.shell.exitEditContext`: leave the ACTIVE
   // context when it is of `type` (commit or cancel first). The live stack
   // through an effect event, as the undo routing reads it.
@@ -392,7 +393,7 @@ export function PluginBundles() {
     // scripts reach generation through paged.ml.generate / paged.ml.edit.
     const mlBackend = hostOptions.shared.ml;
     const mlService = mlBackend
-      ? createEditorMlService(mlBackend, editorStorage(scope))
+      ? createEditorMlService(mlBackend, scope)
       : null;
     const mlCommands = mlBackend
       ? objects.registry.register({
@@ -451,7 +452,7 @@ export function PluginBundles() {
       record: (entry) => journal.record(entry),
       publishProblem: (bundleId, key, diagnostics) =>
         problemsSink.publish(bundleId, key, diagnostics),
-      importers: registriesRef.current.importers,
+      importers: registries.importers,
     });
     const release = bundles.attach({
       activator,
@@ -483,7 +484,8 @@ export function PluginBundles() {
       referenceTypedCommandsHandle.dispose();
     };
     // Mount-once by design; the ref keeps the handle live. The services
-    // are the instance's, fixed for the editor's lifetime.
-  }, [surfaces.bundles, services, scope]);
+    // are the instance's and the registries the shell's, fixed for the
+    // editor's lifetime.
+  }, [surfaces.bundles, services, scope, registries]);
   return null;
 }

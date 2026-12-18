@@ -80,11 +80,32 @@ export interface WritableFileHandle {
   }): Promise<PermissionState>;
 }
 
+/** The file as this editor last read or wrote it: a save that finds it
+ *  otherwise finds it changed on disk (Direct Layout 13.12). */
+interface KnownFile {
+  readonly lastModified: number;
+  readonly size: number;
+}
+
+/** The revision of the document the destination file holds (the edits
+ *  since it was opened; 0: as it was opened) and when it was written. */
+export interface FileRevision {
+  readonly name: string;
+  readonly revision: number;
+  readonly at: number;
+}
+
 const HANDLE = scoped("openFileHandle", () => ({
   current: null as WritableFileHandle | null,
   /** The name of the imported source the open document came from, while
    *  it has no `.paged` destination yet; null for every other document. */
   imported: null as string | null,
+  /** The user chose this browser's library as the only destination
+   *  (Save a working copy, 13.11): a save keeps a version there and hands
+   *  the browser no download. */
+  library: false,
+  known: null as KnownFile | null,
+  written: null as FileRevision | null,
 }));
 
 /** Remember the file `scope`'s document saves to. `null` clears it. Either
@@ -97,6 +118,29 @@ export function setOpenFileHandle(
   const state = scope.get(HANDLE);
   state.current = handle;
   state.imported = null;
+  state.library = false;
+  state.known = null;
+  state.written = null;
+}
+
+/** The library is the destination of `scope`'s document (Save a working
+ *  copy ▸ Browser library): no file, no download. */
+export function setLibraryDestination(scope: EditorScope): void {
+  setOpenFileHandle(scope, null);
+  scope.get(HANDLE).library = true;
+}
+
+/** Does `scope`'s document save to the library alone? */
+export function savesToLibraryOnly(scope: EditorScope): boolean {
+  const state = scope.get(HANDLE);
+  return state.library && state.current === null;
+}
+
+/** The revision the destination file holds, or null when the document
+ *  has no file (or nothing is known of it). */
+export function fileRevisionOf(scope: EditorScope): FileRevision | null {
+  const state = scope.get(HANDLE);
+  return state.current ? state.written : null;
 }
 
 /** The handles picked files were read through, until their load lands. */
@@ -136,6 +180,16 @@ export function commitOpenedFile(scope: EditorScope, opened: OpenedFile): void {
   state.current = file && !opened.library ? (pending.get(file) ?? null) : null;
   state.imported =
     file && !opened.library && !writesBackTo(file.name) ? file.name : null;
+  state.library = false;
+  // The file as it was read: the revision it holds is the one opened.
+  state.known =
+    state.current && file
+      ? { lastModified: file.lastModified, size: file.size }
+      : null;
+  state.written =
+    state.current && file
+      ? { name: state.current.name, revision: 0, at: file.lastModified }
+      : null;
 }
 
 /** The imported source `scope`'s document came from while it has no
@@ -143,6 +197,19 @@ export function commitOpenedFile(scope: EditorScope, opened: OpenedFile): void {
 export function importedSourceName(scope: EditorScope): string | null {
   const state = scope.get(HANDLE);
   return state.current ? null : state.imported;
+}
+
+/** True when the platform can ask where a new file goes
+ *  (`showSaveFilePicker`) and nothing keeps it from asking. Where it
+ *  cannot, a save of a copy is a download, and the dialog says so by name
+ *  (Direct Layout 13.11). */
+export function canChooseSaveLocation(): boolean {
+  const picker = (globalThis as { showSaveFilePicker?: unknown })
+    .showSaveFilePicker;
+  const underAutomation =
+    typeof navigator !== "undefined" &&
+    (navigator as unknown as { webdriver?: boolean }).webdriver === true;
+  return typeof picker === "function" && !underAutomation;
 }
 
 /** Where a save of an imported source may go: the `.paged` file the user
@@ -218,13 +285,31 @@ export type WriteBackResult =
   | {
       readonly kind: "failed";
       readonly name: string;
-      readonly code: "permission-denied" | "file-missing" | "write-failed";
+      readonly code: WriteFailureCode;
       readonly detail: string | null;
     };
 
-function failureCode(
-  err: unknown,
-): "permission-denied" | "file-missing" | "write-failed" {
+/** Why a file did not take the bytes. `changed-on-disk`: something else
+ *  wrote the file since this editor read or wrote it, and the save does
+ *  not write over that (Direct Layout 13.12). */
+export type WriteFailureCode =
+  "permission-denied" | "file-missing" | "write-failed" | "changed-on-disk";
+
+/** How a write back goes about it. */
+export interface WriteBackOptions {
+  /** The document's revision the bytes hold (edits since it was opened):
+   *  the file holds it once written. */
+  revision?: number | null;
+  /** Ask the file for access even when the platform says it was refused
+   *  (Retry access: the person may grant it now). */
+  ask?: boolean;
+  /** Write even though the file changed on disk (the person chose to
+   *  replace it). */
+  overwrite?: boolean;
+  now?: () => number;
+}
+
+function failureCode(err: unknown): WriteFailureCode {
   const name = (err as { name?: unknown } | null)?.name;
   if (name === "NotAllowedError" || name === "SecurityError")
     return "permission-denied";
@@ -232,63 +317,149 @@ function failureCode(
   return "write-failed";
 }
 
-/** Write bytes back to the opened file, and say what happened.
- *
- *  `no-target` when there is no handle (a blank document, a drop, the
- *  input fallback); `failed` when the user declines the permission prompt,
- *  the file was moved or removed, or the write throws. Either way the
- *  caller must not report a save to the file that did not happen. */
-export async function writeBackToOpenFile(
-  scope: EditorScope,
+type HandleWrite =
+  | { kind: "written"; file: KnownFile | null }
+  | { kind: "failed"; code: WriteFailureCode; detail: string | null };
+
+/** The file as the platform reads it now, or null when it cannot say. */
+async function statOf(handle: WritableFileHandle): Promise<KnownFile | null> {
+  const file = await (handle as unknown as { getFile?(): Promise<File> })
+    .getFile?.()
+    .catch(() => null);
+  return file ? { lastModified: file.lastModified, size: file.size } : null;
+}
+
+/** Write `bytes` into `handle`: access first (asked for when it lapsed,
+ *  or always with `ask`), then the on-disk check against `expect`, then
+ *  the bytes. Never throws. */
+async function writeHandle(
+  handle: WritableFileHandle,
   bytes: Uint8Array,
   mimeType: string,
-): Promise<WriteBackResult> {
-  const handle = getOpenFileHandle(scope);
-  if (!handle) return { kind: "no-target" };
-  const name = handle.name;
+  o: { ask: boolean; expect: KnownFile | null },
+): Promise<HandleWrite> {
   try {
     // Permission can lapse between sessions even though the handle
     // survives, so ask rather than assume. `queryPermission` is absent
     // on some builds; treat absence as "try and see".
     const state = await handle.queryPermission?.({ mode: "readwrite" });
-    if (state === "prompt") {
+    // Retry access (`ask`) asks again even after a refusal: the person
+    // may grant it this time.
+    if (state === "prompt" || (o.ask && state === "denied")) {
       const granted = await handle.requestPermission?.({ mode: "readwrite" });
       if (granted !== "granted")
-        return {
-          kind: "failed",
-          name,
-          code: "permission-denied",
-          detail: null,
-        };
+        return { kind: "failed", code: "permission-denied", detail: null };
     } else if (state === "denied") {
-      return { kind: "failed", name, code: "permission-denied", detail: null };
+      return { kind: "failed", code: "permission-denied", detail: null };
+    }
+    // Direct Layout 13.12 — a file changed elsewhere since this editor
+    // read or wrote it is not written over: the person decides.
+    if (o.expect) {
+      const now = await statOf(handle);
+      if (
+        now &&
+        (now.lastModified !== o.expect.lastModified ||
+          now.size !== o.expect.size)
+      )
+        return { kind: "failed", code: "changed-on-disk", detail: null };
     }
     const writable = await handle.createWritable();
     // Copy through a Blob so the mime type rides along and the caller's
     // buffer is not detached by the write.
     await writable.write(new Blob([bytes.slice()], { type: mimeType }));
     await writable.close();
-    // Editor ADR 264 — the file changed under the editor's own hand: a
-    // grant remembered for the document it holds keeps holding.
-    const written = await (handle as unknown as { getFile?(): Promise<File> })
-      .getFile?.()
-      .catch(() => null);
-    if (written)
-      noteFileWritten(scope, handle, {
-        lastModified: written.lastModified,
-        size: written.size,
-      });
-    return { kind: "written", name };
+    return { kind: "written", file: await statOf(handle) };
   } catch (err) {
-    // A revoked permission, a removed file, a locked file. The caller
-    // downloads instead — never silently "succeeds".
+    // A revoked permission, a removed file, a locked file: the caller
+    // says so and never reports a write that did not happen.
     return {
       kind: "failed",
-      name,
       code: failureCode(err),
       detail: err instanceof Error ? `${err.name}: ${err.message}` : null,
     };
   }
+}
+
+/** A write landed in `handle`: remember the file as written and the
+ *  revision it holds. */
+function noteWritten(
+  scope: EditorScope,
+  handle: WritableFileHandle,
+  file: KnownFile | null,
+  o: WriteBackOptions,
+): void {
+  const state = scope.get(HANDLE);
+  state.known = file;
+  state.written = {
+    name: handle.name,
+    revision: o.revision ?? state.written?.revision ?? 0,
+    at: (o.now ?? Date.now)(),
+  };
+  // Editor ADR 264 — the file changed under the editor's own hand: a
+  // grant remembered for the document it holds keeps holding.
+  if (file) noteFileWritten(scope, handle, file);
+}
+
+/** Write bytes back to the opened file, and say what happened.
+ *
+ *  `no-target` when there is no handle (a blank document, a drop, the
+ *  input fallback); `failed` when the user declines the permission prompt,
+ *  the file was moved or removed, changed on disk since it was read or
+ *  written (unless `overwrite`), or the write throws. Either way the
+ *  caller must not report a save to the file that did not happen. */
+export async function writeBackToOpenFile(
+  scope: EditorScope,
+  bytes: Uint8Array,
+  mimeType: string,
+  options: WriteBackOptions = {},
+): Promise<WriteBackResult> {
+  const handle = getOpenFileHandle(scope);
+  if (!handle) return { kind: "no-target" };
+  const name = handle.name;
+  const state = scope.get(HANDLE);
+  const done = await writeHandle(handle, bytes, mimeType, {
+    ask: options.ask === true,
+    expect: options.overwrite ? null : state.known,
+  });
+  if (done.kind === "failed")
+    return { kind: "failed", name, code: done.code, detail: done.detail };
+  // The destination may have moved while the bytes were written (another
+  // load landed): only the file still saved to records the write.
+  if (getOpenFileHandle(scope) === handle)
+    noteWritten(scope, handle, done.file, options);
+  return { kind: "written", name };
+}
+
+/**
+ * Save a working copy (Direct Layout 13.11): write `bytes` into `handle`,
+ * a file the user just chose, and only once the write landed make it the
+ * file every later save writes to (`commit`). A write that fails changes
+ * no destination: the document keeps its own, the imported source stays
+ * unwritten, and the caller reports what happened.
+ */
+export async function writeToChosenFile(
+  scope: EditorScope,
+  handle: WritableFileHandle,
+  bytes: Uint8Array,
+  mimeType: string,
+  options: WriteBackOptions & { commit: boolean },
+): Promise<WriteBackResult> {
+  const done = await writeHandle(handle, bytes, mimeType, {
+    ask: options.ask === true,
+    expect: null,
+  });
+  if (done.kind === "failed")
+    return {
+      kind: "failed",
+      name: handle.name,
+      code: done.code,
+      detail: done.detail,
+    };
+  if (options.commit) {
+    setOpenFileHandle(scope, handle);
+    noteWritten(scope, handle, done.file, options);
+  }
+  return { kind: "written", name: handle.name };
 }
 
 /** Write bytes back to the opened file: true when it was written.

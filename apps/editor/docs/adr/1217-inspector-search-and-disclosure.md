@@ -69,7 +69,7 @@ The control bar repeated the inspector's fields with no way into the rest.
   (`UXI-PNL-001`, `UXI-PNL-010` and "More…" in the running editor, with the document and the undo
   log).
 
-## Amendment (2026-12-17): the bar's More (ADR 1252)
+## Amendment (2026-12-17): the bar's More (ADR 1254)
 
 §5's "More…" opened Properties and focused the matching field. In the Direct Layout bar it is
 More: a popover with the groups the bar could not fit, counted and searchable, in the bar's

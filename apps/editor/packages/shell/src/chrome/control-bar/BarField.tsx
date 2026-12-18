@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// One control of the control bar drawn by the host (editor ADR 1252): a
+// One control of the control bar drawn by the host (editor ADR 1254): a
 // control with a `property` and no `render` is the inspector's field of
 // that property in the bar's form. Same door (`host.objects`), same draft
 // key (`fieldDraftKey`: the bar's leading and the inspector's leading over

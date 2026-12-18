@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// What the control bar offers in its contexts (editor ADR 1252), as the
+// What the control bar offers in its contexts (editor ADR 1254), as the
 // entries the allocator places: the registered groups with their
 // controls, the user's pins, and the groups bundles contributed through
 // the older `controlBarGroup` door (each one custom control: the adapter

@@ -24,7 +24,7 @@
 // 4.555 in. Then all nine origins, turned, mirrored and with linked
 // proportions: the chosen point stays where it was on the page, the width
 // is 4.8 in in the frame's own axes, and the bar and the inspector agree
-// to the point. One reference point serves both (editor ADR 1252).
+// to the point. One reference point serves both (editor ADR 1254).
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { activeStrings } from "@paged-media/strings";

@@ -38,7 +38,7 @@ opened as the whole document has no frame-level context at all.
 - Contributed groups replace the host's text controls only for a document context; inside a
   frame context they extend the context segment, which already replaced the mode's segment.
 
-## Amendment (2026-12-17): groups the host allocates (ADR 1252)
+## Amendment (2026-12-17): groups the host allocates (ADR 1254)
 
 A control-bar group may say how it gives way (`priority`, `collapse`, `detail`, `compact`;
 extensions ADR 348, amendment 2), and controls and groups may also be contributed one by one

@@ -52,7 +52,7 @@
 // was a seam until then, PN-251). All six apply to every path kind +
 // Group.
 //
-// W2.4 (2026-06-07), editor ADR 1252 (2026-12-17) — the 3×3 grid is the
+// W2.4 (2026-06-07), editor ADR 1254 (2026-12-17) — the 3×3 grid is the
 // editor's ONE reference point (`state/reference-point.ts`), shared with
 // the control bar, the inspector's Transform section and the Free
 // Transform tool: X / Y read where the point is, W / H the size in the
@@ -61,7 +61,7 @@
 
 // ADR 323 — CUSTOM WIDGETS KEPT (the schema cannot express a derived
 // projection or a reference-point resize), but every model read/write
-// goes through `host.objects` (`useObjectBindings`): W/H write
+// goes through `host.objects` (`useObjectBinding`): W/H write
 // `frameBounds`, rotation/scale/flip their decomposed paths, opacity
 // `frameOpacity` — each an `ObjectFieldFrame` ("Bind to data…" + badges).
 // X / Y stay on the nudge's own translation plan (`page-position.ts`):
@@ -72,8 +72,8 @@ import {
   ObjectFieldFrame,
   PropertyField,
   SharedReferencePointGrid,
+  useObjectBinding,
   useReferencePoint,
-  useObjectBindings,
   useSelection,
 } from "@paged-media/shell";
 import { LengthInput, NumberInput, SmartDialMicro } from "@paged-media/ui";
@@ -135,11 +135,19 @@ function unwrapBool(v: Value | null): boolean | null {
 
 export function ObjectTransformPanel() {
   const strings = useStrings();
-  const resolved = useObjectBindings(BINDINGS);
+  const resolved = {
+    bounds: useObjectBinding(BINDINGS.bounds),
+    opacity: useObjectBinding(BINDINGS.opacity),
+    rotation: useObjectBinding(BINDINGS.rotation),
+    scaleX: useObjectBinding(BINDINGS.scaleX),
+    scaleY: useObjectBinding(BINDINGS.scaleY),
+    flipH: useObjectBinding(BINDINGS.flipH),
+    flipV: useObjectBinding(BINDINGS.flipV),
+  };
   const position = usePagePosition();
   const opacity = unwrapLength(resolved.opacity.value, resolved.opacity);
   const [rsOpen, setRsOpen] = useState(true);
-  // Editor ADR 1252 — the editor's one reference point and link.
+  // Editor ADR 1254 — the editor's one reference point and link.
   const reference = useReferencePoint();
   const readout = position.readout(reference.origin);
 
@@ -172,7 +180,7 @@ export function ObjectTransformPanel() {
       data-object-transform-panel="ready"
     >
       <div className="flex flex-col gap-[9px]" data-section="Object">
-        {/* Editor ADR 1252 — the editor's one reference point: which
+        {/* Editor ADR 1254 — the editor's one reference point: which
             point X / Y read and W / H keep where it is. */}
         <div
           className="mb-[3px] flex items-center gap-[14px]"

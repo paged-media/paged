@@ -78,6 +78,7 @@ fn ops_the_bridge_names() -> BTreeSet<String> {
         include_str!("../../../paged-merge/src/set_plan.rs"),
         include_str!("../../src/xml.rs"),
         include_str!("../../src/labels.rs"),
+        include_str!("../../src/provenance.rs"),
     ]
     .concat();
     let src = src.as_str();
@@ -173,7 +174,7 @@ fn every_reason_is_a_reason() {
 /// The bridge's own count, so the headline number in the module doc
 /// cannot drift from the code without a failure.
 #[test]
-fn the_script_surface_reaches_198_of_199() {
+fn the_script_surface_reaches_200_of_201() {
     // 144 of 145: v0.71.13 added insertFootnote and deleteFootnote (ADR
     // 163), deleteHyperlink and editHyperlink (ADR 164) and
     // updateTableOfContents (ADR 165); v72 generateIndex (ADR 168),
@@ -200,9 +201,9 @@ fn the_script_surface_reaches_198_of_199() {
     // setThemeColor and setThemeFonts (engine ADR 1056);
     // createThemeFromSwatches and setStyleThemeFont (engine ADR 1057);
     // v81 relinkImage (engine ADR 1308); v82 setFacingPages (engine ADR
-    // 1312).
-    assert_eq!(ops_the_bridge_names().len(), 198);
-    assert_eq!(paged_wire::MUTATION_NAMES.len(), 199);
+    // 1312); v91 clearProperty and setTextDefaults (engine ADR 1389).
+    assert_eq!(ops_the_bridge_names().len(), 200);
+    assert_eq!(paged_wire::MUTATION_NAMES.len(), 201);
 }
 
 /// The names the bridge actually installs, read out of `install_bridge`
@@ -246,16 +247,19 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
     // functions (engine ADRs 1350-1352), `documents::install` the links and
     // fonts functions (engine ADRs 1330, 1331), `xml::install` the XML
     // structure's (engine ADRs 1002, 1358) and `labels::install` the
-    // labels' (engine ADR 1343), each from its own table:
+    // labels' (engine ADR 1343) and `provenance::install` the direct
+    // editor's reads and writes (engine ADR 1389), each from its own table:
     // `("name", function, length, …)`.
     let documents = include_str!("../../src/documents.rs");
     let xml = include_str!("../../src/xml.rs");
     let labels = include_str!("../../src/labels.rs");
+    let provenance = include_str!("../../src/provenance.rs");
     for (docs, anchor) in [
         (documents, "pub(crate) fn install_jobs("),
         (documents, "pub(crate) fn install("),
         (xml, "pub(crate) fn install("),
         (labels, "pub(super) fn install("),
+        (provenance, "pub(crate) fn install("),
     ] {
         let at = docs
             .find(anchor)

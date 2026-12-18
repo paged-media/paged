@@ -861,6 +861,9 @@ impl CanvasModel {
                     })
                     .collect(),
             ),
+            text_defaults: paged_mutate::text_defaults::TextDefaults::read(
+                &self.scene.designmap.labels,
+            ),
         }
     }
 }

@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The control bar's pure parts (editor ADR 1252): which contexts the
+// The control bar's pure parts (editor ADR 1254): which contexts the
 // editor's state is in, the group views the bar draws (pins, the legacy
 // adapter, an offered group, the user's order) and the stored
 // arrangement.

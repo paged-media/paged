@@ -78,11 +78,11 @@ export function useSchemaRows(
 ): readonly ShellPropertySchema[] {
   const model = useObjectModel();
   const [rows, setRows] = useState<readonly ShellPropertySchema[]>([]);
+  // No model or no address, no rows (set while rendering, not from the
+  // effect).
+  if ((!model || !address) && rows.length > 0) setRows([]);
   useEffect(() => {
-    if (!model || !address) {
-      setRows([]);
-      return;
-    }
+    if (!model || !address) return;
     let cancelled = false;
     void model.objects
       .schema(address)

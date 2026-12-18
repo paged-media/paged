@@ -67,6 +67,7 @@ export const DROP = defineMessages("shell.drop", {
   importUnnamed: "Import this file",
   cannotPlace: "Cannot place this picture",
   noPlace: "Placing pictures is not available in this editor.",
+  notPermitted: "This editor does not open files.",
   replacePicture: "Replace the picture in this frame",
   placeInFrame: "Place {name} in this frame",
   placeInFrameUnnamed: "Place the picture in this frame",

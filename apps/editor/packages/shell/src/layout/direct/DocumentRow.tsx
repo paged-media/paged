@@ -53,7 +53,15 @@ import { useRegistryView } from "../../state/live";
 import { useOptionalPaged } from "../../state/paged-editor";
 import { useRegistries } from "../../state/registries-context";
 import { useSelection } from "../../state/selection-context";
+import { useOptionalDocument } from "../../state/document-context";
+import {
+  PAGE_SELECTION,
+  pagesPhrase,
+  usePageSelection,
+} from "../../state/page-selection";
 import { useCurrentPage } from "../../state/use-current-page";
+import { useViewedSpread } from "../../state/viewed-spread";
+import { useWorkspaceAllocation } from "./allocation";
 import { DL } from "./messages";
 
 export const DOCUMENT_UNDO = "paged.editor.undo";
@@ -61,6 +69,8 @@ export const DOCUMENT_REDO = "paged.editor.redo";
 
 export function DocumentRow({ status }: { status?: string }) {
   const strings = useStrings();
+  // The file switcher (MD's) condenses when the allocator says so.
+  const { documentTabs } = useWorkspaceAllocation();
   return (
     <div
       data-dl-region="document-row"
@@ -70,6 +80,7 @@ export function DocumentRow({ status }: { status?: string }) {
     >
       <div
         data-dl-slot="document-tabs"
+        data-dl-tabs={documentTabs}
         aria-label={strings.t(DL.documentTabs)}
         style={{ display: "contents" }}
       />
@@ -88,6 +99,11 @@ function Breadcrumb({ status }: { status?: string }) {
   const page = useCurrentPage();
   const { elementSelection } = useSelection();
   const selected = elementSelection.length;
+  // The three concepts, each with its own mark: the viewed spread (an eye),
+  // the page selection (a page) and the object selection (a frame).
+  const viewed = useViewedSpread();
+  const picked = usePageSelection();
+  const order = (useOptionalDocument()?.handle?.pageIds ?? []).map(String);
   return (
     <nav aria-label={strings.t(DL.breadcrumb)} data-dl-breadcrumb>
       <ol style={crumbsStyle}>
@@ -97,14 +113,37 @@ function Breadcrumb({ status }: { status?: string }) {
         {page.count > 0 && page.index >= 0 && (
           <li style={crumbStyle} data-dl-crumb="page">
             <Separator />
+            <Icon
+              name="ui-eye"
+              size={12}
+              title={strings.t(PAGE_SELECTION.viewed, {
+                pages: pagesPhrase(viewed.pageIds, order),
+              })}
+            />
             <span className="pg-value">
               {strings.t(DL.page, { number: page.index + 1 })}
             </span>
           </li>
         )}
+        {picked.length > 0 && (
+          <li style={crumbStyle} data-dl-crumb="pages">
+            <Separator />
+            <Icon
+              name="ui-page"
+              size={12}
+              title={strings.t(PAGE_SELECTION.selectedShort)}
+            />
+            <span className="pg-value">{pagesPhrase(picked, order, true)}</span>
+          </li>
+        )}
         {selected > 0 && (
           <li style={crumbStyle} data-dl-crumb="selection">
             <Separator />
+            <Icon
+              name="ui-frame"
+              size={12}
+              title={strings.t(PAGE_SELECTION.objects)}
+            />
             <span aria-current="location">
               {strings.t(DL.selectedItems, { count: selected })}
             </span>

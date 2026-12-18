@@ -41,7 +41,7 @@ import { useState } from "react";
 
 import {
   TogglePill,
-  useObjectBindings,
+  useObjectBinding,
   type ObjectField,
 } from "@paged-media/shell";
 import {
@@ -96,7 +96,7 @@ const padded = (pairs: readonly DashPair[]): DashPair[] =>
 
 export function DashEditor() {
   const strings = useStrings();
-  const { dash: field } = useObjectBindings(BINDINGS);
+  const field = useObjectBinding(BINDINGS.dash);
   // The pairs shown while the stroke is solid: kept so that switching the
   // line on again restores what was typed.
   const [kept, setKept] = useState<DashPair[]>(FRESH);

@@ -89,7 +89,7 @@ export function placementArmed(scope: EditorScope): boolean {
 }
 
 /** Hear a placement being armed or ending (the control bar's
- *  `paged.layout.loaded` context, editor ADR 1252). */
+ *  `paged.layout.loaded` context, editor ADR 1254). */
 export function onPlacementArmedChange(
   scope: EditorScope,
   listener: () => void,

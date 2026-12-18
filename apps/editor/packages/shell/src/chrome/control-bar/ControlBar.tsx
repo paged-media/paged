@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The control bar of Direct Layout (editor ADR 1252; brief chapters 05,
+// The control bar of Direct Layout (editor ADR 1254; brief chapters 05,
 // 07 and 09). One bar for every context: what it offers comes from the
 // control and group registries (the host's `paged.layout.*` controls and
 // a bundle's), the user's pins and order, and the older
@@ -58,6 +58,7 @@ import { useRegistries } from "../../state/registries-context";
 import { barPinsOf as pinDoorOf, pinOffered } from "../../state/bar-pins";
 import type { FeatureId, FeatureStore } from "../../state/features";
 import { CONTROL_BAR as M } from "../messages";
+import { publishWorkspaceBar } from "./bar-allocation";
 import { allocateBar, type BarLayout, type BarMode } from "./bar-layout";
 import {
   applicableControls,
@@ -78,6 +79,7 @@ import {
 } from "./bar-arrangement";
 import { BarCommandButton, BarPropertyField } from "./BarField";
 import { BarTarget } from "./BarTarget";
+import { FrameLevelControl } from "../FrameLevelControl";
 import { BAR_CONTEXT, LAYOUT_CONTEXT, useBarContexts } from "./contexts";
 
 /** The fixed items (target chip, Customize) until measured. */
@@ -615,7 +617,7 @@ export function CustomizeBar() {
   );
 }
 
-/** The control bar (editor ADR 1252). */
+/** The control bar (editor ADR 1254). */
 export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
   const strings = useStrings();
   useTakesPins();
@@ -658,12 +660,20 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
   const width =
     fixedWidth ??
     (measured.width > 0 ? measured.width : Number.MAX_SAFE_INTEGER);
-  const layout = allocateBar({
-    width,
+  const allocation = {
     entries,
     fixed: measured.fixed + 16,
     more: MORE_WIDTH,
     ordered: prefs.order !== undefined,
+  };
+  // The workspace allocator asks this allocator what goes to More
+  // (`bar-allocation.ts`): published while the bar is mounted.
+  const scope = useEditorScope();
+  useLayoutEffect(() => publishWorkspaceBar(scope, allocation));
+  useLayoutEffect(() => () => publishWorkspaceBar(scope, null), [scope]);
+  const layout = allocateBar({
+    ...allocation,
+    width,
     active: active?.entry ?? null,
     freeze: held !== null,
     previous: held,
@@ -796,6 +806,9 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
     >
       <span ref={fixedRef} style={{ display: "contents" }}>
         <BarTarget />
+        {/* Frame · Content · Edit for a picture frame or content a module
+            owns (editor ADR 1215); a text frame's switch is the chip's. */}
+        <FrameLevelControl />
       </span>
       {layout.shown.map((s) => {
         const view = views.find((v) => v.id === s.id)!;

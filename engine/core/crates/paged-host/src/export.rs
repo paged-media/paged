@@ -217,9 +217,9 @@ pub fn export_paged(session: &mut DocSession) -> Result<Vec<u8>> {
 /// The model as PDF, through the same begin/page/finish session the
 /// editor's Export dialog drives.
 pub fn export_pdf(session: &mut DocSession, options: ExportPdfWireOptions) -> Result<PdfExport> {
-    let reply = session.send(MainToWorkerKind::ExportPdfBegin { options })?;
+    let reply = session.send(MainToWorkerKind::ExportPdfBegin { options, job: None })?;
     let (id, total) = expect_reply!(reply,
-        WorkerToMainKind::ExportPdfBegun { session, page_count } => (session, page_count),
+        WorkerToMainKind::ExportPdfBegun { session, page_count, .. } => (session, page_count),
         "begin pdf export")?;
 
     // The editor pumps this a page at a time so its progress bar can
@@ -233,7 +233,7 @@ pub fn export_pdf(session: &mut DocSession, options: ExportPdfWireOptions) -> Re
 
     let reply = session.send(MainToWorkerKind::ExportPdfFinish { session: id })?;
     let (bytes, diagnostics, findings) = expect_reply!(reply,
-        WorkerToMainKind::PdfExported { pdf_bytes, diagnostics, findings } =>
+        WorkerToMainKind::PdfExported { pdf_bytes, diagnostics, findings, .. } =>
             (pdf_bytes, diagnostics, findings),
         "finish pdf export")?;
     Ok(PdfExport {

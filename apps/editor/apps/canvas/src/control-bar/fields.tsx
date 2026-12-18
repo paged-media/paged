@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The control bar's field primitives (editor ADR 1252): one numeric field,
+// The control bar's field primitives (editor ADR 1254): one numeric field,
 // one property select and the readers behind them, drawn by the current
 // cockpit's bar (`cockpit/control-bar.tsx`) and by the host's controls in
 // the Direct Layout bar (`./contributions.tsx`) alike. One implementation:
