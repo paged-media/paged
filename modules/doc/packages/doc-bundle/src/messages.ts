@@ -288,6 +288,35 @@ export const WORD = defineMessages("doc.word", {
   refApply: "Apply",
 });
 
+/** Direct Layout 26.05 — the Content control panel: what the control is,
+ *  whether it takes an edit, and a replacement chosen before it applies. */
+export const CONTROL = defineMessages("doc.control", {
+  kindDropDown: "Dropdown list",
+  kindComboBox: "Combo box",
+  kindCheckbox: "Checkbox",
+  kindDate: "Date picker",
+  kindPlainText: "Plain text",
+  kindRichText: "Rich text",
+  control: "Control",
+  editing: "Editing",
+  unlocked: "Unlocked",
+  locked: "Locked",
+  importedValue: "Imported value",
+  missing:
+    "{value} is missing from this list. The original value stays until you choose a replacement.",
+  replacement: "Replacement",
+  chooseValue: "Choose a value",
+  availableValues: "Available values",
+  options: "{count, plural, one {# option} other {# options}}",
+  keepOriginal: "Keep original",
+  applyChoice: "Apply choice",
+  visitHint:
+    "Use the arrow keys to visit nearby controls without closing your pinned panel.",
+  previous: "Previous control",
+  next: "Next control",
+  noOther: "No other control in this story.",
+});
+
 /** Word's Review tab (doc ADR 613): Track Changes, the markup views, the
  *  changes and the comment threads. */
 export const REVIEW = defineMessages("doc.review", {
@@ -369,6 +398,25 @@ export const STORY = defineMessages("doc.story", {
   goToOverset: "Go to the last frame, where the text runs out of room",
   nextOverset: "Go to next overset story",
   noOverset: "No story is overset.",
+  // Direct Layout 26.06 — the map's filters, search and frame labels.
+  filterLabel: "Show stories",
+  filterOverset: "Overset",
+  filterAll: "All",
+  filterUnplaced: "Unplaced",
+  findByWords: "Find by opening words",
+  needSpace:
+    "{count, plural, one {# story needs space} other {# stories need space}}",
+  noneShown: "No story matches.",
+  frameCount: "{count, plural, one {# frame} other {# frames}}",
+  frameLabel: "Frame {n} · {role} · {page}",
+  roleOnly: "Only frame",
+  roleOpening: "Opening",
+  roleContinuation: "Continuation",
+  roleLast: "Last frame",
+  oversetBelowLast: "Text runs past the last frame.",
+  goToLast: "Go to the last frame",
+  goToFrameAction: "Go to frame",
+  openStory: "Open story",
 });
 
 defineTranslations("de", de);

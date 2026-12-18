@@ -42,6 +42,7 @@ import { makeControlPanel } from "../panels/control-panel.js";
 import { makeReferencesPanel } from "../panels/references-panel.js";
 import {
   applyControlAction,
+  visitControl,
   controlAtCaret,
   createControlStore,
 } from "./controls.js";
@@ -311,11 +312,17 @@ export function contributeWord(
   disposers.push(
     host.contribute.panel({
       id: CONTROL_PANEL,
-      ...makeControlPanel(controls, async (at, action) => {
-        const ok = await applyControlAction(host, at, action);
-        controls.set(await controlAtCaret(host));
-        return ok;
-      }),
+      ...makeControlPanel(
+        controls,
+        async (at, action) => {
+          const ok = await applyControlAction(host, at, action);
+          controls.set(await controlAtCaret(host));
+          return ok;
+        },
+        host.supports("viewport.revealText@1")
+          ? (dir) => visitControl(host, dir)
+          : undefined,
+      ),
     }).dispose,
   );
   if (host.supports("text.selection@1")) {
