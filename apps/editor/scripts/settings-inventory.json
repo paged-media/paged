@@ -1108,7 +1108,7 @@
       "storage": "localStorage",
       "key": "paged.view.editingAids",
       "scope": "app",
-      "section": "editing-aids",
+      "section": null,
       "label": "Remembered editing aids",
       "resetGroup": "aids",
       "protected": false,

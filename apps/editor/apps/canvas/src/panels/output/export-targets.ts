@@ -43,6 +43,7 @@ import {
 import { useSyncExternalStore } from "react";
 import type { CanvasClient } from "@paged-media/client";
 import {
+  bindStoredSetting,
   createValueStore,
   operationFeedbackOf,
   oneOf,
@@ -306,6 +307,12 @@ export const EXPORT_IMAGE_SETTING = storedSetting<ImageSettings>(
 const IMAGE = scoped("exportImageSettings", (scope) =>
   createValueStore<ImageSettings>(EXPORT_IMAGE_SETTING.read(scope)),
 );
+
+// Settings ▸ Stored choices lists it apart from the PDF's choices; a reset
+// forgets it and the panel shows the defaults at once.
+bindStoredSetting(EXPORT_IMAGE_SETTING, {
+  onReset: (scope) => scope.get(IMAGE).set(IMAGE_DEFAULTS),
+});
 
 export function setImageSettings(
   scope: EditorScope,

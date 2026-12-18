@@ -29,6 +29,7 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import { formatLengthPair } from "@paged-media/ui";
 
 import { useEffectiveTheme } from "../../state/theme-context";
+import { SCREEN_MODES, type ScreenMode } from "../../state/screen-mode-context";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistries } from "../../state/registries-context";
 import { workspaceClassOf } from "../../cockpit/workspace-class";
@@ -519,9 +520,21 @@ function InspectPage() {
 
 function PageDisplayPage() {
   const strings = useStrings();
+  const [mode, setMode] = useSetting<ScreenMode>("view.screenMode");
   return (
     <>
-      <RowsOf page="page-display" />
+      {mode !== undefined && (
+        <SettingRow id="view.screenMode">
+          <Choices
+            id="view.screenMode"
+            label={labelOf(strings, "view.screenMode")}
+            value={mode}
+            options={SCREEN_MODES.map((m) => [m.mode, m.label] as const)}
+            onChoose={setMode}
+          />
+        </SettingRow>
+      )}
+      <RowsOf page="page-display" except={["view.screenMode"]} />
       <PageNote>{strings.t(PAGE.displayNote)}</PageNote>
     </>
   );

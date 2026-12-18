@@ -21,8 +21,16 @@
 // last-used options as stored (`paged.exportPdf.options.v1`).
 
 import { isRecord, oneOf, parseStored } from "../../lib/stored-settings";
+import type { Strings } from "@paged-media/strings";
+
 import type { EditorScope } from "../../state/editor-scope";
-import { storedSetting, type SettingCodec } from "../../state/stored-setting";
+import { CHECK } from "../checks/messages";
+import { EXPORT_PDF } from "../messages";
+import {
+  bindStoredSetting,
+  storedSetting,
+  type SettingCodec,
+} from "../../state/stored-setting";
 
 /** Persisted last-used options (schema drift falls back to defaults). */
 const OPTIONS_KEY = "paged.exportPdf.options.v1";
@@ -106,6 +114,10 @@ export const PDF_OPTIONS_SETTING = storedSetting<PdfFormState>(
   { codec: FORM_CODEC },
 );
 
+// Settings ▸ Stored choices lists it; a reset forgets it, and the dialog's
+// next opening starts from the defaults.
+bindStoredSetting(PDF_OPTIONS_SETTING);
+
 /** `scope`'s stored form, or the defaults. */
 export function loadPdfForm(scope: EditorScope): PdfFormState {
   return PDF_OPTIONS_SETTING.read(scope);
@@ -115,4 +127,16 @@ export function loadPdfForm(scope: EditorScope): PdfFormState {
 export function storePdfForm(scope: EditorScope, form: PdfFormState) {
   // A quota refusal drops it: last-used options are a convenience only.
   PDF_OPTIONS_SETTING.write(scope, form);
+}
+
+/** The pages a kept form exports, in words ("All pages", "Pages 2–5"). */
+export function retainedPages(
+  strings: Pick<Strings, "t">,
+  form: PdfFormState,
+): string {
+  if (form.pageScope === "all") return strings.t(CHECK.pagesAll);
+  if (form.pageScope === "current") return strings.t(EXPORT_PDF.currentPage);
+  return form.pageFrom === form.pageTo
+    ? strings.t(CHECK.pagesOne, { page: form.pageFrom })
+    : strings.t(CHECK.pagesRange, { from: form.pageFrom, to: form.pageTo });
 }

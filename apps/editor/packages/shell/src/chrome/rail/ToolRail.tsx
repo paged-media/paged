@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useStrings } from "@paged-media/strings";
 import { applicabilityOf, applicabilityStyle } from "../applicability";
@@ -41,6 +41,7 @@ import {
   deriveSections,
   isPlanned,
   readLastUsed,
+  TOOL_RAIL_LAST_USED_SETTING,
   writeLastUsed,
   type SlotModel,
 } from "./model";
@@ -136,9 +137,22 @@ export function ToolRail({
   const [lastUsed, setLastUsed] = useState<Record<ToolGroupId, string>>(() =>
     readLastUsed(scope),
   );
+  // Faces reset in Settings ▸ Stored choices show their group defaults
+  // again; the rail's own writes are not news to it (a storage that
+  // refuses would read back no faces).
+  const writing = useRef(false);
   useEffect(() => {
+    writing.current = true;
     writeLastUsed(scope, lastUsed);
+    writing.current = false;
   }, [lastUsed, scope]);
+  useEffect(
+    () =>
+      TOOL_RAIL_LAST_USED_SETTING.subscribe(scope, () => {
+        if (!writing.current) setLastUsed(readLastUsed(scope));
+      }),
+    [scope],
+  );
 
   // T8 v2 — torn-off flyouts: group → floating-palette position. The
   // palette is just another projection of the group, so the data model

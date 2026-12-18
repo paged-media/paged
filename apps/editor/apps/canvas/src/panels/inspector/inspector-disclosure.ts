@@ -27,7 +27,11 @@
 
 import { useState } from "react";
 
-import { storedSetting, useEditorScope } from "@paged-media/shell";
+import {
+  bindStoredSetting,
+  storedSetting,
+  useEditorScope,
+} from "@paged-media/shell";
 
 export type SectionLevel = "common" | "advanced";
 
@@ -36,7 +40,8 @@ type Stored = Record<string, Record<string, boolean>>;
 
 const DISCLOSURE_KEY = "paged.inspector.disclosure.v1";
 
-function isStored(v: unknown): v is Stored {
+/** A stored record of disclosures: kind → section → open. */
+export function isStoredDisclosure(v: unknown): v is Stored {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;
   return Object.values(v).every(
     (perKind) =>
@@ -51,8 +56,12 @@ function isStored(v: unknown): v is Stored {
 export const INSPECTOR_DISCLOSURE_SETTING = storedSetting<Stored>(
   DISCLOSURE_KEY,
   {},
-  isStored,
+  isStoredDisclosure,
 );
+
+// Settings ▸ Stored choices lists it; a reset forgets it, and each section
+// opens by its level again.
+bindStoredSetting(INSPECTOR_DISCLOSURE_SETTING);
 
 export interface InspectorDisclosure {
   /** Whether `section` is open for this kind: as the user left it, else

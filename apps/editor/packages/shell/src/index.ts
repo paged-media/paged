@@ -60,6 +60,7 @@ export {
   JSON_CODEC,
   liveSetting,
   NUMBER_CODEC,
+  bindStoredSetting,
   storedSetting,
   TEXT_CODEC,
   type LiveSetting,
