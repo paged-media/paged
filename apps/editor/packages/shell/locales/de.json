@@ -1196,6 +1196,7 @@
   "shell.directLayout.fit": "Einpassen",
   "shell.directLayout.fitOptions": "Einpassoptionen",
   "shell.directLayout.previousView": "Zur vorherigen Ansicht zurück",
+  "shell.directLayout.overview": "Übersicht und Zoom",
   "shell.directLayout.allPanelsCommand": "Bedienfeld suchen …",
   "shell.directLayout.locationLeft": "Linkes Dock · Gruppe {group}",
   "shell.directLayout.locationRight": "Rechtes Dock · Gruppe {group}",

@@ -251,3 +251,12 @@ engine's words and leaves the page selection as it was. A jump from the module (
 fitted whole, a search hit) is a recorded navigation through `useAnimatedCamera`; the Spreads
 view's Previous view goes back through this history (`travel` when locations are attached, else
 `back`) to the exact former zoom and position.
+
+## Amendment (2026-12-18): the text range is part of a place (Direct Layout 18.14)
+
+Amended 2026-12-18: a location's selection also records the text range being edited (story,
+start, end), and a return gives it back after the page items, so Previous view after a keyboard
+pan of Overview and zoom (the Navigator, `paged.navigator`) restores the position, the zoom and
+the text selection. The Navigator offers the View menu's fits (page, spread, selection) and
+Previous view as their commands; the Direct Layout shelf opens it as a popover (Overview and
+zoom), which Escape dismisses, the focus returning to its button. See ADR 1248.
