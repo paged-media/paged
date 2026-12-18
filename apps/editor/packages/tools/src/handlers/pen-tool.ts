@@ -66,6 +66,7 @@ import type {
   CursorSpec,
   GestureHandler,
   PagedEditor,
+  ToolOptionField,
   ToolPreviewShape,
 } from "@paged-media/shell";
 import { PEN_TOOL } from "../messages";
@@ -153,6 +154,29 @@ function isOpenEndpoint(table: AnchorTable, index: number): boolean {
   }
   return false;
 }
+
+export const PEN_TOOL_ID = "paged.tool.pen";
+
+/** Direct Layout 09.39 — what the Pen says on the bar while a path is
+ *  drawn: the page path's points so far, and what Enter, a click on the
+ *  first point and Escape will do. Readouts: the tool writes them (editor
+ *  ADR 1255), and clears them when the run ends. */
+export const PEN_OPTION_FIELDS: ToolOptionField[] = (
+  [
+    ["path", PEN_TOOL.pagePath],
+    ["enter", PEN_TOOL.enter],
+    ["firstPoint", PEN_TOOL.firstPoint],
+    ["escape", PEN_TOOL.escape],
+  ] as const
+).map(([key, label]) => ({
+  kind: "select",
+  key,
+  get label() {
+    return t(label);
+  },
+  options: [],
+  readout: true,
+}));
 
 /** The overlay layer the Pen's hint is drawn on (beside the pointer). */
 const HINT_LAYER = "paged.tool.pen.hint";
@@ -248,6 +272,26 @@ export function createPenHandler(): GestureHandler {
     return snapshot;
   };
 
+  /** The bar's readouts (09.39), written when the run's size changes. */
+  let published = -1;
+  const publish = () => {
+    const n = page && snapshot?.active ? snapshot.anchors.length : 0;
+    if (!paged || n === published) return;
+    published = n;
+    if (n === 0) {
+      paged.toolSettings.reset(PEN_TOOL_ID);
+      return;
+    }
+    const set = (key: string, label: string) =>
+      paged!.toolSettings.set(PEN_TOOL_ID, key, label);
+    set("path", t(PEN_TOOL.pointsOf, { count: n }));
+    // Enter keeps an open path of two anchors or more, else drops it; the
+    // first point closes a new path once it has two.
+    set("enter", t(n >= 2 ? PEN_TOOL.finishOpen : PEN_TOOL.discard));
+    set("firstPoint", n >= 2 ? t(PEN_TOOL.closePath) : "—");
+    set("escape", t(PEN_TOOL.cancel));
+  };
+
   /** Draw the run in progress: the machine's anchors as true cubics,
    *  with the rubber band to the hover point. */
   const repaint = () => {
@@ -256,6 +300,7 @@ export function createPenHandler(): GestureHandler {
       page && snapshot ? penPreview(snapshot, page.pageId) : null,
     );
     paintHint();
+    publish();
   };
 
   /** The state a press here would be in: the machine's intent, with the
@@ -481,6 +526,7 @@ export function createPenHandler(): GestureHandler {
     if (snap.plan) await send(snap.plan, pageId);
     if (!snap.active) {
       paintHint();
+      publish();
       return;
     }
     // An add / delete click plans without ending the machine, and leaves
@@ -604,6 +650,7 @@ export function createPenHandler(): GestureHandler {
           if (snap.plan) await send(snap.plan, page.pageId);
         }
         reset();
+        publish();
         pointerAt = null;
         paged?.overlaySignals.removeOverlayLayer?.(HINT_LAYER);
         unsubscribe?.();

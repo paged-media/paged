@@ -7107,13 +7107,13 @@ export function createImageSession(host: BundleHost): ImageSession {
     },
 
     setBrushParams(p) {
+      const was = JSON.stringify(state.brush);
       state.brush = { ...state.brush, ...p };
       // The brush paints the FOREGROUND: one colour, two names for it.
       if (p.color) state.colors = { ...state.colors, fg: [...p.color] };
-      // Editing any parameter means the brush is no longer the preset.
-      // Keeping the row highlighted would claim a provenance the stroke
-      // does not have.
+      // A moved setting means the brush is no longer the preset applied.
       state.brushPreset = null;
+      if (JSON.stringify(state.brush) !== was) state.brushPresetActive = null;
       emit();
     },
 

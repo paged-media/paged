@@ -92,7 +92,11 @@ import {
   PENCIL_OPTION_FIELDS,
   PENCIL_TOOL_ID,
 } from "./handlers/pencil-tool";
-import { createPenHandler } from "./handlers/pen-tool";
+import {
+  createPenHandler,
+  PEN_OPTION_FIELDS,
+  PEN_TOOL_ID,
+} from "./handlers/pen-tool";
 import { createRectangleHandler } from "./handlers/rectangle-tool";
 import { createTypeHandler } from "./handlers/type-tool";
 import { createScissorsHandler } from "./handlers/scissors-tool";
@@ -278,6 +282,7 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     section: "drawType",
     cluster: "draw",
     isGroupDefault: true,
+    options: { toolId: PEN_TOOL_ID, fields: PEN_OPTION_FIELDS },
     gesture: createPenHandler,
   },
   {

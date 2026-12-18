@@ -334,7 +334,9 @@ describe("paged.draw — headless conformance (B-13 replay)", () => {
         "command",
         "command",
         "command",
-        // G4 — the width profile and the linked-recipe update.
+        // G4 — the width profile and the linked-recipe update; Draw
+        // settings' "Open in …" (Direct Layout 24.01).
+        "command",
         "command",
         "command",
         // Phase 9 (Tier B) — Select-same (Fill / Stroke / Stroke weight).
@@ -392,6 +394,11 @@ describe("paged.draw — headless conformance (B-13 replay)", () => {
         // W3.2 — the vectorGraphic edit context (B-02), recorded
         // through the harness's editContext registration hook.
         "editContext",
+        // The Direct Layout bar (editor ADR 1254): the draw bar's seven
+        // groups (anchor, brush, width, repeat, regions, type on a path,
+        // symbol), then their controls.
+        ...Array<string>(7).fill("controlGroup"),
+        ...Array<string>(35).fill("control"),
         // Interchange (K-2, ADR 364), recorded through the harness's
         // recording importer/exporter registries: SVG in and out, DXF in
         // and out, then the Illustrator and EPS importers.
