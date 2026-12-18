@@ -18,12 +18,16 @@
 
 // The engine catalog, shipped with this package so a consumer does not have
 // to install @paged-media/canvas-wasm (its introspect entry alone is 11.5 MB of wasm) to read 140 KB of
-// JSON. It is plugin-api's vendored copy, which CI holds in lockstep with
-// the engine version the wire types were synced from (publish.yml). A
-// separate entry point: the editor loads it on the first AI request, not at
-// boot.
+// JSON. A separate entry point: the editor loads it on the first AI request,
+// not at boot.
+//
+// It is the engine's own file, which plugin-api vendors byte for byte
+// (`platform/extensions/scripts/sync-catalog.mjs --check` holds the two
+// equal). It is not plugin-api's copy: plugin-sdk reads a few keys of that
+// one at boot, and a whole-file import of the same module here would put
+// the entire catalog in the editor's first load (Direct Layout BUD-2).
 
-import catalog from "../../../extensions/packages/plugin-api/src/catalog.json";
+import catalog from "../../../../engine/core/crates/paged-introspect/catalog.json";
 
 import type { ApiCatalog } from "./catalog";
 
