@@ -36,6 +36,8 @@ import {
 } from "@paged-media/pdf";
 import { covers } from "@paged-media/test-kit";
 
+import { HostNumericField } from "../../src/plugins/plugin-numeric-field";
+
 afterEach(cleanup);
 
 interface FakeHost {
@@ -69,6 +71,16 @@ function fakeHost(options: { picker: boolean }): FakeHost {
       openPanel(id: string) {
         out.opened.push(id);
       },
+    },
+    // The panel types its numbers into the host's one numeric field, and
+    // reads the document's pages for the destination (one blank page here).
+    widgets: { NumericField: HostNumericField },
+    document: {
+      meta: async () => ({ activePage: "p1" }),
+      collection: async () => [
+        { selfId: "p1", name: "1", index: 0, sizePt: [612, 792] },
+      ],
+      onDidChange: () => ({ dispose() {} }),
     },
     contribute: {
       panel: sub("panel"),
