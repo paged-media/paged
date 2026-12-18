@@ -50,7 +50,6 @@ import type {
   CursorSpec,
   GestureHandler,
   PagedEditor,
-  ToolOptionField,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 
@@ -73,33 +72,14 @@ import {
 import { artboardSelectionOf } from "../artboards/selection";
 import { ARTBOARD_TOOL } from "../pages/messages";
 import { CLICK_DRAG_THRESHOLD_PX, pxToPt } from "./shared";
+import { ARTBOARD_TOOL_ID } from "../tool-options";
 
-export const ARTBOARD_TOOL_ID = "paged.tool.artboard";
-
-/** Direct Layout 09.05 — the tool's options on the bar: the selected
- *  board's name (a readout the tool writes) and whether a moved or
- *  resized board snaps to the others. */
-export const ARTBOARD_OPTION_FIELDS: ToolOptionField[] = [
-  {
-    kind: "select",
-    key: "board",
-    get label() {
-      return t(ARTBOARD_TOOL.board);
-    },
-    options: [],
-    readout: true,
-  },
-  {
-    kind: "toggle",
-    key: "snap",
-    get label() {
-      return t(ARTBOARD_TOOL.snap);
-    },
-  },
-];
-
-/** What the options read as while unset: snapping on. */
-export const ARTBOARD_OPTION_DEFAULTS = { snap: true };
+// The tool's id, options and defaults: read before this handler loads.
+export {
+  ARTBOARD_TOOL_ID,
+  ARTBOARD_OPTION_FIELDS,
+  ARTBOARD_OPTION_DEFAULTS,
+} from "../tool-options";
 
 /** Handle half-size and grab tolerance, CSS px. */
 const HANDLE_PX = 4;

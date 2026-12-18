@@ -36,12 +36,12 @@ import type { ElementId, PathAnchorsResult } from "@paged-media/client";
 import { covers, expectNoCommit, expectOneCommit } from "@paged-media/test-kit";
 
 import {
-  createFreeTransformHandler,
   freeTransformBoxOf,
   liveDistortBatchFor,
   referencePointOf,
   originPointOf,
 } from "../src";
+import { createFreeTransformHandler } from "../src/handlers";
 import { harness, leaves } from "./support";
 
 const RECT = { kind: "rectangle", id: "r1" } as ElementId;

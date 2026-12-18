@@ -27,25 +27,22 @@
 import type { ToolSettings } from "@paged-media/shell";
 
 import {
-  ARTBOARD_OPTION_DEFAULTS,
-  ARTBOARD_TOOL_ID,
-} from "./handlers/artboard-tool";
-import {
-  EYEDROPPER_DEFAULTS,
-  EYEDROPPER_TOOL_ID,
-} from "./handlers/eyedropper-tool";
-import {
   FRAME_OPTION_DEFAULTS,
   FRAME_SETTINGS_ID,
 } from "./handlers/frame-options";
 import {
+  ARTBOARD_OPTION_DEFAULTS,
+  ARTBOARD_TOOL_ID,
+  DEFAULT_TOLERANCE_PT,
+  EYEDROPPER_DEFAULTS,
+  EYEDROPPER_TOOL_ID,
   FEATHER_DEFAULTS,
   GRADIENT_FEATHER_TOOL_ID,
-} from "./handlers/gradient-feather-tool";
-import { GRADIENT_SWATCH_TOOL_ID } from "./handlers/gradient-tool";
-import { PENCIL_DEFAULTS, PENCIL_TOOL_ID } from "./handlers/pencil-tool";
-import { POLYGON_OPTION_DEFAULTS } from "./handlers/polygon-tool";
-import { DEFAULT_TOLERANCE_PT } from "./handlers/smooth-tool";
+  GRADIENT_SWATCH_TOOL_ID,
+  PENCIL_DEFAULTS,
+  PENCIL_TOOL_ID,
+  POLYGON_OPTION_DEFAULTS,
+} from "./tool-options";
 
 export const TOOL_OPTION_DEFAULTS: Readonly<Record<string, ToolSettings>> = {
   "paged.tool.polygon": { ...POLYGON_OPTION_DEFAULTS },

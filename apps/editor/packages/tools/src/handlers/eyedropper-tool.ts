@@ -85,7 +85,6 @@ import {
 } from "./eyedropper-sample";
 import { CLICK_DRAG_THRESHOLD_PX, pxToPt } from "./shared";
 import {
-  SAMPLE_SIZES,
   averageRgba8,
   isSampleSize,
   sampleWindow,
@@ -98,111 +97,19 @@ import {
   type SampledTarget,
 } from "@paged-media/helpers";
 import type { ElementId } from "@paged-media/client";
-import type { ToolOptionField } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 
 import { EYEDROPPER_SCOPE } from "../feedback-messages";
 import { EYEDROPPER_TOOL } from "../messages";
+import { EYEDROPPER_TOOL_ID, type EyedropperMode } from "../tool-options";
 
-export const EYEDROPPER_TOOL_ID = "paged.tool.eyedropper";
-
-export type EyedropperMode = "pixel" | "object";
-
-const PIXEL = { key: "mode", is: "pixel" } as const;
-const OBJECT = { key: "mode", is: "object" } as const;
-
-/** A Copy / Keep choice for what Object appearance takes from the source. */
-const copyOrKeep = (key: "opacity" | "effects"): ToolOptionField => ({
-  kind: "select",
-  key,
-  get label() {
-    return t(EYEDROPPER_TOOL[key]);
-  },
-  options: (["copy", "keep"] as const).map((value) => ({
-    value,
-    get label() {
-      return t(EYEDROPPER_TOOL[value]);
-    },
-  })),
-  when: OBJECT,
-});
-
-/** The tool's options: what a click samples, what it applies, and the last
- *  sample (Direct Layout 09.33). A pixel sample sets one paint, the fill or
- *  the stroke; Object appearance copies the look, less what the target
- *  keeps. */
-export const EYEDROPPER_OPTION_FIELDS: ToolOptionField[] = [
-  {
-    kind: "select",
-    key: "mode",
-    get label() {
-      return t(EYEDROPPER_TOOL.mode);
-    },
-    options: [
-      {
-        value: "pixel",
-        get label() {
-          return t(EYEDROPPER_TOOL.pixel);
-        },
-      },
-      {
-        value: "object",
-        get label() {
-          return t(EYEDROPPER_TOOL.object);
-        },
-      },
-    ],
-  },
-  {
-    kind: "select",
-    key: "sampleSize",
-    get label() {
-      return t(EYEDROPPER_TOOL.sampleSize);
-    },
-    options: SAMPLE_SIZES.map((n) => ({
-      value: String(n),
-      get label() {
-        return n === 1
-          ? t(EYEDROPPER_TOOL.pointSample)
-          : t(EYEDROPPER_TOOL.average, { n });
-      },
-    })),
-    when: PIXEL,
-  },
-  {
-    kind: "select",
-    key: "applyTo",
-    get label() {
-      return t(EYEDROPPER_TOOL.applyTo);
-    },
-    options: (["fill", "stroke"] as const).map((value) => ({
-      value,
-      get label() {
-        return t(EYEDROPPER_TOOL[value]);
-      },
-    })),
-    when: PIXEL,
-  },
-  copyOrKeep("opacity"),
-  copyOrKeep("effects"),
-  {
-    kind: "select",
-    key: "preview",
-    get label() {
-      return t(EYEDROPPER_TOOL.preview);
-    },
-    options: [],
-    readout: true,
-  },
-];
-
-/** What the tool's options hold while the user has not set them. */
-export const EYEDROPPER_DEFAULTS = {
-  mode: "pixel",
-  applyTo: "fill",
-  opacity: "copy",
-  effects: "copy",
-} as const;
+// The tool's id, options and defaults: read before this handler loads.
+export {
+  EYEDROPPER_TOOL_ID,
+  EYEDROPPER_OPTION_FIELDS,
+  EYEDROPPER_DEFAULTS,
+  type EyedropperMode,
+} from "../tool-options";
 
 /** The paint a pixel sample sets (the fill when unset). */
 export function eyedropperApplyToOf(paged: PagedEditor): "fill" | "stroke" {

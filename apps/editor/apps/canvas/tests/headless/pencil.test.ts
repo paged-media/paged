@@ -24,7 +24,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import type { CanvasPointerEvent, PagedEditor } from "@paged-media/shell";
-import { createPencilHandler } from "@paged-media/tools";
+import { createPencilHandler } from "@paged-media/tools/handlers";
 import { covers } from "@paged-media/test-kit";
 import {
   dumpDiff,

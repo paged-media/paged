@@ -57,7 +57,6 @@ import type {
   CanvasPointerEvent,
   GestureHandler,
   PagedEditor,
-  ToolOptionField,
   ToolPreviewShape,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
@@ -103,22 +102,10 @@ import {
   type MeshTarget,
 } from "./mesh-target";
 import { CLICK_DRAG_THRESHOLD_PX, pxToPt } from "./shared";
+import { MESH_TOOL_ID } from "../tool-options";
 
-export const MESH_TOOL_ID = "paged.tool.mesh";
-
-/** The tool's bar: the selected points' colour, a readout the tool
- *  writes. */
-export const MESH_OPTION_FIELDS: ToolOptionField[] = [
-  {
-    kind: "select",
-    key: "nodeColor",
-    get label() {
-      return t(MESH_NODES.nodeColor);
-    },
-    options: [],
-    readout: true,
-  },
-];
+// The tool's id, options and defaults: read before this handler loads.
+export { MESH_TOOL_ID, MESH_OPTION_FIELDS } from "../tool-options";
 
 /** A node colour as the bar says it: its space and values
  *  ("RGB 128 128 128", "CMYK 0 80 90 0"). */

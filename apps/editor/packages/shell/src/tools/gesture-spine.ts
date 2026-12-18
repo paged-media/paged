@@ -25,6 +25,7 @@ import type {
   DeactivateReason,
   GestureHandler,
 } from "./gesture-handler";
+import { gestureReady } from "./lazy-gesture";
 
 // Concept 1 (Phase 2) — the gesture spine. Framework-agnostic: it
 // owns the mounted GestureHandler and swaps it when the effective tool
@@ -139,6 +140,11 @@ export class GestureSpine {
     if (handler) {
       handler.onActivate(this.live);
       this.current = { id, handler };
+      // A handler whose code is still loading (lazy-gesture.ts) names its
+      // modifiers once it is there: tell the hint strip.
+      void gestureReady(handler)?.then(() => {
+        if (this.current?.handler === handler) this.changed();
+      });
     }
   }
 

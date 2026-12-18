@@ -20,8 +20,9 @@
 // One slot of the tool rail (chrome/rail/ToolRail.tsx): its group's face
 // tool, the long-press / context-menu flyout of the group's members, and
 // the double-click tool-options popover. The flyout's items
-// (SlotFlyout.tsx) and the options' fields load on demand, fetched when
-// the pointer or the focus first comes to a slot.
+// (SlotFlyout.tsx), the options' fields and the face tool's gesture handler
+// load on demand, fetched when the pointer or the focus first comes to a
+// slot.
 
 import {
   lazy,
@@ -43,6 +44,7 @@ import {
 import { useRovingFocus } from "../../focus/roving-focus";
 import { focusCanvasViewport } from "../../focus/canvas-surface";
 import type { ToolContribution, ToolGroupId } from "../../registries/tool";
+import { preloadToolGesture } from "../../tools/lazy-gesture";
 import { TOOL_RAIL } from "../messages";
 import { useEditorRoot, usePortalContainer } from "../../state/editor-root";
 import { familyToolsOf, type RailFamilies } from "./arrangement";
@@ -146,10 +148,13 @@ export function ToolSlot({
       : slot.members.length) > 1;
   const isActive = activeGroup === slot.group;
 
-  // The pointer or the focus on the slot fetches what opening it shows.
+  // The pointer or the focus on the slot fetches what opening it shows,
+  // and the face tool's handler, which loads on demand (lazy-gesture.ts):
+  // a click arms it with its code already there.
   const prefetch = () => {
     if (hasFlyout) void loadFlyoutItems();
     if (face.options) void loadToolOptionFields();
+    void preloadToolGesture(face);
   };
 
   const clearTimer = () => {

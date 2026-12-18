@@ -45,7 +45,6 @@ import type {
   CanvasPointerEvent,
   GestureHandler,
   PagedEditor,
-  ToolOptionField,
   ToolPreviewShape,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
@@ -58,30 +57,14 @@ import {
   pxToPt,
   type PageDrag,
 } from "./shared";
+import { GRADIENT_FEATHER_TOOL_ID, FEATHER_DEFAULTS } from "../tool-options";
 
-export const GRADIENT_FEATHER_TOOL_ID = "paged.tool.gradientFeather";
-
-/** What the ramp's ends read while the user has not set them: opaque to
- *  transparent, the classic feather. */
-export const FEATHER_DEFAULTS = { startOpacity: 100, endOpacity: 0 } as const;
-
-const opacityField = (key: "startOpacity" | "endOpacity"): ToolOptionField => ({
-  kind: "number",
-  key,
-  get label() {
-    return t(FEATHER_TOOL[key]);
-  },
-  min: 0,
-  max: 100,
-  step: 1,
-  unit: "%",
-});
-
-/** The tool's options: the opacity at each end of the ramp. */
-export const FEATHER_OPTION_FIELDS: ToolOptionField[] = [
-  opacityField("startOpacity"),
-  opacityField("endOpacity"),
-];
+// The tool's id, options and defaults: read before this handler loads.
+export {
+  GRADIENT_FEATHER_TOOL_ID,
+  FEATHER_DEFAULTS,
+  FEATHER_OPTION_FIELDS,
+} from "../tool-options";
 
 /** The opacity ramp the tool's options hold, each end 0–100. */
 export function featherRampOf(paged: PagedEditor): {

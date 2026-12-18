@@ -46,6 +46,7 @@ import {
 } from "@paged-media/client";
 import {
   PagedShell,
+  preloadToolGestures,
   useCamera,
   useDocument,
   usePaged,
@@ -193,6 +194,10 @@ export async function mountCanvas(
 ): Promise<MountedCanvas> {
   const { profile, scope, integration: More } = options;
   stubDom();
+  // The tools' handlers load on demand (Direct Layout BUD-2); a test drives
+  // them in hand. A press made before one has loaded is the unit tests'
+  // (shell lazy-gesture, tools lazy-handlers).
+  await preloadToolGestures(BUILT_IN_TOOLS);
   const engines = await headlessEngineModule();
   const worker = createEngineWorker(engines.create(), {
     gestureReader: (buffer) => new GestureBuffer(buffer),

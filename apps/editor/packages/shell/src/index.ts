@@ -500,6 +500,7 @@ export type {
   DeactivateReason,
 } from "./tools/gesture-handler";
 export { GestureSpine } from "./tools/gesture-spine";
+export * from "./tools/lazy-gesture";
 export {
   layoutPageRects,
   type ShellPageRect,

@@ -31,10 +31,12 @@ import { ControlBar } from "@paged-media/shell/control-bar-ui";
 import {
   artboardSelectionOf,
   BUILT_IN_TOOLS,
-  createArtboardHandler,
-  createPageHandler,
   pageToolOf,
 } from "@paged-media/tools";
+import {
+  createArtboardHandler,
+  createPageHandler,
+} from "@paged-media/tools/handlers";
 import { useEffect } from "react";
 
 import { registerHostControls } from "../../src/control-bar/contributions";

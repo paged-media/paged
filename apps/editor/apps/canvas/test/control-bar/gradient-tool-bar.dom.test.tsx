@@ -31,10 +31,8 @@ import type { PagedEditor as ContractEditor } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 import { useRegistries } from "@paged-media/shell";
 import { ControlBar } from "@paged-media/shell/control-bar-ui";
-import {
-  BUILT_IN_TOOLS,
-  createGradientFeatherHandler,
-} from "@paged-media/tools";
+import { BUILT_IN_TOOLS } from "@paged-media/tools";
+import { createGradientFeatherHandler } from "@paged-media/tools/handlers";
 import { useEffect } from "react";
 
 import { registerHostControls } from "../../src/control-bar/contributions";

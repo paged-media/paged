@@ -49,78 +49,16 @@ import {
   type CanvasPointerEvent,
   type GestureHandler,
   type PagedEditor,
-  type ToolOptionField,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import { formatLength, type LengthUnit } from "@paged-media/ui";
 
 import { MEASURE_TOOL } from "../messages";
 import { pxToPt } from "./shared";
+import { MEASURE_TOOL_ID } from "../tool-options";
 
-export const MEASURE_TOOL_ID = "paged.tool.measure";
-
-/** Direct Layout 09.34 — what the measure reads, on the bar: the two
- *  reference edges by name, the signed deltas (Across: + to the right;
- *  Down: + downwards), the unsigned distance and the angle. Lengths are
- *  points in the store and the document's unit on screen. Readouts: the
- *  tool writes them, nobody sets them. */
-export const MEASURE_OPTION_FIELDS: ToolOptionField[] = [
-  {
-    kind: "select",
-    key: "from",
-    get label() {
-      return t(MEASURE_TOOL.from);
-    },
-    options: [],
-    readout: true,
-  },
-  {
-    kind: "select",
-    key: "to",
-    get label() {
-      return t(MEASURE_TOOL.to);
-    },
-    options: [],
-    readout: true,
-  },
-  {
-    kind: "number",
-    key: "across",
-    get label() {
-      return t(MEASURE_TOOL.across);
-    },
-    unit: "pt",
-    readout: true,
-  },
-  {
-    kind: "number",
-    key: "down",
-    get label() {
-      return t(MEASURE_TOOL.down);
-    },
-    unit: "pt",
-    readout: true,
-  },
-  {
-    kind: "number",
-    key: "distance",
-    get label() {
-      return t(MEASURE_TOOL.distance);
-    },
-    unit: "pt",
-    readout: true,
-  },
-  {
-    kind: "number",
-    key: "angle",
-    get label() {
-      return t(MEASURE_TOOL.angle);
-    },
-    unit: "°",
-    step: 0.1,
-    readout: true,
-  },
-];
+// The tool's id, options and defaults: read before this handler loads.
+export { MEASURE_TOOL_ID, MEASURE_OPTION_FIELDS } from "../tool-options";
 
 /** What an endpoint sits on, as the engine's hit answers it. */
 export interface MeasureAnchor {

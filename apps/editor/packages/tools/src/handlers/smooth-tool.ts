@@ -69,12 +69,11 @@ import {
 import { SMOOTH_PREVIEW } from "../feedback-messages";
 import { toPointerTable } from "../path-edit/path-hit";
 import { CLICK_DRAG_THRESHOLD_PX, pxToPt } from "./shared";
+import { DEFAULT_TOLERANCE_PT } from "../tool-options";
 
 const TOOL_ID = "paged.tool.smooth";
-/** Half a point of slack — enough to drop the redundant anchors a
- *  freehand Pencil stroke leaves behind without visibly moving the
- *  curve. Matches the tolerance the path-ops capability probe uses. */
-export const DEFAULT_TOLERANCE_PT = 1.5;
+// The tolerance while unset: read before this handler loads.
+export { DEFAULT_TOLERANCE_PT } from "../tool-options";
 const MIN_TOLERANCE_PT = 0.1;
 const MAX_TOLERANCE_PT = 20;
 

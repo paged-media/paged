@@ -42,71 +42,42 @@
 //
 // Registration order == toolbox reading order, so the rail's slot
 // order (first-seen group order) and section order come out right.
+//
+// Direct Layout BUD-2 — a `gesture` is `lazyGesture` over a dynamic
+// import: a handler's code is fetched when its tool is first armed (or its
+// rail slot first hovered or focused), never with the first paint, and a
+// press made before it is there lands once it is. What the rail, the bar
+// and Settings show without the handler — ids, options, defaults — is
+// `./tool-options`.
 
-import type { CursorSpec, ToolContribution } from "@paged-media/shell";
+import {
+  lazyGesture,
+  type CursorSpec,
+  type ToolContribution,
+} from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 
-import { createEllipseHandler } from "./handlers/ellipse-tool";
-import {
-  createEyedropperHandler,
-  EYEDROPPER_OPTION_FIELDS,
-  EYEDROPPER_TOOL_ID,
-} from "./handlers/eyedropper-tool";
-import {
-  createGradientFeatherHandler,
-  FEATHER_OPTION_FIELDS,
-  GRADIENT_FEATHER_TOOL_ID,
-} from "./handlers/gradient-feather-tool";
-import {
-  createGradientSwatchHandler,
-  GRADIENT_OPTION_FIELDS,
-  GRADIENT_SWATCH_TOOL_ID,
-} from "./handlers/gradient-tool";
-import { createLineHandler } from "./handlers/line-tool";
-import {
-  createMeasureHandler,
-  MEASURE_OPTION_FIELDS,
-  MEASURE_TOOL_ID,
-} from "./handlers/measure-tool";
-import {
-  createMeshHandler,
-  MESH_OPTION_FIELDS,
-  MESH_TOOL_ID,
-} from "./handlers/mesh-tool";
-import {
-  createPolygonHandler,
-  POLYGON_OPTION_FIELDS,
-} from "./handlers/polygon-tool";
 import {
   ARTBOARD_OPTION_FIELDS,
   ARTBOARD_TOOL_ID,
-  createArtboardHandler,
-} from "./handlers/artboard-tool";
-import {
-  createPageHandler,
+  EYEDROPPER_OPTION_FIELDS,
+  EYEDROPPER_TOOL_ID,
+  FEATHER_OPTION_FIELDS,
+  GRADIENT_FEATHER_TOOL_ID,
+  GRADIENT_OPTION_FIELDS,
+  GRADIENT_SWATCH_TOOL_ID,
+  MEASURE_OPTION_FIELDS,
+  MEASURE_TOOL_ID,
+  MESH_OPTION_FIELDS,
+  MESH_TOOL_ID,
   PAGE_OPTION_FIELDS,
   PAGE_TOOL_ID,
-} from "./handlers/page-tool";
-import {
-  createPencilHandler,
-  PENCIL_OPTION_FIELDS,
-  PENCIL_TOOL_ID,
-} from "./handlers/pencil-tool";
-import {
-  createPenHandler,
   PEN_OPTION_FIELDS,
   PEN_TOOL_ID,
-} from "./handlers/pen-tool";
-import { createRectangleHandler } from "./handlers/rectangle-tool";
-import { createTypeHandler } from "./handlers/type-tool";
-import { createScissorsHandler } from "./handlers/scissors-tool";
-import { createShearHandler } from "./handlers/shear-tool";
-import { createFreeTransformHandler } from "./handlers/free-transform-tool";
-import { createSmoothHandler } from "./handlers/smooth-tool";
-import {
-  createRotateHandler,
-  createScaleHandler,
-} from "./handlers/transform-tools";
+  PENCIL_OPTION_FIELDS,
+  PENCIL_TOOL_ID,
+  POLYGON_OPTION_FIELDS,
+} from "./tool-options";
 import { MESH_TOOL, TOOL_FAMILIES } from "./messages";
 
 export const BUILT_IN_TOOLS: ToolContribution[] = [
@@ -157,7 +128,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     isGroupDefault: true,
     // Editor-ops — click arms, Alt+click inserts after, drag resizes,
     // Delete removes the armed page (engine ops landed, protocol v24).
-    gesture: createPageHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/page-tool").then((m) => m.createPageHandler),
+    ),
     // Direct Layout 09.04 — the page it acts on, "7 of 96"; the size,
     // master and Insert after are the host's bar controls.
     options: { toolId: PAGE_TOOL_ID, fields: PAGE_OPTION_FIELDS },
@@ -174,7 +147,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     group: "page",
     section: "selection",
     cluster: "select",
-    gesture: createArtboardHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/artboard-tool").then((m) => m.createArtboardHandler),
+    ),
     // Direct Layout 09.05 — the selected board's name and Snap to boards;
     // X, Y and the size are the host's bar controls.
     options: { toolId: ARTBOARD_TOOL_ID, fields: ARTBOARD_OPTION_FIELDS },
@@ -242,7 +217,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     // CLICK_DRAG_THRESHOLD_PX. Both halves are the tool; neither
     // replaces the other.
     legacyKey: "text",
-    gesture: createTypeHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/type-tool").then((m) => m.createTypeHandler),
+    ),
   },
   // RETIRED — "Type on a Path" used to sit here as an inert built-in
   // holding `shift+t`. paged.draw ships the working tool
@@ -262,7 +239,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     cluster: "draw",
     isGroupDefault: true,
     // Editor-ops — drag → `insertLine` (protocol v24).
-    gesture: createLineHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/line-tool").then((m) => m.createLineHandler),
+    ),
   },
   // W2.5 — the built-in Pen (group default of the "pen" slot): click =
   // corner anchor, click-drag = smooth anchor, Enter/first-anchor click
@@ -283,7 +262,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     cluster: "draw",
     isGroupDefault: true,
     options: { toolId: PEN_TOOL_ID, fields: PEN_OPTION_FIELDS },
-    gesture: createPenHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/pen-tool").then((m) => m.createPenHandler),
+    ),
   },
   {
     id: "paged.tool.pencil",
@@ -299,7 +280,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     // THE Pencil (paged.draw retired its own into this one, draw ADR
     // 359): freehand → vector-tools' PencilMachine (RDP, close-on-lift) →
     // `insertPath{smooth}`, the engine fitting the curve (v24).
-    gesture: createPencilHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/pencil-tool").then((m) => m.createPencilHandler),
+    ),
     options: { toolId: PENCIL_TOOL_ID, fields: PENCIL_OPTION_FIELDS },
   },
   {
@@ -313,7 +296,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     order: 1,
     // Click a path → one `simplifyPath` (whole-element; see the
     // handler's honest-scope note). Tolerance is a tool option.
-    gesture: createSmoothHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/smooth-tool").then((m) => m.createSmoothHandler),
+    ),
     options: {
       toolId: "paged.tool.smooth",
       fields: [
@@ -355,7 +340,11 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     cluster: "shapes",
     order: 0,
     isGroupDefault: true,
-    gesture: () => createRectangleHandler({ frame: true }),
+    gesture: lazyGesture(() =>
+      import("./handlers/rectangle-tool").then(
+        (m) => () => m.createRectangleHandler({ frame: true }),
+      ),
+    ),
   },
   {
     id: "paged.tool.ellipseFrame",
@@ -366,7 +355,11 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     section: "drawType",
     cluster: "shapes",
     order: 1,
-    gesture: () => createEllipseHandler({ frame: true }),
+    gesture: lazyGesture(() =>
+      import("./handlers/ellipse-tool").then(
+        (m) => () => m.createEllipseHandler({ frame: true }),
+      ),
+    ),
   },
   {
     id: "paged.tool.polygonFrame",
@@ -377,7 +370,11 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     section: "drawType",
     cluster: "shapes",
     order: 2,
-    gesture: () => createPolygonHandler({ frame: true }),
+    gesture: lazyGesture(() =>
+      import("./handlers/polygon-tool").then(
+        (m) => () => m.createPolygonHandler({ frame: true }),
+      ),
+    ),
     // Sides / star inset are read from the `paged.tool.polygon`
     // settings key — InDesign likewise gives the Polygon and Polygon
     // Frame tools ONE shared Polygon Settings dialog.
@@ -398,7 +395,11 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     order: 0,
     isGroupDefault: true,
     // Phase 2 — the first real gesture handler: drag → insertFrame.
-    gesture: () => createRectangleHandler(),
+    gesture: lazyGesture(() =>
+      import("./handlers/rectangle-tool").then(
+        (m) => () => m.createRectangleHandler(),
+      ),
+    ),
   },
   {
     id: "paged.tool.ellipse",
@@ -412,7 +413,11 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     order: 1,
     // W2.6 — drag → bounds preview → one `insertOval` (Shift = circle,
     // Alt = from centre; DR-02/DR-03).
-    gesture: () => createEllipseHandler(),
+    gesture: lazyGesture(() =>
+      import("./handlers/ellipse-tool").then(
+        (m) => () => m.createEllipseHandler(),
+      ),
+    ),
   },
   {
     id: "paged.tool.polygon",
@@ -426,7 +431,11 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     order: 2,
     // W2.6 — drag → N-gon/star preview → one `insertPath` (corner
     // anchors). Reads sides/starInset from tool-settings (T8 below).
-    gesture: () => createPolygonHandler(),
+    gesture: lazyGesture(() =>
+      import("./handlers/polygon-tool").then(
+        (m) => () => m.createPolygonHandler(),
+      ),
+    ),
     // T8 — the canonical tool-options example (double-click the slot).
     options: {
       toolId: "paged.tool.polygon",
@@ -446,7 +455,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     cluster: "transform",
     isGroupDefault: true,
     // Editor-ops — anchor click → `pathOpenAt` (protocol v24).
-    gesture: createScissorsHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/scissors-tool").then((m) => m.createScissorsHandler),
+    ),
   },
   // Free Transform (editor ADR 295) — one handle box that moves,
   // scales, rotates and shears (each one engine gesture arm, the same
@@ -468,7 +479,11 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     isGroupDefault: true,
     // Cmd is the distort / shear modifier here, not Direct Selection.
     cmdIsModifier: true,
-    gesture: createFreeTransformHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/free-transform-tool").then(
+        (m) => m.createFreeTransformHandler,
+      ),
+    ),
   },
   // Rotate / Scale drive the engine's `{kind:"rotate"}` / `{kind:"scale"}`
   // gesture arms — the same arms the selection chrome's rotate handle and
@@ -485,7 +500,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     section: "transform",
     cluster: "transform",
     order: 1,
-    gesture: createRotateHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/transform-tools").then((m) => m.createRotateHandler),
+    ),
   },
   {
     id: "paged.tool.scale",
@@ -497,7 +514,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     section: "transform",
     cluster: "transform",
     order: 2,
-    gesture: createScaleHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/transform-tools").then((m) => m.createScaleHandler),
+    ),
   },
   {
     id: "paged.tool.shear",
@@ -510,7 +529,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     cluster: "transform",
     order: 3,
     // Editor-ops — worker gesture `{kind:"shear"}` (protocol v24).
-    gesture: createShearHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/shear-tool").then((m) => m.createShearHandler),
+    ),
   },
   {
     id: "paged.tool.gradientSwatch",
@@ -526,7 +547,11 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     order: 0,
     // Editor-ops — drag → batched gradient angle+length (v24). WP7.2 —
     // the `mode` option adds the freeform modes (engine ADR 1048).
-    gesture: createGradientSwatchHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/gradient-tool").then(
+        (m) => m.createGradientSwatchHandler,
+      ),
+    ),
     options: {
       toolId: GRADIENT_SWATCH_TOOL_ID,
       fields: GRADIENT_OPTION_FIELDS,
@@ -551,7 +576,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     section: "transform",
     cluster: "colour",
     order: 1,
-    gesture: createMeshHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/mesh-tool").then((m) => m.createMeshHandler),
+    ),
     // Direct Layout 09.32 — the selected points' colour, on the bar.
     options: { toolId: MESH_TOOL_ID, fields: MESH_OPTION_FIELDS },
   },
@@ -566,7 +593,11 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     cluster: "colour",
     isGroupDefault: true,
     // Editor-ops — drag → whole-struct `frameGradientFeather` (v24).
-    gesture: createGradientFeatherHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/gradient-feather-tool").then(
+        (m) => m.createGradientFeatherHandler,
+      ),
+    ),
     // Direct Layout 09.32 — the opacity ramp's two ends.
     options: {
       toolId: GRADIENT_FEATHER_TOOL_ID,
@@ -616,7 +647,11 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     cluster: "colour",
     order: 0,
     isGroupDefault: true,
-    gesture: createEyedropperHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/eyedropper-tool").then(
+        (m) => m.createEyedropperHandler,
+      ),
+    ),
     options: {
       toolId: EYEDROPPER_TOOL_ID,
       fields: EYEDROPPER_OPTION_FIELDS,
@@ -636,7 +671,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     section: "modNav",
     cluster: "view",
     order: 1,
-    gesture: createMeasureHandler,
+    gesture: lazyGesture(() =>
+      import("./handlers/measure-tool").then((m) => m.createMeasureHandler),
+    ),
     // Direct Layout 09.34 — what it reads, on the bar.
     options: { toolId: MEASURE_TOOL_ID, fields: MEASURE_OPTION_FIELDS },
   },

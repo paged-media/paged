@@ -66,7 +66,6 @@ import type {
   CursorSpec,
   GestureHandler,
   PagedEditor,
-  ToolOptionField,
   ToolPreviewShape,
 } from "@paged-media/shell";
 import { PEN_TOOL } from "../messages";
@@ -110,6 +109,7 @@ import {
   pxToPt,
   type PageDrag,
 } from "./shared";
+import { PEN_TOOL_ID } from "../tool-options";
 
 /** Screen-space radius for the click-on-first-anchor close (DR-10). */
 const CLOSE_TOLERANCE_PX = 6;
@@ -155,28 +155,8 @@ function isOpenEndpoint(table: AnchorTable, index: number): boolean {
   return false;
 }
 
-export const PEN_TOOL_ID = "paged.tool.pen";
-
-/** Direct Layout 09.39 — what the Pen says on the bar while a path is
- *  drawn: the page path's points so far, and what Enter, a click on the
- *  first point and Escape will do. Readouts: the tool writes them (editor
- *  ADR 1255), and clears them when the run ends. */
-export const PEN_OPTION_FIELDS: ToolOptionField[] = (
-  [
-    ["path", PEN_TOOL.pagePath],
-    ["enter", PEN_TOOL.enter],
-    ["firstPoint", PEN_TOOL.firstPoint],
-    ["escape", PEN_TOOL.escape],
-  ] as const
-).map(([key, label]) => ({
-  kind: "select",
-  key,
-  get label() {
-    return t(label);
-  },
-  options: [],
-  readout: true,
-}));
+// The tool's id, options and defaults: read before this handler loads.
+export { PEN_TOOL_ID, PEN_OPTION_FIELDS } from "../tool-options";
 
 /** The overlay layer the Pen's hint is drawn on (beside the pointer). */
 const HINT_LAYER = "paged.tool.pen.hint";
