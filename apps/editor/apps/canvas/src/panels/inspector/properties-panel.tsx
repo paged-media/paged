@@ -63,6 +63,7 @@ import { objectTransformComposition } from "../geometry/object-transform.composi
 import { paragraphComposition } from "../type/paragraph.composition";
 import { strokeComposition } from "../appearance/stroke.composition";
 import { AnchorPointsSection } from "./anchor-points-section";
+import { SourceFactsSection } from "./source-facts-section";
 import {
   ShapeSuggestionsSection,
   useShapeFacts,
@@ -319,6 +320,15 @@ export function PropertiesPanel() {
       // one, and beside others it says so and edits those (D-16).
       applies: (g) =>
         (g as { hasImage?: boolean } | undefined)?.hasImage === true,
+    });
+    // Direct Layout 11.22 — the picture's source, read-only.
+    sections.push({
+      id: "source",
+      group: "content",
+      level: "common",
+      title: strings.t(M.sectionSource),
+      body: <SourceFactsSection />,
+      keywords: strings.t(M.kwSource),
     });
   }
   if (hasElement && kind !== "points") {
