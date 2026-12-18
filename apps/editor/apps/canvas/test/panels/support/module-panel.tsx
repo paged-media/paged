@@ -30,6 +30,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import {
+  Activity,
   createElement,
   useSyncExternalStore,
   type ComponentType,
@@ -50,6 +51,7 @@ import {
   type ShellSchemaPanelRendererProps,
 } from "@paged-media/shell";
 import { crc32 } from "@paged-media/helpers";
+import { requestListFocus } from "@paged-media/shell/state/list-focus";
 
 import { appCatalogRegistry } from "../../../src/panels/catalog-registry";
 import {
@@ -256,6 +258,10 @@ export type ModulePanelHarness<S> = PanelHarness<S> & {
   bundleHost: BundleHost;
   /** Unmount the panel and mount it again (a reopen). */
   reopen(): Promise<void>;
+  /** With `dock`: the tab shown (what the module's `openPanel` opened). */
+  activeTab(): string | null;
+  /** With `pages`: the page the module went to last. */
+  pageShown(): string | null;
 };
 
 /** Mount `panelId`, a schema panel `bundle` contributes, on `document`. */
@@ -265,14 +271,26 @@ export async function mountModulePanel<S = undefined>(
   options: MountOptions<S> & {
     /** Registrations before the bundle loads (host commands). */
     before?: MountOptions<S>["registries"];
+    /** The right dock's tabs, as the editor keeps them (ADR 240): each a
+     *  panel of the bundle, mounted, the inactive ones in a hidden
+     *  <Activity> (state, DOM and scroll kept), each scrolling in its own
+     *  container; the module's `openPanel` shows one. `panelId` first. */
+    dock?: readonly string[];
+    /** The editor's page navigation as a page shown (`goToPage` records
+     *  it; supports("viewport.pages@1") is true). Default none. */
+    pages?: boolean;
   },
 ): Promise<ModulePanelHarness<S>> {
   // The panel shown in the harness's slot: an element made outside render.
   let shown: ReactNode = null;
+  let active: string | null = null;
   const listeners = new Set<() => void>();
+  const emit = () => {
+    for (const l of listeners) l();
+  };
   const show = (c: ComponentType | null) => {
     shown = c ? createElement(c) : null;
-    for (const l of listeners) l();
+    emit();
   };
   function Slot() {
     return useSyncExternalStore(
@@ -288,16 +306,74 @@ export async function mountModulePanel<S = undefined>(
     id: options.id ?? "test.module-panel",
     registries: options.before ?? options.registries,
   });
+  // The dock: every tab mounted, the active one visible.
+  const dockOf = (ids: readonly string[]) => {
+    const tabs = ids.map((id) => {
+      const c = h.registries.panels.get(id);
+      if (!c) throw new Error(`module panel: no panel ${id}`);
+      return { id, component: c.component as ComponentType };
+    });
+    function Dock() {
+      const at = useSyncExternalStore(
+        (l) => {
+          listeners.add(l);
+          return () => listeners.delete(l);
+        },
+        () => active,
+      );
+      return (
+        <>
+          {tabs.map((tab) => (
+            <Activity
+              key={tab.id}
+              mode={tab.id === at ? "visible" : "hidden"}
+              name={tab.id}
+            >
+              <div
+                data-dock-panel={tab.id}
+                style={{ overflowY: "auto", height: 600 }}
+              >
+                {createElement(tab.component)}
+              </div>
+            </Activity>
+          ))}
+        </>
+      );
+    }
+    return Dock;
+  };
+  let pageShown: string | null = null;
+  const pageListeners = new Set<(page: string | null) => void>();
+  const pagesBackend = {
+    goToPage(page: string) {
+      pageShown = page;
+      for (const l of pageListeners) l(page);
+      return true;
+    },
+    activePage: () => pageShown,
+    onDidChangeActivePage(l: (page: string | null) => void) {
+      pageListeners.add(l);
+      return () => void pageListeners.delete(l);
+    },
+  };
+  const openTab = (id: string) => {
+    if (!options.dock?.includes(id)) return;
+    active = id;
+    emit();
+  };
   const deps = {
     getEditor: () => h.paged,
-    panels: {},
+    panels: { openPanel: openTab },
+    // Extensions ADR 348 amendment 4, wired as the editor wires it.
+    panelFocus: (panelId: string, focus: { id: string; query?: string }) =>
+      requestListFocus(h.scope, panelId, focus),
     enterEditContext: () => false,
     widgets: { PropertyField: ObjectPropertyField },
     schemaPanelRenderer: HostSchemaPanelRenderer,
     workerResolvers: {},
     moduleManifest: { modules: {} },
     origin: "http://localhost",
-    pages: {},
+    pages: options.pages ? { pages: pagesBackend } : {},
     objects: h.objects.registry,
   } as unknown as EditorHostOptionDeps;
   const { shared } = createEditorHostOptions(deps);
@@ -317,14 +393,20 @@ export async function mountModulePanel<S = undefined>(
     throw new Error(`module panel: ${String(loaded.activationError)}`);
   const contribution = h.registries.panels.get(panelId);
   if (!contribution) throw new Error(`module panel: no panel ${panelId}`);
-  await h.act(() => show(contribution.component as ComponentType));
+  const mounted = options.dock
+    ? dockOf(options.dock)
+    : (contribution.component as ComponentType);
+  if (options.dock) active = panelId;
+  await h.act(() => show(mounted));
   await h.settle();
   return Object.assign(h, {
     bundleHost: host!,
     async reopen() {
       await h.act(() => show(null));
-      await h.act(() => show(contribution.component as ComponentType));
+      await h.act(() => show(mounted));
       await h.settle();
     },
+    activeTab: () => active,
+    pageShown: () => pageShown,
   });
 }
