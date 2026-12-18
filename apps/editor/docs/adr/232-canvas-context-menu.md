@@ -61,6 +61,9 @@ track MN-3). The rows stay commands (§1).
   outlines that object on the canvas (`PICK_PREVIEW`, drawn by `overlays/hover-preselect.tsx`);
   choosing one reads the objects under the point again and selects it only if it is still there.
   An answer a newer press or document change overtook is dropped (UXI-OWN-008).
+- **A row that does not apply.** Its state is its command's applicability, the menu bar's verdict
+  (`entryApplicability`): greyed, it says why (`data-why`) and runs nothing. A row whose command
+  is not registered is left out, never shown dead.
 
 Tests: `apps/canvas/test/unit/commands/context-menus.test.ts` and the release check RC3 under
 `apps/canvas/tests/e2e/direct-layout/menus/`.
