@@ -20,6 +20,8 @@ import { describe, expect, test } from "bun:test";
 
 import {
   runTextVerb,
+  textVerbState,
+  TEXT_VERBS,
   type TextDoor,
   type TextVerbWrite,
 } from "../src/text-format.ts";
@@ -129,6 +131,65 @@ describe("runTextVerb", () => {
     expect([a.writes[0]![0], b.writes[0]![0]]).toEqual([
       { path: "characterTracking", value: { type: "length", value: 20 } },
       { path: "characterTracking", value: { type: "length", value: 20 } },
+    ]);
+  });
+});
+
+describe("textVerbState", () => {
+  const state = (values: Record<string, unknown>) => (path: string) =>
+    (values[path] ?? null) as never;
+
+  test("a toggle reads on, off or mixed from the property its run toggles", () => {
+    const bold = state({ characterFontStyle: "Bold Italic" });
+    expect(textVerbState("bold", bold)).toBe(true);
+    expect(textVerbState("italic", bold)).toBe(true);
+    expect(
+      textVerbState("bold", state({ characterFontStyle: "Regular" })),
+    ).toBe(false);
+    expect(textVerbState("bold", state({ characterFontStyle: "mixed" }))).toBe(
+      "mixed",
+    );
+    expect(
+      textVerbState("underline", state({ characterUnderline: true })),
+    ).toBe(true);
+    expect(
+      textVerbState("strikethrough", state({ characterStrikethru: "mixed" })),
+    ).toBe("mixed");
+    const sub = state({ characterPosition: "Subscript" });
+    expect(textVerbState("subscript", sub)).toBe(true);
+    expect(textVerbState("superscript", sub)).toBe(false);
+    const caps = state({ characterCase: "SmallCaps" });
+    expect(textVerbState("smallCaps", caps)).toBe(true);
+    expect(textVerbState("allCaps", caps)).toBe(false);
+    const centred = state({ paragraphJustification: "CenterAlign" });
+    expect(textVerbState("alignCenter", centred)).toBe(true);
+    expect(textVerbState("alignLeft", centred)).toBe(false);
+    expect(
+      textVerbState(
+        "justify",
+        state({ paragraphJustification: "LeftJustified" }),
+      ),
+    ).toBe(true);
+    // Nothing to read: off.
+    expect(textVerbState("bold", state({}))).toBe(false);
+  });
+
+  test("a step verb has no state", () => {
+    const steps = TEXT_VERBS.filter(
+      (v) => textVerbState(v, state({})) === null,
+    );
+    expect(steps).toEqual([
+      "growFont",
+      "shrinkFont",
+      "increaseIndent",
+      "decreaseIndent",
+      "lineSpacing1",
+      "lineSpacing15",
+      "lineSpacing2",
+      "increaseLeading",
+      "decreaseLeading",
+      "increaseTracking",
+      "decreaseTracking",
     ]);
   });
 });

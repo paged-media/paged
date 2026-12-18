@@ -310,11 +310,11 @@ describe("place-as-vectors (unit, publish ADR 658)", () => {
     b.dispose();
   }, 60_000);
 
-  it("File > Import > PDF or AI as Vectors… is the bundle's: a panel, a command and a menu row", () => {
+  it("File > Import artwork > PDF or AI as vectors… is the bundle's: a panel, a command and a menu row", () => {
     covers(
       "command:media.paged.pdf.command.importVectors",
       "panel:media.paged.pdf.panel.importVectors",
-      "menu:File/Import/PDF or AI as Vectors…",
+      "menu:File/Import artwork/PDF or AI as vectors…",
     );
     const b = boot();
     expect(

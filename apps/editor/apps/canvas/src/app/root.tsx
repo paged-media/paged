@@ -79,6 +79,9 @@ import { HostPrompts } from "../plugins/host-prompts";
 import { CoreCommandDialog } from "../commands/core-command-dialog";
 import { FindReplaceDialog, GoToDialog } from "../find/find-ui";
 import { GlobalLightDialog } from "../panels/appearance/global-light-dialog";
+import { HelpSupportDialogs } from "../commands/app/help-support";
+import { TextFormatState } from "../commands/text-format-state";
+import { InsertTableDialog } from "../commands/insert/table-dialog";
 import { ViewPreferencesDialog } from "../panels/view/view-preferences-dialog";
 import { TransformEachDialog } from "../panels/geometry/transform-each-dialog";
 import { CreateGuidesDialog } from "../panels/pages/create-guides-dialog";
@@ -418,6 +421,9 @@ export function CanvasAppRoot() {
       <HostPrompts services={instance.services} />
       <CoreCommandDialog />
       <GlobalLightDialog />
+      <HelpSupportDialogs />
+      <TextFormatState />
+      <InsertTableDialog />
       <ViewPreferencesDialog />
       {/* UX audit F-06 — File ▸ Open recent… */}
       <OpenRecentDialog />

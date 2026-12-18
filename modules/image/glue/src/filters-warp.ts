@@ -3,18 +3,18 @@
 // value moves, the full image when it rests), OK as ONE undo step and
 // Cancel restoring the layer:
 //
-//   · WARP (Edit ▸ Transform ▸ Warp…) — Photoshop's fifteen styles with
+//   · WARP (Image ▸ Transform pixels ▸ Warp…) — Photoshop's fifteen styles with
 //     bend and the two distortions, or a CUSTOM mesh whose sixteen control
 //     points are dragged on the canvas (`geom.warp_mesh`). It bends the
 //     selection's bounds, else what the active layer covers;
-//   · PUPPET WARP (Edit ▸ Puppet warp…) — pins placed and dragged on the
+//   · PUPPET WARP (Image ▸ Transform pixels ▸ Puppet warp…) — pins placed and dragged on the
 //     canvas bend a mesh over the layer as rigidly as the mode allows
 //     (`paged-warp`'s ARAP, `geom.warp_field`);
-//   · LIQUIFY (Image ▸ Filter ▸ Liquify…) — strokes of Forward Warp,
+//   · LIQUIFY (Image ▸ Filters ▸ Liquify…) — strokes of Forward Warp,
 //     Reconstruct, Smooth, Twirl, Pucker, Bloat, Push Left and the
 //     Freeze / Thaw mask painted on the canvas, replayed on a mesh
 //     (`geom.warp_field`); a selection freezes what lies outside it;
-//   · CONTENT-AWARE SCALE (Edit ▸ Content-aware scale…) — seam carving of
+//   · CONTENT-AWARE SCALE (Image ▸ Transform pixels ▸ Content-aware scale…) — seam carving of
 //     what the layer covers, with Amount and the selection as protection.
 //
 // Canvas geometry is stored NORMALISED to the image (0..1, sizes to its

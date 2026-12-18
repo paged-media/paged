@@ -67,6 +67,7 @@ import { buildClipboardCommands } from "../../../src/commands/clipboard-commands
 import { buildSvgCommands } from "../../../src/commands/svg-commands";
 import { buildAssetExportCommands } from "../../../src/asset-export/commands";
 import { buildVerbCommands } from "../../../src/commands/verb-commands";
+import { buildTargetCommands } from "../../../src/commands/target-commands";
 import {
   CANVAS_CONTEXT_MENU_COMMAND,
   SELECT_ABOVE_COMMAND,
@@ -74,6 +75,7 @@ import {
 } from "../../../src/commands/canvas-context-menu";
 import { ADD_CONSTRAINT_COMMAND } from "../../../src/constraints/add-constraint";
 import { GLOBAL_LIGHT_COMMANDS } from "../../../src/panels/appearance/global-light-dialog";
+import { INSERT_TABLE_DIALOG_COMMANDS } from "../../../src/commands/insert/table-dialog";
 import { buildEffectMenuCommands } from "../../../src/commands/effect-menu";
 import { buildViewCommands } from "../../../src/commands/view-commands";
 import { OPEN_AS_TEMPLATE_COMMANDS } from "../../../src/panels/data/template/open-as-template-dialog";
@@ -133,8 +135,11 @@ const SITES: Record<string, number> = {
   "packages/shell/src/layout/direct/direct-layout-state.tsx": 8,
   // The Direct Layout body's Focus workspace options (the brief's 07.12).
   "packages/shell/src/layout/direct/FocusOptionsDialog.tsx": 1,
+  // Window ▸ Workspace's chooser: a command per workspace, made at run time
+  // (the gate's DYNAMIC_SITES; not part of the static surface).
+  "packages/shell/src/layout/direct/workspace-chooser-menu.ts": 1,
   // Editor ADR 1252 — the Settings window.
-  "packages/shell/src/settings/settings-command.tsx": 1,
+  "packages/shell/src/settings/settings-command.tsx": 2,
   // The app tables, and the host actions as commands (hostCommands).
   "apps/canvas/src/app/register-commands.ts": 1,
   "apps/canvas/src/app/integration/use-host-wiring.ts": 1,
@@ -189,6 +194,7 @@ const INLINE_IDS: Record<string, string[]> = {
   "packages/shell/src/cockpit/focus-workspace.ts": [
     "paged.view.focusWorkspace",
   ],
+  "packages/shell/src/layout/direct/workspace-chooser-menu.ts": [],
   "packages/shell/src/cockpit/workspace-class.ts": [
     "paged.view.adaptiveWorkspace",
   ],
@@ -223,7 +229,12 @@ const INLINE_IDS: Record<string, string[]> = {
   "packages/shell/src/layout/direct/FocusOptionsDialog.tsx": [
     "paged.view.focusWorkspaceOptions",
   ],
-  "packages/shell/src/settings/settings-command.tsx": ["paged.settings.open"],
+  "packages/shell/src/settings/settings-command.tsx": [
+    "paged.settings.open",
+    // Direct Layout MN-3 — a page of the window by command.
+    "paged.settings.show.shortcuts",
+    "paged.settings.show.models",
+  ],
   "apps/canvas/src/app/register-commands.ts": [AI_ASK_COMMAND],
   "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": [
     "paged.demo.applySwatchStroke",
@@ -268,8 +279,10 @@ function tableIds(): string[] {
     ...buildStarCommands(noop, noop),
     ...buildBarcodeCommands(noop, noop),
     ...buildCoreCommandEntries(),
+    ...buildTargetCommands(noop),
     ...buildTransformCommands(noop),
     ...GLOBAL_LIGHT_COMMANDS,
+    ...INSERT_TABLE_DIALOG_COMMANDS,
     ...buildEffectMenuCommands(),
     ...buildTransformEachDialogCommands(() => []),
     ...buildCreateGuidesCommands(),
@@ -381,6 +394,7 @@ describe("the host command inventory", () => {
       "barcodeCommands",
       "alignCommands",
       "GLOBAL_LIGHT_COMMANDS",
+      "INSERT_TABLE_DIALOG_COMMANDS",
       "buildEffectMenuCommands()",
       "transformEachDialogCommands",
       "createGuidesCommands",
@@ -393,6 +407,7 @@ describe("the host command inventory", () => {
       "SELECT_ALL_COMMAND",
       "FIND_COMMANDS",
       "buildCoreCommandEntries()",
+      "targetCommands",
       "saveCopy",
     ]);
   });

@@ -38,7 +38,8 @@ import { notifyPalette } from "../../chrome/CommandPalette";
 import { FileDrop } from "../../chrome/FileDrop";
 import { Brand, ThemeToggle } from "../../chrome/Header";
 import { prettyKey } from "../../chrome/menu/accelerators";
-import { MenuBar } from "../../chrome/menu/MenuBar";
+import { MenuBarZone } from "../../chrome/menu/MenuBarZone";
+import { useMenuBarZoneStyle } from "../../chrome/menu/more";
 import { menuLabel } from "../../chrome/messages";
 import { RegionItems } from "../../chrome/RegionItems";
 import {
@@ -76,16 +77,16 @@ export function DirectHeader({
 }) {
   const chrome = useChromeRegions();
   const headerRegion = chrome.region("header");
+  // The column of the brand and the menus keeps the Menu trigger's room.
+  const left = useMenuBarZoneStyle(leftStyle);
   return (
     <header data-dl-region="header" style={headerStyle}>
-      <div style={leftStyle}>
+      <div style={left}>
         <Brand />
         {chrome.has("menubar") && (
           <>
             <span style={dividerStyle} aria-hidden />
-            <div data-menubar-scroll style={menuScrollStyle}>
-              <MenuBar />
-            </div>
+            <MenuBarZone />
           </>
         )}
       </div>
@@ -321,13 +322,6 @@ const dividerStyle: CSSProperties = {
   width: 1,
   height: 20,
   background: "var(--pg-group-perimeter)",
-};
-
-const menuScrollStyle: CSSProperties = {
-  minWidth: 0,
-  overflowX: "auto",
-  overflowY: "hidden",
-  scrollbarWidth: "none",
 };
 
 const extrasStyle: CSSProperties = {

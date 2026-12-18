@@ -22,10 +22,16 @@
 // Color, Color settings, Color wheel, Gradients, Swatches and the Ink
 // manager; Window ▸ Properties held Layers, Align, Pathfinder, Info, the
 // Inspector and the AI assistant; fifteen panels sat at the top above
-// eight sub-menus. It now follows InDesign's categories, with one entry
-// per panel and only the panels a designer reaches for all day one click
-// deep. A panel this table does not name falls back to its `defaultGroup`
-// (PagedShell's `windowMenuGroup`).
+// eight sub-menus. It now follows the categories of the Direct Layout
+// brief's chapter 33 (Color, Styles, Type and tables, Pages and layout,
+// Objects and images, Interactive, Data and automation, Output and review,
+// Diagnostics; Utilities is gone, its panels in those), with one entry per
+// panel and only the panels a designer reaches for all day one click deep.
+// A panel used at its point of use (POINT_OF_USE below: the control bar's
+// settings, the inspectors, the keyboard shortcuts) has no Window row; it
+// opens where it is used and from Window ▸ Find panel…. A panel this table
+// does not name falls back to its `defaultGroup` (PagedShell's
+// `windowMenuGroup`).
 
 import type { PanelContribution, WindowCategory } from "@paged-media/shell";
 
@@ -59,95 +65,107 @@ export const WINDOW_CATEGORY: Readonly<Record<string, WindowCategory>> = {
   "paged.table-styles": "Styles",
   "paged.style-options": "Styles",
   "paged.component-library": "Styles",
-  // ── Type & Tables ──
-  "paged.character": "Type & Tables",
-  "paged.paragraph": "Type & Tables",
-  "paged.glyphs": "Type & Tables",
-  "paged.tabs": "Type & Tables",
-  "paged.bullets-numbering": "Type & Tables",
-  "paged.numbering-list-options": "Type & Tables",
-  "paged.table": "Type & Tables",
-  "paged.text-frame-options": "Type & Tables",
-  "paged.fonts": "Type & Tables",
-  "paged.text-variables": "Type & Tables",
-  "paged.text-fields": "Type & Tables",
-  "paged.conditions": "Type & Tables",
-  "paged.condition-sets": "Type & Tables",
-  "paged.condition-options": "Type & Tables",
-  "paged.index": "Type & Tables",
-  "paged.find-results": "Type & Tables",
-  "paged.story-inspector": "Type & Tables",
-  // ── Object & Layout ──
-  "paged.align": "Object & Layout",
-  "paged.pathfinder": "Object & Layout",
-  "paged.object-transform": "Object & Layout",
-  "paged.stroke": "Object & Layout",
-  "paged.effects": "Object & Layout",
-  "paged.transparency": "Object & Layout",
-  "paged.appearance": "Object & Layout",
-  "paged.text-wrap": "Object & Layout",
-  "paged.frame-fitting": "Object & Layout",
-  "paged.anchored": "Object & Layout",
-  "paged.object-options": "Object & Layout",
-  "paged.picture-adjustments": "Object & Layout",
-  "paged.generate-image": "Object & Layout",
-  "paged.document-setup": "Object & Layout",
-  "paged.margins-columns": "Object & Layout",
-  "paged.guides": "Object & Layout",
-  "paged.artboards": "Object & Layout",
-  "paged.master-pages": "Object & Layout",
-  "paged.master-options": "Object & Layout",
-  "paged.section-options": "Object & Layout",
-  "paged.navigator": "Object & Layout",
-  "paged.variants": "Object & Layout",
+  // ── Type and tables ──
+  "paged.character": "Type and tables",
+  "paged.paragraph": "Type and tables",
+  "paged.glyphs": "Type and tables",
+  "paged.tabs": "Type and tables",
+  "paged.bullets-numbering": "Type and tables",
+  "paged.numbering-list-options": "Type and tables",
+  "paged.table": "Type and tables",
+  "paged.text-frame-options": "Type and tables",
+  "paged.fonts": "Type and tables",
+  "paged.text-variables": "Type and tables",
+  "paged.text-fields": "Type and tables",
+  "paged.conditions": "Type and tables",
+  "paged.condition-sets": "Type and tables",
+  "paged.condition-options": "Type and tables",
+  "paged.index": "Type and tables",
+  "paged.find-results": "Type and tables",
+  "paged.story-inspector": "Type and tables",
+  // ── Objects and images, then Pages and layout ──
+  "paged.align": "Objects and images",
+  "paged.pathfinder": "Objects and images",
+  "paged.object-transform": "Objects and images",
+  "paged.stroke": "Objects and images",
+  "paged.effects": "Objects and images",
+  "paged.transparency": "Objects and images",
+  "paged.appearance": "Objects and images",
+  "paged.text-wrap": "Objects and images",
+  "paged.frame-fitting": "Objects and images",
+  "paged.anchored": "Objects and images",
+  "paged.object-options": "Objects and images",
+  "paged.picture-adjustments": "Objects and images",
+  "paged.generate-image": "Objects and images",
+  "paged.document-setup": "Pages and layout",
+  "paged.margins-columns": "Pages and layout",
+  "paged.guides": "Pages and layout",
+  "paged.artboards": "Pages and layout",
+  "paged.master-pages": "Pages and layout",
+  "paged.master-options": "Pages and layout",
+  "paged.section-options": "Pages and layout",
+  "paged.navigator": "Pages and layout",
+  "paged.variants": "Pages and layout",
   // ── Interactive ──
   "paged.hyperlinks": "Interactive",
   "paged.bookmarks": "Interactive",
   "paged.cross-references": "Interactive",
   "paged.articles": "Interactive",
-  // ── Output ──
-  "paged.outputs": "Output",
-  "paged.export-center": "Output",
-  "paged.export-inspector": "Output",
-  "paged.preflight": "Output",
-  "paged.output-readiness": "Output",
-  "paged.publication-health": "Output",
-  "paged.constraints": "Output",
-  "paged.publication-contract": "Output",
-  "paged.separations": "Output",
-  "paged.object-export": "Output",
-  "paged.export-tagging": "Output",
-  // ── Utilities ──
-  "paged.info": "Utilities",
-  "paged.attributes": "Utilities",
-  "paged.inspector": "Utilities",
-  "paged.tree": "Utilities",
-  "paged.history": "Utilities",
-  "paged.script-editor": "Utilities",
-  "paged.actions": "Utilities",
-  "paged.problems": "Utilities",
-  "paged.import-report": "Utilities",
-  "paged.xray": "Utilities",
-  "paged.typography": "Utilities",
-  "paged.journal": "Utilities",
-  "paged.data": "Utilities",
-  "paged.ai-assistant": "Utilities",
-  "paged.keyboard-shortcuts": "Utilities",
-  "paged.models": "Utilities",
-  "paged.control": "Utilities",
-  "paged.template": "Utilities",
-  "paged.template.form": "Utilities",
-  "paged.review-inspector": "Utilities",
+  // ── Output and review ──
+  "paged.outputs": "Output and review",
+  "paged.export-center": "Output and review",
+  "paged.export-inspector": "Output and review",
+  "paged.preflight": "Output and review",
+  "paged.output-readiness": "Output and review",
+  "paged.publication-health": "Output and review",
+  "paged.constraints": "Output and review",
+  "paged.publication-contract": "Output and review",
+  "paged.separations": "Output and review",
+  "paged.object-export": "Output and review",
+  "paged.export-tagging": "Output and review",
+  "paged.import-report": "Output and review",
+  "paged.review-inspector": "Output and review",
+  // ── Data and automation ──
+  "paged.data": "Data and automation",
+  "paged.actions": "Data and automation",
+  "paged.script-editor": "Data and automation",
+  "paged.template": "Data and automation",
+  "paged.template.form": "Data and automation",
+  // ── Diagnostics ──
+  "paged.history": "Diagnostics",
+  "paged.journal": "Diagnostics",
+  "paged.problems": "Diagnostics",
 };
 
+/** The former Window ▸ Utilities panels the brief opens where they are
+ *  used: Edit ▸ Settings (Control as Customize quick controls, Models,
+ *  Shortcuts), Help (Keyboard shortcuts), View (Go to object tree, the
+ *  diagnostics X-Ray and Typography debugger), a section of Properties
+ *  (Attributes, Info, Inspector) and search (AI assistant). Each keeps its
+ *  title for search and the panel finder. (The Outline panel left: its
+ *  headings are Document map's, deprecated-ids.json.) */
+export const POINT_OF_USE: ReadonlySet<string> = new Set([
+  "paged.ai-assistant",
+  "paged.attributes",
+  "paged.control",
+  "paged.info",
+  "paged.inspector",
+  "paged.keyboard-shortcuts",
+  "paged.models",
+  "paged.tree",
+  "paged.typography",
+  "paged.xray",
+]);
+
 /** The panels with their Window-menu category set from the table (one
- *  the panel sets itself wins). */
+ *  the panel sets itself wins), and the point-of-use panels marked. */
 export function withWindowCategories(
   panels: readonly PanelContribution[],
 ): PanelContribution[] {
-  return panels.map((p) =>
-    p.windowCategory || !WINDOW_CATEGORY[p.id]
+  return panels.map((p) => {
+    if (POINT_OF_USE.has(p.id)) return { ...p, pointOfUse: true };
+    return p.windowCategory || !WINDOW_CATEGORY[p.id]
       ? p
-      : { ...p, windowCategory: WINDOW_CATEGORY[p.id] },
-  );
+      : { ...p, windowCategory: WINDOW_CATEGORY[p.id] };
+  });
 }

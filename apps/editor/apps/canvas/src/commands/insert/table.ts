@@ -76,8 +76,33 @@ export async function rollBackFirstStep(paged: PagedEditor): Promise<void> {
   }
 }
 
-function newRowHeights(): number[] {
-  return Array.from({ length: TABLE_ROWS }, () => TABLE_ROW_HEIGHT_PT);
+/** A new table's rows and columns (Insert ▸ Table… asks for them). */
+export interface TableSize {
+  rows: number;
+  cols: number;
+}
+
+export const DEFAULT_TABLE_SIZE: TableSize = {
+  rows: TABLE_ROWS,
+  cols: TABLE_COLS,
+};
+
+/** The largest table Insert ▸ Table… makes in one step. */
+export const MAX_TABLE_ROWS = 200;
+export const MAX_TABLE_COLS = 50;
+
+/** `{ rows, cols }` as whole numbers in range, else the default size. */
+export function tableSizeOf(payload: unknown): TableSize {
+  const p = payload as Partial<TableSize> | null | undefined;
+  const whole = (v: unknown, max: number) =>
+    typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= max;
+  return p && whole(p.rows, MAX_TABLE_ROWS) && whole(p.cols, MAX_TABLE_COLS)
+    ? { rows: p.rows as number, cols: p.cols as number }
+    : DEFAULT_TABLE_SIZE;
+}
+
+function newRowHeights(rows: number): number[] {
+  return Array.from({ length: rows }, () => TABLE_ROW_HEIGHT_PT);
 }
 
 /** Put the caret in the new table's first cell, as InDesign does: the
@@ -99,7 +124,8 @@ function enterFirstCell(paged: PagedEditor, outcome: InsertOutcome): void {
 }
 
 /**
- * Insert a `TABLE_ROWS × TABLE_COLS` table with even column widths.
+ * Insert a `size` table (`TABLE_ROWS × TABLE_COLS` unless Insert ▸ Table…
+ * asked) with even column widths.
  *
  * Caret in a story → the table lands AT THE STORY the caret is in
  * (columns split the hosting frame's width evenly). No caret → one batch
@@ -109,7 +135,9 @@ function enterFirstCell(paged: PagedEditor, outcome: InsertOutcome): void {
 export async function insertTable(
   paged: PagedEditor,
   report: InsertReport,
+  size: TableSize = DEFAULT_TABLE_SIZE,
 ): Promise<InsertOutcome> {
+  const { rows, cols } = size;
   if (blockedFor(paged, report, "Insert table")) return REFUSED;
   const caret = paged.contentSelection.contentSelectionRef.current;
   if (caret) {
@@ -120,11 +148,11 @@ export async function insertTable(
         op: "insertTable",
         args: {
           storyId: caret.storyId,
-          rows: TABLE_ROWS,
-          cols: TABLE_COLS,
-          rowHeights: newRowHeights(),
+          rows,
+          cols,
+          rowHeights: newRowHeights(rows),
           ...(width != null
-            ? { columnWidths: evenColumnWidths(width, TABLE_COLS) }
+            ? { columnWidths: evenColumnWidths(width, cols) }
             : {}),
         },
       },
@@ -163,10 +191,10 @@ export async function insertTable(
             op: "insertTable",
             args: {
               storyId: "$h:frame",
-              rows: TABLE_ROWS,
-              cols: TABLE_COLS,
-              columnWidths: evenColumnWidths(frameWidth, TABLE_COLS),
-              rowHeights: newRowHeights(),
+              rows,
+              cols,
+              columnWidths: evenColumnWidths(frameWidth, cols),
+              rowHeights: newRowHeights(rows),
             },
           },
         ],

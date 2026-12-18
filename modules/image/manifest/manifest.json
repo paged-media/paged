@@ -89,6 +89,7 @@
       "media.paged.image.command.flipHorizontal",
       "media.paged.image.command.flipVertical",
       "media.paged.image.command.commitImage",
+      "media.paged.image.command.backToFrame",
       "media.paged.image.command.convertLayerToSmart",
       "media.paged.image.command.smartEditContents",
       "media.paged.image.command.smartSaveContents",
@@ -2897,6 +2898,14 @@
         {
           "id": "media.paged.image.command.clearRuler",
           "title": "Clear ruler",
+          "args": {
+            "kind": "struct",
+            "fields": {}
+          }
+        },
+        {
+          "id": "media.paged.image.command.backToFrame",
+          "title": "Back to frame",
           "args": {
             "kind": "struct",
             "fields": {}

@@ -190,7 +190,7 @@ film("publications", async (k) => {
     // The view on the story's first frame (selected, then fitted), and the
     // caret at the story's first character.
     await k.designer.selectElement(frames[0].id.kind, frames[0].id.id);
-    await menu(k, ["View", "Fit selection in window"]);
+    await menu(k, ["View", "Fit selection"]);
     await k.hold(900);
     await k.recamera();
     await k.designer.placeCaret(storyId, 0);
@@ -205,7 +205,7 @@ film("publications", async (k) => {
       .toEqual([insert.length]);
     await k.hold(1500);
     await press(k, page.locator('[data-tool-slot="select"]').first());
-    await menu(k, ["View", "Fit spread in window"]);
+    await menu(k, ["View", "Fit spread"]);
     await k.hold(600);
     await k.recamera();
     await k.hold(500);

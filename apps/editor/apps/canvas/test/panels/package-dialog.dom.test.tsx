@@ -17,13 +17,13 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// File ▸ Package… over the real engine (Direct Layout 13.22): the dialog
-// reads the package before writing it; a missing link holds the package
-// back until it is relinked, here from a folder the user picks; Create
-// package… writes the document, its links and the report into a new
+// File ▸ Package for handoff… over the real engine (Direct Layout 13.22): the
+// dialog reads the package before writing it; a missing link holds the
+// package back until it is relinked, here from a folder the user picks;
+// Create package… writes the document, its links and the report into a new
 // folder. Then the package is opened elsewhere: the packaged IDML loads in
-// the engine and each collected link resolves from the package's own
-// Links/ folder, the source folder never consulted.
+// the engine and each collected link resolves from the package's own Links/
+// folder, the source folder never consulted.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import type { LinkSummary } from "@paged-media/client";

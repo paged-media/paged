@@ -79,6 +79,8 @@ export interface MenuLeaf {
   icon?: string;
   accelerator?: string;
   kind?: "item" | "label";
+  /** Leaves the editor for another site: marked ↗. */
+  external?: boolean;
   /** A plugin panel moved into its namesake submenu: the panel's own
    *  label, shown as "<name> panel" in the editor's language. */
   panelOf?: string;
@@ -140,10 +142,18 @@ export function buildMenuTree(
       icon: item.icon,
       accelerator: item.accelerator,
       kind: item.kind,
+      external: item.external,
     };
+    // A submenu's place in the menu above: the row's `outerGroup` names
+    // it for the outermost submenu (its sections are its own), else the
+    // row's group and heading.
+    const outer = item.outerGroup;
     let level: MenuNode[] = tops.get(top) ?? [];
     if (!tops.has(top)) tops.set(top, level);
-    for (const name of rest.slice(0, -1)) {
+    for (const [depth, name] of rest.slice(0, -1).entries()) {
+      const outermost = depth === 0 && outer !== undefined;
+      const subGroup = outermost ? outer : leaf.group;
+      const subGroupLabel = outermost ? undefined : leaf.groupLabel;
       let sub: MenuSubmenu | undefined = level.find(
         (n): n is MenuSubmenu => n.type === "submenu" && n.label === name,
       );
@@ -153,14 +163,14 @@ export function buildMenuTree(
           label: name,
           children: [],
           order: leaf.order,
-          group: leaf.group,
-          groupLabel: leaf.groupLabel,
+          group: subGroup,
+          groupLabel: subGroupLabel,
         };
         level.push(sub);
       } else if (leaf.order < sub.order) {
         sub.order = leaf.order;
-        sub.group = leaf.group;
-        sub.groupLabel = leaf.groupLabel;
+        sub.group = subGroup;
+        sub.groupLabel = subGroupLabel;
       }
       level = sub.children;
     }

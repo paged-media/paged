@@ -49,7 +49,8 @@ export interface InsertCommandHandlers {
   rectangle: (paged: PagedEditor) => unknown | Promise<unknown>;
   ellipse: (paged: PagedEditor) => unknown | Promise<unknown>;
   line: (paged: PagedEditor) => unknown | Promise<unknown>;
-  table: (paged: PagedEditor) => unknown | Promise<unknown>;
+  /** `{ rows, cols }` (Insert ▸ Table…); absent: the default size. */
+  table: (paged: PagedEditor, payload?: unknown) => unknown | Promise<unknown>;
   /** `dropped`: a file dropped on the canvas and where (F-03). */
   placeImage: (
     paged: PagedEditor,
@@ -101,7 +102,11 @@ export function buildInsertCommands(
     cmd(PAGED_INSERT_RECTANGLE, t(M.insertRectangle), handlers.rectangle),
     cmd(PAGED_INSERT_ELLIPSE, t(M.insertEllipse), handlers.ellipse),
     cmd(PAGED_INSERT_LINE, t(M.insertLine), handlers.line),
-    cmd(PAGED_INSERT_TABLE, t(M.insertTable), handlers.table),
+    {
+      ...cmd(PAGED_INSERT_TABLE, t(M.insertTable), handlers.table),
+      handler: (paged, payload) =>
+        handlers.table(paged as PagedEditor, payload),
+    },
     {
       ...cmd(PAGED_INSERT_DELETE_PAGE, t(M.deletePage), handlers.deletePage),
       // Direct Layout 18.18 — unavailable in a one-page document, and the

@@ -668,7 +668,7 @@ export function activate(host: BundleHost): BundleHandle {
   // host draws the transform box and does the gesture math
   // (`host.transformBox`, extensions ADR 339); the tool only hosts it and
   // the session resamples once on commit (`geom.warp_projective`). It
-  // shares the crop slot and takes no shortcut: Edit ▸ Free transform
+  // shares the crop slot and takes no shortcut: Image ▸ Transform pixels ▸ Free transform
   // opens it from any tool. Enter applies, Esc cancels, a press outside
   // the box applies.
   contributeTool(host, {
@@ -681,7 +681,7 @@ export function activate(host: BundleHost): BundleHandle {
     cmdIsModifier: true,
     gesture: () => makeTransformGesture(host, session, TRANSFORM_TOOL_ID),
   });
-  // Edit ▸ Free transform: open the box over the active layer, or apply
+  // Image ▸ Transform pixels ▸ Free transform: open the box over the active layer, or apply
   // the open one (the command toggles, as Photoshop's Cmd+T commits).
   command({
     id: "media.paged.image.command.freeTransform",
@@ -702,7 +702,7 @@ export function activate(host: BundleHost): BundleHandle {
     },
   });
 
-  // WP5.6 — Edit ▸ Transform ▸ Distort / Perspective: the same box in the
+  // WP5.6 — Image ▸ Transform pixels ▸ Distort / Perspective: the same box in the
   // mode where a corner drag distorts or keeps the perspective (Photoshop
   // opens Free Transform in that mode).
   for (const [suffix, mode, title] of [
@@ -2095,11 +2095,11 @@ export function activate(host: BundleHost): BundleHandle {
   // Vectors inside the image (ADR 476): the pen and shape tools, the
   // Paths panel's verbs, Layer ▸ Vector Mask.
   const vectorsSub = contributeVectors(host, session, command, PANEL_ID);
-  // Image ▸ Mode (ADR 479): depth, colour mode and the proof view.
+  // Image ▸ Color mode and proof (ADR 479): depth, colour mode and the proof view.
   const modeSub = contributeMode(host, session, command, PANEL_ID);
 
   // WP5.12 — the workspace (image ADR 475): Ruler, Count, Note and Slice,
-  // the View menu's guides and rulers, the persistent marks overlay.
+  // the image's guides and rulers, the persistent marks overlay.
   const workspaceSub = contributeWorkspace(host, session, command, PANEL_ID);
 
   // K-2 — the raster importer: opening/dropping a raster file routes
@@ -2452,7 +2452,7 @@ export function activate(host: BundleHost): BundleHandle {
 
   // F1 — the menu bar. 23 commands and, before plugin-api 0.2.33, no
   // route to one: a raster editor's whole vocabulary lived in Cmd+K.
-  const menuSub = contributeMenu(host);
+  const menuSub = contributeMenu(host, command);
 
   // ADR 323 — the layer stacks as addressable, typed objects (headless:
   // no edit context, no GPU), plus a typed twin of every command above.

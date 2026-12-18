@@ -19,10 +19,11 @@
 
 // PLUGIN MENUS — paged.image (modules/image/glue/src/menu.ts).
 //
-// Two hundred and twenty-eight entries: two hundred and twenty-five under the Image menu (folded into
-// Plugins ▸ Image; shown as a context menu inside a raster frame) and three
-// under the host's Edit menu (Edit ▸ Selection to path, Edit ▸ Path to
-// selection, Edit ▸ Content-aware fill…).
+// Every entry is under the Image menu (folded into Plugins ▸ Image;
+// shown as a context menu inside a raster frame), the host's Edit rows
+// among them since editor ADR 1248 (Image ▸ Selection ▸
+// Selection to path and Path to selection, Image ▸ Brushes and fill ▸
+// Content-aware fill…).
 //
 // THE STATE IS A DOCUMENT WITH NO IMAGE OPEN, deliberately: paged.image's
 // kernels are WebGPU-only and this lane's Chromium has no adapter, so an
@@ -77,12 +78,12 @@ test.describe.serial(
       await close();
     });
 
-    test("Image/Layer/Add — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Add");
-      await expectGreyedAndInert(bare, "Image/Layer/Add");
+    test("Image/Layers/Add — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Add");
+      await expectGreyedAndInert(bare, "Image/Layers/Add");
       const out = await clickEntry(
         live,
-        "Image/Layer/Add",
+        "Image/Layers/Add",
         "media.paged.image.command.addLayer",
       );
       expect(out.shell).toEqual([
@@ -93,12 +94,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Add mask (reveal all) — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Add mask (reveal all)");
-      await expectGreyedAndInert(bare, "Image/Layer/Add mask (reveal all)");
+    test("Image/Layers/Add mask (reveal all) — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Add mask (reveal all)");
+      await expectGreyedAndInert(bare, "Image/Layers/Add mask (reveal all)");
       const out = await clickEntry(
         live,
-        "Image/Layer/Add mask (reveal all)",
+        "Image/Layers/Add mask (reveal all)",
         "media.paged.image.command.addLayerMask",
       );
       expect(out.shell).toEqual([
@@ -109,12 +110,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Add mask (hide all) — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Add mask (hide all)");
-      await expectGreyedAndInert(bare, "Image/Layer/Add mask (hide all)");
+    test("Image/Layers/Add mask (hide all) — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Add mask (hide all)");
+      await expectGreyedAndInert(bare, "Image/Layers/Add mask (hide all)");
       const out = await clickEntry(
         live,
-        "Image/Layer/Add mask (hide all)",
+        "Image/Layers/Add mask (hide all)",
         "media.paged.image.command.addLayerMaskHideAll",
       );
       expect(out.shell).toEqual([
@@ -125,12 +126,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Convert to smart object — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Convert to smart object");
-      await expectGreyedAndInert(bare, "Image/Layer/Convert to smart object");
+    test("Image/Layers/Convert to smart object — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Convert to smart object");
+      await expectGreyedAndInert(bare, "Image/Layers/Convert to smart object");
       const out = await clickEntry(
         live,
-        "Image/Layer/Convert to smart object",
+        "Image/Layers/Convert to smart object",
         "media.paged.image.command.convertLayerToSmart",
       );
       expect(out.shell).toEqual([
@@ -141,16 +142,16 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Smart objects/Edit contents — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Smart objects/Edit contents");
+    test("Image/Layers/Smart objects/Edit contents — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Smart objects/Edit contents");
       covers("command:media.paged.image.command.smartEditContents");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Smart objects/Edit contents",
+        "Image/Layers/Smart objects/Edit contents",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Smart objects/Edit contents",
+        "Image/Layers/Smart objects/Edit contents",
         "media.paged.image.command.smartEditContents",
       );
       expect(out.shell).toEqual([
@@ -161,16 +162,16 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Smart objects/Save and close contents — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Smart objects/Save and close contents");
+    test("Image/Layers/Smart objects/Save and close contents — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Smart objects/Save and close contents");
       covers("command:media.paged.image.command.smartSaveContents");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Smart objects/Save and close contents",
+        "Image/Layers/Smart objects/Save and close contents",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Smart objects/Save and close contents",
+        "Image/Layers/Smart objects/Save and close contents",
         "media.paged.image.command.smartSaveContents",
       );
       expect(out.shell).toEqual([
@@ -181,16 +182,16 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Smart objects/Close contents without saving — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Smart objects/Close contents without saving");
+    test("Image/Layers/Smart objects/Close contents without saving — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Smart objects/Close contents without saving");
       covers("command:media.paged.image.command.smartCloseContents");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Smart objects/Close contents without saving",
+        "Image/Layers/Smart objects/Close contents without saving",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Smart objects/Close contents without saving",
+        "Image/Layers/Smart objects/Close contents without saving",
         "media.paged.image.command.smartCloseContents",
       );
       expect(out.shell).toEqual([
@@ -201,13 +202,13 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Smart objects/Transform… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Smart objects/Transform…");
+    test("Image/Layers/Smart objects/Transform… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Smart objects/Transform…");
       covers("command:media.paged.image.command.smartTransform");
-      await expectGreyedAndInert(bare, "Image/Layer/Smart objects/Transform…");
+      await expectGreyedAndInert(bare, "Image/Layers/Smart objects/Transform…");
       const out = await clickEntry(
         live,
-        "Image/Layer/Smart objects/Transform…",
+        "Image/Layers/Smart objects/Transform…",
         "media.paged.image.command.smartTransform",
       );
       expect(out.shell).toEqual([
@@ -218,16 +219,16 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Smart objects/Replace contents… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Smart objects/Replace contents…");
+    test("Image/Layers/Smart objects/Replace contents… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Smart objects/Replace contents…");
       covers("command:media.paged.image.command.smartReplaceContents");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Smart objects/Replace contents…",
+        "Image/Layers/Smart objects/Replace contents…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Smart objects/Replace contents…",
+        "Image/Layers/Smart objects/Replace contents…",
         "media.paged.image.command.smartReplaceContents",
       );
       expect(out.shell).toEqual([
@@ -238,16 +239,16 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Smart objects/Relink to file… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Smart objects/Relink to file…");
+    test("Image/Layers/Smart objects/Relink to file… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Smart objects/Relink to file…");
       covers("command:media.paged.image.command.smartRelink");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Smart objects/Relink to file…",
+        "Image/Layers/Smart objects/Relink to file…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Smart objects/Relink to file…",
+        "Image/Layers/Smart objects/Relink to file…",
         "media.paged.image.command.smartRelink",
       );
       expect(out.shell).toEqual([
@@ -258,16 +259,16 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Smart objects/Update from file… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Smart objects/Update from file…");
+    test("Image/Layers/Smart objects/Update from file… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Smart objects/Update from file…");
       covers("command:media.paged.image.command.smartUpdateLinked");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Smart objects/Update from file…",
+        "Image/Layers/Smart objects/Update from file…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Smart objects/Update from file…",
+        "Image/Layers/Smart objects/Update from file…",
         "media.paged.image.command.smartUpdateLinked",
       );
       expect(out.shell).toEqual([
@@ -278,16 +279,16 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Smart objects/Embed linked — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Smart objects/Embed linked");
+    test("Image/Layers/Smart objects/Embed linked — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Smart objects/Embed linked");
       covers("command:media.paged.image.command.smartEmbed");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Smart objects/Embed linked",
+        "Image/Layers/Smart objects/Embed linked",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Smart objects/Embed linked",
+        "Image/Layers/Smart objects/Embed linked",
         "media.paged.image.command.smartEmbed",
       );
       expect(out.shell).toEqual([
@@ -298,16 +299,16 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Smart objects/Export contents… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Smart objects/Export contents…");
+    test("Image/Layers/Smart objects/Export contents… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Smart objects/Export contents…");
       covers("command:media.paged.image.command.smartExportContents");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Smart objects/Export contents…",
+        "Image/Layers/Smart objects/Export contents…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Smart objects/Export contents…",
+        "Image/Layers/Smart objects/Export contents…",
         "media.paged.image.command.smartExportContents",
       );
       expect(out.shell).toEqual([
@@ -318,16 +319,16 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Smart objects/Place selected page items — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Smart objects/Place selected page items");
+    test("Image/Layers/Smart objects/Place selected page items — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Smart objects/Place selected page items");
       covers("command:media.paged.image.command.smartPlacePageItems");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Smart objects/Place selected page items",
+        "Image/Layers/Smart objects/Place selected page items",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Smart objects/Place selected page items",
+        "Image/Layers/Smart objects/Place selected page items",
         "media.paged.image.command.smartPlacePageItems",
       );
       expect(out.shell).toEqual([
@@ -338,13 +339,13 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Place layers as frames — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Place layers as frames");
+    test("Image/Layers/Place layers as frames — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Place layers as frames");
       covers("command:media.paged.image.command.placeLayersAsFrames");
-      await expectGreyedAndInert(bare, "Image/Layer/Place layers as frames");
+      await expectGreyedAndInert(bare, "Image/Layers/Place layers as frames");
       const out = await clickEntry(
         live,
-        "Image/Layer/Place layers as frames",
+        "Image/Layers/Place layers as frames",
         "media.paged.image.command.placeLayersAsFrames",
       );
       expect(out.shell).toEqual([
@@ -355,12 +356,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New/Layer via copy — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New/Layer via copy");
-      await expectGreyedAndInert(bare, "Image/Layer/New/Layer via copy");
+    test("Image/Layers/New/Layer via copy — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New/Layer via copy");
+      await expectGreyedAndInert(bare, "Image/Layers/New/Layer via copy");
       const out = await clickEntry(
         live,
-        "Image/Layer/New/Layer via copy",
+        "Image/Layers/New/Layer via copy",
         "media.paged.image.command.layerViaCopy",
       );
       expect(out.shell).toEqual([
@@ -371,12 +372,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New/Layer via cut — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New/Layer via cut");
-      await expectGreyedAndInert(bare, "Image/Layer/New/Layer via cut");
+    test("Image/Layers/New/Layer via cut — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New/Layer via cut");
+      await expectGreyedAndInert(bare, "Image/Layers/New/Layer via cut");
       const out = await clickEntry(
         live,
-        "Image/Layer/New/Layer via cut",
+        "Image/Layers/New/Layer via cut",
         "media.paged.image.command.layerViaCut",
       );
       expect(out.shell).toEqual([
@@ -387,15 +388,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New fill layer/Solid color… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New fill layer/Solid color…");
+    test("Image/Layers/New fill layer/Solid color… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New fill layer/Solid color…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New fill layer/Solid color…",
+        "Image/Layers/New fill layer/Solid color…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New fill layer/Solid color…",
+        "Image/Layers/New fill layer/Solid color…",
         "media.paged.image.command.newFillSolid",
       );
       expect(out.shell).toEqual([
@@ -406,12 +407,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New fill layer/Gradient… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New fill layer/Gradient…");
-      await expectGreyedAndInert(bare, "Image/Layer/New fill layer/Gradient…");
+    test("Image/Layers/New fill layer/Gradient… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New fill layer/Gradient…");
+      await expectGreyedAndInert(bare, "Image/Layers/New fill layer/Gradient…");
       const out = await clickEntry(
         live,
-        "Image/Layer/New fill layer/Gradient…",
+        "Image/Layers/New fill layer/Gradient…",
         "media.paged.image.command.newFillGradient",
       );
       expect(out.shell).toEqual([
@@ -422,12 +423,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New fill layer/Pattern… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New fill layer/Pattern…");
-      await expectGreyedAndInert(bare, "Image/Layer/New fill layer/Pattern…");
+    test("Image/Layers/New fill layer/Pattern… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New fill layer/Pattern…");
+      await expectGreyedAndInert(bare, "Image/Layers/New fill layer/Pattern…");
       const out = await clickEntry(
         live,
-        "Image/Layer/New fill layer/Pattern…",
+        "Image/Layers/New fill layer/Pattern…",
         "media.paged.image.command.newFillPattern",
       );
       expect(out.shell).toEqual([
@@ -438,15 +439,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Brightness–contrast… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Brightness–contrast…");
+    test("Image/Layers/New adjustment layer/Brightness–contrast… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Brightness–contrast…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Brightness–contrast…",
+        "Image/Layers/New adjustment layer/Brightness–contrast…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Brightness–contrast…",
+        "Image/Layers/New adjustment layer/Brightness–contrast…",
         "media.paged.image.command.newAdjustmentBrightnessContrast",
       );
       expect(out.shell).toEqual([
@@ -457,15 +458,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Levels… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Levels…");
+    test("Image/Layers/New adjustment layer/Levels… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Levels…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Levels…",
+        "Image/Layers/New adjustment layer/Levels…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Levels…",
+        "Image/Layers/New adjustment layer/Levels…",
         "media.paged.image.command.newAdjustmentLevels",
       );
       expect(out.shell).toEqual([
@@ -476,15 +477,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Curves… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Curves…");
+    test("Image/Layers/New adjustment layer/Curves… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Curves…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Curves…",
+        "Image/Layers/New adjustment layer/Curves…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Curves…",
+        "Image/Layers/New adjustment layer/Curves…",
         "media.paged.image.command.newAdjustmentCurves",
       );
       expect(out.shell).toEqual([
@@ -495,15 +496,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Exposure… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Exposure…");
+    test("Image/Layers/New adjustment layer/Exposure… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Exposure…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Exposure…",
+        "Image/Layers/New adjustment layer/Exposure…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Exposure…",
+        "Image/Layers/New adjustment layer/Exposure…",
         "media.paged.image.command.newAdjustmentExposure",
       );
       expect(out.shell).toEqual([
@@ -514,15 +515,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Vibrance… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Vibrance…");
+    test("Image/Layers/New adjustment layer/Vibrance… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Vibrance…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Vibrance…",
+        "Image/Layers/New adjustment layer/Vibrance…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Vibrance…",
+        "Image/Layers/New adjustment layer/Vibrance…",
         "media.paged.image.command.newAdjustmentVibrance",
       );
       expect(out.shell).toEqual([
@@ -533,15 +534,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Hue–saturation… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Hue–saturation…");
+    test("Image/Layers/New adjustment layer/Hue–saturation… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Hue–saturation…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Hue–saturation…",
+        "Image/Layers/New adjustment layer/Hue–saturation…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Hue–saturation…",
+        "Image/Layers/New adjustment layer/Hue–saturation…",
         "media.paged.image.command.newAdjustmentHueSaturation",
       );
       expect(out.shell).toEqual([
@@ -552,15 +553,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Color balance… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Color balance…");
+    test("Image/Layers/New adjustment layer/Color balance… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Color balance…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Color balance…",
+        "Image/Layers/New adjustment layer/Color balance…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Color balance…",
+        "Image/Layers/New adjustment layer/Color balance…",
         "media.paged.image.command.newAdjustmentColorBalance",
       );
       expect(out.shell).toEqual([
@@ -571,15 +572,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Black & white… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Black & white…");
+    test("Image/Layers/New adjustment layer/Black & white… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Black & white…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Black & white…",
+        "Image/Layers/New adjustment layer/Black & white…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Black & white…",
+        "Image/Layers/New adjustment layer/Black & white…",
         "media.paged.image.command.newAdjustmentBlackWhite",
       );
       expect(out.shell).toEqual([
@@ -590,15 +591,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Photo filter… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Photo filter…");
+    test("Image/Layers/New adjustment layer/Photo filter… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Photo filter…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Photo filter…",
+        "Image/Layers/New adjustment layer/Photo filter…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Photo filter…",
+        "Image/Layers/New adjustment layer/Photo filter…",
         "media.paged.image.command.newAdjustmentPhotoFilter",
       );
       expect(out.shell).toEqual([
@@ -609,15 +610,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Channel mixer… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Channel mixer…");
+    test("Image/Layers/New adjustment layer/Channel mixer… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Channel mixer…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Channel mixer…",
+        "Image/Layers/New adjustment layer/Channel mixer…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Channel mixer…",
+        "Image/Layers/New adjustment layer/Channel mixer…",
         "media.paged.image.command.newAdjustmentChannelMixer",
       );
       expect(out.shell).toEqual([
@@ -628,15 +629,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Color lookup… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Color lookup…");
+    test("Image/Layers/New adjustment layer/Color lookup… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Color lookup…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Color lookup…",
+        "Image/Layers/New adjustment layer/Color lookup…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Color lookup…",
+        "Image/Layers/New adjustment layer/Color lookup…",
         "media.paged.image.command.newAdjustmentColorLookup",
       );
       expect(out.shell).toEqual([
@@ -647,15 +648,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Invert — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Invert");
+    test("Image/Layers/New adjustment layer/Invert — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Invert");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Invert",
+        "Image/Layers/New adjustment layer/Invert",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Invert",
+        "Image/Layers/New adjustment layer/Invert",
         "media.paged.image.command.newAdjustmentInvert",
       );
       expect(out.shell).toEqual([
@@ -666,15 +667,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Posterize… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Posterize…");
+    test("Image/Layers/New adjustment layer/Posterize… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Posterize…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Posterize…",
+        "Image/Layers/New adjustment layer/Posterize…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Posterize…",
+        "Image/Layers/New adjustment layer/Posterize…",
         "media.paged.image.command.newAdjustmentPosterize",
       );
       expect(out.shell).toEqual([
@@ -685,15 +686,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Threshold… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Threshold…");
+    test("Image/Layers/New adjustment layer/Threshold… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Threshold…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Threshold…",
+        "Image/Layers/New adjustment layer/Threshold…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Threshold…",
+        "Image/Layers/New adjustment layer/Threshold…",
         "media.paged.image.command.newAdjustmentThreshold",
       );
       expect(out.shell).toEqual([
@@ -704,15 +705,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Gradient map… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Gradient map…");
+    test("Image/Layers/New adjustment layer/Gradient map… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Gradient map…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Gradient map…",
+        "Image/Layers/New adjustment layer/Gradient map…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Gradient map…",
+        "Image/Layers/New adjustment layer/Gradient map…",
         "media.paged.image.command.newAdjustmentGradientMap",
       );
       expect(out.shell).toEqual([
@@ -723,15 +724,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Selective color… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Selective color…");
+    test("Image/Layers/New adjustment layer/Selective color… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Selective color…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Selective color…",
+        "Image/Layers/New adjustment layer/Selective color…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Selective color…",
+        "Image/Layers/New adjustment layer/Selective color…",
         "media.paged.image.command.newAdjustmentSelectiveColor",
       );
       expect(out.shell).toEqual([
@@ -742,15 +743,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Blending options… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Blending options…");
+    test("Image/Layers/Layer style/Blending options… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Blending options…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Layer style/Blending options…",
+        "Image/Layers/Layer style/Blending options…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Blending options…",
+        "Image/Layers/Layer style/Blending options…",
         "media.paged.image.command.blendingOptions",
       );
       expect(out.shell).toEqual([
@@ -761,15 +762,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Bevel and emboss… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Bevel and emboss…");
+    test("Image/Layers/Layer style/Bevel and emboss… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Bevel and emboss…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Layer style/Bevel and emboss…",
+        "Image/Layers/Layer style/Bevel and emboss…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Bevel and emboss…",
+        "Image/Layers/Layer style/Bevel and emboss…",
         "media.paged.image.command.layerStyleBevel",
       );
       expect(out.shell).toEqual([
@@ -780,12 +781,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Stroke… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Stroke…");
-      await expectGreyedAndInert(bare, "Image/Layer/Layer style/Stroke…");
+    test("Image/Layers/Layer style/Stroke… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Stroke…");
+      await expectGreyedAndInert(bare, "Image/Layers/Layer style/Stroke…");
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Stroke…",
+        "Image/Layers/Layer style/Stroke…",
         "media.paged.image.command.layerStyleStroke",
       );
       expect(out.shell).toEqual([
@@ -796,12 +797,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Inner shadow… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Inner shadow…");
-      await expectGreyedAndInert(bare, "Image/Layer/Layer style/Inner shadow…");
+    test("Image/Layers/Layer style/Inner shadow… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Inner shadow…");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Layers/Layer style/Inner shadow…",
+      );
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Inner shadow…",
+        "Image/Layers/Layer style/Inner shadow…",
         "media.paged.image.command.layerStyleInnerShadow",
       );
       expect(out.shell).toEqual([
@@ -812,12 +816,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Inner glow… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Inner glow…");
-      await expectGreyedAndInert(bare, "Image/Layer/Layer style/Inner glow…");
+    test("Image/Layers/Layer style/Inner glow… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Inner glow…");
+      await expectGreyedAndInert(bare, "Image/Layers/Layer style/Inner glow…");
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Inner glow…",
+        "Image/Layers/Layer style/Inner glow…",
         "media.paged.image.command.layerStyleInnerGlow",
       );
       expect(out.shell).toEqual([
@@ -828,12 +832,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Satin… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Satin…");
-      await expectGreyedAndInert(bare, "Image/Layer/Layer style/Satin…");
+    test("Image/Layers/Layer style/Satin… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Satin…");
+      await expectGreyedAndInert(bare, "Image/Layers/Layer style/Satin…");
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Satin…",
+        "Image/Layers/Layer style/Satin…",
         "media.paged.image.command.layerStyleSatin",
       );
       expect(out.shell).toEqual([
@@ -844,15 +848,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Color overlay… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Color overlay…");
+    test("Image/Layers/Layer style/Color overlay… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Color overlay…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Layer style/Color overlay…",
+        "Image/Layers/Layer style/Color overlay…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Color overlay…",
+        "Image/Layers/Layer style/Color overlay…",
         "media.paged.image.command.layerStyleColorOverlay",
       );
       expect(out.shell).toEqual([
@@ -863,15 +867,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Gradient overlay… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Gradient overlay…");
+    test("Image/Layers/Layer style/Gradient overlay… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Gradient overlay…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Layer style/Gradient overlay…",
+        "Image/Layers/Layer style/Gradient overlay…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Gradient overlay…",
+        "Image/Layers/Layer style/Gradient overlay…",
         "media.paged.image.command.layerStyleGradientOverlay",
       );
       expect(out.shell).toEqual([
@@ -882,15 +886,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Pattern overlay… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Pattern overlay…");
+    test("Image/Layers/Layer style/Pattern overlay… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Pattern overlay…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Layer style/Pattern overlay…",
+        "Image/Layers/Layer style/Pattern overlay…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Pattern overlay…",
+        "Image/Layers/Layer style/Pattern overlay…",
         "media.paged.image.command.layerStylePatternOverlay",
       );
       expect(out.shell).toEqual([
@@ -901,12 +905,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Outer glow… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Outer glow…");
-      await expectGreyedAndInert(bare, "Image/Layer/Layer style/Outer glow…");
+    test("Image/Layers/Layer style/Outer glow… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Outer glow…");
+      await expectGreyedAndInert(bare, "Image/Layers/Layer style/Outer glow…");
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Outer glow…",
+        "Image/Layers/Layer style/Outer glow…",
         "media.paged.image.command.layerStyleOuterGlow",
       );
       expect(out.shell).toEqual([
@@ -917,12 +921,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Drop shadow… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Drop shadow…");
-      await expectGreyedAndInert(bare, "Image/Layer/Layer style/Drop shadow…");
+    test("Image/Layers/Layer style/Drop shadow… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Drop shadow…");
+      await expectGreyedAndInert(bare, "Image/Layers/Layer style/Drop shadow…");
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Drop shadow…",
+        "Image/Layers/Layer style/Drop shadow…",
         "media.paged.image.command.layerStyleDropShadow",
       );
       expect(out.shell).toEqual([
@@ -933,15 +937,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Copy layer style — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Copy layer style");
+    test("Image/Layers/Layer style/Copy layer style — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Copy layer style");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Layer style/Copy layer style",
+        "Image/Layers/Layer style/Copy layer style",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Copy layer style",
+        "Image/Layers/Layer style/Copy layer style",
         "media.paged.image.command.copyLayerStyle",
       );
       expect(out.shell).toEqual([
@@ -952,15 +956,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Paste layer style — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Paste layer style");
+    test("Image/Layers/Layer style/Paste layer style — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Paste layer style");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Layer style/Paste layer style",
+        "Image/Layers/Layer style/Paste layer style",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Paste layer style",
+        "Image/Layers/Layer style/Paste layer style",
         "media.paged.image.command.pasteLayerStyle",
       );
       expect(out.shell).toEqual([
@@ -971,15 +975,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Clear layer style — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Clear layer style");
+    test("Image/Layers/Layer style/Clear layer style — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Clear layer style");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Layer style/Clear layer style",
+        "Image/Layers/Layer style/Clear layer style",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Clear layer style",
+        "Image/Layers/Layer style/Clear layer style",
         "media.paged.image.command.clearLayerStyle",
       );
       expect(out.shell).toEqual([
@@ -990,12 +994,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Global light… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Global light…");
-      await expectGreyedAndInert(bare, "Image/Layer/Layer style/Global light…");
+    test("Image/Layers/Layer style/Global light… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Global light…");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Layers/Layer style/Global light…",
+      );
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Global light…",
+        "Image/Layers/Layer style/Global light…",
         "media.paged.image.command.globalLight",
       );
       expect(out.shell).toEqual([
@@ -1006,15 +1013,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Hide all effects — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Hide all effects");
+    test("Image/Layers/Layer style/Hide all effects — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Hide all effects");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Layer style/Hide all effects",
+        "Image/Layers/Layer style/Hide all effects",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Hide all effects",
+        "Image/Layers/Layer style/Hide all effects",
         "media.paged.image.command.toggleEffects",
       );
       expect(out.shell).toEqual([
@@ -1025,15 +1032,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer style/Scale effects… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer style/Scale effects…");
+    test("Image/Layers/Layer style/Scale effects… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer style/Scale effects…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Layer style/Scale effects…",
+        "Image/Layers/Layer style/Scale effects…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer style/Scale effects…",
+        "Image/Layers/Layer style/Scale effects…",
         "media.paged.image.command.scaleEffects",
       );
       expect(out.shell).toEqual([
@@ -1044,12 +1051,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Rasterize — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Rasterize");
-      await expectGreyedAndInert(bare, "Image/Layer/Rasterize");
+    test("Image/Layers/Rasterize — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Rasterize");
+      await expectGreyedAndInert(bare, "Image/Layers/Rasterize");
       const out = await clickEntry(
         live,
-        "Image/Layer/Rasterize",
+        "Image/Layers/Rasterize",
         "media.paged.image.command.rasterizeLayer",
       );
       expect(out.shell).toEqual([
@@ -1060,12 +1067,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Link with layer below — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Link with layer below");
-      await expectGreyedAndInert(bare, "Image/Layer/Link with layer below");
+    test("Image/Layers/Link with layer below — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Link with layer below");
+      await expectGreyedAndInert(bare, "Image/Layers/Link with layer below");
       const out = await clickEntry(
         live,
-        "Image/Layer/Link with layer below",
+        "Image/Layers/Link with layer below",
         "media.paged.image.command.linkLayers",
       );
       expect(out.shell).toEqual([
@@ -1076,12 +1083,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Unlink — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Unlink");
-      await expectGreyedAndInert(bare, "Image/Layer/Unlink");
+    test("Image/Layers/Unlink — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Unlink");
+      await expectGreyedAndInert(bare, "Image/Layers/Unlink");
       const out = await clickEntry(
         live,
-        "Image/Layer/Unlink",
+        "Image/Layers/Unlink",
         "media.paged.image.command.unlinkLayer",
       );
       expect(out.shell).toEqual([
@@ -1092,12 +1099,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Align/Left edges — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Align/Left edges");
-      await expectGreyedAndInert(bare, "Image/Layer/Align/Left edges");
+    test("Image/Layers/Align/Left edges — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Align/Left edges");
+      await expectGreyedAndInert(bare, "Image/Layers/Align/Left edges");
       const out = await clickEntry(
         live,
-        "Image/Layer/Align/Left edges",
+        "Image/Layers/Align/Left edges",
         "media.paged.image.command.alignLeft",
       );
       expect(out.shell).toEqual([
@@ -1108,12 +1115,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Align/Horizontal centres — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Align/Horizontal centres");
-      await expectGreyedAndInert(bare, "Image/Layer/Align/Horizontal centres");
+    test("Image/Layers/Align/Horizontal centres — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Align/Horizontal centres");
+      await expectGreyedAndInert(bare, "Image/Layers/Align/Horizontal centres");
       const out = await clickEntry(
         live,
-        "Image/Layer/Align/Horizontal centres",
+        "Image/Layers/Align/Horizontal centres",
         "media.paged.image.command.alignHCenter",
       );
       expect(out.shell).toEqual([
@@ -1124,12 +1131,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Align/Right edges — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Align/Right edges");
-      await expectGreyedAndInert(bare, "Image/Layer/Align/Right edges");
+    test("Image/Layers/Align/Right edges — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Align/Right edges");
+      await expectGreyedAndInert(bare, "Image/Layers/Align/Right edges");
       const out = await clickEntry(
         live,
-        "Image/Layer/Align/Right edges",
+        "Image/Layers/Align/Right edges",
         "media.paged.image.command.alignRight",
       );
       expect(out.shell).toEqual([
@@ -1140,12 +1147,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Align/Top edges — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Align/Top edges");
-      await expectGreyedAndInert(bare, "Image/Layer/Align/Top edges");
+    test("Image/Layers/Align/Top edges — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Align/Top edges");
+      await expectGreyedAndInert(bare, "Image/Layers/Align/Top edges");
       const out = await clickEntry(
         live,
-        "Image/Layer/Align/Top edges",
+        "Image/Layers/Align/Top edges",
         "media.paged.image.command.alignTop",
       );
       expect(out.shell).toEqual([
@@ -1156,12 +1163,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Align/Vertical centres — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Align/Vertical centres");
-      await expectGreyedAndInert(bare, "Image/Layer/Align/Vertical centres");
+    test("Image/Layers/Align/Vertical centres — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Align/Vertical centres");
+      await expectGreyedAndInert(bare, "Image/Layers/Align/Vertical centres");
       const out = await clickEntry(
         live,
-        "Image/Layer/Align/Vertical centres",
+        "Image/Layers/Align/Vertical centres",
         "media.paged.image.command.alignVCenter",
       );
       expect(out.shell).toEqual([
@@ -1172,12 +1179,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Align/Bottom edges — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Align/Bottom edges");
-      await expectGreyedAndInert(bare, "Image/Layer/Align/Bottom edges");
+    test("Image/Layers/Align/Bottom edges — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Align/Bottom edges");
+      await expectGreyedAndInert(bare, "Image/Layers/Align/Bottom edges");
       const out = await clickEntry(
         live,
-        "Image/Layer/Align/Bottom edges",
+        "Image/Layers/Align/Bottom edges",
         "media.paged.image.command.alignBottom",
       );
       expect(out.shell).toEqual([
@@ -1188,15 +1195,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Distribute/Horizontal centres — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Distribute/Horizontal centres");
+    test("Image/Layers/Distribute/Horizontal centres — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Distribute/Horizontal centres");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Distribute/Horizontal centres",
+        "Image/Layers/Distribute/Horizontal centres",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Distribute/Horizontal centres",
+        "Image/Layers/Distribute/Horizontal centres",
         "media.paged.image.command.distributeHorizontal",
       );
       expect(out.shell).toEqual([
@@ -1207,15 +1214,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Distribute/Vertical centres — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Distribute/Vertical centres");
+    test("Image/Layers/Distribute/Vertical centres — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Distribute/Vertical centres");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Distribute/Vertical centres",
+        "Image/Layers/Distribute/Vertical centres",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Distribute/Vertical centres",
+        "Image/Layers/Distribute/Vertical centres",
         "media.paged.image.command.distributeVertical",
       );
       expect(out.shell).toEqual([
@@ -1226,15 +1233,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Layer comps/New layer comp — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Layer comps/New layer comp");
+    test("Image/Layers/Layer comps/New layer comp — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Layer comps/New layer comp");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/Layer comps/New layer comp",
+        "Image/Layers/Layer comps/New layer comp",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/Layer comps/New layer comp",
+        "Image/Layers/Layer comps/New layer comp",
         "media.paged.image.command.newLayerComp",
       );
       expect(out.shell).toEqual([
@@ -1245,12 +1252,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Merge down — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Merge down");
-      await expectGreyedAndInert(bare, "Image/Layer/Merge down");
+    test("Image/Layers/Merge down — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Merge down");
+      await expectGreyedAndInert(bare, "Image/Layers/Merge down");
       const out = await clickEntry(
         live,
-        "Image/Layer/Merge down",
+        "Image/Layers/Merge down",
         "media.paged.image.command.mergeDown",
       );
       expect(out.shell).toEqual([
@@ -1261,12 +1268,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Merge group — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Merge group");
-      await expectGreyedAndInert(bare, "Image/Layer/Merge group");
+    test("Image/Layers/Merge group — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Merge group");
+      await expectGreyedAndInert(bare, "Image/Layers/Merge group");
       const out = await clickEntry(
         live,
-        "Image/Layer/Merge group",
+        "Image/Layers/Merge group",
         "media.paged.image.command.mergeGroup",
       );
       expect(out.shell).toEqual([
@@ -1277,12 +1284,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Merge visible — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Merge visible");
-      await expectGreyedAndInert(bare, "Image/Layer/Merge visible");
+    test("Image/Layers/Merge visible — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Merge visible");
+      await expectGreyedAndInert(bare, "Image/Layers/Merge visible");
       const out = await clickEntry(
         live,
-        "Image/Layer/Merge visible",
+        "Image/Layers/Merge visible",
         "media.paged.image.command.mergeVisible",
       );
       expect(out.shell).toEqual([
@@ -1293,12 +1300,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Stamp visible — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Stamp visible");
-      await expectGreyedAndInert(bare, "Image/Layer/Stamp visible");
+    test("Image/Layers/Stamp visible — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Stamp visible");
+      await expectGreyedAndInert(bare, "Image/Layers/Stamp visible");
       const out = await clickEntry(
         live,
-        "Image/Layer/Stamp visible",
+        "Image/Layers/Stamp visible",
         "media.paged.image.command.stampVisible",
       );
       expect(out.shell).toEqual([
@@ -1309,12 +1316,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/Flatten image — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/Flatten image");
-      await expectGreyedAndInert(bare, "Image/Layer/Flatten image");
+    test("Image/Layers/Flatten image — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Flatten image");
+      await expectGreyedAndInert(bare, "Image/Layers/Flatten image");
       const out = await clickEntry(
         live,
-        "Image/Layer/Flatten image",
+        "Image/Layers/Flatten image",
         "media.paged.image.command.flattenImage",
       );
       expect(out.shell).toEqual([
@@ -1325,15 +1332,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Layer/New adjustment layer/Develop… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Layer/New adjustment layer/Develop…");
+    test("Image/Layers/New adjustment layer/Develop… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/New adjustment layer/Develop…");
       await expectGreyedAndInert(
         bare,
-        "Image/Layer/New adjustment layer/Develop…",
+        "Image/Layers/New adjustment layer/Develop…",
       );
       const out = await clickEntry(
         live,
-        "Image/Layer/New adjustment layer/Develop…",
+        "Image/Layers/New adjustment layer/Develop…",
         "media.paged.image.command.newAdjustmentDevelop",
       );
       expect(out.shell).toEqual([

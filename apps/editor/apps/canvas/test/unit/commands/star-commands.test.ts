@@ -59,10 +59,10 @@ describe("paged.insert.star [editor-shell.insert-star]", () => {
     expect(reports).toEqual([]);
   });
 
-  test("the menu row is Object > Insert star…", () => {
-    covers("menu:Object/Insert star…");
+  test("the menu row is Insert > More shapes > Star…", () => {
+    covers("menu:Insert/More shapes/Star…");
     expect(STAR_MENU_ITEMS.map((m) => [routeAddress(m), m.command])).toEqual([
-      ["Object/Insert star…", PAGED_INSERT_STAR],
+      ["Insert/More shapes/Star…", PAGED_INSERT_STAR],
     ]);
   });
 });

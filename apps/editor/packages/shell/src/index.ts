@@ -185,7 +185,10 @@ export type { EpochSnapshot } from "./interaction/epochs";
 export type { TraceEntry } from "./interaction/trace";
 export { InteractionProvider } from "./interaction/interaction-provider";
 export { snapBypassHeld } from "./tools/snap-bypass";
-export { hoverPreselectContribution } from "./overlays/hover-preselect";
+export {
+  hoverPreselectContribution,
+  PICK_PREVIEW,
+} from "./overlays/hover-preselect";
 // Editor ADRs 1240, 1241 — what a previewed change will touch, outlined.
 export { previewTargetsContribution } from "./overlays/preview-targets";
 export {
@@ -772,6 +775,7 @@ export {
   currentFrameLevel,
   frameLevelDepth,
   frameLevels,
+  imageContentLevelOf,
   imageEditorOf,
   type FrameContentFacts,
   type FrameLevel,
@@ -1733,22 +1737,20 @@ export {
   demoHighlight,
   demoResetOverlay,
   demoSetGuideSide,
-} from "./demo";
-export type {
-  DemoGuideSide,
-  Statement,
-  SessionState,
-  SessionStatus,
-  DemoSessionOptions,
-  CanvasHandleLike,
-  DemoGlobals,
-  AutomationOptions,
-  PagedScriptApi,
-  EditorAutomationApi,
-  DemoNarrationApi,
-  DemoInfoRequest,
-  RunResult,
-  ObjectAutomationApi,
+  type DemoGuideSide,
+  type Statement,
+  type SessionState,
+  type SessionStatus,
+  type DemoSessionOptions,
+  type CanvasHandleLike,
+  type DemoGlobals,
+  type AutomationOptions,
+  type PagedScriptApi,
+  type EditorAutomationApi,
+  type DemoNarrationApi,
+  type DemoInfoRequest,
+  type RunResult,
+  type ObjectAutomationApi,
 } from "./demo";
 export { ObjectModelError, buildObjectAutomation } from "./demo";
 

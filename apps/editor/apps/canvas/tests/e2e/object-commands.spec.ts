@@ -2139,7 +2139,7 @@ test.describe("E2E paged.object — clipping masks against the real engine", () 
   test("AC-OBJ-32 — Object ▸ Clipping mask ▸ Make, from three objects, really clips as ONE clip group; ONE undo restores the page @feat:frames-paths.clip-groups @feat:frames-paths.path-clipping @feat:editor-shell.menus @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    covers("menu:Object/Clipping mask/Make");
+    covers("menu:Object/Masks/Clipping mask/Make");
     const { a, b, k } = await stage(page);
     const before = await pageShot(page);
     expect(probe(before)).toEqual(UNCLIPPED);
@@ -2173,7 +2173,7 @@ test.describe("E2E paged.object — clipping masks against the real engine", () 
   test("AC-OBJ-33 — Object ▸ Clipping mask ▸ Release dissolves the clip group: everything back in place and in order; one undo re-clips @feat:frames-paths.clip-groups @feat:layers.z-ordering @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    covers("menu:Object/Clipping mask/Release");
+    covers("menu:Object/Masks/Clipping mask/Release");
     const { a, b, k } = await stage(page);
     // A bystander ABOVE the clipping path, so "in place" is a different
     // place from "the front of the spread".
@@ -2330,7 +2330,7 @@ test.describe("E2E paged.object — clipping masks against the real engine", () 
   test("AC-OBJ-37 — Object ▸ Clipping mask ▸ Edit contents selects what the mask clips, not its path; it writes nothing @feat:frames-paths.clip-groups @feat:editor-shell.menus @level:happy", async ({
     page,
   }) => {
-    covers("menu:Object/Clipping mask/Edit contents");
+    covers("menu:Object/Masks/Clipping mask/Edit contents");
     const { a, b, k } = await stage(page);
     await select(page, [a, b, k]);
     await invokeCommand(page, MAKE_CLIP);

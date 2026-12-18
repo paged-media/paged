@@ -36,12 +36,13 @@
 // (`ProvidedLinkRow.actions`) with `{ link }` — the panel branches on what
 // the row offers, never on who served it.
 
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import {
   ListRows,
   PanelToolbar,
   ToolbarBtn,
   useCollection,
+  useEditorScope,
   useOptionalPaged,
   useProvidedCollection,
   useRegistries,
@@ -53,6 +54,7 @@ import type { ProvidedLinkRow } from "@paged-media/plugin-api";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { relinkFromPicker } from "../../document/relink";
+import { pickLink, pickedLink, subscribePickedLink } from "./link-focus";
 
 const M = defineMessages("app.linksPanel", {
   loading: "Loading links…",
@@ -83,7 +85,15 @@ export function LinksPanel() {
   const provided = useProvidedCollection<ProvidedLinkRow>("links");
   const registries = useRegistries();
   const paged = useOptionalPaged();
-  const [selected, setSelected] = useState<string | null>(null);
+  // The picked link lives in the editor's scope: "Show in Links" on a
+  // picture picks its frame's link (Direct Layout MN-3).
+  const scope = useEditorScope();
+  const selected = useSyncExternalStore(
+    (l) => subscribePickedLink(scope, l),
+    () => pickedLink(scope),
+    () => null,
+  );
+  const setSelected = (hostSelfId: string) => pickLink(scope, hostSelfId);
   // A provider's rows (a smart object's file), after the document's own.
   const extra: ProvidedLinkRow[] =
     provided.provider !== null ? (provided.rows ?? []) : [];

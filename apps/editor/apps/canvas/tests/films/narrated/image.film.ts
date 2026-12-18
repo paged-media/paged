@@ -201,7 +201,7 @@ film("image", async (k) => {
   await k.scene("place", async () => {
     const before = await rectangles(page);
     const chooser = page.waitForEvent("filechooser");
-    await menu(k, ["File", "Place…"]);
+    await menu(k, ["File", "Place image…"]);
     k.chip(PHOTO, "file");
     await (await chooser).setFiles(join(ASSETS, PHOTO));
     await k.hold(600);

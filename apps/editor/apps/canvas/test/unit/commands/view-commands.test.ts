@@ -150,7 +150,7 @@ describe("View ▸ screen modes, grids and snapping", () => {
     expect(tick("paged.view.outline")).toBe(false);
     // "Outline" alone is paged.draw's (menu keys are global).
     expect(routeAddress(byCommand.get("paged.view.outline")!)).toBe(
-      "View/Outline view",
+      "View/Preview options/Outline view",
     );
   });
 

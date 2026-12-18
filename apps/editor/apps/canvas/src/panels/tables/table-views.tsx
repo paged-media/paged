@@ -46,6 +46,10 @@ import { useStrings } from "@paged-media/strings";
 
 import { CoreCommandButton } from "../../commands/core-command-dialog";
 import {
+  tableLineMutation,
+  type TableLineOp,
+} from "../../commands/target-commands";
+import {
   EMPTY_EDGE,
   M,
   NO_TARGETS,
@@ -318,18 +322,11 @@ export function RowColumnView({
 }) {
   const strings = useStrings();
   const client = useCanvasClient();
-  const lineOp = (
-    op:
-      | "insertTableRow"
-      | "deleteTableRow"
-      | "insertTableColumn"
-      | "deleteTableColumn",
-    at: number,
-  ) => {
-    void mutateReported(client, {
-      op,
-      args: { storyId: cell.storyId, tableId: cell.tableId, at },
-    });
+  // The row and column buttons run the table commands' op (Direct Layout
+  // MN-3: `paged.table.insertRowAbove`, `deleteRow`, …); a refusal reaches
+  // the Problems panel as every reported mutation's does.
+  const lineOp = (op: TableLineOp, at: number) => {
+    void mutateReported(client, tableLineMutation(cell, op, at));
   };
   return (
     <>

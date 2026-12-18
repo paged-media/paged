@@ -77,11 +77,18 @@ test.describe("journey · paged.slide files and output", () => {
   test("File ▸ Export… saves PDF handouts of the deck, six slides a page @feat:plugin-slide.output @level:happy", async ({
     page,
   }) => {
-    covers("command:media.paged.slide.command.export", "menu:File/Export…");
+    covers(
+      "command:media.paged.slide.command.export",
+      "menu:File/Other formats/Export presentation…",
+    );
     await openDeck(page);
     await focusEditor(page);
     await installMenuProbe(page);
-    await clickEntry(page, "File/Export…", "media.paged.slide.command.export");
+    await clickEntry(
+      page,
+      "File/Other formats/Export presentation…",
+      "media.paged.slide.command.export",
+    );
     await closeMenus(page);
     const view = page.locator('[data-slide-export="ready"]');
     await expect(view).toBeVisible({ timeout: 15_000 });
@@ -206,9 +213,9 @@ test.describe("journey · paged.slide files and output", () => {
     page,
   }) => {
     covers(
-      "menu:File/Save as template…",
-      "menu:Slide Show/Custom Shows…",
-      "menu:Slide/Add Section",
+      "menu:File/Other formats/Save as presentation template…",
+      "menu:Presentations/Custom Shows…",
+      "menu:Presentations/Add Section",
       "command:media.paged.slide.playCustomShow",
     );
     await openDeck(page);
@@ -220,16 +227,16 @@ test.describe("journey · paged.slide files and output", () => {
     const download = page.waitForEvent("download", { timeout: 60_000 });
     await clickEntry(
       page,
-      "File/Save as template…",
+      "File/Other formats/Save as presentation template…",
       "media.paged.slide.command.saveAsTemplate",
     );
     await closeMenus(page);
     expect((await download).suggestedFilename()).toMatch(/\.potx$/);
 
-    // Slide ▸ Add Section starts a section at the slide the editor is on.
+    // Presentations ▸ Add Section starts a section at the slide the editor is on.
     await clickEntry(
       page,
-      "Slide/Add Section",
+      "Presentations/Add Section",
       "media.paged.slide.command.addSection",
     );
     await closeMenus(page);
@@ -247,7 +254,7 @@ test.describe("journey · paged.slide files and output", () => {
       )
       .toEqual([["Untitled Section", 10]]);
 
-    // Slide Show ▸ Custom Shows… opens the panel; a show set by a script
+    // Presentations ▸ Custom Shows… opens the panel; a show set by a script
     // is listed there.
     await page.evaluate(() =>
       (globalThis as unknown as G).__slideOutputProbe!.objects.invoke(
@@ -257,7 +264,7 @@ test.describe("journey · paged.slide files and output", () => {
     );
     await clickEntry(
       page,
-      "Slide Show/Custom Shows…",
+      "Presentations/Custom Shows…",
       "media.paged.slide.command.customShows",
     );
     await closeMenus(page);

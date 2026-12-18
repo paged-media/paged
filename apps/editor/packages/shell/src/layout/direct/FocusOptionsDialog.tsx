@@ -39,6 +39,7 @@ import {
   ModalDialog,
   ModalDialogTitle,
 } from "../../components/ui/modal-dialog";
+import { placed } from "../../chrome/menu/placement";
 import { useCanvasClient } from "../../state/canvas-client-context";
 import {
   createEmitter,
@@ -82,15 +83,8 @@ export function useFocusOptionsCommand(): void {
         handler: (paged) => scopeOf(paged).get(DIALOG).emit(true),
       }),
       // The Direct Layout body's own row, registered while it is mounted
-      // (as its Window ▸ Undo workspace change): a placement table's row
-      // would be an orphan in the cockpit's menus, which the menu tree's
-      // snapshot holds.
-      registries.menus.register({
-        path: "View/Focus workspace options…",
-        command: FOCUS_OPTIONS_COMMAND,
-        order: 96,
-        group: "workspace",
-      }),
+      // (`body: "direct"` in the View placement table).
+      registries.menus.register(placed(FOCUS_OPTIONS_COMMAND)),
     ];
     return () => {
       for (const d of disposables) d.dispose();

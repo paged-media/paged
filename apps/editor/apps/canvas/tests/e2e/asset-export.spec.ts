@@ -75,7 +75,7 @@ test.describe("Asset Export", () => {
     page,
   }) => {
     covers(
-      "menu:File/Export/Asset Export…",
+      "menu:File/Other formats/Asset export…",
       "command:paged.file.assetExport",
       "panel:paged.object-export",
     );
@@ -90,9 +90,9 @@ test.describe("Asset Export", () => {
     page,
   }) => {
     covers(
-      "menu:Object/Collect for Export/As Multiple Assets",
+      "menu:Object/Collect for export/As multiple assets",
       "command:paged.assetExport.collectMultiple",
-      "menu:Object/Collect for Export/As Single Asset",
+      "menu:Object/Collect for export/As single asset",
       "command:paged.assetExport.collectSingle",
     );
     await openShell(page, { doc: true });

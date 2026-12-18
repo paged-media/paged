@@ -45,6 +45,8 @@ export const SETTINGS = defineMessages("settings", {
   noMatches: "No setting, page or document option matches.",
   documentNote:
     "Document results open the relevant panel. Changes there belong to the document.",
+  showShortcuts: "Settings: Shortcut lookup",
+  showModels: "Settings: Models and processing",
 });
 
 // The Edit menu row's own words (its translation is the menu's).
@@ -71,6 +73,25 @@ export function useSettingsCommand(): void {
             (target ?? {}) as { page?: string; focus?: string },
           ),
       }),
+      // Direct Layout MN-3 — a page of the window by command (the brief's
+      // Help ▸ Keyboard shortcuts and the models' rows): the window opens
+      // on that page.
+      ...[
+        {
+          id: "paged.settings.show.shortcuts",
+          title: t(SETTINGS.showShortcuts),
+          category: "Edit",
+          handler: (paged: unknown) =>
+            openSettings(scopeOf(paged), { page: "shortcuts" }),
+        },
+        {
+          id: "paged.settings.show.models",
+          title: t(SETTINGS.showModels),
+          category: "Edit",
+          handler: (paged: unknown) =>
+            openSettings(scopeOf(paged), { page: "models" }),
+        },
+      ].map((c) => registries.commands.register(c)),
       registries.menus.register(placed(SETTINGS_COMMAND)),
       // ⌘, on a Mac and Ctrl+, elsewhere, as every application's Settings.
       registries.keybindings.register({

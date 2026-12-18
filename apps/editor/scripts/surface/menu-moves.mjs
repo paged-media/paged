@@ -23,7 +23,7 @@
 // it had in `formerPaths`; the old id then leaves feature-ids.json, and
 // it must leave through a deprecation with the new address as its
 // replacement. `bun scripts/feature-ids.mjs --deprecate-moved` files those
-// entries in apps/canvas/deprecated-ids.json from what this module
+// entries in apps/canvas/deprecated-menu-ids.json from what this module
 // computes, so a moved id is never deleted by hand.
 
 /**

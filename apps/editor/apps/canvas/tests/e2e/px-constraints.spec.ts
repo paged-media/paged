@@ -112,7 +112,7 @@ test.describe("PX3 — design constraints are validated intent", () => {
     page,
   }) => {
     covers(
-      "menu:Object/Add constraint…",
+      "menu:Object/Constraints/Add constraint…",
       "command:paged.object.addConstraint",
       "panel:paged.publication-health",
       "panel:paged.constraints",
