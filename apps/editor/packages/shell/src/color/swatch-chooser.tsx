@@ -436,6 +436,7 @@ export function SwatchChooser(props: SwatchChooserProps) {
         data-swatch-kind={row.kind}
         data-swatch-reserved={reserved || undefined}
         data-swatch-current={isCurrent || undefined}
+        data-reveal-row={view === "list" && rowEnd ? "" : undefined}
         title={view === "grid" ? row.name : undefined}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest("button")) return;
@@ -477,7 +478,13 @@ export function SwatchChooser(props: SwatchChooserProps) {
             <span data-swatch-identity="" style={identityStyle}>
               {row.identity}
             </span>
-            {rowEnd?.(row.id)}
+            {rowEnd && (
+              // Secondary: shown on hover and keyboard focus, laid out
+              // always, so the row never shifts (globals.css).
+              <span data-row-secondary="" style={secondaryStyle}>
+                {rowEnd(row.id)}
+              </span>
+            )}
           </>
         )}
       </div>
@@ -711,6 +718,11 @@ const listRow: CSSProperties = {
   padding: "0 6px",
   borderRadius: 4,
   cursor: "pointer",
+};
+
+const secondaryStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
 };
 
 const nameStyle: CSSProperties = {

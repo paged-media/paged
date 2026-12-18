@@ -471,3 +471,32 @@
     color: HighlightText !important;
   }
 }
+
+/* Hover (Direct Layout ch32, DL-S-hover): a row that keeps secondary
+ * actions (`data-reveal-row`, its actions in `data-row-secondary`) shows
+ * them on hover with a restrained wash, and on keyboard focus anywhere in
+ * the row. They are laid out all the time and only faded, so revealing
+ * them never shifts the row; a selected row's own tint (an inline
+ * background) wins over the wash. Without hover (touch) they always show. */
+[data-reveal-row]:hover {
+  background: var(--hover);
+}
+[data-reveal-row] [data-row-secondary] {
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+[data-reveal-row]:hover [data-row-secondary],
+[data-reveal-row]:focus-within [data-row-secondary],
+[data-reveal-row][aria-selected="true"] [data-row-secondary] {
+  opacity: 1;
+}
+@media (hover: none) {
+  [data-reveal-row] [data-row-secondary] {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal-row] [data-row-secondary] {
+    transition: none;
+  }
+}
