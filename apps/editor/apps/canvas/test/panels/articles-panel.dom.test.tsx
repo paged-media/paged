@@ -24,6 +24,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { fireEvent } from "@testing-library/react";
 import { covers } from "@paged-media/test-kit";
+import type { ArticleSummary } from "@paged-media/client";
 
 import { ArticlesPanel } from "../../src/panels/structure/articles-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
@@ -52,6 +53,40 @@ const key = async (h: PanelHarness<unknown>, k: string, times = 1) => {
       fireEvent.keyDown(tree(h), { key: k });
     });
 };
+
+const edit = (h: PanelHarness<unknown>, name: string) =>
+  h.root.querySelector<HTMLButtonElement>(`[data-article-edit="${name}"]`);
+const articles = async (h: PanelHarness<unknown>) =>
+  (await h.client.collection("articles")) as ArticleSummary[];
+async function waitFor(
+  h: PanelHarness<unknown>,
+  ok: () => boolean | Promise<boolean>,
+): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    if (await ok()) return;
+    await h.settle();
+    await h.act(() => new Promise((r) => setTimeout(r, 10)));
+  }
+  throw new Error("the panel never got there");
+}
+/** The first article's members, in reading order, as the engine and the
+ *  panel's tree both say. */
+async function waitForMembers(
+  h: PanelHarness<unknown>,
+  expected: readonly string[],
+): Promise<void> {
+  await waitFor(h, async () => {
+    const a = await articles(h);
+    if (a[0]?.members.join() !== expected.join()) return false;
+    const shown = items(h)
+      .map((r) => r.getAttribute("data-tree-row") ?? "")
+      .filter(
+        (id) => id.split("\u0000").length === 2 && !id.endsWith("outside"),
+      )
+      .map((id) => id.split("\u0000")[1]);
+    return shown.join() === expected.join();
+  });
+}
 
 describe("Articles panel", () => {
   test("no document: the empty state", async () => {
@@ -92,8 +127,8 @@ describe("Articles panel", () => {
     expect(members[1]!.getAttribute("aria-label")).toContain(
       ", in Main article",
     );
-    // Rows are read-only: there is nothing to press.
-    expect(h.root.querySelectorAll("button")).toHaveLength(0);
+    // The rows hold no buttons: a row is chosen, and its edits sit below.
+    expect(tree(h).querySelectorAll("button")).toHaveLength(0);
   });
 
   test("DL-11.30 — Navigate past row 500, select a nested figure and collapse its parent. Focus returns to the parent. Expanding restores access to the same figure without duplicate rows", async () => {
@@ -180,27 +215,115 @@ describe("Articles panel", () => {
     ).toBe("· page sp1");
   });
 
-  test("a chosen row shows the edits an article would take, switched off with the reason", async () => {
+  test("a chosen member moves along the reading order, one undo step each; nothing moves on the page and the stacking order stays", async () => {
     covers("panel:paged.articles");
     const h = await mount();
     await h.settle();
-    expect(h.root.querySelector("[data-article-edits]")).toBeNull();
-    await h.click(row(h, STRUCTURE.article)!);
-    const edits = [
-      ...h.root.querySelectorAll<HTMLButtonElement>(
-        "[data-article-edits] button",
-      ),
-    ];
-    expect(edits.map((b) => [b.textContent, b.disabled])).toEqual([
-      ["Move up", true],
-      ["Move down", true],
-      ["Add selection", true],
-      ["Remove", true],
-    ]);
-    expect(
-      h.root.querySelector("[data-article-edits-gated]")?.textContent,
-    ).toBe(
-      "Changing an article's members or their order needs an engine operation this version does not have.",
+    const image = member(STRUCTURE.article, STRUCTURE.imageFrame.id);
+    for (let i = 0; i < 50 && !row(h, image); i++) await h.settle();
+    const stacking = async () => JSON.stringify(await h.client.sceneTree());
+    const before = await stacking();
+    const geometry = JSON.stringify(
+      await h.client.elementGeometry([STRUCTURE.imageFrame]),
     );
+    const steps = (await h.client.undoLog()).undoLen;
+    await h.click(row(h, image)!);
+    const up = edit(h, "move-up")!;
+    expect(edit(h, "move-down")!.disabled).toBe(true);
+    await h.click(up);
+    await waitForMembers(h, [STRUCTURE.imageFrame.id, STRUCTURE.textFrame.id]);
+    expect((await h.client.undoLog()).undoLen).toBe(steps + 1);
+    expect(await stacking()).toBe(before);
+    expect(
+      JSON.stringify(await h.client.elementGeometry([STRUCTURE.imageFrame])),
+    ).toBe(geometry);
+    // Still chosen: now first, it cannot go up.
+    expect(edit(h, "move-up")!.disabled).toBe(true);
+    await h.click(edit(h, "move-down")!);
+    await waitForMembers(h, [STRUCTURE.textFrame.id, STRUCTURE.imageFrame.id]);
+    expect((await h.client.undoLog()).undoLen).toBe(steps + 2);
+    await h.click(edit(h, "remove")!);
+    await waitForMembers(h, [STRUCTURE.textFrame.id]);
+    await h.act(() => h.client.undo());
+    await waitForMembers(h, [STRUCTURE.textFrame.id, STRUCTURE.imageFrame.id]);
+  });
+
+  test("an item outside the article goes in after the chosen member, by the keyboard, with the insertion line under that member", async () => {
+    covers("panel:paged.articles");
+    const h = await mount();
+    await h.settle();
+    // A third item on the page, outside the article.
+    const made = await h.mutate({
+      op: "insertFrame",
+      args: { pageId: STRUCTURE.page1, bounds: [520, 72, 600, 300] },
+    } as never);
+    const caption = (made as { payload: { createdId: { id: string } } }).payload
+      .createdId.id;
+    const outside = `${STRUCTURE.article}\u0000outside\u0000${caption}`;
+    for (let i = 0; i < 50 && !row(h, outside); i++) await h.settle();
+    const text = member(STRUCTURE.article, STRUCTURE.textFrame.id);
+    // The keyboard: into the tree, down to the first member, Enter.
+    await h.act(() => {
+      fireEvent.focus(tree(h));
+    });
+    if (active(h) !== STRUCTURE.article) await key(h, "Home");
+    await key(h, "ArrowDown");
+    expect(active(h)).toBe(text);
+    await key(h, "Enter");
+    expect(row(h, text)!.hasAttribute("data-insertion-point")).toBe(true);
+    // Down past the second member and the group to the caption, Enter.
+    while (active(h) !== outside) await key(h, "ArrowDown");
+    await key(h, "Enter");
+    const add = edit(h, "add")!;
+    const textLabel = row(h, text)!.textContent!.split(" · ")[0]!.trim();
+    expect(add.textContent).toBe(`Add after ${textLabel}`);
+    const steps = (await h.client.undoLog()).undoLen;
+    add.focus();
+    await h.user.keyboard("{Enter}");
+    await waitForMembers(h, [
+      STRUCTURE.textFrame.id,
+      caption,
+      STRUCTURE.imageFrame.id,
+    ]);
+    expect((await h.client.undoLog()).undoLen).toBe(steps + 1);
+  });
+
+  test("an article is renamed, deleted, and made from the canvas selection, one undo step each", async () => {
+    covers("panel:paged.articles");
+    const h = await mount();
+    await h.settle();
+    await h.click(row(h, STRUCTURE.article)!);
+    const name = h.root.querySelector<HTMLInputElement>(
+      "[data-article-name-field]",
+    )!;
+    await h.user.clear(name);
+    await h.user.type(name, "Feature");
+    await h.click(edit(h, "rename")!);
+    await waitFor(h, () => articles(h).then((a) => a[0]?.name === "Feature"));
+    // A new article of what the canvas has selected.
+    await h.select([STRUCTURE.imageFrame]);
+    const field = h.root.querySelector<HTMLInputElement>(
+      "[data-new-article-name]",
+    )!;
+    await h.user.type(field, "Captions");
+    const steps = (await h.client.undoLog()).undoLen;
+    await h.click(h.root.querySelector("[data-new-article-create]")!);
+    await waitFor(h, () =>
+      articles(h).then(
+        (a) =>
+          a.length === 2 &&
+          a[1]!.name === "Captions" &&
+          a[1]!.members.join() === STRUCTURE.imageFrame.id,
+      ),
+    );
+    expect((await h.client.undoLog()).undoLen).toBe(steps + 1);
+    // Delete the first: its members stay on their pages.
+    await h.click(row(h, STRUCTURE.article)!);
+    await h.click(edit(h, "delete")!);
+    await waitFor(h, () =>
+      articles(h).then((a) => a.length === 1 && a[0]!.name === "Captions"),
+    );
+    const scene = JSON.stringify(await h.client.sceneTree());
+    expect(scene).toContain(STRUCTURE.textFrame.id);
   });
 });

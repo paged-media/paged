@@ -233,3 +233,22 @@ rule is unchanged: no activation command, no keybinding, a reserved shortcut tha
 (Gap's U, Content Collector's B). A module's own tool of the same name (Image's Note) is a working
 tool and keeps its slot. Evidence: `DL-10.06` in `apps/canvas/test/shell/tool-rail.dom.test.tsx`.
 
+## Amendment 2026-12-18: the article edits are real
+
+Amended 2026-12-18 by Direct Layout track PN-3 (the brief's 20.01), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **Articles** (`panels/structure/articles-panel.tsx`). The seams of 2026-12-18 (Move up, Move
+  down, Add selection and Remove, switched off with "no operation changes an article") are
+  live, on the article ops of engine ADR 1394: a chosen member moves along the reading order or
+  leaves the article; a chosen item outside the article is added after the member chosen
+  before it ("Add after …", with an insertion line under that member) or at the end; a chosen
+  article is renamed, gets the canvas selection, or is deleted (its items stay on their pages);
+  New article makes one from the canvas selection. Each is one undo step and the buttons are
+  reached with the keyboard from the tree. Moving a row changes the reading order only: no
+  geometry and no stacking order. The spread still shows no reading-order numbers, because
+  there is no overlay for them. The study is not claimed: its acceptance reads the order back
+  from a tagged PDF, and the PDF writer orders its structure tree by story and does not read
+  the articles.
+
+Evidence: `apps/canvas/test/panels/articles-panel.dom.test.tsx`.
