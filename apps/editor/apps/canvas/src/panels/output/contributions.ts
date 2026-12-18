@@ -26,15 +26,15 @@ import {
   AssetExportPanel,
   AttributesPanel,
   CheckWorkspacePanel,
+  ConstraintsPanel,
   ContractPanel,
+  ExportTaggingPanel,
   PreflightPanel,
   PublicationHealthPanel,
   SeparationsPanel,
 } from "../lazy-panels";
-import { ConstraintsPanel } from "./constraints-panel";
 import { ExportCenterPanel } from "./export-center-panel";
 import { ExportInspectorPanel, OutputsPanel } from "./export-views";
-import { ExportTaggingPanel } from "./export-tagging-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 
