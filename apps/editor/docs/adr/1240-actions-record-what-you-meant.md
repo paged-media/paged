@@ -181,3 +181,17 @@ Tests: `apps/canvas/test/panels/actions-skipped-edits.dom.test.tsx` (DL-22.01: a
 the Object panel's W field, a fit command, a drag and typing recorded on one frame, previewed
 and run on a second: only the width and the fit run; a drag included on purpose is the next
 run's third step).
+
+## Amendment 3 (2026-12-18): a script's text selection is a story range in story characters
+
+`paged.contentSelection()` answers content offsets (UTF-8 bytes, one per paragraph break); a
+story range counts story characters (engine ADR 1390). The generated script converts beside it:
+it reads the story's `content` and counts the characters and breaks before each offset, so the
+text selection it writes to is the range the editor and the engine address, a caret's with its
+paragraph (`#<paragraph>`), a table cell's in the cell form with its offsets as they are.
+Recorded text steps carry both parts too. The reasons and the cell gap are in extensions
+[ADR 1115](../../../../platform/extensions/docs/adr/1115-a-story-range-names-its-paragraph-and-its-cell.md).
+
+Tests: `apps/canvas/test/panels/content-binding-offsets.dom.test.tsx` (an action's script run in
+the engine with the caret in the third paragraph, at the end of the second, and a range in the
+third).

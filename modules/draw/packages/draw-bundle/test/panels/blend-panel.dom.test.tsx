@@ -38,17 +38,21 @@
 // (`src/link-index.ts`), and the newest reload wins.
 
 import { t } from "@paged-media/strings";
+import { act, fireEvent } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 
 import { metadataReadsPerLeaf } from "../engine-reads";
 
+import type { ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import {
   drawBundle,
   applyMakeBlend,
   applyReleaseBlend,
+  applyReplaceBlendSpine,
   applyUpdateBlend,
+  blendLinks,
   blendKeyOf,
   blendStepOf,
   makeBlendPanel,
@@ -78,6 +82,7 @@ import {
   RECORDS,
 } from "./harness";
 import { covers } from "@paged-media/test-kit";
+import { pathItem } from "../fixtures/build-idml";
 
 /** `count` key pairs: `a<i>` and, 60 pt to its right, `b<i>`. */
 const keyPairs = (count: number): string =>
@@ -169,8 +174,11 @@ describe("Blend options panel — rendered against the engine", () => {
       expect(panel.count('[data-draw-blend-field="steps"]')).toBe(0);
       expect(panel.count('[data-draw-blend-field="distancePt"]')).toBe(1);
       // Typing is local state: no door was touched, the document least of
-      // all (the catalog's "live preview" is a preview of the plan).
-      expect(panel.work.calls).toEqual({});
+      // all (the catalog's "live preview" is a preview of the plan). The
+      // host's NumericField rendering is a widget, not a door.
+      expect(
+        Object.keys(panel.work.calls).filter((k) => !k.startsWith("widgets.")),
+      ).toEqual([]);
       expect(await leafIds(h)).toHaveLength(PRISTINE);
     });
 
@@ -247,7 +255,8 @@ describe("Blend options panel — rendered against the engine", () => {
       expect((await readBlendLibrary(h.host)).blends).toHaveLength(1);
       const panel = await mountPanel(h, makeBlendPanel);
       const steps = () =>
-        panel.get<HTMLInputElement>('[data-draw-blend-field="steps"]').value;
+        panel.get<HTMLInputElement>('[data-draw-blend-field="steps"] input')
+          .value;
       await drive(() => h.host.selection.set([]), panel.work);
       panel.change('[data-draw-blend-field="steps"]', "9");
       expect(steps()).toBe("9");
@@ -264,7 +273,8 @@ describe("Blend options panel — rendered against the engine", () => {
     it("the form still takes the saved options when what is SAVED changes", async () => {
       const panel = await mountPanel(h, makeBlendPanel);
       const steps = () =>
-        panel.get<HTMLInputElement>('[data-draw-blend-field="steps"]').value;
+        panel.get<HTMLInputElement>('[data-draw-blend-field="steps"] input')
+          .value;
       expect(steps()).toBe("4");
       // An update from OUTSIDE the panel — the command, with its own
       // options — is a change to the record this form follows.
@@ -358,6 +368,118 @@ describe("Blend options panel — rendered against the engine", () => {
   // COVERS: `reload()` on a document with R = 5 blends among L = 40 plain
   // leaves. Each blend is two keys and one intermediate, so the document
   // is 40 + 5 × 3 = 55 leaves. Nothing is selected unless a line says so.
+  describe("the measured plan and the two orders", () => {
+    let h: HeadlessHost;
+
+    beforeAll(async () => {
+      h = await openHost();
+      // Keys a0 (40, 40) and b0 (100, 40), 20 pt squares, so the
+      // straight default spine runs 60 pt between their centres; s0 is a
+      // longer curve between the same centres that bows down the page.
+      const curve = pathItem("Polygon", "s0", "50 50 200 110", true, [
+        { a: [50, 50], r: [50, 200] },
+        { a: [110, 50], l: [110, 200] },
+      ]);
+      await h.load(panelDocument(keyPairs(1) + curve));
+      h.loadBundle(drawBundle);
+    });
+    afterAll(() => h?.dispose());
+    afterEach(() => teardownPanels(h));
+
+    /** Every intermediate of the blend: its step index and its centre,
+     *  in paint order. */
+    const intermediates = async () => {
+      const { steps } = await blendLinks(h.host);
+      const order = await leafIds(h);
+      const at = (id: ElementId) =>
+        order.findIndex((leaf) => JSON.stringify(leaf) === JSON.stringify(id));
+      const out: { index: number; centre: string }[] = [];
+      for (const step of [...steps].sort((a, b) => at(a.id) - at(b.id))) {
+        const table = await h.host.document.pathAnchors(step.id);
+        const xs = table!.anchors.map((a) => a.anchor[0]);
+        const ys = table!.anchors.map((a) => a.anchor[1]);
+        const mid = (v: number[]) =>
+          ((Math.min(...v) + Math.max(...v)) / 2).toFixed(2);
+        out.push({ index: step.ref.index, centre: `${mid(xs)},${mid(ys)}` });
+      }
+      return out;
+    };
+
+    it("DL-24.07 — replace the straight spine with a longer curve in Distance mode: the predicted count grows; reverse paint order: every shape keeps its position", async () => {
+      await h.host.selection.set([poly("a0"), poly("b0")]);
+      await applyMakeBlend(h.host, {
+        ...BLEND_DEFAULTS,
+        spacing: "distance",
+        distancePt: 10,
+      });
+      const blendId = (await readBlendLibrary(h.host)).blends[0].id;
+      const panel = await mountPanel(h, makeBlendPanel);
+      await drive(() => undefined, panel.work);
+      expect(panel.value("[data-draw-blend-spacing]")).toBe("distance");
+
+      // The straight spine, measured: 60 pt at every 10 pt.
+      const straight = Number(
+        panel.attr("[data-draw-blend-shapes]", "data-draw-blend-measured"),
+      );
+      expect(straight).toBeGreaterThan(0);
+      expect(panel.get("[data-draw-blend-preview]").textContent).toContain(
+        "along the 60 pt spine",
+      );
+      expect(panel.get("[data-draw-blend-shapes]").textContent).toBe(
+        `2 ends + ${straight} steps · ${straight + 2} shapes`,
+      );
+      expect(
+        panel.attr("[data-draw-blend-travel]", "data-draw-blend-strip-steps"),
+      ).toBe(String(straight));
+
+      // The longer curve as the spine: the prediction follows it.
+      await drive(
+        () => applyReplaceBlendSpine(h.host, { blendId, spineId: poly("s0") }),
+        panel.work,
+      );
+      await drive(() => undefined, panel.work);
+      const curved = Number(
+        panel.attr("[data-draw-blend-shapes]", "data-draw-blend-measured"),
+      );
+      expect(curved).toBeGreaterThan(straight);
+      // …and it is what the build made.
+      expect((await blendLinks(h.host, blendId)).steps).toHaveLength(curved);
+
+      // Reverse paint order: the picture and the note say nothing moves.
+      const before = await intermediates();
+      expect(before.map((s) => s.index)).toEqual(
+        [...before.map((s) => s.index)].sort((a, b) => a - b),
+      );
+      act(() => {
+        fireEvent.click(
+          panel.get('[data-draw-blend-toggle="reverseFrontToBack"]'),
+        );
+      });
+      expect(
+        panel.attr(
+          "[data-draw-blend-paint-order]",
+          "data-draw-blend-paint-order",
+        ),
+      ).toBe("reversed");
+      expect(panel.get("[data-draw-blend-order-note]").textContent).toBe(
+        "The last shape paints behind the first. Positions stay the same.",
+      );
+      expect(
+        panel.attr("[data-draw-blend-travel]", "data-draw-blend-travel"),
+      ).toBe("forward");
+      await panel.click("[data-draw-blend-update]");
+      const after = await intermediates();
+      // The paint order is reversed…
+      expect(after.map((s) => s.index)).toEqual(
+        [...before.map((s) => s.index)].reverse(),
+      );
+      // …and every shape is where it was.
+      const where = (list: { index: number; centre: string }[]) =>
+        Object.fromEntries(list.map((s) => [s.index, s.centre]));
+      expect(where(after)).toEqual(where(before));
+    });
+  });
+
   describe("reload budgets (R = 5 blends, L = 40 plain leaves, 55 leaves in all)", () => {
     let h: HeadlessHost;
     /** Walks one reload costs with 0, 1, … RECORDS blends in the document. */

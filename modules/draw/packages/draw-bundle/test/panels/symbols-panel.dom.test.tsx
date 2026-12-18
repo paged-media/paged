@@ -27,6 +27,7 @@
 import { t } from "@paged-media/strings";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 
+import type { ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import {
@@ -34,6 +35,7 @@ import {
   applyDefineSymbol,
   applyPlaceSymbolInstance,
   makeSymbolsPanel,
+  symbolReplaceConsequence,
   readEngineSymbols,
   SYMBOLS_NOTE,
   SYMBOLS_PANEL_ID,
@@ -286,20 +288,21 @@ describe("Symbols panel — rendered against the engine", () => {
       await panel.click(
         `[data-draw-symbol-row="${first}"] [data-draw-symbol-place]`,
       );
-      // Choosing the second row makes it the Sprayer's and Replace's.
+      // Choosing the second row makes it the Sprayer's and the options'.
       await panel.click(`[data-draw-symbol-choose="${second}"]`);
       expect(
-        panel.attr(`[data-draw-symbol-choose="${second}"]`, "aria-pressed"),
+        panel.attr(`[data-draw-symbol-choose="${second}"]`, "aria-checked"),
       ).toBe("true");
       expect(
         panel.attr("[data-draw-symbol-options]", "data-draw-symbol-options"),
       ).toBe(second);
       // Replace — the placed instance (still selected) draws the second.
+      await panel.click('[data-draw-symbols-tab="instances"]');
+      await panel.click(`[data-draw-symbol-target="${second}"]`);
       panel.reset();
-      await panel.click(
-        `[data-draw-symbol-row="${second}"] [data-draw-symbol-replace]`,
-      );
+      await panel.click("[data-draw-symbol-replace]");
       expect(panel.work.mutations.map((m) => m.op)).toEqual(["batch"]);
+      await panel.click('[data-draw-symbols-tab="definition"]');
       expect(
         panel.attr(
           `[data-draw-symbol-row="${second}"]`,
@@ -320,6 +323,147 @@ describe("Symbols panel — rendered against the engine", () => {
       expect(row.nineSlice?.[0]).toBe(3);
       await h.host.document.undo();
       await h.host.document.undo();
+    });
+  });
+});
+
+// DIRECT LAYOUT 24.03 — the acceptance, against the engine: two symbols,
+// three Solid and eight Outline instances. Replace two of the outlines
+// with Solid from Selected instances: five Solid, six Outline. Then open
+// Redefine for Outline: the confirmation names the six instances.
+describe("DL-24.03 — Symbols: selected instances apart from the definition", () => {
+  let h: HeadlessHost;
+  let solid = "";
+  let outline = "";
+  let outlines: ElementId[] = [];
+
+  beforeAll(async () => {
+    h = await openHost();
+    await h.load(panelDocument(seedRow("s", 2)));
+    h.loadBundle(drawBundle);
+    await h.host.selection.set([poly("s0")]);
+    solid = (await applyDefineSymbol(h.host, { name: "Solid" }))!.id;
+    await h.host.selection.set([poly("s1")]);
+    outline = (await applyDefineSymbol(h.host, { name: "Outline" }))!.id;
+    for (let k = 0; k < 3; k++) {
+      await applyPlaceSymbolInstance(h.host, solid, { x: 60 + k * 60, y: 400 });
+    }
+    outlines = [];
+    for (let k = 0; k < 8; k++) {
+      const placed = await applyPlaceSymbolInstance(h.host, outline, {
+        x: 60 + k * 60,
+        y: 500,
+      });
+      outlines.push(...placed);
+    }
+  });
+  afterAll(() => h?.dispose());
+  afterEach(() => teardownPanels(h));
+
+  const countOf = async (id: string) =>
+    (await readEngineSymbols(h.host)).find((r) => r.id === id)!.instances
+      .length;
+  const translationOf = async (id: ElementId) => {
+    const props = (await h.host.document.elementProperties(id)) as {
+      entries?: { path: string; value: { value?: number[] } }[];
+    } | null;
+    const t = props?.entries?.find((e) => e.path === "frameTransform")?.value
+      .value;
+    return [t?.[4], t?.[5]];
+  };
+
+  it("DL-24.03 — replace two of eight outlines with Solid: five Solid, six Outline; Redefine for Outline names six instances", async () => {
+    expect(await countOf(solid)).toBe(3);
+    expect(await countOf(outline)).toBe(8);
+    const two = outlines.slice(0, 2);
+    const before = await Promise.all(two.map(translationOf));
+    await h.host.selection.set(two);
+    const panel = await mountPanel(h, makeSymbolsPanel);
+
+    // The instances view opens on an instance selection and names it.
+    expect(panel.attr(PANEL, "data-draw-symbols-view")).toBe("instances");
+    expect(panel.get("[data-draw-symbol-selection]").textContent).toBe(
+      "Outline · 2 of 8 selected",
+    );
+    // Each target: its name and how many instances it has.
+    expect(
+      panel.get(`[data-draw-symbol-target="${solid}"]`).textContent,
+    ).toContain("Solid · 3 existing instances");
+    expect(
+      panel.get(`[data-draw-symbol-target="${outline}"]`).textContent,
+    ).toContain("Outline · 8 existing instances");
+    // Find narrows the list by name.
+    panel.change("[data-draw-symbol-find]", "sol");
+    expect(panel.count("[data-draw-symbol-target]")).toBe(1);
+    panel.change("[data-draw-symbol-find]", "");
+    expect(panel.disabled("[data-draw-symbol-replace]")).toBe(true);
+
+    await panel.click(`[data-draw-symbol-target="${solid}"]`);
+    expect(
+      panel.attr("[data-draw-symbol-keep-transforms]", "checked"),
+    ).not.toBeNull();
+    expect(panel.get("[data-draw-symbol-consequence]").textContent).toBe(
+      "Only the 2 selected instances will change. 6 other instances keep their link.",
+    );
+    expect(panel.get("[data-draw-symbol-replace]").textContent).toBe(
+      "Replace 2",
+    );
+    panel.reset();
+    await panel.click("[data-draw-symbol-replace]");
+    // One batch: one undo step.
+    expect(panel.work.mutations.map((m) => m.op)).toEqual(["batch"]);
+    expect(await countOf(solid)).toBe(5);
+    expect(await countOf(outline)).toBe(6);
+    // The replaced instances kept their place.
+    expect(await Promise.all(two.map(translationOf))).toEqual(before);
+
+    // Definition: Redefine for Outline asks first, naming the six.
+    await panel.click('[data-draw-symbols-tab="definition"]');
+    expect(
+      panel.attr(
+        `[data-draw-symbol-row="${outline}"]`,
+        "data-draw-symbol-instance-count",
+      ),
+    ).toBe("6");
+    expect(panel.text()).toContain("6 instances · ");
+    // Each definition shows its artwork, drawn by the engine.
+    await drive(() => Promise.resolve(), panel.work);
+    expect(
+      panel.attr(
+        `[data-draw-symbol-row="${outline}"] [data-draw-symbol-thumb]`,
+        "data-draw-thumb",
+      ),
+    ).toBe("drawn");
+    await panel.click(
+      `[data-draw-symbol-row="${outline}"] [data-draw-symbol-redefine]`,
+    );
+    const dialog = `[data-draw-symbol-row="${outline}"] [data-confirm-dialog]`;
+    expect(panel.get(dialog).textContent).toContain(
+      "6 instances of Outline will be rebuilt from the selection and lose their own edits.",
+    );
+    expect(document.activeElement?.hasAttribute("data-confirm-cancel")).toBe(
+      true,
+    );
+    panel.reset();
+    await panel.click(`${dialog} [data-confirm-cancel]`);
+    expect(panel.work.mutations).toEqual([]);
+    expect(await countOf(outline)).toBe(6);
+    await h.host.document.undo();
+    expect(await countOf(solid)).toBe(3);
+    expect(await countOf(outline)).toBe(8);
+  });
+
+  it("the consequence counts each source symbol's other instances", () => {
+    const rows = [
+      { id: "a", instances: ["instance:1", "instance:2", "instance:3"] },
+      { id: "b", instances: ["instance:4", "instance:5"] },
+    ];
+    expect(
+      symbolReplaceConsequence(rows, new Set(["instance:1", "instance:4"])),
+    ).toEqual({ changing: 2, keeping: 3 });
+    expect(symbolReplaceConsequence(rows, new Set())).toEqual({
+      changing: 0,
+      keeping: 0,
     });
   });
 });

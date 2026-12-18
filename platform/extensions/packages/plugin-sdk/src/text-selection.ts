@@ -203,3 +203,79 @@ export function paragraphsRange(
   if (!a || !b || a[0] === b[1]) return null;
   return [a[0], b[1]];
 }
+
+/** A story range's text, as core's `content` read answers it (engine
+ *  `story_text`): characters `[start, end)` of the story, paragraph breaks
+ *  counting none, with a "\n" wherever the range crosses into the next
+ *  paragraph; an empty paragraph strictly inside the range is a line of its
+ *  own. Without a range, the whole story. Extensions ADR 1115. */
+export function storyRangeText(
+  paras: ParagraphTexts,
+  range?: { start: number; end: number },
+): string {
+  if (!range) return paras.join("\n");
+  const { start, end } = range;
+  const pieces: string[] = [];
+  let offset = 0;
+  for (const text of paras) {
+    const chars = [...text];
+    const p0 = offset;
+    const p1 = offset + chars.length;
+    offset = p1;
+    const lo = Math.max(start, p0);
+    const hi = Math.min(end, p1);
+    const inside = chars.length === 0 ? start < p0 && p0 < end : lo < hi;
+    if (inside) pieces.push(chars.slice(lo - p0, hi - p0).join(""));
+  }
+  return pieces.join("\n");
+}
+
+/** A story range in the text operations' space (`deleteRange`,
+ *  `insertText`: UTF-8 bytes and one per paragraph break), as core writes a
+ *  story range's `content` (engine `content_span_in`). A range that starts
+ *  at a paragraph's end starts at the next paragraph's first character; a
+ *  caret that names its paragraph stands in that paragraph. Without a
+ *  range, the whole story. Extensions ADR 1115. */
+export function storyRangeContentSpan(
+  paras: ParagraphTexts,
+  range?: { start: number; end: number; paragraph?: number },
+): [number, number] {
+  const chars = paras.flatMap((p) => [...p]);
+  const len = chars.length;
+  if (range && range.start === range.end && range.paragraph !== undefined) {
+    const at = caretInParagraph(paras, range.start, range.paragraph);
+    if (at !== null) return [at, at];
+  }
+  const endOf = (c: number) => charToContent(paras, Math.min(c, len));
+  const startOf = (c: number) => {
+    const ch = chars[c];
+    return ch === undefined ? endOf(c) : endOf(c + 1) - utf8.encode(ch).length;
+  };
+  return range
+    ? [startOf(Math.min(range.start, len)), endOf(range.end)]
+    : [startOf(0), endOf(len)];
+}
+
+/** The content offset of story character `at` inside paragraph `p`; null
+ *  when that paragraph does not hold it (engine `caret_in`). */
+function caretInParagraph(
+  paras: ParagraphTexts,
+  at: number,
+  p: number,
+): number | null {
+  let chars = 0;
+  let content = 0;
+  for (let i = 0; i < paras.length; i++) {
+    if (i > 0) content += 1;
+    const text = paras[i]!;
+    const n = charCount(text);
+    if (i === p) {
+      if (at < chars || at > chars + n) return null;
+      const head = [...text].slice(0, at - chars).join("");
+      return content + utf8.encode(head).length;
+    }
+    chars += n;
+    content += utf8.encode(text).length;
+  }
+  return null;
+}

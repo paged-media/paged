@@ -226,7 +226,11 @@ export function makeBrushGesture(
       // gesture, not the start of a stroke: falling through to `down`
       // would paint the anchor click, which is the one thing a retoucher
       // never wants.
-      if (SAMPLING_TOOLS.includes(tool) && e.modifiers?.alt) {
+      // Set source (the Clone Source panel) arms the next click the same.
+      if (
+        SAMPLING_TOOLS.includes(tool) &&
+        (e.modifiers?.alt || session.takeCloneSourceArm())
+      ) {
         session.setCloneSource(point);
         return;
       }

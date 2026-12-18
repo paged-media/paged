@@ -192,16 +192,11 @@ export const storyRanges: StoryRangeResolver = {
 };
 
 /** A story range as the engine's address: `storyRange:<story>@<a>..<b>`,
- *  a caret's paragraph as `#<paragraph>` (engine ADR 1098, amendment).
- *  Null for none, and for a table cell's own text (the editor's address
- *  form has no cell part). For the engine's own ops and reads (`set`,
- *  `clearProperty`, provenance); the object model's grammar has no
- *  paragraph part. */
+ *  a caret's paragraph as `#<paragraph>` (the address grammar's paragraph
+ *  part, extensions ADR 1115). Null for none, and for a table cell's own
+ *  text: this address's callers (styles, X-Ray, tabs, search) read and
+ *  write a story's body, as before; a schema field reaches a cell's text
+ *  through the object model, whose grammar has the cell part. */
 export function storyRangeAddress(range: StoryRangeId | null): string | null {
-  if (!range || range.id.cell) return null;
-  const { start, end, paragraph } = range.id;
-  const address = fromElementId(range);
-  return start === end && paragraph !== undefined
-    ? `${address}#${paragraph}`
-    : address;
+  return range && !range.id.cell ? fromElementId(range) : null;
 }

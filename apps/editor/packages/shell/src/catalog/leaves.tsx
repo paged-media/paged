@@ -85,6 +85,7 @@ import { useFieldDraft } from "./field-draft";
 import { usePreviewCommitter } from "./scrub-preview";
 import { useCollection } from "./use-collection";
 import { FIELD, LIST } from "./messages";
+import { ReadoutValue, type ReadoutState } from "./readout";
 
 // ---------------------------------------------------------------- helpers
 
@@ -1234,15 +1235,25 @@ function formatReadoutValue(v: Value): string {
  *  binding is wired. No write surface by design. */
 export function ReadoutLeaf({ value, props }: LeafProps) {
   const literal = typeof props.text === "string" ? props.text : null;
-  const display = value != null ? formatReadoutValue(value) : (literal ?? "—");
+  // Direct Layout 11.22: a value, Mixed (the targets disagree) and
+  // Unavailable (nothing to show here: the renderer's absent seam) each
+  // read as themselves, never one dash for all three.
+  const readout: ReadoutState =
+    value != null
+      ? { state: "value", text: formatReadoutValue(value) }
+      : literal != null
+        ? { state: "value", text: literal }
+        : props.mixed === true
+          ? { state: "mixed" }
+          : { state: "unavailable" };
   return (
     <LeafRow {...rowProps(props)}>
       <span
-        className="pg-value text-xs"
+        className="text-xs"
         data-readout
-        data-mixed={value == null && literal == null ? "" : undefined}
+        data-mixed={readout.state === "mixed" ? "" : undefined}
       >
-        {display}
+        <ReadoutValue readout={readout} />
       </span>
     </LeafRow>
   );

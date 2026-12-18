@@ -123,6 +123,7 @@ export {
   ChoiceRow,
   IconButton,
   Segment,
+  SEGMENT_PRESSED_MARK,
   Tab,
   type ChoiceGroupProps,
   type ChoiceRowProps,

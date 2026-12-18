@@ -30,6 +30,9 @@
 //     the document is given exactly the harmony's colours; otherwise a new
 //     group is made. Either way the missing swatches and the group are ONE
 //     batch: one undo step.
+//   · ADD COLORS (Direct Layout 11.28) adds the harmony's colours that are
+//     not yet swatches, and nothing else: one batch, one undo step. How
+//     many it adds is known, and shown, before it writes.
 
 import type {
   ColorGroupSummary,
@@ -154,6 +157,29 @@ export function harmonyMutation(plan: HarmonySave): Mutation | null {
       args: { spec: { name: plan.name, members: ids } },
     } as Mutation);
   }
+  if (ops.length === 0) return null;
+  return ops.length === 1
+    ? ops[0]!
+    : ({ op: "batch", args: { ops } } as Mutation);
+}
+
+/** The harmony's colours that are not swatches yet, each once: what Add
+ *  colors creates. */
+export function newHarmonyMembers(
+  colours: readonly Rgb[],
+  swatches: readonly SwatchSummary[],
+): HarmonyMember[] {
+  return planHarmonySave("", colours, swatches, []).members.filter(
+    (m) => !m.existing,
+  );
+}
+
+/** Add colors as ONE batch (one undo step); null when there is nothing to
+ *  add. */
+export function addHarmonyMutation(
+  members: readonly HarmonyMember[],
+): Mutation | null {
+  const ops = members.filter((m) => !m.existing).map(createHarmonySwatch);
   if (ops.length === 0) return null;
   return ops.length === 1
     ? ops[0]!

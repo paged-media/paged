@@ -210,6 +210,10 @@ export interface GenerativeOutcome {
   ids: ElementId[];
   /** Why nothing applied (also logged). */
   reason?: string;
+  /** The picture route placed its picture and the trace failed: the
+   *  placed frame and its page, so the trace can be retried on the same
+   *  picture or the picture removed (`generative-result.ts`). */
+  placed?: { id: ElementId; pageId: string };
 }
 
 const refused = (host: BundleHost, reason: string): GenerativeOutcome => {
@@ -336,6 +340,7 @@ export async function textToVectorByImage(
       applied: false,
       route: "image",
       ids: [created],
+      placed: { id: created, pageId },
       reason:
         "the picture was generated and placed, but Image Trace made nothing (see the log)",
     };

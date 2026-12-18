@@ -25,14 +25,32 @@
 // step. A selected traced image shows the options its record keeps.
 //
 // It writes through the exact appliers the commands use.
+//
+// Direct Layout 24.10: the panel names the traced image's file and its
+// current trace, and offers two ways on a traced image. Replace… asks
+// first, saying how many regions were edited by hand since the trace
+// (`trace-edits.ts`) and so would be lost; Trace as copy traces again as
+// new artwork in a new generation, so the trace and its edits stay. A
+// Compare view shows the placed image beside the trace at the same scale,
+// and the live option says what a changed link does.
 
-import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  ElementId,
+  PanelProps,
+} from "@paged-media/plugin-api";
 import {
   About,
+  Checkbox,
   color,
+  FieldSelect,
   font,
   Refusal,
+  Tab,
+  TabList,
+  TabPanel,
   useActionFeedback,
+  useConfirm,
 } from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 import * as React from "react";
@@ -51,8 +69,14 @@ import {
   type TracePresetId,
 } from "../commands/trace-presets";
 import { linkIndex } from "../link-index";
+import {
+  sourceNameOf,
+  traceEditsOf,
+  type TraceEdits,
+} from "../commands/trace-edits";
 import { TRACE_DEFAULTS, type TraceOptions } from "../trace-engine";
-import { PanelIntro } from "./panel-parts";
+import { ElementThumb } from "./element-thumb";
+import { NumberRow, PanelIntro } from "./panel-parts";
 import { usePanelReload } from "./use-panel-reload";
 
 const M = defineMessages("draw.imageTracePanel", {
@@ -73,10 +97,31 @@ const M = defineMessages("draw.imageTracePanel", {
   threshold: "Threshold",
   speckle: "Ignore areas smaller than (px)",
   ignoreWhite: "Ignore white",
-  live: "Re-trace when the image's link changes",
+  live: "Re-trace on link change",
+  liveOn:
+    "On: a new link traces the image again and replaces this trace, hand edits included.",
+  liveOff: "Off: a new link leaves this trace as it is.",
+  source: "Source · {name}",
+  views: "Image trace views",
+  traceTab: "Trace",
+  compareTab: "Compare",
+  comparePlaced: "Placed image",
+  compareTrace: "Trace",
+  compareNone: "Nothing to show",
+  editsFound:
+    "Replacing this trace discards edits in {n, plural, one {# region} other {# regions}}. Trace a copy to retain them.",
+  editsNone:
+    "No region of this trace was edited by hand ({n, plural, one {# region} other {# regions}} checked).",
+  editsUnknown:
+    "{n, plural, one {# region was} other {# regions were}} traced before edits were tracked and cannot be checked.",
+  replaceQuestion: "Replace the trace of {name}?",
+  replaceAction: "Replace",
+  copy: "Trace as copy",
+  copyHint:
+    "Trace the image again as new artwork; the current trace and its edits stay",
   trace: "Trace",
   traceHint: "Trace the selected placed image with these options",
-  retrace: "Re-trace",
+  retrace: "Replace…",
   retraceHint:
     "Trace the selected traced image again with these options and replace its previous result",
   traced: "Selected trace: {preset}",
@@ -98,7 +143,15 @@ const buttonStyle: React.CSSProperties = {
   padding: "2px 10px",
   color: color.fg,
 };
-const numStyle: React.CSSProperties = { width: 64, font: `12px ${font.sans}` };
+const tabStyle = (on: boolean): React.CSSProperties => ({
+  border: "none",
+  background: "none",
+  cursor: "pointer",
+  padding: "0 4px",
+  font: `12px ${font.sans}`,
+  fontWeight: on ? 600 : 400,
+  color: color.fg,
+});
 
 export function makeImageTracePanel(host: BundleHost): {
   title: string;
@@ -113,37 +166,53 @@ export function makeImageTracePanel(host: BundleHost): {
     const [live, setLive] = React.useState(false);
     const [traced, setTraced] = React.useState<string | null>(null);
     const [followed, setFollowed] = React.useState<string | null>(null);
+    /** The traced image the panel speaks of, and its file's name. */
+    const [source, setSource] = React.useState<ElementId | null>(null);
+    const [sourceName, setSourceName] = React.useState<string | null>(null);
+    const [view, setView] = React.useState<"trace" | "compare">("trace");
+    /** The last check of the trace's hand edits (on request). */
+    const [edits, setEdits] = React.useState<TraceEdits | null>(null);
+    const [reloads, setReloads] = React.useState(0);
 
     const reload = usePanelReload(
       host,
       "image-trace",
       async ({ live: alive }) => {
-        const source = await retraceSourceOf(host);
+        const found = await retraceSourceOf(host);
         if (!alive()) return;
-        if (!source) {
+        setReloads((n) => n + 1);
+        if (!found) {
           setTraced(null);
+          setSource(null);
+          setSourceName(null);
           return;
         }
         const record = imageTraceOf(
           await linkIndex(host)
-            .envelopeOf(source)
+            .envelopeOf(found)
             .catch(() => null),
         );
         if (!alive()) return;
         const key = record
-          ? `${String(source.id)}|${JSON.stringify(record.options)}`
+          ? `${String(found.id)}|${JSON.stringify(record.options)}`
           : null;
         setTraced(record ? (record.preset ?? "") : null);
+        setSource(record ? found : null);
+        setSourceName(record ? sourceNameOf(record) : null);
         // Follow a newly selected trace's own options once, not on every
         // reload (a typed change must survive a selection reload).
         if (record && key !== followed) {
           setFollowed(key);
           setOptions({ ...record.options });
           setLive(record.live === true);
+          setEdits(null);
         }
       },
     );
     const { refusal, run } = useActionFeedback(host, reload, "draw panel");
+    const confirm = useConfirm({
+      target: source ? String(source.id) : undefined,
+    });
 
     const preset: TracePresetId | null = presetMatching(options);
     const set = <K extends keyof TraceOptions>(
@@ -154,20 +223,50 @@ export function makeImageTracePanel(host: BundleHost): {
     const presetName = (id: TracePresetId | null): string =>
       id ? s.t(TRACE_PRESET_NAMES[id]) : s.t(M.custom);
 
-    return (
-      <div
-        style={{ padding: 12 }}
-        data-draw-image-trace-panel
-        data-draw-image-trace-preset={preset ?? "custom"}
-        data-draw-image-trace-traced={traced === null ? "" : "true"}
-      >
-        <PanelIntro
-          summary={s.t(M.summary)}
-          attr="data-draw-image-trace-intro"
-        />
+    const check = async (): Promise<TraceEdits | null> => {
+      const found = source ? await traceEditsOf(host, source) : null;
+      setEdits(found);
+      return found;
+    };
+    const editsLine = (e: TraceEdits): string =>
+      [
+        e.edited > 0
+          ? s.t(M.editsFound, { n: e.edited })
+          : s.t(M.editsNone, { n: e.regions - e.unknown }),
+        e.unknown > 0 ? s.t(M.editsUnknown, { n: e.unknown }) : null,
+      ]
+        .filter((x): x is string => x !== null)
+        .join(" ");
+    const askReplace = async (from: HTMLElement) => {
+      const found = await check();
+      if (!found) return;
+      confirm.confirm(
+        "replace",
+        () => void run(() => applyRetraceImage(host, payload())),
+        {
+          question: s.t(M.replaceQuestion, { name: sourceName ?? "" }),
+          details: editsLine(found),
+          action: s.t(M.replaceAction),
+        },
+        from,
+      );
+    };
+    const traceAsCopy = () =>
+      void run(async () => {
+        if (source) await host.selection.set([source]);
+        return applyImageTrace(host, payload());
+      });
+    const openCompare = () => {
+      setView("compare");
+      void check();
+    };
+
+    const optionsView = (
+      <>
         <label style={rowStyle}>
           <span style={{ flex: 1 }}>{s.t(M.preset)}</span>
-          <select
+          <FieldSelect
+            aria-label={s.t(M.preset)}
             data-draw-image-trace-preset-select
             value={preset ?? ""}
             onChange={(e) => {
@@ -182,11 +281,12 @@ export function makeImageTracePanel(host: BundleHost): {
                 {s.t(TRACE_PRESET_NAMES[id])}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </label>
         <label style={rowStyle}>
           <span style={{ flex: 1 }}>{s.t(M.mode)}</span>
-          <select
+          <FieldSelect
+            aria-label={s.t(M.mode)}
             data-draw-image-trace-mode
             value={options.mode}
             onChange={(e) =>
@@ -196,11 +296,12 @@ export function makeImageTracePanel(host: BundleHost): {
             <option value="color">{s.t(M.modeColor)}</option>
             <option value="bw">{s.t(M.modeBw)}</option>
             <option value="centerline">{s.t(M.modeCenterline)}</option>
-          </select>
+          </FieldSelect>
         </label>
         <label style={rowStyle}>
           <span style={{ flex: 1 }}>{s.t(M.paths)}</span>
-          <select
+          <FieldSelect
+            aria-label={s.t(M.paths)}
             data-draw-image-trace-paths
             value={options.pathMode}
             onChange={(e) =>
@@ -212,100 +313,95 @@ export function makeImageTracePanel(host: BundleHost): {
           >
             <option value="spline">{s.t(M.pathsSpline)}</option>
             <option value="polygon">{s.t(M.pathsPolygon)}</option>
-          </select>
+          </FieldSelect>
         </label>
         {options.mode === "color" ? (
           <>
-            <label style={rowStyle}>
-              <span style={{ flex: 1 }}>{s.t(M.maxColors)}</span>
-              <input
-                type="number"
-                min={0}
-                max={256}
-                style={numStyle}
-                data-draw-image-trace-colors
-                value={options.maxColors}
-                onChange={(e) =>
-                  set("maxColors", Math.max(0, Number(e.target.value) || 0))
-                }
-              />
-            </label>
-            <label style={rowStyle}>
-              <input
-                type="checkbox"
-                data-draw-image-trace-grayscale
-                checked={options.grayscale}
-                onChange={(e) => set("grayscale", e.target.checked)}
-              />
-              <span>{s.t(M.grayscale)}</span>
-            </label>
+            <NumberRow
+              host={host}
+              label={s.t(M.maxColors)}
+              value={options.maxColors}
+              min={0}
+              max={256}
+              attr={["data-draw-image-trace-colors", ""]}
+              onCommit={(v) => set("maxColors", Math.max(0, Math.round(v)))}
+            />
+            <Checkbox
+              label={s.t(M.grayscale)}
+              checked={options.grayscale}
+              onChange={(on) => set("grayscale", on)}
+              inputProps={{ "data-draw-image-trace-grayscale": "" } as object}
+            />
           </>
         ) : (
-          <label style={rowStyle}>
-            <span style={{ flex: 1 }}>{s.t(M.threshold)}</span>
-            <input
-              type="number"
-              min={0}
-              max={255}
-              style={numStyle}
-              data-draw-image-trace-threshold
-              value={options.bwThreshold}
-              onChange={(e) => set("bwThreshold", Number(e.target.value) || 0)}
-            />
-          </label>
-        )}
-        <label style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.speckle)}</span>
-          <input
-            type="number"
+          <NumberRow
+            host={host}
+            label={s.t(M.threshold)}
+            value={options.bwThreshold}
             min={0}
-            style={numStyle}
-            data-draw-image-trace-speckle
-            value={options.filterSpeckle}
-            onChange={(e) =>
-              set("filterSpeckle", Math.max(0, Number(e.target.value) || 0))
-            }
+            max={255}
+            attr={["data-draw-image-trace-threshold", ""]}
+            onCommit={(v) => set("bwThreshold", Math.round(v))}
           />
-        </label>
-        <label style={rowStyle}>
-          <input
-            type="checkbox"
-            data-draw-image-trace-ignore-white
-            checked={options.ignoreWhite}
-            onChange={(e) => set("ignoreWhite", e.target.checked)}
-          />
-          <span>{s.t(M.ignoreWhite)}</span>
-        </label>
-        <label style={rowStyle}>
-          <input
-            type="checkbox"
-            data-draw-image-trace-live
-            checked={live}
-            onChange={(e) => setLive(e.target.checked)}
-          />
-          <span>{s.t(M.live)}</span>
-        </label>
-        <div style={{ ...rowStyle, paddingTop: 8 }}>
-          <button
-            type="button"
-            style={buttonStyle}
-            title={s.t(M.traceHint)}
-            data-draw-image-trace-run
-            onClick={() => void run(() => applyImageTrace(host, payload()))}
-          >
-            {s.t(M.trace)}
-          </button>
-          <button
-            type="button"
-            style={buttonStyle}
-            title={s.t(M.retraceHint)}
-            data-draw-image-trace-retrace
-            disabled={traced === null}
-            onClick={() => void run(() => applyRetraceImage(host, payload()))}
-          >
-            {s.t(M.retrace)}
-          </button>
-        </div>
+        )}
+        <NumberRow
+          host={host}
+          label={s.t(M.speckle)}
+          value={options.filterSpeckle}
+          min={0}
+          attr={["data-draw-image-trace-speckle", ""]}
+          onCommit={(v) => set("filterSpeckle", Math.max(0, Math.round(v)))}
+        />
+        <Checkbox
+          label={s.t(M.ignoreWhite)}
+          checked={options.ignoreWhite}
+          onChange={(on) => set("ignoreWhite", on)}
+          inputProps={{ "data-draw-image-trace-ignore-white": "" } as object}
+        />
+      </>
+    );
+
+    const compareView = (
+      <div style={{ ...rowStyle, alignItems: "flex-start" }}>
+        {(
+          [
+            [M.comparePlaced, source, "source"],
+            [M.compareTrace, edits?.artwork ?? null, "trace"],
+          ] as const
+        ).map(([label, id, which]) => (
+          <div key={which} style={{ flex: 1, textAlign: "center" }}>
+            <ElementThumb
+              host={host}
+              kind={id ? id.kind : null}
+              id={id ? String(id.id) : null}
+              stamp={reloads}
+              label={s.t(label)}
+              fallback={s.t(M.compareNone)}
+              size={96}
+              attr={["data-draw-image-trace-compare", which]}
+            />
+            <div style={{ opacity: 0.7 }}>{s.t(label)}</div>
+          </div>
+        ))}
+      </div>
+    );
+
+    return (
+      <div
+        style={{ padding: 12 }}
+        data-draw-image-trace-panel
+        data-draw-image-trace-preset={preset ?? "custom"}
+        data-draw-image-trace-traced={traced === null ? "" : "true"}
+      >
+        <PanelIntro
+          summary={s.t(M.summary)}
+          attr="data-draw-image-trace-intro"
+        />
+        {sourceName !== null && (
+          <div style={rowStyle} data-draw-image-trace-source>
+            {s.t(M.source, { name: sourceName })}
+          </div>
+        )}
         <div style={{ ...rowStyle, opacity: 0.7 }} data-draw-image-trace-status>
           {traced === null
             ? s.t(M.notTraced)
@@ -315,6 +411,83 @@ export function makeImageTracePanel(host: BundleHost): {
                 ),
               })}
         </div>
+        <TabList label={s.t(M.views)} style={{ ...rowStyle, paddingTop: 6 }}>
+          <Tab
+            selected={view === "trace"}
+            style={tabStyle(view === "trace")}
+            data-draw-image-trace-tab="trace"
+            onClick={() => setView("trace")}
+          >
+            {s.t(M.traceTab)}
+          </Tab>
+          <Tab
+            selected={view === "compare"}
+            style={tabStyle(view === "compare")}
+            data-draw-image-trace-tab="compare"
+            disabled={source === null}
+            onClick={openCompare}
+          >
+            {s.t(M.compareTab)}
+          </Tab>
+        </TabList>
+        <TabPanel selected={view === "trace"}>{optionsView}</TabPanel>
+        <TabPanel selected={view === "compare"}>{compareView}</TabPanel>
+
+        <Checkbox
+          label={s.t(M.live)}
+          checked={live}
+          onChange={setLive}
+          inputProps={{ "data-draw-image-trace-live": "" } as object}
+        />
+        <div
+          style={{ ...rowStyle, opacity: 0.7, paddingLeft: 20 }}
+          data-draw-image-trace-live-effect
+        >
+          {s.t(live ? M.liveOn : M.liveOff)}
+        </div>
+        {edits && (
+          <div
+            style={{ ...rowStyle, opacity: 0.8 }}
+            data-draw-image-trace-edits
+          >
+            {editsLine(edits)}
+          </div>
+        )}
+        <div style={{ ...rowStyle, paddingTop: 8 }}>
+          {traced === null ? (
+            <button
+              type="button"
+              style={buttonStyle}
+              title={s.t(M.traceHint)}
+              data-draw-image-trace-run
+              onClick={() => void run(() => applyImageTrace(host, payload()))}
+            >
+              {s.t(M.trace)}
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                style={buttonStyle}
+                title={s.t(M.retraceHint)}
+                data-draw-image-trace-retrace
+                onClick={(e) => void askReplace(e.currentTarget)}
+              >
+                {s.t(M.retrace)}
+              </button>
+              <button
+                type="button"
+                style={buttonStyle}
+                title={s.t(M.copyHint)}
+                data-draw-image-trace-copy
+                onClick={traceAsCopy}
+              >
+                {s.t(M.copy)}
+              </button>
+            </>
+          )}
+        </div>
+        {confirm.dialogFor("replace")}
         <Refusal text={refusal} />
         <About attr="data-draw-image-trace-note">
           {s.t(IMAGE_TRACE_PANEL_NOTE)}

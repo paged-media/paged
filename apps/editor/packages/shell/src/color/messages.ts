@@ -54,6 +54,7 @@ export const COLOR = defineMessages("shell.color", {
   pattern: "Pattern",
   registration: "Registration · All plates",
   paper: "Paper",
+  noFill: "No fill",
   reserved: "Reserved",
   outOfGamut: "Out of gamut",
   unresolved: "No document swatch carries this id — color unresolved",

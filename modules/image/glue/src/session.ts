@@ -253,11 +253,13 @@ import {
   deserializePresets,
   movePreset,
   nextPresetId,
+  presetFromBrush,
   renamePreset,
   serializePresets,
   untitledName,
   type UserBrushPreset,
 } from "./brush-presets";
+import { abrImportNotes } from "./brush-preset-export";
 import {
   builtInGradients,
   freshId,
@@ -1438,18 +1440,11 @@ export interface ImageSession extends RetouchApi, HistoryOps, PresetOps {
    *  any image to paint on, and refusing until after an ingest would be
    *  an implementation detail leaking into the workflow. */
   loadBrushLibrary(name: string, bytes: Uint8Array): Promise<boolean>;
-  /** Open the host picker for a `.abr` and load what comes back. Resolves
-   *  false when the user cancels OR no picker is wired — `pickFile`
-   *  answers `[]` for both, so the two are reported apart by probing
-   *  `shell.pickFile@1`. */
-  pickBrushLibrary(): Promise<boolean>;
   /** Adopt a preset's parameters into the live brush. Applies ONLY what
    *  the engine's tip has — size, hardness, spacing — and says in
    *  `status` what the preset carried that could not be applied
    *  (roundness/angle: the tip is circular; a non-pixel diameter). */
   applyBrushPreset(index: number): boolean;
-  /** Forget the loaded library (the panel's Close). */
-  closeBrushLibrary(): void;
   /** Merge into Brush Settings (each pane, each jitter, field by field). */
   setBrushDynamics(patch: DynamicsPatch): void;
   /** Merge into one paint tool's options. */
@@ -1460,6 +1455,8 @@ export interface ImageSession extends RetouchApi, HistoryOps, PresetOps {
   /** DEFINE BRUSH PRESET: the selection's pixels (the whole image without
    *  one) become a sampled tip, added to the library and applied. */
   defineBrushPreset(name?: string): Promise<boolean>;
+  /** SAVE PRESET: the brush as it is now becomes the active new preset. */
+  saveBrushPreset(name?: string): string;
   /** Apply a library preset (Protect Texture keeps the current texture). */
   applyUserPreset(id: string): boolean;
   renameBrushPreset(id: string, name: string): void;
@@ -1763,7 +1760,6 @@ const S = defineMessages("image.status", {
   theImageEngineCouldNotStart: "The image engine could not start.",
   thisHostWiresNoFilePicker:
     "This host wires no file picker (shell.pickFile@1).",
-  noBrushLibraryChosen: "No brush library chosen.",
   noSuchBrushPreset: "No such brush preset.",
   nothingToPaintOnIngestA: "Nothing to paint on — ingest a placed image first.",
   webgpuUnavailablePaintingIsGpuOnly:
@@ -2064,6 +2060,7 @@ const BS = defineMessages("image.brushEngine", {
   defineNeedsImage: "Define Brush Preset needs an image — open one first.",
   defineFailed: "Define Brush Preset: {error}",
   defined: "Brush preset “{name}” defined — {w}×{h} px tip.",
+  saved: "Brush preset “{name}” saved.",
   applied: "Brush: {name}",
   noSuchPreset: "No such brush preset.",
   importChosenNothing: "No brush file chosen.",
@@ -2944,6 +2941,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     }
     try {
       const lib = eng.abrPresets(bytes);
+      const notes = [...lib.warnings];
       let list = state.brushPresets;
       for (const info of lib.presets as readonly AbrPresetInfo[]) {
         const id = nextPresetId(list);
@@ -2952,6 +2950,7 @@ export function createImageSession(host: BundleHost): ImageSession {
             ? decodeTipBitmap(eng.abrTip(bytes, info.sampleIndex), id)
             : null;
         const m = abrToBrush(info, tip);
+        notes.push(...m.unapplied.map((u) => `${info.name}: ${u}`));
         const dynamics = patchDynamics(
           cloneDynamics(DEFAULT_BRUSH_DYNAMICS),
           m.dynamics,
@@ -2972,7 +2971,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       }
       const count = list.length - state.brushPresets.length;
       state.brushPresets = list;
-      setStatus(t(BS.importedAbr, { count, name }));
+      setStatus(t(BS.importedAbr, { count, name }) + abrImportNotes(notes));
       return true;
     } catch (err) {
       setStatus(t(BS.importFailed, { name, error: errText(err) }));
@@ -7149,23 +7148,6 @@ export function createImageSession(host: BundleHost): ImageSession {
       return true;
     },
 
-    async pickBrushLibrary() {
-      if (!host.supports("shell.pickFile@1")) {
-        // `pickFile` resolves `[]` both when the user cancels and when no
-        // picker is wired at all. Probing keeps "you cancelled" from
-        // masquerading as "this host cannot open files".
-        setStatus(t(S.thisHostWiresNoFilePicker));
-        return false;
-      }
-      const picked = await host.shell.pickFile({ accept: [".abr"] });
-      const file = picked[0];
-      if (!file) {
-        setStatus(t(S.noBrushLibraryChosen));
-        return false;
-      }
-      return await this.loadBrushLibrary(file.name, file.bytes);
-    },
-
     applyBrushPreset(index) {
       const preset = state.brushLibrary?.presets.find((p) => p.index === index);
       if (!preset) {
@@ -7214,13 +7196,6 @@ export function createImageSession(host: BundleHost): ImageSession {
           : t(S.brushPreset, { name: preset.name }),
       );
       return true;
-    },
-
-    closeBrushLibrary() {
-      state.brushLibrary = null;
-      state.brushLibraryName = null;
-      state.brushPreset = null;
-      emit();
     },
 
     setBrushDynamics(patch) {
@@ -7274,6 +7249,19 @@ export function createImageSession(host: BundleHost): ImageSession {
         t(BS.defined, { name: presetName, w: tip.width, h: tip.height }),
       );
       return true;
+    },
+
+    saveBrushPreset(name) {
+      const p = presetFromBrush(
+        state.brushPresets,
+        state.brush,
+        state.dynamics,
+        name,
+      );
+      state.brushPresets = addPreset(state.brushPresets, p);
+      state.brushPresetActive = p.id;
+      setStatus(t(BS.saved, { name: p.name }));
+      return p.id;
     },
 
     applyUserPreset(id) {
