@@ -109,7 +109,7 @@ const M = defineMessages("app.conceptBulletsPanel", {
   levelN: "Level {level}",
   labels: "{first}–{last}",
   acrossStories:
-    "This list continues across stories. The numbers here are counted within this story; the engine does not report the count carried on from earlier stories yet.",
+    "This list continues across stories: its numbers count on from the stories before this one.",
   noCaret:
     "Place a text caret or select paragraphs to see and change their list.",
   proposed: "Proposed assignment",
@@ -861,8 +861,9 @@ function CurrentList({
       ? strings.t(M.labels, { first: firstLabel, last: lastLabel })
       : firstLabel,
   ].filter(Boolean);
-  // The lookup counts a story alone (engine ADR 1390): a list that
-  // continues across stories may print other numbers here.
+  // A list that continues across stories: the numbers above count on
+  // from the stories before (the lookup reads the printed labels, engine
+  // ADR 1394), which the note says.
   const across =
     listId !== null &&
     listId !== "" &&

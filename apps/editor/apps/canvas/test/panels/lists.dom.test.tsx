@@ -23,11 +23,8 @@
 // first page into the linked frame on the second). The current list is the
 // engine's numbering; a draft's numbers are previewed from a copy of the
 // document in a second engine, and only Apply list or Save list writes.
-//
-// 17.10 is not claimed: with the list continuing across stories the
-// composer carries Prepare's count into Fold, but the engine's `numbering`
-// lookup counts each story alone (engine ADR 1390), so Fold's "4" cannot
-// be read; the panel says so instead of showing 1.
+// With the list continuing across stories, Fold counts on from Prepare: the
+// `numbering` lookup reads the labels the page prints (engine ADR 1394).
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -178,6 +175,32 @@ async function numbering(h: H, storyId: string): Promise<string[]> {
   );
 }
 
+/** Each paragraph's list assignment as stored: its list type, named list
+ *  and whether it continues or restarts (read on its first character). */
+async function assignments(
+  h: H,
+  storyId: string,
+  paragraphs: readonly string[],
+): Promise<unknown[]> {
+  const out: unknown[] = [];
+  let at = 0;
+  for (const text of paragraphs) {
+    const address = `storyRange:${storyId}@${at}..${at + 1}`;
+    out.push(
+      await Promise.all(
+        [
+          "paragraphListType",
+          "paragraphAppliedNumberingList",
+          "paragraphNumberingContinue",
+          "paragraphNumberingStartAt",
+        ].map((path) => h.get(address, path)),
+      ),
+    );
+    at += [...text].length;
+  }
+  return out;
+}
+
 describe("Type → Lists: Bullets and numbering", () => {
   test("DL-17.01 — an imported continued list: opening and dismissing writes nothing; three items restarted at 7 read 7, 8, 9 and the next item, in the linked frame, reads 10", async () => {
     covers("panel:paged.bullets-numbering");
@@ -302,7 +325,7 @@ describe("Type → Lists: Bullets and numbering", () => {
 });
 
 describe("Type → Lists: Named lists", () => {
-  test("Across stories off previews Fold from 1; a count carried on from Prepare is not reported, and the editor says so; Cancel writes nothing and changes no paragraph or list setting", async () => {
+  test("DL-17.10 — With three items in Prepare, turn Across stories off and on: Fold previews 1, then 4; Cancel changes no paragraph assignment or numbering setting", async () => {
     covers("panel:paged.bullets-numbering");
     const scope = await previewScope(2);
     const h = await mountPanel(BulletsPanel, {
@@ -312,10 +335,24 @@ describe("Type → Lists: Named lists", () => {
       scope,
     });
     const { prepare, fold } = h.scene;
+    // The list continues across stories: Fold prints 4 to 9.
+    expect(await numbering(h, prepare)).toEqual(["1.", "2.", "3."]);
+    expect(await numbering(h, fold)).toEqual([
+      "4.",
+      "5.",
+      "6.",
+      "7.",
+      "8.",
+      "9.",
+    ]);
     const before = {
       prepare: await numbering(h, prepare),
       fold: await numbering(h, fold),
       lists: await h.client.collection("numberingLists"),
+      assigned: [
+        await assignments(h, prepare, PREPARE),
+        await assignments(h, fold, FOLD),
+      ],
     };
     const row = q(h, `[data-list-def="${LIST}"]`)!;
     await h.click(row.querySelector("[data-list-def-options]")!);
@@ -331,9 +368,7 @@ describe("Type → Lists: Named lists", () => {
         `[data-named-list-story="${story}"] [data-story-${which}]`,
       )!.getAttribute(`data-story-${which}`);
     expect([cell(prepare, "first"), cell(prepare, "last")]).toEqual(["1", "3"]);
-    // Fold carries the count on from Prepare: not reported, and said so.
-    expect(cell(fold, "first")).toBe("carried");
-    expect(q(h, "[data-named-list-carried]")).not.toBeNull();
+    expect([cell(fold, "first"), cell(fold, "last")]).toEqual(["4", "9"]);
     expect(
       q(h, "[data-named-list-pages]")!.getAttribute("data-named-list-pages"),
     ).toBe("p1–p2");
@@ -346,16 +381,17 @@ describe("Type → Lists: Named lists", () => {
       () => q(h, '[data-named-list-story-break="draft"]') !== null,
       "the draft's story break",
     );
+    expect([cell(prepare, "first"), cell(prepare, "last")]).toEqual(["1", "3"]);
     expect([cell(fold, "first"), cell(fold, "last")]).toEqual(["1", "6"]);
-    expect(q(h, "[data-named-list-carried]")).toBeNull();
-    // On again: the draft is the list as it is.
+    // On again: the draft is the list as it is, and Fold reads 4.
     await h.click(q(h, "[data-named-list-across-stories]")!);
     await until(
       h,
       () => q(h, '[data-named-list-story-break="read"]') !== null,
       "the story break again",
     );
-    expect(cell(fold, "first")).toBe("carried");
+    expect([cell(fold, "first"), cell(fold, "last")]).toEqual(["4", "9"]);
+    expect(h.mutations(from)).toEqual([]);
 
     // Cancel: nothing written, no paragraph and no list setting changed.
     await h.click(q(h, '[data-cockpit-action="named-list-cancel"]')!);
@@ -363,5 +399,16 @@ describe("Type → Lists: Named lists", () => {
     expect(await numbering(h, prepare)).toEqual(before.prepare);
     expect(await numbering(h, fold)).toEqual(before.fold);
     expect(await h.client.collection("numberingLists")).toEqual(before.lists);
+    // Every paragraph keeps its style and its list assignment.
+    expect([
+      await assignments(h, prepare, PREPARE),
+      await assignments(h, fold, FOLD),
+    ]).toEqual(before.assigned);
+    expect(before.assigned[0]![0]).toEqual([
+      { type: "text", value: "NumberedList" },
+      { type: "text", value: LIST },
+      expect.anything(),
+      expect.anything(),
+    ]);
   });
 });
