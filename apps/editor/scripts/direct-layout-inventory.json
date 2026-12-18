@@ -3658,7 +3658,7 @@
       "reg": "paged.document-setup",
       "track": "PN",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "document-setup-panel.tsx:191",
       "delta": "New wide Publication setup opened from the document name. Spread preview with bleed and slug outlines. Move device prefs (`UnitsRow` :209) out."
     },
@@ -3742,7 +3742,7 @@
       "reg": "paged.margins-columns",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "document-setup-panel.tsx:239",
       "delta": "Defaults to `pages[0]` (:243), always labels Inside/Outside, and carries a master field (:168). Default to the viewed page; add pin, range and count."
     },
@@ -3938,7 +3938,7 @@
       "reg": "paged.color",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "color-panel.tsx",
       "delta": "Destination line first (Fill/Stroke/Text/Default). One model at a time, before/after chips, Apply separate from Save color."
     },
@@ -3994,7 +3994,7 @@
       "reg": "paged.color-wheel",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "color-wheel-panel.tsx",
       "delta": "Click copies and double-click adds today. Change to hover preview, click select, explicit Copy/Save. Add a gamut caveat."
     },
@@ -4008,7 +4008,7 @@
       "reg": "paged.gradient-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panels.tsx:612",
       "delta": "Definition editor behind \"Edit gradient\". The affected-object count has no field (unverified E)."
     },
@@ -4022,7 +4022,7 @@
       "reg": "paged.gradients",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "gradients-panel.tsx",
       "delta": "Ramp plus \"Create from fill\". On-page handles. Shared-ramp flag."
     },
@@ -4078,7 +4078,7 @@
       "reg": "paged.theme",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "theme-panel.tsx",
       "delta": "Rename \"Document theme\". Palette preview first, then slots. Give reasons for unsupported spot assignments."
     },
