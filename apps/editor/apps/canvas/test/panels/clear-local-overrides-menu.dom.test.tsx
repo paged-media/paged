@@ -118,8 +118,8 @@ describe("Type ▸ Character formatting and Clear local overrides", () => {
     covers(
       "command:paged.text.italic",
       "command:paged.text.clearLocalOverrides",
-      `menu:${ITALIC}`,
-      `menu:${CLEAR}`,
+      "menu:Type/Character formatting/Italic",
+      "menu:Type/Clear local overrides",
     );
     const reports: string[] = [];
     const h = await mountPanel(TextFormatState, {
@@ -192,7 +192,10 @@ describe("Type ▸ Character formatting and Clear local overrides", () => {
   });
 
   test("with the caret out of the text, the row says where to click", async () => {
-    covers("command:paged.text.clearLocalOverrides", `menu:${CLEAR}`);
+    covers(
+      "command:paged.text.clearLocalOverrides",
+      "menu:Type/Clear local overrides",
+    );
     const h = await mountPanel(TextFormatState, {
       scene,
       registries: (r) => {

@@ -141,7 +141,7 @@ async function mount(): Promise<PanelHarness<unknown>> {
 
 describe("Layout ▸ Delete pages…", () => {
   test("DL-08.06 — pages 6 and 7 highlighted, the view panned to page 12: Delete pages 6–7… asks about those two only; Cancel deletes nothing, and Back returns to the view before the pan", async () => {
-    covers("command:paged.insert.deletePage", `menu:${ADDRESS}`);
+    covers("command:paged.insert.deletePage", "menu:Layout/Delete pages…");
     const h = await mount();
     const ids = await pageIds(h);
     expect(ids).toHaveLength(12);
@@ -190,7 +190,7 @@ describe("Layout ▸ Delete pages…", () => {
   });
 
   test("confirmed, it deletes exactly the pinned pages in one undo step", async () => {
-    covers("command:paged.insert.deletePage", `menu:${ADDRESS}`);
+    covers("command:paged.insert.deletePage", "menu:Layout/Delete pages…");
     const h = await mount();
     const ids = await pageIds(h);
     await h.act(() => setPageSelection(h.scope, [ids[5]!, ids[6]!], ids));

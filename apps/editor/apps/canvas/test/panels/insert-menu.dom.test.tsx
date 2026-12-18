@@ -81,7 +81,8 @@ describe("DL-08.03 — Insert: Place image from File and from Insert runs one co
   test("Place image from File and from Insert runs one command, into the selected frame each time", async () => {
     covers(
       "command:paged.insert.placeImage",
-      ...PLACE_ROUTES.map((p) => `menu:${p}` as const),
+      "menu:File/Place image…",
+      "menu:Insert/Place image…",
     );
     // Two empty frames, one per route.
     const reports: string[] = [];
@@ -146,7 +147,10 @@ describe("DL-08.03 — Insert: Place image from File and from Insert runs one co
   });
 
   test("New index entry… at a caret opens the Index form, whose Mark reference adds the entry; with the caret gone the row says where to click", async () => {
-    covers("command:paged.insert.indexEntry", `menu:${INDEX_ROW}`);
+    covers(
+      "command:paged.insert.indexEntry",
+      "menu:Insert/Links and references/New index entry…",
+    );
     const opened: string[] = [];
     const reports: string[] = [];
     const h = await mountPanel(IndexPanel, {
