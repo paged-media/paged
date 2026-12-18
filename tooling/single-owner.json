@@ -431,7 +431,6 @@
         "apps/editor/apps/canvas/src/panels/color/color-guide-section.tsx",
         "apps/editor/apps/canvas/src/panels/color/color-settings-panel.tsx",
         "apps/editor/apps/canvas/src/panels/color/gradient-editor.tsx",
-        "apps/editor/apps/canvas/src/panels/color/ink-manager-panel.tsx",
         "apps/editor/apps/canvas/src/panels/color/theme-panel.tsx",
         "apps/editor/apps/canvas/src/panels/data/data-asset-column.tsx",
         "apps/editor/apps/canvas/src/panels/data/data-panel.tsx",
