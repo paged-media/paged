@@ -137,21 +137,22 @@ fn srgb_of(c: Color) -> [f32; 3] {
 
 /// Resolve the effective spot handling for a paint after the Ink
 /// Manager settings: `None` ⇒ paint as plain process CMYK;
-/// `Some(name)` ⇒ paint on the named separation plate.
+/// `Some(name)` ⇒ paint on the named separation plate. The plate is
+/// [`paged_compose::InkRouting::destination`]'s (engine ADR 1391); an
+/// alias whose target this list does not hold keeps the ink's own plate,
+/// as the target's alternate is not at hand to write its `Separation`.
 fn effective_spot<'a>(
     spot: &'a SpotInk,
     inks: &'a ExportInkSettings,
     spot_table: &'a [SpotInk],
 ) -> Option<&'a SpotInk> {
-    if inks.convert_to_process.contains(&spot.name) {
-        return None;
-    }
-    if let Some((_, target)) = inks.aliases.iter().find(|(from, _)| *from == spot.name) {
-        if let Some(t) = spot_table.iter().find(|s| s.name == *target) {
-            return Some(t);
+    match inks.routing.destination(&spot.name) {
+        paged_compose::InkDestination::Process => None,
+        paged_compose::InkDestination::Spot(plate) if plate == spot.name => Some(spot),
+        paged_compose::InkDestination::Spot(plate) => {
+            spot_table.iter().find(|s| s.name == plate).or(Some(spot))
         }
     }
-    Some(spot)
 }
 
 /// Emit fill-colour ops for `paint`. Returns true when the paint

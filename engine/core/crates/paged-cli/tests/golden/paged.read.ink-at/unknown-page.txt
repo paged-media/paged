@@ -1,0 +1,9 @@
+$ paged read ink-at doc.paged nope 1 1
+--- exit: 0
+--- stdout
+{
+  "kind": "inkAt",
+  "payload": null
+}
+--- stderr
+(empty)

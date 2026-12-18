@@ -189,6 +189,22 @@ fn explain() {
 }
 
 #[test]
+fn ink_at() {
+    covers!("script:paged.inkAt");
+    let mut m = blank();
+    let pid = page_id(&mut m);
+    // A blank page prints nothing: no plate, a total of 0.
+    let v = json_of(&reads(&mut m, &format!("paged.inkAt({pid:?}, 100, 100)")));
+    has_keys(
+        &v,
+        &["pageId", "point", "plates", "totalPct", "unmeasuredPct"],
+    );
+    assert_eq!(v["totalPct"], 0.0, "{v}");
+    assert_eq!(ok(&mut m, "paged.inkAt('no-such-page', 1, 1)"), "null");
+    throws(&mut m, &format!("paged.inkAt({pid:?}, 'x', 1)"), "inkAt");
+}
+
+#[test]
 fn clear_property() {
     covers!("script:paged.clearProperty");
     let (mut m, _, _, story) = with_story("Hello");

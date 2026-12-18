@@ -1,0 +1,43 @@
+$ paged read ink-at doc.paged usp 580 20
+--- exit: 0
+--- stdout
+{
+  "kind": "inkAt",
+  "payload": {
+    "pageId": "usp",
+    "plates": [
+      {
+        "inkId": "cyan",
+        "isSpot": false,
+        "name": "Cyan",
+        "tintPct": 0.0
+      },
+      {
+        "inkId": "magenta",
+        "isSpot": false,
+        "name": "Magenta",
+        "tintPct": 0.0
+      },
+      {
+        "inkId": "yellow",
+        "isSpot": false,
+        "name": "Yellow",
+        "tintPct": 0.0
+      },
+      {
+        "inkId": "black",
+        "isSpot": false,
+        "name": "Black",
+        "tintPct": 0.0
+      }
+    ],
+    "point": [
+      580.0,
+      20.0
+    ],
+    "totalPct": 0.0,
+    "unmeasuredPct": 0.0
+  }
+}
+--- stderr
+(empty)

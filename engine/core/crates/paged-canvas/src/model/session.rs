@@ -33,8 +33,8 @@ impl CanvasModel {
     }
 
     /// v77 — how the screen draws the document (editor ADR 287).
-    pub fn view_settings(&self) -> crate::view::ViewSettings {
-        self.view_settings
+    pub fn view_settings(&self) -> &crate::view::ViewSettings {
+        &self.view_settings
     }
 
     /// v77 — replace the view settings. Session state: not saved, not

@@ -750,10 +750,19 @@ impl CanvasModel {
                     alias_to: alias_to.clone(),
                 },
             );
+            // Engine ADR 1391 — the plates read the routing: the ink
+            // coverage is read again, and a screen showing plates redraws
+            // every page. The composite does not change (AC-8).
+            *self.ink_coverage_cache.borrow_mut() = None;
+            let page_ids: Vec<PageId> = if self.view_settings.plates.is_some() {
+                self.built.pages.iter().map(|p| p.id.clone()).collect()
+            } else {
+                Vec::new()
+            };
             let applied_seq = self.bump_applied_seq();
             return Ok(MutationOutcome {
                 applied_seq,
-                page_ids: Vec::new(),
+                page_ids,
                 inverse: crate::mutate::TextOp::InsertText {
                     story_id: String::new(),
                     offset: 0,

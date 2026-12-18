@@ -133,6 +133,7 @@ fn view(hide_nonprinting: bool, proof: bool) -> ViewSettings {
         mode: ViewMode::Preview,
         hide_nonprinting,
         proof,
+        plates: None,
     }
 }
 

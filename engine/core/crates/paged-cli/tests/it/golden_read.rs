@@ -709,6 +709,23 @@ fn style_impact() {
 }
 
 #[test]
+fn ink_at() {
+    covers!("cli:paged read ink-at");
+    let fx = seeded("read-ink-at");
+    shared_errors(&fx, "ink-at", &["usp", "100", "100"]);
+    fx.run(&["read", "ink-at", "doc.paged", "usp", "1", "2", "3"])
+        .code(2)
+        .golden("paged read ink-at", "usage-three-coordinates");
+    // Engine ADR 1391 — paper: every plate the page uses, at 0 %.
+    fx.run(&["read", "ink-at", "doc.paged", "usp", "580", "20"])
+        .code(0)
+        .golden("paged read ink-at", "paper");
+    fx.run(&["read", "ink-at", "doc.paged", "nope", "1", "1"])
+        .code(0)
+        .golden("paged read ink-at", "unknown-page");
+}
+
+#[test]
 fn explain() {
     covers!("cli:paged read explain");
     let fx = seeded("read-explain");
