@@ -405,7 +405,7 @@ export function useEditContextEntry() {
         },
       );
       if (!resolution) {
-        // Owner absent (editor ADR 1259): the frame holds content a module
+        // Owner absent (editor ADR 1256): the frame holds content a module
         // made, and the module is not here — say what is missing and what
         // still works, once, and change nothing.
         if (!dryRun && !objectTypesOnly) {

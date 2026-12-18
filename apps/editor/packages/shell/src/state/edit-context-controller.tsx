@@ -30,7 +30,7 @@
 //     it declares `entryMode: "tool"` or the entry asked for one by name;
 //   · the place the context was entered from (selection, exact camera,
 //     what the docks showed) is kept, and put back on the way out (editor
-//     ADR 1259, state/context-entry-state.ts);
+//     ADR 1256, state/context-entry-state.ts);
 //   · selection moved outside the context's scope → LEAVE ALL (a marquee
 //     elsewhere leaves no context stuck — mirrors the path-edit
 //     auto-exit); another document → the stack is cleared.
@@ -286,7 +286,7 @@ export function EditContextController() {
     : null;
   const lastEnteredRef = useRef<string | null>(null);
   /** Each entered frame's place it was entered from, by frame id (editor
-   *  ADR 1259). */
+   *  ADR 1256). */
   const entryStatesRef = useRef(new Map<string, ContextEntryState>());
   /** The live selection, for the entry snapshot (the entry effect is keyed
    *  on the frame, not the selection). */
@@ -319,7 +319,7 @@ export function EditContextController() {
     }
     if (enteredKey === lastEnteredRef.current) return;
     lastEnteredRef.current = enteredKey;
-    // Editor ADR 1259 — the place this context was entered from, before it
+    // Editor ADR 1256 — the place this context was entered from, before it
     // opens anything: put back when the user goes back out.
     if (!entryStatesRef.current.has(active.id)) {
       entryStatesRef.current.set(active.id, {
@@ -507,7 +507,7 @@ export function EditContextController() {
     lastToolIdsRef.current = null;
   }, [active, tool]);
 
-  // Editor ADR 1259 — PUT THE PLACE BACK on the way out. The frames that
+  // Editor ADR 1256 — PUT THE PLACE BACK on the way out. The frames that
   // left are the ones the stack no longer holds; the place to return to is
   // the outermost one's entry (leaving two levels at once returns to the
   // layout, leaving the inner one returns into the outer). The docks go

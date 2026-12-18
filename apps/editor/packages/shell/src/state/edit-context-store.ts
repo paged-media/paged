@@ -45,7 +45,7 @@
 // (`env.failed`). Save a copy (`onSaveCopy`) settles the same way and then
 // leaves as a cancel does. Every exit is recorded in the snapshot's
 // `lastExit` with its cause, so the controller knows whether to put the
-// entry's view back (editor ADR 1259).
+// entry's view back (editor ADR 1256).
 
 import type { ElementId } from "@paged-media/client";
 

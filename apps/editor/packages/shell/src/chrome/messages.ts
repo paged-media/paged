@@ -396,7 +396,7 @@ export const EDIT_CONTEXT = defineMessages("shell.editContext", {
   editing: "Editing",
   exit: "Exit edit context (Esc)",
   group: "Group",
-  // Direct Layout 07.08 and 09.47 (editor ADR 1259): the way back to the
+  // Direct Layout 07.08 and 09.47 (editor ADR 1256): the way back to the
   // layout, and what leaving does with the context's work.
   returnToLayout: "Return to layout",
   returnToLayoutTitle:
@@ -423,7 +423,7 @@ export const FRAME_CONTENT = defineMessages("shell.frameContent", {
   originalLink: "Original link: {name}",
 });
 
-// Direct Layout C3 (editor ADR 1259) — a frame whose content belongs to a
+// Direct Layout C3 (editor ADR 1256) — a frame whose content belongs to a
 // module that is not here: what is missing, what still works, and that
 // the content is kept.
 export const OWNER_ABSENT = defineMessages("shell.ownerAbsent", {

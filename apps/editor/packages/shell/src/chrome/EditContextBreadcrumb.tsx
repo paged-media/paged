@@ -31,7 +31,7 @@
 // Where a profile shows no context toolbar the trail floats over the top
 // of the work area (`EditContextBreadcrumb`), taking no row of its own.
 //
-// Direct Layout 07.08 and 09.47 (editor ADR 1259): inside a context the
+// Direct Layout 07.08 and 09.47 (editor ADR 1256): inside a context the
 // trail offers Return to layout, which leaves every level through the
 // breadcrumb's exit and puts the layout back as it was, and it says what
 // leaving does with the context's work (state/context-exit-hint.ts).

@@ -19,7 +19,7 @@
 
 // What leaving a context does with its work, said before the user leaves
 // (Direct Layout 09.47, "the exit states whether pending image edits will
-// commit"; editor ADR 1259). The trail shows it beside its way out. The
+// commit"; editor ADR 1256). The trail shows it beside its way out. The
 // way out the trail offers is the breadcrumb's, so the answer is the exit
 // resolver's for it: a clean context has nothing to apply, a dirty one
 // whose policy commits there applies (counting its unfinished adjustments

@@ -18,7 +18,7 @@
  */
 
 // What the docks show, kept while an edit context is open (Direct Layout
-// C3, the brief's ch02 "Edit the contents of a frame"; editor ADR 1259).
+// C3, the brief's ch02 "Edit the contents of a frame"; editor ADR 1256).
 // Entering a context opens its panels: where the user already has one (a
 // pinned tab, a tab of a group), it is shown there and never opened twice;
 // otherwise it joins as a TEMPORARY tab. Leaving puts the docks back: a tab

@@ -27,7 +27,7 @@
 // explicit action. It sits in a bar of fixed height, so it never moves
 // the page (UXI-CTX-008).
 //
-// Direct Layout 07.08 (editor ADR 1259): each level says what it changes
+// Direct Layout 07.08 (editor ADR 1256): each level says what it changes
 // (Frame: page position, size and stroke; Content: scale and crop inside
 // the frame; Edit image: pixels, masks and adjustment layers), and a
 // picture frame names its original link beside the levels, so the choice

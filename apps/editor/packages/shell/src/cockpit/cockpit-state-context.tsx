@@ -98,7 +98,7 @@ export interface CockpitActions {
    *  null. Read by the edit-context controller to decide whether raising
    *  a context's own panels would displace a panel it serves. */
   activeTab: (() => string | null) | null;
-  /** Direct Layout C3 (editor ADR 1259) — what the docks show now, kept by
+  /** Direct Layout C3 (editor ADR 1256) — what the docks show now, kept by
    *  an edit context to put back on its way out. Null where the
    *  arrangement keeps no temporary tabs (the cockpit): there leaving a
    *  context leaves the tabs as they are. */

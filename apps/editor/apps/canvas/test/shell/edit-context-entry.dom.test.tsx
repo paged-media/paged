@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Direct Layout C3 (extensions ADR 1116, editor ADR 1259) on a mounted
+// Direct Layout C3 (extensions ADR 1116, editor ADR 1256) on a mounted
 // PagedShell in the Direct Layout workspace, over the real engine: an
 // edit context starts in inspection, keeps the place it was entered from
 // and puts it back, holds its work as a draft that a failed apply keeps,

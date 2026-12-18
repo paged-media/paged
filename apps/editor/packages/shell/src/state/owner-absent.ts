@@ -18,7 +18,7 @@
  */
 
 // "Owner absent" (Direct Layout C3; the brief's ch02 table, "A module is
-// absent"; editor ADR 1259). A frame can hold content a module made — a
+// absent"; editor ADR 1256). A frame can hold content a module made — a
 // spreadsheet, a web frame, a Word story — marked with that module's
 // metadata (`x-paged:<module id>`). Where the module is not loaded (a
 // profile leaves it out, a host does not ship it, it failed to start), a

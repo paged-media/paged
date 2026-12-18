@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// A panel's home (extensions ADR 1116, Direct Layout C3; editor ADR 1259):
+// A panel's home (extensions ADR 1116, Direct Layout C3; editor ADR 1256):
 // a bundle names the role of the place its panel belongs, and the host
 // maps the role to a group of its own arrangement (ADR 023/024: panel
 // identity and placement are the host's). A home whose group the user has

@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Editor ADR 1259 (Direct Layout C3) — what an edit context does to the
+// Editor ADR 1256 (Direct Layout C3) — what an edit context does to the
 // docks: its panels open at their homes as temporary tabs, or show where
 // the user already has them; leaving closes the temporary tabs it opened
 // and shows each group's tab again; a tab the user pinned meanwhile stays.

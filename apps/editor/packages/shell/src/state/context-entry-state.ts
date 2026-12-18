@@ -18,7 +18,7 @@
  */
 
 // What an edit context keeps of the place it was entered from (Direct
-// Layout C3; editor ADR 1259; the brief's 07.08 and R08): the selection,
+// Layout C3; editor ADR 1256; the brief's 07.08 and R08): the selection,
 // the exact camera and what the docks showed. Leaving puts them back, so
 // "Return to layout" returns to the spread as it was, at its zoom, with the
 // frame selected and the panels where they were; leaving an inner context

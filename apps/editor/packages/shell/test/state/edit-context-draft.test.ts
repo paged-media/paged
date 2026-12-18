@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Extensions ADR 1116 (Direct Layout C3; editor ADR 1259) — a context's
+// Extensions ADR 1116 (Direct Layout C3; editor ADR 1256) — a context's
 // work as a DRAFT: the store applies it before it leaves and keeps it on
 // a failed apply; the question offers Apply, Save a copy, Discard and Keep
 // editing with the module's unfinished adjustments; entry starts in

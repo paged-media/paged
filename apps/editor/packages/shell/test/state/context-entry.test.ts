@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Editor ADR 1259 (Direct Layout C3) — the pure parts of an edit
+// Editor ADR 1256 (Direct Layout C3) — the pure parts of an edit
 // context's entry and exit: which ways out put the view back, which
 // entry is put back when several levels leave, which panels a context
 // opens and in what order, what the trail says about leaving, and which
