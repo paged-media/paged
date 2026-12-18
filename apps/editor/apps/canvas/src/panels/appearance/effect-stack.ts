@@ -118,6 +118,19 @@ export function entriesOf(value: unknown): StackEntry[] | null {
   return Array.isArray(entries) ? (entries as StackEntry[]) : null;
 }
 
+/** A stable id for each entry: its kind and which of that kind it is
+ *  (`dropShadow`, `gaussianBlur#2`). The stack has no ids of its own; this
+ *  one does not change when an entry moves past entries of other kinds
+ *  (Direct Layout 11.31). PURE. */
+export function entryIds(entries: readonly StackEntry[]): string[] {
+  const seen = new Map<string, number>();
+  return entries.map((e) => {
+    const n = (seen.get(e.kind) ?? 0) + 1;
+    seen.set(e.kind, n);
+    return n === 1 ? e.kind : `${e.kind}#${n}`;
+  });
+}
+
 /** The wire value a stack write commits. */
 export function stackValue(entries: readonly StackEntry[]) {
   return { type: "effectStack", value: { entries: [...entries] } } as const;
