@@ -23,18 +23,40 @@
 // (`appearance: none`), so the keyboard, the form semantics and a label
 // click stay the browser's, and a test's `check()` still works. The label
 // is the control's name.
+//
+// Its row keeps its own layout: `labelProps` go on the label (a row's
+// style, its title, a test's hook), `boxAfter` puts the words before the
+// box (a switch row: "Rulers ☐"), and `size` makes the box larger (a touch
+// form's 24 px). `role="switch"` and the like go on the input with the
+// rest.
 
-import type { InputHTMLAttributes, ReactNode } from "react";
+import type {
+  CSSProperties,
+  InputHTMLAttributes,
+  LabelHTMLAttributes,
+  ReactNode,
+} from "react";
 import { Icon } from "../icons";
+
+/** The label's own attributes, its data attributes included. */
+export type KitCheckboxLabelProps = LabelHTMLAttributes<HTMLLabelElement> & {
+  [data: `data-${string}`]: string | boolean | undefined;
+};
 
 export interface KitCheckboxProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
-  "type" | "className" | "children"
+  "type" | "className" | "children" | "size"
 > {
   /** The words beside the box (its accessible name). */
   children?: ReactNode;
   /** Extra classes on the label. */
   className?: string;
+  /** Attributes of the label: its style joins the kit's (and wins). */
+  labelProps?: KitCheckboxLabelProps;
+  /** The words before the box, not after it. */
+  boxAfter?: boolean;
+  /** The box's side in px (14). */
+  size?: number;
 }
 
 export function KitCheckbox({
@@ -43,45 +65,59 @@ export function KitCheckbox({
   checked,
   disabled,
   style,
+  labelProps,
+  boxAfter = false,
+  size = 14,
   ...rest
 }: KitCheckboxProps) {
+  const labelStyle: CSSProperties = {
+    cursor: disabled ? "default" : "pointer",
+    opacity: disabled ? 0.55 : 1,
+    fontFamily: "var(--font-sans)",
+    color: "var(--pg-fg)",
+    ...labelProps?.style,
+  };
+  const box = (
+    <span
+      className="relative inline-flex flex-none"
+      style={{ width: size, height: size }}
+    >
+      <input
+        {...rest}
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        data-kit-checkbox=""
+        className="peer cursor-[inherit] appearance-none rounded-[3px] border focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        style={{
+          width: size,
+          height: size,
+          margin: 0,
+          borderColor: checked
+            ? "var(--pg-primary)"
+            : "var(--pg-control-border)",
+          background: checked ? "var(--pg-primary)" : "var(--pg-bg)",
+          ...style,
+        }}
+      />
+      {checked && (
+        <Icon
+          name="ui-check"
+          size={size - 2}
+          className="pointer-events-none absolute left-[1px] top-[1px]"
+          style={{ color: "var(--pg-primary-fg)" }}
+        />
+      )}
+    </span>
+  );
   return (
     <label
+      {...labelProps}
       className={`inline-flex items-center gap-1.5 text-[12.5px] ${className}`}
-      style={{
-        cursor: disabled ? "default" : "pointer",
-        opacity: disabled ? 0.55 : 1,
-        fontFamily: "var(--font-sans)",
-        color: "var(--pg-fg)",
-      }}
+      style={labelStyle}
     >
-      <span className="relative inline-flex h-[14px] w-[14px] flex-none">
-        <input
-          {...rest}
-          type="checkbox"
-          checked={checked}
-          disabled={disabled}
-          data-kit-checkbox=""
-          className="peer h-[14px] w-[14px] cursor-[inherit] appearance-none rounded-[3px] border focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          style={{
-            margin: 0,
-            borderColor: checked
-              ? "var(--pg-primary)"
-              : "var(--pg-control-border)",
-            background: checked ? "var(--pg-primary)" : "var(--pg-bg)",
-            ...style,
-          }}
-        />
-        {checked && (
-          <Icon
-            name="ui-check"
-            size={12}
-            className="pointer-events-none absolute left-[1px] top-[1px]"
-            style={{ color: "var(--pg-primary-fg)" }}
-          />
-        )}
-      </span>
-      {children}
+      {boxAfter ? children : box}
+      {boxAfter ? box : children}
     </label>
   );
 }

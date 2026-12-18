@@ -73,7 +73,12 @@ export {
   type NumericTarget,
   type TargetPreview,
 } from "./inputs/NumericField";
-export { SliderField, type SliderFieldProps } from "./inputs/SliderField";
+export {
+  Slider,
+  SliderField,
+  type SliderFieldProps,
+  type SliderProps,
+} from "./inputs/SliderField";
 export {
   ambiguousReadings,
   applyRelative,
@@ -94,7 +99,11 @@ export {
   type ChoiceOption,
   type ChoiceSelectProps,
 } from "./inputs/ChoiceSelect";
-export { KitCheckbox, type KitCheckboxProps } from "./inputs/KitCheckbox";
+export {
+  KitCheckbox,
+  type KitCheckboxLabelProps,
+  type KitCheckboxProps,
+} from "./inputs/KitCheckbox";
 export {
   SmartDialMicro,
   type SmartDialMicroProps,
