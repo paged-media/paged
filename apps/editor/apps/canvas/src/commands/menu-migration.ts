@@ -1195,6 +1195,12 @@ export const HOST_MENU_ADDITIONS: readonly MenuMove[] = [
   row("File/Save a copy…", "paged.file.saveCopy", "File/Save a copy…"),
   // Direct Layout 15.01 — the Thumbnails' Append, beside Add page.
   row("Layout/Append page", "paged.insert.appendPage", "Layout/Append page"),
+  // Direct Layout 18.05 — the document's settings in one dialog.
+  row(
+    "File/Publication setup…",
+    "paged.file.publicationSetup",
+    "File/Publication setup…",
+  ),
 ];
 
 /** The whole table: the entries, the details, then the editor's additions. */
