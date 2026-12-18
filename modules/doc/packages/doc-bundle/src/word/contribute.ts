@@ -46,6 +46,7 @@ import {
   controlAtCaret,
   createControlStore,
 } from "./controls.js";
+import { createReferencesRequest } from "../panels/references-request.js";
 import { referencesActions } from "./references.js";
 import {
   HEADER_BAR_COMMANDS,
@@ -179,12 +180,26 @@ export function contributeWord(
 ): WordContribution {
   const disposers: Array<() => void> = [];
   const store = createWordStore(host);
+  // Direct Layout 26.03 — what the References panel was asked to show.
+  const refRequest = createReferencesRequest();
   const state: WordCommandState = {
     copied: null,
     highlight: null,
     shading: null,
     focusStyleBox: () => store.requestStyleBoxFocus(),
     structure: () => deps.structure?.() ?? null,
+    openReferences: (type) => {
+      if (!host.supports("shell.openPanel@1")) return false;
+      const sel = host.text?.selection() ?? null;
+      refRequest.request(
+        type,
+        type === "footnote" || type === "endnote"
+          ? sel && { storyId: sel.storyId, start: sel.end, end: sel.end }
+          : undefined,
+      );
+      host.shell.openPanel(REFERENCES_PANEL, { target: type });
+      return true;
+    },
   };
   const hasText = () => host.text?.selection() != null;
   const run = (name: WordCommandName) =>
@@ -346,6 +361,7 @@ export function contributeWord(
       ...makeReferencesPanel(
         referencesActions(host, deps.docStories),
         host.widgets,
+        refRequest,
       ),
     }).dispose,
   );

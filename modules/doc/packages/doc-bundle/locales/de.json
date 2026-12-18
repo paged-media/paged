@@ -335,5 +335,17 @@
   "doc.review.bulkAcceptBy": "{count, plural, one {# Änderung} other {# Änderungen}} von {author} annehmen",
   "doc.review.bulkRejectBy": "{count, plural, one {# Änderung} other {# Änderungen}} von {author} ablehnen",
   "doc.review.bulkAcceptAll": "{count, plural, one {Die # Änderung} other {Alle # Änderungen}} im Dokument annehmen",
-  "doc.review.bulkRejectAll": "{count, plural, one {Die # Änderung} other {Alle # Änderungen}} im Dokument ablehnen"
+  "doc.review.bulkRejectAll": "{count, plural, one {Die # Änderung} other {Alle # Änderungen}} im Dokument ablehnen",
+  "doc.word.refTabNotes": "Notizen",
+  "doc.word.refTabLinks": "Verweise",
+  "doc.word.refTabFields": "Felder",
+  "doc.word.refTabSetup": "Einrichtung",
+  "doc.word.refPin": "Einfügen bei",
+  "doc.word.refPinAfter": "nach „{words}“",
+  "doc.word.refPinStart": "Absatzanfang",
+  "doc.word.refNoPin": "Setzen Sie die Einfügemarke in den Text und öffnen Sie dann Notizen.",
+  "doc.word.refNotesHere": "Notizen in diesem Abschnitt",
+  "doc.word.refNoNotes": "In diesem Abschnitt gibt es noch keine Notizen.",
+  "doc.word.refReturn": "Zurück zur Einfügestelle",
+  "doc.word.refSectionPages": "Abschnitt {section} · Seiten {first}–{last}"
 }

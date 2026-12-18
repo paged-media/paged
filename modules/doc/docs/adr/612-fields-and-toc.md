@@ -87,3 +87,19 @@ host's typed commands `paged.insert.footnote`, `endnote`, `bookmark`, `crossRefe
 `indexEntry` (editor ADR 315), the same commands the host's Type menu and Cross-References and Index
 panels run. On a host without them (the headless harness) the same shared insert
 (`@paged-media/helpers` `insertReference`) runs through `host.text`. The ops written are unchanged.
+
+## Amendment (2026-12-18): References opens on the type asked for (Direct Layout 26.03)
+
+The References panel's sections sit on four tabs: Notes, Links (bookmark, cross-reference), Fields
+(field, index entry) and Setup (paper, margins and columns, with the caret's section and its page
+range, "Section 2 · pages 6–6"). A command that opens the panel names a reference type; the panel
+opens on that type's tab with focus in its first field. The host's `openPanel(id, { target })` does
+not reach a panel's props, so the request travels through a module-side store
+(`panels/references-request.ts`).
+
+Insert footnote and Insert endnote (Cmd+Alt+F, Cmd+Alt+D) open Notes and pin the caret: the panel
+says where the marker goes ("Insert at · after “shape”"), lists the section's notes, and visiting one
+moves the caret while the pinned point stays; Back to the insertion point returns to it, and Insert
+puts the caret back on the pinned point before the host's `paged.insert.*` writes. Where no panel can
+open (`shell.openPanel@1` absent: scripts, a host without a shell) the commands insert at once, as
+before. `test/panels/references-pin.dom.test.tsx` holds the acceptance on the real engine.
