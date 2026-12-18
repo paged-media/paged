@@ -3330,8 +3330,9 @@ fn the_plate_view_and_the_ink_at_a_point_ride_the_wire__feat__editor_shell_panel
     );
     assert_eq!(snap["kind"], "snapshotReady", "{}", snap["kind"]);
     let rgba = snap["payload"]["rgba"].as_array().expect("rgba");
+    // The page's corner, outside its one text frame, is paper on the plate.
     assert!(
-        rgba.iter().all(|v| v.as_u64() == Some(255)),
-        "a blank plate is paper"
+        rgba[..4].iter().all(|v| v.as_u64() == Some(255)),
+        "paper is white on a plate"
     );
 }

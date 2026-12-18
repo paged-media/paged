@@ -230,7 +230,7 @@ async function richBlackFrame({
   await apply(client, {
     op: "set",
     args: {
-      address: `rectangle:${String(frame.createdId)}`,
+      address: `rectangle:${frame.createdId!.id}`,
       path: "frameFillColor",
       value: { type: "colorRef", value: rich },
     },
@@ -254,9 +254,9 @@ const toggle = (h: PanelHarness<unknown>, inkId: string) =>
 const lastViewSettings = (h: PanelHarness<unknown>) =>
   (
     h.sent("setViewSettings").at(-1)?.payload as {
-      plates?: { plates: string[]; mode: string };
+      settings?: { plates?: { plates: string[]; mode: string } };
     }
-  )?.plates;
+  )?.settings?.plates;
 
 describe("Separations: the plate view", () => {
   test("the four process plates are listed, the canvas on its composite", async () => {
@@ -410,7 +410,7 @@ async function twoReds({
     await apply(client, {
       op: "set",
       args: {
-        address: `rectangle:${String(frame.createdId)}`,
+        address: `rectangle:${frame.createdId!.id}`,
         path: "frameFillColor",
         value: { type: "colorRef", value: fill },
       },

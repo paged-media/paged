@@ -549,7 +549,7 @@ console.log('page=' + pid);"#,
     ]);
     let page = log
         .lines()
-        .find_map(|l| l.trim().strip_prefix("page="))
+        .find_map(|l| l.split_once("page=").map(|(_, id)| id.trim()))
         .unwrap_or_else(|| panic!("seed script output: {log}"))
         .to_string();
     let doc = doc.to_str().unwrap();
