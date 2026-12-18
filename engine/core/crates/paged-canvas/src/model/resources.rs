@@ -254,33 +254,40 @@ impl CanvasModel {
             return Some((w, h));
         }
         let raw = element_id.rsplit(':').next().unwrap_or(element_id);
-        // A master's item too (engine ADR 1393: X-Ray reads it).
+        // A master's item too (engine ADR 1393: X-Ray reads it), which
+        // `placed_asset_bytes` does not look for.
         let mut spreads = self
             .scene
             .spreads
             .iter()
             .map(|p| &p.spread)
             .chain(self.scene.master_spreads.values().map(|m| &m.spread));
-        let bytes = spreads.find_map(|s| {
+        let (link, bytes) = spreads.find_map(|s| {
             let is = |sid: &Option<String>| sid.as_deref() == Some(raw);
             s.rectangles
                 .iter()
                 .find(|f| is(&f.self_id))
-                .map(|f| f.image_bytes.as_deref())
+                .map(|f| (f.image_link.as_deref(), f.image_bytes.as_deref()))
                 .or_else(|| {
                     s.ovals
                         .iter()
                         .find(|f| is(&f.self_id))
-                        .map(|f| f.image_bytes.as_deref())
+                        .map(|f| (f.image_link.as_deref(), f.image_bytes.as_deref()))
                 })
                 .or_else(|| {
                     s.polygons
                         .iter()
                         .find(|f| is(&f.self_id))
-                        .map(|f| f.image_bytes.as_deref())
+                        .map(|f| (f.image_link.as_deref(), f.image_bytes.as_deref()))
                 })
-        })??;
-        paged_raster::probe(bytes).ok().map(|i| (i.width, i.height))
+        })?;
+        if let Some(bytes) = bytes {
+            return paged_raster::probe(bytes).ok().map(|i| (i.width, i.height));
+        }
+        // A linked picture the render decoded (a master's draws on the
+        // pages that apply it).
+        let cache = self.image_decode_cache.borrow();
+        cache.get(link?).map(|img| (img.width, img.height))
     }
 
     /// Engine ADR 1341 — the mutation that fits the graphic frame `id`
