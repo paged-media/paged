@@ -39,6 +39,7 @@ import { FileDrop } from "../../chrome/FileDrop";
 import { Brand, ThemeToggle } from "../../chrome/Header";
 import { prettyKey } from "../../chrome/menu/accelerators";
 import { MenuBarZone } from "../../chrome/menu/MenuBarZone";
+import { useMenuBarZoneStyle } from "../../chrome/menu/more";
 import { menuLabel } from "../../chrome/messages";
 import { RegionItems } from "../../chrome/RegionItems";
 import {
@@ -76,9 +77,11 @@ export function DirectHeader({
 }) {
   const chrome = useChromeRegions();
   const headerRegion = chrome.region("header");
+  // The column of the brand and the menus keeps the Menu trigger's room.
+  const left = useMenuBarZoneStyle(leftStyle);
   return (
     <header data-dl-region="header" style={headerStyle}>
-      <div style={leftStyle}>
+      <div style={left}>
         <Brand />
         {chrome.has("menubar") && (
           <>

@@ -137,9 +137,11 @@ export function useMenuBarFit(
   return fit;
 }
 
-/** The style of the header's zone around the bar: under Menu it keeps
- *  the one trigger's width, so a crowded header gives its room to the
- *  others first, never the whole menu away. */
+/** The style of the header's zone around the bar, and of the header
+ *  column that holds it: under Menu each keeps its content's width (the
+ *  one trigger's), so a crowded header gives its room to the others first,
+ *  never the whole menu away. (Above Menu they shrink, so the zone can
+ *  clip the bar and the bar nest a step.) */
 export function useMenuBarZoneStyle(base: CSSProperties): CSSProperties {
   const store = useEditorScope().get(BAR_FIT);
   const fit = useSyncExternalStore(store.subscribe, store.get, store.get);
