@@ -114,12 +114,12 @@ import { useListFocus } from "../state/list-focus";
 
 // Schema v1.3's command and presentation rows: only module panels use them
 // and none is on the first paint, so they load with the first such row.
+const SchemaCommandRow = lazy(() => import("./schema-command-row"));
+const SchemaPropertyRowV2 = lazy(() => import("./schema-property-v2"));
+
 /** The schema panel a row is in: a list takes the focus requests made for
  *  it (`openPanel(id, { focus })`, extensions ADR 348 amendment 4). */
 const SchemaPanelId = createContext<string | null>(null);
-
-const SchemaCommandRow = lazy(() => import("./schema-command-row"));
-const SchemaPropertyRowV2 = lazy(() => import("./schema-property-v2"));
 
 /** Map a schema `WidgetValueBinding` onto a catalog `Binding`. The
  *  shapes are structurally identical (panel-schema.ts mirrors the
