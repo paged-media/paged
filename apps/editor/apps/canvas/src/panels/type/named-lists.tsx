@@ -23,12 +23,13 @@
 // writes nothing). The Numbering List Options panel opens the same
 // editor over a picked list.
 //
-// Two things the brief asks for wait for the engine (protocol 92):
-//   · "Used by · N stories": which paragraphs use a list is not read for
-//     an assignment that comes from a paragraph style, so the count is
-//     Unknown rather than a guess;
-//   · "At the story break": the first and last number of each story is
-//     the composer's, and the editor cannot read computed list numbers.
+// What the list does is read from the engine (protocol 92's `numbering`
+// lookup, engine ADR 1390), the paragraphs that take the list from their
+// paragraph style included: "Used by · N stories", the first and last
+// number of each story at the story break and the pages they are on. A
+// continuity draft is previewed from a copy of the document in a second
+// engine (list-reads.ts), so the first number after a story break is the
+// engine's own while the draft changes; the open document is not touched.
 // Continuing across book documents needs a book; this editor has none, so
 // the switch is unavailable and says why.
 
@@ -45,7 +46,7 @@ import {
   useCanvasClient,
   useCollectionRead,
 } from "@paged-media/shell";
-import type { NumberingListSummary } from "@paged-media/client";
+import type { Mutation, NumberingListSummary } from "@paged-media/client";
 import {
   Checkbox,
   FieldInput,
@@ -54,21 +55,39 @@ import {
 } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import {
+  listStoryRows,
+  pageSpan,
+  useDocumentLists,
+  useNumberingPreview,
+  type DocumentLists,
+  type PreviewRead,
+} from "./list-reads";
+
 export const NL = defineMessages("app.namedLists", {
   namedLists: "Named lists",
   listName: "List name",
   usedBy: "Used by",
-  unknown: "Unknown",
+  stories: "{count, plural, one {# story} other {# stories}}",
+  reading: "Reading…",
   continueNumbering: "Continue numbering",
   acrossStories: "Across stories",
   acrossDocuments: "Across book documents",
   bookOnly:
     "Book continuation applies only to documents in the same ordered book. This document is not in a book.",
   storyBreak: "At the story break",
-  storyBreakGated:
-    "The first number after a story break is the composer's; the editor cannot read computed list numbers yet.",
-  usedByGated:
-    "Paragraphs that take their list from a paragraph style are not counted yet.",
+  story: "Story",
+  first: "First",
+  last: "Last",
+  noUse: "No paragraph counts in this list.",
+  carried:
+    "A story that carries the count on from an earlier one: the engine does not report its numbers yet (it counts each story alone).",
+  affectedPages: "Affected pages · {pages}",
+  useFailed: "Which stories use this list could not be read.",
+  checking: "Numbering the draft…",
+  previewUnavailable:
+    "No preview of the draft's numbers: this editor cannot open a second copy of the document.",
+  previewFailed: "The draft's numbers could not be read: {reason}",
   options: "Named list options",
   continues: "Continue",
   restarts: "Restart per story",
@@ -102,6 +121,118 @@ interface ListDraft {
   continueAcrossStories: boolean;
 }
 
+const NO_STORIES: readonly string[] = [];
+
+const MUTED = { color: "var(--pg-muted-fg)", lineHeight: 1.45 };
+
+/** Each story's first and last number, now or with the continuity draft,
+ *  and the pages the list is on. */
+function StoryBreak({
+  doc,
+  listId,
+  continues,
+  preview,
+}: {
+  doc: DocumentLists;
+  listId: string;
+  /** The draft continues the list across stories. */
+  continues: boolean;
+  preview: PreviewRead;
+}) {
+  const strings = useStrings();
+  if (preview.state === "checking")
+    return (
+      <div className="pg-ui-xs" data-named-list-story-break="checking">
+        {strings.t(NL.checking)}
+      </div>
+    );
+  if (preview.state === "unavailable" || preview.state === "failed")
+    return (
+      <div
+        className="pg-ui-xs"
+        data-named-list-story-break={preview.state}
+        style={MUTED}
+      >
+        {preview.state === "failed"
+          ? strings.t(NL.previewFailed, { reason: preview.reason ?? "" })
+          : strings.t(NL.previewUnavailable)}
+      </div>
+    );
+  const rows = listStoryRows(
+    doc,
+    listId,
+    continues,
+    preview.numbering ?? undefined,
+  );
+  if (rows.length === 0)
+    return (
+      <div
+        className="pg-ui-xs"
+        data-named-list-story-break="none"
+        style={MUTED}
+      >
+        {strings.t(NL.noUse)}
+      </div>
+    );
+  const pages = pageSpan(doc, rows);
+  return (
+    <div
+      data-named-list-story-break={preview.state === "ready" ? "draft" : "read"}
+    >
+      <table className="w-full text-[11.5px]">
+        <thead>
+          <tr style={{ color: "var(--pg-muted-fg)" }}>
+            <th className="text-left font-normal">{strings.t(NL.story)}</th>
+            <th className="w-[44px] text-right font-normal">
+              {strings.t(NL.first)}
+            </th>
+            <th className="w-[44px] text-right font-normal">
+              {strings.t(NL.last)}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.storyId} data-named-list-story={r.storyId}>
+              <td className="max-w-[140px] truncate" title={r.excerpt}>
+                {r.excerpt}
+              </td>
+              <td
+                className="pg-value text-right"
+                data-story-first={r.carried ? "carried" : r.first}
+                title={r.carried ? strings.t(NL.carried) : undefined}
+              >
+                {r.carried ? "–" : r.first}
+              </td>
+              <td
+                className="pg-value text-right"
+                data-story-last={r.carried ? "carried" : r.last}
+                title={r.carried ? strings.t(NL.carried) : undefined}
+              >
+                {r.carried ? "–" : r.last}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.some((r) => r.carried) ? (
+        <div className="pg-ui-xs pt-1" data-named-list-carried="" style={MUTED}>
+          {strings.t(NL.carried)}
+        </div>
+      ) : null}
+      {pages ? (
+        <div
+          className="pg-ui-xs pt-1"
+          data-named-list-pages={pages}
+          style={MUTED}
+        >
+          {strings.t(NL.affectedPages, { pages })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** The staged editor of one named list: name and continuity, saved as
  *  one `editNumberingList`. */
 export function NamedListEditor({
@@ -132,25 +263,34 @@ export function NamedListEditor({
   const dirty =
     name !== list.name ||
     shown.continueAcrossStories !== list.continueAcrossStories;
+  const spec = {
+    selfId: list.selfId,
+    name: name === "" ? list.name : name,
+    continueAcrossStories: shown.continueAcrossStories,
+    continueAcrossDocuments: list.continueAcrossDocuments,
+  };
+  const edit = {
+    op: "editNumberingList",
+    args: { listId: list.selfId, spec },
+  } as Mutation;
+  // The stories using the list; a continuity draft's numbers come from a
+  // copy of the document with the draft applied.
+  const doc = useDocumentLists(true);
+  const using = doc.value
+    ? listStoryRows(doc.value, list.selfId, list.continueAcrossStories)
+    : [];
+  const continuityDraft =
+    shown.continueAcrossStories !== list.continueAcrossStories;
+  const preview = useNumberingPreview(
+    continuityDraft ? using.map((r) => r.storyId) : NO_STORIES,
+    continuityDraft ? edit : null,
+  );
 
   const save = () => {
     if (!dirty || name === "") return;
-    void mutateReported(
-      client,
-      {
-        op: "editNumberingList",
-        args: {
-          listId: list.selfId,
-          spec: {
-            selfId: list.selfId,
-            name,
-            continueAcrossStories: shown.continueAcrossStories,
-            continueAcrossDocuments: list.continueAcrossDocuments,
-          },
-        },
-      },
-      { action: strings.t(NL.save) },
-    ).then(() => onClose?.());
+    void mutateReported(client, edit, { action: strings.t(NL.save) }).then(() =>
+      onClose?.(),
+    );
   };
   const cancel = () => {
     setDraft({ key, ...seed });
@@ -176,10 +316,11 @@ export function NamedListEditor({
       <CockpitRow label={strings.t(NL.usedBy)}>
         <span
           className="pg-value"
-          data-named-list-used-by="unknown"
-          title={strings.t(NL.usedByGated)}
+          data-named-list-used-by={doc.value ? using.length : "reading"}
         >
-          {strings.t(NL.unknown)}
+          {doc.value
+            ? strings.t(NL.stories, { count: using.length })
+            : strings.t(NL.reading)}
         </span>
       </CockpitRow>
       <div className="px-3.5 pt-1 text-[11.5px] font-semibold">
@@ -206,13 +347,21 @@ export function NamedListEditor({
         <div className="text-[11.5px] font-semibold">
           {strings.t(NL.storyBreak)}
         </div>
-        <div
-          className="pg-ui-xs"
-          data-named-list-story-break="unavailable"
-          style={{ color: "var(--pg-muted-fg)", lineHeight: 1.45 }}
-        >
-          {strings.t(NL.storyBreakGated)}
-        </div>
+        {doc.error !== null ? (
+          <LoadFailed
+            message={strings.t(NL.useFailed)}
+            detail={doc.error}
+            onRetry={doc.retry}
+            attr="data-named-list-use-failed"
+          />
+        ) : doc.value ? (
+          <StoryBreak
+            doc={doc.value}
+            listId={list.selfId}
+            continues={shown.continueAcrossStories}
+            preview={preview}
+          />
+        ) : null}
       </div>
       <div className="flex justify-end gap-[5px] px-3 pb-1 pt-1">
         <CockpitBtn sm testId="named-list-cancel" onClick={cancel}>
