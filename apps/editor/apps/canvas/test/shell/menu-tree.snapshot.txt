@@ -354,14 +354,11 @@
   ## Panels
   > Color  {order 10, group Panels}
     Color  (when)  {paged.panel.show.paged.color, order 10, group Panels}
-    Color group options  (when)  {paged.panel.show.paged.color-group-options, order 10, group Panels}
-    Color groups  (when)  {paged.panel.show.paged.color-groups, order 10, group Panels}
     Color settings  (when)  {paged.panel.show.paged.color-settings, order 10, group Panels}
     Color wheel  (when)  {paged.panel.show.paged.color-wheel, order 10, group Panels}
     Gradient options  (when)  {paged.panel.show.paged.gradient-options, order 10, group Panels}
     Gradients  (when)  {paged.panel.show.paged.gradients, order 10, group Panels}
     Ink manager  (when)  {paged.panel.show.paged.ink-manager, order 10, group Panels}
-    Swatch options  (when)  {paged.panel.show.paged.swatch-options, order 10, group Panels}
     Swatches  (when)  {paged.panel.show.paged.swatches, order 10, group Panels}
     Theme  (when)  {paged.panel.show.paged.theme, order 10, group Panels}
   > Styles  {order 20, group Panels}
@@ -815,14 +812,11 @@
   ## Bedienfelder
   > Farbe  {order 10, group Panels}
     Farbe  (when)  {paged.panel.show.paged.color, order 10, group Panels}
-    Color group options  (when)  {paged.panel.show.paged.color-group-options, order 10, group Panels}
-    Color groups  (when)  {paged.panel.show.paged.color-groups, order 10, group Panels}
     Color settings  (when)  {paged.panel.show.paged.color-settings, order 10, group Panels}
     Color wheel  (when)  {paged.panel.show.paged.color-wheel, order 10, group Panels}
     Gradient options  (when)  {paged.panel.show.paged.gradient-options, order 10, group Panels}
     Gradients  (when)  {paged.panel.show.paged.gradients, order 10, group Panels}
     Ink manager  (when)  {paged.panel.show.paged.ink-manager, order 10, group Panels}
-    Swatch options  (when)  {paged.panel.show.paged.swatch-options, order 10, group Panels}
     Swatches  (when)  {paged.panel.show.paged.swatches, order 10, group Panels}
     Theme  (when)  {paged.panel.show.paged.theme, order 10, group Panels}
   > Formate  {order 20, group Panels}

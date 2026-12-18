@@ -17,479 +17,681 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// THE Swatches panel — ADR 023 phase C/D, the SECOND host-owned panel
-// that retargets, and the one that tests the SCOPE axis.
+// THE Swatches browser (Direct Layout 19.10, 19.03; editor ADR 1248): one
+// searchable list or grid of the document's swatches and gradients, under
+// the destination it colours. The panel's other views are drawers that
+// load the first time one opens: a swatch's Definition (19.09) and a
+// group's details (19.02). Groups are collapsible sections of the list
+// with their counts (19.03); the panels Color groups, Color group options
+// and Swatch options were retired into this one by id
+// (`deprecated-ids.json`).
 //
-// Concept 2 (unchanged, and deliberately not regressed): the composition
-// chrome applies a swatch to the selection; the expert grid below manages
-// the collection — chips through the active CMM, space/model/reserved
-// badges + gamut flags, the EDIT popover (the shared ColorMixer on a
-// lossless raw-channel seed), inline rename, group headers from
-// `colorGroups` with per-row assign, delete, and the ~380 bundled
-// libraries. All of that still works, over core, exactly as before.
+//   · The destination comes first (`ColorDestinationBar`, the shell's,
+//     shared with the Fill and stroke picker and the rail): Text or Frame,
+//     Fill or Stroke, and with nothing selected an explicit New object
+//     default. A press applies the swatch there and nowhere else.
+//   · The list is the shell's one swatch chooser (the rail's picker is
+//     the same component): each row says what the swatch is beyond its
+//     colour (process and its space, spot, tint, gradient, registration).
+//     Cmd or Ctrl and Shift pick rows for Move… and New group without
+//     applying them.
 //
-// WHAT ADR 023 CHANGES HERE, and why colour is a DIFFERENT proof from
-// Layers rather than a second copy of it:
-//
-//   · Layers is an element COLLECTION addressed by row identity. Its
-//     per-row state IS core `PropertyPath`s (`layerName`, `layerVisible`,
-//     `layerLocked`), so the panel's capability question is a PATH
-//     question and `useCollectionPathOffered` answers it.
-//   · Swatches is a DOCUMENT-SCOPED RESOURCE the panel edits directly.
-//     It is neither element- nor range-scoped: there is no selection to
-//     address, and `readCollection` deliberately takes no target. And
-//     core models a swatch's whole MUTABLE surface as STRUCTURAL OPS
-//     (`createSwatch` / `editSwatch` / `deleteSwatch`, each carrying a
-//     complete `SwatchSpec`) — the `PropertyPath` union has no
-//     `swatchName` and no swatch colour. So the capability question here
-//     is an OP question, which is why this slice added
-//     `useCollectionOpOffered` beside its path-shaped sibling.
-//
-// There is not one `if (pluginId === …)` in this file and there must
-// never be. The only questions asked about providers are capability
-// questions, and every one of them answers a boolean.
-//
-// ONE THING THE SEAM CANNOT CARRY, named rather than papered over: a
-// swatch's COLOUR. `SwatchSummary` is `{selfId, name, kind}` — the row
-// shape the vocabulary rule obliges a provider to use carries no
-// channels — and the chip is resolved through a SEPARATE core RPC
-// (`client.colorPreview(selfId)`) that the binding-provider contract has
-// no lane for (`readProperty` needs a `PropertyPath`, and core models
-// none for a swatch). So a provider row whose id names no document
-// swatch gets an UNRESOLVED chip, marked as such
-// (`data-swatch-preview="unresolved"`) instead of quietly grey. That is
-// a contract-level gap, recorded in the report for this slice, not a
-// panel bug.
-
-import { useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+// ADR 023, unchanged in substance: the rows come through the provider-first
+// collection read, an edit context may serve them, every write offers
+// core's own op to the active providers first, and each capability gate is
+// a boolean question (`useCollectionOpOffered`). A write that does not
+// land says what failed and why.
 
 import {
+  lazy,
+  Suspense,
+  useState,
+  useTransition,
+  type CSSProperties,
+} from "react";
+
+import {
+  asPropertyFields,
   CatalogRegistryProvider,
+  ColorDestinationBar,
   CompositionRenderer,
-  importAseBytes,
+  Icon,
+  PAGED_INPUT_NUMERIC_SCRUB,
+  PAGED_LAYOUT_SECTION,
+  SwatchChooser,
+  swatchIdentity,
   useActiveBindingProviders,
+  useBindingProviderHost,
   useCanvasClient,
+  useChipPaint,
   useCollectionOpOffered,
+  useCollectionRead,
+  useColorDestination,
+  useFormattingAffects,
   useProvidedCollection,
   useProviderFirstMutate,
-  useBindingProviderHost,
   useProviderProperty,
   writeSelectionProperty,
-  type ShellObjectOp,
+  type ChooserSelect,
 } from "@paged-media/shell";
-
+import {
+  FieldSelect,
+  IconButton,
+  LoadFailed,
+  Refusal,
+  refusalText,
+} from "@paged-media/panel-kit";
 import type {
   ColorGroupSummary,
+  GradientSummary,
   Mutation,
   SwatchSummary,
 } from "@paged-media/client";
+import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 import { appCatalogRegistry } from "../catalog-registry";
-import { swatchesComposition } from "./swatches.composition";
-import { SwatchRow } from "./swatch-row";
-import { BUNDLED_LIBRARIES } from "../../assets/libraries";
-import { defineMessages, useStrings } from "@paged-media/strings";
-import { usePortalContainer } from "@paged-media/shell";
+import { LibrariesMenu } from "./swatch-libraries";
+import {
+  moveToGroup,
+  type SwatchContext,
+  type SwatchView,
+  type SwatchWrite,
+} from "./swatch-model";
 
-const M = defineMessages("app.swatchesPanel", {
-  newSwatchName: "New swatch",
-  swatches: "Swatches",
+const M = defineMessages("app.swatchesBrowser", {
+  find: "Find a swatch",
+  showAs: "Show as",
+  list: "List",
+  grid: "Grid",
+  mixed: "Mixed",
+  none: "None",
   newSwatch: "New swatch",
+  newSwatchName: "New swatch",
   cannotCreate: "The active content type does not own new document swatches",
-  addNew: "+ New",
-  empty: "No swatches.",
-  libraries: "Bundled swatch libraries",
-  cannotImport:
-    "The active content type does not own the document swatch library",
-  librariesButton: "Libraries ▾",
-  filter: "Filter libraries…",
-  loading: "Loading… ",
-  more: "…{count} more — refine the filter.",
-  attribution:
-    "HLC Colour Atlas & OCSC © freieFarbe e.V., CC BY-ND 4.0 — originals shipped unmodified, see NOTICE.",
+  newGroup: "New group",
+  newGroupHint: "A new group of the selected swatches",
+  newGroupName: "Color group",
+  noGroups: "The active content type does not serve color groups",
+  selected:
+    "{count, plural, one {# swatch selected} other {# swatches selected}}",
+  moveTo: "Move to…",
+  noGroup: "No group",
+  clearSelection: "Clear selection",
+  definition: "Definition of {name}",
+  groupDetails: "Details of {name}",
+  loadFailed: "The document's swatches could not be read.",
+  writeFailed: "{what} was not changed: {reason}",
+  tint: "Tint",
+  swatches: "Swatches",
 });
 
 export const SWATCHES_PANEL_ID = "paged.swatches";
+
+const SwatchDefinition = lazy(() =>
+  import("./swatch-definition").then((m) => ({ default: m.SwatchDefinition })),
+);
+const ColorGroupDrawer = lazy(() =>
+  import("./color-group-drawer").then((m) => ({
+    default: m.ColorGroupDrawer,
+  })),
+);
 
 /** The selection, as a provider target (module-level: the hook keys on
  *  it). */
 const SELECTION = { kind: "selection", scope: "element" } as const;
 
-function SwatchCollection() {
+export function SwatchesPanel() {
   const strings = useStrings();
-  // The ONE declaration the ADR turns on, twice: two CORE collection
-  // names and nothing else. The active plugin edit context may answer
-  // either instead of the engine, and this panel never learns which.
-  const { rows: swatchRows, provider } =
-    useProvidedCollection<SwatchSummary>("swatches");
-  const { rows: groupRows } =
-    useProvidedCollection<ColorGroupSummary>("colorGroups");
-  const swatches = swatchRows ?? [];
-  const groups = groupRows ?? [];
+  const [view, setView] = useState<SwatchView>({ kind: "list" });
+  const [, startTransition] = useTransition();
+  const open = (next: SwatchView) => startTransition(() => setView(next));
+
+  // The ONE declaration ADR 023 turns on: core collection names, which
+  // the active edit context may answer instead of the engine.
+  const swatchRead = useProvidedCollection<SwatchSummary>("swatches");
+  const groupRead = useProvidedCollection<ColorGroupSummary>("colorGroups");
+  const gradientRead = useCollectionRead<GradientSummary>("gradients");
+  const swatches = swatchRead.rows ?? [];
+  const groups = groupRead.rows ?? [];
 
   const mutate = useProviderFirstMutate();
-  const active = useActiveBindingProviders();
-  // WP4.10 — when an edit context OWNS the selection's fill (paged.image:
-  // the foreground colour), a click on a swatch applies it there — Alt to
-  // the stroke well (the background) — the way Photoshop's Swatches panel
-  // sets the foreground. Over core the rows keep their behaviour; the
-  // composition's fill select applies to page items as before.
-  const fillOwner = useProviderProperty("frameFillColor", SELECTION);
-  const providerHost = useBindingProviderHost();
-  const applyToOwner =
-    fillOwner.source === "provider" && providerHost
-      ? (swatchId: string, alt: boolean) =>
-          void writeSelectionProperty(
-            providerHost,
-            alt ? "frameStrokeColor" : "frameFillColor",
-            "element",
-            { type: "colorRef", value: swatchId },
-          )
-      : undefined;
+  const [failure, setFailure] = useState<string | null>(null);
+  const write: SwatchWrite = async (mutation, what, objectOps) => {
+    setFailure(null);
+    const out = await mutate(mutation, objectOps);
+    if (out.applied) return { applied: true, reason: null };
+    const reason = refusalText(out.error ?? out.provider ?? "refused");
+    setFailure(strings.t(M.writeFailed, { what, reason }));
+    return { applied: false, reason };
+  };
 
-  // ------------------------------------------------------- capability
-  //
-  // Phase A §18.10: "phase C must actually READ `activeProviders()` and
-  // disable rather than assume". Over core (no active owner) every gate
-  // answers true and the panel is exactly what it was. Over a provider
-  // that serves the swatch list but declares only `editSwatch`, "+ New",
-  // Libraries and the per-row ✕ disable — because sending them anyway
-  // would apply them to the DOCUMENT's swatch list while the panel is
-  // showing somebody else's. That is the write-side form of the `absent`
-  // lie the contract forbids.
   const canCreate = useCollectionOpOffered("swatches", "createSwatch");
   const canEdit = useCollectionOpOffered("swatches", "editSwatch");
   const canDelete = useCollectionOpOffered("swatches", "deleteSwatch");
-  const canImportLibrary = useCollectionOpOffered(
-    "swatches",
-    "importSwatchLibrary",
-  );
-  // Group-assign asks the owner of the SWATCHES rows, not of
-  // `colorGroups`, and the distinction is load-bearing rather than
-  // pedantic: a `ColorGroup`'s members are SWATCH IDS, so the question
-  // is "may these rows be put in a group?" — and the authority on these
-  // rows is whoever served them. Asking the group collection instead
-  // would answer `true` (core owns the groups) and let the panel write a
-  // group whose member id names a swatch the document does not carry.
-  const canAssignGroup = useCollectionOpOffered("swatches", "editColorGroup");
-
-  // Every write goes provider-first: offer CORE'S OWN OP to the active
-  // providers, send it to the engine only if nobody claimed it. The
-  // panel speaks one vocabulary; translating it into a plugin's own
-  // realm is that plugin's business.
-  const run = async (
-    mutation: Mutation,
-    what: string,
-    objectOps?: readonly ShellObjectOp[],
-  ) => {
-    const out = await mutate(mutation, objectOps);
-    if (!out.applied) {
-      // A claimed-but-refused write names its owner; an unclaimed one
-      // the engine rejected does not. Reporting both is the point — a
-      // silent no-op is the class of lie the platform refuses.
-      console.warn(
-        `paged.swatches: ${what} refused by ${out.provider ?? "the engine"}`,
-        out.error,
-      );
-    }
+  // Asked of the owner of the SWATCH rows: a group's members are swatch
+  // ids, so the authority on whether these rows may be grouped is
+  // whoever served them.
+  const canGroup = useCollectionOpOffered("swatches", "editColorGroup");
+  const ctx: SwatchContext = {
+    swatches,
+    groups,
+    write,
+    provided: swatchRead.provider !== null,
+    canCreate,
+    canEdit,
+    canDelete,
+    canGroup,
+    open,
   };
 
-  const onAdd = () => {
-    void run(
-      {
-        op: "createSwatch",
-        args: {
-          spec: {
-            name: strings.t(M.newSwatchName),
-            space: "CMYK",
-            value: [0, 0, 0, 100],
-            model: "Process",
-          },
-        },
-      } as Mutation,
-      "createSwatch",
+  const body =
+    view.kind === "definition" ? (
+      <SwatchDefinition
+        key={view.id}
+        id={view.id}
+        focus={view.focus}
+        ctx={ctx}
+      />
+    ) : view.kind === "group" ? (
+      <ColorGroupDrawer
+        key={view.id}
+        id={view.id}
+        focus={view.focus}
+        ctx={ctx}
+      />
+    ) : (
+      <SwatchBrowser
+        ctx={ctx}
+        gradients={
+          gradientRead.error !== null ? [] : (gradientRead.items ?? [])
+        }
+        provider={swatchRead.provider}
+        loadError={swatchRead.error ?? null}
+        retry={swatchRead.retry}
+        loaded={swatchRead.rows !== null}
+      />
     );
-  };
 
-  // Group-assign: move the swatch ref between ColorGroups via
-  // editColorGroup (remove from its current group, add to target).
-  const assignGroup = (swatchId: string, groupId: string | null) => {
-    const current = groups.find((g) => g.members.includes(swatchId));
-    const ops: Promise<unknown>[] = [];
-    if (current && current.selfId !== groupId) {
-      ops.push(
-        run(
-          {
-            op: "editColorGroup",
-            args: {
-              groupId: current.selfId,
-              spec: {
-                selfId: current.selfId,
-                name: current.name,
-                members: current.members.filter((m) => m !== swatchId),
-              },
-            },
-          } as Mutation,
-          "editColorGroup",
-        ),
-      );
-    }
-    if (groupId && current?.selfId !== groupId) {
-      const target = groups.find((g) => g.selfId === groupId);
-      if (target) {
-        ops.push(
-          run(
-            {
-              op: "editColorGroup",
-              args: {
-                groupId,
-                spec: {
-                  selfId: groupId,
-                  name: target.name,
-                  members: [...target.members, swatchId],
-                },
-              },
-            } as Mutation,
-            "editColorGroup",
-          ),
-        );
-      }
-    }
-    void Promise.all(ops).catch(() => {});
-  };
-
-  const groupOf = (swatchId: string): string | null =>
-    groups.find((g) => g.members.includes(swatchId))?.selfId ?? null;
-
-  // Render: each group as a header + its member rows, then the
-  // ungrouped remainder.
-  const grouped = new Set(groups.flatMap((g) => g.members));
-  const ungrouped = swatches.filter((s) => !grouped.has(s.selfId));
-
-  const renderRows = (list: SwatchSummary[]) => (
-    <ul>
-      {list.map((sw) => (
-        <SwatchRow
-          key={sw.selfId}
-          swatch={sw}
-          groups={groups}
-          groupOf={groupOf(sw.selfId)}
-          onAssignGroup={assignGroup}
-          onMutate={run}
-          canEdit={canEdit}
-          canDelete={canDelete}
-          canAssignGroup={canAssignGroup}
-          onApply={applyToOwner}
-        />
-      ))}
-    </ul>
-  );
-
-  // "Provided by" — the ADR's own affordance, and DISPLAY ONLY: the user
-  // is told which content type they are looking at, and no code reads it.
-  // eslint-disable-next-line no-restricted-syntax -- a computed block, not a single expression (ADR 229)
-  const ownerNote = useMemo(() => {
-    if (!provider) return null;
-    const owner = active.find((p) => p.plugin === provider);
-    return owner ? `${provider} · ${owner.contextType}` : provider;
-  }, [provider, active]);
-
-  return (
-    <div
-      className="text-sm border-t border-input mt-2 pt-2"
-      data-swatch-collection="ready"
-      data-swatches-provider={provider ?? "core"}
-    >
-      <div className="flex items-center justify-between px-1 pb-1">
-        <span
-          className="text-xs uppercase tracking-wide text-muted-foreground"
-          data-swatches-source
-        >
-          {ownerNote ?? strings.t(M.swatches)}
-        </span>
-        <div className="flex items-center gap-1">
-          <LibrariesMenu enabled={canImportLibrary} />
-          <button
-            type="button"
-            className="px-2 py-0.5 rounded hover:bg-muted/60 disabled:opacity-40"
-            data-action="add-swatch"
-            disabled={!canCreate}
-            title={
-              canCreate ? strings.t(M.newSwatch) : strings.t(M.cannotCreate)
-            }
-            onClick={onAdd}
-          >
-            {strings.t(M.addNew)}
-          </button>
-        </div>
-      </div>
-      {swatches.length === 0 ? (
-        <div
-          className="px-1 text-xs text-muted-foreground"
-          data-swatches="empty"
-        >
-          {strings.t(M.empty)}
-        </div>
-      ) : (
-        <>
-          {groups.map((g) => {
-            const members = swatches.filter((s) =>
-              g.members.includes(s.selfId),
-            );
-            if (members.length === 0) return null;
-            return (
-              <div key={g.selfId} data-swatch-group={g.selfId}>
-                <div className="px-2 pt-1 text-[10px] uppercase tracking-wide text-muted-foreground">
-                  ▾ {g.name}
-                </div>
-                {renderRows(members)}
-              </div>
-            );
-          })}
-          {renderRows(ungrouped)}
-        </>
-      )}
-    </div>
-  );
-}
-
-// Concept 2 — bundled open libraries (the freieFarbe HLC atlas +
-// the 376-library OCSC). Each loads its UNMODIFIED original .ase on
-// demand and imports as ONE undoable operation; the attribution is
-// visible right in the menu (CC BY-ND: ship the original, attribute,
-// never re-bake). Portal + fixed position — the dock panel clips
-// overflow.
-//
-// `importSwatchLibrary` is a DOCUMENT-resource write like `createSwatch`,
-// so it is gated by the same capability question: pouring 300 swatches
-// into the document while the panel is showing a plugin's palette would
-// be the same lie, just louder.
-function LibrariesMenu({ enabled }: { enabled: boolean }) {
-  const portalContainer = usePortalContainer();
-  const strings = useStrings();
-  const client = useCanvasClient();
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
-  const [filter, setFilter] = useState("");
-  const [busy, setBusy] = useState<string | null>(null);
-  const btnRef = useRef<HTMLButtonElement | null>(null);
-
-  const open = () => {
-    const rect = btnRef.current?.getBoundingClientRect();
-    setAt(
-      rect
-        ? { left: rect.left, top: rect.bottom + 4 }
-        : { left: 100, top: 100 },
-    );
-  };
-
-  const load = (id: string) => {
-    const lib = BUNDLED_LIBRARIES.find((l) => l.id === id);
-    if (!lib) return;
-    setBusy(id);
-    void lib
-      .url()
-      .then((url) => fetch(url))
-      .then((r) => r.arrayBuffer())
-      .then((buf) => importAseBytes(client, new Uint8Array(buf), lib.title))
-      .finally(() => {
-        setBusy(null);
-        setAt(null);
-      });
-  };
-
-  const list = BUNDLED_LIBRARIES.filter((l) =>
-    l.title.toLowerCase().includes(filter.toLowerCase()),
-  );
-
-  return (
-    <>
-      <button
-        ref={btnRef}
-        type="button"
-        className="px-2 py-0.5 rounded hover:bg-muted/60 text-xs disabled:opacity-40"
-        data-action="open-libraries"
-        disabled={!enabled}
-        title={enabled ? strings.t(M.libraries) : strings.t(M.cannotImport)}
-        onClick={open}
-      >
-        {strings.t(M.librariesButton)}
-      </button>
-      {at &&
-        createPortal(
-          <>
-            <div
-              style={{ position: "fixed", inset: 0, zIndex: 60 }}
-              onClick={() => setAt(null)}
-              aria-hidden
-            />
-            <div
-              data-libraries-menu
-              style={{
-                position: "fixed",
-                left: at.left,
-                top: at.top,
-                zIndex: 61,
-                width: 280,
-                maxHeight: 360,
-                overflowY: "auto",
-                background: "var(--elevated)",
-                border: "1px solid var(--chrome-divider)",
-                borderRadius: 6,
-                boxShadow: "var(--shadow-pop)",
-                padding: 8,
-                fontSize: 12,
-              }}
-            >
-              <input
-                autoFocus
-                placeholder={strings.t(M.filter)}
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                className="w-full border border-input rounded px-1.5 py-0.5 mb-1 text-xs"
-                data-libraries-filter
-              />
-              {list.slice(0, 50).map((lib) => (
-                <button
-                  key={lib.id}
-                  type="button"
-                  data-library-id={lib.id}
-                  disabled={busy !== null}
-                  onClick={() => load(lib.id)}
-                  className="block w-full text-left px-1.5 py-1 rounded hover:bg-muted/60 truncate"
-                  title={lib.attribution}
-                >
-                  {busy === lib.id ? strings.t(M.loading) : ""}
-                  {lib.title}
-                </button>
-              ))}
-              {list.length > 50 && (
-                <div className="px-1.5 py-1 text-muted-foreground">
-                  {strings.t(M.more, { count: list.length - 50 })}
-                </div>
-              )}
-              <div
-                className="border-t border-input mt-1 pt-1 text-[10px] text-muted-foreground"
-                data-hlc-attribution
-              >
-                {strings.t(M.attribution)}
-              </div>
-            </div>
-          </>,
-          portalContainer ?? document.body,
-        )}
-    </>
-  );
-}
-
-export function SwatchesPanel() {
-  const strings = useStrings();
   return (
     <CatalogRegistryProvider registry={appCatalogRegistry()}>
-      <div className="p-3" data-swatches-panel="ready">
-        <CompositionRenderer composition={swatchesComposition(strings)} />
-        <SwatchCollection />
+      <div
+        className="p-3 flex flex-col gap-3"
+        data-swatches-panel="ready"
+        data-swatches-view={view.kind}
+      >
+        <Suspense fallback={<div data-panel-loading="" aria-busy="true" />}>
+          {body}
+        </Suspense>
+        <Refusal text={failure} attr="data-swatch-write-error" />
       </div>
     </CatalogRegistryProvider>
   );
 }
+
+function SwatchBrowser({
+  ctx,
+  gradients,
+  provider,
+  loadError,
+  retry,
+  loaded,
+}: {
+  ctx: SwatchContext;
+  gradients: readonly GradientSummary[];
+  provider: string | null;
+  loadError: string | null;
+  retry?: () => void;
+  loaded: boolean;
+}) {
+  const strings = useStrings();
+  const client = useCanvasClient();
+  const destination = useColorDestination();
+  const { activeWell } = useFormattingAffects();
+  const { swatches, groups, write } = ctx;
+  const [query, setQuery] = useState("");
+  const [layout, setLayout] = useState<"list" | "grid">("list");
+  const [picked, setPicked] = useState<{
+    ids: ReadonlySet<string>;
+    anchor: string | null;
+  }>(() => ({ ids: new Set(), anchor: null }));
+  const present = new Set(swatches.map((s) => s.selfId));
+  const selected = new Set([...picked.ids].filter((id) => present.has(id)));
+
+  // WP4.10 — an edit context that OWNS the selection's colours (paged.image:
+  // the foreground and background) takes the pick on its own wells.
+  const fillOwner = useProviderProperty("frameFillColor", SELECTION);
+  const providerHost = useBindingProviderHost();
+  const owner = fillOwner.source === "provider" && providerHost;
+
+  const onPick = (id: string | null) => {
+    if (owner && id !== null) {
+      void writeSelectionProperty(
+        providerHost,
+        activeWell === "stroke" ? "frameStrokeColor" : "frameFillColor",
+        "element",
+        { type: "colorRef", value: id },
+      );
+      return;
+    }
+    destination.apply?.(id);
+  };
+
+  // A plain press applies the swatch where there is a destination, and
+  // only picks the row where there is none; Cmd or Ctrl and Shift pick
+  // rows without applying them.
+  const applies = Boolean(owner) || destination.apply !== null;
+  const order = swatches.map((s) => s.selfId);
+  const onSelect = (id: string, how: ChooserSelect) => {
+    setPicked((prev) => {
+      if (how === "only")
+        return applies
+          ? { ids: new Set(), anchor: id }
+          : { ids: new Set([id]), anchor: id };
+      if (how === "toggle") {
+        const ids = new Set(prev.ids);
+        if (ids.has(id)) ids.delete(id);
+        else ids.add(id);
+        return { ids, anchor: id };
+      }
+      const from = prev.anchor ? order.indexOf(prev.anchor) : -1;
+      const to = order.indexOf(id);
+      if (from < 0 || to < 0) return { ids: new Set([id]), anchor: id };
+      const [a, b] = from < to ? [from, to] : [to, from];
+      return { ids: new Set(order.slice(a, b + 1)), anchor: prev.anchor };
+    });
+  };
+  const clear = () => setPicked({ ids: new Set(), anchor: null });
+
+  const newSwatch = async () => {
+    // From the destination's colour, as InDesign's New Swatch takes the
+    // selection's; process black otherwise.
+    const from = destination.value
+      ? await client.colorPreview(destination.value).catch(() => null)
+      : null;
+    const seed = from?.value && from.space ? from : null;
+    const spec = {
+      name: strings.t(M.newSwatchName),
+      space: seed?.space ?? "CMYK",
+      value: seed ? [...seed.value!] : [0, 0, 0, 100],
+      model: "Process",
+    };
+    const out = await write(
+      { op: "createSwatch", args: { spec } } as Mutation,
+      strings.t(M.newSwatch),
+    );
+    if (!out.applied) return;
+    const list = await client.collection<SwatchSummary>("swatches");
+    const made = list[list.length - 1];
+    if (made) ctx.open({ kind: "definition", id: made.selfId, focus: "name" });
+  };
+
+  // A new group takes the picked colours out of the groups they were in:
+  // a colour belongs to one group. One batch, one undo step.
+  const newGroup = async () => {
+    const create = {
+      op: "createColorGroup",
+      args: {
+        spec: { name: strings.t(M.newGroupName), members: [...selected] },
+      },
+    } as Mutation;
+    const leave = moveToGroup(groups, [...selected], null);
+    const out = await write(
+      leave
+        ? ({
+            op: "batch",
+            args: {
+              ops: [
+                create,
+                ...(leave.op === "batch"
+                  ? (leave.args as { ops: Mutation[] }).ops
+                  : [leave]),
+              ],
+            },
+          } as Mutation)
+        : create,
+      strings.t(M.newGroup),
+    );
+    if (!out.applied) return;
+    const list = await client.collection<ColorGroupSummary>("colorGroups");
+    const made = list[list.length - 1];
+    clear();
+    if (made) ctx.open({ kind: "group", id: made.selfId, focus: "name" });
+  };
+
+  const move = (target: string | null) => {
+    const mutation = moveToGroup(groups, [...selected], target);
+    if (mutation) void write(mutation, strings.t(M.moveTo));
+  };
+
+  // "Provided by": which content type the list is, DISPLAY ONLY (ADR
+  // 023: no code reads it).
+  const active = useActiveBindingProviders();
+  const ownerEntry = provider
+    ? active.find((p) => p.plugin === provider)
+    : undefined;
+  const ownerNote = provider
+    ? ownerEntry
+      ? `${provider} · ${ownerEntry.contextType}`
+      : provider
+    : null;
+  const canImport = useCollectionOpOffered("swatches", "importSwatchLibrary");
+
+  if (loadError !== null) {
+    return (
+      <LoadFailed
+        message={strings.t(M.loadFailed)}
+        detail={loadError}
+        onRetry={() => retry?.()}
+        attr="data-swatches-load-failed"
+      />
+    );
+  }
+
+  const swatchIds = new Set(swatches.map((s) => s.selfId));
+  const nameOf = (id: string) =>
+    swatches.find((s) => s.selfId === id)?.name ?? id;
+
+  return (
+    <>
+      <ColorDestinationBar destination={destination} />
+      <CurrentColour
+        swatches={swatches}
+        gradients={gradients}
+        value={destination.value}
+        mixed={destination.mixed}
+        shown={destination.target !== null && destination.blocked === null}
+      />
+      {destination.target === "frameFill" && (
+        <CompositionRenderer composition={tintComposition(strings)} />
+      )}
+      <div className="flex items-center gap-2">
+        <input
+          type="search"
+          value={query}
+          placeholder={strings.t(M.find)}
+          aria-label={strings.t(M.find)}
+          data-swatch-search=""
+          onChange={(e) => setQuery(e.target.value)}
+          style={searchStyle}
+        />
+        <span role="group" aria-label={strings.t(M.showAs)} style={toggleGroup}>
+          {(["list", "grid"] as const).map((v) => (
+            <IconButton
+              key={v}
+              label={strings.t(v === "list" ? M.list : M.grid)}
+              aria-pressed={layout === v}
+              data-swatch-layout={v}
+              onClick={() => setLayout(v)}
+              style={{
+                ...toggleButton,
+                background:
+                  layout === v ? "var(--pg-selected-ref)" : "transparent",
+              }}
+            >
+              <Icon name={v === "list" ? "ui-list" : "ui-grid"} size={14} />
+            </IconButton>
+          ))}
+        </span>
+      </div>
+      <div
+        data-swatch-collection={loaded ? "ready" : "loading"}
+        data-swatches-provider={provider ?? "core"}
+      >
+        {ownerNote && (
+          <div className="text-xs" data-swatches-source style={muted}>
+            {ownerNote}
+          </div>
+        )}
+        <SwatchChooser
+          view={layout}
+          swatches={swatches}
+          gradients={gradients}
+          groups={groups}
+          query={query}
+          current={destination.value}
+          none={
+            destination.target !== null &&
+            !destination.target.startsWith("text")
+          }
+          onPick={onPick}
+          pickBlocked={owner ? null : destination.blocked}
+          selected={selected}
+          onSelect={onSelect}
+          rowEnd={(id) =>
+            swatchIds.has(id) ? (
+              <IconButton
+                label={strings.t(M.definition, { name: nameOf(id) })}
+                data-action="edit-swatch"
+                onClick={() => ctx.open({ kind: "definition", id })}
+                style={rowButton}
+              >
+                <Icon name="ui-detail" size={12} />
+              </IconButton>
+            ) : null
+          }
+          groupEnd={(g) => (
+            <IconButton
+              label={strings.t(M.groupDetails, { name: g.name })}
+              data-action="open-group"
+              onClick={() => ctx.open({ kind: "group", id: g.selfId })}
+              style={rowButton}
+            >
+              <Icon name="ui-detail" size={12} />
+            </IconButton>
+          )}
+        />
+      </div>
+      {selected.size > 0 && (
+        <div
+          className="flex flex-wrap items-center gap-2 text-xs"
+          data-swatch-selection={selected.size}
+        >
+          <span>{strings.t(M.selected, { count: selected.size })}</span>
+          {groups.length > 0 && (
+            <FieldSelect
+              aria-label={strings.t(M.moveTo)}
+              data-action="move-to-group"
+              value=""
+              disabled={!ctx.canGroup}
+              title={ctx.canGroup ? undefined : strings.t(M.noGroups)}
+              onChange={(e) =>
+                move(e.target.value === "\u0000" ? null : e.target.value)
+              }
+              style={selectStyle}
+            >
+              <option value="" disabled>
+                {strings.t(M.moveTo)}
+              </option>
+              {groups.map((g) => (
+                <option key={g.selfId} value={g.selfId}>
+                  {g.name}
+                </option>
+              ))}
+              <option value={"\u0000"}>{strings.t(M.noGroup)}</option>
+            </FieldSelect>
+          )}
+          <button
+            type="button"
+            data-action="new-group"
+            disabled={!ctx.canGroup}
+            title={
+              ctx.canGroup ? strings.t(M.newGroupHint) : strings.t(M.noGroups)
+            }
+            onClick={() => void newGroup()}
+            style={buttonStyle}
+          >
+            {strings.t(M.newGroup)}
+          </button>
+          <button
+            type="button"
+            data-action="clear-selection"
+            onClick={clear}
+            style={buttonStyle}
+          >
+            {strings.t(M.clearSelection)}
+          </button>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-action="add-swatch"
+          disabled={!ctx.canCreate}
+          title={
+            ctx.canCreate ? strings.t(M.newSwatch) : strings.t(M.cannotCreate)
+          }
+          onClick={() => void newSwatch()}
+          style={buttonStyle}
+        >
+          {strings.t(M.newSwatch)}
+        </button>
+        <LibrariesMenu enabled={canImport} />
+      </div>
+    </>
+  );
+}
+
+/** The destination's colour: its chip, name and what it is. */
+function CurrentColour({
+  swatches,
+  gradients,
+  value,
+  mixed,
+  shown,
+}: {
+  swatches: readonly SwatchSummary[];
+  gradients: readonly GradientSummary[];
+  value: string | null;
+  mixed: boolean;
+  shown: boolean;
+}) {
+  const strings = useStrings();
+  const swatch = value ? swatches.find((s) => s.selfId === value) : undefined;
+  const gradient = value
+    ? gradients.find((g) => g.selfId === value)
+    : undefined;
+  const { previews, ramps } = useChipPaint(
+    swatch ? [swatch.selfId] : [],
+    gradient ? [gradient.selfId] : [],
+  );
+  if (!shown) return null;
+  const words = mixed
+    ? strings.t(M.mixed)
+    : swatch
+      ? `${swatch.name} · ${swatchIdentity(strings, swatch)}`
+      : gradient
+        ? `${gradient.name} · ${swatchIdentity(strings, { kind: "gradient" })}`
+        : strings.t(M.none);
+  const paint = swatch
+    ? (previews.get(swatch.selfId)?.rgbHex ?? "var(--pg-muted)")
+    : gradient
+      ? (ramps.get(gradient.selfId) ?? "var(--pg-muted)")
+      : "var(--pg-panel)";
+  return (
+    <div
+      className="flex items-center gap-2 text-xs"
+      data-swatch-current-value={value ?? ""}
+    >
+      <span
+        aria-hidden
+        style={{
+          width: 18,
+          height: 18,
+          borderRadius: 3,
+          border: "1px solid var(--pg-field-outline)",
+          background: mixed
+            ? "linear-gradient(135deg, var(--pg-panel) 47%, var(--pg-field-outline) 47%, var(--pg-field-outline) 53%, var(--pg-panel) 53%)"
+            : paint,
+        }}
+      />
+      <span data-swatch-current="">{words}</span>
+    </div>
+  );
+}
+
+/** The frame fill's tint, the one tint the engine sets per object. */
+function tintComposition(strings: Strings) {
+  return asPropertyFields({
+    catalogId: PAGED_LAYOUT_SECTION,
+    props: {},
+    bindings: {},
+    children: [
+      {
+        catalogId: PAGED_INPUT_NUMERIC_SCRUB,
+        props: { label: strings.t(M.tint), suffix: "%" },
+        bindings: {
+          value: {
+            kind: "selectionProperty",
+            scope: "element",
+            path: "frameFillTint",
+          },
+        },
+      },
+    ],
+  });
+}
+
+const muted: CSSProperties = { color: "var(--pg-text-secondary)" };
+
+const searchStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  height: 28,
+  padding: "0 8px",
+  border: "1px solid var(--pg-field-outline)",
+  borderRadius: "var(--density-field-radius, 4px)",
+  background: "var(--pg-field)",
+  color: "var(--pg-text-primary)",
+  fontSize: 12,
+};
+
+const toggleGroup: CSSProperties = {
+  display: "inline-flex",
+  border: "1px solid var(--pg-field-outline)",
+  borderRadius: "var(--density-field-radius, 4px)",
+  overflow: "hidden",
+};
+
+const toggleButton: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 28,
+  height: 26,
+  border: "none",
+  color: "var(--pg-text-primary)",
+  cursor: "pointer",
+};
+
+const rowButton: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 22,
+  height: 22,
+  border: "none",
+  borderRadius: 4,
+  background: "transparent",
+  color: "var(--pg-text-secondary)",
+  cursor: "pointer",
+};
+
+const buttonStyle: CSSProperties = {
+  height: 26,
+  padding: "0 10px",
+  border: "1px solid var(--pg-field-outline)",
+  borderRadius: "var(--density-field-radius, 4px)",
+  background: "transparent",
+  color: "var(--pg-text-primary)",
+  fontSize: 12,
+  cursor: "pointer",
+};
+
+const selectStyle: CSSProperties = {
+  height: 26,
+  border: "1px solid var(--pg-field-outline)",
+  borderRadius: "var(--density-field-radius, 4px)",
+  background: "var(--pg-field)",
+  color: "var(--pg-text-primary)",
+  fontSize: 12,
+};
