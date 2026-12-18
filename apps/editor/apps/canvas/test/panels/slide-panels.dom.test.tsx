@@ -357,7 +357,6 @@ describe.skipIf(!built)("paged.slide's panels in the editor", () => {
   });
 
   test("DL-28.05 — from the title, selecting the picture drops the text editor and Crop targets Paper fold; back on the title its text is unchanged", async () => {
-    covers("panel:media.paged.slide.panel.placeholder");
     const h = await mountModulePanel(slideBundle, PANEL.placeholder, {
       document: await deck(undefined, withPaperFold()),
     });
@@ -438,7 +437,6 @@ describe.skipIf(!built)("paged.slide's panels in the editor", () => {
   });
 
   test("an empty picture placeholder is kept: the panel names it the layout's picture and offers no text editor", async () => {
-    covers("panel:media.paged.slide.panel.placeholder");
     const h = await mountModulePanel(slideBundle, PANEL.placeholder, {
       document: await deck(),
     });
