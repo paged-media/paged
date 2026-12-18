@@ -50,14 +50,15 @@
 //     rather than left bounded by geometry that no longer exists).
 //
 // ------------------------------------------------------- what is real
-// FACES ARE REACHABLE, EDGES ARE NOT. `PlanarFace` carries an outline,
-// an area and an interior point; there is no edge id anywhere in the
-// v57 wire and no `pathfinderEdges` op, so the catalog's "or stroke
-// edges" half is NOT BUILT. Stroking an edge would need the arrangement
-// to expose its half-edges — the same document-resident object C-30
-// asks for. Named here, and in the panel, rather than approximated by
-// stroking a face outline (which is a different shape: a face's outline
-// is a closed loop through several members, not one edge).
+// FACES ARE PAINTABLE, EDGES ARE NOT. `PlanarFace` carries an outline,
+// an area, an interior point and (engine ADR 1395) the ids of the edges
+// round it, but there is no `pathfinderEdges` op, so the catalog's "or
+// stroke edges" half is NOT BUILT. Stroking an edge would need the
+// arrangement to hand out each edge's geometry and a write that keeps
+// it — the same document-resident object C-30 asks for. Named here, and
+// in the panel, rather than approximated by stroking a face outline
+// (which is a different shape: a face's outline is a closed loop through
+// several members, not one edge).
 //
 // GAP OPTIONS ARE NOT REACHABLE — checked, not assumed. The wire door is
 // `RequestPlanarRegions { elementIds, point? }`; the kernel entry points
@@ -74,6 +75,14 @@
 // straight chord from its last anchor to its first — that is a different
 // arrangement, not gap bridging. v0 therefore says plainly: THERE IS NO
 // GAP HANDLING. Two paths that do not meet do not bound a face.
+//
+// GAPS ARE REPORTED (engine ADR 1395, draw ADR 371). The engine still
+// closes an open member with that chord, but it now says where the chord
+// is undrawn and an end meets nothing (a GAP), and which faces it opens:
+// their outline is closed only by a segment nobody drew. Such a face is
+// not paintable: a fill on it survives until the group is updated, and
+// the update removes it, as for a face an edit retired. Gaps are still
+// never CLOSED for the user (no gap tolerance).
 //
 // ---------------------------------------------------------- the caps
 // 1000 inputs, 100 000 faces and a work budget (engine ADR 1019), and the
@@ -181,9 +190,11 @@ import {
 } from "../page-origin";
 import {
   faceToPageSpace,
+  gapToPageSpace,
   readPlanarRegions,
   reportPlanarRefusal,
   MAX_PLANAR_INPUTS,
+  type PageGap,
   type PlanarRegionsWire,
 } from "../handlers/planar-regions";
 import { resolveTargetPage } from "../target-page";
@@ -857,22 +868,36 @@ export async function resolveLivePaintGroup(
   return selectedLivePaintGroup(host);
 }
 
-/** The live arrangement of a recipe's members, in PAGE space. Returns
- *  the faces plus the page they live on. A refusal is surfaced (the
- *  engine's own sentence, at WARN + on the status binding) and answers
- *  `null` — never an empty face list posing as "no regions". */
-export async function livePaintArrangement(
-  host: BundleHost,
-  group: LivePaintRecipe,
-  label: string,
-): Promise<{
+/** The live arrangement of a recipe's members, in PAGE space: what
+ *  {@link livePaintArrangement} answers. */
+export interface LivePaintArrangement {
   faces: RegionFace[];
   pageId: string;
   pageOrigin: PageOrigin;
   complete: boolean;
-} | null> {
+  /** The faces a gap opens (engine ADR 1395): closed only by a segment
+   *  no member draws, so not paintable. Empty from an engine before it. */
+  opened: ReadonlySet<string>;
+  /** The gaps, in PAGE space (engine ADR 1395). */
+  gaps: PageGap[];
+}
+
+/** The live arrangement of a recipe's members, in PAGE space. Returns
+ *  the faces plus the page they live on. A refusal is surfaced (the
+ *  engine's own sentence, at WARN + on the status binding) and answers
+ *  `null` — never an empty face list posing as "no regions". `quiet`
+ *  (a panel's read on every document revision) reports nothing and
+ *  leaves the status binding alone: a refusal there is still `null`. */
+export async function livePaintArrangement(
+  host: BundleHost,
+  group: LivePaintRecipe,
+  label: string,
+  opts: { quiet?: boolean } = {},
+): Promise<LivePaintArrangement | null> {
+  const quiet = opts.quiet === true;
   const inputs = livePaintInputs(group);
   if (inputs.length < 2) {
+    if (quiet) return null;
     host.log.warn(
       `${label}: "${group.name}" records ${inputs.length} member(s) — a planar ` +
         "arrangement needs at least two paths",
@@ -882,10 +907,10 @@ export async function livePaintArrangement(
   const read = await host.document.pathAnchors(inputs[0]!).catch(() => null);
   const result = await readPlanarRegions(host, inputs);
   if (!result || !result.found) {
-    reportPlanarRefusal(host, label, result);
+    if (!quiet) reportPlanarRefusal(host, label, result);
     return null;
   }
-  if (!result.complete) {
+  if (!result.complete && !quiet) {
     host.log.warn(
       `${label}: the arrangement is INCOMPLETE — the ${result.faces.length} ` +
         "face(s) listed are real, but they do not tile the union (a sliver " +
@@ -894,16 +919,21 @@ export async function livePaintArrangement(
   }
   const pageId = read?.pageId ?? (await resolveTargetPage(host));
   if (!pageId) {
-    host.log.warn(`${label}: no target page for "${group.name}" — no-op`);
+    if (!quiet)
+      host.log.warn(`${label}: no target page for "${group.name}" — no-op`);
     return null;
   }
   const matrix = read?.itemTransform ?? null;
-  host.bindings.publish(BIND_PATHFINDER_STATUS, null);
+  if (!quiet) host.bindings.publish(BIND_PATHFINDER_STATUS, null);
   return {
     faces: result.faces.map((f) => faceToPageSpace(f, matrix)),
     pageId,
     pageOrigin: pageOriginOf(read),
     complete: result.complete,
+    opened: new Set(
+      result.faces.filter((f) => (f.gapIds?.length ?? 0) > 0).map((f) => f.id),
+    ),
+    gaps: (result.gaps ?? []).map((g) => gapToPageSpace(g, matrix)),
   };
 }
 
@@ -950,6 +980,10 @@ export async function emitLivePaintFills(
     wanted: readonly LivePaintFaceRecord[];
     /** Existing fill elements to replace (deleted in batch 2). */
     stale: readonly ElementId[];
+    /** The face each `stale` fill paints, when the caller replaces only
+     *  the faces it names (the fill command): the fill of a face that is
+     *  refused here stays where it is. */
+    staleFaces?: readonly string[];
     label: string;
   },
 ): Promise<{ painted: string[]; unresolved: string[]; created: ElementId[] }> {
@@ -960,18 +994,29 @@ export async function emitLivePaintFills(
   const byId = new Map(arrangement.faces.map((f) => [f.id, f]));
   const faces: LivePaintFacePlan[] = [];
   const unresolved: string[] = [];
+  const opened: string[] = [];
   for (const want of args.wanted) {
     const face = byId.get(want.face);
-    if (!face) {
+    if (!face || arrangement.opened.has(want.face)) {
       unresolved.push(want.face);
+      if (face) opened.push(want.face);
       continue;
     }
     faces.push({ face: want.face, fill: want.fill, table: faceTableOf(face) });
   }
-  if (unresolved.length > 0) {
+  if (opened.length > 0) {
     host.log.warn(
-      `${label}: ${unresolved.length} recorded face id(s) no longer resolve ` +
-        `against the current members (${unresolved.join(", ")}). A face id is ` +
+      `${label}: ${opened.length} face(s) are open (${opened.join(", ")}): ` +
+        "a member path stops short, so the outline is closed only by a " +
+        "segment no member draws (engine ADR 1395). An open face is not " +
+        "painted, and the next update removes a fill it has",
+    );
+  }
+  const retired = unresolved.filter((f) => !opened.includes(f));
+  if (retired.length > 0) {
+    host.log.warn(
+      `${label}: ${retired.length} recorded face id(s) no longer resolve ` +
+        `against the current members (${retired.join(", ")}). A face id is ` +
         "the signature of the ORDERED member list plus a component index, so " +
         "editing a member can retire or renumber one — this is regenerable " +
         "paint, not a live face object. Their artwork is removed " +
@@ -979,12 +1024,20 @@ export async function emitLivePaintFills(
     );
   }
 
+  const staleFaces = args.staleFaces;
+  const stale = staleFaces
+    ? args.stale.filter((_, i) => !unresolved.includes(staleFaces[i] ?? ""))
+    : args.stale;
+  if (faces.length === 0 && stale.length === 0) {
+    return { painted: [], unresolved, created: [] };
+  }
+
   const plan: LivePaintFillPlan = {
     pageId: arrangement.pageId,
     pageOrigin: arrangement.pageOrigin,
     groupId: group.id,
     faces,
-    stale: [...args.stale],
+    stale: [...stale],
   };
 
   const batch = livePaintBatchFor(plan);
@@ -1225,13 +1278,12 @@ export async function fillLivePaintFaces(
   label: string,
 ): Promise<string[]> {
   const links = await livePaintLinks(host, group.id);
-  const stale = links.fills
-    .filter((f) => faces.includes(f.ref.face))
-    .map((f) => f.id);
+  const replaced = links.fills.filter((f) => faces.includes(f.ref.face));
   const result = await emitLivePaintFills(host, {
     group,
     wanted: faces.map((face) => ({ face, fill })),
-    stale,
+    stale: replaced.map((f) => f.id),
+    staleFaces: replaced.map((f) => f.ref.face),
     label,
   });
   if (result.painted.length === 0) return [];

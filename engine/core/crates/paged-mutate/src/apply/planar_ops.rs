@@ -567,6 +567,8 @@ struct ElementInfo {
     stroke: Option<String>,
     weight: Option<f32>,
     transform: Option<[f32; 6]>,
+    /// Per-subpath open flags of the stored anchors (empty: all closed).
+    open: Vec<bool>,
     /// Whether the kind can be rewritten in place — the four kinds
     /// `find_path_anchors_mut` serves. An `Oval` carries no anchor
     /// table, so it can only be replaced, never carried.
@@ -624,11 +626,25 @@ pub fn element_path(
     locate(doc, node).map(|info| info.path)
 }
 
+/// [`element_path`] with the per-subpath OPEN flags beside it (engine ADR
+/// 1395: the planar query reports the gaps an open subpath leaves). An
+/// outline a vector effect drew, an Oval and a bounds-only frame read as
+/// closed: the flags describe the anchors the item stores, not an
+/// effect's output.
+#[allow(clippy::type_complexity)]
+pub fn element_path_open(
+    doc: &Document,
+    node: &NodeId,
+) -> Option<(Vec<paged_model::PathAnchor>, Vec<usize>, Vec<bool>)> {
+    locate(doc, node).map(|info| (info.path.0, info.path.1, info.open))
+}
+
 fn locate(doc: &Document, node: &NodeId) -> Option<ElementInfo> {
     let mut info = locate_source(doc, node)?;
     // Engine ADR 1042 — the arrangement reads the outline the item draws.
     if let Some(path) = super::expand_appearance::effected_path(doc, node) {
         info.path = path;
+        info.open = Vec::new();
     }
     Some(info)
 }
@@ -651,6 +667,7 @@ fn locate_source(doc: &Document, node: &NodeId) -> Option<ElementInfo> {
                     stroke: f.stroke_color.clone(),
                     weight: f.stroke_weight,
                     transform: f.item_transform,
+                    open: open_flags(&f.anchors, &f.subpath_open),
                     writable: true,
                     clears_path_before_remove: true,
                 }),
@@ -666,6 +683,7 @@ fn locate_source(doc: &Document, node: &NodeId) -> Option<ElementInfo> {
                     stroke: f.stroke_color.clone(),
                     weight: f.stroke_weight,
                     transform: f.item_transform,
+                    open: open_flags(&f.anchors, &f.subpath_open),
                     writable: true,
                     clears_path_before_remove: true,
                 }),
@@ -683,6 +701,7 @@ fn locate_source(doc: &Document, node: &NodeId) -> Option<ElementInfo> {
                     stroke: f.stroke_color.clone(),
                     weight: f.stroke_weight,
                     transform: f.item_transform,
+                    open: Vec::new(),
                     writable: false,
                     clears_path_before_remove: false,
                 }),
@@ -698,6 +717,7 @@ fn locate_source(doc: &Document, node: &NodeId) -> Option<ElementInfo> {
                     stroke: f.stroke_color.clone(),
                     weight: f.stroke_weight,
                     transform: f.item_transform,
+                    open: open_flags(&f.anchors, &f.subpath_open),
                     writable: true,
                     clears_path_before_remove: false,
                 }),
@@ -713,6 +733,7 @@ fn locate_source(doc: &Document, node: &NodeId) -> Option<ElementInfo> {
                     stroke: f.stroke_color.clone(),
                     weight: f.stroke_weight,
                     transform: f.item_transform,
+                    open: open_flags(&f.anchors, &f.subpath_open),
                     writable: true,
                     clears_path_before_remove: false,
                 }),
@@ -723,6 +744,16 @@ fn locate_source(doc: &Document, node: &NodeId) -> Option<ElementInfo> {
         }
     }
     None
+}
+
+/// The open flags of a stored anchor table; none for a bounds-only frame,
+/// whose outline [`path_or_bounds`] makes closed.
+fn open_flags(anchors: &[paged_model::PathAnchor], open: &[bool]) -> Vec<bool> {
+    if anchors.is_empty() {
+        Vec::new()
+    } else {
+        open.to_vec()
+    }
 }
 
 /// A primitive frame (`GeometricBounds` only, no anchor table) still has

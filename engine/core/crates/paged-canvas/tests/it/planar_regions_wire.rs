@@ -26,9 +26,33 @@ use std::io::Write;
 use paged_canvas::channel::Mutation;
 use paged_canvas::{CanvasModel, CanvasOptions, ElementId};
 
+const CLOSED_B: &str = r#"<Polygon Self="polyB" GeometricBounds="10 10 30 30" ItemTransform="1 0 0 1 0 0" FillColor="Color/Magenta">
+  <Properties><PathGeometry><GeometryPathType pathOpen="false"><PathPointArray>
+    <PathPointType Anchor="10 10" LeftDirection="10 10" RightDirection="10 10"/>
+    <PathPointType Anchor="30 10" LeftDirection="30 10" RightDirection="30 10"/>
+    <PathPointType Anchor="30 30" LeftDirection="30 30" RightDirection="30 30"/>
+    <PathPointType Anchor="10 30" LeftDirection="10 30" RightDirection="10 30"/>
+  </PathPointArray></GeometryPathType></PathGeometry></Properties>
+</Polygon>"#;
+
+/// `polyB` drawn from its bottom-right corner and OPEN: its right side
+/// (30,10) → (30,30), outside `polyA`, is the segment nobody drew.
+const OPEN_B: &str = r#"<Polygon Self="polyB" GeometricBounds="10 10 30 30" ItemTransform="1 0 0 1 0 0" FillColor="Color/Magenta">
+  <Properties><PathGeometry><GeometryPathType PathOpen="true"><PathPointArray>
+    <PathPointType Anchor="30 30" LeftDirection="30 30" RightDirection="30 30"/>
+    <PathPointType Anchor="10 30" LeftDirection="10 30" RightDirection="10 30"/>
+    <PathPointType Anchor="10 10" LeftDirection="10 10" RightDirection="10 10"/>
+    <PathPointType Anchor="30 10" LeftDirection="30 10" RightDirection="30 10"/>
+  </PathPointArray></GeometryPathType></PathGeometry></Properties>
+</Polygon>"#;
+
 /// Two overlapping straight-edged quads on one spread: `polyA` =
 /// [0,20]², `polyB` = [10,30]².
 fn two_quads_idml() -> Vec<u8> {
+    quads_idml(CLOSED_B)
+}
+
+fn quads_idml(poly_b: &str) -> Vec<u8> {
     let mut buf = Vec::new();
     {
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(&mut buf));
@@ -53,8 +77,7 @@ fn two_quads_idml() -> Vec<u8> {
         )
         .unwrap();
         zip.start_file("Spreads/Spread_s1.xml", opts).unwrap();
-        zip.write_all(
-            br#"<?xml version="1.0" encoding="UTF-8"?>
+        let spread = r#"<?xml version="1.0" encoding="UTF-8"?>
 <idPkg:Spread xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging" DOMVersion="13.1">
 <Spread Self="s1" PageCount="1">
 <Page Self="p1" Name="1" GeometricBounds="0 0 792 612" ItemTransform="1 0 0 1 0 0"/>
@@ -66,17 +89,10 @@ fn two_quads_idml() -> Vec<u8> {
     <PathPointType Anchor="0 20" LeftDirection="0 20" RightDirection="0 20"/>
   </PathPointArray></GeometryPathType></PathGeometry></Properties>
 </Polygon>
-<Polygon Self="polyB" GeometricBounds="10 10 30 30" ItemTransform="1 0 0 1 0 0" FillColor="Color/Magenta">
-  <Properties><PathGeometry><GeometryPathType pathOpen="false"><PathPointArray>
-    <PathPointType Anchor="10 10" LeftDirection="10 10" RightDirection="10 10"/>
-    <PathPointType Anchor="30 10" LeftDirection="30 10" RightDirection="30 10"/>
-    <PathPointType Anchor="30 30" LeftDirection="30 30" RightDirection="30 30"/>
-    <PathPointType Anchor="10 30" LeftDirection="10 30" RightDirection="10 30"/>
-  </PathPointArray></GeometryPathType></PathGeometry></Properties>
-</Polygon>
-</Spread></idPkg:Spread>"#,
-        )
-        .unwrap();
+POLY_B
+</Spread></idPkg:Spread>"#
+            .replace("POLY_B", poly_b);
+        zip.write_all(spread.as_bytes()).unwrap();
         zip.finish().unwrap();
     }
     buf
@@ -171,6 +187,51 @@ fn planar_regions_refuses_rather_than_guessing() {
     // No elements at all.
     let reply = m.planar_regions(&[], None);
     assert!(!reply.found);
+}
+
+// ---------------------------------------------------------------------------
+// Edge ids and gaps (engine ADR 1395)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn every_face_carries_its_edge_ids_and_a_closed_document_has_no_gap() {
+    let m = model();
+    let reply = m.planar_regions(&both(), None);
+    assert!(reply.faces.iter().all(|f| !f.edge_ids.is_empty()));
+    assert!(reply.faces.iter().all(|f| f.gap_ids.is_empty()));
+    assert!(reply.gaps.is_empty());
+    // The optional fields stay off the wire when there is nothing to say.
+    let json = serde_json::to_value(&reply).unwrap();
+    assert!(json.get("gaps").is_none(), "{json}");
+    assert!(json["faces"][0].get("gapIds").is_none());
+    assert!(json["faces"][0]["edgeIds"].is_array());
+}
+
+#[test]
+fn an_open_polygon_reports_the_gap_and_the_face_it_opens() {
+    let m = CanvasModel::load("doc1", &quads_idml(OPEN_B), CanvasOptions::default()).expect("load");
+    let reply = m.planar_regions(&both(), None);
+    assert!(reply.found, "{:?}", reply.reason);
+    let ids: Vec<&str> = reply.faces.iter().map(|f| f.id.as_str()).collect();
+    assert_eq!(ids, vec!["0#0", "0-1#0", "1#0"], "the faces do not change");
+    assert_eq!(reply.gaps.len(), 1, "{:?}", reply.gaps);
+    let gap = &reply.gaps[0];
+    assert_eq!(gap.id, "1/0");
+    assert_eq!((gap.input, gap.subpath), (1, 0));
+    assert_eq!(gap.from, [30.0, 10.0]);
+    assert_eq!(gap.to, [30.0, 30.0]);
+    assert_eq!(gap.dangling, [true, true]);
+    assert_eq!(gap.face_ids, vec!["1#0".to_string()]);
+    assert_eq!(reply.faces[2].gap_ids, vec!["1/0".to_string()]);
+    assert!(reply.faces[2].edge_ids.contains(&gap.chord_edge_ids[0]));
+
+    // The hover query answers the face with the gap that opens it.
+    let hit = m.planar_regions(&both(), Some([25.0, 25.0]));
+    assert_eq!(hit.faces[0].id, "1#0");
+    assert_eq!(hit.gaps.len(), 1);
+    assert_eq!(hit.gaps[0].id, "1/0");
+    let closed = m.planar_regions(&both(), Some([5.0, 5.0]));
+    assert!(closed.gaps.is_empty());
 }
 
 // ---------------------------------------------------------------------------

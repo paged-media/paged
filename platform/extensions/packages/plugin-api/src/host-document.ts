@@ -182,6 +182,11 @@ export interface DocumentSurface extends DocumentPlateReads {
    * for the same inputs, so a hovered id is handed straight to the
    * `pathfinderFaces` mutation.
    *
+   * Engine ADR 1395: each face lists the ids of its edges (`edgeIds`), and
+   * where an open path leaves the boundary unclosed the answer names the
+   * gap (`gaps`) and the faces it opens (a face's `gapIds`). An engine
+   * before it leaves those fields out.
+   *
    * Answers the FULL {@link PlanarRegionsResult} — never a bare face
    * array — because a refusal (`found: false` + `reason`: input cap,
    * unresolvable id, or a host whose engine predates the door) must not

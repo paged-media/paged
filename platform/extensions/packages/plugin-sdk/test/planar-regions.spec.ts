@@ -140,6 +140,38 @@ describe("host.document.planarRegions — the B-22 region read door", () => {
     expect(all).toEqual(twoFaces);
   });
 
+  it("carries the edge ids and the gaps (engine ADR 1395) verbatim", async () => {
+    const { host, fake } = makeHost();
+    const open: PlanarRegionsResult = {
+      ...twoFaces,
+      faces: [
+        { ...twoFaces.faces[0]!, edgeIds: ["0~0", "0~1"] },
+        { ...twoFaces.faces[1]!, edgeIds: ["1~0", "1~1"], gapIds: ["1/0"] },
+      ],
+      gaps: [
+        {
+          id: "1/0",
+          input: 1,
+          subpath: 0,
+          from: [10, 5],
+          to: [10, 10],
+          dangling: [true, true],
+          edgeIds: ["1~0"],
+          chordEdgeIds: ["1~1"],
+          faceIds: ["0-1#0"],
+        },
+      ],
+    };
+    fake.setPlanarRegionsReply({
+      kind: "planarRegions",
+      payload: { result: open },
+    });
+    const all = await host.document.planarRegions([A, B]);
+    expect(all).toEqual(open);
+    expect(all.gaps?.[0]?.faceIds).toEqual(["0-1#0"]);
+    expect(all.faces[1]!.gapIds).toEqual(["1/0"]);
+  });
+
   it("surfaces a REFUSAL (found:false + reason) instead of an empty face list", async () => {
     const { host, fake } = makeHost();
     const refused: PlanarRegionsResult = {

@@ -84,9 +84,12 @@
 //!
 //! # Residuals
 //!
-//! - **Live Paint** — its PERSISTENT face/edge graph with gap detection
-//!   is out of scope here. That needs a document-resident object type
-//!   that survives edits, not a query (RFI B-22).
+//! - **Live Paint** — its PERSISTENT face/edge graph is out of scope
+//!   here. That needs a document-resident object type that survives
+//!   edits, not a query (RFI B-22). What the query does give it (engine
+//!   ADR 1395): an id per EDGE, the edges round each face, and the GAPS
+//!   an open input leaves ([`build_arrangement_open`],
+//!   [`crate::planar_gaps`]).
 //! - **Progress.** [`build_arrangement_with`] reports progress through a
 //!   callback; the wire has no progress channel for a read
 //!   (`RequestPlanarRegions` answers once), so the editor sees the
@@ -108,6 +111,8 @@ use paged_model::PathAnchor;
 
 use crate::bezier_conv::{flo_to_idml_path, idml_path_to_flo_on_grid, BOOLEAN_GRID};
 use crate::planar_dcel::{AxisLine, Dcel, DcelError, P, UNBOUNDED};
+pub use crate::planar_gaps::PlanarGap;
+use crate::planar_gaps::{detect_gaps, edge_ids, open_chords};
 
 /// Subdivision accuracy handed to `flo_curves`, AND the grid every input
 /// path is snapped onto first. Matches [`crate::pathfinder`]'s constant —
@@ -269,6 +274,13 @@ pub struct PlanarFace {
     /// A point strictly inside the face — the anchor a hover highlight
     /// or a fill drop can use without re-deriving containment.
     pub inside: (f32, f32),
+    /// The ids of the edges round the face (outer contour, then holes),
+    /// each once, in walk order ([`crate::planar_gaps`]).
+    pub edge_ids: Vec<String>,
+    /// The gaps that open this face ([`PlanarGap::face_ids`]); empty for
+    /// a face every edge of which is drawn, and always empty from
+    /// [`build_arrangement`], which knows no open subpath.
+    pub gap_ids: Vec<String>,
 }
 
 /// How much work a build did — deterministic counts, the arrangement's
@@ -305,6 +317,9 @@ pub struct PlanarArrangement {
     pub complete: bool,
     /// The work the build did.
     pub stats: PlanarStats,
+    /// Where an open subpath leaves the boundary unclosed, in input
+    /// order ([`build_arrangement_open`]; empty from [`build_arrangement`]).
+    pub gaps: Vec<PlanarGap>,
     /// The walk the faces were read from, kept so unions of faces come
     /// off the same edges ([`PlanarArrangement::union_of`]).
     graph: Arc<Dcel>,
@@ -365,9 +380,30 @@ pub fn build_arrangement(
     build_arrangement_with(inputs, &PlanarLimits::default(), &mut |_| {})
 }
 
+/// [`build_arrangement`] knowing which subpaths are OPEN: `open[i][s]`
+/// flags subpath `s` of input `i` (a missing entry is closed). The faces
+/// are the same — an open subpath is still arranged closed by the segment
+/// from its last anchor to its first — and the arrangement also reports
+/// the [`PlanarGap`]s that segment leaves (engine ADR 1395).
+pub fn build_arrangement_open(
+    inputs: &[(Vec<PathAnchor>, Vec<usize>)],
+    open: &[Vec<bool>],
+) -> Result<PlanarArrangement, PlanarError> {
+    build(inputs, open, &PlanarLimits::default(), &mut |_| {})
+}
+
 /// [`build_arrangement`] with an explicit budget and a progress callback.
 pub fn build_arrangement_with(
     inputs: &[(Vec<PathAnchor>, Vec<usize>)],
+    limits: &PlanarLimits,
+    progress: &mut dyn FnMut(PlanarProgress),
+) -> Result<PlanarArrangement, PlanarError> {
+    build(inputs, &[], limits, progress)
+}
+
+fn build(
+    inputs: &[(Vec<PathAnchor>, Vec<usize>)],
+    open: &[Vec<bool>],
     limits: &PlanarLimits,
     progress: &mut dyn FnMut(PlanarProgress),
 ) -> Result<PlanarArrangement, PlanarError> {
@@ -423,6 +459,7 @@ pub fn build_arrangement_with(
 
     let mut dcel = dcel;
     let total_faces = dcel.faces.len() as u64;
+    let edge_names = edge_ids(&dcel);
 
     // --- one point test per face: interior point + signature -----------
     let input_boxes: Vec<[f64; 4]> = flo.iter().map(|paths| paths_bbox(paths)).collect();
@@ -539,6 +576,13 @@ pub fn build_arrangement_with(
                 .map(|(_, p)| (p.0 as f32, p.1 as f32));
             let mut contours: Vec<&[u32]> = vec![outer.as_slice()];
             contours.extend(holes.iter().map(|h| h.as_slice()));
+            let mut seen = std::collections::BTreeSet::new();
+            let face_edges: Vec<String> = contours
+                .iter()
+                .flat_map(|hes| hes.iter())
+                .filter(|h| seen.insert(**h >> 1))
+                .map(|h| edge_names[(*h >> 1) as usize].clone())
+                .collect();
             let (anchors, subpath_starts) = contours_to_anchors(&dcel, contours.into_iter());
             if anchors.is_empty() {
                 continue;
@@ -551,6 +595,8 @@ pub fn build_arrangement_with(
                 subpath_starts,
                 area,
                 inside,
+                edge_ids: face_edges,
+                gap_ids: Vec::new(),
             });
             members_of.push(members);
             if faces.len() > limits.max_faces {
@@ -591,6 +637,23 @@ pub fn build_arrangement_with(
         *slot += 1;
     }
 
+    // --- gaps: where an open subpath's closing segment is undrawn -------
+    let chords = open_chords(inputs, open, &flo);
+    let mut face_of: Vec<Option<usize>> = vec![None; dcel.faces.len()];
+    for (i, members) in sorted_members.iter().enumerate() {
+        for m in members {
+            face_of[*m as usize] = Some(i);
+        }
+    }
+    let ids: Vec<String> = sorted_faces.iter().map(|f| f.id.clone()).collect();
+    let mut gaps = Vec::new();
+    for (gap, opened) in detect_gaps(&dcel, &chords, &edge_names, &face_of, &ids) {
+        for f in opened {
+            sorted_faces[f].gap_ids.push(gap.id.clone());
+        }
+        gaps.push(gap);
+    }
+
     // The union is what the walk's outer boundaries enclose, less the
     // bounded faces nothing covers; a face lost on the way (a sliver, or
     // a group the walk could not close) shows up as a difference.
@@ -623,6 +686,7 @@ pub fn build_arrangement_with(
         faces_area,
         complete,
         stats,
+        gaps,
         graph: Arc::new(dcel),
         members: sorted_members,
     })
@@ -638,6 +702,17 @@ pub fn face_at_point(
     inputs: &[(Vec<PathAnchor>, Vec<usize>)],
     point: (f32, f32),
 ) -> Result<Option<PlanarFace>, PlanarError> {
+    Ok(face_at_point_open(inputs, &[], point)?.map(|(face, _)| face))
+}
+
+/// [`face_at_point`] knowing which subpaths are open (as
+/// [`build_arrangement_open`]): the face under `point` and the gaps that
+/// open it.
+pub fn face_at_point_open(
+    inputs: &[(Vec<PathAnchor>, Vec<usize>)],
+    open: &[Vec<bool>],
+    point: (f32, f32),
+) -> Result<Option<(PlanarFace, Vec<PlanarGap>)>, PlanarError> {
     if inputs.len() > MAX_PLANAR_INPUTS {
         return Err(PlanarError::TooManyInputs {
             count: inputs.len(),
@@ -650,7 +725,7 @@ pub fn face_at_point(
     if signature.is_empty() {
         return Ok(None);
     }
-    let arrangement = build_arrangement(inputs)?;
+    let arrangement = build_arrangement_open(inputs, open)?;
     let q = (point.0 as f64, point.1 as f64);
     for (face, members) in arrangement.faces.iter().zip(&arrangement.members) {
         if face.signature != signature {
@@ -660,7 +735,13 @@ pub fn face_at_point(
             .iter()
             .any(|m| arrangement.graph.face_contains(*m, q))
         {
-            return Ok(Some(face.clone()));
+            let gaps = arrangement
+                .gaps
+                .iter()
+                .filter(|g| face.gap_ids.contains(&g.id))
+                .cloned()
+                .collect();
+            return Ok(Some((face.clone(), gaps)));
         }
     }
     Ok(None)

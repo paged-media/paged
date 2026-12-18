@@ -220,6 +220,8 @@ export type {
   FrameChainLink,
   // B-22 (protocol v57) — the planar-region read door's result shapes.
   PlanarFace,
+  // Engine ADR 1395 — a gap an open input leaves in the arrangement.
+  PlanarGap,
   PlanarRegionsResult,
   StoryContent,
   ParagraphContent,

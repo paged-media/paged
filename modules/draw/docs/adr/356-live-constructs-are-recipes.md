@@ -1,6 +1,7 @@
 # ADR 356 — Live constructs are a stored recipe plus artwork that can be regenerated
 
-- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `0d12bf8`.
+- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `0d12bf8`. Amended
+  2026-12-18 (ADR 371): live paint reports gaps; see "Amendment (2026-12-18): live paint reports gaps".
 - **Scope:** `packages/draw-bundle/src/commands/{symbols,live-paint,pattern,repeat,blend}.ts`,
   with their panels and tools
 
@@ -88,3 +89,11 @@ the engine is not asked to model symbols, live paint or pattern paints. In retur
 - [ADR 355](355-libraries-in-container-parts.md), [ADR 354](354-multi-paint-bakes-to-a-group.md) — where recipes are stored; the envelope and the bake
 - [ADR 353](353-path-algebra-runs-in-the-engine.md), [ADR 357](357-image-trace-rust-lane.md) — the arrangement query; the one-shot tracer
 - [ADR 316](https://github.com/paged-media/plugin-sdk/blob/main/docs/adr/316-native-content-and-baking.md), [ADR 007](https://github.com/paged-media/core/blob/main/docs/adr/007-carry-through-rendering-honesty.md) — native content; not faking what cannot be rendered
+
+## Amendment (2026-12-18): live paint reports gaps
+
+A live-paint group now learns from the engine where an open member path leaves a region's
+boundary undrawn (engine ADR 1395). Such a region is not painted, its fill is removed at the
+next update, and the panel shows the gap before that ([ADR 371](371-live-paint-lists-regions-and-shows-gaps.md)).
+Gap tolerance and edge strokes are still not reachable. Regenerate is called "Update this" in
+the panel.
