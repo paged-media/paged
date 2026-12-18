@@ -1673,6 +1673,8 @@
   "app.historyPanel.snapshots": "Schnappschüsse",
   "app.historyPanel.steps": "Protokollschritte",
   "app.historyPanel.unreachable": "Nicht mehr im Protokoll dieser Sitzung",
+  "app.historyPanel.depthShown": "Protokolltiefe: {count, plural, one {# Schritt} other {# Schritte}}",
+  "app.historyPanel.depthSettings": "In den Einstellungen ändern …",
   "app.historySteps.arrange": "Anordnen",
   "app.historySteps.changeFill": "Fläche ändern",
   "app.historySteps.changeOpacity": "Deckkraft ändern",

@@ -108,6 +108,9 @@ import { AddConstraintDialog } from "../constraints/add-constraint";
 import "../settings/language-page";
 // Direct Layout PN-2 — Settings ▸ Models is the Models panel (22.12).
 import "../settings/models-page";
+// Direct Layout PN-2 — Settings ▸ History and storage sets the undo
+// depth (22.07).
+import "../panels/review/history-depth";
 import {
   constraintGlyphsContribution,
   fixPreviewContribution,
