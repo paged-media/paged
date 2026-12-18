@@ -44,7 +44,7 @@ import {
   withProvenance,
 } from "../../catalog/property-provenance";
 import { useRegistries } from "../../state/registries-context";
-import { CONTROL_BAR as M } from "../messages";
+import { CONTROL_BAR as M } from "./messages";
 import { PROPERTY_PIN } from "./bar-arrangement";
 import { BAR_CONTEXT } from "./contexts";
 

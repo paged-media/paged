@@ -45,11 +45,9 @@
 // `ControlBar`, which draws these.
 
 import {
-  BAR_CONTEXT,
   cancelPendingPlacement,
   loadingWords,
   SharedStylePreview,
-  toolContext,
   useDocument,
   useEditorScope,
   useObjectProperty,
@@ -60,6 +58,7 @@ import {
   type ControlGroupRegistry,
   type ControlRegistry,
 } from "@paged-media/shell";
+import { BAR_CONTEXT, toolContext } from "@paged-media/shell/control-bar-ui";
 import { FREE_TRANSFORM_TOOL_ID } from "@paged-media/tools";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 import { useState } from "react";

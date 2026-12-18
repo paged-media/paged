@@ -564,6 +564,19 @@ export function InfoPanel() {
   );
 }
 
+const ObjectTransform = lazy(() =>
+  import("./geometry/object-transform-panel").then((m) => ({
+    default: m.ObjectTransformPanel,
+  })),
+);
+export function ObjectTransformPanel() {
+  return (
+    <Deferred>
+      <ObjectTransform />
+    </Deferred>
+  );
+}
+
 const Control = lazy(() =>
   import("./inspector/control-panel").then((m) => ({
     default: m.ControlPanel,

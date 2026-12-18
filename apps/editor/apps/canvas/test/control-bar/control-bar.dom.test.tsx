@@ -24,15 +24,17 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import {
-  BAR_CONTEXT,
-  barArrangementOf,
   barPinsOf,
   createValueStore,
-  pinControl,
   useRegistries,
   useTool,
 } from "@paged-media/shell";
-import { ControlBar } from "@paged-media/shell/control-bar-ui";
+import {
+  BAR_CONTEXT,
+  barArrangementOf,
+  ControlBar,
+  pinControl,
+} from "@paged-media/shell/control-bar-ui";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { viewCommands } from "../../src/commands/app/view";

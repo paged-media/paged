@@ -57,7 +57,7 @@ import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
 import { barPinsOf as pinDoorOf, pinOffered } from "../../state/bar-pins";
 import type { FeatureId, FeatureStore } from "../../state/features";
-import { CONTROL_BAR as M } from "../messages";
+import { CONTROL_BAR as M } from "./messages";
 import { publishWorkspaceBar } from "./bar-allocation";
 import { allocateBar, type BarLayout, type BarMode } from "./bar-layout";
 import {

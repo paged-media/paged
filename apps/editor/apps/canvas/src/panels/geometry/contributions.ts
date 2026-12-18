@@ -23,9 +23,8 @@
 
 import type { PanelContribution } from "@paged-media/shell";
 import { AlignPanel } from "./align-panel";
-import { AnchoredPanel } from "../lazy-panels";
+import { AnchoredPanel, ObjectTransformPanel } from "../lazy-panels";
 import { FrameFittingPanel } from "./frame-fitting-panel";
-import { ObjectTransformPanel } from "./object-transform-panel";
 import { PathfinderPanel } from "./pathfinder-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";

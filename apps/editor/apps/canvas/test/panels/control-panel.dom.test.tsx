@@ -28,13 +28,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import {
-  BAR_CONTEXT,
-  barArrangementOf,
   chooseDirectLayout,
   createEditorScope,
   DIRECT_LAYOUT_FEATURE,
   useRegistries,
 } from "@paged-media/shell";
+import {
+  BAR_CONTEXT,
+  barArrangementOf,
+} from "@paged-media/shell/control-bar-ui";
 import { useEffect } from "react";
 
 import { registerHostControls } from "../../src/control-bar/contributions";

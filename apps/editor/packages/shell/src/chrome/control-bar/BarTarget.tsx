@@ -32,7 +32,7 @@ import { useOptionalCanvasClient } from "../../state/canvas-client-context";
 import { useOptionalContentSelection } from "../../state/content-selection-context";
 import { useOptionalDocument } from "../../state/document-context";
 import { useOptionalSelection } from "../../state/selection-context";
-import { CONTROL_BAR as M } from "../messages";
+import { CONTROL_BAR as M } from "./messages";
 
 type Client = NonNullable<ReturnType<typeof useOptionalCanvasClient>>;
 

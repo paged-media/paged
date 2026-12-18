@@ -17,12 +17,15 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Direct Layout control bar's components (editor ADR 1254), a subpath
-// of its own: the barrel (`@paged-media/shell`) is in the editor's first
-// load, and a module it re-exports is loaded with it whether or not the
-// first paint draws it. Only modules that load on demand import this one:
-// the Direct Layout body (layout/direct/DirectBody.tsx) and the Control
-// panel's Customize (lazy-panels.tsx in the editor app).
+// The Direct Layout control bar (editor ADR 1254), its components and its
+// model (the allocator and its part in the workspace allocator, the
+// contexts, entries and stored arrangement), a subpath of its own: the
+// barrel (`@paged-media/shell`) is in the editor's first load, and a module
+// it re-exports is loaded with it whether or not the first paint draws it.
+// Only modules that load on demand import it: the Control panel's Customize
+// and the host's controls (the editor app's lazy-panels.tsx and
+// control-bar/host-controls.tsx). The Direct Layout body, itself loaded on
+// demand, imports the bar directly.
 
 export {
   ControlBar,
@@ -30,3 +33,55 @@ export {
   type ControlBarProps,
 } from "./chrome/control-bar/ControlBar";
 export { BarTarget, countWords } from "./chrome/control-bar/BarTarget";
+export {
+  publishWorkspaceBar,
+  workspaceBarOf,
+  workspaceBarStoreOf,
+  type BarAllocationInput,
+  type WorkspaceBar,
+} from "./chrome/control-bar/bar-allocation";
+// The bar's pure allocator.
+export {
+  allocateBar,
+  barFrozen,
+  type BarCollapse,
+  type BarEntry,
+  type BarLayout,
+  type BarLayoutInput,
+  type BarMode,
+} from "./chrome/control-bar/bar-layout";
+export {
+  BAR_CONTEXT,
+  LAYOUT_CONTEXT,
+  resolveBarContexts,
+  toolContext,
+  useBarContexts,
+  type BarContextInput,
+  type BarContexts,
+} from "./chrome/control-bar/contexts";
+export {
+  barArrangementOf,
+  moveEntry,
+  offeredPrefs,
+  orderBar,
+  parseBarArrangement,
+  pinControl,
+  pinEntryId,
+  PROPERTY_PIN,
+  propertyPinId,
+  resetBar,
+  unpinControl,
+  useBarPrefs,
+  type BarArrangement,
+  type ContextBarPrefs,
+  type PinNote,
+} from "./chrome/control-bar/bar-arrangement";
+export {
+  adaptLegacyGroup,
+  applicableControls,
+  barEntryOf,
+  barGroupViews,
+  controlWidth,
+  type BarGroupView,
+  type BarOffer,
+} from "./chrome/control-bar/bar-entries";
