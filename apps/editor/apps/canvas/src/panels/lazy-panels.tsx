@@ -158,6 +158,19 @@ export function LibraryPanel() {
   );
 }
 
+const TextWrap = lazy(() =>
+  import("./type/text-wrap-panel").then((m) => ({
+    default: m.TextWrapPanel,
+  })),
+);
+export function TextWrapPanel() {
+  return (
+    <Deferred>
+      <TextWrap />
+    </Deferred>
+  );
+}
+
 const Anchored = lazy(() =>
   import("./geometry/anchored-panel").then((m) => ({
     default: m.AnchoredPanel,
