@@ -66,9 +66,13 @@ import {
   useCollection,
   useScoped,
   type PlateView,
-  type PlateViewMode,
 } from "@paged-media/shell";
-import type { InkAtReading, PageId, SwatchSummary } from "@paged-media/client";
+import type {
+  InkAtReading,
+  PageId,
+  PlateViewMode,
+  SwatchSummary,
+} from "@paged-media/client";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 

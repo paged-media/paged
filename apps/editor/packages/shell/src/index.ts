@@ -375,11 +375,7 @@ export {
   type ActiveTool,
 } from "./state/selection-context";
 export { CANVAS_POINTER, type CanvasPointer } from "./state/canvas-pointer";
-export {
-  PLATE_VIEW,
-  type PlateView,
-  type PlateViewMode,
-} from "./state/plate-view";
+export { PLATE_VIEW, type PlateView } from "./state/plate-view";
 // Editor ADRs 291, 292 — the document's data (data@1) for the editor's own
 // surfaces; the app points it at the shared backend.
 export {
