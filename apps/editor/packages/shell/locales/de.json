@@ -1508,6 +1508,7 @@
   "settings.label.paged.cockpit.v1": "Bedienfeldgruppen und Reihenfolge",
   "settings.label.paged.cockpit.docks.v1": "Dockbreiten und offene Registerkarten",
   "settings.label.paged.layout.v2": "Direct-Layout-Anordnung",
+  "settings.label.paged.barPins.v1": "Anordnung der Steuerungsleiste",
   "settings.label.paged.workspace.directLayout": "Direct-Layout-Arbeitsbereich (Vorschau)",
   "settings.label.paged.adaptiveWorkspace": "Fensterlayout",
   "settings.label.paged.toolRail.lastUsed": "Werkzeuggruppen",
