@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 1047,
+    "command": 1048,
     "keybinding": 221,
     "menu": 745,
     "panel": 147,
@@ -4567,6 +4567,11 @@
     },
     {
       "id": "command:paged.picture.fitImage",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.picture.remove",
       "kind": "command",
       "owner": "editor"
     },
