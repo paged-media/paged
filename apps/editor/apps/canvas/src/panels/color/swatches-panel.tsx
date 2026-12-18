@@ -90,13 +90,18 @@ import type {
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 import { appCatalogRegistry } from "../catalog-registry";
-import { LibrariesMenu } from "./swatch-libraries";
 import {
   moveToGroup,
   type SwatchContext,
   type SwatchView,
   type SwatchWrite,
 } from "./swatch-model";
+
+// The swatch libraries menu loads after the panel paints: it is a menu the
+// panel offers, not part of the first paint.
+const LibrariesMenu = lazy(() =>
+  import("./swatch-libraries").then((m) => ({ default: m.LibrariesMenu })),
+);
 
 const M = defineMessages("app.swatchesBrowser", {
   find: "Find a swatch",
@@ -545,7 +550,9 @@ function SwatchBrowser({
         >
           {strings.t(M.newSwatch)}
         </button>
-        <LibrariesMenu enabled={canImport} />
+        <Suspense fallback={null}>
+          <LibrariesMenu enabled={canImport} />
+        </Suspense>
       </div>
     </>
   );

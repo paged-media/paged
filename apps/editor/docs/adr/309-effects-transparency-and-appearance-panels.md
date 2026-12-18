@@ -100,3 +100,13 @@ applies an effect through the Effect menu.
   an Edit Mask mode that dims everything but the mask, a mask on a text frame or a group (the
   engine refuses both, ADR 124), and Make Opacity Mask from a selection whose top item the scene
   tree does not list.
+
+## Amendment (2026-12-18): picture adjustments over differing stacks
+
+Direct Layout 18.20 (ADR 1248). Over pictures whose adjustment stacks differ,
+Picture adjustments lists each picture's corrections before any batch edit.
+Add sets a new op up on its own and Append to each adds it to every stack, so
+each picture keeps what it had; Replace all stacks… first lists exactly which
+corrections it would discard. Either write is one batch over the selection, so
+one undo takes it back (`picture-adjust-each.tsx`). A stack that could not be
+read is never overwritten blind.

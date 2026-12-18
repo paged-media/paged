@@ -64,7 +64,7 @@ const scopeSelect = (h: H) =>
   h.root.querySelector<HTMLSelectElement>("[data-align-scope]")!;
 
 /** Where an object shows: its box through its transform, page space. */
-async function shown(h: H, id: H["scene"]["rect"]) {
+async function shown(h: Pick<H, "client">, id: H["scene"]["rect"]) {
   const [g] = await h.client.elementGeometry([id]);
   const b = transformBounds(
     g!.bounds as [number, number, number, number],
@@ -315,5 +315,87 @@ describe("Align panel: findings", () => {
     const h = await mount();
     await h.select([h.scene.rect, h.scene.groupB]);
     expect(h.root.textContent).not.toContain(" mm");
+  });
+});
+
+// Direct Layout 18.01: three frames, the middle one the key, a 6 mm gap.
+// A: left 72, B (the key): left 200, C: left 330 — all 60 pt wide.
+const MM = 72 / 25.4;
+const threeFrames = async ({
+  client,
+  handle,
+}: Parameters<typeof richScene>[0]) => {
+  const pageId = handle.pageIds[0];
+  const frame = async (left: number) => {
+    const reply = await client.mutate({
+      op: "insertFrame",
+      args: { pageId, bounds: [100, left, 160, left + 60] },
+    } as never);
+    return (reply as { payload: { createdId: H["scene"]["rect"] } }).payload
+      .createdId;
+  };
+  return { a: await frame(72), b: await frame(200), c: await frame(330) };
+};
+
+describe("DL-18.01 — Align: a 6 mm gap about the middle key", () => {
+  test("DL-18.01 — Set a 6 mm horizontal gap between three frames: the middle key stays at its original X and both edge gaps measure 6 mm", async () => {
+    covers("panel:paged.align", "command:paged.align.objects");
+    const h = await mountPanel(AlignPanel, {
+      id: "paged.align",
+      scene: threeFrames,
+    });
+    h.scope.get(ALIGN_SCOPE).set({ to: "keyObject", key: null });
+    for (const c of buildTransformCommands(h.objects.registry))
+      h.registries.commands.register(c);
+    const { a, b, c } = h.scene;
+    await h.select([b, a, c]);
+    // The first selected is the key; the picker names it.
+    const pick = h.root.querySelector<HTMLSelectElement>(
+      "[data-key-object-choice]",
+    )!;
+    expect(pick.value).toBe("0");
+    await h.click(
+      h.root.querySelector<HTMLButtonElement>("[data-use-spacing]")!,
+    );
+    await h.typeInto(
+      h.root.querySelector<HTMLElement>("[data-spacing-value] input")!,
+      String(6 * MM),
+    );
+    // Focus previews the move: two frames, the key stays (nothing written).
+    const space = h.root.querySelector<HTMLButtonElement>(
+      '[data-align-kind="spaceH"]',
+    )!;
+    const before = h.mark();
+    await h.act(() => space.focus());
+    await h.settle();
+    const status = h.root.querySelector("[data-align-plan]");
+    expect(status?.getAttribute("data-align-plan-moves")).toBe("2");
+    expect(status?.textContent).toBe("2 objects will move. The key stays put.");
+    expect(h.mutations(before)).toEqual([]);
+    await h.click(space);
+    expect(h.mutations(before)).toHaveLength(1);
+    const [, aL, , aR] = await shown(h, a);
+    const [, bL, , bR] = await shown(h, b);
+    const [, cL] = await shown(h, c);
+    expect(bL).toBe(200);
+    expect(bR).toBe(260);
+    expect((bL - aR) / MM).toBeCloseTo(6, 2);
+    expect((cL - bR) / MM).toBeCloseTo(6, 2);
+    expect(aR - aL).toBeCloseTo(60, 6);
+  });
+
+  test("DL-18.01 — one object with the selection scope offers the page and its margins", async () => {
+    covers("panel:paged.align");
+    const h = await mount();
+    await h.select([h.scene.rect]);
+    expect(h.root.querySelector("[data-align-hint]")?.textContent).toBe(
+      "Select 2 or more objects to align.",
+    );
+    await h.click(
+      h.root.querySelector<HTMLButtonElement>('[data-align-to-offer="page"]')!,
+    );
+    expect(h.scope.get(ALIGN_SCOPE).get().to).toBe("page");
+    expect(button(h, "right").disabled).toBe(false);
+    expect(h.root.querySelector("[data-align-single]")).toBeNull();
   });
 });
