@@ -23,7 +23,7 @@
     "engine/core/crates/paged-text/src/layout.rs": 4085,
     "engine/core/crates/paged-renderer/src/pipeline/tables.rs": 3877,
     "modules/publish/crates/pdf-import/src/reconstruct/mod.rs": 3822,
-    "platform/extensions/packages/plugin-api/src/host.ts": 3684,
+    "platform/extensions/packages/plugin-api/src/host.ts": 3682,
     "engine/core/crates/paged-mutate/src/apply/path_topology.rs": 3648,
     "engine/core/crates/paged-canvas/src/gesture.rs": 3616,
     "modules/doc/docx-import/src/lib.rs": 3503,
