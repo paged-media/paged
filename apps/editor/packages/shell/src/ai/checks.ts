@@ -98,18 +98,31 @@ export function plain(v: Read): unknown {
 const num = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) ? v : null;
 
-/** `[start, end)` of every non-empty paragraph of `text`. */
+/** `[start, end)` of every non-empty paragraph of a story's `text` (its
+ *  paragraphs joined by "\n", as the story's `text` reads), in story
+ *  CHARACTERS: what a story range counts, where the "\n" between
+ *  paragraphs is no character (engine ADR 1390) and a "\r" or a "\u2029" in
+ *  a run is one. */
 export function paragraphRanges(text: string): Array<[number, number]> {
   const out: Array<[number, number]> = [];
   let start = 0;
-  for (let i = 0; i <= text.length; i++) {
-    const c = text[i];
-    if (i === text.length || c === "\r" || c === "\n" || c === " ") {
-      if (i > start) out.push([start, i]);
-      start = i + 1;
+  let at = 0;
+  for (const c of `${text}\n`) {
+    if (c === "\r" || c === "\n" || c === "\u2029") {
+      if (at > start) out.push([start, at]);
+      if (c !== "\n") at += 1;
+      start = at;
+    } else {
+      at += 1;
     }
   }
   return out;
+}
+
+/** A story's characters as a story range counts them: its `text` without
+ *  the paragraph breaks (what `snippet` slices). */
+export function storyCharacters(text: string): string[] {
+  return [...text].filter((c) => c !== "\n");
 }
 
 const storyIdOf = (address: string) =>
@@ -156,9 +169,9 @@ function merged<T extends { s: number; e: number; value: unknown }>(
 async function storiesIn(
   doors: InspectDoors,
   scope: CheckScope,
-): Promise<Array<{ id: string; text: string }>> {
+): Promise<Array<{ id: string; text: string; chars: string[] }>> {
   const all = await doors.objects.query("story").catch(() => [] as string[]);
-  const out: Array<{ id: string; text: string }> = [];
+  const out: Array<{ id: string; text: string; chars: string[] }> = [];
   const frames = scope.frames ? new Set(scope.frames) : null;
   for (const address of all) {
     const id = storyIdOf(address);
@@ -167,13 +180,15 @@ async function storiesIn(
       if (!through.some((f) => frames.has(f))) continue;
     }
     const text = plain(await doors.objects.get(`story:${id}`, "text"));
-    if (typeof text === "string" && text.length > 0) out.push({ id, text });
+    if (typeof text === "string" && text.length > 0)
+      out.push({ id, text, chars: storyCharacters(text) });
   }
   return out;
 }
 
-const snippet = (text: string, s: number, e: number) => {
-  const t = text.slice(s, e).trim();
+/** The words of story characters `[s, e)`. */
+const snippet = (chars: readonly string[], s: number, e: number) => {
+  const t = chars.slice(s, e).join("").trim();
   return t.length > 40 ? `${t.slice(0, 39)}…` : t;
 };
 
@@ -220,7 +235,7 @@ async function smallText(
           id: itemId(),
           address: range(story.id, run.s, run.e),
           path: "characterFontSize",
-          subject: snippet(story.text, run.s, run.e),
+          subject: snippet(story.chars, run.s, run.e),
           before: size,
           after: min,
           reason: words.smaller(size, min),
@@ -302,7 +317,7 @@ async function contrast(
           id: itemId(),
           address: range(story.id, run.s, run.e),
           path: "characterFillColor",
-          subject: snippet(story.text, run.s, run.e),
+          subject: snippet(story.chars, run.s, run.e),
           before: run.value,
           after: better,
           reason: words.contrast(Math.round(ratio * 10) / 10, need),
@@ -397,7 +412,7 @@ async function sizeOverrides(
           id: itemId(),
           address: range(story.id, run.s, run.e),
           path: "characterFontSize",
-          subject: snippet(story.text, run.s, run.e),
+          subject: snippet(story.chars, run.s, run.e),
           before: size,
           // A cleared override reads the style's size again.
           after: null,
