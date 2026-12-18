@@ -264,7 +264,7 @@ describe("DL-15.07 — Properties leads with the target's own section", () => {
     expect(
       first.querySelector("[data-picture-section]")?.firstElementChild,
     ).toBe(crop);
-    // A fit, chosen here.
+    // A fit, chosen here (the method is a select, DL-11.05).
     const fit = () =>
       section(h, "fitting")!.querySelector<HTMLSelectElement>(
         '[data-property-field="frameFittingType"] select',

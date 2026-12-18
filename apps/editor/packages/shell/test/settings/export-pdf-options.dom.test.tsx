@@ -41,6 +41,7 @@ import {
   PDF_EXPORT_FEEDBACK_KEY,
 } from "../../src/chrome/export-pdf/dialog-events";
 import { detachedEditorScope } from "../../src/state/editor-scope";
+import { applyReset, planReset } from "../../src/settings/reset";
 import { operationFeedbackOf } from "../../src/state/operation-feedback";
 import { CanvasClientProvider } from "../../src/state/canvas-client-context";
 import {
@@ -186,6 +187,34 @@ describe("setting paged.exportPdf.options.v1", () => {
     expect(field<HTMLSelectElement>("select[data-export-standard]").value).toBe(
       "pdf17",
     );
+  });
+
+  test("DL-C-paged.exportPdf.options.v1 — the kept choices are named in the job summary, a first export names none, and after the stored-choices reset the dialog opens at the defaults again", async () => {
+    covers("setting:paged.exportPdf.options.v1");
+    const first = mount(fakeClient().client);
+    await seeded();
+    expect(document.body.querySelector("[data-export-retained]")).toBeNull();
+    fireEvent.change(field("select[data-export-standard]"), {
+      target: { value: "pdf17" },
+    });
+    first.unmount();
+    const second = mount(fakeClient().client);
+    await waitFor(() => field("[data-export-dialog]"));
+    expect(field("[data-export-retained]").textContent).toBe(
+      "Your last choices: PDF 1.7 · All pages",
+    );
+    second.unmount();
+    // Settings ▸ Stored choices: Reset PDF export choices.
+    const scope = detachedEditorScope();
+    const plan = planReset(scope, "stored", ["paged.exportPdf.options.v1"]);
+    expect(plan.keys).toEqual([KEY]);
+    expect(plan.scopes).toEqual(["app"]);
+    applyReset(scope, plan);
+    expect(localStorage.getItem(KEY)).toBeNull();
+    mount(fakeClient().client);
+    await seeded();
+    expect(document.body.querySelector("[data-export-retained]")).toBeNull();
+    expect(localStorage.getItem(KEY)).toBeNull();
   });
 
   test("the stored options are what Export sends", async () => {

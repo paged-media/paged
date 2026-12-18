@@ -37,29 +37,36 @@ const MANIFEST_PATH = resolve(CORPUS, "config", "manifest.json");
 // they're absent rather than ENOENT-failing — the guard still runs in
 // full locally and anywhere corpus is present. Same skip-when-absent
 // contract as core's corpus/generated/diff.sh.
-if (!existsSync(THRESHOLDS_PATH) || !existsSync(MANIFEST_PATH)) {
+// A skip, not `process.exit(0)`: under `bun test scripts` an exit here would
+// end the whole run and silently drop every other file's tests.
+const present = existsSync(THRESHOLDS_PATH) && existsSync(MANIFEST_PATH);
+if (!present) {
   // eslint-disable-next-line no-console
   console.log(
     "[thresholds] corpus/config thresholds + manifest absent — skipping " +
       "schema guard (corpus repo not checked out in this environment)",
   );
-  process.exit(0);
 }
+const guard = present ? test : test.skip;
 
-const raw = JSON.parse(readFileSync(THRESHOLDS_PATH, "utf8"));
-const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
+const raw = present
+  ? JSON.parse(readFileSync(THRESHOLDS_PATH, "utf8"))
+  : { fixtures: [] };
+const manifest = present
+  ? JSON.parse(readFileSync(MANIFEST_PATH, "utf8"))
+  : { packs: [] };
 const manifestNames = new Set(manifest.packs.map((p) => p.name));
 const gatedNames = new Set(
   manifest.packs.filter((p) => p.stage === "gated").map((p) => p.name),
 );
 
-test("top-level shape: { fixtures: [...] }", () => {
+guard("top-level shape: { fixtures: [...] }", () => {
   assert.ok(raw && typeof raw === "object", "root must be an object");
   assert.ok(Array.isArray(raw.fixtures), "fixtures must be an array");
   assert.ok(raw.fixtures.length > 0, "fixtures must be non-empty");
 });
 
-test("every entry has the required fields with sane types/values", () => {
+guard("every entry has the required fields with sane types/values", () => {
   const seen = new Set();
   for (const f of raw.fixtures) {
     const where = `fixture "${f && f.name}"`;
@@ -121,12 +128,15 @@ test("every entry has the required fields with sane types/values", () => {
   }
 });
 
-test("every gated pack has a threshold entry (the gate would silently skip it otherwise)", () => {
-  const haveThreshold = new Set(raw.fixtures.map((f) => f.name));
-  for (const name of gatedNames) {
-    assert.ok(
-      haveThreshold.has(name),
-      `gated pack "${name}" has no threshold entry`,
-    );
-  }
-});
+guard(
+  "every gated pack has a threshold entry (the gate would silently skip it otherwise)",
+  () => {
+    const haveThreshold = new Set(raw.fixtures.map((f) => f.name));
+    for (const name of gatedNames) {
+      assert.ok(
+        haveThreshold.has(name),
+        `gated pack "${name}" has no threshold entry`,
+      );
+    }
+  },
+);

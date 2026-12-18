@@ -37,6 +37,11 @@
 // it acts on, outlined on the canvas, what refuses it and how it undoes —
 // keeps parameters, an action's place (this editor or the document) and its
 // `paged.*` script.
+//
+// Amendment 2 (Direct Layout PN-2, the brief's 22.01): a canvas drag is
+// recorded as before but skipped, and typed text is counted, never
+// replayed. Both are listed under Skipped edits with their count; a drag's
+// row offers "Include in replay", which makes its step part of the run.
 
 import { Fragment, useRef, useState, type CSSProperties } from "react";
 
@@ -75,8 +80,15 @@ const M = defineMessages("app.actionsPanel", {
   notUndoKeys:
     "the Cmd-Z / Cmd-Shift-Z keystrokes (Edit ▸ Undo from the menu IS recorded)",
   nothingRecorded:
-    "Nothing recorded — no command ran. Direct manipulation (drag, typing, " +
-    "panel fields) is not recordable; see the scope note below.",
+    "Nothing recorded — no command ran, no field was set and nothing was " +
+    "moved on the canvas. Typing is never recorded; see the scope note below.",
+  skippedEdits: "Skipped edits ({count})",
+  skippedNote:
+    "Left out of Preview and Play. A canvas drag can be included; typed text is never replayed.",
+  includeInReplay: "Include in replay",
+  includeTitle: "Replay this canvas edit on the selection, as a step",
+  typingSkipped:
+    "{count, plural, one {# typing edit} other {# typing edits}}: never replayed",
   nothingImported:
     "Nothing imported — the file held no actions this build understands.",
   imported: "Imported {count, plural, one {# action} other {# actions}}.",
@@ -147,6 +159,10 @@ const M = defineMessages("app.actionsPanel", {
     "and {edits, plural, one {# direct edit} other {# direct edits}} " +
     "(typing / panel fields) changed the document while recording. They " +
     "cannot be replayed.",
+  notCapturedGestures:
+    "Not captured: {gestures, plural, one {# canvas edit} other {# canvas edits}} " +
+    "(a content move, a shear, a path edit or drawing) changed the document " +
+    "while recording. They cannot be replayed.",
   playing: "Playing…",
   play: "Play",
   willSkip: "{count, plural, one {# step} other {# steps}} will be skipped",
@@ -584,6 +600,69 @@ function Divider() {
   );
 }
 
+/** Amendment 2 of editor ADR 1240: what the recording kept out of a run.
+ *  A canvas drag's step, skipped until "Include in replay"; typed text,
+ *  counted and never replayed. */
+function SkippedEdits({
+  action,
+  onInclude,
+}: {
+  action: PagedAction;
+  onInclude: (index: number) => void;
+}) {
+  const strings = useStrings();
+  const gestures = action.steps
+    .map((step, index) => ({ step, index }))
+    .filter(({ step }) => step.gesture && step.disabled);
+  const typing = action.uncaptured.directEdits;
+  const count = gestures.length + typing;
+  if (count === 0) return null;
+  return (
+    <div
+      data-actions-skipped={count}
+      style={{ marginTop: 8, fontSize: 11, lineHeight: 1.5 }}
+    >
+      <div style={{ fontWeight: 600 }}>
+        {strings.t(M.skippedEdits, { count })}
+      </div>
+      <div style={MUTED}>{strings.t(M.skippedNote)}</div>
+      {gestures.map(({ step, index }) => (
+        <div
+          key={index}
+          data-actions-skipped-step={index}
+          style={{ display: "flex", alignItems: "center", gap: 6 }}
+        >
+          <span style={{ flex: 1 }} title={step.command}>
+            {step.title}
+          </span>
+          <button
+            type="button"
+            data-actions-include={index}
+            title={strings.t(M.includeTitle)}
+            onClick={() => onInclude(index)}
+            style={{
+              background: "none",
+              border: "1px solid var(--pg-border)",
+              borderRadius: 4,
+              color: "var(--pg-fg)",
+              cursor: "pointer",
+              fontSize: 10,
+              padding: "0 6px",
+            }}
+          >
+            {strings.t(M.includeInReplay)}
+          </button>
+        </div>
+      ))}
+      {typing > 0 && (
+        <div data-actions-skipped-typing={typing} style={MUTED}>
+          {strings.t(M.typingSkipped, { count: typing })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function UncapturedLine({
   gestures,
   directEdits,
@@ -603,7 +682,9 @@ function UncapturedLine({
         lineHeight: 1.5,
       }}
     >
-      {strings.t(M.notCaptured, { gestures, edits: directEdits })}
+      {directEdits === 0
+        ? strings.t(M.notCapturedGestures, { gestures })
+        : strings.t(M.notCaptured, { gestures, edits: directEdits })}
     </div>
   );
 }
@@ -752,129 +833,130 @@ function ActionDetail({
         data-actions-rename
       />
 
-      <UncapturedLine
-        gestures={action.uncaptured.gestures}
-        directEdits={action.uncaptured.directEdits}
-      />
+      <UncapturedLine gestures={action.uncaptured.gestures} directEdits={0} />
+
+      <SkippedEdits action={action} onInclude={onToggleStep} />
 
       <div style={{ marginTop: 8 }}>
-        {action.steps.map((step, i) => (
-          <Fragment key={i}>
-            <div
-              data-actions-step
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                padding: "3px 0",
-                opacity: step.disabled ? 0.45 : 1,
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={!step.disabled}
-                onChange={() => onToggleStep(i)}
-                aria-label={strings.t(M.stepEnabled, { n: i + 1 })}
-              />
-              {/* The breakpoint: playback waits before this step. */}
-              <button
-                type="button"
-                data-actions-pause={i}
-                aria-pressed={step.pause === true}
-                aria-label={strings.t(M.pauseBefore, { n: i + 1 })}
-                title={strings.t(M.pauseBefore, { n: i + 1 })}
-                onClick={() => onTogglePause(i)}
+        {action.steps.map((step, i) =>
+          step.gesture && step.disabled ? null : (
+            <Fragment key={i}>
+              <div
+                data-actions-step
                 style={{
-                  width: 14,
-                  height: 14,
-                  borderRadius: 3,
-                  padding: 0,
-                  cursor: "pointer",
-                  border: "1px solid var(--pg-border)",
-                  background: step.pause
-                    ? "var(--status-review)"
-                    : "transparent",
-                  fontSize: 8,
-                  lineHeight: 1,
-                  color: "var(--pg-fg)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "3px 0",
+                  opacity: step.disabled ? 0.45 : 1,
                 }}
               >
-                {step.pause ? "❚❚" : ""}
-              </button>
-              <span
-                style={{ fontSize: 11, flex: 1 }}
-                title={step.command}
-                data-actions-stop-step={isStopStep(step) || undefined}
-              >
-                {i + 1}.{" "}
-                {isStopStep(step) ? (
-                  <strong>{strings.t(M.stopStep)}: </strong>
-                ) : null}
-                {step.title}
-                {step.failed && (
-                  <span style={{ color: "var(--status-error)" }}>
-                    {strings.t(M.failedWhileRecording)}
-                  </span>
-                )}
-              </span>
-              {step.payload !== undefined && (
+                <input
+                  type="checkbox"
+                  checked={!step.disabled}
+                  onChange={() => onToggleStep(i)}
+                  aria-label={strings.t(M.stepEnabled, { n: i + 1 })}
+                />
+                {/* The breakpoint: playback waits before this step. */}
                 <button
                   type="button"
-                  data-actions-values={i}
-                  aria-expanded={openValues === i}
-                  aria-label={strings.t(M.valuesOf, { n: i + 1 })}
-                  onClick={() => setOpenValues((v) => (v === i ? null : i))}
+                  data-actions-pause={i}
+                  aria-pressed={step.pause === true}
+                  aria-label={strings.t(M.pauseBefore, { n: i + 1 })}
+                  title={strings.t(M.pauseBefore, { n: i + 1 })}
+                  onClick={() => onTogglePause(i)}
                   style={{
-                    background: "none",
-                    border: "1px solid var(--pg-border)",
-                    borderRadius: 999,
-                    color: "var(--pg-muted-fg)",
+                    width: 14,
+                    height: 14,
+                    borderRadius: 3,
+                    padding: 0,
                     cursor: "pointer",
-                    fontSize: 10,
-                    padding: "0 5px",
+                    border: "1px solid var(--pg-border)",
+                    background: step.pause
+                      ? "var(--status-review)"
+                      : "transparent",
+                    fontSize: 8,
+                    lineHeight: 1,
+                    color: "var(--pg-fg)",
                   }}
                 >
-                  {strings.t(M.values)}
+                  {step.pause ? "❚❚" : ""}
                 </button>
-              )}
-              <span
-                title={verdictTitle(step.verdict)}
-                data-actions-verdict={step.verdict}
-                style={{
-                  fontSize: 10,
-                  padding: "1px 5px",
-                  borderRadius: 999,
-                  border: "1px solid var(--pg-border)",
-                  color:
-                    step.verdict === "documentBound" ||
-                    step.verdict === "unserializable"
-                      ? "var(--status-review)"
-                      : "var(--pg-muted-fg)",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {verdictLabel(step.verdict)}
-              </span>
-              <button
-                type="button"
-                onClick={() => onDeleteStep(i)}
-                aria-label={strings.t(M.deleteStep, { n: i + 1 })}
-                style={{
-                  background: "none",
-                  border: "none",
-                  color: "var(--pg-muted-fg)",
-                  cursor: "pointer",
-                  fontSize: 12,
-                  lineHeight: 1,
-                  padding: 2,
-                }}
-              >
-                ×
-              </button>
-            </div>
-            {openValues === i && <StepValues action={action} index={i} />}
-          </Fragment>
-        ))}
+                <span
+                  style={{ fontSize: 11, flex: 1 }}
+                  title={step.command}
+                  data-actions-stop-step={isStopStep(step) || undefined}
+                >
+                  {i + 1}.{" "}
+                  {isStopStep(step) ? (
+                    <strong>{strings.t(M.stopStep)}: </strong>
+                  ) : null}
+                  {step.title}
+                  {step.failed && (
+                    <span style={{ color: "var(--status-error)" }}>
+                      {strings.t(M.failedWhileRecording)}
+                    </span>
+                  )}
+                </span>
+                {step.payload !== undefined && (
+                  <button
+                    type="button"
+                    data-actions-values={i}
+                    aria-expanded={openValues === i}
+                    aria-label={strings.t(M.valuesOf, { n: i + 1 })}
+                    onClick={() => setOpenValues((v) => (v === i ? null : i))}
+                    style={{
+                      background: "none",
+                      border: "1px solid var(--pg-border)",
+                      borderRadius: 999,
+                      color: "var(--pg-muted-fg)",
+                      cursor: "pointer",
+                      fontSize: 10,
+                      padding: "0 5px",
+                    }}
+                  >
+                    {strings.t(M.values)}
+                  </button>
+                )}
+                <span
+                  title={verdictTitle(step.verdict)}
+                  data-actions-verdict={step.verdict}
+                  style={{
+                    fontSize: 10,
+                    padding: "1px 5px",
+                    borderRadius: 999,
+                    border: "1px solid var(--pg-border)",
+                    color:
+                      step.verdict === "documentBound" ||
+                      step.verdict === "unserializable"
+                        ? "var(--status-review)"
+                        : "var(--pg-muted-fg)",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {verdictLabel(step.verdict)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onDeleteStep(i)}
+                  aria-label={strings.t(M.deleteStep, { n: i + 1 })}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: "var(--pg-muted-fg)",
+                    cursor: "pointer",
+                    fontSize: 12,
+                    lineHeight: 1,
+                    padding: 2,
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+              {openValues === i && <StepValues action={action} index={i} />}
+            </Fragment>
+          ),
+        )}
       </div>
 
       <ActionParams action={action} />

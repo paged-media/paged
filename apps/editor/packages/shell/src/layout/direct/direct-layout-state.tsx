@@ -398,9 +398,9 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   };
 
   /** A whole-layout change of the named workspaces (an undo step). */
-  const changeLayout = (next: LayoutV2, step: string) => {
+  const changeLayout = (next: LayoutV2, step: string, sized?: string) => {
     if (next === layout) return;
-    history.record(layout, step);
+    history.record(layout, step, sized);
     syncLabels();
     store(next);
   };
@@ -454,23 +454,29 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
       remedy: { label: t(DL.undo), command: WORKSPACE_UNDO_COMMAND },
     });
   };
+  // A reset sets the workspace's sizes too: undoing it brings the widths
+  // and heights back (the brief's 12.07).
   const resetWorkspace = () =>
     changeLayout(
       updateWorkspace(layout, name, resetArrangement),
       t(DL.stepResetWorkspace),
+      name,
     );
-  // Sizes and the tab on show are no steps: Undo and Redo leave them.
+  // Sizes and the tab on show are no steps: Undo and Redo leave them,
+  // but for the workspace a reset sized.
   const undo = () => {
+    const sized = history.undoSized();
     const before = history.undo(layout);
     if (!before) return;
     syncLabels();
-    store(carryUnrecorded(layout, before));
+    store(carryUnrecorded(layout, before, sized));
   };
   const redo = () => {
+    const sized = history.redoSized();
     const after = history.redo(layout);
     if (!after) return;
     syncLabels();
-    store(carryUnrecorded(layout, after));
+    store(carryUnrecorded(layout, after, sized));
   };
 
   // The editor's panel placement opens panels in the groups. A panel

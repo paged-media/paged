@@ -157,6 +157,11 @@ export const HEADER = defineMessages("shell.header", {
   lightMode: "Light mode",
   darkMode: "Dark mode",
   systemMode: "Theme as the system",
+  /** The toggle's name: the preference, and under System what it is now. */
+  themeLight: "Theme: Light",
+  themeDark: "Theme: Dark",
+  themeSystemLight: "Theme: System, light now",
+  themeSystemDark: "Theme: System, dark now",
   /** The browser tab's title while a document is open (F-24). */
   pageTitle: "{name} — Paged.",
 });
@@ -558,6 +563,7 @@ export const EXPORT_PDF = defineMessages("shell.exportPdf", {
   summaryWarnings:
     "Ready · {count, plural, one {# warning} other {# warnings}}",
   summaryReady: "Ready to export",
+  retained: "Your last choices: {standard} · {pages}",
 });
 
 export const FILL_STROKE = defineMessages("shell.fillStroke", {

@@ -47,10 +47,12 @@ import {
 } from "../lib/stored-settings";
 import { bindSetting } from "../settings/bindings";
 import {
+  createEmitter,
   createValueStore,
   scoped,
   useScoped,
   type EditorScope,
+  type Emitter,
   type ValueStore,
 } from "./editor-scope";
 import { editorStorage } from "./storage";
@@ -130,6 +132,8 @@ export interface StoredSetting<T> {
   /** Forget the stored value, so the default applies. False when the
    *  storage refused. */
   clear(scope: EditorScope): boolean;
+  /** Called after each `write` or `clear` in `scope`'s editor. */
+  subscribe(scope: EditorScope, listener: () => void): () => void;
 }
 
 /** `stored` checked against `defaults` and `checks`, or `undefined`. */
@@ -170,6 +174,10 @@ export function storedSetting<T>(
   options: StoredSettingOptions<T> = {},
 ): StoredSetting<T> {
   const codec = (options.codec ?? JSON_CODEC) as SettingCodec<T>;
+  const CHANGED = scoped(`stored:${key}`, (): Emitter<void> =>
+    createEmitter<void>(),
+  );
+  const changed = (scope: EditorScope) => scope.get(CHANGED).emit();
   const keyIn = (scope: EditorScope) =>
     options.keyIn ? options.keyIn(scope, key) : key;
   const peek = (scope: EditorScope): T | undefined => {
@@ -190,24 +198,75 @@ export function storedSetting<T>(
     read: (scope) => peek(scope) ?? defaults,
     stored: (scope) => peek(scope) !== undefined,
     write(scope, value) {
-      const text = codec.encode(value);
-      try {
-        if (text === null) editorStorage(scope).removeItem(keyIn(scope));
-        else editorStorage(scope).setItem(keyIn(scope), text);
-        return true;
-      } catch {
-        return false; // persistence is a convenience: the value still applies
-      }
+      const kept = writeText(scope, keyIn(scope), codec.encode(value));
+      changed(scope);
+      return kept;
     },
     clear(scope) {
-      try {
-        editorStorage(scope).removeItem(keyIn(scope));
-        return true;
-      } catch {
-        return false;
-      }
+      const kept = writeText(scope, keyIn(scope), null);
+      changed(scope);
+      return kept;
     },
+    subscribe: (scope, listener) => scope.get(CHANGED).subscribe(listener),
   };
+}
+
+/** Keep `text` under `key` (`null`: remove it). False when the storage
+ *  refused: persistence is a convenience, the value still applies. */
+function writeText(
+  scope: EditorScope,
+  key: string,
+  text: string | null,
+): boolean {
+  try {
+    if (text === null) editorStorage(scope).removeItem(key);
+    else editorStorage(scope).setItem(key, text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Bind a stored setting that keeps no value of its own in the editor (its
+ * owner reads it when it opens: the Export PDF dialog, New document, the
+ * image export, the inspector's sections) into the Settings directory
+ * under its key: the directory shows the stored value, or the default,
+ * and a reset forgets the key, so the owner's next read takes the default.
+ * `onReset` also puts back what the owner holds in memory, when it holds
+ * anything.
+ */
+export function bindStoredSetting<T>(
+  setting: StoredSetting<T>,
+  options: { onReset?: (scope: EditorScope) => void } = {},
+): void {
+  // The same value object while the stored text does not change, for the
+  // directory's `useSyncExternalStore` snapshots.
+  const SEEN = scoped(`stored-seen:${setting.key}`, () => ({
+    text: null as string | null,
+    value: setting.defaults,
+  }));
+  const get = (scope: EditorScope): T => {
+    const value = setting.read(scope);
+    const seen = scope.get(SEEN);
+    const text = JSON.stringify(value) ?? "";
+    if (seen.text !== text) {
+      seen.text = text;
+      seen.value = value;
+    }
+    return seen.value;
+  };
+  bindSetting<T>(setting.key, {
+    get,
+    set: (scope, value) => void setting.write(scope, value),
+    isSet: setting.stored,
+    reset(scope) {
+      setting.clear(scope);
+      options.onReset?.(scope);
+    },
+    subscribe: setting.subscribe,
+    defaults: setting.defaults,
+  });
 }
 
 /** A stored setting with its value in each editor, for components to read

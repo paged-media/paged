@@ -27,8 +27,8 @@
 // screen's density (`zoom-calibration.ts`), an editor preference; no
 // document changes, so nothing here is an undo step.
 
-import { useState, useSyncExternalStore } from "react";
-import type { CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { CSSProperties, RefObject } from "react";
 
 import {
   calibratedScale,
@@ -60,17 +60,33 @@ const M = defineMessages("app.screenCalibrationDialog", {
   bar: "Bar length",
   density: "{dpi} device pixels per inch",
   notCalibrated: "Not calibrated: Calibrated size asks for this first.",
+  rendered: "The bar is {px} px wide on screen.",
+  clipped:
+    "The bar does not fit in this window: an end is cut off, so it cannot be measured. Use the shorter reference, or widen the window.",
+  shorter: "Use {length} instead",
   forget: "Forget",
   cancel: "Cancel",
   save: "Save",
 });
 
-/** The reference lengths the bar can be measured against. */
+/** The reference lengths the bar can be measured against: 10 cm and
+ *  4 in, and a shorter one of each for a window too narrow for them. */
 const LENGTHS = {
   cm: { inches: 10 / 2.54, label: "10 cm" },
   in: { inches: 4, label: "4 in" },
+  cm5: { inches: 5 / 2.54, label: "5 cm" },
+  in2: { inches: 2, label: "2 in" },
 } as const;
 type LengthKey = keyof typeof LENGTHS;
+
+/** The lengths offered at first; the shorter ones when these do not fit. */
+const LONG: readonly LengthKey[] = ["cm", "in"];
+const SHORTER: Readonly<Record<LengthKey, LengthKey>> = {
+  cm: "cm5",
+  in: "in2",
+  cm5: "cm5",
+  in2: "in2",
+};
 
 interface OpenState {
   open: boolean;
@@ -109,13 +125,44 @@ function barFor(
 const BAR_MIN_PX = 120;
 const BAR_MAX_PX = 900;
 
+/** The room the bar has: the track's width, re-measured when the window
+ *  is resized or the browser's zoom changes (which fires a resize too),
+ *  with the device pixel ratio of that moment. */
+function useBarRoom(track: RefObject<HTMLDivElement | null>) {
+  const read = () => ({
+    room: Math.min(
+      BAR_MAX_PX,
+      Math.floor(track.current?.getBoundingClientRect().width || BAR_MAX_PX),
+    ),
+    dpr: globalThis.devicePixelRatio || 1,
+  });
+  const [measure, setMeasure] = useState({
+    room: BAR_MAX_PX,
+    dpr: globalThis.devicePixelRatio || 1,
+  });
+  // Each render re-reads the track too (the dialog's own layout can move
+  // it); an unchanged room keeps the state, so nothing renders again.
+  useLayoutEffect(() => {
+    const update = () =>
+      setMeasure((m) => {
+        const next = read();
+        return next.room === m.room && next.dpr === m.dpr ? m : next;
+      });
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  });
+  return measure;
+}
+
 function CalibrationForm({ apply }: { apply: boolean }) {
   const strings = useStrings();
   const scope = useEditorScope();
   const store = useScoped(OPEN);
   const stored = useScreenCalibration();
   const { peekCamera, setCamera, viewportSize } = useCamera();
-  const dpr = globalThis.devicePixelRatio || 1;
+  const track = useRef<HTMLDivElement | null>(null);
+  const { room, dpr } = useBarRoom(track);
   const [unit, setUnit] = useState<LengthKey>("cm");
   const [bar, setBar] = useState(() => barFor(stored, LENGTHS.cm.inches, dpr));
   const close = () => store.set({ open: false, apply: false });
@@ -125,7 +172,20 @@ function CalibrationForm({ apply }: { apply: boolean }) {
     isActive: () => true,
     resolve: () => close(),
   });
-  const density = densityFromMeasurement(bar, LENGTHS[unit].inches, dpr);
+  // The density comes from the bar as it is DRAWN: a bar longer than its
+  // room is cut off at the window's edge, its far end is not on screen,
+  // and nothing can be measured or saved (the brief's 12.16).
+  const rendered = Math.min(bar, room);
+  const clipped = bar > room;
+  const density = clipped
+    ? null
+    : densityFromMeasurement(rendered, LENGTHS[unit].inches, dpr);
+  const lengths: readonly LengthKey[] =
+    clipped || barFor(density ?? stored, LENGTHS[unit].inches, dpr) > room
+      ? [...LONG, ...new Set(LONG.map((k) => SHORTER[k]))]
+      : LONG.includes(unit)
+        ? LONG
+        : [...LONG, unit];
 
   const switchUnit = (next: LengthKey) => {
     // Keep the measured density: the bar takes the new length's size.
@@ -160,7 +220,7 @@ function CalibrationForm({ apply }: { apply: boolean }) {
         {strings.t(M.instructions, { length: LENGTHS[unit].label })}
       </p>
       <div role="radiogroup" aria-label={strings.t(M.length)} style={rowStyle}>
-        {(Object.keys(LENGTHS) as LengthKey[]).map((k) => (
+        {lengths.map((k) => (
           <button
             key={k}
             type="button"
@@ -178,25 +238,46 @@ function CalibrationForm({ apply }: { apply: boolean }) {
           </button>
         ))}
       </div>
-      <div style={barTrackStyle}>
-        <div data-calibration-bar="" style={{ ...barStyle, width: bar }} />
+      <div ref={track} data-calibration-track="" style={barTrackStyle}>
+        <div
+          data-calibration-bar=""
+          data-calibration-rendered={rendered}
+          data-calibration-clipped={clipped ? "true" : undefined}
+          style={{ ...barStyle, width: rendered }}
+        />
       </div>
       <input
         type="range"
         data-calibration-slider=""
         aria-label={strings.t(M.bar)}
         min={BAR_MIN_PX}
-        max={BAR_MAX_PX}
+        max={Math.max(BAR_MIN_PX, room)}
         step={1}
-        value={bar}
+        value={rendered}
         onChange={(e) => setBar(Number(e.target.value))}
         style={{ width: "100%" }}
       />
       <p data-calibration-density="" style={metaStyle}>
+        {strings.t(M.rendered, { px: rendered })}{" "}
         {density !== null
           ? strings.t(M.density, { dpi: Math.round(density) })
-          : strings.t(M.notCalibrated)}
+          : clipped
+            ? ""
+            : strings.t(M.notCalibrated)}
       </p>
+      {clipped && (
+        <p data-calibration-clipped-note="" role="alert" style={metaStyle}>
+          {strings.t(M.clipped)}{" "}
+          <button
+            type="button"
+            data-calibration-shorter={SHORTER[unit]}
+            onClick={() => switchUnit(SHORTER[unit])}
+            style={secondaryStyle}
+          >
+            {strings.t(M.shorter, { length: LENGTHS[SHORTER[unit]].label })}
+          </button>
+        </p>
+      )}
       <div style={footerStyle}>
         {stored !== null && (
           <button

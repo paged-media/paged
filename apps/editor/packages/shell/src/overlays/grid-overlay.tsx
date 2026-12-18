@@ -54,6 +54,16 @@ import { getViewToggle, subscribeViewToggles } from "../state/view-toggles";
 
 /** The zoom (camera scale) at which the pixel grid appears. */
 export const PIXEL_GRID_MIN_SCALE = 6;
+
+/** Whether the pixel boundaries show: Pixel Preview on, the pixel grid
+ *  wanted, and a zoom of 600 % or more. */
+export function pixelGridShown(
+  pixelPreview: boolean,
+  pixelGrid: boolean,
+  scale: number,
+): boolean {
+  return pixelGrid && pixelPreview && scale >= PIXEL_GRID_MIN_SCALE;
+}
 /** Lines closer than this on screen are left out. */
 const MIN_SPACING_PX = 4;
 
@@ -138,7 +148,7 @@ function GridRender(props: OverlayProps) {
   // "gridline every" mapped through its resolution, instead of the page.
   const ctx = useContextWorkspace();
   const scale = props.camera.scale;
-  const showPixels = pixelGrid && pixelPreview && scale >= PIXEL_GRID_MIN_SCALE;
+  const showPixels = pixelGridShown(pixelPreview, pixelGrid, scale);
   if (!showGrid && !showPixels) return null;
   const view = visibleBounds(props.camera, viewportSize);
   const inView = (r: OverlayPageRect) =>

@@ -41,6 +41,7 @@ import {
   parseStored,
   recoveryOffers,
   pendWriteBackHandle,
+  bindStoredSetting,
   scoped,
   storedSetting,
   subscribeLibrary,
@@ -78,6 +79,10 @@ export const LAST_DOCUMENT_SETTING = storedSetting<string | null>(
   (id) => typeof id === "string" && id.length > 0,
   { codec: LAST_DOCUMENT_CODEC },
 );
+
+// Settings ▸ Stored choices lists it; a reset forgets it, so the next start
+// reopens nothing.
+bindStoredSetting(LAST_DOCUMENT_SETTING);
 
 /** The library document stored as open last. */
 export function readLastDocument(scope: EditorScope): string | null {
