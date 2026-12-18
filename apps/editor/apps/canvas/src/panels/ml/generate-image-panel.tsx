@@ -42,6 +42,7 @@ import {
 } from "@paged-media/shell";
 import { bytesToBase64 } from "@paged-media/helpers";
 import { formatLengthPair, useDocumentUnit } from "@paged-media/ui";
+import { FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
 
 import {
   aspectFor,
@@ -324,7 +325,7 @@ export function GenerateImagePanel() {
         {frame ? (
           <label className="flex flex-col gap-0.5 text-xs">
             <span className={sectionTitle}>{strings.t(M.destination)}</span>
-            <select
+            <FieldSelect
               className="border border-input rounded"
               data-generate-into
               value={into}
@@ -335,12 +336,12 @@ export function GenerateImagePanel() {
               <option value="new">
                 {strings.t(M.destNew, { page: pageOf(frame.pageId) })}
               </option>
-            </select>
+            </FieldSelect>
           </label>
         ) : null}
         <label className="flex flex-col gap-0.5 text-xs">
           <span className={sectionTitle}>{strings.t(M.shape)}</span>
-          <select
+          <FieldSelect
             className="border border-input rounded"
             data-generate-shape
             value={chosenShape}
@@ -355,7 +356,7 @@ export function GenerateImagePanel() {
             <option value="portrait">{strings.t(M.portrait)}</option>
             <option value="wide">{strings.t(M.wide)}</option>
             <option value="tall">{strings.t(M.tall)}</option>
-          </select>
+          </FieldSelect>
         </label>
         <div
           className="text-xs"
@@ -366,7 +367,7 @@ export function GenerateImagePanel() {
         </div>
         <label className="flex flex-col gap-0.5 text-xs">
           <span className={sectionTitle}>{strings.t(M.prompt)}</span>
-          <textarea
+          <FieldTextarea
             className="border border-input rounded px-1"
             data-generate-prompt
             rows={3}

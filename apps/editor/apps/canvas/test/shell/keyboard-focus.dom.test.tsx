@@ -56,6 +56,7 @@ import {
 } from "@paged-media/shell";
 import { BUILT_IN_TOOLS } from "@paged-media/tools";
 import { covers } from "@paged-media/test-kit";
+import { FieldSelect } from "@paged-media/panel-kit";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 
@@ -177,10 +178,10 @@ async function mountShell() {
                     Victor
                   </div>
                 </div>
-                <select aria-label="Long select" data-test-select>
+                <FieldSelect aria-label="Long select" data-test-select>
                   <option>Alpha</option>
                   <option>Victor</option>
-                </select>
+                </FieldSelect>
               </div>
             ),
           },

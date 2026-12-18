@@ -180,4 +180,29 @@ describe("UXI-CMD-002 — a command's applicability and its reason @uxi:UXI-PNL-
       reason: "Select an object first.",
     });
   });
+
+  test("a surface asking while it renders is answered about the editor it renders with", () => {
+    // The registry's own editor is the last commit's (none yet here: it
+    // throws, as before the editor mounts); a menu or the palette passes
+    // the handle it renders with, and its entry hands it on.
+    const r = createCommandRegistry(() => {
+      throw new Error("PagedEditor accessed before mount");
+    });
+    r.register({
+      id: "t.group",
+      title: "Group",
+      when: whenNeeds("selection"),
+      applicability: commandNeeds("selection"),
+      handler: () => {},
+    });
+    const selected = { ...docOpen, selection: { elementSelection: [{}] } };
+    expect(r.applicability!("t.group", selected)).toEqual({ state: "here" });
+    expect(entryApplicability(undefined, "t.group", r, () => selected)).toEqual(
+      { state: "here" },
+    );
+    // Without one (or with null), the registry's own: not mounted, so the
+    // command does not apply.
+    expect(r.applicability!("t.group").state).toBe("disabled");
+    expect(r.applicability!("t.group", null).state).toBe("disabled");
+  });
 });

@@ -63,6 +63,7 @@ import {
 } from "@paged-media/shell";
 
 import { useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { JobCheckout } from "../../../embed/checkout";
 import { jobSessionStore, onReviewRequest } from "../../../embed/job-scope";
@@ -464,10 +465,11 @@ function FieldRow({
     case "visibility": {
       const visible = row.value?.kind === "visible" ? row.value.visible : true;
       control = (
-        <input
-          type="checkbox"
+        <KitCheckbox
           data-field-input={field.name}
-          style={touch ? { width: 24, height: 24, margin: 10 } : undefined}
+          aria-label={label}
+          size={touch ? 24 : undefined}
+          labelProps={touch ? { style: { margin: 10 } } : undefined}
           checked={visible}
           onChange={(e) =>
             void set({ kind: "visible", visible: e.currentTarget.checked })

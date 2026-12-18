@@ -45,7 +45,14 @@ import type {
   DataTableInfo,
   ProviderRecordSet,
 } from "@paged-media/plugin-api";
-import { color, font, radius, space, status } from "@paged-media/panel-kit";
+import {
+  color,
+  FieldSelect,
+  font,
+  radius,
+  space,
+  status,
+} from "@paged-media/panel-kit";
 import {
   DATA_FIELD_DRAG_TYPE,
   DATA_RECORD_DRAG_TYPE,
@@ -59,6 +66,7 @@ import {
 } from "@paged-media/shell";
 import type { ElementId } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { DataIssuesLine } from "./data-issues";
 import {
@@ -724,7 +732,7 @@ function Grid({
           style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}
         >
           {t(M.groupBy)}
-          <select
+          <FieldSelect
             data-data-group=""
             style={control}
             value={group}
@@ -736,7 +744,7 @@ function Grid({
                 {f.name}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </label>
         <button
           type="button"
@@ -836,19 +844,19 @@ function Grid({
           }}
         >
           {fields.map((f) => (
-            <label key={f.name} style={{ ...small, display: "flex", gap: 4 }}>
-              <input
-                type="checkbox"
-                checked={!hidden.has(f.name)}
-                onChange={() => {
-                  const next = new Set(hidden);
-                  if (next.has(f.name)) next.delete(f.name);
-                  else next.add(f.name);
-                  setHidden(next);
-                }}
-              />
+            <KitCheckbox
+              key={f.name}
+              checked={!hidden.has(f.name)}
+              onChange={() => {
+                const next = new Set(hidden);
+                if (next.has(f.name)) next.delete(f.name);
+                else next.add(f.name);
+                setHidden(next);
+              }}
+              labelProps={{ style: { ...small, display: "flex", gap: 4 } }}
+            >
               {f.name}
-            </label>
+            </KitCheckbox>
           ))}
         </div>
       )}
@@ -865,7 +873,7 @@ function Grid({
             style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}
           >
             {t(M.matchBefore)}
-            <select
+            <FieldSelect
               data-data-match=""
               style={control}
               value={match}
@@ -873,7 +881,7 @@ function Grid({
             >
               <option value="all">{t(M.matchAll)}</option>
               <option value="any">{t(M.matchAny)}</option>
-            </select>
+            </FieldSelect>
             {t(M.matchAfter)}
           </span>
           {filters.map((f, i) => {
@@ -887,7 +895,7 @@ function Grid({
                 data-data-filter={i}
                 style={{ display: "flex", gap: 4 }}
               >
-                <select
+                <FieldSelect
                   style={control}
                   value={f.field}
                   onChange={(e) => set({ field: e.target.value })}
@@ -897,8 +905,8 @@ function Grid({
                       {x.name}
                     </option>
                   ))}
-                </select>
-                <select
+                </FieldSelect>
+                <FieldSelect
                   style={control}
                   value={f.op}
                   onChange={(e) => set({ op: e.target.value as FilterOp })}
@@ -908,7 +916,7 @@ function Grid({
                       {t(M[o.key])}
                     </option>
                   ))}
-                </select>
+                </FieldSelect>
                 {f.op !== "blank" && f.op !== "notBlank" && (
                   <input
                     style={{ ...control, width: 90 }}
