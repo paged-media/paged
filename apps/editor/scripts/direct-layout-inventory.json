@@ -972,7 +972,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`draw-bundle/src/tools.ts:241`",
       "delta": "Add anchor X/Y, point type, Add/Delete/Convert."
     },
@@ -985,7 +985,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`handlers/pen-tool.ts`",
       "delta": "Hints cover modifiers only. Add point count and what Enter/Esc/first point do."
     },
@@ -998,7 +998,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tool-options.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "draw tool-options.ts:361",
       "delta": "Add preset chooser (local until saved) and Ink."
     },
@@ -1011,7 +1011,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tool-options.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "draw tool-options.ts:390",
       "delta": "Fields are in place. Add outline-loss warning."
     },
@@ -1024,7 +1024,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`draw-bundle/src/tools.ts:435`",
       "delta": "Add Action, Region n of m, Paint."
     },
@@ -1037,7 +1037,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`draw-bundle/src/tools.ts:457`",
       "delta": "Add Story, Destination, Position, Attach."
     },
@@ -1050,7 +1050,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`draw-bundle/src/tools.ts:530`",
       "delta": "Add parameters for an existing repeat, Source, More."
     },
@@ -1063,7 +1063,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tool-options.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "draw tool-options.ts:503",
       "delta": "The tool's own parameter comes after detail/simplify. Move it to slot 5."
     },
@@ -1076,7 +1076,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tool-options.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "draw tool-options.ts:692",
       "delta": "Add symbol name and instance count."
     },
@@ -1102,7 +1102,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "image glue `selection-tool.ts`",
       "delta": "Add combine selector, Refine."
     },
@@ -1115,7 +1115,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "image glue `move-tool.ts`",
       "delta": "Add ΔX/ΔY px, Target."
     },
@@ -1128,7 +1128,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "image glue `perspective-crop-tool.ts`",
       "delta": "Add px W/H, ratio, ✓/✗."
     },
@@ -1141,7 +1141,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "image glue `brush-presets.ts` + editKind",
       "delta": "Target renders after the tool options; it should lead. Add preset chooser, Done."
     },
@@ -1154,7 +1154,7 @@
       "source": "modules/image/glue/src/edit-kind.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "image glue `edit-kind.ts`",
       "delta": "Add Reveal/Conceal label, grayscale paint."
     },
@@ -1167,7 +1167,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "image glue `activate.ts:1617`",
       "delta": "Add curve fields and Compare."
     },
@@ -1180,7 +1180,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "image glue `sampler-tools.ts`",
       "delta": "Add source, offset, Aligned, no-source state."
     },
@@ -1193,7 +1193,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "image glue `retouch-options.ts`",
       "delta": "Check fields per tool (exposure only for Dodge/Burn)."
     },
@@ -1206,7 +1206,7 @@
       "source": "modules/image/glue/src/vector-contrib.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "image glue `vector-contrib.ts:323`",
       "delta": "Add Destination = Image path, points, Convert."
     },
@@ -1219,7 +1219,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "image glue `type-layer.ts`",
       "delta": "Add \"Image type\" target ahead of the shared type group."
     },
@@ -4660,7 +4660,7 @@
       "source": "modules/draw/packages/draw-bundle/src/panels/properties-panel.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "properties-panel.ts",
       "delta": "Selected object and Path already lead. Seven separate list sections → one searchable index with type filter, a source line and \"Open in Repeat options\". `paged.list` has no search or filter (needs panel-schema work)."
     },
@@ -4842,7 +4842,7 @@
       "source": "modules/image/glue/src/panels/properties-panel.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "properties-panel.ts",
       "delta": "Layers, Mask, Smart object and adjustment groups exist. Add changed-first ordering, the active group first, an All properties search and a layer-name header (schema renderer)."
     },
