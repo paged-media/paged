@@ -96,6 +96,7 @@ describe("Object Options: states", () => {
     );
     expect(sections).toEqual([
       "Item",
+      "Corners",
       "Corner Options",
       "Stroke Ends and Dashes",
       "Gradient",
@@ -358,5 +359,109 @@ describe("Object Options: findings", () => {
     expect(labels.filter((l) => /[a-z](Corner|ArrowHead)$/.test(l))).toEqual(
       [],
     );
+  });
+});
+
+describe("DL-18.17 — the corner diagram edits one corner and links on confirm", () => {
+  const MM = 72 / 25.4;
+  const SUFFIXES = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"];
+  const radius = async (h: H, s: string) =>
+    (
+      (await h.get(addr(h.scene.rect), `frameCornerRadius${s}`)) as {
+        value: number;
+      }
+    ).value;
+
+  test("DL-18.17 — Change only the upper-left radius to 3 mm. Toggle linking, confirm the preview and undo: the upper-left radius stays at 3 mm and the other corners regain their prior values", async () => {
+    covers("panel:paged.object-options");
+    const h = await mount();
+    // Four rounded corners at 1 mm: linked, since they agree.
+    await h.mutate({
+      op: "batch",
+      args: {
+        ops: SUFFIXES.flatMap((s) => [
+          {
+            op: "setElementProperty",
+            args: {
+              elementId: h.scene.rect,
+              path: `frameCornerOption${s}`,
+              value: { type: "text", value: "RoundedCorner" },
+            },
+          },
+          {
+            op: "setElementProperty",
+            args: {
+              elementId: h.scene.rect,
+              path: `frameCornerRadius${s}`,
+              value: { type: "length", value: MM },
+            },
+          },
+        ]),
+      },
+    } as never);
+    await h.select([h.scene.rect]);
+    const link = () =>
+      h.root.querySelector<HTMLElement>(
+        '[data-corner-options] [role="switch"][data-link-corners]',
+      )!;
+    expect(link().getAttribute("aria-checked")).toBe("true");
+    // Unlink, pick the upper-left corner on the drawing, 3 mm.
+    await h.click(link());
+    await h.click(
+      h.root.querySelector<HTMLElement>('[data-corner-pick="TopLeft"]')!,
+    );
+    let from = h.mark();
+    const field = h.root.querySelector<HTMLInputElement>(
+      '[data-corner-options] input[aria-label="Radius"]',
+    )!;
+    await h.typeInto(field, `${3 * MM}`);
+    expect(h.mutations(from)).toHaveLength(1);
+    expect(await radius(h, "TopLeft")).toBeCloseTo(3 * MM, 6);
+    for (const s of SUFFIXES.slice(1))
+      expect(await radius(h, s)).toBeCloseTo(MM, 6);
+    // Link: unequal corners first say what linking will copy; nothing yet.
+    from = h.mark();
+    await h.click(link());
+    expect(h.root.querySelector("[data-corner-link-note]")?.textContent).toBe(
+      `Linking will copy ${h.root.querySelector<HTMLInputElement>('[data-corner-options] input[aria-label="Radius"]')!.value} to the other three corners.`,
+    );
+    expect(h.root.querySelector("[data-corner-preview]")).not.toBeNull();
+    expect(h.mutations(from)).toHaveLength(0);
+    // Confirm: one write copies 3 mm to the three others.
+    await h.click(
+      h.root.querySelector<HTMLElement>("[data-corner-link-apply]")!,
+    );
+    expect(h.mutations(from)).toHaveLength(1);
+    for (const s of SUFFIXES) expect(await radius(h, s)).toBeCloseTo(3 * MM, 6);
+    expect(link().getAttribute("aria-checked")).toBe("true");
+    // One undo: the upper-left keeps 3 mm, the others are 1 mm again.
+    await h.act(() => h.client.undo());
+    expect(await radius(h, "TopLeft")).toBeCloseTo(3 * MM, 6);
+    for (const s of SUFFIXES.slice(1))
+      expect(await radius(h, s)).toBeCloseTo(MM, 6);
+  });
+
+  test("Cancel leaves the corners as they are", async () => {
+    covers("panel:paged.object-options");
+    const h = await mount();
+    await h.select([h.scene.rect]);
+    await h.click(
+      h.root.querySelector<HTMLElement>('[data-corner-pick="BottomRight"]')!,
+    );
+    await h.click(h.root.querySelector<HTMLElement>("[data-link-corners]")!);
+    await h.typeInto(
+      h.root.querySelector<HTMLInputElement>(
+        '[data-corner-options] input[aria-label="Radius"]',
+      )!,
+      "9",
+    );
+    const from = h.mark();
+    await h.click(h.root.querySelector<HTMLElement>("[data-link-corners]")!);
+    await h.click(
+      h.root.querySelector<HTMLElement>("[data-corner-link-cancel]")!,
+    );
+    expect(h.root.querySelector("[data-corner-link-preview]")).toBeNull();
+    expect(h.mutations(from)).toHaveLength(0);
+    expect(await radius(h, "BottomRight")).toBe(9);
   });
 });

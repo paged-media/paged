@@ -67,7 +67,7 @@ import { PAGED_EDIT_SELECT_ALL } from "./select-all";
 import { VERB_MENU_ROWS } from "./verb-commands";
 import type { CellStyleChoice, StyleChoice } from "./target-commands";
 import { PAGED_OBJECT_ADD_CONSTRAINT } from "../constraints/add-constraint";
-import { OPEN_IN_IMAGE_EDITOR_COMMAND_ID } from "../panels/appearance/picture-adjustments-panel";
+import { OPEN_IN_IMAGE_EDITOR_COMMAND_ID } from "../panels/appearance/image-editor-command";
 
 const M = defineMessages("app.contextMenus", {
   character: "Character",
