@@ -438,7 +438,6 @@
         "apps/editor/apps/canvas/src/panels/pages/variants-panel.tsx",
         "apps/editor/apps/canvas/src/panels/review/journal-panel.tsx",
         "apps/editor/apps/canvas/src/panels/structure/cross-references-panel.tsx",
-        "apps/editor/apps/canvas/src/panels/structure/layers-panel.tsx",
         "apps/editor/apps/canvas/src/panels/type/typography-panel.tsx",
         "apps/editor/apps/canvas/src/ui/CorpusPicker.tsx",
         "apps/editor/apps/canvas/test/panels/harness.tsx",

@@ -103,3 +103,21 @@ keyboard but the inspector's fields.
   [ADR 1231](1231-high-contrast-and-aa.md).
 - A screen reader, an operating-system IME and a real pen remain manual checks before a
   release (gate G4, D-14).
+
+## Amendment 2026-12-18 (ADR 1248)
+
+The Direct Layout brief's 22.13 and 15.06: the object tree and the Layers panel are one model
+(`ui/object-tree-model.ts`) on panel-kit's `VirtualTree`.
+
+- A row says what it is in words and never an engine id: its kind, the name the user gave it,
+  what it holds (a text frame's opening words, a picture's file name, a group's member count),
+  its page by its printed folio, and its lock and visibility with their owner ("locked by the
+  Type layer"). Badges show the same states with the same owner in their titles.
+- A filter finds rows by those words. Selecting a row in replace mode brings its page into view.
+- The keyboard reaches a row's actions (`ui/object-tree-actions.tsx`): F2 edits a text frame's
+  text and leaving the text returns to the same row with the frame selected; Delete removes
+  the row's object through the editor's one Delete (`paged.object.delete`) and the row that
+  takes its place becomes the active one; Shift+F10 or the Menu key opens the row's menu (Edit
+  text, Show parent, Locate on page, Delete), closed by Escape at the arbiter's menu tier.
+- panel-kit's orphan group keeps an orphan's own members under it.
+- Claimed by DL-22.13 in `test/panels/object-tree-actions.dom.test.tsx`.

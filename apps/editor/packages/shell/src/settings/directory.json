@@ -232,6 +232,16 @@
       "protected": false
     },
     {
+      "id": "paged.storyReflow.allowance",
+      "key": "paged.storyReflow.allowance",
+      "storage": "localStorage",
+      "scope": "app",
+      "section": "stored",
+      "label": "Reflow page allowance",
+      "resetGroup": "stored",
+      "protected": false
+    },
+    {
       "id": "paged.history.depth",
       "key": "paged.history.depth",
       "storage": "localStorage",

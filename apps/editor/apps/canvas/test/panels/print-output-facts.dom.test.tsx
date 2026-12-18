@@ -156,6 +156,10 @@ for (const c of ["none", "declared", "active"] as const) {
     test("the Document Map's health footer reads the same pill", async () => {
       covers("panel:paged.document-map");
       const h = await mount(DocumentMapPanel, "paged.document-map", c);
+      // The pill is in the publication summary, which opens on request.
+      await h.click(
+        h.root.querySelector<HTMLButtonElement>("[data-publication-summary]")!,
+      );
       expect(pill(h.root, "map-print-readiness")).toEqual({
         text: EXPECT[c].print,
         tone: "ready",

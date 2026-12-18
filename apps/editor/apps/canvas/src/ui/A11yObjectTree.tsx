@@ -24,7 +24,9 @@
 // structural face: the spreads (pages) of the document, and under each the
 // page items front first — frames, groups with their members, a container's
 // pasted-in content — as a WAI-ARIA tree. Every item row names the item's
-// type, its page, and whether it is locked or hidden; the selection is
+// type, what it holds (never its raw id: `object-tree-model.ts`), its page,
+// and whether it is locked or hidden and by whom (itself, its layer); the
+// selection is
 // `aria-selected`. Selecting a row selects the item as a canvas click does
 // (the engine's selection first, then the shell's mirror with the engine's
 // geometry), so the canvas, the inspector and the tree show one accepted
@@ -46,27 +48,31 @@
 // spread they open or close it), Escape gives focus back to the canvas (the
 // Escape arbiter, ADR 1207, gives the press to the tree, which hands the
 // focus back). The canvas reaches the tree with Alt+Shift+O
-// (`paged.view.objectTree`, A11Y_TREE_COMMAND).
+// (`paged.view.objectTree`, A11Y_TREE_COMMAND). The row's own actions
+// (`object-tree-actions.tsx`): Shift+F10 opens its menu, F2 edits a text
+// frame's text and leaving the text comes back to the row, Delete removes
+// the object and the row in its place becomes active. A filter finds rows
+// by name or by what they hold (Direct Layout 22.13).
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   Icon,
   focusCanvasViewport,
   useCanvasClient,
+  useCurrentPage,
   useDocument,
   useEditorRoot,
   useEscapeHandler,
   useFocusReturn,
+  usePaged,
   useSelection,
 } from "@paged-media/shell";
 import type {
   ElementId,
-  PropertyEntry,
   SceneTreeNode,
   SelectionMode,
 } from "@paged-media/client";
-import { onDocumentChange } from "@paged-media/client";
 import {
   VirtualTree,
   buildTreeRows,
@@ -76,29 +82,40 @@ import {
   type TreeNode,
   type TreeRow,
 } from "@paged-media/panel-kit";
-import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
+import { useStrings, type Strings } from "@paged-media/strings";
 
-const M = defineMessages("app.objectTree", {
-  label: "Document objects",
-  noDocument: "No document loaded.",
-  empty: "No objects",
-  loading: "Reading objects…",
-  page: "Page {name}",
-  spread: "Spread {n}, from page {name}",
-  onPage: "page {n}",
-  locked: "locked",
-  hidden: "hidden",
-  items: "{count} objects",
-  kindTextFrame: "Text frame",
-  kindRectangle: "Rectangle",
-  kindOval: "Ellipse",
-  kindPolygon: "Polygon",
-  kindGraphicLine: "Line",
-  kindGroup: "Group",
-  kindInstance: "Symbol instance",
-  kindOther: "Object",
-  hint: "Alt+Shift+O moves between the canvas and this tree.",
-});
+import {
+  M,
+  idOfKey,
+  itemKey,
+  itemSuffix,
+  itemWords,
+  kindWord,
+  stateOwners,
+  useRowContext,
+  useRowFacts,
+  useSceneTree,
+  type RowContext,
+  type RowFacts,
+} from "./object-tree-model";
+import {
+  DELETE_SELECTION_COMMAND,
+  ROW_ACTION_WORDS,
+  RowMenu,
+  deletesRow,
+  opensRowMenu,
+  useTextEditFromTree,
+  type RowMenuItem,
+} from "./object-tree-actions";
+import { usePageCamera } from "../panels/pages/module/page-camera";
+
+export {
+  factsOf,
+  idOfKey,
+  itemKey,
+  kindWord,
+  type RowFacts,
+} from "./object-tree-model";
 
 /** One row's height, px. Fixed, so the window is arithmetic. */
 export const OBJECT_TREE_ROW_PX = 24;
@@ -113,7 +130,8 @@ export interface ObjectTreeNode {
   key: string;
   id: ElementId | null;
   kind: string;
-  /** The engine's label (`<Kind> <self id>`), or the spread's page. */
+  /** The engine's label (`<Kind> <self id>`), or the spread's page. Never
+   *  shown for an item: `itemWords` names it. */
   label: string;
   /** Front first. */
   children: ObjectTreeNode[];
@@ -131,31 +149,12 @@ export interface ObjectTreeRow {
   expanded: boolean;
 }
 
-/** What a row says beyond the scene tree, read per revision. */
-export interface RowFacts {
-  locked: boolean;
-  hidden: boolean;
-  /** The name the user gave it (Object options ▸ Name), or null. */
-  name: string | null;
-  /** 1-based, or null on the pasteboard / unknown. */
-  page: number | null;
-}
-
 /** A node of the tree as the kit's parent-id tree takes it. */
 interface ObjectTreeItem extends TreeNode {
   object: ObjectTreeNode;
 }
 
-export const itemKey = (id: ElementId): string =>
-  `${id.kind}:${String((id as { id?: unknown }).id)}`;
-
 const spreadKey = (i: number): string => `spread:${i}`;
-
-/** The id an item key names (`<kind>:<self id>`). */
-export function idOfKey(key: string): ElementId {
-  const at = key.indexOf(":");
-  return { kind: key.slice(0, at), id: key.slice(at + 1) } as ElementId;
-}
 
 /** The scene tree as the object tree shows it: one node per spread, its
  *  page items front first, a group's members (and a container's pasted-in
@@ -204,14 +203,17 @@ export function buildObjectTree(
   });
 }
 
-/** The tree as parent-id nodes, depth first, siblings in their order. */
+/** The tree as parent-id nodes, depth first, siblings in their order. Each
+ *  node's `label` is what the filter searches: a spread's name, an item's
+ *  kind and its words. */
 function objectTreeItems(
   nodes: ReadonlyArray<ObjectTreeNode>,
+  labelOf: (n: ObjectTreeNode) => string = (n) => n.label,
 ): ObjectTreeItem[] {
   const out: ObjectTreeItem[] = [];
   const walk = (list: ReadonlyArray<ObjectTreeNode>, parent: string | null) => {
     for (const n of list) {
-      out.push({ id: n.key, parentId: parent, label: n.label, object: n });
+      out.push({ id: n.key, parentId: parent, label: labelOf(n), object: n });
       walk(n.children, n.key);
     }
   };
@@ -287,163 +289,131 @@ export function scrollToShow(
   return scrollToShowRow(index, scrollTop, viewportPx, OBJECT_TREE_ROW_PX);
 }
 
-/** The type of an item, in the reader's words. */
-export function kindWord(kind: string, strings: Pick<Strings, "t">): string {
-  switch (kind) {
-    case "TextFrame":
-      return strings.t(M.kindTextFrame);
-    case "Rectangle":
-      return strings.t(M.kindRectangle);
-    case "Oval":
-      return strings.t(M.kindOval);
-    case "Polygon":
-      return strings.t(M.kindPolygon);
-    case "GraphicLine":
-      return strings.t(M.kindGraphicLine);
-    case "Group":
-      return strings.t(M.kindGroup);
-    case "Instance":
-      return strings.t(M.kindInstance);
-    default:
-      return strings.t(M.kindOther);
-  }
-}
-
-/** The item's own name: the engine's label without its leading kind. */
-function ownName(node: ObjectTreeNode): string {
-  const prefix = `${node.kind} `;
-  return node.label.startsWith(prefix)
-    ? node.label.slice(prefix.length)
-    : node.label;
-}
+/** No document context: the rows' words without layers, files or folios. */
+const NO_CONTEXT: RowContext = {
+  layers: new Map(),
+  files: new Map(),
+  folios: new Map(),
+  excerpts: new Map(),
+};
 
 /** What a row's name says after what shows: a spread's object count, an
- *  item's page and the states that hold (selection is `aria-selected`). */
+ *  item's page and the states that hold, each with its owner (selection is
+ *  `aria-selected`). */
 export function rowSuffix(
   row: ObjectTreeRow,
   facts: RowFacts | undefined,
   strings: Pick<Strings, "t">,
+  ctx: RowContext = NO_CONTEXT,
 ): string {
   const n = row.node;
   if (n.id === null)
     return `, ${strings.t(M.items, { count: n.children.length })}`;
-  const parts: string[] = [];
-  if (facts?.page) parts.push(strings.t(M.onPage, { n: facts.page }));
-  if (facts?.locked) parts.push(strings.t(M.locked));
-  if (facts?.hidden) parts.push(strings.t(M.hidden));
-  return parts.map((p) => `, ${p}`).join("");
+  return itemSuffix(facts, ctx, strings);
 }
 
-/** A row's accessible name: type, name, page and the states that hold. */
+/** A row's accessible name: type, its words, page and the states that
+ *  hold. */
 export function rowName(
   row: ObjectTreeRow,
   facts: RowFacts | undefined,
   strings: Pick<Strings, "t">,
+  ctx: RowContext = NO_CONTEXT,
 ): string {
   const n = row.node;
-  const shown =
-    n.id === null
-      ? n.label
-      : `${kindWord(n.kind, strings)} ${facts?.name ?? ownName(n)}`;
-  return shown + rowSuffix(row, facts, strings);
+  if (n.id === null) return n.label + rowSuffix(row, facts, strings, ctx);
+  const words = itemWords(n, facts, ctx, strings);
+  const shown = [kindWord(n.kind, strings), words.name, words.detail]
+    .filter(Boolean)
+    .join(" ");
+  return shown + rowSuffix(row, facts, strings, ctx);
 }
 
-/** A property read's lock, visibility and the user's name for it. */
-export function factsOf(
-  entries: ReadonlyArray<PropertyEntry> | null,
-): Omit<RowFacts, "page"> {
-  let locked = false;
-  let hidden = false;
-  let name: string | null = null;
-  for (const e of entries ?? []) {
-    const v = e.value as { type?: string; value?: unknown } | null | undefined;
-    if (!v || typeof v !== "object") continue;
-    if (e.path === "elementLocked" && v.value === true) locked = true;
-    if (e.path === "elementVisible" && v.value === false) hidden = true;
-    if (e.path === "itemName" && v.type === "text" && v.value)
-      name = String(v.value);
-  }
-  return { locked, hidden, name };
+/** The badges of an item's lock and visibility, each saying its owner. */
+export function StateBadges(props: {
+  facts: RowFacts | undefined;
+  ctx: Pick<RowContext, "layers">;
+}) {
+  const strings = useStrings();
+  const owners = stateOwners(props.facts, props.ctx);
+  const layer = owners.layer ?? "";
+  return (
+    <>
+      {owners.locked && (
+        <span
+          aria-hidden="true"
+          data-lock-owner={owners.locked}
+          title={
+            owners.locked === "layer"
+              ? strings.t(M.lockedByTitle, { layer })
+              : strings.t(M.lockedTitle)
+          }
+        >
+          <Icon name="ui-lock" size={11} />
+        </span>
+      )}
+      {owners.hidden && (
+        <span
+          aria-hidden="true"
+          data-hidden-owner={owners.hidden}
+          title={
+            owners.hidden === "layer"
+              ? strings.t(M.hiddenByTitle, { layer })
+              : strings.t(M.hiddenTitle)
+          }
+        >
+          <Icon name="ui-eye-off" size={11} />
+        </span>
+      )}
+    </>
+  );
 }
 
-/** The scene tree, re-read after every edit (debounced: a burst of edits
- *  costs one read); `rev` counts the reads, the facts' cache key. */
-function useSceneTree(): { roots: SceneTreeNode[]; rev: number } | null {
-  const client = useCanvasClient();
-  const [state, setState] = useState<{
-    roots: SceneTreeNode[];
-    rev: number;
-  } | null>(null);
-  useEffect(() => {
-    let live = true;
-    const reads = { n: 0 };
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const land = (roots: SceneTreeNode[]) => {
-      if (!live) return;
-      reads.n += 1;
-      setState({ roots, rev: reads.n });
-    };
-    const refresh = () => {
-      void client
-        .sceneTree()
-        .then(land)
-        .catch(() => land([]));
-    };
-    refresh();
-    const off = onDocumentChange(client, () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(refresh, 60);
-    });
-    return () => {
-      live = false;
-      if (timer) clearTimeout(timer);
-      off();
-    };
-  }, [client]);
-  return state;
-}
-
-/** What a row shows: a spread's name, or an item's type, name and the
+/** What a row shows: a spread's name, or an item's type, its words and the
  *  badges of its facts. The row's accessible name is this text (WCAG
  *  2.5.3, label in name): the facts the badges show are said in words
  *  only a reader hears (`rowSuffix`). */
 function ObjectRowContent(props: {
   row: ObjectTreeRow;
   facts: RowFacts | undefined;
+  ctx: RowContext;
 }) {
   const strings = useStrings();
-  const { row, facts: f } = props;
+  const { row, facts: f, ctx } = props;
   const n = row.node;
   if (n.id === null)
     return (
       <span className="flex min-w-0 items-center gap-1 text-xs">
         <span className="min-w-0 flex-1 truncate font-medium">{n.label}</span>
-        <span className="sr-only">{rowSuffix(row, f, strings)}</span>
+        <span className="sr-only">{rowSuffix(row, f, strings, ctx)}</span>
       </span>
     );
+  const words = itemWords(n, f, ctx, strings);
   return (
     <span className="flex min-w-0 items-center gap-1 text-xs">
-      <span className="shrink-0">{kindWord(n.kind, strings)}</span>{" "}
-      <span className="min-w-0 flex-1 truncate text-muted-foreground">
-        {f?.name ?? ownName(n)}
-      </span>
-      <span className="sr-only">{rowSuffix(row, f, strings)}</span>
-      {f?.locked && (
-        <span aria-hidden="true" title={strings.t(M.locked)}>
-          <Icon name="ui-lock" size={11} />
-        </span>
+      <span className="shrink-0">{kindWord(n.kind, strings)}</span>
+      {words.name ? (
+        <>
+          {" "}
+          <span
+            className="min-w-0 flex-1 truncate text-muted-foreground"
+            data-object-words=""
+          >
+            {words.name}
+            {words.detail ? ` ${words.detail}` : ""}
+          </span>
+        </>
+      ) : (
+        <span className="flex-1" />
       )}
-      {f?.hidden && (
-        <span aria-hidden="true" title={strings.t(M.hidden)}>
-          <Icon name="ui-eye-off" size={11} />
-        </span>
-      )}
+      <span className="sr-only">{rowSuffix(row, f, strings, ctx)}</span>
+      <StateBadges facts={f} ctx={ctx} />
       {f?.page ? (
         <span
           aria-hidden="true"
           className="pg-value shrink-0 text-[10px] text-muted-foreground"
         >
-          {f.page}
+          {ctx.folios.get(f.page) ?? f.page}
         </span>
       ) : null}
     </span>
@@ -454,6 +424,7 @@ const NO_OVERRIDES: ReadonlyMap<string, boolean> = new Map();
 
 export function A11yObjectTree() {
   const strings = useStrings();
+  const paged = usePaged();
   const client = useCanvasClient();
   const { elementSelection, setElementSelection, setElementGeometry } =
     useSelection();
@@ -461,75 +432,48 @@ export function A11yObjectTree() {
   const focusReturn = useFocusReturn();
   const root = useEditorRoot();
   const scene = useSceneTree();
+  const current = useCurrentPage();
+  const pageCamera = usePageCamera();
   const treeBox = useRef<HTMLDivElement | null>(null);
 
   // The rows the tree draws: their facts are read.
   const [drawn, setDrawn] = useState<readonly string[]>([]);
-  const [facts, setFacts] = useState<{
-    rev: number;
-    map: ReadonlyMap<string, RowFacts>;
-  }>({ rev: -1, map: new Map() });
+  const [filter, setFilter] = useState("");
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [activate, setActivate] = useState<{ readonly id: string } | null>(
+    null,
+  );
+  const { factsFor, excerpts } = useRowFacts(
+    scene?.rev ?? null,
+    drawn.filter((k) => !k.startsWith("spread:")),
+  );
+  const ctx = useRowContext(excerpts);
 
   const nodes = scene
     ? buildObjectTree(scene.roots, handle?.pageCount ?? 0, strings)
     : [];
-  const items = objectTreeItems(nodes);
-  const selected = elementSelection.map(itemKey);
-  const shownKeys = drawn.filter((k) => !k.startsWith("spread:")).join("|");
-
-  // Lock, visibility and page of the rows in view, once per revision. A
-  // read in flight is not asked again; its answer lands under the revision
-  // it was asked for, so a newer revision never takes an older answer.
-  const asked = useRef(new Set<string>());
-  useEffect(() => {
-    if (!scene || !shownKeys) return;
-    const rev = scene.rev;
-    const wanted = shownKeys
-      .split("|")
-      .filter(
-        (k) =>
-          !(facts.rev === rev && facts.map.has(k)) &&
-          !asked.current.has(`${rev}|${k}`),
-      );
-    if (wanted.length === 0) return;
-    // The asks of older revisions are spent: keep the set to this one.
-    for (const old of [...asked.current]) {
-      if (!old.startsWith(`${rev}|`)) asked.current.delete(old);
-    }
-    for (const k of wanted) asked.current.add(`${rev}|${k}`);
-    const ids = wanted.map(idOfKey);
-    const pageIds = handle?.pageIds ?? [];
-    void Promise.all([
-      Promise.all(
-        ids.map((id) =>
-          client
-            .elementProperties(id)
-            .then((p) => factsOf(p?.entries ?? null))
-            .catch(() => ({ locked: false, hidden: false, name: null })),
+  // The filter finds an item by its kind and its words (the drawn rows'
+  // words: what is read).
+  const items = objectTreeItems(nodes, (n) =>
+    n.id === null
+      ? n.label
+      : rowName(
+          {
+            node: n,
+            level: 0,
+            posInSet: 0,
+            setSize: 0,
+            parentKey: null,
+            expandable: false,
+            expanded: false,
+          },
+          factsFor(n.key),
+          strings,
+          ctx,
         ),
-      ),
-      client
-        .elementGeometry(ids.filter((id) => id.kind !== "group"))
-        .catch(() => []),
-    ]).then(([flags, geometry]) => {
-      const pageOf = new Map<string, number | null>();
-      for (const g of geometry) {
-        const i = g.pageId == null ? -1 : pageIds.indexOf(g.pageId);
-        pageOf.set(itemKey(g.id), i >= 0 ? i + 1 : null);
-      }
-      setFacts((prev) => {
-        if (prev.rev > rev) return prev;
-        const map = new Map(prev.rev === rev ? prev.map : []);
-        wanted.forEach((k, i) =>
-          map.set(k, { ...flags[i]!, page: pageOf.get(k) ?? null }),
-        );
-        return { rev, map };
-      });
-    });
-  }, [client, scene, shownKeys, facts, handle]);
-
-  const factsFor = (key: string): RowFacts | undefined =>
-    scene && facts.rev === scene.rev ? facts.map.get(key) : undefined;
+  );
+  const byKey = new Map(items.map((i) => [i.id, i]));
+  const selected = elementSelection.map(itemKey);
 
   const select = (id: ElementId, mode: SelectionMode) =>
     client
@@ -540,6 +484,69 @@ export function A11yObjectTree() {
       })
       .catch(() => {});
 
+  // Selecting a row reveals its object: its page comes into view when it
+  // is not the one shown.
+  const reveal = (key: string) => {
+    const page = factsFor(key)?.page;
+    const pageId = page ? handle?.pageIds[page - 1] : null;
+    if (pageId && page !== current.index + 1)
+      pageCamera.fit([String(pageId)], "fitPage");
+  };
+
+  const edit = useTextEditFromTree(
+    treeBox,
+    (key) => setActivate({ id: key }),
+    (id) => void select(id, "replace"),
+  );
+
+  const remove = (key: string) => {
+    const id = idOfKey(key);
+    void select(id, "replace").then(() =>
+      paged.registries.commands.invoke(DELETE_SELECTION_COMMAND),
+    );
+  };
+
+  const menuItems = (key: string): RowMenuItem[] => {
+    const item = byKey.get(key)?.object;
+    if (!item || item.id === null) return [];
+    const storyId = factsFor(key)?.storyId ?? null;
+    const parent = byKey.get(key)?.parentId ?? null;
+    const W = ROW_ACTION_WORDS;
+    return [
+      ...(item.kind === "TextFrame"
+        ? [
+            {
+              id: "edit",
+              label: strings.t(W.editText),
+              keys: "F2",
+              disabled: !storyId,
+              run: () => storyId && edit.start(key, item.id!, storyId),
+            },
+          ]
+        : []),
+      {
+        id: "parent",
+        label: strings.t(W.showParent),
+        disabled: parent === null,
+        run: () => parent && setActivate({ id: parent }),
+      },
+      {
+        id: "locate",
+        label: strings.t(W.locate),
+        run: () => {
+          void select(item.id!, "replace");
+          reveal(key);
+        },
+      },
+      {
+        id: "delete",
+        label: strings.t(W.delete),
+        keys: "Delete",
+        run: () => remove(key),
+      },
+    ];
+  };
+
   // Escape in the tree is the tree's (ADR 1207, the `focused` tier), so
   // the press never reaches the tiers below, which would clear the
   // selection; the tree's own key handler (`onEscape`) gives the focus
@@ -548,7 +555,7 @@ export function A11yObjectTree() {
     id: "paged.objectTree",
     tier: "focused",
     isActive: (e) => {
-      const el = treeBox.current;
+      const el = treeBox.current?.querySelector('[role="tree"]');
       return Boolean(el && e.target instanceof Node && el.contains(e.target));
     },
     resolve: () => "defer",
@@ -562,15 +569,26 @@ export function A11yObjectTree() {
     );
   }
 
+  const menuRow = menuFor ? byKey.get(menuFor) : undefined;
+
   return (
     <div
       ref={treeBox}
-      className="flex h-full min-h-0 flex-col"
+      className="relative flex h-full min-h-0 flex-col"
       data-tree={scene ? "ready" : "loading"}
     >
       <p className="px-2 py-1 pg-ui-xs" data-object-tree-hint>
         {strings.t(M.hint)}
       </p>
+      <input
+        type="search"
+        aria-label={strings.t(M.find)}
+        placeholder={strings.t(M.find)}
+        data-object-tree-filter=""
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+        className="mx-2 mb-1 h-6 rounded border border-input bg-background px-2 text-xs"
+      />
       {!scene && (
         <p className="px-2 py-1 text-xs text-muted-foreground">
           {strings.t(M.loading)}
@@ -586,10 +604,14 @@ export function A11yObjectTree() {
         nodes={items}
         selectedIds={selected}
         selectable={(n) => n.object.id !== null}
-        onSelect={(_, node, mode) => {
+        onSelect={(key, node, mode) => {
           const id = node?.object.id;
-          if (id) void select(id, mode);
+          if (!id) return;
+          void select(id, mode);
+          if (mode === "replace") reveal(key);
         }}
+        filter={filter}
+        activate={activate}
         defaultExpanded={(n) => isExpanded(n.object, NO_OVERRIDES)}
         rowHeight={OBJECT_TREE_ROW_PX}
         height="fill"
@@ -597,17 +619,19 @@ export function A11yObjectTree() {
         rowName={() => null}
         rowAttrs={(row) => {
           const f = row.node?.object.id ? factsFor(row.id) : undefined;
+          const owners = stateOwners(f, ctx);
           return {
             "data-object-key": row.id,
             "data-selected": selected.includes(row.id) ? "" : undefined,
-            "data-locked": f?.locked ? "" : undefined,
-            "data-hidden": f?.hidden ? "" : undefined,
+            "data-locked": owners.locked ? "" : undefined,
+            "data-hidden": owners.hidden ? "" : undefined,
           };
         }}
         renderRow={(row) => (
           <ObjectRowContent
             row={objectRow(row, false)}
             facts={factsFor(row.id)}
+            ctx={ctx}
           />
         )}
         renderToggle={(open) => (
@@ -616,6 +640,22 @@ export function A11yObjectTree() {
             size={11}
           />
         )}
+        onRowKeyDown={(e, row) => {
+          const item = row.node?.object;
+          if (!item || item.id === null) return;
+          if (opensRowMenu(e)) {
+            e.preventDefault();
+            setMenuFor(row.id);
+          } else if (e.key === "F2" && item.kind === "TextFrame") {
+            const storyId = factsFor(row.id)?.storyId;
+            if (!storyId) return;
+            e.preventDefault();
+            edit.start(row.id, item.id, storyId);
+          } else if (deletesRow(e)) {
+            e.preventDefault();
+            remove(row.id);
+          }
+        }}
         onEscape={() => {
           // The focus-return service hands back only focus that dropped;
           // the tree still holds it, so the canvas is focused here.
@@ -626,6 +666,18 @@ export function A11yObjectTree() {
         attr="data-object-tree"
         className="min-h-0 flex-1"
       />
+      {menuRow && menuFor && (
+        <RowMenu
+          name={menuRow.label}
+          items={menuItems(menuFor)}
+          onClose={() => {
+            setMenuFor(null);
+            treeBox.current
+              ?.querySelector<HTMLElement>('[role="tree"]')
+              ?.focus();
+          }}
+        />
+      )}
     </div>
   );
 }

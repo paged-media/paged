@@ -19,10 +19,11 @@
 
 // W2.12 — Stories panel acceptance. The panel reads the live story
 // list off the `stories` collection (StorySummary) and renders one row
-// per story with its character + paragraph counts. Clicking a row sets a
-// content selection at the story head. Aftercare-D: the overset badge is
-// now covered by the `text-overset` fixture, whose body stories overflow
-// their frames (StorySummary.overset = true).
+// per story with its opening words, pages, frames and fit (Direct Layout
+// 15.02). Clicking a row sets a content selection at the story head and
+// opens the story's detail in place of the list. Aftercare-D: the overset
+// badge is covered by the `text-overset` fixture, whose body stories
+// overflow their frames (StorySummary.overset = true).
 
 import { test, expect, type Page } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
@@ -59,10 +60,10 @@ async function openStories(page: import("@playwright/test").Page) {
   });
 }
 
-// W2.7 — per-story FIELD INSPECTOR (matrix gaps 9/10). Selecting a row
-// opens the inspector; its REAL fields (characters / paragraphs /
-// overset) must match the `stories` wire collection exactly, and the
-// richer kit fields are honest seams.
+// W2.7, Direct Layout 15.02 — a story's detail. Selecting a row opens it
+// in place of the list: the story's paragraphs as the wire counts them, its
+// reading order frame by frame as `frameChain` reads it, its status; Back
+// returns to the list.
 
 /** Read the live `StorySummary` collection straight off the wire. */
 async function wireStories(page: import("@playwright/test").Page): Promise<
@@ -94,8 +95,29 @@ async function wireStories(page: import("@playwright/test").Page): Promise<
   });
 }
 
-test.describe("W2.7 — Stories field inspector", () => {
-  test("AC-STORIES-INSP-1 — inspector counts match the wire StorySummary @feat:editor-shell.panels.stories @level:happy", async ({
+/** The story's frames, straight off the wire. */
+async function wireChain(
+  page: import("@playwright/test").Page,
+  storyId: string,
+): Promise<string[]> {
+  return page.evaluate(async (id) => {
+    const c = (
+      globalThis as unknown as {
+        __canvas: {
+          client: {
+            frameChain: (
+              storyId: string,
+            ) => Promise<Array<{ frameId: string }>>;
+          };
+        };
+      }
+    ).__canvas;
+    return (await c.client.frameChain(id)).map((l) => l.frameId);
+  }, storyId);
+}
+
+test.describe("W2.7 — a story's detail", () => {
+  test("AC-STORIES-INSP-1 — each story's detail: the wire's paragraphs, its status, Back to the list @feat:editor-shell.panels.stories @level:happy", async ({
     page,
   }) => {
     // text-overset is a real MULTI-STORY fixture (4 stories).
@@ -106,31 +128,29 @@ test.describe("W2.7 — Stories field inspector", () => {
 
     const stories = await wireStories(page);
     expect(stories.length).toBeGreaterThan(1);
-
-    // Click each story row and assert the inspector shows the wire's
-    // exact char + paragraph counts for that story.
     const rows = page.locator("[data-story-list] [data-list-row]");
     await expect(rows).toHaveCount(stories.length);
 
     for (let i = 0; i < stories.length; i++) {
       await rows.nth(i).click();
-      const inspector = page.locator(
-        `[data-story-inspector="${stories[i].selfId}"]`,
+      const detail = page.locator(`[data-story-detail="${stories[i].selfId}"]`);
+      await expect(detail).toBeVisible();
+      const n = stories[i].paragraphCount;
+      await expect(detail.locator("[data-story-counts]")).toContainText(
+        n === 1 ? "1 paragraph" : `${n} paragraphs`,
       );
-      await expect(inspector).toBeVisible();
-      await expect(
-        inspector.locator('[data-story-field-value="story-char-count"]'),
-      ).toHaveText(String(stories[i].characterCount));
-      await expect(
-        inspector.locator('[data-story-field-value="story-para-count"]'),
-      ).toHaveText(String(stories[i].paragraphCount));
-      await expect(
-        inspector.locator('[data-story-field-value="story-self-id"]'),
-      ).toHaveText(stories[i].selfId);
+      await expect(detail.locator("[data-story-status]")).toHaveAttribute(
+        "data-story-status",
+        stories[i].selfId,
+      );
+      // No internal id anywhere in the detail (UX F-22).
+      await expect(detail).not.toContainText(stories[i].selfId);
+      await detail.locator("[data-story-back]").click();
+      await expect(page.locator('[data-stories-panel="ready"]')).toBeVisible();
     }
   });
 
-  test("AC-STORIES-INSP-3 — words / preview are honest seams; the frame chain is real now @feat:editor-shell.panels.stories @level:happy", async ({
+  test("AC-STORIES-INSP-3 — the reading order is the frame chain; an overset story says what print will miss @feat:editor-shell.panels.stories @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
@@ -138,24 +158,22 @@ test.describe("W2.7 — Stories field inspector", () => {
     await openStories(page);
 
     const stories = await wireStories(page);
-    const rows = page.locator("[data-story-list] [data-list-row]");
-    await rows.first().click();
-    const inspector = page.locator(
-      `[data-story-inspector="${stories[0].selfId}"]`,
-    );
-    await expect(inspector).toBeVisible();
-    // The kit fields with no story-keyed wire read are seams, not
-    // fabricated values. (The frame chain left this list — U6:
-    // `requestFrameChain` is a real read now, consumed by the
-    // row-click select/reveal covered in AC-STORIES-4.)
-    for (const seam of ["story-seam-words", "story-seam-preview"]) {
-      await expect(
-        inspector.locator(`[data-story-seam="${seam}"]`),
-      ).toContainText("not available yet");
-    }
+    const index = stories.findIndex((s) => s.overset);
+    expect(index).toBeGreaterThanOrEqual(0);
+    const story = stories[index];
+    const chain = await wireChain(page, story.selfId);
+    await page.locator("[data-story-list] [data-list-row]").nth(index).click();
+    const detail = page.locator(`[data-story-detail="${story.selfId}"]`);
+    await expect(detail).toBeVisible();
     await expect(
-      inspector.locator('[data-story-seam="story-seam-frame-chain"]'),
-    ).toHaveCount(0);
+      detail.locator("[data-story-reading-order] tbody tr"),
+    ).toHaveCount(chain.length);
+    await expect(
+      detail.locator("[data-story-reading-order] tbody tr").last(),
+    ).toContainText("Overset");
+    await expect(
+      detail.locator("[data-story-overflow] [role=status]"),
+    ).toHaveText("The overset words will be missing from print.");
   });
 });
 
