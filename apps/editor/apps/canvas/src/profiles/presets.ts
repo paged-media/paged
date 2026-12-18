@@ -38,6 +38,12 @@ const M = defineMessages("app.profilesPresets", {
   form: "Form",
   formBlurb: "Fill in the template's fields in a form, with a preview",
   view: "View",
+  anonymousEmbed: "Anonymous embed",
+  anonymousEmbedBlurb:
+    "Edit the publication without an account: no picture editor or assistant",
+  constrainedTemplate: "Constrained template",
+  constrainedTemplateBlurb:
+    "Fill in a template's fields and pictures, as its author allows",
 });
 
 /** A solo profile as a preset. Field for field what `main.tsx` filters by. */
@@ -210,12 +216,70 @@ const VIEWER: EditorProfile = {
   storageScope: ".viewer",
 };
 
+/** The bundles that open, keep and export a publication: every editor
+ *  that works on one has them. */
+const PUBLICATION_BUNDLES = ["media.paged.publish", "media.paged.pdf"];
+
+/** An anonymous embed (the Direct Layout brief's chapter 33, release check
+ *  4): a visitor without an account edits the publication in the full
+ *  workspace, less what needs an account or a key: the picture editor (its
+ *  generative tools run on a model host) and the assistant. What it leaves
+ *  out is out of search, the recent commands, the keys and the docks; the
+ *  stored workspace is the full editor's, and keeps those panels for when
+ *  they are there again. */
+const EMBED_ANONYMOUS: EditorProfile = {
+  extends: "full",
+  get title() {
+    return t(M.anonymousEmbed);
+  },
+  get blurb() {
+    return t(M.anonymousEmbedBlurb);
+  },
+  role: "editor",
+  bundles: [
+    ...PUBLICATION_BUNDLES,
+    "media.paged.draw",
+    "media.paged.data",
+    "media.paged.doc",
+    "media.paged.sheet",
+    "media.paged.slide",
+    "media.paged.web",
+  ],
+  features: {
+    "command:paged.ai.ask": false,
+    "panel:paged.ai-assistant": false,
+  },
+};
+
+/** A constrained template (the same release check): a filler session in
+ *  the full workspace, the menus and search kept, with the publication and
+ *  the picture editor only, so a field's text and a slot's picture can be
+ *  changed and nothing the template's author locked. Template authoring
+ *  (Make text editable) is not offered to a filler. */
+const TEMPLATE_CONSTRAINED: EditorProfile = {
+  extends: "full",
+  get title() {
+    return t(M.constrainedTemplate);
+  },
+  get blurb() {
+    return t(M.constrainedTemplateBlurb);
+  },
+  role: "filler",
+  bundles: [...PUBLICATION_BUNDLES, "media.paged.image"],
+  features: {
+    "command:paged.ai.ask": false,
+    "panel:paged.ai-assistant": false,
+  },
+};
+
 function buildPresets(): Record<string, EditorProfile> {
   const presets: Record<string, EditorProfile> = {
     full: {},
     "template-fill": TEMPLATE_FILL,
     form: FORM,
     viewer: VIEWER,
+    "embed-anonymous": EMBED_ANONYMOUS,
+    "template-constrained": TEMPLATE_CONSTRAINED,
   };
   for (const [name, profile] of Object.entries(SOLO_PROFILES)) {
     presets[soloPresetId(name)] = soloPreset(profile);

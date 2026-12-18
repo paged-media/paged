@@ -369,8 +369,8 @@ test.describe("the menus' release checks (chapter 33)", () => {
               await page.keyboard.press("Escape");
               continue;
             }
-            // A "why" row's item is aria-disabled, so its Show in menu
-            // counts as disabled to Playwright, though a pointer reaches it.
+            // A "why" row's Show in menu is clicked as a pointer would; the
+            // keyboard reaches it too (Shift+Enter on the greyed row).
             const clicked = await row
               .first()
               .locator("[data-palette-show-in-menu]")

@@ -171,6 +171,14 @@ describe("applyProfile", () => {
     );
   });
 
+  test("a bundle list activates in the order it names, all in the boot lane", () => {
+    const named = [...SOURCE.bundles].reverse().map((b) => b.id);
+    const { profile } = resolveProfile({ bundles: named }, PRESETS);
+    const s = applyProfile(profile, SOURCE);
+    expect(s.bundles.map((b) => b.id)).toEqual(named);
+    expect(new Set(s.bundles.map((b) => b.lane))).toEqual(new Set(["boot"]));
+  });
+
   test("an unknown bundle is a problem; a profile's own mode id is kept", () => {
     const { profile } = resolveProfile(
       {
