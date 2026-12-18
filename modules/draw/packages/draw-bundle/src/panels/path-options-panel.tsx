@@ -39,6 +39,16 @@
 // says which through `BIND_PATH_OPTIONS_FOCUS`); the headers switch
 // between them. A closed section keeps what was typed into it.
 //
+// FOUR TASKS (Direct Layout 24.09). The eleven operations are grouped by
+// what they do to the artwork — Modify (offset, simplify, outline stroke,
+// width profile), Create (arc, spiral, the two grids, flare), Select
+// (same stroke weight) and Convert (rasterize) — and a tab row shows one
+// group. The group follows the open section, so a menu row still opens
+// its operation directly. Cancel puts the open section back to its last
+// used values and takes its preview away; nothing was written, so it
+// leaves no undo step. Rasterize says that it ends the paths'
+// editability and can keep the original beside the image.
+//
 // WHAT SURVIVES WHAT. The typed values are a draft:
 //   · a RELOAD (every selection and document change) never overwrites
 //     it — `useFollowedDraft` loads the stored last-used values only
@@ -84,13 +94,17 @@ import {
 } from "../commands/simplify-preview";
 import { useFollowedDraft, usePanelReload } from "./use-panel-reload";
 import {
+  Checkbox,
+  FieldSelect,
   About,
   color,
   font,
   Refusal,
+  Tab,
+  TabList,
   useActionFeedback,
 } from "@paged-media/panel-kit";
-import { PanelIntro, tokenLabel } from "./panel-parts";
+import { NumberRow, PanelIntro, tokenLabel } from "./panel-parts";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("draw.pathOptionsPanel", {
@@ -109,6 +123,22 @@ const M = defineMessages("draw.pathOptionsPanel", {
   tolerance: "Tolerance (pt)",
   cornerAngle: "Corner angle (°, 0 = none)",
   simplifyPreview: "Preview: {before} → {after} anchors",
+  stillClosed: "The path remains closed.",
+  nowOpen: "The path remains open.",
+  previewResult: "Preview result",
+  cancel: "Cancel",
+  cancelHint:
+    "Put these values back to the last ones applied and take the preview away; nothing is written",
+  groups: "Path operations",
+  groupModify: "Modify",
+  groupCreate: "Create",
+  groupSelect: "Select",
+  groupConvert: "Convert",
+  otherOperations:
+    "{count, plural, one {# operation} other {# operations}} in {group}",
+  keepOriginal: "Keep original",
+  rasterizeLoss:
+    "Rasterizing ends editing: the paths, text and effects become pixels. Keep original leaves the editable artwork under the image.",
   simplifyEngineNote:
     "The dashed outline previews the result, and Apply writes exactly what is previewed. With a corner angle, anchors at least that sharp stay corners.",
   overrideWidth: "Override the width",
@@ -185,6 +215,41 @@ export const WIDTH_PROFILE_SECTION_NOTE = M.widthProfileNote;
 /** What the Rasterize section says, verbatim (pinned by a test). */
 export const RASTERIZE_SECTION_NOTE = M.rasterizeNote;
 
+/** The four tasks the operations are grouped by (Direct Layout 24.09). */
+export type PathOptionGroup = "modify" | "create" | "select" | "convert";
+
+/** Each group's operations, in the order they are listed. */
+export const PATH_OPTION_GROUPS: Record<
+  PathOptionGroup,
+  readonly PathOptionSection[]
+> = {
+  modify: ["offset", "simplify", "outlineStroke", "widthProfile"],
+  create: ["arc", "spiral", "rectGrid", "polarGrid", "flare"],
+  select: ["selectSameWeight"],
+  convert: ["rasterize"],
+};
+
+const GROUP_ORDER: readonly PathOptionGroup[] = [
+  "modify",
+  "create",
+  "select",
+  "convert",
+];
+
+const GROUP_TITLES: Record<PathOptionGroup, string> = {
+  modify: M.groupModify,
+  create: M.groupCreate,
+  select: M.groupSelect,
+  convert: M.groupConvert,
+};
+
+/** The group a section belongs to. */
+export function pathOptionGroupOf(section: PathOptionSection): PathOptionGroup {
+  return (
+    GROUP_ORDER.find((g) => PATH_OPTION_GROUPS[g].includes(section)) ?? "modify"
+  );
+}
+
 const rowStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -215,10 +280,6 @@ const applyStyle: React.CSSProperties = {
 };
 const mutedStyle: React.CSSProperties = {
   opacity: 0.6,
-  font: `12px ${font.sans}`,
-};
-const inputStyle: React.CSSProperties = {
-  width: 64,
   font: `12px ${font.sans}`,
 };
 const selectStyle: React.CSSProperties = {
@@ -305,6 +366,12 @@ export function makePathOptionsPanel(host: BundleHost): {
       before: number;
       after: number;
     } | null>(null);
+    /** Whether the Simplify preview is drawn and whether every previewed
+     *  path stays closed. */
+    const [previewOn, setPreviewOn] = React.useState(true);
+    const [previewClosed, setPreviewClosed] = React.useState<boolean | null>(
+      null,
+    );
     /** Bumped by every reload, so the Simplify preview follows the
      *  selection and the document. */
     const [reloads, setReloads] = React.useState(0);
@@ -326,6 +393,17 @@ export function makePathOptionsPanel(host: BundleHost): {
       };
       session.draft = next;
       setDraftState(next);
+      if (section === "simplify") setPreviewOn(true);
+    };
+
+    /** Cancel: the open section back to its last used values, its preview
+     *  taken away. Nothing was written, so there is nothing to undo. */
+    const cancel = (section: PathOptionSection) => {
+      const stored = lastUsedPathOptions(host);
+      const next: PathOptions = { ...draft, [section]: stored[section] };
+      session.draft = next;
+      setDraftState(next);
+      if (section === "simplify") setPreviewOn(false);
     };
 
     // A "…" command names its section through a binding: honour the
@@ -364,8 +442,9 @@ export function makePathOptionsPanel(host: BundleHost): {
     // the simplified selection over the canvas; closing the section or
     // the panel clears it.
     React.useEffect(() => {
-      if (open !== "simplify") {
+      if (open !== "simplify" || !previewOn) {
         clearSimplifyPreview(host);
+        setSimplifyCounts(null);
         return;
       }
       let live = true;
@@ -381,6 +460,13 @@ export function makePathOptionsPanel(host: BundleHost): {
               ? { before: preview.before, after: preview.after }
               : null,
           );
+          setPreviewClosed(
+            preview.shapes.length > 0
+              ? preview.shapes.every(
+                  (shape) => "close" in shape && shape.close === true,
+                )
+              : null,
+          );
         })
         .catch((err) =>
           host.log.debug(`simplify preview failed: ${String(err)}`),
@@ -388,7 +474,13 @@ export function makePathOptionsPanel(host: BundleHost): {
       return () => {
         live = false;
       };
-    }, [open, draft.simplify.tolerance, draft.simplify.cornerAngle, reloads]);
+    }, [
+      open,
+      previewOn,
+      draft.simplify.tolerance,
+      draft.simplify.cornerAngle,
+      reloads,
+    ]);
     React.useEffect(() => () => clearSimplifyPreview(host), []);
 
     // WHAT A RELOAD COSTS (`test/panels/path-options-panel.dom.test.tsx`):
@@ -434,24 +526,21 @@ export function makePathOptionsPanel(host: BundleHost): {
         disabled?: boolean;
       } = {},
     ) => (
-      <div style={rowStyle}>
-        <span style={{ flex: 1 }}>{label}</span>
-        <input
-          type="number"
-          step={opts.step ?? 1}
-          min={opts.min}
-          max={opts.max}
-          disabled={opts.disabled}
-          style={inputStyle}
-          data-draw-pathopts-field={`${section}.${key}`}
-          value={draft[section][key] as unknown as number}
-          onChange={(e) =>
-            edit(section, {
-              [key]: Number(e.target.value),
-            } as unknown as Partial<PathOptions[S]>)
-          }
-        />
-      </div>
+      <NumberRow
+        host={host}
+        label={label}
+        value={draft[section][key] as unknown as number}
+        attr={["data-draw-pathopts-field", `${section}.${key}`]}
+        step={opts.step}
+        min={opts.min}
+        max={opts.max}
+        disabled={opts.disabled}
+        onCommit={(n) =>
+          edit(section, {
+            [key]: n,
+          } as unknown as Partial<PathOptions[S]>)
+        }
+      />
     );
 
     const selectRow = <S extends PathOptionSection>(
@@ -462,7 +551,8 @@ export function makePathOptionsPanel(host: BundleHost): {
     ) => (
       <div style={rowStyle}>
         <span style={{ flex: 1 }}>{label}</span>
-        <select
+        <FieldSelect
+          aria-label={label}
           style={selectStyle}
           data-draw-pathopts-select={`${section}.${key}`}
           value={draft[section][key] as unknown as string}
@@ -477,7 +567,7 @@ export function makePathOptionsPanel(host: BundleHost): {
               {o.label}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
     );
 
@@ -487,20 +577,18 @@ export function makePathOptionsPanel(host: BundleHost): {
       label: string,
       opts: { disabled?: boolean } = {},
     ) => (
-      <div style={rowStyle}>
-        <label style={{ flex: 1 }} htmlFor={`draw-pathopts-${section}-${key}`}>
-          {label}
-        </label>
-        <input
-          id={`draw-pathopts-${section}-${key}`}
-          type="checkbox"
-          data-draw-pathopts-toggle={`${section}.${key}`}
+      <div style={{ padding: "2px 0" }}>
+        <Checkbox
+          label={label}
           disabled={opts.disabled}
           checked={draft[section][key] as unknown as boolean}
-          onChange={(e) =>
+          onChange={(checked) =>
             edit(section, {
-              [key]: e.target.checked,
+              [key]: checked,
             } as unknown as Partial<PathOptions[S]>)
+          }
+          inputProps={
+            { "data-draw-pathopts-toggle": `${section}.${key}` } as object
           }
         />
       </div>
@@ -546,9 +634,20 @@ export function makePathOptionsPanel(host: BundleHost): {
                 min: 0,
                 max: 180,
               })}
+              <div style={{ padding: "2px 0" }}>
+                <Checkbox
+                  label={s.t(M.previewResult)}
+                  checked={previewOn}
+                  onChange={setPreviewOn}
+                  inputProps={{ "data-draw-pathopts-preview-on": "" } as object}
+                />
+              </div>
               {open === "simplify" && simplifyCounts && (
                 <div style={mutedStyle} data-draw-pathopts-simplify-preview>
                   {s.t(M.simplifyPreview, simplifyCounts)}
+                  {previewClosed === null
+                    ? ""
+                    : ` ${s.t(previewClosed ? M.stillClosed : M.nowOpen)}`}
                 </div>
               )}
               <div style={mutedStyle} data-draw-pathopts-simplify-note>
@@ -734,6 +833,13 @@ export function makePathOptionsPanel(host: BundleHost): {
                 { value: "transparent", label: s.t(M.transparent) },
                 { value: "paper", label: s.t(M.white) },
               ])}
+              {checkRow("rasterize", "keepOriginal", s.t(M.keepOriginal))}
+              <div
+                style={{ ...mutedStyle, color: color.fg, opacity: 0.85 }}
+                data-draw-pathopts-rasterize-loss
+              >
+                {s.t(M.rasterizeLoss)}
+              </div>
               <div style={mutedStyle} data-draw-pathopts-rasterize-note>
                 {s.t(RASTERIZE_SECTION_NOTE)}
               </div>
@@ -741,6 +847,8 @@ export function makePathOptionsPanel(host: BundleHost): {
           );
       }
     };
+
+    const group = pathOptionGroupOf(open);
 
     return (
       <div
@@ -753,6 +861,39 @@ export function makePathOptionsPanel(host: BundleHost): {
           attr="data-draw-pathopts-intro"
         />
         <Refusal text={refusal} />
+        <TabList
+          label={s.t(M.groups)}
+          style={{ ...rowStyle, paddingBottom: 6 }}
+          data-draw-pathopts-groups={group}
+        >
+          {GROUP_ORDER.map((g) => (
+            <Tab
+              key={g}
+              selected={g === group}
+              style={{
+                border: "none",
+                background: "none",
+                cursor: "pointer",
+                padding: "0 4px",
+                font: `12px ${font.sans}`,
+                fontWeight: g === group ? 600 : 400,
+                color: color.fg,
+              }}
+              data-draw-pathopts-group={g}
+              onClick={() => {
+                if (g !== group) setOpen(PATH_OPTION_GROUPS[g][0]!);
+              }}
+            >
+              {s.t(GROUP_TITLES[g])}
+            </Tab>
+          ))}
+        </TabList>
+        <div style={mutedStyle} data-draw-pathopts-group-count>
+          {s.t(M.otherOperations, {
+            count: PATH_OPTION_GROUPS[group].length,
+            group: s.t(GROUP_TITLES[group]).toLowerCase(),
+          })}
+        </div>
         {PATH_OPTION_SECTIONS.map((section) => {
           const isOpen = section === open;
           const needsSelection = SELECTION_SECTIONS.has(section);
@@ -764,6 +905,7 @@ export function makePathOptionsPanel(host: BundleHost): {
           return (
             <div
               key={section}
+              hidden={pathOptionGroupOf(section) !== group}
               data-draw-pathopts-section={section}
               data-draw-pathopts-open={isOpen ? "true" : "false"}
             >
@@ -809,6 +951,15 @@ export function makePathOptionsPanel(host: BundleHost): {
                         : needsSelection
                           ? s.t(M.applyToN, { count: targets })
                           : s.t(M.insert)}
+                  </button>{" "}
+                  <button
+                    type="button"
+                    style={applyStyle}
+                    title={s.t(M.cancelHint)}
+                    data-draw-pathopts-cancel={section}
+                    onClick={() => cancel(section)}
+                  >
+                    {s.t(M.cancel)}
                   </button>
                 </div>
               )}
