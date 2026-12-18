@@ -234,19 +234,6 @@ export function ExportInspectorPanel(props: PanelProps) {
   );
 }
 
-const Constraints = lazy(() =>
-  import("./output/constraints-panel").then((m) => ({
-    default: m.ConstraintsPanel,
-  })),
-);
-export function ConstraintsPanel() {
-  return (
-    <Deferred>
-      <Constraints />
-    </Deferred>
-  );
-}
-
 const ExportTagging = lazy(() =>
   import("./output/export-tagging-panel").then((m) => ({
     default: m.ExportTaggingPanel,
@@ -338,6 +325,19 @@ export function ArticlesPanel() {
   );
 }
 
+const PictureAdjustments = lazy(() =>
+  import("./appearance/picture-adjustments-panel").then((m) => ({
+    default: m.PictureAdjustmentsPanel,
+  })),
+);
+export function PictureAdjustmentsPanel() {
+  return (
+    <Deferred>
+      <PictureAdjustments />
+    </Deferred>
+  );
+}
+
 const Hyperlinks = lazy(() =>
   import("./structure/hyperlinks-panel").then((m) => ({
     default: m.HyperlinksPanel,
@@ -373,6 +373,19 @@ export function CrossReferencesPanel() {
   return (
     <Deferred>
       <CrossReferences />
+    </Deferred>
+  );
+}
+
+const ObjectOptions = lazy(() =>
+  import("./options/object-options-panel").then((m) => ({
+    default: m.ObjectOptionsPanel,
+  })),
+);
+export function ObjectOptionsPanel() {
+  return (
+    <Deferred>
+      <ObjectOptions />
     </Deferred>
   );
 }
@@ -602,6 +615,19 @@ export function TabsPanel() {
   return (
     <Deferred>
       <Tabs />
+    </Deferred>
+  );
+}
+
+const Constraints = lazy(() =>
+  import("./output/constraints-panel").then((m) => ({
+    default: m.ConstraintsPanel,
+  })),
+);
+export function ConstraintsPanel() {
+  return (
+    <Deferred>
+      <Constraints />
     </Deferred>
   );
 }

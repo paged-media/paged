@@ -20,25 +20,20 @@
 // SDK Phase 3 — Stroke panel.
 //
 // Declarative composition over the existing FrameStrokeWeight +
-// FrameStrokeColor apply arms. Element-scope bindings.
+// FrameStrokeColor apply arms. Element-scope bindings. Its body is
+// `stroke-body.tsx`, which the Properties inspector's Stroke section
+// shows too (Direct Layout 18.22).
 
-import {
-  CatalogRegistryProvider,
-  CompositionRenderer,
-} from "@paged-media/shell";
+import { CatalogRegistryProvider } from "@paged-media/shell";
 
 import { appCatalogRegistry } from "../catalog-registry";
-import { DashEditor } from "./dash-editor";
-import { strokeComposition } from "./stroke.composition";
-import { useStrings } from "@paged-media/strings";
+import { StrokeBody } from "./stroke-body";
 
 export function StrokePanel() {
-  const strings = useStrings();
   return (
     <CatalogRegistryProvider registry={appCatalogRegistry()}>
       <div className="p-3" data-stroke-panel="ready">
-        <CompositionRenderer composition={strokeComposition(strings)} />
-        <DashEditor />
+        <StrokeBody />
       </div>
     </CatalogRegistryProvider>
   );

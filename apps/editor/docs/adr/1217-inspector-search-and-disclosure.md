@@ -68,3 +68,15 @@ The control bar repeated the inspector's fields with no way into the rest.
   header; "Applies to 1 of 2" writing the subset), and `tests/e2e/uxi-fields.spec.ts`
   (`UXI-PNL-001`, `UXI-PNL-010` and "More…" in the running editor, with the document and the undo
   log).
+
+## Amendment (2026-12-18): the target's own section leads
+
+Direct Layout 15.07 (ADR 1248). The section a target is about opens the
+inspector: a placed picture leads with Picture (Adjust crop first, which
+enters the frame's content level, then the fitting rows; `picture-section.tsx`),
+before the frame's Transform; selected text leads with Character and
+Paragraph; an idle page with its page summary. The disclosure stays remembered
+per kind, so leaving a picture for a caret and coming back finds Picture open
+and the fit as it was. Output and Paths (22.03) join the frame's advanced
+sections, and a closed Output section badges an output exception on its header
+(`SectionDef.badges`).

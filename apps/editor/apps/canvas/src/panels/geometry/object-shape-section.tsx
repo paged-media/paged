@@ -105,7 +105,7 @@ const BINDINGS = {
 };
 
 /** The corner options, as the wire spells them. */
-const OPTIONS = [
+export const OPTIONS = [
   ["None", M.none],
   ["RoundedCorner", M.rounded],
   ["InverseRoundedCorner", M.inverseRounded],
@@ -114,7 +114,7 @@ const OPTIONS = [
   ["FancyCorner", M.fancy],
 ] as const;
 
-const CORNER_NAMES: Record<CornerSuffix, string> = {
+export const CORNER_NAMES: Record<CornerSuffix, string> = {
   TopLeft: M.cornerTopLeft,
   TopRight: M.cornerTopRight,
   BottomRight: M.cornerBottomRight,
@@ -122,20 +122,24 @@ const CORNER_NAMES: Record<CornerSuffix, string> = {
 };
 
 /** InDesign draws a corner option with no radius at 12 pt. */
-const DEFAULT_RADIUS = 12;
+export const DEFAULT_RADIUS = 12;
 
-function num(v: Value | null): number | null {
+export function num(v: Value | null): number | null {
   if (!v || v.type !== "length") return null;
   const n = (v as { value: number | null }).value;
   return typeof n === "number" && Number.isFinite(n) ? n : null;
 }
 
-function text(v: Value | null): string | null {
+export function text(v: Value | null): string | null {
   if (!v || v.type !== "text") return null;
   return (v as { value: string }).value;
 }
 
-const set = (elementId: ElementId, path: string, value: Value): Mutation =>
+export const set = (
+  elementId: ElementId,
+  path: string,
+  value: Value,
+): Mutation =>
   ({
     op: "setElementProperty",
     args: { elementId, path, value },
