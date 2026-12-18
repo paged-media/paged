@@ -133,20 +133,15 @@ describe("proposedAddress", () => {
   });
 
   test("the moves the editor has not made are the ones it cannot make yet", () => {
-    // MN-3 made the rest (Package for handoff… once its command came, DG-2).
+    // MN-3 made the rest (Package for handoff… once its command came, DG-2),
+    // MN-4 Delete pages… (the highlighted pages, behind a confirmation).
     // Generate image… waits for the image module's own Generate route (a
-    // host row in Image would open Plugins ▸ Image without the module);
-    // Delete pages… for a delete of the highlighted pages.
+    // host row in Image would open Plugins ▸ Image without the module).
     expect(hostMenuMoves()).toEqual([
       {
         command: "paged.panel.show.paged.generate-image",
         from: "Object/Generate image…",
         to: "Image/Generate/Generate image…",
-      },
-      {
-        command: "paged.insert.deletePage",
-        from: "Layout/Delete page",
-        to: "Layout/Delete pages…",
       },
     ]);
     for (const m of hostMenuMoves()) expect(m.to).not.toBe(m.from);

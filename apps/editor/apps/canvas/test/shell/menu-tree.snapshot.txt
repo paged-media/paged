@@ -309,7 +309,7 @@
   Add page  = (static)  (when)  icon ui-plus  {paged.insert.newPage, order 10, group pages}
   Append page  (when)  {paged.insert.appendPage, order 10.5, group pages}
   Move pages…  {paged.core.movePage, order 11, group pages}
-  Delete page  (when)  icon ui-minus  {paged.insert.deletePage, order 12, group pages}
+  Delete pages…  = (static)  (when)  icon ui-minus  {paged.insert.deletePage, order 12, group pages}
   ---
   Master pages  {paged.panel.show.paged.master-pages, order 20, group masters}
   New master…  {paged.core.createMaster, order 21, group masters}
@@ -804,7 +804,7 @@
   Seite hinzufügen  = (static)  (when)  icon ui-plus  {paged.insert.newPage, order 10, group pages}
   Seite anhängen  (when)  {paged.insert.appendPage, order 10.5, group pages}
   Seiten verschieben…  {paged.core.movePage, order 11, group pages}
-  Seite löschen  (when)  icon ui-minus  {paged.insert.deletePage, order 12, group pages}
+  Seiten löschen …  = (static)  (when)  icon ui-minus  {paged.insert.deletePage, order 12, group pages}
   ---
   Musterseiten  {paged.panel.show.paged.master-pages, order 20, group masters}
   Neue Musterseite…  {paged.core.createMaster, order 21, group masters}

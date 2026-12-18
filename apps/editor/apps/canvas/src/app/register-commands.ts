@@ -155,7 +155,7 @@ import {
   pageTargetFor,
   setFacingPages,
   type InsertReport,
-  deleteCurrentPage,
+  requestDeletePages,
 } from "../commands/insert";
 import { hostMenuRows } from "../commands/host-menu";
 import {
@@ -700,7 +700,7 @@ export function registerCanvasCommands({
       return run(paged);
     };
   const insertCommands = buildInsertCommands({
-    deletePage: freshInsert((p) => deleteCurrentPage(p, insertReport)),
+    deletePage: freshInsert((p) => requestDeletePages(p, insertReport)),
     textFrame: freshInsert((p) => insertTextFrame(p, insertReport)),
     rectangle: freshInsert((p) => insertRectangle(p, insertReport)),
     ellipse: freshInsert((p) => insertEllipse(p, insertReport)),

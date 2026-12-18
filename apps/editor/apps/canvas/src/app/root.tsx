@@ -85,6 +85,7 @@ import { InsertTableDialog } from "../commands/insert/table-dialog";
 import { ViewPreferencesDialog } from "../panels/view/view-preferences-dialog";
 import { TransformEachDialog } from "../panels/geometry/transform-each-dialog";
 import { CreateGuidesDialog } from "../panels/pages/create-guides-dialog";
+import { DeletePagesConfirmation } from "../commands/insert/delete-pages-confirm";
 import { PackageDialog } from "./package/package-command";
 import { PublicationSetupDialog } from "./publication-setup/publication-setup-command";
 import { ApplyStyleChangesDialog } from "../style-review/redefine-style";
@@ -437,6 +438,8 @@ export function CanvasAppRoot() {
       <ScreenCalibrationDialog />
       <TransformEachDialog />
       <CreateGuidesDialog />
+      {/* The brief's 08.06 — Layout ▸ Delete pages… */}
+      <DeletePagesConfirmation />
       <PackageDialog />
       <PublicationSetupDialog />
       <ApplyStyleChangesDialog />

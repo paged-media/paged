@@ -8946,7 +8946,7 @@
       "owner": "editor"
     },
     {
-      "id": "menu:Layout/Delete page",
+      "id": "menu:Layout/Delete pages…",
       "kind": "menu",
       "owner": "editor"
     },
@@ -13149,6 +13149,12 @@
       "replacement": "menu:Insert/Slide media/Video…",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Layout/Delete page",
+      "replacement": "menu:Layout/Delete pages…",
+      "deprecatedIn": "0.92.0",
+      "removeIn": "0.94.0"
     },
     {
       "id": "menu:Layout/Go back",

@@ -1801,6 +1801,8 @@
   "app.insertCommands.insertTextFrame": "Textrahmen einfügen",
   "app.insertCommands.needsDocument": "„{verb}“ braucht ein geöffnetes Dokument. Öffnen oder erstellen Sie zuerst eines.",
   "app.insertCommands.onlyPage": "Dies ist die einzige Seite des Dokuments. Fügen Sie zuerst eine weitere Seite hinzu oder schließen Sie das Dokument.",
+  "app.insertCommands.keepOnePage": "Ein Dokument behält mindestens eine Seite.",
+  "app.insertCommands.deletePagesLabel": "{count, plural, one {Seite {range} löschen …} other {Seiten {range} löschen …}}",
   "app.insertCommands.placeImage": "Bild platzieren…",
   "app.insertCommands.placeImageVerb": "Bild platzieren",
   "app.insertCommands.psdNoPlugin": "Bild platzieren: „{name}“ ist eine Photoshop-Datei, und kein geladenes Plug-in kann sie lesen.",

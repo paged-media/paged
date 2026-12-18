@@ -182,7 +182,7 @@ import {
   appendPage,
   insertOptionsOf,
   buildInsertCommands,
-  deleteCurrentPage,
+  requestDeletePages,
   setFacingPages,
   insertEllipse,
   insertLine,
@@ -1116,7 +1116,7 @@ export async function createHeadlessEditor(
       return run(paged);
     };
   const insertCommands = buildInsertCommands({
-    deletePage: freshInsert((p) => deleteCurrentPage(p, insertReport)),
+    deletePage: freshInsert((p) => requestDeletePages(p, insertReport)),
     textFrame: freshInsert((p) => insertTextFrame(p, insertReport)),
     rectangle: freshInsert((p) => insertRectangle(p, insertReport)),
     ellipse: freshInsert((p) => insertEllipse(p, insertReport)),

@@ -84,6 +84,7 @@ defineMessages("menu", {
   "Back to previous view": "Back to previous view",
   "Forward to next view": "Forward to next view",
   "Move pages…": "Move pages…",
+  "Delete pages…": "Delete pages…",
   "Master pages": "Master pages",
   "Numbering and sections": "Numbering and sections",
   "Preview options": "Preview options",
