@@ -3,6 +3,7 @@
 - **Status:** Accepted 2026-11-13. Amended 2026-12-17: §5, one command with several named
   routes ([ADR 1248](1248-direct-layout-decisions.md)). Amended 2026-12-17: the menus of the
   brief's chapter 33, see ADR 1248. Amended 2026-12-18: a row's reason is its description.
+  Amended 2026-12-18: search loads the other shipped languages when it is first used.
 - **Scope:** `packages/shell/src/registries/command.ts` (`applicability`, on the contribution
   and the registry), `registries/command-reasons.ts` (new: `commandNeeds`, `whenNeeds`),
   `registries/types.ts` (`entryApplicability`), `chrome/applicability.ts` (`CommandState`,
@@ -220,3 +221,14 @@ Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-la
 menu-bar or context-menu row that does not apply stays focusable and is described
 (`aria-describedby`) by its reason, a note beside the row (`chrome/menu/why.tsx`), not only by
 its title. Tests: `apps/canvas/test/states/action-temporarily-disabled.dom.test.tsx` (`DL-S-temporarily-disabled`).
+
+## Amendment (2026-12-18): the other languages load when search first asks
+
+The editor's German is no longer part of its first load: each package registers a loader for its
+catalogue (`defineTranslationsLoader`, `@paged-media/strings`) and a start in German awaits them
+all before the first paint (`loadLocale`). An English editor therefore holds no German until
+something asks for it. Old menu paths and the reuse keywords are still found in English and in
+every shipped language (§ "Old paths" above): the providers ask for the shipped languages the
+first time search runs (`apps/canvas/src/search/languages.ts`) and find the words of each once
+its catalogue is in; until then, the words of the languages already loaded. Tests:
+`apps/canvas/test/unit/search/menu-paths.test.ts`, `apps/canvas/test/shell/german-start.dom.test.tsx`.
