@@ -28,6 +28,7 @@ import {
   CockpitBtn,
   Icon,
   notifyExportPdfDialog,
+  fixCommandOf,
   operationFeedbackOf,
   PdfJobSettings,
   useEditorScope,
@@ -58,9 +59,11 @@ export function PdfSettingsBody({ loaded }: { loaded: boolean }) {
         exporting={false}
         onFix={(check) => {
           if (!check.fix) return;
+          const fix = fixCommandOf(check.fix);
           operationFeedbackOf(scope).runAction({
             label: check.fix.label,
-            command: `paged.panel.show.${check.fix.panel}`,
+            command: fix.command,
+            args: fix.args,
           });
         }}
       />

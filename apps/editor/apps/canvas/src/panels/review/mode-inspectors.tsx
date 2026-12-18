@@ -34,6 +34,7 @@ import {
   chooseOutputJob,
   formatWords,
   outputJobChoices,
+  useCockpitActions,
   useCollection,
   useDocumentMeta,
   useDocumentStats,
