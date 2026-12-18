@@ -297,6 +297,19 @@ export function TemplatePanel() {
   );
 }
 
+const FindResults = lazy(() =>
+  import("../find/find-results").then((m) => ({
+    default: m.FindResultsPanel,
+  })),
+);
+export function FindResultsPanel() {
+  return (
+    <Deferred>
+      <FindResults />
+    </Deferred>
+  );
+}
+
 const Stories = lazy(() =>
   import("./structure/stories-panel").then((m) => ({
     default: m.StoriesPanel,
