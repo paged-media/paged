@@ -764,7 +764,7 @@
       "source": "apps/editor/apps/canvas/src/panels/table-panel.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "`shell/state/table-selection-context.tsx`",
       "delta": "No bar branch. Add fill, borders, weight, vertical alignment, merge, edge preview."
     },
@@ -803,7 +803,7 @@
       "source": "apps/editor/apps/canvas/src/insert-commands.ts",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "`insert-commands.ts:886`",
       "delta": "Places immediately. Needs a loaded place cursor, a Replace verb over occupied frames, Esc that restores tool and selection."
     },

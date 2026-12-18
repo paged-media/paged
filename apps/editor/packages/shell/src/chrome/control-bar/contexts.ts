@@ -28,7 +28,9 @@
 //   paged.layout.object    page items selected (09.06 …)
 //   paged.layout.locked    …all of them locked (09.12)
 //   paged.layout.text      a caret or a text range (09.13 …)
-//   paged.layout.cell      a table cell (09.32 …)
+//   paged.layout.cell      a caret or text in a table cell (09.21)
+//   paged.layout.cellRange table cells selected as cells, one or a range
+//                          (09.22): their appearance, not their text
 //   paged.layout.loaded    a story or picture held for placing (09.15)
 //   paged.layout.tool:<id> a tool in hand other than the selection tools
 //
@@ -69,6 +71,7 @@ export const BAR_CONTEXT = {
   locked: "paged.layout.locked",
   text: "paged.layout.text",
   cell: "paged.layout.cell",
+  cellRange: "paged.layout.cellRange",
   loaded: "paged.layout.loaded",
   rotated: "paged.layout.rotated",
   group: "paged.layout.group",
@@ -138,7 +141,10 @@ export function resolveBarContexts(input: BarContextInput): BarContexts {
   else if (!input.documentOpen) out.push(BAR_CONTEXT.empty);
   else {
     if (input.loaded) out.push(BAR_CONTEXT.loaded);
-    if (input.cell) out.push(BAR_CONTEXT.cell);
+    // Cells selected as cells show their appearance in place of the
+    // character controls (09.22); a caret in a cell is the text's (09.21).
+    if (input.cell)
+      out.push(input.text ? BAR_CONTEXT.cell : BAR_CONTEXT.cellRange);
     if (input.text) out.push(BAR_CONTEXT.text);
     if (!input.text && !input.cell && input.elements > 0) {
       if (input.lockedElements === input.elements) out.push(BAR_CONTEXT.locked);

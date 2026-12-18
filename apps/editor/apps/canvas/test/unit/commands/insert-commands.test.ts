@@ -427,6 +427,20 @@ describe("Insert table", () => {
 
 describe("Place image", () => {
   const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
+  /** A new frame and its picture: one batch (Direct Layout 09.25). */
+  const placeBatch = (pageId: string, bounds: number[], bytes: Uint8Array) => ({
+    op: "batch",
+    args: {
+      ops: [
+        { op: "insertFrame", args: { pageId, bounds } },
+        { op: "bindCreated", args: { handle: "frame" } },
+        {
+          op: "replaceImageBytes",
+          args: { elementId: "$h:frame", bytes: Array.from(bytes) },
+        },
+      ],
+    },
+  });
   /** The picker the app uses (`<input type=file>`), answered with `files`. */
   const pick = (
     files: Array<{ name: string; bytes: Uint8Array; type: string }>,
@@ -517,17 +531,13 @@ describe("Place image", () => {
     })) as { applied: boolean };
     expect(picked).toBe(0);
     expect(outcome.applied).toBe(true);
-    const [frame, fill] = h.fake.mutations() as Array<{
-      op: string;
-      args: Record<string, unknown>;
-    }>;
     // Camera at 1, no pan: the drop at (100, 100) in the viewport is
     // (100, 100) on page 1, the frame's top-left; 200 × 100 at 1 px = 1 pt.
-    expect(frame).toEqual({
-      op: "insertFrame",
-      args: { pageId: "p1", bounds: [100, 100, 200, 300] },
-    });
-    expect(fill?.op).toBe("replaceImageBytes");
+    // The frame and its picture are one batch, one undo step (09.25).
+    expect(h.fake.mutations()).toEqual([
+      placeBatch("p1", [100, 100, 200, 300], PNG),
+    ]);
+    expectOneCommit(h.fake);
   });
 
   // Editor ADR 1205 (UX audit F-40): a drop decides by the frame UNDER THE
@@ -599,7 +609,7 @@ describe("Place image", () => {
       at: { clientX: 100, clientY: 100 },
     });
     const ops = (h.fake.mutations() as Array<{ op: string }>).map((m) => m.op);
-    expect(ops).toEqual(["insertFrame", "replaceImageBytes"]);
+    expect(ops).toEqual(["batch"]);
   });
 
   // UX audit F-03 (ADR 262): a picture opened with nothing open fills the
@@ -626,15 +636,9 @@ describe("Place image", () => {
       fillPage: { pageId: "p1", widthPt: 800, heightPt: 600 },
     })) as { applied: boolean };
     expect(outcome.applied).toBe(true);
-    const [frame, fill] = h.fake.mutations() as Array<{
-      op: string;
-      args: Record<string, unknown>;
-    }>;
-    expect(frame).toEqual({
-      op: "insertFrame",
-      args: { pageId: "p1", bounds: [0, 0, 600, 800] },
-    });
-    expect(fill?.op).toBe("replaceImageBytes");
+    expect(h.fake.mutations()).toEqual([
+      placeBatch("p1", [0, 0, 600, 800], PNG),
+    ]);
   });
 
   test("a cancelled picker places nothing and says nothing", async () => {

@@ -66,6 +66,7 @@ import { ViewportCanvas } from "../../ui/ViewportCanvas";
 import { EmptyCanvas } from "./empty-canvas";
 import { useGestureSpine } from "../../ui/useGestureSpine";
 import { cellAabb } from "../tables/cell-geometry";
+import { useCellRangeKeys } from "./cell-range-keys";
 
 export function CanvasPanel(_props: PanelProps) {
   // Phase 2 — the gesture spine. `toolGesture` is non-null only while
@@ -114,6 +115,8 @@ export function CanvasPanel(_props: PanelProps) {
   } = useSelection();
   const { contentSelection, setContentSelection } = useContentSelection();
   const tableSelection = useOptionalTableSelection();
+  // Direct Layout 09.22 — Shift+arrows grow a cell range.
+  useCellRangeKeys();
   const { fps, gpuActive, layoutCacheStats } = useInstrumentation();
   const { hitSelection, setHitSelection } = useOverlaySignals();
   // WP4.4 — the Align panel's scope and key object (a click sets the key).
@@ -160,7 +163,10 @@ export function CanvasPanel(_props: PanelProps) {
         .then((items) => {
           const item = items[0];
           if (!item) return;
-          tableSelection.selectCell({ ...base, cellRect: cellAabb(item) });
+          tableSelection.selectCell(
+            { ...base, cellRect: cellAabb(item) },
+            { refine: true },
+          );
         })
         .catch(() => {
           /* engine can't resolve per-cell geometry yet — frame AABB
@@ -207,11 +213,10 @@ export function CanvasPanel(_props: PanelProps) {
       .then((items) => {
         const item = items[0];
         if (!item?.pageId) return;
-        tableSelection.selectCell({
-          ...base,
-          pageId: item.pageId,
-          cellRect: cellAabb(item),
-        });
+        tableSelection.selectCell(
+          { ...base, pageId: item.pageId, cellRect: cellAabb(item) },
+          { refine: true },
+        );
       })
       .catch(() => {});
   }, [client, contentSelection, tableSelection]);
@@ -311,6 +316,28 @@ export function CanvasPanel(_props: PanelProps) {
       modifiers?: { shift?: boolean; cmd?: boolean },
     ) => {
       setHitSelection(s);
+      // Direct Layout 09.22 — Shift-click on another cell of the selected
+      // cell's table makes the cells between a range: the cells are
+      // selected as cells (no caret), the table's frame stays selected.
+      // In the anchor's own cell it is the text's (a caret extends) until
+      // a range is there to shrink.
+      const hitCell = s?.hit.tableContext ?? null;
+      const anchor = tableSelection?.cell ?? null;
+      if (
+        modifiers?.shift &&
+        tableSelection &&
+        hitCell &&
+        anchor &&
+        s?.hit.storyId === anchor.storyId &&
+        hitCell.tableId === anchor.tableId &&
+        (anchor.focus ||
+          hitCell.row !== anchor.row ||
+          hitCell.col !== anchor.col)
+      ) {
+        tableSelection.extendCell({ row: hitCell.row, col: hitCell.col });
+        setContentSelection(null);
+        return;
+      }
       // W3.A2 — track table cell selection off the hit's tableContext
       // (independent of tool: a select click on a cell outlines it, a
       // text click into a cell keeps it addressed for the Table panel).
@@ -430,6 +457,7 @@ export function CanvasPanel(_props: PanelProps) {
       client,
       elementSelection,
       resolveTableCell,
+      tableSelection,
       setActiveGroup,
       directSelect,
       setContentSelection,
