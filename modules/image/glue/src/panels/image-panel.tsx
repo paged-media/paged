@@ -59,9 +59,7 @@ import type {
   AdjustParams,
   AlignTo,
   ColorLabel,
-  BrushLibraryInfo,
   BrushParams,
-  BrushPresetInfo,
   BrushStats,
   ChannelStatsInfo,
   LayerGroupInfo,
@@ -86,6 +84,8 @@ import type { AspectPreset } from "../crop-machine";
 import { COLOR_NAMES, gradientKindLabel, toneRangeLabel } from "../words";
 
 import { MaskingSections } from "./sections/masking-section";
+import { BrushLibrarySection } from "./sections/brush-library-section";
+import { BRUSH_PRESETS_PANEL_ID } from "./brush-presets-panel";
 import { CanvasSection, type CanvasSize } from "./sections/canvas-section";
 import { HueSatSection } from "./sections/hue-sat-section";
 import { ToneSection } from "./sections/tone-section";
@@ -1249,162 +1249,6 @@ export function ChannelsSection({
   );
 }
 
-// ── brush presets (.abr) ─────────────────────────────────────────────
-
-/** What a preset row says it will and will NOT bring across, in the
- *  panel's words. The engine's tip is a parametric circle, so an
- *  elliptical or angled preset is applied in part — and the row says so
- *  rather than letting the designer discover it mid-stroke. */
-const PRESETS = defineMessages("image.brushPresets", {
-  title: "Brush presets",
-  load: "Load .abr…",
-  close: "Close",
-  library: "library",
-  presets: "{count, plural, one {# preset} other {# presets}}",
-  bitmaps: "{count} bitmap",
-  empty:
-    "The library parsed and contains no presets — a real state, and not the " +
-    "same as a file that failed to read.",
-  tip: "{kind} tip",
-  unnamed: "(unnamed {index}" + ")",
-  warnings:
-    "The reader parsed this file with {count, plural, one {# warning} other {# warnings}}: {list}",
-  format:
-    "`.abr` is a parameter format, and only size, hardness and spacing have " +
-    "a home in this engine's tip. Roundness and angle are shown but not " +
-    "applied — the tip is circular — and a sampled (bitmap) tip contributes " +
-    "its size only, because stamping a bitmap is a different engine from " +
-    "the parametric dab that ships.",
-  none:
-    "No library loaded. Photoshop `.abr` files carry brush parameters, not " +
-    "pixels — loading one changes nothing until a preset is applied.",
-  hardness: "hardness {value}",
-  spacingOff: "spacing off",
-  spacing: "spacing {value}",
-});
-
-function presetSummary(p: BrushPresetInfo): string {
-  const bits: string[] = [];
-  if (p.diameter !== null) {
-    bits.push(
-      p.diameterUnit === "#Pxl"
-        ? `${Math.round(p.diameter)} px`
-        : `${Math.round(p.diameter)} ${p.diameterUnit ?? "?"}`,
-    );
-  }
-  if (p.hardness !== null)
-    bits.push(t(PRESETS.hardness, { value: p.hardness.toFixed(2) }));
-  if (p.spacing !== null) {
-    bits.push(
-      p.spacingEnabled === false
-        ? t(PRESETS.spacingOff)
-        : t(PRESETS.spacing, { value: p.spacing.toFixed(2) }),
-    );
-  }
-  if (bits.length === 0) bits.push(p.kind);
-  return bits.join(" · ");
-}
-
-/** The BRUSHES palette — a Photoshop `.abr` library, projected onto the
- *  parameters this engine's tip actually has. PURE (props in, elements
- *  out) like `LayersSection`, so a spec can assert what it says without
- *  a DOM.
- *
- *  The honest framing this section is built around: `.abr` is a
- *  PARAMETER format, and only some of its parameters have a home here.
- *  A sampled (bitmap) tip is listed with its size but cannot be stamped
- *  — the engine's tip is parametric — and the row says which kind it is
- *  so that "why does this look different from Photoshop" has an answer
- *  on screen rather than in a changelog. */
-export function BrushPresetsSection({
-  library,
-  libraryName,
-  activePreset,
-  disabled,
-  onLoad,
-  onApply,
-  onClose,
-}: {
-  library: BrushLibraryInfo | null;
-  libraryName: string | null;
-  activePreset: number | null;
-  disabled: boolean;
-  onLoad: () => void;
-  onApply: (index: number) => void;
-  onClose: () => void;
-}) {
-  return (
-    <>
-      <div style={sectionTitle}>{t(PRESETS.title)}</div>
-      <div style={row}>
-        <button
-          type="button"
-          data-image-abr-load
-          onClick={onLoad}
-          disabled={disabled}
-        >
-          {t(PRESETS.load)}
-        </button>
-        {library ? (
-          <button type="button" data-image-abr-close onClick={onClose}>
-            {t(PRESETS.close)}
-          </button>
-        ) : null}
-      </div>
-      {library ? (
-        <>
-          <div style={row}>
-            <span>{libraryName ?? t(PRESETS.library)}</span>
-            <span style={mono} data-image-abr-summary>
-              v{library.version}.{library.minorVersion} ·{" "}
-              {t(PRESETS.presets, { count: library.presetCount })}
-              {library.sampleCount > 0
-                ? ` · ${t(PRESETS.bitmaps, { count: library.sampleCount })}`
-                : ""}
-            </span>
-          </div>
-          {library.presetCount === 0 ? (
-            <div style={note}>{t(PRESETS.empty)}</div>
-          ) : null}
-          <div data-image-abr-presets>
-            {library.presets.map((p) => (
-              <div
-                key={p.index}
-                style={{
-                  ...row,
-                  fontWeight: p.index === activePreset ? 600 : undefined,
-                }}
-              >
-                <button
-                  type="button"
-                  data-image-abr-preset={p.index}
-                  onClick={() => onApply(p.index)}
-                  disabled={p.kind === "unsupported" || p.kind === "missing"}
-                  title={t(PRESETS.tip, { kind: p.kind })}
-                >
-                  {p.name || t(PRESETS.unnamed, { index: p.index })}
-                </button>
-                <span style={mono}>{presetSummary(p)}</span>
-              </div>
-            ))}
-          </div>
-          {library.warnings.length > 0 ? (
-            <div style={note} data-image-abr-warnings>
-              {t(PRESETS.warnings, {
-                count: library.warnings.length,
-                list: library.warnings.join("; "),
-              })}
-            </div>
-          ) : null}
-          <div style={note}>{t(PRESETS.format)}</div>
-        </>
-      ) : (
-        <div style={note}>{t(PRESETS.none)}</div>
-      )}
-    </>
-  );
-}
-
 /** Bytes → a compact "12.3 MB" for the history readout. */
 function mb(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -2319,7 +2163,10 @@ const FILTER_TITLES: Partial<Record<FilterId, string>> = {
   selectiveColour: GALLERY.selectiveColourTitle,
 };
 
-export function makeImagePanel(session: ImageSession) {
+export function makeImagePanel(
+  session: ImageSession,
+  openPanel?: (panelId: string) => void,
+) {
   // A declaration, so the React Compiler sees the component (it cannot see
   // `return function ImagePanel()`, editor ADR 229).
   function ImagePanel() {
@@ -3870,22 +3717,16 @@ export function makeImagePanel(session: ImageSession) {
             Mask, alpha / spot channels and paths (WP5.5, ADR 470). */}
         <MaskingSections session={session} disabled={disabled} />
 
-        {/* BRUSH PRESETS — the `.abr` reader, finally reachable. Until
-            this section existed the parser was dead-code-eliminated from
-            the shipped wasm: a capability in the repository and not in
-            the artifact. */}
-        <BrushPresetsSection
-          library={s.brushLibrary}
-          libraryName={s.brushLibraryName}
-          activePreset={s.brushPreset}
-          /* Never gated on an ingest: presets are parameters, and the
-             engine boots on demand when one is loaded. */
-          disabled={false}
-          onLoad={() => {
-            void session.pickBrushLibrary();
+        {/* BRUSH PRESETS — the one library the Brush Presets panel
+            browses: Import adds an `.abr` to it, and the panel opens
+            from here (Direct Layout 25.05). */}
+        <BrushLibrarySection
+          presets={s.brushPresets}
+          active={s.brushPresetActive}
+          onImport={() => {
+            void session.importBrushPresets();
           }}
-          onApply={(index) => session.applyBrushPreset(index)}
-          onClose={() => session.closeBrushLibrary()}
+          onOpen={() => openPanel?.(BRUSH_PRESETS_PANEL_ID)}
         />
 
         {/* Image Size, Trim and Arbitrary rotation open their dialogs

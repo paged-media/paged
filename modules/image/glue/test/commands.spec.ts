@@ -211,12 +211,14 @@ describe("previews and readouts (no pixel edit, nothing sent)", () => {
     k.dispose();
   });
 
-  it("loadBrushLibrary reads a picked .abr into presets, and declines an empty pick", async () => {
+  it("loadBrushLibrary adds a picked .abr to the Brush Presets library, and declines an empty pick", async () => {
     covers("command:media.paged.image.command.loadBrushLibrary");
     const empty = await bundleOnFake();
+    const before = empty.session.state().brushPresets.length;
     await empty.run(`${C}.loadBrushLibrary`);
-    expect(empty.session.state().status).toBe("No brush library chosen.");
-    expect(empty.session.state().brushLibrary).toBeNull();
+    expect(empty.session.state().status).toBe("No brush file chosen.");
+    expect(empty.session.state().brushPresets).toHaveLength(before);
+    expect(empty.opened).toContain("media.paged.image.panel.brushPresets");
     empty.dispose();
 
     const asked: unknown[] = [];
@@ -236,11 +238,13 @@ describe("previews and readouts (no pixel edit, nothing sent)", () => {
       } as never,
     });
     await k.run(`${C}.loadBrushLibrary`);
-    expect(asked).toEqual([{ accept: [".abr"] }]);
-    expect(k.session.state().brushLibrary?.presets.map((p) => p.name)).toEqual([
-      "Hard Round 9",
-    ]);
-    expect(k.session.state().brushLibraryName).toBe("round.abr");
+    expect(asked).toEqual([{ accept: [".abr", ".json"] }]);
+    expect(
+      k.session
+        .state()
+        .brushPresets.slice(before)
+        .map((p) => [p.name, p.source, p.params.size]),
+    ).toEqual([["Hard Round 9", "abr", 9]]);
     expect(k.fake.mutations).toEqual([]);
     k.dispose();
   });

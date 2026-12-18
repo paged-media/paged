@@ -258,6 +258,7 @@ import {
   untitledName,
   type UserBrushPreset,
 } from "./brush-presets";
+import { abrImportNotes } from "./brush-preset-export";
 import {
   builtInGradients,
   freshId,
@@ -1448,8 +1449,6 @@ export interface ImageSession extends RetouchApi, HistoryOps, PresetOps {
    *  `status` what the preset carried that could not be applied
    *  (roundness/angle: the tip is circular; a non-pixel diameter). */
   applyBrushPreset(index: number): boolean;
-  /** Forget the loaded library (the panel's Close). */
-  closeBrushLibrary(): void;
   /** Merge into Brush Settings (each pane, each jitter, field by field). */
   setBrushDynamics(patch: DynamicsPatch): void;
   /** Merge into one paint tool's options. */
@@ -2944,6 +2943,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     }
     try {
       const lib = eng.abrPresets(bytes);
+      const notes = [...lib.warnings];
       let list = state.brushPresets;
       for (const info of lib.presets as readonly AbrPresetInfo[]) {
         const id = nextPresetId(list);
@@ -2952,6 +2952,7 @@ export function createImageSession(host: BundleHost): ImageSession {
             ? decodeTipBitmap(eng.abrTip(bytes, info.sampleIndex), id)
             : null;
         const m = abrToBrush(info, tip);
+        notes.push(...m.unapplied.map((u) => `${info.name}: ${u}`));
         const dynamics = patchDynamics(
           cloneDynamics(DEFAULT_BRUSH_DYNAMICS),
           m.dynamics,
@@ -2972,7 +2973,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       }
       const count = list.length - state.brushPresets.length;
       state.brushPresets = list;
-      setStatus(t(BS.importedAbr, { count, name }));
+      setStatus(t(BS.importedAbr, { count, name }) + abrImportNotes(notes));
       return true;
     } catch (err) {
       setStatus(t(BS.importFailed, { name, error: errText(err) }));
@@ -7214,13 +7215,6 @@ export function createImageSession(host: BundleHost): ImageSession {
           : t(S.brushPreset, { name: preset.name }),
       );
       return true;
-    },
-
-    closeBrushLibrary() {
-      state.brushLibrary = null;
-      state.brushLibraryName = null;
-      state.brushPreset = null;
-      emit();
     },
 
     setBrushDynamics(patch) {

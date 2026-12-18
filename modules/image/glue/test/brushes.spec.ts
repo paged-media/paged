@@ -215,23 +215,6 @@ describe("the brush-library session lane (real reader, real bytes)", () => {
     cancelled.handle.dispose();
   });
 
-  it("closing forgets the library without touching the brush", async () => {
-    const { session, handle } = await ready();
-    await session.loadBrushLibrary(
-      "sample.abr",
-      abrBytes([{ name: "Hard Round 9", diameter: 9, hardness: 1 }]),
-    );
-    session.applyBrushPreset(0);
-    const brush = { ...session.state().brush };
-    session.closeBrushLibrary();
-    expect(session.state().brushLibrary).toBeNull();
-    expect(session.state().brushLibraryName).toBeNull();
-    expect(session.state().brushPreset).toBeNull();
-    expect(session.state().brush).toEqual(brush);
-    session.dispose();
-    handle.dispose();
-  });
-
   it("an out-of-range preset index is refused, not clamped", async () => {
     const { session, handle } = await ready();
     await session.loadBrushLibrary(

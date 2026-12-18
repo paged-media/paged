@@ -188,32 +188,31 @@ test.describe("journey · paged.image panels", () => {
       .toBeGreaterThan(95);
   });
 
-  test("the Brush presets section offers the .abr loader and states its scope @feat:image.editor.brush-presets @feat:editor-shell.plugin-bundles @level:smoke", async ({
+  test("the Brush presets section offers the .abr import into the one brush library and states its scope @feat:image.editor.brush-presets @feat:editor-shell.plugin-bundles @level:smoke", async ({
     page,
   }) => {
     // SCOPE, stated: this drives everything about the section EXCEPT
-    // choosing a file, because the load goes through the host's own file
-    // picker and a journey cannot answer an OS dialog. What it does
-    // prove is that the section is mounted, the command is registered
-    // and reachable from the palette, and the pre-load text tells the
-    // truth about what an `.abr` is. The parse → parameter mapping is
-    // covered where real bytes CAN be fed to the shipped reader: the
-    // bundle's own specs.
+    // choosing a file, because the import goes through the host's own
+    // file picker and a journey cannot answer an OS dialog. What it does
+    // prove is that the section is mounted over the one library the Brush
+    // Presets panel browses, the command is registered and reachable from
+    // the palette and opens that panel, and the text tells the truth
+    // about what an `.abr` is. The parse → parameter mapping is covered
+    // where real bytes CAN be fed to the shipped reader: the bundle's own
+    // specs.
     const { designer } = await ingest(page, "brushes-sample.png");
 
     await expect(page.locator("[data-image-abr-load]")).toBeVisible();
     await expect(page.locator("[data-image-abr-load]")).toBeEnabled();
-    // Nothing loaded is a STATE with its own text, not an empty list.
-    await expect(page.getByText("No library loaded")).toBeVisible();
+    await expect(
+      page.locator("[data-image-brush-library-summary]"),
+    ).toContainText("presets in the library");
     await expect(page.getByText("parameters, not pixels")).toBeVisible();
-    // No library ⇒ no Close button and no preset rows.
-    await expect(page.locator("[data-image-abr-close]")).toHaveCount(0);
-    await expect(page.locator("[data-image-abr-presets]")).toHaveCount(0);
 
-    // The command exists and running it does not throw — with the stub
-    // picker answering nothing, the honest outcome is "no library
-    // chosen" and the section stays in its pre-load state.
+    // The command exists, runs without throwing and opens the Brush
+    // Presets panel; with the stub picker answering nothing, the library
+    // stays as it was.
     await designer.runCommand(CMD.loadBrushes);
-    await expect(page.getByText("No library loaded")).toBeVisible();
+    await expect(page.locator("[data-brush-presets]")).toBeVisible();
   });
 });
