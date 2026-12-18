@@ -52,7 +52,8 @@ import {
   useObjectModel,
   useOptionalTableSelection,
 } from "@paged-media/shell";
-import { Checkbox, LoadFailed } from "@paged-media/panel-kit";
+import { Checkbox, FieldSelect, LoadFailed } from "@paged-media/panel-kit";
+import { columnLetters } from "@paged-media/sheet-host-model/a1";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import type { CellStyleSummary, Mutation, Value } from "@paged-media/client";
 
@@ -153,12 +154,8 @@ export function createFromCellOps(
 const newCellStyleId = () => `CellStyle/u${Date.now().toString(36)}`;
 
 /** A cell's spreadsheet name: column letters, row number ("B3"). */
-export function cellName(row: number, col: number): string {
-  let letters = "";
-  for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26))
-    letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
-  return `${letters}${row + 1}`;
-}
+export const cellName = (row: number, col: number) =>
+  `${columnLetters(col)}${row + 1}`;
 
 const keyOf = (row: number, col: number) => `${row},${col}`;
 const cellOfKey = (key: string) =>
@@ -421,7 +418,7 @@ export function CellStylesPanel() {
                   {picked.length > 1 ? (
                     <label className="flex items-center gap-2">
                       <span>{strings.t(M.sourceCell)}</span>
-                      <select
+                      <FieldSelect
                         data-create-from-cell-source=""
                         value={source ?? ""}
                         onChange={(e) => setSourcePick(e.target.value)}
@@ -435,7 +432,7 @@ export function CellStylesPanel() {
                             </option>
                           );
                         })}
-                      </select>
+                      </FieldSelect>
                     </label>
                   ) : null}
                   <div

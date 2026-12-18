@@ -70,7 +70,7 @@ import type { Mutation, TabStopSpec } from "@paged-media/client";
 import { tabsComposition } from "./tabs.composition";
 import { appCatalogRegistry } from "../catalog-registry";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import { LoadFailed } from "@paged-media/panel-kit";
+import { Checkbox, LoadFailed } from "@paged-media/panel-kit";
 import { useEngineRead } from "../../document/use-engine-read";
 import { readCaretTabs, type CaretTabs } from "./tab-column";
 import { tabRulerKey, type TabColumn } from "./tab-ruler-state";
@@ -106,6 +106,8 @@ const M = defineMessages("app.conceptTabsPanel", {
   stopRow: "stop {index}",
   keys: "Use the arrow keys to move the selected stop; Shift moves it ten steps.",
 });
+
+const RULER_HOOK: Record<string, string> = { "data-tabs-canvas-ruler": "" };
 
 const ALIGNMENTS: Array<{ value: string; label: string }> = [
   { value: "LeftAlign", label: M.left },
@@ -263,16 +265,31 @@ export function TabsPanel() {
     commit(draft.filter((_, i) => i !== index));
   };
 
-  /** One keyboard step: one document unit (Shift: ten), one undo step. */
-  const onStopKey = (index: number, e: KeyboardEvent<HTMLDivElement>) => {
-    if (disabled) return;
+  /** The stop list's keys: Up and Down pick a stop; Left and Right move
+   *  the picked one a document unit (Shift: ten), one undo step each. */
+  const onListKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (disabled || draft.length === 0) return;
     const tag = (e.target as HTMLElement).tagName;
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const at = selected !== null && selected < draft.length ? selected : null;
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      const next =
+        at === null
+          ? 0
+          : Math.min(
+              draft.length - 1,
+              Math.max(0, at + (e.key === "ArrowUp" ? -1 : 1)),
+            );
+      setSelected(next);
+      return;
+    }
+    if (at === null || (e.key !== "ArrowLeft" && e.key !== "ArrowRight"))
+      return;
     e.preventDefault();
     const step = POINTS_PER_UNIT[unit] * (e.shiftKey ? 10 : 1);
     const delta = e.key === "ArrowLeft" ? -step : step;
-    patch(index, { position: Math.max(0, draft[index].position + delta) });
+    patch(at, { position: Math.max(0, draft[at].position + delta) });
   };
 
   const col = target?.column ?? null;
@@ -312,15 +329,12 @@ export function TabsPanel() {
           selected={picked}
         />
         {!disabled ? (
-          <label className="flex items-center gap-1.5 text-[11.5px]">
-            <input
-              type="checkbox"
-              data-tabs-canvas-ruler
-              checked={rulerOn}
-              onChange={(e) => setRulerOn(e.target.checked)}
-            />
-            {strings.t(M.rulerOnCanvas)}
-          </label>
+          <Checkbox
+            checked={rulerOn}
+            onChange={setRulerOn}
+            label={strings.t(M.rulerOnCanvas)}
+            inputProps={RULER_HOOK}
+          />
         ) : null}
 
         {caret.error ? (
@@ -336,128 +350,134 @@ export function TabsPanel() {
           </div>
         )}
 
-        <div
-          role="listbox"
-          aria-label={strings.t(M.stops)}
-          className="flex flex-col gap-2"
-        >
-          {draft.map((stop, i) => {
-            const isChar = (stop.alignment ?? "LeftAlign") === "CharacterAlign";
-            return (
-              <div
-                key={i}
-                data-tab-stop={i}
-                role="option"
-                aria-selected={picked === i}
-                aria-label={strings.t(M.stopRow, { index: i })}
-                tabIndex={0}
-                onFocus={() => setSelected(i)}
-                onClick={() => setSelected(i)}
-                onKeyDown={(e) => onStopKey(i, e)}
-                className={`flex flex-col gap-1.5 rounded-[7px] border p-2 ${picked === i ? "border-primary" : "border-input"}`}
-              >
-                <div className="flex items-center gap-1.5">
-                  <KitSelect
-                    value={stop.alignment ?? "LeftAlign"}
-                    disabled={disabled}
-                    aria-label={strings.t(M.stopAlignment, { index: i })}
-                    data-tab-alignment={i}
-                    onChange={(e) => patch(i, { alignment: e.target.value })}
-                  >
-                    {ALIGNMENTS.map((a) => (
-                      <option key={a.value} value={a.value}>
-                        {strings.t(a.label)}
-                      </option>
-                    ))}
-                  </KitSelect>
-                  <button
-                    type="button"
-                    disabled={disabled || i === 0}
-                    title={strings.t(M.moveUp)}
-                    aria-label={strings.t(M.moveStopUp, { index: i })}
-                    onClick={() => moveStop(i, -1)}
-                    className="flex h-[28px] w-[28px] items-center justify-center rounded-[6px] border border-input bg-background text-muted-foreground disabled:opacity-40"
-                  >
-                    {/* No up-chevron in the registry — rotate the down. */}
-                    <Icon
-                      name="ui-chevron-down"
-                      size={13}
-                      style={{ transform: "rotate(180deg)" }}
+        {draft.length > 0 ? (
+          <div
+            role="listbox"
+            aria-label={strings.t(M.stops)}
+            tabIndex={0}
+            onKeyDown={onListKey}
+            className="flex flex-col gap-2"
+          >
+            {draft.map((stop, i) => {
+              const isChar =
+                (stop.alignment ?? "LeftAlign") === "CharacterAlign";
+              return (
+                <div
+                  key={i}
+                  data-tab-stop={i}
+                  role="option"
+                  aria-selected={picked === i}
+                  aria-label={strings.t(M.stopRow, { index: i })}
+                  tabIndex={-1}
+                  onFocus={() => setSelected(i)}
+                  onClick={() => setSelected(i)}
+                  className={`flex flex-col gap-1.5 rounded-[7px] border p-2 ${picked === i ? "border-primary" : "border-input"}`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <KitSelect
+                      value={stop.alignment ?? "LeftAlign"}
+                      disabled={disabled}
+                      aria-label={strings.t(M.stopAlignment, { index: i })}
+                      data-tab-alignment={i}
+                      onChange={(e) => patch(i, { alignment: e.target.value })}
+                    >
+                      {ALIGNMENTS.map((a) => (
+                        <option key={a.value} value={a.value}>
+                          {strings.t(a.label)}
+                        </option>
+                      ))}
+                    </KitSelect>
+                    <button
+                      type="button"
+                      disabled={disabled || i === 0}
+                      title={strings.t(M.moveUp)}
+                      aria-label={strings.t(M.moveStopUp, { index: i })}
+                      onClick={() => moveStop(i, -1)}
+                      className="flex h-[28px] w-[28px] items-center justify-center rounded-[6px] border border-input bg-background text-muted-foreground disabled:opacity-40"
+                    >
+                      {/* No up-chevron in the registry — rotate the down. */}
+                      <Icon
+                        name="ui-chevron-down"
+                        size={13}
+                        style={{ transform: "rotate(180deg)" }}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={disabled || i === draft.length - 1}
+                      title={strings.t(M.moveDown)}
+                      aria-label={strings.t(M.moveStopDown, { index: i })}
+                      onClick={() => moveStop(i, 1)}
+                      className="flex h-[28px] w-[28px] items-center justify-center rounded-[6px] border border-input bg-background text-muted-foreground disabled:opacity-40"
+                    >
+                      <Icon name="ui-chevron-down" size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      title={strings.t(M.deleteStop)}
+                      aria-label={strings.t(M.deleteStopLabel, { index: i })}
+                      data-tab-remove={i}
+                      onClick={() => removeStop(i)}
+                      className="flex h-[28px] w-[28px] items-center justify-center rounded-[6px] border border-input bg-background text-muted-foreground disabled:opacity-40"
+                    >
+                      <Icon name="ui-x" size={13} />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <LengthInput
+                      valuePt={stop.position}
+                      min={0}
+                      icon="ui-size"
+                      disabled={disabled}
+                      aria-label={strings.t(M.stopPosition, { index: i })}
+                      onChangePt={() => {}}
+                      onCommitPt={(next) => patch(i, { position: next })}
                     />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={disabled || i === draft.length - 1}
-                    title={strings.t(M.moveDown)}
-                    aria-label={strings.t(M.moveStopDown, { index: i })}
-                    onClick={() => moveStop(i, 1)}
-                    className="flex h-[28px] w-[28px] items-center justify-center rounded-[6px] border border-input bg-background text-muted-foreground disabled:opacity-40"
-                  >
-                    <Icon name="ui-chevron-down" size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    title={strings.t(M.deleteStop)}
-                    aria-label={strings.t(M.deleteStopLabel, { index: i })}
-                    data-tab-remove={i}
-                    onClick={() => removeStop(i)}
-                    className="flex h-[28px] w-[28px] items-center justify-center rounded-[6px] border border-input bg-background text-muted-foreground disabled:opacity-40"
-                  >
-                    <Icon name="ui-x" size={13} />
-                  </button>
-                </div>
+                    <input
+                      data-tab-leader={i}
+                      defaultValue={stop.leader ?? ""}
+                      key={`leader-${stop.leader ?? ""}`}
+                      placeholder={strings.t(M.leader)}
+                      disabled={disabled}
+                      aria-label={strings.t(M.stopLeader, { index: i })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter")
+                          (e.target as HTMLInputElement).blur();
+                      }}
+                      onBlur={(e) =>
+                        patch(i, { leader: e.target.value || null })
+                      }
+                      className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[11.5px] text-foreground disabled:opacity-55"
+                      style={{ fontFamily: "var(--font-mono)" }}
+                    />
+                  </div>
 
-                <div className="grid grid-cols-2 gap-1.5">
-                  <LengthInput
-                    valuePt={stop.position}
-                    min={0}
-                    icon="ui-size"
-                    disabled={disabled}
-                    aria-label={strings.t(M.stopPosition, { index: i })}
-                    onChangePt={() => {}}
-                    onCommitPt={(next) => patch(i, { position: next })}
-                  />
-                  <input
-                    data-tab-leader={i}
-                    defaultValue={stop.leader ?? ""}
-                    key={`leader-${stop.leader ?? ""}`}
-                    placeholder={strings.t(M.leader)}
-                    disabled={disabled}
-                    aria-label={strings.t(M.stopLeader, { index: i })}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter")
-                        (e.target as HTMLInputElement).blur();
-                    }}
-                    onBlur={(e) => patch(i, { leader: e.target.value || null })}
-                    className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[11.5px] text-foreground disabled:opacity-55"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  />
+                  {isChar && (
+                    <input
+                      data-tab-align-char={i}
+                      defaultValue={stop.alignmentCharacter ?? "."}
+                      key={`alignchar-${stop.alignmentCharacter ?? "."}`}
+                      placeholder={strings.t(M.alignOn)}
+                      disabled={disabled}
+                      aria-label={strings.t(M.stopAlignChar, { index: i })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter")
+                          (e.target as HTMLInputElement).blur();
+                      }}
+                      onBlur={(e) =>
+                        patch(i, { alignmentCharacter: e.target.value || null })
+                      }
+                      className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[11.5px] text-foreground disabled:opacity-55"
+                      style={{ fontFamily: "var(--font-mono)" }}
+                    />
+                  )}
                 </div>
-
-                {isChar && (
-                  <input
-                    data-tab-align-char={i}
-                    defaultValue={stop.alignmentCharacter ?? "."}
-                    key={`alignchar-${stop.alignmentCharacter ?? "."}`}
-                    placeholder={strings.t(M.alignOn)}
-                    disabled={disabled}
-                    aria-label={strings.t(M.stopAlignChar, { index: i })}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter")
-                        (e.target as HTMLInputElement).blur();
-                    }}
-                    onBlur={(e) =>
-                      patch(i, { alignmentCharacter: e.target.value || null })
-                    }
-                    className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[11.5px] text-foreground disabled:opacity-55"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  />
-                )}
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        ) : null}
         {draft.length > 0 && !disabled ? (
           <div
             className="text-[11px] text-muted-foreground"

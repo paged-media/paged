@@ -42,6 +42,7 @@ import type {
   TableStyleSummary,
   WorkerToMain,
 } from "@paged-media/client";
+import { Checkbox, FieldSelect } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { useEngineRead } from "../../document/use-engine-read";
@@ -235,7 +236,7 @@ export function TableStyleApply({
     >
       <label className="flex items-center gap-2">
         <span className="pg-label">{strings.t(M.style)}</span>
-        <select
+        <FieldSelect
           data-table-style-pick=""
           value={styleId}
           onChange={(e) => setStylePick(e.target.value)}
@@ -246,7 +247,7 @@ export function TableStyleApply({
               {names.get(s.selfId)}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </label>
       <div data-table-style-regions="">
         <div className="pg-label">{strings.t(M.regions)}</div>
@@ -269,37 +270,33 @@ export function TableStyleApply({
       {tables.map((t, i) => {
         const f = t.facts;
         return (
-          <label
-            key={f.tableId}
-            className="flex items-start gap-2"
-            data-table-pick-row={f.tableId}
-          >
-            <input
-              type="checkbox"
-              data-table-pick={f.tableId}
+          <div key={f.tableId} data-table-pick-row={f.tableId}>
+            <Checkbox
               checked={pickedIds.includes(f.tableId)}
               onChange={() => toggleTable(f.tableId)}
+              label={strings.t(M.tableN, { index: i + 1 })}
+              description={
+                <span
+                  data-table-rows={`${f.headerRows}/${f.bodyRows}/${f.footerRows}`}
+                >
+                  {strings.t(M.rows, {
+                    header: f.headerRows,
+                    body: f.bodyRows,
+                    footer: f.footerRows,
+                  })}
+                  {" · "}
+                  {strings.t(M.current, {
+                    style: f.tableStyle
+                      ? (names.get(f.tableStyle) ?? displayName(f.tableStyle))
+                      : strings.t(M.none),
+                  })}
+                </span>
+              }
+              inputProps={
+                { "data-table-pick": f.tableId } as Record<string, string>
+              }
             />
-            <span className="flex flex-col">
-              <span>{strings.t(M.tableN, { index: i + 1 })}</span>
-              <span
-                style={{ color: "var(--pg-muted-fg)" }}
-                data-table-rows={`${f.headerRows}/${f.bodyRows}/${f.footerRows}`}
-              >
-                {strings.t(M.rows, {
-                  header: f.headerRows,
-                  body: f.bodyRows,
-                  footer: f.footerRows,
-                })}
-                {" · "}
-                {strings.t(M.current, {
-                  style: f.tableStyle
-                    ? (names.get(f.tableStyle) ?? displayName(f.tableStyle))
-                    : strings.t(M.none),
-                })}
-              </span>
-            </span>
-          </label>
+          </div>
         );
       })}
       {picked.length === 0 ? (
@@ -312,15 +309,8 @@ export function TableStyleApply({
           {strings.t(M.exceptions, { count: exceptions.length })}
         </summary>
         {exceptions.map((e) => (
-          <label
-            key={e.key}
-            className="flex items-center gap-2"
-            data-table-exception={e.key}
-          >
-            <input
-              type="checkbox"
-              data-table-exception-keep={e.key}
-              aria-label={strings.t(M.keep)}
+          <div key={e.key} data-table-exception={e.key}>
+            <Checkbox
               checked={!cleared.includes(e.key)}
               onChange={() =>
                 setCleared(
@@ -329,15 +319,17 @@ export function TableStyleApply({
                     : [...cleared, e.key],
                 )
               }
-            />
-            <span>
-              {strings.t(M.exception, {
+              label={strings.t(M.exception, {
                 table: strings.t(M.tableN, { index: e.table }),
                 cell: cellName(e.row, e.column),
                 what: e.overrides.join(", "),
               })}
-            </span>
-          </label>
+              description={strings.t(M.keep)}
+              inputProps={
+                { "data-table-exception-keep": e.key } as Record<string, string>
+              }
+            />
+          </div>
         ))}
       </details>
       <button

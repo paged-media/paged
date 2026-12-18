@@ -256,10 +256,13 @@ function InsertTab({
   const label = usePageLabel();
   const { contentSelection: sel } = useContentSelection();
   const caret = sel && sel.start === sel.end && !sel.cell ? sel : null;
-  const texts = useEngineRead(caret ? caret.storyId : null, async (c) => {
+  // The story id read once: a closure reading `caret!.storyId` would make
+  // the compiled component read it while there is no caret.
+  const caretStory = caret ? caret.storyId : null;
+  const texts = useEngineRead(caretStory, async (c) => {
     const reply = (await c.send({
       kind: "requestStoryContent",
-      payload: { storyId: caret!.storyId },
+      payload: { storyId: caretStory! },
     })) as WorkerToMain;
     if (reply.kind !== "storyContentResult" || !reply.payload.content)
       throw new Error("the story could not be read");

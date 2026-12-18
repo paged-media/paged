@@ -392,9 +392,10 @@ export function TextFieldsPanel() {
   const all = read.value ?? [];
   const caret = sel && sel.start === sel.end && !sel.cell ? sel : null;
   // The caret's story, to place the caret among the fields.
-  const texts = useEngineRead(caret ? caret.storyId : null, (c) =>
-    readTexts(c, caret!.storyId),
-  );
+  // The story id read once: a closure reading `caret!.storyId` would make
+  // the compiled component read it while there is no caret.
+  const caretStory = caret ? caret.storyId : null;
+  const texts = useEngineRead(caretStory, (c) => readTexts(c, caretStory!));
   const selKey = sel ? `${sel.storyId}@${sel.start}-${sel.end}` : "";
   // The occurrence the panel edits: the field the caret was put on, or
   // one picked from the list; held by its key, so text that moves it
