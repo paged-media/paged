@@ -44,7 +44,7 @@ import {
 } from "@paged-media/shell";
 import { BAR_CONTEXT } from "@paged-media/shell/control-bar-ui";
 import { t, useStrings } from "@paged-media/strings";
-import { formatLengthPair, useDocumentUnit } from "@paged-media/ui";
+import { formatLengthPair, KitSelect, useDocumentUnit } from "@paged-media/ui";
 
 import { usePagePosition } from "../../panels/geometry/page-position";
 import { BarButton, BarReadout } from "./kit";
@@ -186,7 +186,8 @@ function NestedTrail() {
   return (
     <span data-control-field="nested-trail" style={trailStyle}>
       {parent > 0 ? (
-        <select
+        <KitSelect
+          className="w-[44px]"
           aria-label={strings.t(OB.earlier)}
           title={names.slice(0, parent).join(" › ")}
           data-trail-folded={parent}
@@ -195,7 +196,6 @@ function NestedTrail() {
             if (e.target.value !== "") toLevel(Number(e.target.value));
           }}
           onKeyDown={(e) => e.stopPropagation()}
-          style={foldStyle}
         >
           <option value="" disabled>
             …
@@ -205,7 +205,7 @@ function NestedTrail() {
               {n}
             </option>
           ))}
-        </select>
+        </KitSelect>
       ) : null}
       {parent > 0 ? <span aria-hidden="true">›</span> : null}
       <BarButton
@@ -336,14 +336,4 @@ const trailStyle: React.CSSProperties = {
   fontSize: 12,
   color: "var(--pg-fg)",
   whiteSpace: "nowrap",
-};
-
-const foldStyle: React.CSSProperties = {
-  height: 26,
-  width: 36,
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontSize: 12,
 };

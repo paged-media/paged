@@ -32,6 +32,7 @@ import {
   type useObjectProperty,
 } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
+import { KitSelect } from "@paged-media/ui";
 import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { OB } from "./messages";
@@ -122,7 +123,8 @@ export function BarChoice<V extends string>({
 }) {
   const known = value !== null && options.some(([v]) => v === value);
   return (
-    <select
+    <KitSelect
+      className="max-w-[180px]"
       data-control-field={testId}
       aria-label={label}
       title={label}
@@ -132,7 +134,6 @@ export function BarChoice<V extends string>({
         if (e.target.value !== "") onChange(e.target.value as V);
       }}
       onKeyDown={(e) => e.stopPropagation()}
-      style={selectStyle}
     >
       {!known ? (
         <option value="" disabled>
@@ -144,7 +145,7 @@ export function BarChoice<V extends string>({
           {text}
         </option>
       ))}
-    </select>
+    </KitSelect>
   );
 }
 
@@ -286,17 +287,6 @@ export const buttonStyle: CSSProperties = {
   fontSize: 12,
   cursor: "pointer",
   whiteSpace: "nowrap",
-};
-
-const selectStyle: CSSProperties = {
-  height: 26,
-  maxWidth: 180,
-  padding: "0 4px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "var(--pg-muted)",
-  color: "var(--pg-fg)",
-  fontSize: 12,
 };
 
 const chipStyle: CSSProperties = {

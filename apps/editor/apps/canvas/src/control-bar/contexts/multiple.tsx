@@ -226,17 +226,17 @@ export function multipleContribution(): BarContribution {
   const { g, c } = barContribution();
   const two = fromCount(2, () => t(HC.needsTwo));
   const groups: ControlGroupContribution[] = [
-    // Present only with two or more objects selected, where aligning is
-    // what the bar is for (09.08): ahead of the one-object groups.
+    // Present only with two or more objects selected (09.08). Align stays
+    // ahead of the paint groups; distributing and grouping go to More first.
     g("align", t(HC.align), OBJECT, 30, {
-      priority: 92,
+      priority: 56,
       detail: { panel: "paged.align" },
     }),
     g("distribute", t(OB.distribute), OBJECT, 32, {
-      priority: 70,
+      priority: 44,
       detail: { panel: "paged.align" },
     }),
-    g("structure", t(OB.structure), OBJECT, 45, { priority: 64 }),
+    g("structure", t(OB.structure), OBJECT, 45, { priority: 43 }),
   ];
   const controls: ControlContribution[] = [
     c("alignTo", "align", t(OB.alignTo), OBJECT, {

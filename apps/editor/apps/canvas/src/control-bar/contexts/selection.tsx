@@ -156,7 +156,7 @@ export function selectionContribution(): BarContribution {
       detail: { panel: TRANSFORM_PANEL },
     }),
     g("fill", t(OB.fill), OBJECT, 12, {
-      priority: 58,
+      priority: 54,
       detail: { panel: "paged.swatches" },
     }),
     // The weight on the bar; the rest of the stroke (type, dash, the gap's
