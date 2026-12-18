@@ -205,7 +205,12 @@ test.describe("ADR 323 §12.8 — list and struct values in PropertyField", () =
 
     // EDIT one field of one stop — the other stop and fields stay.
     await openDrawer();
-    await typeNumber(drawer.locator("[data-gradient-stop-position]"), "25");
+    // The position field's data attribute is on its input.
+    const position = drawer.locator("input[data-gradient-stop-position]");
+    await position.click();
+    await position.press("ControlOrMeta+a");
+    await position.pressSequentially("25");
+    await position.press("Enter");
     await update();
     await expect
       .poll(
