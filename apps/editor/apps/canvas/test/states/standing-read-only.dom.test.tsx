@@ -28,7 +28,6 @@
 import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 
-import type { Mutation } from "@paged-media/client";
 import { PropertyField } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
