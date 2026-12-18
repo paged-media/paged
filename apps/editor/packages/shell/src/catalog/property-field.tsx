@@ -842,6 +842,9 @@ export function PropertyField(props: PropertyFieldProps) {
     ...(seam ? { seam: true } : {}),
     ...(numeric && field.bound ? { bound: true } : {}),
     ...(numeric && state.state === "mixed" ? { mixed: true } : {}),
+    // A select over targets that differ says "Mixed", where one without a
+    // value keeps the em-dash (Direct Layout 11.05).
+    ...(widget === "select" && state.state === "mixed" ? { mixed: true } : {}),
     // A core write carries the scrub's coalesce key, so a scrub previews
     // it as one undo step (ADR 1216, engine ADR 1304); an edit context's
     // write commits on release only.

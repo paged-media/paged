@@ -18,7 +18,7 @@
  */
 
 // Frame Fitting (paged.frame-fitting): how a placed image sits in its
-// frame (Fit segments, the 9-point Align content grid, Crop, Auto-fit,
+// frame (the Fitting method select, the 9-point Align content grid, Crop, Auto-fit,
 // and the Fill frame proportionally action). The scene places an image
 // in the rectangle (a link to a file that is not there; nothing renders).
 
@@ -119,12 +119,12 @@ describe("Frame Fitting panel: states", () => {
 
 describe("Frame Fitting panel: every control writes the frame", () => {
   for (const value of ["FillProportionally", "Proportionally", "None"]) {
-    test(`Fit: the ${value} segment writes it`, async () => {
+    test(`Fitting method: choosing ${value} writes it`, async () => {
       covers("panel:paged.frame-fitting");
       const h = await mount();
       await h.select([h.scene.imageFrame]);
       const from = h.mark();
-      await h.press("frameFittingType", value);
+      await h.choose("frameFittingType", value);
       expect(h.mutations(from)).toEqual([
         set(addr(h.scene.imageFrame), "frameFittingType", text(value)),
       ] as never);
@@ -211,7 +211,7 @@ describe("Frame Fitting panel: every control writes the frame", () => {
     await h.select([h.scene.imageFrame, h.scene.groupA]);
     const before = await h.get(addr(h.scene.imageFrame), "frameFittingType");
     const from = h.mark();
-    await h.press("frameFittingType", "Proportionally");
+    await h.choose("frameFittingType", "Proportionally");
     expect(h.mutations(from)).toEqual([
       batch(
         set(
@@ -229,6 +229,91 @@ describe("Frame Fitting panel: every control writes the frame", () => {
     expect(await h.get(addr(h.scene.groupA), "frameFittingType")).toEqual(
       before,
     );
+  });
+});
+
+const fittingSelect = (h: H) =>
+  h.field("frameFittingType").querySelector<HTMLSelectElement>("select")!;
+
+// Core's `frameFittingType` members (`paged-introspect` `FITTING`).
+const FITTING = [
+  "None",
+  "Proportionally",
+  "FillProportionally",
+  "ContentToFrame",
+  "CenterContent",
+  "FrameToContent",
+  "ContentAwareFit",
+];
+
+describe("Frame Fitting panel: the fitting method (Direct Layout 11.05)", () => {
+  test("every method core knows is offered, each saying what it does", async () => {
+    covers("panel:paged.frame-fitting");
+    const h = await mount();
+    await h.select([h.scene.imageFrame]);
+    const options = [...fittingSelect(h).options];
+    expect(options.map((o) => o.value)).toEqual(FITTING);
+    for (const o of options) expect(o.title).not.toBe("");
+    expect(
+      options.find((o) => o.value === "FillProportionally")?.textContent,
+    ).toBe("Fill proportionally");
+    expect(options.find((o) => o.value === "FillProportionally")?.title).toBe(
+      "Fill the frame and crop excess",
+    );
+    await h.choose("frameFittingType", "Proportionally");
+    const hint = h
+      .field("frameFittingType")
+      .querySelector("[data-select-hint]");
+    expect(hint?.textContent).toBe("Show the entire image");
+    expect(fittingSelect(h).getAttribute("aria-describedby")).toBe(hint?.id);
+  });
+
+  test("frames that disagree read Mixed, and nothing is chosen for them", async () => {
+    covers("panel:paged.frame-fitting");
+    const h = await mount();
+    await h.mutate(
+      set(
+        addr(h.scene.groupA),
+        "frameFittingType",
+        text("Proportionally"),
+      ) as never,
+    );
+    await h.select([h.scene.imageFrame, h.scene.groupA]);
+    const select = fittingSelect(h);
+    expect(select.value).toBe("__mixed__");
+    expect(select.selectedOptions[0]?.textContent).toBe("Mixed");
+  });
+
+  test("DL-11.05 — an unrecognised fitting value stays as it is, and no familiar option is chosen for it", async () => {
+    covers("panel:paged.frame-fitting");
+    const h = await mount();
+    // What an imported file the engine keeps verbatim reads as.
+    await h.mutate(
+      set(
+        addr(h.scene.imageFrame),
+        "frameFittingType",
+        text("SmartFitLegacy"),
+      ) as never,
+    );
+    await h.select([h.scene.imageFrame]);
+    const select = fittingSelect(h);
+    expect(select.value).toBe("SmartFitLegacy");
+    expect(select.selectedOptions[0]?.textContent).toBe("SmartFitLegacy");
+    expect(select.options[0]?.selected).toBe(false);
+    // Inspect the menu and dismiss it: open, move nowhere, close.
+    const from = h.mark();
+    await h.act(() => {
+      select.focus();
+      select.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+    await h.user.keyboard("{Escape}");
+    await h.act(() => select.blur());
+    expect(h.mutations(from)).toEqual([]);
+    expect(await h.get(addr(h.scene.imageFrame), "frameFittingType")).toEqual(
+      text("SmartFitLegacy"),
+    );
+    expect(select.value).toBe("SmartFitLegacy");
+    expect(select.options[0]?.selected).toBe(false);
   });
 });
 
