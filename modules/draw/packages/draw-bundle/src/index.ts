@@ -442,10 +442,17 @@ export {
 // costs); the handler is where they hold.
 export {
   makeRepeatPanel,
+  repeatCountLabel,
   repeatRowLabel,
   REPEAT_PANEL_ID,
   REPEAT_PANEL_NOTE,
 } from "./panels/repeat-panel";
+export {
+  cutOf as repeatCutOf,
+  repeatClipReport,
+  type RepeatClippedCopy,
+  type RepeatClipReport,
+} from "./commands/repeat-clip";
 export { createRepeatHandler } from "./handlers/repeat";
 // C-15 batch handles — `bindCreated` (what collapses a two-batch flow
 // into one undo step) — and the B-18 `pasteInto` / `releaseFrom` nesting
