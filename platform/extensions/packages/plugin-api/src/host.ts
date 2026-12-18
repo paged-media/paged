@@ -3452,6 +3452,16 @@ export interface ToolsSurface {
     toolId: string,
     listener: (settings: Readonly<Record<string, ToolSettingValue>>) => void,
   ): Disposable;
+  /**
+   * Extensions ADR 348, amendment 3 (Direct Layout CB-2c) — write the
+   * value of one of this tool's READOUT fields (`ToolOptionField.readout`:
+   * the distance a measure reads, the page a page tool is over). The host
+   * shows it on the control bar and never lets the user edit it. Only a
+   * key the tool's options declare `readout: true` is written; any other
+   * key throws, so a readout cannot set an option the user chose. Probe
+   * `supports("tools.readouts@1")`: without it the call does nothing.
+   */
+  setReadout(toolId: string, key: string, value: ToolSettingValue): void;
 }
 
 // ----------------------------------------------------------------- host

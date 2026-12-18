@@ -149,6 +149,7 @@ import type {
   SceneImage,
   SceneImageTile,
   ToolSettingValue,
+  ToolContribution,
   ToolsSurface,
   WillSaveEvent,
   SchemaPanelContribution,
@@ -201,6 +202,7 @@ import {
 import { documentReads } from "./document-reads.js";
 import { HOST_FEATURES } from "./host-features.js";
 import { controlBarFeatures, createControlDoors } from "./control-doors.js";
+import { isReadoutKey, toolOptionsProblem } from "./tool-option-doors.js";
 import {
   createHandleSets,
   createTransformBoxes,
@@ -345,6 +347,7 @@ export function contextScopeActive(state: unknown, type: string): boolean {
 
 export { HOST_FEATURES } from "./host-features.js";
 export { controlShapeProblem, HOST_LAYOUT_CONTEXT } from "./control-doors.js";
+export { isReadoutKey, toolOptionsProblem } from "./tool-option-doors.js";
 
 /** Thrown by reserved surface members — a visible seam, never
  *  fake-interactive. */
@@ -1339,6 +1342,10 @@ export interface WillSaveBackend {
 export interface ToolSettingsBackend {
   get(toolId: string): Record<string, ToolSettingValue>;
   subscribe(toolId: string, listener: () => void): () => void;
+  /** Write one value (extensions ADR 348, amendment 3): the readout door,
+   *  `host.tools.setReadout`, writes through it. Absent: readouts do
+   *  nothing and `supports("tools.readouts@1")` is false. */
+  set?(toolId: string, key: string, value: ToolSettingValue): void;
 }
 
 export interface CreateBundleHostOptions {
@@ -2077,19 +2084,34 @@ export function createBundleHost(
         "contribute.tool",
         `contributes.tools[] must include "${c.id}"`,
       );
+      // Amendment 3 — the options' conditions, readouts and presets name
+      // fields the spec has.
+      const optionsProblem = toolOptionsProblem(c.options);
+      if (optionsProblem) {
+        throw new Error(
+          `plugin-api: contribute.tool("${c.id}") — ${optionsProblem}`,
+        );
+      }
       // ADR 339 — the bundle's own tools hear the handle sets and the
       // transform box: the router wraps each handler the factory makes.
       const gesture = c.gesture;
+      const registration = getEditor().registries.tools.register(
+        gesture
+          ? {
+              ...c,
+              gesture: () =>
+                wrapToolGesture(gesture(), handleSets, transformBoxes),
+            }
+          : c,
+      );
+      // The readout door writes only what this bundle's own tools declare.
+      ownTools.push(c);
       return store.add(
-        getEditor().registries.tools.register(
-          gesture
-            ? {
-                ...c,
-                gesture: () =>
-                  wrapToolGesture(gesture(), handleSets, transformBoxes),
-              }
-            : c,
-        ),
+        toDisposable(() => {
+          const at = ownTools.indexOf(c);
+          if (at >= 0) ownTools.splice(at, 1);
+          registration.dispose();
+        }),
       );
     },
     panel(c) {
@@ -5028,6 +5050,9 @@ export function createBundleHost(
   // holds for this bundle's own tools. Namespaced like every tool id —
   // a bundle cannot read another plugin's tool state.
   const toolSettingsBackend = options?.toolSettings;
+  /** The tools this bundle contributed (`contribute.tool`): the readout
+   *  door's declarations. */
+  const ownTools: ToolContribution[] = [];
   const tools: ToolsSurface = {
     settings(toolId) {
       assertNamespaced(toolId, "tools.settings tool");
@@ -5040,6 +5065,19 @@ export function createBundleHost(
         listener({ ...toolSettingsBackend.get(toolId) }),
       );
       return store.add(toDisposable(off));
+    },
+    // Amendment 3 — a readout the tool writes and the bar only shows. A
+    // key the options do not declare `readout` is refused: the door never
+    // sets an option the user chose.
+    setReadout(toolId, key, value) {
+      assertNamespaced(toolId, "tools.setReadout tool");
+      if (!isReadoutKey(ownTools, toolId, key)) {
+        throw new Error(
+          `plugin-api: tools.setReadout("${toolId}", "${key}") — the tool's ` +
+            `options declare no readout "${key}"`,
+        );
+      }
+      toolSettingsBackend?.set?.(toolId, key, value);
     },
   };
 
@@ -6248,6 +6286,7 @@ export function createBundleHost(
   }
   if (options?.toolSettings) {
     featureSet.add("tools.settings@1");
+    if (options.toolSettings.set) featureSet.add("tools.readouts@1");
   }
   {
     // Protocol 66 — the binary scene-image lane. Both members, or the SDK
