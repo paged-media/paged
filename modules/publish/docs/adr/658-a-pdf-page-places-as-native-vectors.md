@@ -86,3 +86,17 @@ operation over with its full paint, mask and blend.
 - The Illustrator oracle (`modules/draw/tooling/oracle/illustrator/probes/pdf-ai-export.jsx`, replayed
   by `crates/pdf-import/tests/illustrator_oracle.rs`) holds the reader to Illustrator's own model
   of the artwork it saved.
+
+## Amendment 2026-12-18 — the placement is on the control bar (Direct Layout 09.70)
+
+The import panel's placement (File ▸ Import artwork ▸ PDF or AI as vectors) is one flow,
+`packages/pdf-bundle/src/vectors/import-flow.ts`: the file read, source page, box, destination
+page, scale, text handling, the dry run and the answer. The panel and the host's control bar show
+and edit that one flow (`src/vectors/import-bar.tsx`, words in `src/vectors/import-text.ts`). The
+flow has no edit context, so its controls apply in the host's layout contexts (`paged.layout.document`,
+`.object`, `.locked`, `.text`, `.cell`, `.loaded`); they are registered when a file has been read
+and disposed when the flow closes (placed, cancelled, or the panel gone). On the bar: Source page
+(n of N), Placement (destination page, scale, the size that lands), Text handling (editable text
+frames or outlines, and "Text not searchable" with the outlining note when outlines are chosen),
+Conversion (the dry run's notes) and Place vectors / Cancel. Place is the same single undo step.
+Evidence: `test/panels/import-bar.dom.test.tsx` (DL-09.70).

@@ -17,11 +17,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The package's German, registered when the package loads (plan E10).
+// The package's German, registered when the package loads (plan E10) and
+// loaded only when the editor's language is German (`loadLocale`).
 
-import { defineTranslations } from "@paged-media/strings";
+import { defineTranslationsLoader } from "@paged-media/strings";
 
-import de from "../locales/de.json" with { type: "json" };
 // Every message the German covers, so a catalogue never names a key
 // that is not defined.
 import "./messages";
@@ -30,4 +30,7 @@ import "./handlers/frame-options";
 import "./handlers/next-drag";
 import "./pages/messages";
 
-defineTranslations("de", de);
+defineTranslationsLoader(
+  "de",
+  () => import("../locales/de.json", { with: { type: "json" } }),
+);

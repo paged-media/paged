@@ -36,9 +36,12 @@ const ENGINE_ANCHOR = fileURLToPath(new URL(".", import.meta.url));
 
 export { mapBacking, silent };
 
-export const openHost = (): Promise<HeadlessHost> =>
+export const openHost = (
+  extra: Partial<Parameters<typeof createHeadlessHost>[0]> = {},
+): Promise<HeadlessHost> =>
   createHeadlessHost({
     resolveFrom: ENGINE_ANCHOR,
     console: silent,
     storage: mapBacking(),
+    ...extra,
   });

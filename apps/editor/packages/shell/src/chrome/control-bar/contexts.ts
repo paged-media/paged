@@ -43,6 +43,13 @@
 //   paged.layout.nested    an item inside an entered group (09.10)
 //   paged.layout.picture   one frame showing a picture (09.23)
 //   paged.layout.textFrame one text frame, as an object (09.27)
+//
+// Last comes the workspace's task, a workflow mode other than Design, also
+// never first: the selection's bar keeps its pins and order in every
+// workspace, and the mode's controls join it (Direct Layout: Content 09.58,
+// Data 09.65–09.66, Review 09.62).
+//
+//   paged.layout.mode:<id> the workflow mode `<id>` (content, data, review…)
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
@@ -60,6 +67,7 @@ import {
 import { useOptionalSelection } from "../../state/selection-context";
 import { useOptionalTableSelection } from "../../state/table-selection-context";
 import { useOptionalTool } from "../../state/tool-context";
+import { useOptionalWorkflowMode } from "../../state/workflow-mode-context";
 
 export const LAYOUT_CONTEXT = "paged.layout.";
 
@@ -88,6 +96,13 @@ const OBJECT_QUALIFIERS = [
   "picture",
   "textFrame",
 ] as const;
+
+/** The context of a workflow mode other than Design (it is always last). */
+export const modeContext = (mode: string): string =>
+  `${LAYOUT_CONTEXT}mode:${mode}`;
+
+/** The workflow mode whose bar is the selection's alone. */
+const DEFAULT_MODE = "design";
 
 /** The context of a tool in hand. */
 export const toolContext = (toolId: string): string =>
@@ -122,6 +137,8 @@ export interface BarContextInput {
   picture?: boolean;
   /** One text frame. */
   textFrame?: boolean;
+  /** The workflow mode (the workspace's task); Design adds no context. */
+  mode?: string | null;
 }
 
 export interface BarContexts {
@@ -159,6 +176,9 @@ export function resolveBarContexts(input: BarContextInput): BarContexts {
   // A tool in hand over a selection still has its context; with neither,
   // the document's.
   if (out.length === 0) out.push(BAR_CONTEXT.document);
+  // The workspace's task joins whatever the bar is for, never first.
+  if (input.mode && input.mode !== DEFAULT_MODE && input.documentOpen)
+    out.push(modeContext(input.mode));
   return {
     contexts: out,
     primary: out[0]!,
@@ -266,8 +286,10 @@ export function useBarContexts(): BarContexts {
   const loaded = usePlacementArmed();
   const locked = useLockedCount();
   const qualifiers = useObjectQualifiers();
+  const mode = useOptionalWorkflowMode()?.mode ?? null;
   return resolveBarContexts({
     ...qualifiers,
+    mode,
     documentOpen: !!doc?.handle,
     loading: !!doc?.loading,
     elements: selection?.elementSelection.length ?? 0,

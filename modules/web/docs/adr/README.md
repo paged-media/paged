@@ -27,10 +27,11 @@ the code as it stood, for decisions made earlier; their status says so.
 | [410](410-unreachable-source-parts-dropped-on-save.md) | Source parts no label or undo step can reach are dropped on save | Accepted 2026-10-05 |
 | [411](411-faces-and-resources-from-the-document.md) | A render takes its faces and resources from the document, never the network | Accepted 2026-10-05; amended by 414 |
 | [412](412-a-frame-is-a-page-box.md) | A frame is a page box; fragmentation rules are read from the source CSS | Accepted 2026-10-05 |
-| [413](413-object-model-and-document-values-in-the-document-label.md) | Web frames, bound values and CSS variables are objects; document values live in the document label | Accepted 2026-10-06 |
+| [413](413-object-model-and-document-values-in-the-document-label.md) | Web frames, bound values and CSS variables are objects; document values live in the document label | Accepted 2026-10-06; amended 2026-12-18 (a source draft is reconciled before it is saved) |
 | [414](414-baked-faces-are-kept-with-the-document.md) | The faces a bake gives the document are kept with it and given back on open | Accepted 2026-10-15 |
 | [415](415-css-effects-map-onto-native-items.md) | An element's CSS effects travel beside the layer as groups and map onto native items | Accepted 2026-10-28 |
 | [416](416-source-and-render-inspected-together.md) | Source and render inspected together: an element's place, rules, size and notes; the browser preview named as such; sample data beside the source | Accepted 2026-11-14 |
+| [417](417-the-web-frame-has-a-control-bar.md) | The web frame has a control bar: the draft's standing, Save to document (the panel's save, asked for), missing fonts and Back to frame, which keeps the draft | Accepted 2026-12-18 |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

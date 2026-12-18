@@ -84,7 +84,6 @@ import {
   namedFlowDiagnostics,
   normalizeOverflow,
   OVERFLOW_POLICIES,
-  type OverflowPolicy,
   renderWebFrameSource,
   sourceFromTemplate,
   sourceKeyFor,
@@ -110,6 +109,7 @@ import {
   outlineEntryBoxes,
 } from "../outline-highlight";
 import { loadWebSource, writeWebSource } from "../source-part";
+import { saveRequestsFor } from "../bar/save-requests";
 import {
   createDraftSession,
   type DraftSession,
@@ -152,7 +152,9 @@ import {
   SOURCE_TABS,
   type SourceTab,
 } from "./source-tabs";
-import { SOURCE_TEXT } from "./source-text";
+import { OVERFLOW_LABEL, OVERFLOW_NOTE, SOURCE_TEXT } from "./source-text";
+import { DraftReview, useDraftSave } from "./draft-review";
+import { sourceRequests, type SourceRequests } from "./source-requests";
 
 /** The source panel's id. Its title, "Web source" (HTML, CSS, preview),
  *  sits beside "Web frame properties" (the schema panel), so each title
@@ -423,19 +425,6 @@ function hostSelectionStore(host: BundleHost): {
   };
 }
 
-const OVERFLOW_LABEL: Record<OverflowPolicy, string> = {
-  clip: S.overflowClip,
-  shrink: S.overflowShrink,
-  grow: S.overflowGrow,
-  thread: S.overflowThread,
-};
-const OVERFLOW_NOTE: Record<OverflowPolicy, string> = {
-  clip: S.overflowClipNote,
-  shrink: S.overflowShrinkNote,
-  grow: S.overflowGrowNote,
-  thread: S.overflowThreadNote,
-};
-
 // ----------------------------------------------------------------- panel
 
 export function makeWebSourcePanel(
@@ -443,6 +432,8 @@ export function makeWebSourcePanel(
   // Unsaved drafts per frame (they outlive the editor's remounts) and their
   // undo history, shared with the web frame's edit context (ADR 012).
   session: DraftSession = createDraftSession(),
+  // The tab (and a draft review) asked for from the Properties panel.
+  requests: SourceRequests = sourceRequests(),
 ): () => ReactElement {
   const drafts = session.drafts;
   // The lane is stable for the host's lifetime — probe once.
@@ -482,7 +473,16 @@ export function makeWebSourcePanel(
     });
     // The tab shown (Direct Layout 27.01): it stays when another frame is
     // selected, as the panel's place in the work does.
-    const [tab, setTab] = useState<SourceTab>("code");
+    const [tab, setTab] = useState<SourceTab>(
+      () => requests.read().tab ?? "code",
+    );
+    // A tab asked for (Properties' "Local inputs", "Review draft").
+    const request = useSyncExternalStore(requests.subscribe, requests.read);
+    const [seen, setSeen] = useState(request.seq);
+    if (request.seq !== seen) {
+      setSeen(request.seq);
+      if (request.tab) setTab(request.tab);
+    }
     // Why the last insert / "Make web frame" was refused, shown inline.
     const [panelError, setPanelError] = useState<string | null>(null);
     // A new selection clears it (set while rendering, when it changes).
@@ -729,6 +729,7 @@ export function makeWebSourcePanel(
         onPersisted={setSource}
         tab={tab}
         onTab={setTab}
+        requests={requests}
       />
     );
   }
@@ -796,6 +797,8 @@ interface SourceEditorProps {
   /** The tab shown, and a choice of another. */
   tab: SourceTab;
   onTab(tab: SourceTab): void;
+  /** Requests from the Properties panel (a draft review). */
+  requests: SourceRequests;
 }
 
 /**
@@ -834,6 +837,7 @@ function SourceEditor({
   onPersisted,
   tab,
   onTab,
+  requests,
 }: SourceEditorProps): ReactElement {
   const { t } = useStrings();
   // The DRAFT is what the editors bind — it never touches the document
@@ -984,8 +988,9 @@ function SourceEditor({
   );
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(persisted);
-  const commit = () => {
-    const next = draft;
+  // Write a source the save reconciled (draft-review.ts): the draft becomes
+  // what was written, the frame's own changes since it began included.
+  const write = (next: WebFrameSource, from: WebFrameSource) => {
     void persistDraft(host, id, next).then(({ applied, reason }) => {
       if (!applied) {
         const message = t(S.notSaved, {
@@ -1001,13 +1006,37 @@ function SourceEditor({
       setSaveError(null);
       host.diagnostics.set(`${sourceKey}#save`, []);
       setPersisted(next);
+      // Edits typed while the save was on its way stay the draft.
+      setDraft((d) => (d === from ? next : d));
       setSaved(true);
       onPersisted(next);
     });
   };
+  // Save to document: the draft reconciled against the frame as it is now;
+  // a setting both changed is asked about first (Direct Layout 27.02).
+  const saving = useDraftSave({
+    host,
+    id,
+    sourceKey,
+    drafts,
+    draft,
+    persisted,
+    write,
+  });
+  const commit = saving.save;
+  // The Properties panel's "Review draft": review this draft now.
+  const reviewNow = useEffectEvent(() => saving.check());
+  useEffect(() => {
+    const take = () => {
+      if (requests.takeReview()) reviewNow();
+    };
+    take();
+    return requests.subscribe(take);
+  }, [requests]);
 
   // Revert: the draft goes, the saved version is what the panel edits.
   const revert = () => {
+    saving.cancel();
     setDraft(persisted);
     setSaveError(null);
     setSaved(false);
@@ -1023,6 +1052,18 @@ function SourceEditor({
     setDraft((d) => sourceFromTemplate(tpl, d.options));
     setIngestNote(null);
   };
+
+  // The frame bar's Save to document (Direct Layout 09.69): this editor's
+  // own save, asked for (bar/save-requests.ts).
+  const saveAsked = useEffectEvent(() => commit());
+  useEffect(() => {
+    const bar = saveRequestsFor(drafts);
+    const take = () => {
+      if (bar.take(sourceKey)) saveAsked();
+    };
+    take();
+    return bar.subscribe(take);
+  }, [drafts, sourceKey]);
 
   // Paste-HTML ingestion — SANITIZE on the way in (§6.1: page JS never
   // runs, so strip it, don't just diagnose). Sets the draft html to the
@@ -1129,6 +1170,7 @@ function SourceEditor({
         onRevert={revert}
         onShowRendering={() => onTab("check")}
       />
+      <DraftReview save={saving} />
       <TabList
         label={t(S.tabsLabel)}
         data-web-tabs

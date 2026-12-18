@@ -154,6 +154,25 @@ heading. The two cannot hold at once: the warning means the document's text was 
 story, and heading navigation reveals text in that story; a save-back failure is known only at
 export. `test/panels/outline-occurrence.dom.test.tsx` holds the rest on the real engine.
 
+## Amendment 2026-12-18 — a heading is found across the document's sections
+
+A standalone document has one story per Word section, and the outline counts a heading's occurrences
+across the whole document; going to a heading searched the first section's story only, so a heading
+in a later section was not found. It now searches every section's story in order
+(`headingRangeIn`, `panels/outline-model.ts`) and reveals the range in the story that holds it.
+`test/panels/outline-sections.dom.test.tsx` holds it on the real engine.
+
+The study's acceptance was examined again for a reading where the "keeps the original text" warning
+and a heading jump hold together, such as loading the heading's story on demand. None exists. The
+panel shows the warning exactly when it holds no story of the document, which happens in three ways:
+the placement was refused (no frame); the sequential placement found no story under its frame and
+poured nothing (`place.ts`, `resolveStoryId`); or the one-batch placement minted no story id. In the
+first two the heading's text is not on the canvas, so there is nothing to go to. In the third the
+frame holds the text and the label, and export reads the label's sections (`discoverDocs`, then
+`exportState`), so the edits are written back: a story found on demand is the one export saves, and
+the true line is "Your edits are written back", not the warning. A save-back that fails is known only
+when the export runs. DL-26.01 stays unclaimed.
+
 ## Related
 
 - [ADR 601](601-own-package-container.md), [ADR 600](600-docx-lowered-onto-native-model.md), [ADR 603](603-two-entry-points.md) — the container that carries untouched parts; the lowering that is diffed; where the source bytes come from

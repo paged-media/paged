@@ -39,6 +39,7 @@ import { t, useStrings } from "@paged-media/strings";
 import * as React from "react";
 
 import { REVIEW } from "../messages.js";
+import { contributeReviewBar } from "./review-bar.js";
 import {
   authorColor,
   changeAt,
@@ -1137,6 +1138,15 @@ export function contributeReview(
       order: 35,
       render: makeTrackStatus(store, commands),
     }).dispose,
+  );
+  // Direct Layout 09.61 — the Review group of the host's control bar.
+  disposers.push(
+    contributeReviewBar(
+      host,
+      store,
+      { run, reveal: commands.reveal },
+      deps.editContext,
+    ),
   );
   const listeners = new Set<() => void>();
   const off = store.subscribe(() => {
