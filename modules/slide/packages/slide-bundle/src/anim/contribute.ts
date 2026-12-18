@@ -34,6 +34,7 @@ import { t } from "@paged-media/strings";
 
 import type { SlideEngine } from "../engine.js";
 import { ANIM, ANIM_MODEL } from "../messages.js";
+import { routeExtras, type SlideMenuRow } from "../menu-routes.js";
 import type { SlidesStore } from "../slides-model.js";
 import { AnimationAuthoring } from "./authoring.js";
 import type { EffectStart } from "./model.js";
@@ -59,11 +60,30 @@ export const ANIM_TYPED = {
   preview: `${PREFIX}.previewAnimations`,
 } as const;
 
-/** `[path, command, group, order]`: Plugins ▸ Animations. */
-export const ANIM_MENU: [string, string, string, number][] = [
-  ["Animations/Animation Pane", ANIM_CMD.pane, "animations", 10],
-  ["Animations/Preview Animations", ANIM_CMD.preview, "animations", 20],
-  ["Animations/Animation Painter", ANIM_CMD.painter, "animations", 30],
+/** `[path, command, group, order, formerPaths]`: Plugins ▸ Presentations,
+ *  its Animations section (menu-routes.ts). */
+export const ANIM_MENU: SlideMenuRow[] = [
+  [
+    "Presentations/Animation Pane",
+    ANIM_CMD.pane,
+    "animations",
+    310,
+    ["Animations/Animation Pane"],
+  ],
+  [
+    "Presentations/Preview Animations",
+    ANIM_CMD.preview,
+    "animations",
+    320,
+    ["Animations/Preview Animations"],
+  ],
+  [
+    "Presentations/Animation Painter",
+    ANIM_CMD.painter,
+    "animations",
+    330,
+    ["Animations/Animation Painter"],
+  ],
 ];
 
 const SLIDE_REF = { kind: "ref", to: "plugin:media.paged.slide/slide" };
@@ -509,8 +529,17 @@ export function contributeAnimations(
       }),
     );
   }
-  for (const [path, command, group, order] of ANIM_MENU)
-    handles.push(host.contribute.menu({ path, command, group, order }));
+  for (const [path, command, group, order, formerPaths] of ANIM_MENU)
+    handles.push(
+      host.contribute.menu({
+        path,
+        command,
+        group,
+        order,
+        formerPaths,
+        ...routeExtras(path, group, formerPaths),
+      }),
+    );
 
   return {
     binding: { authoring, store, preview: startPreview },

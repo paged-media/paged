@@ -138,6 +138,18 @@ export const DYNAMIC_SITES = new Map([
       "paged.view.toggleChrome beside the static host-reserved Cmd/Ctrl+\\, which the gate reads.",
   ],
   [
+    "command apps/editor/packages/shell/src/layout/direct/workspace-chooser-menu.ts",
+    "the Window ▸ Workspace chooser's command per workspace (`paged.workspace.choose.<name>`, " +
+      "the brief's chapter 33): its ids are the workspace modes and the user's saved " +
+      "workspaces, made at run time while the Direct Layout body is mounted.",
+  ],
+  [
+    "menu apps/editor/packages/shell/src/layout/direct/workspace-chooser-menu.ts",
+    "the Window ▸ Workspace chooser's row per workspace: its addresses are the workspace " +
+      "names, made at run time; apps/canvas/test/shell/direct-layout-menus.dom.test.tsx " +
+      "asserts them and their check.",
+  ],
+  [
     "setting modules/draw/packages/draw-bundle/src/tool-options.ts",
     "toolOptionsSpecOf(def) only strips the defaults from a definition; the definitions " +
       "themselves are defineToolOptions({ toolId, fields }) literals, which the gate reads directly.",
@@ -319,6 +331,14 @@ function formerPathsOf(node) {
     .map((e) => unwrap(e))
     .filter((e) => e?.type === "StringLiteral")
     .map((e) => e.value);
+  return paths.length > 0 ? paths : undefined;
+}
+
+/** An evaluated `formerPaths` value: its known strings, else undefined. */
+function stringList(value) {
+  const list = plain(value);
+  if (!Array.isArray(list)) return undefined;
+  const paths = list.filter((p) => typeof p === "string");
   return paths.length > 0 ? paths : undefined;
 }
 
@@ -559,9 +579,18 @@ function pluginScan(ev, root, bundle) {
           out.unresolved.push({ kind: "menu", at, file: f });
           return;
         }
-        for (const [path, command] of valuesOf(
+        // A table-driven bundle names each row's former paths in its table
+        // (`for (const [path, suffix, group, formerPaths] of ENTRIES)`):
+        // they are evaluated with the path, per binding context, where a
+        // literal list in the call is read as it stands.
+        const former = v("formerPaths");
+        const literal = formerPathsOf(former);
+        const evaluated = former !== null && literal === undefined;
+        for (const [path, command, formerPaths] of valuesOf(
           ev,
-          [v("path"), v("command")],
+          evaluated
+            ? [v("path"), v("command"), former]
+            : [v("path"), v("command")],
           arg,
         )) {
           if (typeof path !== "string" || typeof command !== "string")
@@ -572,7 +601,7 @@ function pluginScan(ev, root, bundle) {
               command,
               at,
               file: f,
-              formerPaths: formerPathsOf(v("formerPaths")),
+              formerPaths: evaluated ? stringList(formerPaths) : literal,
             });
         }
       } else {
@@ -793,7 +822,9 @@ export function enumerateSurface(root) {
   const patterns = [];
 
   // Host panels and tools.
-  const panelsFile = "apps/editor/apps/canvas/src/app/mount.tsx";
+  // The step that registers an editor's surfaces (createEditorInstance
+  // calls it), where the built-in panel list is imported.
+  const panelsFile = "apps/editor/apps/canvas/src/app/registered-surfaces.ts";
   const hostPanels = constValue(ev, root, panelsFile, "BUILT_IN_PANELS");
   const hostPanelIds = Array.isArray(hostPanels)
     ? hostPanels.map((p) => p?.id).filter((x) => typeof x === "string")

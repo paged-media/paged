@@ -1,7 +1,8 @@
 # ADR 1218 — Commands say why they do not apply
 
 - **Status:** Accepted 2026-11-13. Amended 2026-12-17: §5, one command with several named
-  routes ([ADR 1248](1248-direct-layout-decisions.md)).
+  routes ([ADR 1248](1248-direct-layout-decisions.md)). Amended 2026-12-17: the menus of the
+  brief's chapter 33, see ADR 1248.
 - **Scope:** `packages/shell/src/registries/command.ts` (`applicability`, on the contribution
   and the registry), `registries/command-reasons.ts` (new: `commandNeeds`, `whenNeeds`),
   `registries/types.ts` (`entryApplicability`), `chrome/applicability.ts` (`CommandState`,
@@ -143,3 +144,50 @@ Tests: `packages/shell/test/chrome/command-search.dom.test.tsx`,
 `apps/canvas/test/panels/command-search.dom.test.tsx` (DL-11.37 over the real inspector and
 engine), `apps/canvas/test/shell/command-search.dom.test.tsx` (DL-08.10 over the real menus) and
 `apps/canvas/test/unit/search/menu-paths.test.ts`.
+
+## Amendment (2026-12-17): the menus of chapter 33
+
+Amended 2026-12-17: the menu tables follow the brief's chapter 33, see
+[ADR 1248](1248-direct-layout-decisions.md) (Direct Layout track MN-3 of
+[`direct-layout-plan.md`](../direct-layout-plan.md)). §5 as amended above holds: a command keeps
+one route of a name, and its other routes have other names (Place image… has the menu bar's
+route in File and the route `insert` in Insert; a panel's Window row and its row at its point of
+use, Edit ▸ Settings ▸ Shortcuts or Object ▸ Align, are two routes of one command).
+
+- **Ten roots.** File, Edit, Insert, Object, Type, Layout, View, Plugins, Window, Help, each from
+  its placement table (`packages/shell/src/chrome/menu/placement/`; Insert and Window have
+  tables of their own now). The submenus the chapter names are there: File ▸ Open by format,
+  Import artwork, Other formats, Automate; Insert ▸ More shapes, Story elements, Links and
+  references, Fields and data; Object ▸ Arrange, Select, Appearance, Masks, Paths, Constraints;
+  Type ▸ Character formatting and Paragraph formatting (one section each, under one heading);
+  View ▸ Preview options, Physical size, Grids and snapping, Diagnostics; Help ▸ Guides and
+  Diagnostics.
+- **Sections.** A route may name the group its OUTERMOST submenu takes in its menu
+  (`outerGroup`), so a submenu sits in the section the table gives it while its rows keep their
+  own sections and headings inside (Edit ▸ Settings ▸ Appearance under Application). A route
+  that opens another site says so (`external`: a ↗ after the label, "Opens another site" to a
+  screen reader).
+- **The Direct Layout body's rows are table rows.** Window ▸ Find panel…, Window ▸ Workspace ▸ …,
+  Window ▸ Reset current workspace…, View ▸ Focus workspace options… and the preview toggle are
+  placed (`body: "direct"`, `preview: true`), registered only while their body or build is.
+  Window ▸ Workspace lists the workspaces, the current one checked (`paged.workspace.choose.<name>`).
+- **Window.** Its categories are Color, Styles, Type and tables, Pages and layout, Objects and
+  images, Interactive, Data and automation, Output and review, Diagnostics; Utilities is gone,
+  its panels in those. A panel used at its point of use (`pointOfUse`: Control, Keyboard
+  shortcuts, Info, the inspectors, the AI assistant) has no Window row; Find panel… finds every
+  panel. Plugins ▸ lists each built-in module by what it opens (Presentations, Documents,
+  Spreadsheets, PDF, Data, Draw, Image, Web).
+- **Help.** About Paged… opens the version details with Copy version details; Report an issue…
+  opens a report the user writes and reviews first, and nothing leaves the editor unless the
+  user opens the issue form from it (the summary and the details go into the form's address,
+  never sent by the editor).
+- **A narrow editor** keeps six menus and nests the rest, whole and in order, under More; a
+  narrower one nests all of them under Menu (`chrome/menu/more.ts`). The contextual menus stay
+  beside More.
+
+Every old address is a `formerPaths` of its route and a deprecated id
+(`scripts/feature-ids.mjs --deprecate-moved`), and the migration table
+(`apps/canvas/src/commands/menu-migration.ts`) sends every brief path and every old one to where
+the row is. Tests: `packages/shell/test/chrome/menu/tree.test.ts`, `more.test.ts`,
+`apps/canvas/test/shell/menu-tree.dom.test.tsx`, `direct-layout-menus.dom.test.tsx` and
+`apps/canvas/test/unit/commands/menu-migration.test.ts`.

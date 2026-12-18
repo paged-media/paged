@@ -209,7 +209,7 @@ describe("the command projection", () => {
     expect(APPEARANCE_MENU_ITEMS.map((m) => routeAddress(m))).toEqual([
       "Object/Appearance/Add fill",
       "Object/Appearance/Add stroke",
-      "Object/Appearance/Clear",
+      "Object/Appearance/Clear appearance",
     ]);
   });
 });

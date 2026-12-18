@@ -148,7 +148,7 @@ describe.skipIf(!ENGINE_BUILT)(
     it("exportCsv — the typed command answers the CSV text with its options", async () => {
       covers(
         "command:media.paged.sheet.command.exportCsv",
-        "menu:Sheet/Export sheet as CSV…",
+        "menu:Spreadsheets/Export sheet as CSV…",
       );
       await openBook(env);
       expect(
@@ -189,7 +189,7 @@ describe.skipIf(!ENGINE_BUILT)(
     it("toggleR1C1 — the reference style flips, and is kept in the saved workbook", async () => {
       covers(
         "command:media.paged.sheet.command.toggleR1C1",
-        "menu:Sheet/R1C1 reference style",
+        "menu:Spreadsheets/R1C1 reference style",
       );
       await openBook(env);
       expect(await invoke(env, "toggleR1C1", {})).toEqual({

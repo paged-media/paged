@@ -45,6 +45,11 @@
 // inside a sheet) reads as two contexts, not as a duplicate. A panel that silently omitted them would
 // be a worse lie than the seam it replaces — it would look complete.
 // They are listed from a maintained table below, and marked as such.
+//
+// Direct Layout PN-2 (the brief's 22.11): those are listed by where they
+// act (Text, Path editing, Canvas) and the tool holds apart, not as "not
+// in the registry". Finding a shortcut by pressing its keys is Settings ▸
+// Shortcut lookup's (the brief's 12.10); the panel links there.
 
 import { useMemo } from "react";
 
@@ -53,6 +58,7 @@ import {
   CockpitSection,
   nativeKey,
   prettyKey,
+  SETTINGS_COMMAND,
   useRegistries,
   useRegistryView,
   type PanelProps,
@@ -68,11 +74,15 @@ export const KEYBOARD_SHORTCUTS_PANEL_ID = "paged.keyboard-shortcuts";
 const M = defineMessages("app.keyboardShortcutsPanel", {
   title: "Keyboard shortcuts",
   general: "General",
-  notInRegistry: "Not in the registry",
+  scopeText: "Text",
+  scopePath: "Path editing",
+  scopeCanvas: "Canvas",
+  scopeHolds: "Tool holds",
   adHocNote:
-    "These are bound with their own listeners rather than through the " +
-    "keybinding registry, so they are listed from a maintained table. Undo " +
-    "and the caret keys live here.",
+    "Bound where they act rather than in the shortcut list, so they are " +
+    "listed from a maintained table.",
+  lookup: "Find a shortcut by pressing its keys…",
+  lookupTitle: "Open Settings ▸ Shortcut lookup",
   hold: "{key} (hold)",
   space: "Space",
   undo: "Undo",
@@ -98,32 +108,88 @@ const ENGLISH = createStrings();
  *  them, because a user reading a shortcuts panel reasonably concludes
  *  that what is absent is unbound — and Cmd+Z is not unbound. `what` is
  *  a message key; `hold` marks a key held down. */
-const AD_HOC: { key: string; hold?: boolean; what: string; where: string }[] = [
-  { key: prettyKey("cmd+z"), what: M.undo, where: "useTextEditing" },
-  { key: prettyKey("cmd+shift+z"), what: M.redo, where: "useTextEditing" },
+/** Where a binding acts (Direct Layout PN-2, the brief's 22.11): the
+ *  section it is listed under. A tool hold is its own scope: a key held
+ *  down for a moment is not an action. */
+type Scope = "scopeText" | "scopePath" | "scopeCanvas" | "scopeHolds";
+
+const AD_HOC: {
+  key: string;
+  hold?: boolean;
+  what: string;
+  where: string;
+  scope: Scope;
+}[] = [
+  {
+    key: prettyKey("cmd+z"),
+    what: M.undo,
+    where: "useTextEditing",
+    scope: "scopeText",
+  },
+  {
+    key: prettyKey("cmd+shift+z"),
+    what: M.redo,
+    where: "useTextEditing",
+    scope: "scopeText",
+  },
+  {
+    key: "← → ↑ ↓",
+    what: M.moveCaret,
+    where: "useTextEditing",
+    scope: "scopeText",
+  },
+  {
+    key: "Enter",
+    what: M.enterPathEdit,
+    where: "usePathEditMode",
+    scope: "scopePath",
+  },
+  {
+    key: "← → ↑ ↓",
+    what: M.nudgeAnchors,
+    where: "usePathEditMode",
+    scope: "scopePath",
+  },
+  {
+    key: "⌫ / Delete",
+    what: M.removeAnchors,
+    where: "usePathEditMode",
+    scope: "scopePath",
+  },
+  {
+    key: "Esc",
+    what: M.leaveContext,
+    where: "edit-context-controller",
+    scope: "scopeCanvas",
+  },
   {
     key: "Space",
     hold: true,
     what: M.pan,
     where: "use-spring-loaded-tools",
+    scope: "scopeHolds",
   },
   {
     key: prettyKey("cmd+space"),
     hold: true,
     what: M.zoom,
     where: "use-spring-loaded-tools",
+    scope: "scopeHolds",
   },
   {
     key: prettyKey("cmd+x").startsWith("⌘") ? "⌘" : "Ctrl",
     hold: true,
     what: M.directSelection,
     where: "use-spring-loaded-tools",
+    scope: "scopeHolds",
   },
-  { key: "Enter", what: M.enterPathEdit, where: "usePathEditMode" },
-  { key: "← → ↑ ↓", what: M.nudgeAnchors, where: "usePathEditMode" },
-  { key: "⌫ / Delete", what: M.removeAnchors, where: "usePathEditMode" },
-  { key: "Esc", what: M.leaveContext, where: "edit-context-controller" },
-  { key: "← → ↑ ↓", what: M.moveCaret, where: "useTextEditing" },
+];
+
+const SCOPES: readonly Scope[] = [
+  "scopeText",
+  "scopePath",
+  "scopeCanvas",
+  "scopeHolds",
 ];
 
 export function KeyboardShortcutsPanel(_props: PanelProps) {
@@ -182,6 +248,30 @@ export function KeyboardShortcutsPanel(_props: PanelProps) {
   return (
     <div data-keyboard-shortcuts-panel="ready">
       <CockpitPanelHeader title={strings.t(M.title)} />
+      <button
+        type="button"
+        data-shortcuts-lookup
+        title={strings.t(M.lookupTitle)}
+        onClick={() =>
+          void registries.commands.invoke(SETTINGS_COMMAND, {
+            page: "shortcuts",
+          })
+        }
+        style={{
+          display: "block",
+          margin: "4px 14px 8px",
+          padding: 0,
+          border: "none",
+          background: "transparent",
+          color: "var(--pg-link)",
+          textDecoration: "underline",
+          cursor: "pointer",
+          fontSize: 12,
+          textAlign: "left",
+        }}
+      >
+        {strings.t(M.lookup)}
+      </button>
       <div data-shortcut-rows>
         {sections.map(([category, list]) => (
           <CockpitSection
@@ -211,39 +301,47 @@ export function KeyboardShortcutsPanel(_props: PanelProps) {
           </CockpitSection>
         ))}
       </div>
-      <CockpitSection
-        title={`${strings.t(M.notInRegistry)} (${AD_HOC.length})`}
-      >
-        <div
-          className="pg-ui-xs"
-          style={{ padding: "0 14px 6px", opacity: 0.7 }}
-          data-shortcut-adhoc-note
-        >
-          {strings.t(M.adHocNote)}
-        </div>
-        {AD_HOC.map((r) => (
-          <div
-            key={r.key + r.what}
-            data-shortcut-adhoc={ENGLISH.t(r.what)}
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              gap: 12,
-              padding: "3px 14px",
-              fontSize: 12,
-            }}
+      {SCOPES.map((scope) => {
+        const list = AD_HOC.filter((r) => r.scope === scope);
+        return (
+          <CockpitSection
+            key={scope}
+            title={`${strings.t(M[scope])} (${list.length})`}
           >
-            <span>{strings.t(r.what)}</span>
-            <span className="pg-mono-meta" style={{ opacity: 0.75 }}>
-              {r.hold
-                ? strings.t(M.hold, {
-                    key: r.key === "Space" ? strings.t(M.space) : r.key,
-                  })
-                : r.key}
-            </span>
-          </div>
-        ))}
-      </CockpitSection>
+            <div data-shortcut-scope={ENGLISH.t(M[scope])}>
+              {list.map((r) => (
+                <div
+                  key={r.key + r.what}
+                  data-shortcut-adhoc={ENGLISH.t(r.what)}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    padding: "3px 14px",
+                    fontSize: 12,
+                  }}
+                >
+                  <span>{strings.t(r.what)}</span>
+                  <span className="pg-mono-meta" style={{ opacity: 0.75 }}>
+                    {r.hold
+                      ? strings.t(M.hold, {
+                          key: r.key === "Space" ? strings.t(M.space) : r.key,
+                        })
+                      : r.key}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </CockpitSection>
+        );
+      })}
+      <div
+        className="pg-ui-xs"
+        style={{ padding: "0 14px 6px", opacity: 0.7 }}
+        data-shortcut-adhoc-note
+      >
+        {strings.t(M.adHocNote)}
+      </div>
     </div>
   );
 }

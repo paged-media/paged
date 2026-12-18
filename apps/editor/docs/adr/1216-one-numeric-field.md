@@ -4,6 +4,8 @@
   from the stored value (see ADR 1248). Amended 2026-12-17 again: full precision until display,
   the spinbutton, the Unicode minus, an input method's Enter, one undo step per burst of steps, a
   previewed relative entry, divide by zero with Restore, and the field's states (see ADR 1248).
+  Amended 2026-12-18: a select over targets that differ says "Mixed", an option says what it does,
+  and an imported value no option names is kept as itself (see the amendment).
 - **Scope:** `packages/ui/src/inputs/expression.ts` (new: the one parser),
   `inputs/NumericField.tsx` (new: the one field), `NumberInput`, `LengthInput`, `BoundsInput`
   and `SmartDialMicro` (thin wrappers over it), `inputs/document-unit.ts` (`parseLengthText`
@@ -180,3 +182,25 @@ mode with a preview") and the brief's studies 11.13 to 11.16.
    `DL-11.15` (+=0.25 pt over three strokes, one undo step, the locked one skipped) and
    `DL-11.16` (divide by zero inside a popover: one alert, Escape, the popover open, no undo
    step); `packages/shell/test/catalog/scrub-preview.test.ts` (a burst's steps).
+
+## Amendment (2026-12-18): "Mixed" in a select, option descriptions, the value no option names
+
+Amended 2026-12-18 by the Direct Layout decisions (ADR 1248, its row for this record: "Mixed" in
+mixed dropdowns), Direct Layout 11.05:
+
+1. **A select over targets that differ says "Mixed"**, in words and as its chosen entry, which
+   cannot be picked. A select with no value (a kind that carries no such entry) keeps the
+   em-dash. `PropertyField` passes `mixed` to the select leaf as it does to a numeric one.
+2. **An option says what choosing it does.** A panel's option may carry a `description`
+   (`FieldOption.description`, through `optionsFor` for an enum row); it is the option's title,
+   and the chosen option's description stands under the select as its accessible description.
+3. **A value no option names stays as it is.** An imported value outside the options is shown
+   as itself, chosen, after the known options; opening and dismissing the menu, or picking it
+   again, writes nothing. Only picking another option writes.
+4. **Frame Fitting's method is such a select** (it was four segments, one of them `FitContent`,
+   a value the engine does not have, so the segment never showed). It lists the seven members of
+   core's `frameFittingType` enum, each with what it does.
+5. **Tests.** `apps/canvas/test/panels/frame-fitting-panel.dom.test.tsx` against the engine: the
+   seven methods and their descriptions, "Mixed" over two frames, and `DL-11.05` (an imported
+   value is shown and kept, and the first option stays unselected after the menu is dismissed).
+

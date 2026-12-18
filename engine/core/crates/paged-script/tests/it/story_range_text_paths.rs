@@ -242,7 +242,8 @@ fn the_promoted_paths_are_in_the_published_catalog() {
         // 294: ADR 1096 added a path's preset, its adjust values, its
         // handle drag and a shape's text frame; ADR 1093 (amendment 2)
         // Office's two line ends.
-        294,
+        // 295: ADR 1393 added a picture's turn in its frame.
+        295,
         "the advertised roster changed; move the count with the decision"
     );
 }

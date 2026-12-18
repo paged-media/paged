@@ -75,10 +75,12 @@ describe("the placement tables", () => {
     expect(Object.keys(MENU_PLACEMENT)).toEqual([
       "File",
       "Edit",
+      "Insert",
       "Object",
       "Type",
       "Layout",
       "View",
+      "Window",
       "Help",
       "Data",
     ]);

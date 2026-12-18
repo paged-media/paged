@@ -121,6 +121,21 @@ export interface RouteContribution {
   /** `"label"` renders a muted, non-interactive line (Help's version
    *  line); its command is never invoked. */
   kind?: "item" | "label";
+  /** The group the row's outermost submenu takes in its menu, when it
+   *  differs from the row's own `group`: a submenu whose rows fall into
+   *  sections (Type ▸ Character formatting: Emphasis, Case and position,
+   *  Size and tracking) sits in ONE group of its menu. Without it a
+   *  submenu takes the group of its first row. */
+  outerGroup?: string;
+  /** The row leaves the editor for another site (Help ▸ Documentation):
+   *  the bar marks it ↗ (the brief's 08.10). */
+  external?: boolean;
+  /** `"direct"`: the Direct Layout body registers the row while it is
+   *  mounted (Window ▸ Find panel…); the cockpit has no such route. */
+  body?: "direct";
+  /** Registered only in a build that offers unfinished surfaces (the
+   *  Direct Layout preview toggle). */
+  preview?: boolean;
 }
 
 /** What a route's owner adds to where it sits: how it applies, its state,
@@ -198,6 +213,11 @@ export interface MenuItemContribution extends Omit<ContractMenuItem, "when"> {
   /** `"label"` renders a muted, non-interactive line (Help's version
    *  line). Its `command` is still the dedupe identity, never invoked. */
   kind?: "item" | "label";
+
+  /** A route's fields (`RouteContribution`), kept when a route is listed
+   *  as an item. */
+  outerGroup?: string;
+  external?: boolean;
 }
 
 /** A plugin's menu entry, as the adapter hands it over, registers here

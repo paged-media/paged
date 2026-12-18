@@ -728,6 +728,7 @@ pub(super) fn rectangle_entries(
         path: PropertyPath::ImageContentTransform,
         value: Some(Value::Transform(f.image_item_transform)),
     });
+    entries.push(content_rotation_entry(f.image_item_transform));
     // Engine ADR 1003 — the page of a placed PDF.
     entries.push(PropertyEntry {
         path: PropertyPath::FramePdfPage,
@@ -1134,6 +1135,7 @@ pub(super) fn polygon_entries(
         path: PropertyPath::ImageContentTransform,
         value: Some(Value::Transform(p.image_item_transform)),
     });
+    entries.push(content_rotation_entry(p.image_item_transform));
     // Engine ADR 1003 — the page of a placed PDF.
     entries.push(PropertyEntry {
         path: PropertyPath::FramePdfPage,
@@ -1545,6 +1547,7 @@ pub(super) fn oval_entries(
         path: PropertyPath::ImageContentTransform,
         value: Some(Value::Transform(o.image_item_transform)),
     });
+    entries.push(content_rotation_entry(o.image_item_transform));
     // Engine ADR 1003 — the page of a placed PDF.
     entries.push(PropertyEntry {
         path: PropertyPath::FramePdfPage,
@@ -1570,4 +1573,14 @@ pub(super) fn oval_entries(
     entries.extend(visible_locked_entries(o.visible, o.locked));
     entries.push(item_name_entry(spread, raw));
     entries
+}
+
+/// Engine ADR 1393 — the placed picture's turn, read as its transform
+/// decomposes (`imageContentRotationAngle`); none for a picture with no
+/// transform of its own.
+fn content_rotation_entry(m: Option<[f32; 6]>) -> PropertyEntry {
+    PropertyEntry {
+        path: PropertyPath::ImageContentRotationAngle,
+        value: Some(Value::Length(m.map(|m| decompose_angle(Some(m))))),
+    }
 }

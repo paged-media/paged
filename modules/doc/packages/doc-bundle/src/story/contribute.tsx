@@ -322,14 +322,28 @@ export function contributeStory(host: BundleHost): StoryContribution {
       handler: async () => (await goToNextOverset()).applied,
     }).dispose,
   );
-  for (const [path, command, order] of [
+  for (const [path, command, order, formerPaths] of [
     // English paths: the host translates them (`menu.*`, messages.ts).
-    ["View/Story view", STORY_VIEW_COMMAND, 10],
-    ["View/Story map", STORY_MAP_COMMAND, 20],
-    ["View/Go to next overset story", NEXT_OVERSET_COMMAND, 30],
+    // Type ▸ Stories, the host's stories section (editor ADR 1248); they
+    // were View rows.
+    ["Type/Stories/Story view", STORY_VIEW_COMMAND, 70, ["View/Story view"]],
+    ["Type/Stories/Story map", STORY_MAP_COMMAND, 71, ["View/Story map"]],
+    [
+      "Type/Stories/Go to next overset story",
+      NEXT_OVERSET_COMMAND,
+      72,
+      ["View/Go to next overset story"],
+    ],
   ] as const) {
     disposers.push(
-      host.contribute.menu({ path, command, group: "story", order }).dispose,
+      host.contribute.menu({
+        path,
+        command,
+        group: "stories",
+        order,
+        formerPaths,
+        aliases: ["Doc"],
+      }).dispose,
     );
   }
   return {

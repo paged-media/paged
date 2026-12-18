@@ -17,6 +17,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
+// Direct Layout 22.03 (ADR 1248): the output exceptions and the path
+// semantics are one component each (output-section.tsx), shared with the
+// Properties inspector's Output and Paths sections; this panel shows them
+// first, then the item's own Visible / Locked under Layer, then labels.
+//
 // SDK Phase 5 / gallery pixel-parity — Attributes panel, composed
 // to the deep1 card (gallery-deep1.jsx `Attributes`):
 //
@@ -55,54 +60,35 @@
 import { useMemo, useState } from "react";
 
 import {
-  Icon,
   ObjectFieldFrame,
   PropertyField,
   TogglePill,
   useObjectBinding,
   useObjectField,
   useObjectModel,
-  useRegistries,
-  useRegistryView,
   useSelection,
-  type ObjectField,
 } from "@paged-media/shell";
 import type { Value } from "@paged-media/client";
 
 import { useAddressOfElement } from "../../document/object-model";
-import { Segment, refusalText, status } from "@paged-media/panel-kit";
+import { refusalText, status } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
+
+import { OutputSection, PathsSection, unwrapBool } from "./output-section";
+
+export { REVERSE_PATH_COMMAND_ID } from "./output-section";
 
 const M = defineMessages("app.attributesPanel", {
   visible: "Visible",
   locked: "Locked",
-  nonprinting: "Nonprinting",
-  overprint: "Overprint",
-  overprintFill: "Overprint fill",
-  overprintStroke: "Overprint stroke",
   gapColor: "Gap color",
   labels: "Labels",
   noLabels: "No labels on this object.",
   onlyPagedLabels: "Only x-paged: labels are written here",
   addLabel: "Add label",
   path: "Path",
-  fillRule: "Fill rule",
-  nonZero: "Use non-zero fill rule",
-  evenOdd: "Use even-odd fill rule",
-  reversePath: "Reverse path direction",
+  layer: "Layer",
 });
-
-/** paged.draw's Reverse Path Direction (draw-bundle
- *  `commands/reverse-path.ts`): it reverses every contour of every
- *  selected path in one undo step. */
-export const REVERSE_PATH_COMMAND_ID =
-  "media.paged.draw.command.reversePathDirection";
-
-/** The two values of `frameFillRule` (engine ADR 1006). */
-const FILL_RULES = [
-  { value: "NonZero", glyph: "ui-fill-rule-nonzero", label: "nonZero" },
-  { value: "EvenOdd", glyph: "ui-fill-rule-evenodd", label: "evenOdd" },
-] as const;
 
 // ADR 323 — every pill is an object-model field: reads/writes through
 // `host.objects` (one batch over a multi-selection = one undo step),
@@ -110,150 +96,37 @@ const FILL_RULES = [
 const BINDINGS = {
   visible: { scope: "element" as const, path: "elementVisible" },
   locked: { scope: "element" as const, path: "elementLocked" },
-  nonprinting: { scope: "element" as const, path: "frameNonprinting" },
-  overprintFill: { scope: "element" as const, path: "frameOverprintFill" },
-  overprintStroke: { scope: "element" as const, path: "frameOverprintStroke" },
-  fillRule: { scope: "element" as const, path: "frameFillRule" },
 };
 
-function unwrapBool(v: Value | null): boolean | null {
-  if (!v) return null;
-  if (v.type !== "bool") return null;
-  return v.value as boolean;
-}
-
-function unwrapText(v: Value | null): string | null {
-  if (!v) return null;
-  if (v.type !== "text") return null;
-  return v.value as string;
-}
-
-/** The fill-rule toggle: two joined segments, one per rule, the active
- *  one pressed. A mixed selection presses neither; a selection with no
- *  write path (nothing selected, a kind without an outline) disables
- *  both. */
-function FillRuleRow({ field }: { field: ObjectField }) {
-  const strings = useStrings();
-  const rule = unwrapText(field.value);
-  // An unset rule reads as the engine's default.
-  const current = rule === "" ? "NonZero" : rule;
-  const inert = field.onCommit == null;
-  return (
-    <ObjectFieldFrame field={field}>
-      <div
-        className="flex items-center justify-between py-[6px]"
-        data-fill-rule-row=""
-        data-mixed={current === null ? "" : undefined}
-      >
-        <span className="text-xs" style={{ color: "var(--pg-fg)" }}>
-          {strings.t(M.fillRule)}
-        </span>
-        <div
-          role="group"
-          aria-label={strings.t(M.fillRule)}
-          className="inline-flex overflow-hidden rounded-[6px] border border-input"
-          style={{ opacity: inert ? 0.55 : 1 }}
-        >
-          {FILL_RULES.map((opt, i) => {
-            const active = current === opt.value;
-            const label = strings.t(M[opt.label]);
-            return (
-              <Segment
-                key={opt.value}
-                pressed={active}
-                disabled={inert}
-                data-fill-rule={opt.value}
-                aria-label={label}
-                title={label}
-                className="flex h-[26px] w-[32px] cursor-pointer items-center justify-center border-0 disabled:cursor-default"
-                style={{
-                  borderRight:
-                    i < FILL_RULES.length - 1
-                      ? "1px solid var(--pg-border)"
-                      : "none",
-                  background: active
-                    ? "var(--chrome-slot-active)"
-                    : "var(--pg-bg)",
-                  color: active
-                    ? "var(--chrome-icon-active)"
-                    : "var(--pg-muted-fg)",
-                }}
-                onClick={() => {
-                  if (active) return;
-                  field.onCommit?.({ type: "text", value: opt.value } as Value);
-                }}
-              >
-                <Icon name={opt.glyph} size={15} />
-              </Segment>
-            );
-          })}
-        </div>
-      </div>
-    </ObjectFieldFrame>
-  );
-}
-
-/** Reverse Path Direction: paged.draw's command, invoked by id. */
-function ReversePathButton() {
-  const strings = useStrings();
-  const registries = useRegistries();
-  const commands = useRegistryView(registries.commands);
-  const { elementSelection } = useSelection();
-  const available =
-    commands.get(REVERSE_PATH_COMMAND_ID) !== undefined &&
-    (commands.offered?.(REVERSE_PATH_COMMAND_ID) ?? true);
-  return (
-    <div className="flex justify-end pb-1 pt-[2px]">
-      <button
-        type="button"
-        data-reverse-path=""
-        disabled={!available || elementSelection.length === 0}
-        onClick={() => {
-          void registries.commands.invoke(REVERSE_PATH_COMMAND_ID);
-        }}
-        className="h-[26px] rounded-[6px] border border-input px-2 text-[11px] disabled:opacity-55"
-      >
-        {strings.t(M.reversePath)}
-      </button>
-    </div>
-  );
-}
-
-function CheckRow({
-  field,
+/** The item's own Visible / Locked, under Layer (where the brief's layer
+ *  row puts them). */
+function ItemStateRow({
+  binding,
   row,
   label,
-  on,
-  mixed,
-  seam,
-  disabled,
-  onToggle,
 }: {
-  field: ObjectField;
-  /** The row's name for tests (English); `label` is what it shows. */
+  binding: { scope: "element"; path: string };
   row: string;
   label: string;
-  on: boolean;
-  mixed?: boolean;
-  seam?: boolean;
-  disabled?: boolean;
-  onToggle?: (next: boolean) => void;
 }) {
+  const field = useObjectBinding(binding);
+  const on = unwrapBool(field.value);
   return (
     <ObjectFieldFrame field={field}>
       <label
         className="flex items-center justify-between py-[6px]"
         data-check-row={row}
-        data-seam={seam ? "true" : undefined}
       >
         <span className="text-xs" style={{ color: "var(--pg-fg)" }}>
           {label}
         </span>
         <TogglePill
-          checked={on}
-          mixed={mixed}
-          disabled={seam || disabled}
-          onToggle={onToggle}
+          checked={on === true}
+          mixed={on === null}
+          disabled={field.onCommit == null}
+          onToggle={(next) => {
+            field.onCommit?.({ type: "bool", value: next } as Value);
+          }}
         />
       </label>
     </ObjectFieldFrame>
@@ -262,91 +135,13 @@ function CheckRow({
 
 export function AttributesPanel() {
   const strings = useStrings();
-  const resolved = {
-    visible: useObjectBinding(BINDINGS.visible),
-    locked: useObjectBinding(BINDINGS.locked),
-    nonprinting: useObjectBinding(BINDINGS.nonprinting),
-    overprintFill: useObjectBinding(BINDINGS.overprintFill),
-    overprintStroke: useObjectBinding(BINDINGS.overprintStroke),
-    fillRule: useObjectBinding(BINDINGS.fillRule),
-  };
-  const vis = resolved.visible;
-  const visChecked = unwrapBool(vis.value);
-  const lock = resolved.locked;
-  const lockChecked = unwrapBool(lock.value);
-  const np = resolved.nonprinting;
-  const checked = unwrapBool(np.value);
-  const opFill = resolved.overprintFill;
-  const opFillChecked = unwrapBool(opFill.value);
-  const opStroke = resolved.overprintStroke;
-  const opStrokeChecked = unwrapBool(opStroke.value);
-
   return (
     <div className="p-3 flex flex-col" data-attributes-panel="ready">
-      {/* W2.5 — element-level Visible / Locked. Default visible=true,
-          so the unset state shows checked; mixed selections read null
-          → the em-dash sentinel. */}
-      <CheckRow
-        field={vis}
-        row="Visible"
-        label={strings.t(M.visible)}
-        on={visChecked === true}
-        mixed={visChecked === null}
-        disabled={vis.onCommit == null}
-        onToggle={(next) => {
-          vis.onCommit?.({ type: "bool", value: next } as Value);
-        }}
-      />
-      <CheckRow
-        field={lock}
-        row="Locked"
-        label={strings.t(M.locked)}
-        on={lockChecked === true}
-        mixed={lockChecked === null}
-        disabled={lock.onCommit == null}
-        onToggle={(next) => {
-          lock.onCommit?.({ type: "bool", value: next } as Value);
-        }}
-      />
-      <CheckRow
-        field={np}
-        row="Nonprinting"
-        label={strings.t(M.nonprinting)}
-        on={checked === true}
-        mixed={checked === null}
-        disabled={np.onCommit == null}
-        onToggle={(next) => {
-          np.onCommit?.({ type: "bool", value: next } as Value);
-        }}
-      />
-      <div className="-mx-3 mt-2 border-t border-input px-3 pt-2">
-        <div className="pg-label mb-1">{strings.t(M.overprint)}</div>
-        <CheckRow
-          field={opFill}
-          row="Overprint fill"
-          label={strings.t(M.overprintFill)}
-          on={opFillChecked === true}
-          mixed={opFillChecked === null}
-          disabled={opFill.onCommit == null}
-          onToggle={(next) => {
-            opFill.onCommit?.({ type: "bool", value: next } as Value);
-          }}
-        />
-        <CheckRow
-          field={opStroke}
-          row="Overprint stroke"
-          label={strings.t(M.overprintStroke)}
-          on={opStrokeChecked === true}
-          mixed={opStrokeChecked === null}
-          disabled={opStroke.onCommit == null}
-          onToggle={(next) => {
-            opStroke.onCommit?.({ type: "bool", value: next } as Value);
-          }}
-        />
-      </div>
+      {/* Direct Layout 22.03 — the output exceptions first: the same
+          Output section the Properties inspector shows. */}
+      <OutputSection layer={false} />
       {/* Gap color is live (PN-258): the engine reads and writes
-          frameStrokeGapColor, as the Stroke panel does; it was a seam
-          "awaiting engine support" after the engine had it. */}
+          frameStrokeGapColor, as the Stroke panel does. */}
       <div className="mt-1">
         <PropertyField
           path="frameStrokeGapColor"
@@ -359,8 +154,26 @@ export function AttributesPanel() {
         data-section="Path"
       >
         <div className="pg-label mb-1">{strings.t(M.path)}</div>
-        <FillRuleRow field={resolved.fillRule} />
-        <ReversePathButton />
+        <PathsSection />
+      </div>
+      <div
+        className="-mx-3 mt-2 border-t border-input px-3 pt-2"
+        data-section="Layer"
+      >
+        <div className="pg-label mb-1">{strings.t(M.layer)}</div>
+        {/* W2.5 — element-level Visible / Locked. Default visible=true,
+            so the unset state shows checked; mixed selections read null
+            → the em-dash sentinel. */}
+        <ItemStateRow
+          binding={BINDINGS.visible}
+          row="Visible"
+          label={strings.t(M.visible)}
+        />
+        <ItemStateRow
+          binding={BINDINGS.locked}
+          row="Locked"
+          label={strings.t(M.locked)}
+        />
       </div>
       <LabelsSection />
     </div>

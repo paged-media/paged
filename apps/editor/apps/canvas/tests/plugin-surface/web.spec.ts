@@ -770,9 +770,11 @@ test.describe("plugin surface · paged.web", () => {
       "paged.web contributes its own menu entries now",
     ).toBeGreaterThanOrEqual(6);
     expect(
-      reach.menuItems.filter((p) => p.startsWith("Object/Insert web frame")),
+      reach.menuItems.filter((p) =>
+        p.startsWith("Insert/Documents and embeds/Web frame"),
+      ),
       "the insert verb appears exactly once",
-    ).toEqual(["Object/Insert web frame"]);
+    ).toEqual(["Insert/Documents and embeds/Web frame"]);
     expect(
       reach.menuItems.some((p) => p.startsWith("Web/")),
       "and the flow verbs get a top level of their own",

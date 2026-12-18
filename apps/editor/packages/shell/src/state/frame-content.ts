@@ -370,6 +370,9 @@ export interface ContentLevelWiring {
   client: CanvasClient;
   onCommitted(geometry: ElementGeometryItem[]): void;
   descend(frame: ElementId): void;
+  /** Enter the Content level of `frame` (selecting it first); resolves to
+   *  whether it was entered. */
+  enter(frame: ElementId): Promise<boolean>;
 }
 
 /** An editor's picture-frame content level (ADR 277: per instance). */
@@ -378,6 +381,10 @@ export interface ContentLevel {
   wire(wiring: ContentLevelWiring): void;
   /** Enter the Edit level of `frame` (Enter on the content level). */
   descend(frame: ElementId): void;
+  /** Enter the Content level of picture frame `frame`, as a double-click
+   *  does (Direct Layout MN-3: the picture's Crop command); false while no
+   *  editor is wired. */
+  enter(frame: ElementId): Promise<boolean>;
 }
 
 const CONTENT_LEVEL = scoped("imageContentLevel", (scope): ContentLevel => {
@@ -395,6 +402,7 @@ const CONTENT_LEVEL = scoped("imageContentLevel", (scope): ContentLevel => {
       wired = next;
     },
     descend: (frame) => wired?.descend(frame),
+    enter: (frame) => wired?.enter(frame) ?? Promise.resolve(false),
   };
 });
 

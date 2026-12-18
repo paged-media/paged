@@ -3238,7 +3238,7 @@
       "reg": "paged.properties",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`properties-panel.tsx`",
       "delta": "Brief makes it the default selection editor (following inspector). For an image the stack leads with Transform, then Fitting and Stroke: lead with Fitting. Choose the opening section by target. With nothing selected, show page setup and page actions. Pins per target type. Property search already exists (ADR 1217)."
     },
@@ -3602,7 +3602,7 @@
       "reg": "paged.align",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "align-panel.tsx",
       "delta": "Key object, page, margins and spread already exist. Add \"Align to page/margins\" for a single object. Preview distribution using `client.preview`."
     },
@@ -3826,7 +3826,7 @@
       "reg": "paged.object-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panel.tsx",
       "delta": "Identity and style first. Corner diagram with link/unlink. Use the shared stroke and gradient editors."
     },
@@ -3868,7 +3868,7 @@
       "reg": "paged.picture-adjustments",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "picture-adjustments-panel.tsx",
       "delta": "Select/Place when empty. Mixed-stack warning first. \"Append to each\" vs \"Replace all stacks…\"."
     },
@@ -3896,7 +3896,7 @@
       "reg": "paged.stroke",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "stroke-panel.tsx, stroke.composition.ts",
       "delta": "Sample, weight and colour first. Arrows only for open paths. One dash editor (dash-editor.tsx). Plain accessible names."
     },
@@ -3952,7 +3952,7 @@
       "reg": "paged.color-group-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panels.tsx:784",
       "delta": "Becomes a drawer in Swatches. Add swatches… with multiselect. Remove from group must look different from Delete."
     },
@@ -3966,7 +3966,7 @@
       "reg": "paged.color-groups",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "color-groups-panel.tsx",
       "delta": "Becomes collapsible sections in Swatches, with counts, filter and a safe Ungroup."
     },
@@ -4050,7 +4050,7 @@
       "reg": "paged.swatch-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panels.tsx:391",
       "delta": "Attached editor that explains reserved colours. Duplicate. Replacement on delete. Use count probably missing in the engine (unverified)."
     },
@@ -4162,7 +4162,7 @@
       "reg": "paged.constraints",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "constraints-panel.tsx, canvas/src/constraints/",
       "delta": "Moves from the cockpit left dock to Properties. Selection-first relations. Keyboard preview with deviation."
     },
@@ -4330,7 +4330,7 @@
       "reg": "paged.attributes",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "attributes-panel.tsx",
       "delta": "Split: lock/hide → layer row; overprint/nonprinting → Properties → Output; fill rule → Paths."
     },
@@ -4400,7 +4400,7 @@
       "reg": "paged.info",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "info-panel.tsx",
       "delta": "Under pointer vs Current page. \"Dirty\" → save status. Pin readouts to the footer."
     },
@@ -4526,7 +4526,7 @@
       "reg": "paged.script-editor",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "script-editor.tsx",
       "delta": "Draft / Preview / Run; read-only starter. A script dry run is missing; `preview` takes a Mutation (unverified)."
     },
@@ -4568,7 +4568,7 @@
       "reg": "paged.typography",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "typography-panel.tsx",
       "delta": "Line context menu entry. Explicit scope. Invalidate on revision (`lineEvidence` carries it)."
     },
@@ -4582,7 +4582,7 @@
       "reg": "paged.xray",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "xray-panel.tsx",
       "delta": "\"Explain this\" on frame, value and guide. Jump and return."
     },
@@ -4648,7 +4648,7 @@
       "reg": "paged.repl",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "delta": "`data-source`, `data-grid`, `schema-list-demo`, `schema-tree-demo` and `repl` are reachable through the palette, `openPanel` and saved layouts; `devOnly` only hides them from Window. Gate them by profile at registration and label them."
     },
     {
@@ -5333,7 +5333,7 @@
       "chapter": "33",
       "track": "MN",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-RC2",
@@ -5342,7 +5342,7 @@
       "chapter": "33",
       "track": "MN",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-RC3",
@@ -5351,7 +5351,7 @@
       "chapter": "33",
       "track": "MN",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-RC4",
@@ -5369,7 +5369,7 @@
       "chapter": "33",
       "track": "MN",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-ready",

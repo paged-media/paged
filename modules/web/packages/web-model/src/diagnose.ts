@@ -33,6 +33,10 @@ export interface WebDiagnostic {
   message: string;
   source?: string;
   line?: number;
+  /** 1-based column of the tag the finding is about, on `line`. */
+  column?: number;
+  /** The tag's length in characters, from `column`. */
+  length?: number;
 }
 
 /** Void elements — no close tag expected. */
@@ -55,12 +59,20 @@ const VOID = new Set([
 const TAG =
   /<\s*(\/)?\s*([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|'[^']*'|[^"'>])*?)(\/)?\s*>/g;
 
-function lineOf(html: string, index: number): number {
+/** Where `index` is: its 1-based line and column. */
+function placeOf(
+  html: string,
+  index: number,
+): { line: number; column: number } {
   let line = 1;
+  let start = 0;
   for (let i = 0; i < index && i < html.length; i++) {
-    if (html[i] === "\n") line += 1;
+    if (html[i] === "\n") {
+      line += 1;
+      start = i + 1;
+    }
   }
-  return line;
+  return { line, column: index - start + 1 };
 }
 
 /**
@@ -75,13 +87,19 @@ export function diagnoseHtml(html: string): WebDiagnostic[] {
   if (html.trim().length === 0) {
     return [{ severity: "info", message: "empty web frame", source: "html" }];
   }
-  const stack: Array<{ tag: string; line: number }> = [];
+  const stack: Array<{
+    tag: string;
+    line: number;
+    column: number;
+    length: number;
+  }> = [];
   TAG.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = TAG.exec(html)) !== null) {
     const [, closing, rawTag, attrs, selfClosing] = m;
     const tag = rawTag.toLowerCase();
-    const line = lineOf(html, m.index);
+    // The tag itself is the place: activating a finding selects it.
+    const at = { ...placeOf(html, m.index), length: m[0].length };
     if (tag === "script") {
       if (!closing) {
         out.push({
@@ -89,7 +107,7 @@ export function diagnoseHtml(html: string): WebDiagnostic[] {
           message:
             "page JavaScript never executes in a web frame (platform policy) — remove <script>",
           source: "html",
-          line,
+          ...at,
         });
       }
       continue;
@@ -103,41 +121,42 @@ export function diagnoseHtml(html: string): WebDiagnostic[] {
         severity: "warning",
         message: `event-handler attribute on <${tag}> is ignored (no page JavaScript)`,
         source: "html",
-        line,
+        ...at,
       });
     }
     if (VOID.has(tag) || selfClosing) continue;
     if (closing) {
       // Pop to the matching open tag; report skipped unclosed tags.
-      const at = stack.map((s) => s.tag).lastIndexOf(tag);
-      if (at === -1) {
+      const open = stack.map((s) => s.tag).lastIndexOf(tag);
+      if (open === -1) {
         out.push({
           severity: "warning",
           message: `</${tag}> has no matching open tag`,
           source: "html",
-          line,
+          ...at,
         });
         continue;
       }
-      for (let i = stack.length - 1; i > at; i--) {
+      for (let i = stack.length - 1; i > open; i--) {
+        const { tag: unclosed, ...place } = stack[i];
         out.push({
           severity: "warning",
-          message: `<${stack[i].tag}> is never closed`,
+          message: `<${unclosed}> is never closed`,
           source: "html",
-          line: stack[i].line,
+          ...place,
         });
       }
-      stack.length = at;
+      stack.length = open;
     } else {
-      stack.push({ tag, line });
+      stack.push({ tag, ...at });
     }
   }
-  for (const open of stack) {
+  for (const { tag, ...place } of stack) {
     out.push({
       severity: "warning",
-      message: `<${open.tag}> is never closed`,
+      message: `<${tag}> is never closed`,
       source: "html",
-      line: open.line,
+      ...place,
     });
   }
   return out;

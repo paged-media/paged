@@ -98,6 +98,18 @@ function Register({
       },
       // A frame surface's own row (extensions ADR 334).
       { id: SURFACE_ROW, title: "Sort rows", handler: () => {} },
+      // A page row that does not apply, by its applicability (no `when`).
+      {
+        id: "paged.page.addPageAfter",
+        title: "Add page after",
+        applicability: () => ({
+          state: "disabled" as const,
+          reason: "Not in this test",
+        }),
+        handler: () => {
+          added += 1;
+        },
+      },
     ].map((c) => registries.commands.register(c));
     const ks = [
       ...CLIPBOARD_KEYBINDINGS,
@@ -130,9 +142,11 @@ function TestCanvas() {
 }
 
 let deleted = 0;
+let added = 0;
 afterEach(() => {
   cleanup();
   deleted = 0;
+  added = 0;
 });
 
 async function settle() {
@@ -193,8 +207,13 @@ async function rightClick(el: Element, clientX = 40, clientY = 50) {
 }
 
 async function closeMenu() {
+  // The menu's own Escape (Radix listens on the document as it captures):
+  // not bubbled on to the canvas, where a second Escape would clear the
+  // selection the next opening is about.
   await act(async () => {
-    fireEvent.keyDown(menu()!, { key: "Escape" });
+    menu()!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: false }),
+    );
   });
   await settle();
   expect(menu()).toBeNull();
@@ -233,12 +252,34 @@ describe("F-27 (UX audit): the canvas context menu", () => {
     await settle();
     expect(prevented).toBe(true);
     expect(menu()?.getAttribute("role")).toBe("menu");
-    // The rows are the registered commands, in order; one not registered
-    // (Arrange here) is left out rather than shown dead.
-    const items = [...menu()!.querySelectorAll('[role="menuitem"]')].map((e) =>
-      e.getAttribute("data-command"),
-    );
-    expect(items).toEqual([
+    // An empty spot of the page: the page's menu (the brief's 08.17), of
+    // the registered rows only (one not registered is left out rather than
+    // shown dead); nothing that edits objects.
+    expect(shown().rows).toEqual([
+      "paged.edit.pasteInPlace",
+      "paged.page.addPageAfter",
+    ]);
+    // A row whose command does not apply is greyed by its applicability,
+    // as in the menu bar, says why, and runs nothing (ADR 1218).
+    const after = row("paged.page.addPageAfter")!;
+    expect(after.getAttribute("data-disabled")).not.toBeNull();
+    expect(after.getAttribute("data-why")).toBe("Not in this test");
+    await act(async () => {
+      fireEvent.click(after);
+    });
+    await settle();
+    expect(added).toBe(0);
+    await closeMenu();
+
+    // On a frame: the click selects it and the menu is the selected
+    // objects' (08.15), Delete naming the count.
+    await s.client.mutate({
+      op: "insertFrame",
+      args: { pageId: s.pageId, bounds: [0, 0, 792, 612] },
+    } as Mutation);
+    await settle();
+    await rightClick(viewport);
+    expect(shown().rows).toEqual([
       "paged.edit.cut",
       "paged.edit.copy",
       "paged.edit.paste",
@@ -246,10 +287,7 @@ describe("F-27 (UX audit): the canvas context menu", () => {
       "paged.edit.duplicate",
       "paged.object.delete",
     ]);
-    // Greyed by the command's own `when`: nothing is selected.
-    expect(
-      row("paged.edit.copy")?.getAttribute("data-disabled"),
-    ).not.toBeNull();
+    expect(row("paged.object.delete")?.textContent).toBe("Delete object");
     expect(
       row("paged.object.delete")?.getAttribute("data-disabled"),
     ).toBeNull();

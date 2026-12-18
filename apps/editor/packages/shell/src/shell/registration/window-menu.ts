@@ -30,29 +30,30 @@ import {
 import { panelBelongsHere } from "../../registries/types";
 
 // U11, UX audit F-18 — Window-menu grouping. A host panel is listed under
-// its `windowCategory` (InDesign's categories: Color, Styles, Type &
-// Tables, Object & Layout, Interactive, Output, Utilities; `Workspace`
-// for the few one click deep), else under the category its
-// `defaultGroup` (the dock-group vocabulary) maps to; a plugin panel —
-// one whose bundle stamped its display name on it (`source`) — under that
-// bundle's name in Plugins. MenuBar sorts a menu's items by `order` and
-// renders a separator whenever the adjacent `group` label changes, so
-// encoding the category's rank in `order` yields visually grouped
-// sections in WINDOW_CATEGORIES' order; plugin sources land after the
-// named ones in approximate alphabetical order (first three characters —
-// ties keep registration order).
+// its `windowCategory` (a directory per task, the Direct Layout brief's
+// 08.09: Color, Styles, Type and tables, Pages and layout, Objects and
+// images, Interactive, Data and automation, Output and review,
+// Diagnostics; `Workspace` for the few one click deep), else under the
+// category its `defaultGroup` (the dock-group vocabulary) maps to; a
+// plugin panel — one whose bundle stamped its id on it (`source`) — under
+// that bundle's directory in Plugins. MenuBar sorts a menu's items by
+// `order` and renders a separator whenever the adjacent `group` label
+// changes, so encoding the category's rank in `order` yields visually
+// grouped sections in WINDOW_CATEGORIES' order; plugin sources land after
+// the named ones in approximate alphabetical order (first three
+// characters — ties keep registration order).
 const DEFAULT_GROUP_CATEGORY: Readonly<Record<string, WindowCategory>> = {
   cockpit: "Workspace",
   chrome: "Workspace",
   workspace: "Workspace",
-  structure: "Object & Layout",
+  structure: "Pages and layout",
   styles: "Styles",
-  text: "Type & Tables",
-  properties: "Object & Layout",
-  inspector: "Utilities",
-  object: "Object & Layout",
-  output: "Output",
-  console: "Utilities",
+  text: "Type and tables",
+  properties: "Objects and images",
+  inspector: "Diagnostics",
+  object: "Objects and images",
+  output: "Output and review",
+  console: "Diagnostics",
 };
 
 export function windowMenuGroup(p: PanelContribution): {
@@ -68,15 +69,26 @@ export function windowMenuGroup(p: PanelContribution): {
   const label: WindowCategory =
     p.windowCategory ??
     (p.defaultGroup ? DEFAULT_GROUP_CATEGORY[p.defaultGroup] : undefined) ??
-    "Utilities";
+    "Diagnostics";
   return { label, order: WINDOW_CATEGORIES.indexOf(label) * 10 };
 }
 
-/** "paged.draw" / "media.paged.draw" → "Draw"; a display name passes. */
+/** The Plugins directories that name what a module makes rather than the
+ *  module (the Direct Layout brief's 08.08): a deck module's menus and
+ *  panels sit in Plugins ▸ Presentations. */
+const DIRECTORY: Readonly<Record<string, string>> = {
+  slide: "Presentations",
+  sheet: "Spreadsheets",
+  doc: "Documents",
+  pdf: "PDF",
+};
+
+/** "paged.draw" / "media.paged.draw" → "Draw", "media.paged.sheet" →
+ *  "Spreadsheets"; a display name passes. */
 export function pluginDisplayName(source: string): string {
   if (!/^[a-z0-9.-]+$/.test(source)) return source;
   const last = source.split(".").filter(Boolean).pop() ?? source;
-  return last.charAt(0).toUpperCase() + last.slice(1);
+  return DIRECTORY[last] ?? last.charAt(0).toUpperCase() + last.slice(1);
 }
 
 /** The Window-menu item that opens `p` as a right-dock tab
@@ -94,6 +106,9 @@ export function windowMenuItem(
   // tests. They remain registered and openable (openPanel, the
   // palette, any spec); they are simply not OFFERED.
   if (p.devOnly) return null;
+  // Opened where it is used (Edit ▸ Settings, Help, View ▸ Diagnostics):
+  // no Window row; search finds it by its title.
+  if (p.pointOfUse) return null;
   // U11 — group by category (defaultGroup table / plugin source)
   // instead of one flat "panels" bucket; see windowMenuGroup.
   const { label, order } = windowMenuGroup(p);

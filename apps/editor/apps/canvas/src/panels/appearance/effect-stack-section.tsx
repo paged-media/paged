@@ -49,6 +49,7 @@ import {
   effectMenu,
   entriesOf,
   isIndesign,
+  entryIds,
   kindOf,
   move,
   paramsOf,
@@ -521,6 +522,7 @@ export function EffectStackSection({
   const field: ObjectField = fields[target];
   const entries =
     field.state.state === "value" ? entriesOf(field.state.value) : null;
+  const entryKeys = entries ? entryIds(entries) : [];
   const mixed = field.state.state === "mixed";
   const disabled = field.commit == null || entries == null;
   const write = (next: (e: StackEntry[]) => StackEntry[]) => {
@@ -549,8 +551,11 @@ export function EffectStackSection({
         )}
         {entries?.map((entry, i) => (
           <StackRow
-            // The stack has no ids; an entry is its kind at its place.
-            key={`${i}:${entry.kind}`}
+            // The stack has no ids; an entry is its kind and which of
+            // that kind it is, so a row keeps its identity (its open
+            // parameters, the focus on its buttons) when it moves
+            // (Direct Layout 11.31).
+            key={entryKeys[i]}
             entry={entry}
             index={i}
             count={entries.length}

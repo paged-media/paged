@@ -1071,11 +1071,13 @@ test.describe("plugin surface · paged.sheet", () => {
       "paged.sheet contributes its own menu entries now",
     ).toBeGreaterThanOrEqual(10);
     expect(
-      reach.menuItems.filter((p) => p === "Object/Insert spreadsheet…"),
+      reach.menuItems.filter(
+        (p) => p === "Insert/Documents and embeds/Spreadsheet…",
+      ),
       "the insert verb appears exactly once",
-    ).toEqual(["Object/Insert spreadsheet…"]);
+    ).toEqual(["Insert/Documents and embeds/Spreadsheet…"]);
     expect(
-      reach.menuItems.some((p) => p === "Sheet/Place selection on page"),
+      reach.menuItems.some((p) => p === "Spreadsheets/Place selection on page"),
       "and `lowerToFrame` is findable under words a designer would use",
     ).toBe(true);
     // UPDATED (paged.sheet 0.1.0-canary.9). This read `.toEqual([])`. The
@@ -1129,7 +1131,7 @@ test.describe("plugin surface · paged.sheet", () => {
     });
   });
 
-  test("FIXED 2026-10-11 — Plugins ▸ Sheet offers 'Workbook' before you are in a sheet (it was disabled until you already were)", async ({
+  test("FIXED 2026-10-11 — Plugins ▸ Spreadsheets offers 'Workbook' before you are in a sheet (it was disabled until you already were)", async ({
     page,
   }) => {
     // A plugin's panels live in Plugins ▸ <plugin> (they left Window).
@@ -1139,7 +1141,7 @@ test.describe("plugin surface · paged.sheet", () => {
         .locator('nav[aria-label="Main menu"]')
         .getByRole("menuitem", { name: "Plugins", exact: true })
         .click();
-      await page.locator('[data-menu-submenu="Sheet"]').hover();
+      await page.locator('[data-menu-submenu="Spreadsheets"]').hover();
       await expect(
         page.getByRole("menuitem", { name: "Grid", exact: true }),
       ).toHaveCount(1);
@@ -1153,7 +1155,7 @@ test.describe("plugin surface · paged.sheet", () => {
     // type's context withholds it.
     await expect(
       page.getByRole("menuitem", { name: "Workbook", exact: true }),
-      "Plugins ▸ Sheet ▸ Workbook is live at the document root",
+      "Plugins ▸ Spreadsheets ▸ Workbook is live at the document root",
     ).not.toHaveAttribute("aria-disabled", "true");
 
     // Grid and Datasets are claimed by NO context, so they stay live in
@@ -1205,14 +1207,14 @@ test.describe("plugin surface · paged.sheet", () => {
     await openWindowMenu();
     await expect(
       page.getByRole("menuitem", { name: "Workbook", exact: true }),
-      "inside the sheet context Plugins ▸ Sheet ▸ Workbook is live",
+      "inside the sheet context Plugins ▸ Spreadsheets ▸ Workbook is live",
     ).not.toHaveAttribute("aria-disabled", "true");
 
     test.info().annotations.push({
       type: "surface-finding",
       description:
         "FIXED 2026-10-11: Workbook was disabled in the Window menu until a sheet edit context " +
-        "was already active. It now lives in Plugins ▸ Sheet beside Grid and Datasets (whose " +
+        "was already active. It now lives in Plugins ▸ Spreadsheets beside Grid and Datasets (whose " +
         "owner the submenu now names) and is offered at the document root.",
     });
   });

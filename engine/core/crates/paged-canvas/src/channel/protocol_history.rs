@@ -955,6 +955,10 @@
 //     reportText }`: every file of the document's package by its path, the report as JSON
 //     and as text. `paged package` writes it to disk, the editor into a folder.
 //   A new message kind an older worker cannot answer, hence the bump.
+//   Riding v92 (Direct Layout FC-3, engine ADR 1393): the property path
+//   `imageContentRotationAngle` (a graphic frame's picture turned about the centre of its
+//   box), X-Ray's `LinkFacts.pixelSize` and the lock reason `master` (an item inherited
+//   from a master); a move of an item on a locked layer is refused as `Locked`.
 // v92, with it — lookups (engine ADR 1390; Direct Layout EN-2):
 //   - `RequestLookup` answers `Lookup`: a glyph coverage, a range's numbering, a table's
 //     shape (spans, header and footer rows, cell styles and overrides), condition,

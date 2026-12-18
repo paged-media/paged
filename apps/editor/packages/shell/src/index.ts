@@ -185,7 +185,10 @@ export type { EpochSnapshot } from "./interaction/epochs";
 export type { TraceEntry } from "./interaction/trace";
 export { InteractionProvider } from "./interaction/interaction-provider";
 export { snapBypassHeld } from "./tools/snap-bypass";
-export { hoverPreselectContribution } from "./overlays/hover-preselect";
+export {
+  hoverPreselectContribution,
+  PICK_PREVIEW,
+} from "./overlays/hover-preselect";
 // Editor ADRs 1240, 1241 — what a previewed change will touch, outlined.
 export { previewTargetsContribution } from "./overlays/preview-targets";
 export {
@@ -557,14 +560,8 @@ export {
   type TableCellSelection,
 } from "./state/table-selection-context";
 
-// Concept 2 — the gradient ramp (pure; reused by the editor panel
-// and the FillStrokeCluster chips).
-export {
-  GradientRamp,
-  rampCss,
-  type GradientRampProps,
-  type RampStop,
-} from "./color/GradientRamp";
+// The gradient ramp, the swatch chooser and the colour destination line.
+export * from "./color/public";
 
 export {
   InstrumentationProvider,
@@ -772,6 +769,7 @@ export {
   currentFrameLevel,
   frameLevelDepth,
   frameLevels,
+  imageContentLevelOf,
   imageEditorOf,
   type FrameContentFacts,
   type FrameLevel,
@@ -832,6 +830,7 @@ export {
   applyDocumentSetup,
   buildNewDocumentDialogCommand,
   PAGED_FILE_NEW_DIALOG,
+  PAGED_FILE_PUBLICATION_SETUP,
   setupMutations,
 } from "./state/commands/new-document";
 export {
@@ -1661,6 +1660,7 @@ export {
   type ObjectBindingState,
   type ObjectField,
 } from "./catalog/object-field";
+export { BindPopover, type BindTarget } from "./catalog/bind-popover";
 export { asPropertyFields } from "./catalog/property-field-migrate";
 export {
   ObjectPropertyField,
@@ -1733,22 +1733,20 @@ export {
   demoHighlight,
   demoResetOverlay,
   demoSetGuideSide,
-} from "./demo";
-export type {
-  DemoGuideSide,
-  Statement,
-  SessionState,
-  SessionStatus,
-  DemoSessionOptions,
-  CanvasHandleLike,
-  DemoGlobals,
-  AutomationOptions,
-  PagedScriptApi,
-  EditorAutomationApi,
-  DemoNarrationApi,
-  DemoInfoRequest,
-  RunResult,
-  ObjectAutomationApi,
+  type DemoGuideSide,
+  type Statement,
+  type SessionState,
+  type SessionStatus,
+  type DemoSessionOptions,
+  type CanvasHandleLike,
+  type DemoGlobals,
+  type AutomationOptions,
+  type PagedScriptApi,
+  type EditorAutomationApi,
+  type DemoNarrationApi,
+  type DemoInfoRequest,
+  type RunResult,
+  type ObjectAutomationApi,
 } from "./demo";
 export { ObjectModelError, buildObjectAutomation } from "./demo";
 

@@ -393,7 +393,12 @@ export async function createEditor(
   });
   if (problem) console.warn(`createEditor: ${problem}`);
   // Loaded once the page is known to run it: a refused page loads nothing.
-  const { mountEditor } = await import("../main");
+  // The deprecated menu ids come with it: a host's profile or feature set
+  // may name one (PM-0013, amendment 2).
+  const [{ mountEditor }, menuDeprecations] = await Promise.all([
+    import("../main"),
+    import("../app/id-deprecations").then((m) => m.loadMenuDeprecations()),
+  ]);
   let resolveShell!: (shell: ShellAccess) => void;
   const shellReady = new Promise<ShellAccess>((r) => (resolveShell = r));
   const timeoutMs = config.hostTimeoutMs ?? HOST_TIMEOUT_MS;
@@ -404,6 +409,7 @@ export async function createEditor(
   const storage = storageOf(config.storage);
   const mounted = mountEditor(element, {
     profile,
+    menuDeprecations,
     actions: timedActions(
       config.actions ?? {},
       timeoutMs,

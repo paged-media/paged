@@ -70,7 +70,8 @@ describe("paged.sheet strings", () => {
       log: { info() {} },
     });
     contributeMenu(host).dispose();
-    expect(paths).toContain("Sheet/Insert rows");
+    expect(paths).toContain("Spreadsheets/Insert rows");
+    expect(t("menu.Spreadsheets")).toBe("Tabellenkalkulationen");
     expect(t("menu.Sheet")).toBe("Tabelle");
     expect(t("menu.Insert rows")).toBe("Zeilen einfügen");
     expect(t("commandCategory.Sheet")).toBe("Tabelle");

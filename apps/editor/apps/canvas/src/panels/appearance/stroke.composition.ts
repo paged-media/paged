@@ -27,8 +27,12 @@
 //   Join    icon segments                       LIVE  (W2.2, Rect-only)
 //   Miter   metric "4"                          LIVE  (W2.2, Rect-only)
 //   Align   segments Center/Inside/Outside      LIVE  (W2.2, Rect-only)
-//   Gap     swatch + tint metric                LIVE  (W2.2)
-//   Dashes & arrows (collapsed): dash pattern + start/end arrowheads
+//
+// Direct Layout 18.22 (ADR 1248): the gap's colour and tint
+// (`strokeGapComposition`) show only while the stroke is dashed, the
+// arrowheads (`strokeArrowsComposition`) only on an open path, and the
+// dash pattern has one editor, `dash-editor.tsx`; `stroke-body.tsx` lays
+// the three out under a sample of the line.
 //
 // W2.2 (2026-06-06) — protocol v28 lands the stroke-detail paths
 // (engine gap 17 closed bar dash-array + arrowheads). Every detail
@@ -49,8 +53,8 @@
 // TextFrame / Oval / Polygon / GraphicLine, the same kind-specific
 // honesty as the existing end-cap row.
 //
-// Dashes & arrows are live on `frameStrokeDashArray` and the two
-// `frameStroke*Arrowhead` paths (they were seams until those paths
+// The dash pattern and arrowheads are live on `frameStrokeDashArray` and
+// the two `frameStroke*Arrowhead` paths (they were seams until those paths
 // reached the wire; paged.draw's "Vector stroke" panel carried them
 // meanwhile, and is merged into this one).
 
@@ -88,8 +92,7 @@ const M = defineMessages("app.strokeComposition", {
   outside: "Outside",
   gapColor: "Gap color",
   gapTint: "Gap tint",
-  dashesArrows: "Dashes & arrows",
-  dashPattern: "Dash pattern",
+  arrowheads: "Arrowheads",
   start: "Start",
   end: "End",
 });
@@ -231,6 +234,18 @@ export function strokeComposition(strings: Strings): CompositionNode {
           },
         },
       },
+    ],
+  });
+}
+
+/** The gap's colour and tint: the paint between a dashed stroke's dashes,
+ *  so shown only while the stroke is dashed (Direct Layout 18.22). */
+export function strokeGapComposition(strings: Strings): CompositionNode {
+  return asPropertyFields({
+    catalogId: PAGED_LAYOUT_SECTION,
+    props: { title: strings.t(M.gapColor), heading: false },
+    bindings: {},
+    children: [
       {
         // LIVE gap colour + tint (the colour painted between dashes /
         // stripes). Mirrors the frameStrokeColor swatch binding.
@@ -255,66 +270,47 @@ export function strokeComposition(strings: Strings): CompositionNode {
           },
         },
       },
+    ],
+  });
+}
+
+/** Start and end arrowheads: core paints them on open paths only, so they
+ *  are offered on open paths only (Direct Layout 18.22). */
+export function strokeArrowsComposition(strings: Strings): CompositionNode {
+  return asPropertyFields({
+    catalogId: PAGED_LAYOUT_SECTION,
+    props: { title: strings.t(M.arrowheads), heading: false },
+    bindings: {},
+    children: [
       {
-        // Dashes and arrowheads, on the core paths paged.draw's separate
-        // "Vector stroke" panel used to carry (the two panels are merged
-        // here). The dash pattern is a list (dash, gap, dash, gap … in pt):
-        // its PropertyField renders the schema's list editor. Arrowheads
-        // apply to lines and open paths; core refuses them elsewhere.
-        catalogId: PAGED_LAYOUT_SECTION,
+        catalogId: PAGED_INPUT_SELECT,
         props: {
-          title: strings.t(M.dashesArrows),
-          collapsible: true,
-          defaultOpen: false,
+          label: strings.t(M.start),
+          labelPosition: "stack",
+          options: arrowheadOptions(strings),
         },
-        bindings: {},
-        children: [
-          {
-            catalogId: PAGED_INPUT_NUMERIC_SCRUB,
-            props: {
-              label: strings.t(M.dashPattern),
-              labelPosition: "stack",
-              suffix: "pt",
-            },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "element",
-                path: "frameStrokeDashArray",
-              },
-            },
+        bindings: {
+          value: {
+            kind: "selectionProperty",
+            scope: "element",
+            path: "frameStrokeStartArrowhead",
           },
-          {
-            catalogId: PAGED_INPUT_SELECT,
-            props: {
-              label: strings.t(M.start),
-              labelPosition: "stack",
-              options: arrowheadOptions(strings),
-            },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "element",
-                path: "frameStrokeStartArrowhead",
-              },
-            },
+        },
+      },
+      {
+        catalogId: PAGED_INPUT_SELECT,
+        props: {
+          label: strings.t(M.end),
+          labelPosition: "stack",
+          options: arrowheadOptions(strings),
+        },
+        bindings: {
+          value: {
+            kind: "selectionProperty",
+            scope: "element",
+            path: "frameStrokeEndArrowhead",
           },
-          {
-            catalogId: PAGED_INPUT_SELECT,
-            props: {
-              label: strings.t(M.end),
-              labelPosition: "stack",
-              options: arrowheadOptions(strings),
-            },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "element",
-                path: "frameStrokeEndArrowhead",
-              },
-            },
-          },
-        ],
+        },
       },
     ],
   });

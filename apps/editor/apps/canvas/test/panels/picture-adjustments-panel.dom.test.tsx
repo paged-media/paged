@@ -193,3 +193,138 @@ describe("Picture adjustments: curve points", () => {
     expect(parsePoints("0")).toBeNull();
   });
 });
+
+describe("DL-18.20 — over pictures whose stacks differ, Add appends to each", () => {
+  const named = (h: H, id: { kind: string; id: unknown }, name: string) =>
+    h.mutate({
+      op: "setElementProperty",
+      args: {
+        elementId: id,
+        path: "itemName",
+        value: { type: "text", value: name },
+      },
+    } as never);
+  const stackOf = async (h: H, id: { kind: string; id: unknown }) =>
+    (
+      (await h.get(addr(id as never), PATH)) as {
+        value: Array<{ op: string; ev?: number }>;
+      }
+    ).value;
+
+  test("DL-18.20 — Append +0.25 EV to both pictures: Paper fold keeps its two adjustments, Detail its one, and one undo removes only the two new exposures", async () => {
+    covers("panel:paged.picture-adjustments");
+    const h = await mount();
+    const fold = h.scene.rect;
+    const detail = h.scene.oval;
+    await named(h, fold, "Paper fold");
+    await named(h, detail, "Detail");
+    // Two placed pictures.
+    for (const [id, file] of [
+      [fold, "fold.png"],
+      [detail, "detail.png"],
+    ] as const)
+      await h.mutate({
+        op: "placeImage",
+        args: { elementId: String(id.id), uri: `file:///fixtures/${file}` },
+      } as never);
+    await h.mutate({
+      op: "batch",
+      args: {
+        ops: [
+          {
+            op: "setElementProperty",
+            args: {
+              elementId: fold,
+              path: PATH,
+              value: stack([
+                { op: "invert" },
+                { op: "sharpen", amount: 0.5, radius: 1 },
+              ]),
+            },
+          },
+          {
+            op: "setElementProperty",
+            args: {
+              elementId: detail,
+              path: PATH,
+              value: stack([{ op: "invert" }]),
+            },
+          },
+        ],
+      },
+    } as never);
+    await h.select([fold, detail]);
+    // Each picture's corrections, in view before the batch edit.
+    const each = () =>
+      Object.fromEntries(
+        [...h.root.querySelectorAll("[data-adjust-each-row]")].map((r) => [
+          r.getAttribute("data-adjust-each-row"),
+          r.getAttribute("data-adjust-each-count"),
+        ]),
+      );
+    for (let i = 0; i < 20 && Object.keys(each()).length < 2; i++)
+      await h.settle();
+    expect(each()).toEqual({ "Paper fold": "2", Detail: "1" });
+    // Exposure, set up on its own: nothing written yet.
+    const from = h.mark();
+    await h.choose(q<HTMLSelectElement>(h, "[data-adjust-add]"), "exposure");
+    expect(
+      q(h, "[data-adjust-pending]").getAttribute("data-adjust-pending"),
+    ).toBe("exposure");
+    await h.typeInto(
+      q<HTMLInputElement>(h, '[data-adjust-pending] [data-adjust-field="ev"]'),
+      "0.25",
+    );
+    expect(h.mutations(from)).toHaveLength(0);
+    // Append to each: one write.
+    await h.click(q(h, "[data-adjust-append]"));
+    expect(h.mutations(from)).toHaveLength(1);
+    const foldStack = await stackOf(h, fold);
+    const detailStack = await stackOf(h, detail);
+    expect(foldStack.map((o) => o.op)).toEqual([
+      "invert",
+      "sharpen",
+      "exposure",
+    ]);
+    expect(detailStack.map((o) => o.op)).toEqual(["invert", "exposure"]);
+    expect(foldStack[2]!.ev).toBe(0.25);
+    expect(detailStack[1]!.ev).toBe(0.25);
+    // One undo: both exposures go, the corrections before them stay.
+    await h.act(() => h.client.undo());
+    expect((await stackOf(h, fold)).map((o) => o.op)).toEqual([
+      "invert",
+      "sharpen",
+    ]);
+    expect((await stackOf(h, detail)).map((o) => o.op)).toEqual(["invert"]);
+  });
+
+  test("Replace all stacks first lists what it discards", async () => {
+    covers("panel:paged.picture-adjustments");
+    const h = await mount();
+    const fold = h.scene.rect;
+    const detail = h.scene.oval;
+    await named(h, fold, "Paper fold");
+    await named(h, detail, "Detail");
+    await h.mutate({
+      op: "setElementProperty",
+      args: { elementId: fold, path: PATH, value: stack([{ op: "invert" }]) },
+    } as never);
+    await h.select([fold, detail]);
+    for (
+      let i = 0;
+      i < 20 && !h.root.querySelector('[data-adjust-each-count="1"]');
+      i++
+    )
+      await h.settle();
+    const from = h.mark();
+    await h.click(q(h, "[data-adjust-replace]"));
+    const listed = [...h.root.querySelectorAll("[data-adjust-discard]")].map(
+      (r) => r.textContent,
+    );
+    expect(listed).toEqual(["Paper fold: Invert"]);
+    expect(h.mutations(from)).toHaveLength(0);
+    await h.click(q(h, "[data-adjust-replace-confirm]"));
+    expect(h.mutations(from)).toHaveLength(1);
+    expect(await stackOf(h, fold)).toEqual([]);
+  });
+});

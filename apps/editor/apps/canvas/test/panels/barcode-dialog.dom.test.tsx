@@ -58,10 +58,10 @@ async function kinds(h: PanelHarness<unknown>): Promise<string[]> {
 }
 
 describe("paged.insert.barcode [editor-shell.insert-barcode]", () => {
-  test("the menu row is Object > Insert barcode…, in every kind of document", () => {
-    covers("menu:Object/Insert barcode…");
+  test("the menu row is Insert > Fields and data > Barcode…, in every kind of document", () => {
+    covers("menu:Insert/Fields and data/Barcode…");
     expect(BARCODE_MENU_ITEMS.map((m) => [routeAddress(m), m.command])).toEqual(
-      [["Object/Insert barcode…", PAGED_INSERT_BARCODE]],
+      [["Insert/Fields and data/Barcode…", PAGED_INSERT_BARCODE]],
     );
     const when = BARCODE_MENU_ITEMS[0]!.when as (state: unknown) => boolean;
     // The gate reads an open document at its root, never the document's kind:

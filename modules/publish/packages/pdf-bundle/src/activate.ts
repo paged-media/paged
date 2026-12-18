@@ -52,9 +52,9 @@ export function activate(host: BundleHost): BundleHandle {
   const pdfIoSub = contributePdfIo(host);
   // ADR 323 — the import as a typed command (Node CLI, scripts).
   const commandsSub = contributePdfCommands(host);
-  // Publish ADR 658 — Object ▸ Convert Placed PDF to Vectors.
+  // Publish ADR 658 — PDF ▸ Convert placed PDF to vectors.
   const convertSub = contributeConvertMenu(host);
-  // File ▸ Import ▸ PDF or AI as Vectors… (the panel, formerly a host dialog).
+  // File ▸ Import artwork ▸ PDF or AI as vectors… (the panel, formerly a host dialog).
   const importVectorsSub = contributeImportVectors(host);
   host.log.info(
     `activated — PDF importer (apiVersion ${manifestJson.apiVersion})`,

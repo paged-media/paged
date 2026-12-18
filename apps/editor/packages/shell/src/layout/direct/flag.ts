@@ -44,6 +44,7 @@
 import { useEffect } from "react";
 import { defineMessages, t } from "@paged-media/strings";
 
+import { placed } from "../../chrome/menu/placement";
 import {
   createValueStore,
   scopeOf,
@@ -217,13 +218,11 @@ export function useDirectLayoutSettingCommand(preview: boolean): void {
           });
         },
       }),
-      registries.menus.register({
-        path: "Edit/Settings/Direct Layout workspace (preview)",
-        command: DIRECT_LAYOUT_COMMAND,
-        checked: (paged) => directLayoutSetting(scopeOf(paged)),
-        order: 85,
-        group: "settings",
-      }),
+      registries.menus.register(
+        placed(DIRECT_LAYOUT_COMMAND, {
+          checked: (paged) => directLayoutSetting(scopeOf(paged)),
+        }),
+      ),
     ];
     return () => {
       for (const d of disposables) d.dispose();

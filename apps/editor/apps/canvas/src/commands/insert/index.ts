@@ -123,7 +123,14 @@ export {
   insertRectangle,
   insertTextFrame,
 } from "./shapes";
-export { insertTable } from "./table";
+export {
+  DEFAULT_TABLE_SIZE,
+  insertTable,
+  MAX_TABLE_COLS,
+  MAX_TABLE_ROWS,
+  tableSizeOf,
+  type TableSize,
+} from "./table";
 export {
   isPlaceDropPayload,
   placeDragBox,
@@ -132,6 +139,7 @@ export {
 } from "./place-image";
 export {
   addPage,
+  addPageAfter,
   appendPage,
   deleteCurrentPage,
   facingOf,

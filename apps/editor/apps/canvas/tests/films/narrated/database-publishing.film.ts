@@ -619,7 +619,7 @@ film("database-publishing", async (k) => {
   // ── A script: a numbered footer on every page. ──
   await k.scene("script", async () => {
     k.unfocus();
-    await menu(k, ["Window", "Utilities", "Script"]);
+    await menu(k, ["Window", "Data and automation", "Script"]);
     const source = page.locator("[data-script-source]");
     await expect(source).toBeVisible({ timeout: 10_000 });
     // The code area, not the whole tall panel, so the typing reads.

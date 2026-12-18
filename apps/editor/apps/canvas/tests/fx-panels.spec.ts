@@ -188,7 +188,7 @@ test.describe("Effects, Transparency and Appearance (editor ADR 309)", () => {
     // The panel rows beside the effects.
     covers(
       "menu:Object/Effects/Transparency…",
-      "menu:Object/Effects/Appearance…",
+      "menu:Object/Appearance/Appearance…",
     );
     await clickEntry(
       page,
