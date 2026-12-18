@@ -152,6 +152,10 @@ export function exposeJournalForTests(): void {
 
 /** What the two opt-in, default-OFF sections carry when the user ticks them. */
 export interface JournalExportOptions {
+  /** The Journal panel's filter (Direct Layout PN-2, the brief's 22.10):
+   *  the bundle holds the entries at this severity and above, the ones the
+   *  panel shows. Unset: every entry. */
+  minSeverity?: JournalSeverity;
   /** Stack traces embed the user's disk paths — OFF unless asked for. */
   crash?: BundleCrash;
   /** Structural counts + font families — OFF unless asked for. */
@@ -185,7 +189,7 @@ export function buildBundleNow(
   // Flush first so an in-flight aggregate window is not silently missing.
   journal.flush();
   return buildJournalBundle({
-    entries: journal.entries(),
+    entries: entriesAtOrAbove(journal.entries(), options.minSeverity),
     uncaptured: journal.getLedger(),
     app: {
       // No build-stamped version exists in this app yet, so say so rather than
@@ -214,6 +218,19 @@ export function buildBundleNow(
     includeCrash: options.crash,
     includeDocumentShape: options.documentShape,
   });
+}
+
+const SEVERITY_RANK = { debug: 0, info: 1, warn: 2, error: 3 } as const;
+
+/** The entries at `floor` and above, in their order; every entry when
+ *  `floor` is unset. */
+export function entriesAtOrAbove<E extends { severity: JournalSeverity }>(
+  entries: readonly E[],
+  floor: JournalSeverity | undefined,
+): E[] {
+  if (floor === undefined) return [...entries];
+  const min = SEVERITY_RANK[floor];
+  return entries.filter((e) => SEVERITY_RANK[e.severity] >= min);
 }
 
 /** The exact text the export writes — and what the dialog previews. One

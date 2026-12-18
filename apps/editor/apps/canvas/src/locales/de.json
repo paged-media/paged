@@ -1862,6 +1862,7 @@
   "app.journalPanel.warnUp": "Warnung+",
   "app.journalPanel.workerDropped": "verworfene Worker-Einträge",
   "app.journalPanel.workerDroppedWhy": "im Ringpuffer des Workers verloren, bevor eine Abholung sie erreichte",
+  "app.journalPanel.exportFiltered": "Sie enthält nur die Einträge, die der Filter zeigt ({filter}).",
   "app.keyboardShortcutsPanel.adHocNote": "An der Stelle gebunden, an der sie wirken, nicht in der Liste der Tastaturbefehle; daher aus einer gepflegten Tabelle aufgeführt.",
   "app.keyboardShortcutsPanel.directSelection": "Direktauswahl – vorübergehend",
   "app.keyboardShortcutsPanel.enterPathEdit": "Pfadbearbeitung beginnen",

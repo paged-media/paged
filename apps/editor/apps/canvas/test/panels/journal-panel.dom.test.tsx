@@ -139,4 +139,66 @@ describe("Journal panel", () => {
     expect(preview).not.toContain("/home/");
     expect(journal.getLedger().rejectedData).toBeGreaterThan(0);
   });
+
+  test("DL-22.10 — Filter to two failed events and leave paths unchecked. Export and inspect the file for exactly those two events and no absolute paths", async () => {
+    covers("panel:paged.journal");
+    const h = await mount();
+    await h.act(() => {
+      journal.take();
+      journal.record({ code: "plugin.log", severity: "info" });
+      journal.record({ code: "worker.dispatch.error", severity: "error" });
+      journal.record({ code: "client.pending.stalled", severity: "warn" });
+      journal.record({
+        code: "shell.panel.crash",
+        severity: "error",
+        data: { file: "/Users/someone/Documents/brochure.idml" },
+      });
+      journal.record({ code: "plugin.log", severity: "info" });
+    });
+    await h.choose(
+      h.root.querySelector<HTMLSelectElement>("[data-journal-filter]")!,
+      "error",
+    );
+    expect(shown(h).map((e) => e.severity)).toEqual(["error", "error"]);
+    await h.click(h.root.querySelector("[data-journal-export]")!);
+    expect(
+      document.querySelector("[data-journal-export-filter]")?.textContent,
+    ).toContain("Only the entries the filter shows (errors)");
+    // Paths stay unchecked: the crash stacks are off by default.
+    expect(
+      document.querySelector<HTMLInputElement>("[data-journal-include-crash]")
+        ?.checked,
+    ).toBe(false);
+    // The file the export writes.
+    const files: string[] = [];
+    const create = URL.createObjectURL;
+    const revoke = URL.revokeObjectURL;
+    URL.createObjectURL = (b: Blob | MediaSource) => {
+      void (b as Blob).text().then((t) => files.push(t));
+      return "blob:journal";
+    };
+    URL.revokeObjectURL = () => {};
+    try {
+      await h.click(document.querySelector("[data-journal-export-confirm]")!);
+      for (let i = 0; i < 50 && files.length === 0; i++) await h.settle();
+    } finally {
+      URL.createObjectURL = create;
+      URL.revokeObjectURL = revoke;
+    }
+    const bundle = JSON.parse(files[0]!) as {
+      entries: { code: string; severity: string }[];
+      counters: { recorded: number };
+    };
+    expect(bundle.entries.map((e) => [e.code, e.severity])).toEqual([
+      ["worker.dispatch.error", "error"],
+      ["shell.panel.crash", "error"],
+    ]);
+    expect(bundle.counters.recorded).toBe(2);
+    // No absolute path anywhere in the file: not a POSIX home, not a
+    // drive letter, not a file URL.
+    expect(files[0]).not.toMatch(/"\/(Users|home|private|var|tmp)\//);
+    expect(files[0]).not.toMatch(/[A-Za-z]:\\\\/);
+    expect(files[0]).not.toContain("file://");
+    expect(files[0]).not.toContain("brochure");
+  });
 });
