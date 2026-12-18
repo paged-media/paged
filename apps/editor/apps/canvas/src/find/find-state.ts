@@ -40,14 +40,19 @@ import {
 } from "@paged-media/shell";
 
 import {
+  anchoredIndex,
   byteLength,
   DEFAULT_FIND_OPTIONS,
   findSpecOf,
+  isEligible,
   isHit,
   nextHitIndex,
+  replaceEligibleOps,
+  replaceOps,
   replacementFor,
   type CaretRange,
   type FindOptions,
+  type SkipReason,
 } from "./find-model";
 
 /** The last action's outcome, for the dialog's status line. */
@@ -55,6 +60,9 @@ export type FindStatus =
   | { kind: "found"; index: number; count: number }
   | { kind: "notFound" }
   | { kind: "replaced"; count: number }
+  /** Replace on a match a change passes by (the brief's 17.06): its frame
+   *  or layer is locked or hidden, it is on a parent page, or overset. */
+  | { kind: "skipped"; reason: SkipReason }
   | { kind: "error"; message: string }
   /** The scope has nothing to search: no caret for This story, no kept
    *  range for Selection. Never a silent search of the publication. */
@@ -66,6 +74,13 @@ export interface FindState {
   hits: FindHit[];
   /** The hit last gone to, `-1` for none. */
   current: number;
+  /** The match last gone to, kept through edits and an undo: after the
+   *  hits are read again it is the current one when the selection is not
+   *  on a hit (the brief's 17.06). */
+  anchor: (CaretRange & { paragraph: number; text: string }) | null;
+  /** The Replace all review is asked for (the results panel's Review
+   *  all); the dialog opens in its review step and clears it. */
+  reviewAsked: boolean;
   /** The search text the hits answer (null: not searched yet). */
   searchedFor: string | null;
   status: FindStatus | null;
@@ -81,6 +96,8 @@ export const INITIAL_FIND_STATE: FindState = {
   options: DEFAULT_FIND_OPTIONS,
   hits: [],
   current: -1,
+  anchor: null,
+  reviewAsked: false,
   searchedFor: null,
   status: null,
   dialog: false,
@@ -163,9 +180,11 @@ export async function runSearch(
   const hits = payload.hits ?? [];
   // A search for what the store still holds (the user did not type on).
   if (store.get().options.find !== options.find) return hits;
+  const onSelection = hits.findIndex((h) => isHit(sel, h));
   patchFind(store, {
     hits,
-    current: hits.findIndex((h) => isHit(sel, h)),
+    current:
+      onSelection >= 0 ? onSelection : anchoredIndex(hits, store.get().anchor),
     searchedFor: options.find,
     status: payload.error
       ? { kind: "error", message: payload.error }
@@ -187,6 +206,13 @@ export async function goToHit(
   if (!hit) return false;
   patchFind(store, {
     current: index,
+    anchor: {
+      storyId: hit.storyId,
+      start: hit.start,
+      end: hit.end,
+      paragraph: hit.paragraph,
+      text: hit.text,
+    },
     status: { kind: "found", index, count: hits.length },
   });
   return Boolean(
@@ -233,6 +259,10 @@ export async function replaceCurrent(
     return goToHit(deps, store, nextHitIndex(hits, sel));
   }
   const hit = hits[at]!;
+  if (!isEligible(hit)) {
+    patchFind(store, { status: { kind: "skipped", reason: hit.skip! } });
+    return false;
+  }
   const { options } = store.get();
   const text = replacementFor(options.replace, hit, options.mode);
   if (text === null) {
@@ -241,36 +271,8 @@ export async function replaceCurrent(
     });
     return false;
   }
-  const ops: Mutation[] = [
-    {
-      op: "deleteRange",
-      args: { storyId: hit.storyId, start: hit.start, end: hit.end },
-    },
-  ];
-  if (text) {
-    ops.push({
-      op: "insertText",
-      args: { storyId: hit.storyId, offset: hit.start, text },
-    });
-  }
+  const ops = replaceOps(hit, text, options);
   const end = hit.start + byteLength(text);
-  for (const [style, scope] of [
-    [options.replaceParagraphStyle, "paragraph"],
-    [options.replaceCharacterStyle, "character"],
-  ] as const) {
-    if (style && text) {
-      ops.push({
-        op: "applyStyle",
-        args: {
-          storyId: hit.storyId,
-          start: hit.charStart,
-          end: hit.charStart + [...text].length,
-          style,
-          scope,
-        },
-      });
-    }
-  }
   const reply = await deps.client.mutate(
     ops.length === 1 ? ops[0]! : ({ op: "batch", args: { ops } } as Mutation),
   );
@@ -294,7 +296,11 @@ export async function replaceCurrent(
   return true;
 }
 
-/** Replace All: the engine's one `findReplace`, one undo step. */
+/** Replace All, one undo step: the engine's one `findReplace` when it
+ *  takes every hit; when a change passes some by (locked, hidden, parent,
+ *  overset: the brief's 17.06), a batch of the eligible hits' replacements,
+ *  so exactly the matches the review counted change. Resolves to how many
+ *  were replaced. */
 export async function replaceAll(
   deps: FindDeps,
   store: ValueStore<FindState>,
@@ -305,25 +311,41 @@ export async function replaceAll(
   const sel = deps.selection();
   const spec = findSpecOf(options, sel?.storyId ?? null);
   if (!spec) return 0;
-  const reply = await deps.client.mutate({
-    op: "findReplace",
-    args: {
-      spec,
-      replace: options.replace,
-      replaceAll: true,
-      ...(options.replaceParagraphStyle
-        ? { paragraphStyle: options.replaceParagraphStyle }
-        : {}),
-      ...(options.replaceCharacterStyle
-        ? { characterStyle: options.replaceCharacterStyle }
-        : {}),
-    },
-  } as Mutation);
+  const eligible = hits.filter(isEligible).length;
+  let mutation: Mutation;
+  if (eligible === hits.length) {
+    mutation = {
+      op: "findReplace",
+      args: {
+        spec,
+        replace: options.replace,
+        replaceAll: true,
+        ...(options.replaceParagraphStyle
+          ? { paragraphStyle: options.replaceParagraphStyle }
+          : {}),
+        ...(options.replaceCharacterStyle
+          ? { characterStyle: options.replaceCharacterStyle }
+          : {}),
+      },
+    } as Mutation;
+  } else {
+    const ops = replaceEligibleOps(hits, options);
+    if (!ops) return 0;
+    mutation =
+      ops.length === 1 ? ops[0]! : ({ op: "batch", args: { ops } } as Mutation);
+  }
+  const reply = await deps.client.mutate(mutation);
   if (!applied(reply)) {
     patchFind(store, { status: { kind: "error", message: failure(reply) } });
     return 0;
   }
   await runSearch(deps, store);
-  patchFind(store, { status: { kind: "replaced", count: hits.length } });
-  return hits.length;
+  patchFind(store, { status: { kind: "replaced", count: eligible } });
+  return eligible;
+}
+
+/** Open the Replace all review (the Find dialog, in its review step). */
+export function openReview(store: ValueStore<FindState>): void {
+  const s = store.get();
+  store.set({ ...s, dialog: true, reviewAsked: true });
 }
