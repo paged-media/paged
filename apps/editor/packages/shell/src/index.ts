@@ -954,6 +954,7 @@ export {
 // (ADR 234, ADR 1206) under a surface of the caller's own.
 export {
   ModalDialog,
+  ModalDialogPreview,
   ModalDialogTitle,
   type ModalDialogProps,
 } from "./components/ui/modal-dialog";
@@ -1436,6 +1437,7 @@ export {
 
 // ── SDK Phase 3 — declarative catalog renderer + primitive leaves
 export { CompositionRenderer, CatalogRegistryProvider } from "./catalog/render";
+export * from "./catalog/state-public";
 export {
   PropertySearchProvider,
   usePropertySearchQuery,

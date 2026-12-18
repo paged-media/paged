@@ -30,6 +30,13 @@
 //     document swatch.
 // The preview IS the plan Apply sends (`recolorTargetsFor`, pure), and
 // Apply is one batch: one undo step.
+//
+// MAP SELECTED ARTWORK (Direct Layout 24.11): a row per colour, Current /
+// New / Uses, where New names the target swatch (or its value) and a row
+// can be LOCKED, so a protected ink keeps its colour whatever the way.
+// Rows that share a destination sit together and the panel says so; the
+// focused row shows both ink types, the tints it keeps and its use count,
+// and outlines the shapes it paints.
 
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
 import {
@@ -43,9 +50,16 @@ import {
 } from "@paged-media/vector-geometry";
 import {
   About,
+  Checkbox,
+  ChoiceGroup,
+  ChoiceRow,
   color,
+  FieldSelect,
   font,
   Refusal,
+  Tab,
+  TabList,
+  TabPanel,
   useActionFeedback,
 } from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
@@ -58,10 +72,12 @@ import {
   requestHarmony,
   RECOLOR_DEFAULTS,
   type ArtworkColor,
-  type RecolorMode,
+  type PaintSlot,
   type RecolorRequest,
+  type RecolorTarget,
 } from "../commands/recolor";
-import { PanelIntro } from "./panel-parts";
+import { affectedOutlines, elementsUsing } from "../commands/recolor-affected";
+import { NumberRow, PanelIntro } from "./panel-parts";
 import { usePanelReload } from "./use-panel-reload";
 
 const M = defineMessages("draw.recolorPanel", {
@@ -71,6 +87,19 @@ const M = defineMessages("draw.recolorPanel", {
   colors: "{n, plural, one {# color} other {# colors}} in the selection",
   none: "Select artwork to recolor.",
   mode: "Recolor by",
+  map: "Map selected artwork",
+  uses: "Uses",
+  usesCount: "{n, plural, one {# use} other {# uses}}",
+  locked: "Locked",
+  lock: "Lock",
+  unlock: "Unlock",
+  lockHint: "Keep {name} as it is, whatever the way",
+  spot: "Spot",
+  process: "Process",
+  tint: "{n}% tint",
+  shared:
+    "{n, plural, =2 {Two source colors} other {# source colors}} now share {name}.",
+  sharedRest: "The remaining artwork keeps its colors.",
   harmony: "Harmony",
   reduce: "Reduce colors",
   library: "Library",
@@ -83,7 +112,7 @@ const M = defineMessages("draw.recolorPanel", {
   current: "Current",
   next: "New",
   unchanged: "unchanged",
-  apply: "Apply",
+  apply: "Apply colors",
   applyHint: "Recolor the selection as previewed (one undo step)",
   reset: "Reset",
   note: "Each color in the selection is replaced in the selection only: new swatches are created and the selection's fills, strokes, gradients and appearance layers are pointed at them, so other artwork keeps its colors. An object's tint is kept, so a tint of a spot color becomes the same tint of its replacement, and a spot color's replacement is a spot color. Reducing and library recoloring reuse existing swatches.",
@@ -120,6 +149,16 @@ const chip = (c: Rgb | null): React.CSSProperties => ({
   flex: "none",
 });
 
+const tabStyle = (on: boolean): React.CSSProperties => ({
+  border: "none",
+  background: "none",
+  cursor: "pointer",
+  padding: "0 4px",
+  font: `12px ${font.sans}`,
+  fontWeight: on ? 600 : 400,
+  color: color.fg,
+});
+
 const WHEEL = 150;
 const R = WHEEL / 2 - 6;
 
@@ -152,9 +191,10 @@ export function makeRecolorPanel(host: BundleHost): {
   const Component: React.FC<PanelProps> = () => {
     const s = useStrings();
     const [colors, setColors] = React.useState<ArtworkColor[]>([]);
-    const [library, setLibrary] = React.useState<{ ref: string; rgb: Rgb }[]>(
-      [],
-    );
+    const [slots, setSlots] = React.useState<PaintSlot[]>([]);
+    const [library, setLibrary] = React.useState<
+      { ref: string; name: string; rgb: Rgb; model: string }[]
+    >([]);
     const [groups, setGroups] = React.useState<
       { selfId: string; name: string; members?: string[] }[]
     >([]);
@@ -163,6 +203,8 @@ export function makeRecolorPanel(host: BundleHost): {
       map: {},
     });
     const [drag, setDrag] = React.useState<[number, number] | null>(null);
+    /** The mapping row in focus: its details, and its shapes outlined. */
+    const [focused, setFocused] = React.useState<string | null>(null);
 
     const reload = usePanelReload(host, "recolor", async ({ live }) => {
       const read = await readArtworkColors(host);
@@ -174,12 +216,29 @@ export function makeRecolorPanel(host: BundleHost): {
         .catch(() => []);
       if (!live()) return;
       setColors(read.colors);
+      setSlots(read.slots);
       setLibrary(read.swatches);
       setGroups([...cg]);
     });
     const { refusal, run } = useActionFeedback(host, reload, "draw panel");
 
-    const libraryFor = (): { ref: string; rgb: Rgb }[] => {
+    // The focused row's shapes, outlined on the canvas (read on focus).
+    React.useEffect(() => {
+      if (!focused) return;
+      const layer = host.overlay.layer();
+      let live = true;
+      void affectedOutlines(host, elementsUsing(slots, focused)).then(
+        (shapes) => {
+          if (live) layer.set(shapes);
+        },
+      );
+      return () => {
+        live = false;
+        layer.dispose();
+      };
+    }, [focused, slots]);
+
+    const libraryFor = (): typeof library => {
       if (!request.colorGroup) return library;
       const members = new Set(
         groups.find((g) => g.selfId === request.colorGroup)?.members ?? [],
@@ -189,18 +248,81 @@ export function makeRecolorPanel(host: BundleHost): {
     const targets = recolorTargetsFor(colors, request, libraryFor());
     const harmony =
       request.mode === "harmony" ? requestHarmony(colors, request) : [];
+    const locked = new Set(request.locked ?? []);
     const set = (patch: Partial<RecolorRequest>) =>
       setRequest({ ...request, ...patch });
+    const toggleLock = (ref: string) =>
+      set({
+        locked: locked.has(ref)
+          ? [...locked].filter((r) => r !== ref)
+          : [...locked, ref],
+      });
     const toUnit = (e: React.PointerEvent<SVGSVGElement>): [number, number] => {
       const box = e.currentTarget.getBoundingClientRect();
       const x = (e.clientX - box.left - WHEEL / 2) / R;
       const y = -(e.clientY - box.top - WHEEL / 2) / R;
       return [x, y];
     };
-    const swatchRgb = (ref: string): Rgb | null =>
-      library.find((l) => l.ref === ref)?.rgb ??
-      colors.find((c) => c.ref === ref)?.rgb ??
+    const swatchOf = (ref: string) =>
+      library.find((l) => l.ref === ref) ??
+      colors.find((c) => c.ref === ref) ??
       null;
+    const inkOf = (model: string) => s.t(model === "spot" ? M.spot : M.process);
+    /** What a row becomes: its colour, its name and its ink type. */
+    const destinationOf = (
+      c: ArtworkColor,
+      target: RecolorTarget | undefined,
+    ): { key: string; rgb: Rgb; name: string; model: string } | null => {
+      if (!target) return null;
+      if (target.kind === "rgb") {
+        const hex = rgbToHex(target.rgb);
+        // A spot's replacement is minted as a spot (module header).
+        return { key: hex, rgb: target.rgb, name: hex, model: c.model };
+      }
+      const sw = swatchOf(target.ref);
+      return sw
+        ? { key: target.ref, rgb: sw.rgb, name: sw.name, model: sw.model }
+        : null;
+    };
+    const rows = colors.map((c) => ({
+      color: c,
+      to: destinationOf(c, targets.get(c.ref)),
+    }));
+    // Rows sharing a destination sit together, in the order the first of
+    // them comes; unchanged and locked rows follow.
+    const firstAt = new Map<string, number>();
+    rows.forEach((r, i) => {
+      if (r.to && !firstAt.has(r.to.key)) firstAt.set(r.to.key, i);
+    });
+    const rank = (r: (typeof rows)[number], i: number) =>
+      r.to
+        ? firstAt.get(r.to.key)!
+        : locked.has(r.color.ref)
+          ? rows.length * 2 + i
+          : rows.length + i;
+    const ordered = rows
+      .map((r, i) => ({ r, k: rank(r, i), i }))
+      .sort((a, b) => a.k - b.k || a.i - b.i)
+      .map((x) => x.r);
+    const shared = [...firstAt.keys()]
+      .map((key) => ({
+        key,
+        sources: rows.filter((r) => r.to?.key === key),
+      }))
+      .filter((g) => g.sources.length > 1);
+    const focusedRow = rows.find((r) => r.color.ref === focused) ?? null;
+    const describe = (c: ArtworkColor) =>
+      [
+        c.name,
+        inkOf(c.model),
+        ...(c.tints ?? []).map((n) => s.t(M.tint, { n })),
+      ].join(" · ");
+
+    const modes = [
+      ["library", M.library],
+      ["harmony", M.harmony],
+      ["reduce", M.reduce],
+    ] as const;
 
     return (
       <div
@@ -215,113 +337,104 @@ export function makeRecolorPanel(host: BundleHost): {
             ? s.t(M.none)
             : s.t(M.colors, { n: colors.length })}
         </div>
-        <label style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.mode)}</span>
-          <select
-            data-draw-recolor-mode-select
-            value={request.mode}
-            onChange={(e) => set({ mode: e.target.value as RecolorMode })}
-          >
-            <option value="harmony">{s.t(M.harmony)}</option>
-            <option value="reduce">{s.t(M.reduce)}</option>
-            <option value="library">{s.t(M.library)}</option>
-          </select>
-        </label>
-        {request.mode === "harmony" && (
-          <>
-            <label style={rowStyle}>
-              <span style={{ flex: 1 }}>{s.t(M.rule)}</span>
-              <select
-                data-draw-recolor-rule
-                value={request.rule}
-                onChange={(e) => set({ rule: e.target.value as HarmonyRule })}
-              >
-                {HARMONY_RULES.map((rule) => (
-                  <option key={rule} value={rule}>
-                    {s.t(RULE_NAMES[rule])}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <svg
-              width={WHEEL}
-              height={WHEEL}
-              style={{
-                display: "block",
-                margin: "6px auto",
-                touchAction: "none",
-              }}
-              data-draw-recolor-wheel
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture?.(e.pointerId);
-                setDrag(toUnit(e));
-              }}
-              onPointerMove={(e) => {
-                if (!drag) return;
-                const now = toUnit(e);
-                set({ rotate: request.rotate + wheelDragDelta(drag, now) });
-                setDrag(now);
-              }}
-              onPointerUp={() => setDrag(null)}
+        <TabList label={s.t(M.mode)} style={{ ...rowStyle, paddingTop: 6 }}>
+          {modes.map(([m, label]) => (
+            <Tab
+              key={m}
+              selected={request.mode === m}
+              style={tabStyle(request.mode === m)}
+              data-draw-recolor-mode-tab={m}
+              onClick={() => set({ mode: m })}
             >
-              <WheelRing />
-              {harmony.map((c, i) => {
-                const [x, y] = wheelPoint(c);
-                return (
-                  <circle
-                    key={i}
-                    data-draw-recolor-handle={i}
-                    cx={WHEEL / 2 + x * R}
-                    cy={WHEEL / 2 - y * R}
-                    r={i === 0 ? 7 : 5}
-                    fill={rgbToHex(c)}
-                    stroke="#fff"
-                    strokeWidth={2}
-                  />
-                );
-              })}
-            </svg>
-            <label style={rowStyle}>
-              <span style={{ flex: 1 }}>{s.t(M.rotate)}</span>
-              <input
-                type="number"
-                style={{ width: 64 }}
-                data-draw-recolor-rotate
-                value={Math.round(request.rotate)}
-                onChange={(e) => set({ rotate: Number(e.target.value) || 0 })}
-              />
-            </label>
-            <label style={rowStyle}>
-              <input
-                type="checkbox"
-                data-draw-recolor-neutrals
-                checked={request.recolorNeutrals}
-                onChange={(e) => set({ recolorNeutrals: e.target.checked })}
-              />
-              <span>{s.t(M.neutrals)}</span>
-            </label>
-          </>
-        )}
-        {request.mode === "reduce" && (
+              {s.t(label)}
+            </Tab>
+          ))}
+        </TabList>
+        <TabPanel selected={request.mode === "harmony"}>
           <label style={rowStyle}>
-            <span style={{ flex: 1 }}>{s.t(M.count)}</span>
-            <input
-              type="number"
-              min={1}
-              max={Math.max(1, colors.length)}
-              style={{ width: 64 }}
-              data-draw-recolor-reduce
-              value={request.count}
-              onChange={(e) =>
-                set({ count: Math.max(1, Number(e.target.value) || 1) })
-              }
-            />
+            <span style={{ flex: 1 }}>{s.t(M.rule)}</span>
+            <FieldSelect
+              aria-label={s.t(M.rule)}
+              data-draw-recolor-rule
+              value={request.rule}
+              onChange={(e) => set({ rule: e.target.value as HarmonyRule })}
+            >
+              {HARMONY_RULES.map((rule) => (
+                <option key={rule} value={rule}>
+                  {s.t(RULE_NAMES[rule])}
+                </option>
+              ))}
+            </FieldSelect>
           </label>
-        )}
-        {request.mode === "library" && (
+          <svg
+            width={WHEEL}
+            height={WHEEL}
+            style={{
+              display: "block",
+              margin: "6px auto",
+              touchAction: "none",
+            }}
+            data-draw-recolor-wheel
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+              setDrag(toUnit(e));
+            }}
+            onPointerMove={(e) => {
+              if (!drag) return;
+              const now = toUnit(e);
+              set({ rotate: request.rotate + wheelDragDelta(drag, now) });
+              setDrag(now);
+            }}
+            onPointerUp={() => setDrag(null)}
+          >
+            <WheelRing />
+            {harmony.map((c, i) => {
+              const [x, y] = wheelPoint(c);
+              return (
+                <circle
+                  key={i}
+                  data-draw-recolor-handle={i}
+                  cx={WHEEL / 2 + x * R}
+                  cy={WHEEL / 2 - y * R}
+                  r={i === 0 ? 7 : 5}
+                  fill={rgbToHex(c)}
+                  stroke="#fff"
+                  strokeWidth={2}
+                />
+              );
+            })}
+          </svg>
+          <NumberRow
+            host={host}
+            label={s.t(M.rotate)}
+            value={Math.round(request.rotate)}
+            suffix="°"
+            attr={["data-draw-recolor-rotate", ""]}
+            onCommit={(v) => set({ rotate: v })}
+          />
+          <Checkbox
+            label={s.t(M.neutrals)}
+            checked={request.recolorNeutrals}
+            onChange={(on) => set({ recolorNeutrals: on })}
+            inputProps={{ "data-draw-recolor-neutrals": "" } as object}
+          />
+        </TabPanel>
+        <TabPanel selected={request.mode === "reduce"}>
+          <NumberRow
+            host={host}
+            label={s.t(M.count)}
+            value={request.count}
+            min={1}
+            max={Math.max(1, colors.length)}
+            attr={["data-draw-recolor-reduce", ""]}
+            onCommit={(v) => set({ count: Math.max(1, Math.round(v)) })}
+          />
+        </TabPanel>
+        <TabPanel selected={request.mode === "library"}>
           <label style={rowStyle}>
             <span style={{ flex: 1 }}>{s.t(M.group)}</span>
-            <select
+            <FieldSelect
+              aria-label={s.t(M.group)}
               data-draw-recolor-library
               value={request.colorGroup ?? ""}
               onChange={(e) => set({ colorGroup: e.target.value || null })}
@@ -332,48 +445,140 @@ export function makeRecolorPanel(host: BundleHost): {
                   {g.name}
                 </option>
               ))}
-            </select>
+            </FieldSelect>
           </label>
-        )}
+          <div
+            style={{ ...rowStyle, flexWrap: "wrap" }}
+            data-draw-recolor-library-swatches
+          >
+            {libraryFor().map((l) => (
+              <span
+                key={l.ref}
+                style={chip(l.rgb)}
+                title={`${l.name} · ${rgbToHex(l.rgb)}`}
+              />
+            ))}
+          </div>
+        </TabPanel>
+
+        <div style={{ ...rowStyle, fontWeight: 600, paddingTop: 8 }}>
+          {s.t(M.map)}
+        </div>
         <div style={{ ...rowStyle, opacity: 0.65 }}>
           <span style={{ flex: 1 }}>{s.t(M.current)}</span>
-          <span>{s.t(M.next)}</span>
+          <span style={{ flex: 1 }}>{s.t(M.next)}</span>
+          <span style={{ width: 52, textAlign: "right" }}>{s.t(M.uses)}</span>
+          <span style={{ width: 56 }} />
         </div>
-        {colors.map((c) => {
-          const target = targets.get(c.ref);
-          const next = !target
-            ? null
-            : target.kind === "rgb"
-              ? target.rgb
-              : swatchRgb(target.ref);
-          return (
-            <div
-              key={c.ref}
-              style={rowStyle}
-              data-draw-recolor-row={c.ref}
-              data-draw-recolor-to={next ? rgbToHex(next) : ""}
-            >
-              <span style={chip(c.rgb)} title={c.name} />
-              <span
+        <ChoiceGroup label={s.t(M.map)} data-draw-recolor-rows>
+          {ordered.map(({ color: c, to }) => {
+            const isLocked = locked.has(c.ref);
+            return (
+              <ChoiceRow
+                key={c.ref}
+                checked={focused === c.ref}
                 style={{
-                  flex: 1,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
+                  ...rowStyle,
+                  cursor: "pointer",
+                  fontWeight: focused === c.ref ? 600 : 400,
                 }}
+                data-draw-recolor-row={c.ref}
+                data-draw-recolor-to={to && !isLocked ? rgbToHex(to.rgb) : ""}
+                data-draw-recolor-locked={isLocked ? "true" : "false"}
+                onFocus={() => setFocused(c.ref)}
+                onChoose={() => setFocused(c.ref)}
               >
-                {c.name} ×{c.weight}
-              </span>
-              <span>→</span>
-              {next ? (
-                <span style={chip(next)} />
-              ) : (
-                <span style={{ opacity: 0.6 }}>{s.t(M.unchanged)}</span>
-              )}
-            </div>
-          );
-        })}
+                <span
+                  style={{
+                    flex: 1,
+                    display: "flex",
+                    gap: 4,
+                    alignItems: "center",
+                    overflow: "hidden",
+                  }}
+                >
+                  <span style={chip(c.rgb)} title={c.name} />
+                  <span
+                    style={{
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {c.name}
+                  </span>
+                </span>
+                <span
+                  style={{ flex: 1, display: "flex", gap: 4 }}
+                  data-draw-recolor-new={c.ref}
+                >
+                  {isLocked ? (
+                    <span style={{ opacity: 0.7 }}>{s.t(M.locked)}</span>
+                  ) : to ? (
+                    <>
+                      <span style={chip(to.rgb)} />
+                      <span>{to.name}</span>
+                    </>
+                  ) : (
+                    <span style={{ opacity: 0.6 }}>{s.t(M.unchanged)}</span>
+                  )}
+                </span>
+                <span
+                  style={{ width: 52, textAlign: "right" }}
+                  className="pg-value"
+                  data-draw-recolor-uses={c.ref}
+                >
+                  {c.weight}
+                </span>
+                <button
+                  type="button"
+                  style={{ width: 56 }}
+                  aria-pressed={isLocked}
+                  title={s.t(M.lockHint, { name: c.name })}
+                  data-draw-recolor-lock={c.ref}
+                  onClick={() => toggleLock(c.ref)}
+                >
+                  {s.t(isLocked ? M.unlock : M.lock)}
+                </button>
+              </ChoiceRow>
+            );
+          })}
+        </ChoiceGroup>
+        {focusedRow && (
+          <div
+            style={{ ...rowStyle, opacity: 0.8, flexWrap: "wrap" }}
+            data-draw-recolor-detail
+          >
+            {describe(focusedRow.color)} →{" "}
+            {locked.has(focusedRow.color.ref)
+              ? s.t(M.locked)
+              : focusedRow.to
+                ? `${focusedRow.to.name} · ${inkOf(focusedRow.to.model)}`
+                : s.t(M.unchanged)}{" "}
+            · {s.t(M.usesCount, { n: focusedRow.color.weight })}
+          </div>
+        )}
+        {shared.length > 0 && (
+          <div style={{ ...rowStyle, opacity: 0.8 }} data-draw-recolor-shared>
+            {shared
+              .map((g) =>
+                s.t(M.shared, {
+                  n: g.sources.length,
+                  name: g.sources[0]!.to!.name,
+                }),
+              )
+              .join(" ")}{" "}
+            {s.t(M.sharedRest)}
+          </div>
+        )}
         <div style={{ ...rowStyle, paddingTop: 8 }}>
+          <button
+            type="button"
+            data-draw-recolor-reset
+            onClick={() => setRequest({ ...RECOLOR_DEFAULTS, map: {} })}
+          >
+            {s.t(M.reset)}
+          </button>
           <button
             type="button"
             title={s.t(M.applyHint)}
@@ -382,13 +587,6 @@ export function makeRecolorPanel(host: BundleHost): {
             onClick={() => void run(() => applyRecolorArtwork(host, request))}
           >
             {s.t(M.apply)}
-          </button>
-          <button
-            type="button"
-            data-draw-recolor-reset
-            onClick={() => setRequest({ ...RECOLOR_DEFAULTS, map: {} })}
-          >
-            {s.t(M.reset)}
           </button>
         </div>
         <Refusal text={refusal} />

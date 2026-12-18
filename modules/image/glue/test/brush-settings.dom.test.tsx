@@ -1,6 +1,9 @@
 // BRUSH SETTINGS as a component (the DOM lane): every pane renders, every
 // control sends the exact patch it names, the pane switches turn their
-// panes on and off, and the connected panel follows the session.
+// panes on and off, the panes come in groups with a chooser on a narrow
+// dock, the sample stroke follows the settings, Reset pane and Save
+// preset act, and the connected panel follows the session (DL-25.04 over
+// the real one).
 
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { covers } from "@paged-media/test-kit";
@@ -10,6 +13,8 @@ import {
   setActiveStrings,
 } from "@paged-media/strings";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
+
+import type { PagedEditor, ToolContribution } from "@paged-media/plugin-api";
 
 import "../src/activate";
 import {
@@ -21,6 +26,9 @@ import {
   type DynamicsPatch,
 } from "../src/brush-dynamics";
 import { DEFAULT_BRUSH_PARAMS } from "../src/engine";
+import { sampleDabs } from "../src/panels/brush-sample-stroke";
+import { bundleOnFake, imageEngine } from "./command-kit";
+import { withNodeEngine } from "./node-engine";
 import {
   BRUSH_PANES,
   BrushSettingsView,
@@ -558,5 +566,223 @@ describe("Brush Settings", () => {
     expect(session.setPaintToolOptions).toHaveBeenCalledWith("smudge", {
       sampleAll: true,
     });
+  });
+});
+
+describe("Brush Settings: groups, chooser, sample, reset and save", () => {
+  it("the side list groups the panes; viewing a pane never switches it", () => {
+    const v = view("tip");
+    expect(
+      [...v.r.container.querySelectorAll("[data-brush-pane-group]")].map((g) =>
+        g.getAttribute("data-brush-pane-group"),
+      ),
+    ).toEqual(["tip", "paint", "input", "tools"]);
+    fireEvent.click(
+      v.r.container.querySelector('[data-brush-pane="scatter"]')!,
+    );
+    expect(v.onPane).toHaveBeenLastCalledWith("scatter");
+    expect(v.onDynamics).not.toHaveBeenCalled();
+  });
+
+  it("a pane is switched by its own Use checkbox; Reset pane keeps that switch", () => {
+    const v = view("scatter", (d) => {
+      d.scatter.amount.jitter = 2;
+      d.scatter.count = 4;
+    });
+    const use = v.r.container.querySelector(
+      '[data-brush-pane-use="scatter"]',
+    ) as HTMLInputElement;
+    expect(use.checked).toBe(false);
+    fireEvent.click(use);
+    expect(v.onDynamics).toHaveBeenLastCalledWith({
+      scatter: { enabled: true },
+    });
+    fireEvent.click(
+      v.r.container.querySelector('[data-brush-pane-reset="scatter"]')!,
+    );
+    expect(v.onDynamics).toHaveBeenLastCalledWith({
+      scatter: { ...DEFAULT_BRUSH_DYNAMICS.scatter, enabled: false },
+    });
+    // A single-flag pane has nothing to reset.
+    cleanup();
+    const flag = view("noise");
+    expect(
+      (
+        flag.r.container.querySelector(
+          '[data-brush-pane-reset="noise"]',
+        ) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  it("the sample follows spacing, pressure and scattering", () => {
+    const d = cloneDynamics(DEFAULT_BRUSH_DYNAMICS);
+    const brush = { size: 20, spacing: 0.25, opacity: 1 };
+    const plain = sampleDabs(brush, d);
+    // Wider spacing, fewer dabs.
+    expect(sampleDabs({ ...brush, spacing: 1 }, d).length).toBeLessThan(
+      plain.length / 2,
+    );
+    // Size under pen pressure: thin at the ends, full in the middle.
+    const pressed = patchDynamics(d, {
+      shape: { enabled: true, size: { ...d.shape.size, control: "pressure" } },
+    });
+    const dabs = sampleDabs(brush, pressed);
+    const mid = dabs[Math.floor(dabs.length / 2)];
+    expect(dabs[0].rx).toBeLessThan(mid.rx / 2);
+    // Scattering with a count of two doubles the dabs and moves them.
+    const scattered = patchDynamics(d, {
+      scatter: {
+        enabled: true,
+        amount: { ...d.scatter.amount, jitter: 0.6 },
+        count: 2,
+      },
+    });
+    const sc = sampleDabs(brush, scattered);
+    expect(sc.length).toBe(plain.length * 2);
+    expect(sc.some((x, i) => Math.abs(x.y - plain[i >> 1].y) > 1)).toBe(true);
+  });
+
+  it("Save preset names the brush and saves it", () => {
+    const onSave = mock((_n: string) => {});
+    const dynamics = cloneDynamics(DEFAULT_BRUSH_DYNAMICS);
+    const r = render(
+      <BrushSettingsView
+        pane="tip"
+        brush={DEFAULT_BRUSH_PARAMS}
+        dynamics={dynamics}
+        tools={DEFAULT_PAINT_TOOL_OPTIONS}
+        pattern={null}
+        gpu
+        disabled={false}
+        onPane={() => {}}
+        onBrush={() => {}}
+        onDynamics={() => {}}
+        onTool={(() => {}) as never}
+        onSavePreset={onSave}
+      />,
+    );
+    fireEvent.click(r.container.querySelector("[data-brush-save-preset]")!);
+    const name = r.container.querySelector(
+      "[data-brush-save-preset-name]",
+    ) as HTMLInputElement;
+    fireEvent.change(name, { target: { value: "Grain 20" } });
+    fireEvent.keyDown(name, { key: "Enter" });
+    expect(onSave).toHaveBeenCalledWith("Grain 20");
+    expect(
+      r.container.querySelector("[data-brush-save-preset-name]"),
+    ).toBeNull();
+  });
+});
+
+/** A ResizeObserver that reports `width` for whatever it observes. */
+function observeWidth(width: number): () => void {
+  const g = globalThis as { ResizeObserver?: unknown };
+  const before = g.ResizeObserver;
+  g.ResizeObserver = class {
+    constructor(private readonly cb: (entries: unknown[]) => void) {}
+    observe() {
+      this.cb([{ contentRect: { width } }]);
+    }
+    disconnect() {}
+    unobserve() {}
+  };
+  return () => {
+    g.ResizeObserver = before;
+  };
+}
+
+// DIRECT LAYOUT 25.04 — the acceptance, over the real session and the
+// bundle's real brush tools.
+describe("DL-25.04 — Brush settings at 280 px: chooser, Scattering, sample, persistence", () => {
+  it("DL-25.04 — at 280 px open disabled Scattering (it stays off), enable it and adjust Scatter: the sample changes, nothing is painted, and the brush survives a tool switch", async () => {
+    covers("panel:media.paged.image.panel.brushSettings");
+    await withNodeEngine(() => imageEngine());
+    const restore = observeWidth(280);
+    const k = await bundleOnFake();
+    try {
+      const Panel = makeBrushSettingsPanel(k.session);
+      const r = render(<Panel />);
+      const root = r.container;
+      const q = <T extends Element = HTMLInputElement>(sel: string) =>
+        root.querySelector(sel) as T | null;
+      const key = () =>
+        q<SVGElement>("[data-brush-sample]")!.getAttribute(
+          "data-brush-sample-key",
+        );
+      const dyn = () => k.session.state().dynamics;
+
+      // The narrow dock: the chooser, not the side list.
+      expect(q("[data-brush-settings-narrow]")).not.toBeNull();
+      expect(q("[data-brush-panes]")).toBeNull();
+      const pane = q<HTMLSelectElement>("[data-brush-pane-choice]")!;
+      expect(q<HTMLSelectElement>("[data-brush-group-choice]")!.value).toBe(
+        "tip",
+      );
+      expect(
+        [...pane.options].find((o) => o.value === "scatter")!.textContent,
+      ).toBe("Scattering · Off");
+
+      // Open Scattering: viewing it leaves it off.
+      act(() => {
+        fireEvent.change(pane, { target: { value: "scatter" } });
+      });
+      expect(q('[data-brush-pane-body="scatter"]')).not.toBeNull();
+      expect(dyn().scatter.enabled).toBe(false);
+      expect(q('[data-brush-pane-use="scatter"]')!.checked).toBe(false);
+      expect(q('[data-brush-field="scatter.amount.jitter"]')!.disabled).toBe(
+        true,
+      );
+
+      // Enable it and adjust Scatter.
+      const before = key();
+      act(() => {
+        fireEvent.click(q('[data-brush-pane-use="scatter"]')!);
+      });
+      expect(dyn().scatter.enabled).toBe(true);
+      act(() => {
+        fireEvent.change(q('[data-brush-field="scatter.amount.jitter"]')!, {
+          target: { value: "0.6" },
+        });
+      });
+      expect(dyn().scatter.amount.jitter).toBe(0.6);
+      expect(
+        [...q<HTMLSelectElement>("[data-brush-pane-choice]")!.options].find(
+          (o) => o.value === "scatter",
+        )!.textContent,
+      ).toBe("Scattering · On");
+
+      // The sample changed; the page did not.
+      expect(key()).not.toBe(before);
+      expect(k.session.state().strokeActive).toBe(false);
+      expect(k.fake.mutations).toEqual([]);
+      expect(k.docOps()).toEqual([]);
+
+      // Switch tools: Brush → Eraser → Brush. The brush keeps Scattering.
+      const tool = (id: string) =>
+        (
+          k.fake.tools.get(
+            `media.paged.image.tool.${id}`,
+          ) as unknown as ToolContribution
+        ).gesture!();
+      const editor = k.fake.editor as unknown as PagedEditor;
+      const brush = tool("brush");
+      brush.onActivate(editor);
+      brush.onDeactivate("switch");
+      const eraser = tool("eraser");
+      eraser.onActivate(editor);
+      eraser.onDeactivate("switch");
+      tool("brush").onActivate(editor);
+      expect(dyn().scatter).toMatchObject({
+        enabled: true,
+        amount: { jitter: 0.6 },
+      });
+      expect(q('[data-brush-pane-use="scatter"]')!.checked).toBe(true);
+      expect(root.textContent).toContain("60%");
+      expect(k.fake.mutations).toEqual([]);
+    } finally {
+      restore();
+      k.dispose();
+    }
   });
 });

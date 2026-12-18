@@ -150,6 +150,23 @@ function parseRange(text: string): { start: number; end: number } | null {
   return { start, end };
 }
 
+/** A cell's story range's cell part, `<table>/<row>,<col>` (core's
+ *  `cell_part`); null when `text` is not one. */
+function cellPart(
+  text: string,
+): { table: string; row: number; col: number } | null {
+  const slash = text.lastIndexOf("/");
+  if (slash <= 0) return null;
+  const rc = text.slice(slash + 1);
+  const comma = rc.indexOf(",");
+  if (comma < 0) return null;
+  const row = uint(rc.slice(0, comma));
+  const col = uint(rc.slice(comma + 1));
+  return row === null || col === null
+    ? null
+    : { table: dec(text.slice(0, slash)), row, col };
+}
+
 const MASTER_SCOPE = " > ";
 
 // ------------------------------------------------------------- addresses
@@ -190,14 +207,31 @@ export function parseAddress(text: string): ParsedAddress | null {
     const rangeRequired = head !== "story";
     const at = rest.lastIndexOf("@");
     if (at >= 0 && (rangeRequired || rest.slice(at + 1).includes(".."))) {
-      if (at === 0) return null;
-      const r = parseRange(rest.slice(at + 1));
+      // A cell's own text names the cell between the story and the range
+      // (core's grammar, engine ADR 1098).
+      let story = rest.slice(0, at);
+      const cellAt = story.lastIndexOf("@");
+      const cell = cellAt > 0 ? cellPart(story.slice(cellAt + 1)) : null;
+      if (cell) story = story.slice(0, cellAt);
+      if (story.length === 0) return null;
+      // A caret that names its paragraph: `<start>..<end>#<paragraph>`.
+      let range = rest.slice(at + 1);
+      let paragraph: number | null = null;
+      const hash = range.indexOf("#");
+      if (hash >= 0) {
+        paragraph = uint(range.slice(hash + 1));
+        if (paragraph === null) return null;
+        range = range.slice(0, hash);
+      }
+      const r = parseRange(range);
       return r
         ? {
             kind: "storyRange",
-            story: dec(rest.slice(0, at)),
+            story: dec(story),
             start: r.start,
             end: r.end,
+            ...(cell ? { cell } : {}),
+            ...(paragraph !== null ? { paragraph } : {}),
           }
         : null;
     }
@@ -258,8 +292,13 @@ export function formatAddress(a: ParsedAddress): string {
       return `${a.itemKind}:${a.id}`;
     case "pageIndex":
       return `page:#${a.index}`;
-    case "storyRange":
-      return `storyRange:${enc(a.story, "@")}@${a.start}..${a.end}`;
+    case "storyRange": {
+      const cell = a.cell
+        ? `@${enc(a.cell.table, "@/")}/${a.cell.row},${a.cell.col}`
+        : "";
+      const paragraph = a.paragraph !== undefined ? `#${a.paragraph}` : "";
+      return `storyRange:${enc(a.story, "@")}${cell}@${a.start}..${a.end}${paragraph}`;
+    }
     case "field":
       return `field:${enc(a.story, "@")}@${a.offset}`;
     case "cell":
@@ -319,7 +358,21 @@ export function toElementId(a: ParsedAddress): ElementId | null {
   if (a.kind === "storyRange") {
     return {
       kind: "storyRange",
-      id: { story_id: a.story, start: a.start, end: a.end },
+      id: {
+        story_id: a.story,
+        start: a.start,
+        end: a.end,
+        ...(a.cell
+          ? {
+              cell: {
+                tableId: a.cell.table,
+                row: a.cell.row,
+                col: a.cell.col,
+              },
+            }
+          : {}),
+        ...(a.paragraph !== undefined ? { paragraph: a.paragraph } : {}),
+      },
     };
   }
   return null;
@@ -328,13 +381,19 @@ export function toElementId(a: ParsedAddress): ElementId | null {
 /** The canonical address of a wire `ElementId` (total, ADR 131). */
 export function fromElementId(id: ElementId): string {
   switch (id.kind) {
-    case "storyRange":
+    case "storyRange": {
+      const { story_id, start, end, cell, paragraph } = id.id;
       return formatAddress({
         kind: "storyRange",
-        story: id.id.story_id,
-        start: id.id.start,
-        end: id.id.end,
+        story: story_id,
+        start,
+        end,
+        ...(cell
+          ? { cell: { table: cell.tableId, row: cell.row, col: cell.col } }
+          : {}),
+        ...(paragraph != null ? { paragraph } : {}),
       });
+    }
     case "table":
       return formatAddress({ kind: "table", id: id.id.table_id });
     case "tableCell":

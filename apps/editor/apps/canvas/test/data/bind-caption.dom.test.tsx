@@ -51,7 +51,8 @@ import {
   type HeadlessHost,
 } from "@paged-media/plugin-sdk";
 import { dataBundle, sessionFor } from "@paged-media/data";
-import { BindPopover } from "@paged-media/shell";
+import { BindPopover, boundWords, probeBinding } from "@paged-media/shell";
+import { t as tr } from "@paged-media/strings";
 
 import { buildRectAndPolygonIdml } from "../../tests/e2e/harness/build-min-idml";
 
@@ -258,6 +259,92 @@ describe.skipIf(!built)("Bind a property, real engines (DL-11.23)", () => {
       // The source is as imported: nothing wrote it.
       expect(writes).toEqual([]);
       expect(await service.records(SOURCE)).toEqual(rowsBefore);
+    } finally {
+      h.dispose();
+    }
+  });
+});
+
+describe.skipIf(!built)("A bound field, real engines (DL-S-bound)", () => {
+  test("DL-S-bound — a bound caption knows its source, record and value; the bind popover shows them, reveals the binding and detaches it, and the caption keeps its text", async () => {
+    const { h, caption, session } = await open();
+    try {
+      const service = session.dataDoor().service;
+      const made = await service.bind!({
+        target: caption,
+        path: "frameText",
+        query: QUERY,
+        expr: EXPR,
+      });
+      // The record the caption shows: the first, until the Data panel's
+      // record step moves it (the data door names a stepped property
+      // binding's record only from the module's own record lane).
+      await session.previewRecord(made.id, 0);
+      const shown = await h.host.objects.get(caption, "frameText");
+      expect(shown).toEqual({ kind: "value", value: "€3.20" });
+
+      // The field's own words: source, record and value.
+      const binding = await probeBinding(
+        service,
+        h.host.objects,
+        [caption],
+        "frameText",
+      );
+      expect(binding).toEqual({
+        id: made.id,
+        query: QUERY,
+        expr: EXPR,
+        record: 0,
+        display: "€3.20",
+      });
+      const words = boundWords(
+        { t: (k, p) => tr(k, p as Record<string, string | number>) },
+        binding,
+      );
+      expect(words).toBe("Bound to papers, record 1 · €3.20");
+
+      // The popover: the binding first, with Show the binding and Detach.
+      const revealed: string[] = [];
+      render(
+        <BindPopover
+          service={service}
+          target={{ selector: caption, path: "frameText", label: "Caption" }}
+          onClose={() => {}}
+          onReveal={(b) => revealed.push(b.id)}
+        />,
+      );
+      await until(
+        () => q("[data-bind-current-value]") !== null,
+        "the current binding",
+      );
+      expect(q("[data-bind-current]")?.getAttribute("data-bind-current")).toBe(
+        made.id,
+      );
+      expect(q("[data-bind-current-source]")?.textContent).toBe(
+        "Bound to papers, record 1",
+      );
+      expect(q("[data-bind-current-expr]")?.textContent).toBe(
+        `Expression ${EXPR}`,
+      );
+      expect(q("[data-bind-current-value]")?.textContent).toBe("Value €3.20");
+      fireEvent.click(q("[data-bind-reveal]")!);
+      expect(revealed).toEqual([made.id]);
+      // Revealing applies nothing.
+      expect((await service.bindings!()).map((b) => b.id)).toContain(made.id);
+
+      // Detach: the binding ends, the caption keeps what it shows.
+      fireEvent.click(q("[data-bind-detach]")!);
+      await until(
+        () => q("[data-bind-current]") === null,
+        "the binding detached",
+      );
+      expect((await service.bindings!()).map((b) => b.id)).not.toContain(
+        made.id,
+      );
+      expect(await h.host.objects.get(caption, "frameText")).toEqual(shown);
+      expect(
+        await probeBinding(service, h.host.objects, [caption], "frameText"),
+      ).toBeNull();
     } finally {
       h.dispose();
     }

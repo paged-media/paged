@@ -505,10 +505,7 @@ export function ActionsProvider({ children }: PropsWithChildren) {
       model && elementSelection
         ? elementSelection.map((id) => model.addressOf(id))
         : [];
-    const text =
-      model && contentRange && !contentRange.id.cell
-        ? model.addressOf(contentRange)
-        : null;
+    const text = model && contentRange ? model.addressOf(contentRange) : null;
     liveRef.current = { selection: { elements, text }, context: activeContext };
   });
 

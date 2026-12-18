@@ -17,25 +17,20 @@
  */
 
 // WP5.8 — the retouching surfaces: the Content-Aware Fill workspace (a
-// dialog on the image panel, with its preview), the Content-Aware Move
-// and healing option sections, and the Clone Source panel.
+// dialog on the image panel, with its preview) and the Content-Aware
+// Move and healing option sections. The Clone Source panel is
+// `clone-source-panel.tsx`.
 //
-// Every component here is PURE over the state it is handed; the panel
-// factories read the session through a live view (react-live).
+// Every component here is PURE over the state it is handed.
 
-import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { defineMessages, t } from "@paged-media/strings";
 
 import type {
   CafWorkspace,
-  CloneSourceState,
   HealOptions,
   MoveOptions,
   PendingMove,
-  CloneSourceSlot,
-  CloneOverlayOptions,
 } from "../../retouch";
-import { CLONE_SOURCE_COUNT } from "../../retouch";
 import {
   CAF_OUTPUTS,
   COLOUR_ADAPTATIONS,
@@ -50,7 +45,6 @@ import {
   type SampleMode,
   type SpotType,
 } from "../../retouch-engine";
-import type { ImageSession } from "../../session";
 import { mono, note, panelTitle, row, sectionTitle } from "./styles";
 
 const M = defineMessages("image.caf", {
@@ -104,7 +98,7 @@ const OUTPUT_LABEL = defineMessages("image.cafOutput", {
   "new-layer": "New layer",
   duplicate: "Duplicate layer",
 });
-const SAMPLE_LABEL = defineMessages("image.sampleMode", {
+export const SAMPLE_LABEL = defineMessages("image.sampleMode", {
   current: "Current layer",
   below: "Current & below",
   all: "All layers",
@@ -554,296 +548,4 @@ export function RetouchOptionsSection({
       <div style={note}>{t(HL.note)}</div>
     </div>
   );
-}
-
-// ── the Clone Source panel ───────────────────────────────────────────
-
-const CS = defineMessages("image.cloneSource", {
-  title: "Clone Source",
-  source: "Source {n}",
-  notSet: "not set",
-  offset: "Offset",
-  offsetAuto: "at the first dab",
-  width: "W (%)",
-  height: "H (%)",
-  angle: "Angle (°)",
-  flipH: "Flip horizontal",
-  flipV: "Flip vertical",
-  reset: "Reset transform",
-  frameOffset: "Frame offset",
-  frameOffsetNa: "not applicable (no video frames)",
-  showOverlay: "Show overlay",
-  opacity: "Opacity",
-  clipped: "Clipped",
-  autoHide: "Auto hide",
-  invert: "Invert",
-  sample: "Sample",
-  aligned: "Aligned",
-  note:
-    "Alt-click with the Clone stamp or the Healing brush sets the active " +
-    "source. Each source keeps its own offset, scale, angle and flip.",
-});
-
-export function CloneSourceBody({
-  cs,
-  aligned,
-  busy,
-  onSelect,
-  onSlot,
-  onReset,
-  onOverlay,
-  onSample,
-  onAligned,
-}: {
-  cs: CloneSourceState;
-  aligned: boolean;
-  busy: boolean;
-  onSelect: (i: number) => void;
-  onSlot: (i: number, patch: Partial<CloneSourceSlot>) => void;
-  onReset: (i: number) => void;
-  onOverlay: (patch: Partial<CloneOverlayOptions>) => void;
-  onSample: (s: SampleMode) => void;
-  onAligned: (a: boolean) => void;
-}) {
-  const i = cs.active;
-  const slot = cs.slots[i];
-  const num = (v: string, fallback: number) => {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : fallback;
-  };
-  return (
-    <div data-image-clone-source-panel>
-      <div style={panelTitle}>{t(CS.title)}</div>
-      <div style={row} role="radiogroup">
-        {Array.from({ length: CLONE_SOURCE_COUNT }, (_, k) => (
-          <button
-            key={k}
-            type="button"
-            role="radio"
-            aria-checked={k === i}
-            data-image-clone-slot={k}
-            data-active={k === i}
-            data-set={cs.slots[k].anchor !== null}
-            title={t(CS.source, { n: k + 1 })}
-            onClick={() => onSelect(k)}
-          >
-            {k + 1}
-          </button>
-        ))}
-      </div>
-      <div style={row}>
-        <span>{t(CS.source, { n: i + 1 })}</span>
-        <span style={mono} data-image-clone-slot-anchor>
-          {slot.anchor
-            ? `${Math.round(slot.anchor[0])}, ${Math.round(slot.anchor[1])}`
-            : t(CS.notSet)}
-        </span>
-      </div>
-      <div style={row}>
-        <span>{t(CS.offset)}</span>
-        <span>
-          <input
-            type="number"
-            aria-label="X"
-            data-image-clone-offset-x
-            style={{ width: "5em" }}
-            value={slot.offset?.[0] ?? ""}
-            placeholder={t(CS.offsetAuto)}
-            onChange={(e) =>
-              onSlot(i, {
-                offset:
-                  e.target.value === "" && !slot.offset?.[1]
-                    ? null
-                    : [num(e.target.value, 0), slot.offset?.[1] ?? 0],
-              })
-            }
-          />
-          <input
-            type="number"
-            aria-label="Y"
-            data-image-clone-offset-y
-            style={{ width: "5em" }}
-            value={slot.offset?.[1] ?? ""}
-            onChange={(e) =>
-              onSlot(i, {
-                offset:
-                  e.target.value === "" && !slot.offset?.[0]
-                    ? null
-                    : [slot.offset?.[0] ?? 0, num(e.target.value, 0)],
-              })
-            }
-          />
-        </span>
-      </div>
-      <div style={row}>
-        <label htmlFor="pg-image-clone-w">{t(CS.width)}</label>
-        <input
-          id="pg-image-clone-w"
-          type="number"
-          data-image-clone-scale-w
-          value={Math.abs(slot.scaleW)}
-          onChange={(e) =>
-            onSlot(i, {
-              scaleW:
-                Math.sign(slot.scaleW || 1) *
-                Math.max(1, num(e.target.value, 100)),
-            })
-          }
-        />
-      </div>
-      <div style={row}>
-        <label htmlFor="pg-image-clone-h">{t(CS.height)}</label>
-        <input
-          id="pg-image-clone-h"
-          type="number"
-          data-image-clone-scale-h
-          value={Math.abs(slot.scaleH)}
-          onChange={(e) =>
-            onSlot(i, {
-              scaleH:
-                Math.sign(slot.scaleH || 1) *
-                Math.max(1, num(e.target.value, 100)),
-            })
-          }
-        />
-      </div>
-      <div style={row}>
-        <label htmlFor="pg-image-clone-angle">{t(CS.angle)}</label>
-        <input
-          id="pg-image-clone-angle"
-          type="number"
-          data-image-clone-angle
-          value={slot.angle}
-          onChange={(e) => onSlot(i, { angle: num(e.target.value, 0) })}
-        />
-      </div>
-      <div style={row}>
-        <label htmlFor="pg-image-clone-flip-h">{t(CS.flipH)}</label>
-        <input
-          id="pg-image-clone-flip-h"
-          type="checkbox"
-          data-image-clone-flip-h
-          checked={slot.scaleW < 0}
-          onChange={() => onSlot(i, { scaleW: -slot.scaleW })}
-        />
-      </div>
-      <div style={row}>
-        <label htmlFor="pg-image-clone-flip-v">{t(CS.flipV)}</label>
-        <input
-          id="pg-image-clone-flip-v"
-          type="checkbox"
-          data-image-clone-flip-v
-          checked={slot.scaleH < 0}
-          onChange={() => onSlot(i, { scaleH: -slot.scaleH })}
-        />
-      </div>
-      <div style={row}>
-        <span>{t(CS.frameOffset)}</span>
-        <span style={note} data-image-clone-frame-offset>
-          {t(CS.frameOffsetNa)}
-        </span>
-      </div>
-      <div style={row}>
-        <button
-          type="button"
-          data-image-clone-reset
-          disabled={busy}
-          onClick={() => onReset(i)}
-        >
-          {t(CS.reset)}
-        </button>
-      </div>
-
-      <div style={row}>
-        <label htmlFor="pg-image-clone-show">{t(CS.showOverlay)}</label>
-        <input
-          id="pg-image-clone-show"
-          type="checkbox"
-          data-image-clone-overlay
-          checked={cs.overlay.show}
-          onChange={(e) => onOverlay({ show: e.target.checked })}
-        />
-      </div>
-      <div style={row}>
-        <label htmlFor="pg-image-clone-opacity">{t(CS.opacity)}</label>
-        <input
-          id="pg-image-clone-opacity"
-          type="range"
-          min={0}
-          max={100}
-          data-image-clone-overlay-opacity
-          value={cs.overlay.opacity}
-          onChange={(e) => onOverlay({ opacity: num(e.target.value, 50) })}
-        />
-      </div>
-      {(
-        [
-          ["clipped", CS.clipped],
-          ["autoHide", CS.autoHide],
-          ["invert", CS.invert],
-        ] as const
-      ).map(([k, label]) => (
-        <div style={row} key={k}>
-          <label htmlFor={`pg-image-clone-${k}`}>{t(label)}</label>
-          <input
-            id={`pg-image-clone-${k}`}
-            type="checkbox"
-            data-image-clone-overlay-option={k}
-            checked={cs.overlay[k]}
-            onChange={(e) => onOverlay({ [k]: e.target.checked })}
-          />
-        </div>
-      ))}
-      <div style={row}>
-        <label htmlFor="pg-image-clone-sample">{t(CS.sample)}</label>
-        <select
-          id="pg-image-clone-sample"
-          data-image-clone-sample
-          value={cs.sample}
-          onChange={(e) => onSample(e.target.value as SampleMode)}
-        >
-          {SAMPLE_MODES.map((v) => (
-            <option key={v} value={v}>
-              {t(SAMPLE_LABEL[v])}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div style={row}>
-        <label htmlFor="pg-image-clone-aligned2">{t(CS.aligned)}</label>
-        <input
-          id="pg-image-clone-aligned2"
-          type="checkbox"
-          data-image-clone-panel-aligned
-          checked={aligned}
-          onChange={(e) => onAligned(e.target.checked)}
-        />
-      </div>
-      <div style={note}>{t(CS.note)}</div>
-    </div>
-  );
-}
-
-/** The Clone Source panel (its own dockable panel). */
-export function makeCloneSourcePanel(session: ImageSession) {
-  function CloneSourcePanel() {
-    const live = useLive(session, onDidChangeOf);
-    const s = live.state();
-    return (
-      <div style={{ padding: "8px" }}>
-        <CloneSourceBody
-          cs={s.retouch.cloneSource}
-          aligned={s.cloneSource?.aligned ?? true}
-          busy={s.busy}
-          onSelect={(i) => session.selectCloneSource(i)}
-          onSlot={(i, patch) => session.setCloneSourceSlot(i, patch)}
-          onReset={(i) => session.resetCloneTransform(i)}
-          onOverlay={(patch) => session.setCloneOverlay(patch)}
-          onSample={(m) => session.setCloneSample(m)}
-          onAligned={(a) => session.setCloneAligned(a)}
-        />
-      </div>
-    );
-  }
-  return CloneSourcePanel;
 }

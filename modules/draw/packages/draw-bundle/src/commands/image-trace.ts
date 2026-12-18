@@ -161,6 +161,7 @@ import {
 import { decodeRasterBytes, rasterDecoderAvailable } from "../io/raster-decode";
 
 import { DRAW_METADATA_KEY } from "./draw-metadata";
+import { shapeKeyOf } from "./trace-shape";
 import { framePathMutationFor } from "./compound-path";
 import {
   pageOriginOf,
@@ -246,6 +247,12 @@ export interface ImageTraceRecord {
    *  Re-trace still rebuilds them). Carried explicitly so a reopened
    *  document says which it is. */
   oneShot: boolean;
+  /** Which trace of the image this record is: its regions carry the same
+   *  `gen`, and a Re-trace replaces only those. A second Trace of the
+   *  same image (Trace as copy, Direct Layout 24.10) starts a new
+   *  generation, so the earlier trace stays as it is. Absent on a record
+   *  written before generations (its regions carry none either). */
+  generation?: string;
 }
 
 /** Read the trace record out of an envelope, or null. Tolerant of
@@ -274,6 +281,7 @@ export function imageTraceOf(
     preset: isTracePreset(r.preset) ? r.preset : null,
     live: r.live === true,
     oneShot: r.live !== true,
+    ...(typeof r.generation === "string" ? { generation: r.generation } : {}),
   };
 }
 
@@ -281,6 +289,12 @@ export function imageTraceOf(
  *  was traced from. */
 export interface TracedRegionMarker {
   of: ElementId;
+  /** The trace generation it belongs to (`ImageTraceRecord.generation`). */
+  gen?: string;
+  /** Its shape key when traced (`trace-shape.ts`). */
+  shape?: string;
+  /** The swatch it was painted with when traced. */
+  paint?: string;
 }
 
 /** Read the traced-region marker out of an envelope, or null. */
@@ -290,8 +304,15 @@ export function tracedRegionOf(
   const raw = (env?.data as { tracedRegion?: unknown } | undefined)
     ?.tracedRegion;
   if (!raw || typeof raw !== "object") return null;
-  const of = (raw as { of?: ElementId }).of;
-  return of && typeof of.id === "string" ? { of } : null;
+  const r = raw as Partial<Record<keyof TracedRegionMarker, unknown>>;
+  const of = r.of as ElementId | undefined;
+  if (!of || typeof of.id !== "string") return null;
+  return {
+    of,
+    ...(typeof r.gen === "string" ? { gen: r.gen } : {}),
+    ...(typeof r.shape === "string" ? { shape: r.shape } : {}),
+    ...(typeof r.paint === "string" ? { paint: r.paint } : {}),
+  };
 }
 
 /** Merge (or, with `null`, drop) the trace record in an envelope,
@@ -847,12 +868,17 @@ export function traceFinishBatchFor(args: {
       );
       ops.push(colorRef(binding.keep, "frameStrokeColor", null));
     }
-    ops.push(
-      stamp(binding.keep, {
-        v: 1,
-        data: { tracedRegion: { of: args.plan.source } },
-      }),
-    );
+    const marker: TracedRegionMarker = {
+      of: args.plan.source,
+      ...(args.record.generation ? { gen: args.record.generation } : {}),
+      shape: shapeKeyOf(
+        binding.region.table.anchors.map(
+          (a) => [a.anchor[0], a.anchor[1]] as const,
+        ),
+      ),
+      paint: binding.region.swatchId,
+    };
+    ops.push(stamp(binding.keep, { v: 1, data: { tracedRegion: marker } }));
   }
   ops.push(
     stamp(args.plan.source, withImageTrace(args.sourceEnvelope, args.record)),
@@ -918,6 +944,8 @@ export function traceBatchFor(args: {
  * REAL engine with a plan built from a REAL trace, on a headless host
  * that has neither placed-image bytes nor an image decoder.
  */
+let generationSeq = 0;
+
 export async function applyImageTracePlan(
   host: BundleHost,
   plan: TracePlan,
@@ -944,6 +972,7 @@ export async function applyImageTracePlan(
     preset: plan.preset ?? null,
     live: plan.live === true,
     oneShot: plan.live !== true,
+    generation: `g${Date.now().toString(36)}${(generationSeq++).toString(36)}`,
   };
   const batch = traceBatchFor({ plan, record, sourceEnvelope, previous });
   const traced = await mutateMinting(host, batch);
@@ -1415,7 +1444,13 @@ export async function traceGenerationOf(
   const seen = new Set<string>();
   for (const { id, envelope } of linked) {
     const marker = tracedRegionOf(envelope);
-    if (marker && String(marker.of.id) === String(source.id)) {
+    // Only the record's own generation: an earlier trace kept by Trace as
+    // copy is not what a Re-trace replaces.
+    if (
+      marker &&
+      String(marker.of.id) === String(source.id) &&
+      (marker.gen ?? null) === (record?.generation ?? null)
+    ) {
       regions.push(id);
       seen.add(String(id.id));
     }

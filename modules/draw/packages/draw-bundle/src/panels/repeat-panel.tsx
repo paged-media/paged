@@ -26,11 +26,11 @@
 // records with per-row actions, plus an enum + numeric form, is above
 // the v1 schema panel's scalar binding ceiling.
 //
-// The panel is ALSO where the two honesty notes are put in front of the
-// user, because the word "repeat" promises a live linked object this
-// engine has no node for, and "clipping" hides artwork from the scene
-// tree. `REPEAT_LIVE_NOTE` and `REPEAT_CLIP_NOTE` say so verbatim and
-// their wording is pinned by a conformance test.
+// Direct Layout 24.06: the original counts in the requested total, so a
+// record reads "1 original + 7 copies"; a clipped record says how many
+// copies its frame cuts and outlines them on the page (`repeat-clip.ts`),
+// a wholly hidden one included; and the two exits say what they keep —
+// Expand into separate objects, Remove copies (keep the original).
 
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
 import type { RepeatKind } from "@paged-media/vector-geometry";
@@ -50,22 +50,29 @@ import {
   type RepeatParams,
   type RepeatRecord,
 } from "../commands/repeat";
+import {
+  repeatClipReport,
+  type RepeatClipReport,
+} from "../commands/repeat-clip";
 import { useFollowedDraft, usePanelReload } from "./use-panel-reload";
 import {
+  Checkbox,
   About,
   color,
   font,
   Refusal,
+  Tab,
+  TabList,
   useActionFeedback,
 } from "@paged-media/panel-kit";
 import { RecipeAutoUpdateToggle } from "./recipe-auto-update-toggle";
-import { PanelIntro, tokenLabel } from "./panel-parts";
+import { NumberRow, PanelIntro, tokenLabel } from "./panel-parts";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("draw.repeatPanel", {
   summary:
-    "Repeat the selected artwork around a circle, in a grid or as a mirror image; Update rebuilds the copies after you edit the original.",
-  note: "A repeat makes real copies of the artwork and remembers how it built them. While Update automatically is on, editing the original rebuilds the copies in the same undo step; with it off, they move only when you choose Update. Dragging the on-canvas handle changes one setting and shows a guide; the copies are rebuilt when you let go, as one undo step. Clipping groups the copies with a frame on top that crops them (a clipping mask); the original stays outside it so you can keep editing it. Building or updating a repeat is one undo step, clipped or not (two when clipping on an engine without clipping masks). Expand keeps the copies as ordinary artwork; Release removes them and keeps the original. The saved settings are kept outside undo.",
+    "Repeat the selected artwork around a circle, in a grid or as a mirror image; Update this rebuilds the copies after you edit the original.",
+  note: "A repeat makes real copies of the artwork and remembers how it built them. The original counts as one of the positions: eight positions are the original and seven copies. While Update automatically is on, editing the original rebuilds the copies in the same undo step; with it off, they move only when you choose Update this. Dragging the on-canvas handle changes one setting and shows a guide; the copies are rebuilt when you let go, as one undo step. Clipping groups the copies with a frame on top that crops them (a clipping mask), and every position is placed, even one the frame hides completely; the original stays outside the frame so you can keep editing it. Building or updating a repeat is one undo step, clipped or not (two when clipping on an engine without clipping masks). Expand keeps every copy as separate artwork; Remove copies deletes them and keeps the original where it is. The saved settings are kept outside undo.",
   rowAround: "{count} around {radius} pt",
   rowAxis: "axis {angle}°",
   rowClipped: " · clipped",
@@ -73,38 +80,44 @@ const M = defineMessages("draw.repeatPanel", {
   heading: "Repeats",
   buildHint: "Build a {kind} repeat from the selection",
   selectArtwork: "Select artwork first",
-  kind: "Kind",
-  repeat: "Repeat",
-  radial: "Radial",
-  copiesIncl: "Copies (including the original)",
-  radius: "Radius (pt)",
-  startAngle: "Start angle (°)",
-  arc: "Arc (°, 360 = full ring)",
-  rotate: "Rotate copies to follow the arc",
-  grid: "Grid",
+  kinds: "Repeat kind",
+  totalPositions: "Total positions (the original is one)",
+  radius: "Radius",
+  startAngle: "Start angle",
+  arc: "Arc (360° = full ring)",
+  rotate: "Rotate copies with the arc",
   columns: "Columns",
   rows: "Rows",
-  hSpacing: "Horizontal spacing (pt, negative overlaps)",
-  vSpacing: "Vertical spacing (pt, negative overlaps)",
+  hSpacing: "Horizontal gap (negative overlaps)",
+  vSpacing: "Vertical gap (negative overlaps)",
   flipColumns: "Flip odd columns",
   flipRows: "Flip odd rows",
-  mirror: "Mirror",
-  axisAngle: "Axis angle (°, 90 = vertical)",
-  axisOffset: "Axis offset (pt, blank = the edge)",
+  axisAngle: "Axis angle (90° = vertical)",
+  axisOffset: "Axis offset (blank = the edge)",
   frame: "Frame",
-  clip: "Clip the copies to a frame",
+  clip: "Clip copies to frame",
   keepOnPage: "Keep copies on the page",
+  keepOnPageClipped:
+    "A clipped repeat places every position; the frame crops what crosses its edge",
+  showClipped: "Show clipped outlines",
   empty:
     "No repeats yet. Select artwork and choose + Radial, + Grid or + Mirror.",
+  counted:
+    "{originals, plural, one {# original} other {# originals}} + {copies, plural, one {# copy} other {# copies}}",
+  partly:
+    "{count, plural, one {# copy partly clipped} other {# copies partly clipped}}",
+  hidden:
+    "{count, plural, one {# copy hidden by the frame} other {# copies hidden by the frame}}",
   updateHint:
     "Rebuild the copies with the settings above and the original's current shape",
-  update: "Update",
+  update: "Update this",
   selectHint: "Select this repeat's copies",
-  select: "Select",
-  expandHint: "Stop tracking and keep every copy as ordinary artwork",
-  expand: "Expand",
-  releaseHint: "Remove every copy and keep the original",
-  release: "Release",
+  select: "Select copies",
+  expandHint:
+    "Stop tracking the repeat and keep all objects: every copy becomes separate artwork",
+  expand: "Expand into separate objects",
+  releaseHint: "Delete every copy; the original keeps its position and size",
+  release: "Remove copies, keep original",
   title: "Repeat options",
 });
 
@@ -142,10 +155,6 @@ const mutedStyle: React.CSSProperties = {
   opacity: 0.6,
   font: `12px ${font.sans}`,
 };
-const inputStyle: React.CSSProperties = {
-  width: 64,
-  font: `12px ${font.sans}`,
-};
 
 /** The one-line summary a repeat row shows: its kind, what it asked for
  *  and how many instances are actually on the page. Pure — exported so
@@ -164,6 +173,56 @@ export function repeatRowLabel(record: RepeatRecord, placed: number): string {
   );
 }
 
+/** "1 original + 7 copies · 2 copies partly clipped": the originals count
+ *  in the total, and a clipped record says what its frame cuts. Pure —
+ *  exported so a spec pins the wording. */
+export function repeatCountLabel(
+  record: RepeatRecord,
+  placed: number,
+  clip: RepeatClipReport | null,
+): string {
+  const parts = [
+    t(M.counted, { originals: record.sources.length, copies: placed }),
+  ];
+  const partly = clip?.clipped.filter((c) => c.cut === "partly").length ?? 0;
+  const hidden = clip?.clipped.filter((c) => c.cut === "hidden").length ?? 0;
+  if (partly > 0) parts.push(t(M.partly, { count: partly }));
+  if (hidden > 0) parts.push(t(M.hidden, { count: hidden }));
+  return parts.join(" · ");
+}
+
+/** The overlay of a record's clipped copies: a dashed outline each. */
+function clippedOutlines(
+  host: BundleHost,
+  report: RepeatClipReport | null,
+): () => void {
+  if (!report?.pageId || report.clipped.length === 0) return () => {};
+  const pageId = report.pageId;
+  const layer = host.overlay.layer();
+  layer.set(
+    report.clipped.map((c) => {
+      const [top, left, bottom, right] = c.bounds;
+      const corner = (x: number, y: number) => ({
+        anchor: [x, y] as [number, number],
+        left: [x, y] as [number, number],
+        right: [x, y] as [number, number],
+      });
+      return {
+        pageId,
+        anchors: [
+          corner(left, top),
+          corner(right, top),
+          corner(right, bottom),
+          corner(left, bottom),
+        ],
+        close: true,
+        dashed: true,
+      };
+    }),
+  );
+  return () => layer.dispose();
+}
+
 export function makeRepeatPanel(host: BundleHost): {
   title: string;
   component: React.ComponentType<PanelProps>;
@@ -174,6 +233,8 @@ export function makeRepeatPanel(host: BundleHost): {
     const [records, setRecords] = React.useState<RepeatRecord[]>([]);
     const [active, setActive] = React.useState<string | null>(null);
     const [placed, setPlaced] = React.useState<Record<string, number>>({});
+    const [clip, setClip] = React.useState<RepeatClipReport | null>(null);
+    const [showClipped, setShowClipped] = React.useState(true);
     const [hasSelection, setHasSelection] = React.useState(false);
     const [draft, setDraft, followDraft] =
       useFollowedDraft<RepeatParams>(REPEAT_DEFAULTS);
@@ -182,7 +243,8 @@ export function makeRepeatPanel(host: BundleHost): {
     // may only go down): the recipe part once, and the document's links
     // once per document REVISION, tallied for every record in one pass.
     // It used to walk the whole document — and re-read the recipe — once
-    // per RECORD, on every event.
+    // per RECORD, on every event. A CLIPPED active record adds what its
+    // clip report reads (the sources' geometry and the page size).
     const reload = usePanelReload(
       host,
       "repeat",
@@ -193,35 +255,45 @@ export function makeRepeatPanel(host: BundleHost): {
         if (!live()) return;
         const tally = await repeatInstanceCounts(host, library);
         if (!live()) return;
+        const saved = library.repeats.find((r) => r.id === id);
+        const report = saved ? await repeatClipReport(host, saved) : null;
+        if (!live()) return;
         setRecords(library.repeats);
         setHasSelection(selection.length > 0);
         setActive(id);
         setPlaced(tally);
-        const saved = library.repeats.find((r) => r.id === id);
+        setClip(report);
         if (saved) followDraft(saved.id, saved.params);
       },
     );
 
     const { refusal, run } = useActionFeedback(host, reload, "draw panel");
 
+    React.useEffect(
+      () => (showClipped ? clippedOutlines(host, clip) : undefined),
+      [showClipped, clip],
+    );
+
     const numberRow = (
       label: string,
-      value: number,
-      onChange: (n: number) => void,
+      value: number | null,
+      onCommit: (n: number) => void,
       attr: string,
-      step = 1,
+      extra: {
+        suffix?: string;
+        length?: boolean;
+        min?: number;
+        step?: number;
+      } = {},
     ) => (
-      <div style={rowStyle}>
-        <span style={{ flex: 1 }}>{label}</span>
-        <input
-          type="number"
-          step={step}
-          style={inputStyle}
-          data-draw-repeat-field={attr}
-          value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
-        />
-      </div>
+      <NumberRow
+        host={host}
+        label={label}
+        value={value}
+        onCommit={onCommit}
+        attr={["data-draw-repeat-field", attr]}
+        {...extra}
+      />
     );
 
     const checkRow = (
@@ -229,17 +301,16 @@ export function makeRepeatPanel(host: BundleHost): {
       value: boolean,
       onChange: (b: boolean) => void,
       attr: string,
+      disabled?: string,
     ) => (
-      <div style={rowStyle}>
-        <label style={{ flex: 1 }} htmlFor={`draw-repeat-${attr}`}>
-          {label}
-        </label>
-        <input
-          id={`draw-repeat-${attr}`}
-          type="checkbox"
-          data-draw-repeat-toggle={attr}
+      <div style={{ padding: "2px 0" }} title={disabled}>
+        <Checkbox
+          label={label}
+          description={disabled}
           checked={value}
-          onChange={(e) => onChange(e.target.checked)}
+          disabled={disabled !== undefined}
+          onChange={onChange}
+          inputProps={{ "data-draw-repeat-toggle": attr } as object}
         />
       </div>
     );
@@ -284,51 +355,56 @@ export function makeRepeatPanel(host: BundleHost): {
 
         <Refusal text={refusal} />
 
-        <div style={sectionStyle}>{s.t(M.kind)}</div>
-        <div style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.repeat)}</span>
-          <select
-            style={{ font: `12px ${font.sans}` }}
-            data-draw-repeat-kind
-            value={draft.kind}
-            onChange={(e) =>
-              setDraft({ ...draft, kind: e.target.value as RepeatKind })
-            }
-          >
-            {REPEAT_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {tokenLabel(k)}
-              </option>
-            ))}
-          </select>
-        </div>
+        <TabList
+          label={s.t(M.kinds)}
+          style={{ ...rowStyle, paddingTop: 8 }}
+          data-draw-repeat-kinds
+        >
+          {REPEAT_KINDS.map((kind: RepeatKind) => (
+            <Tab
+              key={kind}
+              selected={draft.kind === kind}
+              style={{
+                ...iconBtn,
+                fontWeight: draft.kind === kind ? 600 : 400,
+              }}
+              data-draw-repeat-kind={kind}
+              onClick={() => setDraft({ ...draft, kind })}
+            >
+              {tokenLabel(kind)}
+            </Tab>
+          ))}
+        </TabList>
 
         {draft.kind === "radial" && (
           <>
-            <div style={sectionStyle}>{s.t(M.radial)}</div>
             {numberRow(
-              s.t(M.copiesIncl),
+              s.t(M.totalPositions),
               draft.count,
-              (n) => setDraft({ ...draft, count: n }),
+              (n) => setDraft({ ...draft, count: Math.round(n) }),
               "count",
+              { min: 2 },
             )}
             {numberRow(
               s.t(M.radius),
               draft.radiusPt,
               (n) => setDraft({ ...draft, radiusPt: n }),
               "radiusPt",
+              { length: true },
             )}
             {numberRow(
               s.t(M.startAngle),
               draft.startDeg,
               (n) => setDraft({ ...draft, startDeg: n }),
               "startDeg",
+              { suffix: "°" },
             )}
             {numberRow(
               s.t(M.arc),
               draft.sweepDeg,
               (n) => setDraft({ ...draft, sweepDeg: n }),
               "sweepDeg",
+              { suffix: "°" },
             )}
             {checkRow(
               s.t(M.rotate),
@@ -341,30 +417,33 @@ export function makeRepeatPanel(host: BundleHost): {
 
         {draft.kind === "grid" && (
           <>
-            <div style={sectionStyle}>{s.t(M.grid)}</div>
             {numberRow(
               s.t(M.columns),
               draft.columns,
-              (n) => setDraft({ ...draft, columns: n }),
+              (n) => setDraft({ ...draft, columns: Math.round(n) }),
               "columns",
+              { min: 1 },
             )}
             {numberRow(
               s.t(M.rows),
               draft.rows,
-              (n) => setDraft({ ...draft, rows: n }),
+              (n) => setDraft({ ...draft, rows: Math.round(n) }),
               "rows",
+              { min: 1 },
             )}
             {numberRow(
               s.t(M.hSpacing),
               draft.spacing[0],
               (n) => setDraft({ ...draft, spacing: [n, draft.spacing[1]] }),
               "spacingX",
+              { length: true },
             )}
             {numberRow(
               s.t(M.vSpacing),
               draft.spacing[1],
               (n) => setDraft({ ...draft, spacing: [draft.spacing[0], n] }),
               "spacingY",
+              { length: true },
             )}
             {checkRow(
               s.t(M.flipColumns),
@@ -383,18 +462,19 @@ export function makeRepeatPanel(host: BundleHost): {
 
         {draft.kind === "mirror" && (
           <>
-            <div style={sectionStyle}>{s.t(M.mirror)}</div>
             {numberRow(
               s.t(M.axisAngle),
               draft.angleDeg,
               (n) => setDraft({ ...draft, angleDeg: n }),
               "angleDeg",
+              { suffix: "°" },
             )}
             {numberRow(
               s.t(M.axisOffset),
-              draft.offsetPt ?? 0,
+              draft.offsetPt,
               (n) => setDraft({ ...draft, offsetPt: n }),
               "offsetPt",
+              { length: true },
             )}
           </>
         )}
@@ -408,90 +488,106 @@ export function makeRepeatPanel(host: BundleHost): {
         )}
         {checkRow(
           s.t(M.keepOnPage),
-          draft.fitToArtboard,
+          draft.fitToArtboard && !draft.clip,
           (b) => setDraft({ ...draft, fitToArtboard: b }),
           "fitToArtboard",
+          draft.clip ? s.t(M.keepOnPageClipped) : undefined,
+        )}
+        {checkRow(
+          s.t(M.showClipped),
+          showClipped,
+          setShowClipped,
+          "showClipped",
         )}
 
         {records.length === 0 ? (
           <div style={mutedStyle}>{s.t(M.empty)}</div>
         ) : (
-          records.map((record) => (
-            <div key={record.id} data-draw-repeat-row={record.id}>
-              <div style={{ ...rowStyle, paddingTop: 8 }}>
-                <span
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                  title={repeatRowLabel(record, placed[record.id] ?? 0)}
-                >
-                  {record.name}
-                </span>
-                <button
-                  type="button"
-                  style={iconBtn}
-                  title={s.t(M.updateHint)}
-                  data-draw-repeat-update
-                  onClick={() =>
-                    void run(() =>
-                      applyUpdateRepeat(host, {
-                        repeatId: record.id,
-                        ...draft,
-                      }),
-                    )
-                  }
-                >
-                  {s.t(M.update)}
-                </button>
-                <button
-                  type="button"
-                  style={iconBtn}
-                  title={s.t(M.selectHint)}
-                  data-draw-repeat-select
-                  onClick={() =>
-                    void run(() =>
-                      applySelectRepeatInstances(host, { repeatId: record.id }),
-                    )
-                  }
-                >
-                  {s.t(M.select)}
-                </button>
-                <button
-                  type="button"
-                  style={iconBtn}
-                  title={s.t(M.expandHint)}
-                  data-draw-repeat-expand
-                  onClick={() =>
-                    void run(() =>
-                      applyExpandRepeat(host, { repeatId: record.id }),
-                    )
-                  }
-                >
-                  {s.t(M.expand)}
-                </button>
-                <button
-                  type="button"
-                  style={iconBtn}
-                  title={s.t(M.releaseHint)}
-                  data-draw-repeat-release
-                  onClick={() =>
-                    void run(() =>
-                      applyReleaseRepeat(host, { repeatId: record.id }),
-                    )
-                  }
-                >
-                  {s.t(M.release)}
-                </button>
+          records.map((record) => {
+            const count = placed[record.id] ?? 0;
+            const report = record.id === active ? clip : null;
+            return (
+              <div key={record.id} data-draw-repeat-row={record.id}>
+                <div style={{ ...rowStyle, paddingTop: 8 }}>
+                  <span
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                    title={repeatRowLabel(record, count)}
+                  >
+                    {record.name}
+                  </span>
+                  <button
+                    type="button"
+                    style={iconBtn}
+                    title={s.t(M.updateHint)}
+                    data-draw-repeat-update
+                    onClick={() =>
+                      void run(() =>
+                        applyUpdateRepeat(host, {
+                          repeatId: record.id,
+                          ...draft,
+                        }),
+                      )
+                    }
+                  >
+                    {s.t(M.update)}
+                  </button>
+                  <button
+                    type="button"
+                    style={iconBtn}
+                    title={s.t(M.selectHint)}
+                    data-draw-repeat-select
+                    onClick={() =>
+                      void run(() =>
+                        applySelectRepeatInstances(host, {
+                          repeatId: record.id,
+                        }),
+                      )
+                    }
+                  >
+                    {s.t(M.select)}
+                  </button>
+                </div>
+                <div style={mutedStyle}>{repeatRowLabel(record, count)}</div>
+                <div style={mutedStyle} data-draw-repeat-count={record.id}>
+                  {repeatCountLabel(record, count, report)}
+                </div>
+                <div style={{ ...rowStyle, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    style={iconBtn}
+                    title={s.t(M.expandHint)}
+                    data-draw-repeat-expand
+                    onClick={() =>
+                      void run(() =>
+                        applyExpandRepeat(host, { repeatId: record.id }),
+                      )
+                    }
+                  >
+                    {s.t(M.expand)}
+                  </button>
+                  <button
+                    type="button"
+                    style={iconBtn}
+                    title={s.t(M.releaseHint)}
+                    data-draw-repeat-release
+                    onClick={() =>
+                      void run(() =>
+                        applyReleaseRepeat(host, { repeatId: record.id }),
+                      )
+                    }
+                  >
+                    {s.t(M.release)}
+                  </button>
+                </div>
               </div>
-              <div style={mutedStyle}>
-                {repeatRowLabel(record, placed[record.id] ?? 0)}
-              </div>
-            </div>
-          ))
+            );
+          })
         )}
 
         <About attr="data-draw-repeat-note">{s.t(REPEAT_PANEL_NOTE)}</About>
