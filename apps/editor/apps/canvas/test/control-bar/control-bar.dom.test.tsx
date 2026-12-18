@@ -27,12 +27,12 @@ import {
   BAR_CONTEXT,
   barArrangementOf,
   barPinsOf,
-  ControlBar,
   createValueStore,
   pinControl,
   useRegistries,
   useTool,
 } from "@paged-media/shell";
+import { ControlBar } from "@paged-media/shell/control-bar-ui";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { viewCommands } from "../../src/commands/app/view";

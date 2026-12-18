@@ -47,13 +47,13 @@ import { activeStrings } from "@paged-media/strings";
 import {
   CatalogRegistryProvider,
   CompositionRenderer,
-  ControlBar,
   createValueStore,
   ModalDialog,
   PropertyField,
   useRegistries,
   usePaged,
 } from "@paged-media/shell";
+import { ControlBar } from "@paged-media/shell/control-bar-ui";
 import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 
 import { registerHostControls } from "../../src/control-bar/contributions";

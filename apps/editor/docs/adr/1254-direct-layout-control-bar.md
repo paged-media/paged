@@ -97,6 +97,12 @@ and survives a control that fails.
 7. **The cockpit keeps its bar.** Direct Layout mounts `ControlBar` in its bar region; the
    cockpit's `ContextToolbar` stays as it is until the flip, sharing the same field components
    and the same reference point.
+8. **The bar loads on demand.** The cockpit's first load does not carry it: `ControlBar`,
+   `CustomizeBar` and `BarTarget` are the shell's subpath `@paged-media/shell/control-bar-ui`,
+   which only the Direct Layout body and the Control panel import (both load on demand), and
+   the host's controls register once their module has loaded
+   (`apps/canvas/src/control-bar/host-controls.tsx`). The bar's pure parts (contexts, entries,
+   arrangement, allocator) stay in the barrel; the workspace allocator uses the bar's.
 
 ## Consequences
 

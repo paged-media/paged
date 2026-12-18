@@ -35,12 +35,12 @@
 import {
   CatalogRegistryProvider,
   CompositionRenderer,
-  CustomizeBar,
   isDirectLayout,
   useContentSelection,
   useEditorScope,
   useSelection,
 } from "@paged-media/shell";
+import { CustomizeBar } from "@paged-media/shell/control-bar-ui";
 
 import { appCatalogRegistry } from "../catalog-registry";
 import { characterComposition } from "../type/character.composition";

@@ -91,12 +91,10 @@ export {
   type BarLayoutInput,
   type BarMode,
 } from "./chrome/control-bar/bar-layout";
-export {
-  ControlBar,
-  CustomizeBar,
-  type ControlBarProps,
-} from "./chrome/control-bar/ControlBar";
-export { BarTarget, countWords } from "./chrome/control-bar/BarTarget";
+// The bar itself (ControlBar, CustomizeBar, BarTarget) is the subpath
+// `@paged-media/shell/control-bar-ui`, so the barrel the editor's entry
+// imports does not carry it: only the Direct Layout body and the Control
+// panel draw it, and both load on demand (scripts/js-budget.mjs).
 export {
   BAR_CONTEXT,
   LAYOUT_CONTEXT,

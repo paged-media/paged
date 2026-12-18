@@ -551,6 +551,19 @@ export function InfoPanel() {
   );
 }
 
+const Control = lazy(() =>
+  import("./inspector/control-panel").then((m) => ({
+    default: m.ControlPanel,
+  })),
+);
+export function ControlPanel() {
+  return (
+    <Deferred>
+      <Control />
+    </Deferred>
+  );
+}
+
 const Conditions = lazy(() =>
   import("./type/conditions-panel").then((m) => ({
     default: m.ConditionsPanel,

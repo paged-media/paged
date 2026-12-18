@@ -50,7 +50,6 @@ import {
   loadingWords,
   SharedStylePreview,
   toolContext,
-  useActiveStyleReview,
   useDocument,
   useEditorScope,
   useObjectProperty,
@@ -63,7 +62,7 @@ import {
 } from "@paged-media/shell";
 import { FREE_TRANSFORM_TOOL_ID } from "@paged-media/tools";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   AlignButtons,
@@ -619,27 +618,22 @@ function controls(): ControlContribution[] {
 /** The open "Edit style…" review's compact face (09.20): in the text
  *  context's paragraph style group, registered only while a review is
  *  open, so the bar allocates it only then. */
-export function SharedStylePreviewControl({
-  controls,
-}: {
-  controls: ControlRegistry;
-}) {
-  const open = useActiveStyleReview()?.state.status === "open";
-  useEffect(() => {
-    if (!open) return;
-    const reg = controls.register({
-      id: "paged.layout.sharedStylePreview",
-      group: "paged.layout.paragraphStyle",
-      label: t(M.sharedStyle),
-      contexts: TEXT_CONTEXTS,
-      type: "custom",
-      minWidth: 360,
-      aliases: ["style", "review"],
-      render: SharedStylePreview,
-    });
-    return () => reg.dispose();
-  }, [open, controls]);
-  return null;
+/** Offer the shared style preview in the text bar while a review is
+ *  open (09.20); returns the undo. */
+export function registerSharedStylePreview(
+  controls: ControlRegistry,
+): () => void {
+  const reg = controls.register({
+    id: "paged.layout.sharedStylePreview",
+    group: "paged.layout.paragraphStyle",
+    label: t(M.sharedStyle),
+    contexts: TEXT_CONTEXTS,
+    type: "custom",
+    minWidth: 360,
+    aliases: ["style", "review"],
+    render: SharedStylePreview,
+  });
+  return () => reg.dispose();
 }
 
 /** Register the host's controls; returns the undo. */
