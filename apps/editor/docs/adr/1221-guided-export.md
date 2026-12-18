@@ -144,3 +144,27 @@ Amended 2026-12-18 by Direct Layout track PN-2f (21.03, 21.04, 21.08), see
 Code: `apps/canvas/src/panels/output/export-center/`, `export-center-panel.tsx`,
 `export-views.tsx`. Tests: `apps/canvas/test/panels/export-settings-job.dom.test.tsx`
 (DL-21.04), `outputs-sources.dom.test.tsx` (DL-21.08), `export-center-job.dom.test.tsx`.
+
+## Amendment (2026-12-18): Review, Options, Checks; a file written says so
+
+Amended 2026-12-18 by Direct Layout track DG-3 (13.19), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **Review comes first.** The dialog's sections are named at its top, Review · Options · Checks
+  (the Checks section is the readiness step; the preview of the file's facts stays below it).
+  Review repeats what Export will write, read from the form as it stands: the job (the preset's
+  name, or Custom), the standard, the pages and their count, the images' resolution, tagging,
+  comments, the file's name and the destination, with one line from the live check of those
+  pages. A change of preset or range changes it at once; no earlier check is shown.
+- **The screen preset excludes comments.** "Smallest file" is the proof for the screen: it
+  turns comments as annotations off, as it sets its standard and resolution.
+- **A destination.** Where the platform can ask where a file goes (`showSaveFilePicker`, not
+  under automation), Review offers Downloads or a file chosen when Export is pressed
+  (`pickFileDestination`); elsewhere the destination is Downloads. A cancelled picker starts
+  nothing. A PDF written to the chosen file says "File written: {file}"; one handed to the
+  browser still says "Download started: {file}". A write that fails is an inline failure, and
+  the dialog stays.
+
+Test: `apps/canvas/test/shell/export-review.dom.test.tsx` (a 96-page print job with comments
+switched to the two-page screen proof and exported once: two PDF pages, no annotations, the
+file Review names; then the same proof written to a chosen file).

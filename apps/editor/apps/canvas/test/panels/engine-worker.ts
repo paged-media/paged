@@ -93,6 +93,14 @@ export class EngineWorker {
     this.terminated = true;
   }
 
+  /** The worker fails as a real one does (an uncaught error in its
+   *  scope): its "error" listeners hear it, and it answers nothing more. */
+  crash(message: string): void {
+    const event = { message } as unknown as MessageEvent;
+    for (const l of this.listeners.get("error") ?? []) l(event);
+    this.terminated = true;
+  }
+
   postMessage(data: unknown, _transfer?: unknown): void {
     if (this.terminated) return;
     this.inFlight += 1;

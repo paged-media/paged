@@ -118,6 +118,7 @@ import {
 import { CompareDialog } from "../compare/compare-dialog";
 import { setSideEngineFactory } from "../compare/side-engine";
 import { OpenRecentDialog } from "../panels/review/open-recent-dialog";
+import { ReplacePictureSheet } from "../commands/insert/replace-picture";
 import { PlaygroundController } from "../playground/PlaygroundController";
 import { SampleLink } from "../samples/SampleLink";
 import { debugFlag } from "./debug-flags";
@@ -433,6 +434,8 @@ export function CanvasAppRoot() {
       <ViewPreferencesDialog />
       {/* UX audit F-06 — File ▸ Open recent… */}
       <OpenRecentDialog />
+      {/* Direct Layout 13.09 — a dropped picture over one asks first. */}
+      <ReplacePictureSheet />
       {/* Editor ADR 1233 — Object ▸ Add constraint… */}
       <AddConstraintDialog />
       {/* Editor ADRs 1234 and 1235 — a checkpoint's preview, a comparison. */}

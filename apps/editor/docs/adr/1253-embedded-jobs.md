@@ -132,3 +132,19 @@ Amended 2026-12-17 by Direct Layout track DG (13.25), see
   (`actions.restart`), and Copy report carries the save beside the recovery point.
 
 Test: `packages/shell/test/chrome/engine-failure-notice.dom.test.tsx`.
+
+Amended 2026-12-18 by Direct Layout track EM-2 (14.11), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **A framed editor reports its set-up before launch.** As it becomes ready, and before it says
+  so, the frame sends `paged:report`, the integration report (`integrationReport` in
+  `embed/diagnostics.ts`, one function for both transports). It names the transport, whose
+  messages the editor hears (`messages: "originChecked"` and the `parentOrigin` for a frame,
+  `"direct"` for a mount on the host's page), isolation, the engine, profile and role, storage,
+  the host's actions, and what needs the integrator's attention. `connectEditor`'s
+  `onDiagnostic` option hears its findings before the handle resolves, and `handle.report()`
+  keeps it; the bridged `diagnose()` answers the same report. A missing handler names the
+  button the customer would press ("Submit has no host handler … Customers cannot finish this
+  configuration").
+
+Test: `apps/canvas/test/embed/bridge-messages.dom.test.ts` (DL-14.11).
