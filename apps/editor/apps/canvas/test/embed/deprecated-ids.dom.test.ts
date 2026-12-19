@@ -86,19 +86,16 @@ describe("the editor's deprecated ids", () => {
     try {
       const scope = createEditorScope();
       const page = editorIdAliases(scope);
-      expect(scope.get(PANEL_RENAMES).get("paged.pages-list")).toBe(
-        "paged.pages",
-      );
-      expect(page.feature("menu:Data/Dataset preview…")).toBe(
-        "menu:Data/Dataset preview…",
+      // The panel renames of 0.91.0 ended with 0.93.0: none is left.
+      expect(scope.get(PANEL_RENAMES).get("paged.pages-list")).toBe(undefined);
+      expect(page.feature("menu:View/Zoom to 100%")).toBe(
+        "menu:View/Zoom to 100%",
       );
       const menus = await loadMenuDeprecations();
       expect(menus.length).toBeGreaterThan(0);
       expect(menus.every((d) => d.id.startsWith("menu:"))).toBe(true);
       const host = editorIdAliases(createEditorScope(), menus);
-      expect(host.feature("menu:Data/Dataset preview…")).toBe(
-        "menu:Data/Data query…",
-      );
+      expect(host.feature("menu:View/Zoom to 100%")).toBe("menu:View/100%");
     } finally {
       warn.mockRestore();
     }

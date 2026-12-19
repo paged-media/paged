@@ -1752,6 +1752,12 @@ pub enum PropertyPath {
     /// picture has no transform of its own (it fills the frame); a write
     /// there is refused.
     ImageContentRotationAngle,
+
+    // ---- engine ADR 1397 — the text fill's tint ------------------------
+    /// A run's fill tint (`FillTint`), percent 0–100: `Value::Length`,
+    /// `Length(None)` clears the run's own value (its style's, else the
+    /// swatch at full strength). On a `StoryRange`. Paint-only.
+    CharacterFillTint,
 }
 
 /// Phase H — which corner of a `PathAnchor` the path-point edit

@@ -604,7 +604,7 @@ describe("the picture target", () => {
     expect(verdict(explain, state()).state).toBe("disabled");
   });
 
-  test("Edit image wants one picture and the module that edits pictures; Remove picture is not offered while no operation empties a frame", () => {
+  test("Edit image wants one picture and the module that edits pictures", () => {
     covers("command:paged.picture.editImage");
     const edit = cmds.get(PICTURE_COMMAND_IDS.editImage);
     const editors = (list: unknown[]) => ({
@@ -624,9 +624,62 @@ describe("the picture target", () => {
     expect(verdict(edit, picture(["a", "b"])).reason).toBe(
       "Select one frame with a picture.",
     );
-    // No command empties a frame and keeps it (ADR 249, amended
-    // 2026-12-18): nothing registers Remove picture.
-    expect(cmds.get("paged.picture.remove")).toBeUndefined();
+  });
+
+  test("Remove picture empties every selected picture frame in one write and keeps the frames; an empty frame or text being edited is not its target", async () => {
+    covers("command:paged.picture.remove");
+    const remove = cmds.get(PICTURE_COMMAND_IDS.remove);
+    expect(verdict(remove, picture(["a", "b"])).state).toBe("here");
+    expect(verdict(remove, picture(["a"], [])).reason).toBe(
+      "Select a frame with a picture first.",
+    );
+    expect(verdict(remove, picture(["a"], ["a"], caret(0))).state).toBe(
+      "disabled",
+    );
+
+    const written: unknown[] = [];
+    const said: unknown[] = [];
+    const client = {
+      mutate: async (m: unknown) => {
+        written.push(m);
+        return written.length === 1
+          ? { kind: "mutationApplied", payload: {} }
+          : {
+              kind: "mutationFailed",
+              payload: {
+                error: {
+                  kind: "locked",
+                  details: { node: "rectangle:a", action: "edit" },
+                },
+              },
+            };
+      },
+    };
+    const live = byId(
+      buildTargetCommands(deps({ report: (...a) => said.push(a) })),
+    );
+    // Two pictures: one batch, one undo step.
+    await live
+      .get(PICTURE_COMMAND_IDS.remove)!
+      .handler({ ...picture(["a", "b"]), client });
+    // One picture, refused: the engine's words, reported.
+    await live
+      .get(PICTURE_COMMAND_IDS.remove)!
+      .handler({ ...picture(["a"]), client });
+    expect(written).toEqual([
+      {
+        op: "batch",
+        args: {
+          ops: [
+            { op: "removePicture", args: { elementId: "rectangle:a" } },
+            { op: "removePicture", args: { elementId: "rectangle:b" } },
+          ],
+        },
+      },
+      { op: "removePicture", args: { elementId: "rectangle:a" } },
+    ]);
+    expect(said).toHaveLength(1);
+    expect((said[0] as unknown[])[0]).toBe("error");
   });
 });
 
@@ -746,6 +799,73 @@ describe("the table cell target", () => {
       "The table's column widths cannot be read.",
     );
     expect(unreadable.mutations).toEqual([]);
+  });
+
+  test("Select row, column and table make the cell selection a range by the table's size and write nothing; an unread size is said", async () => {
+    covers(
+      "command:paged.table.selectRow",
+      "command:paged.table.selectColumn",
+      "command:paged.table.selectTable",
+    );
+    const { client, mutations } = fakeClient({
+      values: { tableRowCount: 4, tableColumnCount: 3 },
+    });
+    const picked: unknown[] = [];
+    const said: unknown[] = [];
+    let caretLeft = 0;
+    const cmds = byId(
+      buildTargetCommands(
+        deps({
+          tableCell: () => cell,
+          selectTableCell: (anchor, focus) => picked.push([anchor, focus]),
+          report: (...a) => said.push(a),
+        }),
+      ),
+    );
+    const editor = {
+      ...state(),
+      client,
+      contentSelection: {
+        contentSelection: null,
+        setContentSelection: () => {
+          caretLeft += 1;
+        },
+      },
+    };
+    for (const id of [
+      TABLE_COMMAND_IDS.selectRow,
+      TABLE_COMMAND_IDS.selectColumn,
+      TABLE_COMMAND_IDS.selectTable,
+    ])
+      await cmds.get(id)!.handler(editor);
+    expect(picked).toEqual([
+      [
+        { ...cell, row: 2, col: 0 },
+        { row: 2, col: 2 },
+      ],
+      [
+        { ...cell, row: 0, col: 1 },
+        { row: 3, col: 1 },
+      ],
+      [
+        { ...cell, row: 0, col: 0 },
+        { row: 3, col: 2 },
+      ],
+    ]);
+    expect({ caretLeft, mutations, said }).toEqual({
+      caretLeft: 3,
+      mutations: [],
+      said: [],
+    });
+    // The table's size unread: nothing is selected, and the reason said.
+    const unread = fakeClient({});
+    await cmds
+      .get(TABLE_COMMAND_IDS.selectRow)!
+      .handler({ ...editor, client: unread.client });
+    expect(picked).toHaveLength(3);
+    expect(said).toEqual([
+      ["error", "The table's rows and columns cannot be read."],
+    ]);
   });
 
   test("Fit row to content clears the row's height and lets it grow; Apply cell style sets the cell's style", async () => {

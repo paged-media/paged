@@ -45,14 +45,66 @@ impl CanvasModel {
     /// the other options. Returns whether it rebuilt.
     pub fn set_view_settings(
         &mut self,
-        settings: crate::view::ViewSettings,
+        mut settings: crate::view::ViewSettings,
     ) -> Result<bool, crate::channel::LoadError> {
+        // Engine ADR 1397 — a host that does not name the hidden-text view
+        // keeps the one a plug-in or a script chose.
+        if settings.show_hidden_text.is_none() {
+            settings.show_hidden_text = self.view_settings.show_hidden_text;
+        }
         let rebuild = self.view_settings.build_differs(&settings);
         self.view_settings = settings;
         if rebuild {
             self.commit_and_rebuild(Invalidation::Everything)?;
         }
         Ok(rebuild)
+    }
+
+    /// Engine ADR 1397 — the session's view of hidden text (`None`: the
+    /// document's preference), the layout rebuilt when it changes.
+    pub fn set_hidden_text_view(
+        &mut self,
+        show: Option<bool>,
+    ) -> Result<bool, crate::channel::LoadError> {
+        if self.view_settings.show_hidden_text == show {
+            return Ok(false);
+        }
+        self.view_settings.show_hidden_text = show;
+        self.commit_and_rebuild(Invalidation::Everything)?;
+        Ok(true)
+    }
+
+    /// Engine ADR 1397 — `setHiddenTextView`: the session's view of hidden
+    /// text, view state as a proof is (never undone, never saved); the
+    /// reply names every page and carries nothing to undo.
+    pub(super) fn apply_hidden_text_view(
+        &mut self,
+        show: Option<bool>,
+    ) -> Result<MutationOutcome, crate::channel::WorkerError> {
+        self.set_hidden_text_view(show).map_err(|e| {
+            crate::channel::WorkerError::NotImplemented {
+                what: format!("rebuild after SetHiddenTextView: {e}"),
+            }
+        })?;
+        let applied_seq = self.bump_applied_seq();
+        let page_ids: Vec<PageId> = self.built.pages.iter().map(|p| p.id.clone()).collect();
+        Ok(MutationOutcome {
+            applied_seq,
+            page_ids,
+            inverse: crate::mutate::TextOp::InsertText {
+                story_id: String::new(),
+                offset: 0,
+                text: String::new(),
+                cell: None,
+                restore: None,
+            },
+            created_id: None,
+            page_structure_changed: false,
+            reflow: None,
+            minted: Vec::new(),
+            created_pages: Vec::new(),
+            changed_ids: None,
+        })
     }
 
     /// v75 — the session's role and overrides (engine ADR 1000).

@@ -298,6 +298,7 @@ fn a_moved_items_label_keeps_its_newlines() {
     // the move lane: the element is dropped and re-emitted inside the
     // new `<Group>`.
     s.groups.push(idml_import::Group {
+        text_wrap: None,
         self_id: Some("g1".to_string()),
         members: vec![idml_import::FrameRef::Rectangle(0)],
         transparency: Default::default(),

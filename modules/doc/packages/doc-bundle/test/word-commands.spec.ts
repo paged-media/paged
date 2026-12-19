@@ -294,7 +294,7 @@ const EXPECTED: Record<
         op: "set",
         args: {
           address: "doc",
-          path: "documentShowHiddenText",
+          path: "hiddenTextShown",
           value: { type: "bool", value: true },
         },
       },

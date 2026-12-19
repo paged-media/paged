@@ -299,7 +299,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit-menus.ts",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`object-commands.ts`, `core-command-entries.ts`, `reflect/pathfinder/corner/stroke-dash/appearance-commands.ts`, `effect-menu.ts`, Draw's `Object/*`",
       "delta": "New Arrange, Select, Masks, Paths and Constraints submenus. Nudges and Step and repeat go into Transform. Add Align, Frame fitting and Text wrap panel rows. Five Draw rows go to Draw, Generate image to Image, Convert PDF to Plugins › PDF. Delete label shows the count."
     },
@@ -429,7 +429,7 @@
       "source": "apps/editor/packages/shell/src/chrome/CanvasContextMenu.tsx",
       "track": "MN",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "the same list",
       "delta": "Fit/Fill exist only in `frame-fitting-panel.tsx`. Missing commands: Crop…, Replace…, Edit image (FrameLevelControl only), Explain this picture, Edit frame path, Show in Links, Remove picture (`removeContent` is internal)."
     },
@@ -829,7 +829,7 @@
       "source": "apps/editor/packages/shell/src/chrome/FillStrokeCluster.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "FillStrokeCluster.tsx J toggle",
       "delta": "Add an \"Apply to\" readout on the bar. Make sure J keeps its image Healing meaning inside raster editing."
     },
@@ -1258,7 +1258,7 @@
       "source": "modules/doc/packages/doc-bundle/src/word/home-group.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`doc-bundle/src/word/home-group.tsx`",
       "delta": "Separate Show markup from Hide text. Add save route, Return."
     },
@@ -1906,7 +1906,7 @@
       "source": "apps/editor/packages/shell/src/components/ui/button.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "IconButton, shell Button/Tooltip",
       "delta": "Enforce verb+object tooltips and scope descriptions."
     },
@@ -2036,7 +2036,7 @@
       "source": "apps/editor/packages/shell/src/catalog/leaves.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "ReadoutLeaf, FieldState refused/absent",
       "delta": "Separate unavailable, mixed and locked visually. Show the lock reason. Gate the route to the master on the host."
     },

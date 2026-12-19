@@ -61,10 +61,10 @@ use tsify_next::Tsify;
 mod address;
 mod find;
 mod selection;
-pub use selection::{ElementSelection, SelectionMode};
 mod virtual_target;
 mod vocabulary;
 pub use find::{FindHit, FindMode, FindSkip, FindSpec};
+pub use selection::{ElementSelection, SelectionMode};
 pub use vocabulary::wire_tag_of;
 #[cfg(feature = "mutations")]
 pub use vocabulary::MUTATION_NAMES;
@@ -1047,6 +1047,12 @@ pub enum Mutation {
         font_style: Option<String>,
         #[serde(default)]
         point_size: Option<f32>,
+        /// v93 (engine ADR 1397) — the leading in pt; `None` is Auto.
+        #[serde(default)]
+        leading: Option<f32>,
+        /// v93 (engine ADR 1397) — the text columns a new text frame has.
+        #[serde(default)]
+        text_column_count: Option<u32>,
     },
     /// Concept 2 — replace the document's colour-management
     /// settings. WHOLE-STATE semantics like `SetDocumentDefaults`
@@ -2740,6 +2746,40 @@ pub enum Mutation {
         tag: Option<String>,
         #[serde(default)]
         class: Option<String>,
+    },
+    /// v93 (engine ADR 1397) — Remove picture: the graphic frame
+    /// `element_id` (a rectangle, oval or polygon, or a picture anchored in
+    /// the text) keeps its box, path, fitting and wrap and loses its
+    /// picture: the link, the embedded bytes, the image element, the
+    /// picture's transform and the link's recorded metadata. Undoable in
+    /// one step; refused for a frame with no picture.
+    RemovePicture {
+        element_id: String,
+    },
+    /// v93 (engine ADR 1397) — fit the graphic frame `element_id` by `fit`
+    /// (`Proportionally`, `FillProportionally`, `ContentToFrame`,
+    /// `CenterContent`, `ContentAwareFit`, or `FrameToContent`, the frame
+    /// made its picture's box), against the document as it stands when it
+    /// applies: in a batch after a place, it fits the picture just placed.
+    /// Undoable in one step (with the batch it joins).
+    FitFrame {
+        element_id: String,
+        fit: String,
+    },
+    /// v93 (engine ADR 1397) — the session's view of hidden text: `true`
+    /// shows it, `false` hides it, absent follows the document's
+    /// preference. View state like `setProofSetup`: never saved, no undo
+    /// step, the layout rebuilt.
+    SetHiddenTextView {
+        #[serde(default)]
+        show: Option<bool>,
+    },
+    /// v93 (engine ADR 1397) — duplicate the spread `spread` (its `Self`
+    /// id, or the id of one of its pages) whole, its pages and what sits on
+    /// them, right after it; each text frame's story is copied as
+    /// `duplicatePage` copies a page's. Undoable in one step.
+    DuplicateSpread {
+        spread: String,
     },
     /// v93 (engine ADR 1398) — one InDesign effect field of page item
     /// `element_id`'s fill, stroke or content `target`: `path` is the object

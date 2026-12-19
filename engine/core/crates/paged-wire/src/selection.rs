@@ -16,8 +16,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The application-state element selection and how a request combines
-//! with it.
+//! The selection: how a `SetElementSelection` request combines with the
+//! current set, and the set itself.
 
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;

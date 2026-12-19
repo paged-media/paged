@@ -52,6 +52,8 @@ pub mod protocol_history;
 pub use fonts::{FontAlert, FontFaceResolution, FontSummary, FontUse};
 mod stories;
 pub use stories::{OversetAt, OversetCellAt, StorySummary};
+mod links;
+pub use links::LinkSummary;
 mod guides;
 pub use guides::GuideSummary;
 mod documents;
@@ -93,7 +95,7 @@ export type WorkerToMain = WorkerToMainKind & {
 /// loud than to silently desync.
 ///
 /// What each bump changed: [`protocol_history`].
-pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(92);
+pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(93);
 
 mod idml_losses;
 use idml_losses::read_idml_losses;
@@ -886,8 +888,13 @@ pub enum MainToWorkerKind {
     /// `CanvasModel::story_content`. Backs a content plugin reading an edited
     /// document back to diff + save (paged.doc edited save-back). Reply:
     /// `StoryContentResult` whose `content` is `None` when the story id doesn't
-    /// resolve.
-    RequestStoryContent { story_id: String },
+    /// resolve. v93 (engine ADR 1397) — `cell` reads a table cell's own
+    /// paragraphs instead.
+    RequestStoryContent {
+        story_id: String,
+        #[serde(default)]
+        cell: Option<crate::selection::TextCellAddr>,
+    },
     /// ADR 193 (rides v74, added before first consumer sync) — take a
     /// copy of page items for the clipboard (Copy, Cut). Pure READ:
     /// `snippet` is the JSON `Mutation::PasteElements` takes back, whole
@@ -4039,72 +4046,6 @@ pub struct NumberingListSummary {
     /// `ContinueNumbersAcrossDocuments` (round-trip only). Default
     /// `false`.
     pub continue_across_documents: bool,
-}
-
-/// SDK Phase 5 (v1 sweep) — one placed-image link summary. Backs
-/// `documentCollection:links` per `panel-catalog-and-sdk-extension.md`
-/// §5.1. Each entry is a `(frame, image_link)` pair derived from
-/// the parse layer's `Rectangle::image_link` / `Oval::image_link` /
-/// `Polygon::image_link` fields. The Links panel renders this list
-/// for inspection; the per-link "relocate" / "update" actions land
-/// when those Operations ship.
-///
-/// `host_kind` lets a future panel disambiguate "this link sits on
-/// a Rectangle vs. an Oval". `host_self_id` is the host frame's
-/// IDML `Self` id; the panel uses it as the row react-key.
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct LinkSummary {
-    pub host_self_id: String,
-    pub host_kind: String,
-    pub uri: String,
-    /// panels.md gap 2 — `"ok"` when the build resolved + decoded the
-    /// link, `"missing"` when the link resolved to nothing and the
-    /// renderer drew the grey missing-image placeholder
-    /// (`ImageLinkMissing`), `"undecoded"` when the link resolved but no
-    /// decoder reads its bytes (`ImageDecodeFailed` — an EPS; the frame
-    /// paints its own fill, engine ADR 207). Derived from the build's
-    /// render diagnostics, so it reflects the SAME resolution outcome
-    /// the rendered page shows.
-    #[serde(default)]
-    pub status: String,
-    /// panels.md gap 3 — placed-image colour space (`"CMYK"` /
-    /// `"RGB"` / `"Gray"` / `"LAB"`), from the `<Image Space>`
-    /// attribute InDesign baked at export. `None` when the IDML
-    /// omits it (synthetic fixtures, vector placements).
-    #[serde(default)]
-    pub colorspace: Option<String>,
-    /// panels.md gap 3 — effective ppi at print size (native ppi ÷
-    /// placement scale), from the `<Image EffectivePpi>` attribute.
-    /// The number a preflight resolution check compares against a
-    /// 300-ppi floor. `None` when the IDML omits it.
-    #[serde(default)]
-    pub effective_ppi: Option<f32>,
-    /// C-27 — the placed image's OWN `<Image ItemTransform>`: how the
-    /// pixels sit inside the frame. `elementGeometry` reports the frame
-    /// and nothing reported this, so a plugin deriving geometry from the
-    /// pixels (Image Trace today; any measure or annotate tool later)
-    /// had to assume the image fills the frame — and quietly mis-placed
-    /// its output on every cropped or fitted placement.
-    ///
-    /// Row-major `[a, b, c, d, tx, ty]`, mapping the image's natural
-    /// pixel rect `(0, 0, width, height)` into the frame's INNER
-    /// coordinate space — the same matrix the renderer composes with
-    /// the frame's own transform. Compose it the same way and generated
-    /// geometry lands where the pixels do.
-    ///
-    /// `None` for synthetic IDMLs that omit the inner transform, which
-    /// is the case the renderer handles by stretching the image to the
-    /// frame bounds; a consumer seeing `None` may assume that fill.
-    #[serde(default)]
-    pub image_transform: Option<[f32; 6]>,
-    /// The picture's bytes live in the document (InDesign's "Embedded"):
-    /// placed from bytes, pixel-edited, or relinked to a picked file. With
-    /// no link source of its own the entry's `uri` is `inline:<host id>`
-    /// (engine ADR 1313; UX audit F-43).
-    #[serde(default)]
-    pub embedded: bool,
 }
 
 /// SDK Phase 5 (v1 sweep) — one object style's summary. Backs

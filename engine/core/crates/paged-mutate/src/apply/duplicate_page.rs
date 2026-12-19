@@ -217,29 +217,7 @@ pub(super) fn apply_duplicate_page(
 
     // The stories the copy needs, in frame order, each validated before
     // anything is written.
-    let mut story_sources: Vec<String> = Vec::new();
-    for f in &source.text_frames {
-        let Some(sid) = f.parent_story.as_deref() else {
-            continue;
-        };
-        if story_sources.iter().any(|s| s == sid) {
-            continue;
-        }
-        let Some(parsed) = doc.stories.iter().find(|s| s.self_id == sid) else {
-            continue;
-        };
-        if let Some(what) = story_blocker(&parsed.story) {
-            return Err(invalid(
-                page,
-                format!(
-                    "text frame {:?}'s story holds {what}, which carries an id of its own — \
-                     a copy of the page would put that id in the document twice",
-                    f.self_id.as_deref().unwrap_or_default()
-                ),
-            ));
-        }
-        story_sources.push(sid.to_string());
-    }
+    let story_sources = copied_story_sources(doc, &source, page)?;
 
     // Deep-clone the source spread, then give every `Self` a fresh id.
     // The floor is the document's whole shared `u<hex>` line — hyperlinks
@@ -267,50 +245,19 @@ pub(super) fn apply_duplicate_page(
 
     // The stories: one copy per distinct story, threads kept inside the
     // page and cut where they leave it.
-    let mut new_story: HashMap<String, String> = HashMap::new();
-    let mut stories: Vec<ParsedStory> = Vec::new();
-    let mut hyperlinks: Vec<String> = Vec::new();
-    for (story_n, sid) in (next_story_number(doc)..).zip(&story_sources) {
-        let id = format!("Story/u{story_n}");
-        let mut story = doc
-            .stories
-            .iter()
-            .find(|s| s.self_id == *sid)
-            .expect("validated above")
-            .story
-            .clone();
-        hyperlinks.extend(relink_copied_story(&mut doc.designmap, &mut story, &id));
-        stories.push(ParsedStory {
-            // No source part — minted post-parse, the writer's signal to
-            // emit a full story.
-            src: String::new(),
-            self_id: id.clone(),
-            story,
-        });
-        new_story.insert(sid.clone(), id);
-    }
-    for f in &mut clone.spread.text_frames {
-        if let Some(sid) = f.parent_story.as_ref() {
-            if let Some(id) = new_story.get(sid) {
-                f.parent_story = Some(id.clone());
-            }
-        }
-        f.next_text_frame = match f.next_text_frame.as_deref() {
-            Some(t) if !t.is_empty() && t != "n" => renamed.get(t).cloned(),
-            other => other.map(str::to_string),
-        };
-    }
+    let first = next_story_number(doc);
+    let (stories, hyperlinks) = copy_stories(
+        &doc.stories,
+        &mut doc.designmap,
+        first,
+        &story_sources,
+        &mut clone.spread,
+        &renamed,
+    );
 
     // Stack the clone below everything on the pasteboard (same rule as
     // InsertPage) so spread AABBs never overlap.
-    let mut max_bottom: f32 = 0.0;
-    for parsed in &doc.spreads {
-        let sty = parsed.spread.item_transform.map(|m| m[5]).unwrap_or(0.0);
-        for p in &parsed.spread.pages {
-            let pty = p.item_transform.map(|m| m[5]).unwrap_or(0.0);
-            max_bottom = max_bottom.max(sty + pty + p.bounds.bottom);
-        }
-    }
+    let max_bottom = pasteboard_bottom(doc);
     clone.spread.item_transform = Some([1.0, 0.0, 0.0, 1.0, 0.0, max_bottom + SPREAD_STACK_GAP_PT]);
     let cloned_spread_self = clone.spread.self_id.clone().unwrap_or_default();
     clone.src = format!("Spreads/Spread_{cloned_spread_self}.xml");
@@ -365,6 +312,196 @@ pub(super) fn apply_duplicate_page(
             ..Default::default()
         },
     })
+}
+
+/// The stories the text frames of `source` hold, each once, in frame
+/// order; refused when one holds something with an id of its own.
+fn copied_story_sources(
+    doc: &Document,
+    source: &paged_model::Spread,
+    page: &str,
+) -> Result<Vec<String>, OperationError> {
+    let mut story_sources: Vec<String> = Vec::new();
+    for f in &source.text_frames {
+        let Some(sid) = f.parent_story.as_deref() else {
+            continue;
+        };
+        if story_sources.iter().any(|s| s == sid) {
+            continue;
+        }
+        let Some(parsed) = doc.stories.iter().find(|s| s.self_id == sid) else {
+            continue;
+        };
+        if let Some(what) = story_blocker(&parsed.story) {
+            return Err(invalid(
+                page,
+                format!(
+                    "text frame {:?}'s story holds {what}, which carries an id of its own — \
+                     a copy of the page would put that id in the document twice",
+                    f.self_id.as_deref().unwrap_or_default()
+                ),
+            ));
+        }
+        story_sources.push(sid.to_string());
+    }
+    Ok(story_sources)
+}
+
+/// One copy per story of `story_sources` (fresh `Story/u<n>` from `first`
+/// on, hyperlink sources re-minted in `designmap`), the copied frames of
+/// `spread` re-pointed at them and their threads kept inside the copy.
+/// Returns the copies and the ids of the hyperlinks they made.
+fn copy_stories(
+    doc_stories: &[ParsedStory],
+    designmap: &mut paged_model::DesignMap,
+    first: usize,
+    story_sources: &[String],
+    spread: &mut paged_model::Spread,
+    renamed: &HashMap<String, String>,
+) -> (Vec<ParsedStory>, Vec<String>) {
+    let mut new_story: HashMap<String, String> = HashMap::new();
+    let mut stories: Vec<ParsedStory> = Vec::new();
+    let mut hyperlinks: Vec<String> = Vec::new();
+    for (story_n, sid) in (first..).zip(story_sources) {
+        let id = format!("Story/u{story_n}");
+        let mut story = doc_stories
+            .iter()
+            .find(|s| s.self_id == *sid)
+            .expect("validated above")
+            .story
+            .clone();
+        hyperlinks.extend(relink_copied_story(designmap, &mut story, &id));
+        stories.push(ParsedStory {
+            // No source part — minted post-parse, the writer's signal to
+            // emit a full story.
+            src: String::new(),
+            self_id: id.clone(),
+            story,
+        });
+        new_story.insert(sid.clone(), id);
+    }
+    for f in &mut spread.text_frames {
+        if let Some(sid) = f.parent_story.as_ref() {
+            if let Some(id) = new_story.get(sid) {
+                f.parent_story = Some(id.clone());
+            }
+        }
+        f.next_text_frame = match f.next_text_frame.as_deref() {
+            Some(t) if !t.is_empty() && t != "n" => renamed.get(t).cloned(),
+            other => other.map(str::to_string),
+        };
+    }
+    (stories, hyperlinks)
+}
+
+/// The bottom of everything on the pasteboard, where a copy is stacked
+/// (the rule `InsertPage` follows) so spread boxes never overlap.
+fn pasteboard_bottom(doc: &Document) -> f32 {
+    let mut max_bottom: f32 = 0.0;
+    for parsed in &doc.spreads {
+        let sty = parsed.spread.item_transform.map(|m| m[5]).unwrap_or(0.0);
+        for p in &parsed.spread.pages {
+            let pty = p.item_transform.map(|m| m[5]).unwrap_or(0.0);
+            max_bottom = max_bottom.max(sty + pty + p.bounds.bottom);
+        }
+    }
+    max_bottom
+}
+
+/// The pages a `DuplicatePage` redo payload puts in place: every page of
+/// the copied spread (engine ADR 1397: a whole spread's copy has several).
+/// Empty for a payload that does not read.
+pub fn clone_page_ids(json: &str) -> Vec<String> {
+    serde_json::from_str::<PageClone>(json)
+        .map(|c| {
+            let pages = c.spread.spread.pages.iter();
+            pages.filter_map(|p| p.self_id.clone()).collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Engine ADR 1397 — the copy of the whole spread `spread` (its `Self` id,
+/// or the id of one of its pages), as the `DuplicatePage` redo payload
+/// that puts it in place right after the source: every page and item with
+/// a fresh id, each text frame's story copied (threads kept inside the
+/// copy, cut where they leave it), the copy stacked below the pasteboard.
+/// Returns the source spread's first page (the op's `page`) and the
+/// payload. The document is not changed; refused for a story holding
+/// something with an id of its own, as `DuplicatePage` refuses it.
+pub fn spread_copy(doc: &Document, spread: &str) -> Result<(String, String), OperationError> {
+    let src_idx = doc
+        .spreads
+        .iter()
+        .position(|p| {
+            p.spread.self_id.as_deref() == Some(spread)
+                || p.spread
+                    .pages
+                    .iter()
+                    .any(|pg| pg.self_id.as_deref() == Some(spread))
+        })
+        .ok_or_else(|| OperationError::NodeNotFound(NodeId::Spread(spread.to_string())))?;
+    let source = doc.spreads[src_idx].spread.clone();
+    let page = first_page_id(&source);
+    let story_sources = copied_story_sources(doc, &source, &page)?;
+    let mut clone = source;
+    let mut next = crate::ids::highest_u_hex_id(doc) + 1;
+    let renamed = fresh_ids(&mut clone, &mut next);
+    // Placed pages' copies land beside the spread's, as one row (engine
+    // ADR 1011): every page moves by the placed pages' whole width.
+    let placed = clone.pages.iter().filter_map(|pg| {
+        pg.canvas_origin
+            .map(|[x, _]| (x, x + pg.bounds.right - pg.bounds.left))
+    });
+    let shift = placed
+        .reduce(|(l, r), (a, b)| (l.min(a), r.max(b)))
+        .map(|(l, r)| r - l + paged_model::CANVAS_PAGE_GAP_PT);
+    for pg in &mut clone.pages {
+        // Folios are recomputed where the copy lands.
+        pg.name = None;
+        if let (Some([x, y]), Some(dx)) = (pg.canvas_origin, shift) {
+            pg.canvas_origin = Some([x + dx, y]);
+        }
+    }
+    // The hyperlinks the copied stories re-mint are taken off a scratch
+    // designmap; the payload carries them.
+    let mut designmap = doc.designmap.clone();
+    let (stories, hyperlinks) = copy_stories(
+        &doc.stories,
+        &mut designmap,
+        next_story_number(doc),
+        &story_sources,
+        &mut clone,
+        &renamed,
+    );
+    clone.item_transform = Some([
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        pasteboard_bottom(doc) + SPREAD_STACK_GAP_PT,
+    ]);
+    let src = format!(
+        "Spreads/Spread_{}.xml",
+        clone.self_id.clone().unwrap_or_default()
+    );
+    let capture = PageClone {
+        spread: SpreadRestore {
+            index: src_idx + 1,
+            src,
+            spread: clone,
+        },
+        stories,
+        hyperlinks: designmap
+            .hyperlinks
+            .into_iter()
+            .filter(|h| hyperlinks.contains(&h.self_id))
+            .collect(),
+        pair: false,
+    };
+    let json = serde_json::to_string(&capture)
+        .map_err(|e| invalid(&page, format!("duplicate-spread capture failed: {e}")))?;
+    Ok((page, json))
 }
 
 /// Give `spread`, its pages and all its items (symbol instances included)

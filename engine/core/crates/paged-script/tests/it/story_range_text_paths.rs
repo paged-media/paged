@@ -243,8 +243,9 @@ fn the_promoted_paths_are_in_the_published_catalog() {
         // handle drag and a shape's text frame; ADR 1093 (amendment 2)
         // Office's two line ends.
         // 295: ADR 1393 added a picture's turn in its frame.
-        // 297: ADR 1398 added the text stroke's colour and weight.
-        297,
+        // 296: ADR 1397 added a run's fill tint.
+        // 298: ADR 1398 added the text stroke's colour and weight.
+        298,
         "the advertised roster changed; move the count with the decision"
     );
 }

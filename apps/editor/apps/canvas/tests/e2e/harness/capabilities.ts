@@ -147,6 +147,11 @@
 // effect field on a scratch frame's stroke, a scratch guide locked, a
 // scratch frame moved onto a scratch page of another spread.
 
+// 2026-12-19: protocol 93 (engine ADR 1397). AC-E2E-CAPS-COVER named four
+// new Mutation ops: removePicture and fitFrame (probed on a scratch frame
+// given PNG bytes), setHiddenTextView (view state, as setProofSetup) and
+// duplicateSpread (the first page's spread).
+
 // 2026-12-18: protocol 92 (engine ADR 1394). AC-E2E-CAPS-COVER named ten
 // new Mutation ops: replaceFont, setBookmarkDestination, the six article
 // ops, anchorFrame and setStyleExportTag. Each got a real-args probe: the
@@ -885,6 +890,27 @@ export const CAPABILITIES: Capability[] = [
     op: "setStyleExportTag",
     status: "supported",
     note: "proto 92, ADR 1394; {styleId, exportType: PDF|EPUB, tag?, class?}; probed on a scratch character style",
+  },
+  // Protocol 93, engine ADR 1397 (the Direct Layout editor's core gaps).
+  {
+    op: "removePicture",
+    status: "supported",
+    note: "proto 93, ADR 1397; {elementId}; probed on a scratch frame given PNG bytes",
+  },
+  {
+    op: "fitFrame",
+    status: "supported",
+    note: "proto 93, ADR 1397; {elementId, fit}; probed on a scratch frame given PNG bytes, Proportionally",
+  },
+  {
+    op: "setHiddenTextView",
+    status: "supported",
+    note: "proto 93, ADR 1397; {show?}; view state, no undo step",
+  },
+  {
+    op: "duplicateSpread",
+    status: "supported",
+    note: "proto 93, ADR 1397; {spread}; probed on the first page's spread",
   },
   // Protocol 93, engine ADR 1398 (the last panels' edits): three Mutation ops.
   {

@@ -388,6 +388,7 @@ impl PropertyPath {
             PropertyPath::FrameMedia => "frame.media",
             PropertyPath::CharacterHighlightColor => "character.highlightColor",
             PropertyPath::CharacterHidden => "character.hidden",
+            PropertyPath::CharacterFillTint => "character.fillTint",
             PropertyPath::CharacterUnderlineType => "character.underlineType",
             PropertyPath::CharacterUnderlineColor => "character.underlineColor",
             PropertyPath::CharacterDoubleStrikethrough => "character.doubleStrikethrough",

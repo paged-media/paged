@@ -134,6 +134,7 @@ fn view(hide_nonprinting: bool, proof: bool) -> ViewSettings {
         hide_nonprinting,
         proof,
         plates: None,
+        show_hidden_text: None,
     }
 }
 

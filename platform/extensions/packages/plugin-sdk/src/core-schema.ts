@@ -137,6 +137,8 @@ export const CORE_PATHS: Record<
     wire: "colorRef",
     type: { kind: "color" },
   },
+  // Engine ADR 1397: a run's fill tint, percent.
+  characterFillTint: { scope: "story", wire: "length", type: PCT },
   // Engine ADR 1398 — the text stroke.
   characterStrokeColor: {
     scope: "story",

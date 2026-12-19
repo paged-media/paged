@@ -272,6 +272,9 @@ impl CanvasModel {
         // A gesture's own commit applies after it has let go of the
         // document (`commit_gesture` takes the session first).
         self.refuse_during_gesture()?;
+        // Engine ADR 1397 — an auto-fit frame's resize refits its picture
+        // in the same step.
+        let op = self.with_auto_fit(op);
         // W1.24 (audit B18) — time the scene edit; the rebuild folds it
         // into RebuildStats.op_apply_ms.
         let t_op = phase_now();

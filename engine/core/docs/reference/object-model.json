@@ -1049,6 +1049,14 @@
         },
         {
           "access": "readWrite",
+          "name": "hiddenTextShown",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
           "name": "facingPages",
           "nullable": false,
           "type": {
@@ -2398,6 +2406,15 @@
         },
         {
           "access": "readWrite",
+          "name": "characterFillTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
           "name": "characterHidden",
           "nullable": false,
           "type": {
@@ -3447,6 +3464,15 @@
           "nullable": true,
           "type": {
             "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterFillTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
           }
         },
         {
@@ -6595,6 +6621,23 @@
           "nullable": true,
           "type": {
             "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameTextFillColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameTextFillTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
           }
         },
         {

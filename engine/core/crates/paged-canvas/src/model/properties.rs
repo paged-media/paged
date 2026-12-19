@@ -719,6 +719,8 @@ impl CanvasModel {
         let mut leadings: Vec<Option<f32>> = Vec::new();
         let mut trackings: Vec<Option<f32>> = Vec::new();
         let mut fill_colors: Vec<Option<String>> = Vec::new();
+        // Engine ADR 1397 — the text's fill tint.
+        let mut fill_tints: Vec<Option<f32>> = Vec::new();
         let mut stroke_colors: Vec<Option<String>> = Vec::new();
         let mut stroke_weights: Vec<Option<f32>> = Vec::new();
         let mut applied_character_styles: Vec<String> = Vec::new();
@@ -920,6 +922,7 @@ impl CanvasModel {
                 leadings.push(rr.leading);
                 trackings.push(rr.tracking);
                 fill_colors.push(rr.fill_color.clone());
+                fill_tints.push(rr.fill_tint);
                 stroke_colors.push(rr.stroke_color.clone());
                 stroke_weights.push(rr.stroke_weight);
                 applied_character_styles.push(run.character_style.clone().unwrap_or_default());
@@ -992,6 +995,10 @@ impl CanvasModel {
             PropertyEntry {
                 path: PropertyPath::CharacterStrokeWeight,
                 value: collapse_uniform(&stroke_weights).map(Value::Length),
+            },
+            PropertyEntry {
+                path: PropertyPath::CharacterFillTint,
+                value: collapse_uniform(&fill_tints).map(Value::Length),
             },
             PropertyEntry {
                 path: PropertyPath::ParagraphSpaceBefore,

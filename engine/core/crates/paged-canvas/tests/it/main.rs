@@ -33,6 +33,7 @@ mod color_settings;
 mod composition_part;
 mod content_controls;
 mod content_gesture;
+mod core_gaps;
 mod created_pages;
 mod data_merge_pages;
 mod data_relower_one_batch;

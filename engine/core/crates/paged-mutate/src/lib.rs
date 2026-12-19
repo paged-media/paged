@@ -78,6 +78,7 @@ pub use apply::theme_interchange::{
     flatten_theme_for_interchange, restore_theme_from_labels, THEME_LABEL,
 };
 pub use apply::threads::find as thread_comment;
+pub use apply::{clone_page_ids, spread_copy};
 pub use apply::{duplicate_demand, duplicate_roots, DuplicateDemand};
 pub use apply::{
     expand_symbols_for_interchange, restore_symbols_from_labels, symbol_break_demand,

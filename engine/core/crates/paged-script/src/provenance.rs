@@ -168,7 +168,7 @@ pub(crate) fn clear_property(
 }
 
 /// `paged.setTextDefaults({ paragraphStyle?, characterStyle?, fontFamily?,
-/// fontStyle?, pointSize? })` → `true` when the document's text defaults
+/// fontStyle?, pointSize?, leading?, textColumnCount? })` → `true` when the document's text defaults
 /// are now these (one undo step; `{}` clears them). New text frames are set
 /// in them; `paged.documentMeta().textDefaults` reads them back.
 pub(crate) fn set_text_defaults(
@@ -191,6 +191,8 @@ pub(crate) fn set_text_defaults(
         font_family: defaults.font_family,
         font_style: defaults.font_style,
         point_size: defaults.point_size,
+        leading: defaults.leading,
+        text_column_count: defaults.text_column_count,
     }))
 }
 

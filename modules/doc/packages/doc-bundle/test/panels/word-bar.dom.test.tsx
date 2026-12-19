@@ -16,18 +16,24 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Direct Layout 09.60 (built, not claimed: Show hidden text is still a
-// document setting, see doc ADR 613's amendment) — the Word bar's Save and
-// Return groups over the real engine. Save names the route for edited Word
-// content and writes the .docx through the save-back; Return, in a Word
-// document opened as the whole document, says there is no layout to return
-// to instead of leaving.
+// Direct Layout 09.60 — the Word bar over the real engine. Save names the
+// route for edited Word content and writes the .docx through the save-back;
+// Return, in a Word document opened as the whole document, says there is no
+// layout to return to instead of leaving. Show hidden text is the session's
+// view (engine ADR 1397): no undo step and nothing saved, apart from Hide
+// text, the content edit (doc ADR 613's amendments).
 
 import { afterEach, describe, expect, it } from "bun:test";
 
-import type { ControlContribution } from "@paged-media/plugin-api";
+import type {
+  CommandContribution,
+  ControlContribution,
+} from "@paged-media/plugin-api";
+import { covers } from "@paged-media/test-kit";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 
+import { WORD_COMMAND } from "../../src/word/commands";
+import { readShowHidden } from "../../src/word/word-state";
 import { docxPresent, requireDocx } from "../conformance/harness";
 import { docHost, drive, type DocHarness } from "./harness";
 
@@ -101,6 +107,63 @@ describe.skipIf(!docxPresent)(
         changesBefore,
       );
       expect(d.exits).toHaveLength(0);
+    }, 60000);
+
+    it("DL-09.60 — Show hidden text toggled twice leaves the undo history and the saved document as they were; Hide text on the selection is one undoable content edit", async () => {
+      covers(
+        "command:media.paged.doc.command.word.showHidden",
+        "command:media.paged.doc.command.word.hidden",
+      );
+      d = await docHost({ editor: true, doors: true });
+      await drive(() => d!.open("review-five.docx"));
+      await waitFor(() => expect(d!.documentContext).toBe("wordDocument"));
+      const client = d.h.host.editor.client;
+      const history = async () =>
+        (
+          (await client.send({
+            kind: "requestUndoLog",
+            payload: {},
+          } as never)) as { payload?: { undo?: unknown[] } }
+        ).payload;
+      const command = (id: string) =>
+        (
+          d!.h.contributions.find((c) => c.kind === "command" && c.id === id)!
+            .value as CommandContribution
+        ).handler(null);
+      const saved = async () =>
+        d!.host.objects.get("doc", "documentShowHiddenText");
+
+      const before = await history();
+      const preference = await saved();
+      const shown = await readShowHidden(d.host);
+      await drive(() => command(WORD_COMMAND.showHidden));
+      expect(await readShowHidden(d.host)).toBe(!shown);
+      await drive(() => command(WORD_COMMAND.showHidden));
+      expect(await readShowHidden(d.host)).toBe(shown);
+      // No step in the history, and the document's own setting, which a
+      // save writes, as it was.
+      expect(await history()).toEqual(before);
+      expect(await saved()).toEqual(preference);
+
+      // Hide text: a content edit of the selected text, one undo step.
+      const stories = (await d.host.document.collection("stories")) as Array<{
+        selfId: string;
+      }>;
+      const storyId = stories[0]!.selfId;
+      d.editor!.setSelection({ storyId, start: 0, end: 4 });
+      const hidden = async () => {
+        const props = await d!.host.text.properties(["characterHidden"]);
+        const r = props?.characterHidden;
+        return r === "mixed" ? "mixed" : (r?.value ?? null);
+      };
+      expect(await hidden()).not.toBe(true);
+      await drive(() => command(WORD_COMMAND.hidden));
+      expect(await hidden()).toBe(true);
+      const after = await history();
+      expect(after?.undo?.length).toBe((before?.undo?.length ?? 0) + 1);
+      await drive(() => client.undo());
+      expect(await hidden()).not.toBe(true);
+      expect((await history())?.undo).toEqual(before?.undo);
     }, 60000);
 
     it("Return in a placed Word document leaves its context, keeping the edits", async () => {

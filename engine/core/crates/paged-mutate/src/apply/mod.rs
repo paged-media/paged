@@ -1604,6 +1604,7 @@ pub(crate) mod effect_stack;
 mod expand_appearance;
 mod range_label;
 pub use duplicate_nodes::{duplicate_demand, duplicate_roots, DuplicateDemand};
+pub use duplicate_page::{clone_page_ids, spread_copy};
 mod snippet;
 mod symbol;
 pub use snippet::{

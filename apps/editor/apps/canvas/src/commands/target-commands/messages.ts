@@ -41,6 +41,7 @@ export const M = defineMessages("app.targetCommands", {
   explainImage: "Explain this picture",
   editFramePath: "Edit frame path",
   showInLinks: "Show in Links",
+  removePicture: "Remove picture, keep frame",
   // ── objects ─────────────────────────────────────────────────────
   explainSelection: "Explain selection",
   // ── table cell ──────────────────────────────────────────────────
@@ -56,6 +57,9 @@ export const M = defineMessages("app.targetCommands", {
   fitRowToContent: "Fit row to content",
   distributeColumns: "Distribute columns",
   selectCell: "Select cell",
+  selectRow: "Select row",
+  selectColumn: "Select column",
+  selectTable: "Select table",
   applyCellStyle: "Apply cell style",
   // ── page ────────────────────────────────────────────────────────
   applyMaster: "Apply master…",
@@ -81,6 +85,7 @@ export const M = defineMessages("app.targetCommands", {
   noFrame: "No frame holds the caret.",
   stale: "The document changed while the overrides were read: try again.",
   noColumns: "The table's column widths cannot be read.",
+  noTableSize: "The table's rows and columns cannot be read.",
 });
 
 // The palette's group names (`commandCategory.<name>`).
