@@ -104,6 +104,16 @@ export function duplicatePage(
   return run(client, { op: "duplicatePage", args: { page: page as never } });
 }
 
+/** A copy of the whole spread `spread` (its id, or one of its pages')
+ *  right after it, every page with its frames (engine ADR 1395). One undo
+ *  step. */
+export function duplicateSpread(
+  client: CanvasClient,
+  spread: string,
+): Promise<VerbOutcome> {
+  return run(client, { op: "duplicateSpread", args: { spread } } as Mutation);
+}
+
 /** Move `page` one place earlier (-1) or later (+1) in `order`. Null when
  *  it cannot move that way. */
 export function movePageBy(

@@ -3,7 +3,9 @@
 - **Status:** Accepted 2026-10-19. Amended 2026-12-17: the menus offer a command only once
   it exists, see [ADR 1248](1248-direct-layout-decisions.md). Amended 2026-12-18: Remove picture
   stands greyed in the picture's menu and says why, see ADR 1248. Amended again 2026-12-18: Remove
-  picture is not registered until the engine empties a frame, see ADR 1248.
+  picture is not registered until the engine empties a frame, see ADR 1248. Amended a third time
+  2026-12-18: Remove picture is registered and offered, on the engine's `removePicture`. Amended
+  a fourth time 2026-12-18: Select › row, column or table select cell ranges.
 - **Scope:** `packages/shell/src/registries/types.ts` (`entryApplies`), `chrome/MenuBar.tsx`,
   plugin-sdk's `contribute.menu`, `apps/canvas/src/object-commands.ts`,
   `catalog/object-model.tsx` and `object-field.tsx` (not applicable), `catalog/leaves.tsx` and
@@ -69,8 +71,9 @@ runs. The rows chapter 08 names that wait on engine or editor support are not of
 - Remove picture (08.14): no operation takes the picture out of a frame and keeps the frame
   (amended 2026-12-18, below: the row stood greyed with its reason; the second amendment of
   that day takes it out again).
-- Select › row, column or table (08.16): neither the engine nor the editor selects more than one
-  cell or a whole table; Select cell stays.
+- Select › row, column or table (08.16): neither the engine nor the editor selected more than one
+  cell or a whole table; Select cell stayed (amended 2026-12-18, below: offered on the cell
+  range).
 - Edit ▸ Settings ▸ Customize quick controls as a Settings page: the Settings window has none; the
   row opens the Control panel, as the migration table says.
 
@@ -110,3 +113,32 @@ a placed picture is not. Remove picture comes with an operation that takes out t
 bytes, image element and its transform in one undo step, the frame's box, path and text wrap
 kept; the brief's acceptance (crop, enter the image, return, remove, undo restores the cropped
 picture) is claimed then.
+
+## Amendment (2026-12-18, third): Remove picture is offered
+
+Amended 2026-12-18: Remove picture (08.14), on the engine's `removePicture` (engine ADR 1395),
+which empties a graphic frame of its link, bytes, image element and transform in one undo step
+and keeps its box, path, paint and text wrap. `paged.picture.remove` ("Remove picture, keep
+frame") is registered on the selected frames that show a picture (one batch, one undo step, for
+several) and stands in the picture's menu right before Delete frame, so the last two rows tell
+the empty frame that survives from the frame deleted. On a frame without a picture it says what
+to select. Select › row, column or table (08.16): the amendment below.
+
+- Tests: `apps/canvas/tests/headless/commands-targets.test.ts` (`DL-08.14`: crop, enter the
+  image, return, remove; the bounds and wrap kept; one undo brings the cropped picture back),
+  `apps/canvas/test/unit/commands/context-menus.test.ts`.
+
+## Amendment (2026-12-18, fourth): Select › row, column or table
+
+Amended 2026-12-18: the cell's Select › submenu (the brief's 08.16). The editor selects a range of
+cells now (Direct Layout 09.22: an anchor and a far corner), so Select row, Select column and
+Select table need no engine support: `paged.table.selectRow`, `paged.table.selectColumn` and
+`paged.table.selectTable` read the table's size (`tableRowCount`, `tableColumnCount`) and make the
+cell selection the range from the row's first cell to its last, the column's top to its bottom,
+or the table's first cell to its last; the caret leaves, nothing is written. A size that cannot
+be read is said and nothing is selected. The cell's menu offers them with Select cell as one
+submenu, Select › Cell, Row, Column, Table.
+
+- Tests: `apps/canvas/test/unit/commands/target-commands.test.ts`,
+  `apps/canvas/test/unit/commands/context-menus.test.ts`,
+  `apps/canvas/tests/headless/commands-targets.test.ts` (the ranges on a real table).

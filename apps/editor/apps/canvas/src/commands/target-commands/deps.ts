@@ -41,8 +41,13 @@ export interface TargetCommandDeps {
   addressOf(id: ElementId): string;
   /** The Table panel's selected cell, when no caret is in one. */
   tableCell?(): TableCellTarget | null;
-  /** Select a table cell, as a click on it with the Selection tool does. */
-  selectTableCell?(cell: TableCellTarget): void;
+  /** Select a table cell, as a click on it with the Selection tool does;
+   *  with `focus`, the range from it to that far corner, as a Shift-click
+   *  there then does (Direct Layout 09.22). */
+  selectTableCell?(
+    cell: TableCellTarget,
+    focus?: { row: number; col: number },
+  ): void;
   /** Pick a new picture for a frame (File ▸ Place's picker, then relink). */
   replacePicture?(paged: unknown, frameSelfId: string): Promise<void>;
   /** Say a refusal as this editor's operation feedback (a toast, and a

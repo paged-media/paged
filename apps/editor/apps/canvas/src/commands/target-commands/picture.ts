@@ -37,14 +37,12 @@
 //   Edit frame path         the frame's points, as Enter on it.
 //   Show in Links           the Links panel with the picture's link picked.
 //
-// NOT BUILT. Remove picture (empty the frame, keep it): no wire op takes a
-// frame's picture away (`placeImage` needs a source, `replaceImageBytes`
-// with none clears only the embedded bytes and keeps the link, the image
-// element and its transform; `relinkImage` keeps the image element;
-// `deleteFrame` resolves page items only, and the picture is none). The
-// command is not registered, so no menu offers it (ADR 249 as amended
-// 2026-12-18, second note): it comes with an engine operation that empties
-// a frame, with an undo that restores the picture.
+//   Remove picture          the frame's picture taken away — its link,
+//                           bytes, image element and placement — and the
+//                           frame kept, with its bounds, paint and wrap
+//                           (engine ADR 1395, `removePicture`): one undo
+//                           step that brings the picture back as it was.
+//                           Delete frame, beside it, takes the frame too.
 
 import {
   DIRECT_SELECT_TOOL_ID,
@@ -60,6 +58,7 @@ import type { CanvasClient, ElementId } from "@paged-media/client";
 import { t } from "@paged-media/strings";
 
 import { pickLink } from "../../panels/structure/link-focus";
+import { refusalOf } from "../object/report";
 import { M } from "./messages";
 import type { TargetCommandDeps } from "./deps";
 import {
@@ -83,6 +82,7 @@ export const PICTURE_COMMAND_IDS = {
   editFramePath: "paged.object.editFramePath",
   showInLinks: "paged.links.showInLinks",
   explainSelection: "paged.object.explainSelection",
+  remove: "paged.picture.remove",
 } as const;
 
 const XRAY_PANEL = "paged.xray";
@@ -90,6 +90,24 @@ const LINKS_PANEL = "paged.links";
 
 /** The engine's fitting modes the two commands use. */
 export type PictureFit = "Proportionally" | "FillProportionally";
+
+/** Take the picture out of each frame and keep the frames, in one undo
+ *  step (`removePicture`, a batch for more than one frame); the engine's
+ *  refusal in words, or null. */
+export async function removePictures(
+  client: Pick<CanvasClient, "mutate">,
+  addresses: readonly string[],
+): Promise<string | null> {
+  const ops = addresses.map(
+    (elementId) => ({ op: "removePicture", args: { elementId } }) as const,
+  );
+  if (ops.length === 0) return null;
+  return refusalOf(
+    await client.mutate(
+      ops.length === 1 ? ops[0]! : { op: "batch", args: { ops } },
+    ),
+  );
+}
 
 /** Fit each frame's picture by `mode` with the engine's fitting (one
  *  undo step per frame). The frames the engine did not fit, with its
@@ -207,6 +225,20 @@ export function buildPictureCommands(
       category: "Object",
       applicability: anyPicture,
       handler: fit("FillProportionally", PICTURE_COMMAND_IDS.fillFrame),
+    },
+    {
+      id: PICTURE_COMMAND_IDS.remove,
+      title: t(M.removePicture),
+      category: "Object",
+      applicability: anyPicture,
+      handler: async (paged: PagedEditor) => {
+        deps.clear();
+        const refused = await removePictures(
+          paged.client,
+          pictureFrames(paged).map((id) => deps.addressOf(id)),
+        );
+        if (refused) deps.report("error", refused);
+      },
     },
     {
       id: PICTURE_COMMAND_IDS.crop,

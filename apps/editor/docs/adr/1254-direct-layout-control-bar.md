@@ -318,3 +318,18 @@ Evidence: `apps/canvas/test/control-bar/mode-bars.dom.test.tsx` (DL-09.58, 09.59
 `apps/canvas/test/control-bar/context-bars.dom.test.tsx` (the workspace's arrangement in
 Customize; the strip as the text bar); `packages/shell/test/chrome/control-bar/bar-model.test.ts`
 (the mode context's place, the strip rule, the two arrangements).
+
+## Amendment (2026-12-18): the fill target of a text frame (09.27)
+
+Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(EN-3a, on engine ADR 1395). A text frame selected as an object (`paged.layout.textFrame`) brings
+the group Fill target (`src/control-bar/contexts/text-frame.tsx`): "Apply to" names the paint a
+colour change acts on, the text inside the frame or the frame (the fill and stroke cluster's J
+state, `useFormattingAffects`); Text fill (`frameTextFillColor`: all the text the frame shows,
+one write), Frame fill and Frame stroke each have a chip of their own, so the frame's stroke is
+never taken for the text's; J · <other target> switches; Swap trades the frame's fill and stroke
+in one step and, with the text as the target, is unavailable and says to switch first (the text
+has no stroke there). In raster editing J stays the Healing tool's: a frame tool's key outranks
+the host's inside its context (IMG-3, `packages/shell/test/registries/keybinding.test.ts`).
+
+Evidence: `apps/canvas/test/control-bar/fill-target.dom.test.tsx` (DL-09.27).

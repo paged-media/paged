@@ -28,6 +28,7 @@ import { multipleContribution } from "./multiple";
 import { pictureContribution } from "./picture";
 import { placingContribution } from "./placing";
 import { selectionContribution } from "./selection";
+import { textFrameContribution } from "./text-frame";
 import type { BarContribution } from "./types";
 
 export function objectContextContributions(): BarContribution {
@@ -37,6 +38,7 @@ export function objectContextContributions(): BarContribution {
     groupContribution(),
     lockedContribution(),
     pictureContribution(),
+    textFrameContribution(),
     freeTransformContribution(),
     defaultsContribution(),
     placingContribution(),

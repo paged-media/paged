@@ -274,6 +274,65 @@ describe("the picture target", () => {
     }
   });
 
+  test("DL-08.14 — Paper fold's picture cropped, entered and left for its frame, then Remove picture: the empty frame keeps its bounds and wrap, and one undo brings the cropped picture back", async () => {
+    covers("command:paged.picture.remove");
+    const { e, address, id } = await withPicture();
+    // Cropped: the picture scaled up and moved inside the frame, which
+    // wraps the text around it.
+    for (const [path, value] of [
+      [
+        "imageContentTransform",
+        { type: "transform", value: [300, 0, 0, 300, 20, -40] },
+      ],
+      ["frameTextWrapMode", { type: "text", value: "BoundingBoxTextWrap" }],
+    ] as const) {
+      const r = await e.client.mutate({
+        op: "set",
+        args: { address, path, value },
+      } as never);
+      expect(r.kind).toBe("mutationApplied");
+    }
+    await e.idle();
+    const entered: unknown[] = [];
+    imageContentLevelOf(e.editor.scope).wire({
+      client: e.client,
+      onCommitted: () => {},
+      descend: () => {},
+      enter: async (frame) => {
+        entered.push(frame);
+        return true;
+      },
+    });
+    // In the image, and back out to its frame.
+    await e.invoke("paged.picture.crop");
+    expect(entered).toEqual([id]);
+    await e.select([id]);
+    const cropped = await e.dump();
+    const bounds = await get(e, address, "frameBounds");
+    const wrap = await get(e, address, "frameTextWrapMode");
+    // The last two actions tell the surviving empty frame from deleting it.
+    expect(
+      e.registries.commands.applicability?.("paged.picture.remove"),
+    ).toEqual({ state: "here" });
+    await e.invoke("paged.picture.remove");
+    await e.idle();
+    expect(e.problems()).toEqual([]);
+    expect({
+      bounds: await get(e, address, "frameBounds"),
+      wrap: await get(e, address, "frameTextWrapMode"),
+      picture: await get(e, address, "imageContentTransform"),
+    }).toEqual({ bounds, wrap, picture: null });
+    // An empty frame has no picture to remove.
+    expect(
+      e.registries.commands.applicability?.("paged.picture.remove")?.state,
+    ).toBe("disabled");
+    await undo(e);
+    expect(dumpDiff(cropped, await e.dump())).toEqual([]);
+    expect(await get(e, address, "imageContentTransform")).toEqual([
+      300, 0, 0, 300, 20, -40,
+    ]);
+  });
+
   test("Crop, Replace image, Edit image, Explain image, Show in Links and Edit frame path act on the one picture", async () => {
     covers(
       "command:paged.picture.crop",
@@ -485,6 +544,36 @@ describe("the table cell target", () => {
     expect(
       e.registries.commands.applicability?.("paged.table.insertRowBelow"),
     ).toMatchObject({ state: "disabled" });
+  });
+
+  test("Select › row, column and table select cell ranges by the table's size, and write nothing", async () => {
+    covers(
+      "command:paged.table.selectRow",
+      "command:paged.table.selectColumn",
+      "command:paged.table.selectTable",
+    );
+    const { e, storyId, tableId, count } = await withTable();
+    const before = await e.dump();
+    const rows = await count("tableRowCount");
+    const cols = await count("tableColumnCount");
+    expect(rows > 1 && cols > 1).toBe(true);
+    const at = { storyId, tableId, row: 1, col: 1 };
+    for (const id of [
+      "paged.table.selectRow",
+      "paged.table.selectColumn",
+      "paged.table.selectTable",
+    ])
+      await e.invoke(id, at);
+    await e.idle();
+    expect(e.problems()).toEqual([]);
+    expect(
+      e.opened.filter((o) => o.kind === "tableCell").map((o) => o.detail),
+    ).toEqual([
+      { ...at, col: 0, focus: { row: 1, col: cols - 1 } },
+      { ...at, row: 0, focus: { row: rows - 1, col: 1 } },
+      { ...at, row: 0, col: 0, focus: { row: rows - 1, col: cols - 1 } },
+    ]);
+    expect(dumpDiff(before, await e.dump())).toEqual([]);
   });
 });
 

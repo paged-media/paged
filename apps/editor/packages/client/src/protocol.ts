@@ -261,6 +261,7 @@ export type {
   GlyphCoverage,
   LookupAnswer,
   LookupQuery,
+  MasterItemOnPage,
   PageDeleteConsequences,
   ParagraphNumbering,
   PictureOnPage,

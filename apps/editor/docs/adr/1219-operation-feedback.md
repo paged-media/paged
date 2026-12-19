@@ -139,3 +139,14 @@ Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-la
   no Undo.
 - Tests: `apps/canvas/test/states/action-completed.dom.test.tsx` (`DL-S-completed`: Layers' delete, the export
   dialog).
+
+## Amendment (2026-12-18): a master's picture keeps its resolution in a restricted embed
+
+Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(EN-3a, the brief's 11.22). The engine now reads a master's pictures as it reads the pages'
+(engine ADR 1395: the Links list over the masters, the effective resolution worked out from the
+placed size), so the inspector's source facts of a master's picture are readable values in an
+embed that withholds the masters, beside the lock that names the master; the route to the master
+stays gated on the host as above.
+
+- Tests: `apps/canvas/test/panels/dl-read-only.dom.test.tsx` (`DL-11.22`).

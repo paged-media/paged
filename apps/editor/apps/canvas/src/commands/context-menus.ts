@@ -24,16 +24,18 @@
 //   text        a text range or caret: explain, comment, clipboard, type;
 //   picture     a frame holding a placed picture: fit, crop, replace, edit;
 //   objects     the selected objects, with their count in Delete;
-//   cell        a table cell: insert and delete rows and columns, styles;
+//   cell        a table cell: select it, its row, column or table; insert
+//               and delete rows and columns, styles;
 //   page        an empty spot on a page — that page, whatever is selected;
 //   pasteboard  outside the pages: the view only, nothing that edits.
 //
 // Every row is a command, greyed by its own `when`; a command the editor
 // does not register (a profile without it, a module not loaded) leaves its
 // row out. A row whose command needs engine support that does not exist
-// yet is not offered (ADR 249 as amended): Select › row, column or table.
-// Remove picture waits for an engine operation that empties a frame and is
-// not offered (ADR 249, amended 2026-12-18). The verbs every object answers (ADR 1242) stay a group of each
+// yet is not offered (ADR 249 as amended). The cell's Select › selects the
+// cell, or its row, column or table as a cell range (09.22). The picture
+// menu ends with Remove picture, which keeps the empty frame, and Delete
+// frame (engine ADR 1395). The verbs every object answers (ADR 1242) stay a group of each
 // object menu. A module's own rows join through the reserved
 // `Context/<target>/…` menu routes.
 
@@ -79,6 +81,11 @@ const M = defineMessages("app.contextMenus", {
   arrange: "Arrange",
   applyStyle: "Apply style",
   applyCellStyle: "Apply cell style",
+  select: "Select",
+  selectCell: "Cell",
+  selectRow: "Row",
+  selectColumn: "Column",
+  selectTable: "Table",
   insert: "Insert",
   rotateView: "Rotate view",
   editingAids: "Editing aids",
@@ -175,8 +182,8 @@ const ARRANGE = [
 
 /** 08.14 — a frame holding a placed picture: the picture (its fit, crop,
  *  file, pixels), the frame (its path, wrap, adjustments, link), the frame
- *  as an object, and Delete frame. Remove picture, which would keep the
- *  frame empty, waits for an engine operation (target-commands/picture.ts). */
+ *  as an object, and the two ends apart: Remove picture keeps the frame
+ *  empty, Delete frame takes it away (target-commands/picture.ts). */
 function pictureRows(): Row[] {
   return [
     ...VERB_MENU_ROWS,
@@ -196,6 +203,7 @@ function pictureRows(): Row[] {
     row(PAGED_EDIT_COPY, "object"),
     ...ARRANGE.map((c) => row(c, "object", { submenu: t(M.arrange) })),
     row(PAGED_OBJECT_LOCK, "object", { label: t(M.lockFrame) }),
+    row("paged.picture.remove", "delete"),
     row(PAGED_OBJECT_DELETE, "delete", { label: t(M.deleteFrame) }),
   ];
 }
@@ -231,7 +239,16 @@ function cellRows(
 ): Row[] {
   return [
     row("paged.table.editCellText", "edit"),
-    row("paged.table.selectCell", "edit"),
+    ...(
+      [
+        ["paged.table.selectCell", M.selectCell],
+        ["paged.table.selectRow", M.selectRow],
+        ["paged.table.selectColumn", M.selectColumn],
+        ["paged.table.selectTable", M.selectTable],
+      ] as const
+    ).map(([c, label]) =>
+      row(c, "edit", { submenu: t(M.select), label: t(label) }),
+    ),
     row("paged.table.cellOptions", "options"),
     row("paged.table.formatting", "options"),
     row("paged.table.insertRowAbove", "insert"),
