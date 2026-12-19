@@ -170,8 +170,14 @@ class ControlBoundary extends Component<
           ) : null}
         </span>
       );
+    // Empty, the control drew nothing: globals.css hides its field, the
+    // label with it.
     return (
-      <span key={this.state.generation} style={{ display: "contents" }}>
+      <span
+        key={this.state.generation}
+        data-bar-control=""
+        style={{ display: "contents" }}
+      >
         {this.props.children}
       </span>
     );

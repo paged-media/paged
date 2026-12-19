@@ -355,6 +355,12 @@
   cursor: default !important;
 }
 
+/* A bar field whose control draws nothing now (no font alerts, no preview
+   yet) leaves with its label. The column's own display is inline. */
+[data-bar-field]:has(> [data-bar-control]:empty) {
+  display: none !important;
+}
+
 /* A schema panel section whose rows all resolved to no target (see
    ObjectPropertyField) says so instead of rendering a bare heading. */
 [data-schema-rows]:empty::after {
