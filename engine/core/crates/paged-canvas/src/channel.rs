@@ -941,7 +941,7 @@ pub enum MainToWorkerKind {
     RequestStoryContent {
         story_id: String,
         #[serde(default)]
-        cell: Option<TextCellAddr>,
+        cell: Option<crate::selection::TextCellAddr>,
     },
     /// ADR 193 (rides v74, added before first consumer sync) — take a
     /// copy of page items for the clipboard (Copy, Cut). Pure READ:
