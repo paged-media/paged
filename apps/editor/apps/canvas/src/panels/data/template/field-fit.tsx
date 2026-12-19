@@ -177,7 +177,7 @@ export function FieldFit({
               </span>
               <span
                 style={{
-                  color: t.fits ? "var(--pg-muted-fg)" : "var(--pg-warn-fg)",
+                  color: t.fits ? "var(--pg-muted-fg)" : "var(--pg-warning-fg)",
                   fontWeight: t.fits ? 400 : 600,
                 }}
               >
