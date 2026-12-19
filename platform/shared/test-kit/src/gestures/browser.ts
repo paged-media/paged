@@ -33,10 +33,11 @@
 // a capture loss delivers).
 //
 // WAITING, never sleeping. `settle()` resolves when the editor is QUIET:
-// the engine client has no request in flight over three consecutive
-// animation frames, and a round trip through the worker (which answers
-// in order) has come back, so everything the gesture sent has been
-// applied. The worker posts no rendered-generation notification today
+// the armed tool's handler code has loaded (a handler that loads on
+// demand replays what it was sent), the engine client has no request in
+// flight over three consecutive animation frames, and a round trip
+// through the worker (which answers in order) has come back, so
+// everything the gesture sent has been applied. The worker posts no rendered-generation notification today
 // (see this kit's README): a pixel assertion must therefore poll the
 // render, as the op sandwich does; the model assertions this backend is
 // built for need no render signal.
@@ -237,6 +238,23 @@ export function browserBackend(
       async ({ deadlineMs }: { deadlineMs: number }) => {
         const c = (globalThis as any).__canvas?.client;
         if (!c) throw new Error("browser backend: no __canvas.client");
+        // An armed tool whose handler code is still loading holds what it
+        // was sent and replays it once the code is there: the editor is
+        // not quiet until then (the shell's lazyGesture).
+        const armed = new Set(
+          Array.from(
+            document.querySelectorAll('[data-tool][data-active="true"]'),
+          ).map((el) => (el as HTMLElement).dataset.tool),
+        );
+        const tools: Array<{
+          id: string;
+          gesture?: { preload?: () => Promise<void> };
+        }> = (globalThis as any).__canvas?.registries?.tools?.list() ?? [];
+        await Promise.all(
+          tools
+            .filter((t) => armed.has(t.id))
+            .map((t) => t.gesture?.preload?.()),
+        );
         const frame = () =>
           new Promise<void>((r) => requestAnimationFrame(() => r()));
         const pending = () =>
@@ -271,8 +289,11 @@ export function browserBackend(
       const id: string = await page.evaluate(
         async ({ name, deadlineMs }: { name: string; deadlineMs: number }) => {
           const c = (globalThis as any).__canvas;
-          const tools: Array<{ id: string; status?: string }> =
-            c.registries.tools.list();
+          const tools: Array<{
+            id: string;
+            status?: string;
+            gesture?: { preload?: () => Promise<void> };
+          }> = c.registries.tools.list();
           const found =
             tools.find((t) => t.id === name) ??
             tools.find((t) => t.id.endsWith(`.tool.${name}`)) ??
@@ -284,6 +305,11 @@ export function browserBackend(
           if (found.status === "planned")
             throw new Error(`browser backend: "${found.id}" is a planned stub`);
           await c.registries.commands.invoke(`paged.tool.activate.${found.id}`);
+          // Armed means ready: the handler's code is fetched as a pointer
+          // resting on the tool's rail slot would fetch it (the shell's
+          // lazyGesture). A press right after arming is the shell's and the
+          // tools' unit tests'.
+          await found.gesture?.preload?.();
           const until = performance.now() + deadlineMs;
           const active = () =>
             Array.from(

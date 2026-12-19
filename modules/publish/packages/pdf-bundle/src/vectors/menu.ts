@@ -26,6 +26,7 @@ import { defineMessages, t } from "@paged-media/strings";
 
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 
+import { convertEligibility } from "./convert-eligibility";
 import { convertPlacedToVectors } from "./place";
 
 const M = defineMessages("publish.pdfConvert", {
@@ -50,11 +51,16 @@ export const VECTORS_DIAGNOSTICS = "media.paged.pdf.vectors";
 /** The command and its entry in the module's PDF menu. */
 export function contributeConvertMenu(host: BundleHost): Disposable {
   const subs: Disposable[] = [];
+  // Direct Layout 08.11: the row is offered for an eligible frame and says
+  // why not for anything else.
+  const eligible = convertEligibility(host);
+  subs.push(eligible);
   subs.push(
     host.contribute.command({
       id: CONVERT_COMMAND,
       title: t(M.title),
       category: "Object",
+      applicability: () => eligible.applicability(),
       handler: async () => {
         try {
           const r = await convertPlacedToVectors(host, {});

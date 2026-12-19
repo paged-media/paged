@@ -390,7 +390,7 @@
       "source": "modules/draw/packages/draw-bundle/src/activate.ts",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`modules/draw/packages/draw-bundle/src/menu.ts`, `activate.ts`",
       "delta": "Most submenus exist. Add Distort and warp and Perspective, receiving the Object and View rows. Create outlines goes into Path. Trace image… is the label, with Re-trace kept as its own command. Edit frame path route is missing."
     },
@@ -1581,7 +1581,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "paintbrush/blob/eraser in pen group, width own",
       "delta": "Separate from anchors. Per-tool settings are shared with `cockpit/control-bar.tsx` (verify nib fields)."
     },
@@ -1633,7 +1633,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "symbolism{7 + nineSlice}",
       "delta": "Keyboard open and Escape focus return: done. No viewport fit at 800×600. Add instance-vs-definition copy."
     },

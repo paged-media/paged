@@ -805,7 +805,17 @@ async function webFrameArg(
 const messages = (d: ReadonlyArray<{ message: string }>) =>
   d.map((x) => x.message);
 
-function typedCommands(host: BundleHost): TypedCommandContribution[] {
+/** What the object model reaches of the bundle's own state. */
+export interface WebObjectModelOptions {
+  /** Open Web source at a tab (`{ tab, review }`): the panel's request
+   *  queue lives with the bundle's activation. */
+  openSource?: (args: { tab?: string; review?: boolean }) => void;
+}
+
+function typedCommands(
+  host: BundleHost,
+  options: WebObjectModelOptions = {},
+): TypedCommandContribution[] {
   const cmd = <A, R>(
     id: string,
     handler: TypedCommandContribution<A, R>["handler"],
@@ -1071,6 +1081,16 @@ function typedCommands(host: BundleHost): TypedCommandContribution[] {
         };
       },
     ),
+    // Open Web source at a tab, reviewing the selected frame's draft with
+    // `review` (Direct Layout 27.02). Typed like every new command: the
+    // untyped baseline does not grow.
+    cmd<{ tab?: string; review?: boolean }, null>(
+      "media.paged.web.command.openWebSource",
+      async (_ctx, args) => {
+        options.openSource?.(args ?? {});
+        return null;
+      },
+    ),
   ];
 }
 
@@ -1079,16 +1099,20 @@ function typedCommands(host: BundleHost): TypedCommandContribution[] {
 /** The bundle's object model, over `host` (headless). */
 export function createWebObjectModel(
   host: BundleHost,
+  options: WebObjectModelOptions = {},
 ): ObjectModelContribution {
   return {
     kinds: [webFrameKind(host), templateVarKind(host), cssVarKind(host)],
-    commands: typedCommands(host),
+    commands: typedCommands(host, options),
     templateFields: webTemplateFields(host),
     batch: (ops) => planWebOps(host, ops),
   };
 }
 
 /** Register the object model with the host. */
-export function contributeObjectModel(host: BundleHost): ObjectModelHandle {
-  return host.contribute.objectModel(createWebObjectModel(host));
+export function contributeObjectModel(
+  host: BundleHost,
+  options: WebObjectModelOptions = {},
+): ObjectModelHandle {
+  return host.contribute.objectModel(createWebObjectModel(host, options));
 }

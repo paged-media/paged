@@ -390,14 +390,27 @@ function checkedOf(
 }
 
 /** The whole menu for `target`: the host's rows with the menu bar's
- *  checked state, then the rows modules route to `Context/<target>/…`. */
+ *  checked state, then the rows modules route to `Context/<target>/…`.
+ *  A module's row is a shortcut for where its command applies (Direct
+ *  Layout 08.11): it is offered only there, while the command's row in
+ *  the menu bar stays and says why it does not apply. A row a bundle
+ *  adds through `contribute.menu` is a route named by its address. */
 export function contextMenuFor(
   paged: PagedEditor,
   target: MenuTarget,
   choices: MenuChoices = {},
 ): ContextMenuEntry[] {
-  const menus = (paged as unknown as { registries?: { menus?: MenuRoutes } })
-    .registries?.menus;
+  const registries = (
+    paged as unknown as {
+      registries?: {
+        menus?: MenuRoutes;
+        commands?: { applicability?(id: string): { state: string } };
+      };
+    }
+  ).registries;
+  const menus = registries?.menus;
+  const applies = (command: string) =>
+    (registries?.commands?.applicability?.(command).state ?? "here") === "here";
   const host = contextRows(target, choices).map((r) =>
     r.checked === undefined || !menus
       ? r
@@ -409,10 +422,13 @@ export function contextMenuFor(
     .routes()
     .filter(
       (m) =>
-        (m.route ?? CONTEXT_ROUTE) === CONTEXT_ROUTE &&
+        [CONTEXT_ROUTE, `${m.path}/${m.label}`].includes(
+          m.route ?? CONTEXT_ROUTE,
+        ) &&
         m.path.split("/")[0] === "Context" &&
         m.path.split("/")[1] === kind &&
-        isEnabled(m.when as never, () => paged),
+        isEnabled(m.when as never, () => paged) &&
+        applies(m.command),
     )
     .sort((a, b) => (a.order ?? 100) - (b.order ?? 100))
     .map((m): ContextMenuEntry => ({

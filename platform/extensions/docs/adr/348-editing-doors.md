@@ -171,3 +171,23 @@ search that shows several matching rows the user cannot tell which one they left
   2026-12-18 "the way back to the overview"). Claim: `DL-30.02` in the editor's
   `test/data/overview-return.dom.test.tsx`; the host's behaviour in
   `test/panels/list-focus.dom.test.tsx`.
+
+## Amendment 5 (2026-12-18): a tool's own glyph, why a command does not apply (Direct Layout MC)
+
+The module tool families (editor ADR 1255, amendment of 2026-12-18) and the Draw menu study (08.11)
+found two things the contract did not say (plugin-sdk and plugin-api 0.74.3-canary.174,
+API_VERSION 0.2.618).
+
+- **`ToolContribution.iconSvg?`**: the tool's glyph from the bundle's own icon set, the inner markup
+  of a 24×24 line glyph in currentColor, sanitized by the host as `PanelContribution.iconSvg` is
+  (K-8). The rail, its family cards and All tools draw it in place of `icon`, which stays the host
+  glyph other surfaces show. Image's tone and detail tools carry theirs (Dodge, Burn, Sponge, Blur,
+  Sharpen and Smudge each a face of its own), so the host's first load holds none of them.
+- **`CommandContribution.applicability?: (state) => CommandApplicability`**: whether a command
+  applies now and, when it does not, why, in the user's words (`{ state: "here" | "elsewhere" |
+  "absent" | "disabled", reason? }`, the host's applicability vocabulary of editor ADR 1218). A
+  menu keeps the row and greys it with the reason, the palette lists it with the reason, and an
+  invocation that does not apply runs nothing. It is asked with the editor handle whenever a menu or
+  the palette draws the command, so a bundle answers synchronously from what it already knows: the
+  selection (`host.selection.get()`, kinds included). A command whose payload names its own target
+  (an element id) declares none: the selection does not decide for it.

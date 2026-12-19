@@ -665,6 +665,27 @@ function commands(
       if (!r.ok) throw new Error(`invalidValue: ${r.error}`);
       return r;
     }),
+    // The Data menu's "Repeat the selected group with data…", typed (the
+    // untyped baseline does not grow): with a group it repeats it, as
+    // `media.paged.data.repeat` does; without one it opens the Bindings
+    // panel, whose Repeat with data section takes the selected group.
+    cmd<Partial<RepeatOptions>>(
+      "media.paged.data.command.repeatWithData",
+      async (a) => {
+        if (!a?.group) {
+          panels.open("publish");
+          return null;
+        }
+        await session.whenRestored();
+        const query =
+          a.query ||
+          (session.outputQuery?.() ?? session.getState().queries[0]) ||
+          "";
+        const r = await session.repeatWithData({ ...a, group: a.group, query });
+        if (!r.ok) throw new Error(`invalidValue: ${r.error}`);
+        return r;
+      },
+    ),
     // Data Merge from a script: the menu command's own path (merge-command.ts).
     cmd<MergeCommandArgs>("media.paged.data.merge", async (a) =>
       mergeCommandResult(

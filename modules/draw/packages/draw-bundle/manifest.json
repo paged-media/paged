@@ -3328,6 +3328,25 @@
           }
         },
         {
+          "id": "media.paged.draw.command.openRecipeOptions",
+          "title": "Open recipe options",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "recipe": {
+                "kind": "text"
+              }
+            }
+          },
+          "result": {
+            "kind": "list",
+            "of": {
+              "kind": "ref",
+              "to": "frame"
+            }
+          }
+        },
+        {
           "id": "media.paged.draw.command.imageTrace",
           "title": "Image trace",
           "args": {

@@ -77,6 +77,21 @@ export function GenerateImagePanel() {
   );
 }
 
+// The shell's AI Assistant (editor ADR 221), from the shell's own subpath
+// for it: the shell's barrel loads with the page (Direct Layout BUD-2).
+const Assistant = lazy(() =>
+  import("@paged-media/shell/ai-assistant-ui").then((m) => ({
+    default: m.AIAssistant,
+  })),
+);
+export function AIAssistantPanel() {
+  return (
+    <Deferred>
+      <Assistant />
+    </Deferred>
+  );
+}
+
 const Models = lazy(() =>
   import("./ml/models-panel").then((m) => ({ default: m.ModelsPanel })),
 );

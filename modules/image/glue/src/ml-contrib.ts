@@ -28,7 +28,7 @@ import type {
   Disposable,
   GestureHandler,
 } from "@paged-media/plugin-api";
-import { contributeTool } from "@paged-media/plugin-sdk";
+import { contributeTool } from "./tool-families";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { pageToImage, imageToPage, resolveFrameFit } from "./frame-fit";
@@ -299,8 +299,6 @@ export function contributeMl(
       id: OBJECT_SELECTION_TOOL_ID,
       title: t(TOOL.objectSelection),
       icon: "tool-magic-wand",
-      group: "media.paged.image.tool.magicWand",
-      section: "selection",
       gesture: () => makeObjectSelectionGesture(host, session),
     }),
   );
