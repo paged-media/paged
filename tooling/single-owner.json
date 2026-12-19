@@ -325,7 +325,7 @@
     },
     {
       "name": "raw-checkbox",
-      "description": "tick an option with panel-kit's Checkbox (the editor's KitCheckbox in the ui package): one box with its label as the hit target, Mixed as indeterminate, the row's name and the keyboard (Direct Layout 11.07), not a raw <input type=\"checkbox\">. The baseline shrinks as call sites move (track CL)",
+      "description": "tick an option with panel-kit's Checkbox (the editor's KitCheckbox in the ui package): one box with its label as the hit target, Mixed as indeterminate, the row's name and the keyboard (Direct Layout 11.07), not a raw <input type=\"checkbox\">. Every call site is on a kit control: the baseline is empty and stays so (track CL)",
       "owner": [
         "apps/editor/packages/ui/src/inputs/KitCheckbox.tsx",
         "platform/shared/panel-kit/src/checkbox.tsx"
@@ -336,7 +336,7 @@
     },
     {
       "name": "raw-select",
-      "description": "choose from a short list with panel-kit's FieldSelect or the ui package's KitSelect (the numeric field's unit menu is part of that field): named by its row, Mixed and the readable labels of an enum (Direct Layout 11.05), not a raw <select>. The baseline shrinks as call sites move (track CL)",
+      "description": "choose from a short list with panel-kit's FieldSelect or the ui package's KitSelect (the numeric field's unit menu is part of that field): named by its row, Mixed and the readable labels of an enum (Direct Layout 11.05), not a raw <select>. Every call site is on a kit control: the baseline is empty and stays so (track CL)",
       "owner": [
         "apps/editor/packages/ui/src/inputs/",
         "platform/shared/panel-kit/src/labels.tsx"
@@ -347,7 +347,7 @@
     },
     {
       "name": "raw-range",
-      "description": "drag a value with the ui package's SliderField (a slider with its numeric field beside it, the keyboard alternative; host.widgets.Slider in a module or plugin), or with panel-kit's Slider where the number is shown elsewhere, not a raw <input type=\"range\">. The baseline shrinks as call sites move (track CL)",
+      "description": "drag a value with the ui package's SliderField (a slider with its numeric field beside it, the keyboard alternative; host.widgets.Slider in a module or plugin), or with panel-kit's Slider where the number is shown elsewhere, not a raw <input type=\"range\">. Every call site is on a kit control: the baseline is empty and stays so (track CL)",
       "owner": [
         "apps/editor/packages/ui/src/inputs/SliderField.tsx",
         "platform/shared/panel-kit/src/slider.tsx"
@@ -358,7 +358,7 @@
     },
     {
       "name": "raw-textarea",
-      "description": "take several lines with panel-kit's DraftTextarea or FieldTextarea (named by its row, one draft per property; the code editor is its own owner), not a raw <textarea>. The baseline shrinks as call sites move (track CL)",
+      "description": "take several lines with panel-kit's DraftTextarea or FieldTextarea (named by its row, one draft per property; the code editor is its own owner), not a raw <textarea>. Every call site is on a kit control: the baseline is empty and stays so (track CL)",
       "owner": [
         "platform/shared/panel-kit/src/draft-textarea.tsx",
         "platform/shared/panel-kit/src/labels.tsx",
@@ -370,7 +370,7 @@
     },
     {
       "name": "raw-number-input",
-      "description": "type a number into the one numeric field (apps/editor packages/ui NumericField and its wrappers NumberInput, LengthInput, BoundsInput; host.widgets.NumericField in a plugin), not a raw <input type=\"number\">: units, expressions, Mixed, typed errors and one undo step per scrub (editor ADR on the one numeric field). The modules' copies move with track CM5",
+      "description": "type a number into the one numeric field (apps/editor packages/ui NumericField and its wrappers NumberInput, LengthInput, BoundsInput; host.widgets.NumericField in a plugin), not a raw <input type=\"number\">: units, expressions, Mixed, typed errors and one undo step per scrub (editor ADR on the one numeric field). Every call site is on the one numeric field: the baseline is empty and stays so (track CL)",
       "owner": [
         "apps/editor/packages/ui/src/inputs/",
         "platform/extensions/packages/plugin-sdk/src/widgets-fallback.tsx"
