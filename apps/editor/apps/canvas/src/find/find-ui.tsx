@@ -26,7 +26,6 @@
 // dialog's search too.
 
 import {
-  lazy,
   startTransition,
   Suspense,
   useEffect,
@@ -39,6 +38,7 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   displayName,
   FocusScope,
+  lazyPart,
   useCollection,
   useContentSelection,
   useEditorScope,
@@ -75,7 +75,7 @@ import {
 
 // The Replace all review (Direct Layout 13.08) loads the first time
 // Replace all opens it (the dialog's boundary, FindReplaceDialog).
-const ReplaceAllReview = lazy(() =>
+const ReplaceAllReview = lazyPart(() =>
   import("./replace-all-review").then((m) => ({
     default: m.ReplaceAllReview,
   })),

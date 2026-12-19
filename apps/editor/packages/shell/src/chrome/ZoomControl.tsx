@@ -191,6 +191,8 @@ const groupStyle = {
   borderRadius: "var(--radius-md)",
   border: "1px solid var(--pg-control-border)",
   overflow: "hidden",
+  // In a narrow bar too: its list's button keeps its 24 px.
+  flexShrink: 0,
 } as const;
 
 const fieldStyle = {

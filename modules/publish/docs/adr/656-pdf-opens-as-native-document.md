@@ -23,7 +23,8 @@ The repository does not record why.
 
 The importer builds a whole package in the plugin and passes it to
 `host.nativeDocument.open`. It tries the editable package first and falls back to page
-images. It never throws past the host: failures are logged.
+images. A file that cannot be opened is logged and thrown to the host, which tells the
+person (amended 2026-12-19; it was only logged before, and File ▸ Open said nothing).
 
 - **Editable.** `extractPdf` produces the Document IR and the mapper wasm turns it into a
   `.paged` package ([ADR 654](654-pdf-ir-and-mapper.md)). In the crate source the package

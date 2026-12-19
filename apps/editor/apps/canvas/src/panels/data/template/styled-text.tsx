@@ -279,7 +279,7 @@ export function StyledTextControl({
           border: "1px solid var(--pg-border, #8884)",
           borderRadius: 4,
           whiteSpace: "pre-wrap",
-          background: "var(--pg-input-bg, transparent)",
+          background: "var(--pg-field)",
         }}
         onInput={() => {
           dirty.current = true;

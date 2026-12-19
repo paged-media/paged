@@ -75,13 +75,14 @@ jobs:
         working-directory: apps/editor/apps/canvas
         run: bunx --no-install playwright install chromium
 
-      # The budgets are for what users run: the production build, served
+      # The budgets are for what users run: the production build (in the
+      # suite's mode, the one that also offers Direct Layout), served
       # by `vite preview` on the port Playwright's webServer would use (it
       # reuses a server that answers there outside CI only, so the job
       # names the server itself and points the suite at it).
       - name: production build
         working-directory: apps/editor/apps/canvas
-        run: bunx --bun vite build --mode demo
+        run: bunx --bun vite build --mode e2e --outDir dist
 
       - name: performance budgets
         working-directory: apps/editor/apps/canvas

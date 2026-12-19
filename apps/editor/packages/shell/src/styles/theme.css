@@ -375,7 +375,7 @@
   --paged-bg: 240 6% 10%;
   --paged-fg: 0 0% 96%;
   --paged-border: 240 5% 20%;
-  --paged-input: 240 5% 49%; /* 3:1 or more on every surface (was 22 %) */
+  --paged-input: 240 5% 50.5%; /* 3:1 or more on every surface */
   --paged-ring: 224 100% 83%; /* --pg-focus, #a7bfff */
   --paged-muted: 240 5% 16%;
   --paged-muted-fg: 240 5% 64%;
@@ -396,7 +396,7 @@
   --pg-bg: #18181b;
   --pg-fg: #ededf0;
   --pg-border: #2c2c31;
-  --pg-control-border: #777783; /* 3.2:1 on --secondary, 3.5:1 on --elevated */
+  --pg-control-border: #7a7a87; /* 3.1:1 on --pg-bar, the lightest; 3.3:1 on --secondary */
   --pg-muted: #232327;
   --pg-muted-fg: #9b9ba4;
   --pg-primary: #a7bfff; /* the lifted blue of --pg-focus */

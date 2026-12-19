@@ -421,10 +421,10 @@ export const UI_GLYPHS: Record<string, ReactNode> = {
     </>
   ),
   "ui-pin": (
-    <>
-      <path d="M5 5 L19 5 L19 15 L11 15 L7 19 L7 15 L5 15 Z" {...LINE} />
-      <circle cx={12} cy={10} r={1.1} fill="currentColor" stroke="none" />
-    </>
+    <path
+      d="M8.5 4.5 L15.5 4.5 M10 4.5 L10 10 L7 13.5 L17 13.5 L14 10 L14 4.5 M12 13.5 L12 20"
+      {...LINE}
+    />
   ),
   "ui-moon": (
     <path d="M19 13.5 A8 8 0 1 1 10.5 5 A6.2 6.2 0 0 0 19 13.5 Z" {...LINE} />

@@ -71,6 +71,9 @@ export interface ImporterRegistry extends Api.ImporterRegistry {
   /** The union of all registered extensions, for a file-picker `accept`. */
   acceptExtensions(): string[];
   onChange(handler: (event: ImporterRegistryEvent) => void): Disposable;
+  /** Hear every import that finished, whoever ran it: File ▸ Open, a drop,
+   *  a placed picture, a script. `id` is the importer's. */
+  onImported(handler: (id: string) => void): Disposable;
 }
 
 export interface ExporterRegistry extends Api.ExporterRegistry {
@@ -96,6 +99,7 @@ export function fileExtension(name: string): string {
 export function createImporterRegistry(): ImporterRegistry {
   const byId = new Map<string, ImporterContribution>();
   const listeners = new Set<(e: ImporterRegistryEvent) => void>();
+  const finished = new Set<(id: string) => void>();
   const emit = (e: ImporterRegistryEvent) => {
     for (const fn of listeners) fn(e);
   };
@@ -106,8 +110,15 @@ export function createImporterRegistry(): ImporterRegistry {
           `ImporterRegistry: id "${contribution.id}" already registered`,
         );
       }
-      byId.set(contribution.id, contribution);
-      emit({ kind: "registered", contribution });
+      const served: ImporterContribution = {
+        ...contribution,
+        async import(request) {
+          await contribution.import(request);
+          for (const fn of [...finished]) fn(contribution.id);
+        },
+      };
+      byId.set(contribution.id, served);
+      emit({ kind: "registered", contribution: served });
       return {
         dispose() {
           if (byId.delete(contribution.id)) {
@@ -144,6 +155,10 @@ export function createImporterRegistry(): ImporterRegistry {
     onChange(handler) {
       listeners.add(handler);
       return { dispose: () => void listeners.delete(handler) };
+    },
+    onImported(handler) {
+      finished.add(handler);
+      return { dispose: () => void finished.delete(handler) };
     },
   };
 }

@@ -43,6 +43,7 @@ import { journal, notePluginLoaded } from "../document/journal-sink";
 import { createGuardedLoader } from "../plugins/plugin-load-guard";
 import { answerScriptData } from "../document/script-data";
 import { createBundleActivator } from "../plugins/plugin-bundle-loader";
+import { pluginFailures } from "../plugins/plugin-failure";
 import {
   createEditorHostOptions,
   hostOptionsForPlugin,
@@ -88,6 +89,7 @@ import { requestListFocus } from "@paged-media/shell/state/list-focus";
 import { referenceTypedCommands } from "@paged-media/helpers";
 import { referenceDoorOf } from "../commands/reference-commands";
 import { appCatalogRegistry } from "../panels/catalog-registry";
+import { noteModuleContexts } from "../panels/output/export-center/sources";
 import { problemsOf } from "../panels/review/problems-store";
 import { exitEditContextAsked } from "./exit-edit-context";
 import { useEditorInstance } from "./instance";
@@ -431,17 +433,19 @@ export function PluginBundles() {
     // One bundle's activation failure must not take the seven after it down.
     // The guard lives in `plugin-load-guard.ts` so its FAILURE path is
     // unit-testable without a browser.
+    const load = (bundle: Parameters<typeof loadBundle>[1]) => {
+      noteModuleContexts(scope, bundle.manifest);
+      return loadBundle(
+        () => pagedRef.current,
+        bundle,
+        hostOptionsFor(bundle.manifest.id),
+      );
+    };
     const loadGuarded = createGuardedLoader({
-      load: (bundle: Parameters<typeof loadBundle>[1]) =>
-        loadBundle(
-          () => pagedRef.current,
-          bundle,
-          hostOptionsFor(bundle.manifest.id),
-        ),
+      load,
       record: (entry) => journal.record(entry),
       notePlugin: notePluginLoaded,
-      publishProblem: (bundleId, key, diagnostics) =>
-        problemsSink.publish(bundleId, key, diagnostics),
+      publishProblem: pluginFailures(scope),
     });
     // The profile's bundles only (a solo preset names ONE). Filtering
     // here (rather than after registration) means the others never
@@ -453,8 +457,7 @@ export function PluginBundles() {
       entries: surfaces.bundles,
       activate: loadGuarded,
       record: (entry) => journal.record(entry),
-      publishProblem: (bundleId, key, diagnostics) =>
-        problemsSink.publish(bundleId, key, diagnostics),
+      publishProblem: pluginFailures(scope),
       importers: registries.importers,
     });
     const release = bundles.attach({
@@ -463,12 +466,7 @@ export function PluginBundles() {
       // Load a bundle through the SAME loader and host options every real
       // bundle gets: the page entry's `__loadTestBundle` (a journey
       // exercises a plugin door end to end without a published plugin).
-      loadBundle: (bundle) =>
-        loadBundle(
-          () => pagedRef.current,
-          bundle,
-          hostOptionsFor(bundle.manifest.id),
-        ),
+      loadBundle: load,
     });
     // Non-blocking: the shell is already mounted and painting. Document
     // loads wait for this (the gated client in CanvasAppRoot).

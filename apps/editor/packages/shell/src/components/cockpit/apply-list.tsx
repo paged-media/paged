@@ -165,6 +165,7 @@ export function ApplyList({
                   <span
                     className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-xs"
                     style={{ fontFamily: "var(--font-sans)" }}
+                    title={displayName(it.name)}
                   >
                     {displayName(it.name)}
                   </span>

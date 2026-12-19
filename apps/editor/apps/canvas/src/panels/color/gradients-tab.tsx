@@ -37,22 +37,17 @@
 //   · How many objects share a gradient needs the engine's use counts,
 //     which a later protocol adds; until then the tab says so.
 
-import {
-  lazy,
-  Suspense,
-  useState,
-  useTransition,
-  type CSSProperties,
-} from "react";
+import { Suspense, useState, useTransition, type CSSProperties } from "react";
 
 import {
   CatalogRegistryProvider,
+  type ColorDestination,
   CompositionRenderer,
+  lazyPart,
+  type ObjectField,
   SwatchChooser,
   useCollectionRead,
   useObjectBinding,
-  type ColorDestination,
-  type ObjectField,
 } from "@paged-media/shell";
 import { LoadFailed, Segment } from "@paged-media/panel-kit";
 import { formatLength, LengthInput, useDocumentUnit } from "@paged-media/ui";
@@ -63,7 +58,7 @@ import { appCatalogRegistry } from "../catalog-registry";
 import { CoreCommandButton } from "../../commands/core-command-dialog";
 import { PLACEMENT_PATHS, placementComposition } from "./gradients.composition";
 
-const GradientDefinition = lazy(() =>
+const GradientDefinition = lazyPart(() =>
   import("./gradient-definition").then((m) => ({
     default: m.GradientDefinition,
   })),

@@ -172,6 +172,39 @@ describe("the importer registry resolves a file", () => {
     expect(r.resolve("noext")).toBeNull();
   });
 
+  test("onImported hears an import that finished, whoever ran it, and none that failed", async () => {
+    const reg = createImporterRegistry();
+    let fails = false;
+    const got: string[] = [];
+    reg.register({
+      id: "psd",
+      title: "Photoshop",
+      extensions: [".psd"],
+      import: async (file) => {
+        if (fails) throw new Error("not a PSD");
+        got.push(file.name);
+      },
+    });
+    const file = (name: string) => ({
+      name,
+      bytes: new Uint8Array(),
+      mimeType: "",
+    });
+    const heard: string[] = [];
+    const sub = reg.onImported((id) => heard.push(id));
+    const importer = reg.resolve("cover.psd")!;
+    await importer.import(file("cover.psd"));
+    expect([got, heard]).toEqual([["cover.psd"], ["psd"]]);
+    fails = true;
+    expect((async () => importer.import(file("x.psd")))()).rejects.toThrow(
+      "not a PSD",
+    );
+    fails = false;
+    sub.dispose();
+    await importer.import(file("back.psd"));
+    expect(heard).toEqual(["psd"]);
+  });
+
   test("the picker's accept list is the lowercase union", () => {
     expect(r.acceptExtensions()).toEqual([".xlsx", ".csv", ".docx"]);
   });

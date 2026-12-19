@@ -384,7 +384,9 @@ function ObjectRowContent(props: {
   if (n.id === null)
     return (
       <span className="flex min-w-0 items-center gap-1 text-xs">
-        <span className="min-w-0 flex-1 truncate font-medium">{n.label}</span>
+        <span className="min-w-0 flex-1 truncate font-medium" title={n.label}>
+          {n.label}
+        </span>
         <span className="sr-only">{rowSuffix(row, f, strings, ctx)}</span>
       </span>
     );
@@ -398,6 +400,7 @@ function ObjectRowContent(props: {
           <span
             className="min-w-0 flex-1 truncate text-muted-foreground"
             data-object-words=""
+            title={words.name}
           >
             {words.name}
             {words.detail ? ` ${words.detail}` : ""}

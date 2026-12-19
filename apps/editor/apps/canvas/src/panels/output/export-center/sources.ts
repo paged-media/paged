@@ -20,16 +20,19 @@
 // The source documents an export can write back (the brief's 21.03:
 // "Source lists exporters only for loaded documents of the corresponding
 // type"). A module that opens a kind of document and writes it back (a
-// workbook's .xlsx, a Word file's .docx) offers that write-back once a file
-// it opens was opened in this editor; every other exporter writes the
-// publication, offered while a document is open.
+// workbook's .xlsx, a Word file's .docx, a picture's .psd) offers that
+// write-back once it has one open in this editor: one of its importers
+// brought a file in (File ▸ Open, a drop, a placed picture), or one of its
+// editing contexts was entered (a picture or a workbook the publication
+// already holds; a deck is its module's from the moment it opens). Every other exporter writes the publication, offered
+// while a document is open.
 
 import { useEffect, useSyncExternalStore } from "react";
 
 import {
   createValueStore,
-  onImported,
   scoped,
+  useEditContextStack,
   useEditorScope,
   useRegistries,
   useRegistryView,
@@ -37,7 +40,6 @@ import {
   type EditorScope,
   type ExporterContribution,
   type ImporterContribution,
-  type ShellRegistries,
 } from "@paged-media/shell";
 
 import { watchRecentJobs } from "./recent-jobs";
@@ -83,31 +85,52 @@ const SOURCES = scoped("exportSourceModules", () =>
   createValueStore<readonly string[]>([]),
 );
 
-/** Record that `name` was opened through `registries`' importer for it. */
-export function recordOpenedSource(
-  scope: EditorScope,
-  registries: Pick<ShellRegistries, "importers">,
-  name: string,
-): void {
-  const importer = registries.importers.resolve(name);
-  if (!importer) return;
+/** Record that `module` has one of its documents open. */
+function recordSource(scope: EditorScope, module: string): void {
   const store = scope.get(SOURCES);
-  const module = moduleOf(importer.id);
   if (!store.get().includes(module)) store.set([...store.get(), module]);
 }
 
-/** Hear every finished import of this editor, and keep its recent output
- *  jobs (mounted once, with the app's integration). */
+/** The module that owns each editing context, by the context's type. */
+const CONTEXT_OWNERS = scoped(
+  "exportSourceContexts",
+  () => new Map<string, string>(),
+);
+
+/** Note the editing contexts a module's manifest declares (the bundle
+ *  loader calls it before the module starts). */
+export function noteModuleContexts(
+  scope: EditorScope,
+  manifest: {
+    id: string;
+    contributes?: { editContexts?: readonly { type: string }[] };
+  },
+): void {
+  const owners = scope.get(CONTEXT_OWNERS);
+  for (const { type } of manifest.contributes?.editContexts ?? [])
+    owners.set(type, manifest.id);
+}
+
+/** Hear every document a module opens in this editor, and keep its recent
+ *  output jobs (mounted once, with the app's integration). */
 export function useOutputWatch(): void {
   const scope = useEditorScope();
   const registries = useRegistries();
+  const entered = useEditContextStack().active?.type;
+  const ofDocument = useRegistryView(registries.documentContext).get()
+    ?.pluginId;
   useEffect(() => {
     watchRecentJobs(scope);
-    return onImported(scope, (file) => {
-      if (file.via === "importer")
-        recordOpenedSource(scope, registries, file.name);
-    });
+    const sub = registries.importers.onImported((id) =>
+      recordSource(scope, moduleOf(id)),
+    );
+    return () => sub.dispose();
   }, [scope, registries]);
+  useEffect(() => {
+    const owner = entered && scope.get(CONTEXT_OWNERS).get(entered);
+    for (const module of [owner, ofDocument])
+      if (module) recordSource(scope, module);
+  }, [scope, entered, ofDocument]);
 }
 
 /** The modules whose documents are open, re-read when one is. */

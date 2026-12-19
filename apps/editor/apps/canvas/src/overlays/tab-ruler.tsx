@@ -25,17 +25,19 @@
 // drawing loads with the first ruler; with the panel closed it reads
 // nothing.
 
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
-  useEditorScope,
+  Deferred,
+  lazyPart,
   type OverlayContribution,
   type OverlayProps,
+  useEditorScope,
 } from "@paged-media/shell";
 
 import { tabRulerKey } from "../panels/type/tab-ruler-state";
 
-const Marks = lazy(() =>
+const Marks = lazyPart(() =>
   import("./tab-ruler-marks").then((m) => ({ default: m.TabRulerMarks })),
 );
 
@@ -44,9 +46,9 @@ function TabRulerRender(props: OverlayProps) {
   const ruler = useSyncExternalStore(store.subscribe, store.get, store.get);
   if (!ruler) return null;
   return (
-    <Suspense fallback={null}>
+    <Deferred>
       <Marks {...props} ruler={ruler} />
-    </Suspense>
+    </Deferred>
   );
 }
 

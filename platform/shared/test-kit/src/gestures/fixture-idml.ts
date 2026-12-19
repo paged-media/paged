@@ -280,6 +280,8 @@ export interface FixtureSpec {
   /** Raw `Resources/Styles.xml` additions: paragraph styles (into the root
    *  paragraph style group) and other elements after the groups. */
   styles?: { paragraph?: readonly string[]; other?: readonly string[] };
+  /** Raw `Resources/Graphic.xml` additions: `Color` elements. */
+  colors?: readonly string[];
   /** Raw `Resources/Fonts.xml` content (`FontFamily` elements). */
   fonts?: string;
   /** The CMYK working space the document declares (the designmap's
@@ -361,6 +363,7 @@ export function buildFixtureIdml(spec: FixtureSpec): Uint8Array {
         `<idPkg:Graphic ${NS}>` +
         `<Color Self="Color/Black" Model="Process" Space="CMYK" ColorValue="0 0 0 100" Name="Black"/>` +
         `<Color Self="Color/Gray" Model="Process" Space="CMYK" ColorValue="0 0 0 30" Name="Gray"/>` +
+        (spec.colors ?? []).join("") +
         `<Swatch Self="Swatch/None" Name="None"/></idPkg:Graphic>`,
     },
     {
