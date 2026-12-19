@@ -71,6 +71,9 @@ export interface ReplaceRequest {
   /** Where the request came from ("Open recent", "File ▸ Open…"), when
    *  the caller says (Direct Layout 13.14). */
   from?: string | null;
+  /** The document closes: nothing takes its place (File ▸ Close, a
+   *  tab's close). */
+  closes?: boolean;
 }
 
 /** A question waiting for its answer, as the prompt renders it. */
@@ -80,6 +83,8 @@ export interface PendingReplace {
   readonly requester: string | null;
   readonly documentName: string | null;
   readonly from: string | null;
+  /** The document closes and nothing takes its place. */
+  readonly closes: boolean;
   /** True when a save is registered: the prompt offers Save. */
   readonly canSave: boolean;
   /** The edits the open document would lose (null: not counted). */
@@ -98,9 +103,37 @@ export interface PendingReplace {
 /** Where the open document's dirty flag is read. */
 export interface DirtySource {
   documentMeta(): Promise<{ dirty: boolean }>;
-  /** Edits since the last save, when the source counts them (the engine
-   *  client does): the question names them. */
-  readonly unsavedEdits?: number;
+  /** The document's undo steps, when the source has them (the engine
+   *  client does): the question names the ones the last save does not
+   *  hold. */
+  undoLog?(): Promise<StepLog>;
+}
+
+interface StepLog {
+  readonly undo: readonly Step[];
+  readonly redo: readonly Step[];
+}
+
+/** When a step was made; one that does not say counts as unsaved. */
+interface Step {
+  readonly at?: number;
+}
+
+/**
+ * The steps a document would lose: those made since `savedAt` (every step
+ * when it was never saved), and those the save holds that were undone
+ * since. Null when the log has none to name: a document recovered after a
+ * crash has unsaved work and no steps.
+ */
+export function unsavedSteps(
+  log: StepLog,
+  savedAt: number | null,
+): number | null {
+  const since = savedAt ?? -Infinity;
+  const steps =
+    log.undo.filter((s) => (s.at ?? Infinity) > since).length +
+    log.redo.filter((s) => (s.at ?? Infinity) <= since).length;
+  return steps > 0 ? steps : null;
 }
 
 /** One editor's question queue, prompt surfaces and save (plan task E1:
@@ -294,6 +327,7 @@ function ask(
       requester: request.requester ?? null,
       documentName: request.documentName ?? null,
       from: request.from ?? null,
+      closes: request.closes === true,
       canSave: g.saver !== null,
       edits,
       saveTo: saveTargetOf(scope),
@@ -376,8 +410,10 @@ export async function confirmReplace(
   if (!(await documentDirty(scope, client))) return true;
   await runBeforeReplace(scope);
   if (g.surfaces === 0) return globalThis.confirm(replaceConfirmText(request));
-  const edits =
-    typeof client.unsavedEdits === "number" ? client.unsavedEdits : null;
+  const log = await Promise.resolve(client.undoLog?.()).catch(() => undefined);
+  const edits = log
+    ? unsavedSteps(log, saveStateOf(scope).get().saved?.at ?? null)
+    : null;
   const answer = await ask(scope, g, request, edits);
   if (answer === "discard") return true;
   if (answer === "cancel") return false;
@@ -406,6 +442,17 @@ export function confirmDiscard(
   what: string,
 ): Promise<boolean> {
   return confirmReplace(editor.scope, editor.client, { action: what });
+}
+
+/** `confirmReplace` for a document that closes: nothing takes its place. */
+export function confirmClose(
+  editor: { client: DirtySource; scope: EditorScope },
+  name: string,
+): Promise<boolean> {
+  return confirmReplace(editor.scope, editor.client, {
+    action: t(REPLACE.closing, { name }),
+    closes: true,
+  });
 }
 
 /** The error a plugin open rejects with when the user keeps the document:
