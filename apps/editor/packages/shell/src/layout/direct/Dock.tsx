@@ -472,7 +472,7 @@ function GroupSplitter({
   const clamp = (px: number) => Math.round(Math.max(min, Math.min(max, px)));
   const name = panels.get(upper.active ?? upper.tabs[0]?.id ?? "")?.title ?? "";
   return (
-    <div style={{ position: "relative", height: 0, flexShrink: 0, zIndex: 5 }}>
+    <div style={splitterHolderStyle}>
       <div
         ref={setEl}
         role="separator"
@@ -516,7 +516,7 @@ function GroupSplitter({
           position: "absolute",
           left: 0,
           right: 0,
-          top: "calc(var(--density-dock-gutter) / -2 - 3px)",
+          top: -3,
           height: 6,
           cursor: "row-resize",
           touchAction: "none",
@@ -778,6 +778,16 @@ const dockStyle: CSSProperties = {
   // can need more height than a short window has: the dock scrolls then.
   overflowX: "hidden",
   overflowY: "auto",
+};
+
+/** In the middle of the one gutter between two groups: it takes back the
+ *  column's gap on its other side. */
+const splitterHolderStyle: CSSProperties = {
+  position: "relative",
+  height: 0,
+  flexShrink: 0,
+  marginBlock: "calc(var(--density-dock-gutter) / -2)",
+  zIndex: 5,
 };
 
 const groupStyle: CSSProperties = {
