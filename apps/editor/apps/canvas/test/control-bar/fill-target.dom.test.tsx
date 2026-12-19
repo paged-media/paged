@@ -119,6 +119,11 @@ describe("DL-09.27 — Fill target", () => {
       BAR_CONTEXT.textFrame,
     );
 
+    // Beside the frame's own group (09.13), which it never pushes off.
+    expect(
+      bar(h).querySelector('[data-bar-entry="paged.layout.textFrame"]'),
+    ).not.toBeNull();
+
     // The bar names the target: the frame, until J switches it.
     expect(field(h, "apply-to")!.textContent).toBe("Frame fill");
     await press(h, field(h, "switch-target"));

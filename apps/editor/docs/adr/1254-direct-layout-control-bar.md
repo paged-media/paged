@@ -329,7 +329,9 @@ state, `useFormattingAffects`); Text fill (`frameTextFillColor`: all the text th
 one write), Frame fill and Frame stroke each have a chip of their own, so the frame's stroke is
 never taken for the text's; J · <other target> switches; Swap trades the frame's fill and stroke
 in one step and, with the text as the target, is unavailable and says to switch first (the text
-has no stroke there). In raster editing J stays the Healing tool's: a frame tool's key outranks
+has no stroke there). At 1680 px the group stands beside Text frame, its Frame stroke in
+More; with less room it gives way before Text frame and shrinks to its label, which opens the
+group. In raster editing J stays the Healing tool's: a frame tool's key outranks
 the host's inside its context (IMG-3, `packages/shell/test/registries/keybinding.test.ts`).
 
 Evidence: `apps/canvas/test/control-bar/fill-target.dom.test.tsx` (DL-09.27).

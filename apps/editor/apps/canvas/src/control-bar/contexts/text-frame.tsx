@@ -172,14 +172,17 @@ export function textFrameContribution(): BarContribution {
   const { g, c } = barContribution();
   const groups: ControlGroupContribution[] = [
     g("fillTarget", t(OB.fillTarget), TEXT_FRAME, 7, {
-      priority: 80,
+      // Under the frame's own group (75): a narrow bar keeps Edit text,
+      // columns and the thread, and this shrinks to its label first.
+      priority: 72,
+      collapse: "label",
       compact: { hides: ["paged.layout.frameStroke"] },
     }),
   ];
   const controls: ControlContribution[] = [
     c("applyTo", "fillTarget", t(OB.applyTo), TEXT_FRAME, {
       type: "readout",
-      minWidth: 72,
+      minWidth: 60,
       render: ApplyTo,
     }),
     c("frameTextFill", "fillTarget", t(OB.textFill), TEXT_FRAME, {
@@ -203,13 +206,13 @@ export function textFrameContribution(): BarContribution {
     }),
     c("swapFramePaints", "fillTarget", t(OB.swap), TEXT_FRAME, {
       type: "action",
-      minWidth: 64,
+      minWidth: 50,
       render: SwapFramePaints,
     }),
     c("switchTarget", "fillTarget", t(OB.applyTo), TEXT_FRAME, {
       type: "action",
       command: "paged.fillStroke.toggleAffects",
-      minWidth: 96,
+      minWidth: 92,
       render: SwitchTarget,
     }),
   ];
