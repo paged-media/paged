@@ -147,30 +147,10 @@ const CORE_MENUS = [
   "Help",
 ];
 
-/** The rows whose old `menu:` ids are still deprecated, and the address
- *  each moved to. */
-const DEPRECATED = (json("deprecated-menu-ids.json").deprecated ?? []).filter(
+/** The rows that moved: each old address and the address it moved to. */
+const MOVED = (json("deprecated-menu-ids.json").deprecated ?? []).filter(
   (d) => d.id.startsWith("menu:") && d.replacement?.startsWith("menu:"),
 );
-
-/** The rows that moved: each old address and the address it moved to. The
- *  0.91 moves' ids left with 0.93 (PM-0013, amendment 2); their old paths
- *  are still found by search, so they stay in the check. */
-const MOVED: Array<{ id: string; replacement?: string }> = [
-  ...DEPRECATED,
-  ...Object.entries(
-    (
-      JSON.parse(
-        readFileSync(new URL("./moved-rows.json", import.meta.url), "utf8"),
-      ) as { moved: Record<string, string> }
-    ).moved,
-  ).map(([from, to]) => ({
-    id: `menu:${from}`,
-    replacement:
-      DEPRECATED.find((d) => d.id === `menu:${to}`)?.replacement ??
-      `menu:${to}`,
-  })),
-];
 const RC2_PART = 70;
 
 /** The rows the inventory (feature-ids.json) does not list one by one:

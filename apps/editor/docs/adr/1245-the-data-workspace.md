@@ -168,8 +168,8 @@ and the old panel side by side, once a command had opened the workspace. So the 
 `media.paged.data.panel.sources`, `.bindings`, `.dataset`, `.query`, `.templates` and
 `.pagination`. paged.data registers the workspace and the Data overview.
 
-- Each old id is deprecated with the workspace as its replacement (`deprecated-ids.json`, 0.91.0 to
-  0.93.0, PM-0013 amendment 2): a host's profile or feature set that names one is read as the
+- Each old id is deprecated with the workspace as its replacement (`deprecated-ids.json`, 0.93.0 to
+  0.95.0, PM-0013 amendment 2): a host's profile or feature set that names one is read as the
   workspace, and a user's saved dock layout (`paged.cockpit.v1`) opens the workspace in place of
   the old tab (the shell's `PANEL_RENAMES`, filled from the deprecations), never an "unavailable"
   tab. The Data menu's Bindings… and Dataset preview… rows leave the same way.
