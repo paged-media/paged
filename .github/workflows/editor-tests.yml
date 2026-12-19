@@ -50,6 +50,10 @@ concurrency:
 #     shard-durations.json): Playwright lists what it would run, the script
 #     deals whole files to the lightest shard and writes shard i's
 #     `--test-list`. The job summary carries the split.
+#   - The specs of playwright.config's BOTH_SHELLS run a second time, on the
+#     Direct Layout shell (the `chromium-direct` project): about 21 test
+#     minutes on one worker, so under two minutes more on each of the six
+#     shards (2026-12-19, from shard-durations.json).
 #   - The sweeps that repeat one assertion over a table run on the SCHEDULE
 #     only (below, "the nightly sweeps"); a push runs one pass of each.
 # Each shard emits a `blob` report. A final job merges the
@@ -998,6 +1002,7 @@ jobs:
           set -euo pipefail
           npx playwright test --list \
             --project=chromium \
+            --project=chromium-direct \
             --project=journeys \
             --project=integration \
             --grep-invert "$PW_EXCLUDE" \
@@ -1092,6 +1097,7 @@ jobs:
           set +e
           npx playwright test \
             --project=chromium \
+            --project=chromium-direct \
             --project=journeys \
             --project=integration \
             --grep-invert "$PW_EXCLUDE" \
@@ -1168,6 +1174,7 @@ jobs:
         run: |
           npx playwright test \
             --project=chromium \
+            --project=chromium-direct \
             --project=journeys \
             --project=integration \
             --grep @quarantine \
