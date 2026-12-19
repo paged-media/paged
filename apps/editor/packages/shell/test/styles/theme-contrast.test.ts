@@ -197,6 +197,11 @@ const CONTROLS: Array<[string, string]> = [
   ["--pg-control-border", "--elevated"],
   ["--pg-control-border", "--chrome-panel-bg"],
   ["--pg-control-border", "--chrome-rail-bg"],
+  // The Direct Layout bar, shelf, panels and their headers hold the same
+  // fields.
+  ["--pg-control-border", "--pg-bar"],
+  ["--pg-control-border", "--pg-panel"],
+  ["--pg-control-border", "--pg-panel-header"],
   // A Direct Layout field's outline, on the field and around it.
   ["--pg-field-outline", "--pg-field"],
   ["--pg-field-outline", "--pg-panel"],

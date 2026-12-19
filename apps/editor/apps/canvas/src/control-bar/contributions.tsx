@@ -467,7 +467,7 @@ const inputStyle: React.CSSProperties = {
   height: 26,
   width: 56,
   padding: "0 6px",
-  border: "1px solid var(--chrome-divider)",
+  border: "1px solid var(--pg-control-border)",
   borderRadius: "var(--radius-sm)",
   background: "var(--pg-muted)",
   color: "var(--pg-fg)",
