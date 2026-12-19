@@ -58,11 +58,20 @@ import {
 } from "@paged-media/plugin-sdk";
 import {
   base64ToBytes,
+  documentStays,
+  hostHere,
   labelKey,
   sha256Hex,
   sha256HexPrefix,
 } from "@paged-media/helpers";
 
+import {
+  activeDocument,
+  nothingHeld,
+  remember,
+  type Held,
+  type Read,
+} from "./held";
 import {
   blobPath,
   readSession,
@@ -683,42 +692,40 @@ export function createImageObjects(
     filters: 0,
     gpuFilters: 0,
   };
-  /** Stacks by `frameId|marker`. A marker names a content-addressed
-   *  record, so an entry never goes stale for its key — but the frame's
-   *  image can change under an unchanged marker, so each entry is
-   *  re-VALIDATED (one placed-image read) after every document change.
-   *  Bounded; oldest first out. */
-  const cache = new Map<string, FrameState>();
-  const validated = new Set<string>();
-  const CACHE_MAX = 32;
-  /** Frames found to carry no placed image, until the document changes. */
-  const notImages = new Set<string>();
-  let treeMemo: Promise<SceneTreeNode[]> | null = null;
-
-  const remember = (key: string, state: FrameState) => {
-    cache.delete(key);
-    cache.set(key, state);
-    while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+  /** What is remembered of the document on screen, and of no other: two
+   *  copies of one template share every frame id, and the same revision
+   *  number names other layers in each. */
+  let held: Held<FrameState> = nothingHeld(host);
+  const read = (): Read<FrameState> => {
+    if (held.of !== activeDocument(host)) held = nothingHeld(host);
+    return { host: hostHere(host), held };
   };
   const invalidate = () => {
-    validated.clear();
-    notImages.clear();
-    treeMemo = null;
+    held.validated.clear();
+    held.notImages.clear();
+    held.tree = null;
   };
-  const sub = host.document.onDidChange(() => invalidate());
+  const subs = [
+    host.document.onDidChange(() => invalidate()),
+    host.document.onDidOpen(() => {
+      held = nothingHeld(host);
+    }),
+  ];
 
-  const tree = () => {
-    if (!treeMemo) {
+  const tree = ({ host, held }: Read<FrameState>) => {
+    if (!held.tree) {
       counters.treeReads++;
-      treeMemo = host.document.tree();
+      held.tree = host.document.tree();
       // A tree is good for one turn of work; the next read sees edits.
-      void treeMemo.finally(() => setTimeout(() => (treeMemo = null), 0));
+      void held.tree.finally(() => setTimeout(() => (held.tree = null), 0));
     }
-    return treeMemo;
+    return held.tree;
   };
 
   /** Every page item that could hold an image, with its marker value. */
-  async function frames(): Promise<
+  async function frames(
+    from: Read<FrameState>,
+  ): Promise<
     Array<{ node: SceneTreeNode; marker: string | null; within: string[] }>
   > {
     const out: Array<{
@@ -740,14 +747,15 @@ export function createImageObjects(
         if (n.children) walk(n.children, ownId ? [...within, ownId] : within);
       }
     };
-    walk(await tree(), []);
+    walk(await tree(from), []);
     return out;
   }
 
-  async function findFrame(frameId: string) {
+  async function findFrame(from: Read<FrameState>, frameId: string) {
     return (
-      (await frames()).find((f) => (f.node.id as ElementId).id === frameId) ??
-      null
+      (await frames(from)).find(
+        (f) => (f.node.id as ElementId).id === frameId,
+      ) ?? null
     );
   }
 
@@ -765,24 +773,28 @@ export function createImageObjects(
     }
   }
 
-  async function load(frameId: string): Promise<FrameState> {
-    const found = await findFrame(frameId);
+  async function load(
+    from: Read<FrameState>,
+    frameId: string,
+  ): Promise<FrameState> {
+    const { host, held } = from;
+    const found = await findFrame(from, frameId);
     if (!found)
       throw new Refused(`no page item ${frameId} that can hold an image`);
     const key = frameKey(frameId, found.marker);
-    const hit = cache.get(key);
-    if (hit && validated.has(key)) return hit;
-    if (notImages.has(frameId))
+    const hit = held.cache.get(key);
+    if (hit && held.validated.has(key)) return hit;
+    if (held.notImages.has(frameId))
       throw new Refused(`page item ${frameId} has no placed image`);
     counters.placedReads++;
     const placed = await host.assets.getPlacedImage(frameId);
     if (!placed) {
-      notImages.add(frameId);
+      held.notImages.add(frameId);
       throw new Refused(`page item ${frameId} has no placed image`);
     }
     const placedSha = await sha256Hex(placed.bytes);
     if (hit && hit.placedSha === placedSha) {
-      validated.add(key);
+      held.validated.add(key);
       return hit;
     }
     const frame: Frame = { frameId, elementId: found.node.id as ElementId };
@@ -818,8 +830,8 @@ export function createImageObjects(
         pendingRender: new Set(),
       };
     }
-    remember(key, state);
-    validated.add(key);
+    remember(held, key, state);
+    held.validated.add(key);
     return state;
   }
 
@@ -923,7 +935,7 @@ export function createImageObjects(
       );
     let s: FrameState;
     try {
-      s = await load(a.frameId);
+      s = await load(read(), a.frameId);
     } catch (err) {
       return refusedValue(
         "unknownAddress",
@@ -1030,7 +1042,8 @@ export function createImageObjects(
     kind: ImageKind,
     within: string | undefined,
   ): Promise<Address[]> {
-    let all = await frames();
+    const from = read();
+    let all = await frames(from);
     if (within !== undefined && within !== "doc") {
       const w = parseAddress(within);
       const id =
@@ -1049,7 +1062,7 @@ export function createImageObjects(
       const frameId = (f.node.id as ElementId).id as string;
       let s: FrameState;
       try {
-        s = await load(frameId);
+        s = await load(from, frameId);
       } catch {
         continue; // not an image frame
       }
@@ -1073,6 +1086,7 @@ export function createImageObjects(
 
   /** Pixels from an `asset` string or bytes, decoded by the CPU codec. */
   async function pixelsFrom(
+    from: Read<FrameState>,
     src: unknown,
   ): Promise<{ width: number; height: number; rgba: Uint8Array }> {
     let bytes: Uint8Array;
@@ -1095,7 +1109,7 @@ export function createImageObjects(
           `"${src}" is neither a data: URL nor a page item address`,
         );
       counters.placedReads++;
-      const placed = await host.assets.getPlacedImage(id);
+      const placed = await from.host.assets.getPlacedImage(id);
       if (!placed) throw new Refused(`${src} has no placed image`);
       bytes = placed.bytes;
     } else
@@ -1229,6 +1243,7 @@ export function createImageObjects(
   }
 
   async function replacePixels(
+    from: Read<FrameState>,
     s: FrameState,
     l: PgilLayer,
     src: unknown,
@@ -1238,7 +1253,7 @@ export function createImageObjects(
       throw new Refused("an adjustment layer has no pixels");
     if (l.locked)
       throw new Refused(`layer "${l.name}" is locked (its pixels are)`);
-    const img = await pixelsFrom(src);
+    const img = await pixelsFrom(from, src);
     if (l.kind === "smart") {
       replaceSmartSource(s, l, img, label);
       return;
@@ -1429,7 +1444,12 @@ export function createImageObjects(
     else delete s.sources[key];
   }
 
-  async function applyOp(kind: ImageKind, s: FrameState, op: ObjectOp) {
+  async function applyOp(
+    from: Read<FrameState>,
+    kind: ImageKind,
+    s: FrameState,
+    op: ObjectOp,
+  ) {
     if (op.op === "create") {
       const props = op.props ?? {};
       if (kind === "layer" || kind === "adjustment") {
@@ -1440,6 +1460,7 @@ export function createImageObjects(
             if (why) throw new Refused(why);
           } else if (p === "content" || p === "pixelSource") {
             await replacePixels(
+              from,
               s,
               l,
               v,
@@ -1518,8 +1539,9 @@ export function createImageObjects(
     const { path, value: v } = op;
     switch (kind) {
       case "layer":
-        if (path === "content") return replacePixels(s, l, v, null);
-        if (path === "pixelSource") return replacePixels(s, l, v, v as string);
+        if (path === "content") return replacePixels(from, s, l, v, null);
+        if (path === "pixelSource")
+          return replacePixels(from, s, l, v, v as string);
         if (path === "filter") return filterRegion(s, l, v);
         return applyLayerSet(s, l, path, v);
       case "mask": {
@@ -1530,7 +1552,7 @@ export function createImageObjects(
           return;
         }
         if (path === "content") {
-          const img = await pixelsFrom(v);
+          const img = await pixelsFrom(from, v);
           const { width: W, height: H } = s.stack;
           if (img.width !== W || img.height !== H)
             throw new Refused(`a mask image must be ${W}×${H}`);
@@ -1562,7 +1584,7 @@ export function createImageObjects(
           throw new Refused(`layer ${l.id} is not a smart object`);
         if (path !== "source")
           throw new Refused(`smartObject path "${path}" is not writable`);
-        replaceSmartSource(s, l, await pixelsFrom(v), v as string);
+        replaceSmartSource(s, l, await pixelsFrom(from, v), v as string);
         return;
       }
     }
@@ -1687,17 +1709,20 @@ export function createImageObjects(
       list.push({ kind, op });
       byFrame.set(frameId, list);
     }
+    const from = read();
+    const stays = documentStays(host);
     const planned: Array<{ base: FrameState; next: FrameState }> = [];
     try {
       for (const [frameId, frameOps] of byFrame) {
-        const base = await load(frameId);
+        const base = await load(from, frameId);
         const next: FrameState = {
           ...base,
           stack: clonePgil(base.stack),
           sources: { ...base.sources },
           pendingRender: new Set(base.pendingRender),
         };
-        for (const { kind, op } of frameOps) await applyOp(kind, next, op);
+        for (const { kind, op } of frameOps)
+          await applyOp(from, kind, next, op);
         planned.push({ base, next });
       }
     } catch (err) {
@@ -1706,10 +1731,17 @@ export function createImageObjects(
         reason: err instanceof Error ? err.message : String(err),
       };
     }
-    return commitPlan(planned);
+    const write = await commitPlan(from, stays, planned);
+    // The caller commits a plan to the document on screen: one made from
+    // another document's layers must not reach it.
+    return stays()
+      ? write
+      : { kind: "rejected", reason: "another document has come on screen" };
   }
 
   async function commitPlan(
+    from: Read<FrameState>,
+    stays: () => boolean,
     planned: Array<{ base: FrameState; next: FrameState }>,
   ): Promise<ObjectWrite> {
     const parts: PartChange[] = [];
@@ -1722,7 +1754,7 @@ export function createImageObjects(
       to: string;
       ops: CanvasOp[];
     }> = [];
-    const have = new Set(await host.parts.list("px/"));
+    const have = new Set(await from.host.parts.list("px/"));
     const c = await codec();
     for (const { base, next } of planned) {
       const exported = writePgil(next.stack);
@@ -1790,11 +1822,15 @@ export function createImageObjects(
       labels.push({ frame: next.frame, value: labelValue });
       // The state this write leaves, under the marker it will carry —
       // unused if the commit never lands (its marker never appears).
-      remember(frameKey(next.frame.frameId, escapeLabelValue(labelValue)), {
-        ...next,
-        marker,
-        placedSha: baked,
-      });
+      remember(
+        from.held,
+        frameKey(next.frame.frameId, escapeLabelValue(labelValue)),
+        {
+          ...next,
+          marker,
+          placedSha: baked,
+        },
+      );
     }
     const [first, ...rest] = labels;
     if (!first) return { kind: "rejected", reason: "nothing to write" };
@@ -1819,6 +1855,7 @@ export function createImageObjects(
     const followUp =
       selectionFollow && follows.length > 0
         ? async () => {
+            if (!stays()) return;
             for (const f of follows)
               selectionFollow(f.frameId, f.from, f.to, f.ops);
           }
@@ -1855,7 +1892,7 @@ export function createImageObjects(
     // `page:#n > plugin:media.paged.image/layer`.
     async hostOf(address: Address) {
       const a = parseImageAddress(address);
-      const found = a ? await findFrame(a.frameId) : null;
+      const found = a ? await findFrame(read(), a.frameId) : null;
       return found ? fromElementId(found.node.id as ElementId) : null;
     },
     list: (q) => list(kind, q.within),
@@ -1872,7 +1909,7 @@ export function createImageObjects(
     counters,
     invalidate,
     dispose() {
-      sub?.dispose();
+      for (const s of subs) s.dispose();
       invalidate();
     },
   };

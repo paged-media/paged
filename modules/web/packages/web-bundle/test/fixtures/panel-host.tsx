@@ -57,6 +57,8 @@ export function reachHost(bounds: [number, number, number, number] = [0, 0, 150,
         docListeners.add(l);
         return { dispose: () => docListeners.delete(l) };
       },
+      onDidOpen: () => ({ dispose() {} }),
+      onWillSave: () => ({ dispose() {} }),
     },
     parts: { read: async () => null, write: async () => {}, list: async () => [] },
     storage: { get: () => undefined, delete: () => {} },

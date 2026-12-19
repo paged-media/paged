@@ -52,6 +52,7 @@ import { defineMessages } from "@paged-media/strings";
 
 import { oneBatchFor } from "./batch-handles";
 import { registerCommand } from "../command-registry";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.brushes", {
   applyBrush: "Apply a brush to the selection's stroke",
@@ -535,6 +536,7 @@ export async function applyBrush(
   host: BundleHost,
   payload: unknown,
 ): Promise<{ applied: number }> {
+  host = hostHere(host);
   const p = (payload ?? {}) as { brush?: unknown; options?: unknown };
   const def = await brushById(host, p.brush);
   const options = brushOptionsOf(p.options ?? {});
@@ -551,6 +553,7 @@ export async function applyBrush(
 export async function removeBrush(
   host: BundleHost,
 ): Promise<{ removed: number }> {
+  host = hostHere(host);
   const ids = targets(host);
   const removed = await rewriteStacks(host, ids, (r) =>
     r.stack.some((e) => e.kind === "brush")
@@ -567,6 +570,7 @@ export async function setBrushOptions(
   host: BundleHost,
   payload: unknown,
 ): Promise<{ changed: number }> {
+  host = hostHere(host);
   const options = brushOptionsOf(payload);
   const ids = targets(host);
   const changed = await rewriteStacks(host, ids, (r) => {
@@ -613,6 +617,7 @@ export async function applyWidthProfileStyle(
   host: BundleHost,
   payload: unknown,
 ): Promise<{ applied: number }> {
+  host = hostHere(host);
   const points = widthPointsOf(payload);
   const ids = targets(host);
   const entry = points.length > 0 ? widthProfileEntryFor(points) : null;
@@ -636,6 +641,7 @@ export async function applyStrokeStyle(
     profile?: string | null;
   },
 ): Promise<{ applied: number }> {
+  host = hostHere(host);
   const def = payload.brush ? await brushById(host, payload.brush) : null;
   const options = payload.options ? brushOptionsOf(payload.options) : null;
   const points = payload.profile
@@ -672,6 +678,7 @@ export async function newBrushFromSelection(
   host: BundleHost,
   payload: unknown,
 ): Promise<{ brush: string }> {
+  host = hostHere(host);
   const p = (payload ?? {}) as { type?: unknown; name?: unknown };
   const type = (p.type ?? "art") as BrushType;
   if (!(BRUSH_TYPES as readonly string[]).includes(type))

@@ -125,6 +125,12 @@ export type CursorSpec =
  *  ("suspend") must keep it. */
 export type DeactivateReason = "switch" | "suspend";
 
+/** Why a handler is being activated (extensions ADR 1117): the user took
+ *  the tool in hand ("pick"), or had it in hand when another document came
+ *  on screen ("document"). A handler that writes into the document when it
+ *  is picked (a grid it needs) must not do so for a "document". */
+export type ActivateReason = "pick" | "document";
+
 /** A pointer event on the canvas overlay, already page-resolved and
  *  camera-inverted by the host — handlers never touch camera math.
  *  Coordinates are document points (pt). */
@@ -194,7 +200,9 @@ export interface ModifierHint {
  *  through `paged.client` / the document surface — never by reaching
  *  into model state. */
 export interface GestureHandler {
-  onActivate(paged: PagedEditor): void;
+  /** The tool is in hand. `reason` is absent on a host that holds one
+   *  document, which activates for a pick alone. */
+  onActivate(paged: PagedEditor, reason?: ActivateReason): void;
   onDeactivate(reason: DeactivateReason): void;
   onPointerDown(e: CanvasPointerEvent): void;
   onPointerMove(e: CanvasPointerEvent): void;

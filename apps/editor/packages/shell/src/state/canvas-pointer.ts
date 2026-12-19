@@ -25,7 +25,11 @@
 
 import type { PageId } from "@paged-media/client";
 
-import { createValueStore, scoped, type ValueStore } from "./editor-scope";
+import {
+  createValueStore,
+  documentScoped,
+  type ValueStore,
+} from "./editor-scope";
 
 export interface CanvasPointer {
   /** The page under the pointer, or null over the pasteboard. */
@@ -38,7 +42,7 @@ export interface CanvasPointer {
 }
 
 /** This editor's canvas pointer (null: the pointer is not over it). */
-export const CANVAS_POINTER = scoped<ValueStore<CanvasPointer | null>>(
+export const CANVAS_POINTER = documentScoped<ValueStore<CanvasPointer | null>>(
   "canvasPointer",
   () => createValueStore<CanvasPointer | null>(null),
 );

@@ -88,6 +88,7 @@ import { registerCommand } from "../command-registry";
 import { linkIndex } from "../link-index";
 import { addressOf, localIdOf } from "../object-model/shared";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere, isOnScreen } from "../open-document";
 
 /** The command title, a message key `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.recipeUpdate", {
@@ -234,6 +235,7 @@ export async function applyOpenRecipeOptions(
   host: BundleHost,
   payload: unknown,
 ): Promise<ElementId[]> {
+  const here = hostHere(host);
   const recipe = recipeOfAddress(
     payload && typeof payload === "object"
       ? (payload as { recipe?: unknown }).recipe
@@ -243,9 +245,10 @@ export async function applyOpenRecipeOptions(
     failed(
       "the payload names no pattern, repeat, blend, objects on a path or live paint",
     );
-  const sources = await recipeSources(host, recipe!);
-  if (sources.length > 0) await host.selection.set(sources);
-  if (host.supports("shell.openPanel@1"))
+  const sources = await recipeSources(here, recipe!);
+  if (sources.length > 0) await here.selection.set(sources);
+  // The panel is about the document on screen.
+  if (isOnScreen(here) && host.supports("shell.openPanel@1"))
     host.shell.openPanel(RECIPE_OPTIONS_PANELS[recipe!.kind]);
   return sources;
 }
@@ -255,6 +258,7 @@ export async function updateRecipe(
   host: BundleHost,
   recipe: RecipeRef,
 ): Promise<boolean> {
+  host = hostHere(host);
   switch (recipe.kind) {
     case "pattern":
       return (
@@ -284,6 +288,7 @@ export async function applyUpdateLinkedRecipes(
   host: BundleHost,
   payload: unknown,
 ): Promise<string[]> {
+  host = hostHere(host);
   const all =
     !!payload &&
     typeof payload === "object" &&

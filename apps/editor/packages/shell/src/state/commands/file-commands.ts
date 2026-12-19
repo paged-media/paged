@@ -25,17 +25,32 @@ import { t } from "@paged-media/strings";
 import { COMMANDS, DROP, LOAD, REPLACE } from "../messages";
 import type { DropIntent } from "../drop-intent";
 import { getAiAvailability } from "../../ai/availability";
+import { documentRecordOf } from "../document-context";
 import {
   createBlankDocument,
   editedWhileLoading,
   loadDocumentFile,
 } from "../document-loader";
+import { sessionOfFile, showAlreadyOpen } from "../documents/already-open";
+import {
+  confirmOpen,
+  openDocumentIn,
+  type OpenOutcome,
+  type OpenSinks,
+} from "../documents/open-target";
+import {
+  documentSessionOf,
+  documentSessionsOf,
+  liveDocumentOf,
+} from "../documents/sessions";
 import { importReplaceAllowed, setPendingImportSource } from "../import-source";
 import { notifyImported } from "../import-hooks";
 import { pageForPicture, pictureSize } from "../picture-size";
 import {
   confirmDiscard,
   confirmReplace,
+  documentDirty,
+  hasUnfinishedContext,
   isReplaceDeclined,
 } from "../replace-guard";
 import { setCurrentLibraryDocument } from "../library-document";
@@ -79,7 +94,12 @@ export function buildNewDocumentCommand(options: {
       // dialog's Create, a script's `{ widthPt, heightPt, pages, … }`)
       // makes that document; none makes the quick blank page.
       const setup = setupFromPayload(payload);
-      if (!(await confirmDiscard(editor, t(REPLACE.creatingNew)))) return;
+      if (
+        !(await confirmOpen(editor.scope, editor.client, {
+          action: t(REPLACE.creatingNew),
+        }))
+      )
+        return;
       if (!setup) {
         await mintBlankDocument(
           editor,
@@ -126,29 +146,20 @@ export async function mintBlankDocument(
     pushWarning: (w: string) => void;
   },
   layout?: { pages?: number; facingPages?: boolean },
+  options: { replace?: boolean } = {},
 ): Promise<DocumentHandle | null> {
   const [widthPt, heightPt] = sizePt;
-  return createBlankDocument(
-    editor.client,
-    { widthPt, heightPt, ...layout },
-    {
-      setHandle: editor.document.setHandle,
-      setSourceName: editor.document.setSourceName,
-      setLoading: editor.document.setLoading,
-      setStatus: sinks.setStatus,
-      setSnapshotsReady: editor.document.setSnapshotsReady,
-      addSnapshot: (pageId, url) => {
-        editor.document.setSnapshots((prev) => {
-          const next = new Map(prev);
-          next.set(pageId, url);
-          return next;
-        });
-      },
-      resetForNewDocument: editor.document.resetForNewDocument,
-      scope: editor.scope,
-      pushWarning: sinks.pushWarning,
-    },
+  const { result } = await openDocumentIn(
+    editor,
+    (target) =>
+      createBlankDocument(
+        target.client,
+        { widthPt, heightPt, ...layout },
+        target.callbacks(sinks),
+      ),
+    options,
   );
+  return result;
 }
 
 /**
@@ -205,67 +216,38 @@ export async function openFile(
     /** Where the open was asked for ("Open recent"): the replace question
      *  names it (Direct Layout 13.14). */
     from?: string;
+    /** Open it once more though it is open in another tab. */
+    again?: boolean;
   },
 ): Promise<void> {
   const nothingOpen = !hasDocument(editor);
+  // Open already (editor ADR 1250, decision 9): its tab is shown.
+  const open = sinks.again ? null : await sessionOfFile(editor.scope, file);
+  if (open) {
+    await showAlreadyOpen(editor.scope, open, file.name, () => {
+      void openFile(editor, file, { ...sinks, again: true });
+    });
+    return;
+  }
   // UX audit F-03 (ADR 262): a picture opened with nothing open becomes a
   // document, one page the picture's size with the picture placed on it,
   // rather than a panel beside an empty canvas.
   if (nothingOpen && (await openPictureAsDocument(editor, file, sinks))) {
-    await notifyImported(editor.scope, { name: file.name, via: "picture" });
+    await notifyImported(liveDocumentOf(editor).scope, {
+      name: file.name,
+      via: "picture",
+    });
     return;
   }
   const importer = editor.registries.importers.resolve(file.name, file.type);
   if (importer) {
-    const before = openDocumentOf(editor);
-    const ran = await runImporter(editor.scope, importer, file, sinks);
-    // An importer that "opened" without a new document failed to open it
-    // (it said why, UXI-FIL-001): the open document is not marked saved
-    // and nothing was imported.
-    const outcome =
-      ran === "opened" &&
-      before !== undefined &&
-      openDocumentOf(editor) === before
-        ? "failed"
-        : ran;
-    // UX audit F-08: an importer that opened a document builds it with
-    // mutations after the open (paged.doc applies its styles, grow rules
-    // and the pour), so the engine's flag, which counts every mutation
-    // since the load, read "Edited" before the user did anything. The
-    // document the importer finished building IS the file the user
-    // opened: mark it saved here, once the import has settled. The first
-    // real edit after this reads dirty again (`CanvasClient.markSaved`).
-    // An edit the user made while the load's tail still ran (the canvas is
-    // editable from the first page, ADR 1208) is not the file: then the
-    // open marks nothing, and the document reads edited (ADR 1203,
-    // amendment 2).
-    if (
-      outcome === "opened" &&
-      !editedWhileLoading(editor.scope, editor.client.openDocument)
-    )
-      editor.client.markSaved();
-    if (outcome === "opened" || outcome === "added") {
-      await notifyImported(editor.scope, {
-        name: file.name,
-        via: "importer",
-        importer: importer.title,
-      });
-    }
-    // An importer that only ADDS content (a workbook's range, …) and found
-    // nothing open left the canvas empty: give it a document and run it
-    // again, told the document is new so it places its content there
-    // (F-03, ADR 262). One that opened a document, failed or was declined
-    // is done.
-    if (nothingOpen && outcome === "added") {
-      const handle = await mintBlankDocument(editor, LETTER_PT, sinks);
-      if (!handle) return;
-      await liveEditorWith(editor, handle);
-      const placed = await runImporter(editor.scope, importer, file, sinks, {
-        newDocument: true,
-      });
-      // The blank document was minted for this file and holds nothing
-      // else: what the importer placed in it is the file, not an edit.
-      if (placed === "added" || placed === "opened") editor.client.markSaved();
+    // The importer builds its document through the doors that address the
+    // one on screen: that one stays there until it is done (ADR 1250).
+    const release = documentSessionsOf(editor.scope).hold();
+    try {
+      await openThroughImporter(editor, importer, file, sinks, nothingOpen);
+    } finally {
+      release();
     }
     return;
   }
@@ -283,52 +265,103 @@ export async function openFile(
   // not necessarily replace the document — paged.sheet's .xlsx adds
   // a frame. This branch is the one that always replaces.
   if (
-    !(await confirmReplace(editor.scope, editor.client, {
+    !(await confirmOpen(editor.scope, editor.client, {
       action: t(REPLACE.opening, { name: file.name }),
       documentName: file.name,
       from: sinks.from ?? null,
     }))
   )
     return;
-  const before = editor.client.openDocument;
-  await openDocumentFile(editor, file, sinks);
+  const opened = await openDocumentFile(editor, file, sinks);
   // Only a load that landed is an import (a failed one said why already).
-  if (editor.client.openDocument !== before) {
-    await notifyImported(editor.scope, { name: file.name, via: "document" });
+  if (opened.landed) {
+    // A rule's action plays on the document on screen: this one, by then.
+    if (documentSessionsOf(editor.scope).multiple())
+      await editorOnScreen(editor);
+    await notifyImported(opened.scope, { name: file.name, via: "document" });
+  }
+}
+
+/** {@link openFile}'s half for a file an importer claims. */
+async function openThroughImporter(
+  editor: PagedEditor,
+  importer: ImporterContribution,
+  file: File,
+  sinks: OpenSinks,
+  nothingOpen: boolean,
+): Promise<void> {
+  const before = openDocumentOf(liveDocumentOf(editor).client);
+  const ran = await runImporter(editor.scope, importer, file, sinks);
+  // An importer that "opened" without a new document failed to open it
+  // (it said why, UXI-FIL-001): the open document is not marked saved
+  // and nothing was imported.
+  const outcome =
+    ran === "opened" &&
+    before !== undefined &&
+    openDocumentOf(liveDocumentOf(editor).client) === before
+      ? "failed"
+      : ran;
+  // UX audit F-08: an importer that opened a document builds it with
+  // mutations after the open (paged.doc applies its styles, grow rules
+  // and the pour), so the engine's flag, which counts every mutation
+  // since the load, read "Edited" before the user did anything. The
+  // document the importer finished building IS the file the user
+  // opened: mark it saved here, once the import has settled. The first
+  // real edit after this reads dirty again (`CanvasClient.markSaved`).
+  // An edit the user made while the load's tail still ran (the canvas is
+  // editable from the first page, ADR 1208) is not the file: then the
+  // open marks nothing, and the document reads edited (ADR 1203,
+  // amendment 2).
+  const opened = liveDocumentOf(editor);
+  if (
+    outcome === "opened" &&
+    !editedWhileLoading(opened.scope, opened.client.openDocument)
+  )
+    opened.client.markSaved();
+  if (outcome === "opened" || outcome === "added") {
+    await notifyImported(opened.scope, {
+      name: file.name,
+      via: "importer",
+      importer: importer.title,
+    });
+  }
+  // An importer that only ADDS content (a workbook's range, …) and found
+  // nothing open left the canvas empty: give it a document and run it
+  // again, told the document is new so it places its content there
+  // (F-03, ADR 262). One that opened a document, failed or was declined
+  // is done.
+  if (nothingOpen && outcome === "added") {
+    const handle = await mintBlankDocument(editor, LETTER_PT, sinks);
+    if (!handle) return;
+    await editorWithDocument(editor, handle);
+    const placed = await runImporter(editor.scope, importer, file, sinks, {
+      newDocument: true,
+    });
+    // The blank document was minted for this file and holds nothing
+    // else: what the importer placed in it is the file, not an edit.
+    if (placed === "added" || placed === "opened")
+      liveDocumentOf(editor).client.markSaved();
   }
 }
 
 /**
- * Replace the open document with `file` through the one IDML / `.paged`
- * load path, without asking: the half of Open after its question. An
- * embedding host's `load` (docs/composable-editor.md §8.2) replaces the
- * document on purpose, so it does not ask its user.
+ * Open `file` through the one IDML / `.paged` load path, without asking:
+ * the half of Open after its question. Resolves to whether it landed, and
+ * where. An embedding host's `load` (docs/composable-editor.md §8.2)
+ * replaces the document on screen on purpose (`replace`), whatever else
+ * the editor may hold, so it does not ask its user.
  */
 export async function openDocumentFile(
   editor: PagedEditor,
   file: File,
-  sinks: {
-    setStatus: (s: string) => void;
-    pushWarning: (w: string) => void;
-  },
-): Promise<void> {
-  await loadDocumentFile(editor.client, file, {
-    setHandle: editor.document.setHandle,
-    setSourceName: editor.document.setSourceName,
-    setLoading: editor.document.setLoading,
-    setStatus: sinks.setStatus,
-    setSnapshotsReady: editor.document.setSnapshotsReady,
-    addSnapshot: (pageId, url) => {
-      editor.document.setSnapshots((prev) => {
-        const next = new Map(prev);
-        next.set(pageId, url);
-        return next;
-      });
-    },
-    resetForNewDocument: editor.document.resetForNewDocument,
-    pushWarning: sinks.pushWarning,
-    scope: editor.scope,
-  });
+  sinks: OpenSinks,
+  options: { replace?: boolean } = {},
+): Promise<OpenOutcome<void>> {
+  return openDocumentIn(
+    editor,
+    (target) => loadDocumentFile(target.client, file, target.callbacks(sinks)),
+    options,
+  );
 }
 
 /** A picture handed to Place without a picker (UX audit F-03): dropped on
@@ -485,8 +518,9 @@ function opensFiles(editor: PagedEditor): boolean {
 /** Is a document with pages open? */
 /** The engine's open document as the client tracks it; undefined for a
  *  client that does not track it (a host's stand-in). */
-function openDocumentOf(editor: PagedEditor): string | null | undefined {
-  const client = editor.client as { openDocument?: string | null } | undefined;
+function openDocumentOf(
+  client: { openDocument?: string | null } | undefined,
+): string | null | undefined {
   return client && "openDocument" in client ? client.openDocument : undefined;
 }
 
@@ -548,22 +582,42 @@ async function runImporter(
 /** How long a just-minted document may take to reach the live editor. */
 const LIVE_DOCUMENT_TIMEOUT_MS = 10_000;
 
-/**
- * The live editor once it shows `handle`. A minted document reaches the
- * editor's state on the next render, not when the mint resolves, and a
- * command invoked before then would find nothing open. Without a live
- * editor to watch (a bare registry) the editor passed in is the answer.
- */
-async function liveEditorWith(
+/** The live editor once React shows `handle`, a document that has just
+ *  opened: its context is what the next command must read. It answers with
+ *  what is there after {@link LIVE_DOCUMENT_TIMEOUT_MS}. */
+export async function editorWithDocument(
   editor: PagedEditor,
   handle: DocumentHandle,
 ): Promise<PagedEditor> {
+  return editorWhere(
+    editor,
+    (live) => live.document.handle?.docId === handle.docId,
+  );
+}
+
+/** The live editor once React shows the document that is active (editor ADR
+ *  1250): after a switch, what a running command goes on with. */
+export async function editorOnScreen(
+  editor: PagedEditor,
+): Promise<PagedEditor> {
+  return editorWhere(editor, (live) => live.scope === activeScopeOf(live));
+}
+
+const activeScopeOf = (editor: PagedEditor) => {
+  const sessions = documentSessionsOf(editor.scope);
+  return sessions.attached() ? sessions.snapshot().active.scope : editor.scope;
+};
+
+async function editorWhere(
+  editor: PagedEditor,
+  holds: (live: PagedEditor) => boolean,
+): Promise<PagedEditor> {
   const deadline = Date.now() + LIVE_DOCUMENT_TIMEOUT_MS;
   for (;;) {
-    const live = editor.registries.commands.liveEditor() as PagedEditor | null;
+    const live = editor.registries.commands.liveEditor?.() as
+      PagedEditor | null | undefined;
     if (!live) return editor;
-    if (live.document.handle?.docId === handle.docId) return live;
-    if (Date.now() > deadline) return live;
+    if (holds(live) || Date.now() > deadline) return live;
     await new Promise((resolve) => setTimeout(resolve, 16));
   }
 }
@@ -593,8 +647,8 @@ async function openPictureAsDocument(
   const pageId = handle?.pageIds[0];
   if (!handle || !pageId) return true; // the mint said why in the status
   // The document is named after the picture, as an opened file is.
-  editor.document.setSourceName(file.name);
-  const live = await liveEditorWith(editor, handle);
+  const live = await editorWithDocument(editor, handle);
+  live.document.setSourceName(file.name);
   const payload: PlaceDropPayload = {
     file: { name: file.name, bytes, mimeType: file.type },
     fillPage: { pageId, widthPt, heightPt },
@@ -626,16 +680,24 @@ export function buildNewFromBriefCommand(
 /**
  * File ▸ Close (UX audit F-06): the open document goes, after the replace
  * question when it has unsaved edits (ADR 230: Save, Don't save, Cancel),
- * and the editor shows the empty canvas. Nothing is written: a closed
- * document's recovery copy goes with it, as a save's does (editor ADR
- * 1204), and the next start does not reopen it. Resolves true when it
- * closed.
+ * and the document beside it is shown, or the empty canvas. Nothing is
+ * written: a closed document's recovery copy goes with it, as a save's does
+ * (editor ADR 1204), and the next start does not reopen it. Resolves true
+ * when it closed.
  */
 export async function closeDocument(editor: PagedEditor): Promise<boolean> {
   if (!hasDocument(editor)) return false;
   const name = editor.document.sourceName ?? t(REPLACE.aDocument);
   if (!(await confirmDiscard(editor, t(REPLACE.closing, { name }))))
     return false;
+  const sessions = documentSessionsOf(editor.scope);
+  const session = documentSessionOf(editor.scope);
+  // Where several documents may be open its engine document closes too;
+  // the one document of every other editor is replaced by the next load.
+  if (session && sessions.attached() && sessions.multiple()) {
+    await sessions.drop(session.key);
+    return true;
+  }
   editor.document.resetForNewDocument();
   editor.document.setHandle(null);
   setCurrentLibraryDocument(editor.scope, null);
@@ -643,5 +705,63 @@ export async function closeDocument(editor: PagedEditor): Promise<boolean> {
   editor.selection.setElementSelection([]);
   editor.selection.setElementGeometry([]);
   editor.contentSelection.setContentSelection(null);
+  return true;
+}
+
+/**
+ * Ask about every open document with unsaved work, each on screen while it
+ * is asked about (a host that leaves the editor). Resolves false, with the
+ * document asked about on screen, when the user keeps one.
+ */
+export async function confirmLeave(
+  editor: Pick<PagedEditor, "scope" | "client">,
+  action: string,
+): Promise<boolean> {
+  const sessions = documentSessionsOf(editor.scope);
+  if (!sessions.attached() || !sessions.multiple())
+    return confirmReplace(editor.scope, editor.client, { action });
+  for (const session of sessions.snapshot().open) {
+    if (documentRecordOf(session.scope).handle() === null) continue;
+    const asks =
+      hasUnfinishedContext(session.scope) ||
+      (await documentDirty(session.scope, session.client));
+    if (!asks) continue;
+    if (!(await sessions.activate(session.key))) return false;
+    if (!(await confirmReplace(session.scope, session.client, { action })))
+      return false;
+  }
+  return true;
+}
+
+/**
+ * Close the document of the session `key` (its tab's Close). One with
+ * unsaved edits is shown first, so the question is asked over the document
+ * it is about; Cancel keeps it, on screen. Resolves true when it closed.
+ */
+export async function closeDocumentTab(
+  editor: Pick<PagedEditor, "scope">,
+  key: string,
+): Promise<boolean> {
+  const sessions = documentSessionsOf(editor.scope);
+  const session = sessions.byKey(key);
+  if (!session) return false;
+  const handle = documentRecordOf(session.scope).handle();
+  const shown = sessions.snapshot().active;
+  if (handle !== null) {
+    // What was typed and not entered yet, or is still with a plugin, is an
+    // edit too.
+    if (session === shown) await sessions.finish();
+    const asks =
+      hasUnfinishedContext(session.scope) ||
+      (await documentDirty(session.scope, session.client));
+    if (asks && !(await sessions.activate(key))) return false;
+    const name =
+      documentRecordOf(session.scope).sourceName() ?? t(REPLACE.aDocument);
+    if (asks && !(await confirmDiscard(session, t(REPLACE.closing, { name }))))
+      return false;
+  }
+  await sessions.drop(key);
+  // The document the user was in is the one they come back to.
+  if (shown.key !== key) await sessions.activate(shown.key);
   return true;
 }

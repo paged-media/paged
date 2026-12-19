@@ -87,6 +87,7 @@ describe("Word properties panel (property rows)", () => {
           return none;
         },
       },
+      document: { onDidOpen: () => none },
       selection: { get: () => [], onDidChange: () => none },
       objects: {
         query: async () => [],

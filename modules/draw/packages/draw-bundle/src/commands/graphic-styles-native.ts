@@ -55,6 +55,7 @@ import {
   type GraphicStyle,
   type GraphicStyleLibrary,
 } from "./graphic-styles";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.graphicStyleLibrary", {
   import: "Graphic Styles: Import library…",
@@ -199,6 +200,7 @@ export async function importGraphicStyles(
   host: BundleHost,
   json?: string,
 ): Promise<GraphicStyle[]> {
+  host = hostHere(host);
   const label = IMPORT_GRAPHIC_STYLES_COMMAND_ID;
   let text = json;
   if (text === undefined) {
@@ -252,6 +254,7 @@ export async function mergeGraphicStylesIn(
   ids: readonly string[],
   name?: string,
 ): Promise<GraphicStyle | null> {
+  host = hostHere(host);
   const label = MERGE_GRAPHIC_STYLES_COMMAND_ID;
   const library = await readGraphicStyleLibrary(host);
   const picked = ids
@@ -309,14 +312,15 @@ export function contributeGraphicStyleLibraryCommands(
       title: M.merge,
       category: GRAPHIC_STYLES_COMMAND_CATEGORY,
       handler: async (_paged, payload) => {
+        const here = hostHere(host);
         const p = payloadOf(payload);
         let ids = strings(p.styles);
         // From the palette (no styles named): the styles the selected
         // objects follow, in selection order.
         if (ids.length === 0) {
-          for (const id of host.selection.get()) {
+          for (const id of here.selection.get()) {
             const ref = graphicStyleRefOf(
-              await host.document.getMetadata(id).catch(() => null),
+              await here.document.getMetadata(id).catch(() => null),
             );
             if (ref && !ids.includes(ref.id)) ids = [...ids, ref.id];
           }
@@ -328,7 +332,7 @@ export function contributeGraphicStyleLibraryCommands(
           }
         }
         const merged = await mergeGraphicStylesIn(
-          host,
+          here,
           ids,
           typeof p.name === "string" ? p.name : undefined,
         );

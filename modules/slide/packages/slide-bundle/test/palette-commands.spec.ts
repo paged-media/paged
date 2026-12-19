@@ -125,6 +125,7 @@ function recordingHost(
     text: { caret: () => caret },
     selection: { get: () => selected },
     document: inertSurface({
+      activeId: () => "doc-1",
       collection: async () => pageIds().map((selfId) => ({ selfId })),
       async mutate(m: MutationInput) {
         mutations.push(m);
@@ -612,6 +613,7 @@ describe("paged.slide palette commands", () => {
         collection: async () => [],
         onDidChange: () => ({ dispose() {} }),
         onDidOpen: () => ({ dispose() {} }),
+        onWillSave: () => ({ dispose() {} }),
       },
       viewport: {
         ...r.host.viewport,

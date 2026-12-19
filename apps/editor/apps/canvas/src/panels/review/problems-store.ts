@@ -24,13 +24,20 @@
 // so diagnostics from EVERY loaded bundle surface in one place —
 // inline-only diagnostics were the W-05 gap.
 //
-// Plain external store + `useSyncExternalStore`, one per editor (plan
-// task E1), kept in its scope: the sink (handed to the bundle hosts,
+// Plain external store + `useSyncExternalStore`, one per open document
+// (editor ADR 1250) over one for the editor, kept in its scope: the sink (handed to the bundle hosts,
 // outside the React tree) and the panel (inside it) share state without
 // prop drilling, and two editors on a page keep their problems apart.
 
 import type { LossEntry } from "@paged-media/plugin-api";
-import { scoped, useScoped, type EditorScope } from "@paged-media/shell";
+import {
+  documentScoped,
+  documentSessionsOf,
+  editorScopeOf,
+  scoped,
+  useEditorScope,
+  type EditorScope,
+} from "@paged-media/shell";
 
 export interface ProblemDiagnostic {
   severity: "error" | "warning" | "info";
@@ -54,6 +61,20 @@ export interface ProblemEntry extends ProblemDiagnostic {
 type Listener = () => void;
 
 const composite = (bundleId: string, key: string) => `${bundleId} ${key}`;
+
+const rank = (s: ProblemDiagnostic["severity"]) =>
+  s === "error" ? 0 : s === "warning" ? 1 : 2;
+
+/** Stable order: errors first, then by bundle/key/line for a calm list. */
+function inOrder(entries: ProblemEntry[]): ProblemEntry[] {
+  return entries.sort(
+    (a, b) =>
+      rank(a.severity) - rank(b.severity) ||
+      a.bundleId.localeCompare(b.bundleId) ||
+      a.key.localeCompare(b.key) ||
+      (a.line ?? 0) - (b.line ?? 0),
+  );
+}
 
 /** One editor's problems: the `DiagnosticsSink` the editor passes to
  *  `loadBundle`, and what the Problems panel reads. */
@@ -83,17 +104,7 @@ export function createProblemsStore(): ProblemsStore {
       const key = composed.slice(sep + 1);
       for (const d of diags) out.push({ ...d, bundleId, key });
     }
-    // Stable order: errors first, then by bundle/key/line for a calm list.
-    const rank = (s: ProblemDiagnostic["severity"]) =>
-      s === "error" ? 0 : s === "warning" ? 1 : 2;
-    out.sort(
-      (a, b) =>
-        rank(a.severity) - rank(b.severity) ||
-        a.bundleId.localeCompare(b.bundleId) ||
-        a.key.localeCompare(b.key) ||
-        (a.line ?? 0) - (b.line ?? 0),
-    );
-    snapshot = out;
+    snapshot = inOrder(out);
     for (const l of [...listeners]) l();
   }
 
@@ -129,14 +140,77 @@ export function createProblemsStore(): ProblemsStore {
   };
 }
 
-const PROBLEMS = scoped("problems", () => createProblemsStore());
+/** The editor's own problems (a face that did not load, a bundle that did
+ *  not start): no document raised them, every document shows them. */
+const EDITOR_PROBLEMS = scoped("editorProblems", () => createProblemsStore());
 
-/** `scope`'s problems. */
+/** A document's problems over the editor's (editor ADR 1250, row 58): what
+ *  a check or a bundle found in one open document is not said of another. */
+const DOCUMENT_PROBLEMS = documentScoped("problems", (scope): ProblemsStore => {
+  const own = createProblemsStore();
+  const shared = scope.get(EDITOR_PROBLEMS);
+  let seen: readonly [ProblemEntry[], ProblemEntry[]] = [[], []];
+  let merged: ProblemEntry[] = [];
+  return {
+    publish: own.publish,
+    clear: own.clear,
+    reset: own.reset,
+    subscribe(listener) {
+      const off = [own.subscribe(listener), shared.subscribe(listener)];
+      return () => {
+        for (const un of off) un();
+      };
+    },
+    snapshot() {
+      const now = [own.snapshot(), shared.snapshot()] as const;
+      if (now[0] !== seen[0] || now[1] !== seen[1]) {
+        seen = now;
+        merged = now[1].length === 0 ? now[0] : inOrder([...now[0], ...now[1]]);
+      }
+      return merged;
+    },
+  };
+});
+
+/** What the editor hands on once for all its documents (the bundles'
+ *  `host.diagnostics`): each call addresses the document on screen. */
+const ACTIVE_PROBLEMS = scoped("activeProblems", (editor): ProblemsStore => {
+  const now = () => editor.get(DOCUMENT_PROBLEMS);
+  return {
+    publish: (bundleId, key, diagnostics) =>
+      now().publish(bundleId, key, diagnostics),
+    clear: (bundleId, key) => now().clear(bundleId, key),
+    reset: () => now().reset(),
+    snapshot: () => now().snapshot(),
+    subscribe(listener) {
+      let off = now().subscribe(listener);
+      const offSwitch = documentSessionsOf(editor).switched.subscribe(() => {
+        off();
+        off = now().subscribe(listener);
+        listener();
+      });
+      return () => {
+        off();
+        offSwitch();
+      };
+    },
+  };
+});
+
+/** `scope`'s problems: a document's own, or, for the editor's scope, those
+ *  of the document on screen at each call. */
 export function problemsOf(scope: EditorScope): ProblemsStore {
-  return scope.get(PROBLEMS);
+  return scope.get(
+    editorScopeOf(scope) === scope ? ACTIVE_PROBLEMS : DOCUMENT_PROBLEMS,
+  );
 }
 
-/** The problems of the editor this component is mounted in. */
+/** The editor's own problems, whichever document is open. */
+export function editorProblemsOf(scope: EditorScope): ProblemsStore {
+  return scope.get(EDITOR_PROBLEMS);
+}
+
+/** The problems of the document this component is drawn for. */
 export function useProblems(): ProblemsStore {
-  return useScoped(PROBLEMS);
+  return problemsOf(useEditorScope());
 }

@@ -80,6 +80,12 @@ pub fn blob_name_of(path: &str) -> Option<&str> {
     path.strip_prefix(BLOB_PREFIX).filter(|n| !n.is_empty())
 }
 
+/// The name content gives a part ([`blob_name`]): a part that must not
+/// take the place of another of its name is told apart by it.
+pub fn content_name(bytes: &[u8]) -> String {
+    blob_name(bytes)
+}
+
 /// A blob's name: the first 128 bits of its BLAKE3 hash, in hex. Content
 /// addressed, so a writer may skip a blob the container already holds.
 fn blob_name(bytes: &[u8]) -> String {

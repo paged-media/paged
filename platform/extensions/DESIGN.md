@@ -176,6 +176,12 @@ draw B-02). The headless harness records both
   `document.onDidOpen@1`: every host posts the message on every load.
   Gated on `document.read`; a document already open at activation is not
   replayed.
+  Where the host holds several documents it fires for a switch too, with
+  `returning: true` for one that was active before (ADR 1117).
+- `activeId()` / `onDidChangeActive(l)` — which document is on screen, and
+  each change of it, before `onDidOpen`; null with none open. Flag
+  `document.active@1`. `host.forDocument(id)` is the host with its document
+  doors kept on one open document (`document.forDocument@1`).
 - `getDocumentMetadata()` / `setDocumentMetadata(envelope | null)`
   [W-21] — the element carrier's twin on the DOCUMENT, for state that
   belongs to no frame (paged.web's document-wide values). Same key

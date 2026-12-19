@@ -72,6 +72,8 @@ import {
   type WebSourceEnvelope,
 } from "../../web-model/src";
 
+import { editorHost, hostHere } from "./open-document";
+
 const M = defineMessages("web.persist", {
   notStored: "the web source ({kib} KiB) could not be stored: {error}",
 });
@@ -81,14 +83,17 @@ type PersistHost = Pick<BundleHost, "document" | "parts">;
 const decoder = new TextDecoder();
 
 /** Source parts this bundle wrote in this session, per host. An undo can
- *  return to any of them, so the collector (parts-gc.ts) never drops one. */
+ *  return to any of them, so the collector (parts-gc.ts) never drops one.
+ *  One set for every open document: a path written into one of them is kept
+ *  a session longer in another that carries it too. */
 const written = new WeakMap<object, Set<string>>();
 
 export function partsWrittenThisSession(host: object): Set<string> {
-  let set = written.get(host);
+  const editor = editorHost(host);
+  let set = written.get(editor);
   if (!set) {
     set = new Set();
-    written.set(host, set);
+    written.set(editor, set);
   }
   return set;
 }
@@ -114,18 +119,19 @@ export async function loadWebSource(
   host: PersistHost,
   id: ElementId,
 ): Promise<WebFrameSource | null> {
-  const label = (await host.document.getMetadata(
+  const here = hostHere(host);
+  const label = (await here.document.getMetadata(
     id,
   )) as WebSourceEnvelope | null;
   const ref = sourceRefOf(label);
   if (ref) {
-    const text = await readPartText(host, sourcePartPath(ref));
+    const text = await readPartText(here, sourcePartPath(ref));
     return text === null ? null : sourceFromPartText(text, ref);
   }
   const inline = sourceFromEnvelope(label);
   if (inline && hasNoLegacyPart(label)) return inline;
   const legacyPath = legacyPartPath(id);
-  const legacyText = legacyPath ? await readPartText(host, legacyPath) : null;
+  const legacyText = legacyPath ? await readPartText(here, legacyPath) : null;
   if (
     legacyText !== null &&
     (!inline || utf8Length(legacyText) > LABEL_INLINE_MAX_BYTES)
@@ -205,10 +211,11 @@ export async function writeWebSource(
   id: ElementId,
   source: WebFrameSource,
 ): Promise<WriteOutcome> {
-  const prepared = await prepareSourceLabel(host, source);
+  const here = hostHere(host);
+  const prepared = await prepareSourceLabel(here, source);
   if ("refused" in prepared)
     return { applied: false, reason: prepared.refused };
-  const outcome = await host.document.setMetadata(id, prepared.label);
+  const outcome = await here.document.setMetadata(id, prepared.label);
   return outcome.applied
     ? { applied: true }
     : { applied: false, reason: describeRefusal(outcome.error) };
@@ -316,9 +323,10 @@ async function readValuesPart(
 export async function readDocumentValues(
   host: PersistHost,
 ): Promise<Record<string, string>> {
-  const envelope = await readDocumentEnvelope(host);
+  const here = hostHere(host);
+  const envelope = await readDocumentEnvelope(here);
   if (envelope) return valueMap(envelope.data?.documentValues);
-  return readValuesPart(host);
+  return readValuesPart(here);
 }
 
 /** Whether the document has moved its values out of the old part: this
@@ -363,14 +371,15 @@ export async function writeDocumentValues(
   host: PersistHost,
   values: Record<string, string>,
 ): Promise<WriteOutcome> {
-  const current = await readDocumentEnvelope(host);
+  const here = hostHere(host);
+  const current = await readDocumentEnvelope(here);
   const envelope: PluginMetadataEnvelope = {
     ...current,
     v: DOCUMENT_METADATA_VERSION,
     data: { ...current?.data, documentValues: values },
   };
   try {
-    const outcome = await host.document.setDocumentMetadata(envelope);
+    const outcome = await here.document.setDocumentMetadata(envelope);
     return outcome.applied
       ? { applied: true }
       : { applied: false, reason: describeRefusal(outcome.error) };
@@ -447,10 +456,11 @@ const faceHeads = new WeakMap<
 function faceHeadCache(
   host: object,
 ): Map<string, { family: string; style?: string }> {
-  let cache = faceHeads.get(host);
+  const editor = editorHost(host);
+  let cache = faceHeads.get(editor);
   if (!cache) {
     cache = new Map();
-    faceHeads.set(host, cache);
+    faceHeads.set(editor, cache);
   }
   return cache;
 }

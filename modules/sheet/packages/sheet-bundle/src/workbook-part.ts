@@ -34,6 +34,7 @@ import { fnv1a32 } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 
 import type { SnapshotBase } from "./engine-snapshot";
+import type { WorkbookBase } from "./object-bridge";
 
 type PartsHost = Pick<BundleHost, "parts">;
 
@@ -58,9 +59,19 @@ export async function writeWorkbookPart(
   chartSlots: readonly number[] | null = null,
   /** Sheet ADR 535 — where the cells come from (null: an opened file). */
   link: DatasetLink | null = null,
+  /** The document label the bytes go on from (null: it has none). */
+  base: WorkbookBase | null = null,
 ): Promise<void> {
   await host.parts.write(WORKBOOK_PART, bytes);
   await host.parts.write(WORKBOOK_NAME_PART, new TextEncoder().encode(name));
+  if (base) {
+    await host.parts.write(
+      BASE_PART,
+      new TextEncoder().encode(
+        JSON.stringify({ ...base, of: bytesKey(bytes) }),
+      ),
+    );
+  }
   if (link) {
     // Keyed to the bytes like the chart slots: a workbook written later
     // without a source never reads an earlier one's.
@@ -93,6 +104,7 @@ export async function readWorkbookPart(host: PartsHost): Promise<{
   name: string;
   chartSlots: number[];
   link: DatasetLink | null;
+  base: WorkbookBase | null;
 } | null> {
   const bytes = await host.parts.read(WORKBOOK_PART);
   if (!bytes) return null;
@@ -103,7 +115,36 @@ export async function readWorkbookPart(host: PartsHost): Promise<{
     name,
     chartSlots: await readChartSlots(host, bytes),
     link: await readDatasetLink(host, bytes),
+    base: await readBase(host, bytes),
   };
+}
+
+/** The document label the workbook bytes go on from, keyed to them: a grid
+ *  edit moves the workbook and not the label, so the version the label names
+ *  is older than these bytes (`version-track.ts`). */
+const BASE_PART = "workbook.version.json";
+
+/** The stored base, when it belongs to `bytes`. */
+async function readBase(
+  host: PartsHost,
+  bytes: Uint8Array,
+): Promise<WorkbookBase | null> {
+  try {
+    const raw = await host.parts.read(BASE_PART);
+    if (!raw) return null;
+    const v = JSON.parse(new TextDecoder().decode(raw)) as {
+      of?: unknown;
+      label?: unknown;
+      loaded?: unknown;
+    };
+    if (v.of !== bytesKey(bytes) || typeof v.label !== "string") return null;
+    return {
+      label: v.label,
+      loaded: typeof v.loaded === "string" ? v.loaded : null,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /** Sheet ADR 535 — the workbook's source relationship, stored beside it: a
@@ -168,7 +209,7 @@ async function readChartSlots(
 }
 
 /** A short key of a byte string (its length and FNV-1a 32). */
-function bytesKey(bytes: Uint8Array): string {
+export function bytesKey(bytes: Uint8Array): string {
   return `${bytes.length}:${fnv1a32(bytes).toString(16)}`;
 }
 

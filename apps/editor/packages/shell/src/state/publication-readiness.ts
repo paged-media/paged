@@ -27,7 +27,7 @@ import { useSyncExternalStore } from "react";
 
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   useScoped,
   type EditorScope,
 } from "./editor-scope";
@@ -54,7 +54,7 @@ interface ReadinessSlot {
   open: (() => void) | null;
 }
 
-const READINESS = scoped("publicationReadiness", () =>
+const READINESS = documentScoped("publicationReadiness", () =>
   createValueStore<ReadinessSlot>({ readiness: null, open: null }),
 );
 

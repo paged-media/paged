@@ -31,11 +31,11 @@
 
 import { useEffect, useState } from "react";
 import {
-  confirmReplace,
-  loadDocumentFile,
+  confirmOpen,
+  openDocumentFile,
   useCanvasClient,
-  useDocument,
   useEditorScope,
+  usePaged,
 } from "@paged-media/shell";
 import { FieldSelect } from "@paged-media/panel-kit";
 
@@ -56,7 +56,7 @@ const GROUP_MARK: Record<string, string> = {
 export function CorpusPicker() {
   const scope = useEditorScope();
   const client = useCanvasClient();
-  const doc = useDocument();
+  const paged = usePaged();
   const [entries, setEntries] = useState<CorpusEntry[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -93,25 +93,15 @@ export function CorpusPicker() {
       const file = new File([buf], `${id.replace("/", "-")}.idml`, {
         type: "application/octet-stream",
       });
-      // The dev picker replaces the document like File ▸ Open does, so it
-      // asks the same question first (ADR 230).
+      // The dev picker opens as File ▸ Open does, so it asks the same
+      // question first (ADR 230).
       if (
-        !(await confirmReplace(scope, client, {
-          action: `Opening ${file.name}`,
-        }))
+        !(await confirmOpen(scope, client, { action: `Opening ${file.name}` }))
       )
         return;
-      await loadDocumentFile(client, file, {
-        setHandle: doc.setHandle,
-        setSourceName: doc.setSourceName,
-        setLoading: doc.setLoading,
+      await openDocumentFile(paged, file, {
         setStatus: (s) => console.info("[corpus]", s),
-        setSnapshotsReady: doc.setSnapshotsReady,
-        addSnapshot: (pageId, url) =>
-          doc.setSnapshots((prev) => new Map(prev).set(pageId, url)),
-        resetForNewDocument: doc.resetForNewDocument,
         pushWarning: (w) => console.warn("[corpus]", w),
-        scope,
       });
     })().finally(() => setBusy(false));
   };

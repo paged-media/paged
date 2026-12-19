@@ -42,6 +42,7 @@ import type {
   DiagnosticsSink,
   NotifySink,
   DocumentsBackend,
+  OpenDocumentsBackend,
   ModulesBackend,
   NativeDocumentBackend,
   SecretStoreBackend,
@@ -156,6 +157,8 @@ export interface EditorHostOptionDeps {
   consent: ConsentBackend;
   secrets: SecretStoreBackend;
   documents: DocumentsBackend;
+  /** The documents open, and which is on screen (extensions ADR 1117). */
+  openDocuments?: OpenDocumentsBackend;
   nativeDocument: NativeDocumentBackend;
   bindingProviders: BindingProviderBackend;
   willSave: WillSaveBackend;
@@ -364,6 +367,7 @@ export function createEditorHostOptions(
     nativeDocument: deps.nativeDocument,
     // D-26 — flips supports("documents.open@1") true.
     documents: deps.documents,
+    openDocuments: deps.openDocuments,
     // Extensions ADR 1114 — the sign-off dialog; flips
     // supports("publication.signOff@1"). The live handle is a PagedEditor.
     publication: editorPublication(

@@ -567,6 +567,14 @@ paints nothing), Illustrator's clipping mask. Measured, and asserted in
   A need it can't meet goes to the internal gap register (not in this repository); the
   log is the API-v1 punch list — keep it current, mark entries RESOLVED
   with a pointer when host/core work lands.
+- **A flow stays on the document it began in.** One bundle serves every
+  open document (extensions ADR 1117), and `host`'s doors address the one
+  on screen. A flow that writes, undoes or selects after an `await` takes
+  `host = hostHere(host)` (`src/open-document.ts`) as its first statement;
+  what it says or draws goes through `publishOnScreen` / `isOnScreen`; what
+  is remembered is kept per document (`perDocument`, or keyed by
+  `hostHere(host)`). `test/headless/open-documents.spec.ts` shows how to
+  switch documents in the middle of a flow.
 - **Machines stay pure + unit-tested.** Page-local pt in, snapshots/plans
   out; tolerances are passed in (the host converts px→pt at zoom). Every
   behavior change lands with a unit test (`packages/*/test/`).

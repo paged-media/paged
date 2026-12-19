@@ -24,6 +24,7 @@
 // the bar's are the same values. A plain subscribe/snapshot store; `open()`
 // follows the document's pages while a surface shows the flow.
 
+import { hostHere } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 
 import type { PdfInfo, PageInfo } from "./ir";
@@ -196,8 +197,11 @@ export interface ImportFlow {
 export function importFlow(host: BundleHost): ImportFlow {
   let state = INITIAL;
   const listeners = new Set<() => void>();
-  // The file the current flow read; a read or a dry run of another is stale.
+  // The choices the last dry run was for, and the reads of the document's
+  // pages so far: an answer for other choices, or from before, is stale.
   let dryFor: string | null = null;
+  let reads = 0;
+  let documents = 0;
 
   const set = (patch: Partial<FlowState>) => {
     state = { ...state, ...patch };
@@ -214,8 +218,10 @@ export function importFlow(host: BundleHost): ImportFlow {
     if (view.scale === null) return;
     dryFor = key;
     const file = state.file;
+    const at = documents;
     const settle = (result: PreviewVectorsResult | null) => {
-      if (state.file !== file || flowView(state).dryKey !== key) return;
+      if (documents !== at || state.file !== file) return;
+      if (flowView(state).dryKey !== key) return;
       set({ dry: { key, result } });
     };
     void previewVectors(host, {
@@ -237,15 +243,27 @@ export function importFlow(host: BundleHost): ImportFlow {
     },
     open() {
       let stale = false;
-      const read = () =>
-        void readDocPages(host).then((doc) => {
-          if (!stale) set({ doc });
+      const read = () => {
+        const mine = ++reads;
+        void readDocPages(hostHere(host)).then((doc) => {
+          if (!stale && mine === reads) set({ doc });
         });
+      };
       read();
-      const sub = host.document.onDidChange(read);
+      const subs = [
+        host.document.onDidChange(read),
+        // Another document: its own pages, and nothing to place on until
+        // they are read.
+        host.document.onDidOpen(() => {
+          documents += 1;
+          dryFor = null;
+          set({ doc: INITIAL.doc, target: null, dry: null });
+          read();
+        }),
+      ];
       return () => {
         stale = true;
-        sub.dispose();
+        for (const s of subs) s.dispose();
       };
     },
     async choose() {

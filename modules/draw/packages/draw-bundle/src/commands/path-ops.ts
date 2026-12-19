@@ -66,6 +66,7 @@ import { registerCommand } from "../command-registry";
 import { oneBatchFor } from "./batch-handles";
 import { supportsPathOps } from "./path-kinds";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.pathOps", {
@@ -311,6 +312,7 @@ export async function applyOutlineStroke(
   host: BundleHost,
   payload?: PathOpPayload,
 ): Promise<void> {
+  host = hostHere(host);
   const targets = pathTargets(host, OUTLINE_STROKE_COMMAND_ID);
   const mutations: Mutation[] = [];
   for (const id of targets) {
@@ -334,6 +336,7 @@ export async function applyOffsetPath(
   host: BundleHost,
   payload?: PathOpPayload,
 ): Promise<void> {
+  host = hostHere(host);
   const params: OffsetPathParams = {
     delta: num(payload?.delta) ?? DEFAULT_OFFSET_DELTA_PT,
     join: joinToken(payload?.join) ?? "miter",
@@ -379,6 +382,7 @@ export async function applySimplifyPath(
   host: BundleHost,
   payload?: PathOpPayload,
 ): Promise<void> {
+  host = hostHere(host);
   const mutation = simplifyMutationFor(
     pathTargets(host, SIMPLIFY_PATH_COMMAND_ID),
     num(payload?.tolerance) ?? DEFAULT_SIMPLIFY_TOLERANCE_PT,

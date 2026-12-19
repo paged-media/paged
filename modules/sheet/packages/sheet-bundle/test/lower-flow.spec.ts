@@ -1332,6 +1332,25 @@ describe("sheet_plugin_lower_chain: live multi-frame pagination", () => {
     expect(last?.tables.map((t) => t.blank)).toEqual([false, true]);
   });
 
+  it("a pass whose workbook is gone before its chain is read writes nothing [sheet.lower.paginate]", async () => {
+    const { host, mutations } = fakeChainHost(CHAIN);
+    const { engine, paginateCalls } = fakeChainEngine();
+    const work: Promise<unknown>[] = [];
+    const sub = subscribeChainReflow(host, engine, 0, "A1:A6", "Story/f0", {
+      work: (pass) => {
+        work.push(pass);
+        return pass;
+      },
+    });
+    const pass = sub.refresh();
+    expect(work).toHaveLength(1);
+    await Promise.resolve(); // the pass began: it reads the chain
+    sub.dispose();
+    await pass;
+    expect(paginateCalls).toEqual([]);
+    expect(mutations).toEqual([]);
+  });
+
   it("returns null when the story threads no frames", async () => {
     const { host } = fakeChainHost([]);
     const { engine, paginateCalls } = fakeChainEngine();

@@ -77,6 +77,7 @@ import { migrateAppearanceMutations } from "./appearance-native";
 import { batchChildrenOf, batchMutationFor } from "./batch-handles";
 import { parentGroupOf } from "./parentage";
 import { linkIndex } from "../link-index";
+import { hostHere } from "../open-document";
 
 /** What a migration moved. */
 export interface AppearanceMigration {
@@ -206,7 +207,9 @@ export async function migrateAppearanceStacks(
 }
 
 /** Run the migration now (a document may already be open) and whenever
- *  a document opens. Serialised: an open during a run waits for it. */
+ *  a document opens, once for each: one the user comes back to is done
+ *  (and what they undid there stays undone). Serialised: an open during a
+ *  run waits for it, and each run stays on the document it was for. */
 export function installAppearanceMigration(host: BundleHost): {
   dispose(): void;
   /** Resolves when the runs started so far have finished (specs). */
@@ -214,8 +217,9 @@ export function installAppearanceMigration(host: BundleHost): {
 } {
   let chain: Promise<void> = Promise.resolve();
   const run = () => {
+    const here = hostHere(host);
     chain = chain
-      .then(() => migrateAppearanceStacks(host))
+      .then(() => migrateAppearanceStacks(here))
       .then(
         () => undefined,
         (e) => host.log.warn(`Migrate appearances: ${String(e)}`),
@@ -224,7 +228,9 @@ export function installAppearanceMigration(host: BundleHost): {
   run();
   let sub: { dispose(): void } | null = null;
   try {
-    sub = host.document.onDidOpen(run);
+    sub = host.document.onDidOpen((e) => {
+      if (!e.returning) run();
+    });
   } catch {
     sub = null;
   }

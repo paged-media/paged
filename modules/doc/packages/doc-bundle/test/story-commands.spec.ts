@@ -80,6 +80,8 @@ function fakeHost() {
     },
     document: {
       onDidChange: () => ({ dispose() {} }),
+      onDidOpen: () => ({ dispose() {} }),
+      onWillSave: () => ({ dispose() {} }),
       storyContent: async () => ({ paragraphs: [{ runs: [{ text: "x" }] }] }),
       collection: async (name: string) =>
         name === "pages"

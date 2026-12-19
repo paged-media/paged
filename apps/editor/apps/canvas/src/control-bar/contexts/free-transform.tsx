@@ -28,7 +28,7 @@
 
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   useCanvasClient,
   useEscapeHandler,
   useReferencePoint,
@@ -127,7 +127,7 @@ export function createFreeTransformNumeric(): FreeTransformNumeric {
   };
 }
 
-const FT_NUMERIC = scoped<FreeTransformNumeric>(
+const FT_NUMERIC = documentScoped<FreeTransformNumeric>(
   "paged.freeTransform.numeric",
   () => createFreeTransformNumeric(),
 );

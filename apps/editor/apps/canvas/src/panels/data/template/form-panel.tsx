@@ -54,7 +54,7 @@ import {
   touchTargetStyle,
   useCanvasClient,
   useCollection,
-  scoped,
+  documentScoped,
   useCompactLayout,
   useEditorScope,
   useRegistries,
@@ -164,7 +164,7 @@ const FIT_SELECTION = "paged.view.fitSelection";
 
 /** The form's drafts and the field that had the caret, per editor: kept
  *  while the form is mounted anew (the brief's 14.03). */
-const FIELD_DRAFTS = scoped("templateForm.drafts", () => {
+const FIELD_DRAFTS = documentScoped("templateForm.drafts", () => {
   const drafts = new Map<string, string>();
   let held: FieldCaret | null = null;
   return {

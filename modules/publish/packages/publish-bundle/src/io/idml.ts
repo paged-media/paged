@@ -114,6 +114,7 @@ async function importIdml(
  * anything other than a successful `idmlExported` reply (nothing to save).
  */
 async function exportIdml(host: BundleHost): Promise<ExportResult | null> {
+  const exported = host.document.activeId?.();
   try {
     // The typed command's path: the engine's losses become diagnostics there
     // (each with its code and the items it stood on) and the file is named
@@ -125,11 +126,13 @@ async function exportIdml(host: BundleHost): Promise<ExportResult | null> {
           (d.items?.length ? ` (${d.items.join(", ")})` : ""),
       );
     // What InDesign will not get, on the diagnostics channel as loss rows:
-    // the host's compatibility report lists them (editor ADR 1222).
-    host.diagnostics.set(
-      IDML_EXPORT_DIAGNOSTICS,
-      lossDiagnostics(lost, { source: "idml" }),
-    );
+    // the host's compatibility report lists them (editor ADR 1222). They are
+    // listed for the document on screen, so not once another is there.
+    if (host.document.activeId?.() === exported)
+      host.diagnostics.set(
+        IDML_EXPORT_DIAGNOSTICS,
+        lossDiagnostics(lost, { source: "idml" }),
+      );
     return { bytes: r.bytes, fileName: r.fileName };
   } catch (err) {
     host.log.error(`${IDML_EXPORTER_ID}: export failed — ${String(err)}`);

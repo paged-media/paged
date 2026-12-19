@@ -39,6 +39,7 @@
 
 import { defineMessages, t } from "@paged-media/strings";
 import type {
+  BundleHost,
   EditContextContribution,
   ObjectTypeContribution,
 } from "@paged-media/plugin-api";
@@ -50,7 +51,7 @@ import {
 } from "../../web-model/src";
 
 import type { InFrameEditSession } from "./in-frame-edit";
-import type { DraftSession } from "./panels/draft-store";
+import { draftKeyFor, type DraftSession } from "./panels/draft-store";
 
 const M = defineMessages("web.edit", {
   contextLabel: "Web frame",
@@ -87,6 +88,7 @@ export function makeWebFrameEditContext(
   panelId: string,
   session?: DraftSession,
   inFrame?: InFrameEditSession,
+  host?: BundleHost,
 ): EditContextContribution {
   // ADR 012 — while the context is active, the host routes Cmd+Z /
   // Shift+Cmd+Z here: they step the source DRAFT of the frame the context
@@ -100,7 +102,8 @@ export function makeWebFrameEditContext(
     ? {
         onEnter: (ctx) => {
           const t = asFrameTarget(ctx.id);
-          active = t ? sourceKeyFor(t) : null;
+          if (!t) active = null;
+          else active = host ? draftKeyFor(host, t) : sourceKeyFor(t);
         },
         onExit: () => {
           active = null;

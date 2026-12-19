@@ -12,6 +12,7 @@
 // a smart filter draws exactly what the one-shot filter draws.
 
 import { defineMessages, t } from "@paged-media/strings";
+import { hostHere } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 
 import type { DecodedInfo, ImageEngine, LayerInfo } from "./engine";
@@ -95,6 +96,9 @@ export interface SmartController {
   /** The state of the smart object `index` (the active layer by
    *  default), or null. */
   info(index?: number): SmartInfo | null;
+  /** The image closed with its document, and the contents open in it with
+   *  it, unsaved. Emits nothing. */
+  forget(): void;
   isSmart(index?: number): boolean;
   /** Place the source on `quad`. One undo step. */
   place(index: number, quad: Quad): Promise<boolean>;
@@ -167,6 +171,9 @@ export function createSmartController(deps: SmartDeps): SmartController {
     }
     return e;
   };
+  /** Is the image a piece of work began on still the open one? */
+  const isOpen = (src: { handle: number }): boolean =>
+    deps.source()?.handle === src.handle;
   const fail = (what: string, err: unknown) => {
     deps.setStatus(t(SO.failed, { what, error: errText(err) }));
     deps.refreshLayers();
@@ -214,6 +221,7 @@ export function createSmartController(deps: SmartDeps): SmartController {
         }
         if (cur !== base.handle) e.freeImage(cur);
         cur = out;
+        if (!isOpen(src)) return false;
       }
       e.smartFilterLand(index, base.handle, cur);
       return true;
@@ -224,10 +232,13 @@ export function createSmartController(deps: SmartDeps): SmartController {
   };
 
   const runPendingNow = async (e: ImageEngine): Promise<void> => {
+    const src = deps.source();
     for (const i of e.smartPending()) {
+      if (!src || !isOpen(src)) return;
       try {
         await runFilters(e, i);
       } catch (err) {
+        if (!isOpen(src)) return;
         deps.setStatus(t(SO.failed, { what: nameOf(i), error: errText(err) }));
       }
     }
@@ -241,13 +252,16 @@ export function createSmartController(deps: SmartDeps): SmartController {
     done?: string,
   ): Promise<boolean> => {
     const e = engineOr();
-    if (!e) return false;
+    const src = deps.source();
+    if (!e || !src) return false;
     try {
       await mutate(e);
+      if (!isOpen(src)) return false;
       await runPendingNow(e);
     } catch (err) {
-      return fail(what, err);
+      return isOpen(src) ? fail(what, err) : false;
     }
+    if (!isOpen(src)) return false;
     deps.refreshLayers();
     const ok = await deps.recomposite();
     if (ok && done) deps.setStatus(done);
@@ -294,7 +308,8 @@ export function createSmartController(deps: SmartDeps): SmartController {
     const info = e.smartInfo(index);
     const v = info?.vector;
     if (!info || !v || info.scale <= 1.01) return;
-    const host = deps.host;
+    const host = hostHere(deps.host);
+    const src = deps.source();
     const pxPerPt = Math.min(MAX_DPI / 72, v.pxPerPt * info.scale);
     const geom = await host.document.elementGeometry(
       v.items.map((id) => ({ kind: "rectangle", id }) as never),
@@ -313,7 +328,7 @@ export function createSmartController(deps: SmartDeps): SmartController {
       format: "rgba",
       background: "transparent",
     });
-    if (!shot?.rgba) return;
+    if (!shot?.rgba || !src || !isOpen(src)) return;
     e.smartVectorSource(index, shot.rgba, shot.widthPx, shot.heightPx, pxPerPt);
     deps.setStatus(
       t(SO.rerasterized, {
@@ -323,11 +338,14 @@ export function createSmartController(deps: SmartDeps): SmartController {
     );
   };
 
+  /** A file for a smart object of the open image: null without one, and
+   *  when that image closed while the picker was up. */
   const pick = async (): Promise<{
     name: string;
     bytes: Uint8Array;
   } | null> => {
     const host = deps.host;
+    const src = deps.source();
     if (!host.supports("shell.pickFile@1")) {
       deps.setStatus(t(SO.noPicker));
       deps.emit();
@@ -345,11 +363,19 @@ export function createSmartController(deps: SmartDeps): SmartController {
         ".webp",
       ],
     });
-    return picked[0] ?? null;
+    return src && isOpen(src) ? (picked[0] ?? null) : null;
   };
 
   return {
     state: () => ui,
+
+    forget() {
+      const e = deps.engine();
+      // The engine keeps each parent aside until its contents close.
+      for (const _ of ui.nested)
+        void e?.smartContentsClose(false).catch(() => {});
+      ui.nested = [];
+    },
 
     info(index) {
       const e = deps.engine();
@@ -495,13 +521,19 @@ export function createSmartController(deps: SmartDeps): SmartController {
 
     async openContents(index) {
       const e = engineOr();
-      if (!e) return false;
+      const src = deps.source();
+      if (!e || !src) return false;
       const i = active(index);
       const name = nameOf(i);
       let nested: DecodedInfo;
       try {
         nested = await e.smartContentsOpen(i);
+        if (!isOpen(src)) {
+          await e.smartContentsClose(false);
+          return false;
+        }
       } catch (err) {
+        if (!isOpen(src)) return false;
         return fail("Edit Contents", err);
       }
       ui.nested = [...ui.nested, name];
@@ -516,12 +548,15 @@ export function createSmartController(deps: SmartDeps): SmartController {
 
     async closeContents(save) {
       const e = engineOr();
-      if (!e || ui.nested.length === 0) return false;
+      const src = deps.source();
+      if (!e || !src || ui.nested.length === 0) return false;
       const name = ui.nested[ui.nested.length - 1]!;
       let parent: DecodedInfo;
       try {
         parent = await e.smartContentsClose(save);
+        if (!isOpen(src)) return false;
       } catch (err) {
+        if (!isOpen(src)) return false;
         return fail("Close Contents", err);
       }
       ui.nested = ui.nested.slice(0, -1);
@@ -645,7 +680,7 @@ export function createSmartController(deps: SmartDeps): SmartController {
       const e = engineOr();
       const src = deps.source();
       if (!e || !src) return false;
-      const host = deps.host;
+      const host = hostHere(deps.host);
       const items = (
         ids ??
         host.selection.get().map((i) => String((i as { id?: unknown }).id ?? i))
@@ -670,6 +705,7 @@ export function createSmartController(deps: SmartDeps): SmartController {
         background: "transparent",
         trim: true,
       });
+      if (!isOpen(src)) return false;
       if (!shot?.rgba || !shot.region) {
         deps.setStatus(t(SO.noItems));
         deps.emit();

@@ -29,6 +29,7 @@ import {
   createValueStore,
   ModalDialog,
   ModalDialogTitle,
+  documentScoped,
   scoped,
   useRegistries,
   useScoped,
@@ -76,7 +77,9 @@ const LAST_OPTIONS = scoped("starOptions", () =>
 );
 
 /** Whether the dialog is open, per editor. */
-const OPEN = scoped("starDialog", () => createValueStore<boolean>(false));
+const OPEN = documentScoped("starDialog", () =>
+  createValueStore<boolean>(false),
+);
 
 export function openStarDialog(scope: EditorScope): void {
   scope.get(OPEN).set(true);

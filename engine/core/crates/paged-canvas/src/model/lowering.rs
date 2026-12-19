@@ -78,8 +78,9 @@ impl CanvasModel {
     ) -> Result<(String, String, u32), String> {
         let sources: Vec<paged_mutate::NodeId> =
             element_ids.iter().map(element_to_node_id).collect();
-        let snippet =
+        let mut snippet =
             paged_mutate::extract_snippet(&self.scene, &sources).map_err(|e| e.to_string())?;
+        snippet.parts = self.parts_of_copy(&snippet);
         let count = snippet.spread.frames_in_order.len() as u32;
         let text = snippet.text.clone();
         let json = serde_json::to_string(&snippet).map_err(|e| e.to_string())?;
@@ -97,7 +98,15 @@ impl CanvasModel {
         center: Option<(f32, f32)>,
         mint_offset: &mut u64,
     ) -> Result<paged_mutate::Operation, String> {
-        let parsed = paged_mutate::parse_snippet(snippet).map_err(|e| e.to_string())?;
+        let mut parsed = paged_mutate::parse_snippet(snippet).map_err(|e| e.to_string())?;
+        // Engine ADR 1502 — the operation, and so the undo history, keeps
+        // the items without the parts they came with, which
+        // `apply_mutation` puts into the container.
+        let carried = !parsed.parts.is_empty();
+        if carried {
+            self.name_pasted_parts(&mut parsed);
+            parsed.parts.clear();
+        }
         let (spread, origin, _) = self
             .page_insert_context(page_id)
             .ok_or_else(|| format!("no page {} in the document", page_id.as_str()))?;
@@ -118,7 +127,11 @@ impl CanvasModel {
             .map(|_| self.mint_page_item_id_with_offset(mint_offset))
             .collect();
         Ok(paged_mutate::Operation::InsertSnippet {
-            snippet: snippet.to_string(),
+            snippet: if carried {
+                serde_json::to_string(&parsed).map_err(|e| e.to_string())?
+            } else {
+                snippet.to_string()
+            },
             spread,
             dx,
             dy,

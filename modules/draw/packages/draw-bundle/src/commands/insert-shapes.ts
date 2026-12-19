@@ -63,6 +63,7 @@ import { insertPathMutationsForShape, resolveTargetPage } from "../target-page";
 
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.insertShapes", {
@@ -389,6 +390,7 @@ async function applyInsertShape(
   commandId: string,
   tables: readonly AnchorTable[],
 ): Promise<boolean> {
+  host = hostHere(host);
   const pageId = await resolveTargetPage(host);
   if (!pageId) {
     host.log.debug(`${commandId}: no target page — no-op`);

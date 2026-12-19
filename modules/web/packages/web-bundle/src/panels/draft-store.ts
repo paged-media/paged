@@ -28,11 +28,31 @@
 // frame can change under a draft (the Properties panel writes its overflow
 // or a CSS variable), and a save reconciles the draft against what the
 // frame holds then (draft-reconcile.ts, Direct Layout 27.02).
+//
+// A draft is its document's too: two copies of one template share their
+// frame ids, so the key names both (`draftKeyFor`).
 
-import type { WebFrameSource } from "../../../web-model/src";
+import {
+  sourceKeyFor,
+  type FrameTarget,
+  type WebFrameSource,
+} from "../../../web-model/src";
+
+import { documentOf, hostHere } from "../open-document";
+
+/** The key a frame's draft and its history are kept under: the frame's, in
+ *  the document on screen (or the one `host` is kept on). */
+export function draftKeyFor(
+  host: Parameters<typeof hostHere>[0],
+  frame: FrameTarget,
+): string {
+  const document = documentOf(hostHere(host));
+  const key = sourceKeyFor(frame);
+  return document === null ? key : `${document}/${key}`;
+}
 
 export interface DraftStore {
-  /** The kept unsaved draft for a frame, if any. */
+  /** The kept unsaved draft for a frame (`draftKeyFor`), if any. */
   get(key: string): WebFrameSource | undefined;
   /** The saved source the frame's draft was begun from, if it has one. */
   base(key: string): WebFrameSource | undefined;

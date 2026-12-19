@@ -203,8 +203,11 @@ export function activate(host: BundleHost): BundleHandle {
   const bar = frameBarModel(host, drafts.drafts, PANEL_ID);
   contributeEditContext(
     host,
-    bar.track(makeWebFrameEditContext(PANEL_ID, drafts, inFrame)),
+    bar.track(makeWebFrameEditContext(PANEL_ID, drafts, inFrame, host)),
   );
+  // Typed text is on its way into the document when the frame is left: a
+  // save and a document switch wait for it.
+  const typed = host.document.onWillSave(() => inFrame.settled());
   const frameBarHandle = contributeFrameBar(host, bar);
   // `.html` FILE intake (editor-ui-coverage S): File▸Open + drag-drop of
   // an .html file inserts a web frame with that file as its source —
@@ -256,6 +259,7 @@ export function activate(host: BundleHost): BundleHandle {
   return {
     dispose() {
       frameBarHandle.dispose();
+      typed.dispose();
       faces.dispose();
       collector.dispose();
       auto.dispose();

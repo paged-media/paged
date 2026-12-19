@@ -41,7 +41,9 @@ import type { ImportReport, SlideEngine } from "../engine.js";
 import { SHOW } from "../messages.js";
 import { routeExtras, type SlideMenuRow } from "../menu-routes.js";
 import {
+  deckHere,
   setStateMutation,
+  type DeckHere,
   type Slide,
   type SlidesStore,
 } from "../slides-model.js";
@@ -292,11 +294,12 @@ export interface ShowDeps {
   /** The slide engine (animations; slide ADR 714). */
   engine?: () => Promise<SlideEngine>;
   store: SlidesStore;
-  /** The import report (the deck's own timings), if the deck kept one. */
-  readReport(): Promise<ImportReport | null>;
-  /** A custom show's pages by name, or null when the deck has none so
-   *  named (slide ADR 720). */
-  customShowPages?(name: string): Promise<string[] | null>;
+  /** The import report (the deck's own timings), if the deck of `host` (the
+   *  open one's without) kept one. */
+  readReport(host?: BundleHost): Promise<ImportReport | null>;
+  /** A custom show's pages by name, or null when the deck of `host` has
+   *  none so named (slide ADR 720). */
+  customShowPages?(name: string, host?: BundleHost): Promise<string[] | null>;
 }
 
 const NO_ARGS: ValueType = { kind: "struct", fields: {} } as ValueType;
@@ -377,15 +380,30 @@ export function contributeShow(
 
   /** The slides as the show needs them, read when it starts. */
   let slides: ShowSlide[] = [];
+  /** The deck they are of: the show draws it, and writes to it, whichever
+   *  document is on screen behind the show by then. */
+  let deck: DeckHere | null = null;
+
+  /** Write the times a rehearsal of `of` measured into its slides. */
+  async function keepTimings(
+    of: DeckHere,
+    timings: ReadonlyMap<string, number>,
+  ): Promise<void> {
+    const m = timingsMutation(await of.slides(), timings);
+    if (!m) return;
+    const out = await of.host.document.mutate(m);
+    if (!out.applied) log(`the timings were refused (${String(out.error)})`);
+  }
 
   function renderShow(el: HTMLElement, ctx: PresentationContext): () => void {
     const opts = ctx.options as ShowOptions;
-    const frames = createFrameSource(host);
-    const scenes = createSceneSource(host);
+    const shown = deck ?? deckHere(host, store);
+    const frames = createFrameSource(shown.host);
+    const scenes = createSceneSource(shown.host);
     const player = deps.engine ? playerFor(deps.engine) : undefined;
     // Slide ADR 718: the show and the audience play the media; the
     // presenter console does not (one sound, from the audience).
-    const media = (id: ElementId) => host.media.read(id);
+    const media = (id: ElementId) => shown.host.media.read(id);
     if (ctx.role === "audience") {
       const off = mountAudience(el, ctx.window, ctx.channel, frames, {
         scenes,
@@ -409,7 +427,8 @@ export function contributeShow(
       scenes,
       player,
       media,
-      thumbnail: (pageId: string) => store.thumbnail(pageId),
+      thumbnail: (pageId: string) =>
+        shown.stays() ? store.thumbnail(pageId) : null,
       exit: () => ctx.exit(),
     };
     const off =
@@ -444,16 +463,12 @@ export function contributeShow(
       // Back in the editor on the slide the show ended on; after a
       // transition preview, on the slide it previewed.
       const back = opts.previewOf ?? endedOn;
-      if (back && host.supports("viewport.pages@1"))
+      if (back && shown.stays() && host.supports("viewport.pages@1"))
         void host.viewport.goToPage(back);
-      if (ctl.rehearse && timings.size > 0) {
-        const m = timingsMutation(store.list(), timings);
-        if (m)
-          void host.document.mutate(m).then((out) => {
-            if (!out.applied)
-              log(`the timings were refused (${String(out.error)})`);
-          });
-      }
+      if (ctl.rehearse && timings.size > 0)
+        keepTimings(shown, timings).catch((err: unknown) =>
+          log(`the timings were not kept (${String(err)})`),
+        );
     };
   }
 
@@ -466,15 +481,18 @@ export function contributeShow(
       log("this host cannot present");
       return false;
     }
-    slides = showSlides(store.list(), await deps.readReport());
+    const asked = deckHere(host, store);
+    const here = asked.host;
+    const list = store.list();
+    let played = showSlides(list, await deps.readReport(here));
     if (opts.customShow !== undefined) {
-      const pages = await deps.customShowPages?.(opts.customShow);
+      const pages = await deps.customShowPages?.(opts.customShow, here);
       if (!pages) {
         log(`the deck has no custom show "${opts.customShow}"`);
         return false;
       }
-      slides = customShowSlides(slides, pages);
-      if (slides.length === 0) {
+      played = customShowSlides(played, pages);
+      if (played.length === 0) {
         log(`the custom show "${opts.customShow}" has no slides`);
         return false;
       }
@@ -482,10 +500,10 @@ export function contributeShow(
     if (deps.engine) {
       try {
         await attachAnimations(
-          host,
+          here,
           await deps.engine(),
-          slides,
-          new Map(store.list().map((s) => [s.pageId, s.state.timing])),
+          played,
+          new Map(list.map((s) => [s.pageId, s.state.timing])),
         );
       } catch (err) {
         log(
@@ -496,12 +514,18 @@ export function contributeShow(
     // Video and audio (slide ADR 718): each slide's media, when they start,
     // and the frames hidden while they do not play.
     try {
-      await attachMedia(host, slides);
+      await attachMedia(here, played);
     } catch (err) {
       log(
         `video and audio do not play (${err instanceof Error ? err.message : String(err)})`,
       );
     }
+    if (!asked.stays()) {
+      log("another document was opened before the show began");
+      return false;
+    }
+    slides = played;
+    deck = asked;
     const out = await host.shell.present({
       id: SHOW_PRESENTATION,
       target,

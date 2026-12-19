@@ -82,6 +82,8 @@ export function rasterImageContext(options: RasterContextOptions): {
   const settle = () => {
     const s = session.state();
     if (!s.uncommitted) applied = new Set(s.history?.undoIds ?? []);
+    // Closed with its document: the next picture is taken in anyway.
+    if (!s.source) stale = false;
   };
   settle();
   const subscription = session.onDidChange(settle);
@@ -188,6 +190,9 @@ export function rasterImageContext(options: RasterContextOptions): {
     onCancel: () => {
       if (!session.state().uncommitted) return;
       stale = true;
+      // At once: a save or a switch that follows must not commit it. (A
+      // host without drafts commits on the way out.)
+      if (drafts) session.discardDraft();
       const source = session.sourceElement() as { id?: unknown } | null;
       const selected = host.selection.get();
       const one =

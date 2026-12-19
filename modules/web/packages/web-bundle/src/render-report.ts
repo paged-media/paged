@@ -20,8 +20,9 @@
 // computed honest outcomes — submitted frame counts, the overset flag, the
 // bake's deferred-kind counts, diagnostics — and reported them only to the
 // log + Problems lane. This module retains the LAST outcome so the source
-// panel can show it (the ADR-020 readout): one bundle-scoped slot, a plain
-// subscribe/notify pair, no host involvement.
+// panel can show it (the ADR-020 readout): one slot per open document (its
+// kept host, open-document.ts, is the key), a plain subscribe/notify pair,
+// no host involvement.
 
 export type RenderOp = "renderFrame" | "renderFlow" | "bake";
 
@@ -42,17 +43,21 @@ export interface RenderReport {
   seq: number;
 }
 
-let current: RenderReport | null = null;
+let last = new WeakMap<object, RenderReport>();
 let seq = 0;
 const listeners = new Set<() => void>();
 
-export function publishRenderReport(report: Omit<RenderReport, "seq">): void {
-  current = { ...report, seq: ++seq };
+/** Record the outcome of a command on `document`. */
+export function publishRenderReport(
+  document: object,
+  report: Omit<RenderReport, "seq">,
+): void {
+  last.set(document, { ...report, seq: ++seq });
   for (const l of [...listeners]) l();
 }
 
-export function lastRenderReport(): RenderReport | null {
-  return current;
+export function lastRenderReport(document: object): RenderReport | null {
+  return last.get(document) ?? null;
 }
 
 export function subscribeRenderReport(listener: () => void): () => void {
@@ -60,9 +65,9 @@ export function subscribeRenderReport(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Test seam — clears the slot + sequence. */
+/** Test seam — clears the slots + sequence. */
 export function resetRenderReport(): void {
-  current = null;
+  last = new WeakMap();
   seq = 0;
   listeners.clear();
 }

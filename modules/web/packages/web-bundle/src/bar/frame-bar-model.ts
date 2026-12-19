@@ -32,11 +32,10 @@ import type {
 import {
   asFrameTarget,
   fontParity,
-  sourceKeyFor,
   type WebFrameSource,
 } from "../../../web-model/src";
 
-import type { DraftStore } from "../panels/draft-store";
+import { draftKeyFor, type DraftStore } from "../panels/draft-store";
 import { watchDocumentFonts } from "../panels/font-watch";
 import { loadWebSource } from "../source-part";
 import { saveRequestsFor } from "./save-requests";
@@ -128,7 +127,7 @@ export function frameBarModel(
     leave();
     const target = asFrameTarget(id);
     frame = id;
-    key = target ? sourceKeyFor(target) : null;
+    key = target ? draftKeyFor(host, target) : null;
     saved = null;
     watches = [
       followDrafts(),

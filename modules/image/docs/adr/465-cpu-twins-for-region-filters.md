@@ -129,8 +129,8 @@ editor's live selection:
   (`ImageSession.liveSelection`) and intersects it with any `mask`. The selection is session
   state: one coverage, at the resolution of the image open in the session, never written to the
   document. While the frame's image is open, its live selection counts. When another image
-  opens, the session keeps the closing frame's selection (the last four frames, dropped when
-  another document opens, since frame ids are per document), so a script can still filter
+  opens, the session keeps the closing frame's selection (the last four frames of each open
+  document, since frame ids are per document), so a script can still filter
   within it. When that frame's image opens again, the kept selection is set back into the
   engine (`selection_set_coverage`: coverage bytes of the bound image's size, folded under a
   combine mode, `replace` making it exactly those bytes) and is the live selection again, as if

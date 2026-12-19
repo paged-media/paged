@@ -81,6 +81,7 @@ import {
 
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.createOutlines", {
@@ -261,6 +262,7 @@ async function existingSwatches(
 export async function applyCreateOutlines(
   host: BundleHost,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const frames = host.selection.get().filter((id) => id.kind === "textFrame");
   if (frames.length === 0) {
     host.log.debug(

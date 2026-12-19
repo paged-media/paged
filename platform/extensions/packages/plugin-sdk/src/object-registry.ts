@@ -443,6 +443,13 @@ export function createObjectRegistry(
         return no(new Refusal("failed", String(err)));
       }
     }
+    // The addresses are about the document on screen now, and planning takes
+    // a while: a batch is carried out there or not at all (ADR 1117).
+    const planned = core?.shown?.();
+    const stays = (): void => {
+      if (core?.shown?.() !== planned)
+        throw new Refusal("failed", "another document is on screen now");
+    };
     try {
       await coreReady();
       const mutations: MutationInput[] = [];
@@ -798,6 +805,7 @@ export function createObjectRegistry(
           );
         mutations.push(m);
       }
+      stays();
       // 3. parts first (content-addressed: harmless if the commit fails).
       for (const { entry, parts } of staged) {
         for (const p of parts) {
@@ -830,6 +838,7 @@ export function createObjectRegistry(
         commandPlans.length > 0
           ? await coreCommands!.snapshot(commandPlans.map((c) => c.plan))
           : null;
+      stays();
       // Engine ADR 1030 — the caller's name for the one undo step; engine
       // ADR 1304 — a coalesce key joins it to the run of that key.
       const outcome = await core.commit(

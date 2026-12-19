@@ -88,7 +88,7 @@ function browserPlatform(): RecoveryPlatform {
  */
 export async function startRecovery(
   scope: EditorScope,
-  identify: () => { key: string; stable: boolean },
+  identify: (docId: string | null) => { key: string; stable: boolean },
   platform: RecoveryPlatform = browserPlatform(),
 ): Promise<RecoveryClose | null> {
   if (!RECOVERY_SETTING.read(scope)) return null;
@@ -113,7 +113,7 @@ export async function startRecovery(
 async function begin(
   scope: EditorScope,
   journal: RecoveryJournal,
-  identify: () => { key: string; stable: boolean },
+  identify: (docId: string | null) => { key: string; stable: boolean },
 ): Promise<RecoveryClose> {
   const session = await journal.begin();
   const offers = [];

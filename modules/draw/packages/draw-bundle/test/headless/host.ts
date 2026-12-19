@@ -33,6 +33,7 @@ import {
 } from "@paged-media/plugin-sdk";
 
 import { forgetAllLinks } from "../../src/link-index";
+import { hostHere } from "../../src/open-document";
 
 export { mapBacking, silent };
 
@@ -123,7 +124,8 @@ export const openHost = async (): Promise<HeadlessHost> => {
  *  document's metadata stacks and baked groups stay as the file wrote
  *  them. Call it right AFTER `loadBundle`, before anything is awaited. */
 export function withoutAppearanceMigration(h: HeadlessHost): HeadlessHost {
-  const doc = h.host.document;
+  // The migration writes through the host kept on the document on screen.
+  const doc = hostHere(h.host).document;
   const mutate = doc.mutate.bind(doc);
   (doc as { mutate: typeof doc.mutate }).mutate = (mutation, options) =>
     options?.label === "Migrate appearances"

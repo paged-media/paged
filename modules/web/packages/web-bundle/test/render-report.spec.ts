@@ -26,12 +26,14 @@ import {
   subscribeRenderReport,
 } from "../src/render-report";
 
+const doc = {};
+
 beforeEach(() => resetRenderReport());
 
 describe("render-report store", () => {
   it("retains the last outcome with a monotonic sequence", () => {
-    expect(lastRenderReport()).toBeNull();
-    publishRenderReport({
+    expect(lastRenderReport(doc)).toBeNull();
+    publishRenderReport(doc, {
       op: "renderFlow",
       rendered: true,
       submitted: 3,
@@ -39,7 +41,7 @@ describe("render-report store", () => {
       deferred: {},
       messages: [],
     });
-    publishRenderReport({
+    publishRenderReport(doc, {
       op: "bake",
       rendered: true,
       submitted: 7,
@@ -47,10 +49,24 @@ describe("render-report store", () => {
       deferred: { image: 2, gradient: 1 },
       messages: ["4 unsupported item(s) not baked"],
     });
-    const r = lastRenderReport();
+    const r = lastRenderReport(doc);
     expect(r?.op).toBe("bake");
     expect(r?.seq).toBe(2);
     expect(r?.deferred).toEqual({ image: 2, gradient: 1 });
+  });
+
+  it("keeps each open document's own outcome", () => {
+    const other = {};
+    publishRenderReport(doc, {
+      op: "bake",
+      rendered: true,
+      submitted: 7,
+      overset: null,
+      deferred: {},
+      messages: [],
+    });
+    expect(lastRenderReport(other)).toBeNull();
+    expect(lastRenderReport(doc)?.submitted).toBe(7);
   });
 
   it("notifies subscribers and honors unsubscribe", () => {
@@ -58,7 +74,7 @@ describe("render-report store", () => {
     const off = subscribeRenderReport(() => {
       calls += 1;
     });
-    publishRenderReport({
+    publishRenderReport(doc, {
       op: "renderFrame",
       rendered: false,
       submitted: 0,
@@ -68,7 +84,7 @@ describe("render-report store", () => {
     });
     expect(calls).toBe(1);
     off();
-    publishRenderReport({
+    publishRenderReport(doc, {
       op: "renderFrame",
       rendered: false,
       submitted: 0,

@@ -71,7 +71,7 @@ import type {
   EditContextPendingWork,
 } from "@paged-media/plugin-api";
 
-import { scoped, type EditorScope } from "./editor-scope";
+import { documentScoped, type EditorScope } from "./editor-scope";
 
 /** Why the user is leaving the context. */
 export type ContextExitReason =
@@ -193,7 +193,7 @@ interface PromptState {
   readonly prompts: ContextExitPrompts;
 }
 
-const PROMPTS = scoped("contextExitPrompts", (): PromptState => {
+const PROMPTS = documentScoped("contextExitPrompts", (): PromptState => {
   const queue: PendingContextExit[] = [];
   const listeners = new Set<() => void>();
   return {

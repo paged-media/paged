@@ -300,6 +300,17 @@ export function makeMlFeatures(d: MlFeatureDeps) {
     return src;
   };
 
+  /** Is the image a model was asked about still the open one? An answer
+   *  about a closed one lands nowhere. */
+  const isOpen = (src: { handle: number }): boolean =>
+    d.state().source?.handle === src.handle;
+
+  /** Adopt an edit of `src`. */
+  const land = async (
+    src: { handle: number },
+    out: DecodedInfo,
+  ): Promise<boolean> => isOpen(src) && d.adopt(out);
+
   const imageOf = (src: { handle: number; width: number; height: number }) => ({
     width: src.width,
     height: src.height,
@@ -350,15 +361,14 @@ export function makeMlFeatures(d: MlFeatureDeps) {
       if (
         res.mask.width !== src.width ||
         res.mask.height !== src.height ||
-        !d.state().source ||
-        d.state().source!.handle !== src.handle
+        !isOpen(src)
       )
         return false;
       const ok = adoptMask(what, res.mask.data, mode);
       if (ok) d.setStatus(t(done, { provider: res.provider }));
       return ok;
     } catch (err) {
-      d.setStatus(t(S.failed, { what, error: errText(err) }));
+      if (isOpen(src)) d.setStatus(t(S.failed, { what, error: errText(err) }));
       return false;
     }
   };
@@ -388,7 +398,9 @@ export function makeMlFeatures(d: MlFeatureDeps) {
 
   let nextCandidate = 1;
 
-  /** Run `f` with the panel's busy flag up; a refusal is the status. */
+  /** Run `f` with the panel's busy flag up; a refusal is the status. A
+   *  panel whose image closed with its document started over meanwhile,
+   *  and hears nothing of it. */
   const track = async <T>(
     what: string,
     f: () => Promise<T>,
@@ -402,11 +414,11 @@ export function makeMlFeatures(d: MlFeatureDeps) {
       return await f();
     } catch (err) {
       const msg = t(S.failed, { what, error: errText(err) });
-      d.state().ml.note = msg;
-      d.setStatus(msg);
+      ui.note = msg;
+      if (d.state().ml === ui) d.setStatus(msg);
       return fail;
     } finally {
-      d.state().ml.busy = false;
+      ui.busy = false;
       d.emit();
     }
   };
@@ -591,6 +603,7 @@ export function makeMlFeatures(d: MlFeatureDeps) {
         if (!sel) return false;
         d.discardStroke();
         const r = await editRegion(src, prompt, sel.box, sel.mask, o);
+        if (!isOpen(src)) return false;
         const out = await d
           .engine()!
           .mlLayerAdd(
@@ -600,7 +613,7 @@ export function makeMlFeatures(d: MlFeatureDeps) {
             r.pixels,
             sel.mask,
           );
-        const ok = await d.adopt(out);
+        const ok = await land(src, out);
         if (ok) d.setStatus(t(S.landed, { what, provider: r.provider }));
         return ok;
       },
@@ -614,13 +627,13 @@ export function makeMlFeatures(d: MlFeatureDeps) {
 
   /** A new layer from `rgba` fitted (contain, centred) into the canvas. */
   const layerFromImage = async (
+    src: { handle: number; width: number; height: number },
     what: string,
     name: string,
     img: { width: number; height: number; data: ArrayLike<number> },
     mask: Uint8Array | null,
   ): Promise<boolean> => {
-    const src = sees();
-    if (!src) return false;
+    if (!isOpen(src)) return false;
     const k = Math.min(src.width / img.width, src.height / img.height);
     const w = Math.max(1, Math.round(img.width * k));
     const h = Math.max(1, Math.round(img.height * k));
@@ -648,14 +661,21 @@ export function makeMlFeatures(d: MlFeatureDeps) {
     const out = await d
       .engine()!
       .mlLayerAdd(src.handle, what, name, pixels, mask);
-    return d.adopt(out);
+    return land(src, out);
   };
 
   const placeCandidate = async (
+    src: { handle: number; width: number; height: number },
     c: MlCandidate,
     prompt: string,
   ): Promise<boolean> => {
-    const ok = await layerFromImage(GENERATE, prompt.slice(0, 48), c, null);
+    const ok = await layerFromImage(
+      src,
+      GENERATE,
+      prompt.slice(0, 48),
+      c,
+      null,
+    );
     if (ok) d.setStatus(t(S.landed, { what: GENERATE, provider: c.provider }));
     return ok;
   };
@@ -745,11 +765,11 @@ export function makeMlFeatures(d: MlFeatureDeps) {
         faces = (await d.host.ml.landmarks({ image: imageOf(src) })).faces;
       } catch (err) {
         d.host.log.debug("landmarks unavailable", err);
-        d.setStatus(t(S.noFaceModel));
+        if (isOpen(src)) d.setStatus(t(S.noFaceModel));
         return { status: "unavailable", faces: [] };
       }
       if (faces.length === 0) {
-        d.setStatus(t(S.noFaces));
+        if (isOpen(src)) d.setStatus(t(S.noFaces));
         return { status: "none", faces: [] };
       }
       return { status: "found", faces: [...faces] };
@@ -825,6 +845,7 @@ export function makeMlFeatures(d: MlFeatureDeps) {
             ...(o.seed !== undefined ? { seed: o.seed } : {}),
             ...(o.steps !== undefined ? { steps: o.steps } : {}),
           });
+          if (!isOpen(src)) return false;
           if (res.image.width !== ws.width || res.image.height !== ws.height)
             throw new Error("the model answered another size");
           const back = resizeRgba(res.image.data, ws.width, ws.height, nw, nh);
@@ -840,6 +861,7 @@ export function makeMlFeatures(d: MlFeatureDeps) {
               back,
               border,
             );
+          if (!isOpen(src)) return false;
           await d.adoptExtent(wh);
           d.setStatus(
             t(S.expanded, {
@@ -882,6 +904,7 @@ export function makeMlFeatures(d: MlFeatureDeps) {
           } catch (err) {
             d.host.log.debug("ml.edit remove failed", err);
           }
+          if (!isOpen(src)) return false;
           if (!filled) {
             try {
               const res = await d.host.ml.inpaint({
@@ -903,11 +926,12 @@ export function makeMlFeatures(d: MlFeatureDeps) {
               d.host.log.debug("ml.inpaint remove failed", err);
             }
           }
+          if (!isOpen(src)) return false;
           if (!filled) return d.fillContentAware();
           const out = await d
             .engine()!
             .mlLandHole(src.handle, REMOVE_HQ, filled, sel.mask);
-          const ok = await d.adopt(out);
+          const ok = await land(src, out);
           if (ok) d.setStatus(t(S.landedHole, { what: REMOVE_HQ, provider }));
           return ok;
         },
@@ -935,13 +959,14 @@ export function makeMlFeatures(d: MlFeatureDeps) {
             alpha = r.mask.data;
             provider = r.provider;
           }
+          if (!isOpen(src)) return false;
           if (alpha.length !== src.width * src.height)
             throw new Error("the model answered another size");
           d.discardStroke();
           const out = await d
             .engine()!
             .mlLayerMask(src.handle, REMOVE_BG, d.activeLayer(), alpha);
-          const ok = await d.adopt(out);
+          const ok = await land(src, out);
           if (ok) d.setStatus(t(S.matted, { what: REMOVE_BG, provider }));
           return ok;
         },
@@ -980,6 +1005,7 @@ export function makeMlFeatures(d: MlFeatureDeps) {
                 ? { seed: o.seed + i }
                 : {}),
             });
+            if (!isOpen(src)) return false;
             out.push({
               id: nextCandidate++,
               width: r.image.width,
@@ -988,7 +1014,7 @@ export function makeMlFeatures(d: MlFeatureDeps) {
               provider: r.provider,
             });
           }
-          if (n === 1) return placeCandidate(out[0]!, prompt);
+          if (n === 1) return placeCandidate(src, out[0]!, prompt);
           d.state().ml.candidates = out;
           d.setStatus(t(S.variations, { count: n }));
           return true;
@@ -1004,8 +1030,9 @@ export function makeMlFeatures(d: MlFeatureDeps) {
         GENERATE,
         async () => {
           const c = d.state().ml.candidates.find((x) => x.id === id);
-          if (!c || !sees()) return false;
-          const ok = await placeCandidate(c, prompt);
+          const src = c && sees();
+          if (!src) return false;
+          const ok = await placeCandidate(src, c, prompt);
           if (ok) d.state().ml.candidates = [];
           return ok;
         },
@@ -1062,9 +1089,11 @@ export function makeMlFeatures(d: MlFeatureDeps) {
       try {
         faces = (await d.host.ml.landmarks({ image: imageOf(src) })).faces;
       } catch (err) {
-        d.setStatus(t(S.failed, { what: SKIN, error: errText(err) }));
+        if (isOpen(src))
+          d.setStatus(t(S.failed, { what: SKIN, error: errText(err) }));
         return false;
       }
+      if (!isOpen(src)) return false;
       if (faces.length === 0) {
         d.setStatus(t(S.empty));
         return false;
@@ -1133,6 +1162,7 @@ export function makeMlFeatures(d: MlFeatureDeps) {
           };
           const res = await superOf(image, scale, SUPER_ZOOM);
           const ok = await layerFromImage(
+            src,
             SUPER_ZOOM,
             SUPER_ZOOM,
             res.image,
@@ -1157,6 +1187,7 @@ export function makeMlFeatures(d: MlFeatureDeps) {
           const src = sees();
           if (!src) return false;
           const res = await superOf(imageOf(src), 2, JPEG);
+          if (!isOpen(src)) return false;
           const back = resizeRgba(
             res.image.data,
             res.image.width,
@@ -1174,7 +1205,7 @@ export function makeMlFeatures(d: MlFeatureDeps) {
           const out = await d
             .engine()!
             .mlLayerAdd(src.handle, JPEG, JPEG, back, mask);
-          const ok = await d.adopt(out);
+          const ok = await land(src, out);
           if (ok)
             d.setStatus(t(S.landed, { what: JPEG, provider: res.provider }));
           return ok;

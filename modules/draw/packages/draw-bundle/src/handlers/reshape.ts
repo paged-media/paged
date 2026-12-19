@@ -57,6 +57,7 @@ import {
 } from "../commands/path-rewrite";
 import { createToolOptionsReader, RESHAPE_OPTIONS } from "../tool-options";
 import { serial } from "./serial";
+import { hostHere } from "../open-document";
 
 const PICK_PX = 6;
 
@@ -86,6 +87,11 @@ export function createReshapeHandler(
   let target: ElementId | null = null;
   let matrix: Affine | null = null;
   let pageId: string | null = null;
+  /** The document of the last press, and whether the tool was put away
+   *  since: a drag the queue is still at work on lands in its own document
+   *  and draws no more. */
+  let here = host;
+  let away = false;
 
   const reset = () => {
     machine = null;
@@ -107,7 +113,7 @@ export function createReshapeHandler(
       reset();
       // Written first: `onReshape?.(…)` would skip evaluating its
       // arguments — the write — when no callback is given.
-      const applied = await applyReshapeTable(host, id, table);
+      const applied = await applyReshapeTable(here, id, table);
       options.onReshape?.(id, applied);
       return;
     }
@@ -115,35 +121,38 @@ export function createReshapeHandler(
       reset();
       return;
     }
-    if (snap.table && pageId)
+    if (snap.table && pageId && !away)
       host.overlay.setToolPreviews(tablePreview(snap.table, matrix, pageId));
   };
 
   return {
     onActivate(paged) {
+      away = false;
       reader.attach(paged);
     },
     onDeactivate(reason) {
       if (reason === "suspend") return;
+      away = true;
       reset();
     },
     onPointerDown(e) {
       if (e.button !== 0 || !e.pageId || !e.pagePoint) return;
+      here = hostHere(host);
       queue.run(async () => {
         let id: ElementId | null = null;
         try {
           id =
-            (await host.document.hitTest(e.pageId!, e.pagePoint!, "any"))
+            (await here.document.hitTest(e.pageId!, e.pagePoint!, "any"))
               ?.element ?? null;
         } catch {
           /* fall through to the selection */
         }
         if (!id || !EDITABLE_PATH_KINDS.has(id.kind)) {
-          const sel = host.selection.get();
+          const sel = here.selection.get();
           id = sel.length === 1 ? sel[0]! : null;
         }
         if (!id) return;
-        const read = await readEditablePath(host, id);
+        const read = await readEditablePath(here, id);
         if (!read || read.pageId !== e.pageId) return;
         const { table, matrix: m } = tableOfRead(read);
         matrix = m;

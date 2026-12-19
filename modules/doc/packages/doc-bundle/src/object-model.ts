@@ -87,9 +87,11 @@ import {
   parseAddress,
 } from "@paged-media/plugin-sdk";
 
+import { documentStays } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
 import manifestJson from "../manifest.json" with { type: "json" };
+import { documentHere } from "./document-here.js";
 import { DocEngine } from "./engine.js";
 import { DOC } from "./messages.js";
 import { headingLevel, styleNameById } from "./panels/outline-model.js";
@@ -753,9 +755,11 @@ function planBlock(
  *  field writes on the same document compose into one save-back and one
  *  label — answered as ONE write. */
 async function planDocOps(
-  host: BundleHost,
+  screen: BundleHost,
   ops: readonly ObjectOp[],
 ): Promise<ObjectWrite> {
+  const host = documentHere(screen);
+  const stays = documentStays(screen);
   try {
     const plans = new Map<string, DocPlan>();
     const states = await discoverDocs(host);
@@ -853,7 +857,10 @@ async function planDocOps(
         );
       }
     }
-    return await commitPlans(host, plans);
+    const write = await commitPlans(host, plans);
+    // The host applies the answer to the document on screen.
+    if (!stays()) throw new Rejected("another document is on screen now");
+    return write;
   } catch (err) {
     if (err instanceof Rejected)
       return { kind: "rejected", reason: err.message };
@@ -1225,13 +1232,24 @@ function typedCommands(
     handler: TypedCommandContribution<A>["handler"],
   ): TypedCommandContribution =>
     ({ ...decl(id), handler }) as TypedCommandContribution;
+  /** Call at a command's start, then again before what it found is used:
+   *  it refuses when another document has come on screen since. */
+  const sameDocument = () => {
+    const stays = documentStays(host);
+    return () => {
+      if (!stays())
+        throw new Error("failed: another document is on screen now");
+    };
+  };
   const docArg = async (ref: string): Promise<DocState> => {
+    const unchanged = sameDocument();
     const d = parseId(ref, "docxDocument");
     const state = d
       ? (await discoverDocs(host)).find(
           (s) => (s.frame as { id: string }).id === d.frame,
         )
       : undefined;
+    unchanged();
     if (!state)
       throw new Error(`invalidValue: ${ref} is not a placed Word document`);
     return state;
@@ -1295,6 +1313,7 @@ function typedCommands(
     cmd<{ document: string; values: Record<string, string> }>(
       "media.paged.doc.command.fillMergeFields",
       async (ctx, args) => {
+        const unchanged = sameDocument();
         const state = await docArg(args.document);
         const frame = (state.frame as { id: string }).id;
         const fields = await ctx.objects.query(
@@ -1317,6 +1336,7 @@ function typedCommands(
           });
         }
         if (ops.length > 0) {
+          unchanged();
           const out = await ctx.objects.batch(ops, {
             label: t(DOC.fillMergeFields),
           });

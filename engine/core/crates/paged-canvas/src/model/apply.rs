@@ -458,6 +458,10 @@ impl CanvasModel {
         // lowers to an `Operation` or is applied by the canvas itself.
         paged_mutate::finite::check(mutation).map_err(frame_mutation_error)?;
         let outcome = self.apply_mutation_unlabeled(mutation)?;
+        // Engine ADR 1502 — a paste that landed brings the container parts
+        // its copy carries. Parts are outside the undo history, as every
+        // part write is.
+        self.take_pasted_parts(mutation);
         // The outermost call names the step last, so a `Set` reads as the
         // property it wrote and a batch as its children, not as the op one
         // of them lowered to.

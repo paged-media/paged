@@ -152,6 +152,7 @@ mod snapshot_hide;
 mod snapshot_markers;
 mod snapshot_story;
 mod snapshot_v2;
+mod snippet_parts;
 mod source_facts;
 mod spread_membership_reads;
 mod spread_transform_hit;

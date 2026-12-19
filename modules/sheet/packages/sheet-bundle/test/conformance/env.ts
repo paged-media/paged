@@ -49,6 +49,7 @@ import type {
   DataBackend,
   DataProviderBackend,
   HeadlessHost,
+  WillSaveBackend,
 } from "@paged-media/plugin-sdk";
 import {
   createFakeEditor,
@@ -402,6 +403,11 @@ export async function headlessEnv(
   options: {
     /** The app's file saver (`shell.saveFile@1`); none by default. */
     saveFile?: BundleHost["shell"]["saveFile"];
+    /** The save hook; the harness's own, which a switch waits for, by
+     *  default. */
+    willSave?: WillSaveBackend;
+    /** A view of the host between the harness and the bundle. */
+    wrap?: (host: BundleHost) => BundleHost;
   } = {},
 ): Promise<SheetEnv & { h: HeadlessHost }> {
   const logs: LogLine[] = [];
@@ -413,6 +419,7 @@ export async function headlessEnv(
     console: consoleInto(logs),
     storage: mapBacking(),
     resolveFrom: PKG,
+    ...(options.willSave ? { willSave: options.willSave } : {}),
     clipboard: {
       read: async () => clip.payload,
       write: async (p: ClipboardPayload) => {
@@ -431,7 +438,7 @@ export async function headlessEnv(
       ...sheetBundle,
       activate: (host: BundleHost) => {
         captured = withEditorDoors(
-          host,
+          options.wrap?.(host) ?? host,
           opened,
           scene,
           pickQueue,

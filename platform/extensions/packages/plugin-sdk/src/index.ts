@@ -58,6 +58,7 @@ export {
   type LoadedEngine,
   type LoadHeadlessEngineOptions,
 } from "./wasm-loader.js";
+export type { HeadlessDocuments } from "./harness-documents.js";
 export { DisposableStore, toDisposable } from "./disposables.js";
 export {
   englishStrings,
@@ -85,6 +86,10 @@ export {
   type WorkbookEditorBackend,
 } from "./doors-workbooks.js";
 export type { DocumentsBackend } from "./doors-documents.js";
+export type {
+  ActiveDocumentEvent,
+  OpenDocumentsBackend,
+} from "./open-documents.js";
 // Extensions ADR 1114 — how a host asks the person to sign off.
 export type { PublicationBackend } from "./doors-publication.js";
 // Extensions ADR 1101 — the comments door's surface builder, the shared

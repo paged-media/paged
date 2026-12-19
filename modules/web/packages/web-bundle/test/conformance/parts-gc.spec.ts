@@ -20,13 +20,22 @@
 // real host: a part the opened file carried that no label names, and a
 // legacy `<frame>/source.json` of a frame the file no longer has, go; a part
 // a label names, and every part written this session (undo may return to
-// it), stay.
+// it), stay. With several documents open, switching is no save, and a
+// document come back to keeps what its undo still reaches.
 
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 
-import type { BundleHost, ElementId } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  ElementId,
+  WillSaveEvent,
+} from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
-import { DEFAULT_SOURCE, type WebFrameSource } from "@paged-media/web-model";
+import {
+  DEFAULT_SOURCE,
+  storeSource,
+  type WebFrameSource,
+} from "@paged-media/web-model";
 
 import { webBundle } from "../../src";
 import { autoRendererFor } from "../../src/auto-render";
@@ -38,13 +47,29 @@ import {
   writeWebSource,
 } from "../../src/source-part";
 import { W1_EMPTY_PAGE } from "../fixtures/corpus";
-import { openHost } from "./host";
+import { openBehind, openHost } from "./host";
 
 const big = (tag: string): WebFrameSource => ({
   ...DEFAULT_SOURCE,
   html: `<p>${tag}</p>` + "<p>lorem ipsum dolor</p>".repeat(5000),
 });
 const enc = (s: string) => new TextEncoder().encode(s);
+
+/** The will-save listeners, fired as the editor does: for a save, and
+ *  with `switching` before another document comes on screen (the harness
+ *  says nothing of which it is). */
+function willSaves() {
+  const listeners = new Set<(e: WillSaveEvent) => Promise<void>>();
+  return {
+    register(_plugin: string, listener: (e: WillSaveEvent) => Promise<void>) {
+      listeners.add(listener);
+      return { dispose: () => void listeners.delete(listener) };
+    },
+    async fire(e: WillSaveEvent): Promise<void> {
+      await Promise.all([...listeners].map((l) => l(e)));
+    },
+  };
+}
 
 // Deleting a part needs the engine's delete door (protocol 66); an older
 // engine refuses it and the parts stay (test/parts-gc.spec.ts covers the
@@ -59,33 +84,16 @@ const engineDeletes = await (async () => {
 describe("web conformance — unreachable source parts are dropped on save", () => {
   let h: HeadlessHost;
   let host: BundleHost;
-  let announceLoaded: () => void;
+  let bundle: { dispose(): void };
 
-  beforeEach(async () => {
-    h = await openHost();
-    // Keep the editor's own "document loaded" broadcast, so a spec can play
-    // a file being opened over the document it built (the harness cannot
-    // save one to reopen). The bundle hears it through document.onDidOpen.
-    const listeners: ((m: { kind: string }) => void)[] = [];
-    let loaded: { kind: string } | null = null;
-    const client = h.host.editor.client as unknown as {
-      subscribe: (l: (m: { kind: string }) => void) => () => void;
-    };
-    const subscribe = client.subscribe.bind(client);
-    client.subscribe = (l) => {
-      listeners.push(l);
-      return subscribe(l);
-    };
-    client.subscribe((m) => {
-      if (m.kind === "documentLoaded") loaded = m;
-    });
-    announceLoaded = () => listeners.forEach((l) => l(loaded!));
+  const start = async (extra?: Parameters<typeof openHost>[0]) => {
+    h = await openHost(extra);
     await h.load(W1_EMPTY_PAGE.bytes());
-    expect(loaded).not.toBeNull();
-    h.loadBundle(webBundle);
+    bundle = h.loadBundle(webBundle);
     host = h.host as unknown as BundleHost;
     await autoRendererFor(host)!.idle();
-  });
+  };
+  beforeEach(() => start());
   afterEach(() => h?.dispose());
 
   async function frame(): Promise<ElementId> {
@@ -97,18 +105,25 @@ describe("web conformance — unreachable source parts are dropped on save", () 
     return out.createdId as ElementId;
   }
 
+  /** A new session over the document as it stands: the harness cannot save
+   *  one to open it again, so the bundle starts anew. */
+  async function reopened(): Promise<void> {
+    bundle.dispose();
+    bundle = h.loadBundle(webBundle);
+    host = h.host as unknown as BundleHost; // each session has its own
+    await autoRendererFor(host)!.idle();
+  }
+
   /** Stand in for a file opened with these parts: write them outside the
-   *  bundle's writer, then announce the load. */
+   *  bundle's writer, then start a session over it. */
   async function openedWith(paths: string[]): Promise<void> {
     for (const p of paths) await host.parts.write(p, enc('{"v":1}'));
-    announceLoaded();
-    await autoRendererFor(host)!.idle();
+    await reopened();
   }
 
   it.skipIf(!engineDeletes)(
     "drops the file's orphan parts and keeps the one a label names",
     async () => {
-      expect(host.supports("document.onDidOpen@1")).toBe(true);
       const live = await frame();
       expect((await writeWebSource(host, live, big("live"))).applied).toBe(
         true,
@@ -183,8 +198,7 @@ describe("web conformance — unreachable source parts are dropped on save", () 
         year: "2026",
       });
       // A file opened already migrated: its save drops the part.
-      announceLoaded();
-      await autoRendererFor(host)!.idle();
+      await reopened();
       await h.willSave.fire();
       expect(await host.parts.list("")).not.toContain(DOCUMENT_VALUES_PART);
       expect(await readDocumentValues(host)).toEqual({
@@ -193,4 +207,50 @@ describe("web conformance — unreachable source parts are dropped on save", () 
       });
     },
   );
+
+  it.skipIf(!engineDeletes)(
+    "switching to another document is no save of the one left",
+    async () => {
+      const orphan = "sources/00000000deadbeef.json";
+      h.dispose();
+      const saves = willSaves();
+      await start({ willSave: saves });
+      await openedWith([orphan]);
+      const a = h.documents.activeId()!;
+      const b = await openBehind(h, W1_EMPTY_PAGE.bytes());
+      await saves.fire({ format: "paged", switching: true });
+      await h.documents.show(b);
+      expect(await host.forDocument(a)!.parts.list("")).toContain(orphan);
+      // Nor is the other one's save.
+      await saves.fire({ format: "paged" });
+      expect(await host.forDocument(a)!.parts.list("")).toContain(orphan);
+      await h.documents.show(a);
+      // Its own drops what the file carried for nothing.
+      await saves.fire({ format: "paged" });
+      expect(await host.parts.list("")).not.toContain(orphan);
+    },
+  );
+
+  it("a document come back to keeps the source its undo returns to", async () => {
+    // The file carries a frame whose source is in a part.
+    const id = await frame();
+    const stored = storeSource(big("from the file"));
+    if (stored.kind !== "part") throw new Error("expected a part");
+    await host.parts.write(
+      `sources/${stored.ref.hash}.json`,
+      enc(stored.partText),
+    );
+    await host.document.setMetadata(id, stored.label);
+    await reopened();
+    // This session gives the frame another source, so no label names the
+    // part; the document is left, come back to and saved.
+    await writeWebSource(host, id, big("edited"));
+    await openBehind(h, W1_EMPTY_PAGE.bytes());
+    await autoRendererFor(host)!.idle();
+    await h.willSave.fire();
+    await host.document.undo();
+    expect(
+      (await loadWebSource(host, id))?.html.startsWith("<p>from the file</p>"),
+    ).toBe(true);
+  });
 });

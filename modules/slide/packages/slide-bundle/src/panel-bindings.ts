@@ -261,6 +261,11 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
       ? [host.selection.onDidChange((ids) => schedule(ids))]
       : []),
     objects.onDidChange(() => schedule()),
+    // Another document: its own selection, not the last one heard.
+    host.document.onDidOpen(() => {
+      lastIds = null;
+      schedule();
+    }),
   ];
   void read();
   return {

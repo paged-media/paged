@@ -97,6 +97,7 @@ import {
   type Pt,
 } from "./distort-shared";
 import { EDITABLE_PATH_KINDS } from "./path-rewrite";
+import { editorOf, hostHere, isOnScreen } from "../open-document";
 
 const M = defineMessages("draw.perspective", {
   show: "Show the perspective grid",
@@ -222,6 +223,7 @@ export async function gridFor(
   pageId: string,
   create = false,
 ): Promise<PerspectiveGrid | null> {
+  host = hostHere(host);
   const lib = await readPerspectiveLibrary(host);
   const g = lib.grids[pageId];
   if (g || !create) return g ?? null;
@@ -238,6 +240,7 @@ export async function saveGrid(
   pageId: string,
   grid: PerspectiveGrid,
 ): Promise<void> {
+  host = hostHere(host);
   const lib = await readPerspectiveLibrary(host);
   lib.grids[pageId] = grid;
   await writePerspectiveLibrary(host, lib);
@@ -245,6 +248,7 @@ export async function saveGrid(
 
 // ------------------------------------------------------------ the layer
 
+/** The one layer of each editor, whichever document it shows. */
 const layers = new WeakMap<
   object,
   ReturnType<BundleHost["overlay"]["layer"]>
@@ -288,11 +292,11 @@ export async function renderPerspectiveLayer(
   lib?: PerspectiveLibrary,
 ): Promise<void> {
   const library = lib ?? (await readPerspectiveLibrary(host));
-  let layer = layers.get(host);
+  let layer = layers.get(editorOf(host));
   if (!layer) {
     try {
       layer = host.overlay.layer(PERSPECTIVE_LAYER_ID);
-      layers.set(host, layer);
+      layers.set(editorOf(host), layer);
     } catch {
       return;
     }
@@ -302,7 +306,8 @@ export async function renderPerspectiveLayer(
     const [w] = grid.visible ? await pageSize(host, page) : [612];
     shapes.push(...perspectiveGridShapes(page, grid, w));
   }
-  layer.set(shapes);
+  // The layer is drawn over the document on screen.
+  if (isOnScreen(host)) layer.set(shapes);
 }
 
 /** Draw the stored grids now and whenever a document is opened (each
@@ -310,7 +315,8 @@ export async function renderPerspectiveLayer(
  *  through this bundle's own writes, which redraw it themselves — and a
  *  part read per document change would tax every other command. */
 export function installPerspectiveLayer(host: BundleHost): Disposable {
-  const redraw = () => void renderPerspectiveLayer(host).catch(() => {});
+  const redraw = () =>
+    void renderPerspectiveLayer(hostHere(host)).catch(() => {});
   redraw();
   let sub: Disposable | null = null;
   try {
@@ -321,9 +327,9 @@ export function installPerspectiveLayer(host: BundleHost): Disposable {
   return {
     dispose() {
       sub?.dispose();
-      const layer = layers.get(host);
+      const layer = layers.get(editorOf(host));
       layer?.dispose();
-      layers.delete(host);
+      layers.delete(editorOf(host));
     },
   };
 }
@@ -421,6 +427,7 @@ export async function insertOnPlane(
   page: AnchorTable,
   link: PerspectiveLink,
 ): Promise<ElementId | null> {
+  host = hostHere(host);
   const paint: GraphicPaint | null = await graphicPaintFor(host).catch(
     () => null,
   );
@@ -463,7 +470,8 @@ async function pageOfPayload(
   }
   let active: string | null = null;
   try {
-    active = host.viewport.activePage();
+    // The viewport is the editor's: it shows the document on screen.
+    if (isOnScreen(host)) active = host.viewport.activePage();
   } catch {
     active = null;
   }
@@ -479,6 +487,7 @@ async function editGrid(
   payload: unknown,
   edit: (g: PerspectiveGrid, size: [number, number]) => PerspectiveGrid,
 ): Promise<{ page: string; grid: PerspectiveGrid }> {
+  host = hostHere(host);
   const page = await pageOfPayload(host, payloadOf(payload));
   const lib = await readPerspectiveLibrary(host);
   const size = await pageSize(host, page);
@@ -527,6 +536,7 @@ export async function runAttachToPerspective(
   host: BundleHost,
   payload: unknown,
 ) {
+  host = hostHere(host);
   const targets = await selectedPaths(host);
   const page =
     targets[0]?.pageId ?? (await pageOfPayload(host, payloadOf(payload)));
@@ -556,6 +566,7 @@ export async function runAttachToPerspective(
 }
 
 export async function runReleaseFromPerspective(host: BundleHost) {
+  host = hostHere(host);
   const ids = host.selection.get();
   const ops: MutationInput[] = [];
   for (const id of ids) {
@@ -573,6 +584,7 @@ export async function runReleaseFromPerspective(host: BundleHost) {
 }
 
 export async function runMoveOnPerspective(host: BundleHost, payload: unknown) {
+  host = hostHere(host);
   const p = payloadOf(payload);
   const from = pointOf(p.from) ?? failed("a move needs from");
   const to = pointOf(p.to) ?? failed("a move needs to");
@@ -600,6 +612,7 @@ export async function runMoveOnPerspective(host: BundleHost, payload: unknown) {
 }
 
 export async function runDrawOnPerspective(host: BundleHost, payload: unknown) {
+  host = hostHere(host);
   const p = payloadOf(payload);
   const page = await pageOfPayload(host, p);
   const from = pointOf(p.from) ?? failed("a shape needs from");

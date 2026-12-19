@@ -46,6 +46,11 @@ import type { SubmitRequest } from "./submission";
  *  arguments and answers are data. */
 export const BRIDGED_METHODS = [
   "load",
+  // The open documents (editor ADR 1250).
+  "open",
+  "documents",
+  "activate",
+  "close",
   "newDocument",
   "save",
   "exportPdf",
@@ -139,6 +144,8 @@ export type FrameToHost =
       /** `save`: the job and revision the bytes hold. */
       jobId?: string;
       revision?: number;
+      /** `save`: the document, in an editor that holds several. */
+      document?: string;
       /** `submit`: the request. */
       request?: SubmitRequest;
       /** `submitStatus`: the request asked about. */

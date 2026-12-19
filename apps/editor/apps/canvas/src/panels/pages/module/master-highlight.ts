@@ -24,9 +24,13 @@
 
 import { useSyncExternalStore } from "react";
 
-import { scoped, useEditorScope, type EditorScope } from "@paged-media/shell";
+import {
+  documentScoped,
+  useEditorScope,
+  type EditorScope,
+} from "@paged-media/shell";
 
-const HIGHLIGHT = scoped("pagesModuleMasterHighlight", () => ({
+const HIGHLIGHT = documentScoped("pagesModuleMasterHighlight", () => ({
   id: null as string | null,
   listeners: new Set<() => void>(),
 }));

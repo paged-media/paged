@@ -57,7 +57,12 @@ import { useOptionalCanvasClient } from "./canvas-client-context";
 import { currentPageIndex, viewportCentreInDocument } from "./current-page";
 import { useOptionalContentSelection } from "./content-selection-context";
 import { useOptionalDocument } from "./document-context";
-import { scoped, useEditorScope, type EditorScope } from "./editor-scope";
+import {
+  documentScoped,
+  scoped,
+  useEditorScope,
+  type EditorScope,
+} from "./editor-scope";
 import type {
   Arrival,
   Location,
@@ -279,7 +284,9 @@ export function bindLocationCamera(
 
 // ── a reveal ─────────────────────────────────────────────────────────────
 
-const REVEAL = scoped("locationReveal", () => ({
+/** A document's: a reveal that is still running when another document comes
+ *  on screen says nothing about that one's trail (editor ADR 1250). */
+const REVEAL = documentScoped("locationReveal", () => ({
   /** The selection now, read from the mounted controller. */
   read: null as (() => LocationSelection) | null,
   /** What was selected as the running reveal began. */

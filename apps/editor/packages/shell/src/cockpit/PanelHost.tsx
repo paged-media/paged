@@ -27,6 +27,7 @@ import { useStrings } from "@paged-media/strings";
 import { COCKPIT } from "./messages";
 import { PanelErrorBoundary } from "../chrome/ContainedError";
 import { PanelBindingScope } from "../catalog/panel-binding-surface";
+import { PerDocument } from "../state/documents/per-document";
 import { usePaged } from "../state/paged-editor";
 import { useRegistries } from "../state/registries-context";
 import { useRegistryView } from "../state/live";
@@ -89,7 +90,10 @@ export function PanelHost({ id }: { id: string }) {
               is named with this panel's title too. */}
           <FieldScope name={contribution.title || id}>
             {contribution.devOnly ? <DeveloperLabel /> : null}
-            <Component paged={paged} api={{ id }} />
+            {/* A panel's own state is of the document it was drawn for. */}
+            <PerDocument>
+              <Component paged={paged} api={{ id }} />
+            </PerDocument>
           </FieldScope>
         </PanelErrorBoundary>
       </PanelBindingScope>

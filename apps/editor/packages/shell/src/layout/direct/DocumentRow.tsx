@@ -34,8 +34,8 @@
 // · Proof ▾ lists the View menu's screen modes (its "proof" group: Proof
 //   view, Outline, Overprint and Pixel Preview), checked as the menu
 //   checks them.
-// · The document tabs' slot is empty until several documents open in one
-//   window (editor ADR 1250).
+// · The document tabs (DocumentTabs.tsx, editor ADR 1250) show from the
+//   second open document on, where the profile allows several.
 
 import { useStrings } from "@paged-media/strings";
 import type { CSSProperties } from "react";
@@ -67,7 +67,7 @@ import {
 import { PAGED_FILE_PUBLICATION_SETUP } from "../../state/commands/new-document";
 import { useCurrentPage } from "../../state/use-current-page";
 import { useViewedSpread } from "../../state/viewed-spread";
-import { useWorkspaceAllocation } from "./allocation";
+import { DocumentTabs } from "./DocumentTabs";
 import { DL } from "./messages";
 import { proofRows } from "./proof-rows";
 
@@ -76,8 +76,6 @@ export const DOCUMENT_REDO = "paged.editor.redo";
 
 export function DocumentRow({ status }: { status?: string }) {
   const strings = useStrings();
-  // The file switcher (MD's) condenses when the allocator says so.
-  const { documentTabs } = useWorkspaceAllocation();
   return (
     <div
       data-dl-region="document-row"
@@ -85,12 +83,7 @@ export function DocumentRow({ status }: { status?: string }) {
       aria-label={strings.t(DL.documentRow)}
       style={rowStyle}
     >
-      <div
-        data-dl-slot="document-tabs"
-        data-dl-tabs={documentTabs}
-        aria-label={strings.t(DL.documentTabs)}
-        style={{ display: "contents" }}
-      />
+      <DocumentTabs />
       <Breadcrumb status={status} />
       <span style={{ flex: 1 }} />
       <SaveStatus />

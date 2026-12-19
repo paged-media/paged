@@ -33,6 +33,7 @@ import { useDocument } from "./document-context";
 import { useSelection } from "./selection-context";
 import { useTool } from "./tool-context";
 import { useScreenMode } from "./screen-mode-context";
+import { engineDoorsOf } from "./engine-doors";
 import { useOverlaySignals } from "./overlay-signals-context";
 import { useContentSelection } from "./content-selection-context";
 import { useToolSettings } from "./tool-settings-context";
@@ -392,47 +393,7 @@ function PagedEditorBinder({
     contentSelection,
     toolSettings,
     bindingProviders,
-    text: {
-      measure: (family, style, str, sizePt) =>
-        client.measureText(family, style, str, sizePt),
-      measureMany: (family, style, texts, sizePt) =>
-        client.measureTexts(family, style, texts, sizePt),
-    },
-    sceneLayers: {
-      submit: (elementId, layer, caller) =>
-        client.submitSceneLayer(elementId, layer, caller),
-      clear: (elementId) => client.clearSceneLayer(elementId),
-      submitImage: async (elementId, image, caller, transfer) => {
-        await client.submitSceneImageBinary(elementId, image, caller, transfer);
-      },
-      submitImageTiles: async (elementId, tiles, caller, transfer) => {
-        await client.submitSceneImageTilesBinary(
-          elementId,
-          tiles,
-          caller,
-          transfer,
-        );
-      },
-    },
-    parts: {
-      write: (path, bytes, caller) =>
-        client.writePagedPartBinary(path, bytes, caller),
-      read: (path) => client.readPagedPartBinary(path),
-      delete: (path, caller) => client.deletePagedPart(path, caller),
-    },
-    decodeImage: (bytes, maxDim) => client.decodeImageBinary(bytes, maxDim),
-    mutateWithBytes: (mutation, bytes, transfer) =>
-      client.mutateWithBytes(mutation, bytes, transfer),
-    amendWithBytes: (appliedSeq, mutation, bytes, transfer) =>
-      client.amendWithBytes(appliedSeq, mutation, bytes, transfer),
-    images: {
-      claim: (claim) => client.claimImageResource(claim),
-      release: (imageId) => client.releaseImageResource(imageId),
-      submitTiles: (imageId, level, tiles, generation) =>
-        client.submitResourceTiles(imageId, level, tiles, generation),
-      onResourceTilesNeeded: (listener) =>
-        client.onResourceTilesNeeded(listener),
-    },
+    ...engineDoorsOf(client),
     editContext,
     documentContext,
     registries,

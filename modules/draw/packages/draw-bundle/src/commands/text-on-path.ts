@@ -209,6 +209,7 @@ export function detachTextFromPathMutationFor(elementId: ElementId): Mutation {
 
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere, publishOnScreen } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.typeOnPath", {
@@ -501,8 +502,8 @@ export async function resolveAttachStory(
 ): Promise<{ storyId: string } | { storyId: null; reason: string }> {
   const named = strOrNull(payload?.storyId);
   if (named) return { storyId: named };
-  const free = await freeStories(host);
   const pending = getTextOnPathStory();
+  const free = await freeStories(host);
   if (pending && free.some((s) => s.selfId === pending)) {
     return { storyId: pending };
   }
@@ -548,7 +549,7 @@ function reportRefusal(
     maskOrPathRefusalReason(error) ??
     "the engine refused the text-on-a-path operation";
   host.log.warn(`${label}: ${reason}`);
-  host.bindings.publish(BIND_TEXT_ON_PATH_STATUS, reason);
+  publishOnScreen(host, BIND_TEXT_ON_PATH_STATUS, reason);
   return reason;
 }
 
@@ -573,6 +574,7 @@ export async function applyAttachTextToPath(
     endBracket?: unknown;
   },
 ): Promise<TextOnPathRef | null> {
+  host = hostHere(host);
   const label = ATTACH_TEXT_TO_PATH_COMMAND_ID;
   const element = resolvePathHost(host, payload);
   if (!element) {
@@ -584,7 +586,7 @@ export async function applyAttachTextToPath(
   const story = await resolveAttachStory(host, payload);
   if (story.storyId === null) {
     host.log.warn(`${label}: ${story.reason}`);
-    host.bindings.publish(BIND_TEXT_ON_PATH_STATUS, story.reason);
+    publishOnScreen(host, BIND_TEXT_ON_PATH_STATUS, story.reason);
     return null;
   }
   const spec = textPathSpecOf(payload);
@@ -601,7 +603,7 @@ export async function applyAttachTextToPath(
     reportRefusal(host, label, outcome.error);
     return null;
   }
-  host.bindings.publish(BIND_TEXT_ON_PATH_STATUS, null);
+  publishOnScreen(host, BIND_TEXT_ON_PATH_STATUS, null);
   // The story just stopped being free; drop it as the pending pick so
   // the next click does not aim at a story the engine will refuse.
   if (pendingStory === story.storyId) setTextOnPathStory(null);
@@ -631,6 +633,7 @@ export async function applyDetachTextFromPath(
   host: BundleHost,
   payload?: { elementId?: unknown },
 ): Promise<boolean> {
+  host = hostHere(host);
   const label = DETACH_TEXT_FROM_PATH_COMMAND_ID;
   const element = resolvePathHost(host, payload);
   if (!element) {
@@ -647,7 +650,7 @@ export async function applyDetachTextFromPath(
     reportRefusal(host, label, outcome.error);
     return false;
   }
-  host.bindings.publish(BIND_TEXT_ON_PATH_STATUS, null);
+  publishOnScreen(host, BIND_TEXT_ON_PATH_STATUS, null);
   const freed = textOnPathOf(envelope)?.story ?? null;
   host.log.info(
     `${label}: ${element.kind} ${String((element as { id: unknown }).id)} no ` +

@@ -44,10 +44,10 @@ import type {
 import { propertyRows, publishObjectList } from "@paged-media/plugin-sdk";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { asFrameTarget, sourceKeyFor } from "../../../web-model/src";
+import { asFrameTarget } from "../../../web-model/src";
 import { PANEL_FIELDS, PLUGIN_ID } from "../object-model";
 import { loadWebSource } from "../source-part";
-import type { DraftStore } from "./draft-store";
+import { draftKeyFor, type DraftStore } from "./draft-store";
 
 export const PROPERTIES_PANEL_ID = "media.paged.web.panel.properties";
 
@@ -201,7 +201,8 @@ export function publishPropertyLists(
 }
 
 /** Publish `BIND.draftConflict` for the selected frame: re-read when the
- *  selection, a draft or the frame changes. */
+ *  selection, a draft or the frame changes, and when another document comes
+ *  on screen with a selection of its own. */
 function publishDraftConflict(
   host: BundleHost,
   drafts: DraftStore,
@@ -212,7 +213,7 @@ function publishDraftConflict(
   const read = async (): Promise<boolean> => {
     const ids = lastIds ?? host.selection.get();
     const target = ids.length === 1 ? asFrameTarget(ids[0]!) : null;
-    const draft = target ? drafts.get(sourceKeyFor(target)) : undefined;
+    const draft = target ? drafts.get(draftKeyFor(host, target)) : undefined;
     if (!draft) return false;
     const saved = await loadWebSource(host, ids[0]!).catch(() => null);
     return !!saved && saved.options.overflow !== draft.options.overflow;
@@ -229,6 +230,7 @@ function publishDraftConflict(
     host.selection.onDidChange((ids) => refresh(ids)),
     host.objects.onDidChange(() => refresh()),
     host.document.onDidChange(() => refresh()),
+    host.document.onDidOpen(() => refresh(host.selection.get())),
   ];
   const unsubscribe = drafts.subscribe(() => refresh());
   return {

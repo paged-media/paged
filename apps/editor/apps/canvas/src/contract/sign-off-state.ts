@@ -23,7 +23,11 @@
 
 import type { ComponentType } from "react";
 import type { PublicationBackend } from "@paged-media/plugin-sdk";
-import { scoped, type EditorScope, type PagedEditor } from "@paged-media/shell";
+import {
+  documentScoped,
+  type EditorScope,
+  type PagedEditor,
+} from "@paged-media/shell";
 
 /** What the person answers. `release` is null where there is no library. */
 export interface SignOffAnswer {
@@ -65,7 +69,7 @@ export interface SignOffState {
   readonly listeners: Set<() => void>;
 }
 
-export const SIGN_OFF = scoped("signOff", (): SignOffState => ({
+export const SIGN_OFF = documentScoped("signOff", (): SignOffState => ({
   seq: 0,
   surfaces: 0,
   busy: false,

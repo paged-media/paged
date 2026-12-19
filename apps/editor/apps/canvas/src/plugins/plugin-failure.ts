@@ -25,7 +25,7 @@ import { defineMessages, t } from "@paged-media/strings";
 import { operationFeedbackOf, type EditorScope } from "@paged-media/shell";
 
 import {
-  problemsOf,
+  editorProblemsOf,
   type ProblemsStore,
 } from "../panels/review/problems-store";
 
@@ -42,10 +42,11 @@ function nameOf(pluginId: string): string {
   return last.charAt(0).toUpperCase() + last.slice(1);
 }
 
-/** The loaders' `publishProblem` for `scope`'s editor. */
+/** The loaders' `publishProblem` for `scope`'s editor: what did not start is
+ *  missing in every document (editor ADR 1250). */
 export function pluginFailures(scope: EditorScope): ProblemsStore["publish"] {
   return (pluginId, key, diagnostics) => {
-    problemsOf(scope).publish(pluginId, key, diagnostics);
+    editorProblemsOf(scope).publish(pluginId, key, diagnostics);
     operationFeedbackOf(scope).report({
       action: t(M.action, { name: nameOf(pluginId) }),
       outcome: "recoverable-failure",

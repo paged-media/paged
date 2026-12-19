@@ -65,6 +65,7 @@ import {
   resolveAttachStory,
   textOnPathOf,
 } from "../commands/text-on-path";
+import { hostHere, publishOnScreen } from "../open-document";
 
 /** The label every log line from this tool carries. */
 export const TYPE_ON_PATH_LABEL = "typeOnPath";
@@ -105,8 +106,12 @@ export function createTypeOnPathHandler(host: BundleHost): GestureHandler {
    *  the click rather than after. One document read per refresh, so it
    *  runs on activate + on document change — never per pointermove. */
   const refreshStory = async (): Promise<void> => {
-    const resolved = await resolveAttachStory(host);
-    host.bindings.publish(
+    const here = hostHere(host);
+    const resolved = await resolveAttachStory(here);
+    // Put away meanwhile: the readout is empty, and stays so.
+    if (subs.length === 0) return;
+    publishOnScreen(
+      here,
       BIND_TEXT_ON_PATH_STORY,
       resolved.storyId === null ? null : resolved.storyId,
     );
@@ -114,10 +119,11 @@ export function createTypeOnPathHandler(host: BundleHost): GestureHandler {
 
   const act = async (e: CanvasPointerEvent): Promise<void> => {
     if (!e.pageId || !e.pagePoint) return;
+    const here = hostHere(host);
     let hit: ElementId | null = null;
     try {
       hit =
-        (await host.document.hitTest(e.pageId, e.pagePoint, "frame"))
+        (await here.document.hitTest(e.pageId, e.pagePoint, "frame"))
           ?.element ?? null;
     } catch {
       hit = null;
@@ -131,7 +137,7 @@ export function createTypeOnPathHandler(host: BundleHost): GestureHandler {
       host.log.warn(`${TYPE_ON_PATH_LABEL}: ${refusal}`);
       return;
     }
-    const env = await host.document.getMetadata(hit).catch(() => null);
+    const env = await here.document.getMetadata(hit).catch(() => null);
     const existing = textOnPathOf(env);
     if (e.modifiers.alt) {
       // ALT = the inverse half of the gesture.
@@ -142,7 +148,7 @@ export function createTypeOnPathHandler(host: BundleHost): GestureHandler {
         );
         return;
       }
-      await applyDetachTextFromPath(host, { elementId: hit });
+      await applyDetachTextFromPath(here, { elementId: hit });
       await refreshStory();
       return;
     }
@@ -155,7 +161,7 @@ export function createTypeOnPathHandler(host: BundleHost): GestureHandler {
       );
       return;
     }
-    await applyAttachTextToPath(host, { elementId: hit });
+    await applyAttachTextToPath(here, { elementId: hit });
     await refreshStory();
   };
 

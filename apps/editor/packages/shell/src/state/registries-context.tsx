@@ -20,7 +20,8 @@
 import { escapeArbiterOf } from "../interaction/escape-arbiter";
 import { createFeatureStore, type FeatureStore } from "./features";
 import { editorRootOf, ownsEvent } from "./editor-root";
-import { useEditorScope } from "./editor-scope";
+import { useEditorScope, useOwnEditorScope } from "./editor-scope";
+import { useRegistriesPerDocument } from "./documents/registry-state";
 import {
   createContext,
   useContext,
@@ -245,6 +246,8 @@ export function RegistriesProvider({
       keybindings.detach();
     };
   }, [registries]);
+
+  useRegistriesPerDocument(useOwnEditorScope(), registries);
 
   // A guarded binding on Escape (a module's transient mode: the Format
   // Painter's loaded brush) answers through this editor's Escape arbiter,

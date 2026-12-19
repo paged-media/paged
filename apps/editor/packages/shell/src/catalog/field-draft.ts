@@ -34,7 +34,11 @@
 
 import { useSyncExternalStore } from "react";
 
-import { scoped, useScoped, type EditorScope } from "../state/editor-scope";
+import {
+  documentScoped,
+  useScoped,
+  type EditorScope,
+} from "../state/editor-scope";
 
 export interface FieldDraft {
   /** The property and target it belongs to (`fieldDraftKey`). */
@@ -101,7 +105,9 @@ export function createFieldDraftStore(): FieldDraftStore {
   };
 }
 
-const FIELD_DRAFTS = scoped("fieldDrafts", () => createFieldDraftStore());
+const FIELD_DRAFTS = documentScoped("fieldDrafts", () =>
+  createFieldDraftStore(),
+);
 
 /** `scope`'s drafts (for a command or a test). */
 export function fieldDraftsOf(scope: EditorScope): FieldDraftStore {

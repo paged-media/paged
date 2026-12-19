@@ -62,6 +62,7 @@ import { resolveTargetPage } from "../target-page";
 import { insertPathMutationFor } from "../handlers/insert-path";
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.starFlare", {
   flare: "Insert: Flare (last used values)",
@@ -217,6 +218,7 @@ export async function applyInsertFlare(
   payload?: Payload,
   pageId?: string,
 ): Promise<number> {
+  host = hostHere(host);
   const page = pageId ?? (await resolveTargetPage(host));
   if (!page) return 0;
   const p = flareParamsFrom(payload);

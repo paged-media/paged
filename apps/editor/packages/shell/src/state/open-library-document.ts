@@ -26,9 +26,13 @@
 import type { DocumentEntry } from "@paged-media/repository";
 
 import { loadDocumentFile } from "./document-loader";
+import {
+  sessionOfLibraryDocument,
+  showAlreadyOpen,
+} from "./documents/already-open";
+import { confirmOpen, openDocumentIn } from "./documents/open-target";
 import { getLibrary, setCurrentLibraryRef } from "./library-document";
 import type { PagedEditor } from "./paged-editor";
-import { confirmDiscard } from "./replace-guard";
 
 /** Resolves true once `entry` (at `target`, a ref or a version) is the
  *  open document; false when the user kept the open one or there is no
@@ -43,6 +47,15 @@ export async function openLibraryDocument(
     /** The caller has kept the open document already (a checkpoint, editor
      *  ADR 1234): nothing is lost, so the replace question is not asked. */
     confirmed?: boolean;
+    /** Open it once more though it is open in another tab. */
+    again?: boolean;
+    /** Open it behind the document on screen (the start's further
+     *  documents). */
+    background?: boolean;
+    /** Load over the document on screen, even where others may open beside
+     *  it: another version of the same document (a checkpoint, a layout
+     *  variant). */
+    replace?: boolean;
     /** The layout variant opened (its ref, editor ADR 1235): later saves
      *  commit there. Absent: the main layout. */
     variant?: string;
@@ -56,28 +69,44 @@ export async function openLibraryDocument(
 ): Promise<boolean> {
   const library = getLibrary(editor.scope);
   if (!library) return false;
-  if (!options.confirmed && !(await confirmDiscard(editor, options.action)))
+  const variant = options.variant ?? null;
+  const at = options.target ?? "main";
+  // Another version of it (a checkpoint) is no document that is open.
+  const open =
+    options.replace || options.again || at !== (variant ?? "main")
+      ? null
+      : sessionOfLibraryDocument(editor.scope, entry.id, variant);
+  if (open)
+    return showAlreadyOpen(editor.scope, open, entry.name, () => {
+      void openLibraryDocument(editor, entry, { ...options, again: true });
+    });
+  if (
+    !options.confirmed &&
+    !(await confirmOpen(editor.scope, editor.client, {
+      action: options.action,
+    }))
+  )
     return false;
-  const bytes = await library.exportPaged(entry.id, options.target ?? "main");
+  const bytes = await library.exportPaged(entry.id, at);
   if (options.stillWanted && !options.stillWanted()) return false;
-  const doc = editor.document;
-  await loadDocumentFile(
-    editor.client,
-    new File([bytes.slice()], `${entry.name}.paged`),
-    {
-      setHandle: doc.setHandle,
-      setSourceName: doc.setSourceName,
-      setLoading: doc.setLoading,
-      setStatus: options.setStatus ?? ((s) => console.info("[library]", s)),
-      setSnapshotsReady: doc.setSnapshotsReady,
-      addSnapshot: (pageId, url) =>
-        doc.setSnapshots((prev) => new Map(prev).set(pageId, url)),
-      resetForNewDocument: doc.resetForNewDocument,
-      pushWarning: options.pushWarning ?? ((w) => console.warn("[library]", w)),
-      libraryDocument: entry,
-      scope: editor.scope,
-    },
+  const opened = await openDocumentIn(
+    editor,
+    (target) =>
+      loadDocumentFile(
+        target.client,
+        new File([bytes.slice()], `${entry.name}.paged`),
+        target.callbacks(
+          {
+            setStatus:
+              options.setStatus ?? ((s) => console.info("[library]", s)),
+            pushWarning:
+              options.pushWarning ?? ((w) => console.warn("[library]", w)),
+          },
+          { libraryDocument: entry },
+        ),
+      ),
+    { replace: options.replace, background: options.background },
   );
-  setCurrentLibraryRef(editor.scope, options.variant ?? null);
+  if (opened.landed) setCurrentLibraryRef(opened.scope, variant);
   return true;
 }

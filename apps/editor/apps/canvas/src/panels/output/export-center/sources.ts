@@ -31,6 +31,7 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import {
   createValueStore,
+  documentScoped,
   scoped,
   useEditContextStack,
   useEditorScope,
@@ -80,12 +81,13 @@ export function moduleOf(id: string): string {
   return at > 0 ? id.slice(0, at) : id;
 }
 
-/** The modules whose documents were opened in this editor. */
-const SOURCES = scoped("exportSourceModules", () =>
+/** The modules whose documents each publication was made from or holds. */
+const SOURCES = documentScoped("exportSourceModules", () =>
   createValueStore<readonly string[]>([]),
 );
 
-/** Record that `module` has one of its documents open. */
+/** Record that `module` has one of its documents open in `scope`'s
+ *  publication. */
 function recordSource(scope: EditorScope, module: string): void {
   const store = scope.get(SOURCES);
   if (!store.get().includes(module)) store.set([...store.get(), module]);
@@ -114,6 +116,7 @@ export function noteModuleContexts(
 /** Hear every document a module opens in this editor, and keep its recent
  *  output jobs (mounted once, with the app's integration). */
 export function useOutputWatch(): void {
+  // The scope of the document on screen: each is recorded for itself.
   const scope = useEditorScope();
   const registries = useRegistries();
   const entered = useEditContextStack().active?.type;

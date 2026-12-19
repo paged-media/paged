@@ -25,7 +25,12 @@
 import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 
 import type { SlideEngine } from "../engine.js";
-import { setStateMutation, type SlidesStore } from "../slides-model.js";
+import {
+  deckHere,
+  setStateMutation,
+  type DeckHere,
+  type SlidesStore,
+} from "../slides-model.js";
 import type {
   EffectList,
   GalleryPreset,
@@ -47,9 +52,15 @@ export class AnimationAuthoring {
     private readonly engine: () => Promise<SlideEngine>,
   ) {}
 
+  /** The deck on screen now: what a change that waits (for the engine, for
+   *  the shapes) is made in. */
+  here(): DeckHere {
+    return deckHere(this.host, this.store);
+  }
+
   /** A slide's effects as the Animation Pane lists them. */
-  async effects(pageId: string): Promise<EffectList> {
-    const slide = this.store.list().find((s) => s.pageId === pageId);
+  async effects(pageId: string, deck = this.here()): Promise<EffectList> {
+    const slide = (await deck.slides()).find((s) => s.pageId === pageId);
     return (await this.engine()).effects(slide?.state.timing ?? null);
   }
 
@@ -60,13 +71,20 @@ export class AnimationAuthoring {
   }
 
   /** The shapes on a page (targets, triggers). */
-  async shapes(pageId: string): Promise<PageShapes | undefined> {
-    return (await pageShapes(this.host)).get(pageId);
+  async shapes(
+    pageId: string,
+    deck = this.here(),
+  ): Promise<PageShapes | undefined> {
+    return (await pageShapes(deck.host)).get(pageId);
   }
 
   /** Make `edit` on the slide's timing: one undo step. */
-  async edit(pageId: string, edit: TimingEdit): Promise<EditOutcome> {
-    const slide = this.store.list().find((s) => s.pageId === pageId);
+  async edit(
+    pageId: string,
+    edit: TimingEdit,
+    deck = this.here(),
+  ): Promise<EditOutcome> {
+    const slide = (await deck.slides()).find((s) => s.pageId === pageId);
     if (!slide) return { ok: false, reason: `no slide ${pageId}` };
     let timing: Timing | null;
     try {
@@ -82,7 +100,7 @@ export class AnimationAuthoring {
     }
     // No effect left: an empty timing, so export removes the deck's.
     const next: Timing = timing ?? { nodes: [] };
-    const out = await this.host.document.mutate(
+    const out = await deck.host.document.mutate(
       setStateMutation(pageId, { ...slide.state, timing: next }),
     );
     if (!out.applied)
@@ -96,18 +114,19 @@ export class AnimationAuthoring {
   async target(
     pageId: string,
     element: ElementId,
+    deck = this.here(),
   ): Promise<{ target: TargetRef; paragraphs: number; hasText: boolean }> {
-    const page = await this.shapes(pageId);
+    const page = await this.shapes(pageId, deck);
     const target = targetOf(page, element);
     const shape = page?.shapes.find((s) =>
       s.items.some((i) => idOf(i.id) === idOf(element)),
     );
     let paragraphs = 0;
     if (shape?.text) {
-      const [g] = await this.host.document.elementGeometry([shape.text.id]);
+      const [g] = await deck.host.document.elementGeometry([shape.text.id]);
       const storyId = (g as { storyId?: string | null } | undefined)?.storyId;
       if (storyId) {
-        const content = await this.host.document.storyContent(storyId);
+        const content = await deck.host.document.storyContent(storyId);
         paragraphs =
           content?.paragraphs.filter((p) => p.runs.some((r) => r.text !== ""))
             .length ?? 0;
@@ -129,10 +148,15 @@ export class AnimationAuthoring {
       delayMs?: number;
       byParagraph?: boolean;
     },
+    deck = this.here(),
   ): Promise<EditOutcome & { index?: number }> {
-    const { target, paragraphs, hasText } = await this.target(pageId, element);
-    const before = (await this.effects(pageId)).effects.length;
-    const out = await this.edit(pageId, {
+    const { target, paragraphs, hasText } = await this.target(
+      pageId,
+      element,
+      deck,
+    );
+    const before = (await this.effects(pageId, deck)).effects.length;
+    const add: TimingEdit = {
       kind: "add",
       target,
       presetClass: preset.presetClass,
@@ -147,7 +171,8 @@ export class AnimationAuthoring {
       ...(preset.delayMs !== undefined ? { delayMs: preset.delayMs } : {}),
       ...(preset.byParagraph && paragraphs > 1 ? { paragraphs } : {}),
       ...(hasText ? { hasText } : {}),
-    });
+    };
+    const out = await this.edit(pageId, add, deck);
     return out.ok ? { ...out, index: before } : out;
   }
 
@@ -157,11 +182,13 @@ export class AnimationAuthoring {
     from: ElementId,
     to: ElementId,
   ): Promise<EditOutcome> {
-    const page = await this.shapes(pageId);
-    return this.edit(pageId, {
+    const deck = this.here();
+    const page = await this.shapes(pageId, deck);
+    const paint: TimingEdit = {
       kind: "paint",
       from: targetOf(page, from),
       to: targetOf(page, to),
-    });
+    };
+    return this.edit(pageId, paint, deck);
   }
 }

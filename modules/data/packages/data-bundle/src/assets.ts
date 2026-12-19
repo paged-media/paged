@@ -84,6 +84,9 @@ export interface AssetDeps {
   /** The asset the open document carries for a reference (its asset
    *  index and part), or null. Absent: the document is not asked. */
   fromDocument?: (reference: string) => Promise<DocumentAsset | null>;
+  /** The content hash each reference gave in the open document: the next
+   *  document's same reference may be another picture. */
+  hashes?: () => Map<string, string>;
 }
 
 /** An asset a saved document carries: its content hash and its part. */
@@ -119,7 +122,8 @@ export function createAssetPipeline(
 ): AssetPipeline {
   // reference → content hash, and hash → bytes (this session's cache; the
   // blob store keeps them across sessions).
-  const byReference = new Map<string, string>();
+  const own = new Map<string, string>();
+  const hashes = deps.hashes ?? (() => own);
   const bytesOf = new Map<string, { bytes: Uint8Array; mediaType: string }>();
   const fetched: string[] = [];
   const blob = () => (host.supports("storage.blob@1") ? host.blob : null);
@@ -144,6 +148,7 @@ export function createAssetPipeline(
     | { bytes: Uint8Array; mediaType: string; hash: string; fresh: boolean }
     | string
   > {
+    const byReference = hashes();
     let known = byReference.get(reference);
     let carried: DocumentAsset | null = null;
     if (!known && deps.fromDocument) {
@@ -221,7 +226,7 @@ export function createAssetPipeline(
   return {
     fetched,
     kept(reference) {
-      const hash = byReference.get(reference);
+      const hash = hashes().get(reference);
       const b = hash ? bytesOf.get(hash) : undefined;
       return hash && b ? { hash, ...b } : null;
     },

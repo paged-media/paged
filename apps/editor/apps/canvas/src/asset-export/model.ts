@@ -27,7 +27,7 @@
 import type { ElementId } from "@paged-media/client";
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   type EditorScope,
   type ValueStore,
 } from "@paged-media/shell";
@@ -163,7 +163,7 @@ export const INITIAL_ASSET_EXPORT: AssetExportState = {
   next: 2,
 };
 
-export const ASSET_EXPORT = scoped("assetExport", () =>
+export const ASSET_EXPORT = documentScoped("assetExport", () =>
   createValueStore<AssetExportState>(INITIAL_ASSET_EXPORT),
 );
 

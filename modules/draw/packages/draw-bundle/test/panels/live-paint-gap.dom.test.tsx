@@ -72,6 +72,7 @@ import {
   squareItem,
   teardownPanels,
 } from "./harness";
+import { oneDocument } from "../one-document";
 
 /** The squares, as `chain` in planar_gaps.rs draws them: square k is
  *  input k. A group records its members topmost first, so the document
@@ -123,12 +124,14 @@ function withEngineGaps(host: BundleHost): BundleHost {
         ? planarRegions
         : (Reflect.get(obj, prop, receiver) as unknown),
   });
-  return new Proxy(host, {
-    get: (obj, prop, receiver) =>
-      prop === "document"
-        ? document
-        : (Reflect.get(obj, prop, receiver) as unknown),
-  });
+  return oneDocument(
+    new Proxy(host, {
+      get: (obj, prop, receiver) =>
+        prop === "document"
+          ? document
+          : (Reflect.get(obj, prop, receiver) as unknown),
+    }),
+  );
 }
 
 const corner = (x: number, y: number) => ({

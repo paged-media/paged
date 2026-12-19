@@ -107,6 +107,11 @@ export interface HeadlessCanvasWorker {
     bytes: Uint8Array,
     font?: Uint8Array,
     cmykIccProfile?: Uint8Array,
+    firstPages?: Uint32Array,
+    /** The document a replacing load replaces; absent: the active one. */
+    doc?: string,
+    /** "add": beside the open documents (engine ADR 1396). */
+    open?: string,
   ): string;
   runResolveJson(): string | undefined;
   /** The engine shaper (v38): `{ advance, ascender, descender }` in pt, or

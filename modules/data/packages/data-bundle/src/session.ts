@@ -56,6 +56,7 @@ import type {
   DataProviderRegistration,
   ElementId,
   Disposable,
+  DocumentOpenedEvent,
   Mutation,
   ProviderSchema,
 } from "@paged-media/plugin-api";
@@ -74,10 +75,22 @@ import {
 } from "../../data-host-model/src";
 
 import { bootEngine, ENGINE_NOT_BUILT, type DataEngineLike } from "./engine";
-import { hasDocumentsDoors } from "./merge-command";
+import {
+  documentMemory,
+  type DocumentMemory,
+  type LastRun,
+  type Notes,
+  type SetAside,
+} from "./document-memory";
+import { DocumentLeft, holdDocument } from "@paged-media/helpers";
+import { exportDataMergeTemplate } from "./datamerge-template";
+import {
+  mergeToNewDocument,
+  type NewDocumentMergeContext,
+} from "./merge-new-document";
 import { hostWasm } from "./bin-url";
 import { t as tr } from "@paged-media/strings";
-import { BINDINGS, ISSUES, SOURCES, STATUS } from "./messages";
+import { ISSUES, SOURCES, STATUS } from "./messages";
 import {
   isHeld,
   reviewMethods,
@@ -158,12 +171,10 @@ import { readTextVariableFields, textVariablesOn } from "./text-variables";
 import { contentPatch, type PayloadJson } from "./labels";
 import {
   mergeRecords as writeMerge,
-  probeTemplate,
   measureWords,
   storyFaces,
   storyFont,
   type MergeResult,
-  type MergeTemplate,
   type TemplatePageRow,
   type RecordsPerPage,
 } from "./merge";
@@ -914,7 +925,9 @@ export interface DataSourceSession
   /** A different document is open (File ▸ Open / New): drop everything this
    *  session held for the previous one — nothing of it may be written into
    *  the new document — and restore the new document's own session part. */
-  documentOpened(): Promise<void>;
+  documentOpened(
+    opened?: Pick<DocumentOpenedEvent, "returning">,
+  ): Promise<void>;
   /** Resolves once the document's saved session (if any) has been restored. */
   whenRestored(): Promise<void>;
   /** Write any pending session change to the document now (the debounced
@@ -926,9 +939,14 @@ export interface DataSourceSession
 /** Create a session bound to a host. Construction is synchronous + side-effect
  *  free (the engines boot lazily on first use) so `activate` stays light. */
 export function createSession(
-  rawHost: BundleHost,
+  app: BundleHost,
   today: number,
 ): DataSourceSession {
+  // Its document doors stay on the document whose state the session holds,
+  // until the work begun there has ended.
+  const held = holdDocument(app);
+  const rawHost = held.host;
+  const memory = held.own(documentMemory, (m) => m.engine?.engine.free());
   // The document label naming the live session version (engine protocol 69,
   // doc-label.ts). `labelActive` is true until a write refuses the label (it
   // is reset when another document opens); `labelHash` is the version the
@@ -937,10 +955,6 @@ export function createSession(
   let labelActive = true;
   let labelHash: string | null = null;
   let pendingLabel: string | null = null;
-  /** The session version that was live while the document's label named
-   *  none, when a host.objects write labelled the document from there: an
-   *  undo that takes the label away again reloads it. */
-  let unlabelledBase: string | null = null;
   const knownVersions = new Set<string>();
   // Every document write goes through the rider, which carries a pending
   // label in the write's own batch (one undo step for both).
@@ -1018,6 +1032,7 @@ export function createSession(
   // D-09: live provider registrations, keyed by provider id, so a re-publish
   // bumps the existing registration's revision instead of double-registering.
   const providerHandles = new Map<string, DataProviderHandle>();
+  const providers = new Map<string, DataProviderRegistration>();
   // §9.1 localization — the session formatting locale (applied on engine boot,
   // and immediately if the engine is already up). Default en.
   let locale = "en";
@@ -1076,9 +1091,6 @@ export function createSession(
   const linkedPixels = new Map<string, [number, number]>();
   let issuesTimer: ReturnType<typeof setTimeout> | null = null;
   let issuesToProblems = false;
-  // The template each merge read last: a consumed template is gone from its
-  // page, and a re-merge reuses it.
-  const mergeTemplates = new Map<string, MergeTemplate>();
   // Definitions made before the engine booted, replayed (in order) on boot.
   const pendingDefs: { binding?: string; run: (e: DataEngineLike) => void }[] =
     [];
@@ -1131,7 +1143,7 @@ export function createSession(
   // both (it starts from "— / —" only when nothing has run).
   const recordCounts = new Map<string, number>();
   const previewAt = new Map<string, number>();
-  const outputs = outputChoice(queries, emit); // editor ADR 1245
+  const outputs = outputChoice(queries, emit, () => memory.current); // editor ADR 1245
   const refs = recordRefs({
     ensureEngine,
     ensureStore,
@@ -1140,11 +1152,12 @@ export function createSession(
     outputQuery: () => outputs.methods.outputQuery(),
     emit,
     warn: (message) => report({ level: "warn", source: "flow", message }),
+    memory: () => memory.current.records,
   }); // data ADR 572
   const asWritten = refs.asWritten;
   /** Data ADR 562 / editor ADR 291's pipeline: each transform's and query's
    *  outcome at the last run (its rows, or why it gave none). */
-  const lastRuns = new Map<string, { rowCount?: number; error?: string }>();
+  const lastRuns = new Map<string, LastRun>();
   /** The data set last applied to the document (saved with the session). */
   let appliedSet: string | null = null;
   // ADR 560: template fields bound to the data, and the catalogues made.
@@ -1198,7 +1211,7 @@ export function createSession(
     { format: "csv" | "tsv"; fileName: string }
   >();
   const refreshPolicies = new Map<string, RefreshPolicy>();
-  const poller = new IntervalScheduler((name) => pollRemote(name));
+  const poller = new IntervalScheduler((name) => held.run(pollRemote(name)));
 
   function emit(): void {
     for (const l of [...listeners]) {
@@ -1459,7 +1472,16 @@ export function createSession(
       }
       emit();
     });
-    return persistChain;
+    return held.run(persistChain);
+  }
+
+  /** What waits to be saved, before another document is on screen: null when
+   *  nothing does. A definition made before anything needed the engine is
+   *  saved by it, so it is started for that. */
+  function savePending(): Promise<void> | null {
+    if (!persistTimer && persistence.status !== "pending") return null;
+    const up = engine ? Promise.resolve() : ensureEngine().then(() => {});
+    return held.run(up.catch(() => {}).then(flushPersistInternal));
   }
 
   /** Drop `data/*.csv` parts the current session no longer names. The session
@@ -1500,84 +1522,7 @@ export function createSession(
   }
 
   /** Resolved by `documentOpened` once the opened document is restored. */
-  let openedWaiters: (() => void)[] = [];
-
-  /** Merge into a COPY of this document (D-26): export it, open the copy
-   *  (the session follows the switch and restores the copy's session), then
-   *  merge there, consuming the template page. */
-  async function mergeToNewDocument(
-    options: SessionMergeOptions,
-    fail: (message: string) => MergeResult,
-  ): Promise<MergeResult> {
-    if (!hasDocumentsDoors(rawHost))
-      return fail(tr(BINDINGS.noNewDocumentDoor));
-    const docs = rawHost.documents;
-    const pageId = options.pageId ?? (await startPage());
-    if (!pageId) return fail("no template page");
-    // The template must be readable here before the copy is made (the
-    // engine reads it; a merge of no record writes nothing).
-    const probe = await probeTemplate(host, {
-      pageId,
-      imageFields: options.imageFields,
-    });
-    if (!probe.ok)
-      return fail(probe.diagnostics.join("; ") || "no template on the page");
-    await flushPersistInternal();
-    let bytes: Uint8Array;
-    try {
-      bytes = await docs.exportPaged();
-    } catch (err) {
-      return fail(`the document could not be copied: ${errText(err)}`);
-    }
-    let name = options.documentName;
-    if (!name) {
-      try {
-        const meta = await host.document.meta();
-        name = `${meta.documentName || "Untitled"} (merged)`;
-      } catch {
-        name = "Merged document";
-      }
-    }
-    const opened = new Promise<void>((resolve) => openedWaiters.push(resolve));
-    let result;
-    try {
-      result = await docs.open(bytes, { name });
-    } catch (err) {
-      openedWaiters = [];
-      return fail(`the merged document could not be opened: ${errText(err)}`);
-    }
-    if (!result.opened) {
-      openedWaiters = [];
-      state.status = "ready";
-      state.message = tr(STATUS.mergeCancelled);
-      emit();
-      return {
-        ok: false,
-        plan: null,
-        pages: [],
-        records: [],
-        overset: [],
-        mutateCalls: 0,
-        diagnostics: ["merge: the user kept the current document"],
-      };
-    }
-    // The host announces the new document; wait for the session to follow
-    // (or follow it here when the host does not announce it).
-    const announced = await Promise.race([
-      opened.then(() => true),
-      new Promise<boolean>((r) => setTimeout(() => r(false), 5000)),
-    ]);
-    if (!announced) {
-      openedWaiters = [];
-      await self.documentOpened();
-    }
-    return self.mergeRecords({
-      ...options,
-      destination: "current",
-      template: "consume",
-      pageId: pageId as string,
-    });
-  }
+  const openedWaiters = new Set<() => void>();
 
   /** Before a document write: write a pending session change now, so the
    *  write carries the label naming it. Nothing to do without labels. */
@@ -1613,7 +1558,7 @@ export function createSession(
     labelHash = named;
     pendingLabel = null;
     // No label any more: the version that was live before the first label.
-    const version = named ?? unlabelledBase;
+    const version = named ?? memory.current.unlabelledBase;
     if (!version || version === persistence.hash) return;
     let bytes: Uint8Array | null = null;
     try {
@@ -2057,7 +2002,7 @@ export function createSession(
    *  changed). Stops polling a source whose consent is gone. */
   async function pollRemote(name: string): Promise<void> {
     const r = remoteSources.get(name);
-    if (!r) return;
+    if (!r || held.left()) return;
     if (!consentedOriginsSafe().includes(r.origin)) {
       syncPolling();
       return;
@@ -2105,11 +2050,15 @@ export function createSession(
     try {
       // Edit-time fetch (the ONLY fetch in the bundle): the editor's CSP
       // connect-src derived from the grant backstops this gate.
-      const response = await fetch(buildRemoteUrl(r.url, r.params));
+      const response = await held.whileHere(
+        fetch(buildRemoteUrl(r.url, r.params)),
+      );
       if (!response.ok) {
         throw new Error(`fetch failed: HTTP ${response.status}`);
       }
-      const bytes = new Uint8Array(await response.arrayBuffer());
+      const bytes = new Uint8Array(
+        await held.whileHere(response.arrayBuffer()),
+      );
 
       // Hand the bytes to the query lane exactly like an imported file: the
       // source becomes a table named after it, whatever its format. A CSV or
@@ -2162,6 +2111,8 @@ export function createSession(
       state.message = tr(STATUS.remoteLoaded, { name });
       if (persist) markDirty();
     } catch (err) {
+      // Its document was left meanwhile: the source stays as it was.
+      if (err instanceof DocumentLeft) return;
       r.status = "error";
       r.message = err instanceof Error ? err.message : String(err);
       // A fetch the page's network policy refuses rejects with a bare
@@ -2191,6 +2142,7 @@ export function createSession(
     await restorePromise?.catch(() => {});
     for (const h of providerHandles.values()) h.dispose();
     providerHandles.clear();
+    providers.clear();
     sourceNames.length = 0;
     bindingIds.length = 0;
     diagnostics.length = 0;
@@ -2243,10 +2195,63 @@ export function createSession(
       engine = null;
       store = null;
       storeOf = null;
+      // An undo keeps these: the document is the one they were read from.
+      tableAt.clear();
+      assetColumns.clear();
+      locale = memory.current.locale;
+      docChanges += 1;
+      if (issuesTimer) clearTimeout(issuesTimer);
+      issuesTimer = null;
     }
     state.status = "idle";
     state.message = tr(STATUS.noSources);
     emit();
+  }
+
+  const notes = [
+    recordCounts,
+    lastRuns,
+    tableAt,
+    imageNotes,
+    flowNotes,
+    variableStories,
+  ] as Notes[];
+  /** Set the engine aside with the document it is of, for when the user
+   *  comes back to it. One whose session waits to be saved, or whose data
+   *  did not load, is made again from the document instead. */
+  function setAside(of: DocumentMemory): void {
+    const version = persistence.hash;
+    if (!engine || !version || persistence.status !== "saved") return;
+    if (store && pendingCsv.size + pendingFiles.size > 0) return;
+    of.engine = {
+      version,
+      engine,
+      store,
+      notes: notes.map((m) => new Map(m)),
+      mergeFrames,
+      remote: new Map(remoteSources),
+      providers: new Map(providers),
+    };
+    engine = store = storeOf = null;
+  }
+
+  /** The engine set aside with this document, while it holds the session
+   *  version restored now. */
+  async function takeBack(
+    session: Uint8Array | null,
+  ): Promise<SetAside | null> {
+    const of = memory.current;
+    const back = of.engine;
+    of.engine = null;
+    if (
+      back &&
+      session &&
+      back.version === (await contentHash(splitBase(session).version))
+    )
+      return back;
+    back?.engine.free();
+    of.records = documentMemory().records;
+    return null;
   }
 
   /** Which saved session a document holds: the session part, unless the
@@ -2308,6 +2313,7 @@ export function createSession(
       });
       return;
     }
+    const back = reload ? null : await takeBack(bytes);
     if (!bytes) {
       // ADR 559: no session part (an InDesign save drops it) — the recipe
       // comes back from the document's labels; only the data is gone.
@@ -2345,7 +2351,10 @@ export function createSession(
         source: "restore",
         message: `the values the document was last written from are missing for ${withValues.missing.join(", ")} — the row diff has no "before" until the next update`,
       });
-    bootPayload = withValues.engine;
+    if (back) {
+      ({ engine, store } = back);
+      storeOf = store && engine;
+    } else bootPayload = withValues.engine;
     let e: DataEngineLike;
     try {
       e = await ensureEngine();
@@ -2423,7 +2432,7 @@ export function createSession(
           ...(d.sheet !== undefined ? { sheet: d.sheet } : {}),
         };
         importedFiles.set(d.source, f);
-        pendingFiles.set(d.source, f);
+        if (!back?.store) pendingFiles.set(d.source, f);
         if (!sourceNames.includes(d.source)) sourceNames.push(d.source);
         continue;
       }
@@ -2438,7 +2447,7 @@ export function createSession(
       }
       if ("ref" in d) knownDataParts.add(`${DATA_PART_DIR}${d.ref.hash}.csv`);
       importedCsv.set(d.source, text);
-      pendingCsv.set(d.source, text);
+      if (!back?.store) pendingCsv.set(d.source, text);
       if (d.fileName)
         csvFileNames.set(d.source, {
           format: d.delimiter ?? "csv",
@@ -2464,19 +2473,31 @@ export function createSession(
     for (const r of saved.remote) {
       const origin = remoteOrigin(r.url);
       if (!origin) continue;
-      remoteSources.set(r.name, {
-        name: r.name,
-        url: r.url,
-        origin,
-        format: r.format,
-        params: { ...r.params },
-        credentialRef: r.credentialRef,
-        consent: "required",
-        status: "inert",
-        message:
-          "Inert — saved with the document; load it to fetch (origin consent first).",
-        contentKey: null,
-      });
+      const loaded = back?.remote.get(r.name);
+      remoteSources.set(
+        r.name,
+        loaded?.status === "loaded"
+          ? loaded
+          : {
+              name: r.name,
+              url: r.url,
+              origin,
+              format: r.format,
+              params: { ...r.params },
+              credentialRef: r.credentialRef,
+              consent: "required",
+              status: "inert",
+              message:
+                "Inert — saved with the document; load it to fetch (origin consent first).",
+              contentKey: null,
+            },
+      );
+    }
+
+    if (back) {
+      back.notes.forEach((m, i) => m.forEach((v, k) => notes[i]!.set(k, v)));
+      mergeFrames = back.mergeFrames;
+      for (const p of back.providers.values()) provide(p);
     }
 
     // Reconcile with the document.
@@ -2537,14 +2558,22 @@ export function createSession(
     // Refresh policies: interval polling for consented remote sources, and
     // what the document asked to happen on open.
     syncPolling();
-    // An undo that reloads a version is not an open.
-    if (!reload) await applyOnOpen();
+    // An undo that reloads a version is not an open, nor is a return to a
+    // document that kept its rows.
+    if (!reload && !back) await applyOnOpen();
     emit();
   }
 
   // Save hook + undo/redo follow-up, held for dispose.
   const hostSubs: Disposable[] = [
-    host.document.onWillSave(async () => {
+    host.document.onWillSave(async (ev) => {
+      // Only another document comes on screen: what runs here ends, what
+      // waits is saved, and nothing else is written. The pictures fetched
+      // stay in the document's memory.
+      if (ev?.switching) {
+        await held.settled();
+        return void (await savePending());
+      }
       await flushPersistInternal();
       await collectDataParts();
       await persistAssets();
@@ -2560,8 +2589,8 @@ export function createSession(
       // "placed" would make Lower skip placing it again. It can also take
       // the session label back: the session follows it.
       if (ev.kind === "undoApplied" || ev.kind === "redoApplied") {
-        void reconcilePlaced();
-        if (labelActive) void followLabel();
+        void held.run(reconcilePlaced());
+        if (labelActive) void held.run(followLabel());
       }
     }),
   ];
@@ -2601,6 +2630,7 @@ export function createSession(
     hostElements,
     relink: relinkSources,
     keyed,
+    memory: () => memory.current,
   });
 
   // ── data issues (data ADR 564) ──────────────────────────────────────────
@@ -2929,8 +2959,11 @@ export function createSession(
   /** Read the issues and publish them to the Problems panel (an empty list
    *  clears what was published). */
   async function publishIssues(): Promise<DataIssue[]> {
-    const issues = await computeIssues();
-    host.diagnostics.set(ISSUES_DIAGNOSTICS_KEY, issueDiagnostics(issues));
+    const epoch = docEpoch;
+    const issues = await held.run(computeIssues());
+    // The problems listed are those of the document on screen.
+    if (epoch === docEpoch && !held.left())
+      host.diagnostics.set(ISSUES_DIAGNOSTICS_KEY, issueDiagnostics(issues));
     return issues;
   }
 
@@ -3035,6 +3068,7 @@ export function createSession(
         read: () => host.parts.read(assetPartPath(hash)),
       };
     },
+    hashes: () => memory.current.assetHashes,
   });
 
   /** The open document's asset index (read once per document). */
@@ -3210,7 +3244,36 @@ export function createSession(
     return null;
   }
 
+  const newDocumentMerge: NewDocumentMergeContext = {
+    held,
+    rawHost,
+    host,
+    startPage,
+    flushPersist: () => flushPersistInternal(),
+    nextOpened: () => {
+      let heard = () => {};
+      const done = new Promise<void>((resolve) => (heard = resolve));
+      openedWaiters.add(heard);
+      return { done, forget: () => void openedWaiters.delete(heard) };
+    },
+    follow: () => self.documentOpened(),
+    merge: (o) => self.mergeRecords(o),
+    cancelled: (message) => {
+      state.status = "ready";
+      state.message = message;
+      emit();
+    },
+  };
+
   let preObjectWrite: string | null = null;
+  /** Serve a query's rows to the other bundles (D-09). */
+  function provide(registration: DataProviderRegistration): void {
+    const registry = host.dataProviders;
+    if (!registry) return;
+    providers.set(registration.id, registration);
+    providerHandles.set(registration.id, registry.register(registration));
+  }
+
   const self: DataSourceSession = {
     ...props,
     ...placement.methods,
@@ -3418,7 +3481,8 @@ export function createSession(
       await flushPersistInternal();
       const hash = pendingLabel;
       if (!hash) return ops;
-      if (labelHash === null && base && base !== hash) unlabelledBase = base;
+      if (labelHash === null && base && base !== hash)
+        memory.current.unlabelledBase = base;
       // The ObjectWrite is committed by host.objects, not through the rider:
       // the label is taken as written (the batch is the binding's own label
       // ops plus this one; an engine refusing it refuses the labels too).
@@ -4813,6 +4877,9 @@ export function createSession(
         const existing = providerHandles.get(providerId);
         if (existing) {
           existing.update(pub.revision); // a re-publish only bumps the revision
+          const known = providers.get(providerId);
+          if (known)
+            providers.set(providerId, { ...known, revision: pub.revision });
         } else {
           const registration: DataProviderRegistration = {
             id: pub.id,
@@ -4840,7 +4907,7 @@ export function createSession(
               };
             },
           };
-          providerHandles.set(providerId, registry.register(registration));
+          provide(registration);
         }
       } else {
         host.log.info(
@@ -4873,7 +4940,7 @@ export function createSession(
           return;
         }
       }
-      locale = next;
+      locale = memory.current.locale = next;
       markDirty();
     },
 
@@ -4896,145 +4963,25 @@ export function createSession(
       return engine ? syncStatus(engine, id) : null;
     },
 
-    async exportDataMergeTemplate(opts = {}) {
-      const fail = (reason: string): DataMergeExport => ({
-        ok: false,
-        reason,
-        fields: [],
-        skipped: [],
-      });
-      if (!hasDocumentsDoors(rawHost))
-        return fail(
-          "this host cannot export the document (documents.exportPaged)",
-        );
-      const docs = rawHost.documents;
-      let e: DataEngineLike;
-      try {
-        e = await ensureEngine();
-      } catch (err) {
-        return fail(`engine unavailable: ${errText(err)}`);
-      }
-      await flushPersistInternal();
-      const payload = (e.payload() ?? {}) as PayloadJson;
-      const bare = (x: unknown) =>
-        typeof x === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(x.trim());
-      const defs = payload.bindings ?? [];
-      // Text: placed variable fields whose expression is a bare column.
-      const texts: import("./datamerge-export").TextField[] = [];
-      const variables: import("./datamerge-export").VariableField[] = [];
-      const fields = (await readOwnFields("refresh")) ?? [];
-      for (const f of fields) {
-        const def = defs.find((d) => d.id === f.key && d.kind === "variable");
-        if (!def || !bare(def.expr)) continue;
-        // A text variable (protocol 71): each instance of it is a placeholder.
-        if (f.variable) {
-          variables.push({
-            variable: f.variable,
-            field: String(def.expr).trim(),
-          });
-          continue;
-        }
-        texts.push({
-          storyId: f.storyId,
-          offset: f.offset,
-          length: [...(f.value ?? "")].length,
-          field: String(def.expr).trim(),
-        });
-      }
-      // Images: image bindings with a bare column, on their rectangle.
-      const images = defs
-        .filter(
-          (d) => d.kind === "image" && bare(d.expr) && imageTargets.has(d.id),
-        )
-        .map((d) => ({
-          frame: imageTargets.get(d.id)!.elementId,
-          field: String(d.expr).trim(),
-        }));
-      const used = defs.find(
-        (d) => (d.kind === "variable" || d.kind === "image") && bare(d.expr),
-      );
-      const queryId =
-        (used?.query as string | undefined) ?? [...queries.keys()][0];
-      const dm = await import("./datamerge-export");
-      let entries: import("./datamerge-export").ZipEntry[];
-      try {
-        entries = await dm.readZip(await docs.exportPaged());
-      } catch (err) {
-        return fail(`the document could not be exported: ${errText(err)}`);
-      }
-      const csvName = `${queryId ?? "data"}.csv`;
-      const res = dm.dataMergeTemplate(entries, {
-        texts,
-        variables,
-        images,
-        dataSourceFile: opts.dataSourceFile ?? csvName,
-      });
-      if (res.fields.length === 0)
-        return {
-          ...fail(
-            "no merge field: place a variable or image binding over a column, or type <<field>> into a frame",
-          ),
-          skipped: res.skipped,
-        };
-      // The data source: the query's rows, the template's columns.
-      let rows: (string | null)[][] = [];
-      const q = queryId ? queries.get(queryId) : undefined;
-      if (q) {
-        try {
-          const preview = await self.previewQuery(q.sql, 100_000);
-          const ix = res.fields.map((f) =>
-            preview.columns.findIndex((c) => c.name === f.replace(/^@/, "")),
-          );
-          rows = preview.rows.map((r) =>
-            ix.map((i) => (i >= 0 ? (r[i] ?? null) : null)),
-          );
-        } catch (err) {
-          res.skipped.push(`the data rows could not be read: ${errText(err)}`);
-        }
-      }
-      const csv = dm.utf16Csv(res.fields, rows);
-      const idml = await dm.writeZip(res.entries);
-      let name = "Document";
-      try {
-        name = ((await host.document.meta()).documentName as string) || name;
-      } catch {
-        // keep the default
-      }
-      const fileName = `${name.replace(/\.(paged|idml|indd)$/i, "")} (Data Merge).idml`;
-      if (opts.save) {
-        try {
-          await host.shell.saveFile({
-            suggestedName: fileName,
-            bytes: idml,
-            mimeType: "application/vnd.adobe.indesign-idml-package",
-          });
-          await host.shell.saveFile({
-            suggestedName: csvName,
-            bytes: csv,
-            mimeType: "text/csv",
-          });
-        } catch (err) {
-          res.skipped.push(
-            `the files could not be handed out: ${errText(err)}`,
-          );
-        }
-      }
-      state.message = res.skipped.length
-        ? tr(STATUS.templateExportSkipped, {
-            count: res.fields.length,
-            skipped: res.skipped.length,
-          })
-        : tr(STATUS.templateExport, { count: res.fields.length });
-      emit();
-      return {
-        ok: true,
-        idml,
-        csv,
-        fields: res.fields,
-        skipped: res.skipped,
-        fileName,
-      };
-    },
+    exportDataMergeTemplate: (opts = {}) =>
+      exportDataMergeTemplate(
+        {
+          held,
+          host,
+          rawHost,
+          ensureEngine,
+          flushPersist: () => flushPersistInternal(),
+          fields: () => readOwnFields("refresh"),
+          imageTargets,
+          queries,
+          previewQuery: (sql, limit) => self.previewQuery(sql, limit),
+          done: (message) => {
+            state.message = message;
+            emit();
+          },
+        },
+        opts,
+      ),
 
     async planBatch(queryId, mode, ref) {
       // §10: the engine partitions the query's resolved result into generation
@@ -5137,7 +5084,7 @@ export function createSession(
         return fail(`no query "${options.query}"`);
       // The merge reads the query's result as delivered: run it if it has none.
       if (options.destination === "newDocument")
-        return mergeToNewDocument(options, fail);
+        return mergeToNewDocument(newDocumentMerge, options, fail);
       if ((e.query_record_count?.(options.query) ?? 0) === 0) {
         await this.refreshData();
         if (
@@ -5178,7 +5125,9 @@ export function createSession(
         // a host without one of the reads: the plan reads (or falls back) itself
       }
       const stored =
-        mode === "consume" ? (mergeTemplates.get(mergeId) ?? null) : null;
+        mode === "consume"
+          ? (memory.current.mergeTemplates.get(mergeId) ?? null)
+          : null;
       // Replace the previous run of this merge in the first batch.
       const plan = await relowerPlan(
         { kind: "merge", merge: mergeId },
@@ -5210,7 +5159,7 @@ export function createSession(
         storedTemplate: stored,
       });
       if (result.ok && result.template)
-        mergeTemplates.set(mergeId, result.template);
+        memory.current.mergeTemplates.set(mergeId, result.template);
       if (ref) result.ref = ref;
       mergeFrames = result.records.flatMap((r) =>
         r.frames.map((f) => ({
@@ -5329,23 +5278,25 @@ export function createSession(
     },
 
     restore() {
-      if (!restorePromise) restorePromise = restoreInternal();
-      return restorePromise;
+      return (restorePromise ??= held.run(restoreInternal()));
     },
 
-    async documentOpened() {
-      await resetState();
-      labelActive = true;
-      labelHash = null;
-      unlabelledBase = null;
-      knownVersions.clear();
-      restorePromise = restoreInternal();
-      await restorePromise;
-      for (const w of openedWaiters.splice(0)) w();
+    documentOpened(opened) {
+      const last = memory.current;
+      return held.follow(opened, savePending, async (behind) => {
+        if (behind) setAside(last);
+        await resetState();
+        labelActive = true;
+        labelHash = pendingLabel = preObjectWrite = null;
+        knownVersions.clear();
+        restorePromise = held.run(restoreInternal());
+        await restorePromise;
+        for (const w of [...openedWaiters]) w();
+      });
     },
 
-    async whenRestored() {
-      await restorePromise;
+    whenRestored() {
+      return held.enter(async () => void (await restorePromise));
     },
 
     flushPersist() {
@@ -5366,8 +5317,22 @@ export function createSession(
       engine = null;
       store = null;
       storeOf = null;
+      held.dispose();
     },
   };
+  // A consent or a save dialog, and the merge that opens another document,
+  // wait for what comes after a switch: the switch does not wait for them.
+  held.work(self, [
+    "mergeRecords",
+    "exportDataMergeTemplate",
+    "requestNetworkConsent",
+    "requestConsentForRemote",
+    "documentOpened",
+    "whenRestored",
+  ]);
+  const merge = self.mergeRecords.bind(self);
+  self.mergeRecords = (o) =>
+    o.destination === "newDocument" ? merge(o) : held.run(merge(o));
   return self;
 }
 

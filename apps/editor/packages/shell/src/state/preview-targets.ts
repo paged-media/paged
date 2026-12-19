@@ -24,7 +24,11 @@
 // owner clears only its own. Nothing here changes the document or the
 // selection.
 
-import { createValueStore, scoped, type EditorScope } from "./editor-scope";
+import {
+  createValueStore,
+  documentScoped,
+  type EditorScope,
+} from "./editor-scope";
 
 export interface PreviewTargets {
   /** Who published them (`actions`, `assistant`). */
@@ -35,7 +39,7 @@ export interface PreviewTargets {
   focus?: string | null;
 }
 
-const STORE = scoped("previewTargets", () =>
+const STORE = documentScoped("previewTargets", () =>
   createValueStore<PreviewTargets | null>(null),
 );
 

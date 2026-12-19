@@ -227,6 +227,9 @@ export interface WorkspaceController {
   /** Re-read the engine's workspace (after any stack change: an undo, a
    *  redo, an open). Emits nothing. */
   sync(): void;
+  /** The image closed with its document: the Ruler line, the pointer and
+   *  where the image lay on its page go. Emits nothing. */
+  forget(): void;
   /** The frame's image→page mapping, cached; resolved again on demand. */
   fit(): FitTransform | null;
   refreshFit(): Promise<FitTransform | null>;
@@ -359,7 +362,9 @@ export function createWorkspaceController(
 
   const refreshFit = async (): Promise<FitTransform | null> => {
     const src = deps.source();
-    fit = await resolveFrameFit(deps.host, src, "workspace");
+    const found = await resolveFrameFit(deps.host, src, "workspace");
+    if (deps.source()?.handle !== src?.handle) return fit;
+    fit = found;
     fitKey = src ? `${src.elementId}:${src.width}x${src.height}` : "";
     return fit;
   };
@@ -592,6 +597,13 @@ export function createWorkspaceController(
       deps.setStatus(t(M.slicesExported, { saved, count: slices.length }));
       deps.emit();
       return saved;
+    },
+    forget() {
+      fit = null;
+      fitKey = "";
+      st.info = EMPTY_WORKSPACE;
+      st.ruler = null;
+      st.cursor = null;
     },
     setRuler(m) {
       st.ruler = m;

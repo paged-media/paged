@@ -48,7 +48,12 @@ function fakeHost(opts: {
   >;
 }) {
   const opened: string[] = [];
+  let onScreen = "A";
   const host = fakeBundleHost({
+    document: {
+      activeId: () => onScreen,
+      onDidOpen: () => ({ dispose() {} }),
+    },
     log: { debug() {}, info() {}, warn() {}, error() {} },
     supports: (f: string) => f === "shell.pickFile@1" && !!opts.pickFile,
     shell: {
@@ -57,7 +62,7 @@ function fakeHost(opts: {
       pickFile: opts.pickFile ?? (async () => []),
     },
   });
-  return { host, opened };
+  return { host, opened, show: (id: string) => void (onScreen = id) };
 }
 
 describe("sheet_plugin_import_pick", () => {
@@ -86,6 +91,25 @@ describe("sheet_plugin_import_pick", () => {
     const { session, imports } = fakeSession();
 
     await pickAndImport(host, session, PANEL);
+
+    expect(imports).toEqual([]);
+    expect(opened).toEqual([]);
+  });
+
+  it("a file picked for a document that is no longer on screen is dropped", async () => {
+    let pick = (_files: { name: string; bytes: Uint8Array }[]) => {};
+    const { host, opened, show } = fakeHost({
+      pickFile: () =>
+        new Promise((r) => {
+          pick = (files) => r(files.map((f) => ({ ...f, mimeType: "" })));
+        }),
+    });
+    const { session, imports } = fakeSession();
+
+    const done = pickAndImport(host, session, PANEL);
+    show("B");
+    pick([{ name: "budget.xlsx", bytes: new Uint8Array([1]) }]);
+    await done;
 
     expect(imports).toEqual([]);
     expect(opened).toEqual([]);

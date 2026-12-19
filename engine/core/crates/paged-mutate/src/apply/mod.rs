@@ -1626,8 +1626,8 @@ pub use duplicate_page::{clone_page_ids, spread_copy};
 mod snippet;
 mod symbol;
 pub use snippet::{
-    extract_snippet, parse_snippet, snippet_demand, snippet_roots, ItemSnippet, SnippetResources,
-    SNIPPET_FORMAT,
+    extract_snippet, parse_snippet, snippet_demand, snippet_roots, ItemSnippet, SnippetPart,
+    SnippetResources, SNIPPET_FORMAT,
 };
 pub use symbol::{
     expand_symbols_for_interchange, restore_symbols_from_labels, symbol_break_demand,

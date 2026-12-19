@@ -183,18 +183,28 @@ export async function exportPdf(
   }
 }
 
+/** The container of the document on screen NOW, or null where the host
+ *  cannot write it. Asked for before anything is awaited: the door has no
+ *  other document. A refusal is told where it is awaited. */
+export function containerNow(host: BundleHost): Promise<Uint8Array> | null {
+  if (!host.supports("documents.exportPaged@1")) return null;
+  const container = host.documents.exportPaged();
+  container.catch(() => {});
+  return container;
+}
+
 /** The outline of the deck as RTF or text, read by the engine from the
- *  document's `.paged` serialization. */
+ *  document's `.paged` serialization ({@link containerNow}). */
 export async function exportOutlineFile(
-  host: BundleHost,
+  container: Promise<Uint8Array> | null,
   engine: SlideEngine,
   slides: readonly Slide[],
   format: "rtf" | "txt",
   title: string,
 ): Promise<Exported> {
-  if (!host.supports("documents.exportPaged@1"))
+  if (!container)
     throw new Error("this host cannot hand the document to the outline export");
-  const doc = await host.documents.exportPaged();
+  const doc = await container;
   const bytes = exportOutline(
     engine,
     doc,

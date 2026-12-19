@@ -52,6 +52,7 @@ import {
 } from "./distort-shared";
 import { EDITABLE_PATH_KINDS } from "./path-rewrite";
 import { bootWarpKernel } from "../warp-kernel";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.puppetWarp", {
   warp: "Puppet warp the selection",
@@ -76,6 +77,7 @@ export async function applyPuppetWarp(
   targets: readonly DistortTarget[],
   args: { holds: readonly Pt[]; from: Pt; to: Pt; autoPins: number },
 ): Promise<boolean> {
+  host = hostHere(host);
   if (targets.length === 0) return false;
   const machine = new PuppetWarpMachine({
     targets: targets.map((t) => t.page),
@@ -99,6 +101,7 @@ export async function applyPuppetWarp(
 }
 
 export async function runPuppetWarp(host: BundleHost, payload: unknown) {
+  host = hostHere(host);
   const p = payloadOf(payload);
   const from = pointOf(p.from);
   const to = pointOf(p.to);

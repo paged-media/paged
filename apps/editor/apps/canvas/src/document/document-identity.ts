@@ -76,6 +76,9 @@ export interface HandleStore {
 export interface DocumentIdentity extends DocumentSourceSink {
   /** The open document's key (a transient one until its source resolves). */
   current(): DocumentKey;
+  /** The key of the open document `docId` (editor ADR 1250: not always the
+   *  one on screen). */
+  of(docId: string | null): DocumentKey;
   /** Settles once every declared source has been matched. */
   ready(): Promise<void>;
   /** No declared source is still being matched. */
@@ -176,10 +179,8 @@ export function createDocumentIdentity(options: {
   }
 
   const self: DocumentIdentity = {
-    current() {
-      const docId = documentId();
-      return docId === null ? none : transient(docId);
-    },
+    current: () => self.of(documentId()),
+    of: (docId) => (docId === null ? none : transient(docId)),
     ready: () => pending,
     settled: () => inFlight === 0,
     attach(next) {
@@ -222,8 +223,8 @@ export function createDocumentIdentity(options: {
         .sort((a, b) => b.seenAt - a.seenAt)
         .slice(0, limit);
     },
-    written(handle, file) {
-      const docId = documentId();
+    written(handle, file, of) {
+      const docId = of ?? documentId();
       const k = docId === null ? null : byDoc.get(docId);
       queue(async () => {
         const records = await options.store.list();

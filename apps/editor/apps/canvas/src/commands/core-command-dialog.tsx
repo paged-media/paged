@@ -51,7 +51,7 @@ import {
   createValueStore,
   ModalDialog,
   ModalDialogTitle,
-  scoped,
+  documentScoped,
   useEditorScope,
   useScoped,
   type EditorScope,
@@ -111,7 +111,7 @@ interface Pending {
 }
 
 /** The form's question, per editor (null: closed). */
-const DIALOG = scoped("coreCommandDialog", () => ({
+const DIALOG = documentScoped("coreCommandDialog", () => ({
   seq: 0,
   pending: createValueStore<Pending | null>(null),
 }));

@@ -145,6 +145,7 @@
   "web.templateFields.notWebFrame": "Objekt {item} ist kein Webrahmen.",
   "web.templateFields.sourceMissing": "Der Quelltext des Webrahmens {item} fehlt.",
   "web.templateFields.undoLabel": "Vorlagenfeld ausfüllen",
+  "web.templateFields.documentLeft": "Ein anderes Dokument kam auf den Bildschirm, bevor der Wert geschrieben war. Es wurde nichts geändert.",
   "web.templateFields.notAllowed": "Die Vorlage erlaubt diesem Feld nicht, den Webrahmen zu ändern {why}.",
   "web.templateFields.noLongerFits": "Der Wert wurde geschrieben, aber der Inhalt passt nicht mehr in den Webrahmen.",
   "web.templateFields.valueTitle": "Webwert",

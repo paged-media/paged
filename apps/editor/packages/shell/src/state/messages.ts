@@ -47,6 +47,8 @@ export const REPLACE = defineMessages("shell.replace", {
   creatingNew: "Creating a new document",
   opening: "Opening {name}",
   closing: "Closing {name}",
+  alreadyOpen: "{name} is already open",
+  openCopy: "Open a second copy",
   aDocument: "a document",
   requester: "{requester} wants to open {document} in place of this document. ",
   unsaved: "This document has unsaved edits. {who}{action} will discard them.",

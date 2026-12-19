@@ -45,6 +45,7 @@ import {
   type WebFrameSource,
 } from "../../web-model/src";
 
+import { hostHere } from "./open-document";
 import { readDocumentValues } from "./source-part";
 
 /** The provider category paged.web reads records from. */
@@ -75,8 +76,9 @@ function providersOf(host: BundleHost) {
  *  values out. Shared by the render (below) and the object model's
  *  `templateVar` kind. */
 export async function resolveDocumentVars(
-  host: BundleHost,
+  from: BundleHost,
 ): Promise<{ vars: TemplateVars; revisions: string[] }> {
+  const host = hostHere(from);
   const vars: TemplateVars = {};
   const revisions: string[] = [];
   try {
@@ -118,11 +120,12 @@ export async function resolveDocumentVars(
  *  throws: a door that is missing or refuses leaves its values out (the
  *  template pass then reports the unknown name). */
 export async function resolveBindings(
-  host: BundleHost,
+  from: BundleHost,
   id: ElementId,
   source: Pick<WebFrameSource, "html" | "css">,
 ): Promise<Bindings> {
   if (!referencesBoundData(source)) return NONE;
+  const host = hostHere(from);
   const { vars, revisions } = await resolveDocumentVars(host);
   try {
     const [geo] = await host.document.elementGeometry([id]);

@@ -28,6 +28,7 @@
 // undo history. Export reads an old document through the
 // same lift, so it writes the same deck whether or not the batch ran.
 
+import { documentStays, hostHere } from "@paged-media/helpers";
 import type {
   BundleHost,
   ElementId,
@@ -109,12 +110,17 @@ export async function liftOldLabels(
   engine: () => Promise<SlideEngine>,
 ): Promise<number> {
   if (!host.supports("documents.exportPaged@1")) return 0;
-  if (!(await hasOldLabels(host))) return 0;
+  // Read and written in one document, wherever the user goes meanwhile. The
+  // container is the one of the document on screen when it is asked for: a
+  // document left before that waits for its next open.
+  const here = hostHere(host);
+  const stays = documentStays(host);
+  if (!(await hasOldLabels(here)) || !stays()) return 0;
   const paged = await host.documents.exportPaged();
   const lifts = (await engine()).migrate(paged);
   const m = liftMutation(lifts);
   if (!m) return 0;
-  const out = await host.document.mutate(m, { label: "Update shapes" });
+  const out = await here.document.mutate(m, { label: "Update shapes" });
   if (!out.applied) {
     host.log.warn(
       `paged.slide: the earlier preset labels were not lifted (${JSON.stringify(out.error)})`,

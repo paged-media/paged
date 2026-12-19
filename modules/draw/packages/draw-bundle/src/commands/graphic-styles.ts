@@ -175,6 +175,7 @@ import {
   type RecipeHost,
 } from "../recipe-store";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.graphicStyles", {
@@ -1185,6 +1186,7 @@ export async function linkGraphicStyle(
   style: GraphicStyle,
   label: string,
 ): Promise<boolean> {
+  host = hostHere(host);
   const batch = await planGraphicStyleLink(host, id, style, label);
   return batch ? commitStyleLinks(host, [batch], label) : false;
 }
@@ -1296,6 +1298,7 @@ export async function applySaveGraphicStyle(
   host: BundleHost,
   payload?: { name?: unknown; link?: unknown },
 ): Promise<GraphicStyle | null> {
+  host = hostHere(host);
   const label = SAVE_GRAPHIC_STYLE_COMMAND_ID;
   const carriers = await selectionCarriers(host, label);
   if (carriers.length === 0) return null;
@@ -1331,6 +1334,7 @@ export async function applyGraphicStyleToSelection(
   host: BundleHost,
   styleId: unknown,
 ): Promise<void> {
+  host = hostHere(host);
   const label = APPLY_GRAPHIC_STYLE_COMMAND_ID;
   if (typeof styleId !== "string" || styleId.length === 0) {
     host.log.warn(`${label}: no styleId in the payload — no-op`);
@@ -1353,6 +1357,7 @@ export async function applyRedefineGraphicStyle(
   host: BundleHost,
   styleId: unknown,
 ): Promise<GraphicStyle | null> {
+  host = hostHere(host);
   const label = REDEFINE_GRAPHIC_STYLE_COMMAND_ID;
   if (typeof styleId !== "string" || styleId.length === 0) {
     host.log.warn(`${label}: no styleId in the payload — no-op`);
@@ -1403,6 +1408,7 @@ export async function applyRedefineGraphicStyle(
 export async function applyBreakGraphicStyleLink(
   host: BundleHost,
 ): Promise<void> {
+  host = hostHere(host);
   const label = BREAK_GRAPHIC_STYLE_LINK_COMMAND_ID;
   for (const carrier of await selectionCarriers(host, label)) {
     const env = await host.document.getMetadata(carrier).catch(() => null);
@@ -1429,6 +1435,7 @@ export async function applyRenameGraphicStyle(
   styleId: unknown,
   name: unknown,
 ): Promise<boolean> {
+  host = hostHere(host);
   const label = RENAME_GRAPHIC_STYLE_COMMAND_ID;
   if (typeof styleId !== "string" || styleId.length === 0) {
     host.log.warn(`${label}: no styleId in the payload — no-op`);
@@ -1457,6 +1464,7 @@ export async function applyDeleteGraphicStyle(
   host: BundleHost,
   styleId: unknown,
 ): Promise<boolean> {
+  host = hostHere(host);
   const label = DELETE_GRAPHIC_STYLE_COMMAND_ID;
   if (typeof styleId !== "string" || styleId.length === 0) {
     host.log.warn(`${label}: no styleId in the payload — no-op`);

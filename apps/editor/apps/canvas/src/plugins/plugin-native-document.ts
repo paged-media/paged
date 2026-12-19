@@ -42,7 +42,7 @@ import { defineMessages, t } from "@paged-media/strings";
 import type { CreateBundleHostOptions } from "@paged-media/plugin-sdk";
 import {
   allowImportReplace,
-  confirmReplace,
+  confirmOpen,
   currentImportName,
   importReplaceAllowed,
   replaceDeclinedError,
@@ -137,7 +137,7 @@ export function createEditorNativeDocumentBackend(
       // when the shell runs the import (File ▸ Open…, a drop, Open PDF…).
       if (!importReplaceAllowed(scope)) {
         const name = currentImportName(scope);
-        const proceed = await confirmReplace(scope, client, {
+        const proceed = await confirmOpen(scope, client, {
           action: name ? t(M.opening, { name }) : t(M.openingImported),
         });
         if (!proceed) throw replaceDeclinedError();
