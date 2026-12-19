@@ -11000,7 +11000,8 @@
             "removePicture",
             "fitFrame",
             "setHiddenTextView",
-            "duplicateSpread"
+            "duplicateSpread",
+            "applyFieldRemedy"
           ],
           "repeatable": false,
           "required": true,
