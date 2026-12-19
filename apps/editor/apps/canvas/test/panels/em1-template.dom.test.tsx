@@ -470,6 +470,8 @@ describe("DL-14.04 — The crop sheet: zoom within the template's bounds, the de
     covers("panel:paged.template.form");
     const h = await filler({ photo: PHOTO_FIELD, photoAllow: [] });
     const crop = await placePhoto(h);
+    // placePhoto ends by handing the session from the author to the filler:
+    // the form, open all the while, reads its fields again.
     const target = await photoTarget(h);
     expect(target.canCrop).toBe(false);
     await until(h, '[data-field-replace="photo"]');

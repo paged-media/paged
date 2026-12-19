@@ -3524,6 +3524,12 @@ export interface FieldTargetSummary {
     frameBounds: [number, number, number, number] | null;
     transform: [number, number, number, number, number, number] | null;
     pixels: [number, number] | null;
+    /**
+     * This session may move and scale the picture here (`image.crop`).
+     * A picture field grants its replacement alone, so the author allows
+     * cropping on the item; without it a crop is refused.
+     */
+    canCrop: boolean;
 }
 
 /**
