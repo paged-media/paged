@@ -22,6 +22,8 @@
 
 import {
   scopeOf,
+  isActiveDocumentScope,
+  selectionOfDocument,
   ACTUAL_SIZE_SCALE,
   calibratedScale,
   currentPageIndex,
@@ -549,9 +551,16 @@ export function registerCanvasCommands({
   // ref, the worker-first selection write the overlays key on, and a
   // report channel that lands in the Problems panel rather than the
   // console.
+  // The selection of the document these commands were registered for: a
+  // verb that ends with another on screen leaves that one's alone (editor
+  // ADR 1250).
+  const selection = () =>
+    isActiveDocumentScope(scope)
+      ? currentSelection()
+      : selectionOfDocument(scope, currentSelection());
   const objectDeps: ObjectCommandDeps = {
     client,
-    getSelection: () => currentSelection().elementSelection,
+    getSelection: () => selection().elementSelection,
     // F-41 — the spread "Unlock all / Show all on spread" act on when
     // nothing is selected: the page at the viewport's centre.
     pageInView: () =>
@@ -565,11 +574,9 @@ export function registerCanvasCommands({
     activeEditContext: () => currentEditContext().active,
     setSelection: async (ids) => {
       const applied = await client.setElementSelection(ids, "replace");
-      currentSelection().setElementSelection(applied);
+      selection().setElementSelection(applied);
       try {
-        currentSelection().setElementGeometry(
-          await client.elementGeometry(applied),
-        );
+        selection().setElementGeometry(await client.elementGeometry(applied));
       } catch {
         /* geometry is selection CHROME — its absence never blocks the edit. */
       }
@@ -579,16 +586,16 @@ export function registerCanvasCommands({
     // from — for a selected group those are its leaves, which the
     // group id itself could not be asked for.
     refreshSelectionGeometry: async () => {
-      const selected = currentSelection().elementSelection;
-      const shown = currentSelection().elementGeometry.map((g) => g.id);
+      const selected = selection().elementSelection;
+      const shown = selection().elementGeometry.map((g) => g.id);
       const ids = shown.length > 0 ? shown : selected;
       if (ids.length === 0) return;
       const items = await client.elementGeometry(ids);
       // The selection moved on while the engine answered: the path
       // that changed it fetched its own geometry, and this answer is
       // for something no longer on screen.
-      if (currentSelection().elementSelection !== selected) return;
-      currentSelection().setElementGeometry(items);
+      if (selection().elementSelection !== selected) return;
+      selection().setElementGeometry(items);
     },
     report: (severity, message) =>
       problemsSink.publish(OBJECT_DIAGNOSTIC_SOURCE, "object", [

@@ -52,6 +52,7 @@ export {
 } from "./sessions";
 export { onEachDocument, onShownDocument } from "./follow";
 export { editorOfSession, editorShown } from "./editor-of";
+export { selectionOfDocument } from "../selection-context";
 export { documentNames, documentNameOf, onDocumentNames } from "./names";
 export {
   confirmOpen,
