@@ -1295,7 +1295,9 @@ export function normalizeCoreType(t: CoreCatalogRow["type"]): ValueType | null {
   }
 }
 
-/** The raw engine rows of the vendored catalog (`propertySchemas`). */
+/** The raw engine rows of the vendored catalog (`propertySchemas`), for
+ *  tools. Nothing the SDK runs may read them: a bundle that does not ask for
+ *  this table leaves it out. */
 export const CORE_CATALOG_ROWS: readonly CoreCatalogRow[] =
   propertySchemas as unknown as CoreCatalogRow[];
 
@@ -1358,9 +1360,16 @@ export function coreSchema71(): ReadonlyMap<
   return out;
 }
 
-/** The OPERATION paths of the catalog (raw wire values only). */
-export const CORE_OPERATION_PATHS: ReadonlySet<string> = new Set(
-  CORE_CATALOG_ROWS.filter((r) => r.type.kind === "operation").map(
-    (r) => r.path,
-  ),
-);
+/** The OPERATION paths of the catalog (raw wire values only), the
+ *  `propertySchemas` rows typed `operation`. Written out, and held to the
+ *  catalog by test/object-model-v71.spec.ts: read from `CORE_CATALOG_ROWS`
+ *  they alone put the engine's whole table, a quarter of a megabyte, into
+ *  every bundle of the SDK. */
+export const CORE_OPERATION_PATHS: ReadonlySet<string> = new Set([
+  "framePathPoint",
+  "pathPointInsert",
+  "pathPointRemove",
+  "pathPointCurveType",
+  "frameShapePresetHandle",
+  "frameAppearanceLayer",
+]);
