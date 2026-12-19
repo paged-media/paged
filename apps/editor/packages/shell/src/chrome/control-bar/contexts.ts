@@ -28,6 +28,9 @@
 //   paged.layout.object    page items selected (09.06 …)
 //   paged.layout.locked    …all of them locked (09.12)
 //   paged.layout.text      a caret or a text range (09.13 …)
+//   paged.layout.field     …in a template field's text, in a session that
+//                          fills the template (09.76; after `text`, never
+//                          first, so the text bar keeps its pins and order)
 //   paged.layout.cell      a caret or text in a table cell (09.21)
 //   paged.layout.cellRange table cells selected as cells, one or a range
 //                          (09.22): their appearance, not their text
@@ -66,6 +69,7 @@
 // text bar (Word's Home group, Direct Layout 09.60).
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { changesTheDocument } from "@paged-media/client";
 
 import { activeScopeContext } from "../../registries/context-bar";
 import { useObjectModel } from "../../catalog/object-model";
@@ -79,6 +83,7 @@ import {
   placementArmed,
 } from "../../state/pending-placement";
 import { useOptionalSelection } from "../../state/selection-context";
+import { useSessionRole } from "../../state/session-role";
 import { useOptionalTableSelection } from "../../state/table-selection-context";
 import { useOptionalThreading } from "../../state/threading-context";
 import { useOptionalTool } from "../../state/tool-context";
@@ -107,6 +112,7 @@ export const BAR_CONTEXT = {
   overset: "paged.layout.overset",
   caret: "paged.layout.caret",
   thread: "paged.layout.thread",
+  field: "paged.layout.field",
 } as const;
 
 /** The object bar's qualifiers, in the order they follow `object`. */
@@ -158,6 +164,9 @@ export interface BarContextInput {
   picture?: boolean;
   /** One text frame. */
   textFrame?: boolean;
+  /** The caret is in a template field's text and the session fills the
+   *  template (a filler or a viewer): the copy editor's bar (09.76). */
+  field?: boolean;
   /** The one text frame's story runs past it. */
   overset?: boolean;
   /** The text selection is a caret (no range). */
@@ -206,6 +215,7 @@ export function resolveBarContexts(input: BarContextInput): BarContexts {
     // context, so no caret's (Next text) either.
     if (input.text && !(input.editContext && input.moduleStrip)) {
       out.push(BAR_CONTEXT.text);
+      if (input.field) out.push(BAR_CONTEXT.field);
       if (input.caret) out.push(BAR_CONTEXT.caret);
     }
     if (!input.text && !input.cell && input.elements > 0) {
@@ -302,6 +312,47 @@ export function turned(m: readonly number[] | null): boolean {
   return Math.abs(angle) > 1e-6;
 }
 
+/** Whether the caret is in a template field's text in a session that
+ *  fills the template (09.76): the field's own story or one of the further
+ *  places its value goes to (engine ADR 1399). Read again on every change
+ *  to the document. */
+function useCaretInField(): boolean {
+  const client = useOptionalCanvasClient();
+  const content = useOptionalContentSelection();
+  const role = useSessionRole();
+  const story = content?.contentSelection?.storyId ?? null;
+  const fills = role === "filler" || role === "viewer";
+  const [read, setRead] = useState<{ story: string; field: boolean } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!client || !story || !fills) return;
+    let live = true;
+    const check = () =>
+      void client.templateFields().then(
+        (rows) => {
+          if (!live) return;
+          const field = rows.some(
+            (r) =>
+              r.storyId === story ||
+              (r.targets ?? []).some((t) => t.storyId === story),
+          );
+          setRead({ story, field });
+        },
+        () => {},
+      );
+    check();
+    const off = client.subscribe((msg) => {
+      if (changesTheDocument(msg)) check();
+    });
+    return () => {
+      live = false;
+      off();
+    };
+  }, [client, story, fills]);
+  return fills && read !== null && read.story === story && read.field;
+}
+
 /** What the one selected item is (the object bar's qualifiers). */
 function useObjectQualifiers(): Pick<
   BarContextInput,
@@ -336,6 +387,7 @@ export function useBarContexts(): BarContexts {
   const loaded = usePlacementArmed();
   const locked = useLockedCount();
   const qualifiers = useObjectQualifiers();
+  const field = useCaretInField();
   const threading = useOptionalThreading();
   const ids = selection?.elementSelection ?? [];
   const flow = useFrameFlow(
@@ -347,6 +399,7 @@ export function useBarContexts(): BarContexts {
   const strips = useRegistryView(useRegistries().controlBarGroups);
   return resolveBarContexts({
     ...qualifiers,
+    field,
     overset: flow?.overset === true,
     caret: !!sel && sel.start === sel.end,
     thread: !!threading?.loaded,

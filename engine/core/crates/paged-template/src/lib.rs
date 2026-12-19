@@ -43,8 +43,11 @@ pub use derive::{
 };
 pub use permission::{Override, PermSet, Permission, Role, SessionPolicy};
 pub use policy::{
-    Constraints, DocumentPolicy, FieldDef, ItemPolicy, ModuleField, OverflowRule, PolicyProblem,
-    TemplateFieldKind, TextBreaks, TEMPLATE_KEY,
+    Constraints, DocumentPolicy, FieldDef, FieldTarget, ItemPolicy, ModuleField, OverflowRemedy,
+    OverflowRule, PolicyProblem, RemedyRecord, TemplateFieldKind, TextBreaks, ZoomBounds,
+    REMEDY_KEY, TEMPLATE_KEY,
 };
 pub use preflight::{preflight, FindingSeverity, TemplateFinding};
-pub use resolve::{allowed_character_style, alternate_members, story_of_run, PolicyIndex};
+pub use resolve::{
+    allowed_character_style, alternate_members, field_targets, story_of_run, PolicyIndex,
+};

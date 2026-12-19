@@ -68,6 +68,9 @@ import { KitCheckbox } from "@paged-media/ui";
 
 import { JobCheckout } from "../../../embed/checkout";
 import { jobSessionStore, onReviewRequest } from "../../../embed/job-scope";
+import { CROP, CropSheet } from "./crop-sheet";
+import { FieldFit } from "./field-fit";
+import { usePreviewSandbox } from "./preview-sandbox";
 import { FORM, problemText } from "./messages";
 import { fieldFilled, formProgress, nextIncomplete } from "./progress";
 import { ModuleFieldControl } from "./module-field";
@@ -285,7 +288,7 @@ function FieldRow({
     void set({ kind: "text", text: draft });
   };
 
-  const placePicture = async (file: File) => {
+  const placePicture = async (file: File): Promise<boolean> => {
     setMessage(null);
     const bytes = new Uint8Array(await file.arrayBuffer());
     // An empty picture field (Direct Layout 22.19): its value is its
@@ -306,7 +309,7 @@ function FieldRow({
               ? refusalText(named.reply.payload.error)
               : strings.t(FORM.didNotApply),
         );
-        return;
+        return false;
       }
     }
     const reply = await client.mutateWithBytes(
@@ -314,9 +317,18 @@ function FieldRow({
       bytes,
       true,
     );
-    if (reply.kind === "mutationFailed")
+    if (reply.kind === "mutationFailed") {
       setMessage(refusalText(reply.payload.error));
+      return false;
+    }
+    return true;
   };
+  // The brief's 14.04: the picture positioned in its frame, on a sheet of
+  // its own; nothing is written until the sheet's Use this crop. Offered
+  // where the author allows cropping: the engine refuses it elsewhere.
+  const [cropping, setCropping] = useState(false);
+  const cropTarget =
+    (row.targets ?? []).find((t) => t.frameBounds && t.canCrop) ?? null;
 
   const { setElementSelection } = useSelection();
   const registries = useRegistries();
@@ -464,6 +476,24 @@ function FieldRow({
               {strings.t(FORM.replace)}
             </button>
           )}
+          {current && cropTarget && !cropping ? (
+            <button
+              type="button"
+              data-field-crop={field.name}
+              style={touchStyle}
+              onClick={() => setCropping(true)}
+            >
+              {strings.t(CROP.open)}
+            </button>
+          ) : null}
+          {cropping && cropTarget ? (
+            <CropSheet
+              row={row}
+              target={cropTarget}
+              place={placePicture}
+              onClose={() => setCropping(false)}
+            />
+          ) : null}
         </div>
       );
       break;
@@ -543,7 +573,11 @@ function FieldRow({
             {strings.t(FORM.missing)}
           </StatusLine>
         ) : null}
-        {row.overset ? (
+        {(row.targets?.length ?? 0) > 0 ? (
+          // Engine ADR 1399, the brief's 14.05: place by place, with the
+          // remedies the author approved.
+          <FieldFit row={row} />
+        ) : row.overset ? (
           <StatusLine tone="warn" attr="data-field-overset">
             {strings.t(FORM.overset)}{" "}
             {/* The brief's 14.05: the page shows where it does not fit. */}
@@ -698,8 +732,12 @@ function FinishSection({
   // receipt replace the file actions.
   const scope = useEditorScope();
   const jobs = jobSessionStore(scope);
+  // The customer preview (the brief's 14.02): its test orders and saves
+  // stay in it, so no job, basket or host action is reached from there.
+  const sandbox = usePreviewSandbox();
   const checkout =
-    useSyncExternalStore(jobs.subscribe, jobs.get, jobs.get) !== null;
+    useSyncExternalStore(jobs.subscribe, jobs.get, jobs.get) !== null &&
+    sandbox === null;
   const finish = () => {
     if (p.ready) {
       setStage("ready");
@@ -712,11 +750,17 @@ function FinishSection({
   // reviewed or the proof does not pass (ADR 1253): the same as Finish,
   // so a field that blocks it says so instead of the press doing nothing.
   const reviewRequested = useEffectEvent(finish);
-  useEffect(() => onReviewRequest(scope, () => reviewRequested()), [scope]);
+  const previewing = sandbox !== null;
+  useEffect(
+    () =>
+      previewing ? undefined : onReviewRequest(scope, () => reviewRequested()),
+    [scope, previewing],
+  );
   // The one permission check: a withheld export has no button either.
   const offers = (id: string) => registries.commands.offered?.(id) !== false;
   const run = (id: string) => {
-    if (registries.commands.get(id)) void registries.commands.invoke(id);
+    if (sandbox) sandbox.record(id);
+    else if (registries.commands.get(id)) void registries.commands.invoke(id);
   };
   return (
     <div data-form-finish-area="" style={{ display: "grid", gap: space[2] }}>

@@ -2108,6 +2108,13 @@
       "summary": "Copy a whole spread (by its id or one of its pages' ids), every page and item of it, right after itself; text frames get copies of their stories. One undo step (Mutation::DuplicateSpread)."
     },
     {
+      "name": "paged.applyFieldRemedy",
+      "params": "(field, frameId, remedy?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Put a remedy the template field's author approves in force on one of its targets: remedy {kind: \"lines\", lines} lets the value take up to that many lines in frameId (the frame grows in height, the type keeps its size). No remedy takes the one there away. Refused for a remedy the field does not approve; a filler may, it is filling the field. Each target's fit reads in paged.templateFields() (Mutation::ApplyFieldRemedy)."
+    },
+    {
       "name": "paged.documentLinks",
       "params": "(handle?)",
       "returns": "[{id, name, uri, path, status, size, modified, format, drawn}]",
@@ -2851,7 +2858,8 @@
     "removePicture",
     "fitFrame",
     "setHiddenTextView",
-    "duplicateSpread"
+    "duplicateSpread",
+    "applyFieldRemedy"
   ],
   "elements": [
     {
