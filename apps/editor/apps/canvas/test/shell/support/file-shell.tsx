@@ -29,10 +29,12 @@ import { useEffect, useLayoutEffect, type ReactNode } from "react";
 
 import { CanvasClient, type Camera, type ElementId } from "@paged-media/client";
 import {
+  MULTIPLE_DOCUMENTS_FEATURE,
   PagedShell,
   createEditorScope,
   documentSaver,
   getOpenFileHandle,
+  liveDocumentOf,
   setDocumentSaver,
   setDocumentSourceSink,
   setSaveDoors,
@@ -247,6 +249,9 @@ export async function mountFileShell(
   options: {
     /** More of the app, mounted inside the shell (a dialog). */
     children?: ReactNode;
+    /** The Direct Layout shell, with several documents open at once
+     *  (editor ADR 1250). */
+    several?: boolean;
   } = {},
 ) {
   const { worker } = await headlessEngine();
@@ -272,9 +277,11 @@ export async function mountFileShell(
   const downloads: string[] = [];
   let choose: ((name: string) => Promise<DestinationChoice>) | null = null;
   const asked: string[] = [];
+  // The document on screen: the only one, or the active one of several.
+  const live = () => liveDocumentOf({ client, scope });
   const context = (mode: SaveMode = "save"): SavePagedContext => ({
     scope,
-    client,
+    client: live().client,
     willSave: { run: async () => ({ failed: [], timedOut: [] }) },
     sourceName: null,
     download: (_bytes, name) => void downloads.push(name),
@@ -308,6 +315,12 @@ export async function mountFileShell(
         modes={MODES}
         initialMode="design"
         canvasComponent={() => <div data-test-canvas />}
+        {...(options.several
+          ? {
+              directLayout: { preview: true, url: true },
+              features: { [MULTIPLE_DOCUMENTS_FEATURE]: true },
+            }
+          : {})}
       >
         <Capture
           onRegistries={(r) => (registries = r)}
@@ -333,6 +346,8 @@ export async function mountFileShell(
     document.querySelector<T>(`[data-testid="${id}"]`);
   const s = {
     client,
+    /** The engine's end: what was sent to it, and for which document. */
+    engine,
     scope,
     view,
     registries: r,
@@ -344,8 +359,9 @@ export async function mountFileShell(
     b: countingHandle("B.paged", bBytes),
     /** The file the open document saves to. */
     destination: () => getOpenFileHandle(scope),
-    pageCount: async () => (await client.documentMeta()).pageCount,
-    dirty: async () => (await client.documentMeta()).dirty,
+    live,
+    pageCount: async () => (await live().client.documentMeta()).pageCount,
+    dirty: async () => (await live().client.documentMeta()).dirty,
     /** The platform's save picker answers `next` from now on (it is
      *  absent until this is called: a browser that can only download). */
     answerSaveQuestion(next: (name: string) => Promise<DestinationChoice>) {
@@ -383,10 +399,11 @@ export async function mountFileShell(
     /** An edit: the document now has unsaved changes. Answers the frame
      *  it inserted. */
     async edit(): Promise<ElementId | null> {
-      const pages = (await client.collection("pages")) as Array<{
+      const { client: on } = live();
+      const pages = (await on.collection("pages")) as Array<{
         selfId: string;
       }>;
-      const reply = await client.mutate({
+      const reply = await on.mutate({
         op: "insertFrame",
         args: { pageId: pages[0]!.selfId, bounds: [20, 20, 80, 80] },
       } as never);

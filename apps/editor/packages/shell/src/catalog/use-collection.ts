@@ -120,6 +120,12 @@ export function useCollectionRead<T>(name: CollectionName): CollectionRead<T> {
     revision: null,
     loading: true,
   });
+  // Another document's rows are never this one's (editor ADR 1250).
+  const [readOf, setReadOf] = useState(client);
+  if (readOf !== client) {
+    setReadOf(client);
+    setRead({ items: null, error: null, revision: null, loading: true });
+  }
   const [attempt, setAttempt] = useState(0);
   // A read is running (asked and not answered): Retry joins it.
   const running = useRef(false);
@@ -205,6 +211,11 @@ export function useCollectionNames(
   const [names, setNames] = useState<ReadonlyMap<string, string>>(
     () => new Map(),
   );
+  const [namesOf, setNamesOf] = useState(client);
+  if (namesOf !== client) {
+    setNamesOf(client);
+    setNames(new Map());
+  }
   useEffect(() => {
     if (name === null || !client) return;
     let cancelled = false;
@@ -247,6 +258,11 @@ export function useCollectionNames(
 export function useDocumentMeta(): DocumentMeta | null {
   const client = useCanvasClient();
   const [meta, setMeta] = useState<DocumentMeta | null>(null);
+  const [metaOf, setMetaOf] = useState(client);
+  if (metaOf !== client) {
+    setMetaOf(client);
+    setMeta(null);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -300,7 +316,8 @@ export function useDocumentStats(): DocumentStats | null {
   const [statsOf, setStatsOf] = useState(handle);
   if (statsOf !== handle) {
     setStatsOf(handle);
-    if (handle?.stats) setStats(handle.stats);
+    // Null without them: another document's counts are never this one's.
+    setStats(handle?.stats ?? null);
   }
   const hasDocument = handle != null;
 

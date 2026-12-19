@@ -3,9 +3,9 @@
   "version": 1,
   "counts": {
     "chrome": 6,
-    "command": 1058,
-    "keybinding": 225,
-    "menu": 745,
+    "command": 1060,
+    "keybinding": 229,
+    "menu": 747,
     "panel": 141,
     "tool": 123
   },
@@ -3936,6 +3936,16 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.document.next",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.document.previous",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.documentMap.headings",
       "kind": "command",
       "owner": "editor"
@@ -5676,6 +5686,11 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:cmd+f6→paged.document.next",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
       "id": "keybinding:cmd+f→media.paged.sheet.command.findInSheet",
       "kind": "keybinding",
       "owner": "media.paged.sheet"
@@ -5804,6 +5819,11 @@
       "id": "keybinding:cmd+shift+e→media.paged.doc.command.review.toggleTrackChanges",
       "kind": "keybinding",
       "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:cmd+shift+f6→paged.document.previous",
+      "kind": "keybinding",
+      "owner": "editor"
     },
     {
       "id": "keybinding:cmd+shift+g→paged.object.ungroup",
@@ -6021,6 +6041,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+f6→paged.document.next",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
       "id": "keybinding:ctrl+f→media.paged.sheet.command.findInSheet",
       "kind": "keybinding",
       "owner": "media.paged.sheet"
@@ -6094,6 +6119,11 @@
       "id": "keybinding:ctrl+shift+c→media.paged.slide.command.copyFormat",
       "kind": "keybinding",
       "owner": "media.paged.slide"
+    },
+    {
+      "id": "keybinding:ctrl+shift+f6→paged.document.previous",
+      "kind": "keybinding",
+      "owner": "editor"
     },
     {
       "id": "keybinding:ctrl+shift+g→paged.object.ungroup",
@@ -10137,6 +10167,16 @@
     },
     {
       "id": "menu:Window/*",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Window/Documents/Next document",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Window/Documents/Previous document",
       "kind": "menu",
       "owner": "editor"
     },

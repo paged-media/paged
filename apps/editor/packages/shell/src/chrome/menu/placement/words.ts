@@ -125,4 +125,7 @@ defineMessages("menu", {
   Spreadsheets: "Spreadsheets",
   Documents: "Documents",
   PDF: "PDF",
+  "Next document": "Next document",
+  "Previous document": "Previous document",
+  "Open documents": "Open documents",
 });

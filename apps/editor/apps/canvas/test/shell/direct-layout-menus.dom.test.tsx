@@ -32,6 +32,7 @@ import {
   createEditorScope,
   memoryStorage,
   menuPlacements,
+  MULTIPLE_DOCUMENTS_FEATURE,
   PagedShell,
   routeAddress,
   setEditorStorage,
@@ -108,6 +109,8 @@ async function mount() {
         initialMode="design"
         canvasComponent={() => <div data-test-canvas />}
         directLayout={{ preview: true, url: true }}
+        // Window ▸ Documents is there where several may be open (ADR 1250).
+        features={{ [MULTIPLE_DOCUMENTS_FEATURE]: true }}
       >
         <Capture
           onRegistries={(r) => {
@@ -125,6 +128,8 @@ describe("the Direct Layout body's menu rows (MN-3)", () => {
   test("every row a table gives the Direct body is registered where the table puts it", async () => {
     covers("menu:Window/Find panel…");
     covers("menu:Window/Reset current workspace…");
+    covers("menu:Window/Documents/Next document");
+    covers("menu:Window/Documents/Previous document");
     const registries = await mount();
     const live = new Map(
       registries.menus

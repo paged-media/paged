@@ -134,6 +134,7 @@ const SITES: Record<string, number> = {
   // own undo stack.
   "packages/shell/src/layout/direct/flag.ts": 1,
   "packages/shell/src/layout/direct/direct-layout-state.tsx": 8,
+  "packages/shell/src/layout/direct/document-commands.ts": 2,
   // The Direct Layout body's Focus workspace options (the brief's 07.12).
   "packages/shell/src/layout/direct/FocusOptionsDialog.tsx": 1,
   // Window ▸ Workspace's chooser: a command per workspace, made at run time
@@ -199,6 +200,11 @@ const INLINE_IDS: Record<string, string[]> = {
     "paged.view.focusWorkspace",
   ],
   "packages/shell/src/layout/direct/workspace-chooser-menu.ts": [],
+  // Each open document's own command is a family of its key.
+  "packages/shell/src/layout/direct/document-commands.ts": [
+    "paged.document.next",
+    "paged.document.previous",
+  ],
   "packages/shell/src/cockpit/workspace-class.ts": [
     "paged.view.adaptiveWorkspace",
   ],

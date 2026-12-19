@@ -92,6 +92,8 @@ export interface DocumentSession {
   /** Its own name in the registry, for its whole life: a replaced document
    *  keeps its session's, unlike the engine's `docId`. */
   readonly key: string;
+  /** Its number among the documents this editor has opened. */
+  readonly opened: number;
   readonly client: CanvasClient;
   readonly scope: EditorScope;
 }
@@ -178,7 +180,8 @@ const SESSIONS = scoped("documentSessions", (editor): Registry => {
   const ended = createEmitter<DocumentSession>();
 
   const make = (scope: EditorScope, client: CanvasClient): DocumentSession => {
-    const session = { key: `document-${++seq}`, client, scope };
+    seq += 1;
+    const session = { key: `document-${seq}`, opened: seq, client, scope };
     scope.get(SESSION).current = session;
     return session;
   };

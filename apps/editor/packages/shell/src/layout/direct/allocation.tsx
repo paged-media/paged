@@ -30,8 +30,8 @@
 //   required width and its allocator (`bar-allocation.ts`), and the step
 //   that moves its groups to More asks that allocator; with no bar
 //   mounted the bar hands in nothing.
-// · The document row's file switcher is MD's: with one document it has
-//   nothing to condense (see DOCUMENT_TABS).
+// · The document row hands in its file switcher's widths (the document
+//   tabs, editor ADR 1250): with one document there is nothing to condense.
 // · Edit ▸ Settings ▸ "Adapt the workspace to the window" off: nothing is
 //   hidden but what keeps the canvas at its floor (ADR 1208, amendment of
 //   2026-12-18).
@@ -47,6 +47,7 @@ import {
 import { workspaceBarStoreOf } from "../../chrome/control-bar/bar-allocation";
 import { useAdaptiveWorkspace } from "../../cockpit/workspace-class";
 import { useDensity, type Density } from "../../state/density";
+import { useDocumentSessions } from "../../state/documents/sessions";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
@@ -72,13 +73,29 @@ const NOMINAL_ROWS = { header: 48, bar: 76, documentRow: 36, shelf: 40 };
 /** The tool rail's width at Standard density (the brief's 54 px). */
 const NOMINAL_RAIL = 54;
 
-/** MD's call site: the document row's controls and its file switcher's
- *  full and condensed widths. One document: nothing to condense. */
-const DOCUMENT_TABS: AllocatorInput["documentRow"] = {
-  controls: 0,
-  tabsFull: 0,
-  tabsCondensed: 0,
-};
+/** The document row at Standard density (CSS px): the breadcrumb, the save
+ *  state, Undo and Redo, Proof, and the space between them. */
+const DOCUMENT_ROW_CONTROLS = 680;
+
+/** A document tab's least width, and the list button's beside the tabs. */
+export const DOCUMENT_TAB_MIN_PX = 128;
+export const DOCUMENT_LIST_PX = 44;
+
+/** What the row needs with `count` documents open. */
+export function documentRowWidths(
+  count: number,
+  factor: number,
+): AllocatorInput["documentRow"] {
+  if (count < 2) return { controls: 0, tabsFull: 0, tabsCondensed: 0 };
+  const tab = DOCUMENT_TAB_MIN_PX * factor;
+  const list = DOCUMENT_LIST_PX * factor;
+  return {
+    controls: DOCUMENT_ROW_CONTROLS * factor,
+    tabsFull: count * tab + list,
+    tabsCondensed: tab + list,
+    tab,
+  };
+}
 
 /** What the allocator hides now (the bar's More, the file switcher). */
 export function useWorkspaceAllocation(): Allocation {
@@ -101,8 +118,10 @@ export function useAllocator(root: HTMLElement | null): void {
   const registries = useRegistries();
   const panels = useRegistryView(registries.panels);
   const features = useRegistryView(registries.features);
+  const scope = useEditorScope();
+  const documents = useDocumentSessions(scope).open.length;
   // The bar's allocation (CB's call site): what the mounted bar published.
-  const barStore = workspaceBarStoreOf(useEditorScope());
+  const barStore = workspaceBarStoreOf(scope);
   const bar = useSyncExternalStore(
     barStore.subscribe,
     barStore.get,
@@ -193,8 +212,18 @@ export function useAllocator(root: HTMLElement | null): void {
         : 0,
       docks,
       bar,
-      documentRow: DOCUMENT_TABS,
+      documentRow: documentRowWidths(documents, d * fontScale),
     });
     live.setAllocation(next);
-  }, [root, size, adaptive, density, workspace, keptOpen, collapsed, bar]);
+  }, [
+    root,
+    size,
+    adaptive,
+    density,
+    workspace,
+    keptOpen,
+    collapsed,
+    bar,
+    documents,
+  ]);
 }
