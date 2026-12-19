@@ -160,9 +160,9 @@ test.describe("View menu — view modes, grids, snapping, Rotate View [editor-sh
       "menu:View/Preview options/Pixel preview",
     );
     await openShell(page, { doc: true });
-    await clickMenuRow(page, "View/Overprint Preview");
+    await clickMenuRow(page, "View/Preview options/Overprint preview");
     await expect.poll(() => viewMode(page)).toBe("overprintPreview");
-    await clickMenuRow(page, "View/Pixel Preview");
+    await clickMenuRow(page, "View/Preview options/Pixel preview");
     await expect.poll(() => viewMode(page)).toBe("pixelPreview");
     expect(await viewToggle(page, "overprintPreview")).toBe(false);
     // The worker took the mode: its reply came back for this mode.
@@ -193,15 +193,15 @@ test.describe("View menu — view modes, grids, snapping, Rotate View [editor-sh
       "menu:View/Grids and snapping/Show pixel grid",
     );
     await openShell(page, { doc: true });
-    await clickMenuRow(page, "View/Show grid");
+    await clickMenuRow(page, "View/Grids and snapping/Show grid");
     await expect(page.locator("[data-document-grid]").first()).toBeVisible();
     await expect(page.locator("[data-document-grid]").first()).toHaveAttribute(
       "data-grid-step",
       "9",
     );
-    await clickMenuRow(page, "View/Snap to grid");
+    await clickMenuRow(page, "View/Grids and snapping/Snap to grid");
     // Smart guides off, so the grid is the only target near the move.
-    await clickMenuRow(page, "View/Smart guides");
+    await clickMenuRow(page, "View/Grids and snapping/Smart guides");
     // Let ViewSettingsSync's setSnapSettings land.
     await page.waitForTimeout(300);
     const ref = SHELL.frame;
@@ -229,11 +229,11 @@ test.describe("View menu — view modes, grids, snapping, Rotate View [editor-sh
     expect(after[0]).toBeCloseTo(99, 3);
     expect(after[3] - after[1]).toBeCloseTo(before[3] - before[1], 3);
     // Snap to pixel and the pixel grid toggle; Smart guides back on.
-    await clickMenuRow(page, "View/Snap to pixel");
+    await clickMenuRow(page, "View/Grids and snapping/Snap to pixel");
     expect(await viewToggle(page, "snapToPixel")).toBe(true);
-    await clickMenuRow(page, "View/Show pixel grid");
+    await clickMenuRow(page, "View/Grids and snapping/Show pixel grid");
     expect(await viewToggle(page, "pixelGrid")).toBe(false);
-    await clickMenuRow(page, "View/Smart guides");
+    await clickMenuRow(page, "View/Grids and snapping/Smart guides");
     expect(await viewToggle(page, "smartGuides")).toBe(true);
   });
 
@@ -291,14 +291,17 @@ test.describe("View menu — view modes, grids, snapping, Rotate View [editor-sh
       "command:paged.view.guidesAndGridPreferences",
     );
     await openShell(page, { doc: true });
-    await clickMenuRow(page, "View/Guides & grid preferences…");
+    await clickMenuRow(
+      page,
+      "View/Grids and snapping/Guides and grid preferences…",
+    );
     const dialog = page.locator("[data-view-preferences-dialog]");
     await expect(dialog).toBeVisible();
     await dialog.locator('[data-view-pref="gridSubdivisions"]').fill("4");
     await page.locator("[data-view-preferences-done]").click();
     await expect(dialog).toHaveCount(0);
     // A gridline every 72 pt in 4 subdivisions: the grid steps by 18 pt.
-    await clickMenuRow(page, "View/Show grid");
+    await clickMenuRow(page, "View/Grids and snapping/Show grid");
     await expect(page.locator("[data-document-grid]").first()).toHaveAttribute(
       "data-grid-step",
       "18",
