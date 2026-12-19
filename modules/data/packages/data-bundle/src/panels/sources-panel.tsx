@@ -43,7 +43,7 @@ import { MIN_INTERVAL_SECS, policyLabel, type RefreshPolicy } from "../refresh";
 import type { DataSourceSession, RemoteFormat, SessionState } from "../session";
 import { DiagnosticsList } from "./diagnostics";
 import { useSessionSnapshot } from "./use-session";
-import { color, font, space } from "@paged-media/panel-kit";
+import { color, FieldSelect, font, space } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 import { SOURCES as M } from "../messages";
 
@@ -191,7 +191,7 @@ export function makeSourcesPanel(
         <span data-data-refresh-policy={name}>
           {" "}
           · {t(M.refresh)}{" "}
-          <select
+          <FieldSelect
             value={p.policy}
             onChange={(e) => onPolicy(name, e.target.value, remote)}
           >
@@ -201,7 +201,7 @@ export function makeSourcesPanel(
               <option value="interval">{t(M.policyEvery)}</option>
             ) : null}
             <option value="never">{t(M.policyNever)}</option>
-          </select>
+          </FieldSelect>
           {p.policy === "interval" ? (
             <host.widgets.NumericField
               value={p.secs}
@@ -263,7 +263,7 @@ export function makeSourcesPanel(
                       </span>
                     ) : null}
                     {f?.sheets && f.sheets.length > 1 ? (
-                      <select
+                      <FieldSelect
                         data-data-sheet={s}
                         value={f.sheet}
                         onChange={(e) => void onSheet(s, e.target.value)}
@@ -273,7 +273,7 @@ export function makeSourcesPanel(
                             {sh}
                           </option>
                         ))}
-                      </select>
+                      </FieldSelect>
                     ) : f?.sheet ? (
                       <span style={note}>
                         {" "}
@@ -303,7 +303,7 @@ export function makeSourcesPanel(
                 setRemoteError(null);
               }}
             />
-            <select
+            <FieldSelect
               value={remoteFormat}
               onChange={(e) => setRemoteFormat(e.target.value as RemoteFormat)}
             >
@@ -311,7 +311,7 @@ export function makeSourcesPanel(
               <option value="tsv">tsv</option>
               <option value="json">json</option>
               <option value="parquet">parquet</option>
-            </select>
+            </FieldSelect>
             <button
               type="button"
               data-data-remote-add

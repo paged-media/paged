@@ -3,6 +3,7 @@
 // three (`fillPattern`, `applyShapeBlur`) with no way in.
 
 import type { ImageSession } from "../../session";
+import { Slider } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { mono, note, row, sectionTitle } from "./styles";
@@ -58,14 +59,13 @@ export function PatternSection({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-pattern-scale">{t(M.scale)}</label>
-        <input
+        <Slider
           id="pg-image-pattern-scale"
-          type="range"
           min={0.25}
           max={4}
           step={0.05}
           value={scale}
-          onChange={(e) => onScale(Number(e.target.value))}
+          onChange={onScale}
         />
         <span style={mono}>{scale.toFixed(2)}×</span>
         <button
@@ -79,14 +79,13 @@ export function PatternSection({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-shape-blur">{t(M.shapeBlur)}</label>
-        <input
+        <Slider
           id="pg-image-shape-blur"
-          type="range"
           min={1}
           max={32}
           step={1}
           value={radius}
-          onChange={(e) => onRadius(Number(e.target.value))}
+          onChange={onRadius}
         />
         <span style={mono}>{radius} px</span>
         <button

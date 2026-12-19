@@ -33,6 +33,7 @@
 
 import { bytesToBase64 } from "@paged-media/helpers";
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
+import { FieldSelect } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 import * as React from "react";
 
@@ -202,7 +203,7 @@ function Missing(props: {
             }}
           >
             <span style={note}>{t(DESIGN.remapTo, { id: m.id })}</span>
-            <select
+            <FieldSelect
               data-design-remap-select={m.id}
               aria-label={t(DESIGN.remapTo, { id: m.id })}
               value={to[m.id] ?? ""}
@@ -215,7 +216,7 @@ function Missing(props: {
                   {o.name}
                 </option>
               ))}
-            </select>
+            </FieldSelect>
             <button
               type="button"
               data-design-remap-apply={m.id}

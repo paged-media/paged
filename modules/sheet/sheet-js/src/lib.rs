@@ -43,9 +43,12 @@
 //! panel uses them).
 
 pub mod core;
+pub mod snapshot;
 
 #[cfg(target_arch = "wasm32")]
 mod wasm_files;
+#[cfg(target_arch = "wasm32")]
+mod wasm_snapshot;
 #[cfg(target_arch = "wasm32")]
 mod wasm_w2;
 

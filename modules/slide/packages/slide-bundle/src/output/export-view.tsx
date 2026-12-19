@@ -22,7 +22,7 @@
 // a Cancel. Each writes a file through the host's saver.
 
 import type { BundleHost, ViewProps } from "@paged-media/plugin-api";
-import { color } from "@paged-media/panel-kit";
+import { Checkbox, color, FieldSelect } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 import * as React from "react";
 
@@ -101,7 +101,7 @@ export function makeExportView(
           <h3 style={heading}>{t(OUTPUT.pdf)}</h3>
           <label style={label}>
             {t(OUTPUT.pdfLayout)}
-            <select
+            <FieldSelect
               data-export="pdf-layout"
               value={layout}
               onChange={(e) => setLayout(e.target.value as PdfLayout)}
@@ -109,12 +109,12 @@ export function makeExportView(
               <option value="slides">{t(OUTPUT.layoutSlides)}</option>
               <option value="handouts">{t(OUTPUT.layoutHandouts)}</option>
               <option value="notes">{t(OUTPUT.layoutNotes)}</option>
-            </select>
+            </FieldSelect>
           </label>
           {layout === "handouts" && (
             <label style={label}>
               {t(OUTPUT.perPage)}
-              <select
+              <FieldSelect
                 data-export="pdf-per-page"
                 value={perPage}
                 onChange={(e) => setPerPage(Number(e.target.value))}
@@ -124,31 +124,29 @@ export function makeExportView(
                     {n}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
             </label>
           )}
           {layout !== "slides" && (
             <label style={label}>
               {t(OUTPUT.paper)}
-              <select
+              <FieldSelect
                 data-export="pdf-paper"
                 value={paper}
                 onChange={(e) => setPaper(e.target.value as Paper)}
               >
                 <option value="letter">Letter</option>
                 <option value="a4">A4</option>
-              </select>
+              </FieldSelect>
             </label>
           )}
-          <label style={label}>
-            <input
-              type="checkbox"
-              data-export="pdf-hidden"
-              checked={hidden}
-              onChange={(e) => setHidden(e.target.checked)}
-            />
-            {t(OUTPUT.includeHidden)}
-          </label>
+          <Checkbox
+            label={t(OUTPUT.includeHidden)}
+            checked={hidden}
+            onChange={setHidden}
+            labelProps={{ style: label }}
+            inputProps={{ "data-export": "pdf-hidden" }}
+          />
           <button
             type="button"
             data-export="pdf"
@@ -209,7 +207,7 @@ export function makeExportView(
           <h3 style={heading}>{t(OUTPUT.video)}</h3>
           <label style={label}>
             {t(OUTPUT.resolution)}
-            <select
+            <FieldSelect
               data-export="video-height"
               value={height}
               onChange={(e) => setHeight(Number(e.target.value))}
@@ -217,11 +215,11 @@ export function makeExportView(
               <option value={720}>HD (720p)</option>
               <option value={1080}>Full HD (1080p)</option>
               <option value={2160}>Ultra HD (4K)</option>
-            </select>
+            </FieldSelect>
           </label>
           <label style={label}>
             {t(OUTPUT.fps)}
-            <select
+            <FieldSelect
               data-export="video-fps"
               value={fps}
               onChange={(e) => setFps(Number(e.target.value))}
@@ -231,7 +229,7 @@ export function makeExportView(
                   {n}
                 </option>
               ))}
-            </select>
+            </FieldSelect>
           </label>
           <label style={label}>
             {t(OUTPUT.secondsPerSlide)}
@@ -247,15 +245,13 @@ export function makeExportView(
               />
             </span>
           </label>
-          <label style={label}>
-            <input
-              type="checkbox"
-              data-export="video-timings"
-              checked={timings}
-              onChange={(e) => setTimings(e.target.checked)}
-            />
-            {t(OUTPUT.recordedTimings)}
-          </label>
+          <Checkbox
+            label={t(OUTPUT.recordedTimings)}
+            checked={timings}
+            onChange={setTimings}
+            labelProps={{ style: label }}
+            inputProps={{ "data-export": "video-timings" }}
+          />
           <button
             type="button"
             data-export="video"

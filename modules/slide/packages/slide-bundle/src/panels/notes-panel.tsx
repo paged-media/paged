@@ -36,6 +36,7 @@
 // the canvas). Under reduced motion they just change.
 
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
+import { FieldTextarea } from "@paged-media/panel-kit";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { useStrings } from "@paged-media/strings";
 import * as React from "react";
@@ -203,7 +204,7 @@ export function makeNotesPanel(
           exit={EXIT}
           update="none"
         >
-          <textarea
+          <FieldTextarea
             data-notes-text
             value={draft}
             aria-label={t(NOTES.title)}

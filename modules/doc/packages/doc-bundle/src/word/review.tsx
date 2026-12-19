@@ -33,6 +33,7 @@ import type {
   PanelProps,
   StatusItemProps,
 } from "@paged-media/plugin-api";
+import { Checkbox, FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
 import { paragraphTexts, wordAroundCaret } from "@paged-media/plugin-sdk";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { t, useStrings } from "@paged-media/strings";
@@ -536,7 +537,7 @@ function ThreadView(props: {
             {c.author ?? ""} {shortDate(c.date)}
           </div>
           {i === 0 && props.editing ? (
-            <textarea
+            <FieldTextarea
               data-review-edit={c.id}
               autoFocus
               rows={2}
@@ -813,18 +814,16 @@ export function makeReviewPanel(
     return (
       <div data-review-panel style={panel}>
         <div style={row}>
-          <label style={row}>
-            <input
-              type="checkbox"
-              data-review-track
-              checked={s.tracking}
-              onChange={() => void commands.run("toggleTrackChanges")}
-            />
-            {strings.t(REVIEW.trackChanges)}
-          </label>
+          <Checkbox
+            label={strings.t(REVIEW.trackChanges)}
+            checked={s.tracking}
+            onChange={() => void commands.run("toggleTrackChanges")}
+            labelProps={{ style: row }}
+            inputProps={{ "data-review-track": true }}
+          />
           <label style={row}>
             {strings.t(REVIEW.showMarkup)}
-            <select
+            <FieldSelect
               data-review-view
               value={s.view}
               onChange={(e) =>
@@ -838,7 +837,7 @@ export function makeReviewPanel(
                   {viewLabel[v]}
                 </option>
               ))}
-            </select>
+            </FieldSelect>
           </label>
         </div>
         <label style={row}>
@@ -873,7 +872,7 @@ export function makeReviewPanel(
           <div role="tabpanel" style={panelBody}>
             <label style={row}>
               {strings.t(REVIEW.author)}
-              <select
+              <FieldSelect
                 data-review-filter
                 value={filter}
                 onChange={(e) => filters.set(e.currentTarget.value)}
@@ -890,7 +889,7 @@ export function makeReviewPanel(
                     })}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
             </label>
             <div style={row}>
               <button

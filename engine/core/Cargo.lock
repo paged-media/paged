@@ -6853,6 +6853,7 @@ dependencies = [
  "criterion",
  "dml-geom",
  "dml-native",
+ "paged-data-core",
  "paged-fmt",
  "paged-image-adjust",
  "paged-model",

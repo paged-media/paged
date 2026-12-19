@@ -46,7 +46,7 @@ describe("the Warp text section [image.layers.type]", () => {
     });
     expect(sent).toHaveBeenLastCalledWith({ ...NO_WARP, style: "flag" });
     const ranges = q("[data-image-warp-section]")!.querySelectorAll(
-      'input[type="range"]',
+      "[data-slider-thumb]",
     );
     fireEvent.change(ranges[0]!, { target: { value: "-40" } });
     expect(sent.mock.calls.at(-1)![0].bend).toBeCloseTo(-0.4);

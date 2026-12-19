@@ -179,3 +179,11 @@ A `<<@field>>` inside a template's text, and InDesign's own placeholder frame st
 as the record's picture in the text instead of its file name: see
 [ADR 1385](1385-repeat-with-data-is-a-measured-host-operation.md)'s amendment of the same date. The
 report lists them per frame (`pictures`).
+
+## Amendment (2026-12-18): a merged frame names its record's key
+
+`MergeLabel` takes the records' keys, by their row in the record set, and the revision of the
+query result they are (`keys`, `revision`; both optional, an old caller's label is as before).
+Each merged frame's label then carries `key` and `revision` beside the record's position, so the
+frame is found by its record after the source's rows move: see data
+[ADR 572](../../../../modules/data/docs/adr/572-the-records-in-use-are-one-snapshot.md).

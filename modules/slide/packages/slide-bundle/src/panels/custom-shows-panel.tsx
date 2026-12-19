@@ -29,7 +29,7 @@
 // has is refused in words, and Escape puts the saved name back.
 
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
-import { color } from "@paged-media/panel-kit";
+import { color, FieldSelect } from "@paged-media/panel-kit";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { useStrings } from "@paged-media/strings";
 import * as React from "react";
@@ -218,7 +218,7 @@ export function makeCustomShowsPanel(
           {visible.length > 0 && (
             <label style={{ ...row, flex: 1 }}>
               {t(OUTPUT.show)}
-              <select
+              <FieldSelect
                 data-custom-show-pick
                 value={show ? String(show.id) : ""}
                 onChange={(e) =>
@@ -232,7 +232,7 @@ export function makeCustomShowsPanel(
                     {s.name}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
             </label>
           )}
           <button
@@ -357,7 +357,7 @@ export function makeCustomShowsPanel(
               {t(OUTPUT.deckIntact, { count: slides.length })}
             </div>
             <div style={row}>
-              <select
+              <FieldSelect
                 data-custom-show-add
                 aria-label={t(OUTPUT.slideToAdd)}
                 value={adding}
@@ -370,7 +370,7 @@ export function makeCustomShowsPanel(
                     {s.number} · {titleOf(s.pageId)}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
               <button
                 type="button"
                 data-custom-show-add-commit

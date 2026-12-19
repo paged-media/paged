@@ -75,8 +75,11 @@ async function readPsdRows(ctx: PageContext): Promise<PsdRow[]> {
       index: Number(row.getAttribute("data-image-psd-layer")),
       name: row.querySelector("span")?.textContent?.trim() ?? "?",
       opacityPct: Number(
-        (row.querySelector("[data-image-psd-opacity]") as HTMLInputElement)
-          ?.value ?? "0",
+        (
+          row.querySelector(
+            "[data-image-psd-opacity] input",
+          ) as HTMLInputElement | null
+        )?.value ?? "0",
       ),
     }));
   });
@@ -160,8 +163,9 @@ export async function build(ctx: PageContext): Promise<PageReport> {
         rows.find((r) => r.name === "Signal") ?? rows[rows.length - 1];
       const input = ctx.page
         .locator(`[data-image-psd-layer="${target.index}"]`)
-        .locator("[data-image-psd-opacity]");
+        .locator("[data-image-psd-opacity] input");
       await input.fill("30");
+      await input.press("Enter");
       opacityEdited = `${target.name}: ${target.opacityPct}% → 30%`;
       const psd = await exportDownload(ctx, EXPORTER.psd);
       if ("bytes" in psd) {

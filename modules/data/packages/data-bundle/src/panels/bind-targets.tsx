@@ -29,7 +29,7 @@ import {
   type ReactElement,
 } from "react";
 import type { BundleHost, PropertySchema } from "@paged-media/plugin-api";
-import { space } from "@paged-media/panel-kit";
+import { FieldSelect, space } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { INSPECTOR as M } from "../messages";
@@ -82,7 +82,7 @@ export function BindTargets({
       {chosen && (
         <label style={row}>
           {t(M.bindProperty)}
-          <select
+          <FieldSelect
             data-data-bind-target
             value={chosen.path}
             onChange={(e) => setPick(e.target.value)}
@@ -92,7 +92,7 @@ export function BindTargets({
                 {name(r)}
               </option>
             ))}
-          </select>
+          </FieldSelect>
           <button
             type="button"
             data-data-bind-target-start

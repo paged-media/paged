@@ -17,12 +17,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Cockpit — Data-layout mode's surfaces (kit: left Data Source nav,
-// canvas-area generated grid). Both are honest seams until the
-// data-publishing engine lands. U8: the LIVE paged.data plugin panels
-// own the mode surface; this suite is titled "Data suite (preview)"
-// so it can't be mistaken for them (the old DataMappingPanel stub is
-// retired).
+// Cockpit — Data-layout mode's left Data Source nav (kit), an honest
+// seam. U8: the LIVE paged.data plugin panels own the mode surface; this
+// suite is titled "Data suite (preview)" so it can't be mistaken for them
+// (the old DataMappingPanel stub is retired). The canvas-area generated
+// grid it once had is Generated pages (`generated-pages.tsx`, Direct
+// Layout 23.02).
 
 import {
   CockpitPanelHeader,
@@ -43,10 +43,6 @@ const M = defineMessages("app.cockpitDataViews", {
   recordsSoon: "Records & fields coming soon",
   recordsBody:
     "The record list and field chips land with the data-publishing engine.",
-  previewSoon: "Generated layout preview coming soon",
-  previewBody:
-    "Connect a source and map fields — generated, repeatable pages preview " +
-    "here with per-record status.",
 });
 
 /** Data mode — LEFT panel: source + records + fields (kit
@@ -76,28 +72,6 @@ export function DataSourcePanel(_props: PanelProps) {
       </CockpitSection>
       <ComingSoon icon="ui-database" title={strings.t(M.recordsSoon)}>
         {strings.t(M.recordsBody)}
-      </ComingSoon>
-    </div>
-  );
-}
-
-/** Data mode — CANVAS main: the generated product-card grid (kit
- *  DataGrid). */
-export function DataGridPanel(_props: PanelProps) {
-  const strings = useStrings();
-  return (
-    <div
-      data-data-grid-panel
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        height: "100%",
-        overflowY: "auto",
-      }}
-    >
-      <ComingSoon icon="ui-bolt" title={strings.t(M.previewSoon)}>
-        {strings.t(M.previewBody)}
       </ComingSoon>
     </div>
   );

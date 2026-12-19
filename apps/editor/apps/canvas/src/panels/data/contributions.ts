@@ -83,7 +83,9 @@ export const DATA_PANELS = {
     defaultDock: "center",
     defaultGroup: "cockpit",
     icon: "ui-bolt",
-    // Same: a ComingSoon card that overlapped paged.data's live panels.
+    // Direct Layout 23.02: a page's generated objects followed back to
+    // their record by the provenance the merge stored. A development
+    // surface, as the data suite is.
     devOnly: true,
   },
   data: {

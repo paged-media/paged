@@ -12,7 +12,13 @@ import {
   type CSSProperties,
   type ReactElement,
 } from "react";
-import { font, radius, space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  FieldSelect,
+  font,
+  radius,
+  space,
+} from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import type { DocumentStyleLists, MissingReference } from "../doc-styles";
@@ -97,7 +103,7 @@ function StyleSelect(props: {
 }): ReactElement {
   const known = props.rows.some((r) => r.id === props.value);
   return (
-    <select
+    <FieldSelect
       data-sheet-docstyles-select={props.data}
       aria-label={props.label}
       value={props.value ?? ""}
@@ -113,7 +119,7 @@ function StyleSelect(props: {
           {r.name}
         </option>
       ))}
-    </select>
+    </FieldSelect>
   );
 }
 
@@ -178,17 +184,15 @@ export function DocStylesSection(props: {
 
   return (
     <div data-sheet-docstyles style={body}>
-      <label style={{ display: "flex", alignItems: "center", gap: space[1] }}>
-        <input
-          type="checkbox"
-          data-sheet-docstyles-enabled
-          checked={info.enabled}
-          onChange={(e) =>
-            void session.setDocStylesEnabled(e.target.checked).then(report)
-          }
-        />
-        {t(M.switchLabel)}
-      </label>
+      <Checkbox
+        label={t(M.switchLabel)}
+        checked={info.enabled}
+        onChange={(on) => void session.setDocStylesEnabled(on).then(report)}
+        labelProps={{
+          style: { display: "flex", alignItems: "center", gap: space[1] },
+        }}
+        inputProps={{ "data-sheet-docstyles-enabled": true }}
+      />
       {!info.enabled && (
         <p data-sheet-docstyles-offer style={note}>
           {t(M.offer)}

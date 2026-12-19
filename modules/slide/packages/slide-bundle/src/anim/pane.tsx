@@ -45,6 +45,7 @@ import type {
   ElementId,
   PanelProps,
 } from "@paged-media/plugin-api";
+import { Checkbox, FieldSelect } from "@paged-media/panel-kit";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { useStrings } from "@paged-media/strings";
 import * as React from "react";
@@ -319,15 +320,15 @@ export function makeAnimationsPanel(
             onChange={(e) => setQuery(e.target.value)}
             style={{ width: "100%", marginBottom: 4 }}
           />
-          <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
-            <input
-              type="checkbox"
-              data-animations-by-paragraph=""
-              checked={byParagraph}
-              onChange={(e) => setByParagraph(e.target.checked)}
-            />
-            {t(ANIM.byParagraph)}
-          </label>
+          <Checkbox
+            label={t(ANIM.byParagraph)}
+            checked={byParagraph}
+            onChange={setByParagraph}
+            labelProps={{
+              style: { display: "flex", gap: 4, alignItems: "center" },
+            }}
+            inputProps={{ "data-animations-by-paragraph": "" }}
+          />
           {!target ? (
             <div
               data-animations-hint=""
@@ -630,6 +631,14 @@ function EffectRow(props: {
   );
 }
 
+/** An option's row: its box and its words. */
+const optionRow: React.CSSProperties = {
+  display: "flex",
+  gap: 4,
+  alignItems: "center",
+  margin: "2px 0",
+};
+
 /** The selected effect's options. */
 function EffectOptions(props: {
   NumericField: BundleHost["widgets"]["NumericField"];
@@ -693,7 +702,7 @@ function EffectOptions(props: {
       {props.preset && props.preset.subtypes.length > 1
         ? row(
             t(ANIM.direction),
-            <select
+            <FieldSelect
               data-animation-direction=""
               disabled={disabled}
               value={e.presetSubtype}
@@ -704,12 +713,12 @@ function EffectOptions(props: {
                   {s.label}
                 </option>
               ))}
-            </select>,
+            </FieldSelect>,
           )
         : null}
       {row(
         t(ANIM.start),
-        <select
+        <FieldSelect
           data-animation-start=""
           disabled={disabled}
           value={e.start}
@@ -720,7 +729,7 @@ function EffectOptions(props: {
           <option value="click">{t(ANIM.onClick)}</option>
           <option value="with">{t(ANIM.withPrevious)}</option>
           <option value="after">{t(ANIM.afterPrevious)}</option>
-        </select>,
+        </FieldSelect>,
       )}
       {row(
         t(ANIM.duration),
@@ -761,7 +770,7 @@ function EffectOptions(props: {
       )}
       {row(
         t(ANIM.repeat),
-        <select
+        <FieldSelect
           data-animation-repeat=""
           disabled={disabled}
           value={e.repeat === null ? "" : String(e.repeat)}
@@ -780,63 +789,34 @@ function EffectOptions(props: {
             </option>
           ))}
           <option value="indefinite">{t(ANIM.repeatUntilClick)}</option>
-        </select>,
+        </FieldSelect>,
       )}
-      <label
-        style={{
-          display: "flex",
-          gap: 4,
-          alignItems: "center",
-          margin: "2px 0",
-        }}
-      >
-        <input
-          type="checkbox"
-          data-animation-rewind=""
-          disabled={disabled}
-          checked={e.rewindWhenDone === true}
-          onChange={(ev) =>
-            props.onTiming({ rewindWhenDone: ev.target.checked })
-          }
-        />
-        {t(ANIM.rewind)}
-      </label>
-      <label
-        style={{
-          display: "flex",
-          gap: 4,
-          alignItems: "center",
-          margin: "2px 0",
-        }}
-      >
-        <input
-          type="checkbox"
-          data-animation-autoreverse=""
-          disabled={disabled}
-          checked={e.rewind === true}
-          onChange={(ev) => props.onTiming({ rewind: ev.target.checked })}
-        />
-        {t(ANIM.autoReverse)}
-      </label>
+      <Checkbox
+        label={t(ANIM.rewind)}
+        disabled={disabled}
+        checked={e.rewindWhenDone === true}
+        onChange={(on) => props.onTiming({ rewindWhenDone: on })}
+        labelProps={{ style: optionRow }}
+        inputProps={{ "data-animation-rewind": "" }}
+      />
+      <Checkbox
+        label={t(ANIM.autoReverse)}
+        disabled={disabled}
+        checked={e.rewind === true}
+        onChange={(on) => props.onTiming({ rewind: on })}
+        labelProps={{ style: optionRow }}
+        inputProps={{ "data-animation-autoreverse": "" }}
+      />
       {e.path ? (
         <>
-          <label
-            style={{
-              display: "flex",
-              gap: 4,
-              alignItems: "center",
-              margin: "2px 0",
-            }}
-          >
-            <input
-              type="checkbox"
-              data-animation-path-locked=""
-              disabled={disabled}
-              checked={e.pathLocked === true}
-              onChange={(ev) => props.onPathLock(ev.target.checked)}
-            />
-            {t(ANIM.pathLocked)}
-          </label>
+          <Checkbox
+            label={t(ANIM.pathLocked)}
+            disabled={disabled}
+            checked={e.pathLocked === true}
+            onChange={props.onPathLock}
+            labelProps={{ style: optionRow }}
+            inputProps={{ "data-animation-path-locked": "" }}
+          />
           <div style={{ opacity: 0.7, margin: "2px 0" }}>
             {t(ANIM.pathHint)}
           </div>
@@ -844,7 +824,7 @@ function EffectOptions(props: {
       ) : null}
       {row(
         t(ANIM.trigger),
-        <select
+        <FieldSelect
           data-animation-trigger=""
           disabled={disabled}
           value={e.trigger?.key ?? ""}
@@ -869,7 +849,7 @@ function EffectOptions(props: {
               {t(ANIM.triggerOn, { shape: s.key!.split("#").pop() ?? s.key! })}
             </option>
           ))}
-        </select>,
+        </FieldSelect>,
       )}
       <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
         <button

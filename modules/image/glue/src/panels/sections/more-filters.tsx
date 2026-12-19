@@ -5,6 +5,7 @@
 // Equalize). Each choice opens the same Filter dialog the menu does.
 
 import { defineMessages, t } from "@paged-media/strings";
+import { FieldSelect } from "@paged-media/panel-kit";
 
 import type { FilterDef, FilterGroup, FilterId } from "../../filters";
 import { BLUR_KINDS, BG, type BlurKind } from "../../filters-blur-gallery";
@@ -77,7 +78,7 @@ export function MoreFilters({
         return (
           <div key={group} style={row}>
             <label htmlFor={id}>{t(label)}</label>
-            <select
+            <FieldSelect
               id={id}
               data-image-more-filters-group={group}
               disabled={disabled}
@@ -92,7 +93,7 @@ export function MoreFilters({
                   {t(f.label)}
                 </option>
               ))}
-            </select>
+            </FieldSelect>
           </div>
         );
       })}

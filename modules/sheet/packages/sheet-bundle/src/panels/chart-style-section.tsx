@@ -32,6 +32,7 @@ import {
   type ReactElement,
 } from "react";
 import type { Address, BundleHost, ObjectOp } from "@paged-media/plugin-api";
+import { FieldSelect } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import {
@@ -399,7 +400,7 @@ export function ChartStyleSection(props: {
   ) => {
     const fb = fallback(role, key);
     return (
-      <select
+      <FieldSelect
         data-chart-style-select={`${role}.${key}`}
         aria-label={`${labelOf(role)}: ${t(key === "paragraphStyle" ? M.paragraphStyle : M.characterStyle)}`}
         value={current.roles[role]?.[key] ?? ""}
@@ -420,7 +421,7 @@ export function ChartStyleSection(props: {
             {p.name}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     );
   };
 
@@ -443,7 +444,7 @@ export function ChartStyleSection(props: {
   return (
     <div data-chart-style-section>
       <div style={{ ...rowStyle, marginTop: 0 }}>
-        <select
+        <FieldSelect
           data-chart-style-target
           aria-label={t(M.target)}
           value={chart ? String(chart.index) : DEFAULT_TARGET}
@@ -459,7 +460,7 @@ export function ChartStyleSection(props: {
               {c.title || t(M.chartN, { n: c.index + 1 })}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       {CHART_ROLES.map((role) => (
         <div key={role} data-chart-style-role={role} style={rowStyle}>
@@ -485,7 +486,7 @@ export function ChartStyleSection(props: {
       ))}
       <div style={rowStyle}>
         <span style={labelStyle}>{t(M.seriesColors)}</span>
-        <select
+        <FieldSelect
           data-chart-style-group
           aria-label={t(M.seriesColors)}
           value={current.seriesColorGroup ?? ""}
@@ -507,7 +508,7 @@ export function ChartStyleSection(props: {
               {g.name}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       {chart ? (
         <div style={rowStyle}>

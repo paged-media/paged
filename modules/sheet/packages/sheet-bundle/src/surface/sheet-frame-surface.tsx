@@ -43,6 +43,7 @@ import type {
   NumericFieldProps,
   WidgetSurface,
 } from "@paged-media/plugin-api";
+import { Checkbox, FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
 import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
 
 import {
@@ -391,7 +392,7 @@ function FullScreenSheet({
         >
           −
         </button>
-        <select
+        <FieldSelect
           data-testid="sheet-zoom"
           aria-label="Zoom"
           value={String(zoom)}
@@ -406,7 +407,7 @@ function FullScreenSheet({
               {Math.round(z * 100)} %
             </option>
           ))}
-        </select>
+        </FieldSelect>
         <button
           type="button"
           aria-label="Zoom in"
@@ -1611,7 +1612,7 @@ function SheetFrameSurfaceView({
           heightPt={props.heightPt}
         />
       ) : null}
-      <textarea
+      <FieldTextarea
         ref={editorRef}
         data-testid="sheet-cell-editor"
         aria-label={edit ? `Cell ${a1OfCell(edit.row, edit.col)}` : "Cell"}
@@ -2149,7 +2150,7 @@ function SheetBarView({
             Count {view.stats.count}
           </span>
         ) : null}
-        <select
+        <FieldSelect
           data-testid="sheet-bar-sheet"
           aria-label="Sheet"
           value={view.sheetId ?? ""}
@@ -2165,7 +2166,7 @@ function SheetBarView({
               {sh.name}
             </option>
           ))}
-        </select>
+        </FieldSelect>
         {view.lock !== null ? (
           <button
             type="button"
@@ -2305,7 +2306,7 @@ function DocumentStylePickers({
   };
   return (
     <span style={{ position: "relative", display: "inline-flex", gap: 4 }}>
-      <select
+      <FieldSelect
         data-testid="sheet-bar-style"
         aria-label="Paragraph style"
         title="Paragraph style (document)"
@@ -2322,7 +2323,7 @@ function DocumentStylePickers({
             {p.name}
           </option>
         ))}
-      </select>
+      </FieldSelect>
       <button
         type="button"
         data-testid="sheet-bar-fill"
@@ -2508,22 +2509,16 @@ function PasteSpecialCard({
         ))}
       </div>
       <div style={group}>
-        <label>
-          <input
-            type="checkbox"
-            checked={skipBlanks}
-            onChange={(e) => setSkipBlanks(e.currentTarget.checked)}
-          />{" "}
-          Skip blanks
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={transpose}
-            onChange={(e) => setTranspose(e.currentTarget.checked)}
-          />{" "}
-          Transpose
-        </label>
+        <Checkbox
+          label="Skip blanks"
+          checked={skipBlanks}
+          onChange={setSkipBlanks}
+        />
+        <Checkbox
+          label="Transpose"
+          checked={transpose}
+          onChange={setTranspose}
+        />
       </div>
       <div style={{ ...group, justifyContent: "flex-end" }}>
         <button type="button" style={button} onClick={cancel}>

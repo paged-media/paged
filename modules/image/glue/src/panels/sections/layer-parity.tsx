@@ -12,7 +12,15 @@ import { DialogFrame } from "./dialog-frame";
 import { ColorInput } from "./color-input";
 import { useState } from "react";
 import { defineMessages, t } from "@paged-media/strings";
-import { About, color, font, space } from "@paged-media/panel-kit";
+import {
+  About,
+  Checkbox,
+  color,
+  FieldSelect,
+  font,
+  Slider,
+  space,
+} from "@paged-media/panel-kit";
 import { hexToRgb, rgbToHex } from "@paged-media/helpers";
 
 import {
@@ -38,6 +46,7 @@ import {
 } from "../../develop";
 
 import { mono, note, row, sectionTitle } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.layerParity", {
   search: "Search layers by name",
@@ -274,7 +283,6 @@ export function matchesLayerFilter(l: LayerInfo, f: LayerFilter): boolean {
 }
 
 const small = { font: `11px ${font.sans}` } as const;
-const numberStyle = { width: 52, font: `11px ${font.mono}` } as const;
 
 // ───────────────────────────── filter bar ─────────────────────────────
 
@@ -303,7 +311,7 @@ export function LayerFilterBar({
         onChange={(e) => onFilter({ query: e.target.value })}
         style={{ ...small, flex: 1, minWidth: 80 }}
       />
-      <select
+      <FieldSelect
         aria-label={t(M.filterKind)}
         data-image-layer-filter-kind
         value={filter.kind}
@@ -318,8 +326,8 @@ export function LayerFilterBar({
         <option value="adjustment">{t(M.kindAdjustment)}</option>
         <option value="fill">{t(M.kindFill)}</option>
         <option value="smart">{t(M.kindSmart)}</option>
-      </select>
-      <select
+      </FieldSelect>
+      <FieldSelect
         aria-label={t(M.filterColor)}
         data-image-layer-filter-color
         value={filter.color}
@@ -335,7 +343,7 @@ export function LayerFilterBar({
             {colorLabelWord(c)}
           </option>
         ))}
-      </select>
+      </FieldSelect>
       {shown !== total ? (
         <span style={{ ...note, marginTop: 0 }} data-image-layer-filtered>
           {t(M.filtered, { shown, total })}
@@ -358,7 +366,7 @@ export function ColorLabelPicker({
   onChange: (c: ColorLabel) => void;
 }) {
   return (
-    <select
+    <FieldSelect
       aria-label={t(M.label)}
       title={t(M.label)}
       value={value}
@@ -378,7 +386,7 @@ export function ColorLabelPicker({
           {colorLabelWord(c)}
         </option>
       ))}
-    </select>
+    </FieldSelect>
   );
 }
 
@@ -444,9 +452,8 @@ export function ActiveLayerStrip({
         <label style={small} htmlFor="pg-image-fill-opacity">
           {t(M.fill)}
         </label>
-        <input
+        <Slider
           id="pg-image-fill-opacity"
-          type="range"
           min={0}
           max={1}
           step={0.01}
@@ -454,7 +461,7 @@ export function ActiveLayerStrip({
           data-image-layer-fill-opacity
           value={layer.fillOpacity}
           disabled={disabled || layer.locks.all}
-          onChange={(e) => onFill(Number(e.target.value))}
+          onChange={onFill}
           style={{ flex: 1 }}
         />
         <span style={{ ...mono, ...small }}>
@@ -599,7 +606,7 @@ export function LayerVerbs({
   return (
     <div data-image-layer-verbs>
       <div style={{ ...row, gap: 4, flexWrap: "wrap" }}>
-        <select
+        <FieldSelect
           aria-label={t(M.newFill)}
           data-image-new-fill
           value=""
@@ -613,8 +620,8 @@ export function LayerVerbs({
           <option value="solid">{t(M.solid)}</option>
           <option value="gradient">{t(M.gradient)}</option>
           <option value="pattern">{t(M.pattern)}</option>
-        </select>
-        <select
+        </FieldSelect>
+        <FieldSelect
           aria-label={t(M.newAdjustment)}
           data-image-new-adjustment
           value=""
@@ -631,7 +638,7 @@ export function LayerVerbs({
               {adjustmentKindLabel(k)}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={{ ...row, gap: 4, flexWrap: "wrap" }}>
         {verb("mergeDown", t(M.mergeDown), !gpu)}
@@ -672,7 +679,7 @@ export function LayerVerbs({
         >
           ⋮
         </button>
-        <select
+        <FieldSelect
           aria-label={t(M.alignTo)}
           data-image-layer-align-to
           value={alignTo}
@@ -683,7 +690,7 @@ export function LayerVerbs({
           <option value="canvas">{t(M.toCanvas)}</option>
           <option value="selection">{t(M.toSelection)}</option>
           <option value="layers">{t(M.toLayers)}</option>
-        </select>
+        </FieldSelect>
       </div>
       <div style={note}>{t(M.alignNote)}</div>
     </div>
@@ -721,26 +728,23 @@ function Field({
   return (
     <div style={{ ...row, gap: 4 }} data-image-prop-field={at}>
       <label style={{ ...small, flex: 1 }}>{label}</label>
-      <input
-        type="range"
+      <Slider
         min={min}
         max={max}
         step={step}
         value={v}
         disabled={disabled}
         aria-label={label}
-        onChange={(e) => set(Number(e.target.value))}
+        onChange={set}
       />
-      <input
-        type="number"
+      <NumberField
         min={min}
         max={max}
         step={step}
         value={Number(v.toFixed(3))}
         disabled={disabled}
-        aria-label={label}
-        onChange={(e) => set(Number(e.target.value))}
-        style={numberStyle}
+        onChange={set}
+        ariaLabel={label}
       />
     </div>
   );
@@ -760,20 +764,20 @@ function Toggle({
   onValues: (v: number[]) => void;
 }) {
   return (
-    <label style={{ ...row, ...small, justifyContent: "flex-start", gap: 6 }}>
-      <input
-        type="checkbox"
-        checked={(values[at] ?? 0) >= 0.5}
-        disabled={disabled}
-        data-image-prop-toggle={at}
-        onChange={(e) => {
-          const next = values.slice();
-          next[at] = e.target.checked ? 1 : 0;
-          onValues(next);
-        }}
-      />
-      {label}
-    </label>
+    <Checkbox
+      label={label}
+      checked={(values[at] ?? 0) >= 0.5}
+      disabled={disabled}
+      onChange={(on) => {
+        const next = values.slice();
+        next[at] = on ? 1 : 0;
+        onValues(next);
+      }}
+      labelProps={{
+        style: { ...row, ...small, justifyContent: "flex-start", gap: 6 },
+      }}
+      inputProps={{ "data-image-prop-toggle": at }}
+    />
   );
 }
 
@@ -911,7 +915,7 @@ function PartPicker({
   return (
     <div style={{ ...row, gap: 4 }}>
       <label style={small}>{label}</label>
-      <select
+      <FieldSelect
         aria-label={label}
         value={value}
         onChange={(e) => onPick(Number(e.target.value))}
@@ -923,7 +927,7 @@ function PartPicker({
             {p}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     </div>
   );
 }
@@ -958,23 +962,21 @@ function StopsEditor({
       <div style={{ ...small, marginTop: space[1] }}>{t(M.stops)}</div>
       {stops.map((s, k) => (
         <div key={k} style={{ ...row, gap: 4 }} data-image-prop-stop={k}>
-          <input
-            type="number"
+          <NumberField
             min={0}
             max={100}
             step={1}
-            aria-label={t(M.position)}
             value={Math.round(s.at * 100)}
             disabled={disabled}
-            onChange={(e) => {
+            onChange={(v) => {
               const next = stops.slice();
               next[k] = {
                 ...s,
-                at: Math.min(100, Math.max(0, Number(e.target.value))) / 100,
+                at: Math.min(100, Math.max(0, v)) / 100,
               };
               write(next);
             }}
-            style={numberStyle}
+            ariaLabel={t(M.position)}
           />
           <ColorInput
             ariaLabel={t(M.filterColour)}
@@ -1060,24 +1062,19 @@ function CurvesPoints({
       {shown.map(([i, o], k) => (
         <div key={k} style={{ ...row, gap: 4 }}>
           {[i, o].map((v, side) => (
-            <input
+            <NumberField
               key={side}
-              type="number"
               min={0}
               max={255}
               step={1}
               value={v}
               disabled={disabled}
-              data-image-prop-curve-point={`${k}:${side}`}
-              onChange={(e) => {
+              onChange={(n) => {
                 const next = shown.map((p) => [p[0], p[1]] as [number, number]);
-                next[k]![side] = Math.min(
-                  255,
-                  Math.max(0, Number(e.target.value)),
-                );
+                next[k]![side] = Math.min(255, Math.max(0, n));
                 write(channel, next);
               }}
-              style={numberStyle}
+              hook={{ "data-image-prop-curve-point": `${k}:${side}` }}
             />
           ))}
           <button
@@ -1190,7 +1187,7 @@ export function LayerPropertiesSection({
         <>
           <div style={{ ...row, gap: 4 }}>
             <label style={small}>{t(M.style)}</label>
-            <select
+            <FieldSelect
               aria-label={t(M.style)}
               data-image-prop-gradient-style
               value={v[0] ?? 0}
@@ -1209,7 +1206,7 @@ export function LayerPropertiesSection({
                   </option>
                 ),
               )}
-            </select>
+            </FieldSelect>
           </div>
           <Field
             label={t(M.angleDeg)}
@@ -1588,15 +1585,15 @@ export function LayerCompsSection({
     appearance: true,
   });
   const check = (key: keyof typeof record, label: string) => (
-    <label style={{ ...small, display: "flex", gap: 4, alignItems: "center" }}>
-      <input
-        type="checkbox"
-        checked={record[key]}
-        data-image-comp-record={key}
-        onChange={(e) => setRecord({ ...record, [key]: e.target.checked })}
-      />
-      {label}
-    </label>
+    <Checkbox
+      label={label}
+      checked={record[key]}
+      onChange={(on) => setRecord({ ...record, [key]: on })}
+      labelProps={{
+        style: { ...small, display: "flex", gap: 4, alignItems: "center" },
+      }}
+      inputProps={{ "data-image-comp-record": key }}
+    />
   );
   return (
     <div data-image-layer-comps>
@@ -1738,16 +1735,14 @@ export function BlendingOptionsDialog({
             style={{ ...small, display: "flex", flexDirection: "column" }}
           >
             {t(m)}
-            <input
-              type="number"
+            <NumberField
               min={0}
               max={255}
               step={1}
               value={sliders[channel * 8 + s * 4 + k] ?? 0}
               disabled={disabled}
-              data-image-blend-if-slider={`${s}:${k}`}
-              onChange={(e) => set(s, k, Number(e.target.value))}
-              style={numberStyle}
+              onChange={(v) => set(s, k, v)}
+              hook={{ "data-image-blend-if-slider": `${s}:${k}` }}
             />
           </label>
         ))}
@@ -1775,16 +1770,15 @@ export function BlendingOptionsDialog({
         <label style={small} htmlFor="pg-image-bo-fill">
           {t(M.fill)}
         </label>
-        <input
+        <Slider
           id="pg-image-bo-fill"
-          type="range"
           min={0}
           max={1}
           step={0.01}
           value={layer.fillOpacity}
           disabled={disabled}
           data-image-blending-fill
-          onChange={(e) => onFill(Number(e.target.value))}
+          onChange={onFill}
         />
         <span style={{ ...mono, ...small }}>
           {Math.round(layer.fillOpacity * 100)}%
@@ -1794,7 +1788,7 @@ export function BlendingOptionsDialog({
         <label style={small} htmlFor="pg-image-bo-knockout">
           {t(M.knockout)}
         </label>
-        <select
+        <FieldSelect
           id="pg-image-bo-knockout"
           value={layer.knockout}
           disabled={disabled || layer.kind === "adjustment"}
@@ -1805,7 +1799,7 @@ export function BlendingOptionsDialog({
           <option value="none">{t(M.knockoutNone)}</option>
           <option value="shallow">{t(M.knockoutShallow)}</option>
           <option value="deep">{t(M.knockoutDeep)}</option>
-        </select>
+        </FieldSelect>
       </div>
       <div style={sectionTitle}>{t(M.blendIf)}</div>
       <PartPicker
