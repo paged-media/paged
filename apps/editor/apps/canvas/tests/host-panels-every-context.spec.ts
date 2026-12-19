@@ -443,10 +443,17 @@ test.describe("Shared host panels and tools in every edit context (editor ADR 31
         ["paged.tool.measure", "measure"],
       ] as const) {
         const slot = page.locator(`[data-tool-slot="${group}"]`).first();
-        await expect(slot, tool).toBeVisible();
-        if ((await slot.getAttribute("data-tool")) === tool) {
+        if ((await slot.count()) === 0) {
+          // The rail draws the slots its height holds; the rest are in
+          // All tools, and the tool picked there takes a slot while it is
+          // in hand (editor ADR 1255 §7).
+          await page.locator("[data-all-tools-open]").first().click();
+          await page.locator(`[data-all-tools-tool="${tool}"]`).click();
+        } else if ((await slot.getAttribute("data-tool")) === tool) {
+          await expect(slot, tool).toBeVisible();
           await slot.click();
         } else {
+          await expect(slot, tool).toBeVisible();
           await slot.click({ button: "right" });
           const flyout = page.locator(`[data-tool-flyout="${group}"]`);
           await expect(flyout, `${tool} in its slot's flyout`).toBeVisible();
@@ -482,7 +489,10 @@ test.describe("Shared host panels and tools in every edit context (editor ADR 31
           "current",
         );
         const before = await undoLen(page);
+        // A click chooses the step; Return here goes back to it (Direct
+        // Layout 22.07, ADR 285 amended 2026-12-18).
         await steps.nth(n - 2).click();
+        await history.locator('[data-cockpit-action="history-return"]').click();
         await expect.poll(() => undoLen(page)).toBe(before - 1);
         await expect(steps.nth(n - 1)).toHaveAttribute(
           "data-history-state",

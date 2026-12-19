@@ -47,6 +47,7 @@ import { usePortalContainer } from "../../state/editor-root";
 import { Icon } from "../../icons";
 import { popoverAnchor } from "./RailTooltip";
 import { useEditorScope } from "../../state/editor-scope";
+import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import {
   deriveClusters,
   deriveSections,
@@ -235,6 +236,21 @@ export function ToolRail({
     tooltip.hide();
     setAllToolsAt(at ?? { left: 72, top: 48 });
   };
+
+  // Escape closes All tools wherever the focus is (a click leaves it on the
+  // button that opened it); focus inside the dialog returns to that button.
+  useEscapeHandler({
+    id: "paged.toolRail.allTools",
+    tier: "menu",
+    enabled: allToolsAt !== null,
+    isActive: () => true,
+    resolve: () => {
+      const inside =
+        document.activeElement?.closest("[data-all-tools]") != null;
+      setAllToolsAt(null);
+      if (inside) allToolsRef.current?.focus();
+    },
+  });
 
   // How many slots fit: the tools' measured height, in rows of slots.
   const toolsRef = useRef<HTMLDivElement | null>(null);

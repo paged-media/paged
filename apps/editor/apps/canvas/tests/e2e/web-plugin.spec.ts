@@ -317,6 +317,9 @@ test.describe("E2E web-plugin (paged.web source lane)", () => {
     // below: it never flips to "shown".)
     await css.fill('p { font-family: "Helvetica Neue", sans-serif; }');
 
+    // The preview and its font badge are on the source's Check tab
+    // (Direct Layout 27.01).
+    await page.locator('[data-web-tab="check"]').click();
     const badge = page.locator("[data-web-font-badge]");
     await expect(badge).toBeVisible({ timeout: 5_000 });
     // HONEST: substituting, NEVER the W-06 "shown" flip (no bytes served).

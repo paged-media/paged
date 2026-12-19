@@ -55,7 +55,9 @@ test.describe("Direct Layout harness", () => {
     });
 
     await test.step("menus: an item is revealed with its key column, then closed", async () => {
-      const save = await menus.reveal(page, ["File", "Save"]);
+      // File ▸ Save names where it saves (the brief's 08.01): the first
+      // save of an imported issue asks where its .paged goes.
+      const save = await menus.reveal(page, ["File", "Save as .paged…"]);
       await expect(save).toBeVisible();
       await menus.close(page);
       await expect(page.getByRole("menu")).toHaveCount(0);
