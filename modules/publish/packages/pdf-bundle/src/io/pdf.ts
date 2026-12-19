@@ -37,6 +37,7 @@
 // Capability-gated on `document.openNative@1`; a failure fails LOUD in the log
 // rather than throwing past the host (the mutate-never-throws convention).
 
+import { hostHere } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
 
 import type {
@@ -143,9 +144,10 @@ export async function openPdf(
 }> {
   const read = await readPdf(host, bytes, options, open);
   // The document is open: its pages take the PDF's comments, page for page.
+  const here = hostHere(host);
   if (options.comments !== false)
     await importPdfComments(
-      host,
+      here,
       await loadPdfMapper(host),
       bytes,
       PDF_IMPORTER_ID,

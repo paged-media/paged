@@ -26,6 +26,10 @@
 // when it lands the host is told, so the menus ask again (the PDF menu
 // leaves the bar for a frame without a placed PDF). The file's header
 // decides, as the converter's own reading does.
+//
+// The frame is a frame of one document: a copy of it open beside it has the
+// same id and may hold another picture. What is kept names the document,
+// and is read again when another comes on screen.
 
 import type {
   BundleHost,
@@ -33,6 +37,7 @@ import type {
   Disposable,
   ElementId,
 } from "@paged-media/plugin-api";
+import { hostHere } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
 
 const WHY = defineMessages("publish.pdfConvert", {
@@ -85,7 +90,10 @@ export function convertEligibility(host: BundleHost): {
   dispose(): void;
 } {
   const keyOf = (ids: readonly ElementId[]) =>
-    ids.map((id) => `${id.kind}:${String(id.id)}`).join(",");
+    [
+      host.document.activeId?.() ?? "",
+      ...ids.map((id) => `${id.kind}:${String(id.id)}`),
+    ].join(",");
   let kept: { key: string; verdict: CommandApplicability } | null = null;
   // The selection the last change named: the change carries it, and the
   // host's `get()` may not hold it yet while the change is told.
@@ -95,7 +103,7 @@ export function convertEligibility(host: BundleHost): {
     const key = keyOf(ids);
     latest = key;
     if (byKind(ids)) return;
-    const verdict = await byDocument(host, ids[0]!);
+    const verdict = await byDocument(hostHere(host), ids[0]!);
     if (latest !== key) return;
     kept = { key, verdict };
     for (const l of [...listeners]) l();
@@ -103,6 +111,7 @@ export function convertEligibility(host: BundleHost): {
   // A read that fails keeps nothing: the command's own check decides.
   const reread = (ids: readonly ElementId[]) => void read(ids).catch(() => {});
   const sub = host.selection.onDidChange((ids) => reread(ids));
+  const opened = host.document.onDidOpen(() => reread(host.selection.get()));
   reread(host.selection.get());
   return {
     applicability() {
@@ -118,6 +127,7 @@ export function convertEligibility(host: BundleHost): {
     dispose: () => {
       listeners.clear();
       sub.dispose();
+      opened.dispose();
     },
   };
 }

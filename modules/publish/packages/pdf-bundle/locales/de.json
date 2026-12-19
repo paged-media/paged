@@ -17,6 +17,7 @@
   "publish.pdfImport.editableFailed": "die bearbeitbare Rekonstruktion konnte nicht ausgeführt werden",
   "publish.pdfImport.maxPagesRange": "Die Höchstzahl der Seiten liegt zwischen 1 und 2000 (ohne Angabe: die Vorgabe des gewählten Wegs)",
   "publish.pdfImport.pdf": "PDF",
+  "publish.pdfTemplateField.documentLeft": "Ein anderes Dokument kam auf den Bildschirm, bevor die Seite geschrieben war. Es wurde nichts geändert.",
   "publish.pdfTemplateField.noFrame": "Das Objekt {item} ist kein Bildrahmen.",
   "publish.pdfTemplateField.noPdf": "Der Rahmen {item} platziert kein PDF.",
   "publish.pdfTemplateField.none": "(keiner)",
