@@ -140,7 +140,7 @@ document beside the others unless told to replace one. They differ where their h
 - The CPU tiles and the GPU scenes of a document not on screen stay cached until the budget
   takes them or a change of that document drops them.
 - The extension contract mirrors the wire (`plugin-api`'s `wire.d.ts`), so it moves with the
-  envelope: plugin-sdk and plugin-api `0.74.3-canary.177`, API `0.2.621`. No door of the
+  envelope: plugin-sdk and plugin-api `0.74.3-canary.178`, API `0.2.622`. No door of the
   contract changes.
 - Not in this ADR: pasting across documents by reference (ADR 1250, decision 7), and the plug-in
   documents door (ADR 1250's contract question), which no part of this needs.
