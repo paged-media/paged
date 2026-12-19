@@ -156,8 +156,11 @@ test.describe("ML service — Settings ▸ Models and the ML doors", () => {
       "data-ml-host",
       "down",
     );
-    await expect(panel(page).locator("[data-ml-host]")).toContainText(
-      "Local image model not running",
+    // The local service's state, and what to do while it is offline
+    // (Direct Layout 12.29).
+    await expect(panel(page).locator("[data-ml-host]")).toHaveText("Offline");
+    await expect(panel(page).locator("[data-ml-host-hint]")).toContainText(
+      "Start the local image service",
     );
     await expect(fixture(page)).toHaveAttribute("data-installed", "false");
 
