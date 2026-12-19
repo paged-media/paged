@@ -4542,6 +4542,22 @@
         },
         {
           "access": "readWrite",
+          "name": "frameTextWrapSide",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "BothSides",
+              "LeftSide",
+              "RightSide",
+              "SideTowardsSpine",
+              "SideAwayFromSpine",
+              "LargestArea"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
           "name": "frameFittingCrops",
           "nullable": false,
           "type": {

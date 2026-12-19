@@ -19,13 +19,13 @@
     "rows": 1720,
     "elements": 144,
     "attributes": 772,
-    "imported": 1489,
+    "imported": 1495,
     "exported": 1232,
-    "importedAndExported": 1001,
+    "importedAndExported": 1007,
     "importOnly": 488,
-    "exportOnly": 231,
+    "exportOnly": 225,
     "propertiesChild": 61,
-    "importerReadSites": 1115,
+    "importerReadSites": 1121,
     "exporterWriteSites": 1215,
     "unresolved": 0,
     "partRows": 4150,
@@ -34,14 +34,14 @@
   },
   "metrics": {
     "weightedImport": {
-      "covered": 135869,
+      "covered": 137699,
       "total": 633952,
-      "value": 0.214321
+      "value": 0.217207
     },
     "impactImport": {
-      "covered": 26925,
+      "covered": 28522,
       "total": 54667,
-      "value": 0.492527
+      "value": 0.521741
     },
     "weightedExport": {
       "covered": 99788,
@@ -10549,16 +10549,18 @@
       "attribute": "FontFamily",
       "kind": "attr",
       "importerField": null,
-      "coarseType": null,
-      "imported": false,
+      "coarseType": "string",
+      "imported": true,
       "exported": true,
-      "importParts": [],
+      "importParts": [
+        "Resources/Fonts"
+      ],
       "exportParts": [
         "Resources/Fonts"
       ],
       "source": {
-        "file": "crates/idml-export/src/fonts.rs",
-        "line": 306
+        "file": "crates/idml-import/src/fonts_xml.rs",
+        "line": 58
       },
       "exportSource": {
         "file": "crates/idml-export/src/fonts.rs",
@@ -10569,17 +10571,19 @@
       "element": "Font",
       "attribute": "FontStyleName",
       "kind": "attr",
-      "importerField": null,
-      "coarseType": null,
-      "imported": false,
+      "importerField": "DeclaredFont.style",
+      "coarseType": "string",
+      "imported": true,
       "exported": true,
-      "importParts": [],
+      "importParts": [
+        "Resources/Fonts"
+      ],
       "exportParts": [
         "Resources/Fonts"
       ],
       "source": {
-        "file": "crates/idml-export/src/fonts.rs",
-        "line": 310
+        "file": "crates/idml-import/src/fonts_xml.rs",
+        "line": 64
       },
       "exportSource": {
         "file": "crates/idml-export/src/fonts.rs",
@@ -10611,17 +10615,19 @@
       "element": "Font",
       "attribute": "FontType",
       "kind": "attr",
-      "importerField": null,
-      "coarseType": null,
-      "imported": false,
+      "importerField": "DeclaredFont.font_type",
+      "coarseType": "string",
+      "imported": true,
       "exported": true,
-      "importParts": [],
+      "importParts": [
+        "Resources/Fonts"
+      ],
       "exportParts": [
         "Resources/Fonts"
       ],
       "source": {
-        "file": "crates/idml-export/src/fonts.rs",
-        "line": 311
+        "file": "crates/idml-import/src/fonts_xml.rs",
+        "line": 67
       },
       "exportSource": {
         "file": "crates/idml-export/src/fonts.rs",
@@ -10737,17 +10743,19 @@
       "element": "Font",
       "attribute": "PostScriptName",
       "kind": "attr",
-      "importerField": null,
-      "coarseType": null,
-      "imported": false,
+      "importerField": "DeclaredFont.post_script_name",
+      "coarseType": "string",
+      "imported": true,
       "exported": true,
-      "importParts": [],
+      "importParts": [
+        "Resources/Fonts"
+      ],
       "exportParts": [
         "Resources/Fonts"
       ],
       "source": {
-        "file": "crates/idml-export/src/fonts.rs",
-        "line": 308
+        "file": "crates/idml-import/src/fonts_xml.rs",
+        "line": 65
       },
       "exportSource": {
         "file": "crates/idml-export/src/fonts.rs",
@@ -10779,17 +10787,19 @@
       "element": "Font",
       "attribute": "Status",
       "kind": "attr",
-      "importerField": null,
-      "coarseType": null,
-      "imported": false,
+      "importerField": "DeclaredFont.status",
+      "coarseType": "string",
+      "imported": true,
       "exported": true,
-      "importParts": [],
+      "importParts": [
+        "Resources/Fonts"
+      ],
       "exportParts": [
         "Resources/Fonts"
       ],
       "source": {
-        "file": "crates/idml-export/src/fonts.rs",
-        "line": 309
+        "file": "crates/idml-import/src/fonts_xml.rs",
+        "line": 66
       },
       "exportSource": {
         "file": "crates/idml-export/src/fonts.rs",
@@ -10864,16 +10874,18 @@
       "attribute": "Name",
       "kind": "attr",
       "importerField": null,
-      "coarseType": null,
-      "imported": false,
+      "coarseType": "string",
+      "imported": true,
       "exported": true,
-      "importParts": [],
+      "importParts": [
+        "Resources/Fonts"
+      ],
       "exportParts": [
         "Resources/Fonts"
       ],
       "source": {
-        "file": "crates/idml-export/src/fonts.rs",
-        "line": 361
+        "file": "crates/idml-import/src/fonts_xml.rs",
+        "line": 54
       },
       "exportSource": {
         "file": "crates/idml-export/src/fonts.rs",
@@ -17349,7 +17361,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/lib.rs",
-        "line": 482
+        "line": 483
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -42636,22 +42648,22 @@
     {"part":"Resources/Fonts","element":"Font","attribute":"DesignAxesName","kind":"attr","docCount":13,"nonModalDocs":7,"imported":false,"exported":true,"readElsewhere":false},
     {"part":"Resources/Fonts","element":"Font","attribute":"DesignAxesRange","kind":"properties-child","docCount":13,"nonModalDocs":9,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Fonts","element":"Font","attribute":"DesignAxesValues","kind":"attr","docCount":13,"nonModalDocs":13,"imported":false,"exported":true,"readElsewhere":false},
-    {"part":"Resources/Fonts","element":"Font","attribute":"FontFamily","kind":"attr","docCount":305,"nonModalDocs":305,"imported":false,"exported":true,"readElsewhere":false},
-    {"part":"Resources/Fonts","element":"Font","attribute":"FontStyleName","kind":"attr","docCount":305,"nonModalDocs":271,"imported":false,"exported":true,"readElsewhere":false},
+    {"part":"Resources/Fonts","element":"Font","attribute":"FontFamily","kind":"attr","docCount":305,"nonModalDocs":305,"imported":true,"exported":true,"readElsewhere":false},
+    {"part":"Resources/Fonts","element":"Font","attribute":"FontStyleName","kind":"attr","docCount":305,"nonModalDocs":271,"imported":true,"exported":true,"readElsewhere":false},
     {"part":"Resources/Fonts","element":"Font","attribute":"FontStyleNameNative","kind":"attr","docCount":271,"nonModalDocs":271,"imported":false,"exported":true,"readElsewhere":false},
-    {"part":"Resources/Fonts","element":"Font","attribute":"FontType","kind":"attr","docCount":305,"nonModalDocs":305,"imported":false,"exported":true,"readElsewhere":false},
+    {"part":"Resources/Fonts","element":"Font","attribute":"FontType","kind":"attr","docCount":305,"nonModalDocs":305,"imported":true,"exported":true,"readElsewhere":false},
     {"part":"Resources/Fonts","element":"Font","attribute":"FullName","kind":"attr","docCount":271,"nonModalDocs":271,"imported":false,"exported":true,"readElsewhere":false},
     {"part":"Resources/Fonts","element":"Font","attribute":"FullNameNative","kind":"attr","docCount":271,"nonModalDocs":271,"imported":false,"exported":true,"readElsewhere":false},
     {"part":"Resources/Fonts","element":"Font","attribute":"Name","kind":"attr","docCount":305,"nonModalDocs":305,"imported":false,"exported":true,"readElsewhere":false},
     {"part":"Resources/Fonts","element":"Font","attribute":"NumDesignAxes","kind":"attr","docCount":13,"nonModalDocs":6,"imported":false,"exported":true,"readElsewhere":false},
     {"part":"Resources/Fonts","element":"Font","attribute":"PlatformName","kind":"attr","docCount":271,"nonModalDocs":0,"imported":false,"exported":true,"readElsewhere":false},
-    {"part":"Resources/Fonts","element":"Font","attribute":"PostScriptName","kind":"attr","docCount":305,"nonModalDocs":305,"imported":false,"exported":true,"readElsewhere":false},
+    {"part":"Resources/Fonts","element":"Font","attribute":"PostScriptName","kind":"attr","docCount":305,"nonModalDocs":305,"imported":true,"exported":true,"readElsewhere":false},
     {"part":"Resources/Fonts","element":"Font","attribute":"Self","kind":"attr","docCount":305,"nonModalDocs":305,"imported":false,"exported":true,"readElsewhere":false},
-    {"part":"Resources/Fonts","element":"Font","attribute":"Status","kind":"attr","docCount":305,"nonModalDocs":106,"imported":false,"exported":true,"readElsewhere":false},
+    {"part":"Resources/Fonts","element":"Font","attribute":"Status","kind":"attr","docCount":305,"nonModalDocs":106,"imported":true,"exported":true,"readElsewhere":false},
     {"part":"Resources/Fonts","element":"Font","attribute":"TypekitID","kind":"attr","docCount":266,"nonModalDocs":41,"imported":false,"exported":true,"readElsewhere":false},
     {"part":"Resources/Fonts","element":"Font","attribute":"Version","kind":"attr","docCount":271,"nonModalDocs":271,"imported":false,"exported":true,"readElsewhere":false},
     {"part":"Resources/Fonts","element":"Font","attribute":"WritingScript","kind":"attr","docCount":271,"nonModalDocs":271,"imported":false,"exported":true,"readElsewhere":false},
-    {"part":"Resources/Fonts","element":"FontFamily","attribute":"Name","kind":"attr","docCount":305,"nonModalDocs":305,"imported":false,"exported":true,"readElsewhere":false},
+    {"part":"Resources/Fonts","element":"FontFamily","attribute":"Name","kind":"attr","docCount":305,"nonModalDocs":305,"imported":true,"exported":true,"readElsewhere":false},
     {"part":"Resources/Fonts","element":"FontFamily","attribute":"Self","kind":"attr","docCount":305,"nonModalDocs":305,"imported":false,"exported":true,"readElsewhere":false},
     {"part":"Stories","element":"Footnote","attribute":"Hidden","kind":"attr","docCount":1,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Stories","element":"Footnote","attribute":"Self","kind":"attr","docCount":1,"nonModalDocs":1,"imported":true,"exported":true,"readElsewhere":false},
