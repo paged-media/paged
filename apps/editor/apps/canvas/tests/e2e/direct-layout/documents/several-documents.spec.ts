@@ -75,13 +75,16 @@ const shownId = (page: Page) =>
     return c?.ready && c.snapshotsReady ? (c.handle?.docId ?? null) : null;
   });
 
-async function open(page: Page, name: Name): Promise<void> {
-  const before = await shownId(page);
-  await page.setInputFiles('input[type="file"]', {
+const choose = (page: Page, name: Name) =>
+  page.setInputFiles('input[type="file"]', {
     name: `${name}.idml`,
     mimeType: IDML_MIME,
     buffer: Buffer.from(bytesOf(name)),
   });
+
+async function open(page: Page, name: Name): Promise<void> {
+  const before = await shownId(page);
+  await choose(page, name);
   await expect
     .poll(
       async () => {
@@ -232,6 +235,40 @@ test.describe("several documents in one window", () => {
 
     await documentTabs.close(page, "Insert");
     await page.getByTestId("replace-document-discard").click();
+    await expect(documentTabs.strip(page)).toHaveCount(0);
+    expect(await undoSteps(page)).toBe(0);
+  });
+
+  test("an editor that holds one document asks before another takes its place: Cancel keeps it and its work, Discard opens the other @level:edge", async ({
+    page,
+  }) => {
+    await openCanvas(page, {
+      search: "?profile=embed-anonymous",
+      answerReplacePrompts: false,
+    });
+    await open(page, "Cover");
+    const cover = await shownId(page);
+    await edit(page);
+
+    await choose(page, "Insert");
+    const question = page.getByTestId("replace-document-dialog");
+    await expect(question).toBeVisible();
+    await expect(page.getByTestId("replace-document-current")).toContainText(
+      "Cover",
+    );
+    await expect(page.getByTestId("replace-document-next")).toContainText(
+      "Insert",
+    );
+    await page.getByTestId("replace-document-keep").click();
+    await expect(question).toBeHidden();
+    expect(await shownId(page)).toBe(cover);
+    expect(await undoSteps(page)).toBe(1);
+
+    await choose(page, "Insert");
+    await page.getByTestId("replace-document-discard").click();
+    await expect.poll(() => shownId(page), { timeout: 60_000 }).not.toBe(cover);
+    await expect(page.locator("[data-document-chip]")).toContainText("Insert");
+    // It took Cover's place: there is no second tab, and nothing to undo.
     await expect(documentTabs.strip(page)).toHaveCount(0);
     expect(await undoSteps(page)).toBe(0);
   });
