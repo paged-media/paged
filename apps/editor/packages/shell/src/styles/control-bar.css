@@ -134,7 +134,8 @@
   cursor: default;
 }
 
-/* The target: what the controls act on. */
+/* The target: what the controls act on. A target of one level stands
+   filled under its kind, as the chosen level of one with several does. */
 .pg-bar-target-name {
   max-width: 260px;
   overflow: hidden;
@@ -152,8 +153,8 @@
   height: var(--bar-control-h);
   padding: 0 10px;
   border-radius: var(--density-field-radius, 4px);
-  background: var(--pg-selected-ref);
-  color: var(--pg-selected-ref-fg);
+  background: var(--pg-tool-active);
+  color: var(--pg-tool-active-fg);
   font-size: 14px;
   font-weight: 600;
 }
@@ -230,7 +231,8 @@
 }
 .pg-bar-select {
   width: 100%;
-  padding: 0 26px 0 8px;
+  padding-block: 0;
+  padding-inline: 8px 26px;
   overflow: hidden;
   appearance: none;
   text-overflow: ellipsis;
@@ -238,6 +240,18 @@
 }
 .pg-bar-select:disabled {
   opacity: 0.55;
+}
+.pg-bar-select-lead {
+  position: absolute;
+  inset-inline-start: 8px;
+  top: 50%;
+  z-index: 1;
+  display: inline-flex;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.pg-bar-select-lead + .pg-bar-select {
+  padding-inline-start: 34px;
 }
 .pg-bar-select-box > svg {
   position: absolute;
@@ -359,6 +373,13 @@
 .pg-bar-link:disabled {
   opacity: 0.5;
   cursor: default;
+}
+/* A group shrunk to what its fields hold. */
+.pg-bar-summary {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* A colour, beside its name. */
 .pg-bar-chip {

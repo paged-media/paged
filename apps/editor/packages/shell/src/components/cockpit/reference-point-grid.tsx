@@ -96,10 +96,10 @@ export function ReferencePointGrid({
         gridTemplateColumns: `repeat(3, ${size}px)`,
         gridTemplateRows: `repeat(3, ${size}px)`,
         gap: 2,
-        padding: 5,
-        borderRadius: 6,
-        border: "1px solid var(--pg-border)",
-        background: "var(--pg-bg)",
+        padding: size < 8 ? 4 : 5,
+        borderRadius: "var(--density-field-radius, 4px)",
+        border: "1px solid var(--pg-field-outline)",
+        background: "var(--pg-field)",
         opacity: inert ? 0.55 : 1,
       }}
     >

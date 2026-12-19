@@ -134,6 +134,7 @@ export function rangeContribution(): TextBarContribution {
       }),
       g("font", t(TEXT.fontGroup), TEXT_CONTEXTS, 20, {
         priority: 80,
+        compact: { minWidth: 290 },
         detail: { panel: "paged.character" },
       }),
       g("sizeLeading", t(TEXT.sizeLeading), TEXT_CONTEXTS, 30, {
@@ -247,6 +248,7 @@ export function rangeContribution(): TextBarContribution {
       }),
       c("ligatures", "openType", t(TEXT.ligatures), TEXT_CONTEXTS, {
         type: "toggle",
+        icon: "ui-ligature",
         property: "characterLigatures",
         aliases: ["fi", "fl", "OpenType"],
       }),

@@ -47,6 +47,7 @@ export const CONTROL_BAR = defineMessages("shell.controlBar", {
   local: "Local",
   localName: "Local {name}",
   mixedShort: "Mixed",
+  none: "None",
   auto: "Auto",
   unresolved: "Not read yet",
   unresolvedTitle: "{name}: not read yet; nothing is written until it is",

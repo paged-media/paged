@@ -216,6 +216,8 @@ describe("DL-09.58 — Content without a caret: story choice and style managemen
 describe("DL-09.59 — Content with a range: the Direct Layout text bar as it is, plus the story's fit", () => {
   test("Switch from Design to Content with the headline highlighted: the words, the local leading, the style and the active end stay identical", async () => {
     const h = await mount();
+    // Room for both: what a narrow bar gives way is the allocator's.
+    await h.act(() => width.set(2400));
     // A face to compose with: the fit is the composition's.
     await withInter(h);
     const frame = h.scene.textFrame as unknown as { kind: string; id: unknown };

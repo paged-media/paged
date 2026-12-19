@@ -23,7 +23,7 @@
 
 import { FieldSelect } from "@paged-media/panel-kit";
 import { Icon } from "@paged-media/ui";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 export interface BarSelectProps extends Omit<
   ComponentProps<typeof FieldSelect>,
@@ -32,14 +32,18 @@ export interface BarSelectProps extends Omit<
   /** The field's width; without one it is as wide as its longest choice,
    *  up to 180 px. */
   width?: number;
+  /** What stands before the name, inside the field: a colour's chip, a
+   *  missing font's sign. */
+  lead?: ReactNode;
 }
 
-export function BarSelect({ width, ...select }: BarSelectProps) {
+export function BarSelect({ width, lead, ...select }: BarSelectProps) {
   return (
     <span
       className="pg-bar-select-box"
       style={width === undefined ? { maxWidth: 180 } : { width }}
     >
+      {lead ? <span className="pg-bar-select-lead">{lead}</span> : null}
       <FieldSelect {...select} className="pg-bar-select" />
       <Icon name="ui-chevron-down" size={13} />
     </span>

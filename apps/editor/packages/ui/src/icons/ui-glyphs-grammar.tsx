@@ -41,6 +41,14 @@ const LINE = {
 } as const;
 
 export const UI_GRAMMAR_GLYPHS: Record<string, ReactNode> = {
+  // Ligatures: f and i as one letter, the hook taking the dot's place.
+  "ui-ligature": (
+    <path
+      d="M17 8.4 C17 5.6 14.9 4.4 12.4 4.4 C9.7 4.4 8 6 8 9 V19 M4.8 10.6 H17 V19 M5 19 H11 M14 19 H20"
+      {...LINE}
+      strokeWidth={1.8}
+    />
+  ),
   // A frame: its edge, crossed through the interior (the placeholder
   // cross of a frame with no content).
   "ui-frame": (

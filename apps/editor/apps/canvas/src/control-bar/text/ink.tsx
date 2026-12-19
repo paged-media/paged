@@ -74,18 +74,14 @@ export function Ink() {
         testId="ink"
         options={swatches.map((s) => [s.selfId, s.name] as const)}
         nameOf={name}
-        width={62}
+        width={120}
         before={
           <span
             aria-hidden="true"
             data-ink-chip=""
+            className="pg-bar-chip"
             style={{
-              width: 14,
-              height: 14,
-              borderRadius: 3,
-              border: "1px solid var(--chrome-divider)",
               background: reading.kind === "value" && hex ? hex : "transparent",
-              flexShrink: 0,
             }}
           />
         }

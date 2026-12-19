@@ -1380,6 +1380,7 @@
   "shell.controlBar.local": "Lokal",
   "shell.controlBar.localName": "Lokal: {name}",
   "shell.controlBar.mixedShort": "Gemischt",
+  "shell.controlBar.none": "Keine",
   "shell.controlBar.auto": "Auto",
   "shell.controlBar.unresolved": "Noch nicht gelesen",
   "shell.controlBar.unresolvedTitle": "{name}: noch nicht gelesen; geschrieben wird erst danach",

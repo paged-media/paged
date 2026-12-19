@@ -154,7 +154,7 @@ export const CATALOGUE_ICONS: Readonly<Record<string, string>> = {
   LassoSelect: "tool-lassoSelect",
   Layers: "panel-layers",
   Layout: "ui-workspace",
-  Ligature: "panel-character",
+  Ligature: "ui-ligature",
   Link: "ui-linked",
   Link2: "ui-linked",
   List: "ui-list",

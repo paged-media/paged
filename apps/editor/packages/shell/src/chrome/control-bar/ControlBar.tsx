@@ -958,7 +958,7 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
   useEffect(() => {
     if (!displaced || activeControl === null) return;
     const target = rootRef.current?.querySelector<HTMLElement>(
-      `[data-more-popover] [data-bar-field="${CSS.escape(activeControl)}"] :is(input, select, button)`,
+      `[data-more-popover] [data-bar-field="${CSS.escape(activeControl)}"] [data-bar-control] :is(input, select, button)`,
     );
     if (target && document.activeElement !== target) target.focus();
   }, [displaced, activeControl]);

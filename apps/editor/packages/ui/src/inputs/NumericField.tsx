@@ -972,10 +972,10 @@ export function NumericField(props: NumericFieldProps) {
               ? "unset"
               : "none";
   const muted =
-    mixed ||
     readOnly ||
-    fieldState?.state === "inherited" ||
-    (value === null && unsetText == null);
+    (value === null && !mixed && unsetText == null) ||
+    // On the bar a value is a value; its label says when it is local.
+    (variant !== "bar" && (mixed || fieldState?.state === "inherited"));
   const errorText = error
     ? numericErrorText(strings, error, (n) => withUnit(n))
     : null;
@@ -1070,7 +1070,7 @@ export function NumericField(props: NumericFieldProps) {
             }
           : {
               ...(variant === "bar"
-                ? { ...barInput, width: `calc(${barChars(text)}ch + 2px)` }
+                ? { ...barInput, width: `calc(${barWidth(text)}ch + 2px)` }
                 : inlineInput),
               color: muted ? "var(--pg-muted-fg)" : "var(--pg-fg)",
             }
@@ -1133,7 +1133,9 @@ export function NumericField(props: NumericFieldProps) {
     />
   );
 
-  const handle = (icon || label) && (
+  // The bar draws its labels over the fields: there the steppers take the
+  // drag (BarSteppers).
+  const handle = (variant === "bar" ? label : icon || label) && (
     <span
       ref={scrubbable ? scrub.bind : undefined}
       data-scrub-handle=""
@@ -1236,6 +1238,8 @@ export function NumericField(props: NumericFieldProps) {
           {stateText}
         </span>
         {(fieldState.state === "inherited" || fieldState.state === "bound") &&
+        // The bar's group has a way to its panel, and the panel's field this.
+        variant !== "bar" &&
         fieldState.reveal ? (
           // The definition the value comes from, shown without applying it.
           <button
@@ -1630,10 +1634,11 @@ export function NumericField(props: NumericFieldProps) {
         }}
         style={{
           ...barBox,
+          // One shorthand: React clears a longhand beside it.
+          border: `1px solid var(${error ? "--status-error" : "--pg-field-outline"})`,
           minWidth: props.length ? 108 : 88,
           position: "relative",
           opacity: value === null && !placeholder && !mixed ? 0.45 : 1,
-          borderColor: error ? "var(--status-error)" : undefined,
           ...props.style,
         }}
         onBlur={onFocusOut}
@@ -1650,7 +1655,18 @@ export function NumericField(props: NumericFieldProps) {
         {toggle}
         {reset}
         <span style={barSpring} />
-        {steppable ? <BarSteppers onStep={stepBy} /> : null}
+        {steppable ? (
+          <BarSteppers
+            onPress={(e, dir) => {
+              // The click that ends a scrub that moved steps nothing.
+              if (scrubMovedRef.current) scrubMovedRef.current = false;
+              else stepBy(e, dir);
+            }}
+            scrub={scrubbable && !handle ? scrub.bind : undefined}
+            scrubbing={scrub.isScrubbing}
+            title={scrubbable ? strings.t(INPUT.dragToAdjust) : undefined}
+          />
+        ) : null}
         {message}
         {readings}
         {previewBox}
@@ -1695,45 +1711,64 @@ export function NumericField(props: NumericFieldProps) {
   );
 }
 
-/** The steppers at a bar field's end: what ↑ and ↓ do, for the pointer
- *  alone (the keys are the named way, so these say nothing to assistive
- *  technology). The press never takes the focus from where it is. */
+/** The steppers at a bar field's end, for the pointer alone (the keys are
+ *  the named way, so these say nothing to assistive technology): a press
+ *  steps, as ↑ and ↓ do, and a drag scrubs. The focus stays where it is. */
 function BarSteppers({
-  onStep,
+  onPress,
+  scrub,
+  scrubbing,
+  title,
 }: {
-  onStep: (
+  onPress: (
     e: { readonly shiftKey: boolean; readonly altKey: boolean },
     dir: 1 | -1,
   ) => void;
+  scrub: ((el: HTMLElement | null) => void) | undefined;
+  scrubbing: boolean;
+  title: string | undefined;
 }) {
   return (
     <span
       aria-hidden="true"
+      ref={scrub}
+      data-scrub-handle={scrub ? "" : undefined}
+      data-pressed={scrubbing ? "" : undefined}
       data-numeric-steppers=""
-      style={barSteppers}
-      // The field is a label: without this the click would focus its input.
-      onClick={(e) => e.preventDefault()}
+      title={title}
+      style={{
+        ...barSteppers,
+        ...(scrub ? { touchAction: "none", cursor: "ew-resize" } : {}),
+        ...(scrubbing ? pressedHandle : {}),
+      }}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => {
+        // The field is a label: without this the click would focus its input.
+        e.preventDefault();
+        const part = (e.target as Element).closest("[data-numeric-step]");
+        if (part)
+          onPress(e, part.getAttribute("data-numeric-step") === "up" ? 1 : -1);
+      }}
     >
-      {([1, -1] as const).map((dir) => (
-        <span
-          key={dir}
-          data-numeric-step={dir > 0 ? "up" : "down"}
-          style={barStepper}
-          onPointerDown={(e) => {
-            if (e.button !== 0) return;
-            e.preventDefault();
-            onStep(e, dir);
-          }}
-        >
-          <Icon name={dir > 0 ? "ui-chevron-up" : "ui-chevron-down"} size={9} />
+      {(["up", "down"] as const).map((dir) => (
+        <span key={dir} data-numeric-step={dir} style={barStepper}>
+          <Icon
+            name={dir === "up" ? "ui-chevron-up" : "ui-chevron-down"}
+            size={9}
+          />
         </span>
       ))}
     </span>
   );
 }
 
-/** The characters a bar field shows room for: its text, at least two. */
-const barChars = (text: string) => Math.min(14, Math.max(2, text.length));
+/** How wide a bar field's text is, in figures (`ch`): a separator is
+ *  about half of one. At least two, at most fourteen. */
+function barWidth(text: string): number {
+  let w = 0;
+  for (const c of text) w += /[.,'’ \u00a0\u202f]/.test(c) ? 0.5 : 1;
+  return Math.min(14, Math.max(2, w));
+}
 
 // A scrub's handle while it is pressed.
 const pressedHandle: CSSProperties = {
@@ -1766,8 +1801,8 @@ const barBox: CSSProperties = {
   height: "var(--bar-control-h, var(--density-control-h, 32px))",
   padding: "0 4px 0 8px",
   borderRadius: "var(--density-field-radius, 4px)",
-  border: "1px solid var(--pg-field-outline)",
   background: "var(--pg-field)",
+  color: "var(--pg-text-primary)",
   flexShrink: 0,
   cursor: "text",
 };

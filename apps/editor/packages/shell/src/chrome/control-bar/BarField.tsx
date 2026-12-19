@@ -40,7 +40,7 @@
 import type { ControlContribution } from "@paged-media/plugin-api";
 import { enumMemberLabel } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
-import { NumericField } from "@paged-media/ui";
+import { Icon, NumericField } from "@paged-media/ui";
 
 import { fieldDraftKey, useFieldDraft } from "../../catalog/field-draft";
 import { useObjectField } from "../../catalog/object-field";
@@ -268,7 +268,11 @@ export function BarPropertyField({
         onClick={() => void commit?.(!on)}
         className="pg-bar-button"
       >
-        {control.label.slice(0, 2)}
+        {control.icon ? (
+          <Icon name={control.icon} size={18} />
+        ) : (
+          control.label.slice(0, 2)
+        )}
       </button>
     );
   }

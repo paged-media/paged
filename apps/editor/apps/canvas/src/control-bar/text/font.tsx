@@ -55,7 +55,12 @@ export function familyStanding(
   return { missing, fallback: missing ? fallback : null };
 }
 
-export function FontFamily() {
+export function FontFamily({
+  compact = false,
+}: {
+  /** A narrow bar: the warning sign says the notice, in its title. */
+  compact?: boolean;
+}) {
   const strings = useStrings();
   const registries = useRegistries();
   const field = useObjectProperty({
@@ -99,7 +104,7 @@ export function FontFamily() {
         testId="font-family"
         options={options}
         nameOf={name}
-        width={124}
+        width={160}
         before={
           standing.missing ? (
             <span
@@ -112,12 +117,12 @@ export function FontFamily() {
                 display: "inline-flex",
               }}
             >
-              <Icon name="ui-warn" size={12} />
+              <Icon name="ui-warn" size={15} />
             </span>
           ) : null
         }
       />
-      {standing.missing ? (
+      {standing.missing && !compact ? (
         <>
           <span data-font-fallback="" title={title} className="pg-bar-note">
             {standing.fallback
