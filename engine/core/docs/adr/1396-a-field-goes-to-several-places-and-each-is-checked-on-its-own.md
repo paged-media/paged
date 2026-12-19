@@ -81,7 +81,9 @@ past what prints well.
   to prevent by approving only the lines the design has room for.
 - The zoom check reads the picture's pixel size: its embedded bytes, the render's decode, or
   a `data:` link probed directly, so a headless session (a script, the CLI) checks a customer's
-  upload before any render. A picture with no pixel size cannot be checked and is not refused.
+  upload before any render. A picture placed by a fit and not moved since has no transform of
+  its own; its transform and zoom are the ones that fit gives. A picture with no pixel size
+  cannot be checked and is not refused.
 
 ## Alternatives considered
 
