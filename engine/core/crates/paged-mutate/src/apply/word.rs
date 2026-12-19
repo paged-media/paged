@@ -211,42 +211,6 @@ pub(crate) fn is_shading_border_path(path: PropertyPath) -> bool {
     )
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn underline_type_sets_the_switch_and_undoes_exactly() {
-        let mut d = CharacterDecorations::default();
-        let mut u = None;
-        let (prev, _) = set_decoration_field(
-            &mut d,
-            &mut u,
-            PropertyPath::CharacterUnderlineType,
-            &Value::Text("double".into()),
-        )
-        .unwrap()
-        .unwrap();
-        assert_eq!(d.underline_kind, Some(UnderlineKind::Double));
-        assert_eq!(u, Some(true));
-        set_decoration_field(&mut d, &mut u, PropertyPath::CharacterUnderlineType, &prev)
-            .unwrap()
-            .unwrap();
-        assert_eq!((d.underline_kind, u), (None, None));
-        set_decoration_field(
-            &mut d,
-            &mut u,
-            PropertyPath::CharacterUnderlineType,
-            &Value::Text("none".into()),
-        )
-        .unwrap()
-        .unwrap();
-        assert_eq!(u, Some(false));
-        assert!(parse_underline_type("zigzag").is_err());
-        assert!(parse_underline_type("single@maybe").is_err());
-    }
-}
-
 /// Engine ADR 1398 — the text's stroke on one level (a run, a paragraph or
 /// a character style): its colour and weight. `None` when `path` is not
 /// one of the two.
@@ -288,4 +252,40 @@ pub(crate) fn set_style_text_stroke(
 ) -> Option<Result<Value, OperationError>> {
     let (color, weight) = def.text_stroke();
     set_text_stroke_field(color, weight, path, value).map(|r| r.map(|(prev, _)| prev))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn underline_type_sets_the_switch_and_undoes_exactly() {
+        let mut d = CharacterDecorations::default();
+        let mut u = None;
+        let (prev, _) = set_decoration_field(
+            &mut d,
+            &mut u,
+            PropertyPath::CharacterUnderlineType,
+            &Value::Text("double".into()),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(d.underline_kind, Some(UnderlineKind::Double));
+        assert_eq!(u, Some(true));
+        set_decoration_field(&mut d, &mut u, PropertyPath::CharacterUnderlineType, &prev)
+            .unwrap()
+            .unwrap();
+        assert_eq!((d.underline_kind, u), (None, None));
+        set_decoration_field(
+            &mut d,
+            &mut u,
+            PropertyPath::CharacterUnderlineType,
+            &Value::Text("none".into()),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(u, Some(false));
+        assert!(parse_underline_type("zigzag").is_err());
+        assert!(parse_underline_type("single@maybe").is_err());
+    }
 }

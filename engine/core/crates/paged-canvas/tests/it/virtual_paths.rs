@@ -653,6 +653,16 @@ fn sample(row: &SchemaRow, current: &Value, t: &Targets) -> Value {
                 tint: None,
             })
         }
+        // Engine ADR 1398 — the gradient feather of one effect target.
+        ValueType::Struct if row.wire == Wire::GradientFeather => {
+            Value::GradientFeather(Some(paged_mutate::operation::GradientFeatherSpec {
+                gradient_type: Some("Linear".into()),
+                start_point: None,
+                end_point: None,
+                angle_deg: Some(30.0),
+                stops: Vec::new(),
+            }))
+        }
         _ => panic!(
             "{} {}: no sample for {:?}",
             row.address_kind, row.path, ty.kind

@@ -159,6 +159,7 @@ impl CanvasModel {
                 .unwrap_or(paged_color::Intent::RelativeColorimetric);
             color_settings.bpc = w.black_point_compensation;
         }
+        color_settings.kept = working.clone();
         let explicit_profile = opts.cmyk_icc_profile.is_some();
         let initial_icc_bytes = match opts.cmyk_icc_profile {
             Some(bytes) => Some(bytes),

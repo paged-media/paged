@@ -640,10 +640,12 @@ impl CanvasModel {
                     .and_then(paged_color::Intent::from_name)
                     .unwrap_or(paged_color::Intent::RelativeColorimetric),
                 bpc: bpc.unwrap_or(true),
+                kept: None,
             };
-            // Engine ADR 1398 — the document keeps them: a saved `.paged`
-            // reopens with this working space, RGB policy and intent.
-            self.scene.designmap.color_settings.working = Some(paged_model::WorkingColorSettings {
+            // Engine ADR 1398 — a `.paged` save keeps them. They are not
+            // written into the scene here: the op has no undo step, and
+            // the scene changes only by what undo can take back.
+            self.color_settings.kept = Some(paged_model::WorkingColorSettings {
                 cmyk_profile: cmyk_profile_name.clone(),
                 rgb_policy: rgb_policy.clone(),
                 intent: self.color_settings.intent.name().to_string(),

@@ -44,10 +44,12 @@ written on one. Type on a path (09.43) refused a story that flows in a frame.
    when their frame moves. A story with no line laid out reports its first frame's page, at the
    frame's top-left; overset text reports none.
 5. **Colour settings in the document.** `ColorSettings.working` (`cmykProfile`, `rgbPolicy`,
-   `intent`, `blackPointCompensation`) is written by `setColorSettings` into the designmap the
-   `.paged` keeps, and a load takes it back when the host names no profile: the rendering intent,
-   the RGB policy, black-point compensation and, once registered, the CMYK profile. IDML keeps
-   its own `<ColorSettings>` as before.
+   `intent`, `blackPointCompensation`) is in the designmap a `.paged` save writes: what
+   `setColorSettings` last set, or what the file came with. A load takes it back when the host
+   names no profile: the rendering intent, the RGB policy, black-point compensation and, once
+   registered, the CMYK profile. While the document is open the settings stay beside the scene,
+   since `setColorSettings` has no undo step and the scene changes only by what undo can take
+   back. IDML keeps its own `<ColorSettings>` as before.
 6. **Text stroke.** `characterStrokeColor` and `characterStrokeWeight` are paths of a text range
    and of paragraph and character styles: set, read, undone and reported per run like the fill
    (IDML `StrokeColor`, `StrokeWeight`). Neither the fill, the frame's paint nor the defaults
