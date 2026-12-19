@@ -18,9 +18,12 @@
 
 // PURE derivations for the outline/styles panel — everything the panel shows
 // comes from the RETAINED `LoweredDoc` (the engine's Tier-0 lowering) plus the
-// placement record. No React, no host: unit-testable as plain functions.
+// placement record. No React: unit-testable as plain functions. The stores
+// below keep one such record for each open document.
 
 import type { Diagnostic, LoweredDoc } from "@paged-media/doc-host-model";
+import { perDocument } from "@paged-media/helpers";
+import type { BundleHost } from "@paged-media/plugin-api";
 import { lossRank } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
@@ -215,6 +218,43 @@ export function createDocStore(): DocStore {
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+  };
+}
+
+/** The panel's store: the one of the document on screen. `here` is that
+ *  one itself, for work that goes on after the user has left it. */
+export interface DocStores extends DocStore {
+  here(): DocStore;
+  dispose(): void;
+}
+
+export function createDocStores(host: BundleHost): DocStores {
+  const listeners = new Set<() => void>();
+  const emit = () => {
+    for (const l of [...listeners]) l();
+  };
+  const stores = perDocument(host, () => {
+    const store = createDocStore();
+    store.subscribe(emit);
+    return store;
+  });
+  // After the stores' own turn, which lets go of a closed document's.
+  const opened = host.document.onDidOpen(emit);
+  return {
+    here: () => stores.current,
+    get: () => stores.current.get(),
+    set: (doc) => stores.current.set(doc),
+    notice: () => stores.current.notice(),
+    setNotice: (notice) => stores.current.setNotice(notice),
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    dispose: () => {
+      opened.dispose();
+      stores.dispose();
+      listeners.clear();
     },
   };
 }

@@ -321,7 +321,11 @@ function Notes({
   const insert = async (endnote: boolean) => {
     // The marker goes to the pinned point, wherever browsing left the
     // caret.
-    if (pin && actions.goTo) await actions.goTo(pin);
+    if (pin && actions.goTo) {
+      await actions.goTo(pin);
+      // Unpinned meanwhile: the point is of a document that left the screen.
+      if (request.get().pin !== pin) return;
+    }
     const ok = await actions.insertNote(endnote, text);
     done(ok);
     if (ok) {
