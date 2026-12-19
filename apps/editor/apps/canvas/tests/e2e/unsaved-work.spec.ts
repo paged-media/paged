@@ -178,9 +178,9 @@ test.describe("Phase A — unsaved work", () => {
       await expect(item).toBeVisible();
       await item.click();
     });
-    // On either shell the Window menu reaches it as well (a no-op when the
-    // rail opened it).
-    await panels.open(page, "Problems");
+    // On either shell the Window menu reaches it as well, by its title (a
+    // no-op when the rail opened it).
+    await panels.open(page, "Activity and errors");
     await expect
       .poll(
         async () =>

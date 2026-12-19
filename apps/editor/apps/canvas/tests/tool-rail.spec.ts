@@ -101,7 +101,14 @@ test.describe("Concept 1 — tool rail", () => {
     const shown = await rail.slots(page).count();
     expect(shown + (await rail.hidden(page))).toBe(every);
     await expect(rail.tool(page, "Selection")).toBeVisible();
-    await expect(rail.allTools(page)).toBeVisible();
+    // All tools opens from the rail's foot and stays in the window: its
+    // last row of buttons is within reach.
+    const dialog = await rail.openAllTools(page);
+    for (const name of ["Close", "Reset rail", "Save pins"]) {
+      await expect(
+        dialog.getByRole("button", { name, exact: true }),
+      ).toBeInViewport({ ratio: 1 });
+    }
   });
 
   test("AC-RAIL-2 — click and single-key shortcut set the tool @feat:editor-shell.tool-rail @feat:editor-shell.keyboard-shortcuts @level:gesture", async ({
@@ -200,12 +207,13 @@ test.describe("Concept 1 — tool rail", () => {
   test("AC-RAIL-7 — screen-mode selector is view state only @feat:editor-shell.tool-rail @level:happy", async ({
     page,
   }) => {
+    // The `preview` mode is called "Proof view".
     await expect(screenMode(page, "Normal")).toBeVisible();
     await screenMode(page, "Normal").click();
     await page
-      .getByRole("menuitemradio", { name: "Preview", exact: true })
+      .getByRole("menuitemradio", { name: "Proof view", exact: true })
       .click();
-    await expect(screenMode(page, "Preview")).toBeVisible();
+    await expect(screenMode(page, "Proof view")).toBeVisible();
     // W toggles back to Normal (text-suppressed like tool shortcuts).
     await page.keyboard.press("w");
     await expect(screenMode(page, "Normal")).toBeVisible();
@@ -301,8 +309,11 @@ test.describe("Concept 1 — tool rail", () => {
     await expect(gap).toHaveCount(1);
     await expect(gap).toHaveText("Gap");
     await expect(unavailable.getByRole("button")).toHaveCount(0);
-    await gap.click();
-    await page.keyboard.press("Escape");
+    // `force`: aria-disabled already makes Playwright refuse the click,
+    // which is the point; a real pointer still reaches the row.
+    await gap.click({ force: true });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect.poll(() => rail.active(page)).toBe("Selection");
 

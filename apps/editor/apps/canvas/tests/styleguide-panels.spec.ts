@@ -46,7 +46,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
 import { panels } from "./drivers";
-import { openCanvas, openPanel } from "./fidelity/canvas-driver";
+import { openPanel } from "./fidelity/canvas-driver";
+import { Designer } from "./journey/driver/designer";
 
 const COLOUR_PROPS = [
   "color",
@@ -174,7 +175,9 @@ interface Archetype {
 const ARCHETYPES: Archetype[] = [
   { name: "field", panel: "paged.character", expectPgClasses: true },
   { name: "list", panel: "paged.layers" },
-  { name: "collection", panel: "paged.swatches", expectPgClasses: true },
+  // panel-kit's browser sets its type inline, so no pg-* class (the scan of
+  // the whole dock found the hidden Properties panel's).
+  { name: "collection", panel: "paged.swatches" },
   { name: "color", panel: "paged.color", expectPgClasses: true },
   { name: "metric", panel: "paged.info", expectPgClasses: true },
   {
@@ -186,7 +189,11 @@ const ARCHETYPES: Archetype[] = [
 
 test.describe("Styleguide — panel archetypes", () => {
   test.beforeEach(async ({ page }) => {
-    await openCanvas(page);
+    // With a document: without one Info and Swatches show a line saying
+    // so, and the scan would certify that line instead of the panel.
+    const designer = new Designer(page);
+    await designer.open();
+    await designer.newDocument();
   });
 
   for (const arch of ARCHETYPES) {
