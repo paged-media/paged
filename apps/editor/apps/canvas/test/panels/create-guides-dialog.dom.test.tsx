@@ -30,8 +30,8 @@ import {
   buildCreateGuidesCommands,
   CREATE_GUIDES_COMMAND,
   CreateGuidesDialog,
-  planGuides,
 } from "../../src/panels/pages/create-guides-dialog";
+import { planGuides } from "../../src/panels/pages/create-guides-form";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);

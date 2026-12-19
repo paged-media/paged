@@ -258,6 +258,9 @@ export const CLONE_SAMPLE_SIDE = 24;
 
 export function makeRetouch(d: RetouchDeps) {
   const st = () => d.state().retouch;
+  /** Is the image a piece of work began on still the open one? */
+  const isOpen = (src: { handle: number }): boolean =>
+    d.state().source?.handle === src.handle;
   /** The image around (x, y) as a small PNG data URI, or null. */
   const sampleAround = async (x: number, y: number): Promise<string | null> => {
     const src = d.state().source;
@@ -320,7 +323,9 @@ export function makeRetouch(d: RetouchDeps) {
     let out: DecodedInfo;
     try {
       out = await run(src.handle);
+      if (!isOpen(src)) return false;
     } catch (err) {
+      if (!isOpen(src)) return false;
       s.busy = false;
       d.setStatus(t(S.failed, { what, error: errText(err) }));
       return false;
@@ -429,9 +434,10 @@ export function makeRetouch(d: RetouchDeps) {
     const eng = d.engine();
     const cs = st().cloneSource;
     const slot = activeSlot();
-    if (!s.source || !eng || !cs.overlay.show || !slot.anchor) return false;
+    const src = s.source;
+    if (!src || !eng || !cs.overlay.show || !slot.anchor) return false;
     try {
-      const rgba = await eng.cloneOverlay(s.source.handle, {
+      const rgba = await eng.cloneOverlay(src.handle, {
         cursor: point,
         anchor: slot.anchor,
         offset: slot.offset
@@ -443,7 +449,7 @@ export function makeRetouch(d: RetouchDeps) {
         clipRadius: cs.overlay.clipped ? Math.max(1, radius) : 0,
         mode: cs.sample,
       });
-      return d.showPixels(rgba, s.source.width, s.source.height);
+      return isOpen(src) && d.showPixels(rgba, src.width, src.height);
     } catch {
       return false;
     }
@@ -665,6 +671,8 @@ export function makeRetouch(d: RetouchDeps) {
               height: src.height,
               mask,
             });
+            // The model took its time: another image may be open by now.
+            if (!isOpen(src)) return false;
             if (rgba) {
               const ok = await edit(REMOVE, (h) =>
                 eng.removeWithPixels(h, rgba, points, size),
@@ -677,6 +685,7 @@ export function makeRetouch(d: RetouchDeps) {
           // A provider that fails is not the end of the edit: the
           // classical fill below still runs.
           d.host.log.debug("ml.inpaint provider failed", err);
+          if (!isOpen(src)) return false;
         }
       }
       return edit(REMOVE, (h) =>
@@ -835,6 +844,28 @@ export function makeRetouch(d: RetouchDeps) {
       }
       overlayArgs = { point, radius };
       return showOverlay();
+    },
+
+    /** The image closed with its document: what was set on its pixels goes,
+     *  the tools' options stay. Emits nothing. */
+    forgetRetouch(): void {
+      const cs = st().cloneSource;
+      sampleMask = null;
+      overlayArgs = null;
+      overlayShown = false;
+      st().caf = null;
+      st().pendingMove = null;
+      st().cloneSource = {
+        ...cs,
+        slots: cs.slots.map((slot) => ({
+          ...slot,
+          anchor: null,
+          offset: null,
+          sample: null,
+        })),
+        carried: null,
+        armed: false,
+      };
     },
   };
 }

@@ -28,6 +28,7 @@ import {
   createValueStore,
   ModalDialog,
   ModalDialogTitle,
+  documentScoped,
   scoped,
   useRegistries,
   useScoped,
@@ -69,7 +70,9 @@ const LAST_OPTIONS = scoped("barcodeOptions", () =>
 );
 
 /** Whether the dialog is open, per editor. */
-const OPEN = scoped("barcodeDialog", () => createValueStore<boolean>(false));
+const OPEN = documentScoped("barcodeDialog", () =>
+  createValueStore<boolean>(false),
+);
 
 export function openBarcodeDialog(scope: EditorScope): void {
   scope.get(OPEN).set(true);

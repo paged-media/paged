@@ -85,8 +85,8 @@ pub use apply::{
     symbol_break_root, SYMBOLS_LABEL, SYMBOL_INSTANCE_LABEL, SYMBOL_INSTANCE_LABELS_LABEL,
 };
 pub use apply::{
-    extract_snippet, parse_snippet, snippet_demand, snippet_roots, ItemSnippet, SnippetResources,
-    SNIPPET_FORMAT,
+    extract_snippet, parse_snippet, snippet_demand, snippet_roots, ItemSnippet, SnippetPart,
+    SnippetResources, SNIPPET_FORMAT,
 };
 pub use apply::{override_copy, OverrideCopy};
 pub use error::OperationError;
@@ -104,6 +104,9 @@ pub use operation::{
     ThemeColorSpec, ThemeFontsSpec, ThemeRefSpec, ThemeSlotSwatchSpec, ThemeSpec, Value,
     ZOrderTarget,
 };
+/// Engine ADR 1399 — the remedy a template field's author approves, as
+/// the wire's `applyFieldRemedy` carries it.
+pub use paged_template::OverflowRemedy;
 pub use path_math::fit_polyline_to_anchors;
 
 /// The values the operation layer STORES but an authoring surface may not

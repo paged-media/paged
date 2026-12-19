@@ -75,6 +75,7 @@ import {
   withStrokeStyle,
   type StackEntry,
 } from "../commands/brushes";
+import { hostHere } from "../open-document";
 
 /** Screen-space pick radius around anchors (the anchors.ts constant
  *  family). */
@@ -145,6 +146,11 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
   // the down could not arm (no valid target / off-anchor).
   let gesture: Promise<WidthGesture | LiveWidthGesture | null> | null = null;
   const options = createToolOptionsReader(WIDTH_OPTIONS);
+  /** The document of the last press, and whether the tool was put away
+   *  since: a drag whose reads are still under way lands in its own
+   *  document and draws no more. */
+  let here = host;
+  let away = false;
 
   const clearPreview = () => host.overlay.setToolPreview(null);
 
@@ -154,7 +160,7 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
     target: ElementId,
   ): Promise<LiveWidthGesture | null> => {
     if (!e.pageId || !e.pagePoint) return null;
-    const table = await host.document.pathAnchors(target).catch(() => null);
+    const table = await here.document.pathAnchors(target).catch(() => null);
     if (!table || table.pageId !== e.pageId || table.anchors.length < 2)
       return null;
     const matrix = table.itemTransform ?? null;
@@ -162,7 +168,7 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
       inverseApplyAffine(matrix, p[0], p[1]);
     const local = toLocal(e.pagePoint);
     if (!local) return null;
-    const read = await readStroke(host, target);
+    const read = await readStroke(here, target);
     const points = pointsOf(read.stack);
     let best: {
       at: RunLocation;
@@ -200,6 +206,7 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
   };
 
   const previewLive = (g: LiveWidthGesture) => {
+    if (away) return;
     const pts =
       g.factor === null ? g.points : withWidthPoint(g.points, g.at.u, g.factor);
     const line = widthOutlinePolyline(g.contour, g.closed, g.weight, pts);
@@ -220,7 +227,7 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
     const entry = widthProfileEntryFor(
       withWidthPoint(g.points, g.at.u, g.factor),
     );
-    const outcome = await host.document.mutate(
+    const outcome = await here.document.mutate(
       stackMutationFor(
         g.target,
         withStrokeStyle(g.stack, "widthProfile", entry),
@@ -238,7 +245,7 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
   ): Promise<WidthGesture | LiveWidthGesture | null> => {
     if (!e.pageId || !e.pagePoint) return null;
     if (options.select("mode") === "live") {
-      const target = host.selection.get().find(takesStrokeStyle) ?? null;
+      const target = here.selection.get().find(takesStrokeStyle) ?? null;
       if (target) {
         const g = await beginLive(e, target);
         if (g) previewLive(g);
@@ -252,14 +259,14 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
     e: CanvasPointerEvent,
   ): Promise<WidthGesture | null> => {
     if (!e.pageId || !e.pagePoint) return null;
-    const target = host.selection.get().find(supportsPathOps) ?? null;
+    const target = here.selection.get().find(supportsPathOps) ?? null;
     if (!target) {
       host.log.debug(
         "width: no path-bearing selection — select an open path first",
       );
       return null;
     }
-    const table = await host.document.pathAnchors(target).catch(() => null);
+    const table = await here.document.pathAnchors(target).catch(() => null);
     if (!table || table.pageId !== e.pageId) return null;
     // v0 gate: a single OPEN contour (the outline kernel's lane).
     const contours = Math.max(1, table.subpathStarts.length);
@@ -277,7 +284,7 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
     if (!local) return null;
     const tolerance =
       host.viewport.pxToPt(PICK_TOLERANCE_PX) / affineScale(matrix);
-    const base = (await outlineParamsOf(host, target)).width;
+    const base = (await outlineParamsOf(here, target)).width;
     const machine = new WidthMachine({
       anchors: table.anchors.map((a) => [a.anchor[0], a.anchor[1]]),
       tolerance,
@@ -306,6 +313,7 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
    *  anchor, spanning the current peak width (computed in local space,
    *  mapped through the item transform — honest profile data). */
   const preview = (g: WidthGesture, snap: WidthSnapshot) => {
+    if (away) return;
     if (!snap.active || snap.peakIndex < 0 || !snap.widths) {
       clearPreview();
       return;
@@ -333,7 +341,7 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
   const commit = async (g: WidthGesture, widths: number[]) => {
     // The DESTRUCTIVE bake: one mutation, one undo step (see the
     // header's honest scope).
-    const outcome = await host.document.mutate(
+    const outcome = await here.document.mutate(
       outlineStrokeVariableMutationFor(g.target, widths),
     );
     if (!outcome.applied) {
@@ -405,6 +413,7 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
 
   return {
     onActivate(paged) {
+      away = false;
       // Per-drag state allocates on pointer-down; this only binds the
       // options reader to the host's store.
       options.attach(paged);
@@ -413,10 +422,12 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
     onDeactivate(reason) {
       if (reason === "suspend") return;
       gesture = null;
+      away = true;
       clearPreview();
     },
     onPointerDown(e: CanvasPointerEvent) {
       if (e.button !== 0) return;
+      here = hostHere(host);
       gesture = beginGesture(e).catch((err) => {
         host.log.warn(`width begin failed: ${err}`);
         return null;

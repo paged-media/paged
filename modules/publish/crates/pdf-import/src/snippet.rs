@@ -273,6 +273,7 @@ pub fn place(bytes: &[u8], req: &PlaceRequest) -> Result<PlaceResult, PlaceError
             gradients: palette.graphic.gradients,
             ..Default::default()
         },
+        parts: Vec::new(),
         text,
     };
     let snippet = serde_json::to_string(&snippet)

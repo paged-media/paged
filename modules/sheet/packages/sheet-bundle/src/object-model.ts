@@ -74,7 +74,6 @@
 import type {
   Address,
   BundleHost,
-  DataProviderHandle,
   ObjectFollowUp,
   ObjectKindContribution,
   ObjectModelHandle,
@@ -110,12 +109,9 @@ import {
   type ChartElements,
 } from "./lower-chart";
 import type { CellRegion, ObjectBridge, WorkbookSession } from "./session";
-import {
-  commitVersion,
-  readVersion,
-  snapshotVersion,
-  type ChartOp,
-} from "./version-commit";
+import { commitVersion, readVersion, snapshotVersion } from "./version-commit";
+import { trackVersions } from "./version-track";
+import { publishRanges, type PublishedRange } from "./published-ranges";
 import {
   chartStyleFromIds,
   emptyStyleRefs,
@@ -534,21 +530,7 @@ export function contributeObjectModel(
   const bridge: ObjectBridge = session.objectBridge();
 
   // The version bookkeeping of THE workbook (reset when it is replaced).
-  let epoch = bridge.epoch();
-  /** The version the engine holds now (null = not yet tracked). */
-  let loadedHash: string | null = null;
-  /** The version "no label" stands for (the state before the first write). */
-  let baselineHash: string | null = null;
-  let chartOps: ChartOp[] = [];
-
-  function syncEpoch(): void {
-    const now = bridge.epoch();
-    if (now === epoch) return;
-    epoch = now;
-    loadedHash = null;
-    baselineHash = null;
-    chartOps = [];
-  }
+  const versions = trackVersions(() => bridge.epoch());
 
   /** The document references the write being planned names (read by
    *  `batchWrite` before planning). */
@@ -734,7 +716,7 @@ export function contributeObjectModel(
             case "iterative":
               return value(engine.calcSettings?.().iterative ?? false);
             case "version":
-              return value(loadedHash);
+              return value(versions.loadedHash);
             case "dataSource":
               return value(st.dataSource?.providerId ?? null);
             case "chartStyle": {
@@ -1237,7 +1219,7 @@ export function contributeObjectModel(
           if (!e.updateChart)
             throw new Refuse("engine wasm predates update_chart");
           e.updateChart(c.index, patch);
-          chartOps.push({ op: "update", index: c.index, patch });
+          versions.chartOps.push({ op: "update", index: c.index, patch });
         };
       }
     }
@@ -1287,7 +1269,7 @@ export function contributeObjectModel(
           const values = plain(first.values);
           const categories = plain(first.categories ?? "");
           const index = e.addChart(sheet, values, categories, kindTag, title);
-          chartOps.push({
+          versions.chartOps.push({
             op: "add",
             sheet,
             values,
@@ -1302,7 +1284,7 @@ export function contributeObjectModel(
           }
           if (Object.keys(patch).length > 0 && e.updateChart) {
             e.updateChart(index, patch);
-            chartOps.push({ op: "update", index, patch });
+            versions.chartOps.push({ op: "update", index, patch });
           }
         };
       }
@@ -1359,7 +1341,7 @@ export function contributeObjectModel(
           if (!e.deleteChart)
             throw new Refuse("engine wasm predates delete_chart");
           e.deleteChart(c.index);
-          chartOps.push({ op: "delete", index: c.index });
+          versions.chartOps.push({ op: "delete", index: c.index });
         };
       }
       case "cell":
@@ -1393,8 +1375,7 @@ export function contributeObjectModel(
     | { ok: true; hash: string; parts: PartChange[]; changed: boolean }
     | { ok: false; reason: string }
   > {
-    await session.ensureRestored();
-    syncEpoch();
+    versions.sync();
     const engine = bridge.engine();
     if (!engine) return { ok: false, reason: "no workbook is open" };
     let steps: Step[];
@@ -1407,20 +1388,24 @@ export function contributeObjectModel(
       };
     }
     const parts: PartChange[] = [];
-    if (loadedHash === null) {
+    if (versions.loadedHash === null) {
       // The first write of this workbook: store where it started, so an undo
       // past every write (the label gone) has a version to go back to.
       const base = await snapshot(engine);
-      baselineHash = loadedHash = base.hash;
+      versions.baselineHash = base.hash;
+      versions.loaded(base.hash);
       parts.push(...base.parts);
     }
-    const before = { hash: loadedHash, ops: chartOps.length };
+    const before = {
+      hash: versions.loadedHash,
+      ops: versions.chartOps.length,
+    };
     const pending: Pending = { cells: [], regions: [] };
     try {
       for (const step of steps) step(engine, pending);
       flushCells(engine, pending);
     } catch (err) {
-      chartOps = chartOps.slice(0, before.ops);
+      versions.chartOps = versions.chartOps.slice(0, before.ops);
       await loadVersion(before.hash);
       return {
         ok: false,
@@ -1429,7 +1414,7 @@ export function contributeObjectModel(
     }
     const next = await snapshot(engine);
     parts.push(...next.parts);
-    loadedHash = next.hash;
+    versions.loaded(next.hash);
     // Its commit hands the page refresh its undo step (sheet ADR 534).
     bridge.afterWrite(pending.regions, bridge.refreshJoins());
     // The same content hash is the same workbook: the write changed nothing.
@@ -1508,6 +1493,13 @@ export function contributeObjectModel(
    *  doc-hosted `state` write. */
   async function batchWrite(ops: readonly ObjectOp[]): Promise<ObjectWrite> {
     const since = moves;
+    await session.ensureRestored();
+    return bridge.run(planBatch(ops, since));
+  }
+  async function planBatch(
+    ops: readonly ObjectOp[],
+    since: number,
+  ): Promise<ObjectWrite> {
     const deletedCharts: number[] = [];
     // Sheet ADR 525 — the document references a chart-style write names
     // are read first: planning is synchronous.
@@ -1582,12 +1574,17 @@ export function contributeObjectModel(
     pageOps?: () => Promise<readonly Mutation[]>,
   ): Promise<void> {
     const since = moves;
-    const r = await write(() => [apply]);
-    if (!r.ok) throw new Error(r.reason);
-    const refresh = {
-      refreshInStep: (s?: number) => refreshCommitted(s, since),
+    await session.ensureRestored();
+    const commit = async () => {
+      const r = await write(() => [apply]);
+      if (!r.ok) throw new Error(r.reason);
+      const refresh = {
+        refreshInStep: (s?: number) => refreshCommitted(s, since),
+      };
+      const label = () => labelMutation(r.hash);
+      await commitVersion(host, refresh, r, label, pageOps);
     };
-    await commitVersion(host, refresh, r, () => labelMutation(r.hash), pageOps);
+    await bridge.run(commit());
   }
 
   /** The page refresh of a write planned after `since` undos and redos,
@@ -1634,8 +1631,8 @@ export function contributeObjectModel(
         host.log.warn("object model: a chart op did not replay", err);
       }
     }
-    chartOps = [...replay];
-    loadedHash = hash;
+    versions.chartOps = [...replay];
+    versions.loaded(hash);
     return true;
   }
 
@@ -1655,15 +1652,12 @@ export function contributeObjectModel(
   /** `force`: load the version the label names even when it is the one
    *  last loaded (a write may have overtaken that load, amendment 2). */
   function reconcile(force = false): Promise<void> {
-    reconciling = reconciling
+    const followed = reconciling
       .then(async () => {
-        syncEpoch();
+        versions.sync();
         if (!bridge.engine()) return;
         const h = await labelHash();
-        if (h === undefined) return;
-        const target = h ?? baselineHash;
-        if (target && (force || target !== loadedHash))
-          await loadVersion(target);
+        if (h !== undefined) await loadVersion(versions.toLoad(h, force));
       })
       // Plan G4 — art the undo or redo brought back (a deleted chart's
       // copies) is tracked again, and art it took away no longer is.
@@ -1673,7 +1667,7 @@ export function contributeObjectModel(
       .catch((err) =>
         host.log.warn("object model: version follow failed", err),
       );
-    return reconciling;
+    return (reconciling = bridge.run(followed));
   }
 
   /** The undos and redos seen (`refreshCommitted`). */
@@ -1686,15 +1680,6 @@ export function contributeObjectModel(
 
   // ── datasets: publish a range ────────────────────────────────────────
 
-  const published = new Map<
-    string,
-    {
-      range: string;
-      header: boolean;
-      handle: DataProviderHandle;
-      revision: string;
-    }
-  >();
   const revisionNow = (): string =>
     `${bridge.epoch()}.${session.contentVersion()}`;
 
@@ -1728,33 +1713,30 @@ export function contributeObjectModel(
     return { schema: { fields }, columns, rowCount: body.length };
   }
 
-  function publish(name: string, range: string, header: boolean): string {
-    if (!host.dataProviders)
-      throw new Error("no data-provider registry is wired");
-    const id = `${PLUGIN_ID}.dataset.${name}`;
-    published.get(id)?.handle.dispose();
-    const first = snapshotRange(range, header);
-    const revision = revisionNow();
-    const handle = host.dataProviders.register({
-      id,
-      category: "dataset",
-      schema: first.schema,
-      revision,
-      getSnapshot: () => snapshotRange(range, header),
-    });
-    published.set(id, { range, header, handle, revision });
-    return id;
-  }
-
+  const published = publishRanges(host, snapshotRange, revisionNow);
   const changeSub = session.onDidChange((c) => {
-    if (c.kind === "selection" || c.kind === "edit" || published.size === 0)
-      return;
-    const revision = revisionNow();
-    for (const p of published.values()) {
-      if (p.revision === revision) continue;
-      p.revision = revision;
-      p.handle.update(revision);
-    }
+    if (c.kind !== "selection" && c.kind !== "edit") published.changed();
+  });
+
+  type Kept = { versions: unknown; ranges: PublishedRange[] };
+  bridge.keep({
+    base: versions.base,
+    follow: () => reconcile(),
+    leave: (): Kept => ({
+      versions: versions.leave(),
+      ranges: published.withdraw(),
+    }),
+    open(base, kept) {
+      const back = kept as Kept | undefined;
+      versions.open(base, back?.versions);
+      for (const r of back?.ranges ?? []) {
+        try {
+          published.publish(r);
+        } catch (err) {
+          host.log.warn(`dataset "${r.name}" is not published again`, err);
+        }
+      }
+    },
   });
 
   // ── kinds ────────────────────────────────────────────────────────────
@@ -1772,7 +1754,7 @@ export function contributeObjectModel(
     hostOf,
     async list(query) {
       await session.ensureRestored();
-      syncEpoch();
+      versions.sync();
       return list(kind, query.within, query.limit);
     },
     async get(address, path) {
@@ -1923,7 +1905,7 @@ export function contributeObjectModel(
             if (!engine.deleteChart)
               throw new Error("engine wasm predates delete_chart");
             engine.deleteChart(c.index);
-            chartOps.push({ op: "delete", index: c.index });
+            versions.chartOps.push({ op: "delete", index: c.index });
           },
           async () => {
             const copies = await chartPageRemovals(index);
@@ -1963,7 +1945,7 @@ export function contributeObjectModel(
           throw new Error(
             `invalidValue: dataset name "${name}" (letters, digits, _ and - only)`,
           );
-        return publish(name, range, header);
+        return published.publish({ name, range, header });
       },
     },
     {
@@ -1972,12 +1954,7 @@ export function contributeObjectModel(
       args: struct({ name: text }),
       result: bool,
       async handler(_ctx, a) {
-        const id = `${PLUGIN_ID}.dataset.${(a as { name: string }).name}`;
-        const p = published.get(id);
-        if (!p) return false;
-        p.handle.dispose();
-        published.delete(id);
-        return true;
+        return published.withdraw((a as { name: string }).name).length > 0;
       },
     },
     {
@@ -2216,8 +2193,7 @@ export function contributeObjectModel(
     dispose() {
       historySub.dispose();
       changeSub.dispose();
-      for (const p of published.values()) p.handle.dispose();
-      published.clear();
+      published.withdraw();
       handle.dispose();
     },
   };

@@ -56,9 +56,12 @@ export type { PackageContents, PackageReport } from "./client-impl/api";
 
 // Several documents in one editor (editor ADR 1250).
 export {
+  activateDocument,
+  closeDocument,
   DocumentClient,
   documentClientOf,
   listDocuments,
+  newDocumentClient,
   openBlankDocument,
   openDocument,
 } from "./document-client";

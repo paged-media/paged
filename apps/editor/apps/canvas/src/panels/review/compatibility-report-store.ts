@@ -37,7 +37,7 @@ import { useSyncExternalStore } from "react";
 import type { LossEntry } from "@paged-media/plugin-api";
 import {
   operationFeedbackOf,
-  scoped,
+  documentScoped,
   useEditorScope,
   type EditorScope,
 } from "@paged-media/shell";
@@ -71,7 +71,7 @@ interface CompatStore {
   loads: number;
 }
 
-const COMPAT = scoped("compatibilityReports", (): CompatStore => ({
+const COMPAT = documentScoped("compatibilityReports", (): CompatStore => ({
   recorded: new Map(),
   announced: new Map(),
   snapshot: [],

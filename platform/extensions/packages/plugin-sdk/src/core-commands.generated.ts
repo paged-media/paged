@@ -226,4 +226,5 @@ export const CORE_WIRE_OPS: Readonly<Record<string, CoreWireOpRow>> = {
   "fitFrame": { args: {"kind":"struct","fields":{"elementId":{"kind":"ref","to":"frame"},"fit":{"kind":"text"}}}, nullFill: [] },
   "setHiddenTextView": { args: {"kind":"struct","fields":{"show":{"kind":"bool","optional":true}}}, nullFill: [] },
   "duplicateSpread": { args: {"kind":"struct","fields":{"spread":{"kind":"text"}}}, nullFill: [] },
+  "applyFieldRemedy": { args: {"kind":"struct","fields":{"field":{"kind":"text"},"frameId":{"kind":"ref","to":"frame"},"remedy":{"kind":"struct","fields":{},"open":true,"shape":"OverflowRemedy","optional":true}}}, nullFill: [] },
 };

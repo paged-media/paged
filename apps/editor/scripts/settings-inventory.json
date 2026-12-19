@@ -429,7 +429,7 @@
       "resetGroup": "stored",
       "protected": false,
       "default": null,
-      "effect": "the library document open last ({ id }), reopened at the next start when the recovery journal offers nothing and nothing else opened a document; forgotten when the document is closed (UX audit F-06, editor ADR 1224; read with a shape check, ADR 247)",
+      "effect": "the library documents open last ({ id, open }: the one on screen, and all of them in tab order where there are several), reopened at the next start unless the recovery journal offers them or something else opened a document; forgotten when the last one is closed (UX audit F-06, editor ADRs 1224 and 1250; read with a shape check, ADR 247)",
       "source": "apps/editor/apps/canvas/src/document/session-continuity.ts",
       "marker": "\"paged.session.lastDocument.v1\"",
       "sites": [["storedSetting", "LAST_DOCUMENT_KEY"]]

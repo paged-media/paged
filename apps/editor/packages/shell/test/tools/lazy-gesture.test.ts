@@ -44,7 +44,8 @@ const OTHER = "paged.tool.rectangle";
 /** A handler that writes down what it hears. */
 function recorder(heard: string[]): GestureHandler {
   return {
-    onActivate: () => void heard.push("activate"),
+    onActivate: (_paged, why) =>
+      void heard.push(why === "document" ? "activate document" : "activate"),
     onDeactivate: (reason) => void heard.push(`deactivate ${reason}`),
     onPointerDown: (e) => void heard.push(`down ${e.docPoint[0]}`),
     onPointerMove: (e) => void heard.push(`move ${e.docPoint[0]}`),
@@ -97,6 +98,26 @@ const at = (x: number): CanvasPointerEvent => ({
 
 const key = (k: string) => ({ key: k }) as KeyboardEvent;
 const tick = () => new Promise((r) => setTimeout(r, 0));
+
+describe("the tool in hand, when another document comes on screen", () => {
+  test("starts over and is told it was not picked, also while its code loads", async () => {
+    const heard: string[] = [];
+    const loader = deferredLoader(() => recorder(heard));
+    const pen = { gesture: lazyGesture(loader.load) };
+    const spine = new GestureSpine();
+    spine.setEffectiveTool(PEN, editorWith({ [PEN]: pen }), "switch");
+    loader.release();
+    await tick();
+    expect(heard).toEqual(["activate"]);
+    spine.renew();
+    expect(heard).toEqual([
+      "activate",
+      "deactivate switch",
+      "activate document",
+    ]);
+    expect(spine.activeId).toBe(PEN);
+  });
+});
 
 describe("a tool whose handler loads on demand", () => {
   test("a press right after arming lands, in order, once the code is there", async () => {

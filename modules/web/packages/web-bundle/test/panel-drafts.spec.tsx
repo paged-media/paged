@@ -69,6 +69,8 @@ function panelHost() {
         docListeners.add(l);
         return { dispose: () => docListeners.delete(l) };
       },
+      onDidOpen: () => ({ dispose() {} }),
+      onWillSave: () => ({ dispose() {} }),
     },
     parts: {
       read: async () => null,

@@ -126,6 +126,7 @@ export async function openVariant(
   const { doc } = libraryDoc(paged);
   return openLibraryDocument(paged, doc, {
     action: t(M.open, { name: variant?.name ?? t(M.main) }),
+    replace: true,
     target: variant?.ref ?? "main",
     ...(variant ? { variant: variant.ref } : {}),
   });
@@ -144,6 +145,7 @@ export async function promoteVariant(
   const opened = await openLibraryDocument(paged, doc, {
     action: t(M.promote, { name: variant.name }),
     confirmed: true,
+    replace: true,
   });
   if (opened)
     operationFeedbackOf(paged.scope).report({

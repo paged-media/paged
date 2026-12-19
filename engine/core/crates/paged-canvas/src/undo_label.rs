@@ -179,6 +179,7 @@ fn mutation_text(name: &str) -> Option<&'static str> {
         "MoveArticleMember" => "Reorder article",
         "AnchorFrame" => "Anchor object",
         "SetStyleExportTag" => "Export tagging",
+        "ApplyFieldRemedy" => "Make the field fit",
         _ => return None,
     })
 }
@@ -361,6 +362,7 @@ fn operation_name(op: &Operation) -> &'static str {
         Operation::RestoreArticles { .. } => "RestoreArticles",
         Operation::AnchorFrame { .. } => "AnchorFrame",
         Operation::SetStyleExportTag { .. } => "SetStyleExportTag",
+        Operation::ApplyFieldRemedy { .. } => "ApplyFieldRemedy",
         Operation::RemoveHyperlink { .. } => "RemoveHyperlink",
         Operation::DeleteHyperlink { .. } => "DeleteHyperlink",
         Operation::InsertItemHyperlink { .. } => "InsertItemHyperlink",

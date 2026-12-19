@@ -31,7 +31,13 @@ import {
 
 import type { HitResult, PageId, SnapLine } from "@paged-media/client";
 import type { HostHandleRouter } from "@paged-media/plugin-api";
-import { useEditorScope } from "./editor-scope";
+import {
+  documentState,
+  useDocumentScope,
+  useDocumentState,
+  type StateStore,
+} from "./document-state";
+import { useEditorScope, type EditorScope } from "./editor-scope";
 import { useInteractionCoordinator } from "../interaction/coordinator";
 import { debugHandlesEnabled, setDebugHandle } from "./debug-handles";
 
@@ -252,8 +258,22 @@ const Context = createContext<OverlaySignalsValue | null>(null);
  */
 const NO_SNAP_LINES: ReadonlyArray<SnapLine> = [];
 
+// What is drawn on a document's pages is that document's (editor ADR 1250):
+// the last hit, a tool's preview, the bundles' layers. The marquee and the
+// snap lines are one gesture's, which a switch ends.
+const HIT = documentState<SelectionState | null>("hitSelection", () => null);
+const PREVIEW = documentState<ToolPreviewSlot | null>(
+  "toolPreview",
+  () => null,
+);
+const LAYERS = documentState<readonly OverlayLayerEntry[]>(
+  "overlayLayers",
+  () => [],
+);
+
 export function OverlaySignalsProvider({ children }: PropsWithChildren) {
-  const [hitSelection, setHitSelection] = useState<SelectionState | null>(null);
+  const documentScope = useDocumentScope();
+  const [hitSelection, setHitSelection] = useDocumentState(documentScope, HIT);
   // The OverlayRevisionAdapter (the interaction contract's §24.2, editor
   // ADR 1210, IC4): a transient overlay (the marquee, the snap lines) is
   // written under the session that held the pointer then, and is drawn only
@@ -298,8 +318,9 @@ export function OverlaySignalsProvider({ children }: PropsWithChildren) {
   );
   const marqueeRect = liveUnder(marquee.tag) ? marquee.value : null;
   const snapLines = liveUnder(snap.tag) ? snap.value : NO_SNAP_LINES;
-  const [toolPreview, setToolPreviewSlot] = useState<ToolPreviewSlot | null>(
-    null,
+  const [toolPreview, setToolPreviewSlot] = useDocumentState(
+    documentScope,
+    PREVIEW,
   );
 
   // Both writers land in the ONE slot. Single-shape callers keep the
@@ -309,39 +330,23 @@ export function OverlaySignalsProvider({ children }: PropsWithChildren) {
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const setToolPreview = useCallback(
     (value: ToolPreviewShape | null) => setToolPreviewSlot(value),
-    [],
+    [setToolPreviewSlot],
   );
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const setToolPreviews = useCallback(
     (value: readonly ToolPreviewShape[] | null) =>
       setToolPreviewSlot(value && value.length > 0 ? value : null),
-    [],
+    [setToolPreviewSlot],
   );
 
-  const [overlayLayers, setOverlayLayers] = useState<
-    readonly OverlayLayerEntry[]
-  >([]);
-  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const setOverlayLayer = useCallback(
-    (key: string, shapes: readonly ToolPreviewShape[]) =>
-      setOverlayLayers((prev) => {
-        const i = prev.findIndex((l) => l.key === key);
-        if (i < 0) return [...prev, { key, shapes }];
-        const next = prev.slice();
-        next[i] = { key, shapes };
-        return next;
-      }),
-    [],
+  const [overlayLayers, setOverlayLayers] = useDocumentState(
+    documentScope,
+    LAYERS,
   );
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const removeOverlayLayer = useCallback(
-    (key: string) =>
-      setOverlayLayers((prev) =>
-        prev.some((l) => l.key === key)
-          ? prev.filter((l) => l.key !== key)
-          : prev,
-      ),
-    [],
+  const { setOverlayLayer, removeOverlayLayer } = useMemo(
+    () => layerWriters(setOverlayLayers),
+    [setOverlayLayers],
   );
 
   // ADR 1103 — a ref, not state: the canvas reads the routers on each
@@ -378,6 +383,7 @@ export function OverlaySignalsProvider({ children }: PropsWithChildren) {
     }),
     [
       hitSelection,
+      setHitSelection,
       marqueeRect,
       setMarqueeRect,
       snapLines,
@@ -406,6 +412,48 @@ export function OverlaySignalsProvider({ children }: PropsWithChildren) {
   }, [scope, value]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+/** What writes a list of retained layers: one's shapes in its place, and
+ *  one taken out. */
+function layerWriters(
+  write: StateStore<readonly OverlayLayerEntry[]>["write"],
+): Pick<OverlaySignalsValue, "setOverlayLayer" | "removeOverlayLayer"> {
+  return {
+    setOverlayLayer: (key, shapes) =>
+      write((prev) => {
+        const i = prev.findIndex((l) => l.key === key);
+        if (i < 0) return [...prev, { key, shapes }];
+        const next = prev.slice();
+        next[i] = { key, shapes };
+        return next;
+      }),
+    removeOverlayLayer: (key) =>
+      write((prev) =>
+        prev.some((l) => l.key === key)
+          ? prev.filter((l) => l.key !== key)
+          : prev,
+      ),
+  };
+}
+
+/** `signals` drawn over the document of `scope` in place of the one on
+ *  screen's: the tool preview and the retained layers. */
+export function overlaySignalsOfDocument(
+  scope: EditorScope,
+  signals: OverlaySignalsValue,
+): OverlaySignalsValue {
+  const preview = scope.get(PREVIEW);
+  const layers = scope.get(LAYERS);
+  return {
+    ...signals,
+    toolPreview: preview.get(),
+    setToolPreview: (value) => preview.write(value),
+    setToolPreviews: (value) =>
+      preview.write(value && value.length > 0 ? value : null),
+    overlayLayers: layers.get(),
+    ...layerWriters(layers.write),
+  };
 }
 
 export function useOverlaySignals(): OverlaySignalsValue {

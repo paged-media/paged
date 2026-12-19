@@ -98,6 +98,20 @@ resolves, and `handle.report()` keeps it (transport, the parent origin it hears,
 profile and role, storage and your actions). `permissions: { export, open, place }`
 withholds those everywhere: menus, shortcuts, search, the context menu, drops and the API.
 
+## Several documents
+
+An editor holds one document unless its profile switches `workspace.multipleDocuments` on
+(`{ extends: "full", features: { "chrome:workspace.multipleDocuments": true } }`; the `full`
+preset has it). Then `handle.open({ bytes, name })` opens a document beside the others and answers
+its `id`, `documents()` lists them in the order of their tabs (`id`, `name`, `active`,
+`unsaved`), `activate(id)` shows one and `close(id)` closes one after the question its tab asks;
+`close(id, { discard: true })` asks nothing. `save()`, `exportPdf()` and the field methods act on
+the document on screen. A `documents` event says when one opened, closed, was shown or renamed;
+`change`, `fieldChange` and the file your `save` action receives carry the document's id as
+`document`. Your job keeps its own document: `load` replaces that one, and an edit in another
+moves neither its proof nor its revision. With one document, `open` and `close` refuse with
+`notPermitted`.
+
 ## Phones and tablets
 
 The `template-fill` and `form` presets work on phones and tablets (editor ADR 294). Below 720 px

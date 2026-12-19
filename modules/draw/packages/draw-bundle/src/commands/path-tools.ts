@@ -85,6 +85,7 @@ import {
 } from "./path-rewrite";
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.pathTools", {
   join: "Join the paths a scrub crosses",
@@ -172,6 +173,7 @@ export async function applyJoinScrub(
   scrubPage: readonly Vec2[],
   tolerancePt: number,
 ): Promise<JoinResult> {
+  host = hostHere(host);
   const no = (reason: string): JoinResult => ({ applied: false, reason });
   if (scrubPage.length === 0) return no("a scrub is at least one point");
   const reads: (PathAnchorsResult & { id: ElementId })[] = [];
@@ -267,6 +269,7 @@ export async function applyPathErase(
   brushPage: readonly Vec2[],
   widthPt: number,
 ): Promise<EraseResult> {
+  host = hostHere(host);
   const result: EraseResult = { erased: [], inserted: 0, removed: [] };
   if (brushPage.length === 0) return result;
   const radius = Math.max(0.01, widthPt / 2);
@@ -366,6 +369,7 @@ export async function applyReshapeAt(
   radiusPt: number,
   tolerancePt: number,
 ): Promise<boolean> {
+  host = hostHere(host);
   const read = await readEditablePath(host, id);
   if (!read) return false;
   const { table, matrix } = tableOfRead(read);
@@ -426,6 +430,7 @@ async function pageFrom(
 }
 
 export async function runJoinScrub(host: BundleHost, payload: unknown) {
+  host = hostHere(host);
   const p = payloadOf(payload);
   const path = pointsOf(p.path);
   if (path.length === 0) failed("a scrub is at least one point");
@@ -440,6 +445,7 @@ export async function runJoinScrub(host: BundleHost, payload: unknown) {
 }
 
 export async function runPathErase(host: BundleHost, payload: unknown) {
+  host = hostHere(host);
   const p = payloadOf(payload);
   const path = pointsOf(p.path);
   if (path.length === 0) failed("an erase is at least one point");
@@ -458,6 +464,7 @@ export async function runPathErase(host: BundleHost, payload: unknown) {
 }
 
 export async function runReshapeAt(host: BundleHost, payload: unknown) {
+  host = hostHere(host);
   const p = payloadOf(payload);
   const [point, to] = pointsOf([p.point, p.to]);
   if (!point || !to) failed("a reshape needs a point and where it goes");

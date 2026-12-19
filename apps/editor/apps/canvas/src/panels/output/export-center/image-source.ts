@@ -31,7 +31,7 @@ import { bytesToBase64 } from "@paged-media/helpers";
 import { regionAround } from "@paged-media/plugin-sdk";
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   useCanvasClient,
   useScoped,
   type EditorScope,
@@ -65,7 +65,7 @@ export interface ImageSourceState {
   object: ObjectSource | null;
 }
 
-const SOURCE = scoped("exportImageSource", () =>
+const SOURCE = documentScoped("exportImageSource", () =>
   createValueStore<ImageSourceState>({ kind: "page", object: null }),
 );
 

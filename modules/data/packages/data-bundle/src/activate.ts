@@ -98,7 +98,7 @@ export function activate(host: BundleHost): BundleHandle {
   // every open (`document.onDidOpen`) the session drops the previous
   // document's state and restores the new one's.
   const documentOpenedSub = host.document.onDidOpen(
-    () => void session.documentOpened(),
+    (opened) => void session.documentOpened(opened),
   );
 
   // Editor ADR 1245 — the data workspace: the six steps as tabs over the

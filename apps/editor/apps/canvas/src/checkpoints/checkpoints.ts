@@ -184,6 +184,7 @@ export async function restoreCheckpointAsNew(
   const opened = await openLibraryDocument(paged, doc, {
     action,
     confirmed: true,
+    replace: true,
   });
   if (opened)
     feedback.report({

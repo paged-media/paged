@@ -23,16 +23,17 @@
 // serializer and loader over the live engine client, and the keep/discard
 // DECISION when a plugin asks to replace a document with unsaved edits.
 //
-// The editor holds one document. A plugin-built document (paged.data's
-// "Merge to new document") therefore REPLACES the active one, which is the
-// same loss every other open guards against: it asks the one replace
-// question (`confirmReplace`, ADR 230). Here a plugin asks, so the prompt
-// names the plugin and the document, and Cancel KEEPS the document.
+// A plugin-built document (paged.data's "Merge to new document") opens
+// beside the open ones where the editor holds several (editor ADR 1250).
+// Where it holds one it REPLACES it, which is the same loss every other
+// open guards against: it asks the one replace question (`confirmOpen`, ADR
+// 230). Here a plugin asks, so the prompt names the plugin and the
+// document, and Cancel KEEPS the document.
 
 import type { OpenDocumentResult } from "@paged-media/plugin-api";
 import type { DocumentsBackend } from "@paged-media/plugin-sdk";
 import type { CanvasClient, DocumentHandle } from "@paged-media/client";
-import { confirmReplace, type EditorScope } from "@paged-media/shell";
+import { confirmOpen, type EditorScope } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
 export type { OpenDocumentResult };
@@ -95,7 +96,7 @@ export function createEditorDocuments(scope: EditorScope): EditorDocuments {
       busy = true;
       try {
         const name = request.name ?? t(M.untitled);
-        const proceed = await confirmReplace(scope, client, {
+        const proceed = await confirmOpen(scope, client, {
           action: t(M.opening, { name }),
           requester: request.requester.name,
           documentName: name,

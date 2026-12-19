@@ -207,6 +207,7 @@ import {
   type RecipeHost,
 } from "../recipe-store";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere, publishOnScreen } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.livePaint", {
@@ -924,7 +925,7 @@ export async function livePaintArrangement(
     return null;
   }
   const matrix = read?.itemTransform ?? null;
-  if (!quiet) host.bindings.publish(BIND_PATHFINDER_STATUS, null);
+  if (!quiet) publishOnScreen(host, BIND_PATHFINDER_STATUS, null);
   return {
     faces: result.faces.map((f) => faceToPageSpace(f, matrix)),
     pageId,
@@ -1141,6 +1142,7 @@ export async function applyMakeLivePaintGroup(
   host: BundleHost,
   payload?: { name?: unknown },
 ): Promise<LivePaintRecipe | null> {
+  host = hostHere(host);
   const label = MAKE_LIVE_PAINT_GROUP_COMMAND_ID;
   const ordered = (await selectionTopToBottom(host)).filter((id) =>
     LIVE_PAINT_KINDS.has(id.kind),
@@ -1165,7 +1167,7 @@ export async function applyMakeLivePaintGroup(
     reportPlanarRefusal(host, label, probe);
     return null;
   }
-  host.bindings.publish(BIND_PATHFINDER_STATUS, null);
+  publishOnScreen(host, BIND_PATHFINDER_STATUS, null);
   if (!probe.complete) {
     host.log.warn(
       `${label}: the arrangement is INCOMPLETE — ${probe.faces.length} face(s) ` +
@@ -1231,6 +1233,7 @@ export async function applyFillLivePaintFace(
     y?: unknown;
   },
 ): Promise<string[]> {
+  host = hostHere(host);
   const label = FILL_LIVE_PAINT_FACE_COMMAND_ID;
   const group = await resolveLivePaintGroup(host, payload?.groupId);
   if (!group) {
@@ -1277,6 +1280,7 @@ export async function fillLivePaintFaces(
   fill: string | null,
   label: string,
 ): Promise<string[]> {
+  host = hostHere(host);
   const links = await livePaintLinks(host, group.id);
   const replaced = links.fills.filter((f) => faces.includes(f.ref.face));
   const result = await emitLivePaintFills(host, {
@@ -1303,6 +1307,7 @@ export async function applyRegenerateLivePaint(
   host: BundleHost,
   payload?: { groupId?: unknown },
 ): Promise<{ rebuilt: number; dropped: string[] }> {
+  host = hostHere(host);
   const label = REGENERATE_LIVE_PAINT_COMMAND_ID;
   const group = await resolveLivePaintGroup(host, payload?.groupId);
   if (!group) {
@@ -1339,6 +1344,7 @@ export async function applySelectLivePaintFaces(
   host: BundleHost,
   payload?: { groupId?: unknown; faces?: unknown; face?: unknown },
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = SELECT_LIVE_PAINT_FACES_COMMAND_ID;
   const group = await resolveLivePaintGroup(host, payload?.groupId);
   if (!group) {
@@ -1376,6 +1382,7 @@ export async function applyDeleteLivePaintFace(
   host: BundleHost,
   payload?: { groupId?: unknown; face?: unknown; faces?: unknown },
 ): Promise<string[]> {
+  host = hostHere(host);
   const label = DELETE_LIVE_PAINT_FACE_COMMAND_ID;
   const group = await resolveLivePaintGroup(host, payload?.groupId);
   if (!group) {
@@ -1419,6 +1426,7 @@ export async function applyReleaseLivePaint(
   host: BundleHost,
   payload?: { groupId?: unknown },
 ): Promise<boolean> {
+  host = hostHere(host);
   const label = RELEASE_LIVE_PAINT_COMMAND_ID;
   const group = await resolveLivePaintGroup(host, payload?.groupId);
   if (!group) {

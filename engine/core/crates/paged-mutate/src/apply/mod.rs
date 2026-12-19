@@ -936,6 +936,12 @@ pub(crate) fn apply_inner(
             tag.as_deref(),
             class.as_deref(),
         ),
+        // Engine ADR 1399 — a field's remedy on one target.
+        Operation::ApplyFieldRemedy {
+            field,
+            frame_id,
+            remedy,
+        } => field_remedy::apply_field_remedy(doc, field, frame_id, *remedy),
         // Engine ADR 1394 — Replace Font.
         Operation::ReplaceFont {
             family,
@@ -1590,8 +1596,8 @@ pub use duplicate_page::{clone_page_ids, spread_copy};
 mod snippet;
 mod symbol;
 pub use snippet::{
-    extract_snippet, parse_snippet, snippet_demand, snippet_roots, ItemSnippet, SnippetResources,
-    SNIPPET_FORMAT,
+    extract_snippet, parse_snippet, snippet_demand, snippet_roots, ItemSnippet, SnippetPart,
+    SnippetResources, SNIPPET_FORMAT,
 };
 pub use symbol::{
     expand_symbols_for_interchange, restore_symbols_from_labels, symbol_break_demand,
@@ -1604,6 +1610,7 @@ mod content_control;
 mod duplicate_page;
 mod endnote;
 mod export_tag;
+pub mod field_remedy;
 mod flow;
 mod footnote;
 mod guides;

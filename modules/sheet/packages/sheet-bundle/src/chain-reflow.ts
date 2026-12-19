@@ -62,6 +62,8 @@ export function subscribeChainReflow(
     from?: ChainLowerResult | null;
     debounceMs?: number;
     steps?: RefreshSteps;
+    /** Every pass is work in the document (`holdDocument`). */
+    work?: <T>(pass: Promise<T>) => Promise<T>;
   },
 ): ChainSubscription {
   let last: ChainLowerResult | null = opts?.from ?? null;
@@ -94,7 +96,8 @@ export function subscribeChainReflow(
     inflight = inflight.then(async () => {
       if (disposed) return last;
       const chain = await resolveChain(host, chainStoryId);
-      if (chain.length === 0) return last;
+      // The workbook may have been replaced meanwhile.
+      if (disposed || chain.length === 0) return last;
       last = await paginatePass(
         via,
         engine,
@@ -109,6 +112,7 @@ export function subscribeChainReflow(
       chainFrameIds = new Set(last.chain.map((c) => c.frameId));
       return last;
     });
+    void opts?.work?.(inflight);
     return inflight;
   };
 

@@ -83,6 +83,9 @@ export interface WordStore {
   refreshShowHidden(): Promise<void>;
   /** Ask the style box for the focus. */
   requestStyleBoxFocus(): void;
+  /** Another document came on screen: what is shown, and what is still
+   *  being read, is the one's before. */
+  forget(): void;
 }
 
 const EMPTY: WordSnapshot = {
@@ -109,6 +112,7 @@ export function createWordStore(host: BundleHost): WordStore {
   };
   // Answers arrive out of order; only the newest request of each kind lands.
   const latest = { format: 0 };
+  let opened = 0;
 
   const story = async (id: string): Promise<StoryText | null> => {
     try {
@@ -152,11 +156,13 @@ export function createWordStore(host: BundleHost): WordStore {
       });
     },
     async refreshDocument() {
+      const mine = opened;
       const [styles, fonts, swatches] = await Promise.all([
         host.document.collection("paragraphStyles").catch(() => []),
         host.document.collection("fonts").catch(() => []),
         host.document.collection("swatches").catch(() => []),
       ]);
+      if (mine !== opened) return;
       set({
         styles: (styles as unknown as StyleRow[]).map((s) => ({
           selfId: s.selfId,
@@ -172,9 +178,11 @@ export function createWordStore(host: BundleHost): WordStore {
     },
     async refreshPage() {
       if (!host.supports("viewport.pages@1")) return;
+      const mine = opened;
       const pages = (await host.document
         .collection("pages")
         .catch(() => [])) as unknown as Array<{ selfId?: string; id?: string }>;
+      if (mine !== opened) return;
       const active = host.viewport.activePage();
       const id = active == null ? null : String(active);
       const index = pages.findIndex((p) => (p.selfId ?? p.id) === id);
@@ -186,11 +194,18 @@ export function createWordStore(host: BundleHost): WordStore {
       });
     },
     async refreshShowHidden() {
+      const mine = opened;
       try {
-        set({ showHidden: await readShowHidden(host) });
+        const showHidden = await readShowHidden(host);
+        if (mine === opened) set({ showHidden });
       } catch {
         // No object model here: the toggle shows off.
       }
+    },
+    forget() {
+      opened++;
+      latest.format++;
+      set({ ...EMPTY, focusStyleBox: snap.focusStyleBox });
     },
     requestStyleBoxFocus() {
       set({ focusStyleBox: snap.focusStyleBox + 1 });

@@ -47,7 +47,7 @@
 
 import type { SaveFailureCode, SaveState } from "@paged-media/repository";
 
-import { scoped, type EditorScope } from "./editor-scope";
+import { documentScoped, scoped, type EditorScope } from "./editor-scope";
 import {
   fileRevisionOf,
   getOpenFileHandle,
@@ -173,25 +173,34 @@ interface DialogsState {
   seq: number;
   surfaces: number;
   queue: PendingWorkingCopy[];
+  doors: SaveDoors | null;
+  readonly listeners: Set<() => void>;
+}
+
+/** What one open document's saves came to (editor ADR 1250). */
+interface SaveFacts {
   /** Couldn't update file, as it was when it opened; null: closed. */
   conflict: FileConflict | null;
-  doors: SaveDoors | null;
   /** The last download a save asked the browser for, in this session. */
   download: { name: string; at: number } | null;
   readonly listeners: Set<() => void>;
 }
 
-const DIALOGS = scoped("saveDialogs", (): DialogsState => ({
-  seq: 0,
-  surfaces: 0,
-  queue: [],
+const FACTS = documentScoped("saveFacts", (): SaveFacts => ({
   conflict: null,
-  doors: null,
   download: null,
   listeners: new Set(),
 }));
 
-const notify = (st: DialogsState): void => {
+const DIALOGS = scoped("saveDialogs", (): DialogsState => ({
+  seq: 0,
+  surfaces: 0,
+  queue: [],
+  doors: null,
+  listeners: new Set(),
+}));
+
+const notify = (st: { readonly listeners: ReadonlySet<() => void> }): void => {
   for (const l of [...st.listeners]) l();
 };
 
@@ -200,10 +209,10 @@ export function subscribeSaveDialogs(
   scope: EditorScope,
   listener: () => void,
 ): () => void {
-  const { listeners } = scope.get(DIALOGS);
-  listeners.add(listener);
+  const heard = [scope.get(DIALOGS).listeners, scope.get(FACTS).listeners];
+  for (const listeners of heard) listeners.add(listener);
   return () => {
-    listeners.delete(listener);
+    for (const listeners of heard) listeners.delete(listener);
   };
 }
 
@@ -286,7 +295,7 @@ export function openFileConflict(
   scope: EditorScope,
   revision: number | null,
 ): boolean {
-  const st = scope.get(DIALOGS);
+  const st = scope.get(FACTS);
   const conflict = fileConflictOf(
     saveStateOf(scope).get(),
     fileRevisionOf(scope),
@@ -299,7 +308,7 @@ export function openFileConflict(
 }
 
 export function closeFileConflict(scope: EditorScope): void {
-  const st = scope.get(DIALOGS);
+  const st = scope.get(FACTS);
   if (st.conflict === null) return;
   st.conflict = null;
   notify(st);
@@ -307,7 +316,7 @@ export function closeFileConflict(scope: EditorScope): void {
 
 /** Couldn't update file as it opened, or null while it is closed. */
 export function currentFileConflict(scope: EditorScope): FileConflict | null {
-  return scope.get(DIALOGS).conflict;
+  return scope.get(FACTS).conflict;
 }
 
 /** A save asked the browser for a download of `name`: a request, not a
@@ -317,16 +326,16 @@ export function noteDownloadRequested(
   name: string,
   at: number = Date.now(),
 ): void {
-  const st = scope.get(DIALOGS);
+  const st = scope.get(FACTS);
   st.download = { name, at };
   notify(st);
 }
 
-/** The last download this editor's saves asked for, if any. */
+/** The last download this document's saves asked for, if any. */
 export function lastDownloadRequest(
   scope: EditorScope,
 ): { name: string; at: number } | null {
-  return scope.get(DIALOGS).download;
+  return scope.get(FACTS).download;
 }
 
 // ── where a save goes ───────────────────────────────────────────────

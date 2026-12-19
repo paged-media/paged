@@ -26,8 +26,12 @@
 // on top of the target page. Converting a placed PDF frame is the same
 // placement under the frame's own transform, clipped to the frame, with
 // the frame deleted in the same batch.
+//
+// The wasm, the text reader and the fonts all take their time, so each
+// placement holds the document it was asked in (`hostHere`): what it reads,
+// its batch and the amend of that batch are that document's.
 
-import { apply, compose } from "@paged-media/helpers";
+import { apply, compose, hostHere } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
 
 import type {
@@ -378,8 +382,9 @@ export async function previewVectors(
   host: BundleHost,
   args: PlaceVectorsArgs,
 ): Promise<PreviewVectorsResult> {
+  const here = hostHere(host);
   const m = await mapper(host);
-  const { info, request, target } = await placeRequest(host, m, args);
+  const { info, request, target } = await placeRequest(here, m, args);
   let result: PlaceResult;
   try {
     result = m.place(args.bytes, request);
@@ -388,7 +393,7 @@ export async function previewVectors(
     throw new Error(`${r.code}: ${r.message}`);
   }
   const outlinedFonts = await missingFamilies(
-    host,
+    here,
     familiesOf(request.text_frames ?? []),
   );
   return {
@@ -406,10 +411,11 @@ export async function placeVectors(
   host: BundleHost,
   args: PlaceVectorsArgs,
 ): Promise<PlaceVectorsResult> {
+  const here = hostHere(host);
   const m = await mapper(host);
-  const { info, request, target } = await placeRequest(host, m, args);
+  const { info, request, target } = await placeRequest(here, m, args);
   const { result, root, outlinedFonts } = await pasteLowered(
-    host,
+    here,
     m,
     args.bytes,
     request,
@@ -506,23 +512,24 @@ export async function convertPlacedToVectors(
   host: BundleHost,
   args: ConvertPlacedArgs,
 ): Promise<PlaceVectorsResult> {
+  const here = hostHere(host);
   const m = await mapper(host);
   let id: ElementId | null = null;
   if (args.elementId) {
     id = { kind: "rectangle", id: args.elementId } as ElementId;
   } else {
-    const sel = host.selection.get();
+    const sel = here.selection.get();
     if (sel.length !== 1) throw new Error(`failed: ${t(M.selectOne)}`);
     id = sel[0]!;
   }
-  const [geo] = await host.document.elementGeometry([id]).catch(() => []);
+  const [geo] = await here.document.elementGeometry([id]).catch(() => []);
   if (!geo || geo.hasImage === false || !geo.pageId) {
     throw new Error(`failed: ${t(M.notPlaced)}`);
   }
   id = geo.id;
   const frameId = rawId(id);
   if (!frameId) throw new Error(`failed: ${t(M.notPlaced)}`);
-  const asset = await host.assets.getPlacedImage(frameId).catch(() => null);
+  const asset = await here.assets.getPlacedImage(frameId).catch(() => null);
   if (!asset) throw new Error(`failed: ${t(M.noBytes)}`);
   let info: PdfInfo;
   try {
@@ -533,7 +540,7 @@ export async function convertPlacedToVectors(
     throw new Error(`${r.code}: ${r.message}`);
   }
   // The page the frame shows (engine ADR 1003), 1-based.
-  const props = await host.document.elementProperties(id).catch(() => null);
+  const props = await here.document.elementProperties(id).catch(() => null);
   const pdfPage = props?.entries.find((e) => e.path === "framePdfPage");
   const shown =
     pdfPage?.value?.type === "length" && typeof pdfPage.value.value === "number"
@@ -541,7 +548,7 @@ export async function convertPlacedToVectors(
       : 1;
   const index = Math.min(Math.max(1, Math.round(shown)), info.pages.length) - 1;
   const page = info.pages[index]!;
-  const links = await host.document
+  const links = await here.document
     .collection<LinkRow>("links")
     .catch(() => [] as readonly LinkRow[]);
   const origin = geo.pageOrigin ?? [0, 0];
@@ -563,7 +570,7 @@ export async function convertPlacedToVectors(
     clip: frameOutline(geo.bounds, geo.itemTransform, origin),
   };
   const { result, root, outlinedFonts } = await pasteLowered(
-    host,
+    here,
     m,
     asset.bytes,
     request,

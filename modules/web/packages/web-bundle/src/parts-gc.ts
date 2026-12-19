@@ -34,6 +34,11 @@
 // Parts written this session are never dropped; the next open collects
 // them. Deleting needs `storage.parts@2`; without it nothing is removed.
 //
+// Several documents may be open, each with its own undo history. A document
+// is marked once, when it first comes on screen: marked again on a return,
+// it would lose what its history still reaches. And leaving a document is
+// not a save of it, so nothing is dropped then.
+//
 // A kept face (`faces/<hash>.json`, ADR 414) is garbage once no text in the
 // document names its family — after the bake that kept it was undone, or its
 // text deleted — at the same two moments.
@@ -44,11 +49,13 @@
 // opened and at the save. The session that migrates it keeps it, so an undo
 // of the migration still finds the values; the next session drops it.
 
+import { perDocument } from "@paged-media/helpers";
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 import { sourceRefOf, type WebSourceEnvelope } from "../../web-model/src";
 
 import { discoverWebFrames } from "./auto-render";
 import { onDocumentOpened } from "./document-opened";
+import { hostHere } from "./open-document";
 import {
   DOCUMENT_VALUES_PART,
   documentValuesMigrated,
@@ -125,51 +132,64 @@ function unreachable(path: string, reach: Reach): boolean {
   return false; // not a source or values part: never ours to judge
 }
 
+/** The parts the document on screen carries and no label names. */
+async function unnamedParts(host: BundleHost): Promise<string[]> {
+  const here = hostHere(host);
+  try {
+    const paths = await here.parts.list("");
+    const reach = await reachable(here, paths);
+    return paths.filter((p) => unreachable(p, reach));
+  } catch {
+    return []; // no document yet, or no parts: nothing to collect
+  }
+}
+
 export function startPartsCollector(host: BundleHost): Disposable {
-  let garbage: Promise<string[]> = Promise.resolve([]);
+  const garbage = perDocument(host, () => ({ marked: unnamedParts(host) }));
 
-  const markAtOpen = (): void => {
-    garbage = (async () => {
-      try {
-        const paths = await host.parts.list("");
-        const reach = await reachable(host, paths);
-        return paths.filter((p) => unreachable(p, reach));
-      } catch {
-        return []; // no document yet, or no parts: nothing to collect
-      }
-    })();
-  };
-
-  const willSave = host.document.onWillSave(async () => {
-    const marked = await garbage;
+  const willSave = host.document.onWillSave(async (e) => {
+    if (e?.switching) return;
+    const here = hostHere(host);
+    const held = garbage.current;
+    const marked = await held.marked;
     if (marked.length === 0) return;
-    const reach = await reachable(host, marked);
-    const written = partsWrittenThisSession(host);
-    const dropped: string[] = [];
+    const reach = await reachable(here, marked);
+    const written = partsWrittenThisSession(here);
+    const left: string[] = [];
+    let dropped = 0;
+    let refused = false;
     for (const p of marked) {
+      // Named again: the history reaches it now, so it is no garbage.
       if (written.has(p) || !unreachable(p, reach)) continue;
       try {
-        if (await host.parts.delete(p)) dropped.push(p);
+        if (!refused && (await here.parts.delete(p))) {
+          dropped += 1;
+          continue;
+        }
       } catch (err) {
         // An engine without the delete door (before protocol 66) refuses;
         // the part stays and the save goes on.
-        host.log.debug(`source part ${p} not dropped: ${String(err)}`);
-        break;
+        here.log.debug(`source part ${p} not dropped: ${String(err)}`);
+        refused = true;
       }
+      left.push(p);
     }
-    garbage = Promise.resolve(marked.filter((p) => !dropped.includes(p)));
-    if (dropped.length > 0) {
-      host.log.info(`dropped ${dropped.length} unreachable part(s) on save`);
+    held.marked = Promise.resolve(left);
+    if (dropped > 0) {
+      here.log.info(`dropped ${dropped} unreachable part(s) on save`);
     }
   });
 
-  const offLoaded = onDocumentOpened(host, markAtOpen);
-  markAtOpen();
+  // The marks of a document are taken as it opens, before its first edit.
+  const mark = (): void => void garbage.current;
+  const offLoaded = onDocumentOpened(host, mark);
+  mark();
 
   return {
     dispose() {
       willSave.dispose();
       offLoaded();
+      garbage.dispose();
     },
   };
 }

@@ -36,6 +36,7 @@ import {
   retainSceneFaces,
 } from "../src/engine-inputs";
 import type { WebEngine } from "../src/engine-loader";
+import { hostHere } from "../src/open-document";
 import { renamedFace } from "./fixtures/fonts";
 
 function fakeEngine() {
@@ -147,6 +148,37 @@ describe("handing the engine its inputs @feat:plugin-web.resources", () => {
     await prepareEngineInputs(host, engine, doc);
     // Registered ones are not read again; only the missing one is retried.
     expect(calls.slice(reads)).toEqual(["part:resources/img/none.png"]);
+  });
+
+  it("puts each document's own file back under a URL two of them write", async () => {
+    const { engine, resources } = fakeEngine();
+    const a = fakeHost({ "resources/img/a.png": "A" });
+    const b = fakeHost({ "resources/img/a.png": "B" });
+    const none = fakeHost();
+    const doc = '<img src="img/a.png">';
+    const held = () => new TextDecoder().decode(resources.get("img/a.png"));
+    const missing = "resource “img/a.png” is not in the document";
+    const problems = () =>
+      resourceDiagnostics(engine).filter((d) => d.message.startsWith(missing));
+
+    await prepareEngineInputs(a.host, engine, doc);
+    expect(held()).toBe("A");
+    await prepareEngineInputs(b.host, engine, doc);
+    expect(held()).toBe("B");
+    // Nothing of another's where a document has no such file, and it says so.
+    await prepareEngineInputs(none.host, engine, doc);
+    expect(held()).toBe("");
+    expect(problems()).toHaveLength(1);
+    await prepareEngineInputs(a.host, engine, doc);
+    expect(held()).toBe("A");
+    expect(problems()).toEqual([]);
+    // Two at once: the last to finish leaves its own.
+    await Promise.all([
+      prepareEngineInputs(a.host, engine, doc),
+      prepareEngineInputs(b.host, engine, doc).then(() =>
+        expect(held()).toBe("B"),
+      ),
+    ]);
   });
 
   it("serves a placed image of the document under paged-image:<element id>", async () => {
@@ -327,6 +359,33 @@ describe("@font-face faces reach the canvas @feat:plugin-web.web-fonts", () => {
     await prepareEngineInputs(host, fakeEngine().engine, doc, "uA");
     await releaseSceneFaces(host);
     expect(scene).toEqual([]);
+  });
+
+  it("keeps a face for a document behind the one that gives its own back", async () => {
+    const { host, scene } = fakeHost({ "resources/fonts/brand.ttf": brand });
+    // One editor with two documents open, `at` on screen.
+    let at = "a";
+    const open: Record<string, object> = {
+      a: Object.create(host),
+      b: Object.create(host),
+    };
+    const editor = Object.assign(Object.create(host), {
+      document: { activeId: () => at, onDidOpen: () => ({ dispose() {} }) },
+      forDocument: (id: string) => open[id] ?? null,
+    });
+    const doc =
+      "<style>@font-face{font-family:Brand;src:url(fonts/brand.ttf)}</style><p>x</p>";
+    const face = `Brand/:${brand.byteLength}`;
+    const { engine } = fakeEngine();
+    await prepareEngineInputs(hostHere(editor), engine, doc, "uA");
+    at = "b";
+    await prepareEngineInputs(hostHere(editor), engine, "<p>y</p>", "uA");
+    await retainSceneFaces(hostHere(editor), ["uA"]);
+    expect(scene).toContain(face);
+    // Closed, its faces go.
+    delete open.a;
+    await retainSceneFaces(hostHere(editor), ["uA"]);
+    expect(scene).not.toContain(face);
   });
 
   it("a face over the asset budget is not handed over and says so", async () => {

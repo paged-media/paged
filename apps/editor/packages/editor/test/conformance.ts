@@ -46,6 +46,7 @@ ok<Assignable<Public.ConnectConfig, Connect.ConnectConfig>>();
 // What the host gets: the implementation's form fits the public one.
 ok<Assignable<Impl.EditorHandle, Public.EditorHandle>>();
 ok<Assignable<Impl.EditorEvent, Public.EditorEvent>>();
+ok<Assignable<Impl.OpenDocument, Public.OpenDocument>>();
 ok<Assignable<Impl.FieldValue, Public.FieldValue>>();
 ok<Assignable<Impl.EditorError, Public.EditorError>>();
 ok<Assignable<Public.EditorErrorCode, Impl.EditorErrorCode>>();

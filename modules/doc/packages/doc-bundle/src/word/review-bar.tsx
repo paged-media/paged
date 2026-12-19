@@ -148,10 +148,12 @@ export function reviewBarContributions(
     const { list, index, change } = read();
     if (!change) return;
     const next = list[index + 1] ?? list[index - 1] ?? null;
+    const before = bar.get();
     const out = await commands.run(accept ? "acceptChange" : "rejectChange", {
       id: change.key,
     });
-    if (out.applied) show(next);
+    // Reset since: the bar is another document's.
+    if (out.applied && bar.get() === before) show(next);
   };
   const decideAll = async (accept: boolean) => {
     const { author } = read();
@@ -494,6 +496,8 @@ export function contributeReviewBar(
   const handles = [
     host.contribute.controlGroup(group),
     ...controls.map((c) => host.contribute.control(c)),
+    // The change shown is one of the document that was on screen.
+    host.document.onDidOpen(() => bar.set({ at: null, bulk: false })),
   ];
   return () => {
     for (const h of handles) h.dispose();

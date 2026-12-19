@@ -19,6 +19,7 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
 function setup(
   consented: string[] = ["https://img.example"],
   fromDocument?: AssetDeps["fromDocument"],
+  hashes?: AssetDeps["hashes"],
 ) {
   const actions = createActionRegistry();
   const editor = createFakeEditor().editor;
@@ -70,6 +71,7 @@ function setup(
       return PNG;
     },
     ...(fromDocument ? { fromDocument } : {}),
+    ...(hashes ? { hashes } : {}),
   });
   return { pipeline, fetches };
 }
@@ -88,6 +90,36 @@ describe("asset columns [data.assets.columns]", () => {
     expect(again.ok && again.key).toBe(a.ok && a.key);
     expect(again.ok && again.cached).toBe(true);
     expect(fetches).toEqual(["https://img.example/p/1.png"]);
+  });
+
+  it("one reference gives each open document its own picture", async () => {
+    const a = new Map<string, string>();
+    const b = new Map<string, string>();
+    let held = a;
+    // "logo" is a picture of document b's own; a fetched it.
+    const own = new Uint8Array([...PNG, 1]);
+    const { pipeline } = setup(
+      undefined,
+      async () =>
+        held === b
+          ? {
+              hash: await sha256Hex(own),
+              mediaType: "image/png",
+              read: async () => own,
+            }
+          : null,
+      () => held,
+    );
+    const logo = () =>
+      pipeline.resolve("logo.png", { base: "https://img.example/" });
+    const first = await logo();
+    held = b;
+    const second = await logo();
+    expect(second.ok && Array.from(decode(second.uri))).toEqual(
+      Array.from(own),
+    );
+    held = a;
+    expect(await logo()).toEqual({ ...first, cached: true } as never);
   });
 
   it("resolves a relative reference against the column's base", async () => {

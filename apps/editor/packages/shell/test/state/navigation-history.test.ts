@@ -64,6 +64,16 @@ describe("navigation history", () => {
     expect(h.forward(at(250))).toBeNull();
   });
 
+  test("the places are one document's: another that takes its place starts with none, the same one keeps its own", () => {
+    const h = createNavigationHistory();
+    h.belongTo("a");
+    h.record(at(0), at(100));
+    h.belongTo("a");
+    expect(h.state().back).toBe(1);
+    h.belongTo("b");
+    expect(h.state().back).toBe(0);
+  });
+
   test("a new navigation forgets the forward places", () => {
     const h = createNavigationHistory();
     h.record(at(0), at(100));

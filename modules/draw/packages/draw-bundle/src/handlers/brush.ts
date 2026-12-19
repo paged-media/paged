@@ -89,6 +89,7 @@ import {
   bindCreatedMutationFor,
   handleElementId,
 } from "../commands/batch-handles";
+import { hostHere } from "../open-document";
 
 /** Paintbrush + Blob Brush nib — the DEFAULTS (6pt base size, 45° nib
  *  angle, roundness 0.3). They were the only nib until the tools grew
@@ -237,11 +238,11 @@ interface SweepStyle {
 
 /** ONE `document.meta` read per lift. */
 async function readSweepStyle(host: BundleHost): Promise<SweepStyle> {
+  // Direct Layout 09.40 — the bar's Ink at the release, when one is
+  // chosen; else the new objects' fill.
+  const ink = brushInk(host).get();
   const meta = await host.document.meta();
-  // Direct Layout 09.40 — the bar's Ink, when one is chosen; else the
-  // new objects' fill.
-  const fill =
-    brushInk(host).get() ?? meta.defaultFillColor ?? FALLBACK_FILL_REF;
+  const fill = ink ?? meta.defaultFillColor ?? FALLBACK_FILL_REF;
   return {
     fill,
     paint: {
@@ -398,6 +399,7 @@ async function commitLiveStroke(
   pageId: string,
   commit: BrushCommit,
 ): Promise<void> {
+  host = hostHere(host);
   const style = await readSweepStyle(host);
   const outcome = await host.document.mutate(
     batchMutationFor(liveStrokeOpsFor(pageId, commit, style)),
@@ -416,6 +418,7 @@ async function commitPaintbrush(
   pageId: string,
   commit: BrushCommit,
 ): Promise<void> {
+  host = hostHere(host);
   const style = await readSweepStyle(host);
   const swept = await mutateBatch(
     host,
@@ -463,6 +466,7 @@ async function commitBlobBrush(
   pageId: string,
   commit: BrushCommit,
 ): Promise<void> {
+  host = hostHere(host);
   // Capture the selection BEFORE the sweep lands (the commit re-selects).
   const selected = host.selection.get();
   const style = await readSweepStyle(host);
@@ -525,6 +529,7 @@ async function commitEraserBrush(
    *  STARTED with (the machine and the outline must agree on it). */
   width: number,
 ): Promise<void> {
+  host = hostHere(host);
   // HONEST v0 SCOPE: the eraser erases from the SELECTED path elements
   // only (no hit-testing of everything under the sweep). And because
   // `pathfinderBoolean` CONSUMES its `others`, each target subtracts

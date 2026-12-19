@@ -42,6 +42,11 @@
 // place: a threaded frame's text is cut across frames and a shrunk frame is
 // scaled, so a point on the canvas does not name one place in the layout
 // the inspected render reads.
+//
+// The host leaves the context in one go: commit (or cancel), then exit, then
+// perhaps another document on screen. An edit therefore ends on its own
+// frame and text, taken when it ends, and writes to the document it was made
+// in; a save and a document switch wait for that write (`settled`).
 
 import { defineMessages, t } from "@paged-media/strings";
 import type {
@@ -67,8 +72,10 @@ import {
 import { persistentSceneSurface } from "./bake";
 import { resolveBindings } from "./bindings";
 import { engineDocument } from "./engine-document";
+import { reclaimResources } from "./engine-inputs";
 import { loadWebEngine, type WebEngine } from "./engine-loader";
-import type { DraftSession } from "./panels/draft-store";
+import { hostHere, onScreen } from "./open-document";
+import { draftKeyFor, type DraftSession } from "./panels/draft-store";
 import { contentToPage, reportCanvasPick } from "./outline-highlight";
 import { overlayChannel } from "./overlay-channel";
 import { loadWebSource, writeWebSource } from "./source-part";
@@ -96,10 +103,15 @@ interface OpenEdit {
   caret: number;
   history: Step[];
   at: number;
+  /** Its commit or its cancel, once one began: it ends once. */
+  ending?: Promise<boolean>;
 }
 
 interface Frame {
+  /** The host kept on the frame's document. */
+  here: BundleHost;
   id: ElementId;
+  /** The key of its draft history. */
   key: string;
   source: WebFrameSource;
   geometry: ElementGeometryItem | null;
@@ -115,7 +127,8 @@ interface Frame {
 export interface InFrameEditSession {
   /** The context was entered on `id`. */
   enter(id: ElementId): void;
-  /** The context exits: an open edit is dropped (commit/cancel ran first). */
+  /** The context exits. An edit whose commit or cancel began ends as it
+   *  would have; any other open edit is dropped. */
   exit(): void;
   /** A press at a frame-content point: places the caret, opening an edit of
    *  the text node there (committing an edit of another node first). */
@@ -143,6 +156,9 @@ export interface InFrameEditSession {
   };
   /** Resolves when no re-render is pending. */
   idle(): Promise<void>;
+  /** Resolves when every edit that is ending has ended (its text is in the
+   *  document). */
+  settled(): Promise<void>;
 }
 
 export interface InFrameEditOptions {
@@ -167,15 +183,25 @@ export function createInFrameEditSession(
   const engineOf = opts.engine ?? (() => loadWebEngine(host));
   const debounceMs = opts.debounceMs ?? IN_FRAME_RENDER_MS;
   let entered: ElementId | null = null;
+  // The host kept on the document the context was entered in.
+  let here: BundleHost = host;
+  // Counts entries and exits: what a press began for an earlier one is
+  // dropped.
+  let visit = 0;
   let frame: Frame | null = null;
   let edit: OpenEdit | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let rendering: Promise<void> | null = null;
+  const endings = new Set<Promise<boolean>>();
 
-  const note = (message: string | null) => {
-    if (!entered) return;
-    const t = asFrameTarget(entered);
+  // The problems are those of the document on screen.
+  const note = (id: ElementId, from: BundleHost, message: string | null) => {
+    const t = asFrameTarget(id);
     if (!t) return;
+    if (!onScreen(from)) {
+      if (message) host.log.warn(`in-frame edit: ${message}`);
+      return;
+    }
     host.diagnostics.set(
       sourceKeyFor(t) + DIAG_SUFFIX,
       message ? [{ severity: "info", message, source: "in-frame edit" }] : [],
@@ -211,38 +237,39 @@ export function createInFrameEditSession(
     ]);
   };
 
-  const editedSource = (): WebFrameSource | null => {
-    if (!frame || !edit) return null;
-    return {
-      ...frame.source,
-      html: editTextNode(frame.source.html, edit.node, edit.text),
-    };
-  };
+  const editedSource = (f: Frame, e: OpenEdit): WebFrameSource => ({
+    ...f.source,
+    html: editTextNode(f.source.html, e.node, e.text),
+  });
 
   const renderSource = async (
+    f: Frame,
     source: WebFrameSource,
   ): Promise<InspectedRender | null> => {
-    if (!frame) return null;
     const engine = await engineOf();
     if (!engine?.renderInspected) return null;
-    const doc = engineDocument(source, frame.bound);
-    return engine.renderInspected(doc.html, frame.widthPx, frame.heightPx);
+    const doc = engineDocument(source, f.bound);
+    await reclaimResources(f.here, engine, doc.html);
+    return engine.renderInspected(doc.html, f.widthPx, f.heightPx);
   };
 
-  const submit = async (layer: InspectedRender["layer"]) => {
-    const t = frame ? asFrameTarget(frame.id) : null;
+  const submit = async (f: Frame, layer: InspectedRender["layer"]) => {
+    const t = asFrameTarget(f.id);
     const surface = persistentSceneSurface(host);
-    if (t && surface) await surface.submit(t.id, layer as never);
+    if (t && surface && onScreen(f.here))
+      await surface.submit(t.id, layer as never);
   };
 
   const renderNow = () => {
+    const f = frame;
+    const e = edit;
+    if (!f || !e) return;
     const run = (async () => {
-      const source = editedSource();
-      if (!source) return;
-      const out = await renderSource(source);
-      if (!out || !frame) return;
-      frame.current = out;
-      await submit(out.layer);
+      const out = await renderSource(f, editedSource(f, e));
+      if (!out) return;
+      f.current = out;
+      if (frame !== f) return;
+      await submit(f, out.layer);
       drawCaret();
     })().catch((err: unknown) =>
       host.log.warn(`in-frame edit: ${String(err)}`),
@@ -273,32 +300,42 @@ export function createInFrameEditSession(
     await session.idle();
   };
 
-  /** Load the entered frame: source, geometry, the base inspected render. */
+  /** Load the entered frame: source, geometry, the base inspected render.
+   *  Null when it is not edited in place, or the context was left
+   *  meanwhile. */
   const load = async (id: ElementId): Promise<Frame | null> => {
     const t = asFrameTarget(id);
     if (!t) return null;
-    const source = await loadWebSource(host, id);
-    if (!source) return null;
+    const mine = visit;
+    const from = here;
+    const source = await loadWebSource(from, id);
+    if (!source || visit !== mine) return null;
     if ((source.flow?.recipients.length ?? 0) > 0) {
       note(
+        id,
+        from,
         "a threaded frame is edited in the Web frame panel: its text is cut across frames",
       );
       return null;
     }
     if (source.options.overflow === "shrink") {
       note(
+        id,
+        from,
         "a frame that shrinks its content to fit is edited in the Web frame panel",
       );
       return null;
     }
-    const [geometry] = await host.document.elementGeometry([id]);
+    const [geometry] = await from.document.elementGeometry([id]);
     const b = geometry?.bounds;
     const widthPx = b ? Math.round(Math.max(0, b[3] - b[1]) * PX_PER_PT) : 0;
     const heightPx = b ? Math.round(Math.max(0, b[2] - b[0]) * PX_PER_PT) : 0;
-    const bound = (await resolveBindings(host, id, source)).vars;
+    const bound = (await resolveBindings(from, id, source)).vars;
+    if (visit !== mine) return null;
     const f: Frame = {
+      here: from,
       id,
-      key: sourceKeyFor(t),
+      key: draftKeyFor(from, t),
       source,
       geometry: geometry ?? null,
       base: { layer: { items: [] }, text: { nodes: [], lines: [] }, boxes: [] },
@@ -312,15 +349,73 @@ export function createInFrameEditSession(
       bound,
     };
     frame = f;
-    const base = await renderSource(source);
+    const base = await renderSource(f, source);
+    if (frame !== f) return null;
     if (!base) {
       frame = null;
-      note("in-frame editing needs the web engine, which is not loaded");
+      note(
+        id,
+        from,
+        "in-frame editing needs the web engine, which is not loaded",
+      );
       return null;
     }
     f.base = base;
     f.current = base;
     return f;
+  };
+
+  /** Begin the end of `e`, or answer the one that began. */
+  const end = (e: OpenEdit, how: () => Promise<boolean>): Promise<boolean> => {
+    if (!e.ending) {
+      const ending = how().finally(() => endings.delete(ending));
+      e.ending = ending;
+      endings.add(ending);
+    }
+    return e.ending;
+  };
+
+  /** `e` is over: no caret, no keys. */
+  const close = (e: OpenEdit) => {
+    if (edit !== e) return;
+    edit = null;
+    overlay(null);
+  };
+
+  /** Write `e` to the frame's document. */
+  const write = async (f: Frame, e: OpenEdit): Promise<boolean> => {
+    await flush();
+    const prev = f.source;
+    const next = editedSource(f, e);
+    close(e);
+    if (next.html === prev.html) return false;
+    const out = await writeWebSource(f.here, f.id, next);
+    if (!out.applied) {
+      note(
+        f.id,
+        f.here,
+        t(M.notSaved, { reason: out.reason ?? t(M.documentRefused) }),
+      );
+      await submit(f, f.base.layer);
+      return false;
+    }
+    // The panel's draft history follows the document (draft-store.ts).
+    drafts?.record(f.key, prev);
+    drafts?.record(f.key, next);
+    f.source = next;
+    f.base = f.current;
+    return true;
+  };
+
+  /** Drop `e`: the frame shows the source as it was. */
+  const drop = async (f: Frame, e: OpenEdit): Promise<boolean> => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    await session.idle();
+    close(e);
+    f.current = f.base;
+    await submit(f, f.base.layer);
+    return false;
   };
 
   const record = () => {
@@ -341,27 +436,34 @@ export function createInFrameEditSession(
 
   const session: InFrameEditSession = {
     enter(id) {
+      visit += 1;
+      here = hostHere(host);
       entered = id;
       frame = null;
       edit = null;
-      note(null);
+      note(id, here, null);
     },
     exit() {
+      visit += 1;
       if (timer) clearTimeout(timer);
       timer = null;
       overlay(null);
-      note(null);
+      if (entered) note(entered, here, null);
       entered = null;
       frame = null;
       edit = null;
     },
     async pointerDown(x, y) {
-      if (!entered) return;
+      const id = entered;
+      if (!id) return;
+      const mine = visit;
       await session.idle();
-      if (!frame) {
-        if (!(await load(entered))) return;
-      }
-      const f = frame as Frame;
+      // An edit that is ending changes the source the press lands on.
+      await session.settled();
+      if (visit !== mine) return;
+      if (!frame && !(await load(id))) return;
+      const f = frame as Frame | null;
+      if (!f || visit !== mine) return;
       // The panel's outline marks the element under the press.
       const fid = (f.id as { id?: unknown }).id;
       if (typeof fid === "string") {
@@ -380,22 +482,23 @@ export function createInFrameEditSession(
       }
       if (edit) {
         await session.commit();
-        if (!frame) return;
+        if (frame !== f) return;
       }
-      const g = frame as Frame;
       // The hit came from the render on screen; after a commit that is the
-      // render of the committed source, which `g.source` now is.
-      const nodes = scanTextNodes(g.source.html);
+      // render of the committed source, which `f.source` now is.
+      const nodes = scanTextNodes(f.source.html);
       const node = nodes[hit.node];
-      const painted = g.current.text.nodes.find((n) => n.n === hit.node);
+      const painted = f.current.text.nodes.find((n) => n.n === hit.node);
       if (!node || !painted || painted.text !== node.text) {
         note(
+          id,
+          f.here,
           "this text is not editable on the canvas (it comes from a template value, or the markup " +
             "places it elsewhere) — edit it in the Web frame panel",
         );
         return;
       }
-      note(null);
+      note(id, f.here, null);
       const caret = Math.max(0, Math.min(node.text.length, hit.offset));
       edit = {
         node,
@@ -470,36 +573,16 @@ export function createInFrameEditSession(
     },
     isEditing: () => edit !== null,
     async commit() {
-      if (!edit || !frame) return false;
-      await flush();
-      if (!edit || !frame) return false;
-      const next = editedSource();
-      const prev = frame.source;
-      edit = null;
-      overlay(null);
-      if (!next || next.html === prev.html) return false;
-      const out = await writeWebSource(host, frame.id, next);
-      if (!out.applied) {
-        note(t(M.notSaved, { reason: out.reason ?? t(M.documentRefused) }));
-        await submit(frame.base.layer);
-        return false;
-      }
-      // The panel's draft history follows the document (draft-store.ts).
-      drafts?.record(frame.key, prev);
-      drafts?.record(frame.key, next);
-      frame.source = next;
-      frame.base = frame.current;
-      return true;
+      const f = frame;
+      const e = edit;
+      if (!f || !e) return false;
+      return end(e, () => write(f, e));
     },
     async cancel() {
-      if (!edit || !frame) return;
-      if (timer) clearTimeout(timer);
-      timer = null;
-      await session.idle();
-      edit = null;
-      overlay(null);
-      frame.current = frame.base;
-      await submit(frame.base.layer);
+      const f = frame;
+      const e = edit;
+      if (!f || !e) return;
+      await end(e, () => drop(f, e));
     },
     undo() {
       if (!edit || edit.at === 0) return false;
@@ -518,7 +601,9 @@ export function createInFrameEditSession(
       node: edit?.ordinal ?? null,
       text: edit?.text ?? null,
       caret: edit?.caret ?? null,
-      html: editedSource()?.html ?? frame?.source.html ?? null,
+      html:
+        (frame && edit ? editedSource(frame, edit) : frame?.source)?.html ??
+        null,
     }),
     async idle() {
       for (;;) {
@@ -532,6 +617,9 @@ export function createInFrameEditSession(
         }
         return;
       }
+    },
+    async settled() {
+      await Promise.allSettled([...endings]);
     },
   };
   sessions.set(host, session);

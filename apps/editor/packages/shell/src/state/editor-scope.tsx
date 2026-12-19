@@ -36,19 +36,38 @@
 //
 // Keys are constants; what they create lives in the scope, so it is
 // created again for the next editor and dropped with it.
+//
+// ONE SCOPE PER OPEN DOCUMENT (editor ADR 1250, decision 4). An editor holds
+// several documents, and what belongs to one of them (its selection, its
+// camera, the file it saves to, its check results) is a DOCUMENT key:
+//
+//     const CHECKS = documentScoped("checkResults", () => createChecks());
+//
+// Each open document has a scope of its own (`createDocumentScope`): an
+// `EditorScope` whose document keys are that document's and whose other keys
+// are the editor's. Components and commands are handed the scope of the
+// document they were drawn for or invoked on (`useEditorScope`,
+// `paged.scope`), and keep it across an await: what they started for one
+// document never lands on another (decision 3). The editor's own scope
+// answers a document key with the ACTIVE document's store at the time of the
+// call; code that holds it (the app's services, a host) takes
+// `documentScopeOf(scope)` before its first await.
 
 import { createContext, useContext, type ReactNode } from "react";
 
-/** A store kept per editor, created on first use. */
+/** A store kept per editor, or per open document, created on first use. */
 export interface ScopedKey<T> {
   /** For diagnostics only: stores are found by the key's identity. */
   readonly name: string;
   readonly create: (scope: EditorScope) => T;
+  /** `document`: one store for each open document ({@link documentScoped}).
+   *  Absent: one for the editor. */
+  readonly per?: "document";
 }
 
-/** One editor's stores. */
+/** One editor's stores, or one open document's over them. */
 export interface EditorScope {
-  /** This editor's instance of `key` (created on first use). */
+  /** This scope's instance of `key` (created on first use). */
   get<T>(key: ScopedKey<T>): T;
 }
 
@@ -60,16 +79,98 @@ export function scoped<T>(
   return { name, create };
 }
 
-/** A new, empty editor scope. */
+/** Define a store each open document has for itself (editor ADR 1250). Call
+ *  once, at module scope. `create` gets the document's own scope. */
+export function documentScoped<T>(
+  name: string,
+  create: (scope: EditorScope) => T,
+): ScopedKey<T> {
+  return { name, create, per: "document" };
+}
+
+/** What a scope made here knows beyond {@link EditorScope}. */
+interface ScopeLinks extends EditorScope {
+  /** The editor's own scope: itself, or the one a document's is over. */
+  readonly editor: EditorScope;
+  /** The document's scope: itself, or the editor's active one. */
+  readonly document: () => EditorScope;
+  /** The editor's alone: make `document` the active one. */
+  readonly activate?: (document: EditorScope) => void;
+}
+
+const linksOf = (scope: EditorScope): Partial<ScopeLinks> =>
+  scope as Partial<ScopeLinks>;
+
+/** A new, empty editor scope. It starts with one document's scope, which
+ *  its document keys answer from until another becomes active. */
 export function createEditorScope(): EditorScope {
   const stores = new Map<ScopedKey<unknown>, unknown>();
-  const scope: EditorScope = {
+  let active: EditorScope | null = null;
+  const document = (): EditorScope => {
+    active ??= createDocumentScope(scope);
+    return active;
+  };
+  const scope: ScopeLinks = {
     get<T>(key: ScopedKey<T>): T {
+      if (key.per === "document") return document().get(key);
       if (!stores.has(key)) stores.set(key, key.create(scope));
       return stores.get(key) as T;
     },
+    get editor() {
+      return scope;
+    },
+    document,
+    activate(next) {
+      active = next;
+    },
   };
   return scope;
+}
+
+/** A new document's scope over `editor`'s: its own document stores, the
+ *  editor's everything else. */
+export function createDocumentScope(editor: EditorScope): EditorScope {
+  const owner = editorScopeOf(editor);
+  const stores = new Map<ScopedKey<unknown>, unknown>();
+  const scope: ScopeLinks = {
+    get<T>(key: ScopedKey<T>): T {
+      if (key.per !== "document") return owner.get(key);
+      if (!stores.has(key)) stores.set(key, key.create(scope));
+      return stores.get(key) as T;
+    },
+    editor: owner,
+    document: () => scope,
+  };
+  return scope;
+}
+
+/** The editor's own scope: `scope` itself, or the editor of the document
+ *  whose scope it is. What registers once per editor (a command, a window
+ *  listener) is bound to it. */
+export function editorScopeOf(scope: EditorScope): EditorScope {
+  return linksOf(scope).editor ?? scope;
+}
+
+/** The scope of one document: `scope` itself when it is a document's, else
+ *  the one active now. Work that crosses an await takes it first, so what
+ *  it writes stays with the document it started on. */
+export function documentScopeOf(scope: EditorScope): EditorScope {
+  return linksOf(scope).document?.() ?? scope;
+}
+
+/** Is `scope` the document on screen (or the editor's own scope)? What a
+ *  document behind another does never moves the one view they share. */
+export function isActiveDocumentScope(scope: EditorScope): boolean {
+  return documentScopeOf(editorScopeOf(scope)) === documentScopeOf(scope);
+}
+
+/** Make `document` the one `editor`'s scope answers document keys from.
+ *  The documents' registry (`document-sessions.ts`) calls it, alone. */
+export function setActiveDocumentScope(
+  editor: EditorScope,
+  document: EditorScope,
+): void {
+  linksOf(editor).activate?.(document);
 }
 
 const ScopeContext = createContext<EditorScope | null>(null);
@@ -104,12 +205,27 @@ export function scopeOf(paged: unknown): EditorScope {
   return scope ?? detachedEditorScope();
 }
 
-/** The scope of the editor this component is mounted in. */
+/** The scope this component is drawn in: the one of the document on screen
+ *  (or of the document a subtree is bound to). It changes when another
+ *  document becomes active. */
 export function useEditorScope(): EditorScope {
   return useContext(ScopeContext) ?? detachedEditorScope();
 }
 
-/** This editor's instance of a scoped store. */
+/** The scope a provider is mounted in, or null outside an editor (a unit
+ *  test that mounts the provider alone keeps its state to itself). */
+export function useProvidedScope(): EditorScope | null {
+  return useContext(ScopeContext);
+}
+
+/** The editor's own scope, the same whichever document is active: what an
+ *  effect that registers once per editor depends on. A document key read
+ *  from it answers for the active document at the time of the call. */
+export function useOwnEditorScope(): EditorScope {
+  return editorScopeOf(useEditorScope());
+}
+
+/** This editor's (or its document's) instance of a scoped store. */
 export function useScoped<T>(key: ScopedKey<T>): T {
   return useEditorScope().get(key);
 }

@@ -68,6 +68,9 @@ export interface EditorObjects {
   /** The live `PagedEditor` the core seam reads (set by `PluginBundles`,
    *  the same handle every bundle host's `getEditor()` returns). */
   setEditor(editor: PagedEditor | null): void;
+  /** Where the editor may hold several documents (editor ADR 1250): the
+   *  handle of the one on screen, from the moment it is. */
+  followShown(editor: (() => PagedEditor | null) | null): void;
   /** The live editor the registry reads (null before the shell mounts) —
    *  the typed-command dialog prefills its arguments from its selection
    *  and caret. */
@@ -100,6 +103,7 @@ export function useAddressOfElement(): (id: ElementId) => string {
 
 function createEditorObjects(): EditorObjects {
   let currentEditor: PagedEditor | null = null;
+  let shown: (() => PagedEditor | null) | null = null;
 
   function setObjectModelEditor(editor: PagedEditor | null): void {
     currentEditor = editor;
@@ -114,14 +118,19 @@ function createEditorObjects(): EditorObjects {
           ) => void;
         }
       | undefined;
-    client?.setHostObjects?.((calls) =>
-      answerHostObjectsRound(objectRegistry, calls),
-    );
+    client?.setHostObjects?.(async (calls) => {
+      // The bundles hold the document on screen (editor ADR 1250): a script
+      // still running in another one is told so, never answered from this.
+      if (shown && shown()?.client !== editor?.client)
+        throw new Error("the script's document is no longer on screen");
+      return answerHostObjectsRound(objectRegistry, calls);
+    });
   }
 
   const getEditor = (): PagedEditor => {
-    if (!currentEditor) throw new Error("the editor has not mounted yet");
-    return currentEditor;
+    const editor = shown?.() ?? currentEditor;
+    if (!editor) throw new Error("the editor has not mounted yet");
+    return editor;
   };
 
   type CoreRow = {
@@ -353,6 +362,9 @@ function createEditorObjects(): EditorObjects {
 
   return {
     registry: objectRegistry,
+    followShown(editor) {
+      shown = editor;
+    },
     setEditor: setObjectModelEditor,
     editor: () => currentEditor,
     addressOfElement,

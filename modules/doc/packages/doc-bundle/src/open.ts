@@ -43,6 +43,7 @@ import type { BundleHost, ElementId, Mutation } from "@paged-media/plugin-api";
 import { refusalText } from "@paged-media/panel-kit";
 import { t } from "@paged-media/strings";
 
+import { documentHere } from "./document-here.js";
 import type { DocEngine } from "./engine.js";
 import { DOC } from "./messages.js";
 import { pourPageItems } from "./page-items.js";
@@ -191,9 +192,15 @@ export async function openStandalone(
   ir: LoweredDoc,
   source: Uint8Array,
   name: string,
+  /** Called when the document is open and on screen, before it is poured
+   *  (again for the column fallback, which opens another). */
+  opened: () => void = () => {},
 ): Promise<Opened | null> {
   if (!canOpenStandalone(host)) return null;
-  const open = (paged: Uint8Array) => host.nativeDocument.open(paged);
+  const open = async (paged: Uint8Array) => {
+    await host.nativeDocument.open(paged);
+    opened();
+  };
   const prefilled = NATIVE_BODY.enabled
     ? engine.skeletonPagedPrefilled(name)
     : null;
@@ -218,7 +225,7 @@ export async function openStandalone(
  * column fallback.
  */
 export async function finishStandalone(
-  host: BundleHost,
+  on: BundleHost,
   engine: DocEngine,
   ir: LoweredDoc,
   source: Uint8Array,
@@ -228,6 +235,8 @@ export async function finishStandalone(
    *  of the body stories. */
   bodyPrefilled = false,
 ): Promise<Opened> {
+  // The document just opened, wherever the user goes while it is poured.
+  let host = documentHere(on);
   let storyIds = engine.skeletonStories();
   let midPageColumns = engine.usesMidPageColumns();
   // Doc ADR 625 — a prefilled skeleton holds the theme, swatches and styles.
@@ -254,6 +263,7 @@ export async function finishStandalone(
     ir = engine.lowered();
     storyIds = engine.skeletonStories();
     await open(engine.skeletonPaged(name));
+    host = documentHere(on);
     bodyPrefilled = false;
     await applyStyleOpsReporting(
       host,

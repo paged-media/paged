@@ -22,7 +22,11 @@
 // gallery, the element the editor is mounted in, and an aside for the
 // host's own UI. Plain DOM: the demos are host pages, not editor code.
 
-import type { EditorProfile } from "@paged-media/shell";
+import {
+  createEditorScope,
+  directLayoutSetting,
+  type EditorProfile,
+} from "@paged-media/shell";
 
 /**
  * A demo's profile, in the Direct Layout workspace when this origin's
@@ -33,7 +37,7 @@ import type { EditorProfile } from "@paged-media/shell";
  */
 export function demoProfile(profile: string | EditorProfile): EditorProfile {
   const own = typeof profile === "string" ? { extends: profile } : profile;
-  return localStorage.getItem("paged.workspace.directLayout") === "on"
+  return directLayoutSetting(createEditorScope())
     ? {
         ...own,
         features: { ...own.features, "chrome:workspace.directLayout": true },

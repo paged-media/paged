@@ -187,6 +187,12 @@ export type Pt = [number, number];
 export const payloadOf = (p: unknown): Record<string, unknown> =>
   p && typeof p === "object" ? (p as Record<string, unknown>) : {};
 
+export const isElementId = (v: unknown): boolean =>
+  !!v &&
+  typeof v === "object" &&
+  typeof (v as ElementId).id === "string" &&
+  typeof (v as ElementId).kind === "string";
+
 export const pointOf = (v: unknown): Pt | null =>
   Array.isArray(v) &&
   v.length === 2 &&

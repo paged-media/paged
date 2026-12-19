@@ -63,12 +63,35 @@ import {
   useSessionRole,
   useSetSessionRole,
 } from "@paged-media/shell";
-import { useStrings } from "@paged-media/strings";
-import { KitCheckbox } from "@paged-media/ui";
+import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitCheckbox, NumberInput } from "@paged-media/ui";
 
+import { CustomerPreview, PREVIEW } from "./customer-preview";
 import { TemplateFormPanel } from "./form-panel";
 import { PANEL, PREFLIGHT, findingText } from "./messages";
 import { styleName, type Breaks } from "./styled-text";
+
+// Engine ADR 1399 (the brief's 14.01): a field's input, its places and
+// what may make it fit, kept beside the editor that alone shows them.
+const PLACES = defineMessages("templatePlaces", {
+  input: "Input",
+  inputAny: "Any number of lines",
+  inputSingle: "Single line",
+  inputLines: "Up to {count} lines",
+  ifTooWide: "If too wide",
+  remedyNone: "Flag it",
+  remedyLines: "Offer {count} lines",
+  zoomBounds: "Zoom the customer may use (%)",
+  zoomFrom: "Zoom from",
+  zoomTo: "Zoom to",
+  places: "{count, plural, one {Used in # place} other {Used in # places}}",
+  placeName: "Place name (Front, Back)",
+  linkFrame: "Name of another frame",
+  link: "Link",
+  unlink: "Unlink",
+  placesNote:
+    "The fit is checked separately in each place: a narrower frame may need the remedy where a wider one does not.",
+});
 
 const KEY = "x-paged:template";
 
@@ -120,13 +143,41 @@ interface ItemPolicy {
       fit?: string;
       allowedStyles?: string[];
       breaks?: Breaks;
+      remedies?: { kind: "lines"; lines: number }[];
+      zoom?: { min: number; max: number };
+      [other: string]: unknown;
     };
     module?: { kind: string; grants?: string[]; def?: unknown };
     members?: string[];
+    // Engine ADR 1399 — the further places the value goes to, and the
+    // author's word for each.
+    targets?: { item: string; place?: string }[];
+    place?: string;
+    [other: string]: unknown;
   };
   allow?: string[];
   deny?: string[];
 }
+
+/** What the field editor sets; everything else a field has is kept. */
+const EDITED_FIELD = [
+  "label",
+  "help",
+  "group",
+  "required",
+  "targets",
+  "place",
+  "constraints",
+  "module",
+] as const;
+const EDITED_CONSTRAINTS = [
+  "maxLength",
+  "maxLines",
+  "allowedStyles",
+  "breaks",
+  "remedies",
+  "zoom",
+] as const;
 
 const envelope = (data: unknown) => JSON.stringify({ v: 1, data });
 
@@ -295,6 +346,25 @@ function FieldEditor({
   const [breaks, setBreaks] = useState<Breaks | "">(
     field?.constraints?.breaks ?? "",
   );
+  // Engine ADR 1399 (the brief's 14.01): the places the value goes to,
+  // the lines it may take and the remedy offered when it is too wide.
+  const [place, setPlace] = useState(field?.place ?? "");
+  const [targets, setTargets] = useState<
+    readonly { item: string; place?: string }[]
+  >(field?.targets ?? []);
+  const [linking, setLinking] = useState("");
+  const [maxLines, setMaxLines] = useState(
+    field?.constraints?.maxLines?.toString() ?? "",
+  );
+  const [remedyLines, setRemedyLines] = useState(
+    field?.constraints?.remedies?.[0]?.lines.toString() ?? "",
+  );
+  const [zoomMin, setZoomMin] = useState<number | null>(
+    field?.constraints?.zoom?.min ?? null,
+  );
+  const [zoomMax, setZoomMax] = useState<number | null>(
+    field?.constraints?.zoom?.max ?? null,
+  );
   const characterStyles =
     useCollection<{ selfId: string; name?: string | null }>(
       "characterStyles",
@@ -316,25 +386,56 @@ function FieldEditor({
     const parsedDef = kind === "module" ? parseJson(def || "{}") : null;
     if (parsedDef === undefined) return onDone(strings.t(PANEL.badDefinition));
     const info = kinds.find((k) => k.kind === moduleKind);
+    // What this editor does not set is kept as the field had it (an
+    // overflow rule, a minimum resolution, a module's own keys).
+    const keptField: Record<string, unknown> = { ...field };
+    for (const key of EDITED_FIELD) delete keptField[key];
+    const keptConstraints: Record<string, unknown> = {
+      ...field?.constraints,
+    };
+    for (const key of EDITED_CONSTRAINTS) delete keptConstraints[key];
+    const sameKind = field?.kind === kind;
+    const several =
+      kind === "text" || kind === "image" || kind === "visibility";
+    const zoom =
+      zoomMin !== null && zoomMax !== null
+        ? { min: zoomMin, max: zoomMax }
+        : null;
     const next: ItemPolicy = {
       field: {
+        ...(sameKind ? keptField : {}),
         name: trimmed,
         kind,
         ...(label ? { label } : {}),
         ...(help ? { help } : {}),
         ...(group ? { group } : {}),
         ...(required ? { required } : {}),
+        ...(several && targets.length ? { targets: [...targets] } : {}),
+        ...(several && place.trim() ? { place: place.trim() } : {}),
         constraints:
           kind === "text"
             ? {
+                ...(sameKind ? keptConstraints : {}),
                 ...(maxLength ? { maxLength: Number(maxLength) } : {}),
+                ...(maxLines ? { maxLines: Number(maxLines) } : {}),
                 ...(allowedStyles.length
                   ? { allowedStyles: [...allowedStyles] }
                   : {}),
                 ...(breaks ? { breaks } : {}),
+                ...(remedyLines
+                  ? {
+                      remedies: [
+                        { kind: "lines" as const, lines: Number(remedyLines) },
+                      ],
+                    }
+                  : {}),
               }
             : kind === "image"
-              ? { fit: "fill-proportionally" }
+              ? {
+                  fit: "fill-proportionally",
+                  ...(sameKind ? keptConstraints : {}),
+                  ...(zoom ? { zoom } : {}),
+                }
               : {},
         ...(kind === "module"
           ? {
@@ -437,6 +538,153 @@ function FieldEditor({
             text(maxLength, setMaxLength, "maxLength", "number"),
           )
         : null}
+      {kind === "text"
+        ? row(
+            strings.t(PLACES.input),
+            <FieldSelect
+              data-template-edit="maxLines"
+              value={maxLines}
+              onChange={(e) => setMaxLines(e.currentTarget.value)}
+            >
+              <option value="">{strings.t(PLACES.inputAny)}</option>
+              <option value="1">{strings.t(PLACES.inputSingle)}</option>
+              {[2, 3, 4].map((n) => (
+                <option key={n} value={String(n)}>
+                  {strings.t(PLACES.inputLines, { count: n })}
+                </option>
+              ))}
+            </FieldSelect>,
+          )
+        : null}
+      {kind === "text"
+        ? row(
+            strings.t(PLACES.ifTooWide),
+            <FieldSelect
+              data-template-edit="remedy"
+              value={remedyLines}
+              onChange={(e) => setRemedyLines(e.currentTarget.value)}
+            >
+              <option value="">{strings.t(PLACES.remedyNone)}</option>
+              {[2, 3].map((n) => (
+                <option key={n} value={String(n)}>
+                  {strings.t(PLACES.remedyLines, { count: n })}
+                </option>
+              ))}
+            </FieldSelect>,
+          )
+        : null}
+      {kind === "image" ? (
+        <fieldset
+          data-template-edit="zoom"
+          style={{ border: 0, padding: 0, display: "flex", gap: space[2] }}
+        >
+          <legend style={{ fontSize: 11.5, fontWeight: 600 }}>
+            {strings.t(PLACES.zoomBounds)}
+          </legend>
+          <NumberInput
+            aria-label={strings.t(PLACES.zoomFrom)}
+            precision={0}
+            value={zoomMin}
+            min={1}
+            max={1000}
+            suffix="%"
+            inputAttributes={{ "data-template-edit": "zoomMin" }}
+            onChange={setZoomMin}
+            onClear={() => setZoomMin(null)}
+          />
+          <NumberInput
+            aria-label={strings.t(PLACES.zoomTo)}
+            precision={0}
+            value={zoomMax}
+            min={1}
+            max={1000}
+            suffix="%"
+            inputAttributes={{ "data-template-edit": "zoomMax" }}
+            onChange={setZoomMax}
+            onClear={() => setZoomMax(null)}
+          />
+        </fieldset>
+      ) : null}
+      {kind === "text" || kind === "image" || kind === "visibility" ? (
+        <fieldset
+          data-template-places={targets.length + 1}
+          style={{ border: 0, padding: 0, display: "grid", gap: space[1] }}
+        >
+          <legend style={{ fontSize: 11.5, fontWeight: 600 }}>
+            {strings.t(PLACES.places, { count: targets.length + 1 })}
+          </legend>
+          <FieldInput
+            aria-label={strings.t(PLACES.placeName)}
+            placeholder={strings.t(PLACES.placeName)}
+            value={place}
+            data-template-edit="place"
+            onChange={(e) => setPlace(e.currentTarget.value)}
+          />
+          {targets.map((t, i) => (
+            <div
+              key={t.item}
+              data-template-target={t.item}
+              style={{ display: "flex", gap: space[1], alignItems: "center" }}
+            >
+              <span style={{ fontSize: 11.5, flex: 1 }}>{t.item}</span>
+              <FieldInput
+                aria-label={strings.t(PLACES.placeName)}
+                placeholder={strings.t(PLACES.placeName)}
+                value={t.place ?? ""}
+                data-template-target-place={t.item}
+                onChange={(e) => {
+                  const value = e.currentTarget.value;
+                  setTargets(
+                    targets.map((x, j) =>
+                      j === i
+                        ? { item: x.item, ...(value ? { place: value } : {}) }
+                        : x,
+                    ),
+                  );
+                }}
+              />
+              <button
+                type="button"
+                data-template-unlink={t.item}
+                onClick={() => setTargets(targets.filter((_, j) => j !== i))}
+              >
+                {strings.t(PLACES.unlink)}
+              </button>
+            </div>
+          ))}
+          <div style={{ display: "flex", gap: space[1] }}>
+            <FieldInput
+              aria-label={strings.t(PLACES.linkFrame)}
+              placeholder={strings.t(PLACES.linkFrame)}
+              value={linking}
+              data-template-edit="link"
+              onChange={(e) => setLinking(e.currentTarget.value)}
+            />
+            <button
+              type="button"
+              data-template-link
+              disabled={
+                !linking.trim() ||
+                targets.some((t) => t.item === linking.trim())
+              }
+              onClick={() => {
+                setTargets([...targets, { item: linking.trim() }]);
+                setLinking("");
+              }}
+            >
+              {strings.t(PLACES.link)}
+            </button>
+          </div>
+          {targets.length > 0 && kind === "text" ? (
+            <span
+              data-template-places-note
+              style={{ fontSize: 11.5, color: "var(--pg-muted-fg)" }}
+            >
+              {strings.t(PLACES.placesNote)}
+            </span>
+          ) : null}
+        </fieldset>
+      ) : null}
       {kind === "text" && sample !== null ? (
         <div
           data-template-sample={[...sample].length}
@@ -891,6 +1139,8 @@ export function TemplatePanel(): ReactElement {
   const [message, setMessage] = useState<string | null>(null);
   const [previewPx, setPreviewPx] = useState(PREVIEW_WIDTHS[0]![0]);
   const [preview, setPreview] = useState<Preview | null>(null);
+  // The brief's 14.02: the customer's view on a copy in a second engine.
+  const [customer, setCustomer] = useState(false);
   const objects = model?.objects as
     | { templateFieldKinds?(): Promise<readonly TemplateFieldKindInfo[]> }
     | undefined;
@@ -958,6 +1208,17 @@ export function TemplatePanel(): ReactElement {
   const policy = parse<ItemPolicy>(useLabel(address, rows));
   // A write needs the author role; the editor takes it up with the write.
   const writes = role === "author" || (role === "editor" && setRole !== null);
+
+  if (customer) {
+    return (
+      <div
+        data-template-panel
+        style={{ display: "grid", gap: space[3], padding: space[3] }}
+      >
+        <CustomerPreview onExit={() => setCustomer(false)} />
+      </div>
+    );
+  }
 
   if (preview) {
     return (
@@ -1104,6 +1365,14 @@ export function TemplatePanel(): ReactElement {
                 onClick={() => void startPreview()}
               >
                 {strings.t(PANEL.preview)}
+              </button>
+              <button
+                type="button"
+                data-template-customer-preview
+                title={strings.t(PREVIEW.startTitle)}
+                onClick={() => setCustomer(true)}
+              >
+                {strings.t(PREVIEW.start)}
               </button>
             </div>
           </section>

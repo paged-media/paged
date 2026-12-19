@@ -36,6 +36,8 @@ import {
 import type { SceneTreeNode } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
+import { hostHere } from "@paged-media/helpers";
+
 import { pdfBundle } from "../../src/activate";
 import {
   CONVERT_PLACED_COMMAND,
@@ -74,6 +76,40 @@ function nodes(tree: readonly SceneTreeNode[]): SceneTreeNode[] {
   for (const n of tree) walk(n);
   return out;
 }
+
+/** A copy of the open document beside it, which stays on screen: the two
+ *  share every id. Answers both documents' ids. */
+async function withCopy(): Promise<[string, string]> {
+  const front = h.documents.activeId()!;
+  const copy = await h.documents.openBeside(new Uint8Array(readFileSync(IDML)));
+  await h.documents.show(front);
+  return [front, copy];
+}
+
+/** Put `id` on screen while the document's next `door` read is out: its
+ *  answer arrives with the other one in front. */
+function showDuring(door: "meta" | "elementGeometry", id: string): void {
+  const doors = hostHere(h.host).document as unknown as Record<
+    string,
+    (...args: unknown[]) => Promise<unknown>
+  >;
+  const base = h.host.document as unknown as typeof doors;
+  const real = [doors[door]!, base[door]!] as const;
+  [doors, base].forEach((d, i) => {
+    d[door] = async (...args) => {
+      doors[door] = real[0];
+      base[door] = real[1];
+      const answer = await real[i]!.apply(d, args);
+      await h.documents.show(id);
+      return answer;
+    };
+  });
+}
+
+const ids = async (document: string) =>
+  nodes(await h.host.forDocument(document)!.document.tree()).map(
+    (n) => n.id?.id,
+  );
 
 interface Placed {
   placed: boolean;
@@ -115,6 +151,25 @@ describe("[editor-shell.import-svg-pdf-vectors] place a PDF page as vectors", ()
     // One undo takes the whole placement away.
     await h.host.document.undo();
     expect(nodes(await h.host.document.tree()).length).toBe(before);
+  });
+
+  it("lands in the document it was asked in, whichever is on screen by then", async () => {
+    const [a, b] = await withCopy();
+    const before = await ids(a);
+    expect(await ids(b)).toEqual(before);
+    showDuring("meta", b);
+    const out = (await h.objects.invoke(PLACE_VECTORS_COMMAND, {
+      bytes: vectorPdf(),
+      name: "art.pdf",
+      page: 1,
+    })) as Placed;
+    expect(h.documents.activeId()).toBe(b);
+    expect(await ids(b)).toEqual(before);
+    expect(await ids(a)).toContain(out.root!.id);
+    // Still one undo step there, the fonts' second look included.
+    await h.documents.show(a);
+    await h.host.document.undo();
+    expect(await ids(a)).toEqual(before);
   });
 
   it("refuses an Illustrator file saved without PDF content, with the reason", async () => {

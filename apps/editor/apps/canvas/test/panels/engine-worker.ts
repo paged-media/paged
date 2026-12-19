@@ -47,6 +47,8 @@ import { loadHeadlessEngine } from "@paged-media/plugin-sdk";
 /** One JSON-channel message the client posted, as the engine got it. */
 export interface WireMessage {
   seq: number;
+  /** The document it addresses; none: the active one. */
+  doc?: string;
   kind: string;
   payload?: unknown;
 }
@@ -146,12 +148,14 @@ export class EngineWorker {
             seq: number,
             mutationJson: string,
             bytes: Uint8Array,
+            doc?: string,
           ): string;
           amendWithBytesDirect?(
             seq: number,
             appliedSeq: number,
             mutationJson: string,
             bytes: Uint8Array,
+            doc?: string,
           ): string;
         };
         if (data.op === "mutateWithBytes" && direct.mutateWithBytesDirect) {
@@ -160,6 +164,7 @@ export class EngineWorker {
               data.seq,
               data.mutationJson!,
               data.bytes!,
+              data.doc ?? undefined,
             ),
           ) as { kind: string };
           this.emit(reply);
@@ -174,8 +179,12 @@ export class EngineWorker {
             path: string,
             caller: string | undefined,
             bytes: Uint8Array,
+            doc?: string,
           ): string;
-          readPagedPartDirect?(path: string): Uint8Array | undefined;
+          readPagedPartDirect?(
+            path: string,
+            doc?: string,
+          ): Uint8Array | undefined;
         };
         if (data.op === "writePagedPart" && parts.writePagedPartDirect) {
           this.emit(
@@ -185,13 +194,16 @@ export class EngineWorker {
                 data.path!,
                 data.caller ?? undefined,
                 data.bytes!,
+                data.doc ?? undefined,
               ),
             ),
           );
           return;
         }
         if (data.op === "readPagedPart" && parts.readPagedPartDirect) {
-          const bytes = parts.readPagedPartDirect(data.path!) ?? null;
+          const bytes =
+            parts.readPagedPartDirect(data.path!, data.doc ?? undefined) ??
+            null;
           this.emit({ kind: "directBytesReply", seq: data.seq, bytes });
           return;
         }
@@ -203,6 +215,7 @@ export class EngineWorker {
               data.appliedSeq!,
               data.mutationJson!,
               data.bytes!,
+              data.doc ?? undefined,
             ),
           ) as { kind: string };
           this.emit(reply);
@@ -239,11 +252,28 @@ export class EngineWorker {
         return;
       }
       case "loadDocumentBinary": {
-        const replyJson = this.engine.loadDocumentDirect(
+        // With the document it replaces, or `add` beside the open ones
+        // (engine ADR 1396), which the headless engine's type leaves out.
+        const load = this.engine as unknown as {
+          loadDocumentDirect(
+            seq: number,
+            bytes: Uint8Array,
+            font?: Uint8Array,
+            cmykIccProfile?: Uint8Array,
+            firstPages?: Uint32Array,
+            doc?: string,
+            open?: string,
+          ): string;
+        };
+        const replyJson = load.loadDocumentDirect(
           data.seq,
           data.bytes,
           data.font ?? undefined,
           data.cmykIccProfile ?? undefined,
+          // Composed whole: nothing here runs the worker's composition loop.
+          undefined,
+          data.doc ?? undefined,
+          data.open ?? undefined,
         );
         this.emit({
           kind: "loadDocumentBinaryReply",
@@ -260,7 +290,12 @@ export class EngineWorker {
   }
 
   private channel(msg: WireMessage & { protocol?: number }): void {
-    this.sent.push({ seq: msg.seq, kind: msg.kind, payload: msg.payload });
+    this.sent.push({
+      seq: msg.seq,
+      ...(msg.doc ? { doc: msg.doc } : {}),
+      kind: msg.kind,
+      payload: msg.payload,
+    });
     const protocol = this.engine.protocolVersion;
     if (msg.kind === "requestMeasureText") {
       const p = msg.payload as MeasurePayload;
@@ -331,8 +366,16 @@ export class EngineWorker {
       seq: null,
       protocol: this.engine.protocolVersion,
       kind: "resolutionDone",
+      // The resolver reads the active document (engine ADR 1396).
+      ...(this.activeDoc ? { doc: this.activeDoc } : {}),
       payload: this.lastResolution,
     });
+  }
+
+  private get activeDoc(): string | undefined {
+    return (
+      this.engine as unknown as { activeDocument?(): string | undefined }
+    ).activeDocument?.();
   }
 }
 
@@ -366,5 +409,7 @@ type Incoming =
       bytes: Uint8Array;
       font: Uint8Array | null;
       cmykIccProfile: Uint8Array | null;
+      doc?: string | null;
+      open?: "add" | null;
     }
   | { kind: "channel"; msg: WireMessage & { protocol?: number } };

@@ -73,6 +73,7 @@ import {
 import { PRESETS } from "../profiles/presets";
 import {
   permissionDenials,
+  permissionOverrides,
   type EditorPermissions,
 } from "../embed/permissions";
 import { CanvasAppRoot } from "./root";
@@ -192,6 +193,7 @@ export function createEditorInstance(
     surfaces,
     actions: options.actions ?? {},
     denials: permissionDenials(options.permissions).denials,
+    overrides: permissionOverrides(options.permissions),
     problems,
     onClient: options.onClient,
     onShell: options.onShell,
@@ -276,8 +278,8 @@ export function mountEditor(
   // Editor ADR 1204 — the recovery journal, this editor's own session.
   const recovery =
     (options.recovery ?? library)
-      ? startRecovery(instance.scope, () =>
-          instance.services.documentIdentity.current(),
+      ? startRecovery(instance.scope, (docId) =>
+          instance.services.documentIdentity.of(docId),
         )
       : Promise.resolve(null);
   // The start is decided once the journal has said what it offers: then

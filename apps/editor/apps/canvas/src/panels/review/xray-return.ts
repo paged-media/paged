@@ -26,7 +26,7 @@
 import type { Camera, ContentSelection, ElementId } from "@paged-media/client";
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   type EditorScope,
   type ValueStore,
 } from "@paged-media/shell";
@@ -43,7 +43,7 @@ export interface XRayReturn {
   readonly visited: string;
 }
 
-const RETURN = scoped("xrayReturn", () =>
+const RETURN = documentScoped("xrayReturn", () =>
   createValueStore<XRayReturn | null>(null),
 );
 

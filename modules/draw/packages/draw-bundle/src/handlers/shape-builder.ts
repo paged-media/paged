@@ -138,6 +138,7 @@ export {
   type PlanarFaceWire,
   type PlanarRegionsWire,
 } from "./planar-regions";
+import { hostHere, publishOnScreen } from "../open-document";
 
 /** The path-bearing kinds the Shape Builder operates on (the engine's
  *  pathfinder operands — the same closed-path family the Pathfinder
@@ -331,9 +332,9 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
   /** Does this engine carry `pathfinderFaces`? The op-vocabulary probe,
    *  not a version guess. An unreadable vocabulary answers TRUE — the
    *  commit below detects an unknown op honestly and falls back then. */
-  const supportsRegions = async (): Promise<boolean> => {
+  const supportsRegions = async (here = host): Promise<boolean> => {
     if (regionLane !== null) return regionLane;
-    const vocab = await engineOpVocabulary(host);
+    const vocab = await engineOpVocabulary(here);
     regionLane = vocab ? vocab.has("pathfinderFaces") : true;
     regionLaneProven = vocab !== null && regionLane;
     if (!regionLane) {
@@ -352,6 +353,7 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
    *  stand-ins of the real curve, the crossed faces resolved by replaying
    *  the gesture over them. Null after a refusal (reported). */
   const releaseArrangement = async (
+    here: BundleHost,
     operands: ElementId[],
     snap: ShapeBuilderSnapshot,
     alt: boolean,
@@ -365,7 +367,7 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
     // gesture was drawn in) and its page's origin from the same read (the
     // pieces are written with the STORED transform — `../page-origin.ts`).
     const transformOf = (id: ElementId) =>
-      host.document.pathAnchors(id).then(
+      here.document.pathAnchors(id).then(
         (t) => ({
           matrix: (t?.itemTransform ?? null) as Affine | null,
           pageOrigin: pageOriginOf(t),
@@ -373,7 +375,7 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
         () => ({ matrix: null, pageOrigin: SPREAD_ORIGIN }),
       );
     if (hasOval(operands)) {
-      const probe = await ovalStandIns(host, operands, "shapeBuilder");
+      const probe = await ovalStandIns(here, operands, "shapeBuilder");
       if (!probe) return null;
       let front: Awaited<ReturnType<typeof transformOf>> = {
         matrix: null,
@@ -382,12 +384,12 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
       let regions: Awaited<ReturnType<typeof readPlanarRegions>> = null;
       try {
         front = await transformOf(probe.ids[0]!);
-        regions = await readPlanarRegions(host, probe.ids);
+        regions = await readPlanarRegions(here, probe.ids);
       } finally {
         await probe.release();
       }
       if (!regions || !regions.found) {
-        reportPlanarRefusal(host, "shapeBuilder", regions);
+        reportPlanarRefusal(here, "shapeBuilder", regions);
         return null;
       }
       const page = regions.faces.map((f) => faceToPageSpace(f, front.matrix));
@@ -406,9 +408,9 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
       };
     }
     const front = await transformOf(operands[0]!);
-    const regions = await readPlanarRegions(host, operands);
+    const regions = await readPlanarRegions(here, operands);
     if (!regions || !regions.found) {
-      reportPlanarRefusal(host, "shapeBuilder", regions);
+      reportPlanarRefusal(here, "shapeBuilder", regions);
       return null;
     }
     return {
@@ -425,12 +427,13 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
    *  it touched is the engine's own `pathfinderFaces { keep }`, sent as it
    *  always was. */
   const commitRegions = async (
+    here: BundleHost,
     operands: ElementId[],
     snap: ShapeBuilderSnapshot,
     page: string,
   ): Promise<"done" | "nothing" | "refused" | "unknownOp"> => {
     const alt = snap.faceMode === "remove";
-    const arrangement = await releaseArrangement(operands, snap, alt);
+    const arrangement = await releaseArrangement(here, operands, snap, alt);
     if (!arrangement) return "refused";
     const plan = planShapeBuild(
       operands.length,
@@ -454,7 +457,7 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
         matrix: arrangement.matrix,
         pageOrigin: arrangement.pageOrigin,
         pageId: page,
-        paints: await shapeBuildPaints(host, plan, operands),
+        paints: await shapeBuildPaints(here, plan, operands),
       });
     }
     if (!mutation) {
@@ -463,7 +466,7 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
       );
       return "refused";
     }
-    const outcome = await host.document.mutate(mutation);
+    const outcome = await here.document.mutate(mutation);
     if (outcome.applied) return "done";
     const text = (() => {
       try {
@@ -477,7 +480,7 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
       regionRefusalReason(outcome.error) ??
       "the engine refused the shape-builder commit";
     host.log.warn(`shapeBuilder refused: ${reason}`);
-    host.bindings.publish(BIND_PATHFINDER_STATUS, reason);
+    publishOnScreen(here, BIND_PATHFINDER_STATUS, reason);
     return "refused";
   };
 
@@ -545,9 +548,10 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
       host.overlay.setToolPreview(null);
       const operands = [...inputs];
       const page = pageId;
+      const here = hostHere(host);
       void (async () => {
         // REGION lane first — the real interaction.
-        if (await supportsRegions()) {
+        if (await supportsRegions(here)) {
           // An oval set collected nothing live (its faces are resolved at
           // release), so it goes to the region commit on its gesture alone.
           if (
@@ -555,11 +559,11 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
             page &&
             (snap.collected.length > 0 || hasOval(operands))
           ) {
-            const result = await commitRegions(operands, snap, page);
+            const result = await commitRegions(here, operands, snap, page);
             if (result === "done") {
-              host.bindings.publish(BIND_PATHFINDER_STATUS, null);
+              publishOnScreen(here, BIND_PATHFINDER_STATUS, null);
               dropCache();
-              await host.selection.set([]);
+              await here.selection.set([]);
               return;
             }
             if (result === "refused") return;
@@ -589,14 +593,14 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
           );
           return;
         }
-        const outcome = await host.document.mutate(mutation);
+        const outcome = await here.document.mutate(mutation);
         if (!outcome.applied) {
           host.log.warn(
             `shapeBuilder rejected by engine: ${JSON.stringify(outcome.error)}`,
           );
           return;
         }
-        await host.selection.set([swept[0]]);
+        await here.selection.set([swept[0]]);
       })();
     },
     onKey(e: KeyboardEvent) {
@@ -627,6 +631,7 @@ export async function applyShapeBuild(
   mode: FaceMode,
   pageId: string,
 ): Promise<ShapeBuildOutcome> {
+  host = hostHere(host);
   const no = (reason: string): ShapeBuildOutcome => ({
     applied: false,
     reason,

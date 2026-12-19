@@ -31,6 +31,7 @@
 // it is ONE undo step and the engine checks it against the session: the
 // field grants `image.replace` on its own item, any other item refuses.
 
+import { documentStays } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
 import type {
   BundleHost,
@@ -56,6 +57,8 @@ const M = defineMessages("publish.pdfTemplateField", {
   refused: "The template does not let this field change the page ({why}).",
   notPermitted: "{permission} is not permitted on {target}",
   writeRefused: "the write was refused",
+  documentLeft:
+    "Another document came on screen before the page was written. Nothing was changed.",
   undoLabel: "Fill template field",
 });
 
@@ -198,6 +201,7 @@ function pageKind(host: BundleHost): TemplateFieldKindContribution {
       return allowedOf(field).length > 0 ? String(page) : page;
     },
     async write(ctx, field, value) {
+      const stays = documentStays(host);
       const n = typeof value === "string" ? Number(value) : value;
       if (typeof n !== "number" || !Number.isInteger(n) || n < 1)
         return refuse(t(M.notAPage));
@@ -209,6 +213,8 @@ function pageKind(host: BundleHost): TemplateFieldKindContribution {
       const count = await pageCount(ctx, frame.address);
       if (count === null) return refuse(t(M.noPdf, { item: field.targetId }));
       if (n > count) return refuse(t(M.pastLast, { count, page: n }));
+      // The object registry writes into the document on screen.
+      if (!stays()) return refuse(t(M.documentLeft));
       const out = await ctx.objects.set(frame.address, "framePdfPage", n, {
         label: t(M.undoLabel),
       });

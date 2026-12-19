@@ -109,8 +109,24 @@ export const docPropertiesPanel = (): PanelSchema => ({
 });
 
 /** Keep the lists live: the merge fields and blocks of the selected Word
- *  frame, and the runs of the picked block. */
+ *  frame, and the runs of the picked block. A list holds on to the selection
+ *  it last heard of, and going to another open document is no selection:
+ *  the lists start over there. */
 export function publishPropertyLists(host: BundleHost): Disposable {
+  let lists = listsOf(host);
+  const opened = host.document.onDidOpen(() => {
+    lists.dispose();
+    lists = listsOf(host);
+  });
+  return {
+    dispose: () => {
+      opened.dispose();
+      lists.dispose();
+    },
+  };
+}
+
+function listsOf(host: BundleHost): Disposable {
   const one = (sel: readonly string[]) => (sel.length === 1 ? sel[0]! : null);
   const lists = [
     publishObjectList(host, {

@@ -69,6 +69,7 @@ import { leafIds, poly, squareItem, PAGE_ID } from "../panels/panel-document";
 import { countingHost } from "../perf/counting-host";
 import { pointerAt, settle } from "../perf/pointer-stream";
 import { openHost } from "./host";
+import { oneDocument } from "../one-document";
 
 const SQ = poly("sq");
 const OTHER = poly("other");
@@ -470,7 +471,7 @@ describe("draw conformance — the Knife", () => {
       },
     }) as BundleHost;
     await h.host.selection.set([SQ]);
-    const result = await applyKnife(host, PAGE_ID, [
+    const result = await applyKnife(oneDocument(host), PAGE_ID, [
       [60, 150],
       [260, 150],
     ]);

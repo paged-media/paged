@@ -23,6 +23,7 @@
 // the no-picker path). The actual parse runs in Rust (sheet-xlsx) via the
 // engine facade — the TS side only moves bytes.
 
+import { documentStays } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
 
@@ -143,12 +144,14 @@ export async function pickAndImport(
     host.shell.openPanel(panelId);
     return;
   }
+  // The file is for the document it was picked in.
+  const stays = documentStays(host);
   const files = await host.shell.pickFile({
     accept: SPREADSHEET_ACCEPT,
     multiple: false,
   });
   const file = files[0];
-  if (!file) return; // cancelled
+  if (!file || !stays()) return; // cancelled, or another document is here
   await importBytes(session, file.bytes, file.name);
   host.shell.openPanel(panelId);
 }

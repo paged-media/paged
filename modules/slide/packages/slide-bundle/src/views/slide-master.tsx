@@ -25,6 +25,7 @@
 // text style of a placeholder, which the slides made from the layout follow
 // where they kept the layout's. Every change is one undo step.
 
+import { hostHere } from "@paged-media/helpers";
 import type {
   BundleHost,
   MutationInput,
@@ -111,9 +112,9 @@ class Thumbs {
 export function makeSlideMaster(
   host: BundleHost,
 ): React.ComponentType<ViewProps> {
-  const mutate = (m: MutationInput | null) => {
+  const mutate = (m: MutationInput | null, of = host) => {
     if (!m) return;
-    void host.document
+    void of.document
       .mutate(m)
       .then((out) => {
         if (!out.applied)
@@ -384,12 +385,13 @@ export function makeSlideMaster(
                   type="button"
                   data-master="style-apply"
                   disabled={size === null && fontStyle === ""}
-                  onClick={() =>
-                    void placeholderStyleMutation(host, current, ph, {
+                  onClick={() => {
+                    const here = hostHere(host);
+                    void placeholderStyleMutation(here, current, ph, {
                       ...(size !== null && size > 0 ? { size } : {}),
                       ...(fontStyle !== "" ? { fontStyle } : {}),
-                    }).then(mutate)
-                  }
+                    }).then((m) => mutate(m, here));
+                  }}
                 >
                   {t(MASTERS.apply)}
                 </button>

@@ -24,7 +24,12 @@
 // `saveDoorsOf`.
 
 import type { CanvasClient } from "@paged-media/client";
-import { setSaveDoors, type CommandContribution } from "@paged-media/shell";
+import {
+  documentRecordOf,
+  liveDocumentOf,
+  setSaveDoors,
+  type CommandContribution,
+} from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
 import type { EditorInstance } from "./instance";
@@ -61,12 +66,19 @@ export function savePagedContext(
   c: SaveDoorsContext,
   mode: SaveMode = "save",
 ): SavePagedContext {
-  return {
-    scope: c.instance.scope,
+  // The document on screen now: the command may have been registered for
+  // the one that was there before it (editor ADR 1250).
+  const { client, scope } = liveDocumentOf({
     client: c.client,
+    scope: c.instance.scope,
+  });
+  return {
+    scope,
+    client,
     willSave: c.instance.services.willSave,
     ...(c.instance.actions.save ? { hostSave: c.instance.actions.save } : {}),
-    sourceName: c.sourceName,
+    sourceName:
+      client === c.client ? c.sourceName : documentRecordOf(scope).sourceName(),
     // Editor ADR 1248 — an imported source's first save asks where its
     // `.paged` goes (the Save a working copy dialog, else the picker).
     chooseDestination: chooseSaveDestination,

@@ -87,6 +87,10 @@ pub enum Permission {
     /// Document metadata other plugins keep (`x-paged:<plugin>` labels).
     #[serde(rename = "document.metadata")]
     DocumentMetadata,
+    /// Export the document: write it out as a PDF, an IDML package or an
+    /// SVG (engine ADR 1399). Saving it to its host is not exporting it.
+    #[serde(rename = "document.export")]
+    DocumentExport,
     /// Write the template policy itself: the `x-paged:template` labels, the
     /// names of field items, tags that mark fields.
     #[serde(rename = "template.author")]
@@ -94,7 +98,7 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Permission; 23] = [
+    pub const ALL: [Permission; 24] = [
         Permission::Select,
         Permission::TextEdit,
         Permission::TextStyle,
@@ -117,6 +121,7 @@ impl Permission {
         Permission::DocumentPages,
         Permission::DocumentStyles,
         Permission::DocumentMetadata,
+        Permission::DocumentExport,
         Permission::TemplateAuthor,
     ];
 
@@ -145,6 +150,7 @@ impl Permission {
             Permission::DocumentPages => "document.pages",
             Permission::DocumentStyles => "document.styles",
             Permission::DocumentMetadata => "document.metadata",
+            Permission::DocumentExport => "document.export",
             Permission::TemplateAuthor => "template.author",
         }
     }
@@ -161,6 +167,7 @@ impl Permission {
                 | Permission::DocumentPages
                 | Permission::DocumentStyles
                 | Permission::DocumentMetadata
+                | Permission::DocumentExport
                 | Permission::TemplateAuthor
         )
     }
@@ -230,12 +237,15 @@ pub enum Role {
 }
 
 impl Role {
-    /// What the role may do before the document says anything.
+    /// What the role may do before the document says anything. A filler
+    /// and a viewer change nothing the document does not open to them, and
+    /// may export what they see (engine ADR 1399): a host that withholds
+    /// export says so with a session override.
     pub fn defaults(self) -> PermSet {
         match self {
             Role::Author => PermSet::all(),
             Role::Editor => PermSet::all().without(Permission::TemplateAuthor),
-            Role::Filler | Role::Viewer => PermSet::NONE,
+            Role::Filler | Role::Viewer => PermSet::of([Permission::DocumentExport]),
         }
     }
 
@@ -270,6 +280,13 @@ pub struct SessionPolicy {
 }
 
 impl SessionPolicy {
+    /// Whether this session may export the document (engine ADR 1399): the
+    /// role's defaults, the document's own grants and the host's
+    /// overrides, as for any document-wide permission.
+    pub fn may_export(&self, index: &crate::PolicyIndex) -> bool {
+        index.effective(self, None).has(Permission::DocumentExport)
+    }
+
     /// What this session may do everywhere, when its role is not bound by
     /// the document's policy (author, editor, viewer): the role's defaults
     /// with the overrides applied. `None` for a filler, whose permissions

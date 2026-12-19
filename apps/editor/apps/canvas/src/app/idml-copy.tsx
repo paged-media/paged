@@ -33,7 +33,7 @@ import {
   ModalDialog,
   ModalDialogTitle,
   operationFeedbackOf,
-  scoped,
+  documentScoped,
   useEscapeHandler,
   useScoped,
   type EditorScope,
@@ -83,7 +83,7 @@ export interface IdmlCopyReview {
   answer(exportIt: boolean): void;
 }
 
-const REVIEW = scoped("idmlCopyReview", () =>
+const REVIEW = documentScoped("idmlCopyReview", () =>
   createValueStore<IdmlCopyReview | null>(null),
 );
 

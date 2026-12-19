@@ -38,7 +38,11 @@
 import { defineMessages, t } from "@paged-media/strings";
 import { useSyncExternalStore } from "react";
 
-import { scoped, useEditorScope, type EditorScope } from "./editor-scope";
+import {
+  documentScoped,
+  useEditorScope,
+  type EditorScope,
+} from "./editor-scope";
 import { useOptionalDocument } from "./document-context";
 
 type Listener = () => void;
@@ -66,7 +70,7 @@ interface State {
   listeners: Set<Listener>;
 }
 
-const SELECTION = scoped("pageSelection", (): State => ({
+const SELECTION = documentScoped("pageSelection", (): State => ({
   ids: [],
   anchor: null,
   listeners: new Set(),

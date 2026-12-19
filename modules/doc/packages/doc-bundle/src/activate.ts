@@ -26,8 +26,10 @@ import type {
   ElementId,
 } from "@paged-media/plugin-api";
 
+import { documentStays, perDocument } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
+import { documentHere } from "./document-here.js";
 import { DocEngine, type OpenReport } from "./engine.js";
 import { giveEngineFonts } from "./fonts.js";
 import {
@@ -43,14 +45,14 @@ import {
 import { DOC, FILES, OUTLINE } from "./messages.js";
 import { contributeMenu } from "./menu";
 import { contributeStory, type StoryContribution } from "./story/contribute.js";
-import { createDocStore, headingRangeIn } from "./panels/outline-model.js";
+import { createDocStores, headingRangeIn } from "./panels/outline-model.js";
 import {
   INSERT_LABEL,
   NO_PICKER_REASON,
   makeOutlinePanel,
 } from "./panels/outline-panel.js";
 import { placeEmbedded } from "./place.js";
-import { openStandalone } from "./open.js";
+import { canOpenStandalone, openStandalone } from "./open.js";
 import { canvasColors, readTableCells, themeSwatches } from "./save-cells.js";
 import { readStyles, styleColors } from "./save-styles.js";
 import {
@@ -74,7 +76,7 @@ import {
   sectionBlocks,
 } from "@paged-media/doc-host-model";
 import { readStructure } from "./save-structure";
-import type { StoryContentLike } from "@paged-media/doc-host-model";
+import type { LoweredDoc, StoryContentLike } from "@paged-media/doc-host-model";
 
 const PANEL_ID = "media.paged.doc.panel.outline";
 /** The frame a standalone open labels (open.ts `finishStandalone`). */
@@ -110,6 +112,16 @@ interface LastDoc {
   structure?: WordStructure | null;
 }
 
+/** An export whose document is not on screen any more before what only the
+ *  screen answers was read. */
+class LeftDocument extends Error {
+  constructor() {
+    super(
+      "another document came on screen while the Word file was written; export it again",
+    );
+  }
+}
+
 export function activate(host: BundleHost): BundleHandle {
   return activateWith({})(host);
 }
@@ -125,11 +137,25 @@ function activateDoc(
   host: BundleHost,
   options: DocBundleOptions,
 ): BundleHandle {
-  let last: LastDoc | null = null;
   const disposers: Array<() => void> = [];
+  // What was imported into each open document.
+  const imported = perDocument(host, (): { last: LastDoc | null } => ({
+    last: null,
+  }));
+  disposers.push(() => imported.dispose());
   // The panel's document store: the RETAINED LoweredDoc (plain JSON — the
   // engine itself is disposed after placement) + the placement record.
-  const docStore = createDocStore();
+  const docStore = createDocStores(host);
+  disposers.push(() => docStore.dispose());
+  /** The document on screen now, as an import or an export goes on with it
+   *  whichever is on screen then. */
+  const target = () => ({
+    host: documentHere(host),
+    stays: documentStays(host),
+    record: imported.current,
+    store: docStore.here(),
+  });
+  type Target = ReturnType<typeof target>;
   // Doc ADR 608 — the Word chrome (control bar, shortcuts, status items),
   // contributed once the wordDocument context is registered below.
   let word: WordContribution | null = null;
@@ -149,10 +175,13 @@ function activateDoc(
     name: string,
     bytes: Uint8Array,
     mode: "open" | "place",
+    /** Where it lands: the document on screen when it was asked for, or
+     *  (`open`) the one this opens. */
+    into: Target = target(),
   ): Promise<{ frame: ElementId; story: string | null } | null> {
     const originalName = name;
     const engine = await DocEngine.boot();
-    ingesting = true;
+    if (mode === "open") ingesting = true;
     try {
       // Doc ADR 616 — the bytes decide the format: a template opens as a
       // new untitled document, RTF and OpenDocument become a .docx, a .doc
@@ -167,12 +196,15 @@ function activateDoc(
         const message = said.startsWith("not a valid OPC")
           ? t(FILES.unreadable)
           : said;
-        reportRefusal(host, message);
-        docStore.setNotice({ severity: "error", message });
-        host.shell.openPanel(PANEL_ID);
+        reportRefusal(into.host, message);
+        into.store.setNotice({ severity: "error", message });
+        if (into.stays()) host.shell.openPanel(PANEL_ID);
         throw new Error(message, { cause: said === message ? undefined : err });
       }
-      reportOpen(host, report);
+      // Said of the document the file becomes, once that is open, or of the
+      // one it is placed in.
+      const standalone = mode === "open" && canOpenStandalone(host);
+      if (!standalone) reportOpen(into.host, report);
       const source = report.format === "docx" ? bytes : engine.sourceDocx();
       const docName = report.saveName;
       bytes = source;
@@ -184,14 +216,17 @@ function activateDoc(
       // ADR 029 — a Word document opens as the WHOLE document: a page per
       // section that grows like Word's. Hosts without the native-open door
       // get the embedded placement instead.
-      const opened =
-        mode === "open"
-          ? await openStandalone(host, engine, ir, bytes, name)
-          : null;
+      const opened = standalone
+        ? await openStandalone(host, engine, ir, bytes, name, () => {
+            into = target();
+            reportOpen(into.host, report);
+          })
+        : null;
+      let last: LastDoc;
       if (opened) {
         // Doc ADR 608 — the Word document IS the document: its context
         // applies on every page, with no frame to enter.
-        word?.setDocumentContext(true);
+        if (into.stays()) word?.setDocumentContext(true);
         // The open may have lowered again for an engine without span/split
         // columns (another story per column change): count what it poured.
         last = {
@@ -205,14 +240,14 @@ function activateDoc(
           midPageColumns: opened.midPageColumns,
           structure: structureOf(opened.ir, opened.storyIds),
         };
-        docStore.set({
+        into.store.set({
           fileName: name,
           ir: opened.ir,
           frameId: opened.frameId,
           storyId: opened.storyIds[0] ?? null,
         });
       } else {
-        const placed = await placeEmbedded(host, ir, bytes, name, engine);
+        const placed = await placeEmbedded(into.host, ir, bytes, name, engine);
         last = {
           fileName: name,
           frameId: placed?.frameId ?? null,
@@ -221,7 +256,7 @@ function activateDoc(
           pouredParagraphs: [paragraphCounts.reduce((a, b) => a + b, 0)],
           midPageColumns: true,
         };
-        docStore.set({
+        into.store.set({
           fileName: name,
           ir,
           frameId: placed?.frameId ?? null,
@@ -233,17 +268,18 @@ function activateDoc(
           );
         }
       }
+      into.record.last = last;
       // Doc ADR 626 — the faces the file embeds, once the document is open
-      // (a face belongs to the document open when it is given).
+      // (a face belongs to the document it is given to).
       try {
-        await giveEngineFonts(host, engine.embeddedFonts());
+        await giveEngineFonts(into.host, engine.embeddedFonts());
       } catch (err) {
         host.log.warn(`paged.doc: embedded fonts: ${String(err)}`);
       }
       // ADR 293's rule for a template opened as a document: say so. A
       // Word template opens as a new document; the panel names where it
       // came from and that saving writes a new .docx.
-      docStore.setNotice(
+      into.store.setNotice(
         report.untitled
           ? {
               severity: "info",
@@ -254,14 +290,33 @@ function activateDoc(
             }
           : null,
       );
-      host.shell.openPanel(PANEL_ID);
+      if (into.stays()) host.shell.openPanel(PANEL_ID);
       return last.frameId
         ? { frame: last.frameId, story: last.storyIds[0] ?? null }
         : null;
     } finally {
-      ingesting = false;
+      if (mode === "open") ingesting = false;
       engine.dispose();
     }
+  }
+
+  /** A table's cells are read through `host.objects`, which answers for the
+   *  document on screen: an export of tables ends where the user left the
+   *  document before they were read, rather than without their edits. */
+  async function cellsInTime(
+    { host, stays }: Pick<Target, "host" | "stays">,
+    ir: LoweredDoc,
+    storyIds: readonly string[],
+  ) {
+    const left = () =>
+      !stays() && ir.story.blocks.some((b) => b.kind === "table");
+    try {
+      const read = await readTableCells(host, ir, storyIds);
+      if (!left()) return read;
+    } catch (err) {
+      if (!left()) throw err;
+    }
+    throw new LeftDocument();
   }
 
   /**
@@ -270,7 +325,11 @@ function activateDoc(
    * back, overlaid on that baseline and saved as a targeted patch; the part
    * verbatim when it has no section stories. Null when the part is missing.
    */
-  async function exportState(state: DocState): Promise<Uint8Array | null> {
+  async function exportState(
+    state: DocState,
+    from: Pick<Target, "host" | "stays"> = target(),
+  ): Promise<Uint8Array | null> {
+    const { host } = from;
     const source = await readDocBytes(host, state);
     if (!source) return null;
     const sections = state.data.sections ?? [];
@@ -292,7 +351,7 @@ function activateDoc(
       contents,
       sectionBlocks(ir).map((blocks) => pouredParagraphCount(blocks, layout)),
     );
-    const { cells, tables, skips } = await readTableCells(host, ir, sections);
+    const { cells, tables, skips } = await cellsInTime(from, ir, sections);
     const engine = await DocEngine.boot();
     try {
       engine.loadDocx(source);
@@ -348,7 +407,10 @@ function activateDoc(
     // A document opened from a saved file (or in another session) has no
     // import record here: its persisted state is the label on its frame,
     // as the typed exportDocx reads it.
-    if (!last) return (await exportPersisted()) ?? exportNative();
+    const from = target();
+    const { host } = from;
+    const { last } = from.record;
+    if (!last) return (await exportPersisted(from)) ?? exportNative(host);
     const verbatim = { bytes: last.source, fileName: last.fileName };
     // Direct Layout 26.01 — the export says so when it keeps the original.
     const keepsOriginal = () => {
@@ -369,9 +431,10 @@ function activateDoc(
       : undefined;
     if (state) {
       try {
-        const bytes = await exportState(state);
+        const bytes = await exportState(state, from);
         if (bytes) return { bytes, fileName: last.fileName };
       } catch (err) {
+        if (err instanceof LeftDocument) throw err;
         host.log.warn(
           `paged.doc: edited save-back failed, exporting the unedited source: ${String(err)}`,
         );
@@ -398,7 +461,7 @@ function activateDoc(
         engine.loadDocx(last.source);
         engine.setMidPageColumns(last.midPageColumns);
         const lowered = engine.lowered();
-        const read = await readTableCells(host, lowered, last.storyIds);
+        const read = await cellsInTime(from, lowered, last.storyIds);
         const styles = await readStyles(host, engine.styleTokens());
         const colors = await canvasColors(
           host,
@@ -439,6 +502,7 @@ function activateDoc(
         engine.dispose();
       }
     } catch (err) {
+      if (err instanceof LeftDocument) throw err;
       host.log.warn(
         `paged.doc: edited save-back failed, exporting the unedited source: ${String(err)}`,
       );
@@ -449,17 +513,19 @@ function activateDoc(
   /** The export of the open document's Word document from its persisted
    *  state alone: the first placed document (a standalone-opened one is
    *  the only one). Null when the document holds none. */
-  async function exportPersisted(): Promise<{
+  async function exportPersisted(from: Target): Promise<{
     bytes: Uint8Array;
     fileName: string;
   } | null> {
+    const { host } = from;
     const [state] = await discoverDocs(host);
     if (!state) return null;
     const fileName = state.data.fileName ?? "document.docx";
     try {
-      const bytes = await exportState(state);
+      const bytes = await exportState(state, from);
       return bytes ? { bytes, fileName } : null;
     } catch (err) {
+      if (err instanceof LeftDocument) throw err;
       host.log.warn(
         `paged.doc: edited save-back failed, exporting the stored document: ${String(err)}`,
       );
@@ -470,7 +536,7 @@ function activateDoc(
 
   /** Doc ADR 616 — "Save as .docx" for a document that did not come from
    *  Word: a new package from its stories and styles. */
-  async function exportNative(): Promise<{
+  async function exportNative(host: BundleHost): Promise<{
     bytes: Uint8Array;
     fileName: string;
   } | null> {
@@ -493,10 +559,11 @@ function activateDoc(
 
   /** Doc ADR 616 — RTF poured at the caret with its styles. */
   async function pasteRtf(rtf: string): Promise<number> {
+    const here = documentHere(host);
     const engine = await DocEngine.boot();
     try {
       engine.openFile(new TextEncoder().encode(rtf), "paste.rtf");
-      return await pasteLowered(host, engine.lowered());
+      return await pasteLowered(here, engine.lowered());
     } finally {
       engine.dispose();
     }
@@ -512,6 +579,7 @@ function activateDoc(
       host.shell.openPanel(PANEL_ID);
       return;
     }
+    const into = target();
     const picked = await host.shell.pickFile({
       accept: [
         ...WORD_EXTENSIONS.filter((e) => e !== ".doc"),
@@ -521,14 +589,14 @@ function activateDoc(
     const file = picked[0];
     if (!file) return;
     try {
-      await ingest(file.name, file.bytes, "place");
+      await ingest(file.name, file.bytes, "place", into);
     } catch (err) {
       host.log.warn(`paged.doc: could not insert ${file.name}: ${String(err)}`);
-      docStore.setNotice({
+      into.store.setNotice({
         severity: "error",
         message: t(OUTLINE.cannotRead, { name: file.name }),
       });
-      host.shell.openPanel(PANEL_ID);
+      if (into.stays()) host.shell.openPanel(PANEL_ID);
     }
   }
 
@@ -537,16 +605,17 @@ function activateDoc(
   // fonts from the source .docx it keeps.
   async function reloadEmbeddedFonts(): Promise<void> {
     if (ingesting) return;
+    const here = documentHere(host);
     const done = new Set<string>();
-    for (const state of await discoverDocs(host)) {
+    for (const state of await discoverDocs(here)) {
       if (done.has(state.data.part)) continue;
       done.add(state.data.part);
-      const bytes = await readDocBytes(host, state);
+      const bytes = await readDocBytes(here, state);
       if (!bytes) continue;
       const engine = await DocEngine.boot();
       try {
         engine.loadDocx(bytes);
-        await giveEngineFonts(host, engine.embeddedFonts());
+        await giveEngineFonts(here, engine.embeddedFonts());
       } finally {
         engine.dispose();
       }
@@ -559,7 +628,12 @@ function activateDoc(
       ),
     );
   };
-  disposers.push(host.document.onDidOpen(reloadFonts).dispose);
+  disposers.push(
+    // A document come back to has its fonts still.
+    host.document.onDidOpen((e) => {
+      if (!e.returning) reloadFonts();
+    }).dispose,
+  );
   reloadFonts();
 
   disposers.push(
@@ -583,16 +657,18 @@ function activateDoc(
         },
         ...(host.supports("shell.saveFile@1")
           ? {
-              saveCopy: () =>
-                host.documents
+              saveCopy: () => {
+                const name = docStore.get()?.fileName ?? "document";
+                return host.documents
                   .exportPaged()
                   .then((bytes) =>
                     host.shell.saveFile({
-                      suggestedName: `${(docStore.get()?.fileName ?? "document").replace(/\.docx$/i, "")}.paged`,
+                      suggestedName: `${name.replace(/\.docx$/i, "")}.paged`,
                       bytes,
                     }),
                   )
-                  .catch(() => false),
+                  .catch(() => false);
+              },
             }
           : {}),
         selectFrame: (frameId) =>
@@ -605,6 +681,8 @@ function activateDoc(
               revealHeading: async (text: string, occurrence: number) => {
                 const storyId = docStore.get()?.storyId;
                 if (!storyId) return false;
+                const stays = documentStays(host);
+                const { last } = imported.current;
                 // Every section's story, in order: the outline counts a
                 // heading's occurrences across the whole document, and the
                 // one asked for can sit in a later section.
@@ -622,7 +700,7 @@ function activateDoc(
                     });
                 }
                 const range = headingRangeIn(stories, text, occurrence);
-                if (!range) return false;
+                if (!range || !stays()) return false;
                 const viewport = host.viewport as typeof host.viewport & {
                   revealText(r: {
                     storyId: string;
@@ -737,6 +815,7 @@ function activateDoc(
   );
   word = contributeWord(host, {
     async docStories() {
+      const { last } = imported.current;
       if (last && last.storyIds.length > 0) return last.storyIds;
       const docs = await discoverDocs(host).catch(() => []);
       return docs.flatMap((d) => d.data.sections ?? []);
@@ -747,7 +826,7 @@ function activateDoc(
         (d) => (d.frame as { id: string }).id === STANDALONE_FRAME,
       );
     },
-    structure: () => last?.structure ?? null,
+    structure: () => imported.current.last?.structure ?? null,
     saveDocx: () => exportDocx(),
   });
 

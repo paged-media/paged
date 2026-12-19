@@ -365,18 +365,30 @@ export function createCoreObjectsV70(
     items: Map<string, ElementId>;
   } | null = null;
   const listeners = new Set<() => void>();
-  let subscribed = false;
+  /** The client listened to: the document on screen's (ADR 1117). */
+  let subscribed: PagedEditor["client"] | null = null;
   /** False when the host offers no change subscription: no caching. */
   let live = true;
   let unsubscribe: (() => void) | null = null;
+  const tableStories = new Map<string, string>();
+  const anotherDocument = (): void => {
+    generation++;
+    tableStories.clear();
+  };
   const ensureSubscribed = (): void => {
-    if (subscribed) return;
-    subscribed = true;
     try {
-      unsubscribe = client().subscribe((msg) => {
+      const next = client();
+      if (subscribed === next) return;
+      unsubscribe?.();
+      // Another document's answers are not this one's.
+      if (subscribed) anotherDocument();
+      subscribed = next;
+      unsubscribe = next.subscribe((msg) => {
         // Every committed change (a gesture's commit and a script run
         // included: document-change.ts), and a newly opened document.
-        if (documentChangeOf(msg) !== null || msg.kind === "documentLoaded") {
+        const loaded = msg.kind === "documentLoaded";
+        if (loaded) anotherDocument();
+        if (loaded || documentChangeOf(msg) !== null) {
           generation++;
           for (const l of listeners) l();
         }
@@ -685,7 +697,6 @@ export function createCoreObjectsV70(
 
   // The table seam (moved here from the editor's object-model.ts): a
   // `cell:` / `table:` address has no story, the wire's ids need one.
-  const tableStories = new Map<string, string>();
   const tableTarget = (a: ParsedAddress): ElementId | null => {
     if (a.kind === "cell") {
       const story = tableStories.get(a.table);
@@ -734,6 +745,10 @@ export function createCoreObjectsV70(
 
     noteTableStory(tableId, storyId) {
       tableStories.set(tableId, storyId);
+    },
+    knowsTableStory(tableId) {
+      ensureSubscribed();
+      return tableStories.has(tableId);
     },
 
     kinds() {
@@ -1297,12 +1312,13 @@ export function createCoreObjectsV70(
     dispose() {
       unsubscribe?.();
       unsubscribe = null;
-      subscribed = false;
+      subscribed = null;
       nodesCache = null;
       listeners.clear();
     },
 
     invalidate() {
+      ensureSubscribed();
       generation++;
       for (const l of listeners) l();
     },

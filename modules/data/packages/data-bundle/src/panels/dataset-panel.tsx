@@ -30,6 +30,7 @@ import {
   type CSSProperties,
   type ReactElement,
 } from "react";
+import { documentStays } from "@paged-media/helpers";
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
 
 import type { LocaleInfo } from "../review";
@@ -338,9 +339,11 @@ export function makeDatasetPanel(
         setError(t(M.noPicker));
         return;
       }
+      // The library is for the document it was picked in.
+      const stays = documentStays(host);
       const picked = await host.shell.pickFile({ accept: [".xml"] });
       const file = picked[0];
-      if (!file) return;
+      if (!file || !stays()) return;
       const xml = new TextDecoder().decode(file.bytes);
       await session.importVariableLibrary(xml);
       await refreshPalette();

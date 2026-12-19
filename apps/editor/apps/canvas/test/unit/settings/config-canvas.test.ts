@@ -203,7 +203,7 @@ describe("the configuration inventory: stored choices of the app", () => {
     expect(await reopenLastDocument(paged)).toBe(false);
     expect(readLastDocument(a)).toBeNull();
     expect(s.touched).toEqual([LAST_DOCUMENT_KEY]);
-    settingBinding(LAST_DOCUMENT_KEY)!.set(a, "d1");
+    settingBinding(LAST_DOCUMENT_KEY)!.set(a, { id: "d1", open: ["d1"] });
     expect(JSON.parse(s.data.get(LAST_DOCUMENT_KEY)!)).toEqual({ id: "d1" });
     expect(readLastDocument(editorOn(recordingStorage().adapter))).toBeNull();
     expectResetForgets(a, LAST_DOCUMENT_KEY, "stored");

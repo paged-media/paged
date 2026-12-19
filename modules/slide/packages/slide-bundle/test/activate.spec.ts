@@ -92,6 +92,7 @@ function recordingHost(supports: (f: string) => boolean) {
     },
     // An empty document: the fingerprints the importer keeps are read here.
     document: inertSurface({
+      activeId: () => "doc-1",
       async mutate(m: MutationInput) {
         mutations.push(m);
         return { applied: true, createdId: null, pageIds: [] };
@@ -236,6 +237,7 @@ describe("paged.slide importer", () => {
         collection: async () => [],
         onDidChange: () => noop,
         onDidOpen: () => noop,
+        onWillSave: () => noop,
       },
     } as unknown as BundleHost;
     const handle = activate(host);
@@ -297,6 +299,7 @@ describe("paged.slide importer", () => {
         ],
         onDidChange: () => ({ dispose() {} }),
         onDidOpen: () => ({ dispose() {} }),
+        onWillSave: () => ({ dispose() {} }),
       },
     } as unknown as BundleHost;
     const handle = activate(host);

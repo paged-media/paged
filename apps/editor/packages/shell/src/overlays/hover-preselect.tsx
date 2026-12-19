@@ -35,7 +35,11 @@ import { useInteractionCoordinator } from "../interaction/coordinator";
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { CANVAS_POINTER } from "../state/canvas-pointer";
-import { createValueStore, scoped, useScoped } from "../state/editor-scope";
+import {
+  createValueStore,
+  documentScoped,
+  useScoped,
+} from "../state/editor-scope";
 import { useSelection } from "../state/selection-context";
 import {
   DIRECT_SELECT_TOOL_ID,
@@ -58,7 +62,7 @@ interface Hover {
  *  point, the one with the focus is outlined here as the pointer's would
  *  be, whatever the tool and the pointer. Null: none. Previewing never
  *  changes the selection. */
-export const PICK_PREVIEW = scoped("pickPreview", () =>
+export const PICK_PREVIEW = documentScoped("pickPreview", () =>
   createValueStore<ElementId | null>(null),
 );
 

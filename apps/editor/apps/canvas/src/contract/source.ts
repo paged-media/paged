@@ -44,7 +44,7 @@ import {
 import {
   createValueStore,
   printOutputFacts,
-  scoped,
+  documentScoped,
   setPublicationIssues,
   setPublicationReadiness,
   setReadinessOpener,
@@ -87,7 +87,7 @@ export interface ContractSnapshot {
   detected?: DetectedValues | null;
 }
 
-const STATE = scoped("publicationContract", () =>
+const STATE = documentScoped("publicationContract", () =>
   createValueStore<ContractSnapshot>({
     contract: null,
     assessment: null,

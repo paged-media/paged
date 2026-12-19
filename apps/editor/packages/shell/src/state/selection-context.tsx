@@ -22,6 +22,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -34,6 +35,12 @@ import type { ElementGeometryItem, ElementId } from "@paged-media/client";
 import { useOptionalTool, SELECT_TOOL_ID, TEXT_TOOL_ID } from "./tool-context";
 import { useOptionalCanvasClient } from "./canvas-client-context";
 import { useOptionalDocument } from "./document-context";
+import {
+  documentState,
+  useDocumentScope,
+  useDocumentState,
+} from "./document-state";
+import type { EditorScope } from "./editor-scope";
 import { followScriptSelection } from "./script-selection";
 import {
   learnSpreadPages,
@@ -165,14 +172,53 @@ function sameIndices(a: readonly number[], b: readonly number[]): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
+const NO_ELEMENTS: ElementId[] = [];
+const NO_GEOMETRY: ElementGeometryItem[] = [];
+
+// One of each per open document (editor ADR 1250, rows 18, 25 and 27).
+const DOCUMENT = documentState<string | null>("selectionDocument", () => null);
+const ELEMENTS = documentState<ElementId[]>("elements", () => NO_ELEMENTS);
+const GEOMETRY = documentState<ElementGeometryItem[]>(
+  "elementGeometry",
+  () => NO_GEOMETRY,
+);
+const PATH_EDIT_MODE = documentState("pathEditMode", () => false);
+const ANCHORS = documentState<readonly number[]>(
+  "selectedAnchors",
+  () => NO_ANCHORS,
+);
+const PATH_EDIT_SESSION = documentState<PathEditSession | null>(
+  "pathEditSession",
+  () => null,
+);
+const GROUP = documentState<string | null>("activeGroup", () => null);
+const GROUP_PATH = documentState<readonly string[]>(
+  "activeGroupPath",
+  () => NO_GROUPS,
+);
+
 export function SelectionProvider({ children }: PropsWithChildren) {
-  const [elementSelection, setElementSelection] = useState<ElementId[]>([]);
+  const scope = useDocumentScope();
+  // A selection belongs to its document. When another document replaces
+  // it, the engine starts with nothing selected; the mirror must too, or
+  // an id the old document selected names whatever element carries it in
+  // the new one (an imported deck reuses its ids), and the control bar and
+  // panels show a selection nobody made. Until the layout effect below has
+  // emptied it, nothing is read from it. Each open document has its own
+  // (editor ADR 1250): a switch brings it back as it was.
+  const docId = useOptionalDocument()?.handle?.docId ?? null;
+  const [selectionDoc, setSelectionDoc] = useDocumentState(scope, DOCUMENT);
+  const replaced = selectionDoc !== docId;
+  const [heldSelection, setElementSelection] = useDocumentState(
+    scope,
+    ELEMENTS,
+  );
+  const elementSelection = replaced ? NO_ELEMENTS : heldSelection;
   // The mirror holds geometry in PAGE space — what the chrome draws and
   // the content pointers map through — which is what the engine answers
   // (element geometry is page-local since engine 0.71.8).
-  const [elementGeometry, setElementGeometry] = useState<ElementGeometryItem[]>(
-    [],
-  );
+  const [heldGeometry, setElementGeometry] = useDocumentState(scope, GEOMETRY);
+  const elementGeometry = replaced ? NO_GEOMETRY : heldGeometry;
   const client = useOptionalCanvasClient();
   // A selection a script makes (`paged.setElementSelection`) lands here
   // the way a click's does — see script-selection.ts.
@@ -182,7 +228,7 @@ export function SelectionProvider({ children }: PropsWithChildren) {
       setElementSelection,
       setElementGeometry,
     });
-  }, [client]);
+  }, [client, setElementSelection, setElementGeometry]);
   const placedGeometry = usePlacedGeometry(client, elementGeometry);
   // `activeTool` derives from the ToolContext when present. The
   // fallback `useState` keeps `SelectionProvider` usable standalone
@@ -201,22 +247,32 @@ export function SelectionProvider({ children }: PropsWithChildren) {
     },
     [tool],
   );
-  const [pathEditMode, setPathEditMode] = useState<boolean>(false);
-  const [selectedAnchors, setSelectedAnchorsState] =
-    useState<readonly number[]>(NO_ANCHORS);
+  const [heldPathEdit, setPathEditMode] = useDocumentState(
+    scope,
+    PATH_EDIT_MODE,
+  );
+  const pathEditMode = heldPathEdit && !replaced;
+  const [heldAnchors, setSelectedAnchorsState] = useDocumentState(
+    scope,
+    ANCHORS,
+  );
+  const selectedAnchors = replaced ? NO_ANCHORS : heldAnchors;
   // Keep the array IDENTITY when its contents did not change: this
   // value sits in a context half the panels read, and a marquee writes
   // the selection on every pointer sample.
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const setSelectedAnchors = useCallback((indices: readonly number[]) => {
-    setSelectedAnchorsState((prev) =>
-      sameIndices(prev, indices)
-        ? prev
-        : indices.length === 0
-          ? NO_ANCHORS
-          : [...indices],
-    );
-  }, []);
+  const setSelectedAnchors = useCallback(
+    (indices: readonly number[]) => {
+      setSelectedAnchorsState((prev) =>
+        sameIndices(prev, indices)
+          ? prev
+          : indices.length === 0
+            ? NO_ANCHORS
+            : [...indices],
+      );
+    },
+    [setSelectedAnchorsState],
+  );
   const selectedAnchorIndex =
     selectedAnchors.length === 1 ? selectedAnchors[0] : null;
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
@@ -225,37 +281,46 @@ export function SelectionProvider({ children }: PropsWithChildren) {
       setSelectedAnchors(index === null ? NO_ANCHORS : [index]),
     [setSelectedAnchors],
   );
-  const [pathEditSession, setPathEditSession] =
-    useState<PathEditSession | null>(null);
-  const [activeGroup, setActiveGroupState] = useState<string | null>(null);
-  const [activeGroupPath, setActiveGroupPath] =
-    useState<readonly string[]>(NO_GROUPS);
+  const [heldSession, setPathEditSession] = useDocumentState(
+    scope,
+    PATH_EDIT_SESSION,
+  );
+  const pathEditSession = replaced ? null : heldSession;
+  const [heldGroup, setActiveGroupState] = useDocumentState(scope, GROUP);
+  const activeGroup = replaced ? null : heldGroup;
+  const [heldPath, setActiveGroupPath] = useDocumentState(scope, GROUP_PATH);
+  const activeGroupPath = replaced ? NO_GROUPS : heldPath;
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const setActiveGroup = useCallback(
     (groupId: string | null, chain?: readonly string[]) => {
       setActiveGroupState(groupId);
       setActiveGroupPath((prev) => groupPathFor(groupId, chain, prev));
     },
-    [],
+    [setActiveGroupState, setActiveGroupPath],
   );
 
-  // A selection belongs to its document. When another document replaces
-  // it, the engine starts with nothing selected; the mirror must too, or
-  // an id the old document selected names whatever element carries it in
-  // the new one (an imported deck reuses its ids), and the control bar and
-  // panels show a selection nobody made. Reset during render, the way
-  // React resets state on a changed input.
-  const docId = useOptionalDocument()?.handle?.docId ?? null;
-  const [selectionDoc, setSelectionDoc] = useState(docId);
-  if (selectionDoc !== docId) {
-    setSelectionDoc(docId);
-    setElementSelection([]);
-    setElementGeometry([]);
+  // Another document replaced this one in its place: empty what was held
+  // for the old one, before the paint.
+  useLayoutEffect(() => {
+    if (!replaced) return;
+    setElementSelection(NO_ELEMENTS);
+    setElementGeometry(NO_GEOMETRY);
     setPathEditMode(false);
     setSelectedAnchorsState(NO_ANCHORS);
     setPathEditSession(null);
     setActiveGroup(null);
-  }
+    setSelectionDoc(docId);
+  }, [
+    replaced,
+    docId,
+    setSelectionDoc,
+    setElementSelection,
+    setElementGeometry,
+    setPathEditMode,
+    setSelectedAnchorsState,
+    setPathEditSession,
+    setActiveGroup,
+  ]);
 
   // eslint-disable-next-line no-restricted-syntax -- its type argument types the value (ADR 229)
   const value = useMemo<SelectionContextValue>(
@@ -281,17 +346,20 @@ export function SelectionProvider({ children }: PropsWithChildren) {
     }),
     [
       elementSelection,
+      setElementSelection,
       elementGeometry,
       setElementGeometry,
       placedGeometry,
       activeTool,
       setActiveTool,
       pathEditMode,
+      setPathEditMode,
       selectedAnchors,
       setSelectedAnchors,
       selectedAnchorIndex,
       setSelectedAnchorIndex,
       pathEditSession,
+      setPathEditSession,
       activeGroup,
       setActiveGroup,
       activeGroupPath,
@@ -438,6 +506,23 @@ export function SelectionShown(props: { shown: boolean; children: ReactNode }) {
   const ctx = useSelection();
   const value = props.shown ? { ...ctx } : ctx;
   return <Context.Provider value={value}>{props.children}</Context.Provider>;
+}
+
+/** `selection` with the elements selected in the document of `scope` in
+ *  place of the one on screen's: to read and to set from outside React. */
+export function selectionOfDocument(
+  scope: EditorScope,
+  selection: SelectionContextValue,
+): SelectionContextValue {
+  const elements = scope.get(ELEMENTS);
+  const geometry = scope.get(GEOMETRY);
+  return {
+    ...selection,
+    elementSelection: elements.get(),
+    setElementSelection: elements.write,
+    elementGeometry: geometry.get(),
+    setElementGeometry: geometry.write,
+  };
 }
 
 export function useSelection(): SelectionContextValue {

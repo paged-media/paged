@@ -50,7 +50,7 @@ import type {
 } from "@paged-media/plugin-api";
 import { refusalText } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
-import { sha256Hex } from "@paged-media/helpers";
+import { hostHere, perDocument, sha256Hex } from "@paged-media/helpers";
 import { evalCubic } from "@paged-media/vector-geometry";
 
 import { latestWins } from "./coalesce";
@@ -88,10 +88,22 @@ import {
 } from "./blur-gallery-pins";
 import { parseCube, toKernelCube } from "./cube";
 import {
+  collectGarbage,
+  commitRevision,
+  frameIsEmpty,
+  frameRecordOf,
+  markerRevision,
+  readMarker,
   readSession,
-  writeSession,
   type CommittedMarker,
 } from "./session-store";
+import { trackEngineWork } from "./engine-work";
+import {
+  createKeptSelections,
+  keptOn,
+  UNCOMMITTED,
+  type KeptSelection,
+} from "./kept-selections";
 import {
   averageRgba8,
   DEFAULT_EYEDROPPER,
@@ -157,6 +169,7 @@ import {
   type SelectionStats,
   type StrokeTool,
 } from "./engine";
+import { isPsd, sniffFormat } from "./source-format";
 import { lockReason } from "./layer-locks";
 import {
   imageToPage,
@@ -166,10 +179,11 @@ import {
 } from "./frame-fit";
 import { FILTER_SPLIT, composeSplit, splitShapes } from "./filter-split";
 import {
+  applyTypeSettings,
   emptyRender,
   fitRuns,
-  newTypeSource,
   renderTypeSource,
+  sourceFromTypeState,
   type TypeFrame,
   type TypeSource,
   type TypeWarp,
@@ -196,11 +210,7 @@ import {
 } from "./warp-canvas";
 import { readPgil } from "./object-model/pgil";
 import { coverageAt } from "./object-model/image-objects";
-import {
-  coverageAfterCanvasOp,
-  type CanvasOp,
-} from "./object-model/canvas-ops";
-import { collectGarbage } from "./session-store";
+import type { CanvasOp } from "./object-model/canvas-ops";
 import { createDecodePool, type DecodePool } from "./decode-pool";
 import { createCropMachine, type CropMachine } from "./crop-machine";
 import {
@@ -1351,6 +1361,13 @@ export interface ImageSession extends RetouchApi, HistoryOps, PresetOps {
   ):
     | { width: number; height: number; coverage: Uint8Array }
     | { refused: string };
+  /** The open picture's edits are given up: nothing commits them any more
+   *  (Discard, until the frame's picture is taken in again). */
+  discardDraft(): void;
+  /** Edits not yet in the document go into it, a commit under way waited
+   *  for: before a save, and with `leaving` before another document comes
+   *  on screen (the in-frame preview is then taken out too). */
+  settleEdits(leaving: boolean): Promise<void>;
   /** A canvas operation committed on `frameId` through the object model,
    *  from stored revision `from` to `to`: the selection kept for `from`
    *  is carried along to `to` (a quarter turn or flip moves it with the
@@ -2263,6 +2280,14 @@ export function createImageSession(host: BundleHost): ImageSession {
   let strokeTarget: string | null = null;
   let strokeBox: { w: number; h: number } | null = null;
   let disposed = false;
+  // The picture open belongs to the document it was opened in: what is
+  // written for it goes to `home`, and it closes when another document
+  // comes on screen (`leaveDocument`).
+  let home: BundleHost = host;
+  /** Counts the documents left: an ingest one of them began is not the
+   *  next one's. */
+  let left = 0;
+  let engineIdle = (): Promise<void> => Promise.resolve();
 
   const state: ImageSessionState = {
     engine: "idle",
@@ -2413,29 +2438,35 @@ export function createImageSession(host: BundleHost): ImageSession {
   /** Committed revisions kept per frame once old ones can be deleted. */
   const KEEP_REVISIONS = 8;
 
+  /** Is `src` still the picture open? Work that waited asks before it
+   *  lands: what was made of a closed one goes nowhere. */
+  const isOpen = (src: SourceImage): boolean =>
+    state.source?.handle === src.handle;
+
   /** Reopen a committed frame: when the frame's image is EXACTLY what the
    *  last commit baked, restore that commit's layers; otherwise the image
    *  was changed outside this plugin and opens flat, saying so. */
   const reopenFromDocument = async (ref: ElementId, placed: Uint8Array) => {
-    if (!engine) return;
-    type Marker = { v?: number; data?: Partial<CommittedMarker> } | null;
-    const marker = (await host.document
-      .getMetadata(ref)
-      .catch(() => null)) as unknown as Marker;
-    if (marker?.v !== 2) return;
+    const src = state.source;
+    if (!engine || !src) return;
+    const here = home;
+    const marker = await readMarker(here, ref);
+    if (!marker || !isOpen(src)) return;
     // The frame HAS committed revisions whether or not their layers can be
     // restored below, so the next commit continues their numbering. Every
     // branch that opens flat used to leave this unset, and that commit
     // then rewrote r1.json, a record the document's undo can still reach.
-    if (typeof marker.data?.rev === "number")
-      state.committedRev = marker.data.rev;
-    if (!marker.data?.record) return;
-    const data = marker.data as CommittedMarker;
-    if ((await sha256Hex(placed)) !== data.baked) {
+    if (typeof marker.rev === "number") state.committedRev = marker.rev;
+    if (!marker.record) return;
+    const data = marker as CommittedMarker;
+    const asCommitted = (await sha256Hex(placed)) === data.baked;
+    if (!isOpen(src)) return;
+    if (!asCommitted) {
       state.layersNote = t(S.changedOutside);
       return;
     }
-    const stored = await readSession(host.parts, data.record);
+    const stored = await readSession(here.parts, data.record);
+    if (!isOpen(src)) return;
     if (!stored.ok) {
       state.layersNote = t(S.storedUnreadable, { reason: stored.reason });
       return;
@@ -2446,6 +2477,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       state.layersNote = t(S.storedUnrestorable, { error: errText(err) });
       return;
     }
+    if (!isOpen(src)) return;
     historyOps.resetAutoSnapshot();
     state.uncommitted = false;
     // A revision written through the OBJECT MODEL in a realm without a
@@ -2474,6 +2506,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         }
       }
       if (finished) await engine.layersComposite();
+      if (!isOpen(src)) return;
     }
     if (record.pending || (data as { pending?: boolean }).pending || finished)
       state.uncommitted = true;
@@ -2484,32 +2517,6 @@ export function createImageSession(host: BundleHost): ImageSession {
       count: state.layers.layers.length,
       rev: data.rev,
     });
-  };
-
-  /** True when the frame holds no placed image: an empty frame, or one
-   *  whose link no longer resolves. False when it holds one, and false
-   *  when the read fails — a frame we cannot read is never overwritten
-   *  on a guess. */
-  const frameIsEmpty = async (id: string): Promise<boolean> => {
-    try {
-      return (await host.assets.getPlacedImage(id)) === null;
-    } catch {
-      return false;
-    }
-  };
-
-  /** The revision the frame's marker names, or null when it carries no
-   *  committed session. A commit into a frame that already has one
-   *  continues its numbering: revision records are never rewritten, and
-   *  the document's undo can still land on the old one. */
-  const markerRevision = async (ref: ElementId): Promise<number | null> => {
-    type Marker = { v?: number; data?: { rev?: unknown } } | null;
-    const marker = (await host.document
-      .getMetadata(ref)
-      .catch(() => null)) as unknown as Marker;
-    return marker?.v === 2 && typeof marker.data?.rev === "number"
-      ? marker.data.rev
-      : null;
   };
 
   /** The engine handle of the defined pattern (`definePattern`). */
@@ -2549,10 +2556,12 @@ export function createImageSession(host: BundleHost): ImageSession {
       emit();
       bootPromise = (async () => {
         try {
-          const e = await bootEngine();
+          const work = trackEngineWork(await bootEngine());
+          const e = work.engine;
           const gpu = await e.initGpu();
           if (disposed) return null;
           engine = e;
+          engineIdle = work.idle;
           state.engine = "ready";
           state.gpu = gpu;
           historyOps.applyHistoryPrefs(e);
@@ -2692,15 +2701,18 @@ export function createImageSession(host: BundleHost): ImageSession {
   /** The fold itself. Coalesced latest-wins (`coalesce.ts`): a burst of
    *  slider steps costs at most two folds, each of the CURRENT stack. */
   const recompositeNow = async (): Promise<boolean> => {
-    if (!engine || !state.source) return false;
+    const src = state.source;
+    if (!engine || !src) return false;
     // Smart filters an undo, a canvas op or a reopen left to run (ADR
     // 482) land first, so the fold shows them.
     if (state.gpu && engine.smartPending().length > 0) {
       await smartRef?.passPending();
+      if (!isOpen(src)) return false;
     }
     try {
       await engine.layersComposite();
     } catch (err) {
+      if (!isOpen(src)) return false;
       // The stack DID change even though the fold could not run (no
       // device); show the truth rather than a stale palette.
       refreshLayers();
@@ -2708,11 +2720,12 @@ export function createImageSession(host: BundleHost): ImageSession {
       emit();
       return false;
     }
+    if (!isOpen(src)) return false;
     bumpTiles();
     markPixelsEdited();
     refreshLayers();
     refreshHistogram();
-    if (state.source.elementId) await api.apply();
+    if (src.elementId) await api.apply();
     else emit();
     return true;
   };
@@ -2724,11 +2737,16 @@ export function createImageSession(host: BundleHost): ImageSession {
    *  the handle did not, so freeing it would destroy the live document
    *  and the tile claim only needs a revision bump. A DIFFERENT handle
    *  is the pre-layer destructive commit: release the claim, free the
-   *  old pixels, adopt the new. */
+   *  old pixels, adopt the new. False when the edit's picture was closed
+   *  meanwhile: its result is dropped. */
   const swapSource = (
     src: SourceImage,
     next: { handle: number; width: number; height: number },
-  ) => {
+  ): boolean => {
+    if (!isOpen(src)) {
+      if (next.handle !== src.handle) engine?.freeImage(next.handle);
+      return false;
+    }
     markPixelsEdited();
     if (next.handle === src.handle) {
       bumpTiles();
@@ -2739,6 +2757,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     }
     src.width = next.width;
     src.height = next.height;
+    return true;
   };
 
   /** The layer-mutation sandwich: run `mutate` engine-side, then
@@ -2790,7 +2809,8 @@ export function createImageSession(host: BundleHost): ImageSession {
     what: string,
     mutate: () => Promise<unknown>,
   ): Promise<boolean> => {
-    if (!engine || !state.source) {
+    const src = state.source;
+    if (!engine || !src) {
       setStatus(t(S.nothingIngestedIngestAPlacedImage));
       return false;
     }
@@ -2798,7 +2818,9 @@ export function createImageSession(host: BundleHost): ImageSession {
     emit();
     try {
       await mutate();
+      if (!isOpen(src)) return false;
     } catch (err) {
+      if (!isOpen(src)) return false;
       state.busy = false;
       setStatus(t(S.whatFailed, { what: t(what), error: errText(err) }));
       refreshLayers();
@@ -2867,7 +2889,8 @@ export function createImageSession(host: BundleHost): ImageSession {
    *  journal had nothing — said plainly rather than as a silent no-op,
    *  since a bounded journal CAN run out earlier than the user expects. */
   const historyStep = async (undo: boolean): Promise<boolean> => {
-    if (!engine || !state.source) {
+    const src = state.source;
+    if (!engine || !src) {
       setStatus(t(S.nothingIngestedIngestAPlacedImage));
       return false;
     }
@@ -2881,6 +2904,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       setStatus(t(undo ? S.undoFailed : S.redoFailed, { error: errText(err) }));
       return false;
     }
+    if (!isOpen(src)) return false;
     if (!label) {
       const h = state.history;
       setStatus(
@@ -3058,30 +3082,10 @@ export function createImageSession(host: BundleHost): ImageSession {
     brushMachineRef?.cancel();
   };
 
-  // The selection of each frame whose image closed, kept so a script can
-  // still filter within it (`liveSelection`). A few frames, newest last;
-  // a frame that opens again takes its live selection instead, and a
-  // document that opens drops them all (frame ids are per document).
-  //
-  // Each is tied to the stored revision of the frame it was made on (the
-  // marker's record, null for a frame with none), so it is never laid over
-  // pixels a later edit moved: a canvas operation committed through the
-  // object model carries it along to the revision it makes
-  // (`followCanvasOps`), keeping the old one for an undo, and a revision it
-  // was not carried to answers that the image changed since.
-  type KeptSelection = {
-    record: string | null;
-    width: number;
-    height: number;
-    coverage: Uint8Array;
-  };
-  const keptSelections = new Map<string, KeptSelection[]>();
-  const KEEP_SELECTIONS = 4;
-  /** Revisions a frame's kept selection is carried to, at most. */
-  const KEEP_REVISIONS_OF_SELECTION = 8;
-  /** The never-matching record of a selection made on canvas changes not
-   *  committed yet (the document's image is not the one it was made on). */
-  const UNCOMMITTED = "\u0000uncommitted";
+  // The selections of the frames whose image closed (kept-selections.ts),
+  // each document's its own, and the store the open picture's goes to.
+  const keptHere = perDocument(host, createKeptSelections);
+  let keptSelections = keptHere.current;
   /** The stored revision the open frame shows (`frameRecordOf`), and
    *  whether a canvas operation changed it since. */
   let openRecord: string | null = null;
@@ -3089,55 +3093,17 @@ export function createImageSession(host: BundleHost): ImageSession {
   const keepSelection = () => {
     const src = state.source;
     if (!engine || !src?.elementId) return;
-    keptSelections.delete(src.elementId);
-    if (!engine.selectionStats()) return;
-    keptSelections.set(src.elementId, [
-      {
-        record: canvasSinceCommit ? UNCOMMITTED : openRecord,
-        width: src.width,
-        height: src.height,
-        coverage: engine.selectionCoverageBytes().slice(),
-      },
-    ]);
-    for (const k of keptSelections.keys()) {
-      if (keptSelections.size <= KEEP_SELECTIONS) break;
-      keptSelections.delete(k);
-    }
-  };
-  /** The newest of `kept` made on (or carried to) revision `record`. */
-  const keptOn = (
-    kept: readonly KeptSelection[],
-    record: string | null,
-  ): KeptSelection | null => {
-    for (let i = kept.length - 1; i >= 0; i--)
-      if (kept[i]!.record === record) return kept[i]!;
-    return null;
-  };
-  /** The selection kept for `frameId` on revision `record` (the newest when
-   *  `record` is undefined). */
-  const keptFor = (
-    frameId: string,
-    record: string | null | undefined,
-  ): KeptSelection | null => {
-    const all = keptSelections.get(frameId) ?? [];
-    if (record === undefined) return all.at(-1) ?? null;
-    return keptOn(all, record);
-  };
-  /** The stored revision a frame shows: its marker's record when the
-   *  frame's image is exactly what that revision baked (the object model's
-   *  and the reopen's rule), else null. */
-  const frameRecordOf = async (
-    ref: ElementId,
-    placed: Uint8Array,
-  ): Promise<string | null> => {
-    type Marker = { v?: number; data?: Partial<CommittedMarker> } | null;
-    const marker = (await host.document
-      .getMetadata(ref)
-      .catch(() => null)) as unknown as Marker;
-    if (marker?.v !== 2 || !marker.data?.record) return null;
-    return (await sha256Hex(placed)) === marker.data.baked
-      ? marker.data.record
-      : null;
+    keptSelections.keep(
+      src.elementId,
+      engine.selectionStats()
+        ? {
+            record: canvasSinceCommit ? UNCOMMITTED : openRecord,
+            width: src.width,
+            height: src.height,
+            coverage: engine.selectionCoverageBytes().slice(),
+          }
+        : null,
+    );
   };
 
   // A frame's image opens again: the selection it kept becomes the live
@@ -3216,34 +3182,6 @@ export function createImageSession(host: BundleHost): ImageSession {
     state.channelCurves = null;
     curvePicks = {};
     curveAuto = null;
-  };
-
-  /** "8BPS" — the PSD/PSB magic. */
-  const isPsd = (bytes: Uint8Array): boolean =>
-    bytes.length >= 4 &&
-    bytes[0] === 0x38 &&
-    bytes[1] === 0x42 &&
-    bytes[2] === 0x50 &&
-    bytes[3] === 0x53;
-
-  /** Sniff the ORIGINAL container so the save-back lane re-encodes into
-   *  the format the file already was (never inventing a lossy one): JPEG,
-   *  TIFF and WebP go back as themselves. Every other container (GIF,
-   *  BMP, AVIF, HDR, ...) falls to PNG — the lossless default. */
-  const sniffFormat = (bytes: Uint8Array): SaveBackFormat | "psd" => {
-    if (isPsd(bytes)) return "psd";
-    const b = (i: number) => bytes[i] ?? -1;
-    if (b(0) === 0xff && b(1) === 0xd8 && b(2) === 0xff) return "jpeg";
-    const tiff =
-      (b(0) === 0x49 && b(1) === 0x49 && b(2) === 42 && b(3) === 0) ||
-      (b(0) === 0x4d && b(1) === 0x4d && b(2) === 0 && b(3) === 42);
-    if (tiff) return "tiff";
-    const riff =
-      b(0) === 0x52 && b(1) === 0x49 && b(2) === 0x46 && b(3) === 0x46;
-    const webp =
-      b(8) === 0x57 && b(9) === 0x45 && b(10) === 0x42 && b(11) === 0x50;
-    if (riff && webp) return "webp";
-    return "png";
   };
 
   const NOTE_TEXT: Record<ExportNote, (typeof S)[keyof typeof S]> = {
@@ -3396,11 +3334,13 @@ export function createImageSession(host: BundleHost): ImageSession {
   };
 
   /** A whole-canvas operation changed the bound image's extent IN PLACE
-   *  (same handle, layers kept): follow it. */
+   *  (same handle, layers kept): follow it. False when that image was
+   *  closed meanwhile. */
   const adoptCanvasExtent = (
     src: SourceImage,
     wh: { width: number; height: number },
-  ) => {
+  ): boolean => {
+    if (!isOpen(src)) return false;
     // Same handle, new extent: the tile claim and every readout
     // addressed the old one.
     releaseTiles();
@@ -3410,6 +3350,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     state.source = { ...src, width: wh.width, height: wh.height };
     markPixelsEdited();
     refreshSourceReadout();
+    return true;
   };
 
   const refreshSourceReadout = () => {
@@ -3568,14 +3509,23 @@ export function createImageSession(host: BundleHost): ImageSession {
     const h = layoutHeight * scale;
     // The image crosses as bytes, and the frame's pages alone repaint
     // (the SDK takes the JSON lane itself where a host has no binary one).
-    await surface.submitImage(target, {
-      rgba,
-      width,
-      height,
-      dest: [(box.w - w) / 2, (box.h - h) / 2, w, h],
-    });
-    submitted = { target, width, height };
+    // Shown from here on: a switch meanwhile takes it out of its document.
+    const before = state.compositedFrame;
+    const began = left;
     state.compositedFrame = target;
+    try {
+      await surface.submitImage(target, {
+        rgba,
+        width,
+        height,
+        dest: [(box.w - w) / 2, (box.h - h) / 2, w, h],
+      });
+    } catch (err) {
+      if (began === left) state.compositedFrame = before;
+      throw err;
+    }
+    if (began !== left) return false;
+    submitted = { target, width, height };
     return true;
   };
 
@@ -3621,6 +3571,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     const target = src?.elementId;
     if (!src || !engine || !target || !state.gpu || !scene()) return false;
     const box = await frameBox(target);
+    if (!isOpen(src)) return false;
     const { w, h } = proxySize(box, src);
     // A selection is bound at SOURCE resolution, so a masked chain cannot
     // run on the proxy; and a proxy as large as the source is the source.
@@ -3634,11 +3585,16 @@ export function createImageSession(host: BundleHost): ImageSession {
         if (proxy?.key !== key) {
           freeProxy();
           const r = await engine.resize(src.handle, w, h, "lanczos3");
+          if (!isOpen(src)) {
+            engine.freeImage(r.handle);
+            return false;
+          }
           proxy = { handle: r.handle, width: r.width, height: r.height, key };
         }
         ({ handle, width: pw, height: ph } = proxy!);
       }
       const rgba = await engine.adjust(handle, state.params);
+      if (!isOpen(src)) return false;
       await submitLayer(target, rgba, pw, ph, box, src.width, src.height);
       return true;
     } catch (err) {
@@ -3665,11 +3621,11 @@ export function createImageSession(host: BundleHost): ImageSession {
   };
 
   const clearLayer = async () => {
-    if (state.compositedFrame) {
-      await scene()?.clear(state.compositedFrame);
-      state.compositedFrame = null;
-      emit();
-    }
+    const frame = state.compositedFrame;
+    if (!frame) return;
+    state.compositedFrame = null;
+    await scene()?.clear(frame);
+    emit();
   };
 
   /**
@@ -3689,8 +3645,9 @@ export function createImageSession(host: BundleHost): ImageSession {
       // Already marked — do NOT write. A no-op write is still a
       // MUTATION, so re-selecting the same frame would push an undo
       // step for something the user never did.
-      if (await host.document.getMetadata(id)) return;
-      await host.document.setMetadata(id, { v: 1, data: { owns: "pixels" } });
+      const { document } = home;
+      if (await document.getMetadata(id)) return;
+      await document.setMetadata(id, { v: 1, data: { owns: "pixels" } });
     } catch (err) {
       host.log.debug("ownership marker not written", err);
     }
@@ -3705,12 +3662,25 @@ export function createImageSession(host: BundleHost): ImageSession {
     ref?: ElementId,
   ): Promise<boolean> => {
     if (!engine) return false;
+    const here = hostHere(host);
+    const began = left;
     try {
       // K-3 — off-main-thread decode when the worker pool is available;
       // honest main-thread fallback otherwise.
       const info = await decodeToHandle(bytes);
+      // Open contents go with their picture: the engine keeps the parent
+      // aside, and must not put it in the next one's place.
+      if (state.smartNested !== null && !(await smart.closeAll(false)))
+        smart.forget();
+      await engineIdle();
+      if (began !== left) {
+        engine.freeImage(info.handle);
+        return false;
+      }
       freeSource();
-      state.source = {
+      home = here;
+      keptSelections = keptHere.current;
+      const src: SourceImage = (state.source = {
         name,
         width: info.width,
         height: info.height,
@@ -3719,13 +3689,12 @@ export function createImageSession(host: BundleHost): ImageSession {
         elementId,
         display: info.display,
         depthReduced: info.depthReduced,
-      };
+      });
       // The open frame's selection is its live one now: the one it kept
       // when it closed is set again once the image is bound (below).
       openRecord = null;
       canvasSinceCommit = false;
-      const keptAll = elementId ? keptSelections.get(elementId) : undefined;
-      if (elementId) keptSelections.delete(elementId);
+      const keptAll = elementId ? keptSelections.take(elementId) : [];
       sourceFormat = sniffFormat(bytes);
       sourceBytes = bytes;
       try {
@@ -3751,6 +3720,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       // model reproduces it faithfully. The engine refuses (with its
       // reason) otherwise and we keep the flatten, saying so.
       await openLayersFromPsd();
+      if (!isOpen(src)) return false;
       // Compute the levels/curves histogram, bind the stack + selection,
       // and build the crop machine.
       refreshSourceReadout();
@@ -3766,11 +3736,12 @@ export function createImageSession(host: BundleHost): ImageSession {
       }
       // The selection kept for the revision the frame shows now; one kept
       // for another revision lay over pixels that have moved since.
-      if (ref) openRecord = await frameRecordOf(ref, bytes).catch(() => null);
-      if (keptAll) {
-        const kept = keptOn(keptAll, openRecord);
-        if (kept) restoreSelection(kept);
-      }
+      const record =
+        ref && (await frameRecordOf(home, ref, bytes).catch(() => null));
+      if (!isOpen(src)) return false;
+      openRecord = record ?? null;
+      const kept = keptOn(keptAll, openRecord);
+      if (kept) restoreSelection(kept);
       setStatus(
         t(decodePool ? S.decodedOffThread : S.decoded, {
           name,
@@ -3780,6 +3751,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       );
       return true;
     } catch (err) {
+      if (began !== left) return false;
       // The engine's honest unsupported/decode message (16-bit, CMYK, …).
       setStatus(t(S.decodeFailed, { error: errText(err) }));
       return false;
@@ -3789,17 +3761,17 @@ export function createImageSession(host: BundleHost): ImageSession {
   // Clear-on-deselect (the M4 contract): when the composited frame
   // leaves the selection, the in-frame layer clears — the preview is
   // session-scoped, the document untouched.
-  // Frame ids are per document: another document's frames are not these.
-  const openSub = host.document.onDidOpen(() => keptSelections.clear());
-
   const selectionSub = host.selection.onDidChange((ids) => {
     if (!state.compositedFrame) return;
     const still = ids.some((id) => elementIdOf(id) === state.compositedFrame);
     if (!still) {
       // Edits the document has not been given yet go into it first: a
       // deselect must not be the moment work quietly stops existing.
-      if (state.uncommitted && sourceRef) {
-        void api.commitToDocument().then(() => clearLayer());
+      const src = state.source;
+      if (state.uncommitted && sourceRef && src) {
+        void api.commitToDocument().then(() => {
+          if (isOpen(src)) return clearLayer();
+        });
         return;
       }
       void clearLayer();
@@ -3870,6 +3842,8 @@ export function createImageSession(host: BundleHost): ImageSession {
   /** Forget the dialog without touching the image (the image itself is
    *  going away, or the caller already restored it). */
   const dropFilterDialog = () => {
+    const d = openFilter();
+    if (d) d.applied = false;
     if (filterSettle) clearTimeout(filterSettle);
     filterSettle = null;
     freeFilterProxy();
@@ -4031,8 +4005,8 @@ export function createImageSession(host: BundleHost): ImageSession {
       } finally {
         if (out.handle !== filterProxy?.handle) engine.freeImage(out.handle);
       }
-      if (openFilter() !== d || !filterProxy) return false;
       const box = await frameBox(target);
+      if (openFilter() !== d || !filterProxy) return false;
       // Image ADR 487 — with the split on, the frame shows the image as
       // it was left of the line and the draft right of it.
       splitAfter = {
@@ -4191,6 +4165,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     if (!d || d.split === null || !src || !engine || !target || !scene())
       return;
     const box = await frameBox(target);
+    if (openFilter() !== d) return;
     const { w, h } = proxySize(box, src);
     if (d.applied) {
       splitAfter = {
@@ -4239,6 +4214,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       const { w, h } = proxySize(box, src);
       if (w >= src.width && h >= src.height) return;
       const r = await engine.resize(src.handle, w, h, "lanczos3");
+      if (!isOpen(src)) return engine.freeImage(r.handle);
       filterProxy = {
         handle: r.handle,
         width: r.width,
@@ -4254,18 +4230,21 @@ export function createImageSession(host: BundleHost): ImageSession {
   /** Close the filter dialog, putting the image back as it was. */
   const cancelFilter = async (): Promise<boolean> => {
     const d = openFilter();
-    if (!d) return false;
+    const src = state.source;
+    if (!d || !src) return false;
     if (filterSettle) clearTimeout(filterSettle);
     filterSettle = null;
     await lastFilterPass.catch(() => false);
     lastFilterValues.set(d.id, { ...d.values });
+    if (!isOpen(src)) return true;
     // Closed first, so a pass still in flight sees it gone (unless
     // another dialog has already taken its place).
     if (openFilter() === d) state.dialog = null;
     await unapplyFilter(d);
+    if (!isOpen(src)) return true;
     dropFilterDialog();
     // The frame may still show the proxy: put the image back in it.
-    if (state.source?.elementId) await api.apply();
+    if (src.elementId) await api.apply();
     setStatus(t(S.filterCancelled, { label: t(filterDef(d.id).label) }));
     return true;
   };
@@ -4322,7 +4301,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       const src = state.source;
       if (!src || !engine) return false;
       const layered = out.handle === src.handle;
-      swapSource(src, out);
+      if (!swapSource(src, out)) return false;
       state.saveBack = null;
       if (!layered) {
         try {
@@ -4334,9 +4313,11 @@ export function createImageSession(host: BundleHost): ImageSession {
       return recomposite();
     },
     showPixels: async (rgba, width, height) => {
-      const target = state.source?.elementId;
+      const src = state.source;
+      const target = src?.elementId;
       if (!target || !scene()) return false;
-      return submitLayer(target, rgba, width, height, await frameBox(target));
+      const box = await frameBox(target);
+      return isOpen(src) && submitLayer(target, rgba, width, height, box);
     },
     restoreFrame: async () => {
       if (state.source?.elementId) await api.apply();
@@ -4401,15 +4382,14 @@ export function createImageSession(host: BundleHost): ImageSession {
     refreshSelection: () => api.refreshSelection(),
     adopt: async (out) => {
       const src = state.source;
-      if (!src || !engine) return false;
-      swapSource(src, out);
+      if (!src || !engine || !swapSource(src, out)) return false;
       state.saveBack = null;
       return recomposite();
     },
     adoptExtent: async (wh) => {
       const src = state.source;
       if (!src) return;
-      adoptCanvasExtent(src, wh);
+      if (!adoptCanvasExtent(src, wh)) return;
       if (src.elementId) await api.apply();
     },
     activeLayer: () => state.layers.active,
@@ -4632,6 +4612,139 @@ export function createImageSession(host: BundleHost): ImageSession {
     );
   });
 
+  /** The commit under way: a save and a switch wait for it. */
+  let committing: Promise<boolean> | null = null;
+  const commitNow = async (): Promise<boolean> => {
+    // Open contents are saved into their smart objects first: the
+    // document holds the parent (ADR 482).
+    if (state.smartNested !== null && !(await smart.closeAll(true))) {
+      return false;
+    }
+    const src = state.source;
+    const here = home;
+    if (!src || !engine || !src.elementId || !sourceRef) {
+      setStatus(t(S.commitNeedsAnImageIngestedFrom));
+      emit();
+      return false;
+    }
+    state.busy = true;
+    setStatus(t(S.committingTheImageToTheDocument));
+    emit();
+    try {
+      // The STACK's composite — what the layers show. Pending panel
+      // adjustments that were never applied are not part of it. All of it
+      // is read before the first wait: the engine may hold another picture
+      // after one.
+      const rgba = engine.tile(src.handle, 0, 0, src.width, src.height);
+      const png = engine.encode(rgba, src.width, src.height, "png");
+      if (
+        png.length > MAX_BAKED_BYTES &&
+        !host.supports("document.mutateBinary@1")
+      ) {
+        setStatus(
+          t(S.bakedTooLarge, { size: (png.length / 1048576).toFixed(1) }),
+        );
+        return false;
+      }
+      const edits = pixelEdits;
+      const frameId = src.elementId;
+      const rev = (state.committedRev ?? 0) + 1;
+      const { path, written } = await commitRevision(here, {
+        frameId,
+        ref: sourceRef,
+        rev,
+        width: src.width,
+        height: src.height,
+        png,
+        layers: engine.layersExport(),
+      });
+      if (isOpen(src)) {
+        state.committedRev = rev;
+        // An edit made while this was written waits for the next commit.
+        state.uncommitted = pixelEdits !== edits;
+        openRecord = path;
+        canvasSinceCommit = false;
+      }
+      // Old revisions and the layer data only they used go (the
+      // document's undo can reach the last KEEP_REVISIONS commits; older
+      // ones are unreachable anyway). Awaited, not fired off: a collection
+      // overlapping the next commit could delete buffers written before
+      // their record.
+      await collectGarbage(
+        here.parts,
+        (path) => here.parts.delete(path),
+        frameId,
+        rev,
+        KEEP_REVISIONS,
+      ).catch((err) =>
+        host.log.warn(`image: clearing old revisions failed: ${err}`),
+      );
+      if (isOpen(src))
+        setStatus(
+          t(S.committed, {
+            rev,
+            count: state.layers.layers.length,
+            pieces: t(S.pieces, { count: written }),
+          }),
+        );
+      return true;
+    } catch (err) {
+      if (isOpen(src)) setStatus(t(S.commitFailed, { error: errText(err) }));
+      return false;
+    } finally {
+      if (isOpen(src)) state.busy = false;
+      emit();
+    }
+  };
+
+  /** Another document has come on screen (or none): the picture closes
+   *  with everything set on it and shown of it, and the session starts
+   *  with nothing open. Its work reached the document before, with the
+   *  save a switch runs (`settleEdits`); the selection it had is kept. */
+  const leaveDocument = () => {
+    left += 1;
+    if (settleTimer) clearTimeout(settleTimer);
+    settleTimer = null;
+    smart.forget();
+    masking.forget();
+    vectors.forget();
+    workspace.forget();
+    api.forgetRetouch();
+    freeSource();
+    // An operation still running puts the stack back when it ends.
+    void engineIdle().then(() => {
+      if (!state.source) engine?.layersClose();
+    });
+    state.compositedFrame = null;
+    submitted = null;
+    state.typeEdit = null;
+    lastTypePoint = null;
+    state.smartNested = null;
+    state.smartInfo = null;
+    state.samplers = [];
+    state.layerStyle = null;
+    state.curvesTarget = null;
+    curvesTarget.armed = false;
+    curvesTarget.drag = null;
+    state.ml = initialMl();
+    if (state.mode.proof.target !== "off") {
+      engine?.viewSetProof("off", false, false, null);
+      state.mode = {
+        ...state.mode,
+        proof: { target: "off", colors: false, gamut: false },
+      };
+    }
+    state.busy = false;
+    setStatus(t(S.initial));
+  };
+  const documentSubs = [
+    host.document.onDidOpen(leaveDocument),
+    // The last one closed: nothing opens.
+    host.document.onDidChangeActive?.((e) => {
+      if (e.docId === null) leaveDocument();
+    }),
+  ];
+
   const api: ImageSession = {
     ...historyOps,
     ...presetOps,
@@ -4684,6 +4797,8 @@ export function createImageSession(host: BundleHost): ImageSession {
         setStatus(t(S.selectionCarriesNoElementId));
         return false;
       }
+      const here = hostHere(host);
+      const began = left;
       if (!(await ensureEngine())) {
         setStatus(
           t(S.engineUnavailable, {
@@ -4692,10 +4807,12 @@ export function createImageSession(host: BundleHost): ImageSession {
         );
         return false;
       }
+      if (began !== left) return false;
       state.busy = true;
       setStatus(t(S.readingPlacedBytes));
       try {
-        const asset = await host.assets.getPlacedImage(id);
+        const asset = await here.assets.getPlacedImage(id);
+        if (began !== left) return false;
         if (!asset) {
           setStatus(t(S.noPlacedImageOnThisFrame));
           return false;
@@ -4734,16 +4851,17 @@ export function createImageSession(host: BundleHost): ImageSession {
           // Before the marker write, which must not replace a v2 marker
           // (stampOwnership writes only where there is none).
           await reopenFromDocument(sourceRef, asset.bytes);
-          void stampOwnership(ids[0]);
+          if (began === left) void stampOwnership(ids[0]);
         }
-        return ok;
+        return ok && began === left;
       } finally {
-        state.busy = false;
+        if (began === left) state.busy = false;
         emit();
       }
     },
 
     async importBytes(name, bytes) {
+      const began = left;
       if (!(await ensureEngine())) {
         setStatus(
           t(S.engineUnavailable, {
@@ -4752,6 +4870,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         );
         return false;
       }
+      if (began !== left) return false;
       state.busy = true;
       emit();
       try {
@@ -4790,10 +4909,16 @@ export function createImageSession(host: BundleHost): ImageSession {
         // committed (no frame reference), and the preview an Apply put up
         // vanished with the selection. A frame that already holds an
         // image keeps it; the file is only previewed there.
-        if (await frameIsEmpty(boundTo)) {
+        const empty = await frameIsEmpty(home, boundTo);
+        const rev =
+          empty && (await markerRevision(home, selected[0] as ElementId));
+        if (began !== left) return false;
+        if (empty) {
           sourceRef = selected[0] as ElementId;
-          state.committedRev = await markerRevision(sourceRef);
-          if (await api.commitToDocument()) {
+          state.committedRev = rev || null;
+          const placed = await api.commitToDocument();
+          if (began !== left) return placed;
+          if (placed) {
             const n = state.layers.layers.length;
             setStatus(
               t(S.importedPlaced, {
@@ -4815,7 +4940,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         setStatus(t(S.importedPreview, size));
         return true;
       } finally {
-        state.busy = false;
+        if (began === left) state.busy = false;
         emit();
       }
     },
@@ -4964,7 +5089,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         emit();
         return false;
       }
-      adoptCanvasExtent(src, wh);
+      if (!adoptCanvasExtent(src, wh)) return false;
       if (src.elementId) await api.apply();
       setStatus(t(S.cropped, { width: wh.width, height: wh.height }));
       emit();
@@ -5281,7 +5406,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         emit();
         return false;
       }
-      adoptCanvasExtent(src, wh);
+      if (!adoptCanvasExtent(src, wh)) return false;
       canvasSinceCommit = true;
       if (src.elementId) await api.apply();
       if (state.dialog?.kind === "trim") state.dialog = null;
@@ -5309,7 +5434,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         emit();
         return false;
       }
-      adoptCanvasExtent(src, wh);
+      if (!adoptCanvasExtent(src, wh)) return false;
       if (src.elementId) await api.apply();
       if (state.dialog?.kind === "rotate") state.dialog = null;
       setStatus(
@@ -5478,7 +5603,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         emit();
         return false;
       }
-      adoptCanvasExtent(src, wh);
+      if (!adoptCanvasExtent(src, wh)) return false;
       // Composite first: Apply writes its own status line, and this one
       // (what the operation did) is the one to keep.
       if (src.elementId) await api.apply();
@@ -5510,6 +5635,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         emit();
         return false;
       }
+      if (!isOpen(src)) return false;
       refreshLayers();
       if (changed) {
         markPixelsEdited();
@@ -5542,6 +5668,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         emit();
         return false;
       }
+      if (!isOpen(src)) return false;
       refreshLayers();
       if (changed) {
         markPixelsEdited();
@@ -5579,6 +5706,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         emit();
         return false;
       }
+      if (!isOpen(src)) return false;
       refreshLayers();
       if (changed) {
         markPixelsEdited();
@@ -5717,6 +5845,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         // through the same selection mask — the file gets exactly what
         // the user saw.
         const rgba = await engine.adjust(src.handle, state.params);
+        if (!isOpen(src)) return null;
         const stem = baseName(src.name);
         let result: SaveBackResult;
         if (sourceFormat === "psd" && psdHandle !== null) {
@@ -5835,6 +5964,7 @@ export function createImageSession(host: BundleHost): ImageSession {
             bytes: result.bytes,
             mimeType: result.mimeType,
           });
+          if (!isOpen(src)) return result;
           setStatus(
             `${t(accepted ? S.exported : S.saveDeclined, size)} ${result.note}`.trim(),
           );
@@ -5991,7 +6121,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         return false;
       }
       const layered = out.handle === src.handle;
-      swapSource(src, out);
+      if (!swapSource(src, out)) return false;
       state.saveBack = null;
       if (!layered) {
         try {
@@ -6204,108 +6334,36 @@ export function createImageSession(host: BundleHost): ImageSession {
       host.supports("widgets.colorPicker@1") ? host.widgets.ColorPicker : null,
 
     async commitToDocument() {
-      // Open contents are saved into their smart objects first: the
-      // document holds the parent (ADR 482).
-      if (state.smartNested !== null && !(await smart.closeAll(true))) {
-        return false;
+      // One at a time: two would take the same revision number. Who asks
+      // while one runs waits for it, and commits what came after it.
+      const asked = state.source;
+      while (committing) {
+        const ok = await committing;
+        if (!state.uncommitted) return ok;
+        if (!asked || !isOpen(asked)) return false;
       }
-      const src = state.source;
-      if (!src || !engine || !src.elementId || !sourceRef) {
-        setStatus(t(S.commitNeedsAnImageIngestedFrom));
-        emit();
-        return false;
-      }
-      state.busy = true;
-      setStatus(t(S.committingTheImageToTheDocument));
+      const run = commitNow().finally(() => {
+        if (committing === run) committing = null;
+      });
+      committing = run;
+      return run;
+    },
+
+    discardDraft() {
+      state.uncommitted = false;
       emit();
-      try {
-        // The STACK's composite — what the layers show. Pending panel
-        // adjustments that were never applied are not part of it.
-        const rgba = engine.tile(src.handle, 0, 0, src.width, src.height);
-        const png = engine.encode(rgba, src.width, src.height, "png");
-        if (
-          png.length > MAX_BAKED_BYTES &&
-          !host.supports("document.mutateBinary@1")
-        ) {
-          setStatus(
-            t(S.bakedTooLarge, { size: (png.length / 1048576).toFixed(1) }),
-          );
-          return false;
-        }
-        const baked = await sha256Hex(png);
-        const rev = (state.committedRev ?? 0) + 1;
-        const { path, written } = await writeSession(
-          host.parts,
-          src.elementId,
-          rev,
-          engine.layersExport(),
-          { width: src.width, height: src.height },
-          baked,
-        );
-        const marker: CommittedMarker = {
-          owns: "pixels",
-          rev,
-          record: path,
-          baked,
-        };
-        // The PNG crosses as bytes where the host takes them, else as the
-        // JSON lane's number[] (the SDK's `mutateWithBytes` splices it in).
-        await host.document.mutateWithBytes(
-          {
-            op: "batch",
-            args: {
-              ops: [
-                {
-                  op: "replaceImageBytes",
-                  args: { elementId: src.elementId, bytes: [] },
-                },
-                {
-                  op: "setPluginMetadata",
-                  args: {
-                    elementId: sourceRef,
-                    key: "x-paged:media.paged.image",
-                    value: JSON.stringify({ v: 2, data: marker }),
-                    caller: "media.paged.image",
-                  },
-                },
-              ],
-            },
-          },
-          png,
-        );
-        state.committedRev = rev;
-        state.uncommitted = false;
-        openRecord = path;
-        canvasSinceCommit = false;
-        // Old revisions and the layer data only they used go (the
-        // document's undo can reach the last KEEP_REVISIONS commits; older
-        // ones are unreachable anyway). Awaited, not fired off: a collection
-        // overlapping the next commit could delete buffers written before
-        // their record.
-        await collectGarbage(
-          host.parts,
-          (path) => host.parts.delete(path),
-          src.elementId,
-          rev,
-          KEEP_REVISIONS,
-        ).catch((err) =>
-          host.log.warn(`image: clearing old revisions failed: ${err}`),
-        );
-        setStatus(
-          t(S.committed, {
-            rev,
-            count: state.layers.layers.length,
-            pieces: t(S.pieces, { count: written }),
-          }),
-        );
-        return true;
-      } catch (err) {
-        setStatus(t(S.commitFailed, { error: errText(err) }));
-        return false;
-      } finally {
-        state.busy = false;
-        emit();
-      }
+    },
+
+    async settleEdits(leaving) {
+      if (leaving) await engineIdle();
+      await committing;
+      if (state.uncommitted) await api.commitToDocument();
+      if (!leaving) return;
+      // Contents still open hold nothing to save: their picture comes back.
+      if (state.smartNested !== null) await smart.closeAll(false);
+      // The preview is drawn into the document on screen: it is taken out
+      // while that is still this one.
+      await clearLayer();
     },
 
     definePattern() {
@@ -6542,7 +6600,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       // it is the pre-layer destructive commit (see fill.rs).
       const layerName = state.layers.layers[state.layers.active]?.name ?? null;
       const layered = filled.handle === src.handle;
-      swapSource(src, filled);
+      if (!swapSource(src, filled)) return false;
       state.saveBack = null;
       if (!layered) {
         // The fill is same-size, so the SELECTION is still meaningful on
@@ -6657,30 +6715,20 @@ export function createImageSession(host: BundleHost): ImageSession {
     },
 
     followCanvasOps(frameId, from, to, ops) {
-      const kept = keptSelections.get(frameId);
-      const base = kept ? keptOn(kept, from) : null;
-      if (!kept || !base) return;
-      let next: Omit<KeptSelection, "record"> | null = base;
-      for (const op of ops) {
-        if (!next) break;
-        next = coverageAfterCanvasOp(next, op);
-      }
-      if (!next) return;
-      kept.push({ ...next, record: to });
-      while (kept.length > KEEP_REVISIONS_OF_SELECTION) kept.shift();
+      keptHere.current.follow(frameId, from, to, ops);
     },
 
     liveSelection(frameId, record) {
       const src = state.source;
       if (!engine || !src || src.elementId !== frameId) {
-        const kept = keptFor(frameId, record);
+        const kept = keptHere.current.on(frameId, record);
         if (kept)
           return {
             width: kept.width,
             height: kept.height,
             coverage: kept.coverage.slice(),
           };
-        if ((keptSelections.get(frameId)?.length ?? 0) > 0)
+        if (keptHere.current.has(frameId))
           return {
             refused: `the image of ${frameId} has changed since its selection was made (a crop, a canvas resize or another edit moved its pixels); select again`,
           };
@@ -6775,7 +6823,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         emit();
         return false;
       }
-      adoptCanvasExtent(src, wh);
+      if (!adoptCanvasExtent(src, wh)) return false;
       if (ppi !== undefined) state.ppi = ppi;
       if (state.dialog?.kind === "imageSize") state.dialog = null;
       setStatus(
@@ -6832,7 +6880,8 @@ export function createImageSession(host: BundleHost): ImageSession {
       }
       // Image px → page pt, through the SAME fit the paint tools use, so
       // a traced path lands exactly on top of what it traced.
-      const fit = await resolveFrameFit(host, src, "selectionToPath");
+      const here = home;
+      const fit = await resolveFrameFit(here, src, "selectionToPath");
       if (!fit) {
         setStatus(t(S.theFrameSGeometryCouldNot));
         return false;
@@ -6858,7 +6907,7 @@ export function createImageSession(host: BundleHost): ImageSession {
           // resolved value, not a throw — so truthiness proves nothing.
           // Counting on it once produced "Traced 1 path" over a document
           // that had gained no path at all.
-          const outcome = await host.document.mutate({
+          const outcome = await here.document.mutate({
             op: "insertPath",
             args: {
               pageId: fit.pageId,
@@ -6914,7 +6963,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       }
       let result;
       try {
-        result = await host.document.pathAnchors(picked[0]);
+        result = await home.document.pathAnchors(picked[0]);
       } catch (err) {
         setStatus(t(S.pathReadFailed, { error: errText(err) }));
         return false;
@@ -6926,7 +6975,8 @@ export function createImageSession(host: BundleHost): ImageSession {
         setStatus(t(S.thatElementExposesNoPathWith));
         return false;
       }
-      const fit = await resolveFrameFit(host, src, "selectionFromPath");
+      const fit = await resolveFrameFit(home, src, "selectionFromPath");
+      if (!isOpen(src)) return false;
       if (!fit) {
         setStatus(t(S.theImageFrameSGeometryCould));
         return false;
@@ -7003,6 +7053,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         family,
         state.type.style ?? undefined,
       );
+      if (!isOpen(src)) return false;
       if (!face) {
         const asked = state.type.style ? ` ${state.type.style}` : "";
         setStatus(t(S.noFontBytes, { face: `${family}${asked}` }));
@@ -7064,6 +7115,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         emit();
         return false;
       }
+      if (!isOpen(src)) return false;
       refreshSourceReadout();
       state.busy = false;
       setStatus(
@@ -7393,7 +7445,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         setStatus(t(BS.magicEraseFailed, { error: errText(err) }));
         return false;
       }
-      swapSource(src, painted);
+      if (!swapSource(src, painted)) return false;
       state.saveBack = null;
       refreshSourceReadout();
       if (src.elementId) await api.apply();
@@ -7449,6 +7501,7 @@ export function createImageSession(host: BundleHost): ImageSession {
           state.cloneSource?.aligned ?? true,
         );
         if (sampling) await engine.brushSetSampling(sampling);
+        if (!isOpen(src)) return false;
       } catch (err) {
         setStatus(t(S.paintFailed, { error: errText(err) }));
         return false;
@@ -7463,7 +7516,9 @@ export function createImageSession(host: BundleHost): ImageSession {
         strokeTarget = ids.length === 1 ? elementIdOf(ids[0]) : null;
         if (strokeTarget) src.elementId = strokeTarget;
       }
-      strokeBox = strokeTarget ? await frameBox(strokeTarget) : null;
+      const box = strokeTarget ? await frameBox(strokeTarget) : null;
+      if (!isOpen(src)) return false;
+      strokeBox = box;
       if (!strokeTarget) {
         // The stroke still paints into the engine image — say why nothing
         // shows on the canvas rather than letting it look broken.
@@ -7496,6 +7551,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         emit();
         return false;
       }
+      if (!isOpen(src)) return false;
       state.strokeStats = engine.brushStats();
       // The LIVE preview is the painted pixels themselves — NOT the
       // adjust chain's output. The chain is a function of the source, so
@@ -7534,6 +7590,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         if (state.cloneSource?.aligned)
           retouch.afterStroke(engine.brushSourceOffset());
         painted = await engine.brushCommit();
+        if (!isOpen(src)) return false;
       } catch (err) {
         setStatus(t(S.paintCommitFailed, { error: errText(err) }));
         discardStroke();
@@ -7550,7 +7607,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       // — so there is nothing to swap and the old handle must NOT be
       // freed. Without one it is the pre-layer destructive commit.
       const layered = painted.handle === src.handle;
-      swapSource(src, painted);
+      if (!swapSource(src, painted)) return false;
       state.saveBack = null;
       if (!layered) {
         // Same size, so the SELECTION is still meaningful on the result.
@@ -7739,11 +7796,13 @@ export function createImageSession(host: BundleHost): ImageSession {
     },
 
     async renderLayerSmart(index, scale) {
-      if (!engine || !state.source) return false;
+      const src = state.source;
+      if (!engine || !src) return false;
       state.busy = true;
       emit();
       try {
         await engine.layerRenderSmart(index, scale);
+        if (!isOpen(src)) return false;
       } catch (err) {
         setStatus(t(S.smartReRenderFailed, { error: errText(err) }));
         state.busy = false;
@@ -7885,7 +7944,8 @@ export function createImageSession(host: BundleHost): ImageSession {
     },
 
     async addFillLayer(kind) {
-      if (!engine || !state.source) {
+      const src = state.source;
+      if (!engine || !src) {
         setStatus(t(S.nothingIngestedIngestAPlacedImage));
         return false;
       }
@@ -7912,6 +7972,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       emit();
       try {
         await engine.layerAddFill(kind, values, tile, "", true);
+        if (!isOpen(src)) return false;
       } catch (err) {
         state.busy = false;
         setStatus(
@@ -7940,7 +8001,8 @@ export function createImageSession(host: BundleHost): ImageSession {
 
     // ── TYPE LAYERS (WP5.10) ──
     async addTypeLayer(frame, text) {
-      if (!engine || !state.source) {
+      const image = state.source;
+      if (!engine || !image) {
         setStatus(t(S.nothingIngestedIngestAPlacedImage));
         return null;
       }
@@ -7953,6 +8015,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         body,
       );
       const pageId = await storyPage();
+      if (!isOpen(image)) return null;
       if (!pageId) {
         setStatus(t(L.noStoryDoor));
         return null;
@@ -7963,9 +8026,12 @@ export function createImageSession(host: BundleHost): ImageSession {
       try {
         const render =
           (await renderTypeSource(host, pageId, src)) ?? emptyRender(src);
+        if (!isOpen(image)) return null;
         index = await engine.layerAddType(JSON.stringify(src), render, "");
+        if (!isOpen(image)) return null;
         refreshLayers();
       } catch (err) {
+        if (!isOpen(image)) return null;
         state.busy = false;
         setStatus(
           t(S.whatFailed, { what: t(L.newTypeLayer), error: errText(err) }),
@@ -7976,6 +8042,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       }
       state.busy = false;
       await recomposite();
+      if (!isOpen(image)) return null;
       setStatus(t(L.typeAdded, { name: activeLayerName() }));
       api.beginTypeEdit(index);
       return index;
@@ -7992,13 +8059,15 @@ export function createImageSession(host: BundleHost): ImageSession {
 
     async editTypeLayer(index, edit, session) {
       const current = api.typeLayerSource(index);
-      if (!engine || !current) {
+      const image = state.source;
+      if (!engine || !current || !image) {
         setStatus(t(L.notATypeLayer));
         return false;
       }
       const next = edit(structuredClone(current));
       next.runs = fitRuns(next.runs, next.text);
       const pageId = await storyPage();
+      if (!isOpen(image)) return false;
       if (!pageId) {
         setStatus(t(L.noStoryDoor));
         return false;
@@ -8006,6 +8075,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       return layerOpAsync(L.editType, async () => {
         const render =
           (await renderTypeSource(host, pageId, next)) ?? emptyRender(next);
+        if (!isOpen(image)) return;
         await engine!.layerSetType(
           index,
           JSON.stringify(next),
@@ -8415,7 +8485,8 @@ export function createImageSession(host: BundleHost): ImageSession {
     },
 
     async bakeAdjustToLayer() {
-      if (!engine || !state.source) {
+      const src = state.source;
+      if (!engine || !src) {
         setStatus(t(S.nothingIngestedIngestAPlacedImage));
         return false;
       }
@@ -8423,6 +8494,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       emit();
       try {
         await engine.layersBakeAdjust(state.params);
+        if (!isOpen(src)) return false;
       } catch (err) {
         // Identity, a locked layer, or no device — the engine's reason.
         setStatus(t(S.bakeFailed, { error: errText(err) }));
@@ -8497,7 +8569,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         emit();
         return false;
       }
-      adoptCanvasExtent(src, wh);
+      if (!adoptCanvasExtent(src, wh)) return false;
       if (src.elementId) await api.apply();
       setStatus(
         angle !== 0
@@ -8543,13 +8615,10 @@ export function createImageSession(host: BundleHost): ImageSession {
       setStatus(t(S.adjusting));
       try {
         const rgba = await engine.adjust(src.handle, state.params);
-        await submitLayer(
-          target,
-          rgba,
-          src.width,
-          src.height,
-          await frameBox(target),
-        );
+        const box = isOpen(src) && (await frameBox(target));
+        if (!box || !isOpen(src)) return false;
+        await submitLayer(target, rgba, src.width, src.height, box);
+        if (!isOpen(src)) return false;
         // The engine masked the chain by the bound selection (if any) —
         // say so, honestly.
         setStatus(
@@ -8560,10 +8629,10 @@ export function createImageSession(host: BundleHost): ImageSession {
         );
         return true;
       } catch (err) {
-        setStatus(t(S.adjustFailed, { error: errText(err) }));
+        if (isOpen(src)) setStatus(t(S.adjustFailed, { error: errText(err) }));
         return false;
       } finally {
-        state.busy = false;
+        if (isOpen(src)) state.busy = false;
         emit();
       }
     },
@@ -8633,7 +8702,8 @@ export function createImageSession(host: BundleHost): ImageSession {
       if (settleTimer) clearTimeout(settleTimer);
       dropFilterDialog();
       selectionSub.dispose();
-      openSub.dispose();
+      for (const sub of documentSubs) sub?.dispose();
+      keptHere.dispose();
       discardStroke();
       releaseTiles();
       // K-3 — terminate the decode pool's workers (the host ALSO
@@ -8650,84 +8720,4 @@ export function createImageSession(host: BundleHost): ImageSession {
     },
   };
   return api;
-}
-
-// ── type layers (WP5.10) ──
-
-/** A new type layer's source from the Type section's settings and the
- *  foreground colour. */
-export function sourceFromTypeState(
-  type: ImageSessionState["type"],
-  color: readonly number[],
-  frame: TypeFrame,
-  text: string,
-): TypeSource {
-  const c = (v: number | undefined) =>
-    Math.max(0, Math.min(255, Math.round((v ?? 0) * 255)));
-  return newTypeSource(
-    text,
-    frame,
-    {
-      font: type.family,
-      style: type.style,
-      size: type.sizePx,
-      color: [c(color[0]), c(color[1]), c(color[2])],
-      tracking: type.trackingPerMille,
-      leading: type.leadingPx,
-      baselineShift: type.baselineShiftPx,
-      horizontalScale: type.hScalePct / 100,
-      verticalScale: type.vScalePct / 100,
-      underline: type.underline,
-      strikethrough: type.strikethrough,
-      ligatures: type.ligatures,
-      caps: type.textCase === "upper" ? "allCaps" : "normal",
-    },
-    type.align,
-  );
-}
-
-/** The Character / Paragraph panel's settings (a `setType` patch) applied
- *  to every run and paragraph of a type layer. */
-export function applyTypeSettings(
-  src: TypeSource,
-  p: Partial<ImageSessionState["type"]>,
-): TypeSource {
-  const runs = src.runs.map((r) => ({
-    ...r,
-    ...(p.family !== undefined ? { font: p.family, postscript: null } : {}),
-    ...(p.style !== undefined ? { style: p.style, postscript: null } : {}),
-    ...(p.sizePx !== undefined ? { size: p.sizePx } : {}),
-    ...(p.trackingPerMille !== undefined
-      ? { tracking: p.trackingPerMille }
-      : {}),
-    ...(p.leadingPx !== undefined ? { leading: p.leadingPx } : {}),
-    ...(p.baselineShiftPx !== undefined
-      ? { baselineShift: p.baselineShiftPx }
-      : {}),
-    ...(p.hScalePct !== undefined
-      ? { horizontalScale: p.hScalePct / 100 }
-      : {}),
-    ...(p.vScalePct !== undefined ? { verticalScale: p.vScalePct / 100 } : {}),
-    ...(p.underline !== undefined ? { underline: p.underline } : {}),
-    ...(p.strikethrough !== undefined
-      ? { strikethrough: p.strikethrough }
-      : {}),
-    ...(p.ligatures !== undefined ? { ligatures: p.ligatures } : {}),
-    ...(p.textCase !== undefined
-      ? {
-          caps:
-            p.textCase === "upper" ? ("allCaps" as const) : ("normal" as const),
-        }
-      : {}),
-  }));
-  const paragraphs =
-    p.align !== undefined
-      ? src.paragraphs.map((q) => ({ ...q, align: p.align! }))
-      : src.paragraphs;
-  return {
-    ...src,
-    ...(p.text !== undefined && p.text !== "" ? { text: p.text } : {}),
-    runs,
-    paragraphs,
-  };
 }

@@ -63,6 +63,9 @@ export interface StoryDoors {
   write(mutation: Mutation, run: object): Promise<boolean>;
   /** Fires after every document change. */
   onDidChange(listener: () => void): () => void;
+  /** `write` writes typing that still waits for its quiet moment: the host
+   *  asks before the document is saved and before another one is shown. */
+  onFlush?(write: () => Promise<void>): () => void;
   /** Close the view and show the paragraph's text on the page. */
   showInLayout(storyId: string, start: number, end: number): void;
   /** The document's undo and redo (the view reads the story again). */
@@ -77,13 +80,16 @@ export interface StoryFocus {
   subscribe(listener: () => void): () => void;
 }
 
-export function createStoryFocus(): StoryFocus {
-  let current: string | null = null;
+/** `held` keeps the story: the contribution's says it of the document on
+ *  screen. */
+export function createStoryFocus(
+  held: { story: string | null } = { story: null },
+): StoryFocus {
   const listeners = new Set<() => void>();
   return {
-    get: () => current,
+    get: () => held.story,
     set: (id) => {
-      current = id;
+      held.story = id;
       for (const l of [...listeners]) l();
     },
     subscribe: (l) => {
@@ -276,6 +282,9 @@ function Paragraph({
   // One run of typing in this paragraph: its writes join one undo step.
   const run = useRef<object>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The write under way: until it is done, `written` is not yet what the
+  // engine holds.
+  const writing = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     const el = ref.current;
@@ -315,8 +324,19 @@ function Paragraph({
       next,
     );
     if (!write) return;
-    if (await doors.write(write, run.current)) written.current = next;
+    const done = doors.write(write, run.current).then((applied) => {
+      if (applied) written.current = next;
+    });
+    writing.current = done;
+    await done;
   };
+  useEffect(() =>
+    doors.onFlush?.(async () => {
+      await writing.current;
+      if (timer.current !== null && ref.current)
+        await commit(ref.current.value);
+    }),
+  );
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     const el = e.currentTarget;

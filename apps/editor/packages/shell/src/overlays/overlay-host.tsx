@@ -24,6 +24,7 @@ import { cameraMatrix, type Camera } from "@paged-media/client";
 import type { PageId } from "@paged-media/client";
 
 import type { OverlayPageRect, OverlayProps } from "../registries/overlay";
+import { PerDocument } from "../state/documents/per-document";
 import { useRegistries } from "../state/registries-context";
 import { useRegistryView } from "../state/live";
 import { useOptionalPaged } from "../state/paged-editor";
@@ -114,10 +115,14 @@ export function OverlayHost(props: OverlayHostProps) {
     <>
       <svg width={props.width} height={props.height} style={overlayStyle}>
         <g transform={transform}>
-          {sorted.map((c) => {
-            const Render = c.render;
-            return <Render key={c.id} {...overlayProps} />;
-          })}
+          {/* What an overlay keeps (a drag, the last answer it drew) is the
+              document's it was drawn over (editor ADR 1250). */}
+          <PerDocument>
+            {sorted.map((c) => {
+              const Render = c.render;
+              return <Render key={c.id} {...overlayProps} />;
+            })}
+          </PerDocument>
         </g>
       </svg>
       {/* paged.draw ADR 370 — the loupe while an anchor is placed or

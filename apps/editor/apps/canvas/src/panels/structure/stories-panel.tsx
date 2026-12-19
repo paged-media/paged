@@ -53,6 +53,7 @@ import {
   useContentSelection,
   useCurrentPage,
   useDocument,
+  useEditorScope,
   useSelection,
 } from "@paged-media/shell";
 import type {
@@ -181,6 +182,7 @@ export function StoriesView(props: {
   const { handle } = useDocument();
   const { contentSelection, setContentSelection } = useContentSelection();
   const { setElementSelection, setElementGeometry } = useSelection();
+  const scope = useEditorScope();
   const { camera, setCamera, viewportSize } = useCamera();
   const animateCamera = useAnimatedCamera(camera, setCamera);
   const stories = useCollection<StorySummary>("stories");
@@ -211,6 +213,7 @@ export function StoriesView(props: {
   }, [open, scrollTop, returnTo]);
 
   const deps: RevealDeps = {
+    scope,
     client,
     handle,
     viewportSize,

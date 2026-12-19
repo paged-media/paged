@@ -31,6 +31,7 @@
 // outlined on the slide while its field has the focus. A hidden point says
 // why it is read-only.
 
+import { documentStays } from "@paged-media/helpers";
 import type {
   BundleHost,
   OverlayLayer,
@@ -198,12 +199,13 @@ export function makeSmartArtPanel(
   let layer: OverlayLayer | null = null;
   /** Outline the shape of `art` that shows `pointId`. */
   const highlight = async (art: SmartArt, pointId: string) => {
+    const stays = documentStays(host);
     const member = art.members.find((m) =>
       m.points.some(([id]) => id === pointId),
     );
     if (!member) return;
     const [g] = await host.document.elementGeometry([member.frame]);
-    if (!g?.pageId) return;
+    if (!g?.pageId || !stays()) return;
     const b = boxOf(g);
     (layer ??= host.overlay.layer(POINT_LAYER_ID)).set([
       { pageId: g.pageId, rect: [b.y, b.x, b.y + b.h, b.x + b.w] },

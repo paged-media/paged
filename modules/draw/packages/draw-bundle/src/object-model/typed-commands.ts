@@ -90,6 +90,7 @@ import {
   bareIdOf,
   enumOf,
 } from "./shared";
+import { hostHere, isOnScreen } from "../open-document";
 
 const C = "media.paged.draw.command";
 
@@ -709,10 +710,16 @@ export function typedCommands(host: BundleHost): TypedCommandContribution[] {
       const targets = Array.isArray(args.targets)
         ? (args.targets as string[])
         : [];
-      if (targets.length > 0) await host.selection.set(elementIdsOf(targets));
+      const here = hostHere(host);
+      if (targets.length > 0) {
+        await here.selection.set(elementIdsOf(targets));
+        // The command runs on the document on screen when it starts.
+        if (!isOnScreen(here))
+          throw new Error(`failed: ${t.id}: another document came on screen`);
+      }
       const result = await handler(undefined, payloadFor(t, args));
       if (t.result === SELECTION_RESULT)
-        return host.selection.get().map(fromElementId);
+        return here.selection.get().map(fromElementId);
       return result ?? null;
     },
   }));

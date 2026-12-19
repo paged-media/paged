@@ -22,6 +22,7 @@
 // uses: add, remove, retime, move and list a slide's animations, preview
 // them.
 
+import { documentStays } from "@paged-media/helpers";
 import type {
   BundleHost,
   Disposable,
@@ -178,6 +179,7 @@ export function animationTypedCommands(
     async handler(_ctx, args) {
       const b = need();
       const pageId = pageOf(args.slide, b.store);
+      const deck = b.authoring.here();
       const gallery = await b.authoring.presets();
       const name = args.effect?.toLowerCase();
       const preset = gallery.find((g) =>
@@ -198,15 +200,20 @@ export function animationTypedCommands(
         throw new Error(
           `failed: ${preset.name} has no direction ${args.direction}`,
         );
-      const out = await b.authoring.add(pageId, elementOf(args.shape), {
-        presetClass: preset.class,
-        presetId: preset.presetId,
-        presetSubtype: subtype,
-        start: args.start as EffectStart | undefined,
-        durationMs: args.durationMs,
-        delayMs: args.delayMs,
-        byParagraph: args.byParagraph,
-      });
+      const out = await b.authoring.add(
+        pageId,
+        elementOf(args.shape),
+        {
+          presetClass: preset.class,
+          presetId: preset.presetId,
+          presetSubtype: subtype,
+          start: args.start as EffectStart | undefined,
+          durationMs: args.durationMs,
+          delayMs: args.delayMs,
+          byParagraph: args.byParagraph,
+        },
+        deck,
+      );
       if (!out.ok) throw new Error(`failed: ${out.reason}`);
       return { index: out.index ?? 0 };
     },
@@ -259,37 +266,44 @@ export function animationTypedCommands(
     async handler(_ctx, args) {
       const b = need();
       const pageId = pageOf(args.slide, b.store);
+      const deck = b.authoring.here();
       let trigger = undefined;
       if (args.trigger !== undefined) {
         trigger =
           args.trigger === ""
             ? null
-            : (await b.authoring.target(pageId, elementOf(args.trigger)))
+            : (await b.authoring.target(pageId, elementOf(args.trigger), deck))
                 .target;
       }
       await ok(
-        b.authoring.edit(pageId, {
-          kind: "timing",
-          index: args.index,
-          ...(args.start ? { start: args.start as EffectStart } : {}),
-          ...(args.durationMs !== undefined
-            ? { durationMs: args.durationMs }
-            : {}),
-          ...(args.delayMs !== undefined ? { delayMs: args.delayMs } : {}),
-          ...(args.repeat !== undefined
-            ? {
-                repeat:
-                  args.repeat === ""
-                    ? null
-                    : args.repeat === "indefinite"
-                      ? "indefinite"
-                      : Number(args.repeat),
-              }
-            : {}),
-          // PowerPoint's Rewind: back to as it was when done playing.
-          ...(args.rewind !== undefined ? { rewindWhenDone: args.rewind } : {}),
-          ...(trigger !== undefined ? { trigger } : {}),
-        }),
+        b.authoring.edit(
+          pageId,
+          {
+            kind: "timing",
+            index: args.index,
+            ...(args.start ? { start: args.start as EffectStart } : {}),
+            ...(args.durationMs !== undefined
+              ? { durationMs: args.durationMs }
+              : {}),
+            ...(args.delayMs !== undefined ? { delayMs: args.delayMs } : {}),
+            ...(args.repeat !== undefined
+              ? {
+                  repeat:
+                    args.repeat === ""
+                      ? null
+                      : args.repeat === "indefinite"
+                        ? "indefinite"
+                        : Number(args.repeat),
+                }
+              : {}),
+            // PowerPoint's Rewind: back to as it was when done playing.
+            ...(args.rewind !== undefined
+              ? { rewindWhenDone: args.rewind }
+              : {}),
+            ...(trigger !== undefined ? { trigger } : {}),
+          },
+          deck,
+        ),
       );
       return {};
     },
@@ -419,17 +433,32 @@ export function contributeAnimations(
 
   // ---- the Animation Painter: armed with a shape, the next shape
   // selected on the same slide gets its effects (the painter command
-  // again disarms it).
-  let painter: { pageId: string; from: ElementId } | null = null;
+  // again disarms it). Another document disarms it: its own selection may
+  // be heard before it is, and two copies of a deck share their ids.
+  let painter: {
+    pageId: string;
+    from: ElementId;
+    stays: () => boolean;
+  } | null = null;
   const arm = (pageId: string, from: ElementId) => {
-    painter = { pageId, from };
+    painter = { pageId, from, stays: documentStays(host) };
     host.log.info(t(ANIM.painterArmed));
   };
+  handles.push(
+    host.document.onDidOpen(() => {
+      painter = null;
+      preview.stop();
+    }),
+  );
   if (typeof host.selection?.onDidChange === "function")
     handles.push(
       host.selection.onDidChange((sel) => {
         const p = painter;
         if (!p) return;
+        if (!p.stays()) {
+          painter = null;
+          return;
+        }
         // An empty selection on the way to the next one (a click selects by
         // clearing first) keeps the painter armed; the command again or a
         // painted shape disarms it.

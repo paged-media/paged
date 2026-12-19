@@ -25,8 +25,8 @@
 // A STORE IN THE EDITOR'S SCOPE, like `open-file-handle.ts` and for its
 // reasons: the writers are the shell's loader and the app's save command,
 // the readers are a panel and that same save command, and none of them
-// share a provider. Per editor (plan task E1): each editor knows which
-// library document it holds.
+// share a provider. Per editor (plan task E1) the library itself, and per
+// open document (editor ADR 1250) which library document it is.
 //
 // The library is OPTIONAL by construction. Until the app hands one over
 // (`setLibrary`) — or when the browser has no origin-private file system, or
@@ -36,28 +36,30 @@
 
 import type { DocumentEntry, LibraryClient } from "@paged-media/repository";
 
-import { scoped, type EditorScope } from "./editor-scope";
+import { documentScoped, scoped, type EditorScope } from "./editor-scope";
 
+/** The library, the editor's, and what is heard of it. */
 interface LibraryState {
   library: LibraryClient | null;
-  current: DocumentEntry | null;
-  /** The layout variant the open document is (its ref), or null for main
-   *  (editor ADR 1235): a save commits there. */
-  ref: string | null;
-  /** The import of the file just opened, until it lands: a save that races
-   *  it waits for it rather than minting a second document. */
-  opening: Promise<void> | null;
   version: number;
   readonly listeners: Set<() => void>;
 }
 
 const LIBRARY = scoped("libraryDocument", (): LibraryState => ({
   library: null,
-  current: null,
-  ref: null,
-  opening: null,
   version: 0,
   listeners: new Set(),
+}));
+
+/** Which library document an open document is (editor ADR 1250, row 30). */
+const CURRENT = documentScoped("libraryDocumentOpen", () => ({
+  entry: null as DocumentEntry | null,
+  /** The layout variant the open document is (its ref), or null for main
+   *  (editor ADR 1235): a save commits there. */
+  ref: null as string | null,
+  /** The import of the file just opened, until it lands: a save that races
+   *  it waits for it rather than minting a second document. */
+  opening: null as Promise<void> | null,
 }));
 
 function changed(st: LibraryState): void {
@@ -95,7 +97,7 @@ export function libraryVersion(scope: EditorScope): number {
 export function currentLibraryDocument(
   scope: EditorScope,
 ): DocumentEntry | null {
-  return scope.get(LIBRARY).current;
+  return scope.get(CURRENT).entry;
 }
 
 /** The open document IS this library document (opened from the library), or
@@ -104,16 +106,16 @@ export function setCurrentLibraryDocument(
   scope: EditorScope,
   entry: DocumentEntry | null,
 ): void {
-  const st = scope.get(LIBRARY);
-  st.opening = null;
-  st.current = entry;
-  st.ref = null;
-  changed(st);
+  const open = scope.get(CURRENT);
+  open.opening = null;
+  open.entry = entry;
+  open.ref = null;
+  changed(scope.get(LIBRARY));
 }
 
 /** The layout variant the open document is (its ref), or null for main. */
 export function currentLibraryRef(scope: EditorScope): string | null {
-  return scope.get(LIBRARY).ref;
+  return scope.get(CURRENT).ref;
 }
 
 /** The open document is the layout variant `ref` of its library document
@@ -122,10 +124,10 @@ export function setCurrentLibraryRef(
   scope: EditorScope,
   ref: string | null,
 ): void {
-  const st = scope.get(LIBRARY);
-  if (st.ref === ref) return;
-  st.ref = ref;
-  changed(st);
+  const open = scope.get(CURRENT);
+  if (open.ref === ref) return;
+  open.ref = ref;
+  changed(scope.get(LIBRARY));
 }
 
 /** A file was opened: it becomes a library document. Never throws. */
@@ -135,23 +137,25 @@ export function rememberOpenedFile(
   name: string,
 ): void {
   const st = scope.get(LIBRARY);
-  st.current = null;
-  st.ref = null;
+  // The document's own, whichever is on screen when the library answers.
+  const open = scope.get(CURRENT);
+  open.entry = null;
+  open.ref = null;
   if (!st.library) return changed(st);
   const lib = st.library;
   const run: Promise<void> = lib
     .importFile(bytes, name)
     .then((entry) => {
-      if (st.opening === run) st.current = entry;
+      if (open.opening === run) open.entry = entry;
     })
     .catch((err: unknown) =>
       console.warn(`library: could not keep ${name}:`, err),
     )
     .finally(() => {
-      if (st.opening === run) st.opening = null;
+      if (open.opening === run) open.opening = null;
       changed(st);
     });
-  st.opening = run;
+  open.opening = run;
   changed(st);
 }
 
@@ -163,25 +167,27 @@ export async function commitSave(
   name: string,
 ): Promise<{ head: string; changed: boolean } | null> {
   const st = scope.get(LIBRARY);
+  const open = scope.get(CURRENT);
   if (!st.library) return null;
-  if (st.opening) await st.opening;
-  if (!st.current) {
+  if (open.opening) await open.opening;
+  if (!open.entry) {
     // A blank document's first save is no import: its timeline starts at
     // the first checkpoint the user keeps (editor ADR 1234).
-    st.current = await st.library.importFile(bytes, name, {
+    open.entry = await st.library.importFile(bytes, name, {
       checkpoint: false,
     });
     changed(st);
-    return { head: st.current.head ?? "", changed: true };
+    return { head: open.entry.head ?? "", changed: true };
   }
   // A layout variant saves on its own ref (editor ADR 1235); main's head
   // is what the entry records.
-  const result = st.ref
-    ? await st.library.save(st.current.id, bytes, "Save", st.ref)
-    : await st.library.save(st.current.id, bytes);
-  st.current = {
-    ...st.current,
-    ...(st.ref ? {} : { head: result.head }),
+  const { entry, ref } = open;
+  const result = ref
+    ? await st.library.save(entry.id, bytes, "Save", ref)
+    : await st.library.save(entry.id, bytes);
+  open.entry = {
+    ...entry,
+    ...(ref ? {} : { head: result.head }),
     updatedAt: Date.now(),
   };
   changed(st);

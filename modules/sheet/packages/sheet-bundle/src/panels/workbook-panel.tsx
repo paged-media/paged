@@ -58,6 +58,7 @@ import {
 } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
+import { documentStays } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 
 import type { FunctionEntry } from "../../../sheet-host-model/src";
@@ -279,9 +280,10 @@ export function makeWorkbookPanel(
     const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       if (!file) return;
+      const stays = documentStays(host);
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
-        await importFile(bytes, file.name);
+        if (stays()) await importFile(bytes, file.name);
       } catch (err) {
         host.log.error("workbook file read failed", err);
       }
@@ -291,6 +293,8 @@ export function makeWorkbookPanel(
     // own `<input>` stays as the honest no-picker fallback.
     const pickerSupported = host.supports("shell.pickFile@1");
     const onPick = async () => {
+      // The file is for the document it was picked in.
+      const stays = documentStays(host);
       try {
         const files = await host.shell.pickFile({
           accept: SPREADSHEET_ACCEPT,
@@ -298,6 +302,7 @@ export function makeWorkbookPanel(
         });
         const file = files[0];
         if (!file) return; // cancelled
+        if (!stays()) return; // another document is on screen
         await importFile(file.bytes, file.name);
       } catch (err) {
         host.log.error("workbook pick failed", err);

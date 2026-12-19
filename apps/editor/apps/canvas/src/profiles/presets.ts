@@ -26,6 +26,7 @@
 import {
   ALWAYS_IN_PALETTE,
   BUNDLES_ENTRY,
+  MULTIPLE_DOCUMENTS_FEATURE,
   type EditorProfile,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
@@ -272,17 +273,35 @@ const TEMPLATE_CONSTRAINED: EditorProfile = {
   },
 };
 
+/** A preset that edits one document at a time: every one but the full
+ *  editor's, which they extend (editor ADR 1250, decision 8). */
+function oneDocument(profile: EditorProfile): EditorProfile {
+  // By descriptor: the words are getters, read in the editor's locale when
+  // a profile resolves.
+  const own = Object.getOwnPropertyDescriptors(profile);
+  return Object.defineProperties(
+    {},
+    {
+      ...own,
+      features: {
+        enumerable: true,
+        value: { [MULTIPLE_DOCUMENTS_FEATURE]: false, ...profile.features },
+      },
+    },
+  );
+}
+
 function buildPresets(): Record<string, EditorProfile> {
   const presets: Record<string, EditorProfile> = {
-    full: {},
-    "template-fill": TEMPLATE_FILL,
-    form: FORM,
-    viewer: VIEWER,
-    "embed-anonymous": EMBED_ANONYMOUS,
-    "template-constrained": TEMPLATE_CONSTRAINED,
+    full: { features: { [MULTIPLE_DOCUMENTS_FEATURE]: true } },
+    "template-fill": oneDocument(TEMPLATE_FILL),
+    form: oneDocument(FORM),
+    viewer: oneDocument(VIEWER),
+    "embed-anonymous": oneDocument(EMBED_ANONYMOUS),
+    "template-constrained": oneDocument(TEMPLATE_CONSTRAINED),
   };
   for (const [name, profile] of Object.entries(SOLO_PROFILES)) {
-    presets[soloPresetId(name)] = soloPreset(profile);
+    presets[soloPresetId(name)] = oneDocument(soloPreset(profile));
   }
   return presets;
 }

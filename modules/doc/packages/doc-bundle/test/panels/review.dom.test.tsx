@@ -52,6 +52,8 @@ function setup(props: Record<string, unknown>) {
           : { kind: "missing" },
     },
     document: {
+      onDidOpen: () => ({ dispose() {} }),
+      onWillSave: () => ({ dispose() {} }),
       collection: async (name: string) =>
         name === "trackedChanges"
           ? [

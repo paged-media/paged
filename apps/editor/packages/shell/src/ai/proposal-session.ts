@@ -34,7 +34,7 @@
 
 import { runProposalAgent, type ProposedChangeInput } from "@paged-media/ai";
 
-import { scoped, type EditorScope } from "../state/editor-scope";
+import { documentScoped, type EditorScope } from "../state/editor-scope";
 import {
   clearPreviewTargets,
   showPreviewTargets,
@@ -407,7 +407,7 @@ async function itemsOfClaude(
 
 export type ProposalSession = ReturnType<typeof createProposalSession>;
 
-const SESSION = scoped("assistantProposals", (scope) =>
+const SESSION = documentScoped("assistantProposals", (scope) =>
   createProposalSession(scope),
 );
 
