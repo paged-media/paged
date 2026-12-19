@@ -43,12 +43,8 @@ import {
 import { KitCheckbox } from "@paged-media/ui";
 
 import { PAGED_INSERT_NEW_PAGE } from "../../../commands/insert/ids";
-import {
-  DELETE_PAGES,
-  DeletePagesDialog,
-  pinPages,
-  type PagesPin,
-} from "../delete-pages-dialog";
+import { DeletePagesDialog } from "../delete-pages-dialog";
+import { DELETE_PAGES, pinPages, type PagesPin } from "../delete-pages-pin";
 import { useHighlightedMaster } from "./master-highlight";
 import { M } from "./messages";
 import { usePageStrings } from "./page-words";

@@ -46,7 +46,7 @@ import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 import { revealPage } from "../../issues/reveal-targets";
 import { pageFolioOf } from "../pages/module/page-folios";
-import type { StyleFamily } from "./style-options-panel";
+import type { StyleFamily } from "./style-options-target";
 
 const M = defineMessages("app.stylesBrowser", {
   families: "Style families",
@@ -187,6 +187,10 @@ export function StylesBrowserTabs({
     </div>
   );
 }
+
+/** A family's name ("Paragraph"), as its tab has it. */
+export const familyWords = (strings: Strings, family: StyleFamily) =>
+  strings.t(familyOf(family).title);
 
 /** "Find paragraph style", the search over the list. */
 export const findStyleWords = (strings: Strings, family: StyleFamily) =>

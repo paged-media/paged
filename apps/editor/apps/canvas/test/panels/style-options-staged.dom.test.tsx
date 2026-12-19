@@ -28,10 +28,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import type { FindHit, WorkerToMain } from "@paged-media/client";
 
-import {
-  StyleOptionsPanel,
-  setStyleOptionsTarget,
-} from "../../src/panels/styles/style-options-panel";
+import { StyleOptionsPanel } from "../../src/panels/styles/style-options-panel";
+import { setStyleOptionsTarget } from "../../src/panels/styles/style-options-target";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { action } from "./support/cockpit";
 import { withInter } from "./support/checks";

@@ -51,7 +51,7 @@ import {
   PAGED_EDIT_SELECT_BELOW,
 } from "./canvas-context-menu";
 import { objectVerbApplies } from "./object";
-import { OBJECT_TREE_SURFACE } from "../ui/A11yObjectTree";
+import { OBJECT_TREE_SURFACE } from "../ui/object-tree-surface";
 
 const M = defineMessages("app.a11yCommands", {
   objectTree: "Go to object tree",

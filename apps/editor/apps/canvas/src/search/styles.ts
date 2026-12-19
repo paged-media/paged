@@ -44,7 +44,7 @@ import {
   openStyleOptions,
   STYLE_OPTIONS_PANEL,
   type StyleFamily,
-} from "../panels/styles/style-options-panel";
+} from "../panels/styles/style-options-target";
 import { M } from "./messages";
 
 export const STYLES_SEARCH_PROVIDER = "paged.search.styles";

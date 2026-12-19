@@ -61,11 +61,12 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { PanelSearch } from "../../ui/panel-search";
 import { useStyleLooks, type StyleLook } from "./style-looks";
-import { openStyleOptions, type StyleFamily } from "./style-options-panel";
+import { openStyleOptions, type StyleFamily } from "./style-options-target";
 import {
   NoStyleMatch,
   StyleUsesLink,
   StylesBrowserTabs,
+  familyWords,
   findStyleWords,
   useStyleUses,
   usesWords,
@@ -334,6 +335,7 @@ export function StyleApplyPanel({
                 family === "paragraph" ? nextOf(items, appliedId) : undefined
               }
               collection={collection}
+              label={familyWords(strings, family)}
               onApply={apply}
               testId={testId}
             />

@@ -40,7 +40,6 @@ import {
 import type { PageMap } from "../../src/panels/pages/module/page-map";
 import {
   headingTree,
-  headingsOf,
   issuesByPage,
   lensesFor,
   linkProblemHosts,
@@ -49,6 +48,7 @@ import {
   recordsOf,
   storiesUnderHeadings,
 } from "../../src/panels/pages/page-lenses";
+import { headingsOf } from "../../src/panels/pages/page-headings";
 
 const rect = (id: string) => ({ kind: "rectangle", id }) as ElementId;
 

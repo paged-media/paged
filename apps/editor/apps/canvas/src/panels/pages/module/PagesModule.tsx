@@ -44,6 +44,7 @@ import {
 
 import { LoadFailed, Tab, TabList } from "@paged-media/panel-kit";
 import {
+  Deferred,
   Icon,
   lazyPart,
   PanelMenu,
@@ -51,29 +52,22 @@ import {
   useEditorScope,
   type PanelMenuItem,
 } from "@paged-media/shell";
-import type { Strings } from "@paged-media/strings";
 import { SliderField } from "@paged-media/ui";
 
 import { ArtboardsPanel, VariantsPanel } from "../../lazy-panels";
-import {
-  DELETE_PAGES,
-  DeletePagesDialog,
-  pinPages,
-  type PagesPin,
-} from "../delete-pages-dialog";
-import { PanelSearch } from "../../../ui/panel-search";
+import { DELETE_PAGES, pinPages, type PagesPin } from "../delete-pages-pin";
 import { M } from "./messages";
 import { usePageStrings } from "./page-words";
 import { rememberFolios } from "./page-folios";
-import { pagesNamed, usePageMap, type PageMap } from "./page-map";
+import { usePageMap, type PageMap } from "./page-map";
 import { SectionHeading, useSections } from "./sectioned-list";
-import { sectionTitle } from "./sections";
 import * as s from "./styles";
 import { ThumbnailsView } from "./ThumbnailsView";
-import { usePagesModuleState, type PagesModuleState } from "./use-pages-module";
+import { usePagesModuleState } from "./use-pages-module";
 
 // Thumbnails is the view the Pages tab opens at; the List (with its section
 // form) and the Spreads map load the first time someone switches to them.
+// The search and the Delete pages confirmation load when they are asked for.
 // The views sit in one boundary that is there from the first paint, and a
 // switch is a transition: the current view stays until the next has loaded.
 const ListView = lazyPart(() =>
@@ -81,6 +75,14 @@ const ListView = lazyPart(() =>
 );
 const SpreadsView = lazyPart(() =>
   import("./SpreadsView").then((m) => ({ default: m.SpreadsView })),
+);
+const PageSearch = lazyPart(() =>
+  import("./page-search").then((m) => ({ default: m.PageSearch })),
+);
+const DeletePagesDialog = lazyPart(() =>
+  import("../delete-pages-dialog").then((m) => ({
+    default: m.DeletePagesDialog,
+  })),
 );
 
 export type PagesView =
@@ -292,7 +294,9 @@ function MapViews({
         style={s.viewColumn}
       >
         {mapped && searching ? (
-          <PageSearch state={state} onClose={() => setSearching(false)} />
+          <Deferred onFailed={() => setSearching(false)}>
+            <PageSearch state={state} onClose={() => setSearching(false)} />
+          </Deferred>
         ) : null}
         {thumbnails && sizing ? (
           <div style={s.sizeRow}>
@@ -334,126 +338,10 @@ function MapViews({
         </Suspense>
       </div>
       {pin ? (
-        <DeletePagesDialog pin={pin} onClose={() => setPin(null)} />
+        <Deferred onFailed={() => setPin(null)}>
+          <DeletePagesDialog pin={pin} onClose={() => setPin(null)} />
+        </Deferred>
       ) : null}
     </>
-  );
-}
-
-interface SearchHit {
-  readonly key: string;
-  readonly words: string;
-  readonly pages: readonly string[];
-}
-
-/** What the search names: pages by folio, position or range (each paired
- *  with its physical page when two share a folio), sections by prefix,
- *  headings by their words. */
-function searchHits(
-  query: string,
-  state: PagesModuleState,
-  t: Strings["t"],
-  strings: Strings,
-): SearchHit[] {
-  const q = query.trim();
-  if (q === "") return [];
-  const { map } = state;
-  const hits: SearchHit[] = [];
-  const named = pagesNamed(q, map);
-  if (named) {
-    if (named.length === 1) {
-      const p = map.page.get(named[0]!)!;
-      const shared = map.pages.filter((o) => o.folio === p.folio).length > 1;
-      hits.push({
-        key: `page:${p.id}`,
-        words: t(shared || /^\+/.test(q) ? M.resultPhysical : M.resultPage, {
-          folio: p.folio,
-          position: p.position,
-        }),
-        pages: [p.id],
-      });
-    } else {
-      hits.push({
-        key: `range:${q}`,
-        words: t(M.sectionRange, { range: q }),
-        pages: named,
-      });
-    }
-  }
-  const lower = q.toLowerCase();
-  map.sections.forEach((sec, i) => {
-    if (!sec.id || sec.prefix === "") return;
-    if (!sec.prefix.toLowerCase().startsWith(lower.replace(/[-–\s]+$/, "")))
-      return;
-    const first = map.pages[sec.start];
-    if (!first) return;
-    hits.push({
-      key: `section:${sec.id}`,
-      words: t(M.resultSection, {
-        name: sectionTitle(strings, map, i).trim(),
-        folio: first.folio,
-      }),
-      pages: [first.id],
-    });
-  });
-  if (q.length >= 2)
-    for (const p of map.pages) {
-      const title = state.titleOf(p);
-      if (title && title.toLowerCase().includes(lower))
-        hits.push({
-          key: `heading:${p.id}`,
-          words: t(M.resultHeading, { text: title, folio: p.folio }),
-          pages: [p.id],
-        });
-    }
-  return hits.slice(0, 20);
-}
-
-function PageSearch({
-  state,
-  onClose,
-}: {
-  state: PagesModuleState;
-  onClose: () => void;
-}) {
-  const strings = usePageStrings();
-  const [query, setQuery] = useState("");
-  const hits = searchHits(query, state, strings.t, strings);
-  const go = (hit: SearchHit) => {
-    state.camera.fit(hit.pages, hit.pages.length > 1 ? "fitSpread" : "fitPage");
-  };
-  return (
-    <PanelSearch
-      label={strings.t(M.search)}
-      value={query}
-      onChange={setQuery}
-      onClose={onClose}
-      onEnter={() => hits[0] && go(hits[0])}
-      data={{ "data-pages-search": "" }}
-    >
-      {query.trim() !== "" ? (
-        hits.length > 0 ? (
-          <ul aria-label={strings.t(M.searchResults)} style={s.results}>
-            {hits.map((hit) => (
-              <li key={hit.key}>
-                <button
-                  type="button"
-                  data-pages-hit={hit.key}
-                  onClick={() => go(hit)}
-                  className="pg-text-button"
-                  style={s.resultButton}
-                >
-                  {hit.words}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p data-pages-no-results className="pg-panel-note" style={s.note}>
-            {strings.t(M.noResults, { query: query.trim() })}
-          </p>
-        )
-      ) : null}
-    </PanelSearch>
   );
 }

@@ -46,7 +46,7 @@ import type { TableStyleSummary, Value } from "@paged-media/client";
 
 import { useAddressOfElement } from "../../document/object-model";
 import { CoreCommandButton } from "../../commands/core-command-dialog";
-import { StyleOptionsButton } from "./style-options-panel";
+import { StyleOptionsButton } from "./style-options-button";
 import { StylesBrowserTabs } from "./styles-browser";
 import { TableStyleApply } from "./table-style-apply";
 

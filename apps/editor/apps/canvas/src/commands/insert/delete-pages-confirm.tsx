@@ -39,7 +39,7 @@ import {
   useScoped,
 } from "@paged-media/shell";
 
-import type { PagesPin } from "../../panels/pages/delete-pages-dialog";
+import type { PagesPin } from "../../panels/pages/delete-pages-pin";
 
 /** The pinned pages while the confirmation is open, and how many hosts
  *  this editor mounts (none: nothing would show it). */

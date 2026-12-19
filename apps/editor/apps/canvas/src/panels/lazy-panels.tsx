@@ -974,6 +974,19 @@ export function TreePanel(props: PanelProps) {
   );
 }
 
+const LazyCharacterStylesPanel = lazyPart(() =>
+  import("./styles/character-styles-panel").then((m) => ({
+    default: m.CharacterStylesPanel,
+  })),
+);
+export function CharacterStylesPanel() {
+  return (
+    <Deferred>
+      <LazyCharacterStylesPanel />
+    </Deferred>
+  );
+}
+
 const LazyCellStylesPanel = lazyPart(() =>
   import("./styles/cell-styles-panel").then((m) => ({
     default: m.CellStylesPanel,
@@ -983,6 +996,19 @@ export function CellStylesPanel() {
   return (
     <Deferred>
       <LazyCellStylesPanel />
+    </Deferred>
+  );
+}
+
+const LazyStyleOptionsPanel = lazyPart(() =>
+  import("./styles/style-options-panel").then((m) => ({
+    default: m.StyleOptionsPanel,
+  })),
+);
+export function StyleOptionsPanel() {
+  return (
+    <Deferred>
+      <LazyStyleOptionsPanel />
     </Deferred>
   );
 }

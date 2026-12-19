@@ -28,13 +28,18 @@
 // opens Insert (InsertPages.tsx). After an insertion the new page is
 // picked, revealed and its section kept open.
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  startTransition,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { useContainerHeight, useContainerWidth } from "@paged-media/panel-kit";
-import { Icon, useDocument } from "@paged-media/shell";
+import { Icon, lazyPart, useDocument } from "@paged-media/shell";
 
 import { DuplicateSpreadButton } from "./duplicate-spread";
-import { InsertPages } from "./InsertPages";
 import { useHighlightedMaster } from "./master-highlight";
 import { M } from "./messages";
 import { usePageStrings } from "./page-words";
@@ -46,6 +51,12 @@ import {
 } from "./sectioned-list";
 import { pickOf, type PagesModuleState } from "./use-pages-module";
 import * as s from "./styles";
+
+// The insert form loads the first time "+" asks for it: a transition, so the
+// panel stays as it is until the form is there.
+const InsertPages = lazyPart(() =>
+  import("./InsertPages").then((m) => ({ default: m.InsertPages })),
+);
 
 /** A spread's width at the slider's 100 % (CSS px): one column of a dock of
  *  the default width. 55 %, where it starts, makes two. */
@@ -224,7 +235,9 @@ function SpreadThumb({
     <button
       type="button"
       data-spread-range={spread.id}
-      aria-label={strings.t(M.fitSpreadOf, { range: spread.folios })}
+      aria-label={strings.t(M.fitSpreadOf, {
+        range: row && heading ? `${heading}, ${spread.folios}` : spread.folios,
+      })}
       title={heading ? `${heading} · ${spread.folios}` : undefined}
       onClick={() =>
         state.camera.fit(
@@ -235,9 +248,11 @@ function SpreadThumb({
       className="pg-spread-words"
     >
       {row && heading ? (
-        <span data-spread-heading="" className="pg-spread-heading">
-          {heading}
-        </span>
+        <>
+          <span data-spread-heading="" className="pg-spread-heading">
+            {heading}
+          </span>{" "}
+        </>
       ) : null}
       <span>{spread.folios}</span>
     </button>
@@ -400,7 +415,7 @@ function SpreadFooter({
             aria-expanded={inserting}
             aria-controls={inserting ? formId : undefined}
             onClick={() => {
-              setInserting(!inserting);
+              startTransition(() => setInserting(!inserting));
               onPreview(false);
             }}
             className="pg-icon-button"

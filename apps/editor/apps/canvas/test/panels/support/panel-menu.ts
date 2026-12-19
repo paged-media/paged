@@ -40,14 +40,24 @@ export async function panelMenuItem(
   return item;
 }
 
+/** What a panel's menu opens loads when it is asked for; loaded here
+ *  before, it shows in the turn that asks. */
+const parts = () =>
+  Promise.all([
+    import("../../../src/panels/pages/delete-pages-dialog"),
+    import("../../../src/panels/pages/module/page-search"),
+    import("../../../src/panels/structure/layer-options"),
+  ]);
+
 /** Choose the entry `selector` names. */
 export async function choosePanelMenu(
   h: Pick<PanelHarness, "root" | "user" | "act" | "settle">,
   selector: string,
 ): Promise<void> {
   const item = await panelMenuItem(h, selector);
-  await h.user.click(item);
-  await h.settle();
+  await parts();
+  // In act: what loads on demand is committed as soon as it is there.
+  await h.act(() => h.user.click(item));
 }
 
 /** Close the menu without choosing. */

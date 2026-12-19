@@ -38,11 +38,11 @@ import {
   buildPublicationSetupCommands,
   PublicationSetupDialog,
 } from "../../src/app/publication-setup/publication-setup-command";
+import { DeletePagesDialog } from "../../src/panels/pages/delete-pages-dialog";
 import {
-  DeletePagesDialog,
   pinPages,
   type PagesPin,
-} from "../../src/panels/pages/delete-pages-dialog";
+} from "../../src/panels/pages/delete-pages-pin";
 import { fitCamera, layoutPages } from "../../src/ui/layout";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { pagesScene } from "./support/pages-module";

@@ -22,14 +22,15 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { CharacterStylesPanel } from "./character-styles-panel";
 import { ParagraphStylesPanel } from "./paragraph-styles-panel";
-import { STYLE_OPTIONS_PANEL, StyleOptionsPanel } from "./style-options-panel";
+import { STYLE_OPTIONS_PANEL } from "./style-options-target";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 import {
   CellStylesPanel,
+  CharacterStylesPanel,
   ObjectStylesPanel,
+  StyleOptionsPanel,
   TableStylesPanel,
 } from "../lazy-panels";
 

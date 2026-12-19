@@ -27,7 +27,7 @@ import { setSourceReveal, type EditorScope } from "@paged-media/shell";
 import {
   openStyleOptions,
   type StyleFamily,
-} from "../styles/style-options-panel";
+} from "../styles/style-options-target";
 
 const FAMILIES: Record<string, StyleFamily> = {
   paragraph: "paragraph",

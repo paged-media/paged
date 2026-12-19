@@ -23,7 +23,7 @@
 // verbs and their refusals (18.18); the Spreads map, its fits and Previous
 // view (18.21).
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { fireEvent } from "@testing-library/react";
 import { covers } from "@paged-media/test-kit";
 import type { Camera } from "@paged-media/client";
@@ -48,6 +48,8 @@ import {
 } from "./support/pages-module";
 import { routeShellEvents, withViewport } from "./support/structure";
 
+// The insert form loads when "+" asks for it.
+beforeAll(() => import("../../src/panels/pages/module/InsertPages"));
 afterEach(unmountAll);
 
 type H = PanelHarness<{ pageIds: string[] }>;

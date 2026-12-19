@@ -70,7 +70,7 @@ import drawTraceWorkerUrl from "@paged-media/draw/trace-worker?worker&url";
 import {
   STYLE_OPTIONS_PANEL,
   targetStyleOptions,
-} from "../panels/styles/style-options-panel";
+} from "../panels/styles/style-options-target";
 import { installSourceReveal } from "../panels/inspector/source-reveal";
 import { createEditorNativeDocumentBackend } from "../plugins/plugin-native-document";
 import { CodeEditor } from "@paged-media/ui";

@@ -29,10 +29,8 @@
 import { useEffect, useState } from "react";
 
 import {
-  Icon,
-  clearPropertyMutation,
-  mutateReported,
-  pathWords,
+  Deferred,
+  lazyPart,
   useCanvasClient,
   useContentSelection,
   useStoryRange,
@@ -42,24 +40,16 @@ import {
   type PropertyFact,
   type ValueSource,
 } from "@paged-media/client";
-import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { storyRangeAddress } from "../../document/story-range";
-import { sectionsIn } from "../options/section-strings";
-import { labelOfPath } from "./style-draft-lines";
-import { STYLE_SECTIONS } from "./style-options-panel";
 
-const M = defineMessages("app.localDifferences", {
-  heading: "Only this selection",
-  none: "No local differences: the selection follows its styles.",
-  styleValue: "Style {value}",
-  localValue: "Local {value}",
-  noStyleValue: "Style default",
-  reset: "Reset {property}",
-  resetTitle: "Take this local value off; the style's value applies again",
-  resetAction: "reset a local value",
-  failed: "The local differences could not be read.",
-});
+// The list, with the names of every setting a style has, loads with the
+// first text selected.
+const LocalDifferencesList = lazyPart(() =>
+  import("./local-differences-list").then((m) => ({
+    default: m.LocalDifferencesList,
+  })),
+);
 
 /** A local fact: its path, its value and the value it shadows. */
 export interface LocalDifference {
@@ -95,18 +85,6 @@ export function localDifferences(
     });
   }
   return out;
-}
-
-/** `106 pt` from a fact's value and unit. */
-export function factValueText(value: unknown, unit: string | null): string {
-  if (typeof value === "number") {
-    const n = Math.round(value * 100) / 100;
-    return unit ? `${n} ${unit}` : String(n);
-  }
-  if (value && typeof value === "object" && "value" in value)
-    return factValueText((value as { value: unknown }).value, unit);
-  if (typeof value === "string") return value.slice(value.lastIndexOf("/") + 1);
-  return JSON.stringify(value);
 }
 
 /** The selection's local differences, read again on every change. */
@@ -164,145 +142,16 @@ export function useLocalDifferences(only?: (path: string) => boolean): {
   };
 }
 
-/** The block under the list: each local value beside the style's, with its
- *  reset. One difference is two lines, the heading with its reset and the two
- *  values; more are a line each. Where nothing differs only a tall dock says
- *  so. */
+/** The block under the styles' list; nothing without a selected text. */
 export function LocalDifferences({
-  heading,
   read,
 }: {
-  /** Names what is selected ("Only this headline"); default "Only this
-   *  selection". */
-  heading?: string;
   /** The selection's differences (`useLocalDifferences`). */
   read: ReturnType<typeof useLocalDifferences>;
 }) {
-  const strings = useStrings();
-  const client = useCanvasClient();
-  const { address, differences, error } = read;
-  if (!address) return null;
-  const sections = sectionsIn(strings, STYLE_SECTIONS.paragraph);
-  const rows = (differences ?? []).map((d) => {
-    const property = labelOfPath(sections, d.path) ?? pathWords(d.path);
-    return {
-      ...d,
-      property,
-      resetWords: strings.t(M.reset, {
-        property: strings.locale.startsWith("en")
-          ? property.charAt(0).toLowerCase() + property.slice(1)
-          : property,
-      }),
-    };
-  });
-  const reset = (path: string) => {
-    const mutation = clearPropertyMutation([address], path);
-    if (mutation)
-      void mutateReported(client, mutation, {
-        action: strings.t(M.resetAction),
-      });
-  };
-  const title = (
-    <h3 className="pg-panel-heading">{heading ?? strings.t(M.heading)}</h3>
-  );
-  const styleValue = (d: LocalDifference) => (
-    <span data-style-value="">
-      {d.inherited === undefined ? (
-        strings.t(M.noStyleValue)
-      ) : (
-        <Named
-          words={strings.t(M.styleValue, { value: MARK })}
-          value={factValueText(d.inherited, d.unit)}
-        />
-      )}
-    </span>
-  );
-  const localValue = (d: LocalDifference) => (
-    <span data-local-value="">
-      <Named
-        words={strings.t(M.localValue, { value: MARK })}
-        value={factValueText(d.value, d.unit)}
-      />
-    </span>
-  );
-  const only = rows.length === 1 ? rows[0]! : null;
-  return (
-    <section
-      className={`pg-local ${rows.length > 0 || error ? "" : "pg-tall-only"}`}
-      aria-label={heading ?? strings.t(M.heading)}
-      data-local-differences={
-        error ? "failed" : differences ? String(differences.length) : "reading"
-      }
-    >
-      {only ? (
-        <div data-local-difference={only.path}>
-          <div className="pg-local-head">
-            {title}
-            <button
-              type="button"
-              data-reset-local={only.path}
-              title={strings.t(M.resetTitle)}
-              className="pg-text-button pg-link-button"
-              onClick={() => reset(only.path)}
-            >
-              {only.resetWords}
-            </button>
-          </div>
-          <div className="pg-local-values">
-            {styleValue(only)}
-            {localValue(only)}
-          </div>
-        </div>
-      ) : (
-        <div className="pg-local-head">{title}</div>
-      )}
-      {error && (
-        <div className="pg-panel-note" data-local-differences-failed="">
-          {strings.t(M.failed)}
-        </div>
-      )}
-      {differences?.length === 0 && (
-        <div className="pg-panel-note">{strings.t(M.none)}</div>
-      )}
-      {!only &&
-        rows.map((d) => (
-          <div
-            key={d.path}
-            className="pg-local-row"
-            data-local-difference={d.path}
-          >
-            <span className="pg-local-name" title={d.property}>
-              {d.property}
-            </span>
-            {styleValue(d)}
-            {localValue(d)}
-            <button
-              type="button"
-              data-reset-local={d.path}
-              aria-label={d.resetWords}
-              title={`${d.resetWords}: ${strings.t(M.resetTitle)}`}
-              className="pg-icon-button"
-              onClick={() => reset(d.path)}
-            >
-              <Icon name="ui-reset" size={16} />
-            </button>
-          </div>
-        ))}
-    </section>
-  );
-}
-
-/** Where a message's value stands. */
-const MARK = "\u0000";
-
-/** "Local 106 pt", its value marked. */
-function Named({ words, value }: { words: string; value: string }) {
-  const [before = "", after = ""] = words.split(MARK);
-  return (
-    <>
-      {before}
-      <b>{value}</b>
-      {after}
-    </>
-  );
+  return read.address ? (
+    <Deferred>
+      <LocalDifferencesList {...read} address={read.address} />
+    </Deferred>
+  ) : null;
 }

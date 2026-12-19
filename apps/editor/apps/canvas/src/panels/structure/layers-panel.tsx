@@ -75,10 +75,11 @@ import {
 } from "react";
 
 import {
+  Deferred,
   Icon,
+  lazyPart,
   PanelMenu,
   PanelMenuButton,
-  PropertyField,
   useActiveBindingProviders,
   useCollectionPathOffered,
   useProvidedCollection,
@@ -132,6 +133,11 @@ export {
   LAYERS_TOGGLE_VISIBLE_COMMAND,
 };
 
+// A layer's options load when they are asked for.
+const LayerOptions = lazyPart(() =>
+  import("./layer-options").then((m) => ({ default: m.LayerOptions })),
+);
+
 const M = defineMessages("app.layersPanel", {
   title: "Layers",
   moveLayer: "Move layer",
@@ -158,16 +164,9 @@ const M = defineMessages("app.layersPanel", {
   deletedUncounted: "Deleted the layer “{name}” and the objects on it",
   newLayer: "New layer",
   defaultName: "Layer",
-  layerOptionsOf: "Layer Options · {name}",
-  name: "Name",
-  showLayer: "Show layer",
-  lockLayer: "Lock layer",
-  printLayer: "Print layer",
-  selectionOn: "Selection on",
   filter: "Filter layers and objects",
   options: "Options for Layers",
   layerOptions: "Layer options…",
-  closeOptions: "Close the layer options",
   showing: "Show: {filter}",
   showAll: "All layers",
   showSpread: "This spread",
@@ -843,11 +842,13 @@ export function LayersView(props: { query?: string }) {
         run={runObjects}
       />
       {optionsRow && (
-        <LayerOptions
-          key={optionsRow.selfId}
-          row={optionsRow}
-          onClose={() => setOptions(null)}
-        />
+        <Deferred onFailed={() => setOptions(null)}>
+          <LayerOptions
+            key={optionsRow.selfId}
+            row={optionsRow}
+            onClose={() => setOptions(null)}
+          />
+        </Deferred>
       )}
       <div className="pg-panel-foot" data-layers-footer="">
         <PanelMenuButton
@@ -904,72 +905,5 @@ export function LayersView(props: { query?: string }) {
         </span>
       </div>
     </div>
-  );
-}
-
-// ADR 323 — Layer Options: the current layer's properties as schema-driven
-// fields on `layer:<id>` (each a `set` = one undo step, "Bind to data…"
-// + badge), and the selection's layer (`itemLayer`, one batch over the
-// selected items). Opened from a layer's row menu or the panel's own;
-// bound to the layer row chosen while it is open, never to a second
-// chooser.
-const LAYER_OPTION_FIELDS: ReadonlyArray<{ path: string; label: string }> = [
-  { path: "layerName", label: M.name },
-  { path: "layerVisible", label: M.showLayer },
-  { path: "layerLocked", label: M.lockLayer },
-  { path: "layerPrintable", label: M.printLayer },
-];
-
-function LayerOptions({
-  row,
-  onClose,
-}: {
-  row: LayerRow;
-  onClose: () => void;
-}) {
-  const strings = useStrings();
-  const address = layerAddress(row.selfId);
-  const targets = [address];
-  return (
-    <section
-      className="pg-panel-drawer"
-      aria-label={strings.t(M.layerOptionsOf, { name: row.name ?? "" })}
-    >
-      <div className="pg-panel-section">
-        <h4 className="pg-panel-heading">
-          {strings.t(M.layerOptionsOf, { name: row.name ?? "" })}
-        </h4>
-        <button
-          type="button"
-          className="pg-icon-button"
-          data-layer-options-close=""
-          aria-label={strings.t(M.closeOptions)}
-          title={strings.t(M.closeOptions)}
-          onClick={onClose}
-        >
-          <Icon name="ui-x" size={16} />
-        </button>
-      </div>
-      <div
-        className="flex flex-col gap-1.5 px-3 pb-3"
-        data-layer-options={address}
-      >
-        {LAYER_OPTION_FIELDS.map((f) => (
-          <PropertyField
-            key={f.path}
-            path={f.path}
-            label={strings.t(f.label)}
-            targets={targets}
-            schemaKind={address}
-          />
-        ))}
-        <PropertyField
-          path="itemLayer"
-          label={strings.t(M.selectionOn)}
-          style="collection"
-          collection="layers"
-        />
-      </div>
-    </section>
   );
 }
