@@ -22,9 +22,10 @@
 // ("Selection (V)"), pressed while it is the tool in hand. A tool that
 // shares a slot with others sits in the slot's flyout, a `menu` the slot
 // opens on Shift+F10 (or a secondary click); choosing it there puts it in
-// the slot. A slot a short rail leaves out is listed under All tools, the
-// `dialog` the rail's last button opens (editor ADR 1255); a tool chosen
-// there shows in a slot of its own while it is in hand.
+// the slot. A window too short for every slot leaves the rest to All tools,
+// the `dialog` the rail's last button opens and whose count the button's
+// name carries (editor ADR 1255); a tool chosen there shows in a slot of
+// its own while it is in hand.
 
 import { expect, type Locator } from "@playwright/test";
 
@@ -44,6 +45,39 @@ export function toolbar(target: Target): Locator {
     name: scope.names.tools,
     exact: true,
   });
+}
+
+/** The rail's slots: one button per tool family the rail shows now. */
+export function slots(target: Target): Locator {
+  return toolbar(target).getByRole("group").getByRole("button");
+}
+
+/** The rail's All tools button. Its name counts the slots a short window
+ *  leaves off the rail: "All tools (5 more tools not on the rail)". */
+export function allTools(target: Target): Locator {
+  const scope = scopeOf(target);
+  return toolbar(scope).getByRole("button", {
+    name: labelled(scope.names.allTools),
+  });
+}
+
+/** How many slots the rail leaves to All tools (0 when it shows them
+ *  all). */
+export async function hidden(target: Target): Promise<number> {
+  const name = await accessibleName(allTools(target));
+  return Number(/\((\d+)/u.exec(name)?.[1] ?? 0);
+}
+
+/** Open All tools; its dialog. */
+export async function openAllTools(target: Target): Promise<Locator> {
+  const scope = scopeOf(target);
+  const dialog = scope.page.getByRole("dialog", {
+    name: scope.names.allTools,
+    exact: true,
+  });
+  if (!(await dialog.isVisible())) await allTools(scope).click();
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
 /** The rail button of tool `name` (shown in its slot now). */
@@ -118,20 +152,12 @@ async function fromFlyout(target: Target, name: string): Promise<boolean> {
  *  listed. A tool's row is named by its title and its key. */
 async function fromAllTools(target: Target, name: string): Promise<boolean> {
   const scope = scopeOf(target);
-  const open = toolbar(scope).getByRole("button", {
-    name: labelled(scope.names.allTools),
-  });
-  if ((await open.count()) !== 1) return false;
-  await open.click();
-  const dialog = scope.page.getByRole("dialog", {
-    name: scope.names.allTools,
-    exact: true,
-  });
-  await expect(dialog).toBeVisible();
+  if ((await allTools(scope).count()) !== 1) return false;
+  const dialog = await openAllTools(scope);
   const item = dialog.getByRole("button", { name: menuItemName(name) });
   if ((await item.count()) !== 1) {
     // The button that opened it closes it.
-    await open.click();
+    await allTools(scope).click();
     await expect(dialog).toHaveCount(0);
     return false;
   }

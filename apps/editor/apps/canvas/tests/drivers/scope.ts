@@ -41,16 +41,32 @@ export interface ChromeNames {
   tools: string;
   /** The rail's All tools button and the dialog it opens. */
   allTools: string;
-  /** The right dock (`complementary`) and its tab list. */
+  /** The All tools section of the tools this build does not ship. */
+  unavailableTools: string;
+  /** The legacy cockpit's right dock (`complementary`) and its tab list. */
   panels: string;
-  /** The left dock (`complementary`). */
+  /** The legacy cockpit's left dock (`complementary`). */
   leftPanels: string;
+  /** The Direct Layout shell's right dock (`complementary`). */
+  rightDock: string;
+  /** The Direct Layout shell's left dock (`complementary`). */
+  leftDock: string;
   /** The control bar (`group`, `toolbar` or `region`). */
   controlBar: string;
   /** The control bar's first field: what it edits. */
   target: string;
-  /** A dock tab's close button. */
+  /** The trail of entered edit contexts and groups (`navigation`). */
+  editContext: string;
+  /** A panel's close control: the legacy dock tab's button, the Direct
+   *  Layout group's "More actions" menu item. */
   closePanel(panel: string): string;
+  /** The Direct Layout group's menu of actions on its panel (a button). */
+  panelActions(panel: string): string;
+  /** The legacy cockpit's mode switcher (`toolbar`). */
+  workflowModes: string;
+  /** The Direct Layout header's workspace selector (a button), naming the
+   *  workspace in use. */
+  workspace(name: string): string;
 }
 
 /** English, the editor's source language (the `defineMessages` texts). */
@@ -58,11 +74,18 @@ const ENGLISH: ChromeNames = {
   menuBar: "Main menu",
   tools: "Tools",
   allTools: "All tools",
+  unavailableTools: "Unavailable in this build",
   panels: "Panels",
   leftPanels: "Left panels",
+  rightDock: "Right dock",
+  leftDock: "Left dock",
   controlBar: "Control bar",
   target: "Target",
+  editContext: "Edit context",
   closePanel: (panel) => `Close ${panel}`,
+  panelActions: (panel) => `More actions for ${panel}`,
+  workflowModes: "Workflow mode",
+  workspace: (name) => `Workspace: ${name}`,
 };
 
 /** German, as the editor's German catalogue words these names. The
@@ -72,11 +95,18 @@ const GERMAN: ChromeNames = {
   menuBar: "Hauptmenü",
   tools: "Werkzeuge",
   allTools: "Alle Werkzeuge",
+  unavailableTools: "In dieser Version nicht verfügbar",
   panels: "Bedienfelder",
   leftPanels: "Linke Bedienfelder",
+  rightDock: "Rechtes Dock",
+  leftDock: "Linkes Dock",
   controlBar: "Steuerungsleiste",
   target: "Ziel",
+  editContext: "Bearbeitungskontext",
   closePanel: (panel) => `${panel} schließen`,
+  panelActions: (panel) => `Weitere Aktionen für ${panel}`,
+  workflowModes: "Arbeitsmodus",
+  workspace: (name) => `Arbeitsbereich: ${name}`,
 };
 
 /** The chrome's names in `locale` (a BCP 47 tag): German for German, else

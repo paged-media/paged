@@ -31,6 +31,7 @@ import { existsSync } from "node:fs";
 import { basename } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
+import { shell } from "../drivers/shell";
 import { FIDELITY_DPI } from "./fixtures";
 import { loadPackFonts } from "./fonts";
 
@@ -260,6 +261,16 @@ export async function openCanvas(
     null,
     { timeout: BOOT_MS },
   );
+  // The shell dimension (tests/drivers/shell.ts): the direct project's
+  // stored switch must have started the Direct Layout shell, or its specs
+  // would pass on the cockpit a second time. A page booted with a host
+  // profile decides through the profile and is not held to it.
+  if (shell() === "direct" && !/[?&]profile=/.test(options.search ?? "")) {
+    await expect(
+      page.locator('[data-shell-body="direct"]'),
+      "the chromium-direct project starts the Direct Layout shell",
+    ).toBeAttached();
+  }
   if ((process.env.BACKEND ?? "").toLowerCase() === "gpu") {
     // The Vello readback path lives on the worker's SurfacePresenter,
     // which only exists after `attachCanvas`. The fidelity driver

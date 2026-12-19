@@ -77,6 +77,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { cockpit, legacyOnly } from "../drivers";
 import { Designer } from "../journey/driver/designer";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -881,15 +882,19 @@ test.describe("plugin surface · paged.slide", () => {
     // being a deck. This is the one lazily re-registered contribution in
     // paged.slide; the test drives the trigger both ways.
     const designer = await bootBlank(page);
-    const railSlides = page.locator(`[data-panel-rail-item="${SLIDES_PANEL}"]`);
-    const railNotes = page.locator(`[data-panel-rail-item="${NOTES_PANEL}"]`);
+    // The registrations' `rail` flags hold on both shells; the launchers
+    // they draw are the legacy cockpit's (Direct Layout has no rail).
+    const railSlides = cockpit.panelRailItem(page, "Slides");
+    const railNotes = cockpit.panelRailItem(page, "Speaker notes");
 
     expect(await railFlags(page)).toEqual({
       [SLIDES_PANEL]: false,
       [NOTES_PANEL]: false,
     });
-    await expect(railSlides).toHaveCount(0);
-    await expect(railNotes).toHaveCount(0);
+    await legacyOnly(test, "the panel rail", async () => {
+      await expect(railSlides).toHaveCount(0);
+      await expect(railNotes).toHaveCount(0);
+    });
 
     await openDeck(page, designer);
     await expect
@@ -898,8 +903,10 @@ test.describe("plugin surface · paged.slide", () => {
         [SLIDES_PANEL]: true,
         [NOTES_PANEL]: true,
       });
-    await expect(railSlides).toBeVisible({ timeout: 10_000 });
-    await expect(railNotes).toBeVisible();
+    await legacyOnly(test, "the panel rail", async () => {
+      await expect(railSlides).toBeVisible({ timeout: 10_000 });
+      await expect(railNotes).toBeVisible();
+    });
     // Re-registration keeps one registration per id (no duplicate panel).
     const ids = (await slidePanels(page)).map((p) => p.id);
     expect(ids.length).toBe(new Set(ids).size);
@@ -913,8 +920,10 @@ test.describe("plugin surface · paged.slide", () => {
         [SLIDES_PANEL]: false,
         [NOTES_PANEL]: false,
       });
-    await expect(railSlides).toHaveCount(0, { timeout: 10_000 });
-    await expect(railNotes).toHaveCount(0);
+    await legacyOnly(test, "the panel rail", async () => {
+      await expect(railSlides).toHaveCount(0, { timeout: 10_000 });
+      await expect(railNotes).toHaveCount(0);
+    });
   });
 
   test("the four property panels: an empty body outside a deck, the deck's fields once one is open @feat:scripting.property-readwrite @feat:plugin-slide.layouts @level:happy", async ({

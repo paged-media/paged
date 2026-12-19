@@ -341,7 +341,9 @@ export async function mountModulePanel<S = undefined>(
               name={tab.id}
             >
               <div
-                data-dock-panel={tab.id}
+                // A dock's panel content, as both shells' docks mark it.
+                data-dl-id={tab.id}
+                data-dl-content=""
                 style={{ overflowY: "auto", height: 600 }}
               >
                 {createElement(tab.component)}

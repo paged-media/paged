@@ -20,8 +20,17 @@
 // The right dock's tab strip is an ARIA tablist and a panel's title is a
 // heading (UX audit F-50, ADR 259); its tabs fit the dock, and what does
 // not fit is one menu away (F-20, ADR 265).
+//
+// Legacy cockpit only (CL-3 deletes it with the cockpit): the cockpit's
+// right dock, one tab strip whose overflow is the "More panels" menu. The
+// Direct Layout docks' groups are direct-layout*.dom.test.tsx's.
 
-import { fireEvent } from "@testing-library/react";
+import {
+  fireEvent,
+  getAllByRole,
+  getByRole,
+  queryByRole,
+} from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import {
@@ -77,7 +86,7 @@ const tabs = (h: PanelHarness<unknown>) => [
 const selected = (h: PanelHarness<unknown>) =>
   tabs(h)
     .filter((t) => t.getAttribute("aria-selected") === "true")
-    .map((t) => t.dataset.dockTab);
+    .map((t) => t.dataset.dlId);
 const key = async (h: PanelHarness<unknown>, k: string) => {
   const strip = h.root.querySelector('[role="tablist"]')!;
   await h.act(() => {
@@ -89,11 +98,7 @@ describe("the right dock (F-50)", () => {
   test("the strip is a tablist; one tab is selected and is the one tab stop; titles are headings", async () => {
     const h = await mount();
     expect(h.root.querySelector('[role="tablist"]')).not.toBeNull();
-    expect(tabs(h).map((t) => t.dataset.dockTab)).toEqual([
-      "t.a",
-      "t.b",
-      "t.c",
-    ]);
+    expect(tabs(h).map((t) => t.dataset.dlId)).toEqual(["t.a", "t.b", "t.c"]);
     expect(selected(h)).toEqual(["t.a"]);
     expect(tabs(h).map((t) => t.tabIndex)).toEqual([0, -1, -1]);
     const first = tabs(h)[0]!;
@@ -118,7 +123,7 @@ describe("the right dock (F-50)", () => {
     await key(h, "Home");
     expect(selected(h)).toEqual(["t.a"]);
     await key(h, "Delete");
-    expect(tabs(h).map((t) => t.dataset.dockTab)).toEqual(["t.b", "t.c"]);
+    expect(tabs(h).map((t) => t.dataset.dlId)).toEqual(["t.b", "t.c"]);
   });
 });
 
@@ -157,7 +162,10 @@ describe("the right dock's tabs fit (F-20)", () => {
     expect(a!.style.flex).toBe("0 0 auto");
     expect(b!.style.flex).toBe("0 1 auto");
     expect(b!.style.minWidth).not.toBe("");
-    const label = b!.querySelector<HTMLElement>("[data-dock-tab-label]")!;
+    // The label: the tab's text, beside its icon.
+    const label = [...b!.querySelectorAll<HTMLElement>("span")].find(
+      (span) => span.textContent === "Beta",
+    )!;
     expect(label.textContent).toBe("Beta");
     expect(label.style.textOverflow).toBe("ellipsis");
     expect(label.style.overflow).toBe("hidden");
@@ -167,22 +175,20 @@ describe("the right dock's tabs fit (F-20)", () => {
   test("tabs that fit need no menu", async () => {
     const restore = stubWidths(200, 320);
     const h = await mount();
-    expect(h.root.querySelector("[data-dock-overflow]")).toBeNull();
+    expect(
+      queryByRole(h.root, "button", { name: "More panels", hidden: true }),
+    ).toBeNull();
     restore();
   });
 
   test("tabs that overflow get a More panels menu that lists and opens every tab", async () => {
     const restore = stubWidths(600, 320);
     const h = await mount();
-    const more = h.root.querySelector<HTMLElement>("[data-dock-overflow]");
-    expect(more?.getAttribute("aria-label")).toBe("More panels");
+    const more = getByRole(h.root, "button", { name: "More panels" });
     await h.act(() => {
-      fireEvent.keyDown(more!, { key: "Enter" });
+      fireEvent.keyDown(more, { key: "Enter" });
     });
-    const doc = h.root.ownerDocument;
-    const items = [
-      ...doc.querySelectorAll<HTMLElement>("[data-dock-overflow-item]"),
-    ];
+    const items = getAllByRole(h.root.ownerDocument.body, "menuitem");
     expect(items.map((i) => i.textContent)).toEqual(["Alpha", "Beta", "Gamma"]);
     await h.act(() => {
       fireEvent.click(items[2]!);
