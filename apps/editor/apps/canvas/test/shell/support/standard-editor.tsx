@@ -28,13 +28,16 @@
 // are the standard editor's.
 
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
-import { CanvasClient } from "@paged-media/client";
+import { CanvasClient, type DocumentHandle } from "@paged-media/client";
 import {
   PagedShell,
   notifyPalette,
+  useDocument,
+  usePaged,
   useRegistries,
+  type PagedEditor,
   type ShellRegistries,
 } from "@paged-media/shell";
 
@@ -66,10 +69,21 @@ export async function until(ok: () => boolean, tries = 200): Promise<void> {
   if (!ok()) throw new Error("the editor never got there");
 }
 
-function Capture({ onReady }: { onReady(r: ShellRegistries): void }) {
+function Capture({
+  handle,
+  onReady,
+}: {
+  handle: DocumentHandle;
+  onReady(r: ShellRegistries, paged: PagedEditor): void;
+}) {
   const registries = useRegistries();
+  const paged = usePaged();
+  // The blank document is the shell's open document, as the chrome's own
+  // New would make it.
+  const { setHandle } = useDocument();
+  useLayoutEffect(() => setHandle(handle), [handle, setHandle]);
   useEffect(() => {
-    onReady(registries);
+    onReady(registries, paged);
   });
   return null;
 }
@@ -79,6 +93,9 @@ export interface StandardEditor {
   registries: ShellRegistries;
   client: CanvasClient;
   container: HTMLElement;
+  /** The editor handle as the shell renders it now (its tool, selection,
+   *  edit context). */
+  paged(): PagedEditor;
   /** Open the palette and type `query`; the result rows by command id. */
   search(query: string): Promise<HTMLElement[]>;
   dispose(): void;
@@ -91,6 +108,9 @@ export interface StandardEditorOptions {
   devTools?: boolean;
   /** The module bundles to load, by id (the profile's others are not). */
   bundles: readonly string[];
+  /** The Direct Layout workspace (its tool bar and rail); default the
+   *  cockpit. */
+  directLayout?: boolean;
 }
 
 export async function mountStandardEditor(
@@ -115,8 +135,9 @@ export async function mountStandardEditor(
   const client = new CanvasClient({
     workerFactory: () => engine as unknown as Worker,
   });
-  await client.newBlankDocument(612, 792);
+  const handle = await client.newBlankDocument(612, 792);
   let registries: ShellRegistries | null = null;
+  let paged: PagedEditor | null = null;
   const view = render(
     <EditorInstanceProvider instance={instance}>
       <PagedShell
@@ -133,11 +154,16 @@ export async function mountStandardEditor(
         canvasComponent={() => <div data-test-canvas />}
         bindingProviders={instance.services.bindingProviders}
         objectModel={instance.services.objects.model}
+        directLayout={
+          options.directLayout ? { preview: true, url: true } : undefined
+        }
       >
         <PluginBundles />
         <Capture
-          onReady={(r) => {
+          handle={handle}
+          onReady={(r, p) => {
             registries = r;
+            paged = p;
           }}
         />
       </PagedShell>
@@ -159,6 +185,7 @@ export async function mountStandardEditor(
     registries: r,
     client,
     container: view.container,
+    paged: () => paged!,
     async search(query) {
       await act(async () => notifyPalette(instance.scope, "open"));
       await until(() => document.body.querySelector("[cmdk-input]") !== null);
