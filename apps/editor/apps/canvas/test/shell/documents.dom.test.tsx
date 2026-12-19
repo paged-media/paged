@@ -26,7 +26,11 @@ import { act, cleanup, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { listDocuments } from "@paged-media/client";
-import { documentSessionsOf, getOpenFileHandle } from "@paged-media/shell";
+import {
+  closeDocumentTab,
+  documentSessionsOf,
+  getOpenFileHandle,
+} from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
 import {
@@ -153,6 +157,56 @@ describe("several documents: what a switch keeps apart", () => {
     expect(s.probe.camera).toEqual(left);
     await show("A");
     expect(s.probe.camera).toMatchObject({ scale: 0.5, tx: 10, ty: 12 });
+  });
+});
+
+describe("several documents: what is typed and not entered yet", () => {
+  /** A field that writes what was typed when it loses the focus. */
+  async function typing(s: FileShell) {
+    const { client } = s.live();
+    const [page] = await client.collection<{ selfId: string }>("pages");
+    const field = document.createElement("input");
+    document
+      .querySelector("[data-paged-viewport]")!
+      .parentElement!.append(field);
+    const written: string[] = [];
+    field.addEventListener("blur", () => {
+      written.push(documentSessionsOf(s.scope).snapshot().active.key);
+      void client.mutate({
+        op: "insertFrame",
+        args: { pageId: page!.selfId, bounds: [20, 20, 80, 80] },
+      } as never);
+    });
+    field.focus();
+    return { field, written };
+  }
+
+  test("a switch with a key writes it into the document being left, and the field keeps the focus", async () => {
+    const s = await both();
+    const { field, written } = await typing(s);
+    const a = keyOf("A");
+    const b = keyOf("B");
+    await act(async () => void (await documentSessionsOf(s.scope).activate(a)));
+    await settle();
+    expect(written).toEqual([b]);
+    expect(document.activeElement === field).toBe(true);
+    const dirtyOf = async (name: string) =>
+      (await sessionOf(s, name).client.documentMeta()).dirty;
+    expect([await dirtyOf("A"), await dirtyOf("B")]).toEqual([false, true]);
+    field.remove();
+  });
+
+  test("closing with a key asks about it", async () => {
+    const s = await both();
+    const { field } = await typing(s);
+    await act(async () => {
+      void closeDocumentTab(s.live(), keyOf("B"));
+    });
+    await settle();
+    expect(s.dialog()).not.toBeNull();
+    await s.click("replace-document-keep");
+    expect(tabNames()).toEqual(["A", "B"]);
+    field.remove();
   });
 });
 

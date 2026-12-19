@@ -60,6 +60,8 @@ import {
 import { interactionCoordinatorOf } from "../../interaction/coordinator";
 import { showDocumentCamera } from "../camera-context";
 import { documentRecordOf } from "../document-context";
+import { commitTypedField } from "../editor-dom";
+import { editorRootOf } from "../editor-root";
 import {
   createDocumentScope,
   createEmitter,
@@ -231,6 +233,12 @@ const SESSIONS = scoped("documentSessions", (editor): Registry => {
   const turnTo = async (key: string): Promise<boolean> => {
     const turn = ++turns;
     const contexts = contextsOf(state.active.scope);
+    // A key switches documents with the focus still in a field: what was
+    // typed there is written first, into the document it is about.
+    const refocus =
+      key === state.active.key
+        ? () => {}
+        : commitTypedField(editorRootOf(editor));
     if (contexts?.open() && key !== state.active.key) {
       if (!(await contexts.leave().catch(() => false))) return false;
       // What leaving puts back (the docks' tabs, the tool) is drawn first:
@@ -245,6 +253,8 @@ const SESSIONS = scoped("documentSessions", (editor): Registry => {
     const next = state.open.find((s) => s.key === key);
     if (!next) return false;
     if (next !== state.active) show(next, state.open);
+    // A field of the editor, not of the document left, is typed in on.
+    setTimeout(refocus, 0);
     return true;
   };
 

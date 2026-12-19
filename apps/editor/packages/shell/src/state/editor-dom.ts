@@ -21,6 +21,8 @@
 // "the viewport" is the one inside this editor's root. React-free, so the
 // focus helpers can use it.
 
+import { isFormField } from "../focus/key-ownership";
+
 /** The first element inside `root` matching `selector` (the page's when
  *  the editor has no root): the editor's own viewport, never another
  *  editor's. */
@@ -32,6 +34,24 @@ export function queryEditor<E extends Element = Element>(
   return typeof document === "undefined"
     ? null
     : document.querySelector<E>(selector);
+}
+
+/**
+ * Let the field the user types in, inside `root`, write what was typed: it
+ * loses the focus, as it would to a click. A field that writes on blur says
+ * nothing when its view is merely taken away, so this runs while its
+ * document is still the one on screen. The canvas's own text surface is not
+ * a field. Returns what gives the focus back to a field that is still there.
+ */
+export function commitTypedField(root: ParentNode | null): () => void {
+  const field = typeof document === "undefined" ? null : document.activeElement;
+  if (!field || !isFormField(field) || (root && !root.contains(field)))
+    return () => {};
+  (field as HTMLElement).blur();
+  return () => {
+    if (field.isConnected && document.activeElement === document.body)
+      (field as HTMLElement).focus({ preventScroll: true });
+  };
 }
 
 /** The canvas viewport the cockpit tags. */

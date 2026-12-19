@@ -416,6 +416,10 @@ before. What the build adds or does otherwise:
   the plugins' `onWillSave` runs with `switching`, and then the next document shows. An edit
   context owns tools, panels and keys of the whole workspace; kept open behind another document, its
   modules would have had to run twice.
+- **A field is left before its document is.** A switch, or a close, by a key leaves the focus in the
+  field the user typed in, and a field that writes on blur says nothing when its view is taken
+  away. The switch takes the focus out first, as a click on the tab does, and gives it back to a
+  field that is still there (`commitTypedField`).
 - An importer and a batch hold the screen while they run: no other document takes it under them. A
   batch opens its files one after another in one tab of its own.
 - The components that show a document are mounted again for each (`PerDocument`), overlays, panels
