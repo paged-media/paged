@@ -50,7 +50,7 @@ import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { skipWithoutEngine } from "./data-engine-gate";
 import { addBindingThroughPanel } from "./data-engine";
-import { openDataStep } from "./data-workspace";
+import { expectOpenStepState, openDataStep } from "./data-workspace";
 
 const CSV_FIXTURE = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -193,10 +193,7 @@ test.describe("journey · paged.data preview stepper + change report", () => {
     await expect(page.locator("[data-data-outliers-none]")).toBeVisible({
       timeout: 10_000,
     });
-    await expect(page.locator('[data-data-step="validate"]')).toHaveAttribute(
-      "data-state",
-      "done",
-    );
+    await expectOpenStepState(page, "validate", "done");
     expect(await undoLen()).toBe(before);
 
     // ── 4. CHANGE REPORT — "What changed?" refreshes the data then diffs every
