@@ -571,7 +571,7 @@ describe("the table cell target", () => {
         end: 0,
         affinity: false,
         cell: { tableId, row: 1, col: 1 },
-      });
+      } as never);
       await e.invoke(id, at);
       expect(e.state.contentSelection.contentSelection).toBeNull();
     }

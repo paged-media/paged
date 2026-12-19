@@ -270,16 +270,17 @@ describe("Output readiness", () => {
     expect(checks(h).ppi).toEqual({ pass: "false", detail: "1 low-res" });
   });
 
-  test("a placement with no recorded resolution is unknown, not ok", async () => {
+  test("a placement with no recorded resolution has it worked out, not ok", async () => {
     covers("panel:paged.output-readiness");
     const h = await mountPanel(OutputReadinessPanel, {
       id: "paged.output-readiness",
       scene: richScene,
     });
     // An image placed in the editor, its link named and its bytes inline:
-    // it resolves (ok) and its PPI is not recorded. A link nothing resolves
-    // reads missing instead (SCR-14, engine ADR 198), and a missing link
-    // has no PPI to be unknown.
+    // it resolves (ok) and no PPI is recorded; the engine works it out at
+    // the size it is placed (engine ADR 1397), and two pixels across a
+    // frame are low resolution. A link nothing resolves reads missing
+    // instead (SCR-14, engine ADR 198), and a missing link has no PPI.
     await h.act(async () => {
       await apply(h.client, {
         op: "placeImage",
@@ -294,7 +295,7 @@ describe("Output readiness", () => {
       } as never);
     });
     expect(checks(h).links).toEqual({ pass: "true", detail: "ok" });
-    expect(checks(h).ppi).toEqual({ pass: "unknown", detail: "1 unknown" });
+    expect(checks(h).ppi).toEqual({ pass: "false", detail: "1 low-res" });
   });
 
   test("a font the text names and the session lacks fails the fonts row, live", async () => {
