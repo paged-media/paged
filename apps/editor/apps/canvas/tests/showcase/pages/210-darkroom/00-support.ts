@@ -387,6 +387,8 @@ export async function exportDownload(
   try {
     await row.waitFor({ state: "visible", timeout: 120_000 });
   } catch {
+    // Image gets its tab back here too: the caller goes on editing in it.
+    await ctx.doc.designer.openPanel(ADJ_PANEL);
     return { reason: `exporter row ${exporterId} not in the Outputs panel` };
   }
   try {
