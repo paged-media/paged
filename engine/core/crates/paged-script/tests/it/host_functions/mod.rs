@@ -68,6 +68,7 @@ mod styles;
 mod swatches;
 mod symbols;
 mod tables;
+mod template;
 mod text;
 mod word_structure;
 mod xml;

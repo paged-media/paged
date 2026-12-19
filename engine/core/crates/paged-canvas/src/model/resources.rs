@@ -286,8 +286,18 @@ impl CanvasModel {
         }
         // A linked picture the render decoded (a master's draws on the
         // pages that apply it).
-        let cache = self.image_decode_cache.borrow();
-        cache.get(link?).map(|img| (img.width, img.height))
+        let link = link?;
+        if let Some(img) = self.image_decode_cache.borrow().get(link) {
+            return Some((img.width, img.height));
+        }
+        // Engine ADR 1396 — a picture placed from a `data:` URI (a template
+        // field's upload) carries its size in the link, with no render yet.
+        let bytes = link
+            .starts_with("data:")
+            .then(|| super::virtual_set::decode_asset(link).ok())??;
+        paged_raster::probe(&bytes)
+            .ok()
+            .map(|i| (i.width, i.height))
     }
 
     /// Engine ADR 1341 — the mutation that fits the graphic frame `id`
