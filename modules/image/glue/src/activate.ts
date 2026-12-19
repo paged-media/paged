@@ -44,6 +44,7 @@ import {
   PROPERTIES_PANEL_ID,
   publishPropertyLists,
 } from "./panels/properties-panel";
+import { openPicture } from "./open-picture";
 import { placeLayersAsFrames } from "./place-layers";
 import { contributeMenu } from "./menu";
 import { defineMessages, defineTranslations, t } from "@paged-media/strings";
@@ -313,7 +314,6 @@ const IO = defineMessages("image.io", {
   psdAdjustedPixelsEditedLayers: "PSD (adjusted pixels + edited layers)",
   pngAdjustedPixels: "PNG (adjusted pixels)",
   jpegAdjustedPixels: "JPEG (adjusted pixels)",
-  unreadable: "the file is damaged or is not a picture Paged can read",
 });
 
 /** The extensions the raster importer accepts: every format paged-raster
@@ -2038,13 +2038,7 @@ export function activate(host: BundleHost): BundleHandle {
     // Every format the engine's paged-raster decodes (ADR 468).
     extensions: [...RASTER_IMPORT_EXTENSIONS],
     mimeTypes: [...RASTER_IMPORT_MIME_TYPES],
-    import: async ({ name, bytes }) => {
-      host.shell.openPanel(PANEL_ID);
-      // The host hears a failure only as a throw; the session's status line
-      // says it in a panel that may not be on screen.
-      if (!(await session.importBytes(name, bytes)))
-        throw new Error(t(IO.unreadable), { cause: session.state().status });
-    },
+    import: (file) => openPicture(host, session, PANEL_ID, file),
   });
   // SAVE-BACK exporters — the delivery lane for the adjusted pixels.
   //

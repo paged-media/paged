@@ -208,9 +208,9 @@ test.describe("Direct Layout: stress", () => {
     for (const kind of "idml paged pdf csv xlsx docx pptx png svg".split(" ")) {
       const name = `empty.${kind}`;
       await openBytes(page, name, Buffer.alloc(0));
-      await expect(toasts(page).filter({ hasText: name })).toContainText(
-        "the file is empty. Nothing changed.",
-      );
+      const toast = toasts(page).filter({ hasText: name });
+      await expect(toast).toContainText("the file is empty.");
+      await expect(toast).toContainText("Nothing changed.");
       expect(await open(page)).toEqual(before);
     }
     // Bytes that are none of it: the module's words, not its parser's.
