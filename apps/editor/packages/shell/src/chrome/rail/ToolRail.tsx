@@ -58,17 +58,15 @@ import {
 } from "./model";
 import {
   arrangeRail,
-  familyCardOf,
   familyNamer,
   railFaceOf,
-  railInventory,
   readRailPrefs,
   TOOL_RAIL_PREFS_SETTING,
   writeRailPrefs,
+  type RailFamilies,
   type RailLayout,
   type RailPrefs,
 } from "./arrangement";
-import { FloatingToolPalette } from "./FloatingPalette";
 import { useRailTooltip } from "./RailTooltip";
 import { ToolSlot } from "./ToolSlot";
 import {
@@ -86,6 +84,12 @@ import {
 
 // All tools and Customize (editor ADR 1255), loaded when first opened.
 const AllTools = lazy(() => import("./AllTools"));
+// A torn-off group's palette, loaded at the first tear-off.
+const FloatingToolPalette = lazy(() =>
+  import("./FloatingPalette").then((m) => ({
+    default: m.FloatingToolPalette,
+  })),
+);
 
 // Concept 1 (T4) — the left tool rail. Shell CHROME, rendered as a
 // sibling of the cockpit layout, NOT a dock panel: fixed, not
@@ -113,9 +117,11 @@ const AllTools = lazy(() => import("./AllTools"));
 // flyout is its family's card; All tools (AllTools.tsx, loaded on first
 // open) is the inventory and Customize.
 //
-// The pieces: the model (model.ts), a slot and its flyout (ToolSlot.tsx),
-// a torn-off group (FloatingPalette.tsx), the tooltip (RailTooltip.tsx)
-// and the inline styles (styles.ts).
+// The pieces: the model (model.ts), a slot and its flyout (ToolSlot.tsx;
+// the flyout's items and the family card, SlotFlyout.tsx and
+// family-card.ts, load on demand), a torn-off group (FloatingPalette.tsx,
+// on demand), the tooltip (RailTooltip.tsx) and the inline styles
+// (styles.ts).
 
 export function ToolRail({
   foot,
@@ -275,12 +281,13 @@ export function ToolRail({
     return m;
   }, [sections]);
 
-  useEffect(() => {
-    const group = groupOf.get(effectiveTool);
-    if (group && lastUsed[group] !== effectiveTool) {
-      setLastUsed((prev) => ({ ...prev, [group]: effectiveTool }));
-    }
-  }, [effectiveTool, groupOf, lastUsed]);
+  // The effective tool is its group's face (set while rendering, React's
+  // "storing information from previous renders": no frame shows the old
+  // face).
+  const effectiveGroup = groupOf.get(effectiveTool);
+  if (effectiveGroup && lastUsed[effectiveGroup] !== effectiveTool) {
+    setLastUsed({ ...lastUsed, [effectiveGroup]: effectiveTool });
+  }
 
   // K-1 residual closed — an active edit context that declares `toolIds`
   // restricts the rail: every other tool renders dimmed. Picking a dimmed
@@ -350,10 +357,15 @@ export function ToolRail({
   // The tool a slot shows: never one the profile, the features or the
   // build leave out (Direct Layout 07.07).
   const usable = (tool: ToolContribution) => keptTools.has(tool.id);
+  // Inside a context that restricts the rail, a slot shows a member that
+  // works there: Draw's Anchors and paths shows Add Anchor Point inside a
+  // vector graphic even when Curvature was last used on the page.
   const faceToolOf = (slot: SlotModel): ToolContribution =>
     railFaceOf(slot, {
       lastUsed: lastUsed[slot.group],
-      usable,
+      usable: restrictedTools
+        ? (tool) => usable(tool) && restrictedTools.has(tool.id)
+        : usable,
       opensWith: prefs.opensWith,
     });
   const slotVisible = (slot: SlotModel): boolean => {
@@ -369,13 +381,15 @@ export function ToolRail({
         }),
         "palette",
       ).visible;
-    // A slot is a frame slot when one of its members is claimed and none
-    // is the host's: a flyout of plugin tools follows its group, so a
-    // member the context's list leaves out (polygonal lasso beside the
-    // lasso) does not keep the slot on the rail by itself.
-    const frameSlot =
-      slot.members.some((m) => frameTools.has(m.id)) &&
-      !slot.members.some((m) => hostToolIds?.has(m.id));
+    // A slot is a frame slot when every tool it offers is a plugin tool
+    // an edit context claims: the image's families leave the rail outside
+    // the image. A slot that also holds tools for the page stays (Draw's
+    // Anchors and paths: its anchor tools work inside a vector graphic,
+    // Curvature and Lasso Select on the page).
+    const offered = slot.members.filter((m) => keptTools.has(m.id));
+    const frameSlot = offered.every(
+      (m) => frameTools.has(m.id) && !hostToolIds?.has(m.id),
+    );
     return !frameSlot;
   };
 
@@ -433,10 +447,12 @@ export function ToolRail({
 
   // The family cards and the All tools inventory, over the tools the user
   // can use, in rail order.
-  const railTools = sections.flatMap((sec) =>
-    sec.slots.flatMap((slot) => slot.members),
-  );
-  const familyOf = familyNamer(sections.flatMap((sec) => sec.slots));
+  const allSlots = sections.flatMap((sec) => sec.slots);
+  const families: RailFamilies = {
+    tools: allSlots.flatMap((slot) => slot.members),
+    familyOf: familyNamer(allSlots),
+    usable,
+  };
 
   return (
     <nav
@@ -481,13 +497,7 @@ export function ToolRail({
                     key={slot.group}
                     slot={slot}
                     face={faceToolOf(slot)}
-                    card={familyCardOf(
-                      slot,
-                      faceToolOf(slot),
-                      railTools,
-                      familyOf,
-                      usable,
-                    )}
+                    families={families}
                     temporary={slot.group === arrangement.temporary}
                     onEditTools={openAllTools}
                     activeGroup={groupOf.get(effectiveTool)}
@@ -538,11 +548,9 @@ export function ToolRail({
         createPortal(
           <Suspense fallback={null}>
             <AllTools
-              {...railInventory(
-                sections.flatMap((sec) => sec.slots),
-                tools.list(),
-                usable,
-              )}
+              allSlots={allSlots}
+              tools={tools.list()}
+              usable={usable}
               slots={visibleSlots}
               faceOf={faceToolOf}
               prefs={prefs}
@@ -591,15 +599,16 @@ export function ToolRail({
           .find((s) => s.group === group);
         if (!slot) return null;
         return createPortal(
-          <FloatingToolPalette
-            key={group}
-            slot={slot}
-            pos={pos}
-            effectiveTool={effectiveTool}
-            onPick={pick}
-            onMove={(p) => moveTearOff(group, p)}
-            onClose={() => closeTearOff(group)}
-          />,
+          <Suspense key={group} fallback={null}>
+            <FloatingToolPalette
+              slot={slot}
+              pos={pos}
+              effectiveTool={effectiveTool}
+              onPick={pick}
+              onMove={(p) => moveTearOff(group, p)}
+              onClose={() => closeTearOff(group)}
+            />
+          </Suspense>,
           portalContainer ?? document.body,
         );
       })}

@@ -30,7 +30,12 @@ export {
   type AnchorTriple,
   type AnchorTable,
 } from "./types";
-export { segmentDistance, simplifyRdp, simplifyRdpIndices } from "./rdp";
+export {
+  lineDistance,
+  segmentDistance,
+  simplifyRdp,
+  simplifyRdpIndices,
+} from "./rdp";
 export {
   anchorTargets,
   closestOnSegment,

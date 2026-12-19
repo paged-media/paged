@@ -20,7 +20,8 @@
 // The rail's arrangement (editor ADR 1255, Direct Layout 07.07 and ch10):
 // which slots it shows and in what order, which tool each slot shows, and
 // what a slot's family card lists. Pure: no React. The rail and its All
-// tools panel read the same.
+// tools panel read the same; how a card arranges its tools, and the All
+// tools inventory, are family-card.ts, which loads with the first flyout.
 
 import { isRecord } from "../../lib/stored-settings";
 import type { ToolContribution } from "../../registries/tool";
@@ -187,82 +188,41 @@ export function familyNamer(
   return (tool) => tool.family ?? ofGroup.get(tool.group) ?? tool.title;
 }
 
-export interface FamilySection {
-  /** The sub-section's heading; null for the card's first, unnamed one. */
-  title: string | null;
-  tools: ToolContribution[];
+/** How the rail reads families: every tool in rail order, a tool's family
+ *  (`familyNamer`) and whether the user can use a tool. */
+export interface RailFamilies {
+  tools: readonly ToolContribution[];
+  familyOf: (tool: ToolContribution) => string;
+  usable: (tool: ToolContribution) => boolean;
 }
 
-export interface FamilyCard {
+export interface FamilyTools {
   family: string;
-  /** The family's tools, by sub-section, in rail order. */
-  sections: FamilySection[];
-  /** Tools of the slot that belong to another family (Draw's Knife in the
-   *  Scissors slot): listed under their family's name, a link to it. */
-  others: Array<{ family: string; tools: ToolContribution[] }>;
-  /** The note the card ends with (the first member's `familyHint`). */
-  hint: string | null;
-  count: number;
+  /** The family's tools across its slots, in rail order. */
+  members: ToolContribution[];
+  /** The slot's tools of other families. */
+  others: ToolContribution[];
 }
 
 /**
- * The card of `slot`'s family (the brief, ch10): every usable tool of the
- * family across its slots, by sub-section, the slot's tools of other
- * families, and the family's note. `tools` is every registered tool in
- * rail order; planned and unusable tools are left out.
+ * The tools `slot`'s family card lists (the brief, ch10): every usable tool
+ * of the face's family across the rail, and the slot's usable tools of
+ * other families; planned tools are left out. The rail reads it as it
+ * draws (a slot with more than one has a flyout); the card that arranges
+ * them (family-card.ts) loads when a flyout first opens.
  */
-export function familyCardOf(
+export function familyToolsOf(
   slot: SlotModel,
   face: ToolContribution,
   tools: readonly ToolContribution[],
   familyOf: (tool: ToolContribution) => string,
   usable: (tool: ToolContribution) => boolean,
-): FamilyCard {
+): FamilyTools {
   const family = familyOf(face);
   const ok = (t: ToolContribution) => !isPlanned(t) && usable(t);
-  const members = tools.filter((t) => ok(t) && familyOf(t) === family);
-  const sections: FamilySection[] = [];
-  for (const tool of members) {
-    const title = tool.subsection ?? null;
-    const section = sections.find((s) => s.title === title);
-    if (section) section.tools.push(tool);
-    else sections.push({ title, tools: [tool] });
-  }
-  // The unnamed section first.
-  sections.sort((a, b) => (a.title === null ? -1 : b.title === null ? 1 : 0));
-  const others: FamilyCard["others"] = [];
-  for (const tool of slot.members) {
-    if (!ok(tool) || familyOf(tool) === family) continue;
-    const name = familyOf(tool);
-    const entry = others.find((o) => o.family === name);
-    if (entry) entry.tools.push(tool);
-    else others.push({ family: name, tools: [tool] });
-  }
-  const hint = members.find((m) => m.familyHint)?.familyHint ?? null;
-  return { family, sections, others, hint, count: members.length };
-}
-
-/** Every family the rail offers, in rail order, as cards; and the planned
- *  tools, which no slot shows (the All tools inventory, 10.06). */
-export function railInventory(
-  slots: readonly SlotModel[],
-  tools: readonly ToolContribution[],
-  usable: (tool: ToolContribution) => boolean,
-): { families: FamilyCard[]; planned: ToolContribution[] } {
-  const familyOf = familyNamer(slots);
-  const slotOf = new Map<string, SlotModel>();
-  for (const slot of slots)
-    for (const m of slot.members) slotOf.set(m.id, slot);
-  const families: FamilyCard[] = [];
-  for (const slot of slots)
-    for (const tool of slot.members) {
-      if (isPlanned(tool) || !usable(tool)) continue;
-      const name = familyOf(tool);
-      if (families.some((f) => f.family === name)) continue;
-      families.push({
-        ...familyCardOf(slot, tool, tools, familyOf, usable),
-        others: [],
-      });
-    }
-  return { families, planned: tools.filter(isPlanned) };
+  return {
+    family,
+    members: tools.filter((t) => ok(t) && familyOf(t) === family),
+    others: slot.members.filter((t) => ok(t) && familyOf(t) !== family),
+  };
 }

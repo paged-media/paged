@@ -46,13 +46,39 @@ export {
   type MutateReply,
 } from "./handlers/shared";
 export { createEllipseHandler } from "./handlers/ellipse-tool";
-export { createGradientFeatherHandler } from "./handlers/gradient-feather-tool";
-export { createGradientSwatchHandler } from "./handlers/gradient-tool";
+export {
+  createGradientFeatherHandler,
+  GRADIENT_FEATHER_TOOL_ID,
+} from "./handlers/gradient-feather-tool";
+// Direct Layout 09.32 — the Gradient tool's bar reads the selection's ramp.
+export {
+  createGradientSwatchHandler,
+  fillRampOf,
+  GRADIENT_SWATCH_TOOL_ID,
+  type RampStop,
+} from "./handlers/gradient-tool";
 export { createLineHandler } from "./handlers/line-tool";
-export { createPageHandler } from "./handlers/page-tool";
+export { createPageHandler, PAGE_TOOL_ID } from "./handlers/page-tool";
+// Direct Layout 09.04 — the page the Page tool acts on, and the writes it
+// shares with the host's bar controls.
+export {
+  insertPageAfterMutation,
+  PAGE_PRESETS,
+  pageFolio,
+  pagePresetOf,
+  pageToolOf,
+  presetSize,
+  resizePageMutation,
+  type PageToolState,
+  type PageToolStore,
+  type PageToolSummary,
+} from "./pages/page-tool-state";
 // Engine ADR 1011 — artboards: the tool, the shared selection and the
 // geometry the Artboards panel and export per artboard use.
-export { createArtboardHandler } from "./handlers/artboard-tool";
+export {
+  ARTBOARD_TOOL_ID,
+  createArtboardHandler,
+} from "./handlers/artboard-tool";
 export {
   artboardSelectionOf,
   type ArtboardSelection,
@@ -94,8 +120,27 @@ export {
 export {
   createPolygonHandler,
   livePolygonInsert,
+  polygonOptionsOf,
   POLYGON_OPTION_DEFAULTS,
 } from "./handlers/polygon-tool";
+// Direct Layout 09.29 / 10.03 — the frame tools' shared options and what
+// the next drag of a frame or shape tool makes (the control bar's words).
+export {
+  ELLIPSE_FRAME_TOOL_ID,
+  FRAME_OPTION_DEFAULTS,
+  FRAME_OPTIONS,
+  FRAME_SETTINGS_ID,
+  FRAME_TOOL_IDS,
+  POLYGON_FRAME_TOOL_ID,
+  RECTANGLE_FRAME_TOOL_ID,
+} from "./handlers/frame-options";
+export {
+  FRAMES_AND_SHAPES_TOOL_IDS,
+  NEXT_DRAG,
+  nextDragOf,
+  nextDragWords,
+  type NextDrag,
+} from "./handlers/next-drag";
 export { TOOL_OPTION_DEFAULTS } from "./tool-option-defaults";
 // Engine ADR 1047 / editor ADR 310 — the live-shape geometry the
 // on-canvas widgets, the Transform panel's Shape section and the Polygon

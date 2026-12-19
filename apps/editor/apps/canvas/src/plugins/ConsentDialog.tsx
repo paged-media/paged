@@ -47,6 +47,7 @@ import {
   useEscapeHandler,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 const M = defineMessages("app.consentDialog", {
   title: "Allow network access?",
@@ -167,27 +168,26 @@ function ConsentPrompt({ pending }: { pending: PendingConsent }) {
       >
         {pending.origins.map((origin) => (
           <li key={origin}>
-            <label
-              style={{
-                display: "flex",
-                gap: 8,
-                alignItems: "center",
-                padding: "6px 8px",
-                borderRadius: 6,
-                border: `1px solid ${color.border}`,
-                background: color.bg,
-                cursor: "pointer",
+            <KitCheckbox
+              data-testid="consent-origin"
+              data-origin={origin}
+              checked={checked.has(origin)}
+              onChange={() => toggle(origin)}
+              labelProps={{
+                style: {
+                  display: "flex",
+                  gap: 8,
+                  alignItems: "center",
+                  padding: "6px 8px",
+                  borderRadius: 6,
+                  border: `1px solid ${color.border}`,
+                  background: color.bg,
+                  cursor: "pointer",
+                },
               }}
             >
-              <input
-                type="checkbox"
-                data-testid="consent-origin"
-                data-origin={origin}
-                checked={checked.has(origin)}
-                onChange={() => toggle(origin)}
-              />
               <code style={{ font: `12px ${font.mono}` }}>{origin}</code>
-            </label>
+            </KitCheckbox>
             {reachableOrigin(origin) ? null : (
               <p
                 data-testid="consent-origin-blocked"

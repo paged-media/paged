@@ -26,6 +26,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 import { ChoiceGroup, ChoiceRow } from "@paged-media/panel-kit";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { useEditorScope, type EditorScope } from "../state/editor-scope";
 import { editorStorage } from "../state/storage";
@@ -209,16 +210,17 @@ export function Toggle({
   disabled?: boolean;
 }) {
   return (
-    <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-      <input
-        type="checkbox"
-        data-setting-control={id}
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => onChange(e.currentTarget.checked)}
-      />
+    <KitCheckbox
+      data-setting-control={id}
+      checked={checked}
+      disabled={disabled}
+      onChange={(e) => onChange(e.currentTarget.checked)}
+      labelProps={{
+        style: { display: "inline-flex", alignItems: "center", gap: 6 },
+      }}
+    >
       <span>{label}</span>
-    </label>
+    </KitCheckbox>
   );
 }
 

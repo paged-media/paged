@@ -238,6 +238,7 @@ import { contributeSvgIo } from "./io/svg";
 import { contributeDxfIo } from "./io/dxf";
 import { contributeVectorFileImporters } from "./io/vector-files";
 import { registerDrawActions } from "./actions";
+import { contributeDrawBar, createDrawBar } from "./bar";
 import { contributeDrawObjectModel } from "./object-model";
 import {
   drawPropertiesPanel,
@@ -674,6 +675,11 @@ export function activate(host: BundleHost): BundleHandle {
         layersProvider.provider,
       )
     : null;
+  // Direct Layout 09.38–09.46 — the draw bar: controls the host's control
+  // bar lays out in draw's contexts (after the edit context, which its
+  // anchor group borrows).
+  const drawBarState = createDrawBar(host);
+  const drawBarSub = contributeDrawBar(host, drawBarState);
   // Interchange (K-2, draw ADR 364): `.svg` in and out through the
   // engine's paged-svg doors, `.dxf` in and out through the same doors
   // and the draw wasm's DXF reader/writer, `.ai` through paged.pdf's
@@ -755,6 +761,7 @@ export function activate(host: BundleHost): BundleHandle {
       // That separation is what makes phase D a migration with a
       // rollback point rather than a deletion.
       layersProviderHandle?.dispose();
+      drawBarSub.dispose();
       propertyListsSub.dispose();
       objectModelHandle.dispose();
       svgIoSub.dispose();

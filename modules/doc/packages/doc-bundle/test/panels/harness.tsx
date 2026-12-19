@@ -29,6 +29,7 @@ import { fileURLToPath } from "node:url";
 
 import type {
   BundleHost,
+  Notification,
   PanelContribution,
   PluginManifest,
   SchemaPanelContribution,
@@ -80,6 +81,8 @@ export interface DocHarness {
   documentContext: string | null;
   /** Panels the bundle asked the shell to open. */
   opened: string[];
+  /** What the bundle told the user through `host.notify`, in order. */
+  notified: Notification[];
   /** File ▸ Open of a fixture through the bundle's importer. */
   open(name: string): Promise<void>;
   panel(id: string): PanelContribution;
@@ -141,6 +144,7 @@ export async function docHost(
   });
   const nextPick: Array<{ name: string; bytes: Uint8Array }> = [];
   const opened: string[] = [];
+  const notified: Notification[] = [];
   const saved: Array<{ suggestedName: string; bytes: Uint8Array }> = [];
   const exits: Array<{ type: string; commit: boolean }> = [];
   let documentContext: string | null = null;
@@ -226,6 +230,7 @@ export async function docHost(
     {
       console: silent,
       onSchemaPanelRegistered: (c) => void schemaPanels.push(c),
+      notifySink: { notify: (_bundle, n) => void notified.push(n) },
       ...(options.picker || options.doors ? { shell } : {}),
       ...(options.doors
         ? {
@@ -257,6 +262,7 @@ export async function docHost(
     editor,
     nextPick,
     opened,
+    notified,
     saved,
     exits,
     get documentContext() {

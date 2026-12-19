@@ -35,11 +35,20 @@
 //   add/delete  over the selected path's segment / anchor
 //
 // Pure: no editor, no DOM. The handler feeds it its snapshot.
+//
+// Direct Layout 10.02 (editor ADR 1255): `penGuide` is the Pen's answer to
+// the contract's `hints(state)`: what to do next for the phase the gesture
+// is in — start a page path; place the next point, finish (Enter, or a
+// click on the last point), close on the first point or cancel (Esc); or,
+// with the button down, release to set the curve.
 
+import type { GestureHint, GesturePhase } from "@paged-media/plugin-api";
 import type { CursorSpec } from "@paged-media/shell";
 import type { PenIntent, PenSnapshot } from "@paged-media/vector-tools";
 import type { Vec2 } from "@paged-media/vector-geometry";
+import { t } from "@paged-media/strings";
 
+import { PEN_GUIDE } from "../feedback-messages";
 import { PEN_TOOL } from "../messages";
 
 export type PenState =
@@ -170,4 +179,20 @@ export function penHint(state: PenState): string | null {
     case "delete":
       return PEN_TOOL.hintDelete;
   }
+}
+
+/** The Pen's next step for the host's status area (`hints(state)`): the
+ *  phase the gesture is in and how many anchors the path in progress
+ *  has (0: none in progress). */
+export function penGuide(phase: GesturePhase, anchors: number): GestureHint[] {
+  if (phase === "pressed" || phase === "dragging")
+    return [
+      { label: t(PEN_GUIDE.handle) },
+      { label: t(PEN_TOOL.constrain), keys: ["shift"] },
+    ];
+  if (anchors === 0) return [{ label: t(PEN_GUIDE.start) }];
+  const out: GestureHint[] = [{ label: t(PEN_GUIDE.next) }];
+  if (anchors >= 2) out.push({ label: t(PEN_GUIDE.close) });
+  out.push({ label: t(PEN_GUIDE.finish) }, { label: t(PEN_GUIDE.cancel) });
+  return out;
 }

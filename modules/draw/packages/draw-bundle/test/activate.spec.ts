@@ -229,6 +229,7 @@ describe("drawBundle.activate", () => {
       "media.paged.draw.command.drawOnPerspective",
       "media.paged.draw.command.widthProfile",
       "media.paged.draw.command.updateLinkedRecipes",
+      "media.paged.draw.command.openRecipeOptions",
       "media.paged.draw.command.selectSameFill",
       "media.paged.draw.command.selectSameStroke",
       "media.paged.draw.command.selectSameStrokeWeight",

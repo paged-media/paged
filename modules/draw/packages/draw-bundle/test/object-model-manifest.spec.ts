@@ -60,7 +60,8 @@ describe("paged.draw object model — the manifest block", () => {
     const untyped = new Set<string>(manifest.contributes.commands);
     for (const t of TWINS) expect(untyped.has(t.id), t.id).toBe(true);
     // The ten Path Options "…" commands raise a panel and mutate nothing:
-    // the ONLY untyped remainder.
+    // the ONLY untyped remainder, with Draw settings' "Open in …", which
+    // selects a recipe's sources and raises its options panel.
     const rest = [...untyped].filter((id) => !TWINS.some((t) => t.id === id));
     expect(rest.sort()).toEqual(
       [
@@ -69,6 +70,7 @@ describe("paged.draw object model — the manifest block", () => {
         "insertRectGridOptions",
         "insertSpiralOptions",
         "offsetPathOptions",
+        "openRecipeOptions",
         "outlineStrokeOptions",
         "selectSameStrokeWeightOptions",
         "simplifyPathOptions",

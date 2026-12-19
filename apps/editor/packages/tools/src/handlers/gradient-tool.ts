@@ -33,18 +33,26 @@
 // lines", with a "Spread" option for new points; in them every pointer
 // event goes to `freeform-gradient.ts` instead. "Linear" — the default,
 // and what an unset option reads as — is the axis drag above, unchanged.
+//
+// Direct Layout 10.05 (editor ADR 1255): the axis drag shows the PAINT
+// RAMP it will lay down — the selection's gradient stops at their places
+// along the dragged axis, each marked and named — and, when the first
+// target's fill is no gradient swatch, says so, because then the drag
+// changes nothing the page shows.
 
-import type { Mutation } from "@paged-media/client";
+import type { ElementId, Mutation } from "@paged-media/client";
 import type {
   CanvasPointerEvent,
   GestureHandler,
   PagedEditor,
   ToolOptionField,
+  ToolPreviewShape,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 
+import { GRADIENT_RAMP } from "../feedback-messages";
 import { GRADIENT_TOOL } from "../messages";
-import { createGradientAnnotation } from "./gradient-annotation";
+import { createGradientAnnotation, stopMarker } from "./gradient-annotation";
 import {
   createFreeformGradientEditor,
   type FreeformMode,
@@ -54,10 +62,96 @@ import {
   beginPageDrag,
   endLocalFor,
   CLICK_DRAG_THRESHOLD_PX,
+  pxToPt,
   type PageDrag,
 } from "./shared";
 
 const MIN_LENGTH_PT = 1;
+/** Screen px: a ramp stop's marker half-size, and its label's offset. */
+const RAMP_MARKER_PX = 4;
+const RAMP_LABEL_PX = 8;
+
+/** One stop of a fill's gradient, as the ramp preview names it. */
+export interface RampStop {
+  locationPct: number;
+  /** The stop's swatch name, else its displayed colour (`#rrggbb`). */
+  name: string;
+}
+
+/** The stops of `id`'s fill gradient, or null when its fill is no
+ *  gradient swatch (or nothing answers). */
+export async function fillRampOf(
+  client: PagedEditor["client"],
+  id: ElementId,
+): Promise<RampStop[] | null> {
+  try {
+    const props = await client.elementProperties(id);
+    const fill = props?.entries.find((e) => e.path === "frameFillColor")
+      ?.value as { type?: string; value?: unknown } | null | undefined;
+    const ref = fill?.type === "colorRef" ? fill.value : null;
+    if (typeof ref !== "string" || !ref.startsWith("Gradient/")) return null;
+    const detail = await client.gradientDetail(ref);
+    if (!detail) return null;
+    const swatches = await client
+      .collection<{ selfId: string; name: string }>("swatches")
+      .catch(() => [] as readonly { selfId: string; name: string }[]);
+    // An inline colour is named by its value; a swatch the document does
+    // not list (Paper, in a document that never named it) by its id, which
+    // is InDesign's name for it.
+    return detail.stops.map((s) => ({
+      locationPct: s.locationPct,
+      name: s.color
+        ? (s.resolvedRgbHex ?? "").toUpperCase()
+        : (swatches.find((w) => w.selfId === s.stopColorRef)?.name ??
+          s.stopColorRef.replace(/^Color\//, "")),
+    }));
+  } catch {
+    // An engine (or a host) that cannot answer: no ramp to show.
+    return null;
+  }
+}
+
+/** The axis drag as the page shows it: the axis from `start` to `end`,
+ *  each stop of `stops` marked and named at its place along it, or (null
+ *  `stops`) a note that the fill is no gradient. */
+export function gradientRampPreview(
+  pageId: string,
+  start: readonly [number, number],
+  end: readonly [number, number],
+  stops: readonly RampStop[] | null,
+  markerPt: number,
+  offsetPt: number,
+): ToolPreviewShape[] {
+  const axis: ToolPreviewShape = {
+    pageId,
+    points: [
+      [start[0], start[1]],
+      [end[0], end[1]],
+    ],
+  };
+  const text = (at: readonly [number, number], words: string) =>
+    ({
+      kind: "text",
+      pageId,
+      x: at[0] + offsetPt,
+      y: at[1] - offsetPt,
+      text: words,
+      size: 11,
+      background: true,
+    }) as ToolPreviewShape;
+  if (!stops) return [axis, text(end, t(GRADIENT_RAMP.noGradient))];
+  const shapes: ToolPreviewShape[] = [axis];
+  for (const stop of stops) {
+    const f = stop.locationPct / 100;
+    const at: [number, number] = [
+      start[0] + (end[0] - start[0]) * f,
+      start[1] + (end[1] - start[1]) * f,
+    ];
+    shapes.push(stopMarker(pageId, at, markerPt) as ToolPreviewShape);
+    shapes.push(text(at, stop.name));
+  }
+  return shapes;
+}
 
 export const GRADIENT_SWATCH_TOOL_ID = "paged.tool.gradientSwatch";
 
@@ -130,10 +224,15 @@ export function createGradientSwatchHandler(): GestureHandler {
   let unsubscribeSettings: (() => void) | null = null;
   /** The mode this press started in: a gesture ends where it began. */
   let pressMode: GradientMode = "linear";
+  /** The press's paint ramp: unread (undefined), no gradient (null), or
+   *  the first target's stops. */
+  let ramp: RampStop[] | null | undefined = undefined;
+  let rampSeq = 0;
 
   const cancel = () => {
     paged?.overlaySignals.setToolPreview(null);
     drag = null;
+    rampSeq++;
     // The idle annotation comes back once the drag's preview is gone.
     annotation.refresh();
   };
@@ -196,6 +295,14 @@ export function createGradientSwatchHandler(): GestureHandler {
       // A press on a stop marker grabs that stop.
       if (annotation.grab(e)) return;
       drag = beginPageDrag(e);
+      if (!drag) return;
+      // The ramp is read once per press; the drag draws it as it lands.
+      ramp = undefined;
+      const seq = ++rampSeq;
+      const first = paged.selection.elementSelection[0]!;
+      void fillRampOf(paged.client, first).then((stops) => {
+        if (seq === rampSeq) ramp = stops;
+      });
     },
     onPointerMove(e: CanvasPointerEvent) {
       if (paged && pressMode !== "linear") {
@@ -209,10 +316,23 @@ export function createGradientSwatchHandler(): GestureHandler {
       if (!paged || !drag) return;
       if (e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
       const { end } = axisFor(e);
-      paged.overlaySignals.setToolPreview({
-        pageId: drag.pageId,
-        points: [drag.startLocal, end],
-      });
+      if (ramp === undefined) {
+        paged.overlaySignals.setToolPreview({
+          pageId: drag.pageId,
+          points: [drag.startLocal, end],
+        });
+        return;
+      }
+      paged.overlaySignals.setToolPreviews(
+        gradientRampPreview(
+          drag.pageId,
+          drag.startLocal,
+          end,
+          ramp,
+          pxToPt(paged, RAMP_MARKER_PX),
+          pxToPt(paged, RAMP_LABEL_PX),
+        ),
+      );
     },
     onPointerUp(e: CanvasPointerEvent) {
       if (paged && pressMode !== "linear") {

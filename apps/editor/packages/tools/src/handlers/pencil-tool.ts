@@ -44,6 +44,10 @@
 // addresses the just-minted path through the `$created` sentinel
 // (protocol v34/v36). A mouse (no real pressure) keeps the plain stroke.
 //
+// A held Space suspends a stroke without losing it (Direct Layout 09.35):
+// the handler declares `suspendsLosslessly`, so the Hand pans mid-stroke
+// and the stroke goes on when Space is let go.
+//
 // OPTIONS (double-click the slot; settings `paged.tool.pencil.<key>`):
 // fidelity (px), smoothing, close distance (px). The popover shows an
 // unset number as its `min`, so activating the tool seeds each unset
@@ -274,6 +278,12 @@ export function createPencilHandler(): GestureHandler {
       if (reason === "suspend") return;
       cancel();
     },
+    // Direct Layout 09.35 (D-09, editor ADR 1201) — a stroke is its samples
+    // and the options read at its press, all kept here: Space mid-stroke
+    // gives the Hand at once, and its release hands the same stroke back,
+    // to go on from the point it stopped at (the Hand keeps that point
+    // under the pointer). Released while panning, it commits there.
+    suspendsLosslessly: () => true,
     onPointerDown(e: CanvasPointerEvent) {
       if (!paged) return;
       drag = beginPageDrag(e);

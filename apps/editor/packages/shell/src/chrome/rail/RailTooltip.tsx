@@ -54,6 +54,21 @@ export function popoverAnchor(el: HTMLElement | null): RailAnchor | null {
   return { left: (rail?.right ?? slot.right) + 6, top: slot.top };
 }
 
+/** Where a slot's flyout stands in a window `height` tall (Direct Layout
+ *  10.12, a family card at 800 × 600): down from the slot's top, or up
+ *  from its bottom when there is more room above, never past the edge;
+ *  a family taller than the room scrolls inside. */
+export function flyoutPlacement(
+  slot: { top: number; bottom: number },
+  height: number,
+): { top?: number; bottom?: number; maxHeight: number } {
+  const below = height - slot.top - 8;
+  const above = slot.bottom - 8;
+  return below >= above
+    ? { top: slot.top, maxHeight: Math.max(0, below) }
+    : { bottom: height - slot.bottom, maxHeight: Math.max(0, above) };
+}
+
 const TOOLTIP_DELAY_MS = 350;
 /** After a tooltip closes, the next one within this window opens at
  *  once — scanning down the rail reads tool after tool, not a wait each. */

@@ -17,43 +17,42 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// W2.12 (2026-06-07) — Anchored Object panel. LIVE on the W1.16
-// anchored-object surface (protocol v35): a frame anchored into a
-// text story carries an `<AnchoredObjectSetting>`, which the canvas
-// read-side surfaces as ten `anchored*` PropertyEntries on the
-// element snapshot. This panel detects an anchored selection (by the
-// presence of those entries), reads back the live values, and drives
-// the position controls.
+// Properties → Anchor (Direct Layout 18.02; the Anchored Object panel,
+// `paged.anchored`). A frame anchored in text shows where its marker
+// stands (the story, the paragraph and the words before it) with Go to
+// anchor, which puts the text cursor at the marker and shows its page; then
+// the position, with only the controls its mode uses: inline (the offset
+// from the baseline), above the line (its alignment) or custom (the anchor
+// point, the reference the offsets are measured from, the offsets, the
+// alignment and the spine). Each control is an object-model field on the
+// selection (ADR 323): `set` through `host.objects`, one undo step.
 //
-// Paths (all element scope, `setElementProperty`):
-//   anchoredPosition              Value::Text  — InlinePosition / AboveLine / Anchored
-//   anchorPoint                   Value::Text  — 9-cell anchor (TopLeftAnchor …)
-//   anchoredXOffset               Value::Length (pt)
-//   anchoredYOffset               Value::Length (pt)
-//   anchoredHorizontalReference   Value::Text  — AnchorLocation / ColumnEdge / TextFrame / PageMargin / PageEdge
-//   anchoredVerticalReference     Value::Text  — LineBaseline (the W1.16 line-ref metric) / LineAscent / TextFrame / …
-//   anchoredHorizontalAlignment   Value::Text  — LeftAlign / CenterAlign / RightAlign
-//   anchoredVerticalAlignment     Value::Text  — TopAlign / CenterAlign / BottomAlign
-//   anchoredSpineRelative         Value::Bool
-//   anchoredLockPosition          Value::Bool
+// A text or graphic frame on a page offers Anchor in story…: the panel
+// waits for a text cursor, names the place it would anchor at, and anchors
+// the frame there (`anchorFrame`, engine ADR 1394: one undo step, the frame
+// keeps its id and look); the engine's refusal (a threaded text frame, a
+// group's member, the frame's own story) is shown in its words.
 //
-// Custom-position controls (X/Y offsets, reference points, alignment)
-// only apply when AnchoredPosition = `Anchored`; in inline / above-line
-// modes InDesign hides them, so the panel disables them honestly.
-//
-// For a NON-anchored selection (or nothing selected) the panel states
-// it honestly — no fake enable. Detection: a non-anchored frame's
-// snapshot carries NONE of the `anchored*` entries (verified on the
-// `anchored.idml` fixture: an ordinary page frame returns []).
+// The marker's place is read from the object model (anchored-marker.ts).
+// Not offered, because the engine has no way to do them: releasing an
+// anchored frame back onto the page, and mirroring a custom position on a
+// left page (the build places it by the same offsets on either side; the
+// spine switch is kept with the document for InDesign and says so).
 
 import { useEffect, useState } from "react";
 
 import {
+  CockpitBtn,
   Icon,
   ObjectFieldFrame,
+  TEXT_TOOL_ID,
+  scopeOf,
   useCanvasClient,
+  useContentSelection,
   useObjectBinding,
+  usePaged,
   useSelection,
+  useTool,
   type ObjectField,
 } from "@paged-media/shell";
 import { KitSelect, LengthInput } from "@paged-media/ui";
@@ -64,10 +63,24 @@ import type {
   Value,
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
+import {
+  LoadFailed,
+  Refusal,
+  Segment,
+  StatusLine,
+  refusalText,
+} from "@paged-media/panel-kit";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { ConceptShell, Kicker, Row } from "../concept-kit";
+import { Kicker, Row } from "../concept-kit";
+import { pageDoorsOf } from "../../plugins/plugin-pages";
+import {
+  caretAt,
+  findAnchorMarker,
+  placeAt,
+  type MarkerPlace,
+} from "./anchored-marker";
 
 const M = defineMessages("app.conceptAnchoredPanel", {
   optInline: "Inline",
@@ -96,25 +109,40 @@ const M = defineMessages("app.conceptAnchoredPanel", {
   optRight: "Right",
   optTop: "Top",
   optBottom: "Bottom",
-  target:
-    "Position mode, X/Y offsets, anchor + reference points (incl. the W1.16 line-ref metrics), alignment, spine-relative and lock are live for an anchored object; a non-anchored selection states it honestly.",
   reading: "Reading selection…",
   selectOne: "Select a single object.",
   anchoredKind: "Anchored {kind}",
   anchoredObject: "Anchored object",
   kindNotAnchored: "{kind} is not anchored",
   objectNotAnchored: "Object is not anchored",
-  onThePage:
-    "This object lives on the page, not anchored into text. Anchor it by cutting and pasting it into a text story (the InDesign inline / anchored flow).",
   selectAnchored:
-    "Select an object anchored into a text story to edit its anchored position.",
+    "Select an object anchored in text to set its position, or a frame on a page to anchor it.",
+  onPage: "This frame stands on the page.",
+  notEligible: "Only a text frame or a graphic frame can be anchored in text.",
+  anchorInStory: "Anchor in story…",
+  anchorPick:
+    "Click in the text where the frame should stand. The frame stays on its page until you anchor it.",
+  anchorHere: "Anchor here",
+  cancel: "Cancel",
+  anchorAs: "Anchor as",
+  anchorRefused: "The frame could not be anchored: {reason}",
+  marker: "Anchor",
+  markerReading: "Finding the anchor in the text…",
+  markerUnknown:
+    "Its anchor is not in a story's text this panel can read (a table cell's, for one).",
+  markerFailed: "The anchor's place could not be read.",
+  markerAt: "Paragraph {n} · after “{words}”",
+  markerAtStart: "Paragraph {n} · at its start",
+  goToAnchor: "Go to anchor",
   position: "Position",
   mode: "Mode",
   spineRelative: "Spine relative",
+  spineNote:
+    "Kept with the document for InDesign. This build places the object by the same offsets on a left page.",
   lockPosition: "Lock position",
-  customPosition: "Custom position",
-  customHint:
-    "Switch the mode to Custom (anchored) to edit the offset and reference points.",
+  measuredFrom: "Offsets measured from {h} (horizontal) and {v} (vertical).",
+  inlineNote: "The object stands in its line like a character.",
+  aboveNote: "The object stands on a line of its own above its line.",
   xOffset: "X offset",
   yOffset: "Y offset",
   anchorPoint: "Anchor point",
@@ -122,6 +150,7 @@ const M = defineMessages("app.conceptAnchoredPanel", {
   vReference: "V reference",
   hAlign: "H align",
   vAlign: "V align",
+  alignment: "Alignment",
 });
 
 // ── IDML enum option tables ──────────────────────────────────────
@@ -396,9 +425,331 @@ function BoolRow({
   );
 }
 
+/** A length field bound to one `Value::Length` anchored path. */
+function LengthRow({
+  field,
+  label,
+  testId,
+  value,
+  onCommit,
+}: {
+  field: ObjectField;
+  label: string;
+  testId: string;
+  value: number | null;
+  onCommit: (pt: number) => void;
+}) {
+  return (
+    <Row label={label}>
+      <ObjectFieldFrame field={field} className="relative w-full">
+        <span data-anchored-num={testId} className="block w-full">
+          <LengthInput
+            aria-label={label}
+            valuePt={value}
+            onChangePt={() => {}}
+            onCommitPt={onCommit}
+          />
+        </span>
+      </ObjectFieldFrame>
+    </Row>
+  );
+}
+
+/** The marker of the anchored frame `id`, read again after every change. */
+type MarkerRead =
+  | { status: "reading" }
+  | { status: "found"; place: MarkerPlace }
+  | { status: "unknown" }
+  | { status: "failed"; detail: string };
+
+function useMarker(id: ElementId | null, anchored: boolean) {
+  const client = useCanvasClient();
+  const key = id && anchored ? JSON.stringify(id) : null;
+  const [read, setRead] = useState<{ key: string | null; value: MarkerRead }>({
+    key: null,
+    value: { status: "reading" },
+  });
+  const [attempt, setAttempt] = useState(0);
+  if (read.key !== key) setRead({ key, value: { status: "reading" } });
+
+  useEffect(() => {
+    if (key === null) return;
+    const frame = JSON.parse(key) as ElementId;
+    let live = true;
+    const run = () => {
+      void readMarker(client, frame).then((value) => {
+        if (live) setRead({ key, value });
+      });
+    };
+    run();
+    const off = onDocumentChange(client, run);
+    return () => {
+      live = false;
+      off();
+    };
+  }, [client, key, attempt]);
+
+  return {
+    marker: read.key === key ? read.value : ({ status: "reading" } as const),
+    retry: () => setAttempt((n) => n + 1),
+  };
+}
+
+/** One read of a marker, as the panel shows it. Outside the component:
+ *  the React Compiler does not compile a `try` with a conditional. */
+async function readMarker(
+  client: ReturnType<typeof useCanvasClient>,
+  frame: ElementId,
+): Promise<MarkerRead> {
+  try {
+    const marker = await findAnchorMarker(client, frame);
+    if (!marker) return { status: "unknown" };
+    const place = await placeAt(client, marker);
+    return place ? { status: "found", place } : { status: "unknown" };
+  } catch (err) {
+    return {
+      status: "failed",
+      detail: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+/** "The shape of paper" · Paragraph 3 · after “crease”. */
+function PlaceLine({ place }: { place: MarkerPlace }) {
+  const strings = useStrings();
+  return (
+    <div className="flex min-w-0 flex-col" data-anchor-place="">
+      <span className="truncate text-[12px] font-semibold" data-anchor-story="">
+        {place.story}
+      </span>
+      <span className="text-[11px] text-muted-foreground" data-anchor-where="">
+        {place.before
+          ? strings.t(M.markerAt, {
+              n: place.paragraph + 1,
+              words: place.before,
+            })
+          : strings.t(M.markerAtStart, { n: place.paragraph + 1 })}
+      </span>
+    </div>
+  );
+}
+
+/** The anchored frame's marker and Go to anchor. */
+function MarkerSection({ id }: { id: ElementId }) {
+  const strings = useStrings();
+  const client = useCanvasClient();
+  const paged = usePaged();
+  const tool = useTool();
+  const { setContentSelection } = useContentSelection();
+  const { marker, retry } = useMarker(id, true);
+
+  const goTo = async (place: MarkerPlace) => {
+    const at = {
+      storyId: place.storyId,
+      start: place.caret,
+      end: place.caret,
+    };
+    tool.setBaseTool(TEXT_TOOL_ID);
+    setContentSelection(at);
+    const caret = await client.caretGeometry(at).catch(() => null);
+    if (caret)
+      await pageDoorsOf(scopeOf(paged)).pages.goToPage(
+        String(caret.pageId),
+        "page",
+      );
+  };
+
+  return (
+    <>
+      <Kicker>{strings.t(M.marker)}</Kicker>
+      <div data-anchor-marker={marker.status}>
+        {marker.status === "reading" ? (
+          <div className="text-xs text-muted-foreground">
+            {strings.t(M.markerReading)}
+          </div>
+        ) : marker.status === "failed" ? (
+          <LoadFailed
+            attr="data-anchor-marker-failed"
+            message={strings.t(M.markerFailed)}
+            detail={marker.detail}
+            onRetry={retry}
+          />
+        ) : marker.status === "unknown" ? (
+          <div className="text-xs text-muted-foreground">
+            {strings.t(M.markerUnknown)}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <Icon name="ui-pin" size={14} style={{ flexShrink: 0 }} />
+            <div className="min-w-0 flex-1">
+              <PlaceLine place={marker.place} />
+            </div>
+            <CockpitBtn
+              sm
+              tone="soft"
+              testId="anchored-go-to-anchor"
+              onClick={() => void goTo(marker.place)}
+            >
+              {strings.t(M.goToAnchor)}
+            </CockpitBtn>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** The frame waiting to be anchored, and how. */
+interface Pending {
+  frame: ElementId;
+}
+
+/** Anchor in story…: wait for a text cursor, name the place, anchor. */
+function AnchorInStory({
+  pending,
+  onDone,
+}: {
+  pending: Pending;
+  onDone: (anchored: boolean) => void;
+}) {
+  const strings = useStrings();
+  const client = useCanvasClient();
+  const { setElementSelection, setElementGeometry } = useSelection();
+  const { contentSelection } = useContentSelection();
+  const [custom, setCustom] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // The place the cursor names, read from its story's text.
+  const caretKey =
+    contentSelection && !contentSelection.cell
+      ? `${contentSelection.storyId}\u0000${contentSelection.start}`
+      : null;
+  const [place, setPlace] = useState<{
+    key: string | null;
+    place: MarkerPlace | null;
+  }>({ key: null, place: null });
+  if (place.key !== caretKey) setPlace({ key: caretKey, place: null });
+  useEffect(() => {
+    if (caretKey === null) return;
+    const [storyId, start] = caretKey.split("\u0000");
+    let live = true;
+    void caretAt(client, storyId!, Number(start)).then((found) => {
+      if (live) setPlace({ key: caretKey, place: found });
+    });
+    return () => {
+      live = false;
+    };
+  }, [client, caretKey]);
+  const at = place.key === caretKey ? place.place : null;
+
+  const anchor = async (target: MarkerPlace) => {
+    setBusy(true);
+    setRefused(null);
+    const reply = await client
+      .mutate({
+        op: "anchorFrame",
+        args: {
+          frameId: String(pending.frame.id),
+          storyId: target.storyId,
+          offset: target.offset,
+          paragraph: target.paragraph,
+          position: custom ? "custom" : "inline",
+        },
+      })
+      .catch((err: unknown) => ({
+        kind: "mutationFailed" as const,
+        payload: { error: err },
+      }));
+    setBusy(false);
+    if (reply.kind === "mutationFailed") {
+      setRefused(
+        strings.t(M.anchorRefused, {
+          reason: refusalText((reply.payload as { error: unknown }).error),
+        }),
+      );
+      return;
+    }
+    // The frame keeps its id: select it, now in the text.
+    const selected = await client
+      .setElementSelection([pending.frame], "replace")
+      .catch(() => [] as ElementId[]);
+    setElementSelection(selected);
+    setElementGeometry(await client.elementGeometry(selected).catch(() => []));
+    onDone(true);
+  };
+
+  return (
+    <div className="flex flex-col gap-2" data-anchor-in-story="">
+      <Kicker>{strings.t(M.anchorInStory)}</Kicker>
+      {at ? (
+        <div
+          className="rounded-[6px] border border-input px-2.5 py-2"
+          data-anchor-preview=""
+        >
+          <PlaceLine place={at} />
+        </div>
+      ) : (
+        <div className="text-xs text-muted-foreground" data-anchor-pick="">
+          {strings.t(M.anchorPick)}
+        </div>
+      )}
+      <Row label={strings.t(M.anchorAs)}>
+        <div className="inline-flex gap-1" role="group">
+          {([false, true] as const).map((c) => (
+            <Segment
+              key={String(c)}
+              pressed={custom === c}
+              data-anchor-as={c ? "custom" : "inline"}
+              onClick={() => setCustom(c)}
+              className="text-xs px-2 h-[24px] rounded-[6px] border"
+            >
+              {strings.t(c ? M.optCustomAnchored : M.optInline)}
+            </Segment>
+          ))}
+        </div>
+      </Row>
+      <Refusal text={refused} attr="data-anchor-refused" />
+      <div className="flex gap-2">
+        <CockpitBtn
+          sm
+          primary
+          testId="anchored-anchor-here"
+          disabled={!at || busy}
+          onClick={() => {
+            if (at) void anchor(at);
+          }}
+        >
+          {strings.t(M.anchorHere)}
+        </CockpitBtn>
+        <CockpitBtn
+          sm
+          tone="soft"
+          testId="anchored-anchor-cancel"
+          onClick={() => onDone(false)}
+        >
+          {strings.t(M.cancel)}
+        </CockpitBtn>
+      </div>
+    </div>
+  );
+}
+
+/** The kinds `anchorFrame` takes from a page. */
+const ANCHORABLE = new Set(["textFrame", "rectangle"]);
+
+const optionLabel = (
+  options: Array<[string, string]>,
+  value: string,
+  t: (k: string) => string,
+) => {
+  const hit = options.find(([v]) => v === value);
+  return hit ? t(hit[1]) : value;
+};
+
 export function AnchoredPanel() {
   const strings = useStrings();
   const { anchored, values, id, kind, loading } = useAnchored();
+  const [pending, setPending] = useState<Pending | null>(null);
   const fields = {
     anchoredPosition: useObjectBinding(FIELDS.anchoredPosition),
     anchorPoint: useObjectBinding(FIELDS.anchorPoint),
@@ -426,25 +777,35 @@ export function AnchoredPanel() {
   const setLength = (key: AnchoredKey, value: number) => write(key, value);
   const setBool = (key: AnchoredKey, value: boolean) => write(key, value);
 
-  const position = unwrapText(values.anchoredPosition);
-  // Custom-position controls only matter when the object is in the
-  // `Anchored` (custom) position; inline / above-line ignore them, so
-  // disable them honestly there.
-  const custom = position === "Anchored";
+  const position = unwrapText(values.anchoredPosition) || "InlinePosition";
+  // Each mode shows the controls it uses (InDesign's Anchored Object
+  // Options): inline its baseline offset, above line its alignment,
+  // custom everything that places it from a reference.
+  const custom = position === "Anchored" || position === "Custom";
+  const above = position === "AboveLine" || position === "AbovePosition";
+  const spine = unwrapBool(values.anchoredSpineRelative);
+  const t = (k: string) => strings.t(k);
+
+  if (pending)
+    return (
+      <div className="flex flex-col gap-2 p-3" data-anchored-panel="pending">
+        <AnchorInStory pending={pending} onDone={() => setPending(null)} />
+      </div>
+    );
+
+  const status = loading
+    ? "loading"
+    : !id
+      ? "none"
+      : anchored
+        ? "anchored"
+        : "not-anchored";
+  const eligible = !anchored && id !== null && ANCHORABLE.has(id.kind);
 
   return (
-    <ConceptShell testId="anchored-panel" live target={strings.t(M.target)}>
-      {/* Honest status header — anchored vs not. */}
+    <div className="flex flex-col gap-2 p-3" data-anchored-panel="ready">
       <div
-        data-anchored-status={
-          loading
-            ? "loading"
-            : !id
-              ? "none"
-              : anchored
-                ? "anchored"
-                : "not-anchored"
-        }
+        data-anchored-status={status}
         className="flex items-center gap-[7px] rounded-[7px] border border-input bg-background px-2.5 py-2"
       >
         <Icon
@@ -470,12 +831,31 @@ export function AnchoredPanel() {
         </span>
       </div>
 
-      {!anchored ? (
-        <div className="text-xs text-muted-foreground" data-anchored-empty>
-          {id ? strings.t(M.onThePage) : strings.t(M.selectAnchored)}
+      {status === "loading" ? null : !anchored ? (
+        <div className="flex flex-col gap-2" data-anchored-empty>
+          <div className="text-xs text-muted-foreground">
+            {!id
+              ? strings.t(M.selectAnchored)
+              : eligible
+                ? strings.t(M.onPage)
+                : strings.t(M.notEligible)}
+          </div>
+          {eligible && (
+            <div>
+              <CockpitBtn
+                sm
+                tone="soft"
+                testId="anchored-anchor-in-story"
+                onClick={() => setPending({ frame: id })}
+              >
+                {strings.t(M.anchorInStory)}
+              </CockpitBtn>
+            </div>
+          )}
         </div>
       ) : (
         <>
+          <MarkerSection id={id!} />
           <Kicker>{strings.t(M.position)}</Kicker>
           <EnumRow
             field={fields.anchoredPosition}
@@ -485,13 +865,122 @@ export function AnchoredPanel() {
             value={position}
             onCommit={(v) => setText("anchoredPosition", v)}
           />
-          <BoolRow
-            field={fields.anchoredSpineRelative}
-            label={strings.t(M.spineRelative)}
-            testId="spine-relative"
-            on={unwrapBool(values.anchoredSpineRelative)}
-            onCommit={(v) => setBool("anchoredSpineRelative", v)}
-          />
+          {!custom && (
+            <div
+              className="text-[11px] text-muted-foreground"
+              data-anchored-mode-note
+            >
+              {strings.t(above ? M.aboveNote : M.inlineNote)}
+            </div>
+          )}
+          {above && (
+            <EnumRow
+              field={fields.anchoredHorizontalAlignment}
+              label={strings.t(M.alignment)}
+              testId="h-align"
+              options={H_ALIGN_OPTIONS}
+              value={unwrapText(values.anchoredHorizontalAlignment)}
+              onCommit={(v) => setText("anchoredHorizontalAlignment", v)}
+            />
+          )}
+          {!custom && !above && (
+            <LengthRow
+              field={fields.anchoredYOffset}
+              label={strings.t(M.yOffset)}
+              testId="y-offset"
+              value={unwrapLength(values.anchoredYOffset)}
+              onCommit={(n) => setLength("anchoredYOffset", n)}
+            />
+          )}
+          {custom && (
+            <>
+              <EnumRow
+                field={fields.anchorPoint}
+                label={strings.t(M.anchorPoint)}
+                testId="anchor-point"
+                options={ANCHOR_POINT_OPTIONS}
+                value={unwrapText(values.anchorPoint)}
+                onCommit={(v) => setText("anchorPoint", v)}
+              />
+              <EnumRow
+                field={fields.anchoredHorizontalReference}
+                label={strings.t(M.hReference)}
+                testId="h-reference"
+                options={H_REFERENCE_OPTIONS}
+                value={unwrapText(values.anchoredHorizontalReference)}
+                onCommit={(v) => setText("anchoredHorizontalReference", v)}
+              />
+              <EnumRow
+                field={fields.anchoredVerticalReference}
+                label={strings.t(M.vReference)}
+                testId="v-reference"
+                options={V_REFERENCE_OPTIONS}
+                value={unwrapText(values.anchoredVerticalReference)}
+                onCommit={(v) => setText("anchoredVerticalReference", v)}
+              />
+              <div
+                className="text-[11px] text-muted-foreground"
+                data-anchored-measured
+              >
+                {strings.t(M.measuredFrom, {
+                  h: optionLabel(
+                    H_REFERENCE_OPTIONS,
+                    unwrapText(values.anchoredHorizontalReference) ||
+                      "AnchorLocation",
+                    t,
+                  ),
+                  v: optionLabel(
+                    V_REFERENCE_OPTIONS,
+                    unwrapText(values.anchoredVerticalReference) ||
+                      "LineBaseline",
+                    t,
+                  ),
+                })}
+              </div>
+              <LengthRow
+                field={fields.anchoredXOffset}
+                label={strings.t(M.xOffset)}
+                testId="x-offset"
+                value={unwrapLength(values.anchoredXOffset)}
+                onCommit={(n) => setLength("anchoredXOffset", n)}
+              />
+              <LengthRow
+                field={fields.anchoredYOffset}
+                label={strings.t(M.yOffset)}
+                testId="y-offset"
+                value={unwrapLength(values.anchoredYOffset)}
+                onCommit={(n) => setLength("anchoredYOffset", n)}
+              />
+              <EnumRow
+                field={fields.anchoredHorizontalAlignment}
+                label={strings.t(M.hAlign)}
+                testId="h-align"
+                options={H_ALIGN_OPTIONS}
+                value={unwrapText(values.anchoredHorizontalAlignment)}
+                onCommit={(v) => setText("anchoredHorizontalAlignment", v)}
+              />
+              <EnumRow
+                field={fields.anchoredVerticalAlignment}
+                label={strings.t(M.vAlign)}
+                testId="v-align"
+                options={V_ALIGN_OPTIONS}
+                value={unwrapText(values.anchoredVerticalAlignment)}
+                onCommit={(v) => setText("anchoredVerticalAlignment", v)}
+              />
+              <BoolRow
+                field={fields.anchoredSpineRelative}
+                label={strings.t(M.spineRelative)}
+                testId="spine-relative"
+                on={spine}
+                onCommit={(v) => setBool("anchoredSpineRelative", v)}
+              />
+              {spine && (
+                <StatusLine tone="info" attr="data-anchored-spine-note">
+                  {strings.t(M.spineNote)}
+                </StatusLine>
+              )}
+            </>
+          )}
           <BoolRow
             field={fields.anchoredLockPosition}
             label={strings.t(M.lockPosition)}
@@ -500,96 +989,8 @@ export function AnchoredPanel() {
             on={unwrapBool(values.anchoredLockPosition)}
             onCommit={(v) => setBool("anchoredLockPosition", v)}
           />
-
-          <Kicker>{strings.t(M.customPosition)}</Kicker>
-          {!custom && (
-            <div
-              className="text-[10.5px] italic opacity-70"
-              style={{ color: "var(--pg-muted-fg)" }}
-              data-anchored-custom-hint
-            >
-              {strings.t(M.customHint)}
-            </div>
-          )}
-          <Row label={strings.t(M.xOffset)}>
-            <ObjectFieldFrame
-              field={fields.anchoredXOffset}
-              className="relative w-full"
-            >
-              <span data-anchored-num="x-offset" className="block w-full">
-                <LengthInput
-                  aria-label="x-offset"
-                  valuePt={unwrapLength(values.anchoredXOffset)}
-                  disabled={!custom}
-                  onChangePt={() => {}}
-                  onCommitPt={(n) => setLength("anchoredXOffset", n)}
-                />
-              </span>
-            </ObjectFieldFrame>
-          </Row>
-          <Row label={strings.t(M.yOffset)}>
-            <ObjectFieldFrame
-              field={fields.anchoredYOffset}
-              className="relative w-full"
-            >
-              <span data-anchored-num="y-offset" className="block w-full">
-                <LengthInput
-                  aria-label="y-offset"
-                  valuePt={unwrapLength(values.anchoredYOffset)}
-                  disabled={!custom}
-                  onChangePt={() => {}}
-                  onCommitPt={(n) => setLength("anchoredYOffset", n)}
-                />
-              </span>
-            </ObjectFieldFrame>
-          </Row>
-          <EnumRow
-            field={fields.anchorPoint}
-            label={strings.t(M.anchorPoint)}
-            testId="anchor-point"
-            options={ANCHOR_POINT_OPTIONS}
-            value={unwrapText(values.anchorPoint)}
-            disabled={!custom}
-            onCommit={(v) => setText("anchorPoint", v)}
-          />
-          <EnumRow
-            field={fields.anchoredHorizontalReference}
-            label={strings.t(M.hReference)}
-            testId="h-reference"
-            options={H_REFERENCE_OPTIONS}
-            value={unwrapText(values.anchoredHorizontalReference)}
-            disabled={!custom}
-            onCommit={(v) => setText("anchoredHorizontalReference", v)}
-          />
-          <EnumRow
-            field={fields.anchoredVerticalReference}
-            label={strings.t(M.vReference)}
-            testId="v-reference"
-            options={V_REFERENCE_OPTIONS}
-            value={unwrapText(values.anchoredVerticalReference)}
-            disabled={!custom}
-            onCommit={(v) => setText("anchoredVerticalReference", v)}
-          />
-          <EnumRow
-            field={fields.anchoredHorizontalAlignment}
-            label={strings.t(M.hAlign)}
-            testId="h-align"
-            options={H_ALIGN_OPTIONS}
-            value={unwrapText(values.anchoredHorizontalAlignment)}
-            disabled={!custom}
-            onCommit={(v) => setText("anchoredHorizontalAlignment", v)}
-          />
-          <EnumRow
-            field={fields.anchoredVerticalAlignment}
-            label={strings.t(M.vAlign)}
-            testId="v-align"
-            options={V_ALIGN_OPTIONS}
-            value={unwrapText(values.anchoredVerticalAlignment)}
-            disabled={!custom}
-            onCommit={(v) => setText("anchoredVerticalAlignment", v)}
-          />
         </>
       )}
-    </ConceptShell>
+    </div>
   );
 }

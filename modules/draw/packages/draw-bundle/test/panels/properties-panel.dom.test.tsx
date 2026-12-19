@@ -47,8 +47,8 @@ import { createElement, useEffect, useState } from "react";
 import { drawBundle } from "../../src";
 import { applyMakeRepeat } from "../../src/commands/repeat";
 import {
+  DEFINITIONS,
   DRAW_PROPERTIES_PANEL_ID,
-  listBinding,
   pickBinding,
 } from "../../src/panels/properties-panel";
 import { F6_RING_PAIR } from "../fixtures/corpus";
@@ -172,7 +172,7 @@ describe("the Draw settings panel (media.paged.draw.panel.properties), mounted",
     ).handler(undefined, payload);
   };
 
-  it("shows the selected object's rows, the path's, and one section per document kind", async () => {
+  it("shows the selected object's rows, the path's, the saved definitions' index and one section per document kind", async () => {
     covers("panel:media.paged.draw.panel.properties");
     const view = mount();
     const sections = [...view.container.querySelectorAll("section")].map((s) =>
@@ -181,6 +181,7 @@ describe("the Draw settings panel (media.paged.draw.panel.properties), mounted",
     expect(sections).toEqual([
       "Selected object",
       "Path",
+      "Saved definitions",
       "Repeat",
       "Blend",
       "Pattern",
@@ -203,7 +204,7 @@ describe("the Draw settings panel (media.paged.draw.panel.properties), mounted",
     view.unmount();
   });
 
-  it("the Symbol list follows the document: a symbol defined by the command appears, and is the pick", async () => {
+  it("the index follows the document: a symbol defined by the command appears, and is the pick", async () => {
     covers("panel:media.paged.draw.panel.properties");
     const view = mount();
     await h.host.selection.set([INNER]);
@@ -212,7 +213,7 @@ describe("the Draw settings panel (media.paged.draw.panel.properties), mounted",
     });
     await settle();
     const list = view.container.querySelector(
-      `[data-list="${listBinding("symbol")}"]`,
+      `[data-list="${DEFINITIONS.rows}"]`,
     )!;
     expect(
       [...list.querySelectorAll("li")].map((li) => li.textContent),
@@ -223,7 +224,7 @@ describe("the Draw settings panel (media.paged.draw.panel.properties), mounted",
     view.unmount();
   });
 
-  it("a row edit through the picked address renames the symbol, and the list shows the new name", async () => {
+  it("a row edit through the picked address renames the symbol, and the index shows the new name", async () => {
     covers("panel:media.paged.draw.panel.properties");
     const view = mount();
     await settle();
@@ -235,11 +236,12 @@ describe("the Draw settings panel (media.paged.draw.panel.properties), mounted",
     });
     await settle();
     const list = view.container.querySelector(
-      `[data-list="${listBinding("symbol")}"]`,
+      `[data-list="${DEFINITIONS.rows}"]`,
     )!;
     expect(list.querySelector("li")!.textContent).toBe("Badge");
     // A click on a list item is what picks it.
     fireEvent.click(list.querySelector("li")!);
+    expect(h.host.bindings.get(DEFINITIONS.pick)).toBe(address);
     expect(h.host.bindings.get(pickBinding("symbol"))).toBe(address);
     view.unmount();
   });
@@ -253,7 +255,7 @@ describe("the Draw settings panel (media.paged.draw.panel.properties), mounted",
   // Repeat list stayed empty with the repeat in the document. Here the
   // write is held past the coalescing window on purpose; the write's
   // announcement must bring the list up to date.
-  it("the Repeat list shows a repeat whose recipe write lands AFTER the list re-read for its batch", async () => {
+  it("the index shows a repeat whose recipe write lands AFTER the index re-read for its batch", async () => {
     covers("panel:media.paged.draw.panel.properties");
     const view = mount();
     await h.host.selection.set([INNER]);
@@ -267,11 +269,11 @@ describe("the Draw settings panel (media.paged.draw.panel.properties), mounted",
     });
     await settle();
     const list = view.container.querySelector(
-      `[data-list="${listBinding("repeat")}"]`,
+      `[data-list="${DEFINITIONS.rows}"]`,
     )!;
     expect(
       [...list.querySelectorAll("li")].map((li) => li.textContent),
-    ).toEqual(["Radial repeat 1"]);
+    ).toEqual(["Radial repeat 1", "Badge"]);
     view.unmount();
   });
 });

@@ -44,12 +44,19 @@
 // Object/Transform panel's numeric fields — the rail entries were
 // inert. Same engine arms, now also reachable as tools.
 //
+// Direct Layout 10.04 (editor ADR 1255): while a drag turns, scales or
+// slants the selection, the pivot is marked and the change is read at it —
+// the angle, the size or the skew before the drag and after it
+// (`pivot-readout.ts`, the engine's arithmetic). Escape or a release takes
+// the readout away with the drag.
+//
 // Mirrors ViewportCanvas's begin/buffer/flush dance: pointermoves that
 // arrive before `beginGesture` resolves are buffered into
 // `pendingDelta` and flushed when the handle lands; a pointer-up
 // before then cancels as soon as the handle arrives so worker state
 // stays clean.
 
+import type { GestureHint, GestureHintState } from "@paged-media/plugin-api";
 import type {
   CanvasPointerEvent,
   GestureHandler,
@@ -57,11 +64,31 @@ import type {
 } from "@paged-media/shell";
 
 import type { GestureType } from "@paged-media/client";
-import { layoutPageRects, scopeOf, TRANSFORM_MEMORY } from "@paged-media/shell";
+import {
+  documentUnitStore,
+  layoutPageRects,
+  scopeOf,
+  TRANSFORM_MEMORY,
+} from "@paged-media/shell";
+import { t } from "@paged-media/strings";
+import { formatLength, type LengthUnit } from "@paged-media/ui";
 
-import { linearChange, type Affine } from "@paged-media/helpers";
+import {
+  linearChange,
+  selectionCentre,
+  transformBounds,
+  type Affine,
+  type Linear,
+} from "@paged-media/helpers";
 
-import { CLICK_DRAG_THRESHOLD_PX } from "./shared";
+import { PIVOT_READOUT } from "../feedback-messages";
+import {
+  decomposeLinear,
+  pivotChange,
+  type PivotKind,
+  type PivotSession,
+} from "./pivot-readout";
+import { CLICK_DRAG_THRESHOLD_PX, pxToPt } from "./shared";
 
 /** The matrix-transform gesture arms this factory can drive. All three
  *  take an anchor and commit a single `SetProperty{FrameTransform}`. */
@@ -298,6 +325,105 @@ export function runWorkerGesture(
   };
 }
 
+/** The overlay layer of the pivot readout, and the label's offset from the
+ *  pivot (screen px). */
+export const PIVOT_READOUT_LAYER = "paged.tool.transform.readout";
+const READOUT_OFFSET_PX = 10;
+
+/** The readout's words for a drag at `delta`: "0° → 32°", "Skew 0° →
+ *  15°", or the size before and after in the document's unit. */
+export function pivotReadoutText(
+  session: PivotSession,
+  delta: readonly [number, number],
+  shift: boolean,
+  unit: LengthUnit,
+): string {
+  const change = pivotChange(session, delta, shift);
+  if (change.kind === "scale") {
+    const size = (v: readonly [number, number]) =>
+      `${formatLength(v[0], unit)} × ${formatLength(v[1], unit)}`;
+    return t(PIVOT_READOUT.size, {
+      before: size(change.before),
+      after: size(change.after),
+    });
+  }
+  return t(
+    change.kind === "rotate" ? PIVOT_READOUT.angle : PIVOT_READOUT.skew,
+    {
+      before: String(change.before),
+      after: String(change.after),
+    },
+  );
+}
+
+/** The readout's session for a press: the pivot (the one the click set,
+ *  else the centre of the box the selection covers, the engine's default),
+ *  the press, and the first target's matrix and size. Null when the press
+ *  has no page. */
+export async function pivotSessionOf(
+  paged: PagedEditor,
+  kind: PivotKind,
+  targets: readonly { kind: string; id: unknown }[],
+  anchor: Promise<Record<string, unknown> | null>,
+): Promise<(PivotSession & { pageId: string }) | null> {
+  const [a, rows] = await Promise.all([
+    anchor,
+    paged.client.elementGeometry(targets.slice() as never).catch(() => []),
+  ]);
+  if (!a) return null;
+  const pageId = a.pageId as string;
+  const press = a.pointInPage as [number, number];
+  const geometry = rows as {
+    pageId?: string | null;
+    bounds: [number, number, number, number];
+    itemTransform?: readonly number[] | null;
+  }[];
+  const matrixOf = (m: readonly number[] | null | undefined): Affine | null =>
+    m && m.length === 6 ? (m as unknown as Affine) : null;
+  const boxes = geometry
+    .filter((g) => !g.pageId || g.pageId === pageId)
+    .map((g) => transformBounds(g.bounds, matrixOf(g.itemTransform)));
+  const set = a.pivotInPage as [number, number] | undefined;
+  const pivot = set ?? selectionCentre(boxes) ?? press;
+  const first = geometry[0];
+  const m = matrixOf(first?.itemTransform);
+  const linear: Linear = m ? [m[0], m[1], m[2], m[3]] : [1, 0, 0, 1];
+  const single = targets.length === 1 && first !== undefined;
+  let size: [number, number] = [0, 0];
+  if (single) {
+    const [top, left, bottom, right] = first.bounds;
+    const d = decomposeLinear(linear);
+    size = [
+      Math.abs(right - left) * d.scaleX,
+      Math.abs(bottom - top) * d.scaleY,
+    ];
+  } else if (boxes.length > 0) {
+    const top = Math.min(...boxes.map((b) => b[0]));
+    const left = Math.min(...boxes.map((b) => b[1]));
+    const bottom = Math.max(...boxes.map((b) => b[2]));
+    const right = Math.max(...boxes.map((b) => b[3]));
+    size = [right - left, bottom - top];
+  }
+  return { kind, pageId, pivot, anchor: press, linear, size, single };
+}
+
+/** What the tool says to do next, for the host's status area. */
+function transformHints(
+  kind: TransformGestureKind,
+  state: GestureHintState,
+): GestureHint[] {
+  const drag = t(
+    kind === "rotate"
+      ? PIVOT_READOUT.rotateHint
+      : kind === "scale"
+        ? PIVOT_READOUT.scaleHint
+        : PIVOT_READOUT.shearHint,
+  );
+  return state.phase === "dragging" || state.phase === "pressed"
+    ? [{ label: drag, keys: ["shift"] }]
+    : [{ label: drag, keys: ["shift"] }, { label: t(PIVOT_READOUT.pivotHint) }];
+}
+
 export function createTransformGestureHandler(
   kind: TransformGestureKind,
 ): GestureHandler {
@@ -306,6 +432,47 @@ export function createTransformGestureHandler(
   let pivot: Pivot | null = null;
   /** The page + point of the pointer-down, for a click to set the pivot. */
   let down: { pageId: string; point: [number, number] } | null = null;
+  /** The pivot readout of the drag in progress: its session once read,
+   *  and the drag as it last moved. */
+  let readout: {
+    session: (PivotSession & { pageId: string }) | null;
+    delta: [number, number];
+    shift: boolean;
+    moved: boolean;
+  } | null = null;
+
+  const paintReadout = () => {
+    const r = readout;
+    const signals = paged?.overlaySignals;
+    if (!paged || !signals || !r?.session || !r.moved) return;
+    const s = r.session;
+    const unit = paged.scope ? documentUnitStore(paged.scope).get() : "pt";
+    const off = pxToPt(paged, READOUT_OFFSET_PX);
+    signals.setOverlayLayer?.(PIVOT_READOUT_LAYER, [
+      {
+        kind: "handle",
+        pageId: s.pageId,
+        x: s.pivot[0],
+        y: s.pivot[1],
+        shape: "centre",
+      },
+      {
+        kind: "text",
+        pageId: s.pageId,
+        x: s.pivot[0] + off,
+        y: s.pivot[1] - off,
+        text: pivotReadoutText(s, r.delta, r.shift, unit),
+        size: 11,
+        background: true,
+      },
+    ]);
+  };
+
+  const clearReadout = () => {
+    if (!readout) return;
+    readout = null;
+    paged?.overlaySignals.removeOverlayLayer?.(PIVOT_READOUT_LAYER);
+  };
 
   const showPivot = () => {
     if (!paged) return;
@@ -349,6 +516,7 @@ export function createTransformGestureHandler(
   const cancel = () => {
     drag?.run.end(false);
     drag = null;
+    clearReadout();
   };
 
   return {
@@ -362,6 +530,9 @@ export function createTransformGestureHandler(
       cancel();
       clearPivot();
       down = null;
+    },
+    hints(state) {
+      return transformHints(kind, state);
     },
     onPointerDown(e: CanvasPointerEvent) {
       if (!paged || e.button !== 0) return;
@@ -393,6 +564,19 @@ export function createTransformGestureHandler(
         };
       });
       const before = itemTransformOf(editor, targets[0]);
+      clearReadout();
+      const r: NonNullable<typeof readout> = {
+        session: null,
+        delta: [0, 0],
+        shift: e.modifiers.shift,
+        moved: false,
+      };
+      readout = r;
+      void pivotSessionOf(editor, kind, targets, anchor).then((session) => {
+        if (readout !== r) return;
+        r.session = session;
+        paintReadout();
+      });
       drag = {
         run: runWorkerGesture(editor, targets, GESTURE_SPEC[kind], anchor, {
           label: kind,
@@ -407,10 +591,20 @@ export function createTransformGestureHandler(
     onPointerMove(e: CanvasPointerEvent) {
       if (!paged || !drag) return;
       if (e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
-      drag.run.update(
-        [e.docPoint[0] - drag.startDoc[0], e.docPoint[1] - drag.startDoc[1]],
-        { shift: e.modifiers.shift, alt: e.modifiers.alt },
-      );
+      const delta: [number, number] = [
+        e.docPoint[0] - drag.startDoc[0],
+        e.docPoint[1] - drag.startDoc[1],
+      ];
+      drag.run.update(delta, {
+        shift: e.modifiers.shift,
+        alt: e.modifiers.alt,
+      });
+      if (readout) {
+        readout.delta = delta;
+        readout.shift = e.modifiers.shift;
+        readout.moved = true;
+        paintReadout();
+      }
     },
     onPointerUp(e: CanvasPointerEvent) {
       const wasDrag = e.maxDelta > CLICK_DRAG_THRESHOLD_PX;
@@ -424,6 +618,7 @@ export function createTransformGestureHandler(
         showPivot();
       }
       down = null;
+      clearReadout();
       if (!drag) return;
       if (wasDrag) {
         // The release's own delta, in case no move carried it.

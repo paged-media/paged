@@ -49,6 +49,17 @@ export const OUTLINE = defineMessages("doc.outline", {
   keepsOriginal:
     "Word export keeps the original text. Save a Paged copy to keep your edits.",
   saveCopy: "Save a copy",
+  // The export limits beside the filename: what a byte splice (doc ADR 602)
+  // keeps from the original rather than writing it from the canvas.
+  limitsBoth:
+    "Kept as in the original: {approximated, plural, one {# item drawn approximately here} other {# items drawn approximately here}} and {omitted, plural, one {# not shown here} other {# not shown here}}.",
+  limitsApproximated:
+    "Kept as in the original: {approximated, plural, one {# item drawn approximately here} other {# items drawn approximately here}}.",
+  limitsOmitted:
+    "Kept as in the original: {omitted, plural, one {# item not shown here} other {# items not shown here}}.",
+  limitsNone: "Everything else is kept as in the original.",
+  limitsSkips:
+    "An edit Word cannot take is named in Activity and errors when you export.",
   exportWord: "export the Word document",
   headings: "Headings",
   findHeading: "Find a heading",

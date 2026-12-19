@@ -66,13 +66,25 @@ export function LayerKindBadge({
 }
 
 /** "Editing: Pixels" — what the next edit changes (the context toolbar's
- *  group, and the panel's header). */
-export function EditKindBadge({ kind }: { kind: EditKind }) {
-  const { label, hint } = editKindLabel(kind);
+ *  group, and the panel's header). A type layer's non-destructive edit
+ *  reads "Image type", so image text is never taken for page copy
+ *  (Direct Layout 09.57). */
+export function EditKindBadge({
+  kind,
+  layerKind,
+}: {
+  kind: EditKind;
+  layerKind?: LayerInfo["kind"] | null;
+}) {
+  const named = editKindLabel(kind);
+  const imageType = kind === "adjustment" && layerKind === "type";
+  const label = imageType ? EDIT_KIND.imageType : named.label;
+  const hint = imageType ? EDIT_KIND.typeHint : named.hint;
   const destructive = kind === "pixels";
   return (
     <span
       data-image-edit-kind={kind}
+      data-image-layer-kind={layerKind ?? undefined}
       data-destructive={destructive ? "true" : "false"}
       title={t(hint)}
       style={chip(destructive)}

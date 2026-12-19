@@ -89,6 +89,7 @@ import {
   status,
 } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { StorageRow } from "./library/storage-row";
 import { VersionsList, milestoneName } from "./library/versions-list";
@@ -708,22 +709,21 @@ export function LibraryPanel() {
                         : strings.t(M.connect)}
                     </button>
                   )}
-                  <label
-                    style={{
-                      ...mono,
-                      display: "flex",
-                      gap: 4,
-                      alignItems: "center",
+                  <KitCheckbox
+                    data-library-live-ask
+                    checked={live.ask()}
+                    onChange={(e) => live.setAsk(e.target.checked)}
+                    labelProps={{
+                      style: {
+                        ...mono,
+                        display: "flex",
+                        gap: 4,
+                        alignItems: "center",
+                      },
                     }}
                   >
-                    <input
-                      type="checkbox"
-                      data-library-live-ask
-                      checked={live.ask()}
-                      onChange={(e) => live.setAsk(e.target.checked)}
-                    />
                     {strings.t(M.askBefore)}
-                  </label>
+                  </KitCheckbox>
                 </div>
                 {live.pending().map((call) => (
                   <div

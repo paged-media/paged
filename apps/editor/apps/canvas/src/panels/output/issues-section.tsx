@@ -44,6 +44,7 @@ import {
   type PublicationIssue,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { fixPreviewOf, setFixPreview } from "../../constraints/store";
 import { fixesOf, type IssueFix } from "../../issues/issue-fixes";
@@ -157,19 +158,21 @@ export function IssuesSection() {
       style={{ display: "flex", flexDirection: "column", gap: 8 }}
     >
       <IssueOverview pageCount={pageCount} issues={issues} />
-      <label
-        style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}
+      <KitCheckbox
+        data-issue-markers-toggle
+        checked={markers}
+        onChange={(e) => setViewToggle(scope, "issueMarkers", e.target.checked)}
+        labelProps={{
+          style: {
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            fontSize: 12,
+          },
+        }}
       >
-        <input
-          type="checkbox"
-          data-issue-markers-toggle
-          checked={markers}
-          onChange={(e) =>
-            setViewToggle(scope, "issueMarkers", e.target.checked)
-          }
-        />
         {strings.t(M.markers)}
-      </label>
+      </KitCheckbox>
       {returnView && (
         <button
           type="button"

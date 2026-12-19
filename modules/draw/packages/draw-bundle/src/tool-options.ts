@@ -140,6 +140,34 @@ export function toolSettingsDoorOf(paged: unknown): ToolSettingsDoor | null {
   return door as ToolSettingsDoor;
 }
 
+/** The store each editor's draw tools last activated against, per bundle
+ *  host (one per editor): what the draw bar writes a preset into while a
+ *  tool is in hand (Direct Layout 09.40). Only the probe above names the
+ *  undeclared member; this keeps what it found. */
+const doors = new WeakMap<object, ToolSettingsDoor>();
+const doorListeners = new WeakMap<object, Set<() => void>>();
+
+/** Keep the store a tool of `host` activated against. */
+export function rememberToolSettings(host: object, paged: unknown): void {
+  const door = toolSettingsDoorOf(paged);
+  if (!door || doors.get(host) === door) return;
+  doors.set(host, door);
+  for (const l of [...(doorListeners.get(host) ?? [])]) l();
+}
+
+/** The store `host`'s tools last activated against, or null. */
+export function toolSettingsFor(host: object): ToolSettingsDoor | null {
+  return doors.get(host) ?? null;
+}
+
+/** Hear the store arrive (a tool's first activation). */
+export function onToolSettings(host: object, listener: () => void): () => void {
+  let set = doorListeners.get(host);
+  if (!set) doorListeners.set(host, (set = new Set()));
+  set.add(listener);
+  return () => void set.delete(listener);
+}
+
 export interface NumberOption {
   kind: "number";
   key: string;
@@ -480,6 +508,13 @@ export const RESHAPE_OPTIONS = defineToolOptions({
 // Illustrator's (100 × 100, 0°, 50 %, detail 2, simplify 50, twirl 40°,
 // complexity 1, wrinkle 0 % / 100 %). A switch is a select whose DEFAULT
 // is first (gap 2 above), so "on" leads where the default is on.
+//
+// THE ORDER is the bar's (Direct Layout 09.45): width, height, angle and
+// intensity hold slots 1–4 on all seven tools, the tool's OWN parameters
+// follow from slot 5 (the twirl rate, the complexity, the wrinkle's
+// horizontal and vertical), and the shared settings the bar keeps behind
+// Detail… (pressure, detail, simplify) come last. Switching tools keeps
+// every value: each tool's options are its own in the host's store.
 
 const onOff = (key: string, label: string, on: boolean): SelectOption => ({
   kind: "select",
@@ -497,6 +532,7 @@ const onOff = (key: string, label: string, on: boolean): SelectOption => ({
   default: on ? "on" : "off",
 });
 
+/** The four slots every distortion tool holds in the same place. */
 const brushFields = (): OptionDef[] => [
   {
     kind: "number",
@@ -538,6 +574,11 @@ const brushFields = (): OptionDef[] => [
     unit: "%",
     default: 50,
   },
+];
+
+/** The settings every distortion tool shares after its own parameters
+ *  (the bar's Detail…). */
+const brushSettings = (): OptionDef[] => [
   onOff("usePressure", M.usePressure, false),
   {
     kind: "number",
@@ -578,8 +619,11 @@ const affectFields = (): OptionDef[] => [
 const liquifyTool = (kind: string, extra: OptionDef[] = []) =>
   defineToolOptions({
     toolId: `media.paged.draw.tool.${kind}`,
-    fields: [...brushFields(), ...extra],
+    fields: [...brushFields(), ...extra, ...brushSettings()],
   });
+
+/** The slot (1-based) a distortion tool's own first parameter holds. */
+export const DISTORTION_OWN_SLOT = 5;
 
 export const WARP_OPTIONS = liquifyTool("warp");
 export const TWIRL_OPTIONS = liquifyTool("twirl", [
