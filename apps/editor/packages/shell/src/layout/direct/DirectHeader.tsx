@@ -61,12 +61,10 @@ import { useOptionalPaged } from "../../state/paged-editor";
 import { useRegistries } from "../../state/registries-context";
 import { useWorkflowMode } from "../../state/workflow-mode-context";
 import { useDirectLayout } from "./direct-layout-state";
+import { exportRows, PRIMARY_EXPORT } from "./export-rows";
 import { isNamed, namedWorkspaces } from "./layout-model";
 import { DL } from "./messages";
 import { openWorkspaceDialog } from "./workspace-dialog-store";
-
-/** The export the split button's face runs. */
-export const PRIMARY_EXPORT = "paged.file.exportPdf";
 
 export function DirectHeader({
   onFile,
@@ -113,7 +111,9 @@ export function DirectHeader({
   );
 }
 
-/** A field-styled entry that opens the command palette (⌘K). */
+/** A field-styled entry that opens the command palette (⌘K). In a narrow
+ *  header the key goes first (it wraps out of the one line shown), then
+ *  the words are cut; the whole name stays on the button. */
 function SearchEntry() {
   const strings = useStrings();
   const scope = useEditorScope();
@@ -121,13 +121,16 @@ function SearchEntry() {
     <button
       type="button"
       data-dl-search
+      title={strings.t(DL.search)}
       aria-keyshortcuts="Meta+K Control+K"
       onClick={() => notifyPalette(scope, "open")}
       style={searchStyle}
     >
       <Icon name="ui-search" size={15} style={{ flexShrink: 0 }} />
-      <span style={searchTextStyle}>{strings.t(DL.search)}</span>
-      <kbd style={kbdStyle}>{prettyKey("cmd+k")}</kbd>
+      <span style={searchLineStyle}>
+        <span style={searchTextStyle}>{strings.t(DL.search)}</span>
+        <kbd style={kbdStyle}>{prettyKey("cmd+k")}</kbd>
+      </span>
     </button>
   );
 }
@@ -219,8 +222,8 @@ function WorkspaceSelector() {
   );
 }
 
-/** Export: the face runs the PDF export; the menu lists every export the
- *  File ▸ Export menu holds. */
+/** Export: the face runs the PDF export; the menu lists the File menu's
+ *  other exports (export-rows.ts). */
 function ExportSplitButton() {
   const strings = useStrings();
   const registries = useRegistries();
@@ -230,16 +233,11 @@ function ExportSplitButton() {
   const primary = commands.get(PRIMARY_EXPORT);
   const applies = (id: string) =>
     entryApplies(undefined, id, commands, () => paged);
-  const more = menus
-    .list()
-    .filter(
-      (m) =>
-        m.path.startsWith("File/Export/") &&
-        m.command !== undefined &&
-        commands.get(m.command) !== undefined &&
-        commands.offered?.(m.command) !== false,
-    )
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const more = exportRows(menus.list()).filter(
+    (m) =>
+      commands.get(m.command!) !== undefined &&
+      commands.offered?.(m.command!) !== false,
+  );
   if (!primary && more.length === 0) return null;
   return (
     <div data-dl-export role="group" style={splitStyle}>
@@ -336,6 +334,7 @@ const searchStyle: CSSProperties = {
   alignItems: "center",
   gap: 8,
   width: "min(420px, 100%)",
+  minWidth: 0,
   height: "var(--density-control-h)",
   padding: "0 10px",
   borderRadius: "var(--density-field-radius)",
@@ -345,8 +344,20 @@ const searchStyle: CSSProperties = {
   cursor: "text",
 };
 
-const searchTextStyle: CSSProperties = {
+const searchLineStyle: CSSProperties = {
   flex: 1,
+  minWidth: 0,
+  height: 18,
+  lineHeight: "18px",
+  display: "flex",
+  flexWrap: "wrap",
+  columnGap: 8,
+  overflow: "hidden",
+};
+
+const searchTextStyle: CSSProperties = {
+  flex: "1 1 auto",
+  maxWidth: "100%",
   textAlign: "left",
   fontSize: 13,
   whiteSpace: "nowrap",
