@@ -224,7 +224,8 @@ test.describe("several documents in one window", () => {
     await documentTabs.close(page, "Insert");
     const question = page.getByTestId("replace-document-dialog");
     await expect(question).toBeVisible();
-    await documentTabs.expectOpen(page, ["Cover", "Insert"], "Insert");
+    await expect(question).toContainText("Insert");
+    await documentTabs.expectShownBehindDialog(page, "Insert");
     await page.getByTestId("replace-document-keep").click();
     await expect(question).toBeHidden();
     await documentTabs.expectOpen(page, ["Cover", "Insert"], "Insert");

@@ -29,6 +29,8 @@ import { scopeOf, type Target } from "./scope";
 
 export const TABS = "Open documents";
 
+const escaped = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** The tab list. */
 export function strip(target: Target): Locator {
   return scopeOf(target).root.getByRole("tablist", { name: TABS });
@@ -41,9 +43,8 @@ export function tabs(target: Target): Locator {
 
 /** The tab of the document called `name`. */
 export function tab(target: Target, name: string): Locator {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return strip(target).getByRole("tab", {
-    name: new RegExp(`^${escaped},`),
+    name: new RegExp(`^${escaped(name)},`),
   });
 }
 
@@ -55,6 +56,21 @@ export async function expectOpen(
 ): Promise<void> {
   await expect(tabs(target)).toHaveText([...names]);
   await expect(tab(target, shown)).toHaveAttribute("aria-selected", "true");
+}
+
+/** Expect `shown` on screen while a modal question is open. The question
+ *  hides the page behind it from assistive technology, the tabs with it, so
+ *  `expectOpen` finds none then. */
+export async function expectShownBehindDialog(
+  target: Target,
+  shown: string,
+): Promise<void> {
+  await expect(
+    scopeOf(target).root.getByRole("tab", {
+      name: new RegExp(`^${escaped(shown)},`),
+      includeHidden: true,
+    }),
+  ).toHaveAttribute("aria-selected", "true");
 }
 
 /** Show the document called `name`, as a click on its tab does. */

@@ -50,21 +50,25 @@ afterEach(() => {
 
 /** The editor's clipboard commands over a browser that lets a page write
  *  the clipboard and not read it: the editor's own copy is what it has. */
-function Clipboard() {
+function Clipboard({
+  read = async () => null,
+}: {
+  read?: () => Promise<null>;
+}) {
   const { commands } = useRegistries();
   useEffect(() => {
     const deps: ClipboardDeps = {
       report: (severity, message) => {
         throw new Error(`${severity}: ${message}`);
       },
-      system: { write: async () => false, read: async () => null },
+      system: { write: async () => false, read },
       deleteSelection: async () => undefined,
     };
     const offs = buildClipboardCommands(deps).map((c) => commands.register(c));
     return () => {
       for (const off of offs) off.dispose();
     };
-  }, [commands]);
+  }, [commands, read]);
   return null;
 }
 
@@ -161,6 +165,45 @@ describe("copy in one open document, paste in another", () => {
     await show("A");
     expect(s.probe.selection).toEqual([frame]);
     expect(await texts(s.live().client)).toContain("From one to the other");
+  });
+
+  test("a paste that waits for the clipboard lands in the document it was asked in", async () => {
+    let answer!: () => void;
+    const answered = new Promise<null>((done) => {
+      answer = () => done(null);
+    });
+    const s = await mountFileShell({
+      several: true,
+      children: <Clipboard read={() => answered} />,
+    });
+    await s.open(s.b);
+    await s.open(s.a);
+    const a = s.live().client;
+    let frame!: ElementId;
+    await act(async () => {
+      frame = await frameWithText(s, "Asked for in A");
+      s.probe.select([frame]);
+    });
+    await settle();
+    await run(s, PAGED_EDIT_COPY);
+    const steps = await undoSteps(a);
+
+    // The clipboard is slow, and the user goes to B meanwhile.
+    let pasted!: Promise<unknown>;
+    await act(async () => {
+      pasted = s.registries.commands.invoke(PAGED_EDIT_PASTE_IN_PLACE);
+    });
+    await show("B");
+    const b = s.live().client;
+    const before = await undoSteps(b);
+    await act(async () => {
+      answer();
+      await pasted;
+    });
+    await settle();
+    expect(await undoSteps(a)).toBe(steps + 1);
+    expect(await undoSteps(b)).toBe(before);
+    expect(s.probe.selection).toEqual([]);
   });
 
   test("what a module keeps of a frame in the container comes along (engine ADR 1502)", async () => {
