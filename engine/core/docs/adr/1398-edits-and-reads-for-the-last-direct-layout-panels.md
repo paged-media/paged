@@ -41,7 +41,8 @@ written on one. Type on a path (09.43) refused a story that flows in a frame.
    the page's coordinates, one batch. A master's page and a group member are refused.
 4. **A thread's page.** A comment thread on text now reports `CommentSummary.page` and `at`: the
    page its first character is set on and the caret's place there, so a thread follows its words
-   when their frame moves.
+   when their frame moves. A story with no line laid out reports its first frame's page, at the
+   frame's top-left; overset text reports none.
 5. **Colour settings in the document.** `ColorSettings.working` (`cmykProfile`, `rgbPolicy`,
    `intent`, `blackPointCompensation`) is written by `setColorSettings` into the designmap the
    `.paged` keeps, and a load takes it back when the host names no profile: the rendering intent,

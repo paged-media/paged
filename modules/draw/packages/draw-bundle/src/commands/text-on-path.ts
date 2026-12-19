@@ -30,9 +30,10 @@
 //
 // It FLOWS AN EXISTING STORY. There is no "create an empty story" op on
 // the wire — `insertTextFrame` mints one, but it mints it BOUND to that
-// frame, and a story that flows into a frame is refused by attach (one
-// story, one flow). So the honest gesture is: pick a story that is not
-// flowing anywhere, and put it on a path. Where a free story comes from
+// frame. A story that flows into a frame moves onto the path when it is
+// named (engine ADR 1398: its frames keep an empty story of their own);
+// left to itself, the command picks only a story that is not flowing
+// anywhere. Where a free story comes from
 // is a real workflow, and the refusal below says it out loud: type into
 // an ordinary text frame, delete the FRAME (the story survives — core's
 // `RemoveNode` does not touch `doc.stories`), then attach. Detaching a
@@ -250,9 +251,10 @@ export const TEXT_ON_PATH_KINDS = new Set([
  *  produces one) rather than degrade into "nothing happened". */
 export const NO_FREE_STORY_NOTE =
   "Type on a Path FLOWS AN EXISTING STORY — the wire has no create-story op, " +
-  "and a story that already flows into a text frame is refused (one story, " +
-  "one flow). To get one: type into an ordinary text frame, delete the FRAME " +
-  "(the story survives), then run this again — or detach another path";
+  "and only a free story is picked for you (a story in a text frame moves " +
+  "onto the path when you choose it). To get one: type into an ordinary text " +
+  "frame, delete the FRAME (the story survives), then run this again — or " +
+  "detach another path";
 
 // ---------------------------------------------------------- the model
 
