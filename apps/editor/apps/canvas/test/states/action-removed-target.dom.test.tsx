@@ -226,7 +226,6 @@ async function mount() {
         tools={BUILT_IN_TOOLS}
         modes={MODES}
         objectModel={editorObjectsOf(scope).model}
-        directLayout={{ preview: true, url: true }}
       >
         <Capture handle={handle} onPaged={(p) => void (paged = p)} />
       </TestShell>,

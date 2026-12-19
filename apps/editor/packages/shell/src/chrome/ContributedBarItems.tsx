@@ -17,9 +17,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Editor ADR 298 — what bundles contribute to the control bar and the
-// status bar for an edit context (extensions ADR 348, C1 and C3). The
-// scope a group or an item follows is the ACTIVE context: the frame-level
+// Editor ADR 298 — what bundles contribute to the status bar for an edit
+// context (extensions ADR 348, C3; the control bar draws its groups itself,
+// control-bar/). The scope an item follows is the ACTIVE context: the frame-level
 // edit context, else the document context a bundle holds for the open
 // document (`activeScopeContext`). Each contribution renders in its own
 // error boundary: a bundle's crash is a gap in the bar, never a blank
@@ -52,49 +52,6 @@ class ContributionBoundary extends Component<
   render() {
     return this.state.failed ? null : this.props.children;
   }
-}
-
-/** The control-bar groups contributed for `editContext`, in order. Renders
- *  nothing when there are none. */
-export function ContributedControlBarGroups({
-  editContext,
-}: {
-  editContext: string | null;
-}) {
-  const registry = useRegistryView(useRegistries().controlBarGroups);
-  const groups = registry.forContext(editContext);
-  if (editContext === null || groups.length === 0) return null;
-  return (
-    <>
-      {groups.map((g) => {
-        const Render = g.render;
-        return (
-          <span
-            key={g.id}
-            data-control-bar-group={g.id}
-            role="group"
-            aria-label={g.title ?? g.id}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 4,
-              flexShrink: 0,
-            }}
-          >
-            <ContributionBoundary id={g.id}>
-              <Render editContext={editContext} />
-            </ContributionBoundary>
-          </span>
-        );
-      })}
-    </>
-  );
-}
-
-/** Are there control-bar groups for `editContext`? */
-export function useHasControlBarGroups(editContext: string | null): boolean {
-  const registry = useRegistryView(useRegistries().controlBarGroups);
-  return registry.forContext(editContext).length > 0;
 }
 
 /**

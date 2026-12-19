@@ -123,7 +123,7 @@ export interface EditorHandleForHost {
 export interface EditorHostOptionDeps {
   /** The live editor handle (main.tsx: `pagedRef.current`). */
   getEditor: () => EditorHandleForHost | null | undefined;
-  /** The cockpit's panel placement (main.tsx: `cockpitActions`). */
+  /** The editor's panel placement (main.tsx: `cockpitActions`). */
   panels: {
     openPanel?: ((id: string) => void) | null;
     closeTab?: ((id: string) => void) | null;
@@ -189,7 +189,7 @@ export function createEditorHostOptions(
   deps: EditorHostOptionDeps,
 ): EditorHostOptions {
   const { getEditor } = deps;
-  // Shell actions the host APP owns (the cockpit's panel placement) —
+  // Shell actions the host APP owns (the panel placement) —
   // injected so the SDK's adapter stays a pure function over the editor
   // handle.
   const shell: ShellBackend = {

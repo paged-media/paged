@@ -83,8 +83,7 @@ export function useFocusOptionsCommand(): void {
         category: "View",
         handler: (paged) => scopeOf(paged).get(DIALOG).emit(true),
       }),
-      // The Direct Layout body's own row, registered while it is mounted
-      // (`body: "direct"` in the View placement table).
+      // The workspace's own row, registered while it is mounted.
       registries.menus.register(placed(FOCUS_OPTIONS_COMMAND)),
     ];
     return () => {

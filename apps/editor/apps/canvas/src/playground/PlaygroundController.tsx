@@ -952,7 +952,7 @@ function DockGlyph(props: { side: GuideSide }): React.ReactElement {
 
 // ── styles ──────────────────────────────────────────────────────────────
 
-/** Clear of the tool rail and the panel rail on a desktop; the screen's
+/** Clear of the tool rail on a desktop; the screen's
  *  edge on a phone. */
 const EDGE = "clamp(12px, 5vw, 76px)";
 

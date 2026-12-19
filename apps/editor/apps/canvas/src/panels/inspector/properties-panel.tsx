@@ -28,8 +28,8 @@
 //   - Other element(s) ⇒ Frame: Object Transform + Stroke (+ the
 //     text-frame compositions ride the content selection). Titled
 //     "Group" for groups, "Objects" for groups and frames together.
-//   - Nothing selected ⇒ the panel-rail steer (`inspectorContext`)
-//     picks the Page summary or a per-kind guidance hint.
+//   - Nothing selected ⇒ what to select, and the setup of the page on
+//     screen (Direct Layout 15.07).
 //
 // The AI Assistant lives in its own panel (ADR 221); this one links to it.
 //
@@ -41,7 +41,7 @@
 // text frames, 1 image"), and a section that applies to part of it says so
 // ("Applies to 2 of 3") and edits that part only (D-16).
 
-import { Suspense, useState } from "react";
+import { Suspense } from "react";
 import {
   CatalogRegistryProvider,
   CockpitBtn,
@@ -51,7 +51,6 @@ import {
   PanelHost,
   useContentSelection,
   useEditorScope,
-  useOptionalCockpitState,
   useOptionalThreading,
   useSelection,
   useSelectionMetadataOwner,
@@ -106,7 +105,6 @@ export function PropertiesPanel() {
     selectedAnchors,
   } = useSelection();
   const { contentSelection } = useContentSelection();
-  const cockpit = useOptionalCockpitState();
   // Plugin-owned content: SELECTING a classified object (webFrame,
   // sheetFrame, wordDocument, …) now surfaces the owning bundle in the
   // inspector — previously object types were consulted only on
@@ -138,22 +136,6 @@ export function PropertiesPanel() {
     return typeof hit?.id.id === "string" ? hit.id.id : null;
   })();
 
-  // Live selection wins; the panel-rail steer covers the empty case —
-  // and one more. The rail's Image button pressed with a frame selected
-  // used to change nothing at all (the selection won, so the click had
-  // no visible effect). It now opens the Image inspector for THAT
-  // selection, which says plainly when the frame holds no image. The
-  // steer is pinned to the selection it was pressed on, so picking
-  // something else falls back to what that is.
-  const steer = cockpit?.inspectorContext ?? null;
-  const selectionKey = JSON.stringify(elementSelection);
-  // The selection a steer was pressed on, kept in state and moved during
-  // render when the steer changes (React's pattern for state that follows
-  // a prop; a ref written during render keeps the component uncompiled).
-  const [steerAt, setSteerAt] = useState({ steer, key: selectionKey });
-  if (steerAt.steer !== steer) setSteerAt({ steer, key: selectionKey });
-  const pinnedKey = steerAt.steer === steer ? steerAt.key : selectionKey;
-  const imageSteer = steer === "image" && pinnedKey === selectionKey;
   // Anchors selected inside the path being edited: the points, not the
   // frame (the UX strategy's §7.1; paged.draw ADR 370).
   const pointsSelected =
@@ -165,10 +147,8 @@ export function PropertiesPanel() {
       : hasImage
         ? "image"
         : hasElement
-          ? imageSteer
-            ? "image"
-            : "frame"
-          : (steer ?? "none");
+          ? "frame"
+          : "none";
 
   // A group is not a frame: InDesign names it "Group". A selection of
   // groups and frames together is named for both.
@@ -194,11 +174,9 @@ export function PropertiesPanel() {
         ? strings.t(M.image)
         : kind === "frame"
           ? noun
-          : kind === "page"
-            ? strings.t(M.page)
-            : kind === "points"
-              ? strings.t(M.points)
-              : strings.t(M.properties));
+          : kind === "points"
+            ? strings.t(M.points)
+            : strings.t(M.properties));
 
   // The gallery's selection sub-header — "Text · 1 frame", "Group · 2
   // objects" (a lone group counts what is in it).
@@ -477,17 +455,8 @@ export function PropertiesPanel() {
           </div>
         )}
 
-        {kind === "page" && <PageSummary />}
-
-        {kind === "image" && hasElement && !hasImage ? (
-          <div
-            className="pg-ui-xs"
-            data-properties-no-image
-            style={{ padding: "0 14px 8px", lineHeight: 1.5 }}
-          >
-            {strings.t(M.noImage)}
-          </div>
-        ) : null}
+        {/* Direct Layout 15.07: an idle page shows its setup here. */}
+        {kind === "none" && <PageSummary />}
 
         {sections.length > 0 && (
           <InspectorSections

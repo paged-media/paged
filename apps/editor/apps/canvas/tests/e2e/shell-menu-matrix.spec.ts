@@ -134,9 +134,6 @@ const HOST_MENU = [
   // the dialog that chooses the panel-hide chord.
   "Edit/Settings/Tab hides panels (InDesign)",
   "Edit/Settings/Panel-hide shortcut…",
-  // Editor ADR 1247 — the Direct Layout workspace behind its flag, offered
-  // in a build with unfinished surfaces (the e2e build is one).
-  "Edit/Settings/Direct Layout workspace (preview)",
   // Direct Layout ST — the settings directory.
   "Edit/Settings…",
   // Editor ADRs 1208 and 1209 — the workspace's switch, the density

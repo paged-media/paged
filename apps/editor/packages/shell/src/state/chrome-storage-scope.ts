@@ -16,15 +16,15 @@
 // Which workspace's chrome state a localStorage key belongs to.
 //
 // THE BUG THIS PREVENTS, which is not hypothetical. Solo mode
-// (`?solo=paged.draw`) runs the cockpit under the mode id `"design"`,
+// (`?solo=paged.draw`) runs the workspace under the mode id `"design"`,
 // because reusing an existing id keeps the closed `WorkflowMode` union
-// closed. But `paged.cockpit.v1` is ONE blob keyed BY MODE ID
-// (`cockpit-persistence.ts`), so solo and the ordinary editor would
-// write their right-dock tabs into the same slot:
+// closed. But `paged.layout.v2` is ONE blob keyed BY MODE ID
+// (`layout/direct/layout-store.ts`), so solo and the ordinary editor would
+// write their docks' tabs into the same slot:
 //
 //   · solo writes [draw stroke, draw appearance] under `design`
-//   · the ordinary editor reads them, cannot resolve either id, and
-//     `RightDock` DROPS unresolvable tabs silently → "No panel open."
+//   · the ordinary editor reads them, cannot resolve either id, and the
+//     docks leave unresolvable tabs out silently: an empty dock
 //
 // A user's Design workspace would quietly empty because they once
 // opened a different application on the same origin, and nothing

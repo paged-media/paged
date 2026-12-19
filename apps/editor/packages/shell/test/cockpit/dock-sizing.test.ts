@@ -75,7 +75,7 @@ describe("dock widths", () => {
       right: 1200 - CANVAS_MIN_WORKING_PX - DOCK_MIN_PX,
     });
     // Never below the minimum (the workspace turns them into overlays
-    // before this happens, workspace-class.ts).
+    // before this happens, layout/direct/allocation.tsx).
     expect(fitDocks(1000, { left: 400, right: 400 })).toEqual({
       left: DOCK_MIN_PX,
       right: DOCK_MIN_PX,

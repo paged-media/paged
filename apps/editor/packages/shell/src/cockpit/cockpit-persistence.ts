@@ -17,11 +17,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Cockpit — per-mode UI-state persistence: the cockpit serializes "which
-// right-dock tabs are open, which is active" and, in a second blob, the
-// docks' widths. Small localStorage blobs and debounced writes.
-
-import { createDebouncer } from "@paged-media/panel-kit";
+// The blobs of the workspace before Direct Layout, read once: an editor
+// that keeps no arrangement yet (`paged.layout.v2`) starts from the tabs
+// and the dock widths a user had per mode (layout/direct/layout-store.ts).
+// Nothing writes them any more, and nothing deletes them.
 
 import type { WorkflowMode } from "../state/workflow-mode-context";
 import { scopedChromeKey } from "../state/chrome-storage-scope";
@@ -99,30 +98,6 @@ function checkedStore(
   return out as CockpitStore;
 }
 
-/** The blob last saved, and one write 300 ms after the last change (the
- *  panel kit's debouncer), per editor. */
-const PENDING = scoped("cockpitPersistence", () => ({
-  latest: {} as CockpitStore,
-  write: createDebouncer(300),
-}));
-
-/** Merge one mode's state into the blob; debounced 300 ms. */
-export function saveModeUiState(
-  scope: EditorScope,
-  store: CockpitStore,
-  mode: WorkflowMode,
-  state: ModeUiState,
-): CockpitStore {
-  const next: CockpitStore = { ...store, [mode]: state };
-  const pending = scope.get(PENDING);
-  pending.latest = next;
-  // Quota / privacy mode: the state stays in memory.
-  pending.write.schedule(() => {
-    COCKPIT_SETTING.write(scope, pending.latest as Record<string, unknown>);
-  });
-  return next;
-}
-
 // ── Dock layout (editor ADR "Docks are resizable and the workspace
 // adapts") — per workflow mode, the widths the user dragged the docks to
 // and whether the left dock is pinned open on a laptop-width workspace. Its
@@ -167,29 +142,4 @@ export function loadDockStore(scope: EditorScope): DockStore {
     out[mode] = state;
   }
   return out as DockStore;
-}
-
-const DOCKS_PENDING = scoped("cockpitDockPersistence", () => ({
-  latest: {} as DockStore,
-  write: createDebouncer(300),
-}));
-
-/** Merge one mode's dock layout into the blob; debounced 300 ms. */
-export function saveModeDockState(
-  scope: EditorScope,
-  store: DockStore,
-  mode: WorkflowMode,
-  state: ModeDockState,
-): DockStore {
-  const next: DockStore = { ...store, [mode]: state };
-  const pending = scope.get(DOCKS_PENDING);
-  pending.latest = next;
-  // Quota / privacy mode: the layout stays in memory.
-  pending.write.schedule(() => {
-    COCKPIT_DOCKS_SETTING.write(
-      scope,
-      pending.latest as Record<string, unknown>,
-    );
-  });
-  return next;
 }

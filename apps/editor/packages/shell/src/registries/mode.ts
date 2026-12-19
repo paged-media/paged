@@ -17,39 +17,29 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-import type { ComponentType } from "react";
-
 import type { Disposable } from "./types";
 import type { WorkflowMode } from "../state/workflow-mode-context";
 
-// Design system (publishing cockpit) — workflow-mode contributions.
-// "Apps register, shell renders": the app declares what each mode
-// means (toolbar segment, panel sets, palette suggestions); the
-// shell's ModeSwitcher / ContextToolbar / mode-layout hook render
-// and apply it. Mirrors the PanelRegistry idiom exactly.
-
-export interface ModeToolbarProps {
-  /** Editor handle (PagedEditor) — same contract as PanelProps. */
-  paged: unknown;
-}
+// Workflow-mode contributions: the app's named workspaces. "Apps register,
+// shell renders": the app declares what each mode means (its panels, its
+// palette suggestions, its menus); the header's workspace chooser and the
+// docks (layout/direct/) render and apply it. Mirrors the PanelRegistry
+// idiom exactly.
 
 /**
- * Cockpit slot assignment for one mode (ui_kits/editor reference:
- * one fixed LEFT panel, a RIGHT dock that is either a tab group or a
- * single inspector, and an optional canvas-area override). Panel ids
- * resolve through the normal panel registry — a mode is a VIEW
- * selecting which subset renders where, never a second registration
- * path.
+ * A mode's panels: one that leads the LEFT dock, those that lead the RIGHT
+ * one (several tabs, or a single inspector), and an optional canvas-area
+ * override. Panel ids resolve through the normal panel registry — a mode
+ * is a VIEW selecting which subset renders where, never a second
+ * registration path.
  */
 export interface ModeCockpitSlots {
-  /** The single left-panel id (Document Map, Stories, Preflight, …). */
+  /** The left panel's id (Document Map, Stories, Preflight, …). */
   left: string;
-  /** Design-style right dock: the INITIAL ordered tab set. The first
-   * entry is active on first visit. Additional panels open later as
-   * closable tabs (panel rail / Window menu / `openPanel`). Mutually
-   * exclusive with `inspector`. */
+  /** The right dock's tabs, in order; the first one shows on the first
+   * visit. `tabs` wins over `inspector`. */
   tabs?: string[];
-  /** Single fixed right inspector id (non-design modes). */
+  /** A single right panel's id. */
   inspector?: string;
   /** Canvas-area main override: `panel:<id>` renders that panel as
    * the work-area centre (Export Center, generated data grid).
@@ -73,13 +63,10 @@ export interface ModeContribution {
   order: number;
   /** One-line tooltip. */
   blurb?: string;
-  /** Mode-specific left segment of the ContextToolbar. */
-  toolbarLeft?: ComponentType<ModeToolbarProps>;
-  /** Cockpit slot assignment (the fixed layout). Direct Layout opens the
-   *  mode's workspace with the same panels: those the reference docks do
-   *  not hold lead their dock, in a group of their own. */
+  /** The panels the mode's workspace opens with: those the reference docks
+   *  do not hold lead their dock, in a group of their own. */
   slots?: ModeCockpitSlots;
-  /** On Direct Layout the mode's workspace is the reference docks alone,
+  /** The mode's workspace is the reference docks alone,
    *  without the panels of its `slots` (the app's Design). */
   referenceDocks?: boolean;
   /** Command ids surfaced as "Suggested in <Mode>" in the palette. */
@@ -90,7 +77,7 @@ export interface ModeContribution {
   menus?: string[];
   /** The mode's surfaces are still mostly "coming soon" stubs (UX audit
    *  F-23): it stays registered — `setMode`, a profile, a stored mode reach
-   *  it — but the mode bar does not offer it beside the working modes,
+   *  it — but the workspace chooser does not offer it beside the working modes,
    *  unless it is the active one. */
   placeholder?: boolean;
 }

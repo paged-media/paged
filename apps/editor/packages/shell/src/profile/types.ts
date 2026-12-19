@@ -42,11 +42,10 @@ export const REGION_IDS = [
   "context-menu",
   "form",
   "actions-bar",
-  // The Direct Layout workspace's (editor ADR 1251; ADR 274, amendment of
-  // 2026-12-17): its bottom shelf and the document row above the canvas.
-  // The cockpit has neither. `mode-bar` stays an alias of the shelf and
-  // `panel-rail` of the groups' tab strips: a profile that hides either
-  // hides the Direct Layout counterpart too.
+  // The bottom shelf and the document row above the canvas (editor ADR
+  // 1251; ADR 274, amendment of 2026-12-17). `mode-bar` stays an alias of
+  // the shelf and `panel-rail` of the groups' tab strips: a profile that
+  // hides either hides what took its place.
   "shelf",
   "document-row",
 ] as const;
@@ -116,7 +115,8 @@ export interface ProfileMode {
   readonly menus?: readonly string[];
 }
 
-/** Canvas furniture. */
+/** Canvas furniture. `titleBar` has no effect any more: the document row
+ *  names the document, and a profile hides it as a region. */
 export interface CanvasFurniture {
   readonly titleBar?: boolean;
   readonly rulers?: boolean;

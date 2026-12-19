@@ -191,8 +191,8 @@ problem codes).
 Two region ids join `REGION_IDS` (`packages/shell/src/profile/types.ts`) and `@paged-media/editor`'s
 `RegionId` (held to it by `test/conformance.ts` in both directions): `shelf`, the Direct Layout
 workspace's bottom shelf, and `document-row`, its row above the canvas
-([ADR 1251](1251-direct-layout-shell.md)). The cockpit has neither and ignores them. For the
-deprecation window two cockpit ids are aliases in the Direct Layout workspace: `mode-bar` set to
+([ADR 1251](1251-direct-layout-shell.md)). For the deprecation window two ids of the cockpit,
+deleted on 2026-12-19, are aliases: `mode-bar` set to
 null hides the shelf as well, and `panel-rail` set to null hides the groups' tab strips, each
 group then showing its panel without tabs, so a profile written for the cockpit keeps its meaning
 ([ADR 1248](1248-direct-layout-decisions.md), the conflict row of ADRs 259, 274, 283, 284 and

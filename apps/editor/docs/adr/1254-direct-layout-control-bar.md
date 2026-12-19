@@ -2,8 +2,8 @@
 
 - **Status:** Accepted 2026-12-17. Implements CB-1 of
   [`direct-layout-plan.md`](../direct-layout-plan.md) (§3 "Bar contract", "Reference point",
-  "Field semantics", "Target identity"; contract batch C1 of §5). The cockpit keeps its one-row
-  bar until the flip (ADR 1247). Amends ADRs 1217 §5, 256, 295, 298 and 1215 §6.
+  "Field semantics", "Target identity"; contract batch C1 of §5). Since 2026-12-19 it is the
+  editor's only bar ([ADR 1251](1251-direct-layout-shell.md)). Amends ADRs 1217 §5, 256, 295, 298 and 1215 §6.
 - **Scope:** the contract's controls and groups (extensions ADR 348, amendment 2;
   plugin-sdk and plugin-api 0.74.3-canary.166, API_VERSION 0.2.610);
   `packages/shell/src/chrome/control-bar/` (the allocator, the bar, its fields, target chip,
@@ -61,11 +61,8 @@ and survives a control that fails.
    control renders in its own boundary: one that throws is replaced by "Reload controls", and
    the rest of the bar stands.
 4. **Customize** sits at the end of the bar: search pins a control without applying it, entries
-   move up and down by keyboard, and Reset forgets one context's arrangement only. Under Direct
-   Layout the `paged.control` panel is the same Customize (`CustomizeBar`, study 22.05); the
-   cockpit, which has no such bar until the flip, keeps the panel's horizontal strip of
-   Properties sections, its Stroke section the Stroke panel's body (dash, gap colour,
-   arrowheads) as the inspector's is. The arrangement (`{ pins, order? }` per context) is
+   move up and down by keyboard, and Reset forgets one context's arrangement only. The
+   `paged.control` panel is the same Customize (`CustomizeBar`, study 22.05). The arrangement (`{ pins, order? }` per context) is
    stored per editor under `paged.barPins.v1` through the StorageAdapter. Migration: on first
    read, when that key is absent, the bar seeds it from layout v2's `barPins` (ADR 1251); there
    is no older bar arrangement to migrate. Layout v2's `barPins` becomes the store once the
@@ -94,10 +91,11 @@ and survives a control that fails.
    Transform's options. A field both bars show is one component, split out of
    `cockpit/control-bar.tsx`. More draws a group's offered controls in the group's own
    section when both are in More.
-7. **The cockpit keeps its bar.** Direct Layout mounts `ControlBar` in its bar region; the
-   cockpit's `ContextToolbar` stays as it is until the flip, sharing the same field components
-   and the same reference point.
-8. **The bar loads on demand.** The cockpit's first load does not carry it. The bar, its
+7. **One bar.** The workspace mounts `ControlBar` in its bar region; the one-row
+   `ContextToolbar` before it was deleted with the cockpit on 2026-12-19, and the Check and
+   Export workspaces' bars became contributions to this one
+   (`apps/canvas/src/control-bar/modes/`).
+8. **The bar loads on demand.** The bar, its
    model (allocator, contexts, entries, stored arrangement, the workspace bar), its words and
    the shared style preview are the shell's subpath `@paged-media/shell/control-bar-ui`, which
    only modules that load on demand import: the Direct Layout body, the Control panel and the

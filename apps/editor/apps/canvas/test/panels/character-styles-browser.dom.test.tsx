@@ -26,7 +26,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import type { FindHit, Mutation, WorkerToMain } from "@paged-media/client";
 
-import { DesignControlBar } from "../../src/cockpit/control-bar";
 import {
   CharacterStylesPanel,
   NO_CHARACTER_STYLE,
@@ -39,6 +38,7 @@ import {
   type TextScene,
 } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
+import { WorkspaceBar } from "./support/workspace-bar";
 
 afterEach(() => unmountAll());
 
@@ -70,7 +70,7 @@ type H = PanelHarness<Scene>;
 function Both() {
   return (
     <>
-      <DesignControlBar />
+      <WorkspaceBar />
       <CharacterStylesPanel />
     </>
   );
@@ -139,7 +139,7 @@ describe("Styles browser: character styles", () => {
     );
     // The bar shows the same held style.
     const bar = h.root.querySelector<HTMLSelectElement>(
-      '[data-control-field="character-style"]',
+      '[data-control-field="next-text"]',
     )!;
     expect(bar.value).toBe(h.scene.emphasis);
     const panelTrial = await typeAndRead(h);
@@ -151,7 +151,7 @@ describe("Styles browser: character styles", () => {
     mark = h.mark();
     await h.choose(
       h.root.querySelector<HTMLSelectElement>(
-        '[data-control-field="character-style"]',
+        '[data-control-field="next-text"]',
       )!,
       h.scene.emphasis,
     );

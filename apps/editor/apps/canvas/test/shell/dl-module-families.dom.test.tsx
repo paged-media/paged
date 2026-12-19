@@ -48,7 +48,7 @@ const height = createValueStore(1000);
 
 function Rail() {
   const h = useSyncExternalStore(height.subscribe, height.get, height.get);
-  return <ToolRail defaultLayout="single" height={h} />;
+  return <ToolRail height={h} />;
 }
 
 const q = <E extends Element = HTMLElement>(selector: string) =>

@@ -38,7 +38,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import type { CanvasClient } from "@paged-media/client";
 
-import { PrepressToolbar } from "../../src/cockpit/toolbars";
 import { DocumentMapPanel } from "../../src/panels/pages/document-map-panel";
 import { ExportCenterPanel } from "../../src/panels/output/export-center-panel";
 import { ExportInspectorPanel } from "../../src/panels/output/export-views";
@@ -51,6 +50,11 @@ import {
   pill,
   PRESS_PROFILE,
 } from "./support/cockpit";
+import {
+  WorkspaceBar,
+  barControl,
+  showWorkspace,
+} from "./support/workspace-bar";
 
 afterEach(unmountAll);
 
@@ -102,8 +106,6 @@ const EXPECT: Record<
   },
 };
 
-const chip = (h: H) =>
-  h.root.querySelector<HTMLElement>('[data-cockpit-action="output-profile"]')!;
 const cmykRow = (h: H) =>
   h.root.querySelector<HTMLElement>('[data-readiness-row="cmyk"]')!;
 
@@ -119,9 +121,12 @@ for (const c of ["none", "declared", "active"] as const) {
       expect(meta.cmykProfileActive ?? false).toBe(c === "active");
     });
 
-    test("the Prepress bar names the profile the checklist checks", async () => {
-      const h = await mount(PrepressToolbar, "test.prepress-bar", c);
-      expect(chip(h).textContent).toBe(EXPECT[c].chip);
+    test("the Check bar names the profile the checklist checks", async () => {
+      const h = await mount(WorkspaceBar, "test.check-bar", c);
+      await showWorkspace(h, "prepress");
+      expect(barControl(h, "check-profile").textContent!.trim()).toBe(
+        EXPECT[c].chip,
+      );
     });
 
     test("Output readiness's output-intent row and the job's standard", async () => {

@@ -96,6 +96,29 @@ export function useJobFacts(): JobFacts {
   };
 }
 
+/** The bleed the job writes, pt: one value when every side is the same,
+ *  else top / left / bottom / right; null for none. */
+export function configuredBleed(
+  form: { useDocumentBleed: boolean; bleedPt: string },
+  page: {
+    bleedTopPt?: number;
+    bleedLeftPt?: number;
+    bleedBottomPt?: number;
+    bleedRightPt?: number;
+  } | null,
+): number[] | null {
+  const sides = form.useDocumentBleed
+    ? [
+        page?.bleedTopPt ?? 0,
+        page?.bleedLeftPt ?? 0,
+        page?.bleedBottomPt ?? 0,
+        page?.bleedRightPt ?? 0,
+      ]
+    : [Math.max(0, Number(form.bleedPt) || 0)];
+  if (sides.every((v) => v === 0)) return null;
+  return sides.every((v) => v === sides[0]) ? [sides[0]!] : sides;
+}
+
 /** Run the job's PDF check: refused with the blocker's reason when the job
  *  cannot be exported (the reason is the job's failure, shown everywhere
  *  the check is), else a real export of the job, bytes discarded. */

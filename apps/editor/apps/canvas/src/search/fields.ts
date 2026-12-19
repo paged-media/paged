@@ -43,7 +43,7 @@ import type { Strings } from "@paged-media/strings";
 import {
   focusInspectorField,
   PROPERTIES_PANEL_ID,
-} from "../cockpit/inspector-focus";
+} from "../panels/inspector/inspector-focus";
 import { M } from "./messages";
 
 export const FIELDS_SEARCH_PROVIDER = "paged.search.fields";

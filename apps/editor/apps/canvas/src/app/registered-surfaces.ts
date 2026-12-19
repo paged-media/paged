@@ -37,7 +37,7 @@ import { withWindowCategories } from "../panels/window-categories";
 // in the table, so each is its own chunk and none sits in the entry.
 import { PLUGIN_BUNDLES } from "../plugins/plugin-bundle-table";
 import { applyProfile } from "../profiles/apply";
-import { COCKPIT_MODES, PANEL_RAIL } from "./cockpit-modes";
+import { COCKPIT_MODES } from "./cockpit-modes";
 
 /** The surfaces an editor with `profile` registers. `devTools`: the page
  *  entry's dev tools (an embedded editor has none). */
@@ -50,14 +50,12 @@ export function registeredSurfaces(
       // UX audit F-18 — each panel's Window-menu category.
       panels: withWindowCategories(BUILT_IN_PANELS),
       modes: COCKPIT_MODES,
-      panelRail: PANEL_RAIL,
     },
     registersDevelopmentPanels(devTools, profile),
   );
   return applyProfile(profile, {
     panels: built.panels,
     tools: BUILT_IN_TOOLS,
-    panelRail: built.panelRail,
     modes: built.modes,
     bundles: PLUGIN_BUNDLES,
   });

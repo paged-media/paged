@@ -17,26 +17,18 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The words of the cockpit: its landmarks, the dock, the document's title
-// bar and the page strip (plan E10).
+// The words of the work area: its landmarks, a panel that is not there,
+// the page strip and the form of a fill profile (plan E10).
 
 import { defineMessages } from "@paged-media/strings";
 
 export const COCKPIT = defineMessages("shell.cockpit", {
-  leftPanels: "Left panels",
   document: "Document",
-  panels: "Panels",
-  closePanel: "Close {panel}",
-  morePanels: "More panels",
-  noPanelOpen: "No panel open.",
   panelUnavailable:
     "This panel is unavailable. It may belong to a plugin that failed to load.",
   developerSurface: "Development only",
   developerSurfaceNote:
     "A developer surface of this build. It is not part of the editor people use.",
-  untitled: "Untitled document",
-  noDocument: "No document",
-  edited: "Edited",
   scrollPagesLeft: "Scroll pages left",
   scrollPagesRight: "Scroll pages right",
   noSpreads: "Open a document to navigate its spreads.",
@@ -44,11 +36,7 @@ export const COCKPIT = defineMessages("shell.cockpit", {
   showPreview: "Show preview",
   hidePreview: "Hide preview",
   zoom: "Zoom",
-  resizeLeft: "Resize left panels",
-  resizePanels: "Resize panels",
   resizeFields: "Resize fields",
-  pinPanel: "Keep panel open",
-  unpinPanel: "Collapse panel to the rail",
 });
 
 export const PAGES = defineMessages("shell.pages", {

@@ -30,9 +30,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import type { ElementId, Mutation } from "@paged-media/client";
 import {
-  chooseDirectLayout,
   createEditorScope,
-  DIRECT_LAYOUT_FEATURE,
   documentUnitStore,
   referencePointOf,
   setReferenceOrigin,
@@ -104,7 +102,7 @@ function TransformAndBar() {
   );
 }
 
-/** The same, with Customize quick controls (Direct Layout's Control). */
+/** The same, with Customize quick controls. */
 function CustomizeTransformAndBar() {
   const registries = useRegistries();
   useEffect(() => registerHostControls(registries), [registries]);
@@ -121,8 +119,6 @@ async function mount(customize = false): Promise<H> {
   // The bar's arrangement and the unit are stored: each test starts afresh.
   localStorage.clear();
   const scope = createEditorScope();
-  if (customize)
-    chooseDirectLayout(scope, { [DIRECT_LAYOUT_FEATURE]: true }, undefined);
   const h = (await mountPanel(
     customize ? CustomizeTransformAndBar : TransformAndBar,
     { id: "paged.object-transform", scene: pivotScene, scope },

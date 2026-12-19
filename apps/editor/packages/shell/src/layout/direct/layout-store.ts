@@ -21,8 +21,9 @@
 // in the editor's settings store (state/storage.ts, the per-editor
 // StorageAdapter), scoped by the profile's storage scope like the
 // cockpit's blobs (state/chrome-storage-scope.ts). The first read of an
-// editor without one migrates the cockpit's v1 blobs on a copy; they are
-// never written or deleted while both shells exist. Writes are debounced;
+// editor without one migrates the v1 blobs of the workspace before Direct
+// Layout on a copy; they are never written or deleted, so an older version
+// still finds its own arrangement. Writes are debounced;
 // a write the storage refuses (quota, a private window, a host adapter
 // that throws) reports once and keeps the arrangement for the session.
 
@@ -55,7 +56,7 @@ export interface LoadedLayout {
   readonly failed: boolean;
 }
 
-/** Read the arrangement (v2, else the cockpit's blobs migrated, else the
+/** Read the arrangement (v2, else the older blobs migrated, else the
  *  brief's default). `panelsOf` names each mode's own panels, for the
  *  workspaces the migration writes out. */
 export function loadLayout(

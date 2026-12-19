@@ -24,19 +24,17 @@
 //
 // The menus are the editor's one MenuBar (chrome/menu); the search entry
 // opens the command palette; the workspace selector chooses among the
-// registered workflow modes (a placeholder mode is not offered, as in the
-// mode switcher) and the user's saved workspaces, and saves, renames,
+// registered workflow modes (a placeholder mode is not offered) and the user's saved workspaces, and saves, renames,
 // deletes and resets them (WorkspaceDialogs.tsx); Export runs the PDF export and lists the other export
 // commands the File ▸ Export menu holds. A profile that lists the
-// header's items replaces the right-hand cluster with them, as in the
-// cockpit's header.
+// header's items replaces the right-hand cluster with them.
 
 import { useStrings } from "@paged-media/strings";
 import type { CSSProperties, ReactNode } from "react";
 
 import { notifyPalette } from "../../chrome/CommandPalette";
 import { FileDrop } from "../../chrome/FileDrop";
-import { Brand } from "../../chrome/Header";
+import { Brand } from "../../chrome/Brand";
 import { prettyKey } from "../../chrome/menu/accelerators";
 import { MenuBarZone } from "../../chrome/menu/MenuBarZone";
 import { useMenuBarZoneStyle } from "../../chrome/menu/more";

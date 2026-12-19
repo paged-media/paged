@@ -403,7 +403,6 @@ export function CanvasAppRoot() {
       tools={instance.surfaces.tools}
       toolOptionDefaults={TOOL_OPTION_DEFAULTS}
       modes={instance.surfaces.modes}
-      panelRail={instance.surfaces.panelRail}
       canvasComponent={CanvasPanel}
       // The corpus picker is an Envato IDML-pack browser — DTP
       // furniture with no meaning in a drawing app.
@@ -426,7 +425,6 @@ export function CanvasAppRoot() {
       canvasFurniture={instance.profile.canvas}
       compactLayout={instance.profile.compact}
       features={instance.profile.features}
-      directLayout={instance.directLayout}
       sessionPolicy={{ role, overrides: [...instance.overrides] }}
       onSessionRoleChange={instance.role.set}
       bindingProviders={instance.services.bindingProviders}

@@ -17,8 +17,7 @@
  */
 
 // The control bar's object context (CB-2a; editor ADR 1254): what the bar
-// shows for page items, re-expressed from the cockpit's one-row bar and
-// grown to the brief's studies.
+// shows for page items (the brief's studies).
 //
 //   paged.layout.object    Transform: the reference point, X / Y / W / H
 //                          about it (a scrub of a field previews live and

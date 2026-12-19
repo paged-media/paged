@@ -46,12 +46,12 @@ import {
 } from "@paged-media/shell";
 import { BUILT_IN_TOOLS } from "@paged-media/tools";
 
-import { DesignControlBar } from "../../src/cockpit/control-bar";
 import { TextInputSurface } from "../../src/ui/TextInputSurface";
 import { useTextEditing } from "../../src/ui/useTextEditing";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 import { textScene } from "../panels/fixtures";
 import { TestShell } from "../support/test-shell";
+import { WorkspaceBar } from "../panels/support/workspace-bar";
 
 afterEach(() => cleanup());
 
@@ -81,7 +81,7 @@ function Integration({
   }, [registries, setContentSelection, onProbe]);
   return (
     <>
-      <DesignControlBar />
+      <WorkspaceBar />
       <StatusBar />
     </>
   );
@@ -205,6 +205,13 @@ function contribute(registries: ShellRegistries, ran: string[]) {
   });
 }
 
+/** The contexts the control bar shows the controls of. */
+const barContexts = () =>
+  document
+    .querySelector("[data-paged-control-bar]")!
+    .getAttribute("data-bar-contexts")!
+    .split(" ");
+
 describe("a plugin content type's keys and chrome (editor ADRs 298, 299)", () => {
   test("outside the context Tab types a tab and the chrome is the host's", async () => {
     const t = await mount();
@@ -219,11 +226,7 @@ describe("a plugin content type's keys and chrome (editor ADRs 298, 299)", () =>
     expect(ran).toEqual([]);
     expect(document.querySelector("[data-status-bar]")).toBeNull();
     expect(document.querySelector('[data-testid="word-home"]')).toBeNull();
-    expect(
-      document
-        .querySelector("[data-control-bar]")
-        ?.getAttribute("data-control-bar"),
-    ).toBe("text");
+    expect(barContexts()).not.toContain("wordDocument");
   });
 
   test("with the document context the scoped keys win over the text input", async () => {
@@ -252,11 +255,7 @@ describe("a plugin content type's keys and chrome (editor ADRs 298, 299)", () =>
       t.probe.registries.documentContext.set("media.paged.doc", "wordDocument");
     });
     await t.caretAt(0);
-    expect(
-      document
-        .querySelector("[data-control-bar]")
-        ?.getAttribute("data-control-bar"),
-    ).toBe("contributed");
+    expect(barContexts()).toContain("wordDocument");
     expect(document.querySelector('[data-testid="word-home"]')).not.toBeNull();
     expect(
       document

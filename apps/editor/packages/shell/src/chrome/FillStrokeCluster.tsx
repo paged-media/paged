@@ -484,7 +484,7 @@ export function FillStrokeCluster({ compact = false }: { compact?: boolean }) {
   };
 
   // Swap, the default pair, the last colour, gradient and None, and what
-  // they colour: on the cockpit's rail, or in the compact rail's picker.
+  // they colour: on the rail, or in the compact rail's picker.
   const actions = (
     <>
       {/* Swap (X) + default (D). */}

@@ -30,8 +30,8 @@
 //
 // Gated at REGISTRATION: a panel that is not registered has no palette
 // command, `openPanel` ignores its id, and the dock drops it from a
-// restored layout. A mode's slots and the panel rail lose it too, so no
-// slot reads "This panel is unavailable".
+// restored layout. A mode's slots lose it too, so no slot reads "This
+// panel is unavailable".
 //
 // And by PROFILE (the brief's §23, "only a permitted development profile
 // may load these tools"): a restricted session (a filler or a viewer, the
@@ -80,23 +80,20 @@ export function registersDevelopmentPanels(
 }
 
 /** The surfaces without the development panels, unless `keep`: the panels
- *  themselves, the mode slots that name them, and the rail's launchers. */
+ *  themselves and the mode slots that name them. */
 export function withoutDevelopmentPanels<
   P extends Pick<PanelContribution, "id" | "devOnly" | "unbacked">,
-  R extends { panelId: string },
 >(
   source: {
     panels: readonly P[];
     modes: readonly ModeContribution[];
-    panelRail: readonly R[];
   },
   keep: boolean,
-): { panels: P[]; modes: ModeContribution[]; panelRail: R[] } {
+): { panels: P[]; modes: ModeContribution[] } {
   if (keep)
     return {
       panels: [...source.panels],
       modes: [...source.modes],
-      panelRail: [...source.panelRail],
     };
   const dropped = new Set(
     source.panels.filter(isDevelopmentPanel).map((p) => p.id),
@@ -139,6 +136,5 @@ export function withoutDevelopmentPanels<
   return {
     panels: source.panels.filter((p) => !dropped.has(p.id)),
     modes,
-    panelRail: source.panelRail.filter((r) => !dropped.has(r.panelId)),
   };
 }

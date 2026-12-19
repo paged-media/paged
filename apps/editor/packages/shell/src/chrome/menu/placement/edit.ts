@@ -279,18 +279,6 @@ export const EDIT_ROUTES: readonly RoutePlacement[] = [
     outerGroup: "settings",
   },
   {
-    // Registered only in a build that offers unfinished surfaces
-    // (`useDirectLayoutSettingCommand`, layout/direct/flag.ts).
-    command: "paged.view.directLayoutWorkspace",
-    path: "Edit/Settings",
-    label: "Direct Layout workspace (preview)",
-    order: 89.5,
-    group: "settings-workspace",
-    groupLabel: "Workspace",
-    outerGroup: "settings",
-    preview: true,
-  },
-  {
     command: "paged.file.publicationSetup",
     route: "settings",
     path: "Edit/Settings",

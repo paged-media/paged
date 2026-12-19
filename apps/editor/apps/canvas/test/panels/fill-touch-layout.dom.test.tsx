@@ -23,42 +23,46 @@
 // a sheet under it; their controls are touch targets of at least 44 px. A
 // desktop editor keeps its layout and sizes at every width.
 
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { useEffect } from "react";
+import { CanvasClient } from "@paged-media/client";
 import { covers } from "@paged-media/test-kit";
 import {
   COMPACT_MAX_WIDTH_PX,
-  CockpitLayout,
-  EditorRoot,
   REGION_IDS,
   TOUCH_TARGET_PX,
   chromeRegionsOf,
+  useRegistries,
   isCompactWidth,
   widthBand,
   type CompactLayout,
-  type PanelContribution,
   type RegionId,
   type ResolvedRegion,
-  type ShellRegistries,
 } from "@paged-media/shell";
 
 import { TemplateFormPanel } from "../../src/panels/data/template/form-panel";
+import { EngineWorker, headlessEngine } from "./engine-worker";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
+import { TestShell, settle } from "../support/test-shell";
 
 const FORM: ResolvedRegion = { kind: "list", items: ["paged.template.form"] };
 const ALL: ResolvedRegion = { kind: "all", exclude: [], append: [] };
 
-function chromeFor(compact: CompactLayout | null) {
-  if (!compact) return chromeRegionsOf(undefined, undefined);
+const FURNITURE = { rulers: false, titleBar: false, thumbnails: false };
+
+/** A fill shape's regions: the form, and everything else. */
+function fillRegions(): Record<RegionId, ResolvedRegion | null> {
   const regions = {} as Record<RegionId, ResolvedRegion | null>;
   for (const id of REGION_IDS) regions[id] = ALL;
   regions.form = FORM;
   regions["actions-bar"] = null;
-  return chromeRegionsOf(
-    regions,
-    { rulers: false, titleBar: false, thumbnails: false },
-    compact,
-  );
+  return regions;
 }
+
+const chromeFor = (compact: CompactLayout) =>
+  chromeRegionsOf(fillRegions(), FURNITURE, compact);
 
 const realWidth = window.innerWidth;
 function setWidth(px: number) {
@@ -69,6 +73,7 @@ function setWidth(px: number) {
 }
 beforeEach(() => setWidth(390));
 afterEach(() => {
+  cleanup();
   unmountAll();
   setWidth(realWidth);
 });
@@ -84,7 +89,7 @@ function side(el: Element): number {
 }
 
 async function field(
-  h: PanelHarness<unknown>,
+  h: Filler,
   name: string,
   kind: "text" | "image",
 ): Promise<unknown> {
@@ -111,44 +116,91 @@ async function field(
   return id;
 }
 
-function Canvas() {
-  return <div data-test-canvas />;
-}
-
 const ZOOM_COMMANDS = [
   "paged.view.zoomOut",
   "paged.view.fitPage",
   "paged.view.zoomIn",
 ];
 
-/** The cockpit's work area of a fill shape, with the form registered. */
-function layout(compact: CompactLayout | null, { root = false } = {}) {
-  const contribution: PanelContribution = {
-    id: "test.cockpit",
-    title: "Cockpit",
-    // `root`: inside the editor's own root element, whose width the
-    // layout measures (a host page's column, not the window).
-    component: root
-      ? () => (
-          <EditorRoot>
-            <CockpitLayout canvasComponent={Canvas} />
-          </EditorRoot>
-        )
-      : () => <CockpitLayout canvasComponent={Canvas} />,
-  } as PanelContribution;
-  return mountPanel(contribution, {
-    chrome: chromeFor(compact),
-    role: "filler",
-    registries: (r: ShellRegistries) => {
-      r.panels.register({
-        id: "paged.template.form",
-        title: "Form",
-        component: TemplateFormPanel,
-      } as PanelContribution);
-      for (const id of ZOOM_COMMANDS)
-        r.commands.register({ id, title: id, handler: () => {} });
-    },
+/** The zoom commands, which the canvas app registers. */
+function ZoomCommands() {
+  const { commands } = useRegistries();
+  useEffect(() => {
+    const off = ZOOM_COMMANDS.map((id) =>
+      commands.register({ id, title: id, handler: () => {} }),
+    );
+    return () => off.forEach((r) => r.dispose());
+  }, [commands]);
+  return null;
+}
+
+/** The whole editor in a fill shape (or as a desktop editor), with the
+ *  form registered, and the doors of a panel's harness the tests use. */
+type Filler = Pick<
+  PanelHarness<unknown>,
+  "root" | "client" | "handle" | "user" | "act" | "settle" | "mutate" | "click"
+>;
+
+async function layout(compact: CompactLayout | null): Promise<Filler> {
+  const { worker } = await headlessEngine();
+  const engine = new EngineWorker(worker);
+  const client = new CanvasClient({
+    workerFactory: () => engine as unknown as Worker,
   });
+  const handle = await client.newBlankDocument(612, 792);
+  let view!: ReturnType<typeof render>;
+  await act(async () => {
+    view = render(
+      <TestShell
+        client={client}
+        embedded
+        panels={[
+          {
+            id: "paged.template.form",
+            title: "Form",
+            component: TemplateFormPanel,
+          },
+        ]}
+        sessionPolicy={{ role: "filler", overrides: [] }}
+        {...(compact
+          ? {
+              regions: fillRegions(),
+              canvasFurniture: FURNITURE,
+              compactLayout: compact,
+            }
+          : {})}
+      >
+        <ZoomCommands />
+      </TestShell>,
+    );
+  });
+  const run = async (fn: () => unknown) => {
+    await act(async () => {
+      await fn();
+    });
+  };
+  const wait = () => settle(8);
+  await wait();
+  return {
+    root: view.container,
+    client,
+    handle,
+    user: userEvent.setup(),
+    act: run as Filler["act"],
+    settle: wait,
+    async mutate(m) {
+      let reply!: Awaited<ReturnType<CanvasClient["mutate"]>>;
+      await run(async () => {
+        reply = await client.mutate(m);
+      });
+      await wait();
+      return reply;
+    },
+    async click(el) {
+      await run(() => fireEvent.click(el));
+      await wait();
+    },
+  } as Filler;
 }
 
 describe("the compact breakpoint", () => {
@@ -182,7 +234,7 @@ describe("the four width bands (ADR 294, amendment of 2026-12-17)", () => {
 
 describe("a name being typed while the editor is resized (the brief's 14.03)", () => {
   async function requiredField(
-    h: PanelHarness<unknown>,
+    h: Filler,
     name: string,
     kind: "text" | "image",
     required: boolean,
@@ -222,7 +274,7 @@ describe("a name being typed while the editor is resized (the brief's 14.03)", (
   test("DL-14.03 — through 721, 720, 719 and 390 px the input, its caret and its focus survive, and empty optional artwork does not block review", async () => {
     covers("panel:paged.template.form");
     setWidth(1024);
-    const h = await layout("form-first", { root: true });
+    const h = await layout("form-first");
     await requiredField(h, "name", "text", true, 100);
     await requiredField(h, "artwork", "image", false, 200);
     // The buttons keep room around their words.
@@ -315,8 +367,9 @@ describe("form-first below the breakpoint", () => {
     covers("panel:paged.template.form");
     const h = await layout("form-first");
     const root = h.root;
-    const shape = root.querySelector("[data-cockpit-layout]")!;
-    expect(shape.getAttribute("data-compact-layout")).toBe("form-first");
+    expect(root.querySelector('[data-compact-layout="form-first"]')).not.toBe(
+      null,
+    );
     const toggle = root.querySelector<HTMLButtonElement>(
       "[data-preview-toggle]",
     )!;
@@ -339,7 +392,7 @@ describe("form-first below the breakpoint", () => {
     const h = await layout("form-first");
     expect(h.root.querySelector("[data-preview-toggle]")).toBeNull();
     expect(h.root.querySelector("[data-form-column]")).not.toBeNull();
-    expect(h.root.querySelector("[data-cockpit-main]")).not.toBeNull();
+    expect(h.root.querySelector("main [data-test-canvas]")).not.toBeNull();
   });
 });
 
@@ -348,11 +401,9 @@ describe("field-sheet below the breakpoint", () => {
     covers("panel:paged.template.form");
     const h = await layout("field-sheet");
     const root = h.root;
-    expect(
-      root
-        .querySelector("[data-cockpit-layout]")!
-        .getAttribute("data-compact-layout"),
-    ).toBe("field-sheet");
+    expect(root.querySelector('[data-compact-layout="field-sheet"]')).not.toBe(
+      null,
+    );
     expect(root.querySelector("[data-field-sheet]")).not.toBeNull();
     expect(root.querySelector("[data-form-column]")).toBeNull();
     const zoom = [
@@ -364,11 +415,7 @@ describe("field-sheet below the breakpoint", () => {
 
   test("a desktop editor at phone width keeps its layout and has no zoom buttons", async () => {
     const h = await layout(null);
-    expect(
-      h.root
-        .querySelector("[data-cockpit-layout]")!
-        .hasAttribute("data-compact-layout"),
-    ).toBe(false);
+    expect(h.root.querySelector("[data-compact-layout]")).toBeNull();
     expect(h.root.querySelector("[data-touch-zoom]")).toBeNull();
     expect(h.root.querySelector("[data-field-sheet]")).toBeNull();
   });

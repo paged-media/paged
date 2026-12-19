@@ -42,7 +42,6 @@ import { layoutPageRects } from "../../cockpit/canvas-frame/page-layout";
 import { SCREEN_MODES, type ScreenMode } from "../../state/screen-mode-context";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistries } from "../../state/registries-context";
-import { workspaceClassOf } from "../../cockpit/workspace-class";
 import { useOptionalDirectLayout } from "../../layout/direct/direct-layout-state";
 import { dockCollapseId, dockWidth } from "../../layout/direct/layout-model";
 import { settingBinding } from "../bindings";
@@ -98,9 +97,6 @@ export const PAGE = defineMessages("settings.pages", {
   sampleZoom: "Document zoom stays at {zoom}%.",
   textSize: "{size} px",
   widthNow: "At this width ({width} px)",
-  classWide: "Every dock shows beside the canvas.",
-  classLaptop: "The right dock becomes a drawer; the left rail stays.",
-  classNarrow: "Both docks become drawers; the canvas keeps the width.",
   leftDocked: "Left dock: docked, {width} px",
   leftDrawer: "Left dock: a drawer from its rail",
   leftClosed: "Left dock: closed",
@@ -461,8 +457,6 @@ function WorkspaceBehaviorPage() {
   );
   const preview = useRef<HTMLDivElement | null>(null);
   const width = useWorkspaceWidth(preview);
-  const direct = useOptionalDirectLayout() !== null;
-  const cls = workspaceClassOf(width);
   return (
     <>
       <SettingRow
@@ -482,23 +476,13 @@ function WorkspaceBehaviorPage() {
       </SettingRow>
       <div
         ref={preview}
-        data-workspace-preview={adaptive === false ? "wide" : cls}
+        data-workspace-preview={adaptive === false ? "fixed" : "adaptive"}
         style={sampleStyle}
       >
         <strong>
           {t(PAGE.widthNow, { width: width.toLocaleString(strings.locale) })}
         </strong>
-        {direct ? (
-          <DockPreview />
-        ) : (
-          <span>
-            {adaptive === false || cls === "wide"
-              ? t(PAGE.classWide)
-              : cls === "laptop"
-                ? t(PAGE.classLaptop)
-                : t(PAGE.classNarrow)}
-          </span>
-        )}
+        <DockPreview />
       </div>
     </>
   );

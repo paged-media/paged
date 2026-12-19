@@ -52,7 +52,7 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { hostElement } from "../../issues/publication-issues";
 import { revealItems } from "../../issues/reveal-targets";
-import { useJobFacts } from "../output/job-check";
+import { configuredBleed, useJobFacts } from "../output/job-check";
 
 // The story's status (Direct Layout 17.12) loads the first time the Story
 // inspector shows it.
@@ -431,29 +431,6 @@ export function OutputReadinessPanel(_props: PanelProps) {
       </CockpitSection>
     </div>
   );
-}
-
-/** The bleed the job writes, pt: one value when every side is the same,
- *  else top / left / bottom / right; null for none. */
-function configuredBleed(
-  form: { useDocumentBleed: boolean; bleedPt: string },
-  page: {
-    bleedTopPt?: number;
-    bleedLeftPt?: number;
-    bleedBottomPt?: number;
-    bleedRightPt?: number;
-  } | null,
-): number[] | null {
-  const sides = form.useDocumentBleed
-    ? [
-        page?.bleedTopPt ?? 0,
-        page?.bleedLeftPt ?? 0,
-        page?.bleedBottomPt ?? 0,
-        page?.bleedRightPt ?? 0,
-      ]
-    : [Math.max(0, Number(form.bleedPt) || 0)];
-  if (sides.every((v) => v === 0)) return null;
-  return sides.every((v) => v === sides[0]) ? [sides[0]!] : sides;
 }
 
 function ReadinessRow({ check }: { check: ReadinessCheck }) {

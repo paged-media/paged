@@ -26,7 +26,6 @@ import { describe, expect, test } from "bun:test";
 import { setActiveStrings } from "@paged-media/strings";
 import { covers } from "@paged-media/test-kit";
 
-import { ShareButton } from "../../src/chrome/CollabCluster";
 import { paletteRecentsOf } from "../../src/chrome/palette-recents";
 import { ModifierHints } from "../../src/overlays/modifier-hints";
 import {
@@ -388,11 +387,6 @@ describe("Settings pages", () => {
 
   test("DL-12.32 — with no collaboration service there is no Share and no invitation control; the PDF route hands over to Export PDF and nothing is shared", async () => {
     const scope = mount();
-    render(
-      <EditorScopeProvider scope={scope}>
-        <ShareButton />
-      </EditorScopeProvider>,
-    );
     expect(q("[data-collab-share]")).toBeNull();
     let exported = 0;
     act(() => {
@@ -421,9 +415,14 @@ describe("Settings pages", () => {
       need("[data-collaboration]").getAttribute("data-collaboration"),
     ).toBe("none");
     act(() => need("[data-settings-done]").click());
-    // A host with a service gets its Share back.
+    // With a service, Settings says the host provides it; the sharing
+    // itself is the host's, so the editor still draws no button of its own.
     act(() => setHostSettingsPolicy(scope, { collaboration: true }));
-    expect(q("[data-collab-share]")).not.toBeNull();
+    await open(scope, { page: "collaboration" });
+    expect(
+      need("[data-collaboration]").getAttribute("data-collaboration"),
+    ).toBe("host");
+    expect(q("[data-collab-share]")).toBeNull();
   });
 
   test("DL-C-paged.units — the unit is a display choice: lengths read in it, and nothing of the document runs", async () => {

@@ -17,9 +17,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Frame · Content · Edit control (editor ADR 1215; the UX strategy's
-// §3.2; UXI-CTX-013). A compact segmented control in the context toolbar
-// for the selected frame, or the frame the active context was entered on:
+// The Frame · Content · Edit levels (editor ADR 1215; the UX strategy's
+// §3.2; UXI-CTX-013): a compact segmented control the control bar's target
+// shows (control-bar/BarTarget.tsx) for the selected frame, or the frame
+// the active context was entered on:
 // which level is being edited, and a press to change it. Shown only for a
 // frame that has more than one level (a picture frame; content a module
 // owns). Going up leaves the levels above through the exit resolver
@@ -37,8 +38,6 @@ import { useStrings } from "@paged-media/strings";
 import type { ElementId, LinkSummary } from "@paged-media/client";
 
 import { useCollection } from "../catalog/use-collection";
-
-import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { useEditContextStack } from "../state/edit-context-stack";
 import { useEditContextEntry } from "../state/use-edit-context-entry";
 import { useRegistries } from "../state/registries-context";
@@ -58,11 +57,6 @@ function sameElement(a: ElementId, b: ElementId): boolean {
   const x = a as unknown as { kind?: string; id?: unknown };
   const y = b as unknown as { kind?: string; id?: unknown };
   return x.kind === y.kind && String(x.id) === String(y.id);
-}
-
-/** The level control, where an engine client is wired. */
-export function FrameLevelControl() {
-  return useOptionalCanvasClient() ? <FrameLevels /> : null;
 }
 
 /** The levels of the frame in hand, or null when it has only the one. */
@@ -156,11 +150,6 @@ export function useFrameLevels(): FrameLevelsView | null {
     })),
     pictureOf: geometry?.hasImage === true ? frame : null,
   };
-}
-
-function FrameLevels() {
-  const view = useFrameLevels();
-  return view ? <FrameLevelSwitch view={view} /> : null;
 }
 
 /** The levels as joined choices, the picture's link after them. */

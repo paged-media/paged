@@ -20,8 +20,8 @@
 // A tool's option fields (Concept 1, T8; extensions ADR 348), each bound
 // to the tool-settings store (app-state): single-property writes, no
 // document mutation. One set of options, read alike (Direct Layout
-// 12.12): the rail's double-click popover and the context toolbar's row
-// (ToolOptionsPopover.tsx, which load this on demand), Settings ▸ Tool
+// 12.12): the rail's double-click popover (ToolOptionsPopover.tsx,
+// which loads this on demand), Settings ▸ Tool
 // options and the control bar (chrome/control-bar/tool-options.tsx),
 // which import it.
 

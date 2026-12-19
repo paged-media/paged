@@ -54,18 +54,13 @@ export type FeatureKind = (typeof FEATURE_KINDS)[number];
  *  entries. Anything gated by `allows("chrome", …)` is listed here. */
 export const CHROME_FEATURES = [
   "rulers",
-  "title-bar",
   "thumbnails",
   "context-menu",
-  // The Direct Layout workspace (editor ADR 1251): OPT-IN, unlike the
-  // rest. Only a profile's own `chrome:workspace.directLayout` turns it on
-  // (never a glob), and it is read once, when the shell mounts
-  // (layout/direct/flag.ts), not through `allows`.
-  "workspace.directLayout",
   // Several documents open in one window (editor ADR 1250, decision 8):
-  // opt-in the same way, read the same way (state/documents/sessions.ts).
-  // On in the full editor's preset alone, and only where the body has a
-  // document row to switch them in.
+  // OPT-IN, unlike the rest. Only a profile's own exact key turns it on
+  // (never a glob), and it is read once, when the shell mounts
+  // (state/documents/sessions.ts), not through `allows`. On in the full
+  // editor's preset alone.
   "workspace.multipleDocuments",
 ] as const;
 

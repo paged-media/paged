@@ -23,7 +23,7 @@ import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
 import { useWorkflowMode } from "../../state/workflow-mode-context";
 
-/** Cockpit — register the app's workflow modes, and keep the active mode
+/** Register the app's workflow modes, and keep the active mode
  *  one that is registered. */
 export function useWorkflowModes(modes: ModeContribution[] | undefined): void {
   const registries = useRegistries();
@@ -45,7 +45,7 @@ export function useWorkflowModes(modes: ModeContribution[] | undefined): void {
 
   // A stored mode this editor does not have (another preset's, or one the
   // app no longer registers) falls back to the first registered mode, so
-  // the cockpit never reads the slots of a mode that is not there.
+  // the docks never read the slots of a mode that is not there.
   const modeView = useRegistryView(registries.modes);
   useEffect(() => {
     const registered = modeView.list();

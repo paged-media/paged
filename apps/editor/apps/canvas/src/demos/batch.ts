@@ -21,7 +21,7 @@
 // in the browser through the handle, and on a server with the paged CLI.
 
 import { createEditor } from "../embed";
-import { demoPage, demoProfile, downloadLink, section } from "./page";
+import { demoPage, downloadLink, section } from "./page";
 import { businessCard } from "./templates";
 
 const page = demoPage({
@@ -31,7 +31,7 @@ const page = demoPage({
   aside: true,
 });
 const editor = await createEditor(page.stage, {
-  profile: demoProfile("viewer"),
+  profile: "viewer",
 });
 await businessCard(editor);
 await editor.setRole("filler");

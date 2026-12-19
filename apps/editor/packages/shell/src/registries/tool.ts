@@ -25,7 +25,7 @@ import type { Disposable, Registrable } from "./types";
 
 /**
  * Concept 1 (toolbar) — the fifth registry / fifth Contribution-API
- * arm alongside Panel / Command / SemanticGroup / Keybinding. A tool
+ * arm alongside Panel / Command / Keybinding. A tool
  * is DATA: an icon, a label, a shortcut, a flyout group, a cursor,
  * optional options, an enablement predicate, and — once the gesture
  * spine lands (Phase 2) — the `gesture` handler factory the spine

@@ -33,7 +33,6 @@ import {
 } from "../../src/registries/document-io";
 import { createOverlayRegistry } from "../../src/registries/overlay";
 import { createPanelRegistry } from "../../src/registries/panel";
-import { createSemanticGroupRegistry } from "../../src/registries/semantic-group";
 import { createToolRegistry, DEFAULT_TOOLS } from "../../src/registries/tool";
 
 interface IdRegistry {
@@ -214,20 +213,5 @@ describe("the importer registry resolves a file", () => {
     expect(fileExtension("dir.with.dots/file")).toBe("");
     expect(fileExtension(".hidden")).toBe("");
     expect(fileExtension("x\\y.Paged")).toBe(".paged");
-  });
-});
-
-describe("the semantic dock groups", () => {
-  test("a name creates its dock group once; forget re-creates it", () => {
-    const r = createSemanticGroupRegistry();
-    let n = 0;
-    const create = (dock: string) => `${dock}-${++n}`;
-    expect(r.lookup("structure")).toBeUndefined();
-    expect(r.resolve("structure", "right", create)).toBe("right-1");
-    expect(r.resolve("structure", "left", create)).toBe("right-1");
-    expect(n).toBe(1);
-    r.forget("structure");
-    expect(r.lookup("structure")).toBeUndefined();
-    expect(r.resolve("structure", "left", create)).toBe("left-2");
   });
 });

@@ -18,7 +18,7 @@
  */
 
 // Editor ADR 306 — a module view (extensions ADR 345, C5) in place of the
-// canvas: the cockpit layout renders it where the document viewport was,
+// canvas: the canvas column renders it where the document viewport was,
 // as it renders an export-style mode's panel, and keeps the viewport
 // mounted and hidden behind it (ADR 240).
 

@@ -1,7 +1,7 @@
 # ADR 002 — Shell substrate: custom Cockpit, replacing Dockview
 
-**2026-06-07 · decision record · status: ACCEPTED (records a swap already shipped
-in code).**
+**2026-06-07 · decision record · status: SUPERSEDED 2026-12-19 by
+[ADR 1251](1251-direct-layout-shell.md) (it recorded a swap already shipped in code).**
 
 **Sources:** `packages/shell/src/cockpit/`;
 `packages/shell/src/state/workflow-mode-context.tsx` (modes
@@ -116,10 +116,10 @@ still do not float or pop out ([ADR 1208](1208-docks-are-resizable-and-the-works
 ## Amendment 2026-12-17
 
 Superseded in part 2026-12-17 by [ADR 1248](1248-direct-layout-decisions.md), Direct Layout
-grouped docks; the cockpit remains until the flip. The Direct Layout workspace
-([ADR 1251](1251-direct-layout-shell.md)) arranges panels in groups with their own tabs, behind
-the profile feature `workspace.directLayout`; this record still describes the cockpit, the
-default until then.
+grouped docks. The Direct Layout workspace ([ADR 1251](1251-direct-layout-shell.md)) arranges
+panels in groups with their own tabs. It became the only workspace on 2026-12-19, and the
+cockpit this record describes is deleted. What stands of it: the shell is ours, no docking
+library is a dependency, and a workflow mode is a view over registered panels.
 
 ## Amendment 2026-12-18 — the Check workspace replaces Prepress
 

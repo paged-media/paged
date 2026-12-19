@@ -275,7 +275,7 @@ function rowButton(root: HTMLElement | null, id: string): HTMLElement | null {
  * kit list-row grammar (12.5px primary, 10.5px mono secondary,
  * `--selected-bg` selection) and optional per-row action buttons.
  *
- * NOT built on the cockpit `ListRows` archetype on purpose: its
+ * NOT built on the `ListRows` archetype on purpose: its
  * interactive row IS a `<button>`, so per-row action buttons would
  * nest buttons (invalid HTML). The leaf renders a div row with a
  * select button + sibling action buttons instead, speaking the same

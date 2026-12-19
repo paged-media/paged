@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The form region of a fill shape (editor ADR 294), for both bodies: a
+// The form region of a fill shape (editor ADR 294): a
 // column beside the canvas; below the compact breakpoint `form-first`
 // puts the form first and folds the preview away, and `field-sheet` keeps
 // the canvas and shows the form as a sheet under it (CanvasColumn's

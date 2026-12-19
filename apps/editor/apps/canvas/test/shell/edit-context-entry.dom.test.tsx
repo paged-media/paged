@@ -237,7 +237,6 @@ async function mount() {
         ]}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        directLayout={{ preview: true, url: true }}
       >
         <Capture />
       </TestShell>,

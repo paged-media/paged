@@ -471,10 +471,6 @@
         "seconds": 6,
         "tests": 1
       },
-      "e2e/panel-rail-door.spec.ts": {
-        "seconds": 2.5,
-        "tests": 1
-      },
       "e2e/panels-browser.spec.ts": {
         "seconds": 44,
         "tests": 7

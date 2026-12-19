@@ -41,11 +41,6 @@ export {
 } from "./command";
 
 export {
-  createSemanticGroupRegistry,
-  type SemanticGroupRegistry,
-} from "./semantic-group";
-
-export {
   createKeybindingRegistry,
   keybindingEscapeHandler,
   type KeybindingContribution,
@@ -160,7 +155,6 @@ export {
   type ModeContribution,
   type ModeRegistry,
   type ModeRegistryEvent,
-  type ModeToolbarProps,
 } from "./mode";
 
 // W3.2 — edit-context + object-type registries (B-02 / W-03).

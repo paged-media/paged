@@ -22,7 +22,7 @@
 // The shell used to keep its small stores at module scope: the palette's
 // open/close emitter, the export dialog's, the context menu's point, the
 // view toggles, the replace question's queue, the file a document came
-// from, the cockpit's panel placement. One editor per page made that
+// from, the docks' panel placement. One editor per page made that
 // harmless; two editors on one page shared every one of them (Cmd+K in one
 // opened the palette in both, a Save wrote the other editor's file).
 //

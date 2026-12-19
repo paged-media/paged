@@ -19,8 +19,8 @@
 
 // Properties (paged.properties): the context inspector. It routes the
 // selection to its sections (text: Character + Paragraph; image: Object +
-// Fitting + Stroke; frame or group: Object + Stroke; nothing: the
-// panel-rail steer or a hint) and titles itself for what is selected. The
+// Fitting + Stroke; frame or group: Object + Stroke; nothing: the page in
+// view) and titles itself for what is selected. The
 // sections' own controls are tested in their panels' files; here each
 // route is asserted, and one write per section proves the section is
 // wired to the selection it shows.
@@ -53,18 +53,26 @@ const label = (h: H) =>
   h.root.querySelector("[data-selection-label]")?.textContent ?? null;
 
 describe("Properties panel: the route follows the selection", () => {
-  test("nothing selected, no steer: the hint, no sections, no assistant link", async () => {
+  test("DL-15.07 — nothing selected: the page in view from the document, with the way to Page setup; no sections, no assistant link", async () => {
     covers("panel:paged.properties");
     const h = await mount();
+    const opened = h.spyCommand("paged.panel.show.paged.document-setup");
     expect(kind(h)).toBe("none");
-    expect(h.root.querySelector("[data-properties-empty]")?.textContent).toBe(
+    const text = root(h).textContent ?? "";
+    expect(text).toContain(
       "Select a frame or place a text caret to see its properties.",
     );
+    expect(text).toContain("Pages");
+    expect(text).toContain("2");
     expect(sections(h)).toEqual([]);
     expect(h.root.querySelector("[data-ai-assistant-link]")).toBeNull();
+    await h.click(
+      h.root.querySelector('[data-cockpit-action="properties-page-setup"]')!,
+    );
+    expect(opened.length).toBe(1);
   });
 
-  test("no document: the same hint", async () => {
+  test("no document: the hint", async () => {
     covers("panel:paged.properties");
     const h = await mountPanel(PropertiesPanel, {
       id: "paged.properties",
@@ -116,41 +124,12 @@ describe("Properties panel: the route follows the selection", () => {
     expect(sections(h)).toEqual(["character", "paragraph"]);
   });
 
-  test("leaving the text goes back to the hint", async () => {
+  test("leaving the text goes back to the page in view", async () => {
     covers("panel:paged.properties");
     const h = await mount();
     await h.caret(h.scene.storyId, 3);
     await h.leaveText();
     expect(kind(h)).toBe("none");
-  });
-
-  test("the rail's Page steer with nothing selected: the page summary from the document", async () => {
-    covers("panel:paged.properties");
-    const h = await mount();
-    await h.steer("page");
-    expect(kind(h)).toBe("page");
-    const text = root(h).textContent ?? "";
-    expect(text).toContain("Pages");
-    expect(text).toContain("2");
-  });
-
-  test("the rail's Image steer on a frame without an image says so", async () => {
-    covers("panel:paged.properties");
-    const h = await mount();
-    await h.select([h.scene.rect]);
-    await h.steer("image");
-    expect(kind(h)).toBe("image");
-    expect(h.root.querySelector("[data-properties-no-image]")).not.toBeNull();
-    expect(sections(h)).toEqual(["object", "stroke", "output", "paths"]);
-  });
-
-  test("a selection wins over the steer, and a new selection drops an image steer", async () => {
-    covers("panel:paged.properties");
-    const h = await mount();
-    await h.select([h.scene.rect]);
-    await h.steer("image");
-    await h.select([h.scene.oval]);
-    expect(kind(h)).toBe("frame");
   });
 });
 
@@ -263,7 +242,6 @@ describe("Properties panel: findings", () => {
     }>;
     expect(pages[0]).toHaveProperty("marginTopPt");
     expect(pages[0]).toHaveProperty("columnCount");
-    await h.steer("page");
     expect(root(h).textContent).not.toContain("land with the engine");
     expect(root(h).textContent).toContain("Margins");
   });
@@ -273,7 +251,6 @@ describe("Properties panel: findings", () => {
   test("PN-24 (UX F-39): the page size reads in the document's unit, like every other length", async () => {
     covers("panel:paged.properties");
     const h = await mount();
-    await h.steer("page");
     expect(root(h).textContent).not.toContain(" in ×");
   });
 });

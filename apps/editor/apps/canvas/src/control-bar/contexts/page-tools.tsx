@@ -68,7 +68,7 @@ import {
 } from "@paged-media/tools";
 
 import { PAGED_LAYOUT_MARGINS_COLUMNS } from "../../app/publication-setup/publication-setup-command";
-import { usePageReadout } from "../../cockpit/control-bar";
+import { usePageReadout } from "../page-controls";
 import {
   masterText,
   splitMasterLabel,

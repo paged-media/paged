@@ -58,11 +58,9 @@ describe("the slide profile", () => {
       "paged.comments",
       "media.paged.slide.panel.notes",
     ]);
-    const named = [
-      slide.slots.left,
-      ...(slide.slots.tabs ?? []),
-      ...slide.panelRailIds,
-    ].filter((id) => id.startsWith("media.paged.slide."));
+    const named = [slide.slots.left, ...(slide.slots.tabs ?? [])].filter((id) =>
+      id.startsWith("media.paged.slide."),
+    );
     for (const id of named) expect(pluginPanels.has(id), id).toBe(true);
     // No host panel id is a plugin id in disguise.
     for (const id of slide.panelIds)

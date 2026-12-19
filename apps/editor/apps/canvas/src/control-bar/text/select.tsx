@@ -21,9 +21,7 @@
 // the value, Mixed over text that differs, and unresolved ("…") while the
 // selection's story range or value is still being read. Leaving it
 // untouched writes nothing; choosing writes that one property only, one
-// undo step, every other property of every run as it was. The cockpit's
-// one-row bar draws the same pickers (`cockpit/control-bar.tsx`), so this
-// module and the ones it serves stay out of the bar's lazy subpath.
+// undo step, every other property of every run as it was.
 
 import type { CSSProperties, ReactNode } from "react";
 import {

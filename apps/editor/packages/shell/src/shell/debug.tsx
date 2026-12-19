@@ -30,11 +30,10 @@ import { useRegistries } from "../state/registries-context";
 import { useOptionalTool } from "../state/tool-context";
 
 /** Snapshot of the context dimensions only observable from inside the
- *  cockpit + edit-context providers. See `__canvas.debugContext`. */
+ *  docks' + edit-context providers. See `__canvas.debugContext`. */
 export interface DebugContextSnapshot {
   panels: { open: string[]; active: string | null };
   editContext: { type: string; scopeRoot: unknown; label: string } | null;
-  inspectorContext: string | null;
   /** The tool the rail is acting as, plus every registered tool id.
    *  `effective` folds spring-loaded overrides over the deliberate base
    *  tool, which is the value the canvas actually dispatches on — a spec
@@ -64,10 +63,7 @@ export interface DebugContextSnapshot {
  *  (537 of 1346 commands once the plug-ins had loaded). Built out here:
  *  the compiler does not lower an object's get functions. */
 function liveSnapshot(
-  state: Pick<
-    DebugContextSnapshot,
-    "panels" | "editContext" | "inspectorContext"
-  >,
+  state: Pick<DebugContextSnapshot, "panels" | "editContext">,
   tool: { base: string | null; effective: string | null },
   registries: ReturnType<typeof useRegistries>,
 ): DebugContextSnapshot {
@@ -90,7 +86,7 @@ function liveSnapshot(
   };
 }
 
-/** Dev-only renderless probe: reads the cockpit tab state + edit-context
+/** Dev-only renderless probe: reads the docks' tabs + edit-context
  *  stack (both providers are in scope here, unlike at the `__canvas`
  *  publish site) and mirrors them into `targetRef` for the journey-test
  *  oracle, after each commit (a ref written during render keeps the
@@ -108,7 +104,7 @@ export function DebugContextProbe({
     targetRef.current = liveSnapshot(
       {
         panels: {
-          open: cockpit?.rightTabs ?? [],
+          open: cockpit?.openTabs ?? [],
           active: cockpit?.activeTab ?? null,
         },
         editContext: editStack?.active
@@ -118,7 +114,6 @@ export function DebugContextProbe({
               label: editStack.active.label,
             }
           : null,
-        inspectorContext: cockpit?.inspectorContext ?? null,
       },
       {
         base: tool?.toolState.base ?? null,

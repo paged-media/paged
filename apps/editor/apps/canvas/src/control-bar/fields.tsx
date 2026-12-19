@@ -17,10 +17,9 @@
  */
 
 // The control bar's field primitives (editor ADR 1254): one numeric field,
-// one property select and the readers behind them, drawn by the current
-// cockpit's bar (`cockpit/control-bar.tsx`) and by the host's controls in
-// the Direct Layout bar (`./contributions.tsx`) alike. One implementation:
-// a field the two bars both show is the same component over the same door.
+// one property select and the readers behind them, drawn by the host's
+// controls (`./contributions.tsx`) in every context they show in: a field
+// is the same component over the same door.
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { onDocumentChange } from "@paged-media/client";

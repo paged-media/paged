@@ -15,7 +15,7 @@ as workspace packages (`workspace:*`) that carry their own wasm, built in the re
 | ------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/client`  | `@paged-media/client`  | `CanvasClient` (the main-thread handle on the render worker), re-exports of the engine's wire types (`src/protocol.ts`), the two shared-memory buffers (`src/sab/`), the journal buffer (`src/journal/`). No React. The only manifest that is not private. |
 | `packages/catalog` | `@paged-media/catalog` | Types and registry for declarative panel compositions: `Binding`, `CompositionNode`, `CatalogRegistry`.                                                                                                                                                    |
-| `packages/shell`   | `@paged-media/shell`   | `PagedShell`, the React state contexts, twelve registries, the cockpit layout and chrome, canvas overlays, the composition renderer and its leaves, the actions recorder, the demo automation layer, icons and design tokens.                              |
+| `packages/shell`   | `@paged-media/shell`   | `PagedShell`, the React state contexts, the registries, the workspace layout and chrome, canvas overlays, the composition renderer and its leaves, the actions recorder, the demo automation layer, icons and design tokens.                               |
 | `packages/ui`      | `@paged-media/ui`      | Input primitives (`NumberInput`, `LengthInput`, `BoundsInput`, `ColorPicker`), the colour mixer and wheel, a code editor widget.                                                                                                                           |
 | `packages/tools`   | `@paged-media/tools`   | The built-in tool list (`BUILT_IN_TOOLS`) and its gesture handlers.                                                                                                                                                                                        |
 | `apps/canvas`      | `paged-canvas`         | The application: composition root (`src/main.tsx`), render worker (`src/worker/`), viewport (`src/ui/`), panels (`src/panels/`), plugin host backends (`src/plugin-*.ts`), solo profiles, the playground, and every Playwright test (`tests/`).            |
@@ -118,22 +118,25 @@ A handler may draw a preview on the overlay but changes the document only throug
 
 `<PagedShell>` composes the state providers, registers what the application passes in
 (`packages/shell/src/shell/registration/`), and renders the chrome through its body
-(`packages/shell/src/layout/CockpitBody.tsx`): header with menu bar, context toolbar, tool
-rail, cockpit layout, panel rail, mode switcher, command palette, PDF export dialog. It knows no concrete panel, tool
-or mode; `apps/canvas` passes them as props (`panels`, `overlays`, `tools`, `modes`,
-`panelRail`, `canvasComponent`). See [ADR 203](adr/203-shell-is-a-registry-host.md).
+(`packages/shell/src/layout/direct/DirectBody.tsx`): header with the menu bar, control bar,
+tool rail, the grouped docks around the canvas, the document row, the shelf, command palette and
+PDF export dialog. It knows no concrete panel, tool or mode; `apps/canvas` passes them as props
+(`panels`, `overlays`, `tools`, `modes`, `canvasComponent`). See [ADR 203](adr/203-shell-is-a-registry-host.md).
 
-`ShellRegistries` (`packages/shell/src/state/registries-context.tsx`) holds twelve
-registries: panels, modes, commands, semantic groups, keybindings, menus, overlays, tools,
-edit contexts, object types, importers, exporters. Plugin bundles register into the same ones.
+`ShellRegistries` (`packages/shell/src/state/registries-context.tsx`) holds the registries:
+panels, modes, commands, keybindings, menus, overlays, tools, edit contexts, object types,
+importers, exporters, the control bar's controls, module views and the smaller ones beside them.
+Plugin bundles register into the same ones.
 
 - **Commands.** Menu items, keybindings and palette entries resolve to a command, and
   `CommandRegistry.invoke` is the one place a handler is called; `observe()` on it feeds the
   actions recorder and the journal ([ADR 209](adr/209-command-is-the-action-primitive.md)).
-- **Layout.** A fixed three-column cockpit (`packages/shell/src/cockpit/CockpitLayout.tsx`):
-  one left panel, the canvas column, a right dock of tabs. A workflow mode is a view over
-  registered panels; `apps/canvas/src/app/cockpit-modes.ts` declares six. No docking library
-  is a dependency ([ADR 002](adr/002-cockpit-over-dockview.md)).
+- **Layout.** Two docks of grouped panel tabs around the canvas
+  ([ADR 1251](adr/1251-direct-layout-shell.md)). The arrangement is layout model v2
+  (`packages/shell/src/layout/direct/layout-model.ts`), stored per workspace, and one pure
+  function gives the window's room to the bar, the docks and the canvas (`allocator.ts`). A
+  workflow mode is a view over registered panels; `apps/canvas/src/app/cockpit-modes.ts`
+  declares six. No docking library is a dependency.
 - **Edit contexts.** A double-click on a matching element enters a scoped editing mode that
   restricts the tool set, emphasises a set of panels, shows a breadcrumb and pops on Escape
   ([ADR 024](adr/024-context-sensitivity-is-a-core-concept.md)).

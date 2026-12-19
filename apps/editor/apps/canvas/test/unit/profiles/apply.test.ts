@@ -41,7 +41,7 @@ const ids = (xs: Iterable<string>) => [...new Set(xs)].sort();
 
 const SOURCE = {
   panels: ids([
-    ...solos.flatMap((s) => [...s.panelIds, ...s.panelRailIds]),
+    ...solos.flatMap((s) => s.panelIds),
     "paged.preflight",
     "paged.separations",
   ]).map((id) => ({ id })),
@@ -50,10 +50,6 @@ const SOURCE = {
     ...ALWAYS_IN_PALETTE,
     "paged.tool.measure",
   ]).map((id) => ({ id })),
-  panelRail: ids([
-    ...solos.flatMap((s) => s.panelRailIds),
-    "paged.preflight",
-  ]).map((panelId) => ({ panelId })),
   modes: [
     { id: "design", title: "Design", icon: "x", order: 0 },
     { id: "export", title: "Export", icon: "x", order: 1 },
@@ -94,7 +90,6 @@ describe("applyProfile", () => {
         ...(solo.slots.left ? [solo.slots.left] : []),
         ...(solo.slots.tabs ?? []),
         ...(solo.slots.inspector ? [solo.slots.inspector] : []),
-        ...solo.panelRailIds,
       ]);
       const toolAllow = new Set([...solo.toolIds, ...ALWAYS_IN_PALETTE]);
       expect(s.panels.map((p) => p.id)).toEqual(
@@ -102,9 +97,6 @@ describe("applyProfile", () => {
       );
       expect(s.tools.map((t) => t.id)).toEqual(
         SOURCE.tools.filter((t) => toolAllow.has(t.id)).map((t) => t.id),
-      );
-      expect(ids(s.panelRail.map((r) => r.panelId))).toEqual(
-        ids(solo.panelRailIds),
       );
       for (const top of MENU_TOPS) {
         expect({ top, kept: s.keepMenu({ path: `${top}/Item` }) }).toEqual({
@@ -137,13 +129,34 @@ describe("applyProfile", () => {
     const s = applyProfile(profile, SOURCE);
     expect(s.panels).toEqual(SOURCE.panels);
     expect(s.tools).toEqual(SOURCE.tools);
-    expect(s.panelRail).toEqual(SOURCE.panelRail);
     expect(s.modes).toEqual(SOURCE.modes);
     expect(s.bundles).toEqual(SOURCE.bundles);
     expect(s.keepMenu({ path: "Window/Layers" })).toBe(true);
     expect(s.initialMode).toBeUndefined();
     expect(s.initialDocumentSizePt).toBeUndefined();
     expect(s.plain).toBe(true);
+  });
+
+  test("a profile written for the panel rail keeps the panels it listed there", () => {
+    const { profile } = resolveProfile(
+      {
+        extends: "full",
+        panels: ["paged.layers"],
+        regions: { "panel-rail": { items: ["paged.preflight"] } },
+      },
+      PRESETS,
+    );
+    const panels = applyProfile(profile, {
+      ...SOURCE,
+      panels: ["paged.layers", "paged.preflight", "paged.separations"].map(
+        (id) => ({ id }),
+      ),
+      modes: [],
+    }).panels;
+    expect(panels.map((p) => p.id)).toEqual([
+      "paged.layers",
+      "paged.preflight",
+    ]);
   });
 
   test("excluding a menu from the whole bar drops its items", () => {

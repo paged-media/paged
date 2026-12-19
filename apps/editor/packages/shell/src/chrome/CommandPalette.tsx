@@ -128,7 +128,7 @@ function looksLikePrompt(query: string): boolean {
  * it. The gate now exists in `CommandRegistry.invoke`; the filtering
  * below is noise reduction on top of it, not the safety.
  *
- * Cockpit additions: a Recent group (the editor's storage), a "Suggested
+ * Beside them: a Recent group (the editor's storage), a "Suggested
  * in <Mode>" group from the active ModeContribution, and the explicit
  * Ask action in the footer.
  *

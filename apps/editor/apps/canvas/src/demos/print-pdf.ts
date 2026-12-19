@@ -32,7 +32,7 @@ import cardUrl from "../../demos/assets/business-card.paged?url";
 import profileUrl from "../../demos/assets/demo-cmyk.icc?url";
 
 import { createEditor, type EditorHandle } from "../embed";
-import { demoPage, demoProfile, downloadLink, section } from "./page";
+import { demoPage, downloadLink, section } from "./page";
 
 const PROFILE = "Demo CMYK";
 const PUBLISH = "media.paged.publish";
@@ -141,12 +141,12 @@ function show(findings: readonly Finding[]): boolean {
 
 let editor: EditorHandle;
 editor = await createEditor(page.stage, {
-  profile: demoProfile({
+  profile: {
     extends: "template-fill",
     regions: {
       "actions-bar": { items: [{ kind: "spacer" }, "paged.host.submit"] },
     },
-  }),
+  },
   document: {
     bytes: await fetchBytes(cardUrl),
     name: "card.paged",

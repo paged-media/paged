@@ -1,6 +1,6 @@
 # ADR 265 — The dock's tabs fit the dock
 
-- **Status:** Accepted 2026-10-20.
+- **Status:** Superseded 2026-12-19 by [ADR 1251](1251-direct-layout-shell.md). Accepted 2026-10-20.
 - **Scope:** `packages/shell/src/cockpit/RightDock.tsx`.
 
 ## Context
@@ -29,7 +29,7 @@ tabs as the dock narrows and keep every tab reachable.
 ## Amendment 2026-12-17
 
 Superseded in part 2026-12-17 by [ADR 1248](1248-direct-layout-decisions.md), Direct Layout
-grouped docks; the cockpit remains until the flip. The Direct Layout workspace
-([ADR 1251](1251-direct-layout-shell.md)) arranges panels in groups with their own tabs, behind
-the profile feature `workspace.directLayout`; this record still describes the cockpit, the
-default until then.
+grouped docks. The Direct Layout workspace ([ADR 1251](1251-direct-layout-shell.md)) arranges
+panels in groups with their own tabs, and became the only workspace on 2026-12-19.
+`RightDock.tsx`, whose one tab strip this record shaped, is deleted; a group's tabs keep the rule that
+they shrink to fit and stay reachable.

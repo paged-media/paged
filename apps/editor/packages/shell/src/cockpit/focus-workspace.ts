@@ -19,9 +19,9 @@
 
 // The Focus workspace (strategy §2.3; editor ADR "Docks are resizable and
 // the workspace adapts"): one command hides everything but the canvas and
-// the tool rail — the header, the context toolbar, the docks, the panel
-// rail, the mode bar, the title bar, the page strip and the status bar —
-// and the same command brings the layout back exactly as it was. It is a
+// the tool rail — the header, the control bar, the docks, the document
+// row, the shelf, the page strip and the status bar; Focus options… keeps
+// any of them (layout/direct/focus-regions.ts) — and the same command brings the layout back exactly as it was. It is a
 // flag OVER the layout, not a change to it: the docks' widths, the Tab
 // toggles' state and the open panels are untouched, so leaving restores
 // them. Nothing it hides is unmounted from the canvas's side: the selection,

@@ -45,4 +45,4 @@ extensions ADR 348, amendment 2), and controls and groups may also be contribute
 for the host's layout contexts (`paged.layout.*`) as well as for edit contexts. In the Direct
 Layout bar a `ControlBarGroupContribution` is laid out as one custom control in a group of its
 own: allocated, moved into More whole, pinned and recovered like any other, its own boundary
-offering Reload controls. The cockpit's bar keeps this ADR's behaviour until the flip.
+offering Reload controls.

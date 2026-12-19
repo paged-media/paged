@@ -22,12 +22,12 @@
 // 2026-12-17; ADR 1248, DL-D6 and its E6 row). They were hidden from the
 // Window menu alone, so the command palette, `openPanel` and a restored
 // layout still reached them; a production editor no longer registers them,
-// and its modes and panel rail no longer name them.
+// and its modes no longer name them.
 
 import { describe, expect, test } from "bun:test";
 
 import { DEVELOPMENT_PANELS } from "../../../src/app/build-flags";
-import { COCKPIT_MODES, PANEL_RAIL } from "../../../src/app/cockpit-modes";
+import { COCKPIT_MODES } from "../../../src/app/cockpit-modes";
 import { BUILT_IN_PANELS } from "../../../src/panels/built-in-panels";
 import {
   isDevelopmentPanel,
@@ -38,7 +38,6 @@ import {
 const SOURCE = {
   panels: BUILT_IN_PANELS,
   modes: COCKPIT_MODES,
-  panelRail: PANEL_RAIL,
 };
 
 describe("development panels", () => {
@@ -70,7 +69,7 @@ describe("development panels", () => {
       if (!isDevelopmentPanel(p)) expect(ids.has(p.id)).toBe(true);
   });
 
-  test("no mode slot and no rail launcher names a panel it did not register", () => {
+  test("no mode slot names a panel it did not register", () => {
     const built = withoutDevelopmentPanels(SOURCE, false);
     const ids = new Set(built.panels.map((p) => p.id));
     // Plugin panels (`media.*`) come from their bundles, not from here.
@@ -91,8 +90,6 @@ describe("development panels", () => {
           ok: true,
         });
     }
-    for (const r of built.panelRail.filter((r) => host(r.panelId)))
-      expect(ids.has(r.panelId)).toBe(true);
     const content = built.modes.find((m) => m.id === "content")!;
     expect(content.slots?.tabs).toEqual([
       "paged.character",

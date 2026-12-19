@@ -13,7 +13,7 @@ Paths are relative to the repository root unless they are links.
 The editor has two shapes today.
 
 - **The editor.** Every bundle, every host panel and tool, and the six workflow modes of the
-  cockpit ([ADR 002](adr/002-cockpit-over-dockview.md)).
+  workspace ([ADR 1251](adr/1251-direct-layout-shell.md)).
 - **Solo mode.** `?solo=<name>` starts the same application with one plugin bundle activated
   and an allow-list of host surfaces ([ADR 213](adr/213-solo-mode.md)). `paged.draw` is an
   illustration program, and `paged.doc` is a word processor. No second build, no second document
@@ -170,8 +170,7 @@ already names most of what a composition needs:
 - a title and a blurb;
 - a document size;
 - the host panels, tools and top-level menus it keeps;
-- the cockpit slots (`ModeCockpitSlots`);
-- the panel-rail entries;
+- the panels its mode opens with (`ModeCockpitSlots`);
 - the palette suggestions.
 
 `apps/editor/apps/canvas/src/main.tsx` resolves the profile once at module scope and filters
@@ -183,30 +182,29 @@ the profile's stored layout apart from the editor's.
 Its limits:
 
 - It is compiled in. A host cannot pass one.
-- It filters what is _registered_. It cannot remove a region of the chrome: the header, menu
-  bar, context toolbar, tool rail, panel rail and mode bar are always rendered by `PagedShell`
-  (its body, `apps/editor/packages/shell/src/layout/CockpitBody.tsx`). Only Tab and Shift+Tab
-  and the screen modes hide parts of it.
+- It filters what is _registered_. It cannot remove a region of the chrome: `PagedShell` always
+  rendered them all, and only Tab and Shift+Tab and the screen modes hid parts of it.
 - It holds exactly one bundle and one mode.
 
 ### 5.2 Regions
 
-The regions of the chrome, as `PagedShell` and `CockpitLayout`
-(`apps/editor/packages/shell/src/cockpit/CockpitLayout.tsx`) render them today, get stable ids:
+The regions of the chrome have stable ids. The workspace
+([ADR 1251](adr/1251-direct-layout-shell.md),
+`apps/editor/packages/shell/src/layout/direct/DirectBody.tsx`) draws them:
 
-| Region id         | Today                                                           | Holds (ordered)                                     |
-| ----------------- | --------------------------------------------------------------- | --------------------------------------------------- |
-| `header`          | `Header`: wordmark, document title, `headerExtras`              | items: commands, a title, the host's own components |
-| `menubar`         | `MenuBar` inside the header                                     | top-level menus, each a list of menu items          |
-| `context-toolbar` | `ContextToolbar` with the mode's `toolbarLeft`                  | contextual controls, by selection kind              |
-| `tool-rail`       | `ToolRail` with the fill/stroke cluster and screen-mode control | tools and tool groups                               |
-| `left`            | the cockpit's left panel                                        | one panel                                           |
-| `canvas`          | `CanvasColumn`: title bar, rulers, viewport, thumbnail rail     | canvas furniture flags; the viewport itself         |
-| `right`           | `RightDock`: tabs or a single inspector                         | panels                                              |
-| `panel-rail`      | `PanelRail` at the right edge                                   | panel launchers                                     |
-| `mode-bar`        | `ModeSwitcher` with the zoom control                            | modes, zoom, page navigation                        |
-| `palette`         | `CommandPalette`                                                | on/off; suggested commands                          |
-| `context-menu`    | `CanvasContextMenu` ([ADR 232](adr/232-canvas-context-menu.md)) | menu items, by target kind                          |
+| Region id         | Drawn by                                                         | Holds (ordered)                                     |
+| ----------------- | ---------------------------------------------------------------- | --------------------------------------------------- |
+| `header`          | `DirectHeader`: brand, menus, search, workspace selector, Export | items: commands, a title, the host's own components |
+| `menubar`         | `MenuBar` inside the header                                      | top-level menus, each a list of menu items          |
+| `context-toolbar` | `ControlBar` ([ADR 1254](adr/1254-direct-layout-control-bar.md)) | contextual controls, by selection kind              |
+| `tool-rail`       | `ToolRail` with the fill and stroke wells and Settings           | tools and tool groups                               |
+| `left`            | the left dock's groups                                           | panels                                              |
+| `canvas`          | `CanvasColumn`: rulers, viewport, thumbnail strip                | canvas furniture flags; the viewport itself         |
+| `right`           | the right dock's groups                                          | panels                                              |
+| `panel-rail`      | the groups' tab strips (an older id)                             | panels                                              |
+| `mode-bar`        | the shelf (an older id)                                          | page navigation, zoom                               |
+| `palette`         | `CommandPalette`                                                 | on/off; suggested commands                          |
+| `context-menu`    | `CanvasContextMenu` ([ADR 232](adr/232-canvas-context-menu.md))  | menu items, by target kind                          |
 
 Each region is **optional**: absent means not rendered, not merely hidden. A region that is
 present holds an **ordered list of ids from the registries the shell already hosts**: command,
@@ -221,8 +219,7 @@ Two new region kinds are needed by the template shapes:
 - **`actions-bar`.** A short bar of host actions: "Back", "Save", "Add to cart". It is
   rendered where the host says, top or bottom, and runs the host's actions (§8.3).
 
-The Direct Layout workspace ([ADR 1251](adr/1251-direct-layout-shell.md), behind
-`chrome:workspace.directLayout`) adds two more, which the cockpit ignores:
+The workspace adds two more:
 
 - **`shelf`.** The bottom shelf: drawers (Preflight, Links, Data, Find results), page
   navigation, fit and zoom, full screen and All panels. `mode-bar` set to null hides it too.
@@ -230,8 +227,10 @@ The Direct Layout workspace ([ADR 1251](adr/1251-direct-layout-shell.md), behind
   status, the publication's readiness, Undo and Redo, and Proof. `header` set to null hides it
   too, and a header list that names Undo or Redo takes it out of the row.
 
-`panel-rail` set to null hides the dock groups' tab strips. `canvas.thumbnails` shows the page
-strip only where the profile has neither `left` nor the shelf.
+`panel-rail` and `mode-bar` name regions of the workspace before Direct Layout and are read for
+a deprecation window: `panel-rail` set to null hides the dock groups' tab strips, and the panels
+it lists are registered. `canvas.thumbnails` shows the page strip only where the profile has
+neither `left` nor the shelf; `canvas.titleBar` has no effect.
 
 ### 5.3 The `EditorProfile`
 
@@ -858,8 +857,8 @@ permission that a filler may change the product list but not the layout.
 | `SoloProfile`, `resolveSoloProfile` | `apps/editor/apps/canvas/src/solo/profiles.ts`                                                                   | allow-list of bundle, panels, tools, menus, slots                                | runtime data, many bundles, regions, adjustments          |
 | Solo filters                        | `apps/editor/apps/canvas/src/main.tsx`                                                                           | filtered `BUILT_IN_PANELS`, `BUILT_IN_TOOLS`, menus                              | a general filter driven by `EditorProfile`                |
 | Profile guard                       | `apps/editor/scripts/solo-profiles-guard.mjs`                                                                    | id check of six profiles in CI                                                   | presets and host profiles at start                        |
-| Shell registries                    | `apps/editor/packages/shell/src/state/registries-context.tsx`, `src/registries/*`                                | 12 registries; contributions with stable ids                                     | region lists over them; feature gates in their views      |
-| Cockpit slots and modes             | `apps/editor/packages/shell/src/registries/mode.ts`, `apps/editor/apps/canvas/src/app/cockpit-modes.ts`          | per-mode `ModeCockpitSlots`                                                      | optional regions; header, menu bar and rails as regions   |
+| Shell registries                    | `apps/editor/packages/shell/src/state/registries-context.tsx`, `src/registries/*`                                | the registries; contributions with stable ids                                    | region lists over them; feature gates in their views      |
+| Workflow modes                      | `apps/editor/packages/shell/src/registries/mode.ts`, `apps/editor/apps/canvas/src/app/cockpit-modes.ts`          | per-mode `ModeCockpitSlots`                                                      | optional regions; header, menu bar and rails as regions   |
 | Chrome storage scope                | `apps/editor/packages/shell/src/state/chrome-storage-scope.ts`                                                   | separate stored layout per solo profile                                          | scope per embedding                                       |
 | `when`, `entryApplies`              | ADR 209, ADR 249                                                                                                 | per-entry applicability                                                          | feature clause                                            |
 | Edit contexts                       | `apps/editor/packages/shell/src/registries/edit-context.ts`, ADR 024                                             | narrowed tools and panels in the UI                                              | nothing; a model for the filler canvas, not a guard       |

@@ -74,7 +74,6 @@ async function mount() {
       <TestShell
         client={client}
         scope={scope}
-        shell="direct"
         embedded
         modes={COCKPIT_MODES}
         panels={PANELS.map((id) => ({

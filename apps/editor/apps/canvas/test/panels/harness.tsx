@@ -47,6 +47,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   useSyncExternalStore,
   type ComponentType,
   type PropsWithChildren,
@@ -65,9 +66,12 @@ import {
 import {
   ActionsProvider,
   BindingProviderProvider,
+  CockpitStateBridge,
+  cockpitActionsOf,
+  useEditorScope,
+  type CockpitState,
   CameraProvider,
   InteractionProvider,
-  CockpitStateProvider,
   ContentSelectionProvider,
   DocumentProvider,
   EditContextStackProvider,
@@ -249,11 +253,8 @@ export interface PanelHarness<S = undefined> {
   /** Register another panel (one the panel under test opens, links to or
    *  embeds; the cockpit ignores ids the registry does not have). */
   registerPanel(contribution: PanelContribution): void;
-  /** The panel-rail steer (Properties' empty-selection inspector:
-   *  "text" / "image" / "page"), as the rail's buttons set it. */
-  steer(context: "text" | "image" | "page" | null): Promise<void>;
-  /** The cockpit's right dock: its tabs and the one on screen (what a
-   *  panel's "open X" link changes). */
+  /** The docks: the open tabs and the one on screen (what a panel's
+   *  "open X" link changes). */
   dock(): { tabs: string[]; active: string | null };
 
   /** Register a command id the panel invokes; returns the payloads it
@@ -267,6 +268,49 @@ export interface PanelHarness<S = undefined> {
 
 /** Panels mounted in this file, unmounted by `unmountAll`. */
 const mounted = new Set<PanelHarness<unknown>>();
+
+/** The docks, as the workspace keeps them for what is mounted beside or
+ *  above it (layout/direct/direct-layout-state.tsx): the tabs opened, the
+ *  one shown last, and the same verbs per editor. A panel that is not
+ *  registered is never opened. */
+function TestDocks({ children }: PropsWithChildren) {
+  const scope = useEditorScope();
+  const registries = useRegistries();
+  const [docks, setDocks] = useState<{ tabs: string[]; active: string | null }>(
+    { tabs: [], active: null },
+  );
+  const state: CockpitState = {
+    openTabs: docks.tabs,
+    activeTab: docks.active,
+    openPanel(id, options) {
+      if (!registries.panels.get(id)) return;
+      setDocks((d) => ({
+        tabs: d.tabs.includes(id) ? d.tabs : [...d.tabs, id],
+        active: options?.activate === false ? d.active : id,
+      }));
+    },
+    activateTab: (id) => setDocks((d) => ({ ...d, active: id })),
+    closeTab: (id) =>
+      setDocks((d) => {
+        const tabs = d.tabs.filter((t) => t !== id);
+        return { tabs, active: d.active === id ? (tabs[0] ?? null) : d.active };
+      }),
+  };
+  const latestRef = useRef(state);
+  useLayoutEffect(() => {
+    latestRef.current = state;
+  });
+  // Bound once, so a test may put its own verb in place of one of these.
+  useLayoutEffect(() => {
+    Object.assign(cockpitActionsOf(scope), {
+      openPanel: (id: string, options?: { activate?: boolean }) =>
+        latestRef.current.openPanel(id, options),
+      closeTab: (id: string) => latestRef.current.closeTab(id),
+      activeTab: () => latestRef.current.activeTab,
+    });
+  }, [scope]);
+  return <CockpitStateBridge value={state}>{children}</CockpitStateBridge>;
+}
 
 function BridgeCapture({ onBridge }: { onBridge: (b: Bridge) => void }) {
   const paged = usePaged();
@@ -458,9 +502,9 @@ export function ShellProviders({
                                                   >
                                                     <PagedEditorProvider>
                                                       <ActionsProvider>
-                                                        <CockpitStateProvider>
+                                                        <TestDocks>
                                                           {children}
-                                                        </CockpitStateProvider>
+                                                        </TestDocks>
                                                       </ActionsProvider>
                                                     </PagedEditorProvider>
                                                   </ObjectModelProvider>
@@ -735,11 +779,8 @@ export async function mountPanel<S = undefined>(
         b().registries.panels.register(contribution);
       }
     },
-    async steer(context) {
-      await h.act(() => b().cockpit.setInspectorContext(context));
-    },
     dock: () => ({
-      tabs: [...b().cockpit.rightTabs],
+      tabs: [...b().cockpit.openTabs],
       active: b().cockpit.activeTab,
     }),
     spyCommand(commandId) {

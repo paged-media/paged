@@ -45,7 +45,7 @@ const T = "media.paged.draw.tool.";
 const TWIRL = `${T}twirl`;
 const WRINKLE = `${T}wrinkle`;
 
-const Rail = () => <ToolRail defaultLayout="single" height={1000} />;
+const Rail = () => <ToolRail height={1000} />;
 
 const q = <E extends Element = HTMLElement>(selector: string) =>
   document.querySelector<E>(selector);

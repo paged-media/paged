@@ -17,11 +17,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Direct Layout body's menu rows (the brief's 08.09; editor ADR 1248,
-// MN-3): the whole PagedShell in happy-dom over the real engine. The rows
-// the placement tables mark `body: "direct"` are registered while the body
-// is mounted, each where its table puts it; Window ▸ Workspace is a
-// chooser with a checked row per workspace; choosing one switches to it.
+// The workspace's own menu rows (the brief's 08.09; editor ADR 1248,
+// MN-3): the whole PagedShell in happy-dom over the real engine. The
+// workspace registers them while it is mounted, each where its placement
+// table puts it; Window ▸ Workspace is a chooser with a checked row per workspace; choosing one switches to it.
 
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -70,6 +69,10 @@ function Capture({ onRegistries }: { onRegistries(r: ShellRegistries): void }) {
   return null;
 }
 
+/** The workspace's own rows: its verbs, the document steps and Focus. */
+const WORKSPACE_ROW =
+  /^paged\.(workspace\..+|document\.(next|previous)|view\.focusWorkspaceOptions)$/;
+
 afterEach(() => cleanup());
 
 const settle = async () => {
@@ -105,7 +108,6 @@ async function mount() {
         ]}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        directLayout={{ preview: true, url: true }}
         // Window ▸ Documents is there where several may be open (ADR 1250).
         features={{ [MULTIPLE_DOCUMENTS_FEATURE]: true }}
       >
@@ -121,8 +123,8 @@ async function mount() {
   return registries! as ShellRegistries;
 }
 
-describe("the Direct Layout body's menu rows (MN-3)", () => {
-  test("every row a table gives the Direct body is registered where the table puts it", async () => {
+describe("the workspace's menu rows (MN-3)", () => {
+  test("every row of the docks, the documents and Focus options is registered where its table puts it", async () => {
     covers("menu:Window/Find panel…");
     covers("menu:Window/Reset current workspace…");
     covers("menu:Window/Documents/Next document");
@@ -133,11 +135,9 @@ describe("the Direct Layout body's menu rows (MN-3)", () => {
         .routes()
         .map((r) => [`${r.command} ${r.route ?? "menu"}`, routeAddress(r)]),
     );
-    const direct = menuPlacements().filter(
-      (r) => r.body === "direct" || r.preview,
-    );
-    expect(direct.length).toBeGreaterThan(8);
-    for (const row of direct)
+    const rows = menuPlacements().filter((r) => WORKSPACE_ROW.test(r.command));
+    expect(rows.length).toBeGreaterThan(8);
+    for (const row of rows)
       expect(live.get(`${row.command} ${row.route ?? "menu"}`)).toBe(
         routeAddress(row),
       );

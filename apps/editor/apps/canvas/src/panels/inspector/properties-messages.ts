@@ -27,7 +27,6 @@ export const M = defineMessages("app.propertiesPanel", {
   objects: "Objects",
   text: "Text",
   image: "Image",
-  page: "Page",
   points: "Points",
   shapeSuggestions: "Shape suggestions",
   kwPoints:
@@ -46,11 +45,10 @@ export const M = defineMessages("app.propertiesPanel", {
   oversetNo: "overset · no",
   empty: "Select a frame or place a text caret to see its properties.",
   editInPlace: "{type} — double-click to edit in place.",
-  noImage:
-    "The selection holds no placed image. File ▸ Place… puts one in the selected frame.",
   askAssistant: "Ask the AI Assistant…",
   geometry: "Geometry",
   pages: "Pages",
+  pageSetup: "Page setup…",
   size: "Size",
   margins: "Margins",
   columns: "Columns",

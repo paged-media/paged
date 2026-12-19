@@ -47,7 +47,7 @@ import { NumericField } from "@paged-media/ui";
 import { useSyncExternalStore } from "react";
 
 import { ALIGN_COMMAND, type AlignKind } from "../../commands/align-plan";
-import { ToolPill } from "../../cockpit/toolbars";
+import { ToolPill } from "../pills";
 import { BarChoice } from "./kit";
 import { useItemNames } from "./reads";
 import { HC, OB } from "./messages";

@@ -21,7 +21,7 @@
 // language and colours: light or dark, a brand accent, English or German.
 
 import { createEditor, type EditorHandle } from "../embed";
-import { demoPage, demoProfile, section } from "./page";
+import { demoPage, section } from "./page";
 import { businessCard } from "./templates";
 
 const page = demoPage({
@@ -83,7 +83,7 @@ async function open() {
   page.stage.replaceChildren();
   page.status("starting…");
   editor = await createEditor(page.stage, {
-    profile: demoProfile("template-fill"),
+    profile: "template-fill",
     locale: language.value,
   });
   await businessCard(editor);

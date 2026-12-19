@@ -18,18 +18,17 @@
  */
 
 // Setting `paged.cockpit.v1` (cockpit-persistence.ts): per workflow mode,
-// the right dock's open tabs and the active one. One localStorage blob,
-// written 300 ms after the last change, scoped per workspace; loading it
-// touches no other key.
+// the tabs of the workspace before Direct Layout and the active one. It is
+// only read, once, when an editor has no arrangement yet
+// (layout/direct/layout-store.ts); loading it touches no other key.
 
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 
-import { covers, stubGlobal, unstubAllGlobals } from "@paged-media/test-kit";
+import { covers } from "@paged-media/test-kit";
 
 import {
   loadCockpitStore,
   PANEL_RENAMES,
-  saveModeUiState,
 } from "../../src/cockpit/cockpit-persistence";
 import { setChromeStorageScope } from "../../src/state/chrome-storage-scope";
 import { createEditorScope } from "../../src/state/editor-scope";
@@ -37,84 +36,21 @@ import { setEditorStorage } from "../../src/state/storage";
 import { memoryStorage, type MemoryStorage } from "./memory-storage";
 
 const KEY = "paged.cockpit.v1";
-const DEBOUNCE_MS = 300;
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 let ls: MemoryStorage;
 let scope = createEditorScope();
 
-/** The module reads `window.localStorage` and `window.setTimeout`; a
- *  window whose storage getter can be made to throw (blocked storage). */
-function installWindow(storage: () => Storage) {
-  stubGlobal("window", {
-    get localStorage() {
-      return storage();
-    },
-    setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
-    clearTimeout: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
-  });
-}
-
 beforeEach(() => {
   ls = memoryStorage();
   scope = createEditorScope();
-  installWindow(() => ls);
   // The editor keeps its settings where its host says (state/storage.ts).
   setEditorStorage(scope, ls);
 });
-afterEach(async () => {
-  // Let a debounced write from the test land before the next one starts.
-  await wait(DEBOUNCE_MS + 20);
-  unstubAllGlobals();
-});
 
 describe("setting paged.cockpit.v1", () => {
-  test("default: nothing stored → an empty store (each mode seeds from its slots)", () => {
+  test("default: nothing stored → an empty store (each mode starts from its slots)", () => {
     covers("setting:paged.cockpit.v1");
     expect(loadCockpitStore(scope)).toEqual({});
-  });
-
-  test("a mode's tabs persist after the debounce and load back (a reload)", async () => {
-    covers("setting:paged.cockpit.v1");
-    const state = {
-      rightTabs: ["paged.properties", "paged.swatches"],
-      activeTab: "paged.swatches",
-    };
-    const next = saveModeUiState(scope, {}, "design", state);
-    expect(next).toEqual({ design: state });
-    // Debounced: nothing yet.
-    expect(ls.getItem(KEY)).toBeNull();
-    await wait(DEBOUNCE_MS + 50);
-    expect(JSON.parse(ls.getItem(KEY)!)).toEqual({ design: state });
-    expect(loadCockpitStore(scope)).toEqual({ design: state });
-  });
-
-  test("changes inside the debounce window coalesce into one write of the latest", async () => {
-    covers("setting:paged.cockpit.v1");
-    let writes = 0;
-    const setItem = ls.setItem.bind(ls);
-    ls.setItem = (k: string, v: string) => {
-      writes++;
-      setItem(k, v);
-    };
-    let store = saveModeUiState(scope, {}, "design", {
-      rightTabs: ["a"],
-      activeTab: "a",
-    });
-    store = saveModeUiState(scope, store, "design", {
-      rightTabs: ["a", "b"],
-      activeTab: "b",
-    });
-    store = saveModeUiState(scope, store, "prepress", {
-      rightTabs: ["p"],
-      activeTab: "p",
-    });
-    await wait(DEBOUNCE_MS + 50);
-    expect(writes).toBe(1);
-    expect(JSON.parse(ls.getItem(KEY)!)).toEqual({
-      design: { rightTabs: ["a", "b"], activeTab: "b" },
-      prepress: { rightTabs: ["p"], activeTab: "p" },
-    });
   });
 
   test("load reads its own key and deletes none, a `paged.layout.*` key included", () => {
@@ -156,27 +92,16 @@ describe("setting paged.cockpit.v1", () => {
     });
   });
 
-  test("the key is scoped per workspace (solo never overwrites the editor)", async () => {
+  test("the key is scoped per workspace (solo never reads the editor's)", () => {
     covers("setting:paged.cockpit.v1");
-    ls.setItem(
-      KEY,
-      JSON.stringify({
-        design: { rightTabs: ["editor"], activeTab: "editor" },
-      }),
-    );
+    const design = (id: string) => ({
+      design: { rightTabs: [id], activeTab: id },
+    });
+    ls.setItem(KEY, JSON.stringify(design("editor")));
+    ls.setItem(`${KEY}.solo.paged.draw`, JSON.stringify(design("draw")));
+    expect(loadCockpitStore(scope)).toEqual(design("editor"));
     setChromeStorageScope(scope, ".solo.paged.draw");
-    expect(loadCockpitStore(scope)).toEqual({});
-    saveModeUiState(scope, {}, "design", {
-      rightTabs: ["draw"],
-      activeTab: "draw",
-    });
-    await wait(DEBOUNCE_MS + 50);
-    expect(JSON.parse(ls.getItem(`${KEY}.solo.paged.draw`)!)).toEqual({
-      design: { rightTabs: ["draw"], activeTab: "draw" },
-    });
-    expect(JSON.parse(ls.getItem(KEY)!)).toEqual({
-      design: { rightTabs: ["editor"], activeTab: "editor" },
-    });
+    expect(loadCockpitStore(scope)).toEqual(design("draw"));
   });
 
   test("an unreadable blob loads as the empty store", () => {
@@ -190,7 +115,21 @@ describe("setting paged.cockpit.v1", () => {
     }
   });
 
-  test("blocked storage: load is empty and a save stays in memory without throwing", async () => {
+  test("SH-101: a mode entry of the wrong shape is dropped, the others kept (ADR 247)", () => {
+    covers("setting:paged.cockpit.v1");
+    ls.setItem(
+      KEY,
+      JSON.stringify({
+        design: { rightTabs: 5, activeTab: 7 },
+        data: { rightTabs: ["x"], activeTab: "x" },
+      }),
+    );
+    expect(loadCockpitStore(scope)).toEqual({
+      data: { rightTabs: ["x"], activeTab: "x" },
+    });
+  });
+
+  test("blocked storage: load is empty without throwing", () => {
     covers("setting:paged.cockpit.v1");
     const blocked = () => {
       throw new Error("SecurityError");
@@ -202,23 +141,5 @@ describe("setting paged.cockpit.v1", () => {
       keys: blocked,
     });
     expect(loadCockpitStore(scope)).toEqual({});
-    const state = { rightTabs: ["a"], activeTab: "a" };
-    expect(saveModeUiState(scope, {}, "review", state)).toEqual({
-      review: state,
-    });
-    await wait(DEBOUNCE_MS + 50);
-  });
-
-  test("a refused write (quota) keeps the in-memory store", async () => {
-    covers("setting:paged.cockpit.v1");
-    ls.setItem = () => {
-      throw new Error("QuotaExceededError");
-    };
-    const state = { rightTabs: ["a"], activeTab: "a" };
-    expect(saveModeUiState(scope, {}, "export", state)).toEqual({
-      export: state,
-    });
-    await wait(DEBOUNCE_MS + 50);
-    expect(ls.getItem(KEY)).toBeNull();
   });
 });

@@ -38,7 +38,6 @@ export const WINDOW_ROUTES: readonly RoutePlacement[] = [
     label: "Next document",
     order: 1,
     group: "step",
-    body: "direct",
   },
   {
     command: "paged.document.previous",
@@ -46,7 +45,6 @@ export const WINDOW_ROUTES: readonly RoutePlacement[] = [
     label: "Previous document",
     order: 2,
     group: "step",
-    body: "direct",
   },
   {
     command: "paged.workspace.saveAs",
@@ -54,7 +52,6 @@ export const WINDOW_ROUTES: readonly RoutePlacement[] = [
     label: "Save workspace as…",
     order: -1,
     group: "named",
-    body: "direct",
   },
   {
     command: "paged.workspace.rename",
@@ -62,7 +59,6 @@ export const WINDOW_ROUTES: readonly RoutePlacement[] = [
     label: "Rename workspace…",
     order: -0.99,
     group: "named",
-    body: "direct",
   },
   {
     command: "paged.workspace.delete",
@@ -70,7 +66,6 @@ export const WINDOW_ROUTES: readonly RoutePlacement[] = [
     label: "Delete workspace",
     order: -0.98,
     group: "named",
-    body: "direct",
   },
   {
     command: "paged.workspace.undo",
@@ -78,7 +73,6 @@ export const WINDOW_ROUTES: readonly RoutePlacement[] = [
     label: "Undo workspace change",
     order: -0.9,
     group: "history",
-    body: "direct",
     formerPaths: ["Window/Undo workspace change"],
   },
   {
@@ -87,7 +81,6 @@ export const WINDOW_ROUTES: readonly RoutePlacement[] = [
     label: "Redo workspace change",
     order: -0.89,
     group: "history",
-    body: "direct",
     formerPaths: ["Window/Redo workspace change"],
   },
   {
@@ -96,7 +89,6 @@ export const WINDOW_ROUTES: readonly RoutePlacement[] = [
     label: "Move panel…",
     order: -0.8,
     group: "move",
-    body: "direct",
     formerPaths: ["Window/Move panel…"],
   },
   {
@@ -106,7 +98,6 @@ export const WINDOW_ROUTES: readonly RoutePlacement[] = [
     order: 5,
     group: "Panels",
     groupLabel: "Panels",
-    body: "direct",
     formerPaths: ["Window/All panels…"],
   },
   {
@@ -115,7 +106,6 @@ export const WINDOW_ROUTES: readonly RoutePlacement[] = [
     label: "Reset current workspace…",
     order: 1000,
     group: "reset",
-    body: "direct",
     formerPaths: ["Window/Workspace/Reset workspace…"],
   },
 ];

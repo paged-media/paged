@@ -86,8 +86,8 @@ export const PALETTE_TOGGLE_KEYBINDING_CTRL = {
 
 /**
  * Build a show/hide command pair for a panel contribution. The
- * cockpit owns panel placement: show opens the panel as the active
- * right-dock tab, hide closes that tab.
+ * docks own panel placement: show opens the panel as its group's active
+ * tab, hide closes that tab.
  *
  * IDs follow `paged.panel.show.{id}` / `.hide.{id}` so bundles can
  * bind keybindings to a panel toggle without depending on the

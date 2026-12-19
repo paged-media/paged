@@ -66,12 +66,9 @@ import { BUILT_IN_PANELS } from "../../src/panels/built-in-panels";
 import { withoutDevelopmentPanels } from "../../src/panels/development-panels";
 import { withWindowCategories } from "../../src/panels/window-categories";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
-import { SHELL_BODIES, TestShell, type ShellBody } from "../support/test-shell";
+import { TestShell } from "../support/test-shell";
 
-const SNAPSHOT: Record<ShellBody, URL> = {
-  legacy: new URL("./menu-tree.snapshot.txt", import.meta.url),
-  direct: new URL("./menu-tree.direct.snapshot.txt", import.meta.url),
-};
+const SNAPSHOT = new URL("./menu-tree.snapshot.txt", import.meta.url);
 
 // One mode whose dock shows a stub: the menus read the panels' registry
 // entries, never their components, and mounting the real docks would only
@@ -111,7 +108,7 @@ async function settle() {
 
 /** The registries and the editor state of a mounted shell holding the
  *  editor's built-in panels and the canvas app's menu rows. */
-async function mountEditorMenus(body?: ShellBody) {
+async function mountEditorMenus() {
   const { worker } = await headlessEngine();
   const engine = new EngineWorker(worker);
   const client = new CanvasClient({
@@ -122,7 +119,6 @@ async function mountEditorMenus(body?: ShellBody) {
     {
       panels: withWindowCategories(BUILT_IN_PANELS),
       modes: MODES,
-      panelRail: [],
     },
     false,
   );
@@ -132,7 +128,6 @@ async function mountEditorMenus(body?: ShellBody) {
     render(
       <TestShell
         client={client}
-        shell={body}
         panels={built.panels}
         tools={BUILT_IN_TOOLS}
         modes={built.modes}
@@ -241,28 +236,24 @@ function renderTree(
 }
 
 describe("the editor's menu tree", () => {
-  test.each(SHELL_BODIES)(
-    "renders as the snapshot, in English and in German (%s body)",
-    async (body) => {
-      const { registries, paged } = await mountEditorMenus(body);
-      const en = createStrings("en");
-      const de = createStrings("de", BUILT_IN_LOCALES.de);
-      const rendered = [
-        "# The editor's menu tree (apps/canvas/test/shell/menu-tree.dom.test.tsx).",
-        "# Rewrite with UPDATE_MENU_TREE=1; every change here is a change users see.",
-        "",
-        "## English",
-        renderTree(registries, en, paged),
-        "",
-        "## Deutsch",
-        renderTree(registries, de, paged),
-        "",
-      ].join("\n");
-      if (process.env.UPDATE_MENU_TREE === "1")
-        writeFileSync(SNAPSHOT[body], rendered);
-      expect(rendered).toBe(readFileSync(SNAPSHOT[body], "utf8"));
-    },
-  );
+  test("renders as the snapshot, in English and in German", async () => {
+    const { registries, paged } = await mountEditorMenus();
+    const en = createStrings("en");
+    const de = createStrings("de", BUILT_IN_LOCALES.de);
+    const rendered = [
+      "# The editor's menu tree (apps/canvas/test/shell/menu-tree.dom.test.tsx).",
+      "# Rewrite with UPDATE_MENU_TREE=1; every change here is a change users see.",
+      "",
+      "## English",
+      renderTree(registries, en, paged),
+      "",
+      "## Deutsch",
+      renderTree(registries, de, paged),
+      "",
+    ].join("\n");
+    if (process.env.UPDATE_MENU_TREE === "1") writeFileSync(SNAPSHOT, rendered);
+    expect(rendered).toBe(readFileSync(SNAPSHOT, "utf8"));
+  });
 
   test("every row of the placement tables is registered, and every registered row but the families is a table's", async () => {
     const { registries } = await mountEditorMenus();
@@ -271,15 +262,14 @@ describe("the editor's menu tree", () => {
     const tables = menuPlacements().map(key);
     const routes = registries.menus.routes();
     const live = new Set(routes.map(key));
-    // No orphan: a table row nothing registers would be a dead id. The
-    // Direct Layout body's rows and the preview build's are registered
-    // only there (direct-layout-menus.dom.test.tsx holds them).
-    const elsewhere = new Set(
-      menuPlacements()
-        .filter((r) => r.body === "direct" || r.preview)
-        .map(key),
-    );
-    expect(tables.filter((k) => !live.has(k) && !elsewhere.has(k))).toEqual([]);
+    // No orphan: a table row nothing registers would be a dead id. Window ▸
+    // Documents is there only where several documents may be open
+    // (direct-layout-menus.dom.test.tsx holds it).
+    expect(
+      tables.filter(
+        (k) => !live.has(k) && !/^paged\.document\.(next|previous) /.test(k),
+      ),
+    ).toEqual([]);
     // No stray: what is not a table's row is a family the panels and the
     // effect catalog derive (named "window", "plugins" or by its address
     // under Object ▸ Effects).

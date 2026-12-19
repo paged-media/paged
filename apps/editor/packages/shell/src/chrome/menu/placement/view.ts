@@ -350,6 +350,5 @@ export const VIEW_ROUTES: readonly RoutePlacement[] = [
     label: "Focus workspace options…",
     order: 51,
     group: "workspace",
-    body: "direct",
   },
 ];

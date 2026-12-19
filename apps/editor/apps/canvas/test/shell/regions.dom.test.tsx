@@ -50,12 +50,7 @@ import {
 import { BUILT_IN_TOOLS } from "@paged-media/tools";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
-import {
-  SHELL_BODIES,
-  settle,
-  TestShell,
-  type ShellBody,
-} from "../support/test-shell";
+import { settle, TestShell } from "../support/test-shell";
 
 const LEFT = "test.left";
 const RIGHT = "test.right";
@@ -96,10 +91,7 @@ function HistoryCommands() {
   return null;
 }
 
-async function mount(
-  profile?: EditorProfile,
-  { shell = "legacy", scope }: { shell?: ShellBody; scope?: EditorScope } = {},
-) {
+async function mount(profile?: EditorProfile, scope?: EditorScope) {
   const { worker } = await headlessEngine();
   const engine = new EngineWorker(worker);
   const client = new CanvasClient({
@@ -112,7 +104,6 @@ async function mount(
     view = render(
       <TestShell
         client={client}
-        shell={shell}
         scope={scope}
         panels={[
           { id: LEFT, title: "Left", component: () => <p data-test-left /> },
@@ -120,7 +111,6 @@ async function mount(
         ]}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        panelRail={[{ panelId: RIGHT, icon: "panel-layers", title: "Right" }]}
         regions={resolved?.regions}
         canvasFurniture={resolved?.canvas}
         compactLayout={resolved?.compact ?? null}
@@ -145,25 +135,23 @@ async function mount(
 /** A chrome part: a selector, or a role and an accessible name. */
 type Part = string | { role: ByRoleMatcher; name: string };
 
-// The cockpit's regions, by role and name where they have one. The mode
-// switcher and the panel rail are the cockpit's own (legacy cockpit only,
-// CL-3 deletes them with it); the Direct Layout body's regions and their
-// aliases are tested in direct-layout.dom.test.tsx.
+// The workspace's regions, by role and name where they have one. The page
+// strip is not among them: it shows only where nothing else of a profile
+// shows the pages.
 const CHROME = {
   header: "header",
   menubar: '[role="menubar"]',
-  trigger: "[data-command-trigger]",
-  contextToolbar: { role: "group", name: "Control bar" },
+  search: "[data-dl-search]",
+  controlBar: '[data-dl-region="bar"]',
+  documentRow: '[data-dl-region="document-row"]',
   toolRail: "[data-tool-rail]",
-  panelRail: { role: "toolbar", name: "Panels" },
-  modeSwitcher: { role: "toolbar", name: "Workflow mode" },
-  titleBar: "[data-doc-title-bar]",
   hRuler: "[data-h-ruler]",
   vRuler: "[data-v-ruler]",
-  thumbnails: "[data-thumbnail-rail]",
-  left: { role: "complementary", name: "Left panels" },
-  right: { role: "complementary", name: "Panels" },
+  left: { role: "complementary", name: "Left dock" },
+  right: { role: "complementary", name: "Right dock" },
+  shelf: '[data-dl-region="shelf"]',
 } satisfies Record<string, Part>;
+const THUMBNAILS = "[data-thumbnail-rail]";
 
 describe("chrome regions", () => {
   test("without a profile every region is there", async () => {
@@ -216,7 +204,7 @@ describe("chrome regions", () => {
     const shell = await mount({ regions: { menubar: null, palette: null } });
     expect(shell.has(CHROME.header)).toBe(true);
     expect(shell.has(CHROME.menubar)).toBe(false);
-    expect(shell.has(CHROME.trigger)).toBe(false);
+    expect(shell.has(CHROME.search)).toBe(false);
     expect(shell.has(CHROME.toolRail)).toBe(true);
   });
 });
@@ -261,13 +249,6 @@ describe("region contents (A3)", () => {
         (id) => id !== "paged.tool.select" && id !== "paged.tool.hand",
       ),
     ).toEqual([]);
-  });
-
-  test("a panel rail list drops what it does not name", async () => {
-    const shell = await mount({
-      regions: { "panel-rail": { items: ["nothing.here"] } },
-    });
-    expect(shell.has(CHROME.panelRail)).toBe(false);
   });
 
   test("a header list replaces the right-hand cluster with commands", async () => {
@@ -335,70 +316,68 @@ describe("a fill shape on a phone (editor ADR 294)", () => {
     });
   afterEach(() => setWidth(realWidth));
 
-  for (const shell of SHELL_BODIES) {
-    test(`${shell}: below 720 px the tool rail gives way and the form is a sheet`, async () => {
-      setWidth(390);
-      const view = await mount(FILL, { shell });
-      expect(view.has(CHROME.toolRail)).toBe(false);
-      expect(view.has("[data-header-compact]")).toBe(true);
-      expect(view.has('[data-compact-layout="field-sheet"]')).toBe(true);
-      expect(view.has("[data-field-sheet] [data-test-right]")).toBe(true);
-      expect(view.has("[data-touch-zoom]")).toBe(true);
-      const buttons = view.root.querySelectorAll<HTMLElement>(
-        "[data-region-command]",
-      );
-      expect(buttons.length).toBe(2);
-      for (const button of buttons)
-        expect(parseFloat(button.style.minHeight)).toBeGreaterThanOrEqual(44);
-    });
+  test("below 720 px the tool rail gives way and the form is a sheet", async () => {
+    setWidth(390);
+    const view = await mount(FILL);
+    expect(view.has(CHROME.toolRail)).toBe(false);
+    expect(view.has("[data-header-compact]")).toBe(true);
+    expect(view.has('[data-compact-layout="field-sheet"]')).toBe(true);
+    expect(view.has("[data-field-sheet] [data-test-right]")).toBe(true);
+    expect(view.has("[data-touch-zoom]")).toBe(true);
+    const buttons = view.root.querySelectorAll<HTMLElement>(
+      "[data-region-command]",
+    );
+    expect(buttons.length).toBe(2);
+    for (const button of buttons)
+      expect(parseFloat(button.style.minHeight)).toBeGreaterThanOrEqual(44);
+  });
 
-    test(`${shell}: at 720 px and wider it is the desktop fill layout`, async () => {
-      setWidth(1024);
-      const view = await mount(FILL, { shell });
-      expect(view.has(CHROME.toolRail)).toBe(true);
-      expect(view.has("[data-header-compact]")).toBe(false);
-      expect(view.has("[data-field-sheet]")).toBe(false);
-      expect(view.has("[data-form-column] [data-test-right]")).toBe(true);
-      expect(view.has("[data-touch-zoom]")).toBe(false);
-    });
-
-    test(`${shell}: a form-first profile puts the form before the canvas, and first on a phone with the preview folded away`, async () => {
-      const form: EditorProfile = {
-        ...FILL,
-        regions: { ...FILL.regions, header: null, "tool-rail": null },
-        compact: "form-first",
-      };
-      const order = (root: Element) =>
-        [...root.querySelectorAll("[data-form-column], main")].map((el) =>
-          el.matches("main") ? "canvas" : "form",
-        );
-      setWidth(1024);
-      const wide = await mount(form, { shell });
-      expect(order(wide.root)).toEqual(["form", "canvas"]);
-      expect(wide.has("[data-preview-toggle]")).toBe(false);
-      cleanup();
-
-      setWidth(390);
-      const phone = await mount(form, { shell });
-      expect(order(phone.root)).toEqual(["canvas", "form"]);
-      const pane = () =>
-        phone.root.querySelector<HTMLElement>("[data-preview-pane]")!;
-      const toggle = phone.root.querySelector<HTMLButtonElement>(
-        "[data-preview-toggle]",
-      )!;
-      expect(toggle.textContent).toContain("Show preview");
-      expect(parseFloat(toggle.style.minHeight)).toBeGreaterThanOrEqual(44);
-      expect(pane().style.display).toBe("none");
-      fireEvent.click(toggle);
-      await settle();
-      expect(toggle.getAttribute("aria-expanded")).toBe("true");
-      expect(pane().style.display).not.toBe("none");
-    });
-  }
-
-  test("direct: the canvas stays mounted while the editor crosses the breakpoint", async () => {
+  test("at 720 px and wider it is the desktop fill layout", async () => {
     setWidth(1024);
-    const view = await mount(FILL, { shell: "direct" });
+    const view = await mount(FILL);
+    expect(view.has(CHROME.toolRail)).toBe(true);
+    expect(view.has("[data-header-compact]")).toBe(false);
+    expect(view.has("[data-field-sheet]")).toBe(false);
+    expect(view.has("[data-form-column] [data-test-right]")).toBe(true);
+    expect(view.has("[data-touch-zoom]")).toBe(false);
+  });
+
+  test("a form-first profile puts the form before the canvas, and first on a phone with the preview folded away", async () => {
+    const form: EditorProfile = {
+      ...FILL,
+      regions: { ...FILL.regions, header: null, "tool-rail": null },
+      compact: "form-first",
+    };
+    const order = (root: Element) =>
+      [...root.querySelectorAll("[data-form-column], main")].map((el) =>
+        el.matches("main") ? "canvas" : "form",
+      );
+    setWidth(1024);
+    const wide = await mount(form);
+    expect(order(wide.root)).toEqual(["form", "canvas"]);
+    expect(wide.has("[data-preview-toggle]")).toBe(false);
+    cleanup();
+
+    setWidth(390);
+    const phone = await mount(form);
+    expect(order(phone.root)).toEqual(["canvas", "form"]);
+    const pane = () =>
+      phone.root.querySelector<HTMLElement>("[data-preview-pane]")!;
+    const toggle = phone.root.querySelector<HTMLButtonElement>(
+      "[data-preview-toggle]",
+    )!;
+    expect(toggle.textContent).toContain("Show preview");
+    expect(parseFloat(toggle.style.minHeight)).toBeGreaterThanOrEqual(44);
+    expect(pane().style.display).toBe("none");
+    fireEvent.click(toggle);
+    await settle();
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(pane().style.display).not.toBe("none");
+  });
+
+  test("the canvas stays mounted while the editor crosses the breakpoint", async () => {
+    setWidth(1024);
+    const view = await mount(FILL);
     const canvas = view.root.querySelector("[data-test-canvas]");
     expect(canvas !== null).toBe(true);
     await act(async () => {
@@ -410,13 +389,13 @@ describe("a fill shape on a phone (editor ADR 294)", () => {
     expect(view.root.querySelector("[data-test-canvas]") === canvas).toBe(true);
   });
 
-  test("direct: the workspace keeps the width the form was given", async () => {
+  test("the workspace keeps the width the form was given", async () => {
     setWidth(1600);
     const scope = createEditorScope();
     setEditorStorage(scope, memoryStorage());
     const divider = (root: Element) =>
       root.querySelector<HTMLElement>('[data-dock-splitter="form"]')!;
-    const first = await mount(FILL, { shell: "direct", scope });
+    const first = await mount(FILL, scope);
     expect(divider(first.root).getAttribute("aria-valuenow")).toBe("340");
     fireEvent.keyDown(divider(first.root), { key: "ArrowLeft" });
     await settle();
@@ -426,7 +405,7 @@ describe("a fill shape on a phone (editor ADR 294)", () => {
       await new Promise((resolve) => setTimeout(resolve, 350));
     });
     cleanup();
-    const again = await mount(FILL, { shell: "direct", scope });
+    const again = await mount(FILL, scope);
     expect(divider(again.root).getAttribute("aria-valuenow")).toBe("348");
     expect(
       again.root.querySelector<HTMLElement>("[data-form-column]")!.style.width,
@@ -434,21 +413,18 @@ describe("a fill shape on a phone (editor ADR 294)", () => {
   });
 });
 
-describe("the Direct Layout body under a cockpit profile", () => {
+describe("the document row and the page strip", () => {
   test("a header list that has Undo and Redo is not repeated in the document row", async () => {
     const history = (root: Element) =>
       root.querySelectorAll("[data-dl-history]");
-    const full = await mount({}, { shell: "direct" });
+    const full = await mount({});
     expect(history(full.root).length).toBe(2);
     cleanup();
-    const listed = await mount(
-      {
-        regions: {
-          header: { items: ["paged.editor.undo", "paged.editor.redo"] },
-        },
+    const listed = await mount({
+      regions: {
+        header: { items: ["paged.editor.undo", "paged.editor.redo"] },
       },
-      { shell: "direct" },
-    );
+    });
     expect(history(listed.root).length).toBe(0);
     expect(listed.has('header [data-region-command="paged.editor.undo"]')).toBe(
       true,
@@ -468,19 +444,19 @@ describe("the Direct Layout body under a cockpit profile", () => {
       },
       canvas: { titleBar: false, rulers: false, thumbnails: true },
     };
-    const view = await mount(viewer, { shell: "direct" });
+    const view = await mount(viewer);
     expect(view.has('[data-dl-region="document-row"]')).toBe(false);
-    expect(view.has(CHROME.thumbnails)).toBe(true);
+    expect(view.has(THUMBNAILS)).toBe(true);
     cleanup();
     // The full workspace shows the pages in the Pages group and the shelf.
-    const full = await mount({}, { shell: "direct" });
+    const full = await mount({});
     expect(full.has('[data-dl-region="document-row"]')).toBe(true);
-    expect(full.has(CHROME.thumbnails)).toBe(false);
+    expect(full.has(THUMBNAILS)).toBe(false);
   });
 
   test("the document row shows the publication's readiness beside the save status, and a click opens the contract", async () => {
     const scope = createEditorScope();
-    const view = await mount({}, { shell: "direct", scope });
+    const view = await mount({}, scope);
     const badge = () =>
       view.root.querySelector<HTMLElement>(
         '[data-dl-region="document-row"] [data-publication-readiness]',

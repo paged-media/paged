@@ -45,8 +45,8 @@ import type { DebugContextSnapshot } from "../debug";
  *  --mode demo) is a production bundle that DELIBERATELY retains the
  *  automation handle so a script can drive the editor live.
  *
- *  Journey-oracle introspection (dev only): the cockpit tab state + the
- *  edit-context stack live BELOW the shell chrome (CockpitStateProvider
+ *  Journey-oracle introspection (dev only): the docks' tabs + the
+ *  edit-context stack live BELOW the shell chrome (CockpitStateBridge
  *  wraps the body), so they're unobservable from here. A child
  *  `<DebugContextProbe>` rendered inside that provider writes them into
  *  the returned ref; `__canvas.debugContext()` reads it. */
@@ -71,7 +71,6 @@ export function useCanvasDebugHandle(): RefObject<DebugContextSnapshot> {
   const debugContextRef = useRef<DebugContextSnapshot>({
     panels: { open: [], active: null },
     editContext: null,
-    inspectorContext: null,
     tools: { base: null, effective: null, registered: [] },
     commands: [],
     keybindings: [],
@@ -126,20 +125,20 @@ export function useCanvasDebugHandle(): RefObject<DebugContextSnapshot> {
         // Design system — Playwright drives/asserts the theme.
         theme,
         setTheme,
-        // Cockpit — Playwright drives/asserts the workflow mode.
+        // Playwright drives/asserts the workflow mode.
         mode: workflowMode,
         setMode: setWorkflowMode,
         // Renderer backend — tests assert the WebGPU path actually engaged
         // (true), fell back to CPU (false), or hasn't attached yet (null).
         // Set from the worker's `attachReady.gpuActive` (a real `initGpu`).
         gpuActive,
-        // Cockpit — open any REGISTERED panel as a right-dock tab
+        // Open any REGISTERED panel as a dock tab
         // (the panel-rail / Window-menu path, exposed for tests).
         openPanel: (id: string) => cockpitActions.openPanel?.(id),
         // Journey-oracle introspection — the dimensions DOM/`__canvas`
         // can't otherwise give: which panels are open/active and the
         // edit-context stack. Populated by `<DebugContextProbe>` (mounted
-        // inside CockpitStateProvider); reads the ref so it stays valid
+        // inside CockpitStateBridge); reads the ref so it stays valid
         // across this object's per-render republish.
         debugContext: () => debugContextRef.current,
         // ADR 323 — the shared object registry: `editor.get/set/query/

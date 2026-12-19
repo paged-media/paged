@@ -17,23 +17,21 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Cockpit — the fixed publishing-cockpit layout. See CockpitLayout.tsx
-// for the composition contract.
+// The work area and what the rest of the editor reaches of it: the docks'
+// doors, the panel host, the page navigation and the workspace's
+// preferences. The arrangement around it is layout/direct/.
 
-export { CockpitLayout, type CockpitLayoutProps } from "./CockpitLayout";
 export {
-  CockpitStateProvider,
+  CockpitStateBridge,
   cockpitActionsOf,
   useCockpitActions,
   type CockpitActions,
   useCockpitState,
   useOptionalCockpitState,
   type CockpitState,
-  type InspectorContext,
 } from "./cockpit-state-context";
 export { PanelHost } from "./PanelHost";
 export { PANEL_RENAMES } from "./cockpit-persistence";
-export { RightDock } from "./RightDock";
 export {
   groupSpreads,
   isIdLikeLabel,
@@ -57,10 +55,7 @@ export {
   isAdaptiveWorkspace,
   setAdaptiveWorkspace,
   useAdaptiveWorkspace,
-  useWorkspaceClass,
-  workspaceClassOf,
-  type WorkspaceClass,
-} from "./workspace-class";
+} from "./adaptive-workspace";
 export {
   FOCUS_WORKSPACE_COMMAND,
   isFocusWorkspace,

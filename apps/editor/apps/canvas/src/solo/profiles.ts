@@ -47,7 +47,7 @@ import { CONTEXT_SHARED_TOOL_IDS } from "@paged-media/shell";
 import type { ModeCockpitSlots } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
-/** Each solo app's one-line blurb (the mode switcher's tooltip). */
+/** Each solo app's one-line blurb (the workspace chooser's). */
 const M = defineMessages("app.soloProfiles", {
   drawBlurb: "Paths, shapes, appearance",
   imageBlurb: "Adjustments, selections, layers",
@@ -87,7 +87,7 @@ function withShared(
 export interface SoloProfile {
   /** The manifest id of the ONE bundle this profile loads. */
   bundleId: string;
-  /** Product name — the mode title and the document-title-bar badge. */
+  /** Product name — the mode title and the header's badge. */
   title: string;
   /** `File ▸ New` mints this instead of Letter. A square artboard for a
    *  drawing tool; a photo editor would want its own. */
@@ -104,13 +104,11 @@ export interface SoloProfile {
    *  least one item carries that first path segment, so dropping the
    *  items removes the menu — no per-menu predicate needed. */
   menuTopLevels: readonly string[];
-  /** The cockpit's fixed slots for this profile. May name PLUGIN panels:
+  /** The panels the docks open with. May name PLUGIN panels:
    *  the shipped `data` mode already does (its tab is paged.data's
    *  `media.paged.data.panel.workspace`). */
   slots: ModeCockpitSlots;
-  /** Right-edge launcher entries, by panel id. */
-  panelRailIds: readonly string[];
-  /** One line under the product name in the context toolbar. */
+  /** One line about the product, in the workspace chooser. */
   blurb: string;
   /** Command ids the palette surfaces first. */
   paletteSuggestions: readonly string[];
@@ -209,12 +207,6 @@ const DRAW_PROFILE: SoloProfile = {
       "paged.swatches",
     ],
   },
-  panelRailIds: [
-    "paged.properties",
-    "paged.stroke",
-    "paged.swatches",
-    "paged.problems",
-  ],
   get blurb() {
     return t(M.drawBlurb);
   },
@@ -268,12 +260,6 @@ const IMAGE_PROFILE: SoloProfile = {
     left: "media.paged.image.panel.adjustments",
     tabs: ["paged.properties", "paged.layers", "paged.swatches"],
   },
-  panelRailIds: [
-    "media.paged.image.panel.adjustments",
-    "paged.properties",
-    "paged.layers",
-    "paged.problems",
-  ],
   get blurb() {
     return t(M.imageBlurb);
   },
@@ -330,12 +316,6 @@ const SHEET_PROFILE: SoloProfile = {
       "paged.properties",
     ],
   },
-  panelRailIds: [
-    "media.paged.sheet.panel.workbook",
-    "media.paged.sheet.panel.grid",
-    "paged.properties",
-    "paged.problems",
-  ],
   get blurb() {
     return t(M.sheetBlurb);
   },
@@ -409,12 +389,6 @@ const DOC_PROFILE: SoloProfile = {
       "paged.properties",
     ],
   },
-  panelRailIds: [
-    "media.paged.doc.panel.outline",
-    "paged.character",
-    "paged.paragraph-styles",
-    "paged.problems",
-  ],
   get blurb() {
     return t(M.docBlurb);
   },
@@ -465,12 +439,6 @@ const WEB_PROFILE: SoloProfile = {
     left: "media.paged.web.panel.source",
     tabs: ["paged.properties", "paged.pages", "paged.stories"],
   },
-  panelRailIds: [
-    "media.paged.web.panel.source",
-    "paged.pages",
-    "paged.properties",
-    "paged.problems",
-  ],
   get blurb() {
     return t(M.webBlurb);
   },
@@ -537,11 +505,6 @@ const DATA_PROFILE: SoloProfile = {
     left: "paged.pages",
     tabs: ["media.paged.data.panel.workspace", "paged.properties"],
   },
-  panelRailIds: [
-    "media.paged.data.panel.workspace",
-    "paged.pages",
-    "paged.problems",
-  ],
   get blurb() {
     return t(M.dataBlurb);
   },
@@ -561,7 +524,7 @@ const DATA_PROFILE: SoloProfile = {
  * is a 16:9 slide at PowerPoint's default size (13.333 × 7.5 in, 960 ×
  * 540 pt); an opened deck brings its own size.
  *
- * NOTES ARE A DOCK TAB, not a pane under the slide: the cockpit has no
+ * NOTES ARE A DOCK TAB, not a pane under the slide: the editor has no
  * bottom dock (`ModeCockpitSlots` is left / right / canvas), and the
  * panel's `defaultDock: "bottom"` is a wish the host does not honour yet.
  * ADR 307 records the gap.
@@ -625,13 +588,6 @@ const SLIDE_PROFILE: SoloProfile = {
       "media.paged.slide.panel.notes",
     ],
   },
-  panelRailIds: [
-    "media.paged.slide.panel.slides",
-    "media.paged.slide.panel.notes",
-    "paged.comments",
-    "paged.properties",
-    "paged.problems",
-  ],
   get blurb() {
     return t(M.slideBlurb);
   },

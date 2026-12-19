@@ -121,7 +121,6 @@ async function open() {
       view = render(
         <StringsProvider strings={strings}>
           <TestShell
-            shell="direct"
             embedded
             client={client}
             scope={scope}

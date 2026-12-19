@@ -373,11 +373,24 @@
   Go to object tree  (when)  {paged.view.objectTree, order 40, group objects}
   ---
   Focus workspace  [ ]  {paged.view.focusWorkspace, order 50, group workspace}
+  Focus workspace options…  {paged.view.focusWorkspaceOptions, order 51, group workspace}
 # Plugins
   > Data  {order 0, group plugins}
     Data workspace…  (when)  {paged.panel.show.media.paged.data.panel.workspace, order 10, group insert-plugin}
 # Window
   ## Workspace
+  > Workspace  {order -2, group Workspace}
+    ## Workspace
+    Design  [x]  {paged.workspace.choose.design, order -2, group Workspace}
+    ---
+    Save workspace as…  {paged.workspace.saveAs, order -1, group named}
+    Rename workspace…  {paged.workspace.rename, order -0.99, group named}
+    Delete workspace  {paged.workspace.delete, order -0.98, group named}
+    ---
+    Undo workspace change  {paged.workspace.undo, order -0.9, group history}
+    Redo workspace change  {paged.workspace.redo, order -0.89, group history}
+    ---
+    Move panel…  {paged.workspace.movePanel, order -0.8, group move}
   Comments  (when)  {paged.panel.show.paged.comments, order 0, group Workspace}
   Document map  (when)  {paged.panel.show.paged.document-map, order 0, group Workspace}
   Layers  (when)  {paged.panel.show.paged.layers, order 0, group Workspace}
@@ -388,6 +401,7 @@
   Versions  (when)  {paged.panel.show.paged.library, order 0, group Workspace}
   ---
   ## Panels
+  Find panel…  {paged.workspace.allPanels, order 5, group Panels}
   > Color  {order 10, group Panels}
     Color  (when)  {paged.panel.show.paged.color, order 10, group Panels}
     Ink manager  (when)  {paged.panel.show.paged.ink-manager, order 10, group Panels}
@@ -468,6 +482,8 @@
     Activity and errors  (when)  {paged.panel.show.paged.problems, order 90, group Panels}
     History  (when)  {paged.panel.show.paged.history, order 90, group Panels}
     Journal  (when)  {paged.panel.show.paged.journal, order 90, group Panels}
+  ---
+  Reset current workspace…  {paged.workspace.reset, order 1000, group reset}
 # Help
   Search commands…  icon ui-search  {paged.palette.toggle, order 5, group search}
   ---
@@ -861,11 +877,24 @@
   Zum Objektbaum  (when)  {paged.view.objectTree, order 40, group objects}
   ---
   Fokus-Arbeitsbereich  [ ]  {paged.view.focusWorkspace, order 50, group workspace}
+  Optionen für den Fokus-Arbeitsbereich …  {paged.view.focusWorkspaceOptions, order 51, group workspace}
 # Plug-ins
   > Daten  {order 0, group plugins}
     Datenarbeitsbereich…  (when)  {paged.panel.show.media.paged.data.panel.workspace, order 10, group insert-plugin}
 # Fenster
   ## Arbeitsbereich
+  > Arbeitsbereich  {order -2, group Workspace}
+    ## Arbeitsbereich
+    Design  [x]  {paged.workspace.choose.design, order -2, group Workspace}
+    ---
+    Arbeitsbereich speichern unter …  {paged.workspace.saveAs, order -1, group named}
+    Arbeitsbereich umbenennen …  {paged.workspace.rename, order -0.99, group named}
+    Arbeitsbereich löschen  {paged.workspace.delete, order -0.98, group named}
+    ---
+    Arbeitsbereichsänderung widerrufen  {paged.workspace.undo, order -0.9, group history}
+    Arbeitsbereichsänderung wiederholen  {paged.workspace.redo, order -0.89, group history}
+    ---
+    Bedienfeld verschieben …  {paged.workspace.movePanel, order -0.8, group move}
   Comments  (when)  {paged.panel.show.paged.comments, order 0, group Workspace}
   Document map  (when)  {paged.panel.show.paged.document-map, order 0, group Workspace}
   Layers  (when)  {paged.panel.show.paged.layers, order 0, group Workspace}
@@ -876,6 +905,7 @@
   Versions  (when)  {paged.panel.show.paged.library, order 0, group Workspace}
   ---
   ## Bedienfelder
+  Bedienfeld suchen …  {paged.workspace.allPanels, order 5, group Panels}
   > Farbe  {order 10, group Panels}
     Farbe  (when)  {paged.panel.show.paged.color, order 10, group Panels}
     Ink manager  (when)  {paged.panel.show.paged.ink-manager, order 10, group Panels}
@@ -956,6 +986,8 @@
     Aktivität und Fehler  (when)  {paged.panel.show.paged.problems, order 90, group Panels}
     Protokoll  (when)  {paged.panel.show.paged.history, order 90, group Panels}
     Journal  (when)  {paged.panel.show.paged.journal, order 90, group Panels}
+  ---
+  Aktuellen Arbeitsbereich zurücksetzen …  {paged.workspace.reset, order 1000, group reset}
 # Hilfe
   Befehle suchen…  icon ui-search  {paged.palette.toggle, order 5, group search}
   ---

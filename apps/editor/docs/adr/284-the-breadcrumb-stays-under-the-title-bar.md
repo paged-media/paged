@@ -40,3 +40,10 @@ made it visible there.
 fixed, so entering a context no longer inserts a row (F-48); where a profile shows no context
 toolbar the trail floats over the work area and takes no row. Full screen is unchanged: the
 surface's own header still carries it there.
+
+## Amendment 2026-12-19
+
+The title bar and the one-row context toolbar are deleted
+([ADR 1251](1251-direct-layout-shell.md)). The trail of the entered groups and contexts floats
+over the top of the work area in every profile and takes no row. The document row's breadcrumb
+says the document, the page and the selection. Full screen is unchanged.

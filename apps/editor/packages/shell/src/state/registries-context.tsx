@@ -52,7 +52,6 @@ import {
   createOverlayRegistry,
   createModeRegistry,
   createPanelRegistry,
-  createSemanticGroupRegistry,
   createToolRegistry,
   createSearchProviderRegistry,
   type CommandRegistry,
@@ -75,7 +74,6 @@ import {
   type ObjectTypeRegistry,
   type OverlayRegistry,
   type PanelRegistry,
-  type SemanticGroupRegistry,
   type ToolRegistry,
   type SearchProviderRegistry,
 } from "../registries";
@@ -92,7 +90,6 @@ export interface ShellRegistries {
   panels: PanelRegistry;
   modes: ModeRegistry;
   commands: CommandRegistry;
-  semanticGroups: SemanticGroupRegistry;
   keybindings: KeybindingRegistry;
   menus: MenuRegistry;
   overlays: OverlayRegistry;
@@ -188,7 +185,6 @@ export function createShellRegistries(
     panels: createPanelRegistry(),
     modes: createModeRegistry(),
     commands,
-    semanticGroups: createSemanticGroupRegistry(),
     keybindings,
     menus: createMenuRegistry(),
     overlays: createOverlayRegistry(),

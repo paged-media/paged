@@ -33,12 +33,15 @@ import { isPlanned, type SlotModel } from "./model";
  *  rail as it was: "Expanded"). */
 export type RailLayout = "single" | "expanded";
 
+/** The layout while the user has chosen none: one column, 54 px. */
+export const DEFAULT_RAIL_LAYOUT: RailLayout = "single";
+
 /** What a family's slot shows: the tool last used in it, or always its
  *  default. */
 export type RailOpensWith = "lastUsed" | "default";
 
 export interface RailPrefs {
-  /** Absent: the body's default (Direct Layout single, the cockpit two). */
+  /** Absent: `DEFAULT_RAIL_LAYOUT`. */
   layout?: RailLayout;
   /** The slots the user pinned, by group, in their order, and tools
    *  pinned alone (`toolPin`). Absent: every slot, in the registry's

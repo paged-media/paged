@@ -42,7 +42,7 @@ import { useObjectProperty } from "@paged-media/shell";
 import { BAR_CONTEXT } from "@paged-media/shell/control-bar-ui";
 import { t, useStrings } from "@paged-media/strings";
 
-import { JustificationButtons } from "../../cockpit/control-bar";
+import { JustificationButtons } from "./justification";
 import {
   featureTags,
   OPENTYPE_FEATURES,

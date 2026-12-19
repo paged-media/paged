@@ -24,7 +24,7 @@
 //   · Esc leaves one level (a handler of the Escape arbiter, ADR 1207),
 //     through the one exit resolver (ADR 1214);
 //   · on the ACTIVE frame change → EMPHASIZE the context's panels
-//     (cockpit `openPanel` raises each — UNLESS the panel on screen is
+//     (the docks' `openPanel` raises each — UNLESS the panel on screen is
 //     one this context SERVES, see below); the context starts in
 //     INSPECTION (extensions ADR 1116): none of its tools is armed unless
 //     it declares `entryMode: "tool"` or the entry asked for one by name;
@@ -41,7 +41,7 @@
 // a dirty context whose module says so asks first — the resolve prompt
 // this component renders.
 //
-// Mounted once inside the shell where the cockpit + tool + selection
+// Mounted once inside the shell where the docks + tool + selection
 // contexts are available.
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
@@ -328,8 +328,8 @@ export function EditContextController() {
         tabs: cockpitActions.tabSnapshot?.() ?? null,
       });
     }
-    // Panel emphasis — raise each declared panel (cockpit owns
-    // placement; openPanel is a no-op when the cockpit isn't mounted).
+    // Panel emphasis — raise each declared panel (the docks own
+    // placement; openPanel is a no-op while no workspace is mounted).
     //
     // ADR 023 follow-up — EXCEPT when raising would displace a panel this
     // context SERVES. `panelIds` was written when every panel belonged to
@@ -406,7 +406,7 @@ export function EditContextController() {
   // and the ToolRail already implemented exactly that: commit the
   // context, then activate. The problem was that it was the ONLY caller
   // to do so — `Tools: <name>` from the palette, the tool's keyboard
-  // shortcut, and the cockpit toolbar's pills all called `setBaseTool`
+  // shortcut, and the old toolbar's pills all called `setBaseTool`
   // straight, leaving the user inside a context whose declared tool set
   // no longer matched the active tool. Four surfaces for one action,
   // one of them right.

@@ -1,14 +1,15 @@
 # ADR 1251 — The Direct Layout shell: its regions, grouped docks and layout model v2
 
 - **Status:** Accepted 2026-12-17. Implements the plan's W0.5 (the flag) and SH-1 (the first
-  half of the new shell) of [`direct-layout-plan.md`](../direct-layout-plan.md). The cockpit
-  stays the default until the flip (ADR 1247). Amended 2026-12-18: a removed lock target
-  (see the last amendment).
+  half of the new shell) of [`direct-layout-plan.md`](../direct-layout-plan.md). Since
+  2026-12-19 Direct Layout is the editor's only workspace: the flag (decision 1) and the
+  cockpit body (decision 2) are gone; see the last amendment. Amended 2026-12-18: a removed
+  lock target.
 - **Scope:** `packages/shell/src/layout/direct/` (the body, its header, document row, docks and
   shelf, the flag, the layout model and its store), `packages/shell/src/layout/ShellServices.tsx`
   and `packages/shell/src/cockpit/CanvasColumn.tsx` (shared by both bodies), the region ids
   (`profile/types.ts`, `@paged-media/editor`'s `RegionId`), `apps/canvas/src/app/mount.tsx`.
-  Supersedes in part ADRs 002, 265 and 271; amends ADR 274. Brief: ch03, ch07 (07.01–07.04,
+  Supersedes ADRs 002, 265 and 271; amends ADR 274. Brief: ch03, ch07 (07.01–07.04,
   07.10–07.12).
 
 ## Context
@@ -198,4 +199,40 @@ panels. A workspace that was never changed now opens with the panels its mode na
 
 Evidence: `packages/shell/test/direct-layout/layout-model.test.ts` ("what a workflow mode's
 workspace opens with"), `apps/canvas/test/shell/direct-layout-mode-docks.dom.test.tsx` and
-`apps/canvas/tests/workflow-mode.spec.ts` on both shells.
+`apps/canvas/tests/workflow-mode.spec.ts`.
+
+## Amendment 2026-12-19: Direct Layout is the workspace, and the cockpit is deleted
+
+The reference scene, the stop-release tests R01 to R10 and the release checks pass, so the
+default changed and the first body left in the same release.
+
+1. **One body.** `PagedShell` mounts `DirectWorkspace` itself. `CockpitBody`, `CockpitLayout`,
+   `RightDock`, `ModeSwitcher`, `PanelRail`, `ContextToolbar`, `EditingAidsControl`,
+   `CollabCluster`, `DocTitleBar`, `flag.ts`, the semantic-group registry and the application's
+   `cockpit/` bars are deleted. The `cockpit/` folder of the shell keeps its name; it holds what
+   the workspace uses: the canvas column, the dock divider and its bounds, the Focus workspace,
+   the adaptive switch and the panel placement.
+2. **No flag.** `?workspace=direct` and the preview toggle mean nothing any more, and a stored
+   `paged.workspace.directLayout` is not read. `chrome:workspace.directLayout`,
+   `command:paged.view.directLayoutWorkspace`, `chrome:title-bar` and the toggle's menu id are
+   filed as deprecated (0.93.0, gone in 0.95.0, no replacement): a host profile that still names
+   one mounts, with `idDeprecated`. A profile with `chrome:workspace.directLayout: false` gets
+   Direct Layout too; there is nothing else to give it.
+3. **Stored layouts.** `paged.cockpit.v1` and `paged.cockpit.docks.v1` are read once, when an
+   editor has no v2 layout, and never written or deleted. An earlier version of the editor over
+   the same storage therefore finds the arrangement it left, which is the way back.
+4. **What only the old bars had.** The Check and Export workspaces' bars (studies 09.71 to 09.74)
+   are contributions to the control bar (`apps/canvas/src/control-bar/modes/`). With nothing
+   selected the Properties panel shows the viewed page's setup and a way to change it (15.07).
+   The theme is in Settings ▸ Appearance and Edit ▸ Settings ▸ Appearance. Screen modes are in the
+   document row's Proof ▾. The old rail's steering of the Properties panel has no successor: the
+   panel follows the selection. Share is not drawn; Settings ▸ Collaboration says who provides it.
+5. **The regions of older profiles** keep decision 3's aliases for the deprecation window.
+   `panels` named in a profile's `panel-rail` stay registered. `canvas.titleBar` is accepted and
+   has no effect.
+6. **The tests.** Browser and component tests run on the one workspace; the Playwright project
+   pair and the second menu snapshot are gone.
+
+Evidence: `apps/canvas/test/shell/` (`direct-layout`, `direct-layout-workspaces`, `regions`,
+`features`, `keyboard-focus`, `menu-tree`), `apps/canvas/test/unit/profiles/apply.test.ts`,
+`packages/shell/test/settings/cockpit-{docks,layout}.test.ts` (the migration).

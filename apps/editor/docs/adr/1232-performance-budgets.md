@@ -149,7 +149,7 @@ burst of 95 keys against 10,300 to 15,200. Four readers made it, none of them th
   first read finds no editor. The editor tells the model the protocol it is built with
   (`document/object-model.ts`), so nothing is probed.
 - Slide's object model read each page's number and labels one by one, twice per change, in any
-  document; it reads the list of pages once (both shells).
+  document; it reads the list of pages once.
 - The bar's target chip asked for the caret's geometry and its frame's name on every key. It
   takes the frame from the caret the selection already holds, and reads the name when the caret
   enters another frame.

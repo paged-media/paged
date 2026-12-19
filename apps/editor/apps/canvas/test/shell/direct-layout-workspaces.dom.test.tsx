@@ -162,7 +162,7 @@ const press = async (key: string) => {
   await settle();
 };
 
-async function mount(size: [number, number]) {
+async function mount(size: [number, number], storage = memoryStorage()) {
   stubRoot();
   rootSize = size;
   const { worker } = await headlessEngine();
@@ -172,7 +172,6 @@ async function mount(size: [number, number]) {
   });
   const handle = await client.newBlankDocument(612, 792);
   const scope = createEditorScope();
-  const storage = memoryStorage();
   setEditorStorage(scope, storage);
   let paged: PagedEditor | null = null;
   let registries: ShellRegistries | null = null;
@@ -190,7 +189,6 @@ async function mount(size: [number, number]) {
         }))}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        directLayout={{ preview: true, url: true }}
       >
         <Capture
           handle={handle}
@@ -428,5 +426,31 @@ describe("named workspaces (DL-07.04)", () => {
     await shell.invoke(WORKSPACE_UNDO_COMMAND);
     stored = await shell.stored();
     expect(stored.workspaces["Print proofing"]?.named).toBe(true);
+  });
+});
+
+describe("Adapt the workspace to the window (editor ADR 1208)", () => {
+  test("off, the left dock stays docked in a laptop's width; on again, it gives way; the choice is remembered", async () => {
+    covers(
+      "command:paged.view.adaptiveWorkspace",
+      "setting:paged.adaptiveWorkspace",
+    );
+    const shell = await mount([1100, 900]);
+    const drawer = () => shell.q('[data-dl-dock-state="drawer"]') !== null;
+    expect(drawer()).toBe(true);
+    await shell.invoke("paged.view.adaptiveWorkspace");
+    expect(drawer()).toBe(false);
+    expect(shell.storage.getItem("paged.adaptiveWorkspace")).toBe("off");
+    await shell.invoke("paged.view.adaptiveWorkspace");
+    expect(drawer()).toBe(true);
+    expect(shell.storage.getItem("paged.adaptiveWorkspace")).toBe("on");
+  });
+
+  test("a stored off is read at the start", async () => {
+    covers("setting:paged.adaptiveWorkspace");
+    const storage = memoryStorage();
+    storage.setItem("paged.adaptiveWorkspace", "off");
+    const shell = await mount([1100, 900], storage);
+    expect(shell.q('[data-dl-dock-state="drawer"]')).toBeNull();
   });
 });

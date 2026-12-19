@@ -123,6 +123,8 @@ export interface ProfileMode {
 }
 
 export interface CanvasFurniture {
+  /** Without effect since 0.93: the document row names the document. Hide
+   *  it as a region (`regions["document-row"]`). */
   readonly titleBar?: boolean;
   readonly rulers?: boolean;
   readonly thumbnails?: boolean;

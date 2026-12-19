@@ -142,7 +142,6 @@ async function mount(options: { storage?: StorageAdapter } = {}) {
         }))}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        directLayout={{ preview: true, url: true }}
       >
         <Capture
           onCapture={(c) => {

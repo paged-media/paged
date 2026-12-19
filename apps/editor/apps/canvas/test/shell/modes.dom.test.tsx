@@ -20,7 +20,7 @@
 // Open mode ids (docs/archive/editor/composable-editor-plan.md, A5): a profile may
 // register a mode of its own instead of borrowing `design`, and a stored
 // mode the editor does not have falls back to the first registered one, so
-// the cockpit never reads the slots of a mode that is not there.
+// the docks never read the slots of a mode that is not there.
 
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -29,7 +29,7 @@ import { CanvasClient } from "@paged-media/client";
 import { useWorkflowMode, type ModeContribution } from "@paged-media/shell";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
-import { TestShell, type ShellBody } from "../support/test-shell";
+import { TestShell } from "../support/test-shell";
 
 afterEach(() => {
   cleanup();
@@ -46,11 +46,7 @@ const TWO_MODES: ModeContribution[] = [
   { id: "review", title: "Review", icon: "panel-canvas", order: 20 },
 ];
 
-async function mount(
-  modes: ModeContribution[],
-  initialMode?: string,
-  shell?: ShellBody,
-) {
+async function mount(modes: ModeContribution[], initialMode?: string) {
   const { worker } = await headlessEngine();
   const engine = new EngineWorker(worker);
   const client = new CanvasClient({
@@ -71,7 +67,6 @@ async function mount(
         ]}
         modes={modes}
         initialMode={initialMode}
-        shell={shell}
       >
         <ActiveMode />
       </TestShell>,
@@ -108,8 +103,6 @@ describe("open mode ids", () => {
     );
     expect(shell.active()).toBe("fill");
     expect(shell.has("[data-test-form]")).toBe(true);
-    // One mode: the editor is that mode, so it carries no badge.
-    expect(shell.has("[data-doc-title-mode-badge]")).toBe(false);
   });
 
   test("a stored mode this editor does not have falls back to its first mode", async () => {
@@ -132,11 +125,5 @@ describe("open mode ids", () => {
     localStorage.setItem("paged.workflowMode", "review");
     const shell = await mount(TWO_MODES);
     expect(shell.active()).toBe("review");
-  });
-
-  test("the cockpit's title bar names the mode when there are several", async () => {
-    localStorage.setItem("paged.workflowMode", "review");
-    const shell = await mount(TWO_MODES, undefined, "legacy");
-    expect(shell.has("[data-doc-title-mode-badge]")).toBe(true);
   });
 });

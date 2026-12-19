@@ -19,9 +19,8 @@
 
 // The Zoom tool's bar (Direct Layout 09.36, editor ADR 1255): the zoom,
 // the screen mode and the soft proof, the view's controls, where the tool
-// in hand is the view's. The same components as the rail's foot and the
-// mode switcher: one zoom, one screen mode, one proof, reached from two
-// places. Screen mode and soft proof stay separate controls.
+// in hand is the view's. The same zoom and screen mode as the shelf's and
+// the document row's: one of each, reached from two places. Screen mode and soft proof stay separate controls.
 
 import { useStrings } from "@paged-media/strings";
 import { useEffect, type ReactNode } from "react";

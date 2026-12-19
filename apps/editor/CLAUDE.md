@@ -41,7 +41,7 @@ Tailwind.
 - `packages/catalog` (`@paged-media/catalog`) — declarative
   command/panel catalog (bindings + composition nodes). Deps: client.
 - `packages/shell` (`@paged-media/shell`) — editor shell: state
-  contexts, registries, the fixed cockpit layout, overlays, command
+  contexts, registries, the workspace layout, overlays, command
   palette, `PagedShell`. Deps: client + catalog + ui, and the type-only
   `plugin-api`: its registry types extend the contract's contribution
   types instead of copying them (ADR 226).
@@ -164,12 +164,12 @@ BACKEND=gpu bun run test:fidelity  # WebGPU/Vello path (headed; CPU fallback)
 The Vite dev server (spawned/reused by Playwright) sets the COOP/COEP
 headers `SharedArrayBuffer` needs.
 
-## Design system (the publishing cockpit)
+## Design system (Direct Layout)
 
 The visual + UX source of truth is the **`paged-media/brand`** repo
 (a local design-source checkout): tokens (`colors_and_type.css`),
 content rules (sentence case, **no emoji**), the clean-room icon
-system, and the cockpit UI kit (`ui_kits/editor/`). The Direct Layout
+system, and the editor's UI kit (`ui_kits/editor/`). The Direct Layout
 brief (`docs/design/direct-layout/`, ADRs 1247 and 1248) is the
 normative target and amends it where they differ. In this repo:
 
@@ -220,10 +220,15 @@ normative target and amends it where they differ. In this repo:
   maps every icon name of the Direct Layout catalogue to a glyph id; a
   study resolves its icon there (`catalogueIcon`), and
   `test/icons/catalogue-icons.test.ts` fails on an unmapped name.
-- **Workflow modes**: six cockpit modes registered through
-  `registries/mode.ts` (apps declare `toolbarLeft` + `panelSet`;
-  the shell renders ModeSwitcher/ContextToolbar/PanelRail and
-  keeps each mode's dock tabs in `paged.cockpit.v1`). A product
+- **The workspace** (ADR 1251): `layout/direct/DirectBody.tsx` is the one
+  body: header, document row, control bar, tool rail, two docks of
+  grouped tabs, shelf. The arrangement is layout model v2
+  (`paged.layout.v2`), per workspace. The bar's controls are
+  contributions per layout context (`apps/canvas/src/control-bar/`,
+  ADR 1254); a surface never draws its own bar.
+- **Workflow modes**: six, registered through `registries/mode.ts`
+  (`apps/canvas/src/app/cockpit-modes.ts`); a mode names the panels its
+  workspace opens with (`slots`). A product
   surface without engine support is omitted in production, never
   fake-interactive: a stub (`ComingSoon` in `components/cockpit/kit.tsx`)
   is marked `unbacked` and registered in development builds only

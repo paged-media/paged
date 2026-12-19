@@ -1,6 +1,6 @@
 # ADR 271 — A rail button shows its panel
 
-- **Status:** Accepted 2026-10-20.
+- **Status:** Superseded 2026-12-19 by [ADR 1251](1251-direct-layout-shell.md). Accepted 2026-10-20.
 - **Scope:** `packages/shell/src/chrome/PanelRail.tsx`, `PagedShell.tsx`. Amends
   [ADR 240](240-react-19-features.md) for the rail.
 
@@ -37,7 +37,7 @@ switch no longer slides; the strip's still does.
 ## Amendment 2026-12-17
 
 Superseded in part 2026-12-17 by [ADR 1248](1248-direct-layout-decisions.md), Direct Layout
-grouped docks; the cockpit remains until the flip. The Direct Layout workspace
-([ADR 1251](1251-direct-layout-shell.md)) arranges panels in groups with their own tabs, behind
-the profile feature `workspace.directLayout`; this record still describes the cockpit, the
-default until then.
+grouped docks. The Direct Layout workspace ([ADR 1251](1251-direct-layout-shell.md)) arranges
+panels in groups with their own tabs, and became the only workspace on 2026-12-19.
+The panel rail this record describes is deleted; the All panels picker, the Window menu and a
+group's "+" show a panel, and show its dock when that is closed.

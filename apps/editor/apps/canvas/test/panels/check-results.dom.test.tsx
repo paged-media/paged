@@ -36,26 +36,20 @@ import {
   setOutputJob,
 } from "@paged-media/shell";
 
-import { PrepressToolbar, ExportToolbar } from "../../src/cockpit/toolbars";
 import { PreflightPanel } from "../../src/panels/output/preflight-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { action, activateProfile, pill } from "./support/cockpit";
 import { CHECKS, OVERSET, checksDocument, withInter } from "./support/checks";
+import {
+  WorkspaceBar,
+  barControl,
+  showWorkspace,
+} from "./support/workspace-bar";
 
 // The output job's form is stored (the dialog's "Options as last used"):
 // each test starts from the default job.
 beforeEach(() => localStorage.clear());
 afterEach(() => unmountAll());
-
-/** The Prepress and Export bars of one editor, side by side. */
-function PrepressAndExportBars({ paged }: { paged: unknown }) {
-  return (
-    <>
-      <PrepressToolbar paged={paged} />
-      <ExportToolbar paged={paged} />
-    </>
-  );
-}
 
 type H = PanelHarness<unknown>;
 
@@ -215,15 +209,16 @@ describe("check results: the stale state", () => {
   });
 });
 
-describe("check results: the Prepress and Export bars share the job", () => {
+describe("check results: the Check and Export bars share the job", () => {
   test("DL-09.71 — a press check with hidden lines on page 2: the findings count opens that frame, and the export summary identifies the same error", async () => {
     covers("panel:paged.preflight");
-    const h = await mountPanel(PrepressAndExportBars, {
+    const h = await mountPanel(WorkspaceBar, {
       id: "test.bars",
       document: checksDocument(),
       scene: async ({ client }) => activateProfile(client),
     });
     await withInter(h);
+    await showWorkspace(h, "prepress");
     await h.act(() =>
       setOutputJob(h.scope, {
         preset: "builtin:press",
@@ -236,14 +231,15 @@ describe("check results: the Prepress and Export bars share the job", () => {
     expect(h.root.querySelector("[data-prepress-job]")?.textContent).toBe(
       "Press edition · PDF/X-4 · All 2 pages",
     );
-    await h.click(action(h.root, "prepress-validate"));
+    await h.click(barControl(h, "check-run"));
     await h.settle();
-    const count = action(h.root, "prepress-issues");
+    const count = barControl(h, "check-findings");
     expect(count.disabled).toBe(false);
     expect(count.textContent).toMatch(/^1 (error|warning)/);
     await h.click(count);
     await h.settle();
     expect(h.paged.selection.elementSelection).toEqual([CHECKS.frame]);
+    await showWorkspace(h, "export");
     // The Export bar names the same job, and its Review issue the same
     // error, where Preflight finds it: the frame on page 2.
     expect(h.root.querySelector("[data-export-pdf-job]")?.textContent).toMatch(
@@ -251,7 +247,7 @@ describe("check results: the Prepress and Export bars share the job", () => {
     );
     const finding = readCheckView(h.scope, "pdf").result!.findings[0]!;
     expect(finding.item).toEqual(CHECKS.frame);
-    expect(action(h.root, "export-review-issue").title).toBe(
+    expect(barControl(h, "export-review-issue").title).toBe(
       `Open Preflight at the first finding: ${finding.message} (${CHECKS.frameName}, p 2)`,
     );
   });
@@ -260,12 +256,13 @@ describe("check results: the Prepress and Export bars share the job", () => {
 describe("check results: an outdated check on the bars", () => {
   test("DL-09.72 — after a successful check, a change of standard and a check forced to fail: neither bar presents the earlier pass as current, the earlier report keeps its revision, job and standard, and Retry checks again", async () => {
     covers("panel:paged.preflight");
-    const h = await mountPanel(PrepressAndExportBars, {
+    const h = await mountPanel(WorkspaceBar, {
       id: "test.bars",
       document: checksDocument(),
       scene: async ({ client }) => activateProfile(client),
     });
     await withInter(h);
+    await showWorkspace(h, "prepress");
     await h.act(() =>
       setOutputJob(h.scope, {
         preset: "builtin:press",
@@ -282,11 +279,16 @@ describe("check results: an outdated check on the bars", () => {
       h.root.querySelector("[data-prepress-check]")!.textContent;
     const basis = () =>
       h.root.querySelector("[data-check-basis]")?.textContent ?? null;
-    const summary = () =>
-      h.root.querySelector("[data-export-pdf-job]")!.textContent!;
+    /** What the Export workspace's bar says of the job; back to Check. */
+    const summary = async () => {
+      await showWorkspace(h, "export");
+      const text = h.root.querySelector("[data-export-pdf-job]")!.textContent!;
+      await showWorkspace(h, "prepress");
+      return text;
+    };
 
     // A check that passes.
-    await h.click(action(h.root, "prepress-validate"));
+    await h.click(barControl(h, "check-run"));
     await h.settle();
     expect(state()).toBe("current");
     const passed = readCheckView(h.scope, "pdf").result!;
@@ -302,7 +304,7 @@ describe("check results: an outdated check on the bars", () => {
     expect(label()).toBe("Changed since check");
     const earlier = `Last result: Checked revision ${passed.revision} · Press edition · PDF/X-4 · All 2 pages`;
     expect(basis()).toBe(earlier);
-    expect(summary()).toMatch(/ · Changed since check$/);
+    expect(await summary()).toMatch(/ · Changed since check$/);
 
     // The next check fails: failure and Retry, never the earlier pass.
     const real = h.client.exportPdf.bind(h.client);
@@ -311,19 +313,19 @@ describe("check results: an outdated check on the bars", () => {
       fail
         ? Promise.reject(new Error("the renderer stopped"))
         : real(...args)) as typeof h.client.exportPdf;
-    await h.click(action(h.root, "prepress-validate"));
+    await h.click(barControl(h, "check-run"));
     await h.settle();
     expect(state()).toBe("failed");
     expect(label()).toBe("Check failed");
-    expect(action(h.root, "prepress-validate").textContent).toContain("Retry");
-    expect(summary()).toMatch(/ · Check failed$/);
+    expect(barControl(h, "check-run").textContent).toContain("Retry");
+    expect(await summary()).toMatch(/ · Check failed$/);
     expect(label()).not.toBe(passedLabel);
     expect(basis()).toBe(earlier);
     expect(readCheckView(h.scope, "pdf").status).toBe("failed");
 
     // Retry, the renderer back: the new standard is checked and current.
     fail = false;
-    await h.click(action(h.root, "prepress-validate"));
+    await h.click(barControl(h, "check-run"));
     await h.settle();
     expect(state()).toBe("current");
     expect(readCheckView(h.scope, "pdf").result!.job.format).toBe("pdf17");

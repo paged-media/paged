@@ -30,7 +30,7 @@ test("a bar field whose control draws nothing is gone, its label with it, and ba
   page,
 }) => {
   test.setTimeout(240_000);
-  await openCanvas(page, { search: "?workspace=direct" });
+  await openCanvas(page);
   await documents.open(page, documents.FIELDWORK);
   const fields = bar.region(page).locator("[data-bar-field]:visible");
   await expect(fields.first()).toBeVisible();

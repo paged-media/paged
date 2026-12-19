@@ -20,10 +20,10 @@
 // The docks' widths (editor ADR "Docks are resizable and the workspace
 // adapts"): the bounds a divider moves within, the widths a double-click
 // restores, and how the docks give way so the canvas keeps a width to work
-// in. Pure: the cockpit layout holds the state, `cockpit-persistence.ts`
-// remembers it per workflow mode.
+// in. Pure: the arrangement itself is the layout model's
+// (`layout/direct/layout-model.ts`).
 
-/** The resizable columns of the cockpit. */
+/** The resizable columns. */
 export type DockId = "left" | "right" | "form";
 
 /** A dock is never narrower than this (CSS px). */
@@ -31,8 +31,8 @@ export const DOCK_MIN_PX = 240;
 /** A dock is never wider than this (CSS px). */
 export const DOCK_MAX_PX = 480;
 
-/** The widths a double-click on a divider restores: the cockpit's
- *  original fixed columns (the kit's 262 / 320, the form's 340). */
+/** The widths a double-click on a divider restores, unless its
+ *  splitter names another (the panel docks restore the brief's). */
 export const DOCK_DEFAULT_PX: Readonly<Record<DockId, number>> = {
   left: 262,
   right: 320,
@@ -41,7 +41,7 @@ export const DOCK_DEFAULT_PX: Readonly<Record<DockId, number>> = {
 
 /** The canvas's working minimum: no docked panel pushes the canvas below
  *  it. A dock that would is clamped, and a workspace too narrow for it
- *  turns its docks into overlays (`workspace-class.ts`). */
+ *  turns its docks into overlays (`layout/direct/allocation.tsx`). */
 export const CANVAS_MIN_WORKING_PX = 640;
 
 /** One divider step of the arrow keys, and of Shift + an arrow. */

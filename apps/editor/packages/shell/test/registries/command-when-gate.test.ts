@@ -33,7 +33,6 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { contextSegmentModel } from "../../src/chrome/ContextToolbar";
 import { createCommandRegistry } from "../../src/registries/command";
 import { panelBelongsHere } from "../../src/registries/types";
 
@@ -241,76 +240,5 @@ describe("Window menu — panel applicability", () => {
     // must not hide surfaces on the strength of an absent answer.
     expect(panelBelongsHere({}, "draw.stroke")).toBe(true);
     expect(panelBelongsHere(null, "draw.stroke")).toBe(true);
-  });
-});
-
-// ── ADR 024 — the context toolbar states where you are ──────────────
-//
-// The bar's left segment came from the workflow MODE, and a mode is a
-// workspace-level choice while a context is a content-level fact — two
-// axes, one wired. So editing a spreadsheet kept the host's design-tool
-// pills on the strip directly above the canvas: controls for page items
-// over content that has none.
-//
-// The segment's MODEL is the contract, asserted through the function
-// the toolbar renders from. The empty case especially: a context
-// declaring `toolIds: []` has said no canvas tool edits its content, and
-// saying that out loud is the point of the declaration — rendering a
-// blank would leave the user to infer it from an absence, which is how
-// people conclude an app is broken. (ED-11: it was a sentence — the raw
-// type and a comma-separated list of titles; the tools are now pills.)
-
-const TOOLS: Record<string, { title: string; icon: string }> = {
-  "media.paged.image.tool.brush": { title: "Brush", icon: "tool-brush" },
-  "paged.tool.type": { title: "Type", icon: "tool-type" },
-};
-const lookup = (id: string) => TOOLS[id];
-
-describe("context toolbar — the segment", () => {
-  test("AC-BAR-1 — names the content type and offers its tools @level:happy", () => {
-    const m = contextSegmentModel(
-      {
-        label: "rasterImage",
-        type: "rasterImage",
-        toolIds: ["media.paged.image.tool.brush"],
-      },
-      lookup,
-    );
-    expect(m.label, "the type reads as words, as in the breadcrumb").toBe(
-      "Raster image",
-    );
-    expect(m.tools.map((t) => t.title)).toEqual(["Brush"]);
-    expect(m.noTools).toBe(false);
-  });
-
-  test("AC-BAR-2 — DECLARED-EMPTY says so out loud @level:edge", () => {
-    // The assertion that matters. A blank here would be read as a bug.
-    const m = contextSegmentModel(
-      { label: "sheet", type: "sheet", toolIds: [] },
-      lookup,
-    );
-    expect(m.noTools).toBe(true);
-    expect(m.tools).toEqual([]);
-  });
-
-  test("AC-BAR-3 — an UNDECLARED list claims nothing about tools @level:edge", () => {
-    // `null` means the context never said. It must not be reported as
-    // "no tools apply", which is a different and much stronger claim.
-    const m = contextSegmentModel(
-      { label: "legacy", type: "legacy", toolIds: null },
-      lookup,
-    );
-    expect(m.noTools).toBe(false);
-    expect(m.label).toBe("Legacy");
-  });
-
-  test("AC-BAR-4 — a tool the registry does not know is dropped, not printed raw @level:edge", () => {
-    // A stale id must not put a namespaced string in front of a user.
-    const m = contextSegmentModel(
-      { label: "sheet", type: "sheet", toolIds: ["media.paged.gone.tool.x"] },
-      lookup,
-    );
-    expect(JSON.stringify(m)).not.toContain("media.paged.gone");
-    expect(m.noTools).toBe(true);
   });
 });

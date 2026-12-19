@@ -152,7 +152,7 @@
       "resetGroup": "workspace",
       "protected": false,
       "default": {},
-      "effect": "per mode: the right dock's open tabs and the active tab",
+      "effect": "per mode: the open tabs of the workspace before Direct Layout and the active one. Only read, once: an editor without an arrangement (paged.layout.v2) starts from it",
       "source": "apps/editor/packages/shell/src/cockpit/cockpit-persistence.ts",
       "marker": "\"paged.cockpit.v1\"",
       "sites": [["storedSetting", "KEY_BASE"]]
@@ -169,7 +169,7 @@
       "resetGroup": "workspace",
       "protected": false,
       "default": {},
-      "effect": "per workflow mode: the widths the left dock, the right dock and the form column were dragged to (240–480 px; a missing one is its default, 262 / 320 / 340) and whether the left dock stays pinned open on a laptop-width workspace (editor ADR \"Docks are resizable and the workspace adapts\")",
+      "effect": "per workflow mode: the widths the docks of the workspace before Direct Layout were dragged to (240–480 px) and whether its left dock stayed pinned open. Only read, once, beside paged.cockpit.v1",
       "source": "apps/editor/packages/shell/src/cockpit/cockpit-persistence.ts",
       "marker": "\"paged.cockpit.docks.v1\"",
       "sites": [["storedSetting", "DOCKS_KEY_BASE"]]
@@ -222,26 +222,6 @@
       ]
     },
     {
-      "id": "paged.workspace.directLayout",
-      "kind": "preference",
-      "storage": "localStorage",
-      "key": "paged.workspace.directLayout",
-      "scope": "workspace",
-      "section": "workspace-behavior",
-      "label": "Direct Layout workspace (preview)",
-      "resetGroup": "workspace",
-      "protected": false,
-      "default": "off (absent)",
-      "values": ["on", "off"],
-      "effect": "Edit ▸ Settings ▸ Direct Layout workspace (preview): \"on\" starts the Direct Layout workspace instead of the cockpit at the next start, in a development or test build only (editor ADR 1251; a production build ignores it and does not offer the toggle); read through the editor's storage adapter",
-      "source": "apps/editor/packages/shell/src/layout/direct/flag.ts",
-      "marker": "\"paged.workspace.directLayout\"",
-      "sites": [
-        ["getItem", "SETTING_KEY"],
-        ["setItem", "SETTING_KEY"]
-      ]
-    },
-    {
       "id": "paged.workspace.focusRegions",
       "kind": "preference",
       "storage": "localStorage",
@@ -278,7 +258,7 @@
       "default": "on",
       "values": ["on", "off"],
       "effect": "whether the cockpit adapts to the width it is given (wide, laptop, narrow: the left dock a rail with a flyout, the docks overlays) or keeps its docks docked at every width (Edit ▸ Settings ▸ Adapt the workspace to the window; editor ADR \"Docks are resizable and the workspace adapts\")",
-      "source": "apps/editor/packages/shell/src/cockpit/workspace-class.ts",
+      "source": "apps/editor/packages/shell/src/cockpit/adaptive-workspace.ts",
       "marker": "\"paged.adaptiveWorkspace\"",
       "sites": [["storedSetting", "ADAPTIVE_KEY"]]
     },
@@ -1061,23 +1041,6 @@
       "effect": "boots a single-plugin application; its chrome storage keys are scoped `.solo.<profile>`",
       "source": "apps/editor/apps/canvas/src/profiles/from-url.ts",
       "marker": "get(\"solo\")",
-      "sites": []
-    },
-    {
-      "id": "url.workspace",
-      "kind": "url-flag",
-      "storage": "url",
-      "key": "?workspace=direct",
-      "scope": "host",
-      "section": "embedded",
-      "label": "Workspace from the launch link",
-      "resetGroup": null,
-      "protected": false,
-      "default": "absent: the cockpit",
-      "values": ["direct"],
-      "effect": "starts the Direct Layout workspace instead of the cockpit, in a development or test build and when no host profile is given (editor ADR 1251); a production build ignores it, and a host's profile decides through chrome:workspace.directLayout",
-      "source": "apps/editor/packages/shell/src/layout/direct/flag.ts",
-      "marker": "get(DIRECT_LAYOUT_PARAM)",
       "sites": []
     },
     {

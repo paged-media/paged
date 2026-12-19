@@ -52,8 +52,8 @@ export interface DockSplitterProps {
   label: string;
   /** The dock element's id (`aria-controls`). */
   controls?: string;
-  /** The width a double-click and Enter restore; else the cockpit's
-   *  (`DOCK_DEFAULT_PX`). The Direct Layout docks restore the brief's. */
+  /** The width a double-click and Enter restore; else `DOCK_DEFAULT_PX`.
+   *  The panel docks restore the brief's. */
   defaultWidth?: number;
   /** A new width, while dragging and on a key press; the caller holds
    *  and remembers it. */

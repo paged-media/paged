@@ -186,7 +186,6 @@ export const ENTRY_LABELS = defineMessages("settings.label", {
   "paged.cockpit.docks.v1": "Dock widths and open tabs",
   "paged.layout.v2": "Direct Layout arrangement",
   "paged.barPins.v1": "Control bar arrangement",
-  "paged.workspace.directLayout": "Direct Layout workspace (preview)",
   "paged.adaptiveWorkspace": "Window layout",
   "paged.toolRail.lastUsed": "Tool groups",
   "paged.palette.recents.v1": "Recent commands",

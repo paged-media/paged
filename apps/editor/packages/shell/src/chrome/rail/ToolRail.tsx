@@ -58,6 +58,7 @@ import {
   type SlotModel,
 } from "./model";
 import {
+  DEFAULT_RAIL_LAYOUT,
   arrangeRail,
   familyNamer,
   pinnedToolOf,
@@ -67,7 +68,6 @@ import {
   TOOL_RAIL_PREFS_SETTING,
   writeRailPrefs,
   type RailFamilies,
-  type RailLayout,
   type RailPrefs,
 } from "./arrangement";
 import { useTouchSized } from "../../state/compact";
@@ -101,7 +101,7 @@ const FloatingToolPalette = lazyPart(() =>
 );
 
 // Concept 1 (T4) — the left tool rail. Shell CHROME, rendered as a
-// sibling of the cockpit layout, NOT a dock panel: fixed, not
+// sibling of the docks, NOT a dock panel: fixed, not
 // floatable/serializable. Derives its slots purely from
 // `ToolRegistry.groups()` (one slot per flyout group), laid out two
 // to a row and grouped into named CLUSTERS (`ToolClusterId`) with a
@@ -136,15 +136,11 @@ export function ToolRail({
   foot,
   footEnd,
   hostToolIds,
-  defaultLayout = "expanded",
   height: fixedHeight,
 }: {
   foot?: ReactNode;
   /** What stays at the bottom of the foot while the rest of it scrolls. */
   footEnd?: ReactNode;
-  /** The layout while the user has chosen none: Direct Layout's rail is
-   *  one column (54 px), the cockpit's two (editor ADR 1255). */
-  defaultLayout?: RailLayout;
   /** The height the tools have, when the caller knows it (a test);
    *  otherwise measured. */
   height?: number;
@@ -236,7 +232,7 @@ export function ToolRail({
       ),
     [scope],
   );
-  const layout = prefs.layout ?? defaultLayout;
+  const layout = prefs.layout ?? DEFAULT_RAIL_LAYOUT;
   const [allToolsAt, setAllToolsAt] = useState<
     ({ left: number } & ReturnType<typeof flyoutPlacement>) | null
   >(null);
@@ -613,7 +609,6 @@ export function ToolRail({
               slots={visibleSlots}
               faceOf={faceToolOf}
               prefs={prefs}
-              defaultLayout={defaultLayout}
               effectiveTool={effectiveTool}
               onPick={(tool) => {
                 setAllToolsAt(null);

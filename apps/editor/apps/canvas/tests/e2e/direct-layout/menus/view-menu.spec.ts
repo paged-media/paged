@@ -71,7 +71,7 @@ test.describe("Direct Layout · View menu", () => {
     page,
   }) => {
     test.setTimeout(240_000);
-    await openCanvas(page, { search: "?workspace=direct" });
+    await openCanvas(page);
     await loadShellFixture(page);
     const scope = editorScope(page, { locale: "de-AT" });
     await expect

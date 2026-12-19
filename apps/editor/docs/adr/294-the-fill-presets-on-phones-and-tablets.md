@@ -142,7 +142,7 @@ which re-points one token, `--target` (`styles/theme.css`): 28 px for a fine poi
 - The Direct Layout bar, document row and shelf give every control at least that side, whoever
   contributes it (`styles/globals.css`); the mark inside may be smaller. The row and the shelf
   grow with it.
-- The tool rail's slots, its foot and the marks both shells share (save status, readiness, proof,
+- The tool rail's slots, its foot and the shared marks (save status, readiness, proof,
   screen mode, zoom) take it themselves. The foot's controls stand apart, one target each, in as
   many columns as the rail has room for.
 - In a short window the rail's foot gives way first and scrolls, then the tools do; two tools,

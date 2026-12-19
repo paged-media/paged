@@ -23,8 +23,8 @@ import type { Disposable } from "../../registries/types";
 import { useRegistries } from "../../state/registries-context";
 import { windowMenuItem } from "./window-menu";
 
-/** Cockpit — the Window menu lists every REGISTERED panel and opens it as a
- *  right-dock tab (`paged.panel.show.*`). Registry-driven so
+/** The Window menu lists every REGISTERED panel and opens it as a
+ *  dock tab (`paged.panel.show.*`). Registry-driven so
  *  late-registered plugin/bundle panels appear automatically; this is the
  *  guaranteed reachable home for any custom panel. */
 export function useWindowMenu(): void {

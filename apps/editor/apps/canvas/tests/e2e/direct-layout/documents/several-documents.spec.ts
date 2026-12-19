@@ -148,7 +148,6 @@ async function picture(page: Page): Promise<Buffer> {
 /** Cover and Insert open, Insert on screen. */
 async function both(page: Page): Promise<void> {
   await openCanvas(page, {
-    search: "?workspace=direct",
     answerReplacePrompts: false,
   });
   await open(page, "Cover");
@@ -258,7 +257,7 @@ test.describe("several documents in one window", () => {
         .not.toBeNull();
     }
 
-    await openCanvas(page, { search: "?workspace=direct" });
+    await openCanvas(page);
     for (let i = 0; i < 2; i++) {
       await expect(page.getByTestId("recovery-dialog")).toBeVisible({
         timeout: 30_000,

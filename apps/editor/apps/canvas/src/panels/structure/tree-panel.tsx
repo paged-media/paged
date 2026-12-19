@@ -21,7 +21,7 @@
 // (editor ADR "An accessible object tree", D-13 of ADR 1201): the spreads
 // and their page items as a virtualized WAI-ARIA tree, synchronised with the
 // canvas selection both ways. The component lives in `ui/A11yObjectTree`;
-// the panel is where the cockpit docks it, and `paged.view.objectTree`
+// the panel is where the workspace docks it, and `paged.view.objectTree`
 // (Alt+Shift+O) brings it up from the canvas.
 
 import { A11yObjectTree } from "../../ui/A11yObjectTree";

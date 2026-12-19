@@ -105,7 +105,7 @@ interface Entry {
   paths: readonly PropertyPath[];
 }
 
-/** In the editor's scope, like its cockpit actions: the edit-context
+/** In the editor's scope, like its docks' actions: the edit-context
  *  controller reads this imperatively at the instant a context is entered
  *  and must not subscribe to it (a re-render there would re-run the enter
  *  effect). Entries are keyed by an opaque token so several hooks inside

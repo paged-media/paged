@@ -36,8 +36,7 @@ import { useWorkflowModes } from "../../src/shell/registration/useWorkflowModes"
 import {
   isAdaptiveWorkspace,
   setAdaptiveWorkspace,
-  workspaceClassOf,
-} from "../../src/cockpit/workspace-class";
+} from "../../src/cockpit/adaptive-workspace";
 import {
   readLastUsed,
   TOOL_RAIL_LAST_USED_SETTING,
@@ -143,7 +142,7 @@ describe("the configuration inventory: stored choices of the shell", () => {
     expect(sa.data.has("paged.workflowMode")).toBe(false);
   });
 
-  test("DL-C-paged.adaptiveWorkspace — adapting to the width is the workspace's preference in the editor's storage; an automatic collapse is computed from the width and never stored as a closure", () => {
+  test("DL-C-paged.adaptiveWorkspace — adapting to the width is the workspace's preference in the editor's storage; switching it writes nothing of the arrangement, so no dock is stored as closed", () => {
     expectEntry("paged.adaptiveWorkspace", {
       storage: "localStorage",
       scope: "workspace",
@@ -156,17 +155,15 @@ describe("the configuration inventory: stored choices of the shell", () => {
     const a = editorOn(sa);
     const b = editorOn(recordingStorage());
     expect(isAdaptiveWorkspace(a)).toBe(true);
-    // Narrow: the docks give way, by computation only.
-    expect(workspaceClassOf(900)).toBe("narrow");
     expect(sa.touched).toEqual([]);
     setAdaptiveWorkspace(a, false);
     expect(isAdaptiveWorkspace(b)).toBe(true);
     expect(sa.touched).toEqual(["paged.adaptiveWorkspace"]);
     expect(sa.data.get("paged.adaptiveWorkspace")).toBe("off");
     // Nothing of the arrangement was written: no dock is "closed".
-    expect(sa.touched.filter((k) => k.startsWith("paged.cockpit")).length).toBe(
-      0,
-    );
+    expect(
+      sa.touched.filter((k) => /^paged\.(cockpit|layout)/.test(k)).length,
+    ).toBe(0);
     expect(isAdaptiveWorkspace(editorOn(sa))).toBe(false);
     expectResetRestores(a, "paged.adaptiveWorkspace", "workspace");
     expect(isAdaptiveWorkspace(a)).toBe(true);

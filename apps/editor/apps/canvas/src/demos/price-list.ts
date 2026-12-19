@@ -28,7 +28,7 @@
 import listUrl from "../../demos/assets/price-list.paged?url";
 
 import { createEditor } from "../embed";
-import { demoPage, demoProfile, section } from "./page";
+import { demoPage, section } from "./page";
 
 const page = demoPage({
   title: "Price list",
@@ -38,7 +38,7 @@ const page = demoPage({
 });
 const bytes = new Uint8Array(await (await fetch(listUrl)).arrayBuffer());
 const editor = await createEditor(page.stage, {
-  profile: demoProfile("template-fill"),
+  profile: "template-fill",
   document: { bytes, name: "price-list.paged" },
 });
 await editor.setRole("filler");

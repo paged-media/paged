@@ -122,16 +122,6 @@
       "protected": false
     },
     {
-      "id": "paged.workspace.directLayout",
-      "key": "paged.workspace.directLayout",
-      "storage": "localStorage",
-      "scope": "workspace",
-      "section": "workspace-behavior",
-      "label": "Direct Layout workspace (preview)",
-      "resetGroup": "workspace",
-      "protected": false
-    },
-    {
       "id": "paged.workspace.focusRegions",
       "key": "paged.workspace.focusRegions",
       "storage": "localStorage",
@@ -591,15 +581,6 @@
       "scope": "host",
       "section": "embedded",
       "label": "Single-module launch",
-      "resetGroup": null,
-      "protected": false
-    },
-    {
-      "id": "url.workspace",
-      "storage": "url",
-      "scope": "host",
-      "section": "embedded",
-      "label": "Workspace from the launch link",
       "resetGroup": null,
       "protected": false
     },

@@ -49,7 +49,7 @@ interface Globals {
   __tones?: string[];
 }
 
-const DIRECT = { search: "?workspace=direct", adaptiveWorkspace: true };
+const ADAPTIVE = { adaptiveWorkspace: true };
 const IDML = "application/vnd.adobe.indesign-idml-package";
 
 const editor = (page: Page) => page.locator("[data-paged-editor]");
@@ -78,7 +78,7 @@ test.describe("Direct Layout: stress", () => {
   test("stress, names, objects, a missing font and overset text: all of it can be read and reached, and an edit takes the check's result away", async ({
     page,
   }) => {
-    await openCanvas(page, DIRECT);
+    await openCanvas(page, ADAPTIVE);
     const doc = stressDocument();
     await openBytes(page, doc.file, doc.bytes);
     await expect.poll(async () => (await open(page)).pages).toBe(doc.pages);
@@ -162,7 +162,7 @@ test.describe("Direct Layout: stress", () => {
     page,
     context,
   }) => {
-    await openCanvas(page, DIRECT);
+    await openCanvas(page, ADAPTIVE);
     await loadViaFileInput(page, documents.path(documents.FIELDWORK));
     const { id } = await open(page);
     await context.setOffline(true);
@@ -201,7 +201,7 @@ test.describe("Direct Layout: stress", () => {
   test("stress, files with nothing in them: each refusal names its file, and the open document stays", async ({
     page,
   }) => {
-    await openCanvas(page, DIRECT);
+    await openCanvas(page, ADAPTIVE);
     await loadViaFileInput(page, documents.path(documents.FIELDWORK));
     const before = await open(page);
     // The loader's files, and a file of each module's importer.

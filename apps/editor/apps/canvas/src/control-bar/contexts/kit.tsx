@@ -68,6 +68,7 @@ export function BarButton({
   onClick,
   disabled,
   pressed,
+  primary,
   keys,
   children,
 }: {
@@ -76,6 +77,8 @@ export function BarButton({
   onClick: () => void;
   disabled?: boolean;
   pressed?: boolean;
+  /** The bar's main action. */
+  primary?: boolean;
   /** `aria-keyshortcuts`, said with the button. */
   keys?: string;
   children: ReactNode;
@@ -88,6 +91,7 @@ export function BarButton({
       aria-pressed={pressed}
       aria-keyshortcuts={keys}
       disabled={disabled}
+      data-primary={primary ? "" : undefined}
       onClick={onClick}
       className="pg-bar-button"
     >

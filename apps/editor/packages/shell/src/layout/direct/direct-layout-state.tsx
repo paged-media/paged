@@ -58,7 +58,6 @@ import {
   bindCockpitActions,
   CockpitStateBridge,
   type CockpitState,
-  type InspectorContext,
 } from "../../cockpit/cockpit-state-context";
 import {
   scopeOf,
@@ -272,8 +271,6 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   const [focusRequest, setFocusRequest] =
     useState<DirectLayoutState["focusRequest"]>(null);
   const [lastShown, setLastShown] = useState<string | null>(null);
-  const [inspectorContext, setInspectorContext] =
-    useState<InspectorContext | null>(null);
   const [allocation, setAllocationState] = useState<Allocation>(NOTHING_HIDDEN);
   const autoCollapsed = allocation.autoCollapsed;
   const [keptOpen, setKeptOpen] = useState<readonly string[]>([]);
@@ -282,7 +279,7 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   const name = selectedWorkspace(layout, mode);
   const workspace = workspaceOf(layout, name, opensWith);
   // The workspaces shown so far, whose panels stay mounted (set while
-  // rendering, as the cockpit keeps its visited modes' left panels).
+  // rendering).
   const [visited, setVisited] = useState<readonly string[]>([name]);
   if (!visited.includes(name)) setVisited([...visited, name]);
 
@@ -655,19 +652,16 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
     redoLabel: labels.redo,
     focusRequest,
   };
-  // What reads the cockpit's state (the style review's way back, the
-  // Properties panel's steer) reads this arrangement's: the tabs of every
-  // dock, and the tab shown last.
+  // What the style review's way back reads: the tabs of every dock, and
+  // the tab shown last.
   const cockpit: CockpitState = {
-    rightTabs: Object.values(workspace.docks).flatMap((dock) =>
+    openTabs: Object.values(workspace.docks).flatMap((dock) =>
       dock.groups.flatMap((g) => g.tabs.map((t) => t.id)),
     ),
     activeTab: lastShown,
     openPanel,
     activateTab: activate,
     closeTab: close,
-    inspectorContext,
-    setInspectorContext,
   };
   return (
     <DirectLayoutContext.Provider value={value}>
@@ -688,9 +682,8 @@ function useLatest<T>(value: T): { current: T } {
 
 /** The workspace's commands and their rows: Window ▸ Find panel…, the
  *  Workspace submenu (save, rename, delete, undo and redo a workspace
- *  change, move a panel) and Reset current workspace… (the Direct body's
- *  own rows, `body: "direct"` in the Window placement table: the cockpit's
- *  menus never show them). */
+ *  change, move a panel) and Reset current workspace…, registered while
+ *  the workspace is mounted. */
 function useWorkspaceHistoryCommands(): void {
   const registries = useRegistries();
   useEffect(() => {

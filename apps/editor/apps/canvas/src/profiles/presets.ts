@@ -73,12 +73,11 @@ export function soloPreset(profile: SoloProfile): EditorProfile {
     ],
     regions: {
       // The navigation tools, the profile's host tools, then whatever the
-      // one bundle contributes: its own tools, its menu, its rail panels.
+      // one bundle contributes: its own tools, its menu.
       "tool-rail": {
         items: [...ALWAYS_IN_PALETTE, ...profile.toolIds, BUNDLES_ENTRY],
       },
       menubar: { items: [...profile.menuTopLevels, BUNDLES_ENTRY] },
-      "panel-rail": { items: [...profile.panelRailIds, BUNDLES_ENTRY] },
       // One mode: the switcher, and the zoom control it holds, are not rendered.
       "mode-bar": null,
     },

@@ -213,7 +213,7 @@ export function DemoSpotlight(): React.ReactElement | null {
 
 /**
  * Mount once near the shell root (alongside CommandPalette). Renders the current
- * narration box, if any. Fixed/high-z so it floats over the cockpit.
+ * narration box, if any. Fixed/high-z so it floats over the editor.
  */
 export function DemoOverlay(): React.ReactElement | null {
   const req = useSyncExternalStore(subscribeBox, getBoxRequest, getBoxRequest);

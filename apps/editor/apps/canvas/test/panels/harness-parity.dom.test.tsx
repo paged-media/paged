@@ -20,9 +20,9 @@
 // The harness mounts panels inside PagedShell's provider stack, copied
 // (harness.tsx `ShellProviders`) because PagedShell renders the whole
 // chrome around it. This keeps the copy honest: the providers, in order,
-// must be PagedShell's, plus the one its chrome adds around every panel
-// (CockpitStateProvider). A provider added to the shell fails here until
-// the harness has it too.
+// must be PagedShell's. A provider added to the shell fails here until the
+// harness has it too. (The workspace's own state is the harness's
+// `TestDocks`.)
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -47,20 +47,12 @@ describe("the panel harness", () => {
       "export function PagedShell(",
       "<ShellChrome",
     );
-    const chrome = providers(
-      read("../../../../packages/shell/src/PagedShell.tsx"),
-      "function ShellChrome(",
-      "\n}\n",
-    );
     const harness = providers(
       read("./harness.tsx"),
       "export function ShellProviders(",
       "{children}",
     );
     expect(shell.length).toBeGreaterThan(15);
-    expect(harness).toEqual([...shell, "CockpitStateProvider"]);
-    expect(chrome.length === 0 || chrome.includes("CockpitStateProvider")).toBe(
-      true,
-    );
+    expect(harness).toEqual(shell);
   });
 });

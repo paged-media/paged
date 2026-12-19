@@ -103,7 +103,6 @@ async function mountEditor() {
     {
       panels: withWindowCategories(BUILT_IN_PANELS),
       modes: MODES,
-      panelRail: [],
     },
     false,
   );

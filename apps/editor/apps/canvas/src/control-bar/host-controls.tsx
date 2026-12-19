@@ -16,10 +16,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The host's controls of the Direct Layout bar (editor ADR 1254), loaded
-// after the first paint: the cockpit draws no such bar, and the controls'
-// module (./contributions) is a chunk of its own, so the editor's entry
-// does not carry it (scripts/js-budget.mjs). The controls register once it
+// The host's controls of the control bar (editor ADR 1254), loaded after
+// the first paint: the controls' module (./contributions) is a chunk of its
+// own, so the editor's entry does not carry it (scripts/js-budget.mjs). The controls register once it
 // has loaded, and again for each new set of registries; the shared style
 // preview registers while a review is open (09.20). A chunk that cannot be
 // loaded leaves the bar without the host's controls and says so in the

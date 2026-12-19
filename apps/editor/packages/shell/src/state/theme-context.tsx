@@ -126,24 +126,12 @@ export function useEffectiveTheme(): EditorTheme {
   return effectiveTheme(preference, dark);
 }
 
-/** The next preference of the header's toggle: System → Light → Dark. */
-export function nextThemePreference(
-  preference: ThemePreference,
-): ThemePreference {
-  const at = THEME_PREFERENCES.indexOf(preference);
-  return THEME_PREFERENCES[(at + 1) % THEME_PREFERENCES.length]!;
-}
-
 interface ThemeValue {
   /** The theme in use: the preference, System resolved. */
   theme: EditorTheme;
   /** What the user chose. */
   preference: ThemePreference;
   setTheme: (t: ThemePreference) => void;
-  /** The opposite of the theme in use, as a choice. */
-  toggleTheme: () => void;
-  /** The next preference: System → Light → Dark → System. */
-  cycleTheme: () => void;
 }
 
 const Context = createContext<ThemeValue | null>(null);
@@ -161,10 +149,6 @@ export function ThemeProvider({ children }: PropsWithChildren) {
       theme,
       preference,
       setTheme: (next) => setThemePreference(scope, next),
-      toggleTheme: () =>
-        setThemePreference(scope, theme === "dark" ? "light" : "dark"),
-      cycleTheme: () =>
-        setThemePreference(scope, nextThemePreference(preference)),
     }),
     [scope, theme, preference],
   );

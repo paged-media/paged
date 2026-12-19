@@ -356,6 +356,34 @@ test.describe("UXI workspace and camera", () => {
     expect(view.undo[0]).toBe(0);
   });
 
+  test("Edit ▸ Settings ▸ Adapt the workspace to the window off keeps the left dock docked at a laptop width @feat:editor-shell.panel-rail @level:happy", async ({
+    page,
+  }) => {
+    covers(
+      "command:paged.view.adaptiveWorkspace",
+      "menu:Edit/Settings/Adapt the workspace to the window",
+    );
+    await openCanvas(page, { adaptiveWorkspace: true });
+    await loadViaReactPath(page, "geometry-groups");
+    const drawer = page.locator('[data-dl-dock-state="drawer"]');
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await expect(drawer.first()).toBeVisible();
+    const narrow = await viewState(page);
+
+    await clickMenuRow(page, "Edit/Settings/Adapt the workspace to the window");
+    await expect(drawer).toHaveCount(0);
+    expect(
+      await page.evaluate(() =>
+        localStorage.getItem("paged.adaptiveWorkspace"),
+      ),
+    ).toBe("off");
+    // The canvas gives the room, not the docks.
+    await settledView(page, (v) => v.viewport.w < narrow.viewport.w);
+
+    await clickMenuRow(page, "Edit/Settings/Adapt the workspace to the window");
+    await expect(drawer.first()).toBeVisible();
+  });
+
   test("the Focus workspace hides everything but the canvas and keeps the selection and the zoom @feat:editor-shell.panel-rail @level:happy", async ({
     page,
   }) => {

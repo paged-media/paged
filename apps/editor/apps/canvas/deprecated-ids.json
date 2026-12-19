@@ -126,6 +126,24 @@
       "replacement": "panel:paged.color",
       "deprecatedIn": "0.93.0",
       "removeIn": "0.95.0"
+    },
+    {
+      "id": "chrome:title-bar",
+      "replacement": null,
+      "deprecatedIn": "0.93.0",
+      "removeIn": "0.95.0"
+    },
+    {
+      "id": "chrome:workspace.directLayout",
+      "replacement": null,
+      "deprecatedIn": "0.93.0",
+      "removeIn": "0.95.0"
+    },
+    {
+      "id": "command:paged.view.directLayoutWorkspace",
+      "replacement": null,
+      "deprecatedIn": "0.93.0",
+      "removeIn": "0.95.0"
     }
   ]
 }

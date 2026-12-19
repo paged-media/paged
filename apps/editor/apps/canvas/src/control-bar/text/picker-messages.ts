@@ -17,9 +17,8 @@
  */
 
 // The words of the text pickers (paragraph style, character style and Next
-// text, the font family and face): apart from the text bar's other words
-// (`./messages`), because the cockpit's one-row bar draws the same pickers
-// from the main entry, and the rest of the text bar loads on demand.
+// text, the font family and face), apart from the text bar's other words
+// (`./messages`).
 
 import { defineMessages } from "@paged-media/strings";
 

@@ -40,12 +40,9 @@ const CONNECT_MODULE =
     ? "/e2e/connect.js"
     : "/src/embed/connect.ts";
 
-/** The boot query of a host profile, in the Direct Layout workspace (a
- *  test build honours `?workspace=direct`, editor ADR 1251). */
-function boot(profile: matrix.HostProfile): string {
-  const query = matrix.bootSearch({ profile });
-  return query ? `${query}&workspace=direct` : "?workspace=direct";
-}
+/** The boot query of a host profile. */
+const boot = (profile: matrix.HostProfile): string =>
+  matrix.bootSearch({ profile });
 
 /** The panels the check opens in the full workspace, one per owner: the
  *  host's, the picture editor's (Image), the data sources' (Data), the
@@ -346,7 +343,7 @@ test.describe("Direct Layout · profiles leave out what they should", () => {
           ): Promise<{ newDocument(w: number, h: number): Promise<unknown> }>;
         };
         const frame = document.createElement("iframe");
-        frame.src = "/embed.html?workspace=direct";
+        frame.src = "/embed.html";
         frame.style.cssText = "width:1400px;height:860px;border:0";
         document.body.append(frame);
         const editor = await connectEditor(frame, {

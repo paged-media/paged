@@ -24,7 +24,7 @@
 import type { TemplateFieldSummary } from "@paged-media/client";
 
 import { createEditor } from "../embed";
-import { demoPage, demoProfile, section } from "./page";
+import { demoPage, section } from "./page";
 import { postcard } from "./templates";
 
 const page = demoPage({
@@ -33,7 +33,7 @@ const page = demoPage({
   aside: true,
 });
 const editor = await createEditor(page.stage, {
-  profile: demoProfile({ extends: "viewer", role: "filler" }),
+  profile: { extends: "viewer", role: "filler" },
 });
 page.status("building the template…");
 await postcard(editor);

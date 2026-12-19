@@ -26,7 +26,7 @@
 // card as a preview.
 
 import { createEditor, type EditorHandle } from "../embed";
-import { demoPage, demoProfile, downloadLink, section } from "./page";
+import { demoPage, downloadLink, section } from "./page";
 import { businessCard, valuesOf } from "./templates";
 
 const page = demoPage({
@@ -44,12 +44,12 @@ const layout = new URLSearchParams(location.search).get("layout");
 
 let editor: EditorHandle;
 editor = await createEditor(page.stage, {
-  profile: demoProfile({
+  profile: {
     extends: layout === "form" ? "form" : "template-fill",
     regions: {
       "actions-bar": { items: [{ kind: "spacer" }, "paged.host.submit"] },
     },
-  }),
+  },
   actions: {
     async submit() {
       pre.textContent = JSON.stringify(

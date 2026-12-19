@@ -302,7 +302,7 @@ export function useDocumentMeta(): DocumentMeta | null {
 }
 
 /**
- * Cockpit — live `DocumentStats` (spreads/pages/frames/stories/
+ * Live `DocumentStats` (spreads/pages/frames/stories/
  * paragraphs/runs/glyphs/lines). Seeds from the worker's `stats`
  * push (sent after load + rebuilds); `null` before the first one.
  */

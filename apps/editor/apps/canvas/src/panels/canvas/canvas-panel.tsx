@@ -625,7 +625,7 @@ export function CanvasPanel(_props: PanelProps) {
   );
 
   // UX audit F-10 (editor ADR 1205): New, Open, recent documents and the
-  // formats the editor opens. While a document opens, the cockpit shows
+  // formats the editor opens. While a document opens, the shell shows
   // its stage over this surface instead (UXI-PRF-003).
   if (!handle || handle.pageCount === 0)
     return loading ? <div style={loadingStyle} /> : <EmptyCanvas />;

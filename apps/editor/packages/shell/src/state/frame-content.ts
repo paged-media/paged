@@ -31,7 +31,7 @@
 //            spreadsheet, a web frame — named as its module names it.
 //
 // A double-click on a picture frame enters Content first; "Edit image"
-// enters the image module explicitly — its level in the context toolbar,
+// enters the image module explicitly — its level in the control bar,
 // Enter, or a second double-click (D-05). Content is a host context of its
 // own (`IMAGE_CONTENT_CONTEXT`), so it sits on the edit-context stack like
 // any other level: the breadcrumb shows it, Escape leaves it, a press

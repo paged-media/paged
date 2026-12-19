@@ -23,9 +23,8 @@ import { useSaveState } from "../state/save-status";
 
 /** Renderless: warn before the tab closes on an edited document.
  *
- *  The editor displayed its dirty state honestly in two places — the
- *  mode bar's "Edited — not saved" and the doc title bar's "Edited" —
- *  and then never acted on it. There was no `beforeunload` handler
+ *  The editor displayed its dirty state honestly in two places of its
+ *  chrome and then never acted on it. There was no `beforeunload` handler
  *  anywhere in the app, no autosave, and no `File > Open recent`, so a
  *  closed tab took the work with it in silence.
  *

@@ -25,7 +25,7 @@ import type { Disposable } from "./types";
  * Module views (extensions ADR 345, editor ADR 306): a bundle's work
  * surface that replaces the document canvas while it is shown (a slide
  * sorter). The registry holds the views and which one is shown; the
- * cockpit layout reads it and puts the view where the canvas was, keeping
+ * canvas column reads it and puts the view where the canvas was, keeping
  * the canvas mounted (hidden) behind it.
  */
 export type ViewContribution = Api.ViewContribution;

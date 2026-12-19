@@ -22,8 +22,7 @@
 // `prefers-color-scheme` as it changes), Light or Dark, persisted under
 // `localStorage["paged.theme"]` only when chosen, applied as the `dark`
 // class on the editor's root element, where its portals render, and
-// switched by three commands under Edit ▸ Settings ▸ Theme and by the
-// header's toggle.
+// switched by three commands under Edit ▸ Settings ▸ Theme.
 
 import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { useEffect, type PropsWithChildren } from "react";
@@ -31,7 +30,6 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { covers } from "@paged-media/test-kit";
 
-import { ThemeToggle } from "../../src/chrome/Header";
 import { EditorRoot } from "../../src/state/editor-root";
 import {
   createEditorScope,
@@ -47,7 +45,6 @@ import { setEditorStorage } from "../../src/state/storage";
 import {
   effectiveTheme,
   getThemePreference,
-  nextThemePreference,
   setThemePreference,
   THEME_COMMANDS,
   ThemeProvider,
@@ -163,18 +160,6 @@ describe("setting paged.theme", () => {
     expect(localStorage.getItem(KEY)).toBe("system");
   });
 
-  test("toggleTheme picks the opposite of the theme in use", () => {
-    covers("setting:paged.theme");
-    systemDark = true;
-    const { result } = mount();
-    act(() => result.current.toggleTheme());
-    expect(result.current.preference).toBe("light");
-    expect(isDark()).toBe(false);
-    act(() => result.current.toggleTheme());
-    expect(result.current.preference).toBe("dark");
-    expect(isDark()).toBe(true);
-  });
-
   test("an unknown stored value is the default", () => {
     covers("setting:paged.theme");
     for (const stored of ["blue", "", "LIGHT", '"light"', "null"]) {
@@ -258,30 +243,6 @@ describe("setting paged.theme", () => {
         .map((m) => m.path);
       expect(ticked).toEqual([`Edit/Settings/Appearance/${labels[p]}`]);
     }
-  });
-
-  test("the header's toggle steps System → Light → Dark → System and names the next", () => {
-    covers("setting:paged.theme");
-    systemDark = true;
-    render(<ThemeToggle />, { wrapper });
-    const toggle = () =>
-      document.querySelector<HTMLButtonElement>("[data-theme-toggle]")!;
-    const seen: Array<[string | null, string | null, boolean]> = [];
-    for (let i = 0; i < 4; i++) {
-      seen.push([
-        toggle().getAttribute("data-theme-toggle"),
-        toggle().getAttribute("title"),
-        isDark(),
-      ]);
-      act(() => toggle().click());
-    }
-    expect(seen).toEqual([
-      ["system", "Light mode", true],
-      ["light", "Dark mode", false],
-      ["dark", "Theme as the system", true],
-      ["system", "Light mode", true],
-    ]);
-    expect(nextThemePreference("dark")).toBe("system");
   });
 
   test("two editors keep their own theme", () => {

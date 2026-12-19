@@ -84,7 +84,8 @@ for (const name of CHROME_FEATURES) {
 // Every chrome feature the code gates must be in the shell's list, or a
 // host could never learn its id.
 const SOURCES = [
-  "packages/shell/src/cockpit/CockpitLayout.tsx",
+  "packages/shell/src/layout/direct/DirectBody.tsx",
+  "packages/shell/src/layout/direct/DirectHeader.tsx",
   "packages/shell/src/cockpit/CanvasColumn.tsx",
   "packages/shell/src/chrome/CanvasContextMenu.tsx",
 ];

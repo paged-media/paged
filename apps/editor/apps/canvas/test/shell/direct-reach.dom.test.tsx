@@ -82,7 +82,6 @@ async function mount() {
   await act(async () => {
     view = render(
       <TestShell
-        shell="direct"
         embedded
         client={client}
         scope={scope}

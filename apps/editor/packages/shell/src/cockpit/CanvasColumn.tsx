@@ -18,12 +18,10 @@
  */
 
 // The canvas column — the work area's `main` landmark (F-50, ADR 259):
-// the document's title bar, the rulers, the viewport on the canvas
+// the rulers, the viewport on the canvas
 // surround (or the mode's or a module's view in its place), the canvas's
-// controllers, the field sheet, the page strip and the status items. One
-// component, so every body mounts the canvas the same way: the cockpit
-// (CockpitLayout.tsx) and the Direct Layout workspace (layout/direct/)
-// differ only in the furniture around it, which `furniture` narrows.
+// controllers, the field sheet, the page strip and the status items. The
+// Direct Layout workspace (layout/direct/) puts the rest around it.
 
 import { useStrings } from "@paged-media/strings";
 import {
@@ -46,7 +44,6 @@ import { useRegistryView } from "../state/live";
 import { usePaged } from "../state/paged-editor";
 import { useRegistries } from "../state/registries-context";
 import { useWorkflowMode } from "../state/workflow-mode-context";
-import { DocTitleBar } from "./canvas-frame/DocTitleBar";
 import { GuideDragController } from "./canvas-frame/GuideDragController";
 import { LoadedThreadHint } from "./canvas-frame/LoadedThreadHint";
 import { CanvasLoadingStatus } from "./canvas-frame/LoadingStatus";
@@ -77,11 +74,9 @@ export interface CanvasColumnProps {
   onPointerDownCapture?: (e: PointerEvent<HTMLElement>) => void;
   /** The field sheet's panel under the canvas (editor ADR 294), or null. */
   sheetFormId?: string | null;
-  /** Furniture the body leaves out where it shows the same thing
-   *  elsewhere: the title bar (the Direct Layout document row) and the
-   *  page strip (its Pages group and shelf). Absent: as the profile and
-   *  the features say. */
-  furniture?: { titleBar?: boolean; thumbnails?: boolean };
+  /** The page strip under the canvas, as the profile and the features say;
+   *  false where the Pages group or the shelf shows the pages. */
+  thumbnails: boolean;
   /** The Direct Layout region name (`data-dl-region`), when it has one. */
   region?: string;
 }
@@ -91,7 +86,7 @@ export function CanvasColumn({
   onFile,
   onPointerDownCapture,
   sheetFormId = null,
-  furniture,
+  thumbnails: offersThumbnails,
   region,
 }: CanvasColumnProps) {
   const strings = useStrings();
@@ -102,14 +97,9 @@ export function CanvasColumn({
   const focus = useFocusWorkspace();
   // Canvas furniture: the profile's (absent, never rendered) and the
   // features' (switched at runtime), both must allow it.
-  const titleBar =
-    furniture?.titleBar !== false &&
-    chrome.canvas.titleBar &&
-    features.allows("chrome", "title-bar") &&
-    !focus;
   const rulers = chrome.canvas.rulers && features.allows("chrome", "rulers");
   const thumbnails =
-    furniture?.thumbnails !== false &&
+    offersThumbnails &&
     chrome.canvas.thumbnails &&
     features.allows("chrome", "thumbnails");
   const modes = useRegistryView(useRegistries().modes);
@@ -158,7 +148,6 @@ export function CanvasColumn({
     >
       {/* Editor ADR 304 — a presentation hides the chrome. */}
       <PresentationChrome />
-      {titleBar && <DocTitleBar />}
       {!isOverride && rulers && <HRuler />}
       {/* The drop target (drop-zone.tsx): a Data panel field, table or
           record is placed on the document (editor ADR 291), a file goes

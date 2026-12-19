@@ -107,3 +107,9 @@ the surface inventory, including the bundle whose manifest the old guard could n
 
 `paged.slide` joins the six: PowerPoint's Normal view at the deck's size, with the deck's
 keys scoped to its document context ([ADR 307](307-the-slide-profile.md)).
+
+## Amendment 2026-12-19: the solo presets in the Direct Layout workspace
+
+The panel rail is deleted ([ADR 1251](1251-direct-layout-shell.md)), so a preset's `panelRail` list
+went too: a panel it named is registered through the preset's panels, and the All panels picker,
+the Window menu and a group's "+" offer it.

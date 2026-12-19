@@ -35,7 +35,6 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { cockpitActionsOf, type PanelProps } from "@paged-media/shell";
 
-import { ExportToolbar, PrepressToolbar } from "../../src/cockpit/toolbars";
 import { PreflightPanel } from "../../src/panels/output/preflight-panel";
 import {
   OutputReadinessPanel,
@@ -50,6 +49,7 @@ import {
   linksDocument,
   pill,
 } from "./support/cockpit";
+import { WorkspaceBar, showWorkspace } from "./support/workspace-bar";
 
 // The output job's form is stored ("Options as last used"): each test
 // starts from the default job.
@@ -58,12 +58,10 @@ afterEach(unmountAll);
 
 /** Every surface that states the output job, in one editor. */
 function OutputSurfaces(props: PanelProps) {
-  const { paged } = props;
   return (
     <>
       <OutputReadinessPanel {...props} />
-      <PrepressToolbar paged={paged} />
-      <ExportToolbar paged={paged} />
+      <WorkspaceBar />
       <PreflightPanel />
     </>
   );
@@ -209,18 +207,23 @@ describe("Output readiness", () => {
     const blocked = () =>
       h.root.querySelector("[data-output-blocked]")?.textContent ?? null;
     // Blocked on every surface that states the job: the bars, Preflight.
-    const blockedEverywhere = () => ({
-      prepress: h.root
-        .querySelector("[data-prepress-job]")
-        ?.hasAttribute("data-job-blocked"),
-      export: h.root
+    const blockedEverywhere = async () => {
+      await showWorkspace(h, "export");
+      const onExport = h.root
         .querySelector("[data-export-pdf-job]")
-        ?.hasAttribute("data-job-blocked"),
-      preflight: h.root.querySelector("[data-check-blocker]") !== null,
-    });
+        ?.hasAttribute("data-job-blocked");
+      await showWorkspace(h, "prepress");
+      return {
+        check: h.root
+          .querySelector("[data-prepress-job]")
+          ?.hasAttribute("data-job-blocked"),
+        export: onExport,
+        preflight: h.root.querySelector("[data-check-blocker]") !== null,
+      };
+    };
     await h.choose(select, "builtin:press");
-    expect(blockedEverywhere()).toEqual({
-      prepress: true,
+    expect(await blockedEverywhere()).toEqual({
+      check: true,
       export: true,
       preflight: true,
     });
@@ -241,8 +244,8 @@ describe("Output readiness", () => {
     await h.choose(select, "builtin:print");
     expect(blocked()).toBeNull();
     expect(pill(h.root, "readiness-x4")?.text).toBe("PDF 1.7 ready");
-    expect(blockedEverywhere()).toEqual({
-      prepress: false,
+    expect(await blockedEverywhere()).toEqual({
+      check: false,
       export: false,
       preflight: false,
     });
@@ -253,8 +256,8 @@ describe("Output readiness", () => {
     expect(h.root.querySelector("[data-output-required]")?.textContent).toBe(
       "Required format · PDF/X-4",
     );
-    expect(blockedEverywhere()).toEqual({
-      prepress: true,
+    expect(await blockedEverywhere()).toEqual({
+      check: true,
       export: true,
       preflight: true,
     });

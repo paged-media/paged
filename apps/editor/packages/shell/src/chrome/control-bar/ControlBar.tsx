@@ -365,6 +365,19 @@ function BarGroup({
   );
 }
 
+/** A press on a control's name puts the focus in it, a typed value selected
+ *  (the brief's §32, Ready): the name stands above the control, so no label
+ *  element joins them. */
+function focusControl(name: Element): void {
+  const control = name
+    .closest("[data-bar-field]")
+    ?.querySelector<HTMLElement>(
+      "[data-bar-control] :is(input, select):not(:disabled)",
+    );
+  control?.focus();
+  if (control instanceof HTMLInputElement) control.select();
+}
+
 /** One control under its label; the group's ↗ ends its first label. */
 function BarField({
   control,
@@ -379,7 +392,12 @@ function BarField({
   return (
     <span data-bar-field={control.id} className="pg-bar-field">
       <span className="pg-bar-label">
-        <span className="pg-bar-label-name">{control.label}</span>
+        <span
+          className="pg-bar-label-name"
+          onClick={(e) => focusControl(e.currentTarget)}
+        >
+          {control.label}
+        </span>
         <span ref={setSlot} style={{ display: "contents" }} />
         {detail}
       </span>

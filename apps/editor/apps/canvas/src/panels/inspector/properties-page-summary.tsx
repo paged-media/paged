@@ -17,7 +17,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Page inspector: the first page's size, margins, columns and bleed.
+// The Page inspector: the size, margins, columns and bleed of the page on
+// screen.
 
 import {
   formatLength,
@@ -25,16 +26,19 @@ import {
   useDocumentUnit,
 } from "@paged-media/ui";
 import {
+  CockpitBtn,
   CockpitRow,
   CockpitSection,
   CockpitValue,
   useCollection,
+  useCurrentPage,
   useDocument,
+  useRegistries,
 } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
 import { M } from "./properties-messages";
 
-/** The first page's geometry as the pages collection reports it. */
+/** A page's geometry as the pages collection reports it. */
 interface PageGeometry {
   marginTopPt?: number;
   marginLeftPt?: number;
@@ -67,18 +71,21 @@ function formatSides(
  *  collaboration. */
 export function PageSummary() {
   const strings = useStrings();
+  const { commands } = useRegistries();
   const { handle } = useDocument();
-  const first = handle?.pageSizesPt[0];
+  const at = Math.max(0, useCurrentPage().index);
+  const size = handle?.pageSizesPt[at];
   const unit = useDocumentUnit();
-  const page = useCollection<PageGeometry>("pages")?.[0] ?? null;
+  const page = useCollection<PageGeometry>("pages")?.[at] ?? null;
+  if (!handle) return null;
   return (
     <CockpitSection title={strings.t(M.geometry)}>
       <CockpitRow label={strings.t(M.pages)}>
-        <CockpitValue>{handle ? handle.pageCount : "—"}</CockpitValue>
+        <CockpitValue>{handle.pageCount}</CockpitValue>
       </CockpitRow>
       <CockpitRow label={strings.t(M.size)}>
         <CockpitValue>
-          {first ? formatLengthPair(first[0], first[1], unit) : "—"}
+          {size ? formatLengthPair(size[0], size[1], unit) : "—"}
         </CockpitValue>
       </CockpitRow>
       <CockpitRow label={strings.t(M.margins)}>
@@ -121,6 +128,17 @@ export function PageSummary() {
             : "—"}
         </CockpitValue>
       </CockpitRow>
+      <CockpitBtn
+        sm
+        testId="properties-page-setup"
+        onClick={() =>
+          void commands
+            .invoke("paged.panel.show.paged.document-setup")
+            .catch(() => {})
+        }
+      >
+        {strings.t(M.pageSetup)}
+      </CockpitBtn>
     </CockpitSection>
   );
 }

@@ -184,7 +184,6 @@ inset only while Star is on), offers presets beside a field and lets a tool show
 - 09.28's Leading and Columns are not on the bar: `TextDefaults` and `Mutation::SetTextDefaults`
   hold no leading and no column count, and `insertTextFrame {pageId, bounds}` takes no columns.
 
-- The cockpit's context toolbar keeps its inline strip of the same fields until the flip.
 - Writing a readout notifies the tool's option subscribers on every measured move; the bar's
   fields read the store through `useSyncExternalStore` and only the readouts re-render.
 - The Polygon's star needs Star on: a drag with only an inset set (and Star off) is a plain
@@ -301,7 +300,7 @@ they were the page's tools, so inside an image none of the image's was on the ra
 context that declares tools (`toolIds`), a short rail now keeps Selection and the tool in hand,
 then Direct Selection and the slots whose face is one of the context's tools, then the others in
 their order. A pinned rail stays the user's. Evidence: `packages/shell/test/chrome/rail/arrangement.test.ts`
-and `apps/canvas/tests/e2e/edit-context-chrome.spec.ts` on both shells.
+and `apps/canvas/tests/e2e/edit-context-chrome.spec.ts`.
 
 ## Amendment 2026-12-19: the foot of the rail is the two wells and Settings (the brief's §03)
 
@@ -313,5 +312,4 @@ gradient, what the colors affect, and the switch to the defaults of new objects.
 well says the colors affect the text.
 
 Screen mode and soft proof are no longer in the rail. Proof ▾ of the document row has them, says by
-its color when the mode is not Normal, and the Zoom tool's bar has them as before. The cockpit's
-rail keeps its foot until the flip.
+its color when the mode is not Normal, and the Zoom tool's bar has them as before.

@@ -24,38 +24,17 @@
 // Design mode to start in), so a prop the shell gains or renames is met
 // here once instead of breaking every test.
 //
-// It also chooses the body: `shell="legacy"` is the cockpit and
-// `shell="direct"` the Direct Layout body (ADR 1251), each whatever the
-// editor's default is; without `shell` the test follows the default, so the
-// day it changes moves no test that names its body. A test of something
-// both bodies have runs on each with `for (const body of SHELL_BODIES)`;
-// one about a part of the cockpit alone mounts "legacy", and CL-3 deletes
-// it with the cockpit.
-//
 //   const client = await testClient();
 //   render(<TestShell client={client} panels={[…]} modes={MODES} />);
-//   render(<TestShell client={client} shell="direct" embedded … />);
+//   render(<TestShell client={client} embedded … />);
 
 import { act } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 import { CanvasClient } from "@paged-media/client";
-import {
-  DIRECT_LAYOUT_FEATURE,
-  PagedShell,
-  type DirectLayoutRequest,
-  type PagedShellProps,
-} from "@paged-media/shell";
+import { PagedShell, type PagedShellProps } from "@paged-media/shell";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
-
-/** The two bodies the shell lays its chrome out with until the flip. */
-export type ShellBody = "legacy" | "direct";
-export const SHELL_BODIES: readonly ShellBody[] = ["legacy", "direct"];
-
-/** The request that mounts the Direct Layout body: a test build, asked by
- *  the page's URL. */
-export const DIRECT_BODY: DirectLayoutRequest = { preview: true, url: true };
 
 /** The stub canvas: the shell's chrome without a renderer. */
 export function TestCanvas() {
@@ -67,8 +46,6 @@ export type TestShellProps = Omit<
   "panels" | "canvasComponent"
 > &
   Partial<Pick<PagedShellProps, "panels" | "canvasComponent">> & {
-    /** The body to mount (absent: the editor's default). */
-    shell?: ShellBody;
     /** One of several editors on the page: it neither owns the page's
      *  keys nor guards its unload (`ownsPage` and `guardUnload` false). */
     embedded?: boolean;
@@ -77,11 +54,7 @@ export type TestShellProps = Omit<
 
 /** PagedShell with the tests' defaults: no panels, the stub canvas, the
  *  Design mode to start in. Every prop a test passes wins. */
-export function TestShell({
-  shell,
-  embedded = false,
-  ...props
-}: TestShellProps) {
+export function TestShell({ embedded = false, ...props }: TestShellProps) {
   return (
     <PagedShell
       panels={[]}
@@ -89,13 +62,6 @@ export function TestShell({
       initialMode="design"
       {...(embedded ? { ownsPage: false, guardUnload: false } : {})}
       {...props}
-      directLayout={shell === "direct" ? DIRECT_BODY : props.directLayout}
-      features={
-        // The profile's own switch wins over every other request.
-        shell === "legacy"
-          ? { ...props.features, [DIRECT_LAYOUT_FEATURE]: false }
-          : props.features
-      }
     />
   );
 }
@@ -129,12 +95,4 @@ export async function settle(rounds = 5): Promise<void> {
       await new Promise((r) => setTimeout(r, 0));
     });
   }
-}
-
-/** Which body a mounted shell laid out ("cockpit" or "direct"). */
-export function mountedBody(root: Element): string | null {
-  return (
-    root.querySelector("[data-shell-body]")?.getAttribute("data-shell-body") ??
-    null
-  );
 }

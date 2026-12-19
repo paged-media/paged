@@ -28,12 +28,8 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../..", import.meta.url));
 
-/** The helper itself, and the Direct Layout body: without its files there is
- *  no editor to keep. */
-const ALLOWED = [
-  "packages/shell/src/PagedShell.tsx",
-  "packages/shell/src/chrome/lazy-part.ts",
-];
+/** The helper itself. */
+const ALLOWED = ["packages/shell/src/chrome/lazy-part.ts"];
 
 describe("parts that load when first shown", () => {
   test("only the shell's lazyPart uses React's lazy", async () => {

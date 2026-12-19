@@ -108,9 +108,6 @@ export interface StandardEditorOptions {
   devTools?: boolean;
   /** The module bundles to load, by id (the profile's others are not). */
   bundles: readonly string[];
-  /** The Direct Layout workspace (its tool bar and rail); default the
-   *  cockpit. */
-  directLayout?: boolean;
 }
 
 export async function mountStandardEditor(
@@ -148,15 +145,11 @@ export async function mountStandardEditor(
         panels={instance.surfaces.panels}
         tools={instance.surfaces.tools}
         modes={instance.surfaces.modes}
-        panelRail={instance.surfaces.panelRail}
         initialMode={instance.surfaces.initialMode}
         features={instance.profile.features}
         canvasComponent={() => <div data-test-canvas />}
         bindingProviders={instance.services.bindingProviders}
         objectModel={instance.services.objects.model}
-        directLayout={
-          options.directLayout ? { preview: true, url: true } : undefined
-        }
       >
         <PluginBundles />
         <Capture

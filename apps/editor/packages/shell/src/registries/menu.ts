@@ -130,12 +130,6 @@ export interface RouteContribution {
   /** The row leaves the editor for another site (Help ▸ Documentation):
    *  the bar marks it ↗ (the brief's 08.10). */
   external?: boolean;
-  /** `"direct"`: the Direct Layout body registers the row while it is
-   *  mounted (Window ▸ Find panel…); the cockpit has no such route. */
-  body?: "direct";
-  /** Registered only in a build that offers unfinished surfaces (the
-   *  Direct Layout preview toggle). */
-  preview?: boolean;
 }
 
 /** What a route's owner adds to where it sits: how it applies, its state,

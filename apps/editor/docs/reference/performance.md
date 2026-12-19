@@ -5,8 +5,7 @@ interaction specification's §20 (`UXI-PRF-001` to `PRF-007`). This page says ho
 taken, what it was in the October audit, what it is now, which budget holds it, and which cache
 owns which memory. The suite is `apps/canvas/tests/perf/budgets.perf.spec.ts` (the `perf`
 Playwright project); the nightly workflow `editor-perf-nightly.yml` runs it on the production
-build (`--mode e2e`). Both shells are held to the same budgets: the Direct Layout workspace's
-results are `directInteraction` and `directStress`.
+build (`--mode e2e`).
 
 ```sh
 cd apps/editor/apps/canvas

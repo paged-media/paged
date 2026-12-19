@@ -23,7 +23,7 @@
 //   [document tabs] · document › page › selection · save · readiness
 //                                                 · Undo Redo · Proof ▾
 //
-// · The breadcrumb opens with the cockpit's document chip (the name, the
+// · The breadcrumb opens with the document chip (the name, the
 //   load's stage, the engine's state), then the page in view, then the
 //   selection.
 // · The save status is the editor's one SaveStatus (editor ADR 1203); the
@@ -42,7 +42,7 @@
 import { useStrings } from "@paged-media/strings";
 import type { CSSProperties } from "react";
 
-import { DocumentChip } from "../../chrome/Header";
+import { DocumentChip } from "../../chrome/DocumentChip";
 import { menuLabel } from "../../chrome/messages";
 import { ReadinessBadge } from "../../chrome/ReadinessBadge";
 import { SaveStatus } from "../../chrome/SaveStatus";

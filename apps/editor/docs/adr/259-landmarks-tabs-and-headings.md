@@ -32,3 +32,12 @@ headings (panel titles were styled text).
   `tests/e2e/keyboard-focus.spec.ts`).
 - The close control inside a tab is still a nested clickable span; Delete is its keyboard
   route.
+
+## Amendment 2026-12-19: the landmarks of the Direct Layout workspace
+
+`CockpitLayout` and `RightDock` are deleted ([ADR 1251](1251-direct-layout-shell.md)). The
+landmarks are the header (`banner`), the document row's breadcrumb and the tool rail
+(`navigation`), the canvas column (`main`), the two docks (`complementary`) and the shelf
+(`contentinfo`). Every dock group is a tablist with the keys above, also with one tab open.
+F10 and the headings rule stand. Evidence:
+`apps/canvas/test/shell/keyboard-focus.dom.test.tsx`.

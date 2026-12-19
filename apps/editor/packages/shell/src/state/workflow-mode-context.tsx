@@ -32,11 +32,10 @@ import { scopedChromeKey } from "./chrome-storage-scope";
 import { useEditorScope } from "./editor-scope";
 import { bindStoredSetting, storedSetting, TEXT_CODEC } from "./stored-setting";
 
-// Design system (publishing cockpit) — the workflow mode. One
-// product, six purpose-built experiences: each mode re-skins the
-// context toolbar, the visible panel sets and the canvas overlays
-// (the contributions live in the ModeRegistry; this context holds
-// only the active id — the screen-mode pattern). Pure VIEW state:
+// The workflow mode: one product, six purpose-built workspaces. Each mode
+// brings its panels, its menus and its palette suggestions (the
+// contributions live in the ModeRegistry; this context holds only the
+// active id — the screen-mode pattern). Pure VIEW state:
 // switching modes writes NOTHING to the document.
 
 /** The editor's own six modes. */
@@ -53,8 +52,8 @@ const STORAGE_KEY_BASE = "paged.workflowMode";
 
 /** The last mode, scoped per workspace — see `chrome-storage-scope.ts`.
  *  Solo must not INHERIT the mode an ordinary session left behind: booting
- *  into `prepress` when solo registers only one mode leaves the cockpit
- *  with no registered slots and therefore no left panel at all. Any stored
+ *  into `prepress` when solo registers only one mode leaves the docks
+ *  with no registered slots and therefore none of its panels. Any stored
  *  id is taken here; the shell falls back to the first registered mode
  *  when it is not one of this editor's (PagedShell). */
 export const WORKFLOW_MODE_SETTING = storedSetting<WorkflowMode>(
@@ -83,8 +82,7 @@ export interface WorkflowModeProviderProps extends PropsWithChildren {
    *  provider seeded from `localStorage` a user whose last ordinary
    *  session ended in `prepress` would boot solo into a mode that is not
    *  registered — `registries.modes.get(mode)` returns undefined, so
-   *  `slots` is undefined, so the cockpit renders NO left panel and an
-   *  empty right dock. The app would look broken for a reason entirely
+   *  `slots` is undefined, so the docks open none of its panels. The app would look broken for a reason entirely
    *  outside the current page. */
   initialMode?: WorkflowMode;
 }

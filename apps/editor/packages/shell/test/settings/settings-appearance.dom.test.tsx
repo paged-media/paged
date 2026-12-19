@@ -28,7 +28,6 @@ import { describe, expect, test } from "bun:test";
 
 import type { CanvasClient, DocumentHandle } from "@paged-media/client";
 
-import { ThemeToggle } from "../../src/chrome/Header";
 import { ExportPdfDialog } from "../../src/chrome/export-pdf/ExportPdfDialog";
 import { notifyExportPdfDialog } from "../../src/chrome/export-pdf/dialog-events";
 import { CanvasClientProvider } from "../../src/state/canvas-client-context";
@@ -111,7 +110,7 @@ function WithDocument({ children }: PropsWithChildren) {
 }
 
 describe("Settings ▸ Interface appearance", () => {
-  test("DL-12.04 — with System chosen, a change of the operating system's appearance shows at once in Settings and in the header, and a PDF export asks for the same output before and after", async () => {
+  test("DL-12.04 — with System chosen, a change of the operating system's appearance shows at once in Settings and on the editor, and a PDF export asks for the same output before and after", async () => {
     const system = systemAppearance(false);
     localStorage.setItem("paged.theme", "dark");
     const scope = createEditorScope();
@@ -122,7 +121,6 @@ describe("Settings ▸ Interface appearance", () => {
         <CanvasClientProvider client={client}>
           <DocumentProvider>
             <WithDocument>
-              <ThemeToggle />
               <ExportPdfDialog />
             </WithDocument>
           </DocumentProvider>
@@ -151,26 +149,17 @@ describe("Settings ▸ Interface appearance", () => {
     act(() =>
       need('[data-setting-row="paged.theme"] [data-choice="system"]').click(),
     );
-    const toggle = () => need("[data-theme-toggle]");
     expect(isDark()).toBe(false);
     expect(
-      need("[data-effective-theme]:not([data-theme-toggle])").getAttribute(
-        "data-effective-theme",
-      ),
+      need("[data-effective-theme]").getAttribute("data-effective-theme"),
     ).toBe("light");
-    expect(toggle().getAttribute("data-theme-toggle")).toBe("system");
-    expect(toggle().getAttribute("aria-label")).toBe(
-      "Theme: System, light now",
-    );
 
     // The operating system turns dark while Settings is open.
     act(() => system.set(true));
     expect(isDark()).toBe(true);
-    const page = need("[data-effective-theme]:not([data-theme-toggle])");
+    const page = need("[data-effective-theme]");
     expect(page.getAttribute("data-effective-theme")).toBe("dark");
     expect(page.textContent).toBe("System is Dark now");
-    expect(toggle().getAttribute("data-effective-theme")).toBe("dark");
-    expect(toggle().getAttribute("aria-label")).toBe("Theme: System, dark now");
     act(() => need("[data-settings-done]").click());
     expect(localStorage.getItem("paged.theme")).toBe("system");
 

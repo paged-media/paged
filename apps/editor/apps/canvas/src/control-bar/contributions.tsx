@@ -17,12 +17,11 @@
  */
 
 // The host's controls of the Direct Layout control bar (editor ADR 1254):
-// today's bar (`cockpit/control-bar.tsx`, `cockpit/toolbars.tsx`) re-
-// expressed as `ControlContribution`s and groups, scoped to the host's
-// layout contexts. A field the two bars both show is the same component
-// (X / Y / W / H, the page navigator, the style and font pickers, the
-// Free Transform controls); a plain property field is the shell's bar
-// field over the same door and draft as the inspector's.
+// `ControlContribution`s and groups, scoped to the host's layout contexts
+// and drawn by the shell's `ControlBar`. A field the bar and a panel both
+// show is the same component (X / Y / W / H, the page navigator, the style
+// and font pickers, the Free Transform controls); a plain property field is
+// the shell's bar field over the same door and draft as the inspector's.
 //
 //   paged.layout.empty      Start: New, Open, Open recent, Shortcuts (09.01)
 //   paged.layout.opening    the load: file, stage, pages, font alerts and
@@ -37,9 +36,6 @@
 //                           joins the paragraph style group here
 //   paged.layout.loaded     Placing (09.25): its own module,
 //                           `./contexts/placing.tsx`
-//
-// The cockpit keeps today's one-row bar; Direct Layout mounts the shell's
-// `ControlBar`, which draws these.
 
 import {
   useRegistries,
@@ -60,7 +56,7 @@ import {
   PageNavigator,
   PageSizeReadout,
   PreviewChip,
-} from "../cockpit/control-bar";
+} from "./page-controls";
 import { PAGED_VIEW_GO_TO_PAGE } from "../commands/app/ids";
 import { objectContextContributions } from "./contexts";
 import { modeContributions } from "./modes";

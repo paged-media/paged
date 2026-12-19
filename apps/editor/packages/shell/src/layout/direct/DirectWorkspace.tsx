@@ -17,9 +17,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Direct Layout workspace in one module: its state, docking and body.
-// PagedShell loads it only when the workspace's flag is on (editor ADR
-// 1251), so an editor that runs the cockpit never fetches it.
+// The Direct Layout workspace, the editor's one arrangement (editor ADR
+// 1251): its state, its docking and its body.
 
 import type { ReactNode } from "react";
 
@@ -28,7 +27,7 @@ import { DirectBody } from "./DirectBody";
 import { DirectLayoutProvider } from "./direct-layout-state";
 import { DockingProvider } from "./DockDrag";
 
-export default function DirectWorkspace({
+export function DirectWorkspace({
   services,
   children,
   ...body

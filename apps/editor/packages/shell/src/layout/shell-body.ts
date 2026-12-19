@@ -22,7 +22,6 @@
 // The body owns how the chrome is arranged; the shell owns what it does.
 
 import type { ComponentType, ReactNode } from "react";
-import type { PanelRailItem } from "../chrome/PanelRail";
 import type { ModeContribution } from "../registries/mode";
 import type { PanelProps } from "../registries/panel";
 import type { DropIntent } from "../state/drop-intent";
@@ -50,7 +49,6 @@ export interface ShellBodyProps {
   headerExtras?: ReactNode;
   notices?: ReactNode;
   modes?: ModeContribution[];
-  panelRail?: PanelRailItem[];
   canvasComponent: ComponentType<PanelProps>;
   /** The host's integration child: renders nothing. */
   children?: ReactNode;

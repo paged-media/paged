@@ -44,15 +44,15 @@ import { TABLES_PANELS } from "./tables/contributions";
 
 // The built-in panels for the canvas app. Bundle authors register
 // additional panels through the registry once Step 4's loader
-// lands; the cockpit's Window menu surfaces every entry. The
-// CANVAS itself is not a panel — it is the cockpit's viewport slot
+// lands; the Window menu surfaces every entry. The
+// CANVAS itself is not a panel — it is the shell's viewport slot
 // (`canvasComponent`).
 export const BUILT_IN_PANELS: PanelContribution[] = [
   DATA_PANELS.templateForm,
   DATA_PANELS.template,
   PAGES_PANELS.pages,
   STRUCTURE_PANELS.findResults,
-  // ── Cockpit panels (styleguide E) — mode-first surfaces. ──
+  // ── The workflow modes' surfaces (styleguide E). ──
   OUTPUT_PANELS.exportCenter,
   OUTPUT_PANELS.preflight,
   OUTPUT_PANELS.separations,
@@ -67,9 +67,9 @@ export const BUILT_IN_PANELS: PanelContribution[] = [
   // media.paged.data.panel.workspace) superseded it and nothing referenced
   // the stub's id.
   DEV_PANELS.componentLibrary,
-  // ── Cockpit fixed-slot panels (kit left panels + per-mode right
-  //    inspectors + canvas-area mains). Registered like any panel;
-  //    the mode `slots` select where they render. ──
+  // ── The panels a workflow mode opens with (left panels, right
+  //    inspectors, canvas-area mains). Registered like any panel; the
+  //    mode's `slots` say where they open. ──
   PAGES_PANELS.documentMap,
   OUTPUT_PANELS.outputs,
   DATA_PANELS.dataSource,

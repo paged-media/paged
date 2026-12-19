@@ -55,7 +55,7 @@ test("setting paged.pasteboard: the engine paints the tone around the pages, the
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await openCanvas(page, { search: "?workspace=direct" });
+  await openCanvas(page);
   await documents.open(page, documents.COVER_STUDIES);
   await expect.poll(() => pasteboard(page)).toBe("#d9d9db");
   await page.emulateMedia({ colorScheme: "dark" });

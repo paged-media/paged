@@ -45,7 +45,7 @@ import {
 } from "react";
 
 import { workspaceBarStoreOf } from "../../chrome/control-bar/bar-allocation";
-import { useAdaptiveWorkspace } from "../../cockpit/workspace-class";
+import { useAdaptiveWorkspace } from "../../cockpit/adaptive-workspace";
 import { TOUCH_TARGET_PX, useTouchSized } from "../../state/compact";
 import { useDensity, type Density } from "../../state/density";
 import { useDocumentSessions } from "../../state/documents/sessions";

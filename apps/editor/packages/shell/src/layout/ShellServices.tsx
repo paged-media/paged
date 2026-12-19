@@ -17,13 +17,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// What every body renders besides its layout: the notices under the bars
+// What the body renders besides its layout: the notices under the bars
 // (the reduced-mode warning, the edit-context breadcrumb and its
 // controllers, the engine's failure, the host's notices) and the shell's
 // services (the palette, the dialogs, the drop intent, the save and
-// recovery controllers, the toasts). One component each, so the cockpit
-// (CockpitBody.tsx) and the Direct Layout workspace (direct/DirectBody.tsx)
-// offer the same editor around different arrangements.
+// recovery controllers, the toasts). One component each, mounted by the
+// Direct Layout workspace (direct/DirectBody.tsx).
 
 import { useStrings } from "@paged-media/strings";
 import type React from "react";

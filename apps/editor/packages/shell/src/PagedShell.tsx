@@ -23,7 +23,7 @@
 // toggles, the built-in file and palette commands), its wiring
 // (shell/wiring/: the operation feedback, the boot document, the worker's
 // messages, the dev handles), and the body that lays the chrome out around
-// the work area (layout/CockpitBody.tsx).
+// the work area (layout/direct/DirectWorkspace.tsx).
 //
 // Apps render `<PagedShell client={...} panels={...}>{integration}</PagedShell>`
 // where `integration` is a (renderless) component that uses the
@@ -34,8 +34,6 @@
 // canvas internals.
 
 import {
-  lazy,
-  Suspense,
   useState,
   type ComponentType,
   type PropsWithChildren,
@@ -50,21 +48,11 @@ import {
 } from "./catalog/binding-providers";
 import { ObjectModelProvider } from "./catalog/object-model";
 import type { ShellObjectModelHost } from "./catalog/object-model-types";
-import type { PanelRailItem } from "./chrome/PanelRail";
 import { ActionsProvider } from "./actions/actions-context";
-import { CockpitStateProvider } from "./cockpit/cockpit-state-context";
-import {
-  chooseDirectLayout,
-  useDirectLayoutSettingCommand,
-  type DirectLayoutRequest,
-} from "./layout/direct/flag";
 import { useFocusWorkspaceCommand } from "./cockpit/focus-workspace";
-
-/** The Direct Layout workspace, fetched only when its flag is on. */
-const DirectWorkspace = lazy(() => import("./layout/direct/DirectWorkspace"));
-import { useAdaptiveWorkspaceCommand } from "./cockpit/workspace-class";
+import { useAdaptiveWorkspaceCommand } from "./cockpit/adaptive-workspace";
 import { InteractionProvider } from "./interaction/interaction-provider";
-import { CockpitBody } from "./layout/CockpitBody";
+import { DirectWorkspace } from "./layout/direct/DirectWorkspace";
 import type { ShellBodyProps } from "./layout/shell-body";
 import type { ModeContribution } from "./registries/mode";
 import type { OverlayContribution } from "./registries/overlay";
@@ -172,23 +160,19 @@ export interface PagedShellProps {
    *  not edited as: the template notice, ADR 293). Each renders nothing
    *  when it has nothing to say. */
   notices?: ReactNode;
-  /** Cockpit — workflow-mode contributions (Design / Content /
+  /** Workflow-mode contributions (Design / Content /
    * Prepress / Data layout / Review / Export). Same data-driven
-   * pattern as `panels`; the ModeSwitcher renders the registry. */
+   * pattern as `panels`; the header's workspace chooser lists them. */
   modes?: ModeContribution[];
-  /** Cockpit — the right-edge panel launcher's entries. Each must
-   * name a REGISTERED panel id. Empty/omitted hides the rail. */
-  panelRail?: PanelRailItem[];
-  /** Cockpit — the document viewport component (apps/canvas's
-   * CanvasPanel). The fixed cockpit layout renders it in its canvas
-   * slot; the canvas is not a panel. */
+  /** The document viewport component (apps/canvas's CanvasPanel). The
+   * canvas column renders it; the canvas is not a panel. */
   canvasComponent: ComponentType<PanelProps>;
   /** Solo mode — force the starting workflow mode and skip persistence.
    *
    *  An app registering exactly one mode must not inherit the mode a
-   *  previous ordinary session left in localStorage: the cockpit reads
-   *  `slots` off the ACTIVE mode, so an unregistered id renders no left
-   *  panel and an empty right dock. */
+   *  previous ordinary session left in localStorage: the docks read
+   *  `slots` off the ACTIVE mode, so an unregistered id would open none
+   *  of its panels. */
   initialMode?: WorkflowMode;
 
   /** Solo mode — mint a blank document of this size ONCE at boot.
@@ -256,12 +240,6 @@ export interface PagedShellProps {
   /** Ask before the page unloads with unsaved edits (`beforeunload`).
    *  Default true; an embedding host decides for its own page. */
   guardUnload?: boolean;
-  /** The Direct Layout workspace's preview (editor ADR 1251): whether this
-   *  build offers it, and whether the page asked for it. The profile's
-   *  `chrome:workspace.directLayout` (in `features`) decides in every
-   *  build; omitted, a preview build's request and stored toggle are not
-   *  honoured either. Read once, when the shell mounts. */
-  directLayout?: DirectLayoutRequest;
 }
 
 /**
@@ -279,7 +257,6 @@ export function PagedShell({
   headerExtras,
   notices,
   modes,
-  panelRail,
   canvasComponent,
   bindingProviders,
   objectModel,
@@ -295,7 +272,6 @@ export function PagedShell({
   scope,
   ownsPage = true,
   guardUnload = true,
-  directLayout,
   children,
 }: PropsWithChildren<PagedShellProps>) {
   const chromeRegions = chromeRegionsOf(
@@ -307,17 +283,11 @@ export function PagedShell({
     new Set((tools ?? []).map((t) => t.id)),
   );
   const [ownScope] = useState(createEditorScope);
-  // Which body lays the chrome out, decided once (layout/direct/flag.ts):
-  // the canvas hands its surface to the worker once, so the body never
-  // changes under a mounted editor.
-  const [direct] = useState(() =>
-    chooseDirectLayout(scope ?? ownScope, features, directLayout),
-  );
   return (
     <DocumentSessionsProvider
       scope={scope ?? ownScope}
       client={client}
-      multiple={direct && allowsSeveralDocuments(features)}
+      multiple={allowsSeveralDocuments(features)}
     >
       <DebugErrorBoundary label="paged-shell" scope={scope ?? ownScope}>
         <EditorDocumentUnitProvider>
@@ -415,9 +385,6 @@ export function PagedShell({
                                                               }
                                                               notices={notices}
                                                               modes={modes}
-                                                              panelRail={
-                                                                panelRail
-                                                              }
                                                               canvasComponent={
                                                                 canvasComponent
                                                               }
@@ -426,11 +393,6 @@ export function PagedShell({
                                                               }
                                                               guardUnload={
                                                                 guardUnload
-                                                              }
-                                                              direct={direct}
-                                                              preview={
-                                                                directLayout?.preview ===
-                                                                true
                                                               }
                                                             >
                                                               {children}
@@ -478,12 +440,9 @@ function ShellChrome({
   headerExtras,
   notices,
   modes,
-  panelRail,
   canvasComponent,
   initialDocumentSizePt,
   guardUnload,
-  direct,
-  preview,
   children,
 }: PropsWithChildren<{
   panels: PanelContribution[];
@@ -492,29 +451,21 @@ function ShellChrome({
   headerExtras?: ReactNode;
   notices?: ReactNode;
   modes?: ModeContribution[];
-  panelRail?: PanelRailItem[];
   canvasComponent: ComponentType<PanelProps>;
   initialDocumentSizePt?: readonly [number, number];
   guardUnload: boolean;
-  /** The Direct Layout workspace's body, not the cockpit's. */
-  direct: boolean;
-  /** The build offers unfinished surfaces: the Settings toggle shows. */
-  preview: boolean;
 }>) {
   // The workspace's own commands: the Focus workspace
   // (cockpit/focus-workspace.ts), Edit ▸ Settings ▸ Theme
   // (state/theme-context.tsx), Interface density (state/density.ts) and
   // Contrast (state/contrast.ts), and the adaptive workspace's switch
-  // (cockpit/workspace-class.ts).
+  // (cockpit/adaptive-workspace.ts).
   useFocusWorkspaceCommand();
   useThemeCommands();
   useDensityCommands();
   useTouchTargets();
   useContrastCommands();
   useAdaptiveWorkspaceCommand();
-  // Edit ▸ Settings ▸ Direct Layout workspace (preview), in a build that
-  // offers unfinished surfaces (layout/direct/flag.ts).
-  useDirectLayoutSettingCommand(preview);
   const paged = useOptionalPaged();
 
   // Concept 1 (T2) — Space → Hand, Cmd → Direct Selection, Cmd+Space →
@@ -584,7 +535,6 @@ function ShellChrome({
     headerExtras,
     notices,
     modes,
-    panelRail,
     canvasComponent,
   };
   const services = (
@@ -599,25 +549,12 @@ function ShellChrome({
       )}
     </>
   );
-  // The body: the one place that chooses how the chrome is laid out
-  // around the work area. Every body takes the same props
-  // (layout/shell-body.ts) over the same registries, commands, selection
-  // and engine client: the cockpit, or the Direct Layout workspace when
-  // its flag is on (layout/direct/flag.ts, editor ADR 1251). Each brings
-  // the panel placement its docks answer (`cockpitActionsOf`).
-  if (direct) {
-    return (
-      <Suspense fallback={null}>
-        <DirectWorkspace {...body} services={services}>
-          {children}
-        </DirectWorkspace>
-      </Suspense>
-    );
-  }
+  // The body: the Direct Layout workspace (editor ADR 1251), over the
+  // registries, commands, selection and engine client above. It brings the
+  // panel placement its docks answer (`cockpitActionsOf`).
   return (
-    <CockpitStateProvider>
-      {services}
-      <CockpitBody {...body}>{children}</CockpitBody>
-    </CockpitStateProvider>
+    <DirectWorkspace {...body} services={services}>
+      {children}
+    </DirectWorkspace>
   );
 }

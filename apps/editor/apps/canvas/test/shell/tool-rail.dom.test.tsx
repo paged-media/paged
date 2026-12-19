@@ -38,7 +38,7 @@ const height = createValueStore(1000);
 
 function Rail() {
   const h = useSyncExternalStore(height.subscribe, height.get, height.get);
-  return <ToolRail defaultLayout="single" height={h} />;
+  return <ToolRail height={h} />;
 }
 
 /** An image module's own Note tool: ready, unlike the core's planned one. */

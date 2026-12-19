@@ -1,6 +1,9 @@
 # ADR 1208 — Docks are resizable and the workspace adapts
 
-- **Status:** Accepted 2026-11-13.
+- **Status:** Accepted 2026-11-13. Superseded in part 2026-12-19 by
+  [ADR 1251](1251-direct-layout-shell.md): the three workspace classes, the mode bar and the
+  header's controls went with the cockpit; the dividers, the camera anchor, the loading stages,
+  the Focus workspace and the adaptive switch stand as the amendments below describe them.
 - **Scope:** `packages/shell/src/cockpit/` (`CockpitLayout.tsx`, `DockSplitter.tsx`,
   `dock-sizing.ts`, `workspace-class.ts`, `focus-workspace.ts`, `cockpit-persistence.ts`,
   `drop-zone.tsx`, `canvas-frame/LoadingStatus.tsx`), `packages/shell/src/state/camera-context.tsx`
@@ -145,9 +148,9 @@ user's, and an open that marks the file it opened as saved leaves it edited
 
 ## Amendment 2026-12-17 (Direct Layout, SH-2): the responsive allocator
 
-In the Direct Layout workspace ([ADR 1251](1251-direct-layout-shell.md), behind its flag) one
+In the Direct Layout workspace ([ADR 1251](1251-direct-layout-shell.md)) one
 pure function, `allocateWorkspace` (`packages/shell/src/layout/direct/allocator.ts`), replaces
-the three classes there; the cockpit keeps them until the flag flips ([ADR 1248](1248-direct-layout-decisions.md),
+the three classes ([ADR 1248](1248-direct-layout-decisions.md),
 the 1208 row). It is given what the editor root measures, never the window: its width and height
 from a `ResizeObserver` (the browser's zoom is already in them), the root's font size (large
 interface text), the density factor, the rows as drawn, and each dock's open groups with their
@@ -202,8 +205,8 @@ toggles at once. The regions are hidden by style, never unmounted, so the docks 
 widths with their panels. Entering records the keyboard focus's owner and leaving hands it back
 once the regions are drawn again (`useFocusOwnerReturn`, `focus/focus-return.ts`); the exit control
 names the shortcut this platform runs Focus with, read from the keybindings
-(`useFocusWorkspaceKey`), in both bodies. Preview (W), print simulation, the proof profile and the
-fit stay independent of Focus. The cockpit's Focus is unchanged. Tests:
+(`useFocusWorkspaceKey`). Preview (W), print simulation, the proof profile and the fit stay
+independent of Focus. Tests:
 `apps/canvas/test/shell/direct-layout-focus.dom.test.tsx` (DL-07.12),
 `packages/shell/test/direct-layout/focus-regions.test.ts`.
 

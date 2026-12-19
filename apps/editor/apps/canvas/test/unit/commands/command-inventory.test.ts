@@ -125,14 +125,13 @@ const SITES: Record<string, number> = {
   "packages/shell/src/actions/actions-context.tsx": 4,
   // Editor ADR 1208 / 1209 — the workspace's own commands.
   "packages/shell/src/cockpit/focus-workspace.ts": 1,
-  "packages/shell/src/cockpit/workspace-class.ts": 1,
+  "packages/shell/src/cockpit/adaptive-workspace.ts": 1,
   "packages/shell/src/state/density.ts": 1,
   "packages/shell/src/state/contrast.ts": 1,
   // Editor ADR 1248 DL-D4 — the theme: System, Light, Dark.
   "packages/shell/src/state/theme-context.tsx": 1,
   // Editor ADR 1251 — the Direct Layout workspace's preview toggle and its
   // own undo stack.
-  "packages/shell/src/layout/direct/flag.ts": 1,
   "packages/shell/src/layout/direct/direct-layout-state.tsx": 8,
   "packages/shell/src/layout/direct/document-commands.ts": 2,
   // The Direct Layout body's Focus workspace options (the brief's 07.12).
@@ -205,7 +204,7 @@ const INLINE_IDS: Record<string, string[]> = {
     "paged.document.next",
     "paged.document.previous",
   ],
-  "packages/shell/src/cockpit/workspace-class.ts": [
+  "packages/shell/src/cockpit/adaptive-workspace.ts": [
     "paged.view.adaptiveWorkspace",
   ],
   "packages/shell/src/state/density.ts": [
@@ -222,9 +221,6 @@ const INLINE_IDS: Record<string, string[]> = {
     "paged.view.theme.system",
     "paged.view.theme.light",
     "paged.view.theme.dark",
-  ],
-  "packages/shell/src/layout/direct/flag.ts": [
-    "paged.view.directLayoutWorkspace",
   ],
   "packages/shell/src/layout/direct/direct-layout-state.tsx": [
     "paged.workspace.undo",

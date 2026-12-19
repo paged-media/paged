@@ -133,9 +133,9 @@
   /* ── Direct Layout roles ──────────────────────────────────────── */
   /* The semantic roles of the Direct Layout brief, §04 "Depth and color"
      (docs/design/direct-layout/tokens.css holds the reference values;
-     editor ADR 1248 DL-D1). The new shell paints with these; the current
-     cockpit keeps its --chrome-* / --pg-* surfaces and takes the blue
-     interaction roles through them:
+     editor ADR 1248 DL-D1). The workspace paints with these; the panels'
+     older --chrome-* / --pg-* surfaces take the blue interaction roles
+     through them:
        dock bed          --pg-dock-bed         6 px gutters between groups
        panel             --pg-panel            body and lists
        header            --pg-panel-header     dock tab row, quiet footer
@@ -266,8 +266,9 @@
      brief's reference density (§04; docs/design/direct-layout/tokens.css):
      header 48, bar 76, control 32, panel header 38, field radius 4, panel
      radius 5, dock gutter 6, inset 12 (--density-pad), gap 8, pair gap 10.
-     The current cockpit's one-row toolbar keeps its own 44 px
-     (--chrome-toolbar-h); the 76 px two-row bar is the new shell's. */
+     The --chrome-toolbar/tabstrip/titlebar/modebar-h heights belong to the
+     chrome before Direct Layout; they stay because theme-tokens.json is a
+     public list that only grows. */
   --density-control-h: 32px; /* a control: a chrome button or pill */
   --density-row-h: 28px; /* an input row, a small button */
   --density-icon: 18px; /* a chrome glyph */
@@ -282,10 +283,10 @@
   --density-pair-gap: 10px; /* the gap between paired fields */
   --target: 28px; /* the smallest side of what the pointer presses */
   --chrome-header-h: 48px; /* the header */
-  --chrome-toolbar-h: 44px; /* the current cockpit's one-row context toolbar */
-  --chrome-tabstrip-h: 38px; /* the right dock's tab strip: a panel header */
-  --chrome-titlebar-h: 34px; /* the canvas's document title bar */
-  --chrome-modebar-h: 48px; /* the mode bar */
+  --chrome-toolbar-h: 44px; /* unused: the one-row context toolbar */
+  --chrome-tabstrip-h: 38px; /* unused: the right dock's tab strip */
+  --chrome-titlebar-h: 34px; /* unused: the document title bar */
+  --chrome-modebar-h: 48px; /* unused: the mode bar */
 }
 
 /* The pasteboard chosen apart from the interface (state/pasteboard.ts). */

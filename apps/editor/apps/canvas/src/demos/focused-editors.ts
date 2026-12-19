@@ -21,7 +21,7 @@
 // time, switched by the host.
 
 import { createEditor, type EditorHandle } from "../embed";
-import { demoPage, demoProfile, section } from "./page";
+import { demoPage, section } from "./page";
 
 const page = demoPage({
   title: "Focused editors",
@@ -48,7 +48,7 @@ async function open(preset: string) {
   editor?.dispose();
   page.stage.replaceChildren();
   page.status(`starting ${preset}…`);
-  editor = await createEditor(page.stage, { profile: demoProfile(preset) });
+  editor = await createEditor(page.stage, { profile: preset });
   page.status(`${preset} ready`);
 }
 select.addEventListener("change", () => void open(select.value));

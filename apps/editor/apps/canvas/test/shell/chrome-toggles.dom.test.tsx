@@ -41,7 +41,7 @@ import { BUILT_IN_TOOLS } from "@paged-media/tools";
 import { covers } from "@paged-media/test-kit";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
-import { SHELL_BODIES, TestShell, type ShellBody } from "../support/test-shell";
+import { TestShell } from "../support/test-shell";
 
 const LEFT = "test.left";
 const MODES: ModeContribution[] = [
@@ -73,7 +73,7 @@ function shown(el: Element | null, root: Element): boolean {
   return el !== null;
 }
 
-async function mountShell(body: ShellBody) {
+async function mountShell() {
   const { worker } = await headlessEngine();
   const engine = new EngineWorker(worker);
   const client = new CanvasClient({
@@ -86,7 +86,6 @@ async function mountShell(body: ShellBody) {
     view = render(
       <TestShell
         client={client}
-        shell={body}
         panels={[
           {
             id: LEFT,
@@ -133,43 +132,40 @@ async function mountShell(body: ShellBody) {
   };
 }
 
-describe.each(SHELL_BODIES)(
-  "the chrome toggles, on a mounted PagedShell (%s body)",
-  (body) => {
-    test("toggleChrome hides the panels and the tool rail, and the second run brings both back", async () => {
-      covers("command:paged.view.toggleChrome");
-      const s = await mountShell(body);
-      expect(s.chrome()).toEqual({ rail: true, left: true, canvas: true });
-      const panel = s.leftPanel();
-      await s.invoke("paged.view.toggleChrome");
-      expect(s.chrome()).toEqual({ rail: false, left: false, canvas: true });
-      await s.invoke("paged.view.toggleChrome");
-      expect(s.chrome()).toEqual({ rail: true, left: true, canvas: true });
-      // The same panel, kept while hidden (ADR 240), not a new one.
-      expect(s.leftPanel()).toBe(panel);
-    });
+describe("the chrome toggles, on a mounted PagedShell", () => {
+  test("toggleChrome hides the panels and the tool rail, and the second run brings both back", async () => {
+    covers("command:paged.view.toggleChrome");
+    const s = await mountShell();
+    expect(s.chrome()).toEqual({ rail: true, left: true, canvas: true });
+    const panel = s.leftPanel();
+    await s.invoke("paged.view.toggleChrome");
+    expect(s.chrome()).toEqual({ rail: false, left: false, canvas: true });
+    await s.invoke("paged.view.toggleChrome");
+    expect(s.chrome()).toEqual({ rail: true, left: true, canvas: true });
+    // The same panel, kept while hidden (ADR 240), not a new one.
+    expect(s.leftPanel()).toBe(panel);
+  });
 
-    test("togglePanels hides the panels and keeps the tool rail", async () => {
-      covers("command:paged.chrome.togglePanels");
-      const s = await mountShell(body);
-      await s.invoke("paged.chrome.togglePanels");
-      expect(s.chrome()).toEqual({ rail: true, left: false, canvas: true });
-      await s.invoke("paged.chrome.togglePanels");
-      expect(s.chrome()).toEqual({ rail: true, left: true, canvas: true });
-    });
+  test("togglePanels hides the panels and keeps the tool rail", async () => {
+    covers("command:paged.chrome.togglePanels");
+    const s = await mountShell();
+    await s.invoke("paged.chrome.togglePanels");
+    expect(s.chrome()).toEqual({ rail: true, left: false, canvas: true });
+    await s.invoke("paged.chrome.togglePanels");
+    expect(s.chrome()).toEqual({ rail: true, left: true, canvas: true });
+  });
 
-    test("toggleChrome after togglePanels shows everything: one hidden half counts as hidden", async () => {
-      covers(
-        "command:paged.view.toggleChrome",
-        "command:paged.chrome.togglePanels",
-      );
-      const s = await mountShell(body);
-      await s.invoke("paged.chrome.togglePanels");
-      expect(s.chrome()).toEqual({ rail: true, left: false, canvas: true });
-      await s.invoke("paged.view.toggleChrome");
-      expect(s.chrome()).toEqual({ rail: true, left: true, canvas: true });
-      await s.invoke("paged.view.toggleChrome");
-      expect(s.chrome()).toEqual({ rail: false, left: false, canvas: true });
-    });
-  },
-);
+  test("toggleChrome after togglePanels shows everything: one hidden half counts as hidden", async () => {
+    covers(
+      "command:paged.view.toggleChrome",
+      "command:paged.chrome.togglePanels",
+    );
+    const s = await mountShell();
+    await s.invoke("paged.chrome.togglePanels");
+    expect(s.chrome()).toEqual({ rail: true, left: false, canvas: true });
+    await s.invoke("paged.view.toggleChrome");
+    expect(s.chrome()).toEqual({ rail: true, left: true, canvas: true });
+    await s.invoke("paged.view.toggleChrome");
+    expect(s.chrome()).toEqual({ rail: false, left: false, canvas: true });
+  });
+});

@@ -62,12 +62,9 @@ import {
 
 const CANVAS = join(REPO_ROOT, "apps", "canvas");
 
-/** The boot query for the Direct Layout workspace (a test build honours
- *  `?workspace=direct`, editor ADR 1251), with the matrix's choices. */
-function boot(options: Parameters<typeof matrix.bootSearch>[0] = {}): string {
-  const query = matrix.bootSearch(options);
-  return query ? `${query}&workspace=direct` : "?workspace=direct";
-}
+/** The boot query of the matrix's choices. */
+const boot = (options: Parameters<typeof matrix.bootSearch>[0] = {}): string =>
+  matrix.bootSearch(options);
 
 interface Ids {
   commands: string[];

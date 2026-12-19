@@ -2988,6 +2988,12 @@
       "replacement": "menu:Draw/Trace image…",
       "deprecatedIn": "0.93.0",
       "removeIn": "0.95.0"
+    },
+    {
+      "id": "menu:Edit/Settings/Direct Layout workspace (preview)",
+      "replacement": null,
+      "deprecatedIn": "0.93.0",
+      "removeIn": "0.95.0"
     }
   ]
 }

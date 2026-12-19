@@ -32,7 +32,7 @@
 //   marks a tab opened on demand (a command, the Window menu) rather than
 //   placed by the user.
 // · A workspace is named. Each workflow mode keeps its own arrangement
-//   under its id, as the cockpit kept its tabs per mode; a workspace the
+//   under its id, as the workspace before it kept its tabs per mode; a workspace the
 //   user saves (DL-07.04) is keyed by its name and marked `named`, with the
 //   mode it was saved in and the pins it includes, and `selected` says
 //   which one each mode shows.
@@ -328,7 +328,7 @@ export function serializeLayout(layout: LayoutV2): string {
   return JSON.stringify({ ...layout, autoCollapsed: [] });
 }
 
-// ── migrating the cockpit's blobs (on a copy) ─────────────────────────
+// ── migrating the older workspace's blobs (on a copy) ────────────────
 
 /** A mode's right-dock tabs, as `paged.cockpit.v1` held them. */
 export interface CockpitV1Mode {
@@ -344,10 +344,10 @@ export interface DocksV1Mode {
   readonly leftPinned?: boolean;
 }
 
-/** The group the cockpit's open tabs that have no default home join. */
+/** The group its open tabs that have no default home join. */
 export const RESTORED_GROUP = "right.restored";
 
-/** A v2 layout from the cockpit's v1 blobs (as their readers checked them;
+/** A v2 layout from the older workspace's v1 blobs (as their readers checked them;
  *  nothing is written back), or null when there is nothing to migrate.
  *  Each mode becomes a workspace of its name: the brief's default and the
  *  mode's left panel, with the mode's open tabs that have no place in it in

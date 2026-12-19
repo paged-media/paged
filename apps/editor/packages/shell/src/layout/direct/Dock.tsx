@@ -23,13 +23,12 @@
 // strip of the panels it holds, with the collapse chevron, "+" (add a
 // panel to the group), the pin (keep the shown panel open) and "⋯" (Move
 // panel…, Close). The shown panel renders through the panel registry
-// (PanelHost), so a group shows what the cockpit's docks show; a tab whose
+// (PanelHost); a tab whose
 // panel is not registered (a plugin that did not load, a panel this
 // editor's features leave out) is not drawn, and stays in the stored
 // layout.
 //
-// Every tab's panel stays mounted in a hidden <Activity> (ADR 240), as in
-// the cockpit's right dock: switching tabs, collapsing a group or closing
+// Every tab's panel stays mounted in a hidden <Activity> (ADR 240): switching tabs, collapsing a group or closing
 // the dock hides a panel instead of unmounting it, so its settings and
 // scroll survive (DL-07.01: a reopened tab keeps its width and settings).
 // So do the panels only another workspace shows, once it has been on show:

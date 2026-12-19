@@ -42,18 +42,6 @@ const SURFACES = [
     participates: true,
   },
   {
-    file: "packages/shell/src/chrome/ContextToolbar.tsx",
-    why: "replaces its left segment while a context is active",
-    // NOT YET. Its segment is prose, and prose is a third voice saying
-    // what the breadcrumb (identity + Esc) and the rail (which tools
-    // apply) already say better. Converting it is Phase F3 and is
-    // deliberately not smuggled in here — the guard's job is to make the
-    // gap visible, not to be satisfied by a token import.
-    participates: false,
-    reason:
-      "prose segment; scheduled for F3 — it duplicates the breadcrumb and the rail in a third vocabulary",
-  },
-  {
     file: "packages/shell/src/chrome/menu/MenuBar.tsx",
     why: "greys items that do not apply here with the command's reason as the tooltip (ADR 1218), and badges `soon` for items that do not exist",
     participates: true,

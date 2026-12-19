@@ -31,32 +31,27 @@ import { readCheckView, readOutputJob, setOutputJob } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 import { renameArtboardMutation } from "@paged-media/tools";
 
-import { ExportToolbar, PrepressToolbar } from "../../src/cockpit/toolbars";
 import { setImageSettings } from "../../src/panels/output/export-targets";
 import { apply } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
-import { action, activateProfile } from "./support/cockpit";
+import { activateProfile } from "./support/cockpit";
 import { CHECKS, OVERSET, checksDocument, withInter } from "./support/checks";
+import {
+  WorkspaceBar,
+  barControl,
+  showWorkspace,
+} from "./support/workspace-bar";
 
 // The job's form and the image settings are stored: each test starts
 // from the defaults.
 beforeEach(() => localStorage.clear());
 afterEach(() => unmountAll());
 
-function Bars({ paged }: { paged: unknown }) {
-  return (
-    <>
-      <PrepressToolbar paged={paged} />
-      <ExportToolbar paged={paged} />
-    </>
-  );
-}
-
 type H = PanelHarness<unknown>;
 
 /** The checks document (its story on page 2) grown to `pages` pages. */
 async function mountBars(pages: number): Promise<H> {
-  const h = await mountPanel(Bars, {
+  const h = await mountPanel(WorkspaceBar, {
     id: "test.bars",
     document: checksDocument(),
     scene: async ({ client }) => {
@@ -73,6 +68,7 @@ async function mountBars(pages: number): Promise<H> {
     },
   });
   await withInter(h);
+  await showWorkspace(h, "export");
   return h;
 }
 
@@ -110,8 +106,10 @@ describe("Export bar: the PDF job", () => {
     );
     await h.mutate(OVERSET);
     await h.settle();
-    await h.click(action(h.root, "prepress-validate"));
+    await showWorkspace(h, "prepress");
+    await h.click(barControl(h, "check-run"));
     await h.settle();
+    await showWorkspace(h, "export");
     const files = watchFiles();
     try {
       const view = readCheckView(h.scope, "pdf");
@@ -127,7 +125,7 @@ describe("Export bar: the PDF job", () => {
       const exports = h.sent("exportPdf").length;
 
       // Page images: the image plan, the PDF job out of view.
-      await h.click(action(h.root, "export-image"));
+      await h.click(barControl(h, "export-format-images"));
       expect(next(h)).toBe("export-images");
       expect(summary(h)).toBeNull();
       expect(
@@ -135,7 +133,7 @@ describe("Export bar: the PDF job", () => {
       ).toMatch(/^96 files · /);
 
       // And back: the same job, range and issue, nothing written.
-      await h.click(action(h.root, "export-target-pdf"));
+      await h.click(barControl(h, "export-format-pdf"));
       expect(next(h)).toBe("review-issue");
       expect(summary(h)).toBe(before);
       expect(readCheckView(h.scope, "pdf").result).toBe(view.result);
@@ -156,12 +154,12 @@ describe("Export bar: page images", () => {
     await h.act(() =>
       setImageSettings(h.scope, { scope: "range", range: "6-17", dpi: 150 }),
     );
-    await h.click(action(h.root, "export-image"));
+    await h.click(barControl(h, "export-format-images"));
     await h.settle();
     const plan = () =>
       h.root.querySelector("[data-export-image-bar-plan]")!.textContent;
     const names = () => h.root.querySelector("[data-export-image-bar-names]")!;
-    const runChip = () => action(h.root, "export-images-run");
+    const runChip = () => barControl(h, "export-images");
     expect(plan()).toBe("12 files · 1275 × 1650 px");
     expect(names().getAttribute("data-export-image-bar-names")).toBe("unique");
     expect(names().textContent).toBe("Names unique");

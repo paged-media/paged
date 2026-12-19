@@ -3700,7 +3700,7 @@
       "eventClass": "drop:file",
       "scope": "canvas",
       "adapter": "DropIntentResolver",
-      "site": "apps/editor/packages/shell/src/cockpit/CockpitLayout.tsx",
+      "site": "apps/editor/packages/shell/src/cockpit/drop-zone.tsx",
       "listener": "element",
       "states": ["idle", "previewing", "committing", "settled"],
       "permission": "The app's handler opens, imports or places the first file by type; a document replacement asks the replace question (ADR 230).",

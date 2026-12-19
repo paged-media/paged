@@ -21,7 +21,7 @@
 // 4 words", "Rectangle", "3 objects") and, for a text frame, offers the
 // Frame | Text switch: the frame as an object, or the text inside it
 // (a caret at its start). It extends the frame levels of editor ADR 1215
-// (FrameLevelControl) to text frames.
+// (frame-levels.tsx) to text frames.
 
 import type { ElementId } from "@paged-media/client";
 import { useStrings } from "@paged-media/strings";
@@ -39,7 +39,7 @@ import {
   FrameLevelSwitch,
   useFrameLevels,
   type FrameLevelsView,
-} from "../FrameLevelControl";
+} from "../frame-levels";
 import { CONTROL_BAR as M } from "./messages";
 
 type Client = NonNullable<ReturnType<typeof useOptionalCanvasClient>>;

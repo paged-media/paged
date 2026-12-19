@@ -30,8 +30,8 @@
 // listed in All tools as unavailable (AC-RAIL-11, ADR 207 amended
 // 2026-12-18, ADR 1255 item 10).
 //
-// Both shells mount the same rail, so the spec finds it through the rail
-// driver (the `toolbar` "Tools", a tool by its name) and runs on both.
+// The spec finds the rail through the rail driver (the `toolbar` "Tools", a
+// tool by its name).
 
 import { test, expect, type Page } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";

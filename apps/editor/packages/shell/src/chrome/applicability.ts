@@ -24,8 +24,9 @@
 //
 //   tool rail        dims to 0.35 and stays CLICKABLE — picking it
 //                    leaves the context and does the thing
-//   context toolbar  replaces its left segment with prose
-//                    ("Editing sheet — no canvas tools apply here")
+//   context toolbar  replaced its left segment with prose ("Editing
+//                    sheet — no canvas tools apply here"); the control bar
+//                    that took its place shows the context's own groups
 //   Window menu      greys the item, label still readable
 //   menu bar         nothing at all
 //

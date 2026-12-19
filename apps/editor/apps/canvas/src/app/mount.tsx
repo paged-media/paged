@@ -54,12 +54,10 @@ import {
   flagCodec,
   setEditorStorage,
   storedSetting,
-  directLayoutRequest,
   type EditorScope,
   type IdDeprecation,
   type StorageAdapter,
 } from "@paged-media/shell";
-import { DIRECT_LAYOUT_PREVIEW } from "./build-flags";
 import { assertCrossOriginIsolated } from "../boot/cross-origin-isolation-check";
 import { markStartDecided } from "../document/session-continuity";
 import {
@@ -171,9 +169,9 @@ export function createEditorInstance(
   if (options.profile !== undefined) refuseUnresolved(resolved.problems);
   const profile = resolved.profile;
   // Namespace the chrome's localStorage before the first read. A solo
-  // preset runs the cockpit under the mode id "design", and
-  // `paged.cockpit.v1` is keyed BY MODE ID — unscoped, solo and the
-  // ordinary editor would overwrite each other's right-dock tabs.
+  // preset runs under the mode id "design", and `paged.layout.v2` is keyed
+  // BY MODE ID — unscoped, solo and the ordinary editor would overwrite
+  // each other's docks.
   setChromeStorageScope(scope, profile.storageScope);
   setEditorStorage(scope, options.storage ?? memoryStorage());
   // ALLOW-LIST: a profile names what it SHOWS, so a host panel added later
@@ -205,15 +203,6 @@ export function createEditorInstance(
     services: createEditorServices(scope),
     idAliases,
     ...(options.engineWasm ? { engineWasm: options.engineWasm } : {}),
-    // Editor ADR 1251 — the Direct Layout workspace's preview: offered in
-    // a development or test build; the page asks with `?workspace=direct`
-    // when no host profile is given. A host's profile decides through its
-    // own `chrome:workspace.directLayout`.
-    directLayout: directLayoutRequest({
-      preview: DIRECT_LAYOUT_PREVIEW,
-      search: options.search,
-      hostProfile: options.profile !== undefined,
-    }),
   };
 }
 

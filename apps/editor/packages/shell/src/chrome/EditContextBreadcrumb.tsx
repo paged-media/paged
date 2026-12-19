@@ -26,17 +26,14 @@
 // level leaves through the exit resolver (ADR 1214). Shows nothing when
 // nothing is entered.
 //
-// WHERE (F-48, UXI-CTX-008): the context toolbar carries the trail in its
-// fixed-height bar (`ContextTrail`), so entering a context moves nothing.
-// Where a profile shows no context toolbar the trail floats over the top
-// of the work area (`EditContextBreadcrumb`), taking no row of its own.
+// WHERE (F-48, UXI-CTX-008): the trail floats over the top of the work
+// area, taking no row of its own, so entering a context moves nothing.
 //
 // Direct Layout 07.08 and 09.47 (editor ADR 1256): inside a context the
 // trail offers Return to layout, which leaves every level through the
 // breadcrumb's exit and puts the layout back as it was, and it says what
 // leaving does with the context's work (state/context-exit-hint.ts).
 
-import { useEffect, useSyncExternalStore } from "react";
 import { useStrings } from "@paged-media/strings";
 
 import type { ElementId } from "@paged-media/client";
@@ -52,38 +49,14 @@ import {
 } from "../state/context-exit-hint";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { useSelection } from "../state/selection-context";
-import {
-  createValueStore,
-  scoped,
-  useEditorScope,
-} from "../state/editor-scope";
 import { EDIT_CONTEXT } from "./messages";
 import { chrome, font, radius, space } from "@paged-media/panel-kit";
 
-/** How many context toolbars carry the trail in this editor. */
-const HOSTS = scoped("breadcrumbHosts", () => createValueStore(0));
-
-/** A bar that shows `ContextTrail` itself (the context toolbar) mounts
- *  this: the floating trail then stays away. */
-export function useHostsContextTrail(): void {
-  const scope = useEditorScope();
-  useEffect(() => {
-    const hosts = scope.get(HOSTS);
-    hosts.set(hosts.get() + 1);
-    return () => hosts.set(hosts.get() - 1);
-  }, [scope]);
-}
-
-/** The trail where no context toolbar carries it: over the work area,
- *  taking no layout (F-48). */
+/** The trail, over the work area, taking no layout (F-48). */
 export function EditContextBreadcrumb() {
-  const scope = useEditorScope();
-  const hosts = scope.get(HOSTS);
-  const hosted = useSyncExternalStore(hosts.subscribe, hosts.get, hosts.get);
-  if (hosted > 0) return null;
   return (
     <div style={floatWrapStyle}>
-      <ContextTrail floating />
+      <ContextTrail />
     </div>
   );
 }
@@ -97,7 +70,7 @@ interface Level {
 }
 
 /** The trail itself: the entered groups, then the entered contexts. */
-export function ContextTrail({ floating = false }: { floating?: boolean }) {
+function ContextTrail() {
   const strings = useStrings();
   const stack = useEditContextStack();
   const { breadcrumb, leaveTo, leave } = stack;
@@ -174,9 +147,8 @@ export function ContextTrail({ floating = false }: { floating?: boolean }) {
   return (
     <nav
       data-edit-context-breadcrumb
-      data-floating={floating ? "true" : undefined}
       aria-label={strings.t(EDIT_CONTEXT.label)}
-      style={floating ? floatingBarStyle : inlineStyle}
+      style={barStyle}
     >
       <span className="pg-ui-xs" style={kickerStyle}>
         {strings.t(EDIT_CONTEXT.editing)}
@@ -300,7 +272,7 @@ const floatWrapStyle: React.CSSProperties = {
   zIndex: 30,
 };
 
-const floatingBarStyle: React.CSSProperties = {
+const barStyle: React.CSSProperties = {
   position: "absolute",
   top: 6,
   left: "50%",
@@ -314,18 +286,6 @@ const floatingBarStyle: React.CSSProperties = {
   borderRadius: radius.md,
   background: "var(--chrome-panel-bg, var(--pg-bg))",
   boxShadow: "0 2px 8px rgb(0 0 0 / 0.12)",
-  fontSize: 12,
-  whiteSpace: "nowrap",
-};
-
-// Where you are never gives way: in a narrow bar it is the context's
-// control-bar groups after it that the bar clips. A trail that could shrink
-// collapsed to no width under the level control beside it at 1280 px.
-const inlineStyle: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: space[2],
-  flexShrink: 0,
   fontSize: 12,
   whiteSpace: "nowrap",
 };

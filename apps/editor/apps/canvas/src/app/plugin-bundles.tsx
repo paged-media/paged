@@ -187,7 +187,7 @@ export function PluginBundles() {
     // What the bundles' doors address: the document on screen, from the
     // moment it is (React draws the switch a little later).
     const shownEditor = () => pagedRef.current && editorShown(pagedRef.current);
-    // Shell actions the host APP owns (the cockpit's panel
+    // Shell actions the host APP owns (the panel
     // placement) — injected so the SDK's adapter stays a pure
     // function over the editor handle.
     // D-03 (paged.data §11): the network-consent door. Injecting `consent`

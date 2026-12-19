@@ -81,7 +81,6 @@ const invoke = (page: Page, id: string) =>
 /** Open the reference issue and give the engine the press profile. */
 async function openIssue(page: Page): Promise<void> {
   await openCanvas(page, {
-    search: "?workspace=direct",
     adaptiveWorkspace: true,
   });
   await expect(page.locator('[data-shell-body="direct"]')).toBeVisible();
@@ -250,14 +249,11 @@ test.describe("R09: the interface's appearance is not the publication's", () => 
           ): Promise<Host["editor"]>;
         };
         const frame = document.createElement("iframe");
-        frame.src = "/embed.html?workspace=direct";
+        frame.src = "/embed.html";
         frame.style.cssText = "width:1400px;height:860px;border:0";
         document.body.append(frame);
         const editor = await connectEditor(frame, {
-          profile: {
-            extends: "full",
-            features: { "chrome:workspace.directLayout": true },
-          },
+          profile: { extends: "full" },
           locale: "en",
         });
         await editor.load({

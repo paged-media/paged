@@ -57,7 +57,7 @@ const q = <E extends Element = HTMLElement>(selector: string) =>
   document.querySelector<E>(selector);
 
 /** An 8 × 4 px image placed in a frame, selected and opened. */
-async function openImage(directLayout = false) {
+async function openImage() {
   // The decode pool's workers never answer here: decoding falls back to
   // this thread, as it does where a host has no workers.
   globalThis.Worker = class {
@@ -67,7 +67,6 @@ async function openImage(directLayout = false) {
   } as unknown as typeof Worker;
   const editor = await mountStandardEditor({
     bundles: ["media.paged.image"],
-    directLayout,
   });
   mounted = editor;
   const c = editor.client;
@@ -191,7 +190,7 @@ describe("DL-10.17 — Image · Repair: J is the Healing brush inside the image,
 
 describe("Image · Selections: every selection tool from the card and from search keeps the image, its layer and its selection (Direct Layout 10.13; the unsaved stroke is the GPU journey's)", () => {
   test("Polygonal lasso, Magnetic lasso, Quick selection, Refine edge brush and Object selection, each picked from the Selections card and then from search, keep the image open on its layer with its selection; Combine reads Replace, Add, Subtract and Intersect, and Object selection with no model says how to enable one and arms Quick selection instead", async () => {
-    const { editor, frame } = await openImage(true);
+    const { editor, frame } = await openImage();
     const frameBefore = await geometry(editor, frame);
     const history = (await editor.client.undoLog(0)).undoLen;
 

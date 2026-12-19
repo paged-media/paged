@@ -75,8 +75,7 @@ The control bar repeated the inspector's fields with no way into the rest.
 More: a popover with the groups the bar could not fit, counted and searchable, in the bar's
 order, holding the same fields and drafts as the bar and the inspector; the field being edited
 moves into it with its focus. Each group's ↗ opens its inspector section, and Customize pins and
-orders controls per context. The cockpit's one-row bar keeps "More…" and its focus return until
-the flip (ADR 1247).
+orders controls per context.
 
 ## Amendment (2026-12-18): the target's own section leads
 

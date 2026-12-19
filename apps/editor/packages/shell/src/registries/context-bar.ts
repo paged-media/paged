@@ -26,7 +26,7 @@ import type { Disposable } from "./types";
  * status-bar items a bundle contributes for one of its edit contexts (C1,
  * C3), and the document context a bundle holds for the open document. The
  * contract's contribution types, as they are: the canvas app renders them
- * (`cockpit/control-bar.tsx`, `StatusBar`) while their scope is active.
+ * (the shell's `ControlBar`, `StatusBar`) while their scope is active.
  */
 export type ControlBarGroupContribution = Api.ControlBarGroupContribution;
 export type StatusItemContribution = Api.StatusItemContribution;

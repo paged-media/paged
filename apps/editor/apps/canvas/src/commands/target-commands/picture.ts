@@ -31,7 +31,7 @@
 //                           and its fitting kept (engine ADR 1308).
 //   Edit image              the frame's Edit level, the image module's
 //                           pixels: what Enter on the picture and the
-//                           context toolbar's Frame · Content · Edit control
+//                           control bar's Frame · Content · Edit levels
 //                           enter (editor ADR 1215, D-05).
 //   Explain this picture / Explain selection   X-Ray on the selection.
 //   Edit frame path         the frame's points, as Enter on it.
@@ -274,7 +274,7 @@ export function buildPictureCommands(
     },
     {
       // The frame's Edit level: the same descent as Enter on the picture
-      // and the context toolbar's Edit (`enterPicture(frame, "edit")`).
+      // and the control bar's Edit (`enterPicture(frame, "edit")`).
       id: PICTURE_COMMAND_IDS.editImage,
       title: t(M.editImage),
       category: "Object",

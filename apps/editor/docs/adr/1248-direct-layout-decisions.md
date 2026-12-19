@@ -1,9 +1,8 @@
 # ADR 1248 — Direct Layout decisions
 
-- **Status:** Accepted 2026-12-17. Decided, not implemented. Each row is built by the track of
-  [`direct-layout-plan.md`](../direct-layout-plan.md) named below, and the record it changes gets
-  a dated note in the same commit as the code. Until then the code behaves as the records'
-  bodies say.
+- **Status:** Accepted 2026-12-17, implemented 2026-12-19. Each row was built by the track of
+  [`direct-layout-plan.md`](../direct-layout-plan.md) named below, and the record it changes has
+  a dated note.
 - **Scope:** the choices the brief leaves to the owner, and every conflict between the brief
   ([ADR 1247](1247-direct-layout-is-adopted.md)) and an accepted record or a written convention.
 

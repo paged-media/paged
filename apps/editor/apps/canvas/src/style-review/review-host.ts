@@ -83,7 +83,7 @@ export function reviewHost(deps: ReviewHostDeps): StyleReviewHost<ReviewView> {
         elements: [...paged.selection.elementSelection],
         words: paged.contentSelection.contentSelection,
         dock: cockpit
-          ? { tabs: [...cockpit.rightTabs], active: cockpit.activeTab }
+          ? { tabs: [...cockpit.openTabs], active: cockpit.activeTab }
           : null,
         scroll: [
           ...(root?.querySelectorAll<HTMLElement>("[data-dl-content]") ?? []),
@@ -103,10 +103,10 @@ export function reviewHost(deps: ReviewHostDeps): StyleReviewHost<ReviewView> {
       paged.contentSelection.setContentSelection(view.words);
       const cockpit = deps.cockpit();
       if (cockpit && view.dock) {
-        for (const tab of cockpit.rightTabs)
+        for (const tab of cockpit.openTabs)
           if (!view.dock.tabs.includes(tab)) cockpit.closeTab(tab);
         for (const tab of view.dock.tabs)
-          if (!cockpit.rightTabs.includes(tab))
+          if (!cockpit.openTabs.includes(tab))
             cockpit.openPanel(tab, { activate: false });
         if (view.dock.active) cockpit.activateTab(view.dock.active);
       }

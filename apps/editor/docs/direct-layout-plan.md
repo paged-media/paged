@@ -7,6 +7,10 @@ order, and how each step is proven**. When code lands, ADRs record the decisions
 [`status.md`](status.md) records what ships. This plan is then amended or retired; it never
 overrides either.
 
+**Status, 2026-12-19:** built. Every entry of the inventory is claimed by a test, the default
+changed and the workspace before it is deleted ([ADR 1251](adr/1251-direct-layout-shell.md), last
+amendment). What follows is the plan as it was followed; its present tense is of December 17.
+
 Paths use these abbreviations where they are shortened: SH = `apps/editor/packages/shell/src`,
 CV = `apps/editor/apps/canvas/src`, UI = `apps/editor/packages/ui/src`, ENG =
 `engine/core/crates/paged-canvas/src`. Line numbers are as of revision 41efd74 and serve as

@@ -43,3 +43,10 @@ The sheet's full-screen bar now offers the browser's Fullscreen API as a "Whole 
 next to "Back to page" in its header (ADR 284). In full screen the sheet keeps sheet tabs, a
 status bar (Ready/Edit, Average · Count · Sum) and its own zoom (10–400 %, Ctrl/Cmd + wheel)
 under the grid, inside the surface. The host's zoom and the page camera do not change.
+
+## Amendment 2026-12-19
+
+The title bar an override could switch off is deleted ([ADR 1251](1251-direct-layout-shell.md));
+the override's other canvas furniture, the rulers and the thumbnails, is as above. The document
+row and the shelf are regions ([ADR 274](274-the-editor-profile-is-runtime-data.md), amendment of
+2026-12-17), so full screen clears them like the rest.

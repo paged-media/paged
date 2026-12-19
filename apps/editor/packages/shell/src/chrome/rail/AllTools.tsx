@@ -32,6 +32,7 @@ import { Icon } from "../../icons";
 import type { ToolContribution } from "../../registries/tool";
 import { TOOL_RAIL } from "../messages";
 import {
+  DEFAULT_RAIL_LAYOUT,
   pinSlotOf,
   toolPin,
   type RailLayout,
@@ -53,7 +54,6 @@ export interface AllToolsProps {
   slots: readonly SlotModel[];
   faceOf: (slot: SlotModel) => ToolContribution;
   prefs: RailPrefs;
-  defaultLayout: RailLayout;
   effectiveTool: string;
   onPick: (tool: ToolContribution) => void;
   onSave: (prefs: RailPrefs) => void;
@@ -74,7 +74,6 @@ export default function AllTools({
   slots,
   faceOf,
   prefs,
-  defaultLayout,
   effectiveTool,
   onPick,
   onSave,
@@ -87,7 +86,7 @@ export default function AllTools({
   const { families, planned } = railInventory(allSlots, tools, usable);
   // A draft until Save pins: the rail does not move while the user works.
   const [layout, setLayout] = useState<RailLayout>(
-    prefs.layout ?? defaultLayout,
+    prefs.layout ?? DEFAULT_RAIL_LAYOUT,
   );
   const [opensWith, setOpensWith] = useState<RailOpensWith>(
     prefs.opensWith ?? "lastUsed",

@@ -17,9 +17,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Direct Layout body (editor ADRs 1247, 1248 and 1251; brief ch03 and
-// ch07): the same editor as the cockpit's body (CockpitBody.tsx), with the
-// same props, laid out as the brief's working arrangement:
+// The editor's body (editor ADRs 1247, 1248 and 1251; brief ch03 and ch07),
+// laid out as the brief's working arrangement:
 //
 //   header             48 px   brand · menus · search · workspace · Export
 //   document row       36 px   tabs · document › page › selection · save · Undo Redo · Proof
@@ -34,10 +33,6 @@
 // (navigation), the canvas column (main), the two docks (complementary),
 // the shelf (contentinfo). Every region carries `data-dl-region`; panel
 // tabs and contents carry `data-dl-id`, the panel's registration id.
-//
-// The canvas column, the notices and the services are the cockpit's own
-// components (CanvasColumn, ShellNotices, ShellServices): there is one
-// document model and one canvas, laid out twice until the flip.
 
 import { useState, type CSSProperties } from "react";
 
@@ -52,7 +47,7 @@ import { ActionsBar } from "../../chrome/RegionItems";
 import { RailSettings } from "../../chrome/rail/RailSettings";
 import { ToolRail } from "../../chrome/rail/ToolRail";
 import { DOCK_MAX_PX, fitDocks, maxDockWidth } from "../../cockpit/dock-sizing";
-import { useAdaptiveWorkspace } from "../../cockpit/workspace-class";
+import { useAdaptiveWorkspace } from "../../cockpit/adaptive-workspace";
 import { useChromeRegions } from "../../state/chrome-regions";
 import { useCompactLayout, useEditorWidth } from "../../state/compact";
 import { useDensity } from "../../state/density";
@@ -154,12 +149,12 @@ export function DirectBody({
         ? actionsRegion.items
         : actionsRegion.append;
   // ADR 274 amendment: `panel-rail` stands for the groups' tab strips and
-  // `mode-bar` for the shelf, so a profile written for the cockpit keeps
-  // its meaning here.
+  // `mode-bar` for the shelf, so a profile written before them keeps its
+  // meaning.
   const stripHidden = !chrome.has("panel-rail");
   const shelf = chrome.has("shelf") && chrome.has("mode-bar");
-  // `header` stands for the document row the same way: the cockpit's
-  // header holds the document's name and its save state.
+  // `header` stands for the document row the same way: a profile
+  // without a header shows no document name either.
   const documentRow = chrome.has("document-row") && chrome.has("header");
   // The page strip, where nothing else of the profile shows the pages.
   const thumbnails = !chrome.has("left") && !shelf;
@@ -239,7 +234,6 @@ export function DirectBody({
               hostToolIds={hostToolIds}
               // The brief's rail is one column; Expanded is a preference
               // (editor ADR 1255).
-              defaultLayout="single"
               foot={<RailFillStroke compact />}
               footEnd={<RailSettings />}
             />
@@ -269,10 +263,9 @@ export function DirectBody({
                   canvasComponent={canvasComponent}
                   onFile={onFile}
                   region="canvas"
-                  // The document row names the document, and the Pages group
-                  // and the shelf show the pages: no title bar, and a page
+                  // The Pages group and the shelf show the pages: a page
                   // strip only for a profile without either.
-                  furniture={{ titleBar: false, thumbnails }}
+                  thumbnails={thumbnails}
                   sheetFormId={
                     form?.placement === "sheet" ? form.panelId : null
                   }

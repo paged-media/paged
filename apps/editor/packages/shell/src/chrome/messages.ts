@@ -151,17 +151,6 @@ export const PALETTE = defineMessages("shell.palette", {
 export const HEADER = defineMessages("shell.header", {
   untitled: "Untitled document",
   noDocument: "No document",
-  searchOrAsk: "Search or ask…",
-  // Split before ")": the strings guard reads "})" as the end of the call.
-  searchOrAskKey: "Search or ask ({key}" + ")",
-  lightMode: "Light mode",
-  darkMode: "Dark mode",
-  systemMode: "Theme as the system",
-  /** The toggle's name: the preference, and under System what it is now. */
-  themeLight: "Theme: Light",
-  themeDark: "Theme: Dark",
-  themeSystemLight: "Theme: System, light now",
-  themeSystemDark: "Theme: System, dark now",
   /** The browser tab's title while a document is open (F-24). */
   pageTitle: "{name} — Paged.",
 });
@@ -343,11 +332,6 @@ export const SNAP = defineMessages("shell.snap", {
   pixel: "pixel",
 });
 
-export const COLLAB = defineMessages("shell.collab", {
-  share: "Share",
-  soon: "Sharing and collaboration are coming soon",
-});
-
 export const FILE_DROP = defineMessages("shell.fileDrop", {
   prompt: "Drop an IDML file here, or ",
 });
@@ -365,13 +349,6 @@ export const ZOOM = defineMessages("shell.zoom", {
   calibrate: "Calibrate screen size…",
   field: "Zoom percent",
   menu: "Zoom options",
-});
-
-export const MODE_SWITCHER = defineMessages("shell.modeSwitcher", {
-  label: "Workflow mode",
-  zoom: "Zoom",
-  back: "Go back",
-  forward: "Go forward",
 });
 
 export const SOFT_PROOF = defineMessages("shell.softProof", {
@@ -473,27 +450,6 @@ export const CONTEXT_MENU = defineMessages("shell.contextMenu", {
     "Move through the list to outline each object on the page. Enter selects it.",
   openLayers: "Open Layers · {count, plural, one {# match} other {# matches}}",
   locked: "Locked",
-});
-
-export const PANEL_RAIL = defineMessages("shell.panelRail", {
-  label: "Panels",
-});
-
-export const CONTEXT_TOOLBAR = defineMessages("shell.contextToolbar", {
-  // The bar's accessible name (the brief's "Control bar"): specs and
-  // assistive technology find it by this, not by its markup.
-  label: "Control bar",
-  // Split before ")": the strings guard reads "})" as the end of the call.
-  focusWorkspace: "Focus workspace ({key}" + ")",
-  noTools: "no canvas tools apply here",
-  escToLeave: "Esc to leave",
-  // Image ADR 487 (UX audit F-43): the rail is the one tool set; the bar
-  // names the tool in hand and carries its options.
-  toolInHand: "Tool in hand: {tool}",
-  toolsInRail: "Pick tools in the tool rail",
-  placement: "Placement · non-destructive",
-  placementHint:
-    "Moves, scales or rotates the picture inside its frame; the image's pixels are not changed.",
 });
 
 export const APPLICABILITY = defineMessages("shell.applicability", {

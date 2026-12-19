@@ -18,7 +18,7 @@
  */
 
 // A resolved editor profile, applied to the surfaces the app owns: which
-// host panels, tools, rail launchers, modes and menus are registered, and
+// host panels, tools, modes and menus are registered, and
 // which plugin bundles are activated (docs/archive/editor/composable-editor-plan.md, A4).
 // What a profile leaves out is never registered or never activated, as in
 // solo mode (ADR 213); what the shell then shows of the rest follows the
@@ -41,18 +41,16 @@ import {
 } from "@paged-media/shell";
 
 /** The surfaces the app would register without a profile. */
-export interface AppSurfaceSource<P, T, R, B> {
+export interface AppSurfaceSource<P, T, B> {
   panels: readonly P[];
   tools: readonly T[];
-  panelRail: readonly R[];
   modes: readonly ModeContribution[];
   bundles: readonly B[];
 }
 
-export interface AppSurfaces<P, T, R, B> {
+export interface AppSurfaces<P, T, B> {
   panels: P[];
   tools: T[];
-  panelRail: R[];
   modes: ModeContribution[];
   bundles: B[];
   /** Whether a host menu item is registered. */
@@ -72,29 +70,14 @@ function namedIn(region: ResolvedRegion | null): string[] {
   );
 }
 
-/** Keeps the entries a region admits, by id; a removed region keeps none. */
-function admitted<E>(
-  region: ResolvedRegion | null,
-  entries: readonly E[],
-  idOf: (e: E) => string,
-): E[] {
-  if (region === null) return [];
-  if (region.kind === "all") {
-    return entries.filter((e) => !excludedBy(region.exclude, idOf(e)));
-  }
-  const names = namedIn(region);
-  return entries.filter((e) => names.some((n) => globMatches(n, idOf(e))));
-}
-
 export function applyProfile<
   P extends { id: string },
   T extends { id: string },
-  R extends { panelId: string },
   B extends { id: string; lane: string },
 >(
   profile: ResolvedProfile,
-  source: AppSurfaceSource<P, T, R, B>,
-): AppSurfaces<P, T, R, B> {
+  source: AppSurfaceSource<P, T, B>,
+): AppSurfaces<P, T, B> {
   const problems: ProfileProblem[] = [];
   const { regions } = profile;
 
@@ -117,8 +100,9 @@ export function applyProfile<
     });
   }
 
-  // Host panels: the profile's list, plus whatever its layout names, so
-  // the cockpit never shows "This panel is unavailable" in its own slot.
+  // Host panels: the profile's list, plus whatever its layout names (its
+  // modes' slots, and the panels an older profile listed for the rail of
+  // launchers the docks' tabs replaced), so no slot of its own stays empty.
   let panels: P[];
   if (profile.panels === "all") {
     panels = [...source.panels];
@@ -146,16 +130,6 @@ export function applyProfile<
       : railRegion === null
         ? source.tools.filter((t) => ALWAYS_IN_PALETTE.includes(t.id))
         : [...source.tools];
-
-  // Rail launchers, in the profile's order where it gives one.
-  const railLaunchers = regions["panel-rail"];
-  let panelRail = admitted(railLaunchers, source.panelRail, (r) => r.panelId);
-  if (railLaunchers?.kind === "list") {
-    const order = namedIn(railLaunchers);
-    panelRail = [...panelRail].sort(
-      (a, b) => order.indexOf(a.panelId) - order.indexOf(b.panelId),
-    );
-  }
 
   // Host menu items: kept by their top-level menu.
   const menubar = regions.menubar;
@@ -189,7 +163,6 @@ export function applyProfile<
   return {
     panels,
     tools,
-    panelRail,
     modes,
     bundles,
     keepMenu,

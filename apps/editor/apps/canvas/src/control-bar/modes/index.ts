@@ -16,17 +16,24 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The workspaces' bars (Direct Layout 09.58, 09.59, 09.62): the controls a
+// The workspaces' bars (Direct Layout 09.58, 09.59, 09.62, 09.71 to 09.74): the controls a
 // workflow mode other than Design adds after the selection's, gathered here
 // for `registerHostControls`. A module's workspace (Data) contributes its
 // own through `host.contribute.control`.
 
 import type { BarContribution } from "../contexts/types";
 import { contentModeContribution } from "./content";
+import { exportModeContribution } from "./export";
+import { prepressModeContribution } from "./prepress";
 import { reviewModeContribution } from "./review";
 
 export function modeContributions(): BarContribution {
-  const parts = [contentModeContribution(), reviewModeContribution()];
+  const parts = [
+    contentModeContribution(),
+    prepressModeContribution(),
+    reviewModeContribution(),
+    exportModeContribution(),
+  ];
   return {
     groups: parts.flatMap((p) => p.groups),
     controls: parts.flatMap((p) => p.controls),

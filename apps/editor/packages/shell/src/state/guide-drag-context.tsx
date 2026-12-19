@@ -19,8 +19,8 @@
 
 // W2.8 — guide creation / drag (GD-01…03).
 //
-// State store shared between the ruler hit zones (CockpitLayout's
-// HRuler / VRulerStrip), the headless GuideDragController, and the
+// State store shared between the ruler hit zones (cockpit/canvas-frame/
+// Rulers.tsx), the headless GuideDragController, and the
 // guide overlay. Holds two things:
 //
 //   1. A mirror of the document's guides. W3.A2: the engine now

@@ -17,16 +17,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Direct Layout flag and the shell's first half (editor ADR 1251;
-// plan W0.5 and SH-1): the whole PagedShell in happy-dom over the real
-// engine. The default mounts the cockpit's body; the flag mounts the
-// Direct Layout body with the same props: in a preview build from
-// `?workspace=direct` or the stored Settings toggle, in every build from
-// the host's profile. A production build ignores a bare URL flag. The
-// Direct Layout body's regions and landmarks, its grouped docks (a panel
-// that is not registered is absent, never faked), the group header's
-// keyboard, the workspace's own undo, the region aliases, the editor's
-// panel placement and the shelf's drawers.
+// The Direct Layout workspace (editor ADR 1251; plan SH-1): the whole
+// PagedShell in happy-dom over the real engine. Its regions and landmarks,
+// its grouped docks (a panel that is not registered is absent, never
+// faked), the group header's keyboard, the workspace's own undo, the region
+// aliases, the editor's panel placement and the shelf's drawers; and an
+// older profile that still names the flag it came with keeps working.
 
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -36,14 +32,12 @@ import { CanvasClient } from "@paged-media/client";
 import {
   cockpitActionsOf,
   createEditorScope,
-  DIRECT_LAYOUT_COMMAND,
   memoryStorage,
   resolveProfile,
   setEditorStorage,
   useRegistries,
   WORKSPACE_REDO_COMMAND,
   WORKSPACE_UNDO_COMMAND,
-  type DirectLayoutRequest,
   type EditorProfile,
   type ModeContribution,
   type ShellRegistries,
@@ -109,7 +103,6 @@ const settle = async () => {
 
 async function mount(
   options: {
-    directLayout?: DirectLayoutRequest;
     features?: Record<string, boolean>;
     profile?: EditorProfile;
     storage?: StorageAdapter;
@@ -144,7 +137,6 @@ async function mount(
         modes={MODES}
         regions={resolved?.regions}
         features={options.features}
-        directLayout={options.directLayout}
       >
         <Capture
           onRegistries={(r) => {
@@ -161,8 +153,6 @@ async function mount(
     scope,
     storage,
     registries: () => registries!,
-    body: () =>
-      root.querySelector("[data-shell-body]")?.getAttribute("data-shell-body"),
     has: (selector: string) => root.querySelector(selector) !== null,
     q: (selector: string) => root.querySelector<HTMLElement>(selector),
   };
@@ -176,79 +166,22 @@ function shown(el: Element | null, root: Element): boolean {
   return el !== null;
 }
 
-describe("the flag (W0.5)", () => {
-  test("the default mounts the cockpit's body", async () => {
-    const shell = await mount();
-    expect(shell.body()).toBe("cockpit");
-    expect(shell.has("[data-dl-region]")).toBe(false);
-  });
-
-  test("?workspace=direct in a preview build mounts the Direct Layout body", async () => {
-    const shell = await mount({ directLayout: { preview: true, url: true } });
-    expect(shell.body()).toBe("direct");
-    expect(shell.has("[data-test-canvas]")).toBe(true);
-  });
-
-  test("a production-like build ignores a bare URL flag", async () => {
-    const shell = await mount({ directLayout: { preview: false, url: true } });
-    expect(shell.body()).toBe("cockpit");
-  });
-
-  test("a host profile opts in in every build; a glob never does", async () => {
-    const host = await mount({
-      directLayout: { preview: false },
-      features: { "chrome:workspace.directLayout": true },
-    });
-    expect(host.body()).toBe("direct");
-    cleanup();
-    const glob = await mount({
-      directLayout: { preview: true },
-      features: { "chrome:*": true },
-    });
-    expect(glob.body()).toBe("cockpit");
-    cleanup();
-    const off = await mount({
-      directLayout: { preview: true, url: true },
-      features: { "chrome:workspace.directLayout": false },
-    });
-    expect(off.body()).toBe("cockpit");
-  });
-
-  test("the Settings toggle is stored per editor and applies at the next start", async () => {
-    covers("command:paged.view.directLayoutWorkspace");
-    covers("setting:paged.workspace.directLayout");
-    const storage = memoryStorage();
-    const first = await mount({ directLayout: { preview: true }, storage });
-    expect(first.body()).toBe("cockpit");
-    const menu = first
-      .registries()
-      .menus.list()
-      .find((m) => m.command === DIRECT_LAYOUT_COMMAND);
-    expect(menu?.path).toBe("Edit/Settings/Direct Layout workspace (preview)");
-    await act(async () => {
-      await first.registries().commands.invoke(DIRECT_LAYOUT_COMMAND);
-    });
-    // The body does not change under a mounted editor.
-    expect(first.body()).toBe("cockpit");
-    expect(storage.getItem("paged.workspace.directLayout")).toBe("on");
-    cleanup();
-    const next = await mount({ directLayout: { preview: true }, storage });
-    expect(next.body()).toBe("direct");
-    cleanup();
-    // A production build neither honours nor offers it.
-    const prod = await mount({ directLayout: { preview: false }, storage });
-    expect(prod.body()).toBe("cockpit");
-    expect(
-      prod.registries().commands.get(DIRECT_LAYOUT_COMMAND),
-    ).toBeUndefined();
+describe("the flag it came with (removed in 0.93)", () => {
+  test("a host profile that still switches it, on or off, gets the workspace", async () => {
+    for (const on of [true, false]) {
+      const host = await mount({
+        features: { "chrome:workspace.directLayout": on },
+      });
+      expect(host.has('[data-dl-region="document-row"]')).toBe(true);
+      expect(host.has("[data-test-canvas]")).toBe(true);
+      cleanup();
+    }
   });
 });
 
-describe("the Direct Layout body (SH-1)", () => {
-  const direct = () => mount({ directLayout: { preview: true, url: true } });
-
+describe("the Direct Layout workspace (SH-1)", () => {
   test("its regions and landmarks", async () => {
-    const shell = await direct();
+    const shell = await mount();
     for (const region of [
       "header",
       "document-row",
@@ -281,7 +214,7 @@ describe("the Direct Layout body (SH-1)", () => {
   });
 
   test("the groups show the registered panels; a missing one is absent", async () => {
-    const shell = await direct();
+    const shell = await mount();
     const tabs = (group: string) =>
       [
         ...shell.root.querySelectorAll(
@@ -319,7 +252,7 @@ describe("the Direct Layout body (SH-1)", () => {
   test("the tab strip: arrows, Home and End show a tab; Delete closes; workspace undo restores", async () => {
     covers("command:paged.workspace.undo");
     covers("command:paged.workspace.redo");
-    const shell = await direct();
+    const shell = await mount();
     const tab = (id: string) => shell.q(`[role="tab"][data-dl-id="${id}"]`);
     const strip = tab("paged.swatches")!.parentElement!;
     const key = async (k: string) => {
@@ -360,7 +293,7 @@ describe("the Direct Layout body (SH-1)", () => {
 
   test("the editor's panel placement opens a panel in the groups", async () => {
     covers("setting:paged.layout.v2");
-    const shell = await direct();
+    const shell = await mount();
     await act(async () => {
       cockpitActionsOf(shell.scope).openPanel?.("test.extra");
     });
@@ -388,10 +321,8 @@ describe("the Direct Layout body (SH-1)", () => {
 
   test("aliases: panel-rail hides the tab strips, mode-bar the shelf", async () => {
     const shell = await mount({
-      directLayout: { preview: true, url: true },
       profile: { regions: { "panel-rail": null, "mode-bar": null } },
     });
-    expect(shell.body()).toBe("direct");
     expect(shell.has('[data-dl-region="right-dock"] [role="tablist"]')).toBe(
       false,
     );
@@ -401,7 +332,6 @@ describe("the Direct Layout body (SH-1)", () => {
     expect(shell.has('[data-dl-region="shelf"]')).toBe(false);
     cleanup();
     const shelfless = await mount({
-      directLayout: { preview: true, url: true },
       profile: { regions: { shelf: null, "document-row": null } },
     });
     expect(shelfless.has('[data-dl-region="shelf"]')).toBe(false);
@@ -412,7 +342,7 @@ describe("the Direct Layout body (SH-1)", () => {
   });
 
   test("the shelf's drawers open upward with their panel; a missing one has no button", async () => {
-    const shell = await direct();
+    const shell = await mount();
     const drawers = [
       ...shell.root.querySelectorAll("[data-dl-shelf-drawer]"),
     ].map((el) => el.getAttribute("data-dl-shelf-drawer"));

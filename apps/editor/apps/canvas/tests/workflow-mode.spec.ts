@@ -24,9 +24,8 @@
 
 import { test, expect, type Page } from "@playwright/test";
 
-import { docks, workspace } from "./drivers";
+import { docks, panels, workspace } from "./drivers";
 import { openCanvas } from "./fidelity/canvas-driver";
-import { openDataStep } from "./journey/plugins/data-workspace";
 
 // UX audit F-23 — Review is registered but mostly "soon": the chooser does
 // not offer it beside the working modes (it shows while it is the one in

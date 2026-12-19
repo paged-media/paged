@@ -54,10 +54,6 @@ describe("solo presets", () => {
         kind: "list",
         items: [...solo.menuTopLevels, BUNDLES_ENTRY],
       });
-      expect(profile.regions["panel-rail"]).toEqual({
-        kind: "list",
-        items: [...solo.panelRailIds, BUNDLES_ENTRY],
-      });
       expect(profile.regions["mode-bar"]).toBeNull();
       expect(profile.modes).toEqual([
         {

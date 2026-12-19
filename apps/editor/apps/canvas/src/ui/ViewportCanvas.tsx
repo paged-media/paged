@@ -1962,7 +1962,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       />
       {/* F-21 — the developer readout (renderer, fps, cache, camera, frame
           ids) is a diagnostic: `?debug=hud` shows it. Users read zoom and
-          page from the mode bar and the status bar. */}
+          page from the shelf and the status bar. */}
       {debugFlag("hud") && (
         <ViewportHud
           camera={props.camera}

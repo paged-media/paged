@@ -429,105 +429,79 @@ export function stressIdml(pages = 40, perPage = 48): Uint8Array {
   });
 }
 
-/** Both shells keep the budgets (the Direct Layout brief, §06): the results
- *  of the first keep their names, those of the second are `direct…`. */
-const SHELLS = [
-  { shell: "the first shell", key: "", options: {} },
-  {
-    shell: "Direct Layout",
-    key: "direct",
-    options: { search: "?workspace=direct", adaptiveWorkspace: true },
-  },
-] as const;
-
-/** The editor in the shell asked for. A build without the preview (ADR 1251)
- *  answers with the first shell: the numbers would be under a wrong name. */
-async function openShell(
-  page: Page,
-  key: string,
-  options: Parameters<typeof openCanvas>[1],
-) {
-  await openCanvas(page, options);
-  await expect(page.locator('[data-shell-body="direct"]')).toHaveCount(
-    key ? 1 : 0,
-  );
-}
-
 test.describe("performance budgets", () => {
   test.describe.configure({ timeout: 900_000 });
 
-  for (const { shell, key, options } of SHELLS) {
-    test(`interaction, ${shell}: selection and typing latency, p50 / p95 / p99`, async ({
-      page,
-    }) => {
-      await openShell(page, key, options);
-      await loadUxiFixture(page, "A");
-      const idle = await memoryBytes(page);
-      const selection = percentiles(await selectionLatency(page));
-      const typedNormal = await typingLatency(page, 150);
-      const typedBurst = await typingLatency(page, 18);
-      const normal = percentiles(typedNormal.latencies);
-      const burst = percentiles(typedBurst.latencies);
-      results[key ? "directInteraction" : "interaction"] = {
-        selection,
-        typingNormal: {
-          ...normal,
-          inserts: typedNormal.inserts,
-          engine: percentiles(typedNormal.engineMs),
-        },
-        typingBurst: {
-          ...burst,
-          inserts: typedBurst.inserts,
-          engine: percentiles(typedBurst.engineMs),
-          requests: typedBurst.requests,
-        },
-        memoryIdleBytes: idle,
-      };
-      if (ASSERT) {
-        expect(selection.p95).toBeLessThan(BUDGETS.selectionP95Ms);
-        expect(normal.p95).toBeLessThan(BUDGETS.typingNormalP95Ms);
-        expect(burst.p95).toBeLessThan(BUDGETS.typingBurstP95Ms);
-      }
-    });
+  test("interaction: selection and typing latency, p50 / p95 / p99", async ({
+    page,
+  }) => {
+    await openCanvas(page, { adaptiveWorkspace: true });
+    await loadUxiFixture(page, "A");
+    const idle = await memoryBytes(page);
+    const selection = percentiles(await selectionLatency(page));
+    const typedNormal = await typingLatency(page, 150);
+    const typedBurst = await typingLatency(page, 18);
+    const normal = percentiles(typedNormal.latencies);
+    const burst = percentiles(typedBurst.latencies);
+    results.interaction = {
+      selection,
+      typingNormal: {
+        ...normal,
+        inserts: typedNormal.inserts,
+        engine: percentiles(typedNormal.engineMs),
+      },
+      typingBurst: {
+        ...burst,
+        inserts: typedBurst.inserts,
+        engine: percentiles(typedBurst.engineMs),
+        requests: typedBurst.requests,
+      },
+      memoryIdleBytes: idle,
+    };
+    if (ASSERT) {
+      expect(selection.p95).toBeLessThan(BUDGETS.selectionP95Ms);
+      expect(normal.p95).toBeLessThan(BUDGETS.typingNormalP95Ms);
+      expect(burst.p95).toBeLessThan(BUDGETS.typingBurstP95Ms);
+    }
+  });
 
-    test(`stress, ${shell}: a generated 40-page document opens, paints its first page and stays in its memory budget`, async ({
-      page,
-    }) => {
-      await openShell(page, key, options);
-      const timing = await openAndTime(page, {
-        name: "stress.idml",
-        bytes: Buffer.from(stressIdml()),
-      });
-      // Sustained use: walk the pages and zoom, then measure again.
-      for (let i = 0; i < 20; i++) {
-        await page.keyboard.press("PageDown");
-        if (i % 5 === 4) await page.keyboard.press("ControlOrMeta+Equal");
-      }
-      const memory = await memoryBytes(page);
-      const caches = await cachesNow(page);
-      // A burst in a long document: every insert re-lays the document out,
-      // so this is where keys outrun the engine (F-56).
-      const burst = await typingLatency(page, 18, "st0");
-      results[key ? "directStress" : "stress"] = {
-        ...timing,
-        memoryBytes: memory,
-        caches,
-        typingBurst: {
-          ...percentiles(burst.latencies),
-          inserts: burst.inserts,
-          engine: percentiles(burst.engineMs),
-          requests: burst.requests,
-        },
-      };
-      if (ASSERT) {
-        expect(timing.firstPaintWorkerMs ?? Infinity).toBeLessThan(
-          BUDGETS.firstPaintGeneratedMs,
-        );
-        if (memory !== null)
-          expect(memory).toBeLessThan(BUDGETS.memoryGeneratedBytes);
-      }
+  test("stress: a generated 40-page document opens, paints its first page and stays in its memory budget", async ({
+    page,
+  }) => {
+    await openCanvas(page, { adaptiveWorkspace: true });
+    const timing = await openAndTime(page, {
+      name: "stress.idml",
+      bytes: Buffer.from(stressIdml()),
     });
-  }
+    // Sustained use: walk the pages and zoom, then measure again.
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press("PageDown");
+      if (i % 5 === 4) await page.keyboard.press("ControlOrMeta+Equal");
+    }
+    const memory = await memoryBytes(page);
+    const caches = await cachesNow(page);
+    // A burst in a long document: every insert re-lays the document out,
+    // so this is where keys outrun the engine (F-56).
+    const burst = await typingLatency(page, 18, "st0");
+    results.stress = {
+      ...timing,
+      memoryBytes: memory,
+      caches,
+      typingBurst: {
+        ...percentiles(burst.latencies),
+        inserts: burst.inserts,
+        engine: percentiles(burst.engineMs),
+        requests: burst.requests,
+      },
+    };
+    if (ASSERT) {
+      expect(timing.firstPaintWorkerMs ?? Infinity).toBeLessThan(
+        BUDGETS.firstPaintGeneratedMs,
+      );
+      if (memory !== null)
+        expect(memory).toBeLessThan(BUDGETS.memoryGeneratedBytes);
+    }
+  });
 
   for (const [i, path] of LARGE.entries()) {
     test(`large document ${i + 1}: first paint and memory (PAGED_PERF_LARGE_IDML)`, async ({

@@ -51,18 +51,14 @@ function pointer(kind: "coarse" | "fine") {
 }
 
 describe.each(["coarse", "fine"] as const)("a %s pointer", (kind) => {
-  test.each([true, false])(
-    "in the full editor (Direct Layout: %p)",
-    async (directLayout) => {
-      pointer(kind);
-      editor = await mountStandardEditor({ bundles: [], directLayout });
-      const root = editor.container.querySelector("[data-paged-editor]")!;
-      expect(root.hasAttribute("data-touch")).toBe(kind === "coarse");
-      // Zoom buttons over the canvas are the fill shapes' alone.
-      expect(root.querySelector("[data-touch-zoom]")).toBeNull();
-    },
-    60_000,
-  );
+  test("in the full editor", async () => {
+    pointer(kind);
+    editor = await mountStandardEditor({ bundles: [] });
+    const root = editor.container.querySelector("[data-paged-editor]")!;
+    expect(root.hasAttribute("data-touch")).toBe(kind === "coarse");
+    // Zoom buttons over the canvas are the fill shapes' alone.
+    expect(root.querySelector("[data-touch-zoom]")).toBeNull();
+  }, 60_000);
 });
 
 test("the touch target of the style sheets is the one the components count with", () => {

@@ -20,13 +20,13 @@
 // Demo: the full design editor, embedded (profile `full`).
 
 import { createEditor } from "../embed";
-import { demoPage, demoProfile } from "./page";
+import { demoPage } from "./page";
 
 const page = demoPage({
   title: "Full design editor",
   intro: "Every panel, tool and menu: the editor as a host embeds it whole.",
 });
 page.status("starting…");
-const editor = await createEditor(page.stage, { profile: demoProfile("full") });
+const editor = await createEditor(page.stage, { profile: "full" });
 await editor.newDocument(612, 792);
 page.status("ready");

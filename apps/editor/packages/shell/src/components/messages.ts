@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The words of the shell's cockpit components (plan E10): the AI
+// The words of the shell's own components (plan E10): the AI
 // Assistant panel, the style apply list, the list rows, the reference
 // point grid, the panel status badges and the dialog's close button.
 

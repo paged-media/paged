@@ -26,8 +26,7 @@ import type { ElementId } from "@paged-media/client";
 import { useOptionalCanvasClient } from "@paged-media/shell";
 import { groupMembersOf } from "../../commands/object";
 
-export type InspectorKind =
-  "text" | "image" | "frame" | "page" | "points" | "none";
+export type InspectorKind = "text" | "image" | "frame" | "points" | "none";
 
 /** The path kinds the Shape suggestions apply to (paged.draw ADR 370). */
 export const SHAPE_KINDS = new Set(["polygon", "rectangle", "graphicLine"]);

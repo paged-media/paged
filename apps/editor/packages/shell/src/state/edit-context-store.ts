@@ -87,7 +87,7 @@ export interface EditContextFrame {
    * statement and not the same fact (UXI-CTX-004, ADR 024 decision 2).
    */
   toolIds: readonly string[] | null;
-  /** Panel ids the cockpit emphasizes while this frame is active. */
+  /** Panel ids the docks emphasize while this frame is active. */
   panelIds: string[];
   /** The context's name as the user reads it: the module's `label`, else
    *  its type title-cased (UXI-CTX-005, F-45). */

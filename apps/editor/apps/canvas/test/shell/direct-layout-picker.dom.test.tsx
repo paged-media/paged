@@ -153,7 +153,6 @@ async function mount(extra: readonly ExtraPanel[] = []) {
         ]}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        directLayout={{ preview: true, url: true }}
       >
         <Capture
           onRegistries={(r) => {

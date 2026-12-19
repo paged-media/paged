@@ -54,7 +54,7 @@ export function commitTypedField(root: ParentNode | null): () => void {
   };
 }
 
-/** The canvas viewport the cockpit tags. */
+/** The canvas viewport the canvas column tags. */
 const VIEWPORT = "[data-paged-viewport]";
 
 /** Chrome a press can land on INSIDE the viewport: a control drawn over

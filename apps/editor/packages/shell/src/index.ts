@@ -646,7 +646,6 @@ export {
   type PanelRegistryEvent,
   WINDOW_CATEGORIES,
   type WindowCategory,
-  type SemanticGroupRegistry,
   type Tool,
   type ToolContribution,
   type ToolId,
@@ -663,11 +662,9 @@ export {
   type ModeContribution,
   type ModeRegistry,
   type ModeRegistryEvent,
-  type ModeToolbarProps,
   createModeRegistry,
   createPanelRegistry,
   createCommandRegistry,
-  createSemanticGroupRegistry,
   createKeybindingRegistry,
   createMenuRegistry,
   createOverlayRegistry,
@@ -789,7 +786,6 @@ export {
   type FrameLevel,
   type FrameLevelId,
 } from "./state/frame-content";
-export { FrameLevelControl } from "./chrome/FrameLevelControl";
 export { FillStrokeCluster } from "./chrome/FillStrokeCluster";
 // Extensions ADR 1111 — what the document's pages are called.
 export {
@@ -799,10 +795,7 @@ export {
   type PageNoun,
 } from "./state/page-noun";
 export { pageToContentPoint } from "./state/content-point";
-export {
-  ContextTrail,
-  EditContextBreadcrumb,
-} from "./chrome/EditContextBreadcrumb";
+export { EditContextBreadcrumb } from "./chrome/EditContextBreadcrumb";
 export {
   readEnvelope,
   useEditContextEntry,
@@ -1068,10 +1061,6 @@ export {
   type WorkflowMode,
   type BuiltInWorkflowMode,
 } from "./state/workflow-mode-context";
-export { ContextToolbar } from "./chrome/ContextToolbar";
-export { ModeSwitcher } from "./chrome/ModeSwitcher";
-export { PanelRail, type PanelRailItem } from "./chrome/PanelRail";
-export { ThemeToggle } from "./chrome/Header";
 export { SoftProofToggle } from "./chrome/SoftProofToggle";
 export {
   DEFAULT_THEME,
@@ -1137,23 +1126,7 @@ export {
 // ── Shell root ─────────────────────────────────────────────────
 export { PagedShell, type PagedShellProps } from "./PagedShell";
 
-// ── Direct Layout workspace (editor ADR 1251; the preview until the flip)
-export {
-  DIRECT_LAYOUT_COMMAND,
-  DIRECT_LAYOUT_FEATURE,
-  DIRECT_LAYOUT_PARAM,
-  DIRECT_LAYOUT_VALUE,
-  chooseDirectLayout,
-  directLayoutChosen,
-  directLayoutRequest,
-  directLayoutSetting,
-  isDirectLayout,
-  profileDirectLayout,
-  setDirectLayoutSetting,
-  urlAsksForDirectLayout,
-  type DirectLayoutInputs,
-  type DirectLayoutRequest,
-} from "./layout/direct/flag";
+// ── Direct Layout workspace (editor ADR 1251) ──────────────────
 export {
   MOVE_PANEL_COMMAND,
   WORKSPACE_REDO_COMMAND,
@@ -1204,13 +1177,11 @@ export {
 } from "./focus/chrome-chord";
 export { CHROME_CHORD_COMMAND } from "./shell/registration/useChromeToggles";
 
-// ── Cockpit (the fixed publishing-cockpit layout) ──────────────
+// ── The docks' doors and the work area ─────────────────────────
 export {
-  CockpitLayout,
-  CockpitStateProvider,
+  CockpitStateBridge,
   PanelHost,
   PANEL_RENAMES,
-  RightDock,
   cockpitActionsOf,
   useCockpitActions,
   type CockpitActions,
@@ -1221,9 +1192,7 @@ export {
   usePageNavigation,
   useCockpitState,
   useOptionalCockpitState,
-  type CockpitLayoutProps,
   type CockpitState,
-  type InspectorContext,
   type PageNavigator,
   type SpreadEntry,
   CANVAS_MIN_WORKING_PX,
@@ -1238,10 +1207,7 @@ export {
   useAdaptiveWorkspace,
   setFocusWorkspace,
   useFocusWorkspace,
-  useWorkspaceClass,
-  workspaceClassOf,
   type DockId,
-  type WorkspaceClass,
 } from "./cockpit";
 
 // ── Chrome ─────────────────────────────────────────────────────
@@ -1330,12 +1296,7 @@ export {
   type EscapeResolution,
   type EscapeTier,
 } from "./interaction/escape-arbiter";
-export {
-  ContributedControlBarGroups,
-  StatusBar,
-  useActiveScopeContext,
-  useHasControlBarGroups,
-} from "./chrome/ContributedBarItems";
+export { StatusBar, useActiveScopeContext } from "./chrome/ContributedBarItems";
 
 // ── Gestures ───────────────────────────────────────────────────
 export {
@@ -1844,7 +1805,6 @@ export {
   PROOF_SURFACE_OVERLAY,
   RENDER_AIDS,
 } from "./state/editing-aids";
-export { EditingAidsControl } from "./chrome/EditingAidsControl";
 export {
   DETAIL_MIN_SCALE,
   OVERVIEW_HIDDEN_OVERLAYS,

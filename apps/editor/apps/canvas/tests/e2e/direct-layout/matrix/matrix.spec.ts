@@ -114,10 +114,9 @@ interface Globals {
   __canvas: { client: { whenComposed(): Promise<void> } };
 }
 
-/** The reference issue in the Direct Layout shell, its headline selected. */
+/** The reference issue, its headline selected. */
 async function open(page: Page): Promise<void> {
   await openCanvas(page, {
-    search: "?workspace=direct",
     adaptiveWorkspace: true,
   });
   await expect(page.locator('[data-shell-body="direct"]')).toBeVisible();
@@ -369,7 +368,6 @@ test.describe("Direct Layout: the document's name in a narrow window", () => {
         test.setTimeout(240_000);
         await page.setViewportSize({ width, height: 600 });
         await openCanvas(page, {
-          search: "?workspace=direct",
           adaptiveWorkspace: adapt,
           answerReplacePrompts: false,
         });

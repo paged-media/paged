@@ -30,7 +30,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { Mutation } from "@paged-media/client";
 import { covers } from "@paged-media/test-kit";
 
-import { DesignControlBar } from "../../src/cockpit/control-bar";
 import { CharacterPanel } from "../../src/panels/type/character-panel";
 import {
   apply,
@@ -40,6 +39,7 @@ import {
 } from "../panels/fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "../panels/harness";
 import { len, set } from "../panels/support/frames";
+import { WorkspaceBar } from "../panels/support/workspace-bar";
 
 afterEach(unmountAll);
 
@@ -67,7 +67,7 @@ function BarAndCharacter() {
   return (
     <>
       <div data-test-view="bar">
-        <DesignControlBar />
+        <WorkspaceBar />
       </div>
       <div data-test-view="panel">
         <CharacterPanel />
@@ -78,7 +78,7 @@ function BarAndCharacter() {
 
 const barField = (h: H, id: string) =>
   h.root.querySelector<HTMLElement>(
-    `[data-test-view="bar"] [data-control-field="${id}"]`,
+    `[data-test-view="bar"] [data-bar-field="paged.layout.${id}"]`,
   )!;
 const barInput = (h: H, id: string) =>
   barField(h, id).querySelector<HTMLInputElement>("input")!;
@@ -140,7 +140,7 @@ describe("Ready (ch32)", () => {
 
     // The bar's label does the same.
     await h.user.click(
-      barField(h, "leading").querySelector<HTMLElement>("[data-scrub-handle]")!,
+      barField(h, "leading").querySelector<HTMLElement>(".pg-bar-label-name")!,
     );
     await h.settle();
     expect(document.activeElement).toBe(barInput(h, "leading"));
@@ -148,13 +148,19 @@ describe("Ready (ch32)", () => {
     await h.user.keyboard("{Escape}");
     await h.settle();
 
-    // By the keyboard: Tab from the size field reaches leading, Shift+Tab
-    // goes back.
-    act(() => barInput(h, "font-size").focus());
+    // By the keyboard: Tab from the size field reaches leading past its
+    // Local badge (in its name, before the value), Shift+Tab goes back.
+    act(() => barInput(h, "fontSize").focus());
+    await h.user.tab();
+    expect(document.activeElement?.getAttribute("data-local-reset")).toBe(
+      "paged.layout.leading",
+    );
     await h.user.tab();
     expect(document.activeElement).toBe(barInput(h, "leading"));
     await h.user.tab({ shift: true });
-    expect(document.activeElement).toBe(barInput(h, "font-size"));
+    await h.user.tab({ shift: true });
+    expect(document.activeElement).toBe(barInput(h, "fontSize"));
+    await h.user.tab();
     await h.user.tab();
     await h.user.keyboard("110{Enter}");
     await h.settle();
@@ -196,7 +202,7 @@ describe("Pressed or dragging (ch32)", () => {
     await h.selectText(h.scene.storyId, 0, 5);
     const start = await undoLen(h);
 
-    // 6 px to the left: the panel's step is 1 pt, the bar's 0.5 pt.
+    // 6 px to the left, one point each.
     const views = [
       {
         root: () => panelField(h),
@@ -208,8 +214,8 @@ describe("Pressed or dragging (ch32)", () => {
       },
       {
         root: () => barField(h, "leading"),
-        to: 103,
-        readout: "106 pt → 103 pt (−3 pt)",
+        to: 100,
+        readout: "106 pt → 100 pt (−6 pt)",
         saved: "106",
         // The bar's field writes on release only.
         held: 106,

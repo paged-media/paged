@@ -59,7 +59,7 @@ describe("Components: a search fallback while the library is unavailable", () =>
   test("DL-16.03 — a release build without Draw: searching Components finds only the installed destinations, Master pages opens, and the empty component preview never mounts", async () => {
     covers("panel:paged.master-pages");
     const release = withoutDevelopmentPanels(
-      { panels: BUILT_IN_PANELS, modes: [], panelRail: [] },
+      { panels: BUILT_IN_PANELS, modes: [] },
       false,
     ).panels;
     expect(release.some((p) => p.id === "paged.component-library")).toBe(false);
