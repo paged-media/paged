@@ -5,7 +5,12 @@ $ paged read lookup doc.paged '{"kind":"wrapContour","itemId":"textFrame:u1"}'
   "kind": "lookup",
   "payload": {
     "answer": {
+      "contourSource": null,
+      "contourType": null,
+      "holes": [],
+      "insideEdges": false,
       "invert": false,
+      "invertApplies": true,
       "item": "textFrame:u1",
       "mode": "None",
       "offsets": [
@@ -14,6 +19,7 @@ $ paged read lookup doc.paged '{"kind":"wrapContour","itemId":"textFrame:u1"}'
         0.0,
         0.0
       ],
+      "openHoles": false,
       "pageId": "usp",
       "polygons": [],
       "reach": 0.0,

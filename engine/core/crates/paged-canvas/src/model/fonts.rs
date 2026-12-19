@@ -104,6 +104,25 @@ impl CanvasModel {
         self.color_profiles.insert(name, bytes);
     }
 
+    /// Engine ADR 1500 — whether this editor has `family`: a registered
+    /// face (any style; case apart), the default face's family, or one the
+    /// host's font sources serve.
+    pub(crate) fn has_font_family(&self, family: &str) -> bool {
+        let key = family.trim().to_lowercase();
+        self.font_registry
+            .iter()
+            .any(|e| e.family.trim().to_lowercase() == key)
+            || self.font_bytes.as_deref().is_some_and(|b| {
+                paged_renderer::asset::face_family_names(b)
+                    .iter()
+                    .any(|f| f.trim().to_lowercase() == key)
+            })
+            || self
+                .asset_source
+                .as_ref()
+                .is_some_and(|s| s.font(family, None).is_some())
+    }
+
     /// Add a font to the LIVE model's registry and re-lay out what it
     /// changes. A font registered after load used to be accepted and
     /// ignored until the next load: the font table is built from the
@@ -449,7 +468,7 @@ pub(super) fn build_font_resolver(
 impl CanvasModel {
     /// The resolver every build, measurement and export of this document
     /// uses: the registry, the fallback face and the host's source.
-    pub(super) fn asset_resolver(&self) -> Option<BytesResolver> {
+    pub(crate) fn asset_resolver(&self) -> Option<BytesResolver> {
         build_font_resolver(
             &self.font_registry,
             self.font_bytes.as_ref(),

@@ -570,6 +570,21 @@ fn a_group_wraps_text_around_its_box() {
     );
     let after = lines(&m);
     assert_ne!(before, after, "the text makes way for the group");
+
+    // Engine ADR 1501 — the side is written as well as read, on a group too.
+    m.apply_mutation(&set(
+        "group:grp",
+        "frameTextWrapSide",
+        json!({ "type": "text", "value": "RightSide" }),
+    ))
+    .expect("the group's side");
+    let LookupAnswer::WrapContour(Some(w)) = m.lookup(&LookupQuery::WrapContour {
+        item_id: "group:grp".into(),
+    }) else {
+        panic!("no wrap contour for the group");
+    };
+    assert_eq!(w.side.as_deref(), Some("RightSide"));
+    assert_eq!((w.holes, w.invert_applies), (vec![false], true));
 }
 
 #[test]

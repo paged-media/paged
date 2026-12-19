@@ -59,6 +59,7 @@ use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
 mod address;
+mod element_id;
 mod find;
 mod selection;
 mod virtual_target;
@@ -173,75 +174,6 @@ pub enum ElementId {
         row: u32,
         col: u32,
     },
-}
-
-impl ElementId {
-    /// The bare `Self` id, regardless of kind. Useful when matching
-    /// against parser/scene structures that only expose the string.
-    /// For `StoryRange` this returns the story id; callers needing
-    /// the range bounds should match on the variant.
-    pub fn raw_id(&self) -> &str {
-        match self {
-            ElementId::TextFrame(id)
-            | ElementId::Rectangle(id)
-            | ElementId::Oval(id)
-            | ElementId::Polygon(id)
-            | ElementId::GraphicLine(id)
-            | ElementId::Group(id)
-            | ElementId::Instance(id) => id,
-            ElementId::StoryRange { story_id, .. } => story_id,
-            // The story is the container; table / cell ids ride the
-            // variant. `raw_id` returns the story for table addresses
-            // (callers needing the table / cell coords match on the
-            // variant) — consistent with `StoryRange`.
-            ElementId::Table { story_id, .. } | ElementId::TableCell { story_id, .. } => story_id,
-        }
-    }
-
-    /// Parse an address (ADR 131, see [`Address`]) and keep it when it
-    /// names an `ElementId` without needing a document: the six page-item
-    /// forms (`textFrame:<id>`, `rectangle:<id>` — alias `rect:`, `oval:`,
-    /// `polygon:`, `graphicLine:`, `group:`; also master-scoped) and
-    /// `storyRange:<storyId>@<start>..<end>` (alias `story:…@…`).
-    ///
-    /// The grammar itself lives in [`Address::parse`], so this, the Boa
-    /// bridge, the CLI and the catalog cannot disagree about it. A table
-    /// or cell address (`table:<id>`, `cell:<id>/<r>,<c>`) needs the
-    /// document to find its story and is resolved by the query module,
-    /// not here; `frame:<id>` likewise needs the document for its kind.
-    ///
-    /// `None` on anything else — this is user input, so a bad address
-    /// is an answer, never a panic.
-    pub fn parse(s: &str) -> Option<Self> {
-        Address::parse(s).ok()?.to_element_id()
-    }
-
-    /// The canonical address string ([`Address`]'s `Display`). Always
-    /// `Some` since ADR 131 gave table and cell a form; the `Option` is
-    /// kept so no call site moves. A table or cell address drops the
-    /// story (the table `Self` is unique per document), so it parses back
-    /// through a document's resolver, not through [`ElementId::parse`].
-    pub fn to_address(&self) -> Option<String> {
-        Some(Address::from(self.clone()).to_string())
-    }
-
-    /// Short human-readable kind label used by the Inspector panel
-    /// and scene tree. Matches the IDML element name conventionally
-    /// shown to designers.
-    pub fn kind_label(&self) -> &'static str {
-        match self {
-            ElementId::TextFrame(_) => "TextFrame",
-            ElementId::Rectangle(_) => "Rectangle",
-            ElementId::Oval(_) => "Oval",
-            ElementId::Polygon(_) => "Polygon",
-            ElementId::GraphicLine(_) => "GraphicLine",
-            ElementId::Group(_) => "Group",
-            ElementId::Instance(_) => "Instance",
-            ElementId::StoryRange { .. } => "StoryRange",
-            ElementId::Table { .. } => "Table",
-            ElementId::TableCell { .. } => "TableCell",
-        }
-    }
 }
 
 #[cfg(test)]
@@ -2696,8 +2628,9 @@ pub enum Mutation {
     /// paragraph an offset at a break stands in): it leaves the page and
     /// becomes an anchored object, keeping its id, look, picture or story.
     /// `position` `"custom"` places it from the anchor by (`x_offset`,
-    /// `y_offset`) pt; `"inline"` (the default) makes it a character of
-    /// its line. Refused for a threaded text frame, a group's member and a
+    /// `y_offset`) pt, InDesign's X and Y Offset (engine ADR 1500: X runs
+    /// away from a left-aligned reference); `"inline"` (the default) makes
+    /// it a character of its line. Refused for a threaded text frame, a group's member and a
     /// text frame in its own story. Undoable in one step.
     AnchorFrame {
         frame_id: String,
@@ -2711,6 +2644,15 @@ pub enum Mutation {
         x_offset: f32,
         #[serde(default)]
         y_offset: f32,
+    },
+    /// Engine ADR 1500 — Release: the anchored object `frame_id` (a
+    /// text or graphic frame anchored in a story) leaves its text for the
+    /// spread it is drawn on, where it stands as it was drawn; it keeps its
+    /// id, look, picture or story, and its marker is gone. Refused for an
+    /// object that is not on a page (its text is overset) and for an
+    /// anchored group. Undoable in one step.
+    ReleaseAnchoredFrame {
+        frame_id: String,
     },
     /// v92 (engine ADR 1394) — Export Tagging: style `style_id`'s tag for
     /// export `export_type` (`PDF`, or `EPUB` for EPUB and HTML), `tag` and

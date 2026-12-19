@@ -447,6 +447,9 @@ pub(super) struct WrapShape {
     pub(super) side: WrapSide,
     /// A contour wrap's outline; `None` for a bounding-box wrap.
     pub(super) contour: Option<std::sync::Arc<WrapContour>>,
+    /// Engine ADR 1501 — `Inverse`: text stands inside the zone, not
+    /// around it (`wrap_zone`).
+    pub(super) invert: bool,
 }
 
 /// A contour wrap's zone: every point within `reach` of the outline
@@ -456,14 +459,17 @@ pub(super) struct WrapShape {
 /// stroke, and a triangle's corner reaches exactly that far.
 #[derive(Debug)]
 pub(super) struct WrapContour {
-    /// The outline in spread coords, sampled at most `CONTOUR_STEP_PT`
-    /// apart.
-    pub(super) points: Vec<(f32, f32)>,
+    /// Engine ADR 1501 — each path of the outline in spread coords.
+    pub(super) rings: Vec<super::wrap_zone::WrapRing>,
     pub(super) reach: f32,
+    /// Engine ADR 1501 — text may stand in the outline's holes: always
+    /// for a frame's own path, with `IncludeInsideEdges` for a contour
+    /// taken from its picture.
+    pub(super) open_holes: bool,
 }
 
 /// The densest a contour's outline is sampled, in pt.
-const CONTOUR_STEP_PT: f32 = 0.25;
+pub(super) const CONTOUR_STEP_PT: f32 = 0.25;
 
 /// The side of a wrap obstacle a line may use (`TextWrapSide`), with
 /// the spine sides resolved for the page.
@@ -528,6 +534,17 @@ impl WrapSource<'_> {
     /// The zone `wrap` keeps text out of around this item, on a page
     /// that is a verso or not; `None` for no active wrap.
     pub(super) fn shape(&self, wrap: paged_model::TextWrap, verso: bool) -> Option<WrapShape> {
+        self.shape_with(wrap, verso, None)
+    }
+
+    /// [`Self::shape`] for an item holding `graphic`, whose contour may
+    /// come from the picture (engine ADR 1501).
+    pub(super) fn shape_with(
+        &self,
+        wrap: paged_model::TextWrap,
+        verso: bool,
+        graphic: Option<&super::wrap_zone::WrapGraphic<'_>>,
+    ) -> Option<WrapShape> {
         use paged_model::TextWrapMode as M;
         if !wrap.mode.is_active() {
             return None;
@@ -541,21 +558,41 @@ impl WrapSource<'_> {
             _ => return None,
         };
         let side = WrapSide::resolve(wrap.side, verso);
+        // InDesign 2025 turns a contour inside out only around an item
+        // with no picture in it (engine ADR 1501).
+        let invert = wrap.invert == Some(true) && kind == WrapKind::Around;
         if wrap.mode == M::ContourTextWrap {
-            if let Some(contour) = self.contour(wrap) {
-                return Some(WrapShape::from_contour(contour, kind, side));
+            let contour = match graphic {
+                Some(g) => super::wrap_zone::picture_contour(self, g, wrap),
+                None => None,
+            };
+            if let Some(mut contour) = contour.or_else(|| self.contour(wrap)) {
+                let invert = invert && graphic.is_none();
+                if invert {
+                    contour.reach = self.inverted_reach(wrap);
+                }
+                return Some(WrapShape {
+                    invert,
+                    ..WrapShape::from_contour(contour, kind, side)
+                });
             }
         }
+        let offsets = if invert {
+            inward(wrap.offsets)
+        } else {
+            wrap.offsets
+        };
         Some(WrapShape {
             kind,
             side,
-            ..WrapShape::from_inner(self.bounds, self.item_transform, wrap.offsets)
+            invert,
+            ..WrapShape::from_inner(self.bounds, self.item_transform, offsets)
         })
     }
 
     /// The item's outline through its transform, flattened: each line's
     /// points and whether it closes.
-    fn outline(&self) -> Vec<(Vec<(f32, f32)>, bool)> {
+    pub(super) fn outline(&self) -> Vec<(Vec<(f32, f32)>, bool)> {
         let path = if self.oval {
             super::shapes::ellipse_outline_path(Rect {
                 x: self.bounds.left,
@@ -588,38 +625,15 @@ impl WrapSource<'_> {
     }
 
     /// The item's outline in spread coords, densely sampled, with the
-    /// wrap's reach: InDesign uses only the top offset for a contour.
+    /// wrap's reach: InDesign uses only the top offset for a contour. Its
+    /// holes are open to text (InDesign 2025, engine ADR 1501).
     fn contour(&self, wrap: paged_model::TextWrap) -> Option<WrapContour> {
-        let mut points = Vec::new();
-        for (pts, closed) in self.outline() {
-            let (Some(&first), Some(&last)) = (pts.first(), pts.last()) else {
-                continue;
-            };
-            let closing = closed.then_some((last, first));
-            let edges = pts.windows(2).map(|w| (w[0], w[1])).chain(closing);
-            points.push(first);
-            for (a, b) in edges {
-                let n = ((b.0 - a.0).hypot(b.1 - a.1) / CONTOUR_STEP_PT)
-                    .ceil()
-                    .max(1.0);
-                for k in 1..=n as usize {
-                    let t = k as f32 / n;
-                    points.push((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t));
-                }
-            }
-        }
-        if points.is_empty() {
-            return None;
-        }
-        Some(WrapContour {
-            points,
-            reach: self.reach(wrap),
-        })
+        WrapContour::of_paths(self.outline(), self.reach(wrap), true)
     }
 
     /// How far a contour's zone reaches past the outline: the top offset
     /// and the outer half of a visible stroke.
-    fn reach(&self, wrap: paged_model::TextWrap) -> f32 {
+    pub(super) fn reach(&self, wrap: paged_model::TextWrap) -> f32 {
         let stroke = self.stroke_weight.unwrap_or(0.0);
         let stroke_reach = if frame_stroke_is_visible(self.stroke_color, stroke) {
             stroke * 0.5
@@ -628,6 +642,24 @@ impl WrapSource<'_> {
         };
         (wrap.offsets[0] + stroke_reach).max(0.0)
     }
+
+    /// An inverted contour's reach into the outline: the top offset
+    /// whatever its sign (InDesign 2025 stores an inverted wrap's offsets
+    /// negative) and the half of a visible stroke.
+    pub(super) fn inverted_reach(&self, wrap: paged_model::TextWrap) -> f32 {
+        let inverted = paged_model::TextWrap {
+            offsets: wrap.offsets.map(f32::abs),
+            ..wrap
+        };
+        self.reach(inverted)
+    }
+}
+
+/// Engine ADR 1501 — an inverted wrap's offsets count into the item,
+/// whatever their sign: InDesign 2025 stores them negative, this editor's
+/// panel as typed.
+fn inward(offsets: [f32; 4]) -> [f32; 4] {
+    offsets.map(|o| -o.abs())
 }
 
 /// Engine ADR 1394 — a page item as a text-wrap obstacle, for
@@ -642,7 +674,12 @@ pub struct WrapItem<'a> {
     pub oval: bool,
     pub stroke_color: Option<&'a str>,
     pub stroke_weight: Option<f32>,
+    /// Engine ADR 1501 — the picture the item holds, if any.
+    pub picture: Option<WrapGraphic<'a>>,
 }
+
+pub use super::wrap_alpha::{alpha_paths, AlphaPaths};
+pub use super::wrap_zone::{ContourSource, WrapGraphic};
 
 /// Engine ADR 1394 — what [`wrap_outline`] answers: the outline text keeps
 /// out of, through the item's transform, and how far past it the zone
@@ -655,6 +692,13 @@ pub struct WrapOutline {
     /// A contour's reach past its outline (its top offset and half a
     /// visible stroke); 0 for a box, whose offsets are in its corners.
     pub reach: f32,
+    /// Engine ADR 1501 — where a contour's outline comes from; `None`
+    /// for a box.
+    pub source: Option<ContourSource>,
+    /// Engine ADR 1501 — which of `polygons` are holes, and whether text
+    /// may stand in them.
+    pub holes: Vec<bool>,
+    pub open_holes: bool,
 }
 
 /// Engine ADR 1394 — the zone `wrap` keeps text out of around `item`, as
@@ -674,25 +718,46 @@ pub fn wrap_outline(item: &WrapItem<'_>, wrap: paged_model::TextWrap) -> Option<
         stroke_color: item.stroke_color,
         stroke_weight: item.stroke_weight,
     };
-    let point = |(x, y): (f32, f32)| [x, y];
+    let point = |(x, y): &(f32, f32)| [*x, *y];
     if wrap.mode == paged_model::TextWrapMode::ContourTextWrap {
-        let polygons: Vec<Vec<[f32; 2]>> = src
-            .outline()
-            .into_iter()
-            .filter(|(pts, _)| !pts.is_empty())
-            .map(|(pts, _)| pts.into_iter().map(point).collect())
-            .collect();
-        if !polygons.is_empty() {
+        let source = super::wrap_zone::contour_source(wrap, item.picture.as_ref());
+        let inverted = wrap.invert == Some(true) && item.picture.is_none();
+        let reach = if inverted {
+            src.inverted_reach(wrap)
+        } else {
+            src.reach(wrap)
+        };
+        let contour = item
+            .picture
+            .as_ref()
+            .and_then(|p| super::wrap_zone::picture_contour(&src, p, wrap))
+            .or_else(|| WrapContour::of_paths(src.outline(), reach, true));
+        if let Some(c) = contour {
             return Some(WrapOutline {
-                polygons,
-                reach: src.reach(wrap),
+                polygons: c
+                    .rings
+                    .iter()
+                    .map(|r| r.vertices.iter().map(point).collect())
+                    .collect(),
+                reach: c.reach,
+                source,
+                holes: c.rings.iter().map(|r| r.hole).collect(),
+                open_holes: c.open_holes,
             });
         }
     }
-    let shape = WrapShape::from_inner(item.bounds, item.item_transform, wrap.offsets);
+    let offsets = if wrap.invert == Some(true) {
+        inward(wrap.offsets)
+    } else {
+        wrap.offsets
+    };
+    let shape = WrapShape::from_inner(item.bounds, item.item_transform, offsets);
     Some(WrapOutline {
-        polygons: vec![shape.corners.iter().copied().map(point).collect()],
+        polygons: vec![shape.corners.iter().map(point).collect()],
         reach: 0.0,
+        source: None,
+        holes: vec![false],
+        open_holes: false,
     })
 }
 
@@ -772,6 +837,7 @@ impl WrapShape {
             kind: WrapKind::Around,
             side: WrapSide::Both,
             contour: None,
+            invert: false,
         }
     }
 
@@ -783,27 +849,8 @@ impl WrapShape {
         if points.len() < 3 {
             return None;
         }
-        let mut sampled = Vec::with_capacity(points.len() * 4);
-        sampled.push(points[0]);
-        for k in 0..points.len() {
-            let a = points[k];
-            let b = points[(k + 1) % points.len()];
-            let n = ((b.0 - a.0).hypot(b.1 - a.1) / CONTOUR_STEP_PT)
-                .ceil()
-                .max(1.0);
-            for i in 1..=n as usize {
-                let t = i as f32 / n;
-                sampled.push((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t));
-            }
-        }
-        Some(Self::from_contour(
-            WrapContour {
-                points: sampled,
-                reach,
-            },
-            WrapKind::Around,
-            side,
-        ))
+        let contour = WrapContour::of_paths(vec![(points.to_vec(), true)], reach, true)?;
+        Some(Self::from_contour(contour, WrapKind::Around, side))
     }
 
     /// A contour wrap's zone: its bounds are the outline's grown by the
@@ -816,7 +863,7 @@ impl WrapShape {
             f32::NEG_INFINITY,
             f32::NEG_INFINITY,
         );
-        for &(x, y) in &contour.points {
+        for &(x, y) in contour.rings.iter().flat_map(|r| &r.points) {
             l = l.min(x);
             rt = rt.max(x);
             t = t.min(y);
@@ -839,80 +886,7 @@ impl WrapShape {
             kind,
             side,
             contour: Some(std::sync::Arc::new(contour)),
-        }
-    }
-
-    /// Return the polygon's projected x-extent within the horizontal
-    /// strip `[band_top, band_bottom]` (spread y). Returns `None` if
-    /// the polygon doesn't intersect the strip vertically. The result
-    /// is the (min_x, max_x) range over all polygon points whose y
-    /// lies inside the strip plus all polygon-edge crossings of the
-    /// strip's top and bottom horizontal lines. This handles both
-    /// upright AABBs (where corners themselves bound the answer) and
-    /// rotated parallelograms (where edges crossing the strip yield
-    /// the carve.
-    pub(super) fn x_extent_in_band(&self, band_top: f32, band_bottom: f32) -> Option<(f32, f32)> {
-        if self.bounds.bottom <= band_top || self.bounds.top >= band_bottom {
-            return None;
-        }
-        if let Some(c) = &self.contour {
-            // The grown outline across the band: each outline point
-            // reaches `reach` round it, so one a distance `dy` above or
-            // below the band still covers sqrt(reach² − dy²) either side.
-            let mut span: Option<(f32, f32)> = None;
-            for &(x, y) in &c.points {
-                let dy = if y < band_top {
-                    band_top - y
-                } else if y > band_bottom {
-                    y - band_bottom
-                } else {
-                    0.0
-                };
-                if dy > c.reach {
-                    continue;
-                }
-                let half = (c.reach * c.reach - dy * dy).max(0.0).sqrt();
-                span = Some(match span {
-                    Some((a, b)) => (a.min(x - half), b.max(x + half)),
-                    None => (x - half, x + half),
-                });
-            }
-            return span;
-        }
-        let mut min_x = f32::INFINITY;
-        let mut max_x = f32::NEG_INFINITY;
-        let mut visit = |x: f32| {
-            if x < min_x {
-                min_x = x;
-            }
-            if x > max_x {
-                max_x = x;
-            }
-        };
-        // Corners that lie inside the strip.
-        for (x, y) in self.corners {
-            if y >= band_top && y <= band_bottom {
-                visit(x);
-            }
-        }
-        // Edge crossings against the two horizontal strip lines.
-        for i in 0..4 {
-            let (x0, y0) = self.corners[i];
-            let (x1, y1) = self.corners[(i + 1) % 4];
-            for &y_line in &[band_top, band_bottom] {
-                let crosses = (y0 - y_line) * (y1 - y_line) <= 0.0 && (y0 - y1).abs() > 1e-6;
-                if crosses {
-                    let t = (y_line - y0) / (y1 - y0);
-                    if (0.0..=1.0).contains(&t) {
-                        visit(x0 + t * (x1 - x0));
-                    }
-                }
-            }
-        }
-        if min_x.is_finite() && max_x.is_finite() && min_x < max_x {
-            Some((min_x, max_x))
-        } else {
-            None
+            invert: false,
         }
     }
 }
@@ -945,6 +919,7 @@ pub(super) fn collect_wrap_rects_per_page(
     document: &Document,
     spread_page_ranges: &[std::ops::Range<usize>],
     auto_sized_bounds: &HashMap<String, paged_model::Bounds>,
+    options: &PipelineOptions<'_>,
 ) -> Vec<Vec<WrapShape>> {
     let total_pages: usize = spread_page_ranges.last().map(|r| r.end).unwrap_or(0);
     let mut out: Vec<Vec<WrapShape>> = (0..total_pages).map(|_| Vec::new()).collect();
@@ -974,7 +949,9 @@ pub(super) fn collect_wrap_rects_per_page(
                     == super::metrics::BindingEdge::Right
             })
             .collect();
-        let mut push = |src: WrapSource<'_>, wrap: Option<paged_model::TextWrap>| {
+        let mut push = |src: WrapSource<'_>,
+                        wrap: Option<paged_model::TextWrap>,
+                        graphic: Option<super::wrap_zone::WrapGraphic<'_>>| {
             let Some(wrap) = wrap else {
                 return;
             };
@@ -983,7 +960,7 @@ pub(super) fn collect_wrap_rects_per_page(
             let Some(local_idx) = route(routed.bounds) else {
                 return;
             };
-            let Some(shape) = src.shape(wrap, verso[local_idx]) else {
+            let Some(shape) = src.shape_with(wrap, verso[local_idx], graphic.as_ref()) else {
                 return;
             };
             let page_idx = range.start + local_idx;
@@ -1015,6 +992,7 @@ pub(super) fn collect_wrap_rects_per_page(
                     stroke_weight: f.stroke_weight,
                 },
                 styles.item_text_wrap(f.text_wrap, f.applied_object_style.as_deref()),
+                None,
             );
         }
         for r in &parsed.spread.rectangles {
@@ -1030,6 +1008,14 @@ pub(super) fn collect_wrap_rects_per_page(
                     stroke_weight: r.stroke_weight,
                 },
                 styles.item_text_wrap(r.text_wrap, r.applied_object_style.as_deref()),
+                wrap_graphic(
+                    r.image_link.is_some() || r.image_bytes.is_some() || r.has_image_element,
+                    r.image_item_transform,
+                    r.image_clip.as_ref(),
+                    (r.image_link.as_deref(), r.image_bytes.as_deref()),
+                    styles.item_text_wrap(r.text_wrap, r.applied_object_style.as_deref()),
+                    options.assets,
+                ),
             );
         }
         for o in &parsed.spread.ovals {
@@ -1045,6 +1031,14 @@ pub(super) fn collect_wrap_rects_per_page(
                     stroke_weight: o.stroke_weight,
                 },
                 styles.item_text_wrap(o.text_wrap, o.applied_object_style.as_deref()),
+                wrap_graphic(
+                    o.image_link.is_some() || o.image_bytes.is_some() || o.has_image_element,
+                    o.image_item_transform,
+                    o.image_clip.as_ref(),
+                    (o.image_link.as_deref(), o.image_bytes.as_deref()),
+                    styles.item_text_wrap(o.text_wrap, o.applied_object_style.as_deref()),
+                    options.assets,
+                ),
             );
         }
         for p in &parsed.spread.polygons {
@@ -1060,6 +1054,14 @@ pub(super) fn collect_wrap_rects_per_page(
                     stroke_weight: p.stroke_weight,
                 },
                 styles.item_text_wrap(p.text_wrap, p.applied_object_style.as_deref()),
+                wrap_graphic(
+                    p.image_link.is_some() || p.image_bytes.is_some(),
+                    p.image_item_transform,
+                    p.image_clip.as_ref(),
+                    (p.image_link.as_deref(), p.image_bytes.as_deref()),
+                    styles.item_text_wrap(p.text_wrap, p.applied_object_style.as_deref()),
+                    options.assets,
+                ),
             );
         }
         for l in &parsed.spread.graphic_lines {
@@ -1075,6 +1077,7 @@ pub(super) fn collect_wrap_rects_per_page(
                     stroke_weight: l.stroke_weight,
                 },
                 styles.item_text_wrap(l.text_wrap, l.applied_object_style.as_deref()),
+                None,
             );
         }
         // Engine ADR 1397 — a group's own wrap keeps text out of the
@@ -1099,10 +1102,34 @@ pub(super) fn collect_wrap_rects_per_page(
                     stroke_weight: None,
                 },
                 g.text_wrap,
+                None,
             );
         }
     }
     out
+}
+
+/// Engine ADR 1501 — the picture a frame holds, when it holds one, with
+/// its alpha outline when its wrap asks for it.
+fn wrap_graphic<'a>(
+    holds: bool,
+    image_transform: Option<[f32; 6]>,
+    clip: Option<&'a paged_model::ClippingPathSettings>,
+    picture: (Option<&str>, Option<&[u8]>),
+    wrap: Option<paged_model::TextWrap>,
+    assets: Option<&dyn crate::asset::AssetResolver>,
+) -> Option<super::wrap_zone::WrapGraphic<'a>> {
+    let alpha_wrap = wrap.is_some_and(|w| {
+        w.mode == paged_model::TextWrapMode::ContourTextWrap
+            && w.contour_type == Some(paged_model::ContourOptionType::AlphaChannel)
+    });
+    holds.then(|| super::wrap_zone::WrapGraphic {
+        image_transform,
+        clip,
+        alpha: alpha_wrap
+            .then(|| super::wrap_alpha::alpha_paths(picture.0, picture.1, assets))
+            .flatten(),
+    })
 }
 
 /// `CellStyle/$ID/[None]` is IDML's "no style" sentinel. Treat it

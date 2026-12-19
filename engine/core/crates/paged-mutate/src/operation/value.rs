@@ -17,6 +17,13 @@
  */
 
 //! `Value`, the payload of a `SetProperty`.
+//!
+//! This is the *wire-format payload of a `SetProperty` Op*, not the
+//! scene-graph `Value<T>` literal-or-binding scaffold in
+//! [`paged_scene::Value`]. The two compose — a SetProperty whose value
+//! is a `Computed { ... }` binding will encode that intent here and
+//! the scene-graph property cell will lift it into its `Value<T>`
+//! variant at apply time. For Stage 1 only literal values exist.
 
 use super::*;
 

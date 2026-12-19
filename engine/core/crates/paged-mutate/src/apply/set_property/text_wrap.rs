@@ -214,6 +214,43 @@ pub(super) fn apply(
             )
         }
 
+        // ---- Engine ADR 1501 — the side text stands on ----
+        (
+            NodeId::TextFrame(_)
+            | NodeId::Rectangle(_)
+            | NodeId::Oval(_)
+            | NodeId::Polygon(_)
+            | NodeId::GraphicLine(_)
+            | NodeId::Group(_),
+            PropertyPath::FrameTextWrapSide,
+        ) => {
+            let new_val = expect_text(path, value)?;
+            let side = closed_token(
+                node,
+                path,
+                &new_val,
+                paged_model::TextWrapSide::from_idml,
+                "BothSides | LeftSide | RightSide | SideTowardsSpine | SideAwayFromSpine | LargestArea",
+            )?;
+            let tw = find_text_wrap_mut(doc, node)
+                .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
+            let prev = tw
+                .and_then(|t| t.side)
+                .map(|s| s.as_idml().to_string())
+                .unwrap_or_default();
+            *tw = Some(paged_model::TextWrap {
+                side,
+                ..tw.unwrap_or(paged_model::TextWrap::NONE)
+            });
+            (
+                Value::Text(prev),
+                InvalidationHint {
+                    structural: true,
+                    ..Default::default()
+                },
+            )
+        }
+
         // ============ W0.3 — text-wrap invert (all wrap kinds) ========
         (
             NodeId::TextFrame(_)

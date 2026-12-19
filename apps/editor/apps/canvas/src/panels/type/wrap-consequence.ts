@@ -43,6 +43,7 @@ export const WRAP_PATHS = [
   "frameTextWrapOffsets",
   "frameTextWrapContourType",
   "frameTextWrapContourIncludeInside",
+  "frameTextWrapSide",
   "textWrapInvert",
 ] as const;
 

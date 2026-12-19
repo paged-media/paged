@@ -167,7 +167,8 @@ export const READ_CASES: readonly ReadCase[] = [
   })),
   // Engine ADR 1390 — the direct editor's lookups and a page removal's
   // consequences.
-  // Engine ADR 1394 — the Direct Layout panels' lookups.
+  // Engine ADR 1394 — the Direct Layout panels' lookups; engine ADR 1500
+  // — the fonts a document declares.
   ...(
     [
       { kind: "conditionUsage" },
@@ -176,6 +177,7 @@ export const READ_CASES: readonly ReadCase[] = [
       { kind: "crossReferences" },
       { kind: "exportTags" },
       { kind: "wrapContour", itemId: `rectangle:${P.frame}` },
+      { kind: "declaredFonts" },
       // Engine ADR 1397 — the master items a page shows.
       { kind: "masterItems", pageId: P.page },
     ] as const

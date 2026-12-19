@@ -83,6 +83,10 @@ pub struct PdfOptions {
     /// as InDesign's "Create Tagged PDF" writes it.
     #[arg(long)]
     pub tagged: bool,
+    /// With --tagged, the structure follows the document's articles, as
+    /// InDesign's "Use for Reading Order in Tagged PDF" writes it.
+    #[arg(long)]
+    pub articles_reading_order: bool,
     /// Write the document's comments as PDF annotations (engine ADR 1055):
     /// a note per thread, its replies, and a resolved thread's review
     /// state, as Acrobat's Comment tool writes them.
@@ -198,6 +202,7 @@ impl PdfOptions {
             page_to,
             bookmarks: self.bookmarks,
             tagged: self.tagged,
+            articles_reading_order: self.articles_reading_order,
             comments: self.comments,
             bleed: self
                 .bleed

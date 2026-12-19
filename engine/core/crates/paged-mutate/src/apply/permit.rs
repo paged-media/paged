@@ -459,6 +459,8 @@ pub fn required(op: &Operation) -> Vec<Requirement> {
         O::AnchorFrame { node, story_id, .. } => {
             vec![story(P::TextEdit, story_id), item(P::ItemDelete, node)]
         }
+        // Engine ADR 1500 — the object leaves its text for the spread.
+        O::ReleaseAnchoredFrame { .. } => vec![doc(P::TextEdit), doc(P::DocumentAddItem)],
         O::EditNote { .. } | O::DeleteNote { .. } | O::DeleteEndnote { .. } => {
             vec![doc(P::TextEdit)]
         }

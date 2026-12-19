@@ -179,7 +179,7 @@ fn the_lowered_ir_carries_the_float_in_points_and_places_it__feat__plugin_doc_re
             a4.x_offset_pt,
             a4.y_offset_pt
         ),
-        ("PageEdge", "PageEdge", 100.0, 200.0)
+        ("PageEdge", "PageEdge", -100.0, 200.0)
     );
     assert_eq!(
         p[3].images[0].float.as_ref().unwrap().simple_pos_pt,
@@ -211,7 +211,7 @@ fn the_lowered_ir_carries_the_float_in_points_and_places_it__feat__plugin_doc_re
             a5.vertical_reference.as_str(),
             a5.y_offset_pt
         ),
-        ("ColumnEdge", 12.0, "TopOfLeading", 0.0)
+        ("ColumnEdge", -12.0, "TopOfLeading", 0.0)
     );
     assert_eq!((two[1].width_pt, two[1].height_pt), (72.0, 54.0));
     // The JSON the bundle reads: an inline picture carries no `float` key.

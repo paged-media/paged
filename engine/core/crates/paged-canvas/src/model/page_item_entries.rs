@@ -144,6 +144,15 @@ pub(super) fn text_frame_entries(
                     .unwrap_or(false),
             )),
         },
+        PropertyEntry {
+            path: PropertyPath::FrameTextWrapSide,
+            value: Some(Value::Text(
+                f.text_wrap
+                    .and_then(|t| t.side)
+                    .map(|s| s.as_idml().to_string())
+                    .unwrap_or_default(),
+            )),
+        },
         // W2.5 — element-level visibility / lock.
         PropertyEntry {
             path: PropertyPath::ElementVisible,
@@ -512,6 +521,15 @@ pub(super) fn rectangle_entries(
                 f.text_wrap
                     .and_then(|t| t.include_inside_edges)
                     .unwrap_or(false),
+            )),
+        },
+        PropertyEntry {
+            path: PropertyPath::FrameTextWrapSide,
+            value: Some(Value::Text(
+                f.text_wrap
+                    .and_then(|t| t.side)
+                    .map(|s| s.as_idml().to_string())
+                    .unwrap_or_default(),
             )),
         },
         // W2.5 — element-level visibility / lock.
