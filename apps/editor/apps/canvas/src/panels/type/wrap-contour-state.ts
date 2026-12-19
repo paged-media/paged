@@ -36,6 +36,9 @@ export interface WrapOutline {
   /** The outline text keeps out of, offsets applied: one or more closed
    *  polygons of [x, y]. */
   polygons: ReadonlyArray<ReadonlyArray<readonly [number, number]>>;
+  /** Which of `polygons` are holes in the outline (engine ADR 1501):
+   *  its inner edges. */
+  holes?: readonly boolean[];
   /** The item's own bounds, [top, left, bottom, right]; null when the
    *  engine gave none. */
   bounds: readonly [number, number, number, number] | null;
