@@ -23,12 +23,19 @@
 // storyRanges>`; a command or a handler outside React calls
 // `storyRangeOf` itself. The maths is plugin-sdk's; the story's paragraph
 // texts are read once per story and document revision, and every caller
-// at that revision shares the read.
+// at that revision shares the read. A table cell's own text is a stream of
+// its own under the same contract (engine ADR 117), read from the cell
+// (`cellText`, engine ADR 1348): a story's content carries no cell text.
 
-import type { CanvasClient, ContentSelection } from "@paged-media/client";
+import type {
+  CanvasClient,
+  ContentSelection,
+  Value,
+} from "@paged-media/client";
 import {
   charToContent,
   contentToChar,
+  formatAddress,
   fromElementId,
   paragraphTexts,
 } from "@paged-media/plugin-sdk";
@@ -36,10 +43,22 @@ import type { StoryRangeId, StoryRangeResolver } from "@paged-media/shell";
 
 import { rawClient } from "../ui/typing-coalescer";
 
-/** A story's paragraph texts, in body order. */
+/** A story's (or a table cell's) paragraph texts, in order. */
 type ParagraphTexts = readonly string[];
 
-/** One story's paragraph texts, read at a document revision; `value` once
+/** What a selection's offsets count in: a story's body, or a cell. */
+type TextStream = Pick<ContentSelection, "storyId" | "cell">;
+
+/** A table cell's object-model address. */
+const cellAddress = (cell: NonNullable<ContentSelection["cell"]>): string =>
+  formatAddress({
+    kind: "cell",
+    table: cell.tableId,
+    row: cell.row,
+    col: cell.col,
+  });
+
+/** One stream's paragraph texts, read at a document revision; `value` once
  *  the read has answered. */
 interface TextsRead {
   at: string;
@@ -48,7 +67,7 @@ interface TextsRead {
 }
 
 // Per editor by construction: keyed by the editor's engine client, one
-// read per story (the newest revision's), dropped with the client.
+// read per story or cell (the newest revision's), dropped with the client.
 const textsReads = new WeakMap<object, Map<string, TextsRead>>();
 
 /** The open document's revision as a key; null when the client keeps none
@@ -60,12 +79,23 @@ function revisionOf(client: CanvasClient): string | null {
 
 async function readTexts(
   client: Pick<CanvasClient, "send">,
-  storyId: string,
+  stream: TextStream,
 ): Promise<ParagraphTexts | null> {
   try {
+    if (stream.cell) {
+      const reply = await client.send({
+        kind: "requestGet",
+        payload: { address: cellAddress(stream.cell), path: "cellText" },
+      });
+      const value =
+        reply.kind === "propertyValue"
+          ? (reply.payload.value as Value | null)
+          : null;
+      return value?.type === "text" ? value.value.split("\n") : null;
+    }
     const reply = await client.send({
       kind: "requestStoryContent",
-      payload: { storyId },
+      payload: { storyId: stream.storyId },
     });
     return reply.kind === "storyContentResult" && reply.payload.content
       ? paragraphTexts(reply.payload.content)
@@ -76,28 +106,42 @@ async function readTexts(
   }
 }
 
-/** The paragraph texts of `storyId` at the open revision; null when the
- *  story cannot be read. */
+/** What a stream's read is kept under. */
+const streamKey = (stream: TextStream): string =>
+  stream.cell ? cellAddress(stream.cell) : `story:${stream.storyId}`;
+
+/** The paragraph texts of `stream` at the open revision; null when it
+ *  cannot be read. */
+function streamTexts(
+  client: CanvasClient,
+  stream: TextStream,
+): Promise<ParagraphTexts | null> {
+  const at = revisionOf(client);
+  if (at === null) return readTexts(client, stream);
+  const key = rawClient(client);
+  let byStream = textsReads.get(key);
+  if (!byStream) {
+    byStream = new Map();
+    textsReads.set(key, byStream);
+  }
+  const id = streamKey(stream);
+  const kept = byStream.get(id);
+  if (kept?.at === at) return kept.texts;
+  const read: TextsRead = { at, texts: readTexts(client, stream) };
+  void read.texts.then((value) => {
+    read.value = value;
+  });
+  byStream.set(id, read);
+  return read.texts;
+}
+
+/** The paragraph texts of `storyId`'s body at the open revision; null when
+ *  the story cannot be read. */
 export function storyParagraphTexts(
   client: CanvasClient,
   storyId: string,
 ): Promise<ParagraphTexts | null> {
-  const at = revisionOf(client);
-  if (at === null) return readTexts(client, storyId);
-  const key = rawClient(client);
-  let byStory = textsReads.get(key);
-  if (!byStory) {
-    byStory = new Map();
-    textsReads.set(key, byStory);
-  }
-  const kept = byStory.get(storyId);
-  if (kept?.at === at) return kept.texts;
-  const read: TextsRead = { at, texts: readTexts(client, storyId) };
-  void read.texts.then((value) => {
-    read.value = value;
-  });
-  byStory.set(storyId, read);
-  return read.texts;
+  return streamTexts(client, { storyId });
 }
 
 /** The paragraph a caret at content `offset` stands in. Its character
@@ -117,12 +161,13 @@ function caretParagraph(paras: ParagraphTexts, offset: number): number {
   return Math.max(0, Math.min(paras.length - 1, first + past));
 }
 
-/** The story range `selection` covers in a story of `paras`: its ends in
- *  characters, in order, and for a caret the paragraph it stands in (at a
- *  paragraph's end the character offset is also the next one's start). */
+/** The story range `selection` covers in a story (or, with its cell, a
+ *  table cell) of `paras`: its ends in characters, in order, and for a
+ *  caret the paragraph it stands in (at a paragraph's end the character
+ *  offset is also the next one's start). */
 export function storyRangeIn(
   paras: ParagraphTexts,
-  selection: Pick<ContentSelection, "storyId" | "start" | "end">,
+  selection: Pick<ContentSelection, "storyId" | "start" | "end" | "cell">,
 ): StoryRangeId {
   const lo = Math.min(selection.start, selection.end);
   const hi = Math.max(selection.start, selection.end);
@@ -132,55 +177,38 @@ export function storyRangeIn(
       story_id: selection.storyId,
       start: contentToChar(paras, lo),
       end: contentToChar(paras, hi),
+      ...(selection.cell ? { cell: selection.cell } : {}),
       ...(lo === hi ? { paragraph: caretParagraph(paras, lo) } : {}),
     },
   };
 }
 
-/** The story range of a table cell's own text: its offsets as they are
- *  (`storyRangeOf`). */
-function cellRange(selection: ContentSelection): StoryRangeId {
-  return {
-    kind: "storyRange",
-    id: {
-      story_id: selection.storyId,
-      start: Math.min(selection.start, selection.end),
-      end: Math.max(selection.start, selection.end),
-      cell: selection.cell!,
-    },
-  };
-}
-
 /**
- * The story range a text selection covers, in story characters; null when
- * the story cannot be read. A table cell's own text is addressed by its
- * cell with its offsets as they are: the story's content read carries no
- * cell text, so they are exact for a cell's first paragraph of ASCII text
- * only. `fresh` reads the story again, after every write sent before it,
- * where the revision may not have caught up with them yet (typing).
+ * The story range a text selection covers, in story characters (a table
+ * cell's own text in that cell's); null when the text cannot be read.
+ * `fresh` reads it again, after every write sent before it, where the
+ * revision may not have caught up with them yet (typing).
  */
 export async function storyRangeOf(
   client: CanvasClient,
   selection: ContentSelection,
   { fresh = false }: { fresh?: boolean } = {},
 ): Promise<StoryRangeId | null> {
-  if (selection.cell) return cellRange(selection);
   const paras = await (fresh
-    ? readTexts(client, selection.storyId)
-    : storyParagraphTexts(client, selection.storyId));
+    ? readTexts(client, selection)
+    : streamTexts(client, selection));
   return paras ? storyRangeIn(paras, selection) : null;
 }
 
-/** `storyRangeOf`'s answer when it needs no read: the story's texts at
- *  the open revision have answered already. `undefined` otherwise. */
+/** `storyRangeOf`'s answer when it needs no read: the story's (or the
+ *  cell's) texts at the open revision have answered already. `undefined` otherwise. */
 export function peekStoryRange(
   client: CanvasClient,
   selection: ContentSelection,
 ): StoryRangeId | null | undefined {
-  if (selection.cell) return cellRange(selection);
   const at = revisionOf(client);
   if (at === null) return undefined;
-  const kept = textsReads.get(rawClient(client))?.get(selection.storyId);
+  const kept = textsReads.get(rawClient(client))?.get(streamKey(selection));
   if (kept?.at !== at || kept.value === undefined) return undefined;
   return kept.value ? storyRangeIn(kept.value, selection) : null;
 }
@@ -199,4 +227,20 @@ export const storyRanges: StoryRangeResolver = {
  *  through the object model, whose grammar has the cell part. */
 export function storyRangeAddress(range: StoryRangeId | null): string | null {
   return range && !range.id.cell ? fromElementId(range) : null;
+}
+
+/** The address of `count` characters typed at the caret `at` (a caret's
+ *  story range, `storyRangeOf`): in the story's body, or in the table cell
+ *  whose own text `at` is in (09.21: a held character style goes on what
+ *  is typed in a cell too). Null for none typed. */
+export function typedTextAddress(
+  at: StoryRangeId,
+  count: number,
+): string | null {
+  if (count <= 0) return null;
+  const { story_id, start, cell } = at.id;
+  return fromElementId({
+    kind: "storyRange",
+    id: { story_id, start, end: start + count, ...(cell ? { cell } : {}) },
+  });
 }

@@ -70,6 +70,7 @@ import { fileURLToPath } from "node:url";
 
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "../e2e/harness/fixtures";
+import { bar } from "../drivers";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -965,15 +966,11 @@ test.describe("plugin surface · paged.sheet", () => {
       breadcrumb.locator('[data-edit-context-crumb="sheet"]'),
     ).toHaveCount(1);
     // The context toolbar states where you are…
-    await expect(page.locator("[data-context-toolbar]")).toHaveAttribute(
-      "data-edit-context",
-      "sheet",
-    );
+    await expect(bar.region(page)).toContainText("Spreadsheet");
+    expect(await bar.context(page)).toBe("Spreadsheet");
     // …and says out loud that the rail is empty ON PURPOSE (a blank rail
     // reads as a broken app; a sentence does not).
-    await expect(page.locator("[data-context-segment]")).toContainText(
-      "no canvas tools apply here",
-    );
+    await expect(bar.region(page)).toContainText("no canvas tools apply here");
     // Phase F — the rail is a PALETTE, so an inapplicable tool HIDES
     // rather than dimming. `toolIds: []` means nothing authoring applies
     // here, and dimming 60 tools makes the context read as a degraded

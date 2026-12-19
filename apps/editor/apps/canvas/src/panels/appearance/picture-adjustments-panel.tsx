@@ -58,6 +58,7 @@ import type { Value } from "@paged-media/client";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 import { EachPicture, useEachStack } from "./picture-adjust-each";
+import { useWrittenField } from "./written-field";
 import { OPEN_IN_IMAGE_EDITOR_COMMAND_ID } from "./image-editor-command";
 
 export { OPEN_IN_IMAGE_EDITOR_COMMAND_ID };
@@ -846,7 +847,7 @@ function StackEditor({ field }: { field: ObjectField }) {
 
 export function PictureAdjustmentsPanel() {
   const resolved = {
-    stack: useObjectBinding(BINDINGS.stack),
+    stack: useWrittenField(useObjectBinding(BINDINGS.stack)),
   };
   return (
     <div className="flex flex-col p-3" data-picture-adjustments-panel="ready">

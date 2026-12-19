@@ -48,7 +48,6 @@ import { useEffect, useState } from "react";
 import { CanvasClient } from "@paged-media/client";
 import {
   FocusScope,
-  PagedShell,
   tabbableElements,
   useRegistries,
   type ModeContribution,
@@ -59,6 +58,7 @@ import { covers } from "@paged-media/test-kit";
 import { FieldSelect } from "@paged-media/panel-kit";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { SHELL_BODIES, TestShell, type ShellBody } from "../support/test-shell";
 
 const LEFT = "test.left";
 const MODES: ModeContribution[] = [
@@ -149,7 +149,7 @@ afterAll(() => {
 
 afterEach(() => cleanup());
 
-async function mountShell() {
+async function mountShell(body?: ShellBody) {
   const { worker } = await headlessEngine();
   const engine = new EngineWorker(worker);
   const client = new CanvasClient({
@@ -160,8 +160,9 @@ async function mountShell() {
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
+        shell={body}
         panels={[
           {
             id: LEFT,
@@ -188,16 +189,14 @@ async function mountShell() {
         ]}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        initialMode="design"
         panelRail={[
           { panelId: LEFT, title: "Left", icon: "panel-layers" },
           { panelId: "test.other", title: "Other", icon: "panel-swatches" },
         ]}
-        canvasComponent={() => <div data-test-canvas />}
       >
         <Capture onRegistries={(r) => (registries = r)} />
         <DialogHost />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   const settle = async () => {
@@ -262,15 +261,35 @@ function regionOf(el: Element): string {
   if (at("[data-dock-splitter]")) return "divider";
   if (at('[data-canvas-surface="viewport"]')) return "canvas";
   if (at("[data-thumbnail-rail]")) return "page strip";
-  if (at("[data-right-dock]")) return "right dock";
-  if (at("[data-panel-rail]")) return "panel rail";
+  if (at('[role="complementary"][aria-label="Panels"]')) return "right dock";
+  if (at('[role="toolbar"][aria-label="Panels"]')) return "panel rail";
   if (at('[role="toolbar"][aria-label="Workflow mode"]')) return "modes";
-  if (at("[data-mode-switcher]")) return "mode bar";
+  // The mode bar: the modes' toolbar and the zoom cluster beside it.
+  const modes = el.ownerDocument.querySelector(
+    '[role="toolbar"][aria-label="Workflow mode"]',
+  );
+  if (modes?.parentElement?.contains(el)) return "mode bar";
   if (at("header")) return "header";
   return "control bar";
 }
 
+/** A test of what both bodies do, once on each (editor ADR 1251); the
+ *  body is named before the title's tags. */
+function bothBodies(title: string, run: (body: ShellBody) => Promise<void>) {
+  const at = title.indexOf(" @");
+  for (const body of SHELL_BODIES) {
+    const named =
+      at < 0
+        ? `${title} (${body} body)`
+        : `${title.slice(0, at)} (${body} body)${title.slice(at)}`;
+    test(named, () => run(body));
+  }
+}
+
 describe("keyboard focus across the main chrome", () => {
+  // Legacy cockpit only (CL-3 deletes it with the cockpit): the cockpit's
+  // regions in its reading order; the Direct Layout body's order is
+  // direct-layout-focus.dom.test.tsx's.
   test("the tab order walks the chrome region by region; each toolbar is one stop and the canvas is a stop", async () => {
     const s = await mountShell();
     const stops = tabbableElements(s.root);
@@ -315,81 +334,88 @@ describe("keyboard focus across the main chrome", () => {
     expect(toolStop.getAttribute("aria-pressed")).toBe("true");
     // The modes' stop is the active mode.
     const modeStop = stops.find((el) => regionOf(el) === "modes")!;
-    expect(modeStop.getAttribute("data-mode-option")).toBe("design");
+    expect(modeStop.getAttribute("aria-pressed")).toBe("true");
+    expect(modeStop.textContent).toBe("Design");
   });
 
-  test("SH-2 (F-49): Tab from the page, a button or a dialog moves focus and leaves the chrome alone", async () => {
-    covers(
-      "keybinding:tab→paged.view.toggleChrome",
-      "keybinding:shift+tab→paged.chrome.togglePanels",
-    );
-    const s = await mountShell();
-    await s.key({ key: "Tab" }, document.body);
-    expect(s.rail()).toBe(true);
-    const file = s.root.querySelector<HTMLElement>(
-      '[data-menu-trigger="File"]',
-    )!;
-    file.focus();
-    await s.key({ key: "Tab" });
-    await s.key({ key: "Tab", shiftKey: true });
-    expect(s.rail()).toBe(true);
-    await act(async () => openDialog(true));
-    await s.settle();
-    const inDialog = document.querySelector<HTMLElement>(
-      "[data-test-dialog] button",
-    )!;
-    inDialog.focus();
-    await s.key({ key: "Tab" });
-    await s.key({ key: "Tab", shiftKey: true });
-    expect(s.rail()).toBe(true);
-  });
-
-  test("UXI-T19 — Tab moves focus on the canvas the user clicked into as everywhere: the chrome stays and the key is left to the browser @feat:editor-shell.keyboard-shortcuts @level:edge", async () => {
-    covers(
-      "keybinding:tab→paged.view.toggleChrome",
-      "keybinding:shift+tab→paged.chrome.togglePanels",
-    );
-    const s = await mountShell();
-    const viewport = s.viewport();
-    expect(viewport.tabIndex).toBe(0);
-    expect(viewport.getAttribute("role")).toBe("application");
-
-    // Reached by keyboard: focus, no pointer. Tab is focus traversal.
-    await act(async () => viewport.focus());
-    expect(document.activeElement).toBe(viewport);
-    const fromKeyboard = new KeyboardEvent("keydown", {
-      key: "Tab",
-      bubbles: true,
-      cancelable: true,
-    });
-    await act(async () => viewport.dispatchEvent(fromKeyboard));
-    expect(fromKeyboard.defaultPrevented).toBe(false);
-    expect(s.rail()).toBe(true);
-
-    // A click in the canvas: still focus traversal, not the chrome toggle
-    // (ADR 1201, D-03): no binding takes the key, so the browser moves focus.
-    await act(async () => {
-      viewport.dispatchEvent(
-        new PointerEvent("pointerdown", { bubbles: true, button: 0 }),
+  bothBodies(
+    "SH-2 (F-49): Tab from the page, a button or a dialog moves focus and leaves the chrome alone",
+    async (body) => {
+      covers(
+        "keybinding:tab→paged.view.toggleChrome",
+        "keybinding:shift+tab→paged.chrome.togglePanels",
       );
-    });
-    expect(document.activeElement).toBe(viewport);
-    for (const shiftKey of [false, true]) {
-      const tab = new KeyboardEvent("keydown", {
+      const s = await mountShell(body);
+      await s.key({ key: "Tab" }, document.body);
+      expect(s.rail()).toBe(true);
+      const file = s.root.querySelector<HTMLElement>(
+        '[data-menu-trigger="File"]',
+      )!;
+      file.focus();
+      await s.key({ key: "Tab" });
+      await s.key({ key: "Tab", shiftKey: true });
+      expect(s.rail()).toBe(true);
+      await act(async () => openDialog(true));
+      await s.settle();
+      const inDialog = document.querySelector<HTMLElement>(
+        "[data-test-dialog] button",
+      )!;
+      inDialog.focus();
+      await s.key({ key: "Tab" });
+      await s.key({ key: "Tab", shiftKey: true });
+      expect(s.rail()).toBe(true);
+    },
+  );
+
+  bothBodies(
+    "UXI-T19 — Tab moves focus on the canvas the user clicked into as everywhere: the chrome stays and the key is left to the browser @feat:editor-shell.keyboard-shortcuts @level:edge",
+    async (body) => {
+      covers(
+        "keybinding:tab→paged.view.toggleChrome",
+        "keybinding:shift+tab→paged.chrome.togglePanels",
+      );
+      const s = await mountShell(body);
+      const viewport = s.viewport();
+      expect(viewport.tabIndex).toBe(0);
+      expect(viewport.getAttribute("role")).toBe("application");
+
+      // Reached by keyboard: focus, no pointer. Tab is focus traversal.
+      await act(async () => viewport.focus());
+      expect(document.activeElement).toBe(viewport);
+      const fromKeyboard = new KeyboardEvent("keydown", {
         key: "Tab",
-        shiftKey,
         bubbles: true,
         cancelable: true,
       });
-      await act(async () => viewport.dispatchEvent(tab));
-      await s.settle();
-      expect({ shiftKey, prevented: tab.defaultPrevented }).toEqual({
-        shiftKey,
-        prevented: false,
-      });
+      await act(async () => viewport.dispatchEvent(fromKeyboard));
+      expect(fromKeyboard.defaultPrevented).toBe(false);
       expect(s.rail()).toBe(true);
-    }
-  });
+
+      // A click in the canvas: still focus traversal, not the chrome toggle
+      // (ADR 1201, D-03): no binding takes the key, so the browser moves focus.
+      await act(async () => {
+        viewport.dispatchEvent(
+          new PointerEvent("pointerdown", { bubbles: true, button: 0 }),
+        );
+      });
+      expect(document.activeElement).toBe(viewport);
+      for (const shiftKey of [false, true]) {
+        const tab = new KeyboardEvent("keydown", {
+          key: "Tab",
+          shiftKey,
+          bubbles: true,
+          cancelable: true,
+        });
+        await act(async () => viewport.dispatchEvent(tab));
+        await s.settle();
+        expect({ shiftKey, prevented: tab.defaultPrevented }).toEqual({
+          shiftKey,
+          prevented: false,
+        });
+        expect(s.rail()).toBe(true);
+      }
+    },
+  );
 
   test('Edit ▸ Settings ▸ "Keep modifier hints visible" keeps the modifier hint strip past a tool\'s first uses, remembered (IC10)', async () => {
     covers(
@@ -542,41 +568,44 @@ describe("keyboard focus across the main chrome", () => {
     expect(s.rail()).toBe(true);
   });
 
-  test("UXI-T24 — inside a modal the arrows, Enter and Space are the dialog's: no binding behind it fires @feat:editor-shell.keyboard-shortcuts @level:edge", async () => {
-    const s = await mountShell();
-    const fired: string[] = [];
-    for (const key of ["arrowright", "arrowdown", "enter", "space", "v"]) {
-      const id = `test.behind.${key}`;
-      s.registries.commands.register({
-        id,
-        title: id,
-        handler: () => void fired.push(key),
-      });
-      s.registries.keybindings.register({ key, command: id });
-    }
-    const toolBefore = s.toolInHand();
-    await act(async () => openDialog(true));
-    await s.settle();
-    const field = document.querySelector<HTMLElement>(
-      "[data-test-dialog] [data-test-first]",
-    )!;
-    const button = document.querySelector<HTMLElement>(
-      "[data-test-dialog] [data-test-last]",
-    )!;
-    for (const target of [field, button]) {
-      await act(async () => target.focus());
-      for (const key of ["ArrowRight", "ArrowDown", "Enter", " ", "v"])
-        await s.key({ key });
-    }
-    expect(fired).toEqual([]);
-    expect(s.toolInHand()).toBe(toolBefore);
-    expect(s.rail()).toBe(true);
-    await act(async () => openDialog(false));
-    await s.settle();
-    // The control: on the page the same keys are the bindings'.
-    await s.key({ key: "ArrowRight" }, document.body);
-    expect(fired).toEqual(["arrowright"]);
-  });
+  bothBodies(
+    "UXI-T24 — inside a modal the arrows, Enter and Space are the dialog's: no binding behind it fires @feat:editor-shell.keyboard-shortcuts @level:edge",
+    async (body) => {
+      const s = await mountShell(body);
+      const fired: string[] = [];
+      for (const key of ["arrowright", "arrowdown", "enter", "space", "v"]) {
+        const id = `test.behind.${key}`;
+        s.registries.commands.register({
+          id,
+          title: id,
+          handler: () => void fired.push(key),
+        });
+        s.registries.keybindings.register({ key, command: id });
+      }
+      const toolBefore = s.toolInHand();
+      await act(async () => openDialog(true));
+      await s.settle();
+      const field = document.querySelector<HTMLElement>(
+        "[data-test-dialog] [data-test-first]",
+      )!;
+      const button = document.querySelector<HTMLElement>(
+        "[data-test-dialog] [data-test-last]",
+      )!;
+      for (const target of [field, button]) {
+        await act(async () => target.focus());
+        for (const key of ["ArrowRight", "ArrowDown", "Enter", " ", "v"])
+          await s.key({ key });
+      }
+      expect(fired).toEqual([]);
+      expect(s.toolInHand()).toBe(toolBefore);
+      expect(s.rail()).toBe(true);
+      await act(async () => openDialog(false));
+      await s.settle();
+      // The control: on the page the same keys are the bindings'.
+      await s.key({ key: "ArrowRight" }, document.body);
+      expect(fired).toEqual(["arrowright"]);
+    },
+  );
 
   test("UXI-T76 — a plugin panel's long list and select keep their keys: no page turn, tool or command fires behind them @feat:editor-shell.keyboard-shortcuts @level:edge", async () => {
     const s = await mountShell();
@@ -607,78 +636,86 @@ describe("keyboard focus across the main chrome", () => {
     expect(fired).toEqual(["pagedown"]);
   });
 
-  test("the arrows, Home and End walk a toolbar and move its one tab stop", async () => {
-    const s = await mountShell();
-    // The toolbar's items as the rail walks them: the tool slots and All
-    // tools at the end (ToolRail's roving set).
-    const slots = () =>
-      Array.from(
-        s.root.querySelectorAll<HTMLElement>(
-          "[data-tool-slot], [data-all-tools-open]",
-        ),
+  bothBodies(
+    "the arrows, Home and End walk a toolbar and move its one tab stop",
+    async (body) => {
+      const s = await mountShell(body);
+      // The toolbar's items as the rail walks them: the tool slots and All
+      // tools at the end (ToolRail's roving set).
+      const slots = () =>
+        Array.from(
+          s.root.querySelectorAll<HTMLElement>(
+            "[data-tool-slot], [data-all-tools-open]",
+          ),
+        );
+      const first = slots()[0];
+      await act(async () => first.focus());
+      await s.key({ key: "ArrowDown" });
+      expect(document.activeElement).toBe(slots()[1]);
+      expect(slots()[1].tabIndex).toBe(0);
+      expect(slots()[0].tabIndex).toBe(-1);
+      await s.key({ key: "End" });
+      expect(document.activeElement).toBe(slots()[slots().length - 1]);
+      await s.key({ key: "Home" });
+      expect(document.activeElement).toBe(slots()[0]);
+      // Wraps backwards from the first.
+      await s.key({ key: "ArrowUp" });
+      expect(document.activeElement).toBe(slots()[slots().length - 1]);
+
+      // The menu bar walks with Left/Right.
+      const file = s.root.querySelector<HTMLElement>(
+        '[data-menu-trigger="File"]',
+      )!;
+      await act(async () => file.focus());
+      await s.key({ key: "ArrowRight" });
+      expect(document.activeElement?.getAttribute("data-menu-trigger")).toBe(
+        "Edit",
       );
-    const first = slots()[0];
-    await act(async () => first.focus());
-    await s.key({ key: "ArrowDown" });
-    expect(document.activeElement).toBe(slots()[1]);
-    expect(slots()[1].tabIndex).toBe(0);
-    expect(slots()[0].tabIndex).toBe(-1);
-    await s.key({ key: "End" });
-    expect(document.activeElement).toBe(slots()[slots().length - 1]);
-    await s.key({ key: "Home" });
-    expect(document.activeElement).toBe(slots()[0]);
-    // Wraps backwards from the first.
-    await s.key({ key: "ArrowUp" });
-    expect(document.activeElement).toBe(slots()[slots().length - 1]);
+      await s.key({ key: "ArrowLeft" });
+      expect(document.activeElement).toBe(file);
+    },
+  );
 
-    // The menu bar walks with Left/Right.
-    const file = s.root.querySelector<HTMLElement>(
-      '[data-menu-trigger="File"]',
-    )!;
-    await act(async () => file.focus());
-    await s.key({ key: "ArrowRight" });
-    expect(document.activeElement?.getAttribute("data-menu-trigger")).toBe(
-      "Edit",
-    );
-    await s.key({ key: "ArrowLeft" });
-    expect(document.activeElement).toBe(file);
-  });
-
-  test("a dialog's focus scope moves focus in, keeps Tab inside, and gives focus back on close", async () => {
-    const s = await mountShell();
-    const opener = s.root.querySelector<HTMLElement>(
-      '[data-menu-trigger="File"]',
-    )!;
-    await act(async () => opener.focus());
-    await act(async () => openDialog(true));
-    await s.settle();
-    const dialog = document.querySelector<HTMLElement>("[data-test-dialog]")!;
-    // In: the first focusable control.
-    expect(document.activeElement).toBe(
-      dialog.querySelector("[data-test-first]"),
-    );
-    // Tab from the last control lands on the end guard, which wraps.
-    const end = dialog.querySelector<HTMLElement>('[data-focus-guard="end"]')!;
-    await act(async () => end.focus());
-    expect(document.activeElement).toBe(
-      dialog.querySelector("[data-test-first]"),
-    );
-    // Shift+Tab from the first lands on the start guard, which wraps.
-    const start = dialog.querySelector<HTMLElement>(
-      '[data-focus-guard="start"]',
-    )!;
-    await act(async () => start.focus());
-    expect(document.activeElement).toBe(
-      dialog.querySelector("[data-test-last]"),
-    );
-    // The guards are the only way out by Tab, and both lead back in.
-    expect(tabbableElements(dialog).at(0)).toBe(start);
-    expect(tabbableElements(dialog).at(-1)).toBe(end);
-    // Closed: focus is the opener's again.
-    await act(async () => openDialog(false));
-    await s.settle();
-    expect(document.activeElement).toBe(opener);
-  });
+  bothBodies(
+    "a dialog's focus scope moves focus in, keeps Tab inside, and gives focus back on close",
+    async (body) => {
+      const s = await mountShell(body);
+      const opener = s.root.querySelector<HTMLElement>(
+        '[data-menu-trigger="File"]',
+      )!;
+      await act(async () => opener.focus());
+      await act(async () => openDialog(true));
+      await s.settle();
+      const dialog = document.querySelector<HTMLElement>("[data-test-dialog]")!;
+      // In: the first focusable control.
+      expect(document.activeElement).toBe(
+        dialog.querySelector("[data-test-first]"),
+      );
+      // Tab from the last control lands on the end guard, which wraps.
+      const end = dialog.querySelector<HTMLElement>(
+        '[data-focus-guard="end"]',
+      )!;
+      await act(async () => end.focus());
+      expect(document.activeElement).toBe(
+        dialog.querySelector("[data-test-first]"),
+      );
+      // Shift+Tab from the first lands on the start guard, which wraps.
+      const start = dialog.querySelector<HTMLElement>(
+        '[data-focus-guard="start"]',
+      )!;
+      await act(async () => start.focus());
+      expect(document.activeElement).toBe(
+        dialog.querySelector("[data-test-last]"),
+      );
+      // The guards are the only way out by Tab, and both lead back in.
+      expect(tabbableElements(dialog).at(0)).toBe(start);
+      expect(tabbableElements(dialog).at(-1)).toBe(end);
+      // Closed: focus is the opener's again.
+      await act(async () => openDialog(false));
+      await s.settle();
+      expect(document.activeElement).toBe(opener);
+    },
+  );
 });
 
 describe("the menu bar's toggles", () => {

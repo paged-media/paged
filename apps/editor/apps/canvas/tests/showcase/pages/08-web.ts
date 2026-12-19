@@ -58,6 +58,7 @@ import { expect } from "@playwright/test";
 
 import { openPanel } from "../../fidelity/canvas-driver";
 import { withActivePage } from "../active-page";
+import { showSourceTab } from "../../journey/plugins/web-kit";
 import type { Bounds } from "../driver";
 import { SWATCH } from "../names";
 import {
@@ -277,7 +278,9 @@ export async function build(ctx: PageContext): Promise<PageReport> {
       );
     }
 
-    // The ADR-020 readout puts the outcome in the panel, not only the log.
+    // The ADR-020 readout puts the outcome in the panel, not only the log:
+    // on its Check tab (Direct Layout 27.01), where the bake's shows too.
+    await showSourceTab(page, "check");
     const readout = page.locator('[data-web-render-report="renderFrame"]');
     const readoutShown = await readout
       .waitFor({ state: "visible", timeout: 8_000 })

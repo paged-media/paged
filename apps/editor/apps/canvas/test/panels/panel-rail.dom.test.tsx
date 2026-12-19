@@ -21,8 +21,12 @@
 // Filming the home film, the rail's Swatches button "did nothing": the
 // button switched the tab of a dock the user could not see, and with that
 // panel already active it closed it.
+//
+// Legacy cockpit only (CL-3 deletes it with the cockpit): the panel rail
+// has no Direct Layout counterpart. It is found by role and name: the
+// `toolbar` "Panels", its launchers named for their panels.
 
-import { fireEvent } from "@testing-library/react";
+import { fireEvent, getByRole } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 import { useState } from "react";
 
@@ -92,15 +96,17 @@ const mount = (startHidden = false) =>
     },
   });
 
+/** The selected dock tab's panel id (`data-dl-id`, as both shells'
+ *  docks write it). */
 const active = (h: PanelHarness<unknown>) =>
   h.root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
-    ?.dataset.dockTab ?? null;
+    ?.dataset.dlId ?? null;
 const dockHidden = (h: PanelHarness<unknown>) =>
   h.root.querySelector<HTMLElement>("[data-test-dock]")!.hidden;
-const press = async (h: PanelHarness<unknown>, id: string) => {
-  const b = h.root.querySelector<HTMLElement>(
-    `[data-panel-rail-item="${id}"]`,
-  )!;
+/** Press the rail's launcher of the panel titled `title`. */
+const press = async (h: PanelHarness<unknown>, title: string) => {
+  const rail = getByRole(h.root, "toolbar", { name: "Panels" });
+  const b = getByRole(rail, "button", { name: title });
   await h.act(() => {
     fireEvent.click(b);
   });
@@ -111,14 +117,14 @@ describe("the panel rail (ADR 271)", () => {
     covers("panel:paged.swatches");
     const h = await mount();
     expect(active(h)).toBe("paged.properties");
-    await press(h, "paged.swatches");
+    await press(h, "Swatches");
     expect(active(h)).toBe("paged.swatches");
     const panel = h.root.querySelector<HTMLElement>(
-      '[data-dock-panel="paged.swatches"]',
+      '[data-dl-id="paged.swatches"][data-dl-content]',
     );
     expect(panel?.textContent).toContain("Swatches");
     // Pressed again while visible, it closes, as before.
-    await press(h, "paged.swatches");
+    await press(h, "Swatches");
     expect(active(h)).not.toBe("paged.swatches");
   });
 
@@ -126,7 +132,7 @@ describe("the panel rail (ADR 271)", () => {
     covers("panel:paged.swatches");
     const h = await mount(true);
     expect(dockHidden(h)).toBe(true);
-    await press(h, "paged.swatches");
+    await press(h, "Swatches");
     expect(dockHidden(h)).toBe(false);
     expect(active(h)).toBe("paged.swatches");
   });
@@ -134,14 +140,14 @@ describe("the panel rail (ADR 271)", () => {
   test("with the panels hidden and its panel already active, the button shows it instead of closing it", async () => {
     covers("panel:paged.swatches");
     const h = await mount();
-    await press(h, "paged.swatches");
+    await press(h, "Swatches");
     expect(active(h)).toBe("paged.swatches");
     // Shift+Tab: the dock hides, the rail stays.
     await h.act(() => {
       fireEvent.click(h.root.querySelector("[data-test-hide]")!);
     });
     expect(dockHidden(h)).toBe(true);
-    await press(h, "paged.swatches");
+    await press(h, "Swatches");
     expect(dockHidden(h)).toBe(false);
     expect(active(h)).toBe("paged.swatches");
   });

@@ -26,15 +26,26 @@
 // flyout, narrow turns the right dock into a drawer; the dividers resize
 // with the keyboard; the Focus workspace hides everything but the canvas
 // and the tool rail and brings it all back.
+//
+// Legacy cockpit only (CL-3 deletes it with the cockpit): its workspace
+// classes, dock rails, dividers, Focus layout and mode bar. The Direct
+// Layout body's allocator, docks and Focus workspace are tested in the
+// direct-layout*.dom.test.tsx files.
 
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  queryAllByRole,
+  render,
+  type ByRoleMatcher,
+} from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 import { useEffect } from "react";
 
 import { CanvasClient } from "@paged-media/client";
 import {
   FOCUS_WORKSPACE_COMMAND,
-  PagedShell,
   useRegistries,
   type ModeContribution,
   type ShellRegistries,
@@ -43,6 +54,7 @@ import { BUILT_IN_TOOLS } from "@paged-media/tools";
 import { covers } from "@paged-media/test-kit";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const LEFT = "test.left";
 const RIGHT = "test.right";
@@ -136,7 +148,7 @@ async function mountShell(width: number) {
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
         panels={[
           {
@@ -157,11 +169,9 @@ async function mountShell(width: number) {
         ]}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
       >
         <Capture onRegistries={(r) => (registries = r)} />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   const settle = async () => {
@@ -201,6 +211,9 @@ async function mountShell(width: number) {
     },
     cls: () => q("[data-cockpit-layout]")?.getAttribute("data-workspace-class"),
     is: (sel: string) => shown(q(sel), root),
+    /** The element with `role` named `name`, mounted or hidden. */
+    byRole: (role: ByRoleMatcher, name: string | RegExp) =>
+      queryAllByRole(root, role, { name, hidden: true })[0] ?? null,
   };
 }
 
@@ -349,7 +362,7 @@ describe("the Focus workspace", () => {
       toolRail: s.is("[data-tool-rail]"),
       left: s.is("[data-test-left]"),
       right: s.is("[data-test-right]"),
-      modeBar: s.is("[data-mode-switcher]"),
+      modeBar: shown(s.byRole("toolbar", "Workflow mode"), s.root),
       canvas: s.is("[data-test-canvas]"),
       exit: s.is("[data-focus-exit]"),
     });
@@ -399,7 +412,11 @@ describe("the Focus workspace", () => {
       .map((b) => b.key)
       .sort();
     expect(bound).toEqual(["cmd+.", "ctrl+."]);
-    await s.click('[data-view-pill="ui-expand"]');
+    const pill = s.byRole("button", /^Focus workspace/);
+    await act(async () => {
+      fireEvent.click(pill!);
+    });
+    await s.settle();
     expect(s.is("[data-focus-exit]")).toBe(true);
     expect(s.is("header")).toBe(false);
   });
@@ -408,8 +425,12 @@ describe("the Focus workspace", () => {
 describe("the mode bar (F-23)", () => {
   test("a placeholder mode is not offered beside the working modes", async () => {
     const s = await mountShell(1500);
-    expect(s.q('[data-mode-option="design"]')).not.toBeNull();
-    expect(s.q('[data-mode-option="export"]')).not.toBeNull();
-    expect(s.q('[data-mode-option="review"]')).toBeNull();
+    const modes = s.byRole("toolbar", "Workflow mode")!;
+    const offered = queryAllByRole(modes, "button", { hidden: true }).map(
+      (b) => b.textContent,
+    );
+    expect(offered).toContain("Design");
+    expect(offered).toContain("Export");
+    expect(offered).not.toContain("Review");
   });
 });

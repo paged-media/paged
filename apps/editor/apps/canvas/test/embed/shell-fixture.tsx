@@ -26,7 +26,6 @@ import { useEffect, type ReactNode } from "react";
 
 import { CanvasClient, type Role } from "@paged-media/client";
 import {
-  PagedShell,
   REGION_IDS,
   createEditorScope,
   memoryStorage,
@@ -43,6 +42,7 @@ import {
 } from "@paged-media/shell";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const MODES: ModeContribution[] = [
   {
@@ -130,11 +130,10 @@ export async function mountShell(
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
         scope={scope}
-        ownsPage={false}
-        guardUnload={false}
+        embedded
         regions={regions(actions)}
         {...(options.role
           ? { sessionPolicy: { role: options.role, overrides: [] } }
@@ -147,7 +146,6 @@ export async function mountShell(
           { id: "test.left", title: "Left", component: () => <p>left</p> },
         ]}
         modes={MODES}
-        initialMode="design"
         canvasComponent={() => <button data-test-canvas>canvas</button>}
       >
         <Capture
@@ -157,7 +155,7 @@ export async function mountShell(
           }}
         />
         {options.children}
-      </PagedShell>,
+      </TestShell>,
       { container: host },
     );
   });

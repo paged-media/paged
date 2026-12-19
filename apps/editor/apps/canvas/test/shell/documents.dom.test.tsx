@@ -30,6 +30,7 @@ import {
   closeDocumentTab,
   documentSessionsOf,
   getOpenFileHandle,
+  openDocumentIn,
 } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
@@ -252,6 +253,33 @@ describe("several documents: closing", () => {
     expect(s.dialog()).toBeNull();
     expect(tabs()).toHaveLength(0);
     expect(await s.pageCount()).toBe(2);
+  });
+
+  test("a document whose load is cancelled while it composes goes with its tab, and the one before is on screen again", async () => {
+    const s = await mountFileShell({ several: true });
+    await s.open(s.a);
+    let cancel!: () => void;
+    const cancelled = new Promise<void>((r) => (cancel = r));
+    const bytes = await bytesOf(s.b);
+    const opening = openDocumentIn(s.live(), async ({ client, callbacks }) => {
+      const cb = callbacks({ setStatus: () => {}, pushWarning: () => {} });
+      // Its first pages are there: it is shown while the rest composes.
+      cb.setHandle(await client.loadDocument(bytes));
+      await cancelled;
+      // What `cancelDocumentLoad` leaves: the editor has no document there.
+      cb.resetForNewDocument();
+      cb.setHandle(null);
+    });
+    await settle();
+    expect(tabs()).toHaveLength(2);
+    expect(await s.pageCount()).toBe(2);
+    await act(async () => cancel());
+    await act(async () => void (await opening));
+    await settle();
+    expect(tabs()).toHaveLength(0);
+    expect(await s.pageCount()).toBe(1);
+    expect(s.destination()).toBe(s.a);
+    expect((await listDocuments(s.client)).docs).toHaveLength(1);
   });
 });
 

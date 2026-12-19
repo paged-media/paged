@@ -941,6 +941,7 @@ export {
   lockRefusalOf,
   mutateReported,
   refusedMutationReport,
+  reportMutationsAs,
   setMutationReportSink,
   type LockRefusal,
 } from "./state/mutate-reported";

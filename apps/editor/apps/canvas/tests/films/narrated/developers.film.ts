@@ -25,6 +25,7 @@
 // scenes are real recorded sessions the stage plays).
 
 import { expect, type Locator, type Page } from "@playwright/test";
+import { panels } from "../../drivers";
 import { film, type Kit } from "../kit/film";
 import { typeHuman } from "../kit/pointer";
 import { hover, menu, press, screenPoint } from "../kit/ui";
@@ -295,7 +296,7 @@ film("developers", async (k) => {
     await k.hold(200);
     await press(k, panelItem);
     await expect(
-      page.locator('[data-dock-tab="media.paged.draw.panel.graphicStyles"]'),
+      panels.tabById(page, "media.paged.draw.panel.graphicStyles"),
     ).toBeVisible();
     await k.hold(1200);
   });

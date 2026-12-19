@@ -218,6 +218,10 @@ export function RightDock() {
                   aria-controls={panelDomId(t.id)}
                   tabIndex={a ? 0 : -1}
                   data-dock-tab={t.id}
+                  // The panel's registration id, as the Direct Layout
+                  // dock writes it: the shell-agnostic test drivers find
+                  // a panel by it on either shell (tests/drivers).
+                  data-dl-id={t.id}
                   data-active={a || undefined}
                   title={t.title}
                   onClick={() => switchTo(t.id)}
@@ -349,6 +353,8 @@ export function RightDock() {
             >
               <div
                 data-dock-panel={t.id}
+                data-dl-id={t.id}
+                data-dl-content=""
                 id={panelDomId(t.id)}
                 {...(tabs.length > 1
                   ? { role: "tabpanel", "aria-labelledby": tabDomId(t.id) }

@@ -154,7 +154,9 @@ export async function openDocumentIn<T>(
     // The importer's next call must find its document on screen.
     if (options.now && shownNow && !(await shownNow))
       throw replaceDeclinedError();
-    return { result, client, scope, landed: client.openDocument !== before };
+    // A load the user cancelled while it composed has closed its document.
+    const now = client.openDocument;
+    return { result, client, scope, landed: now !== null && now !== before };
   } finally {
     // Nothing landed: the tab of the load that failed goes again.
     if (beside && documentRecordOf(scope).handle() === null)

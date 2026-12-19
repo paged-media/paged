@@ -38,6 +38,7 @@
 
 import { test, expect } from "@playwright/test";
 
+import { workspace } from "../../drivers";
 import { Designer } from "../driver/designer";
 
 type Page = import("@playwright/test").Page;
@@ -56,7 +57,7 @@ interface Probe {
 }
 
 async function probe(page: Page): Promise<Probe> {
-  return page.evaluate(() => {
+  const registries = await page.evaluate(() => {
     const g = globalThis as unknown as {
       __canvas: {
         handle?: { pageIds?: string[]; pageSizesPt?: [number, number][] };
@@ -82,9 +83,11 @@ async function probe(page: Page): Promise<Probe> {
       paletteHasPageVerbs: r.commands
         .list()
         .some((c) => c.id === "paged.insert.newPage"),
-      switcher: document.querySelectorAll("[data-mode-switcher]").length,
     };
   });
+  // The mode switcher (the Direct Layout header's workspace chooser): a
+  // control offering one choice is not drawn.
+  return { ...registries, switcher: await workspace.chooser(page).count() };
 }
 
 test.describe("journey · solo mode (paged.draw)", () => {
@@ -203,7 +206,8 @@ test.describe("journey · solo mode (paged.draw)", () => {
       name: "paged.sheet",
       sizePt: [1400, 900],
       ownPanel: "media.paged.sheet.panel.workbook",
-      menusPresent: ["Sheet", "File", "Edit"],
+      // The module's menu, in the brief's word for its work.
+      menusPresent: ["Spreadsheets", "File", "Edit"],
       menusAbsent: ["Layout", "Type", "Draw"],
     },
     {
@@ -221,7 +225,7 @@ test.describe("journey · solo mode (paged.draw)", () => {
       ownPanel: "media.paged.web.panel.source",
       // KEEPS Layout: paged.web's output is a page run.
       menusPresent: ["Web", "File", "Layout"],
-      menusAbsent: ["Draw", "Sheet"],
+      menusAbsent: ["Draw", "Spreadsheets"],
     },
     {
       name: "paged.data",
@@ -229,14 +233,14 @@ test.describe("journey · solo mode (paged.draw)", () => {
       ownPanel: "media.paged.data.panel.workspace",
       // KEEPS Layout AND Data: its headline verb GENERATES pages.
       menusPresent: ["Data", "File", "Layout"],
-      menusAbsent: ["Draw", "Sheet"],
+      menusAbsent: ["Draw", "Spreadsheets"],
     },
     {
       name: "paged.slide",
       // A slide: landscape 16:9 at PowerPoint's size (ADR 307).
       sizePt: [960, 540],
       ownPanel: "media.paged.slide.panel.slides",
-      menusPresent: ["Slide", "File", "Type", "Object"],
+      menusPresent: ["Presentations", "File", "Type", "Object"],
       menusAbsent: ["Layout", "Draw", "Data"],
     },
   ];

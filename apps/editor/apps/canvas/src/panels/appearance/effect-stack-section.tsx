@@ -35,7 +35,6 @@ import {
   ObjectFieldFrame,
   TogglePill,
   useObjectBinding,
-  type ObjectField,
 } from "@paged-media/shell";
 import { ColorPicker, KitSelect, NumberInput } from "@paged-media/ui";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
@@ -61,6 +60,7 @@ import {
   type StackEntry,
   type StackTarget,
 } from "./effect-stack";
+import { useWrittenField } from "./written-field";
 
 const M = defineMessages("app.effectStack", {
   stack: "Stack",
@@ -519,7 +519,7 @@ export function EffectStackSection({
     stroke: useObjectBinding(STACK_BINDINGS.stroke),
     content: useObjectBinding(STACK_BINDINGS.content),
   };
-  const field: ObjectField = fields[target];
+  const field = useWrittenField(fields[target]);
   const entries =
     field.state.state === "value" ? entriesOf(field.state.value) : null;
   const entryKeys = entries ? entryIds(entries) : [];

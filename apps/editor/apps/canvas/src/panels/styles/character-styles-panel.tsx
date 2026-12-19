@@ -84,7 +84,8 @@ export function CharacterStylesPanel() {
     typingStyle,
     setTypingStyle,
   } = useContentSelection();
-  const atCaret = sel !== null && sel.start === sel.end && !sel.cell;
+  // A caret in a table cell holds one too (09.21), as the bar's does.
+  const atCaret = sel !== null && sel.start === sel.end;
   const held = heldAt(typingStyle, sel);
   const caret = atCaret
     ? {
@@ -93,6 +94,7 @@ export function CharacterStylesPanel() {
           setTypingStyle({
             storyId: sel.storyId,
             offset: sel.start,
+            ...(sel.cell ? { cell: sel.cell } : {}),
             characterStyle: selfId,
           }),
       }

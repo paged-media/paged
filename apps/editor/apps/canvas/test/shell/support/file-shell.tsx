@@ -30,7 +30,6 @@ import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import { CanvasClient, type Camera, type ElementId } from "@paged-media/client";
 import {
   MULTIPLE_DOCUMENTS_FEATURE,
-  PagedShell,
   createEditorScope,
   documentSaver,
   getOpenFileHandle,
@@ -55,6 +54,7 @@ import {
   type SavePagedContext,
 } from "../../../src/app/save-paged";
 import { EngineWorker, headlessEngine } from "../../panels/engine-worker";
+import { TestShell } from "../../support/test-shell";
 
 const MODES: ModeContribution[] = [
   {
@@ -306,18 +306,16 @@ export async function mountFileShell(
   };
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
         scope={scope}
         panels={[
           { id: "test.left", title: "Left", component: () => <p>left</p> },
         ]}
         modes={MODES}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
         {...(options.several
           ? {
-              directLayout: { preview: true, url: true },
+              shell: "direct" as const,
               features: { [MULTIPLE_DOCUMENTS_FEATURE]: true },
             }
           : {})}
@@ -327,7 +325,7 @@ export async function mountFileShell(
           onProbe={(p) => Object.assign(probe, p)}
         />
         {options.children}
-      </PagedShell>,
+      </TestShell>,
     );
   });
   await settle();

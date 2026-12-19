@@ -42,7 +42,6 @@ import {
 } from "@paged-media/client";
 import {
   IMAGE_CONTENT_CONTEXT,
-  PagedShell,
   confirmReplace,
   createEditorScope,
   memoryStorage,
@@ -62,6 +61,7 @@ import { BUILT_IN_TOOLS } from "@paged-media/tools";
 import type { EditContextCommitResult } from "@paged-media/plugin-api";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const MODES: ModeContribution[] = [
   {
@@ -218,11 +218,10 @@ async function mount() {
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
         scope={scope}
-        ownsPage={false}
-        guardUnload={false}
+        embedded
         panels={[
           ...Object.entries(TITLES).map(([id, title]) => ({
             id,
@@ -238,12 +237,10 @@ async function mount() {
         ]}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
         directLayout={{ preview: true, url: true }}
       >
         <Capture />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   await settle();

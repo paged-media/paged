@@ -28,8 +28,7 @@
 
 import {
   useEffect,
-  useLayoutEffect,
-  useRef,
+  useEffectEvent,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -41,7 +40,6 @@ import {
   ModalDialogTitle,
   getLibrary,
   documentScoped,
-  useEditorScope,
   useEscapeHandler,
   usePaged,
   useScoped,
@@ -219,7 +217,6 @@ export function CompareDialog() {
 
 function CompareView({ request }: { request: CompareRequest }) {
   const strings = useStrings();
-  const scope = useEditorScope();
   const paged = usePaged();
   const store = useScoped(REQUEST);
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
@@ -231,16 +228,16 @@ function CompareView({ request }: { request: CompareRequest }) {
     isActive: () => true,
     resolve: () => close(),
   });
-  // The editor as it was when the comparison was asked for: another value
-  // of it (a page thumbnail that landed meanwhile) starts nothing over.
-  const editor = useRef(paged);
-  useLayoutEffect(() => {
-    editor.current = paged;
-  });
+  // Loaded once per request, from the editor as it then is: the editor's
+  // handle is a new one after each of its updates, and loading again would
+  // open both versions in new engines and take the pages on screen away.
+  const load = useEffectEvent((of: CompareRequest) =>
+    loadAll(paged, of, strings.t(M.noEngine)),
+  );
   useEffect(() => {
     let live = true;
     let shown: Loaded | null = null;
-    void loadAll(editor.current, request, strings.t(M.noEngine)).then((l) => {
+    void load(request).then((l) => {
       if (live) {
         shown = l;
         setLoaded(l);
@@ -257,7 +254,7 @@ function CompareView({ request }: { request: CompareRequest }) {
         if (l.b) releasePages(l.b.pages);
       }
     };
-  }, [request, scope, strings]);
+  }, [request]);
   const title =
     request.mode === "preview" || !request.b
       ? strings.t(M.preview, { name: request.a.label })
