@@ -50,6 +50,7 @@ import {
 } from "@paged-media/panel-kit";
 import {
   chooseFiles,
+  revealing,
   touchTargetStyle,
   useCanvasClient,
   useCollection,
@@ -207,7 +208,8 @@ function FieldRow({
   // The brief's 14.03: a draft, its caret and its focus outlive the field
   // being mounted anew, as it is when the editor crosses a width band and
   // the form moves to another layout.
-  const kept = useEditorScope().get(FIELD_DRAFTS);
+  const scope = useEditorScope();
+  const kept = scope.get(FIELD_DRAFTS);
   const [draft, keepDraft] = useState<string | null>(() =>
     kept.draft(field.name),
   );
@@ -320,13 +322,16 @@ function FieldRow({
   const registries = useRegistries();
   const showOnPage = async () => {
     if (!row.elementId) return;
-    setElementSelection([row.elementId]);
+    const target = row.elementId;
     const commands = registries.commands;
-    if (
-      commands.get(FIT_SELECTION) &&
-      commands.offered?.(FIT_SELECTION) !== false
-    )
-      await commands.invoke(FIT_SELECTION);
+    await revealing(scope, async () => {
+      setElementSelection([target]);
+      if (
+        commands.get(FIT_SELECTION) &&
+        commands.offered?.(FIT_SELECTION) !== false
+      )
+        await commands.invoke(FIT_SELECTION);
+    });
   };
 
   const replacePicture = async () => {

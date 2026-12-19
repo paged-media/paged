@@ -24,11 +24,13 @@
 // failed read leaves the selection as it was and says nothing.
 
 import type { ElementId } from "@paged-media/client";
-import type {
-  useCamera,
-  useCanvasClient,
-  useDocument,
-  useSelection,
+import {
+  revealing,
+  type EditorScope,
+  type useCamera,
+  type useCanvasClient,
+  type useDocument,
+  type useSelection,
 } from "@paged-media/shell";
 
 import { fitCamera, layoutPages } from "../../ui/layout";
@@ -36,6 +38,7 @@ import type { useAnimatedCamera } from "../../ui/useAnimatedCamera";
 
 /** What a reveal acts through: the panel's hooks, handed over. */
 export interface RevealDeps {
+  scope: EditorScope;
   client: ReturnType<typeof useCanvasClient>;
   handle: ReturnType<typeof useDocument>["handle"];
   viewportSize: ReturnType<typeof useCamera>["viewportSize"];
@@ -48,6 +51,13 @@ export interface RevealDeps {
  *  components: the React Compiler does not compile a component with a
  *  conditional inside a `try` (ADR 229). */
 export async function revealFrame(
+  deps: RevealDeps,
+  frameId: string,
+): Promise<void> {
+  await revealing(deps.scope, () => selectAndFit(deps, frameId));
+}
+
+async function selectAndFit(
   {
     client,
     handle,

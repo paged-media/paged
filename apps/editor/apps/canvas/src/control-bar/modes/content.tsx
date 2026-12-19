@@ -46,6 +46,7 @@ import {
   useCollection,
   useContentSelection,
   useDocument,
+  useEditorScope,
   useRegistries,
   useSelection,
 } from "@paged-media/shell";
@@ -230,6 +231,7 @@ function StoryArrows() {
   const { camera, setCamera, viewportSize } = useCamera();
   const animateCamera = useAnimatedCamera(camera, setCamera);
   const { setElementSelection, setElementGeometry } = useSelection();
+  const scope = useEditorScope();
   const current = frame
     ? stories.findIndex((s) => s.frames?.includes(frame))
     : -1;
@@ -245,6 +247,7 @@ function StoryArrows() {
     if (!first) return;
     void revealFrame(
       {
+        scope,
         client,
         handle,
         viewportSize,
