@@ -155,7 +155,9 @@ burst of 95 keys against 10,300 to 15,200. Four readers made it, none of them th
 
 Afterwards, same machine and same turns, five runs each: 133 to 221 ms in the first shell
 (median 156) and 122 to 209 ms in Direct Layout (median 138), with some 2,000 to 2,250 requests
-in either. Evidence:
+in either. Once several documents could be open, eight runs each: 136 to 241 ms (median 164) and
+110 to 228 ms (median 154). A run has some 83 inserts, so its p95 is its fourth slowest; three
+runs are too few to compare the shells by. Evidence:
 `apps/canvas/test/unit/client/{typing-broadcast,objects-before-mount}.test.ts`,
 `apps/canvas/test/panels/layer-objects.dom.test.tsx`,
 `apps/canvas/test/control-bar/text-contexts.dom.test.tsx` ("the target chip while text is
