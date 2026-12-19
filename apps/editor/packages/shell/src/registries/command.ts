@@ -109,8 +109,9 @@ export interface CommandRegistry extends Api.CommandRegistry {
    */
   observe(observer: CommandObserver): Disposable;
   /** Called after a command is registered or unregistered, as the other
-   *  registries do: a component that lists commands during render reads
-   *  them through `useRegistryView` (state/live.ts, ADR 229). */
+   *  registries do, and when a command says its applicability changed
+   *  (`onDidChangeApplicability`): a component that lists commands during
+   *  render reads them through `useRegistryView` (state/live.ts, ADR 229). */
   onChange(handler: () => void): Disposable;
   /** Whether the editor offers this command at all: the feature gate
    *  (docs/composable-editor.md §6). A command it does not offer is
@@ -206,6 +207,15 @@ export function createCommandRegistry(
     }
   };
 
+  // A command's answer that changes after the fact (extensions ADR 348,
+  // amendment 5): each registered command's subscription, by id.
+  const answerSubs = new Map<string, { dispose(): void }>();
+  const remove = (id: string) => {
+    answerSubs.get(id)?.dispose();
+    answerSubs.delete(id);
+    if (byId.delete(id)) changed();
+  };
+
   return {
     register(contribution) {
       if (byId.has(contribution.id)) {
@@ -214,15 +224,19 @@ export function createCommandRegistry(
         );
       }
       byId.set(contribution.id, contribution);
+      const sub = contribution.onDidChangeApplicability?.(() => {
+        if (byId.get(contribution.id) === contribution) changed();
+      });
+      if (sub) answerSubs.set(contribution.id, sub);
       changed();
       return {
         dispose() {
-          if (byId.delete(contribution.id)) changed();
+          remove(contribution.id);
         },
       };
     },
     unregister(id) {
-      if (byId.delete(id)) changed();
+      remove(id);
     },
     offered,
     applicability(id, editor) {

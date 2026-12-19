@@ -127,6 +127,8 @@ export const BAR = defineMessages("draw.bar", {
   more: "More",
   moreRepeat: "Repeat options…",
   noRepeat: "Select a repeat",
+  notRepeat:
+    "Not a repeat. Select a repeat's source or one of its copies, or make one from Draw ▸ Repeat",
   // 09.46 — symbol brush.
   symbol: "Symbol",
   symbolNone: "No symbol",

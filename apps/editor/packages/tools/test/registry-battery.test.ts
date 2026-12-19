@@ -23,9 +23,10 @@
 // a tool switch — no throw, at most one commit per gesture, nothing
 // committed by the cancelled one, the overlay left clear.
 
-import { describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it } from "bun:test";
 
 import type { ElementId } from "@paged-media/client";
+import { preloadToolGestures } from "@paged-media/shell";
 import { commitsSince, expectNoCommit } from "@paged-media/test-kit";
 
 import { BUILT_IN_TOOLS } from "../src/built-in-tools";
@@ -36,6 +37,10 @@ const WITH_HANDLER = BUILT_IN_TOOLS.filter(
 );
 
 describe("the built-in tools, mounted from the registry", () => {
+  // The handlers load on demand (lazy-handlers.test.ts proves a press made
+  // before they have); the battery runs with each one in hand.
+  beforeAll(() => preloadToolGestures(BUILT_IN_TOOLS));
+
   it("the registry has the host tools the handler tests cover", () => {
     expect(WITH_HANDLER.map((t) => t.id).sort()).toEqual(
       [

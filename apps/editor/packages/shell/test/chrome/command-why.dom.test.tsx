@@ -137,6 +137,42 @@ describe("UXI-CMD-002 — the palette lists what does not apply, with why @uxi:U
     expect(document.body.querySelector("[cmdk-empty]")).toBeNull();
   });
 
+  test("a greyed row is muted by colour, never by transparency: its words keep AA contrast @uxi:UXI-A11Y-001", async () => {
+    setAiAvailability("available");
+    mount();
+    act(() => {
+      commands!.register({
+        id: "t.ungroup",
+        title: "Ungroup objects",
+        category: "Object",
+        applicability: commandNeeds("selection"),
+        handler: () => undefined,
+      });
+      notifyPalette(detachedEditorScope(), "open");
+    });
+    await typeQuery("Ungroup");
+    const row = await waitFor(() => {
+      const el = document.body.querySelector<HTMLElement>(
+        '[data-palette-unavailable="t.ungroup"]',
+      );
+      if (!el) throw new Error("no row");
+      return el;
+    });
+    // The row is reachable and read (not an inactive control), so an
+    // opacity on it, or one on its reason multiplied with it, would put
+    // its words under AA on the palette.
+    expect(row.classList.contains("text-muted-foreground")).toBe(true);
+    const transparent = [row, ...row.querySelectorAll<HTMLElement>("*")]
+      .filter((el) =>
+        [...el.classList].some((c) => /^opacity-(?!100$)\d+$/.test(c)),
+      )
+      .map((el) => el.outerHTML.slice(0, 80));
+    expect(transparent).toEqual([]);
+    expect(row.querySelector("[data-palette-why]")?.textContent).toBe(
+      "Select an object first.",
+    );
+  });
+
   test("go to page: by position and by name, through paged.view.goToPage", async () => {
     setAiAvailability("available");
     const sent: unknown[] = [];

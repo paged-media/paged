@@ -376,6 +376,40 @@ async function runOp(
   }
 }
 
+/** Whether `ref` is held where it is: its own lock, its layer's (engine
+ *  ADR 1393) or its container's. The engine refuses to move a held item,
+ *  so a move must not be aimed at one. Read from the X-Ray explanation,
+ *  the engine's own account of the item's locks. */
+async function isHeld(page: Page, ref: ElementRef): Promise<boolean> {
+  return page.evaluate(async (id) => {
+    const c = (
+      globalThis as unknown as {
+        __canvas: {
+          client: {
+            explain: (
+              id: unknown,
+            ) => Promise<{ lock?: { locked?: boolean } } | null>;
+          };
+        };
+      }
+    ).__canvas;
+    const facts = await c.client.explain(id).catch(() => null);
+    return facts?.lock?.locked === true;
+  }, ref);
+}
+
+/** The first of a bounded prefix of frames that a gesture can move (not
+ *  held by a lock), or null. */
+async function pickMovableFrame(
+  page: Page,
+  fx: LoadedFixture,
+): Promise<LoadedFixture["frames"][number] | null> {
+  for (const f of fx.frames.slice(0, 40)) {
+    if (!(await isHeld(page, f.ref))) return f;
+  }
+  return null;
+}
+
 export interface DocOpPassOptions {
   assert: boolean;
 }
@@ -388,8 +422,10 @@ export async function docOpPass(
   const results: OpResult[] = [];
   const { assert } = opts;
 
-  const firstFrame = fx.frames[0]?.ref ?? null;
   const firstFramePage = fx.frames[0] ? fx.pages[fx.frames[0].pageIndex] : null;
+  // The move's target: the first frame no lock holds (a locked item, or
+  // one on a locked layer, stays where it is).
+  const movable = await pickMovableFrame(page, fx);
 
   // Shared target for the frame-property ops (1, 3, 4): the first
   // rectangle whose fill actually PAINTS. Templates lead with
@@ -505,9 +541,9 @@ export async function docOpPass(
     results.push({ op: "setElementProperty(frameOpacity)", status: "skip" });
   }
 
-  // 2) translate gesture on the first frame.
-  if (firstFrame && firstFramePage) {
-    const host = await hostPage(firstFrame);
+  // 2) translate gesture on the first frame no lock holds.
+  if (movable) {
+    const host = await hostPage(movable.ref);
     if (host) {
       const dx = 30;
       const dy = 22;
@@ -549,7 +585,7 @@ export async function docOpPass(
                   });
                   await c.client.commitGesture(h);
                 },
-                { ref: firstFrame as ElementRef, dx, dy },
+                { ref: movable.ref, dx, dy },
               );
             },
             expectModel: async () => {},
@@ -564,7 +600,14 @@ export async function docOpPass(
       });
     }
   } else {
-    results.push({ op: "gesture(translate)", status: "skip" });
+    results.push({
+      op: "gesture(translate)",
+      status: "skip",
+      note:
+        fx.frames.length > 0
+          ? "every probed frame is held by a lock (its own, its layer's or its container's)"
+          : undefined,
+    });
   }
 
   // 3) resizeFrame on the visible-fill rectangle.

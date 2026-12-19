@@ -38,7 +38,14 @@
 //     instance outline would need N polylines the door does not offer.
 //   · THE COMMIT IS ON RELEASE, once. A re-plan per pointer-move would
 //     be one document mutation — and one undo step — per sample, which
-//     is worse than not being live at all.
+//     is worse than not being live at all. The release writes the steered
+//     parameters through the object model, as the bar does (Direct Layout
+//     09.44): the recipe lands in the document's label and the automatic
+//     update rebuilds the instances inside that write's undo step, so ONE
+//     undo brings back the old parameters AND the old instances (10.11).
+//     Where the rebuild cannot join the step (no amend, the automatic
+//     update off), the update command runs as before: the artwork is one
+//     step, the recipe stays off the history.
 // `commands/repeat.ts`'s `REPEAT_LIVE_NOTE` says both sentences to the
 // user; this file is where they hold.
 //
@@ -51,7 +58,9 @@ import type {
   BundleHost,
   CanvasPointerEvent,
   GestureHandler,
+  ObjectOp,
 } from "@paged-media/plugin-api";
+import { t } from "@paged-media/strings";
 import { boundsCenter, type Vec2 } from "@paged-media/vector-geometry";
 import {
   repeatGuide,
@@ -71,6 +80,9 @@ import {
   resolveRepeat,
   type RepeatParams,
 } from "../commands/repeat";
+import { recipeAutoUpdateEnabled } from "../commands/recipe-auto-update";
+import { BAR } from "../bar/messages";
+import { addressOf } from "../object-model/shared";
 
 /** The drag state one gesture allocates. */
 interface Drag {
@@ -82,6 +94,34 @@ interface Drag {
   size: Vec2;
   pageId: string;
   steer: RepeatSteer;
+}
+
+/** Write a drag's parameters into `repeat`: through the object model
+ *  where the rebuild joins the write's undo step, else the update
+ *  command. */
+export async function commitRepeatSteer(
+  host: BundleHost,
+  repeat: string,
+  steer: RepeatSteer,
+): Promise<void> {
+  if (
+    recipeAutoUpdateEnabled(host) &&
+    host.supports("document.mutate.amend@2")
+  ) {
+    const address = addressOf("repeat", repeat);
+    const ops: ObjectOp[] = Object.entries(steer).map(([path, value]) => ({
+      op: "set",
+      address,
+      path,
+      value,
+    }));
+    const out = await host.objects.batch(ops, { label: t(BAR.repeatGroup) });
+    if (out.applied) return;
+    host.log.debug(
+      `repeat tool: the parameter write was refused (${JSON.stringify(out)}) — updating instead`,
+    );
+  }
+  await applyUpdateRepeat(host, { repeatId: repeat, ...steer });
 }
 
 export function createRepeatHandler(host: BundleHost): GestureHandler {
@@ -212,8 +252,8 @@ export function createRepeatHandler(host: BundleHost): GestureHandler {
       }
       const { repeat, steer } = drag;
       reset();
-      void applyUpdateRepeat(host, { repeatId: repeat, ...steer }).catch(
-        (err) => host.log.warn(`repeat tool: update failed: ${String(err)}`),
+      void commitRepeatSteer(host, repeat, steer).catch((err) =>
+        host.log.warn(`repeat tool: update failed: ${String(err)}`),
       );
     },
     onKey(e: KeyboardEvent) {

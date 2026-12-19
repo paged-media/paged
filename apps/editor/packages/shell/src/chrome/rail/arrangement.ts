@@ -40,8 +40,9 @@ export type RailOpensWith = "lastUsed" | "default";
 export interface RailPrefs {
   /** Absent: the body's default (Direct Layout single, the cockpit two). */
   layout?: RailLayout;
-  /** The slots the user pinned, by group, in their order. Absent: every
-   *  slot, in the registry's order. */
+  /** The slots the user pinned, by group, in their order, and tools
+   *  pinned alone (`toolPin`). Absent: every slot, in the registry's
+   *  order. */
   pins?: readonly string[];
   opensWith?: RailOpensWith;
 }
@@ -116,6 +117,34 @@ export function railFaceOf(
 /** The slot of the Selection tool: a short rail keeps it. */
 export const SELECTION_GROUP = "select";
 
+/** A pin that names one tool rather than its family's slot (Direct Layout
+ *  10.10: a single liquify brush on the rail): the rail draws that tool
+ *  alone, as a slot of its own, whatever its family's slot shows. */
+const TOOL_PIN = "tool:";
+
+/** The pin of `toolId` alone. */
+export const toolPin = (toolId: string): string => `${TOOL_PIN}${toolId}`;
+
+/** The tool a pin names alone, or null for a family slot's pin. */
+export const pinnedToolOf = (pin: string): string | null =>
+  pin.startsWith(TOOL_PIN) ? pin.slice(TOOL_PIN.length) : null;
+
+/** The slot a pin draws: its family's slot by group, or the one tool it
+ *  names, alone (its group is the pin). Undefined when `slots` hold
+ *  neither. */
+export function pinSlotOf(
+  pin: string,
+  slots: readonly SlotModel[],
+): SlotModel | undefined {
+  const toolId = pinnedToolOf(pin);
+  if (toolId === null) return slots.find((s) => s.group === pin);
+  for (const slot of slots) {
+    const tool = slot.members.find((m) => m.id === toolId);
+    if (tool) return { group: pin, members: [tool], defaultTool: tool };
+  }
+  return undefined;
+}
+
 export interface RailArrangement {
   /** The slots to draw, in order. */
   slots: SlotModel[];
@@ -141,15 +170,26 @@ export function arrangeRail(input: {
   picked?: string | null;
   /** The tool in hand's group. */
   active?: string | null;
+  /** The tools behind `picked` and `active`: a tool pinned alone stands
+   *  for its family's slot (no temporary slot is added for it). */
+  pickedTool?: string | null;
+  activeTool?: string | null;
   capacity?: number;
 }): RailArrangement {
   const byGroup = new Map(input.slots.map((s) => [s.group, s]));
   const list: SlotModel[] = input.pins
-    ? input.pins.map((g) => byGroup.get(g)).filter((s) => s !== undefined)
+    ? input.pins
+        .map((pin) => pinSlotOf(pin, input.slots))
+        .filter((s) => s !== undefined)
     : [...input.slots];
+  const alone = (tool: string | null | undefined) =>
+    tool ? list.find((s) => s.group === toolPin(tool))?.group : undefined;
   let temporary: string | null = null;
-  for (const group of [input.picked, input.active]) {
-    if (!group || list.some((s) => s.group === group)) continue;
+  for (const [group, tool] of [
+    [input.picked, input.pickedTool],
+    [input.active, input.activeTool],
+  ] as const) {
+    if (!group || list.some((s) => s.group === group) || alone(tool)) continue;
     const slot = byGroup.get(group);
     if (!slot) continue;
     list.push(slot);
@@ -160,8 +200,8 @@ export function arrangeRail(input: {
   const keep = new Set<string>();
   for (const group of [
     SELECTION_GROUP,
-    input.active ?? null,
-    input.picked ?? null,
+    alone(input.activeTool) ?? input.active ?? null,
+    alone(input.pickedTool) ?? input.picked ?? null,
     temporary,
   ])
     if (group && keep.size < capacity && list.some((s) => s.group === group))

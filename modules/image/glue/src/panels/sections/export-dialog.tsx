@@ -11,9 +11,16 @@ import { useState } from "react";
 
 import type { ExportOptions, RasterFormat } from "../../engine";
 import { defineMessages, t } from "@paged-media/strings";
-import { color, font, space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  color,
+  FieldSelect,
+  Slider,
+  space,
+} from "@paged-media/panel-kit";
 
 import { mono, note, row } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.exportAs", {
   title: "Export as",
@@ -74,8 +81,6 @@ const dialogStyle = {
 } as const;
 
 const title = { fontWeight: 600, marginBottom: space[1] } as const;
-
-const numberStyle = { width: 72, font: `11px ${font.mono}` } as const;
 
 /** What the bytes the session opened carry (lengths; 0 = absent). */
 export interface SourceMetadata {
@@ -217,7 +222,7 @@ export function ExportAsDialog({
       <div style={title}>{t(M.title)}</div>
       <div style={row}>
         <label htmlFor="pg-export-mode">{t(M.colour)}</label>
-        <select
+        <FieldSelect
           id="pg-export-mode"
           data-export-mode
           value={mode}
@@ -226,11 +231,11 @@ export function ExportAsDialog({
           <option value="rgb">{t(M.rgb)}</option>
           <option value="gray">{t(M.gray)}</option>
           <option value="cmyk">{t(M.cmyk)}</option>
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <label htmlFor="pg-export-format">{t(M.format)}</label>
-        <select
+        <FieldSelect
           id="pg-export-format"
           data-export-format
           value={format}
@@ -241,19 +246,18 @@ export function ExportAsDialog({
               {formatLabel(f)}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       {format === "jpeg" && (
         <div style={row}>
           <label htmlFor="pg-export-quality">{t(M.quality)}</label>
-          <input
+          <Slider
             id="pg-export-quality"
-            type="range"
             min={1}
             max={100}
             data-export-quality
             value={quality}
-            onChange={(e) => setQuality(Number(e.target.value))}
+            onChange={setQuality}
           />
           <span style={mono}>{quality}</span>
         </div>
@@ -261,7 +265,7 @@ export function ExportAsDialog({
       {format === "tiff" && (
         <div style={row}>
           <label htmlFor="pg-export-compression">{t(M.compression)}</label>
-          <select
+          <FieldSelect
             id="pg-export-compression"
             data-export-compression
             value={compression}
@@ -272,12 +276,12 @@ export function ExportAsDialog({
             <option value="lzw">{t(M.lzw)}</option>
             <option value="deflate">{t(M.deflate)}</option>
             <option value="none">{t(M.none)}</option>
-          </select>
+          </FieldSelect>
         </div>
       )}
       <div style={row}>
         <label htmlFor="pg-export-bits">{t(M.depth)}</label>
-        <select
+        <FieldSelect
           id="pg-export-bits"
           data-export-bits
           value={can16 ? bits : 8}
@@ -286,40 +290,34 @@ export function ExportAsDialog({
         >
           <option value={8}>{t(M.bits8)}</option>
           <option value={16}>{t(M.bits16)}</option>
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
-        <label htmlFor="pg-export-scale">{t(M.scale)}</label>
-        <input
-          id="pg-export-scale"
-          type="number"
+        <span>{t(M.scale)}</span>
+        <NumberField
           min={1}
           max={1000}
-          data-export-scale
           value={scale}
-          style={numberStyle}
-          onChange={(e) => {
-            const v = Number(e.target.value);
+          onChange={(v) => {
             if (v > 0) setScale(v);
           }}
+          ariaLabel={t(M.scale)}
+          hook={{ "data-export-scale": true }}
         />
         <span style={mono} data-export-size>
           {outW} × {outH} px
         </span>
       </div>
       <div style={row}>
-        <label htmlFor="pg-export-ppi">{t(M.resolution)}</label>
-        <input
-          id="pg-export-ppi"
-          type="number"
+        <span>{t(M.resolution)}</span>
+        <NumberField
           min={1}
-          data-export-ppi
           value={Number(res.toFixed(2))}
-          style={numberStyle}
-          onChange={(e) => {
-            const v = Number(e.target.value);
+          onChange={(v) => {
             if (v > 0) setRes(v);
           }}
+          ariaLabel={t(M.resolution)}
+          hook={{ "data-export-ppi": true }}
         />
         <span style={mono}>{t(M.ppi)}</span>
       </div>
@@ -349,7 +347,7 @@ export function ExportAsDialog({
           </div>
           <div style={row}>
             <label htmlFor="pg-export-intent">{t(M.intent)}</label>
-            <select
+            <FieldSelect
               id="pg-export-intent"
               data-export-intent
               value={intent}
@@ -361,31 +359,25 @@ export function ExportAsDialog({
               <option value="perceptual">{t(M.perceptual)}</option>
               <option value="saturation">{t(M.saturation)}</option>
               <option value="absoluteColorimetric">{t(M.absolute)}</option>
-            </select>
+            </FieldSelect>
           </div>
         </>
       )}
       <div style={row}>
-        <label>
-          <input
-            type="checkbox"
-            data-export-keep-metadata
-            checked={keepMetadata}
-            onChange={(e) => setKeepMetadata(e.target.checked)}
-          />{" "}
-          {t(M.keepMetadata)}
-        </label>
+        <Checkbox
+          label={t(M.keepMetadata)}
+          checked={keepMetadata}
+          onChange={setKeepMetadata}
+          inputProps={{ "data-export-keep-metadata": true }}
+        />
       </div>
       <div style={row}>
-        <label>
-          <input
-            type="checkbox"
-            data-export-embed-profile
-            checked={embedProfile}
-            onChange={(e) => setEmbedProfile(e.target.checked)}
-          />{" "}
-          {t(M.embedProfile)}
-        </label>
+        <Checkbox
+          label={t(M.embedProfile)}
+          checked={embedProfile}
+          onChange={setEmbedProfile}
+          inputProps={{ "data-export-embed-profile": true }}
+        />
       </div>
       <div style={{ ...note, marginTop: 0 }} data-export-source-metadata>
         {carried.length > 0

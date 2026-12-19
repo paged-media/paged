@@ -34,6 +34,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
 
+import { rail } from "../drivers";
 import { screenPoint } from "../e2e/harness/viewport";
 import { Designer } from "../journey/driver/designer";
 import {
@@ -184,7 +185,9 @@ test.describe.serial(
       expect(out.after, "a dialog leaves the document alone").toBe(out.before);
       const dialog = page.locator("[data-image-new-guide-dialog]");
       await expect(dialog).toBeVisible();
-      await dialog.locator("[data-image-guide-position]").fill("40");
+      const position = dialog.locator("[data-image-guide-position] input");
+      await position.fill("40");
+      await position.press("Enter");
       await dialog.locator("[data-image-guide-add]").click();
       await expect(guides(page)).toHaveCount(1);
       await expect(guides(page).first()).toHaveAttribute(
@@ -211,7 +214,11 @@ test.describe.serial(
         ["Millimetres", "rulerUnitMm", "mm"],
         ["Pixels", "rulerUnitPx", "px"],
       ] as const) {
-        const out = await run(page, `View/Rulers/${leaf}`, `${C}.${suffix}`);
+        const out = await run(
+          page,
+          `Image/Image guides and rulers/Ruler units/${leaf}`,
+          `${C}.${suffix}`,
+        );
         expect(out.after).toBe(out.before);
         await expect(ruler).toHaveAttribute("data-ruler-unit", unit);
       }
@@ -362,7 +369,7 @@ test.describe.serial(
       expect(await contextType(page)).toBe("rasterImage");
     });
 
-    test("a guide dragged out of the top ruler lands in the image, and the Info panel reads the image @level:gesture", async () => {
+    test("a guide dragged out of the top ruler lands in the image, and the Info panel reads the image under an image tool @level:gesture", async () => {
       const ruler = page.locator("[data-h-ruler]");
       const rb = (await ruler.boundingBox())!;
       const viewport = page.locator("[data-paged-viewport]");
@@ -380,7 +387,13 @@ test.describe.serial(
         "1 guides",
       );
       // The Info panel leads with the image's rows while the pointer is
-      // over its pixels (the readout lane).
+      // over its pixels with an image tool in hand (the readout lane). The
+      // context arms no tool on entry (extensions ADR 1116, inspect first),
+      // so the image's Ruler is taken in hand.
+      await new Designer(page).runCommand(
+        "paged.tool.activate.media.paged.image.tool.ruler",
+      );
+      await expect.poll(() => rail.active(page)).toBe("Ruler");
       await page.evaluate(() =>
         (
           globalThis as unknown as {
@@ -399,12 +412,19 @@ test.describe.serial(
     });
 
     // Last: it leaves the context every row above runs in.
-    test("Image/Back to frame — leaves the image for its frame", async () => {
+    test("Image/Back to frame — leaves the image for its frame, and asks first about the draft's changes", async () => {
       covers(
         "menu:Image/Back to frame",
         "command:media.paged.image.command.backToFrame",
       );
-      await run(page, "Image/Back to frame", `${C}.backToFrame`);
+      // The rows above left changes in the image's draft (extensions ADR
+      // 1116): leaving asks, and Keep changes commits them as one step.
+      const ran = run(page, "Image/Back to frame", `${C}.backToFrame`);
+      await page
+        .getByRole("alertdialog", { name: "Leave Image?" })
+        .getByRole("button", { name: "Keep changes" })
+        .click();
+      await ran;
       await expect
         .poll(() => contextType(page), { timeout: 20_000 })
         .not.toBe("rasterImage");

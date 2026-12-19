@@ -32,6 +32,7 @@ export const IMG_BAR = defineMessages("image.bar", {
   retouchGroup: "Retouching",
   adjustGroup: "Adjustment",
   pathGroup: "Image path",
+  pixelsGroup: "Pixels and crop",
   // 09.48 — selection.
   combine: "Combine",
   replace: "Replace",
@@ -44,6 +45,7 @@ export const IMG_BAR = defineMessages("image.bar", {
   closePathNone: "Place three points first.",
   edge: "Edge",
   refine: "Refine…",
+  objectSelection: "Object selection",
   // 09.49 — move.
   moves: "Moves",
   movesSelection: "Selected pixels",
@@ -122,4 +124,15 @@ export const IMG_BAR = defineMessages("image.bar", {
   convert: "Convert",
   toSelection: "Selection",
   noPath: "Draw or select a path first.",
+  // 10.19 — the path operation a new component joins with.
+  operation: "Path operation",
+  // 10.14 — the Pixels and crop header.
+  selectedBounds: "Selected bounds",
+  boundsOf: "{w} × {h} px at {x}, {y}",
+  boundsNone: "None (the whole layer)",
+  outputOf: "{w} × {h} px",
+  opCombine: "Combine shapes",
+  opSubtract: "Subtract front shape",
+  opIntersect: "Intersect shape areas",
+  opExclude: "Exclude overlapping shapes",
 });

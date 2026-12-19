@@ -103,12 +103,21 @@ const DIRECTIONS = [
   ["d", "↓"],
 ] as const;
 
+// Each panel says nothing without its target (a selected slide, a
+// selected placeholder, an open deck): its sections are gated on it, as its
+// property rows already are, so no heading, note or command row stands in
+// an empty panel.
+const ON_SLIDE = { bind: SLIDE_BIND.slide };
+const ON_PLACEHOLDER = { bind: SLIDE_BIND.placeholder };
+const IN_DECK = { bind: SLIDE_BIND.deck };
+
 function slidePanel(list: PanelFieldList): PanelSchema["sections"] {
   const rows = rowsOf(list);
   return [
     {
       id: "position",
       title: t(PANEL_TEXT.position),
+      visible: ON_SLIDE,
       rows: [
         textRow({ bind: SLIDE_BIND.positionText }),
         row(rows, "index", { readOnly: true, label: t(PANEL_TEXT.position) }),
@@ -130,6 +139,7 @@ function slidePanel(list: PanelFieldList): PanelSchema["sections"] {
     {
       id: "layout",
       title: t(PANEL_TEXT.layout),
+      visible: ON_SLIDE,
       rows: [
         row(rows, "layout", {
           style: "thumbnails",
@@ -140,6 +150,7 @@ function slidePanel(list: PanelFieldList): PanelSchema["sections"] {
     {
       id: "visibility",
       title: t(PANEL_TEXT.visibility),
+      visible: ON_SLIDE,
       rows: [row(rows, "hidden"), textRow(t(PANEL_TEXT.hiddenExplained))],
     },
   ];
@@ -152,6 +163,7 @@ function transitionPanel(list: PanelFieldList): PanelSchema["sections"] {
     {
       id: "effect",
       title: t(PANEL_TEXT.effect),
+      visible: ON_SLIDE,
       rows: [
         row(rows, "transitionKind", { label: t(PANEL_TEXT.effect) }),
         row(rows, "transitionDirection", {
@@ -170,6 +182,7 @@ function transitionPanel(list: PanelFieldList): PanelSchema["sections"] {
     {
       id: "advance",
       title: t(PANEL_TEXT.advance),
+      visible: ON_SLIDE,
       rows: [
         row(rows, "advanceOnClick", { label: t(PANEL_TEXT.onClick) }),
         row(rows, "advanceAfter", {
@@ -192,6 +205,7 @@ function placeholderPanel(list: PanelFieldList): PanelSchema["sections"] {
   return [
     {
       id: "placeholder",
+      visible: ON_PLACEHOLDER,
       rows: [
         textRow(
           { bind: SLIDE_BIND.placeholderRole },
@@ -222,6 +236,7 @@ function placeholderPanel(list: PanelFieldList): PanelSchema["sections"] {
     {
       id: "details",
       title: t(PANEL_TEXT.details),
+      visible: ON_PLACEHOLDER,
       collapsible: true,
       defaultOpen: false,
       rows: [
@@ -238,6 +253,7 @@ function deckPanel(list: PanelFieldList): PanelSchema["sections"] {
   return [
     {
       id: "overview",
+      visible: IN_DECK,
       rows: [
         textRow({ bind: SLIDE_BIND.deckSize }, { label: t(PANEL_TEXT.size) }),
         textRow(
@@ -288,6 +304,7 @@ function panelOf(list: PanelFieldList): PanelSchema {
     ...(list.panel === "media.paged.slide.panel.deck"
       ? {
           header: {
+            visible: IN_DECK,
             title: { bind: SLIDE_BIND.deckName },
             detail: { bind: SLIDE_BIND.deckSize },
             scope: t(PANEL_TEXT.entirePresentation),

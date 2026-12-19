@@ -80,6 +80,9 @@ const DECLARED = {
   panels: [SOURCE_PANEL, PROPERTIES_PANEL],
   commands: [
     INSERT,
+    // Direct Layout 27.02 — Web source opens on a tab (Properties links
+    // the local inputs there; a draft opens for review).
+    "media.paged.web.command.openWebSource",
     "media.paged.web.command.renderWebFrame",
     "media.paged.web.command.renderWebFlow",
     "media.paged.web.command.threadWebFlow",
@@ -379,7 +382,7 @@ test.describe("plugin surface · paged.web", () => {
 
   // ── 3. COMMANDS ──────────────────────────────────────────────────
 
-  test("all seven declared commands are registered, titled, and actually run", async ({
+  test("all eight declared commands are registered, titled, and actually run", async ({
     page,
   }) => {
     const registered = await page.evaluate(() => {
@@ -428,7 +431,7 @@ test.describe("plugin surface · paged.web", () => {
 
     expect(result.threw, "no web command throws out of invoke()").toEqual([]);
     expect(result.failed, "no web command settles with an error").toEqual([]);
-    // None of the seven declares a `when`, so all seven RAN.
+    // None of the eight declares a `when`, so all eight RAN.
     expect(result.started.sort()).toEqual([...DECLARED.commands].sort());
   });
 
@@ -727,15 +730,21 @@ test.describe("plugin surface · paged.web", () => {
           r.commands.get("media.paged.web.command.insertWebFrame")?.title ??
           null,
         // For contrast: the HOST hand-curates its own creation verbs into
-        // the Object menu, and even hand-curates one for a PLUGIN
-        // (File ▸ Open PDF… routes to paged.pdf's importer).
+        // the Insert menu (Object ▸ Insert … before the menus of chapter
+        // 33, editor ADR 1218, amended), and even hand-curates one for a
+        // PLUGIN (File ▸ Open by format ▸ PDF… routes to paged.pdf's
+        // importer).
         hostInsertItems: r.menus
           .list()
-          .filter((m) => m.path.startsWith("Object/Insert"))
+          .filter(
+            (m) =>
+              m.path.startsWith("Insert/") &&
+              m.command.startsWith("paged.insert."),
+          )
           .map((m) => m.path),
         pdfCourtesyItem: r.menus
           .list()
-          .some((m) => m.path === "File/Open PDF…"),
+          .some((m) => m.path === "File/Open by format/PDF…"),
       };
     });
 

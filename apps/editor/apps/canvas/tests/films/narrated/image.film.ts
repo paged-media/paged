@@ -361,7 +361,7 @@ film("image", async (k) => {
     await hover(k, rows.nth(1));
     await k.hold(700);
     const signal = page.locator(
-      '[data-image-psd-layer="2"] [data-image-psd-opacity]',
+      '[data-image-psd-layer="2"] [data-image-psd-opacity] input',
     );
     await press(k, signal);
     await page.keyboard.press("Meta+a");

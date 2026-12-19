@@ -16,16 +16,13 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Two read-only looks at a Live paint group for its panel: the outline
+// Three read-only looks at a Live paint group for its panel: the outline
 // of one painted region (drawn on the canvas while its row has focus,
-// the selection untouched) and what Regenerate would cost now (the
-// recorded regions that no longer resolve against the members, whose
-// fills an update removes). Neither writes; Regenerate itself stays in
-// commands/live-paint.ts.
-//
-// A region the engine reports has no stable edge ids, so neither look
-// can say WHICH edge opened a region or where a gap is (the panel's
-// note and the design brief's "Show edge" wait on that).
+// the selection untouched), what an update would cost now (the recorded
+// regions that no longer resolve against the members, or that a gap
+// opens, whose fills an update removes), and where a region's gap is
+// (Show edge: the segment no member draws and the open ends, engine ADR
+// 1395). None writes; the update itself stays in commands/live-paint.ts.
 
 import type {
   BundleHost,
@@ -33,7 +30,9 @@ import type {
   ToolPreviewShape,
 } from "@paged-media/plugin-api";
 import { applyAffine } from "@paged-media/vector-geometry";
+import type { RegionFace } from "@paged-media/vector-tools";
 
+import type { PageGap } from "../handlers/planar-regions";
 import {
   livePaintArrangement,
   type LivePaintFaceRecord,
@@ -69,13 +68,42 @@ export async function livePaintFillOutline(
   }));
 }
 
-/** What Regenerate would do to `group` now: how many regions the members
- *  enclose, and the recorded painted regions that would lose their fill.
+/** The outline of a region with no fill on the page, from the
+ *  arrangement's page-space face: one dashed path per contour. */
+export function livePaintFaceOutline(
+  face: RegionFace,
+  pageId: string,
+): ToolPreviewShape[] {
+  const starts =
+    face.subpathStarts && face.subpathStarts.length > 0
+      ? [...face.subpathStarts]
+      : [0];
+  return starts.map((start, i) => ({
+    pageId,
+    anchors: face.anchors
+      .slice(start, starts[i + 1] ?? face.anchors.length)
+      .map((a) => ({
+        anchor: [a.anchor[0], a.anchor[1]] as [number, number],
+        left: [a.left[0], a.left[1]] as [number, number],
+        right: [a.right[0], a.right[1]] as [number, number],
+      })),
+    close: true,
+    dashed: true,
+  }));
+}
+
+/** What an update would do to `group` now: how many regions the members
+ *  enclose, and the recorded painted regions that would lose their fill —
+ *  every one, and (`opened`) those that still exist but a gap opens.
  *  Null when the arrangement cannot be read (the reason is logged). */
 export async function livePaintRegenerateLoss(
   host: BundleHost,
   group: LivePaintRecipe,
-): Promise<{ regions: number; lost: LivePaintFaceRecord[] } | null> {
+): Promise<{
+  regions: number;
+  lost: LivePaintFaceRecord[];
+  opened: LivePaintFaceRecord[];
+} | null> {
   const arrangement = await livePaintArrangement(
     host,
     group,
@@ -85,6 +113,28 @@ export async function livePaintRegenerateLoss(
   const ids = new Set(arrangement.faces.map((f) => f.id));
   return {
     regions: arrangement.faces.length,
-    lost: group.faces.filter((f) => !ids.has(f.face)),
+    lost: group.faces.filter(
+      (f) => !ids.has(f.face) || arrangement.opened.has(f.face),
+    ),
+    opened: group.faces.filter((f) => arrangement.opened.has(f.face)),
   };
+}
+
+/** Show edge: where `gap` is, on page `pageId` — the segment no member
+ *  draws as a solid line (the region's own outline is dashed), and a
+ *  round mark on each end that meets nothing. */
+export function livePaintGapMarks(
+  gap: PageGap,
+  pageId: string,
+): ToolPreviewShape[] {
+  const at = (p: [number, number]) => ({ anchor: p, left: p, right: p });
+  const marks: ToolPreviewShape[] = [
+    { pageId, anchors: [at(gap.from), at(gap.to)], close: false },
+  ];
+  gap.dangling.forEach((dangling, i) => {
+    if (!dangling) return;
+    const [x, y] = i === 0 ? gap.from : gap.to;
+    marks.push({ kind: "handle", pageId, x, y, shape: "round" });
+  });
+  return marks;
 }

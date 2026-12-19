@@ -30,6 +30,7 @@
 // keys visit the story's other controls.
 
 import type { PanelProps } from "@paged-media/plugin-api";
+import { Checkbox, FieldSelect } from "@paged-media/panel-kit";
 import { t as tActive, useStrings } from "@paged-media/strings";
 import * as React from "react";
 
@@ -126,7 +127,7 @@ function Choice({
       )}
       <label style={pair}>
         <span style={muted}>{t(CONTROL.replacement)}</span>
-        <select
+        <FieldSelect
           value={pick}
           disabled={locked}
           onChange={(e) => setPick(e.target.value)}
@@ -138,7 +139,7 @@ function Choice({
               {item.display}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </label>
       <Row
         label={t(CONTROL.availableValues)}
@@ -198,16 +199,14 @@ function Editor({
         <small data-doc-control-locked="">{t(WORD.controlLocked)}</small>
       )}
       {c.kind === "checkbox" && (
-        <label style={row}>
-          <input
-            type="checkbox"
-            checked={c.checked === true}
-            disabled={locked}
-            onChange={() => run({ kind: "toggle" })}
-            data-doc-control-input="checkbox"
-          />
-          {t(WORD.controlChecked)}
-        </label>
+        <Checkbox
+          label={t(WORD.controlChecked)}
+          checked={c.checked === true}
+          disabled={locked}
+          onChange={() => run({ kind: "toggle" })}
+          labelProps={{ style: row }}
+          inputProps={{ "data-doc-control-input": "checkbox" }}
+        />
       )}
       {(c.kind === "dropDown" || c.kind === "comboBox") && (
         <Choice at={at} locked={locked} run={run} />

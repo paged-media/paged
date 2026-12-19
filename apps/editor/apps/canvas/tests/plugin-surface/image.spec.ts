@@ -182,6 +182,8 @@ interface RegistryGlobal {
           | {
               type: string;
               entry?: string;
+              entryMode?: string;
+              exitPolicy?: string;
               toolIds?: string[];
               panelIds?: string[];
               matches?: (c: unknown) => boolean;

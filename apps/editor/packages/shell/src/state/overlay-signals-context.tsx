@@ -107,7 +107,19 @@ export interface ToolPreviewPath {
   close?: boolean;
   /** Dashed stroke instead of the default solid (preview vocabulary). */
   dashed?: boolean;
+  /** Paint inside the closed contour (Direct Layout 10.09): the face a
+   *  click acts on, what a gesture merges or removes, or the paint it
+   *  applies. Mirrors the plugin-api `ToolPreviewFill`. */
+  fill?: ToolPreviewFill;
+  /** Where each further contour starts in `anchors` (a face with a hole:
+   *  several closed contours, filled even-odd). Absent: one contour. */
+  subpathStarts?: readonly number[];
 }
+
+/** A closed preview path's fill: `"region"` (the face a click acts on),
+ *  `"merge"` (what the gesture joins), `"remove"` (what it deletes), or the
+ *  paint the click applies as `#rrggbb` sRGB (`tool-preview.tsx` draws them). */
+export type ToolPreviewFill = "region" | "merge" | "remove" | `#${string}`;
 
 /**
  * The overlay TEXT primitive (plugin RFI "overlay carries shapes only")

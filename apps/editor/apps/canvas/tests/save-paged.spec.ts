@@ -114,7 +114,9 @@ test.describe("File ▸ Save (.paged)", () => {
           };
         }
       ).__canvas.registries;
-      const item = r.menus.list().find((m) => m.path === "File/Save (.paged)");
+      // File ▸ Save since the menus of chapter 33 (editor ADR 1218,
+      // amended); "File/Save (.paged)" is its former path.
+      const item = r.menus.list().find((m) => m.path === "File/Save");
       return {
         command: r.commands.list().some((c) => c.id === "paged.file.savePaged"),
         menuFound: Boolean(item),
@@ -123,7 +125,7 @@ test.describe("File ▸ Save (.paged)", () => {
       };
     });
     expect(surfaced.command, "paged.file.savePaged is registered").toBe(true);
-    expect(surfaced.menuFound, "File/Save (.paged) is in the menu").toBe(true);
+    expect(surfaced.menuFound, "File/Save is in the menu").toBe(true);
     // The seam it replaced was `disabled: true` with a `paged.soon.*`
     // command id. Both halves have to have changed, or the menu still
     // shows a dead entry that merely LOOKS different.

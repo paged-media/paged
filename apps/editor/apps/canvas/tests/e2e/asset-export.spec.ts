@@ -71,7 +71,7 @@ async function bytesOf(download: import("@playwright/test").Download) {
 }
 
 test.describe("Asset Export", () => {
-  test("File ▸ Export ▸ Asset Export… opens the panel @feat:editor-shell.panels.asset-export @level:happy", async ({
+  test("File ▸ Other formats ▸ Asset export… opens the panel @feat:editor-shell.panels.asset-export @level:happy", async ({
     page,
   }) => {
     covers(
@@ -80,13 +80,13 @@ test.describe("Asset Export", () => {
       "panel:paged.object-export",
     );
     await openShell(page, { doc: true });
-    await clickMenuRow(page, "File/Export/Asset Export…");
+    await clickMenuRow(page, "File/Other formats/Asset export…");
     await expect(panel(page)).toBeVisible();
     expect(await openPanels(page)).toContain("paged.object-export");
     await expect(panel(page).locator("[data-asset-empty]")).toBeVisible();
   });
 
-  test("Object ▸ Collect for Export: as multiple assets, then as one @feat:editor-shell.panels.asset-export @level:happy", async ({
+  test("Object ▸ Collect for export: as multiple assets, then as one @feat:editor-shell.panels.asset-export @level:happy", async ({
     page,
   }) => {
     covers(
@@ -97,13 +97,13 @@ test.describe("Asset Export", () => {
     );
     await openShell(page, { doc: true });
     await select(page, [SHELL.frame, SHELL.group]);
-    await clickMenuRow(page, "Object/Collect for Export/As Multiple Assets");
+    await clickMenuRow(page, "Object/Collect for export/As multiple assets");
     await expect(panel(page)).toBeVisible();
     await expect.poll(() => assetRows(page)).toHaveLength(2);
     expect((await assetRows(page)).every(([k]) => k === "object")).toBe(true);
     // The same items again are not collected twice; as one asset they are
     // a new asset.
-    await clickMenuRow(page, "Object/Collect for Export/As Single Asset");
+    await clickMenuRow(page, "Object/Collect for export/As single asset");
     await expect.poll(() => assetRows(page)).toHaveLength(3);
   });
 
@@ -141,7 +141,7 @@ test.describe("Asset Export", () => {
     covers("panel:paged.object-export");
     await openShell(page, { doc: true });
     await select(page, [SHELL.frame]);
-    await clickMenuRow(page, "File/Export/Asset Export…");
+    await clickMenuRow(page, "File/Other formats/Asset export…");
     await panel(page)
       .getByRole("button", { name: "Add selection (one asset per object)" })
       .click();

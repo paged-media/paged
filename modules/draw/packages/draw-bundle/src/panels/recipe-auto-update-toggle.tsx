@@ -24,7 +24,7 @@
 // there the update is never automatic and the checkbox would change nothing.
 
 import type { BundleHost } from "@paged-media/plugin-api";
-import { font } from "@paged-media/panel-kit";
+import { Checkbox, font } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import * as React from "react";
 
@@ -62,19 +62,16 @@ export function RecipeAutoUpdateToggle(props: {
     (notify) => onRecipeAutoUpdateChange(notify).dispose,
     () => recipeAutoUpdateSnapshot(host),
   );
-  const id = `draw-${panel}-auto-update`;
   return (
-    <div style={rowStyle} title={s.t(M.hint)}>
-      <input
-        id={id}
-        type="checkbox"
-        data-draw-recipe-auto-update={panel}
-        checked={on}
-        onChange={(e) => setRecipeAutoUpdate(host, e.target.checked)}
-      />
-      <label style={{ flex: 1 }} htmlFor={id}>
-        {s.t(M.label)}
-      </label>
-    </div>
+    <Checkbox
+      label={s.t(M.label)}
+      checked={on}
+      onChange={(next) => setRecipeAutoUpdate(host, next)}
+      labelProps={{ style: rowStyle, title: s.t(M.hint) }}
+      inputProps={{
+        id: `draw-${panel}-auto-update`,
+        "data-draw-recipe-auto-update": panel,
+      }}
+    />
   );
 }

@@ -963,6 +963,8 @@
   "shell.toolRail.pinned": "Angeheftete Werkzeuge",
   "shell.toolRail.pin": "{tool} anheften",
   "shell.toolRail.unpin": "{tool} lösen",
+  "shell.toolRail.pinAlone": "{tool} einzeln anheften",
+  "shell.toolRail.unpinAlone": "{tool} einzeln lösen",
   "shell.toolRail.moveUp": "{tool} nach oben",
   "shell.toolRail.moveDown": "{tool} nach unten",
   "shell.toolRail.opensWith": "Eine Familie öffnet mit",

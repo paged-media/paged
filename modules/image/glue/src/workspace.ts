@@ -31,7 +31,11 @@ import { defineMessages, t } from "@paged-media/strings";
 
 import type { ImageEngine } from "./engine";
 import { imageToPage, resolveFrameFit, type FitTransform } from "./frame-fit";
-import { EMPTY_WORKSPACE, type WorkspaceInfo } from "./workspace-engine";
+import {
+  EMPTY_WORKSPACE,
+  type SliceInfo,
+  type WorkspaceInfo,
+} from "./workspace-engine";
 
 export type RulerUnit = "px" | "in" | "cm" | "mm";
 export const RULER_UNITS: readonly RulerUnit[] = ["px", "in", "cm", "mm"];
@@ -170,7 +174,39 @@ const M = defineMessages("image.workspace", {
   slicesExported: "{saved} of {count} slices saved.",
   noSaver: "This editor cannot save files (shell.saveFile@1).",
   failed: "{what} failed: {error}",
+  sliceLabel: "{name} · {w} × {h} px at {x}, {y}",
 });
+
+/** The name the next slice gets: the first `slice_NN` no slice has (the
+ *  engine's own rule, `add_slice` with no name), so the drag can name it
+ *  before it lands and the slice it makes is named so. */
+export function nextSliceName(slices: readonly SliceInfo[]): string {
+  for (let n = 1; ; n++) {
+    const name = `slice_${String(n).padStart(2, "0")}`;
+    if (!slices.some((s) => s.name === name)) return name;
+  }
+}
+
+/** `rect` clipped to a `width` × `height` canvas, as the engine clips a
+ *  slice (null when nothing of it is on the canvas). */
+export function clipSlice(
+  rect: { x: number; y: number; w: number; h: number },
+  width: number,
+  height: number,
+): { x: number; y: number; w: number; h: number } | null {
+  const x0 = Math.max(0, Math.round(rect.x));
+  const y0 = Math.max(0, Math.round(rect.y));
+  const x1 = Math.min(width, Math.round(rect.x + rect.w));
+  const y1 = Math.min(height, Math.round(rect.y + rect.h));
+  if (x1 <= x0 || y1 <= y0) return null;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** A slice's name and bounds in image px, as the canvas labels it. */
+export const sliceLabel = (
+  name: string,
+  r: { x: number; y: number; w: number; h: number },
+): string => t(M.sliceLabel, { name, w: r.w, h: r.h, x: r.x, y: r.y });
 
 const UNIT_LABEL: Record<RulerUnit, string> = {
   px: "px",
@@ -225,7 +261,11 @@ export interface WorkspaceController {
   moveNote(index: number, at: [number, number]): boolean;
   deleteNote(index: number): boolean;
   clearNotes(): boolean;
-  addSlice(rect: { x: number; y: number; w: number; h: number }): boolean;
+  /** Add a slice, named `name` (else the engine's next `slice_NN`). */
+  addSlice(
+    rect: { x: number; y: number; w: number; h: number },
+    name?: string,
+  ): boolean;
   setSlice(
     index: number,
     rect: { x: number; y: number; w: number; h: number },
@@ -487,8 +527,8 @@ export function createWorkspaceController(
       }
       return ok;
     },
-    addSlice(rect) {
-      return step("Slice", (e) => e.sliceAdd(rect)) !== null;
+    addSlice(rect, name) {
+      return step("Slice", (e) => e.sliceAdd(rect, name)) !== null;
     },
     setSlice(index, rect, name) {
       return step("Edit slice", (e) => e.sliceSet(index, rect, name)) ?? false;
@@ -810,7 +850,7 @@ export function createWorkspaceController(
             pageId: f.pageId,
             x: x0 + 2,
             y: y0 + 10,
-            text: s.name,
+            text: sliceLabel(s.name, s),
             background: true,
           },
         );

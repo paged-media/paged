@@ -173,6 +173,34 @@ const fieldOf = (h: H, path: string) =>
   h.root.querySelector<HTMLElement>(`[data-plugin-property-field="${path}"]`)!;
 
 describe.skipIf(!built)("paged.slide's panels in the editor", () => {
+  test("a panel says nothing without its target: all four outside a deck, the slide's three in a deck with nothing selected", async () => {
+    const said = (h: H) =>
+      (h.root.querySelector("[data-schema-panel]")?.textContent ?? "").trim();
+    // Outside a deck: no heading, note or command row ("Enter a position
+    // from 1 to …" with no deck to count) stands in an empty panel.
+    for (const id of Object.values(PANEL)) {
+      const h = await mountModulePanel(slideBundle, id, {});
+      await h.settle();
+      expect(said(h), `${id} outside a deck`).toBe("");
+      unmountAll();
+    }
+    // In a deck with nothing selected the deck's summary is there; the
+    // slide, its transition and a placeholder wait for a selection.
+    const document = await deck();
+    for (const id of [PANEL.slide, PANEL.transition, PANEL.placeholder]) {
+      const h = await mountModulePanel(slideBundle, id, { document });
+      await h.settle();
+      expect(said(h), `${id} with nothing selected`).toBe("");
+      unmountAll();
+    }
+    const h = await mountModulePanel(slideBundle, PANEL.deck, { document });
+    await h.settle();
+    expect(
+      h.root.querySelector("[data-schema-header-scope]")?.textContent,
+    ).toBe("Entire presentation");
+    expect(said(h)).toContain("Fieldwork");
+  });
+
   test("DL-28.04 — a 0.755 s duration and automatic advance off survive a reopen: the duration is unchanged and the delay reads Never, not 0 s", async () => {
     const h = await mountModulePanel(slideBundle, PANEL.transition, {
       document: await deck(),

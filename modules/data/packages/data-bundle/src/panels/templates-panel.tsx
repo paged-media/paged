@@ -33,14 +33,15 @@ import type { PanelProps } from "@paged-media/plugin-api";
 import type { WorkflowStepId } from "../workflow";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import {
-  ConfirmButton,
-  Refusal,
-  StatusLine,
   color,
+  ConfirmButton,
+  FieldSelect,
   font,
   radius,
+  Refusal,
   space,
   status,
+  StatusLine,
 } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
@@ -378,7 +379,7 @@ export function makeTemplatesPanel(
             <div style={row}>
               <label style={row}>
                 {t(M.previewQuery)}
-                <select
+                <FieldSelect
                   data-data-tmpl-preview-query
                   value={chosen}
                   onChange={(e) => {
@@ -391,7 +392,7 @@ export function makeTemplatesPanel(
                       {q}
                     </option>
                   ))}
-                </select>
+                </FieldSelect>
               </label>
             </div>
             <div style={row}>

@@ -7,7 +7,7 @@
 import { useState } from "react";
 
 import { defineMessages, t } from "@paged-media/strings";
-import { space } from "@paged-media/panel-kit";
+import { FieldSelect, space } from "@paged-media/panel-kit";
 
 import type { HistorySource } from "../../brush-dynamics";
 import type { LayerHistory } from "../../engine";
@@ -183,7 +183,7 @@ export function HistorySection({
       ) : null}
       <label style={row}>
         {t(M.source)}
-        <select
+        <FieldSelect
           data-image-history-source
           value={shown}
           disabled={disabled}
@@ -195,7 +195,7 @@ export function HistorySection({
               {c.label}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </label>
     </div>
   );

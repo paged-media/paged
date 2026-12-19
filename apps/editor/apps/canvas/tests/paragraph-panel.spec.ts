@@ -49,11 +49,17 @@ test.describe("Phase 3 — Paragraph panel (declarative composition)", () => {
       page.locator('[data-paragraph-panel="ready"] [data-section="Paragraph"]'),
     ).toBeVisible();
     // W2.1 (2026-06-06): L/R indents, drop caps, hyphenation and keep
-    // options flipped seam→live on protocol v28. The only remaining
-    // honest seam is "Align to baseline grid" (no matching
-    // PropertyPath on the v28 wire).
+    // options flipped seam→live on protocol v28. "Align to baseline grid"
+    // has no path on the wire, so Direct Layout (DL-D6, ADR 207 amended
+    // 2026-12-17) omits it rather than showing a dead switch: no seam is
+    // left.
     const seams = page.locator('[data-paragraph-panel="ready"] [data-seam]');
-    await expect(seams).toHaveCount(1);
+    await expect(seams).toHaveCount(0);
+    await expect(
+      page
+        .locator('[data-paragraph-panel="ready"]')
+        .getByRole("switch", { name: "Align to baseline grid" }),
+    ).toHaveCount(0);
     // The Paragraph rules disclosure is now a live bespoke section
     // (whole-struct `Value::ParagraphRule`): two rule rows, each with
     // an on/off pill that clears to null when toggled off.

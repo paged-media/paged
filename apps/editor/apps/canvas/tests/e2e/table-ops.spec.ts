@@ -139,6 +139,19 @@ async function cellFill(page: Page, addr: CellAddr): Promise<string | null> {
   }, addr);
 }
 
+/** Show one of the Table panel's views (the brief's 17.13: Cell, Row /
+ *  column, Table, Text). */
+async function tableView(
+  page: Page,
+  view: "cell" | "rowColumn" | "table" | "text",
+): Promise<void> {
+  const tab = page.locator(
+    `[data-table-panel="ready"] [data-table-view-tab="${view}"]`,
+  );
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+}
+
 async function undo(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const c = (
@@ -277,7 +290,9 @@ test.describe("W3.A2 — Table panel op sandwiches", () => {
       { pageId, widthPt, heightPt },
     );
 
-    // Insert a row via the panel button (at the selected row index).
+    // Insert a row via the panel button (at the selected row index), in
+    // the panel's Row / column view (the brief's 17.13).
+    await tableView(page, "rowColumn");
     await page
       .locator('[data-table-panel="ready"] button:has-text("+ Row")')
       .click();
@@ -392,7 +407,9 @@ test.describe("W3.A2 — Table panel op sandwiches", () => {
     });
 
     // Type a row height into the panel's indexed field (`rows[i].height`
-    // on the table address, ADR 323) + commit (Enter).
+    // on the table address, ADR 323) + commit (Enter). It is in the Row /
+    // column view.
+    await tableView(page, "rowColumn");
     const input = page
       .locator(
         '[data-table-panel="ready"] [data-property-field^="rows["] input',
@@ -422,7 +439,8 @@ test.describe("W3.A2 — Table panel op sandwiches", () => {
 
     // Aftercare-C — tableRowCount / tableColumnCount read back onto the
     // Table NodeId, so the panel renders the real totals (e.g. "3 × 4"),
-    // not an em-dash placeholder.
+    // not an em-dash placeholder. They are in the Table view.
+    await tableView(page, "table");
     const dims = page.locator("[data-table-dims]");
     await expect(dims).toBeVisible();
     await expect

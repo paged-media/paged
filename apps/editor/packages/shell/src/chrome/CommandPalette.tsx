@@ -330,15 +330,19 @@ function RowAction({
   label,
   onAct,
   attrs,
+  inGreyed = false,
 }: {
   label: string;
   onAct: () => void;
   attrs?: Record<string, string>;
+  /** On a greyed row, which is muted already: no transparency of its own
+   *  on top (see `greyed`). */
+  inGreyed?: boolean;
 }) {
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-auto cursor-pointer rounded-sm border px-1.5 text-[11px] leading-5 opacity-80 hover:opacity-100"
+      className={`pointer-events-auto cursor-pointer rounded-sm border px-1.5 text-[11px] leading-5 ${inGreyed ? "" : "opacity-80 hover:opacity-100"}`}
       style={{ borderColor: "var(--pg-border)" }}
       // A press here must not move cmdk's highlight or choose the row.
       onPointerDown={(e) => e.preventDefault()}
@@ -848,13 +852,16 @@ export function CommandPalette() {
         <span className="flex min-w-0 flex-col">
           <span>{result.title}</span>
           {result.detail && (
-            <span className="truncate text-xs opacity-60" data-palette-detail>
+            <span
+              className={`truncate text-xs ${reason === null ? "opacity-60" : ""}`}
+              data-palette-detail
+            >
               {result.detail}
             </span>
           )}
         </span>
         {reason !== null ? (
-          <span className="ml-auto pl-4 text-xs opacity-70" data-palette-why>
+          <span className="ml-auto pl-4 text-xs" data-palette-why>
             {reason}
           </span>
         ) : (
@@ -877,6 +884,7 @@ export function CommandPalette() {
             label={strings.t(PALETTE.showInMenu)}
             onAct={reveal}
             attrs={{ "data-palette-show-in-menu": result.command ?? "" }}
+            inGreyed={reason !== null}
           />
         )}
       </CommandItem>
@@ -1144,17 +1152,14 @@ export function CommandPalette() {
                         <span>{cmd.title}</span>
                         {route && (
                           <span
-                            className="truncate text-xs opacity-60"
+                            className="truncate text-xs"
                             data-palette-route={route.shown}
                           >
                             {route.shown}
                           </span>
                         )}
                       </span>
-                      <span
-                        className="ml-auto pl-4 text-xs opacity-70"
-                        data-palette-why
-                      >
+                      <span className="ml-auto pl-4 text-xs" data-palette-why>
                         {reason}
                       </span>
                       {reveal && (
@@ -1162,6 +1167,7 @@ export function CommandPalette() {
                           label={strings.t(PALETTE.showInMenu)}
                           onAct={reveal}
                           attrs={{ "data-palette-show-in-menu": cmd.id }}
+                          inGreyed
                         />
                       )}
                     </CommandItem>
@@ -1259,12 +1265,18 @@ export function CommandPalette() {
  *  cmdk's `disabled`, which sets `aria-disabled` and takes the row out of
  *  the arrows' reach, and with it Show in menu from the keyboard and from
  *  a screen reader. Its reason is in its text; its description is the
- *  footer's Shift+Enter hint. Its `onSelect` runs nothing. */
+ *  footer's Shift+Enter hint. Its `onSelect` runs nothing.
+ *
+ *  Greyed by colour, the muted foreground, never by transparency: a row
+ *  the keyboard reaches and a screen reader reads is not an inactive
+ *  control, so its words, its reason above all, keep AA contrast (WCAG
+ *  1.4.3, UXI-A11Y-001). An opacity on the row would multiply with its
+ *  secondary lines' own; on a greyed row they carry none. */
 function greyed(hintId: string): Record<string, string> {
   return {
     "data-palette-greyed": "",
     "aria-describedby": hintId,
-    className: "opacity-60",
+    className: "text-muted-foreground",
   };
 }
 

@@ -20,9 +20,17 @@
 // Panel-gallery pass — the CONCEPT / PARTIAL panels (INDESIGN_PARITY.md:
 // Table / Glyphs / Bullets & Numbering + Export Tagging; the Object
 // Export Options concept became the live Asset Export panel, editor
-// ADR 288, e2e/asset-export.spec.ts). Each opens from the registry, renders its
-// kit-shaped seam structure with the Concept (or Partial) badge + the
-// Target footnote, and keeps every unbacked control disabled.
+// ADR 288, e2e/asset-export.spec.ts). Each one has since left the concept
+// list for its own live coverage; Export tagging, the last, is checked
+// here as what it is now.
+//
+// 2026-12-18: Export tagging is no longer a concept mock (ADR 207,
+// amendment of 2026-12-17; Direct Layout 21.05). It reads the styles'
+// mappings from the engine (the `exportTags` lookup) and writes the one an
+// export reads, a paragraph style's PDF tag, as one undo step. Everything
+// else is shown as stored, without controls. It is registered in
+// development builds only, with the note saying so, and has no seams and
+// no badge. Bullets & Numbering is live (bullets-panel.spec.ts).
 //
 // 2026-12-18: Glyphs left this list: Common characters has no seams
 // (Direct Layout 17.08; glyphs-panel.spec.ts and the DOM tests).
@@ -30,10 +38,7 @@
 // W2.4 (2026-06-06): Tabs flipped fully LIVE — its whole-list
 // `paragraphTabStops` editor has no remaining seams, so it left this
 // list and gained its own acceptance + op-sandwich coverage
-// (tabs-panel.spec.ts / e2e/tabs-ops.spec.ts). Bullets & Numbering
-// went PARTIAL — list type + bullet glyph + numbering format are live
-// over the v28 text paths, with the list-definition rows still seamed
-// (badge flips concept→partial, the Glyphs precedent).
+// (tabs-panel.spec.ts / e2e/tabs-ops.spec.ts).
 //
 // W3.A2 (2026-06-06): the Table panel flipped fully LIVE against the
 // v30 table surface (cell fill/insets/vert-justify/applied styles +
@@ -45,59 +50,72 @@ import { test, expect } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { openCanvas, loadIdml, openPanel } from "./fidelity/canvas-driver";
+import {
+  loadViaFileInput,
+  openCanvas,
+  openPanel,
+} from "./fidelity/canvas-driver";
+import { undoOnce } from "./e2e/harness/objects";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const REPO_ROOT = pathResolve(__dirname, "..", "..", "..");
-const FIXTURE = `${REPO_ROOT}/corpus/idml/generated/geometry-groups.idml`;
+const FIXTURE = `${REPO_ROOT}/corpus/idml/generated/styles-cascade.idml`;
 
-const CONCEPTS = [
-  {
-    id: "paged.export-tagging",
-    ready: "export-tagging-panel",
-    badge: "concept",
-  },
-];
-
-test.describe("Panel gallery — concept panels", () => {
+test.describe("Panel gallery — Export tagging (development only)", () => {
+  // The panel reads the editor's open document: the fixture opens through
+  // the file input, as a person opens it.
   test.beforeEach(async ({ page }) => {
     await openCanvas(page);
-    await loadIdml(page, FIXTURE);
+    await loadViaFileInput(page, FIXTURE);
   });
 
-  for (const c of CONCEPTS) {
-    test(`AC-CONCEPT — ${c.id} opens with badge, target footnote and inert seams`, async ({
-      page,
-    }) => {
-      await openPanel(page, c.id);
-      const root = page.locator(`[data-${c.ready}="ready"]`);
-      await expect(root).toBeVisible();
-      // The honest badge + the Target footnote.
-      await expect(
-        root.locator(`[data-panel-status="${c.badge}"]`),
-      ).toBeVisible();
-      await expect(root.locator("[data-panel-target]")).toBeVisible();
-      // Every seam control is present and DISABLED.
-      const seams = root.locator("[data-seam]");
-      await expect.poll(() => seams.count()).toBeGreaterThanOrEqual(2);
-      const seamButtons = root.locator(
-        "[data-seam] button, button[data-seam], [data-seam] input, [data-seam] select, select[data-seam], textarea[data-seam]",
-      );
-      const n = await seamButtons.count();
-      for (let i = 0; i < n; i++) {
-        await expect(seamButtons.nth(i)).toBeDisabled();
-      }
-    });
-  }
-
-  test("AC-CONCEPT-SCOPE — Export Tagging scope toggle swaps the mapping @feat:editor-shell.panels.bullets-numbering @feat:editor-shell.panels.export-tagging @feat:editor-shell.panels.table @feat:editor-shell.panels.tabs @level:happy", async ({
+  test("AC-TAGGING-1 — Export tagging opens live: the development note, no badge or seams, the document's styles", async ({
     page,
   }) => {
     await openPanel(page, "paged.export-tagging");
     const root = page.locator('[data-export-tagging-panel="ready"]');
-    await expect(root.locator("[data-tagging-preview]")).toContainText("<p");
-    await root.locator('[data-scope="Character"]').click();
-    await expect(root.locator("[data-tagging-preview]")).toContainText("<span");
+    await expect(root).toBeVisible();
+    // Gated honestly: a note, not a concept badge or inert seams.
+    await expect(root.locator("[data-export-tagging-gated]")).toBeVisible();
+    await expect(root.locator("[data-panel-status]")).toHaveCount(0);
+    await expect(root.locator("[data-seam]")).toHaveCount(0);
+    // The document's paragraph styles, the placeholder style left out.
+    const style = (id: string) =>
+      root.locator(`[data-export-tagging-style="ParagraphStyle/${id}"]`);
+    await expect(style("Title")).toHaveText(/^Title/);
+    await expect(style("Body")).toHaveText(/^Body/);
+    await expect(style("$ID/[No paragraph style]")).toHaveCount(0);
+  });
+
+  test("AC-CONCEPT-SCOPE — Export Tagging: a paragraph style's PDF tag is one undo step, the scope toggle swaps to character styles @feat:editor-shell.panels.bullets-numbering @feat:editor-shell.panels.export-tagging @feat:editor-shell.panels.table @feat:editor-shell.panels.tabs @level:happy", async ({
+    page,
+  }) => {
+    await openPanel(page, "paged.export-tagging");
+    const root = page.locator('[data-export-tagging-panel="ready"]');
+    await root
+      .locator('[data-export-tagging-style="ParagraphStyle/Title"]')
+      .click();
+    const selected = root.locator("[data-export-tagging-selected]");
+    await expect(selected).toContainText(/^Title/);
+    const pdf = selected.locator("[data-export-tagging-pdf]");
+    const before = await pdf.inputValue();
+    const pick = before === "H1" ? "H2" : "H1";
+    await pdf.selectOption(pick);
+    // Read back from the engine: the mapping, and what the PDF writes.
+    await expect(pdf).toHaveValue(pick);
+    await expect(selected.locator("[data-export-tagging-pdf-note]")).toHaveText(
+      `Tagged PDF writes it as ${pick}.`,
+    );
+    await undoOnce(page);
+    await expect(pdf).toHaveValue(before);
+
+    // Character styles: shown as stored, no control.
+    await root.locator('[data-scope="character"]').click();
+    await expect(root.locator('[data-scope="character"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(root.locator("[data-export-tagging-pdf]")).toHaveCount(0);
   });
 });

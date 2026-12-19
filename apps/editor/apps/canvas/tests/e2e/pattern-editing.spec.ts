@@ -22,8 +22,9 @@
 // New document (corpus-free): a tile rectangle becomes a pattern field
 // (the copies preview it), Save swatch writes ONE pattern swatch (one
 // undo step), the Swatches panel lists it with a tile chip and applies it
-// to another rectangle's fill, a second save updates the same swatch, and
-// Done removes the preview copies and keeps the swatch.
+// to another rectangle's fill, and a second save, set to remove the
+// copies (After saving, Direct Layout 24.05), updates the same swatch and
+// takes the preview copies away.
 
 import { expect, test, type Page } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
@@ -159,7 +160,7 @@ async function setUp(page: Page) {
 }
 
 test.describe("pattern editing mode", () => {
-  test("AC-PATTERN-1 — a field saves as a pattern swatch in one undo step, the Swatches panel applies it, Done removes the copies @feat:plugin-draw.pattern-bake @feat:color-swatches.pattern-paint @level:happy", async ({
+  test("AC-PATTERN-1 — a field saves as a pattern swatch in one undo step, the Swatches panel applies it, saving with remove copies takes the copies away @feat:plugin-draw.pattern-bake @feat:color-swatches.pattern-paint @level:happy", async ({
     page,
   }) => {
     covers("command:media.paged.draw.command.savePatternSwatch");
@@ -177,10 +178,14 @@ test.describe("pattern editing mode", () => {
     const withCopies = (await frames(page)).length;
     await expect(panel).toHaveAttribute("data-draw-pattern-panel", "1");
 
-    // Pattern Options: brick, then Save swatch — one swatch, one step.
+    // Pattern Options: brick, then one Save that keeps the copies (After
+    // saving, Direct Layout 24.05) — one swatch, one step.
     await panel.locator("[data-draw-pattern-layout]").selectOption("brick");
     const row = panel.locator("[data-draw-pattern-row]").first();
-    await row.locator("[data-draw-pattern-save-swatch]").click();
+    const save = panel.locator("[data-draw-pattern-save]");
+    await panel.locator('[data-draw-pattern-after="keep"]').click();
+    await expect(save).toHaveText("Save swatch and keep copies");
+    await save.click();
     await expect
       .poll(() => patternSwatches(page), { timeout: 15_000 })
       .toEqual(["Pattern/pattern-1"]);
@@ -221,15 +226,14 @@ test.describe("pattern editing mode", () => {
     await history(page, "redo");
     await expect.poll(() => fillOf(page, target)).toBe("Pattern/pattern-1");
 
-    // A second save updates the same swatch; Done removes the copies.
+    // A second save updates the same swatch and, saving with "remove
+    // copies", takes the copies away.
     await selectElements(page, [tile]);
     await designer.openPanel("media.paged.draw.panel.pattern");
     await expect(panel).toBeVisible();
-    await panel
-      .locator("[data-draw-pattern-row]")
-      .first()
-      .locator("[data-draw-pattern-done]")
-      .click();
+    await panel.locator('[data-draw-pattern-after="remove"]').click();
+    await expect(save).toHaveText("Save swatch and remove copies");
+    await save.click();
     await expect
       .poll(async () => (await frames(page)).length, { timeout: 15_000 })
       .toBeLessThan(withCopies);

@@ -18,8 +18,8 @@
  */
 
 // The AI Assistant panel (ADR 221), with the proxy stubbed: a suggestion
-// asks for consent, then sends the selection and the diagnosis to Claude,
-// which proposes a change set (editor ADR 1241); Apply makes it one undo
+// asks for consent, then sends the selection to Claude, which proposes a
+// change set (editor ADR 1241); Apply makes it one undo
 // step, and the panel's Undo reverts exactly that step — but not after the
 // user edited since.
 
@@ -99,7 +99,9 @@ test.describe("AI Assistant panel", () => {
     await stubClaude(page, sent);
     const card = page.locator("[data-ai-assistant]");
     await expect(card.locator("[data-powered-by-claude]")).toBeVisible();
-    await expect(card.locator("[data-ai-diagnosis]")).not.toBeEmpty();
+    // The Ask view's device checks count the publication's issues (ADR
+    // 1241, amended 2026-12-18: the assistant's own diagnosis is gone).
+    await expect(card.locator("[data-ai-issues]")).not.toBeEmpty();
     const before = await opacity(page);
 
     await card.locator("[data-ai-suggestion]").first().click();

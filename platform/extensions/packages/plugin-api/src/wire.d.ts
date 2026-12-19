@@ -852,6 +852,12 @@ export interface PlanarRegionsResult {
      * Why `found` is false. `None` on success.
      */
     reason?: string | null;
+    /**
+     * Engine ADR 1395 — where an open input leaves the boundary unclosed,
+     * in input order. With a `point`, the gaps that open the face under
+     * it. Absent when there is none.
+     */
+    gaps?: PlanarGapWire[];
 }
 
 /**
@@ -892,6 +898,18 @@ export interface PlanarFaceWire {
      * fill drop can key off without re-deriving containment.
      */
     inside: [number, number];
+    /**
+     * Engine ADR 1395 — the ids of the edges round the face, each once:
+     * `\"<inputs>~<n>\"`, the inputs the edge separates and its place among
+     * their edges. Stable for the same inputs, like the face id.
+     */
+    edgeIds?: string[];
+    /**
+     * Engine ADR 1395 — the gaps (`PlanarRegionsResult::gaps`) that open
+     * this face: its outline is closed only by a segment no input draws.
+     * Absent for a closed face.
+     */
+    gapIds?: string[];
 }
 
 /**
@@ -2292,6 +2310,52 @@ export interface ThemeSlotSwatchSpec {
 export interface LookProperty {
     path: PropertyPath;
     value: Value;
+}
+
+/**
+ * Engine ADR 1395 — a gap in the arrangement\'s boundary: an open subpath
+ * whose closing segment (last anchor back to the first, which the
+ * arrangement adds) no input draws, with at least one end that meets no
+ * other edge.
+ */
+export interface PlanarGapWire {
+    /**
+     * `\"<input>/<subpath>\"` — the open subpath the gap belongs to.
+     */
+    id: string;
+    /**
+     * Index into the REQUEST\'s `element_ids` of the open path.
+     */
+    input: number;
+    /**
+     * The subpath\'s index within that path.
+     */
+    subpath: number;
+    /**
+     * Where the drawn path stops (its last anchor), raw path space.
+     */
+    from: [number, number];
+    /**
+     * Where it starts (its first anchor): the gap spans `from` → `to`.
+     */
+    to: [number, number];
+    /**
+     * Whether `from` / `to` meet no other edge.
+     */
+    dangling: [boolean, boolean];
+    /**
+     * The drawn edges of the open path that end at the gap.
+     */
+    edgeIds: string[];
+    /**
+     * The edges only the closing segment makes.
+     */
+    chordEdgeIds: string[];
+    /**
+     * The faces the gap opens: the closing segment completes their
+     * outline, and without it they reach the outside.
+     */
+    faceIds: string[];
 }
 
 /**
@@ -8316,12 +8380,12 @@ export interface InitOutput {
     readonly dav1d_version: () => number;
     readonly dav1d_version_api: () => number;
     readonly dav1d_set_cpu_flags_mask: (a: number) => void;
-    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___js_sys_1fdef4cfb0b6ff54___Function_fn_wasm_bindgen_37b72a91dce759de___JsValue_____wasm_bindgen_37b72a91dce759de___sys__Undefined___js_sys_1fdef4cfb0b6ff54___Function_fn_wasm_bindgen_37b72a91dce759de___JsValue_____wasm_bindgen_37b72a91dce759de___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
-    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wasm_bindgen_37b72a91dce759de___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_37b72a91dce759de___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wasm_bindgen_37b72a91dce759de___sys__JsNullable_wgpu_c6675951321f6433___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_37b72a91dce759de___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wasm_bindgen_37b72a91dce759de___sys__JsNullable_wgpu_c6675951321f6433___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_37b72a91dce759de___JsError___true__46: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wasm_bindgen_37b72a91dce759de___sys__JsNullable_wgpu_c6675951321f6433___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_37b72a91dce759de___JsError___true__47: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wgpu_c6675951321f6433___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___js_sys_2c0234b0fce240e5___Function_fn_wasm_bindgen_cb391a3e032f37a7___JsValue_____wasm_bindgen_cb391a3e032f37a7___sys__Undefined___js_sys_2c0234b0fce240e5___Function_fn_wasm_bindgen_cb391a3e032f37a7___JsValue_____wasm_bindgen_cb391a3e032f37a7___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+    readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___wasm_bindgen_cb391a3e032f37a7___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_cb391a3e032f37a7___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___wasm_bindgen_cb391a3e032f37a7___sys__JsNullable_wgpu_63bb1e0f7a41ff29___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_cb391a3e032f37a7___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___wasm_bindgen_cb391a3e032f37a7___sys__JsNullable_wgpu_63bb1e0f7a41ff29___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_cb391a3e032f37a7___JsError___true__46: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___wasm_bindgen_cb391a3e032f37a7___sys__JsNullable_wgpu_63bb1e0f7a41ff29___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_cb391a3e032f37a7___JsError___true__47: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___wgpu_63bb1e0f7a41ff29___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_exn_store: (a: number) => void;
