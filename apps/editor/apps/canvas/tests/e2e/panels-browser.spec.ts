@@ -215,6 +215,8 @@ const layerAction = (page: Page, id: string, command: string) =>
 /** A layer row's menu item (Printable, Move selection here, Delete
  *  layer…): the row menu opened from the row's ⋯ button. */
 const layerMenuItem = async (page: Page, id: string, item: string) => {
+  // The button comes with the pointer.
+  await layerRow(page, id).hover();
   await layerRow(page, id).locator("[data-row-menu-button]").click();
   return page.locator(`[data-row-menu] [data-row-menu-item="${item}"]`);
 };

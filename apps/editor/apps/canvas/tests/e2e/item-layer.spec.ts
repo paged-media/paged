@@ -226,6 +226,8 @@ test.describe("itemLayer — protocol 62 layer assignment", () => {
     await openPanel(page, "paged.layers");
     const row = page.locator(`[data-list-row="${target}"]`);
     await expect(row).toBeVisible();
+    // The button comes with the pointer.
+    await row.hover();
     await row.locator("[data-row-menu-button]").click();
     const move = page.locator('[data-row-menu] [data-row-menu-item="assign"]');
     await expect(move).not.toHaveAttribute("aria-disabled", "true");
