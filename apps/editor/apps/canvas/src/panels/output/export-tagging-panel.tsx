@@ -32,15 +32,29 @@
 // So the feature stays gated (ADR 207, amendment of 2026-12-17): the panel
 // is registered in development builds only (`unbacked`), and a release
 // profile has no mapping control anywhere.
+//
+// Locate example puts the text cursor in the first text set in the chosen
+// style (the engine's find, filtered by the style) and shows its page.
 
 import { useState } from "react";
 
 import {
+  CockpitBtn,
+  TEXT_TOOL_ID,
+  scopeOf,
   useCanvasClient,
   useCollectionRead,
+  useContentSelection,
   useDocument,
+  usePaged,
+  useTool,
 } from "@paged-media/shell";
-import type { Mutation, StyleExportTag } from "@paged-media/client";
+import type {
+  FindHit,
+  Mutation,
+  StyleExportTag,
+  WorkerToMain,
+} from "@paged-media/client";
 import {
   EmptyCollection,
   FieldSelect,
@@ -52,6 +66,7 @@ import {
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { useLookup } from "../../document/use-engine-read";
+import { pageDoorsOf } from "../../plugins/plugin-pages";
 
 type Scope = "paragraph" | "character";
 
@@ -79,6 +94,8 @@ const M = defineMessages("app.exportTaggingPanel", {
   classOf: "{tag} · class {class}",
   unmapped: "{count, plural, one {# style} other {# styles}} without a mapping",
   set: "PDF tag of {name}",
+  locate: "Locate example",
+  noUse: "No text in this document is set in {name}.",
   refused: "The tag could not be set: {reason}",
 });
 
@@ -124,6 +141,10 @@ export function ExportTaggingPanel() {
   const [scope, setScope] = useState<Scope>("paragraph");
   const [chosen, setChosen] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [unused, setUnused] = useState<string | null>(null);
+  const paged = usePaged();
+  const tool = useTool();
+  const { setContentSelection } = useContentSelection();
   const styles = useCollectionRead<StyleRow>(
     scope === "paragraph" ? "paragraphStyles" : "characterStyles",
   );
@@ -163,6 +184,43 @@ export function ExportTaggingPanel() {
           })
         : null,
     );
+  };
+
+  // Locate example: the first word set in the style, through the engine's
+  // find filtered by it; the text cursor goes there and its page shows.
+  const locate = async (s: StyleRow) => {
+    setUnused(null);
+    const reply = (await client
+      .send({
+        kind: "requestFindText",
+        payload: {
+          spec: {
+            find: "\\S+",
+            mode: "pattern",
+            limit: 1,
+            ...(scope === "paragraph"
+              ? { paragraphStyle: s.selfId }
+              : { characterStyle: s.selfId }),
+          },
+        },
+      })
+      .catch(() => null)) as WorkerToMain | null;
+    const hit =
+      reply?.kind === "foundText"
+        ? ((reply.payload as { hits: FindHit[] }).hits[0] ?? null)
+        : null;
+    if (!hit) {
+      setUnused(s.name);
+      return;
+    }
+    tool.setBaseTool(TEXT_TOOL_ID);
+    setContentSelection({
+      storyId: hit.storyId,
+      start: hit.start,
+      end: hit.end,
+    });
+    if (hit.pageId)
+      await pageDoorsOf(scopeOf(paged)).pages.goToPage(hit.pageId, "page");
   };
 
   const describe = (m: StyleExportTag | null) =>
@@ -325,6 +383,24 @@ export function ExportTaggingPanel() {
                   ? strings.t(M.paragraphNoHtml)
                   : strings.t(M.characterNotWritten)}
               </div>
+              <div>
+                <CockpitBtn
+                  sm
+                  tone="soft"
+                  testId="export-tagging-locate"
+                  onClick={() => void locate(style)}
+                >
+                  {strings.t(M.locate)}
+                </CockpitBtn>
+              </div>
+              {unused === style.name && (
+                <div
+                  className="text-[11px] text-muted-foreground"
+                  data-export-tagging-unused
+                >
+                  {strings.t(M.noUse, { name: style.name })}
+                </div>
+              )}
               {refusal && (
                 <StatusLine tone="error" attr="data-export-tagging-refused">
                   {refusal}

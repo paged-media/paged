@@ -730,6 +730,15 @@ pub const TEXT_WRAP_MODES: &[&str] = &[
     "JumpObjectTextWrap",
     "NextColumnTextWrap",
 ];
+/// Engine ADR 1501 — `TextWrapSide`.
+pub const TEXT_WRAP_SIDES: &[&str] = &[
+    "BothSides",
+    "LeftSide",
+    "RightSide",
+    "SideTowardsSpine",
+    "SideAwayFromSpine",
+    "LargestArea",
+];
 pub const CONTOUR_TYPES: &[&str] = &[
     "BoundingBox",
     "DetectEdges",

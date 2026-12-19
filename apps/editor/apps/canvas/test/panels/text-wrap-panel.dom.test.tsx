@@ -18,12 +18,11 @@
  */
 
 // Text Wrap (paged.text-wrap; Properties → Wrap, Direct Layout 18.23):
-// the wrap mode, the offsets (linked or each its own) and the switches of
-// the selected frames; the contour drawn on the canvas; "Wrap to" read from
-// the document; the contour types the engine draws; and what a change did
-// to the text around it, with Revert. Not claimed: the engine keeps text
-// outside every contour (Invert and Include inside edges are kept, not
-// drawn) and draws every contour from the frame's own path.
+// the wrap mode, the offsets (linked or each its own), the side and the
+// switches of the selected frames; the contour drawn on the canvas, its
+// holes too; the contour types, with the one the document cannot answer
+// named; and what a change did to the text around it, with Revert. The
+// claim (an inverted contour with a hole, two columns) is at the end.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -99,7 +98,7 @@ describe("Text Wrap panel: states", () => {
     expect(state(h, "frameTextWrapMode")).toBe("mixed");
   });
 
-  test("Wrap to: the side the document sets, read, not a seam", async () => {
+  test("Wrap to: choosing a side writes it, one undo puts it back", async () => {
     covers("panel:paged.text-wrap");
     const h = await mount();
     await h.select([h.scene.rect]);
@@ -108,7 +107,18 @@ describe("Text Wrap panel: states", () => {
     expect(q(h, "[data-wrap-side]")!.getAttribute("data-wrap-side")).toBe(
       "BothSides",
     );
-    expect(q(h, "[data-wrap-side]")!.textContent).toContain("Both sides");
+    const from = h.mark();
+    await h.choose("frameTextWrapSide", "SideTowardsSpine");
+    expect(h.mutations(from)).toEqual([
+      set(addr(h.scene.rect), "frameTextWrapSide", text("SideTowardsSpine")),
+    ] as never);
+    expect(await h.get(addr(h.scene.rect), "frameTextWrapSide")).toEqual(
+      text("SideTowardsSpine"),
+    );
+    await h.act(() => h.client.undo());
+    expect(await h.get(addr(h.scene.rect), "frameTextWrapSide")).toEqual(
+      text(""),
+    );
     expect(h.root.querySelector('select[data-seam="true"]')).toBe(null);
   });
 });
@@ -166,7 +176,7 @@ describe("Text Wrap panel: every control writes the selected frame", () => {
     ] as never);
   });
 
-  test("Contour: only the frame's path is offered, and choosing it writes it", async () => {
+  test("Contour: InDesign's types are offered, and choosing one writes it", async () => {
     covers("panel:paged.text-wrap");
     const h = await mount();
     await h.select([h.scene.rect]);
@@ -175,17 +185,32 @@ describe("Text Wrap panel: every control writes the selected frame", () => {
     const options = [
       ...h.field("frameTextWrapContourType").querySelectorAll("option"),
     ].map((o) => o.value);
-    expect(options).toEqual(["GraphicFrame"]);
+    expect(options).toEqual([
+      "BoundingBox",
+      "DetectEdges",
+      "AlphaChannel",
+      "PhotoshopPath",
+      "GraphicFrame",
+      "SameAsClipping",
+    ]);
     const from = h.mark();
-    await h.choose("frameTextWrapContourType", "GraphicFrame");
+    await h.choose("frameTextWrapContourType", "SameAsClipping");
     expect(h.mutations(from)).toEqual([
-      set(addr(h.scene.rect), "frameTextWrapContourType", text("GraphicFrame")),
+      set(
+        addr(h.scene.rect),
+        "frameTextWrapContourType",
+        text("SameAsClipping"),
+      ),
     ] as never);
   });
 
-  test("Contour: a type read from InDesign is kept and named, not offered", async () => {
+  test("Contour: a type the picture cannot answer is named; the frame's path stands in", async () => {
     covers("panel:paged.text-wrap");
     const h = await mount();
+    await h.mutate({
+      op: "placeImage",
+      args: { elementId: String(h.scene.rect.id), uri: "file:///p/x.png" },
+    } as never);
     await h.mutate(
       batch(
         set(addr(h.scene.rect), "frameTextWrapMode", text("Contour")),
@@ -198,18 +223,42 @@ describe("Text Wrap panel: every control writes the selected frame", () => {
     );
     await h.select([h.scene.rect]);
     expect(shown(h, "frameTextWrapContourType")).toBe("DetectEdges");
-    expect(q(h, "[data-wrap-contour-kept]")!.textContent).toContain(
-      "Detect edges is kept with the document",
+    await until(h, () => q(h, "[data-wrap-contour-unavailable]") !== null);
+    expect(q(h, "[data-wrap-contour-unavailable]")!.textContent).toContain(
+      "Detect edges is not available in this document",
     );
     await h.choose("frameTextWrapContourType", "GraphicFrame");
     expect(await h.get(addr(h.scene.rect), "frameTextWrapContourType")).toEqual(
       text("GraphicFrame"),
     );
-    await until(h, () => q(h, "[data-wrap-contour-kept]") === null);
-    expect(q(h, "[data-wrap-contour-kept]")).toBe(null);
+    await until(h, () => q(h, "[data-wrap-contour-unavailable]") === null);
+    expect(q(h, "[data-wrap-contour-unavailable]")).toBe(null);
   });
 
-  test("Invert: the switch flips it, and the panel says it is kept", async () => {
+  test("Invert: round a picture's contour, the panel says InDesign does not invert it", async () => {
+    covers("panel:paged.text-wrap");
+    const h = await mount();
+    await h.mutate({
+      op: "placeImage",
+      args: { elementId: String(h.scene.rect.id), uri: "file:///p/x.png" },
+    } as never);
+    await h.mutate(
+      batch(
+        set(addr(h.scene.rect), "frameTextWrapMode", text("Contour")),
+        set(addr(h.scene.rect), "textWrapInvert", bool(true)),
+      ) as never,
+    );
+    await h.select([h.scene.rect]);
+    await until(h, () => q(h, "[data-wrap-invert-note]") !== null);
+    expect(q(h, "[data-wrap-invert-note]")!.textContent).toContain(
+      "is not inverted",
+    );
+    await h.press("frameTextWrapMode", "BoundingBoxTextWrap");
+    await until(h, () => q(h, "[data-wrap-invert-note]") === null);
+    expect(q(h, "[data-wrap-invert-note]")).toBe(null);
+  });
+
+  test("Invert: the switch flips it", async () => {
     covers("panel:paged.text-wrap");
     const h = await mount();
     const target = h.scene.textFrame;
@@ -224,10 +273,7 @@ describe("Text Wrap panel: every control writes the selected frame", () => {
       set(addr(target), "textWrapInvert", bool(true)),
     ] as never);
     expect(await h.get(addr(target), "textWrapInvert")).toEqual(bool(true));
-    await until(h, () => q(h, "[data-wrap-invert-note]") !== null);
-    expect(q(h, "[data-wrap-invert-note]")!.textContent).toContain(
-      "Kept with the document for InDesign",
-    );
+    expect(q(h, "[data-wrap-invert-note]")).toBe(null);
   });
 
   test("Include inside edges: in Contour mode, the switch flips it", async () => {
@@ -479,5 +525,182 @@ describe("Text Wrap panel: findings", () => {
       ...h.field("frameTextWrapContourType").querySelectorAll("option"),
     ].map((o) => o.textContent ?? "");
     expect(labels.filter((l) => /^[A-Z][a-z]+[A-Z]/.test(l))).toEqual([]);
+  });
+});
+
+/** Direct Layout 18.23's scene, as asked of InDesign 2025: a frame of two
+ *  228 pt columns (x 72–300 and 312–540, 10/14 Inter), an empty 200 pt
+ *  square at x 206–406, y 200–400 with an 80 pt hole (one compound path)
+ *  wrapped by its contour, and a small story overset from the start. */
+interface HoledScene {
+  storyId: string;
+  overset: string;
+  square: ElementId;
+}
+
+/** Enough text to fill the columns round the square, not inside it. */
+const HOLED_TEXT = "Paper wraps round the hole in the square. ".repeat(56);
+
+const holedScene: SceneBuilder<HoledScene> = async ({ client, handle }) => {
+  await client.registerFont(
+    "Inter",
+    new Uint8Array(
+      readFileSync(join(import.meta.dir, "../../public/fonts/Inter.ttf")),
+    ),
+  );
+  const pageId = handle.pageIds[0];
+  const insert = async (op: string, bounds: number[]) =>
+    (await apply(client, { op, args: { pageId, bounds } } as Mutation))
+      .createdId!;
+  /** The newest frame's story, filled with `body` in 10/14 Inter. */
+  const story = async (body: string) => {
+    const storyId = await newestStory(client);
+    await apply(client, {
+      op: "insertText",
+      args: { storyId, offset: 0, text: body },
+    } as Mutation);
+    const range = {
+      kind: "storyRange",
+      id: { story_id: storyId, start: 0, end: body.length },
+    };
+    for (const [path, value] of [
+      ["characterFontFamily", { type: "text", value: "Inter" }],
+      ["characterFontSize", { type: "length", value: 10 }],
+      ["characterLeading", { type: "length", value: 14 }],
+    ] as const)
+      await apply(client, {
+        op: "setElementProperty",
+        args: { elementId: range, path, value },
+      } as Mutation);
+    return storyId;
+  };
+  const columns = await insert("insertTextFrame", [72, 72, 600, 540]);
+  await apply(
+    client,
+    batch(
+      set(addr(columns), "textFrameColumnCount", { type: "length", value: 2 }),
+      set(addr(columns), "textFrameColumnGutter", {
+        type: "length",
+        value: 12,
+      }),
+    ) as Mutation,
+  );
+  const storyId = await story(HOLED_TEXT);
+  await insert("insertTextFrame", [640, 72, 668, 300]);
+  const overset = await story(
+    "Already overset before any wrap changed. ".repeat(6),
+  );
+  const square = await insert("insertFrame", [200, 206, 400, 406]);
+  const hole = await insert("insertFrame", [260, 266, 340, 346]);
+  await apply(client, {
+    op: "pathfinderBoolean",
+    args: { kept: square, others: [hole], kind: "subtract" },
+  } as Mutation);
+  await apply(
+    client,
+    set(addr(square), "frameTextWrapMode", text("Contour")) as Mutation,
+  );
+  return { storyId, overset, square };
+};
+
+type HoledHarness = PanelHarness<HoledScene>;
+
+const COLUMN_1 = [72, 300] as const;
+const COLUMN_2 = [312, 540] as const;
+
+describe("Direct Layout 18.23", () => {
+  test("DL-18.23 — an inverted contour with a hole: its inner edge drawn, both columns set inside it, Revert restores the breaks and clears only the new overflow", async () => {
+    covers("panel:paged.text-wrap");
+    const scope = createEditorScope();
+    const h = (await mountPanel(WrapAndContour, {
+      id: "paged.text-wrap",
+      scene: holedScene,
+      scope,
+    })) as HoledHarness;
+    const evidence = (story: string) => h.client.lineEvidence({ story });
+    const breaks = async () =>
+      (await evidence(h.scene.storyId)).lines.map(
+        (l) => `${l.start}@${l.baseline.toFixed(1)}:${l.left.toFixed(1)}`,
+      );
+    const original = await breaks();
+    expect((await evidence(h.scene.storyId)).overset).toBe(null);
+    expect((await evidence(h.scene.overset)).overset).not.toBe(null);
+
+    await h.select([h.scene.square]);
+    for (let i = 0; i < 10; i++) await h.settle();
+    const item = addr(h.scene.square);
+    // The hole is open to text: the contour's inner edge is drawn.
+    await until(
+      h,
+      () =>
+        q(h, `[data-wrap-contour="${item}"]`)?.getAttribute(
+          "data-wrap-holes",
+        ) === "1",
+    );
+    expect(
+      q(h, `[data-wrap-contour="${item}"] path`)!
+        .getAttribute("d")!
+        .match(/M /g)?.length,
+    ).toBe(2);
+
+    // Invert.
+    const from = h.mark();
+    await h.click(
+      h.field("textWrapInvert").querySelector<HTMLElement>('[role="switch"]')!,
+    );
+    expect(h.mutations(from)).toEqual([
+      set(item, "textWrapInvert", bool(true)),
+    ] as never);
+    expect(q(h, "[data-wrap-invert-note]")).toBe(null);
+
+    // Both columns: a line clear of the square vertically sets the whole
+    // column; none stands across its top or bottom edge; within it, a
+    // line stays inside the square, and beside the hole only on its bars
+    // (x 206–266 and 346–406).
+    const lines = (await evidence(h.scene.storyId)).lines;
+    const within = [false, false];
+    const beside = [false, false];
+    for (const l of lines) {
+      const col = l.left < 306 ? 0 : 1;
+      const [from, to] = [COLUMN_1, COLUMN_2][col]!;
+      const [top, bottom] = [l.baseline - 14, l.baseline];
+      if (bottom <= 200.5 || top >= 399.5) {
+        expect(Math.abs(l.left - from)).toBeLessThan(1);
+        expect(Math.abs(l.available - (to - from))).toBeLessThan(1);
+        continue;
+      }
+      expect(top).toBeGreaterThanOrEqual(199.5);
+      expect(bottom).toBeLessThanOrEqual(400.5);
+      const [innerFrom, innerTo] = [Math.max(from, 206), Math.min(to, 406)];
+      expect(l.left).toBeGreaterThanOrEqual(innerFrom - 0.5);
+      expect(l.right).toBeLessThanOrEqual(innerTo + 0.5);
+      within[col] = true;
+      if (bottom > 260 && top < 340) {
+        if (col === 0) expect(l.right).toBeLessThanOrEqual(266.5);
+        else expect(l.left).toBeGreaterThanOrEqual(345.5);
+        beside[col] = true;
+      }
+    }
+    expect(within).toEqual([true, true]);
+    expect(beside).toEqual([true, true]);
+
+    // What it did: the story reflowed and is overset now; the story
+    // overset before is not named.
+    await until(h, () => q(h, "[data-wrap-overset]") !== null);
+    expect(q(h, "[data-wrap-reflowed]")!.textContent).toContain("Paper wraps");
+    expect(q(h, "[data-wrap-overset]")!.textContent).toContain("Paper wraps");
+    expect(q(h, "[data-wrap-overset]")!.textContent).not.toContain(
+      "Already overset",
+    );
+
+    // Revert: the original line breaks, the new overflow gone, the old
+    // one still there.
+    await h.click(action(h, "wrap-revert")!);
+    await until(h, () => q(h, "[data-wrap-consequence]") === null);
+    expect(q(h, "[data-wrap-consequence]")).toBe(null);
+    expect(await h.get(item, "textWrapInvert")).toEqual(bool(false));
+    expect(await breaks()).toEqual(original);
+    expect((await evidence(h.scene.storyId)).overset).toBe(null);
+    expect((await evidence(h.scene.overset)).overset).not.toBe(null);
   });
 });

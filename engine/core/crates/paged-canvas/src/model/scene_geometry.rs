@@ -637,8 +637,59 @@ impl CanvasModel {
                 });
                 break;
             }
+            // Engine ADR 1500 — an anchored object is drawn where its
+            // marker's line puts it; that box is its geometry.
+            if out.last().map(|g| &g.id) != Some(id) {
+                if let Some((page, spread_id, rect)) = self.anchored_box(raw) {
+                    let [x, y, w, h] = rect;
+                    let has_image = matches!(id, ElementId::Rectangle(_));
+                    out.push(crate::channel::ElementGeometryItem {
+                        id: id.clone(),
+                        page_id: Some(page.id.clone()),
+                        spread_id,
+                        bounds: [y, x, y + h, x + w],
+                        item_transform: None,
+                        page_origin: None,
+                        has_image: has_image && self.anchored_has_image(raw),
+                        story_id: None,
+                    });
+                }
+            }
         }
         out
+    }
+
+    /// Engine ADR 1500 — the box the build drew anchored object `self_id`
+    /// in: its page, that page's spread and `[x, y, w, h]` page-local pt.
+    pub(crate) fn anchored_box(
+        &self,
+        self_id: &str,
+    ) -> Option<(&paged_renderer::BuiltPage, Option<String>, [f32; 4])> {
+        let (page, b) = self.built().pages.iter().find_map(|bp| {
+            bp.anchored_boxes
+                .iter()
+                .find(|b| b.self_id == self_id)
+                .map(|b| (bp, b.rect))
+        })?;
+        let spread_id = self
+            .scene()
+            .spreads
+            .iter()
+            .find(|p| {
+                p.spread
+                    .pages
+                    .iter()
+                    .any(|pg| pg.self_id.as_deref() == Some(page.id.as_str()))
+            })
+            .and_then(|p| p.spread.self_id.clone());
+        Some((page, spread_id, b))
+    }
+
+    fn anchored_has_image(&self, self_id: &str) -> bool {
+        self.scene().stories.iter().any(|s| {
+            paged_model::anchored_frame_in(&s.story.paragraphs, self_id)
+                .is_some_and(|f| f.image_link.is_some() || f.image_bytes.is_some())
+        })
     }
 
     /// Step 5 — `RequestPathAnchors` accessor. Returns the anchor

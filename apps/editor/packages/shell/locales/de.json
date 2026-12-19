@@ -485,6 +485,7 @@
   "shell.engineFailure.reload": "Neu laden",
   "shell.engineFailure.title": "Die Canvas-Engine ist ausgefallen",
   "shell.exportPdf.allPages": "Alle ({count})",
+  "shell.exportPdf.articlesReadingOrder": "Artikel für Lesereihenfolge verwenden",
   "shell.exportPdf.bleed": "Anschnitt",
   "shell.exportPdf.bookmarks": "Lesezeichen",
   "shell.exportPdf.headingOutline": "Gliederung aus Überschriften",

@@ -19,7 +19,8 @@
 
 // The wrap contour's drawing (Direct Layout 18.23), loaded with the first
 // contour: each polygon the engine keeps text out of, outlined and lightly
-// filled, and the item's bounds dashed inside it. Everything is placed in
+// filled (a hole's inner edge too, even-odd), and the item's bounds dashed
+// inside it. Everything is placed in
 // page points; only the stroke widths and the dashes keep their size on
 // screen.
 
@@ -47,7 +48,12 @@ export function WrapContourMarks({
           .join(" ");
         const b = o.bounds;
         return (
-          <g key={o.item} data-wrap-contour={o.item} data-mode={o.mode}>
+          <g
+            key={o.item}
+            data-wrap-contour={o.item}
+            data-mode={o.mode}
+            data-wrap-holes={o.holes?.filter(Boolean).length ?? 0}
+          >
             {d && (
               <path
                 d={d}

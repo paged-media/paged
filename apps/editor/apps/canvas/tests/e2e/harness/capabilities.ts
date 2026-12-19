@@ -155,6 +155,9 @@
 // new Mutation ops: removePicture and fitFrame (probed on a scratch frame
 // given PNG bytes), setHiddenTextView (view state, as setProofSetup) and
 // duplicateSpread (the first page's spread).
+// 2026-12-19: engine ADR 1500. AC-E2E-CAPS-COVER named
+// releaseAnchoredFrame; its probe anchors a scratch rectangle custom in the
+// `text` fixture's first story and releases it.
 
 // 2026-12-18: protocol 92 (engine ADR 1394). AC-E2E-CAPS-COVER named ten
 // new Mutation ops: replaceFont, setBookmarkDestination, the six article
@@ -936,6 +939,11 @@ export const CAPABILITIES: Capability[] = [
     op: "applyFieldRemedy",
     status: "supported",
     note: "engine ADR 1399; {field, frameId, remedy?}; probed on the text fixture's first frame made a field that approves two lines",
+  },
+  {
+    op: "releaseAnchoredFrame",
+    status: "supported",
+    note: "ADR 1500; {frameId}; probed by anchoring a scratch rectangle custom in the first story, then releasing it",
   },
 ];
 

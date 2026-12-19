@@ -24,7 +24,7 @@
 // failure. A surface with no door to an operation is a gap of the matrix
 // (`matrix.test.ts`), not a failure here.
 
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -67,6 +67,7 @@ import {
   parity,
   precondition,
   record,
+  useFonts,
   type CaseState,
 } from "./suite";
 import { coversDoor, coversRead } from "./script-door.covers.generated";
@@ -170,6 +171,12 @@ async function runCliDoor(c: ParityCase, door: CliDoor) {
 for (const c of PARITY_CASES) {
   const name = caseName(c);
   describe(name, () => {
+    // A case that sets text runs on an editor with the face, the next
+    // one on the suite's own again.
+    if (c.fonts) {
+      beforeAll(() => useFonts(s, true));
+      afterAll(() => useFonts(s, false));
+    }
     test("reference: the wire applies it", async () => {
       try {
         s.cases.set(name, await reference(c));

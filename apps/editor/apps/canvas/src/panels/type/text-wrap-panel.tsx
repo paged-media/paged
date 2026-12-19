@@ -25,19 +25,21 @@
 // - the contour on the canvas: while it is open, each selected item's wrap
 //   outline as the engine computes it (the `wrapContour` lookup, engine
 //   ADR 1394), with the item's bounds, so the offsets read as the gap;
-// - "Wrap to", the side text flows on, as the document sets it: the
-//   engine honours it and no path writes it, so it is a readout;
-// - the contour types the engine draws: every contour is the item's own
-//   path, so Graphic frame is offered and a type read from InDesign
-//   (Detect edges, Alpha channel, Photoshop path, Same as clipping) is
-//   shown as kept with the document, not offered;
+// - "Wrap to", the side text flows on (`frameTextWrapSide`, engine ADR
+//   1501);
+// - the contour type, and where the engine takes the contour from (the
+//   `wrapContour` lookup's `contourSource`): the frame's path, the
+//   picture's saved clipping path or its alpha channel; a type the
+//   document cannot answer (Detect edges, a path held only in the image
+//   file) is named as not available, the frame's path standing in;
 // - what the change did: the stories around the items that reflowed and
 //   those newly overset, with the first new overflow one click away, and
 //   Revert, which puts back the wrap the selection had (wrap-consequence).
 //
-// Invert and Include inside edges are kept with the document for InDesign;
-// the engine keeps text outside a contour and wraps one span per line, so
-// the panel says so when either is on.
+// Invert and Include inside edges are the engine's (ADR 1501): text stands
+// inside an inverted zone, and in a contour's holes. InDesign turns a
+// contour inside out only round a frame with no picture in it, so the
+// panel says so when Invert is on for one that holds a picture.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -80,8 +82,6 @@ const M = defineMessages("app.textWrapPanel", {
   awayFromSpine: "Side away from spine",
   largestArea: "Largest area",
   mixed: "Mixed",
-  wrapToNote:
-    "As the document sets it; this build reads it and cannot change it.",
   contour: "Contour",
   graphicFrame: "Graphic frame",
   sameAsClip: "Same as clipping",
@@ -90,12 +90,10 @@ const M = defineMessages("app.textWrapPanel", {
   photoshopPath: "Photoshop path",
   boundingBox: "Bounding box",
   userPath: "User-modified path",
-  contourKept:
-    "{type} is kept with the document for InDesign. This build wraps round the frame's own path.",
-  invertNote:
-    "Kept with the document for InDesign. This build keeps text outside the contour; it does not flow text inside it.",
-  insideNote:
-    "Kept with the document for InDesign. This build wraps one span per line and does not open the contour's holes to text.",
+  contourNotAvailable:
+    "{type} is not available in this document: text wraps round the frame's path instead.",
+  invertPicture:
+    "As in InDesign, a contour round a frame that holds a picture is not inverted: text stays outside it.",
   noReflow: "No story reflowed.",
   reflowed: "Reflowed: {names}",
   overset: "Now overset: {names}",
@@ -122,6 +120,17 @@ const CONTOURS: Record<string, string> = {
   UserModifiedPath: M.userPath,
 };
 
+/** The contour types to choose from, in InDesign's order; a
+ *  user-modified path is read, not chosen. */
+const OFFERED = [
+  "BoundingBox",
+  "DetectEdges",
+  "AlphaChannel",
+  "PhotoshopPath",
+  "GraphicFrame",
+  "SameAsClipping",
+];
+
 /** The engine's wire value of a field, unwrapped. */
 const valueOf = (v: unknown): unknown =>
   v && typeof v === "object" && "value" in v
@@ -131,7 +140,10 @@ const valueOf = (v: unknown): unknown =>
 interface ContourRead {
   key: string;
   outlines: WrapOutline[];
-  sides: Array<string | null>;
+  /** Per item: where its contour comes from, and whether Invert turns
+   *  it inside out. */
+  sources: Array<string | null>;
+  inverts: boolean[];
 }
 
 /** Each selected item's wrap outline and side, read again after every
@@ -143,14 +155,16 @@ async function readContours(
 ): Promise<Omit<ContourRead, "key">> {
   const geometry = await client.elementGeometry([...ids]).catch(() => []);
   const outlines: WrapOutline[] = [];
-  const sides: Array<string | null> = [];
+  const sources: Array<string | null> = [];
+  const inverts: boolean[] = [];
   for (const id of ids) {
     const reply = await client
       .lookup({ kind: "wrapContour", itemId: String(id.id) })
       .catch(() => null);
     const c = reply?.kind === "wrapContour" ? reply.answer : null;
     if (!c) continue;
-    sides.push(c.side);
+    sources.push(c.contourSource);
+    inverts.push(c.invertApplies);
     if (!c.pageId || c.polygons.length === 0) continue;
     const g = geometry.find(
       (x) => x.id.kind === id.kind && String(x.id.id) === String(id.id),
@@ -160,10 +174,11 @@ async function readContours(
       pageId: c.pageId,
       mode: c.mode,
       polygons: c.polygons,
+      holes: c.holes,
       bounds: g && !g.itemTransform ? g.bounds : null,
     });
   }
-  return { outlines, sides };
+  return { outlines, sources, inverts };
 }
 
 /** Read the contours of `items` now and after every change; the last
@@ -178,7 +193,7 @@ function followContours(
     state.seq += 1;
     const mine = state.seq;
     if (items.length === 0) {
-      onRead({ outlines: [], sides: [] });
+      onRead({ outlines: [], sources: [], inverts: [] });
       return;
     }
     void readContours(client, items).then((r) => {
@@ -228,7 +243,7 @@ function followConsequence(
 }
 
 /** The selection's contours: published to the canvas overlay while the
- *  panel is open, and their sides for "Wrap to". */
+ *  panel is open, with where each comes from. */
 function useWrapContours(ids: readonly ElementId[]) {
   const client = useCanvasClient();
   const store = useEditorScope().get(wrapContourKey);
@@ -236,7 +251,8 @@ function useWrapContours(ids: readonly ElementId[]) {
   const [read, setRead] = useState<ContourRead>({
     key: "",
     outlines: [],
-    sides: [],
+    sources: [],
+    inverts: [],
   });
   useEffect(
     () =>
@@ -264,57 +280,75 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** "Wrap to": the side the document sets, read through the contour. */
-function WrapSide({ sides }: { sides: Array<string | null> }) {
+/** "Wrap to": the side text stands on (`frameTextWrapSide`). */
+function WrapSide() {
   const strings = useStrings();
-  if (sides.length === 0) return null;
-  const names = new Set(sides.map((s) => s ?? "BothSides"));
-  const one = names.size === 1 ? [...names][0]! : null;
-  const label = one
-    ? SIDES[one]
-      ? strings.t(SIDES[one])
-      : one
-    : strings.t(M.mixed);
+  const field = useObjectBinding({ path: "frameTextWrapSide" });
+  const raw = valueOf(field.value);
+  const value = typeof raw === "string" && raw !== "" ? raw : "BothSides";
+  const mixed = field.state.state === "mixed";
   return (
-    <div className="flex flex-col gap-1" data-wrap-side={one ?? "mixed"}>
+    <div
+      className="flex flex-col gap-1"
+      data-wrap-side={mixed ? "mixed" : value}
+    >
       <Row label={strings.t(M.wrapTo)}>
-        <span className="text-[12px]">{label}</span>
+        <ObjectFieldFrame field={field} className="relative w-full">
+          <KitSelect
+            data-wrap-side-select=""
+            aria-label={strings.t(M.wrapTo)}
+            value={mixed ? "" : value}
+            disabled={field.onCommit == null}
+            onChange={(e) =>
+              field.onCommit?.({ type: "text", value: e.target.value } as never)
+            }
+          >
+            {mixed && <option value="">{strings.t(M.mixed)}</option>}
+            {Object.entries(SIDES).map(([token, label]) => (
+              <option key={token} value={token}>
+                {strings.t(label)}
+              </option>
+            ))}
+          </KitSelect>
+        </ObjectFieldFrame>
       </Row>
-      <div className="text-[11px] text-muted-foreground">
-        {strings.t(M.wrapToNote)}
-      </div>
     </div>
   );
 }
 
-/** Contour type: the frame's own path is what the engine draws. */
-function ContourType() {
+/** Contour type, and where the engine takes the contour from. */
+function ContourType({ sources }: { sources: Array<string | null> }) {
   const strings = useStrings();
   const field = useObjectBinding({ path: "frameTextWrapContourType" });
   const raw = valueOf(field.value);
-  const value = typeof raw === "string" ? raw : "";
-  const kept = value !== "" && value !== "GraphicFrame";
+  const value = typeof raw === "string" && raw !== "" ? raw : "GraphicFrame";
   const label = (v: string) => (CONTOURS[v] ? strings.t(CONTOURS[v]) : v);
+  const unavailable = sources.includes("notAvailable");
   return (
     <div className="flex flex-col gap-1">
       <Row label={strings.t(M.contour)}>
         <ObjectFieldFrame field={field} className="relative w-full">
           <KitSelect
             data-wrap-contour-type=""
-            value={kept ? value : "GraphicFrame"}
+            value={value}
             disabled={field.onCommit == null}
             onChange={(e) =>
               field.onCommit?.({ type: "text", value: e.target.value } as never)
             }
           >
-            <option value="GraphicFrame">{label("GraphicFrame")}</option>
-            {kept && <option value={value}>{label(value)}</option>}
+            {OFFERED.concat(OFFERED.includes(value) ? [] : [value]).map(
+              (type) => (
+                <option key={type} value={type}>
+                  {label(type)}
+                </option>
+              ),
+            )}
           </KitSelect>
         </ObjectFieldFrame>
       </Row>
-      {kept && (
-        <StatusLine tone="info" attr="data-wrap-contour-kept">
-          {strings.t(M.contourKept, { type: label(value) })}
+      {unavailable && (
+        <StatusLine tone="info" attr="data-wrap-contour-unavailable">
+          {strings.t(M.contourNotAvailable, { type: label(value) })}
         </StatusLine>
       )}
     </div>
@@ -412,32 +446,24 @@ export function TextWrapPanel() {
   const contours = useWrapContours(ids);
   const mode = valueOf(useObjectBinding({ path: "frameTextWrapMode" }).value);
   const invert = valueOf(useObjectBinding({ path: "textWrapInvert" }).value);
-  const inside = valueOf(
-    useObjectBinding({ path: "frameTextWrapContourIncludeInside" }).value,
-  );
   const wrapping = mode === "BoundingBoxTextWrap" || mode === "Contour";
   return (
     <CatalogRegistryProvider registry={appCatalogRegistry()}>
       <div className="flex flex-col gap-2 p-3" data-text-wrap-panel="ready">
         <CompositionRenderer composition={textWrapComposition(strings)} />
-        {wrapping && contours && <WrapSide sides={contours.sides} />}
+        {wrapping && <WrapSide />}
         <CompositionRenderer composition={textWrapSwitch(strings, "invert")} />
-        {invert === true && (
+        {invert === true && contours?.inverts.includes(false) && (
           <StatusLine tone="info" attr="data-wrap-invert-note">
-            {strings.t(M.invertNote)}
+            {strings.t(M.invertPicture)}
           </StatusLine>
         )}
         {mode === "Contour" && (
           <>
-            <ContourType />
+            <ContourType sources={contours?.sources ?? []} />
             <CompositionRenderer
               composition={textWrapSwitch(strings, "inside")}
             />
-            {inside === true && (
-              <StatusLine tone="info" attr="data-wrap-inside-note">
-                {strings.t(M.insideNote)}
-              </StatusLine>
-            )}
           </>
         )}
         <WrapConsequence key={JSON.stringify(ids)} ids={ids} />

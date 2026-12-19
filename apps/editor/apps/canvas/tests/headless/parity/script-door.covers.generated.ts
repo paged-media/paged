@@ -385,6 +385,9 @@ export function coversDoor(
         case "placePage":
           covers("script:paged.placePage");
           return;
+        case "releaseAnchoredFrame":
+          covers("script:paged.releaseAnchoredFrame");
+          return;
         case "releaseFrom":
           covers("script:paged.releaseFrom");
           return;

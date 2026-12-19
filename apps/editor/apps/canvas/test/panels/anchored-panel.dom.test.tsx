@@ -20,10 +20,14 @@
 // Anchored Object (paged.anchored; Properties → Anchor, Direct Layout
 // 18.02): where the anchored frame's marker stands and Go to anchor; the
 // position with only the controls its mode uses; Anchor in story… for a
-// frame on a page, through `anchorFrame`. Each control: the exact `set` it
-// sends, the model reading it back, the panel showing it. Not claimed:
-// the engine places a custom position by the same offsets on a left page
-// (no spine mirror) and has no op that releases an anchored frame.
+// frame on a page, through `anchorFrame`; Release, through
+// `releaseAnchoredFrame`. Each control: the exact `set` it sends, the
+// model reading it back, the panel showing it. The claim (a custom
+// position relative to the spine, reflowed onto a left page) is at the
+// end.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { afterEach, describe, expect, test } from "bun:test";
 import type { ElementId, Mutation } from "@paged-media/client";
@@ -237,11 +241,10 @@ describe("Anchored Object: each mode shows its own controls", () => {
     expect(
       await h.get(addr(h.scene.anchored), "anchoredSpineRelative"),
     ).toEqual({ type: "bool", value: true });
-    // The switch is kept for InDesign; the panel says this build does not
-    // mirror the position on a left page.
+    // The panel says what the switch does on a right-hand page.
     expect(
       h.root.querySelector("[data-anchored-spine-note]")!.textContent,
-    ).toContain("same offsets on a left page");
+    ).toContain("On a right-hand page the object mirrors");
   });
 });
 
@@ -421,5 +424,242 @@ describe("Anchored Object: Anchor in story…", () => {
     await h.click(action(h, "anchored-anchor-cancel")!);
     expect(h.mutations(from)).toEqual([]);
     expect(status(h).getAttribute("data-anchored-status")).toBe("not-anchored");
+  });
+});
+
+describe("Anchored Object: Release", () => {
+  test("Release puts the object on its page where it stood, one undo step; undo anchors it again", async () => {
+    covers("panel:paged.anchored");
+    const h = await anchored();
+    const id = h.scene.anchored;
+    // A face to set the line in: an in-line object stands where its
+    // character's glyph lands.
+    await h.client.registerFont(
+      "Inter",
+      new Uint8Array(
+        readFileSync(join(import.meta.dir, "../../public/fonts/Inter.ttf")),
+      ),
+    );
+    await h.mutate({
+      op: "setElementProperty",
+      args: {
+        elementId: {
+          kind: "storyRange",
+          id: { story_id: h.scene.storyId, start: 0, end: 30 },
+        },
+        path: "characterFontFamily",
+        value: { type: "text", value: "Inter" },
+      },
+    } as Mutation);
+    const [before] = await h.client.elementGeometry([id]);
+    expect(before).toBeDefined();
+    const steps = (await h.client.undoLog()).undoLen;
+    const from = h.mark();
+    await h.click(action(h, "anchored-release")!);
+    expect(h.mutations(from)).toEqual([
+      { op: "releaseAnchoredFrame", args: { frameId: String(id.id) } },
+    ] as never);
+    await until(h, () => marker(h) !== "found");
+    expect((await h.client.undoLog()).undoLen).toBe(steps + 1);
+    const [after] = await h.client.elementGeometry([id]);
+    expect(after!.pageId).toBe(before!.pageId);
+    // A page item's bounds are its own, placed by its transform.
+    const t = after!.itemTransform ?? [1, 0, 0, 1, 0, 0];
+    const [top, left, bottom, right] = after!.bounds;
+    [top + t[5], left + t[4], bottom + t[5], right + t[4]].forEach((v, i) =>
+      expect(Math.abs(v - before!.bounds[i]!)).toBeLessThan(0.05),
+    );
+    // On its page now: the panel offers Anchor in story….
+    expect(status(h).textContent).toContain("not anchored");
+    await h.act(() => h.client.undo());
+    await h.select([id]);
+    await until(h, () => marker(h) === "found");
+    expect(marker(h)).toBe("found");
+  });
+
+  test("a frame on its page has nothing to release: the engine's refusal", async () => {
+    covers("panel:paged.anchored");
+    const h = await anchored();
+    const reply = await h.client.mutate({
+      op: "releaseAnchoredFrame",
+      args: { frameId: "nothing" },
+    } as Mutation);
+    expect(reply.kind).toBe("mutationFailed");
+  });
+});
+
+/** Direct Layout 18.02's document: three facing pages (page 2 a left-hand
+ *  page, page 3 a right-hand one), a story threaded from a frame on page 2
+ *  into one on page 3 — a long first paragraph, a short second, and a third
+ *  holding a 50 × 30 frame placed relative to the spine: top-left,
+ *  left-aligned to the column edge, 4 mm across and −2 mm from its line's
+ *  baseline. */
+interface FacingScene {
+  storyId: string;
+  float: ElementId;
+  pages: string[];
+  frames: ElementId[];
+  /** The marker's story offset, the paragraph breaks counted. */
+  marker: number;
+  cut: number;
+}
+
+const LOREM =
+  "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod " +
+  "tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim " +
+  "veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea " +
+  "commodo consequat. ";
+const MM4 = 11.338583;
+const MM2 = 5.669291;
+
+const facingScene: SceneBuilder<FacingScene> = async ({ client }) => {
+  await client.registerFont(
+    "Inter",
+    new Uint8Array(
+      readFileSync(join(import.meta.dir, "../../public/fonts/Inter.ttf")),
+    ),
+  );
+  for (let i = 0; i < 2; i++)
+    await apply(client, {
+      op: "insertPage",
+      args: { afterPageId: null, masterId: null },
+    } as Mutation);
+  await apply(client, {
+    op: "setFacingPages",
+    args: { facing: true },
+  } as Mutation);
+  const pages = (
+    (await client.collection("pages")) as Array<{ selfId: string }>
+  ).map((p) => p.selfId);
+  const frames: ElementId[] = [];
+  for (const pageId of pages.slice(1))
+    frames.push(
+      (
+        await apply(client, {
+          op: "insertTextFrame",
+          args: { pageId, bounds: [36, 36, 564, 364] },
+        } as Mutation)
+      ).createdId!,
+    );
+  await apply(client, {
+    op: "linkFrames",
+    args: { from: String(frames[0]!.id), to: String(frames[1]!.id) },
+  } as Mutation);
+  const stories = (await client.collection("stories")) as Array<{
+    selfId: string;
+  }>;
+  const storyId = stories[stories.length - 1]!.selfId;
+  const first = LOREM.repeat(10);
+  const text = `${first}\nA short one.\nThe third paragraph holds the float.`;
+  await apply(client, {
+    op: "insertText",
+    args: { storyId, offset: 0, text },
+  } as Mutation);
+  await apply(client, {
+    op: "set",
+    args: {
+      address: `storyRange:${storyId}@0..${text.length}`,
+      path: "characterFontFamily",
+      value: { type: "text", value: "Inter" },
+    },
+  } as Mutation);
+  const marker = first.length + "\nA short one.\n".length + 4;
+  // The anchored insert counts characters without the two paragraph
+  // breaks; the marker's story offset counts them.
+  const float = (
+    await apply(client, {
+      op: "insertAnchoredFrame",
+      args: {
+        storyId,
+        offset: marker - 2,
+        width: 50,
+        height: 30,
+        paragraph: 2,
+      },
+    } as Mutation)
+  ).createdId!;
+  const at = `${float.kind}:${float.id}`;
+  for (const [path, value] of [
+    ["anchoredPosition", { type: "text", value: "Anchored" }],
+    ["anchorPoint", { type: "text", value: "TopLeftAnchor" }],
+    ["anchoredHorizontalReference", { type: "text", value: "ColumnEdge" }],
+    ["anchoredHorizontalAlignment", { type: "text", value: "LeftAlign" }],
+    ["anchoredVerticalReference", { type: "text", value: "LineBaseline" }],
+    ["anchoredSpineRelative", { type: "bool", value: true }],
+    ["anchoredXOffset", { type: "length", value: MM4 }],
+    ["anchoredYOffset", { type: "length", value: -MM2 }],
+  ] as const)
+    await apply(client, {
+      op: "set",
+      args: { address: at, path, value },
+    } as Mutation);
+  return {
+    storyId,
+    float,
+    pages,
+    frames,
+    marker,
+    cut: LOREM.length * 9,
+  };
+};
+
+describe("Direct Layout 18.02", () => {
+  test("DL-18.02 — paragraph 3 reflowed onto a left page: the 4 mm offset mirrors, the −2 mm baseline offset holds and Go to anchor selects the same marker", async () => {
+    covers("panel:paged.anchored");
+    const h = (await mountPanel(AnchoredPanel, {
+      id: "paged.anchored",
+      scene: facingScene,
+    })) as PanelHarness<FacingScene>;
+    const { float, storyId, pages, cut } = h.scene;
+    await h.select([float]);
+    await until(h, () => marker(h) === "found");
+    const where = async () => {
+      const [g] = await h.client.elementGeometry([float]);
+      const lines = (await h.client.lineEvidence({ story: storyId })).lines;
+      const line = lines.find((l) => l.paragraph === 2)!;
+      return { page: g!.pageId, bounds: g!.bounds, baseline: line.baseline };
+    };
+    // On page 3, a right-hand page: the float stands 4 mm outside the
+    // column's right edge (364), its top 2 mm above the baseline.
+    let at = await where();
+    expect(at.page).toBe(pages[2]!);
+    expect(Math.abs(at.bounds[3] - (364 + MM4))).toBeLessThan(0.05);
+    expect(Math.abs(at.bounds[0] - (at.baseline - MM2))).toBeLessThan(0.05);
+
+    // Reflow paragraph 3 onto page 2, a left-hand page.
+    await h.mutate({
+      op: "deleteRange",
+      args: { storyId, start: 0, end: cut },
+    } as Mutation);
+    at = await where();
+    expect(at.page).toBe(pages[1]!);
+    // Mirrored: 4 mm outside the column's left edge (36).
+    expect(Math.abs(at.bounds[1] - (36 - MM4))).toBeLessThan(0.05);
+    // The −2 mm baseline offset holds.
+    expect(Math.abs(at.bounds[0] - (at.baseline - MM2))).toBeLessThan(0.05);
+
+    // Go to anchor: the text cursor at the same marker, moved back by
+    // the text cut before it.
+    await until(
+      h,
+      () =>
+        h.root
+          .querySelector("[data-anchor-where]")
+          ?.textContent?.startsWith("Paragraph 3") ?? false,
+    );
+    const from = h.sent().length;
+    await h.click(action(h, "anchored-go-to-anchor")!);
+    const sel = h
+      .sent("setSelection", from)
+      .map((m) => (m.payload as { selection: unknown }).selection)
+      .at(-1) as { storyId: string; start: number; end: number };
+    expect(sel).toMatchObject({
+      storyId,
+      start: h.scene.marker - cut,
+      end: h.scene.marker - cut,
+    });
+    expect(h.root.querySelector("[data-anchor-where]")!.textContent).toBe(
+      "Paragraph 3 · after “The”",
+    );
   });
 });

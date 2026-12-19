@@ -245,6 +245,14 @@ export function OutputSection({
           {strings.t(EXPORT_PDF.tagged)}
         </KitCheckbox>
         <KitCheckbox
+          data-export-articles-reading-order
+          checked={form.tagged && form.articlesReadingOrder}
+          disabled={exporting || !form.tagged}
+          onChange={(e) => set("articlesReadingOrder", e.target.checked)}
+        >
+          {strings.t(EXPORT_PDF.articlesReadingOrder)}
+        </KitCheckbox>
+        <KitCheckbox
           data-export-comments
           checked={form.comments}
           disabled={exporting}
