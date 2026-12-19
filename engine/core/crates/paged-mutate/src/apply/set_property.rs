@@ -337,6 +337,10 @@ fn apply_set_property_core(
         ) => {
             return apply_plugin_metadata(doc, node, value);
         }
+        // Engine ADR 1398 — a label on a run of text.
+        (NodeId::StoryRange { .. }, PropertyPath::PluginMetadata) => {
+            return super::range_label::apply_range_label(doc, node, value);
+        }
         // W3.A1 — table-scoped writes: `AppliedTableStyle` on a
         // `NodeId::Table`, and every cell-scoped path on a
         // `NodeId::TableCell`. These resolve `(story_id, table_id[,

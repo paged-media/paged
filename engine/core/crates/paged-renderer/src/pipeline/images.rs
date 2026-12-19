@@ -394,7 +394,19 @@ pub(super) fn emit_rectangle_image(
 /// model as a content fit (`None`, `FrameToContent`) also keeps the
 /// legacy placement.
 fn named_fit_transform(rect: &Rectangle, img_w: f32, img_h: f32) -> Option<[f32; 6]> {
-    let ff = rect.frame_fitting.as_ref()?;
+    named_fit(rect.frame_fitting.as_ref(), rect.bounds, img_w, img_h)
+}
+
+/// [`named_fit_transform`] for any frame's fitting option and bounds: an
+/// oval's or a polygon's named fit (engine ADR 1398) is the same placement,
+/// clipped by the frame's outline.
+fn named_fit(
+    ff: Option<&paged_model::FrameFittingOption>,
+    bounds: paged_model::Bounds,
+    img_w: f32,
+    img_h: f32,
+) -> Option<[f32; 6]> {
+    let ff = ff?;
     let mode = paged_model::fitting::FitMode::from_idml(ff.fitting_on_empty_frame.as_deref()?)?;
     let cropped = [ff.left_crop, ff.top_crop, ff.right_crop, ff.bottom_crop]
         .iter()
@@ -402,13 +414,7 @@ fn named_fit_transform(rect: &Rectangle, img_w: f32, img_h: f32) -> Option<[f32;
     if cropped {
         return None;
     }
-    paged_model::fitting::fit_transform(
-        mode,
-        ff.reference_point.as_deref(),
-        rect.bounds,
-        img_w,
-        img_h,
-    )
+    paged_model::fitting::fit_transform(mode, ff.reference_point.as_deref(), bounds, img_w, img_h)
 }
 
 /// The inner transform of a Rectangle's picture when it has neither its
@@ -519,6 +525,11 @@ pub(super) fn emit_polygon_image(
             return;
         }
     };
+    // Engine ADR 1398 — with no stored inner transform, a named fit
+    // places the picture, clipped by the outline, as on a rectangle.
+    let inner = poly
+        .image_item_transform
+        .or_else(|| named_fit(poly.frame_fitting.as_ref(), poly.bounds, img_w, img_h));
     let id = adjusted_placement(
         page,
         id,
@@ -529,7 +540,7 @@ pub(super) fn emit_polygon_image(
             poly.image_link.as_deref(),
             rendering,
         ),
-        pt_per_source_px(outer, poly.image_item_transform, poly.bounds, img_w, img_h),
+        pt_per_source_px(outer, inner, poly.bounds, img_w, img_h),
         options,
         page_image_cache,
         decoded_cache,
@@ -594,7 +605,7 @@ pub(super) fn emit_polygon_image(
         w: img_w,
         h: img_h,
     };
-    let image_transform = if let Some(image_t) = poly.image_item_transform {
+    let image_transform = if let Some(image_t) = inner {
         outer.compose(&Transform(image_t))
     } else {
         // Stretch the image across the polygon's bounds (same fallback
@@ -613,7 +624,7 @@ pub(super) fn emit_polygon_image(
     // already encodes the for_rect_in math; for_rect_in below would
     // double-scale. Branch: pass a unit rect so emit_image_under_clip
     // doesn't multiply by img_w/img_h again.
-    if poly.image_item_transform.is_some() {
+    if inner.is_some() {
         // W1.21: clip anchors are in image-pixel space → same
         // `image_transform` (= outer ∘ image_t) as the image.
         let extra_clip = resolve_image_clip(
@@ -735,6 +746,11 @@ pub(super) fn emit_oval_image(
             return;
         }
     };
+    // Engine ADR 1398 — with no stored inner transform, a named fit
+    // places the picture, clipped by the outline, as on a rectangle.
+    let inner = oval
+        .image_item_transform
+        .or_else(|| named_fit(oval.frame_fitting.as_ref(), oval.bounds, img_w, img_h));
     let id = adjusted_placement(
         page,
         id,
@@ -745,7 +761,7 @@ pub(super) fn emit_oval_image(
             oval.image_link.as_deref(),
             rendering,
         ),
-        pt_per_source_px(outer, oval.image_item_transform, oval.bounds, img_w, img_h),
+        pt_per_source_px(outer, inner, oval.bounds, img_w, img_h),
         options,
         page_image_cache,
         decoded_cache,
@@ -774,12 +790,12 @@ pub(super) fn emit_oval_image(
         w: img_w,
         h: img_h,
     };
-    let image_transform = if let Some(image_t) = oval.image_item_transform {
+    let image_transform = if let Some(image_t) = inner {
         outer.compose(&Transform(image_t))
     } else {
         Transform::for_rect_in(clip_rect, outer)
     };
-    if oval.image_item_transform.is_some() {
+    if inner.is_some() {
         let extra_clip = resolve_image_clip(
             page,
             oval.image_clip.as_ref(),

@@ -207,6 +207,19 @@ export class EngineWorker {
           this.emit({ kind: "directBytesReply", seq: data.seq, bytes });
           return;
         }
+        // A frame's placed picture, as the real worker reads it.
+        const pictures = this.engine as unknown as {
+          placedAssetBytesDirect?(elementId: string): unknown;
+        };
+        if (data.op === "placedAssetBytes" && pictures.placedAssetBytesDirect) {
+          const asset = pictures.placedAssetBytesDirect(data.elementId!);
+          this.emit({
+            kind: "directBytesReply",
+            seq: data.seq,
+            asset: asset ?? null,
+          });
+          return;
+        }
         // The same, applied into the undo step `appliedSeq` names.
         if (data.op === "amendWithBytes" && direct.amendWithBytesDirect) {
           const reply = JSON.parse(
@@ -398,6 +411,7 @@ type Incoming =
       bytes?: Uint8Array;
       path?: string;
       caller?: string | null;
+      elementId?: string;
       family?: string;
       style?: string | null;
       scope?: string | null;

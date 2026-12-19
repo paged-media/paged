@@ -1138,6 +1138,7 @@ pub(super) fn polygon_entries(
         value: Some(Value::Transform(p.image_item_transform)),
     });
     entries.push(content_rotation_entry(p.image_item_transform));
+    entries.extend(fitting_entries(p.frame_fitting.as_ref()));
     // Engine ADR 1003 — the page of a placed PDF.
     entries.push(PropertyEntry {
         path: PropertyPath::FramePdfPage,
@@ -1550,6 +1551,7 @@ pub(super) fn oval_entries(
         value: Some(Value::Transform(o.image_item_transform)),
     });
     entries.push(content_rotation_entry(o.image_item_transform));
+    entries.extend(fitting_entries(o.frame_fitting.as_ref()));
     // Engine ADR 1003 — the page of a placed PDF.
     entries.push(PropertyEntry {
         path: PropertyPath::FramePdfPage,
@@ -1585,4 +1587,24 @@ fn content_rotation_entry(m: Option<[f32; 6]>) -> PropertyEntry {
         path: PropertyPath::ImageContentRotationAngle,
         value: Some(Value::Length(m.map(|m| decompose_angle(Some(m))))),
     }
+}
+
+/// Engine ADR 1398 — an oval's or a polygon's fitting rule: its type,
+/// alignment and auto-fit, as a rectangle reads them.
+fn fitting_entries(ff: Option<&paged_model::FrameFittingOption>) -> [PropertyEntry; 3] {
+    let text = |v: Option<&String>| Some(Value::Text(v.cloned().unwrap_or_default()));
+    [
+        PropertyEntry {
+            path: PropertyPath::FrameFittingType,
+            value: text(ff.and_then(|f| f.fitting_on_empty_frame.as_ref())),
+        },
+        PropertyEntry {
+            path: PropertyPath::FrameFittingReferencePoint,
+            value: text(ff.and_then(|f| f.reference_point.as_ref())),
+        },
+        PropertyEntry {
+            path: PropertyPath::FrameAutoFit,
+            value: Some(Value::Bool(ff.and_then(|f| f.auto_fit).unwrap_or(false))),
+        },
+    ]
 }

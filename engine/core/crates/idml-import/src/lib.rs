@@ -37,6 +37,7 @@ mod anchored_fx;
 mod anchored_item;
 pub mod designmap;
 mod effect_xml;
+mod frame_fitting;
 pub mod graphic;
 pub mod spread;
 pub mod story;

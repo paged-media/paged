@@ -211,6 +211,49 @@ pub(crate) fn is_shading_border_path(path: PropertyPath) -> bool {
     )
 }
 
+/// Engine ADR 1398 — the text's stroke on one level (a run, a paragraph or
+/// a character style): its colour and weight. `None` when `path` is not
+/// one of the two.
+pub(crate) fn set_text_stroke_field(
+    stroke_color: &mut Option<String>,
+    stroke_weight: &mut Option<f32>,
+    path: PropertyPath,
+    value: &Value,
+) -> Option<Result<Pair, OperationError>> {
+    Some(match path {
+        PropertyPath::CharacterStrokeColor => color(path, value, stroke_color),
+        PropertyPath::CharacterStrokeWeight => length(path, value, stroke_weight),
+        _ => return None,
+    })
+}
+
+/// The two style families that carry a text stroke.
+pub(crate) trait StyleTextStroke {
+    fn text_stroke(&mut self) -> (&mut Option<String>, &mut Option<f32>);
+}
+
+impl StyleTextStroke for paged_model::ParagraphStyleDef {
+    fn text_stroke(&mut self) -> (&mut Option<String>, &mut Option<f32>) {
+        (&mut self.stroke_color, &mut self.stroke_weight)
+    }
+}
+
+impl StyleTextStroke for paged_model::CharacterStyleDef {
+    fn text_stroke(&mut self) -> (&mut Option<String>, &mut Option<f32>) {
+        (&mut self.stroke_color, &mut self.stroke_weight)
+    }
+}
+
+/// [`set_text_stroke_field`] on a style definition: the prior value.
+pub(crate) fn set_style_text_stroke(
+    def: &mut impl StyleTextStroke,
+    path: PropertyPath,
+    value: &Value,
+) -> Option<Result<Value, OperationError>> {
+    let (color, weight) = def.text_stroke();
+    set_text_stroke_field(color, weight, path, value).map(|r| r.map(|(prev, _)| prev))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

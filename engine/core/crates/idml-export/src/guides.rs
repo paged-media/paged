@@ -104,11 +104,15 @@ fn patch_guide_rebuilt(
     e: &BytesStart,
     g: &RulerGuide,
 ) -> Result<BytesStart<'static>, quick_xml::Error> {
-    let extras: Vec<(&str, String)> = vec![
+    let mut extras: Vec<(&str, String)> = vec![
         ("Orientation", orientation_idml(g.orientation).to_string()),
         ("Location", format_f32(g.location)),
         ("PageIndex", g.page_index.to_string()),
     ];
+    // An unlocked guide's source needs no `Locked` it did not say.
+    if g.locked {
+        extras.push(("Locked", "true".to_string()));
+    }
     patch_start(
         e,
         |k, raw| {
@@ -127,6 +131,12 @@ fn patch_guide_rebuilt(
                         Patch::Set(g.page_index.to_string())
                     },
                 ),
+                // Engine ADR 1398 — the guide's lock.
+                b"Locked" => Some(if raw.map(|s| s == "true") == Some(g.locked) {
+                    Patch::Keep
+                } else {
+                    Patch::Set(g.locked.to_string())
+                }),
                 _ => None,
             }
         },
@@ -149,7 +159,7 @@ pub(crate) fn write_guide(
         ("Location", format_f32(g.location)),
         ("FitToPage", "true".to_string()),
         ("ViewThreshold", "5".to_string()),
-        ("Locked", "false".to_string()),
+        ("Locked", g.locked.to_string()),
     ];
     if let Some(layer) = layer {
         attrs.push(("ItemLayer", layer.to_string()));

@@ -361,29 +361,28 @@ impl CanvasModel {
         use paged_model::fitting::{fit_transform, FitMode};
         use paged_mutate::{PropertyPath, Value};
         let raw = id.raw_id();
+        let at = |ff: &Option<paged_model::FrameFittingOption>| {
+            ff.as_ref().and_then(|ff| ff.reference_point.clone())
+        };
         let found = self.scene.spreads.iter().find_map(|p| {
             let s = &p.spread;
             let is = |sid: &Option<String>| sid.as_deref() == Some(raw);
             match id {
-                ElementId::Rectangle(_) => s.rectangles.iter().find(|f| is(&f.self_id)).map(|f| {
-                    (
-                        f.bounds,
-                        f.image_item_transform,
-                        f.frame_fitting
-                            .as_ref()
-                            .and_then(|ff| ff.reference_point.clone()),
-                    )
-                }),
+                ElementId::Rectangle(_) => s
+                    .rectangles
+                    .iter()
+                    .find(|f| is(&f.self_id))
+                    .map(|f| (f.bounds, f.image_item_transform, at(&f.frame_fitting))),
                 ElementId::Oval(_) => s
                     .ovals
                     .iter()
                     .find(|f| is(&f.self_id))
-                    .map(|f| (f.bounds, f.image_item_transform, None)),
+                    .map(|f| (f.bounds, f.image_item_transform, at(&f.frame_fitting))),
                 ElementId::Polygon(_) => s
                     .polygons
                     .iter()
                     .find(|f| is(&f.self_id))
-                    .map(|f| (f.bounds, f.image_item_transform, None)),
+                    .map(|f| (f.bounds, f.image_item_transform, at(&f.frame_fitting))),
                 _ => None,
             }
         });

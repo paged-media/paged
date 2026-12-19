@@ -37,7 +37,7 @@ import { useEffect } from "react";
 
 import {
   applyAttachTextToPath,
-  freeStories,
+  attachableStories,
   getTextOnPathStory,
   setTextOnPathStory,
   textOnPathOf,
@@ -69,7 +69,14 @@ export const POSITION_ALIGNMENT: Record<PathPosition, PathTypeAlignment> = {
 };
 
 export interface TypePathReading {
-  stories: readonly { id: string; label: string; words: number }[];
+  /** The free stories, then those in text frames (`framed`), which move
+   *  onto the path and leave their frames an empty story. */
+  stories: readonly {
+    id: string;
+    label: string;
+    words: number;
+    framed: boolean;
+  }[];
   /** The story Attach would run: the chosen one, or the only free one. */
   storyId: string | null;
   destination: {
@@ -139,20 +146,21 @@ export function createTypePathBar(host: BundleHost): TypePathBar {
   const target = createLiveRead<TypePathReading>(
     { stories: [], storyId: null, destination: null },
     async () => {
-      const free = await freeStories(host);
+      const offered = await attachableStories(host);
       const stories = await Promise.all(
-        free.map(async (s) => {
+        offered.map(async ({ story: s, framed }) => {
           const text = await storyText(host, s.selfId);
           const label = text.trim().slice(0, 32) || s.selfId;
-          return { id: s.selfId, label, words: words(text) };
+          return { id: s.selfId, label, words: words(text), framed };
         }),
       );
       const pending = getTextOnPathStory();
+      const free = stories.filter((s) => !s.framed);
       const storyId =
         pending && stories.some((s) => s.id === pending)
           ? pending
-          : stories.length === 1
-            ? stories[0]!.id
+          : free.length === 1
+            ? free[0]!.id
             : null;
       return { stories, storyId, destination: await readDestination(host) };
     },
@@ -228,7 +236,10 @@ function StoryChooser({ host, bar }: { host: BundleHost; bar: TypePathBar }) {
     <span data-draw-bar-field="typePath.story">
       <Select
         value={read.storyId}
-        options={read.stories.map((s) => ({ value: s.id, label: s.label }))}
+        options={read.stories.map((s) => ({
+          value: s.id,
+          label: s.framed ? t(BAR.storyFramed, { text: s.label }) : s.label,
+        }))}
         ariaLabel={t(BAR.story)}
         onChange={(id) => {
           setTextOnPathStory(id);

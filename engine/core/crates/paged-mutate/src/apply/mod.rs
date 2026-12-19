@@ -115,23 +115,35 @@ pub fn apply(doc: &mut Document, op: &Operation) -> Result<AppliedOperation, Ope
     Ok(applied)
 }
 
-/// The dispatch itself, without the index-refresh post-condition. In-crate
-/// recursion goes through here so one logical mutation rebuilds once; see
-/// [`apply`].
-/// [`apply`] after [`crate::finite::check`] and [`permit::check`]: refuses
-/// an operation that carries a non-finite number, or one the session's role
-/// and the document's template policy do not permit, before anything
-/// applies. Undo, redo and rollback use [`apply`]: they are exempt.
+/// What a session may not ask for: [`crate::finite::check`] refuses an
+/// operation that carries a non-finite number, [`permit::check`] one the
+/// session's role and the document's template policy do not permit. Nothing
+/// is applied. A caller that adds consequences of its own to what was asked
+/// (the canvas refits an auto-fit picture with a resize, engine ADR 1397)
+/// checks the operation as asked, then [`apply`]s the whole.
+pub fn check(
+    doc: &Document,
+    op: &Operation,
+    session: &paged_template::SessionPolicy,
+) -> Result<(), OperationError> {
+    crate::finite::check(op)?;
+    permit::check(doc, op, session)
+}
+
+/// [`apply`] after [`check`]. Undo, redo and rollback use [`apply`]: they
+/// are exempt.
 pub fn apply_checked(
     doc: &mut Document,
     op: &Operation,
     session: &paged_template::SessionPolicy,
 ) -> Result<AppliedOperation, OperationError> {
-    crate::finite::check(op)?;
-    permit::check(doc, op, session)?;
+    check(doc, op, session)?;
     apply(doc, op)
 }
 
+/// The dispatch itself, without the index-refresh post-condition. In-crate
+/// recursion goes through here so one logical mutation rebuilds once; see
+/// [`apply`].
 pub(crate) fn apply_inner(
     doc: &mut Document,
     op: &Operation,
@@ -588,6 +600,9 @@ pub(crate) fn apply_inner(
             story_id,
             spec,
         } => apply_attach_text_to_path(doc, host, story_id, spec),
+        Operation::SetFrameStory { frame_id, story_id } => {
+            apply_set_frame_story(doc, frame_id, story_id.as_deref())
+        }
         Operation::DetachTextFromPath {
             host,
             index,
@@ -936,6 +951,18 @@ pub(crate) fn apply_inner(
             tag.as_deref(),
             class.as_deref(),
         ),
+        Operation::SetGuideLocked { guide_id, locked } => {
+            guides::apply_set_guide_locked(doc, guide_id, *locked)
+        }
+        // Engine ADR 1398 — an effect field on the fill, stroke or content.
+        Operation::SetTargetEffectProperty {
+            node,
+            target,
+            path,
+            value,
+        } => {
+            effect_stack::apply_target_effect_field(doc, node, *target, *path, &value.normalized())
+        }
         // Engine ADR 1399 — a field's remedy on one target.
         Operation::ApplyFieldRemedy {
             field,
@@ -1116,6 +1143,7 @@ pub(crate) fn apply_inner(
             position,
             page_index,
             guide_id,
+            locked,
         } => apply_insert_guide(
             doc,
             spread_id,
@@ -1123,6 +1151,7 @@ pub(crate) fn apply_inner(
             *position,
             *page_index,
             guide_id.clone(),
+            *locked,
         ),
         Operation::MoveGuide { guide_id, position } => apply_move_guide(doc, guide_id, *position),
         Operation::DeleteGuide { guide_id } => apply_delete_guide(doc, guide_id),
@@ -1591,6 +1620,7 @@ mod conditions;
 mod duplicate_nodes;
 pub(crate) mod effect_stack;
 mod expand_appearance;
+mod range_label;
 pub use duplicate_nodes::{duplicate_demand, duplicate_roots, DuplicateDemand};
 pub use duplicate_page::{clone_page_ids, spread_copy};
 mod snippet;

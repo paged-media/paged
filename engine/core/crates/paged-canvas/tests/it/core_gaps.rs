@@ -27,16 +27,19 @@ use std::io::{Cursor, Write};
 use std::path::PathBuf;
 
 use base64::Engine as _;
-use paged_canvas::channel::Mutation;
+use paged_canvas::channel::{Mutation, WorkerError};
 use paged_canvas::lookup::{LookupAnswer, LookupQuery};
-use paged_canvas::{CanvasModel, CanvasOptions, ElementId};
+use paged_canvas::{
+    CanvasModel, CanvasOptions, ElementId, GestureModifiers, GestureType, ResizeHandle,
+};
 use paged_mutate::{PropertyPath, Value};
+use paged_template::{Override, Permission, Role, SessionPolicy};
 use serde_json::json;
 
 const NS: &str =
     r#"xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging" DOMVersion="20.0""#;
 
-fn png(w: u32, h: u32) -> Vec<u8> {
+pub(crate) fn png(w: u32, h: u32) -> Vec<u8> {
     let img = image::RgbaImage::from_fn(w, h, |x, _| image::Rgba([(x * 8) as u8, 40, 200, 255]));
     let mut out = Cursor::new(Vec::new());
     img.write_to(&mut out, image::ImageFormat::Png)
@@ -332,6 +335,86 @@ fn an_auto_fit_frame_refits_its_picture_when_it_is_resized() {
     let r = rectangle(&m, "pic");
     assert_eq!(r.bounds.right, 200.0);
     assert_ne!(r.image_item_transform.map(|t| t[0]), Some(5.0));
+}
+
+/// The refit is the author's own fitting: a session that may resize a frame
+/// but not crop its picture resizes an auto-fit frame, by the operation and
+/// by a drag, and is still refused a crop it asks for itself.
+#[test]
+fn a_role_that_may_only_resize_resizes_an_auto_fit_frame_and_may_not_crop_it() {
+    let mut m = model();
+    place(&mut m, "pic", 40, 20);
+    for (path, value) in [
+        (
+            "frameFittingType",
+            json!({ "type": "text", "value": "Proportionally" }),
+        ),
+        ("frameAutoFit", json!({ "type": "bool", "value": true })),
+    ] {
+        m.apply_mutation(&set("rectangle:pic", path, value))
+            .expect(path);
+    }
+    m.set_session_policy(SessionPolicy {
+        role: Role::Viewer,
+        overrides: vec![(Permission::ItemResize, Override::Allow)],
+    });
+    // The picture's scale in a frame: 40 × 20 px, the whole of it shown.
+    let fitted = |m: &CanvasModel| {
+        let r = rectangle(m, "pic");
+        let t = r.image_item_transform.expect("a fitted picture");
+        let scale = (r.bounds.width() / 40.0).min(r.bounds.height() / 20.0);
+        assert!((t[0] - scale).abs() < 1e-3, "{t:?} for {scale}");
+        r.bounds.right
+    };
+    let steps = m.applied_log_len();
+    m.apply_mutation(&Mutation::ResizeFrame {
+        frame_id: "pic".into(),
+        bounds: (20.0, 100.0, 120.0, 300.0),
+    })
+    .expect("the role may resize");
+    assert_eq!(m.applied_log_len(), steps + 1, "one undo step");
+    assert_eq!(fitted(&m), 300.0);
+
+    let drag = m
+        .begin_gesture(
+            vec![ElementId::Rectangle("pic".into())],
+            GestureType::Resize {
+                handle: ResizeHandle::East,
+            },
+            None,
+        )
+        .expect("the drag begins");
+    m.update_gesture(drag, (-60.0, 0.0), GestureModifiers::default())
+        .expect("the drag moves");
+    m.commit_gesture(drag).expect("the drag commits");
+    assert_eq!(m.applied_log_len(), steps + 2, "one undo step");
+    assert!(fitted(&m) < 300.0, "the drag made the frame narrower");
+
+    let crop = set(
+        "rectangle:pic",
+        "imageContentTransform",
+        json!({ "type": "transform", "value": [3.0, 0.0, 0.0, 3.0, 100.0, 20.0] }),
+    );
+    let before = rectangle(&m, "pic").image_item_transform;
+    for asked in [
+        crop.clone(),
+        Mutation::Batch {
+            ops: vec![
+                Mutation::ResizeFrame {
+                    frame_id: "pic".into(),
+                    bounds: (20.0, 100.0, 120.0, 260.0),
+                },
+                crop,
+            ],
+        },
+    ] {
+        let refused = m.apply_mutation(&asked).expect_err("a crop is refused");
+        assert!(
+            matches!(&refused, WorkerError::NotPermitted { permission, .. } if permission == "image.crop"),
+            "{refused:?}"
+        );
+    }
+    assert_eq!(rectangle(&m, "pic").image_item_transform, before);
 }
 
 #[test]

@@ -18,8 +18,9 @@
 
 // DIRECT LAYOUT 09.43 — type on a path from the bar: Story, Destination,
 // Text, Position and direction, Preview (an outline and the reading
-// direction, nothing written), Cancel (the story still free, the path as
-// it was) and Attach (one undo step); an ineligible path says why.
+// direction, nothing written), Cancel (the story where it was, the path
+// as it was) and Attach (one undo step), for a free story or one in its
+// frame (engine ADR 1398); an ineligible path says why.
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 
@@ -124,6 +125,69 @@ describe("DL-09.43 — Type on a path from the bar", () => {
     await h.host.document.undo();
     expect((await freeStories(h.host)).map((s) => s.selfId)).toEqual([story]);
     expect(textOnPathOf(await h.host.document.getMetadata(ARC))).toBeNull();
+  });
+
+  it("DL-09.43 — the caption in its frame: preview the attachment on Arc 2, then cancel; the caption stays editable in its frame and Arc 2 keeps its path; attached, it runs along the arc and one undo puts it back", async () => {
+    await h.load(F1_MULTI_SHAPE.bytes());
+    const before = new Set(
+      (await documentStories(h.host)).map((s) => s.selfId),
+    );
+    const frame = await h.host.document.mutate({
+      op: "insertTextFrame",
+      args: { pageId: F1_MULTI_SHAPE.pageId, bounds: [20, 20, 140, 80] },
+    });
+    if (!frame.applied) throw new Error("insertTextFrame failed");
+    const caption = (await documentStories(h.host)).find(
+      (s) => !before.has(s.selfId),
+    )!.selfId;
+    await h.host.document.mutate({
+      op: "insertText",
+      args: { storyId: caption, offset: 0, text: CAPTION },
+    });
+    const inFrame = async () =>
+      (await h.host.document.frameChain(caption)).length;
+    expect(await inFrame()).toBe(1);
+    await h.host.selection.set([ARC]);
+    const path = await arcAnchors();
+    const bar = await mountBar(h, CTX);
+    await settle();
+
+    // The caption is offered from its frame, and named so.
+    bar.change('[data-draw-bar-field="typePath.story"]', caption);
+    await settle();
+    expect(bar.value('[data-draw-bar-field="typePath.story"]')).toBe(caption);
+    expect(bar.text()).toContain("(in a frame)");
+
+    // Preview, then cancel: nothing written.
+    await bar.click('[data-bar-action="typePath.preview"]');
+    await settle();
+    expect(h.overlayLayers().flatMap((l) => l.shapes)).toHaveLength(2);
+    await bar.click('[data-bar-action="typePath.cancel"]');
+    await settle();
+    expect(h.overlayLayers().flatMap((l) => l.shapes)).toHaveLength(0);
+    expect(await arcAnchors()).toBe(path);
+    expect(textOnPathOf(await h.host.document.getMetadata(ARC))).toBeNull();
+    // The caption is still in its frame, and editable there.
+    expect(await inFrame()).toBe(1);
+    const typed = await h.host.document.mutate({
+      op: "insertText",
+      args: { storyId: caption, offset: 0, text: "Now " },
+    });
+    expect(typed.applied).toBe(true);
+    await h.host.document.undo();
+
+    // Attach: the caption runs along the arc, its frame keeps a story of
+    // its own; one undo puts it back in the frame.
+    await bar.click('[data-bar-action="typePath.attach"]');
+    await settle();
+    expect(textOnPathOf(await h.host.document.getMetadata(ARC))?.story).toBe(
+      caption,
+    );
+    expect(await inFrame()).toBe(0);
+    await h.host.document.undo();
+    expect(await inFrame()).toBe(1);
+    expect(textOnPathOf(await h.host.document.getMetadata(ARC))).toBeNull();
+    expect(await arcAnchors()).toBe(path);
   });
 
   it("DL-09.43 — an ineligible destination says what must change", async () => {

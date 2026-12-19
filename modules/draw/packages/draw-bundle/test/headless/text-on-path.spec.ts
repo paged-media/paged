@@ -31,8 +31,9 @@
 //       empty frame chain exactly like an unflowed one;
 //   (5) the REFUSALS with the engine's own sentence: an oval host, a
 //       TEXT FRAME host (its glyphs come from the story pass), a story
-//       already flowing into a frame, a story already on another path,
-//       an unknown story, a detach on a path carrying nothing;
+//       already on another path, an unknown story, a detach on a path
+//       carrying nothing; a story flowing into a frame MOVES onto the
+//       path (engine ADR 1398);
 //   (6) the TOOL: click attaches, alt+click detaches, a text frame under
 //       the click is refused with the reason, empty canvas is a no-op.
 
@@ -570,7 +571,7 @@ describe("draw conformance — type on a path (C-29, engine protocol v58)", () =
       expect(reason).toContain("text-path pass walks");
     });
 
-    it("REFUSES a story that already flows into a text frame (one story, one flow)", async () => {
+    it("MOVES a story that flows into a text frame onto the path; its frame keeps an empty story, and one undo puts it back (engine ADR 1398)", async () => {
       const before = new Set(
         (await documentStories(h.host)).map((s) => s.selfId),
       );
@@ -581,15 +582,20 @@ describe("draw conformance — type on a path (C-29, engine protocol v58)", () =
       const flowed = (await documentStories(h.host)).find(
         (s) => !before.has(s.selfId),
       )!.selfId;
+      expect(await h.host.document.frameChain(flowed)).toHaveLength(1);
       expect(
         await applyAttachTextToPath(h.host, {
           elementId: POLY,
           storyId: flowed,
         }),
-      ).toBeNull();
-      expect(String(h.host.bindings.get(BIND_TEXT_ON_PATH_STATUS))).toContain(
-        "already flows into a text frame",
+      ).not.toBeNull();
+      expect(textOnPathOf(await h.host.document.getMetadata(POLY))?.story).toBe(
+        flowed,
       );
+      expect(await h.host.document.frameChain(flowed)).toEqual([]);
+      await h.host.document.undo();
+      expect(await h.host.document.frameChain(flowed)).toHaveLength(1);
+      expect(textOnPathOf(await h.host.document.getMetadata(POLY))).toBeNull();
     });
 
     it("REFUSES a story already attached to another path", async () => {
