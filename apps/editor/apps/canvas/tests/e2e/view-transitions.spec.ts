@@ -62,9 +62,7 @@ test.describe("view transitions (ADR 233)", () => {
     const names = await switchAndCount(page, "paged.layers");
     expect(names.length).toBeGreaterThan(0);
     expect(names.some((n) => n.includes("(root)"))).toBe(false);
-    await expect(
-      panels.contentById(page, "paged.layers"),
-    ).toBeVisible();
+    await expect(panels.contentById(page, "paged.layers")).toBeVisible();
   });
 
   test("under reduced motion the switch does not animate", async ({ page }) => {
@@ -72,8 +70,6 @@ test.describe("view transitions (ADR 233)", () => {
     await openShell(page, { doc: true });
     await expect(panels.tabById(page, "paged.layers")).toBeVisible();
     expect(await switchAndCount(page, "paged.layers")).toEqual([]);
-    await expect(
-      panels.contentById(page, "paged.layers"),
-    ).toBeVisible();
+    await expect(panels.contentById(page, "paged.layers")).toBeVisible();
   });
 });

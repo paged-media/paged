@@ -209,6 +209,10 @@ test.describe("Styleguide — panel archetypes", () => {
       if (arch.expectComingSoon) {
         await expect(content.locator("[data-coming-soon]")).toBeVisible();
       }
+      // So does a panel that reads the document first (Info).
+      if (arch.expectPgClasses) {
+        await expect(content.locator('[class*="pg-"]').first()).toBeVisible();
+      }
       await page.waitForTimeout(120);
       const scan = await scanPanel(page, arch.panel);
 

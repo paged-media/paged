@@ -386,9 +386,9 @@ async function enterSheetContext(
   panel: string,
 ): Promise<void> {
   await openPanel(page, panel);
-  await expect(
-    panels.tabById(page, panel, { selected: true }),
-  ).toBeVisible({ timeout: 10_000 });
+  await expect(panels.tabById(page, panel, { selected: true })).toBeVisible({
+    timeout: 10_000,
+  });
   const at = await elementScreenCenter(page, frame);
   expect(at).not.toBeNull();
   await page.mouse.dblclick(at!.x, at!.y);
@@ -396,9 +396,7 @@ async function enterSheetContext(
     timeout: 10_000,
   });
   // The entry did NOT displace the panel that is about to retarget.
-  await expect(
-    panels.tabById(page, panel, { selected: true }),
-  ).toBeVisible();
+  await expect(panels.tabById(page, panel, { selected: true })).toBeVisible();
 }
 
 test.describe("E2E text-retarget (ADR 023 — the VALUE axis)", () => {

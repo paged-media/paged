@@ -336,9 +336,9 @@ async function importAndLower(page: Page, range: string): Promise<ElementRef> {
  *  and turns the entry itself into an assertion. */
 async function enterSheetContext(page: Page, frame: ElementRef) {
   await openPanel(page, PANEL_ID);
-  await expect(
-    panels.tabById(page, PANEL_ID, { selected: true }),
-  ).toBeVisible({ timeout: 10_000 });
+  await expect(panels.tabById(page, PANEL_ID, { selected: true })).toBeVisible({
+    timeout: 10_000,
+  });
   const at = await elementScreenCenter(page, frame);
   expect(at).not.toBeNull();
   await page.mouse.dblclick(at!.x, at!.y);

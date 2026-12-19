@@ -43,9 +43,7 @@ function switcher(target: Target): Locator {
 /** The Direct Layout header's workspace selector. */
 function selector(target: Target): Locator {
   const scope = scopeOf(target);
-  const prefix = escapeRegExp(scope.names.workspace("\u0000")).split(
-    "\u0000",
-  );
+  const prefix = escapeRegExp(scope.names.workspace("\u0000")).split("\u0000");
   return scope.root.getByRole("button", {
     name: new RegExp(`^${prefix[0]}.+${prefix[1] ?? ""}$`, "u"),
   });
@@ -82,8 +80,10 @@ export async function current(target: Target): Promise<string> {
   if (await legacy(target)) {
     const pressed = switcher(target).getByRole("button", { pressed: true });
     await expect(pressed, "the mode in use").toHaveCount(1);
-    return (await pressed.getAttribute("aria-label")) ??
-      (await pressed.innerText()).trim();
+    return (
+      (await pressed.getAttribute("aria-label")) ??
+      (await pressed.innerText()).trim()
+    );
   }
   const scope = scopeOf(target);
   const [before, after] = scope.names.workspace("\u0000").split("\u0000");
@@ -114,9 +114,7 @@ export async function list(target: Target): Promise<string[]> {
 /** Choose workspace `name` and wait until it is the one in use. */
 export async function choose(target: Target, name: string): Promise<void> {
   if (await legacy(target)) {
-    await switcher(target)
-      .getByRole("button", { name, exact: true })
-      .click();
+    await switcher(target).getByRole("button", { name, exact: true }).click();
   } else {
     await openMenu(target);
     await scopeOf(target)
@@ -124,6 +122,7 @@ export async function choose(target: Target, name: string): Promise<void> {
       .click();
     await expect(menuItems(target)).toHaveCount(0);
   }
-  await expect.poll(() => current(target), { message: `${name} is in use` })
+  await expect
+    .poll(() => current(target), { message: `${name} is in use` })
     .toBe(name);
 }

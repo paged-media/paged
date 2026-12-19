@@ -35,13 +35,7 @@ export * as panels from "./panels";
 export * as rail from "./rail";
 export * as save from "./save";
 export * as workspace from "./workspace";
-export {
-  cockpit,
-  failsOnDirect,
-  legacyOnly,
-  shell,
-  type Shell,
-} from "./shell";
+export { cockpit, failsOnDirect, legacyOnly, shell, type Shell } from "./shell";
 export {
   chromeNames,
   dlId,

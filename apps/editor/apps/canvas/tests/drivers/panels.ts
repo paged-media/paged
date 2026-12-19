@@ -48,9 +48,7 @@ export function tabById(
   id: string,
   options: { selected?: boolean } = {},
 ): Locator {
-  return scopeOf(target)
-    .root.getByRole("tab", options)
-    .and(dlId(target, id));
+  return scopeOf(target).root.getByRole("tab", options).and(dlId(target, id));
 }
 
 /** The docked content of the panel registered as `id`: what scrolls and
@@ -156,10 +154,16 @@ export async function close(target: Target, name: string): Promise<void> {
     await button.first().click();
   } else {
     await scope.root
-      .getByRole("button", { name: scope.names.panelActions(name), exact: true })
+      .getByRole("button", {
+        name: scope.names.panelActions(name),
+        exact: true,
+      })
       .click();
     await scope.page
-      .getByRole("menuitem", { name: scope.names.closePanel(name), exact: true })
+      .getByRole("menuitem", {
+        name: scope.names.closePanel(name),
+        exact: true,
+      })
       .click();
   }
   await expect

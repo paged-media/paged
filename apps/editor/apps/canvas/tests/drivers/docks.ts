@@ -120,6 +120,9 @@ export function dockOf(target: Target, panel: string): Promise<string | null> {
 }
 
 /** The side of the dock that holds panel `panel`, or null. */
-export async function sideOf(target: Target, panel: string): Promise<Side | null> {
+export async function sideOf(
+  target: Target,
+  panel: string,
+): Promise<Side | null> {
   return side(target, await dockOf(target, panel));
 }
