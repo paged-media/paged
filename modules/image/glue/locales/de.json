@@ -1523,6 +1523,7 @@
   "image.layerOps.noStoryDoor": "Dieser Host kann keine Textebenen setzen (keine render.story-Tür).",
   "image.layerOps.notATypeLayer": "Die Ebene ist keine Textebene.",
   "image.layerOps.pasteLayerStyle": "Ebenenstil einfügen",
+  "image.layerOps.pixelsLocked": "Die Ebene „{name}“ ist gesperrt: Entsperren Sie sie unter Ebenen, um ihre Pixel zu ändern.",
   "image.layerOps.positionLocked": "Die Position der Ebene „{name}“ ist gesperrt.",
   "image.layerOps.rasterize": "Ebene rastern",
   "image.layerOps.renameComp": "Ebenenkomposition umbenennen",

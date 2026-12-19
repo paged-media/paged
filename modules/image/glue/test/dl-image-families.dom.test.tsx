@@ -36,7 +36,7 @@ import { cleanup } from "@testing-library/react";
 
 import { selectionCombine } from "../src/bar/state";
 import type { Geometry } from "../src/vector-engine";
-import { bundleOnFake, C, quiesce } from "./command-kit";
+import { bundleOnFake, C, imageShape, quiesce } from "./command-kit";
 import { controlsOf, mountBar, T } from "./bar/harness";
 import { scripted } from "./ml-kit";
 import { withNodeEngine } from "./node-engine";
@@ -332,6 +332,31 @@ describe("Image · Pixels and crop: the header names the layer, the selected bou
       "4 × 2 px",
     );
     expect(k.docOps()).toEqual([]);
+    k.dispose();
+  });
+});
+
+describe("Image · Erasers and fills: a locked layer says why before any pixel is asked for (Direct Layout 10.16)", () => {
+  it("Magic eraser on a locked layer names the lock and changes nothing; unlocked, the reason is gone", async () => {
+    const k = await ingested();
+    const name = k.session.state().layers.layers[0]!.name;
+    k.session.setLayerLocked(0, true);
+    await quiesce(k.session);
+    const before = imageShape(k.session);
+    const g = gestures(k.toolTarget);
+    await g.tool(`${T}.magicEraser`).settle().click([75, 25]).settle();
+    await quiesce(k.session);
+    expect(k.session.state().status).toBe(
+      `Layer “${name}” is locked: unlock it in Layers to change its pixels.`,
+    );
+    expect(imageShape(k.session)).toEqual(before);
+    expect(k.docOps()).toEqual([]);
+
+    k.session.setLayerLocked(0, false);
+    await quiesce(k.session);
+    await g.click([75, 25]).settle();
+    await quiesce(k.session);
+    expect(k.session.state().status).not.toMatch(/is locked/);
     k.dispose();
   });
 });

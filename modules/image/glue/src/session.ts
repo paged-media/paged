@@ -2198,6 +2198,8 @@ const L = defineMessages("image.layerOps", {
   done: "{what} done.",
   noGroup: "The active layer is not in a group.",
   positionLocked: "Layer “{name}” has its position locked.",
+  pixelsLocked:
+    "Layer “{name}” is locked: unlock it in Layers to change its pixels.",
   noPatternForFill: "No pattern defined — use Define pattern first.",
   compApplied: "Layer comp “{name}” applied.",
 });
@@ -2861,6 +2863,17 @@ export function createImageSession(host: BundleHost): ImageSession {
     const row = state.layers.layers[state.layers.active];
     if (row && (row.locks.position || row.locks.all)) {
       setStatus(t(L.positionLocked, { name: row.name }));
+      return true;
+    }
+    return false;
+  };
+
+  /** A pixel tool's refusal on a locked layer (Direct Layout 10.16): the
+   *  reason, and no pixel touched. */
+  const pixelsLocked = (): boolean => {
+    const row = state.layers.layers[state.layers.active];
+    if (row && (row.locked || row.locks.all)) {
+      setStatus(t(L.pixelsLocked, { name: row.name }));
       return true;
     }
     return false;
@@ -7381,6 +7394,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         setStatus(t(S.nothingToPaintOnIngestA));
         return false;
       }
+      if (pixelsLocked()) return false;
       if (!state.gpu) {
         setStatus(t(S.webgpuUnavailablePaintingIsGpuOnly));
         return false;
