@@ -86,7 +86,7 @@ import {
   type PanelMenuItem,
 } from "../panel-menu";
 import { groupMinHeight } from "./allocator";
-import { DEFAULT_DOCK_WIDTH, groupShare, type DockSide } from "./composition";
+import { DEFAULT_DOCK_WIDTH, groupRoom, type DockSide } from "./composition";
 import { useDirectLayout } from "./direct-layout-state";
 import { useDocking } from "./DockDrag";
 import {
@@ -335,6 +335,7 @@ function PanelGroup({
   const tabDomId = (id: string) => `${ids}-tab-${id}`;
   const panelDomId = (id: string) => `${ids}-panel-${id}`;
   const height = groupHeight({ ...group, active });
+  const room = groupRoom(group.id);
   // The shown panel's own entries of "⋯" (panel-kit's PanelMenu), read when
   // the menu opens.
   const [menus] = useState(() => new PanelMenus());
@@ -350,9 +351,9 @@ function PanelGroup({
         flex: collapsed
           ? "0 0 auto"
           : height === null
-            ? `${groupShare(group.id)} 1 0`
+            ? `${room.share} ${room.share} ${room.height}px`
             : `0 1 ${height}px`,
-        minHeight: collapsed ? undefined : groupMinHeight(),
+        minHeight: collapsed ? undefined : minHeightOf({ ...group, active }),
       }}
     >
       {/* The tabs name the panels to the eye; a heading list names the one
@@ -400,6 +401,15 @@ function PanelGroup({
     </section>
   );
 }
+
+/** The least height of an open group: what it needs to be worth showing,
+ *  and for one the user sized what any group needs. */
+const minHeightOf = (group: LayoutGroup): number =>
+  groupMinHeight(
+    1,
+    1,
+    groupHeight(group) === null ? groupRoom(group.id).min : undefined,
+  );
 
 /** What each panel of a group puts in the group's "⋯" while it shows. */
 class PanelMenus {
@@ -467,7 +477,10 @@ function GroupSplitter({
   const stored = groupHeight(upper);
   const now = Math.round(stored ?? measured.upper);
   const room = measured.upper + measured.lower;
-  const max = Math.max(min, Math.round(room > 0 ? room - min : 4000));
+  const max = Math.max(
+    min,
+    Math.round(room > 0 ? room - minHeightOf(lower) : 4000),
+  );
   const [drag, setDrag] = useState<{ y: number; height: number } | null>(null);
   const clamp = (px: number) => Math.round(Math.max(min, Math.min(max, px)));
   const name = panels.get(upper.active ?? upper.tabs[0]?.id ?? "")?.title ?? "";
@@ -634,7 +647,7 @@ export function GroupHeader({
   );
 
   return (
-    <div data-dl-group-header style={headerStyle}>
+    <div data-dl-group-header style={collapsed ? rowHeaderStyle : headerStyle}>
       {/* A labelled row opens from its start; an open group's tabs begin at
           the panel's inset, and its chevron waits with the tools. */}
       {collapsed && <span style={rowChevronStyle}>{collapse}</span>}
@@ -811,6 +824,9 @@ const headerStyle: CSSProperties = {
   background: "var(--pg-panel-header)",
   borderBottom: "1px solid var(--pg-group-perimeter)",
 };
+
+/** A labelled row: nothing stands under it to be divided from. */
+const rowHeaderStyle: CSSProperties = { ...headerStyle, borderBottom: "none" };
 
 const stripStyle: CSSProperties = {
   display: "flex",

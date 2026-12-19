@@ -82,16 +82,28 @@ export function ApplyList({
   const list = useRef<HTMLDivElement>(null);
   const marked = mixed ? "" : appliedId;
   // The applied style is in view when the selection names another, and when
-  // the list comes: the list alone scrolls, never what it stands in.
+  // the list comes: the list alone scrolls, never what it stands in. A list
+  // that gets lower (the dock, or what stands under it) shows it again,
+  // unless the user has scrolled since.
   const known = items.some((it) => it.selfId === marked);
   useLayoutEffect(() => {
     const row = list.current?.querySelector<HTMLElement>("[data-applied]");
     const box = list.current?.parentElement;
     if (!known || !row || !box) return;
-    const at = row.getBoundingClientRect();
-    const view = box.getBoundingClientRect();
-    if (at.top >= view.top && at.bottom <= view.bottom) return;
-    box.scrollTop += at.top - view.top;
+    const reveal = () => {
+      const at = row.getBoundingClientRect();
+      const view = box.getBoundingClientRect();
+      if (at.top < view.top || at.bottom > view.bottom)
+        box.scrollTop += at.top - view.top;
+      return box.scrollTop;
+    };
+    let shownAt = reveal();
+    if (typeof ResizeObserver === "undefined") return;
+    const lower = new ResizeObserver(() => {
+      if (box.scrollTop === shownAt) shownAt = reveal();
+    });
+    lower.observe(box);
+    return () => lower.disconnect();
   }, [marked, known]);
   return (
     <div

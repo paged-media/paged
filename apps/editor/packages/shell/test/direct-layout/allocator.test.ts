@@ -40,6 +40,7 @@ import {
   type AllocatorDock,
   type AllocatorInput,
 } from "../../src/layout/direct/allocator";
+import { groupRoom } from "../../src/layout/direct/composition";
 
 type Locale = "en" | "de";
 
@@ -159,22 +160,25 @@ function documentRow(locale: Locale): AllocatorInput["documentRow"] {
   };
 }
 
+const open = (id: string) => ({
+  id,
+  pinned: false,
+  keep: false,
+  min: groupRoom(id).min,
+});
 const DOCKS: readonly AllocatorDock[] = [
   {
     side: "left",
     width: 246,
-    groups: [
-      { id: "left.pages", pinned: false, keep: false },
-      { id: "left.layers", pinned: false, keep: false },
-    ],
+    groups: [open("left.pages"), open("left.layers")],
   },
   {
     side: "right",
     width: 314,
     groups: [
-      { id: "right.styles", pinned: false, keep: false },
-      { id: "right.paragraph", pinned: false, keep: false },
-      { id: "right.swatches", pinned: false, keep: false },
+      open("right.styles"),
+      open("right.paragraph"),
+      open("right.swatches"),
     ],
   },
 ];
@@ -223,6 +227,19 @@ describe("the ch03 laptop table, in English", () => {
     expect(a.drawerDocks).toEqual([]);
     expect(a.documentTabs).toBe("full");
     expect(a.autoCollapsed).toEqual(["right.swatches"]);
+  });
+
+  test("1280 × 800: Swatches collapses, so that Styles keeps its list", () => {
+    const a = allocateWorkspace(input(1280, 800));
+    expect(a.collapsedGroups).toEqual(["right.swatches"]);
+    // Groups any of which is worth showing at the common least fit.
+    const docks = DOCKS.map((d) => ({
+      ...d,
+      groups: d.groups.map((g) => ({ ...g, min: undefined })),
+    }));
+    expect(
+      allocateWorkspace(input(1280, 800, "en", { docks })).collapsedGroups,
+    ).toEqual([]);
   });
 
   test("1280 × 720: Fill joins More and the file switcher condenses", () => {

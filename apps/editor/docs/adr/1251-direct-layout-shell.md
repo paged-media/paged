@@ -220,8 +220,12 @@ decides what shows first.
 - **A panel's own menu.** What a panel keeps out of its first view goes into its group's "⋯", above
   the group's own entries (`PanelMenu`, `packages/shell/src/layout/panel-menu.tsx`). Where no group
   hosts it (the cockpit, a drawer), the panel draws the same menu behind a "⋯" of its own.
-- **Shares.** While nobody sized a group, the dock's height is shared as in the reference
-  (`DefaultGroup.share`), not evenly.
+- **Room.** While nobody sized a group it has its own height (`DefaultGroup.height`), and what the
+  dock has over or under is shared as in the reference (`share`): a list takes the room and gives
+  it, a page of fields keeps what it shows. Styles and Paragraph also say the least they are worth
+  showing open (`min`: two styles with the footer, Indents and spacing whole). The allocator folds
+  the lowest group where those do not fit, so on a laptop Swatches is a labelled row and Styles
+  keeps its list; in a low dock the panels' rows stand closer.
 - **Pages.** The section in view heads the panel, with Thumbnails and List beside it; the spreads are
   facing miniatures two to a row over their folios, and the one in view is a tinted row of its own
   with its heading. A low dock (a laptop's) shows every spread that way, one to a row. The footer

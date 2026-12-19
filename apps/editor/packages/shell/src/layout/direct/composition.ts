@@ -32,10 +32,16 @@ export type DockSide = "left" | "right";
 export interface DefaultGroup {
   readonly id: string;
   readonly tabs: readonly string[];
-  /** Its share of the dock's height while nobody sized it (1: even). The
-   *  shares are the reference workspace's (§03): the pages and the styles
-   *  get the height their rows need, the swatches what their grid does. */
+  /** How a dock's height is shared while nobody sized its groups: each has
+   *  its `height` (CSS px, header and content), and what is left over or
+   *  missing is shared by `share`. The numbers are the reference
+   *  workspace's (§03) at 1680 and on a laptop: a list takes the room and
+   *  gives it, a page of fields keeps what it shows. */
+  readonly height: number;
   readonly share: number;
+  /** The least it is worth showing open, where that is more than any
+   *  group's (allocator.ts, GROUP_MIN_PX). */
+  readonly min?: number;
 }
 
 /** The brief's left dock: [Pages, Masters] over [Layers, Stories]. */
@@ -45,32 +51,45 @@ export const LEFT_GROUPS: readonly DefaultGroup[] = [
   {
     id: "left.pages",
     tabs: ["paged.pages", "paged.master-pages"],
+    height: 250,
     share: 1.25,
   },
   // Layers (DL-15.06), Stories (DL-15.02).
-  { id: "left.layers", tabs: ["paged.layers", "paged.stories"], share: 1 },
+  {
+    id: "left.layers",
+    tabs: ["paged.layers", "paged.stories"],
+    height: 200,
+    share: 1,
+  },
 ];
 
 /** The brief's right dock: [Styles, Library], [Paragraph, Text wrap] and
  *  [Swatches, Color, Stroke]. */
 export const RIGHT_GROUPS: readonly DefaultGroup[] = [
   // Styles: the paragraph styles (DL-16.05); Library: the local library
-  // of versions and documents (DL-15.08).
+  // of versions and documents (DL-15.08). At the least, two styles over
+  // what only the selection has and the footer.
   {
     id: "right.styles",
     tabs: ["paged.paragraph-styles", "paged.library"],
-    share: 1.75,
+    height: 270,
+    share: 7.5,
+    min: 236,
   },
-  // Paragraph (DL-17.11), Text wrap (DL-18.23).
+  // Paragraph (DL-17.11), Text wrap (DL-18.23): through "Keep options", at
+  // the least "Indents and spacing" whole.
   {
     id: "right.paragraph",
     tabs: ["paged.paragraph", "paged.text-wrap"],
-    share: 1.35,
+    height: 262,
+    share: 1.5,
+    min: 226,
   },
   // Swatches (DL-19.10), Color (DL-19.01), Stroke (DL-18.22).
   {
     id: "right.swatches",
     tabs: ["paged.swatches", "paged.color", "paged.stroke"],
+    height: 198,
     share: 1,
   },
 ];
@@ -83,13 +102,18 @@ export const DEFAULT_GROUPS: Readonly<
   right: RIGHT_GROUPS,
 };
 
-const SHARES: ReadonlyMap<string, number> = new Map(
-  [...LEFT_GROUPS, ...RIGHT_GROUPS].map((g) => [g.id, g.share]),
+/** A group's room in its dock while nobody sized it. */
+export type GroupRoom = Pick<DefaultGroup, "height" | "share" | "min">;
+
+const ROOM: ReadonlyMap<string, GroupRoom> = new Map(
+  [...LEFT_GROUPS, ...RIGHT_GROUPS].map((g) => [g.id, g]),
 );
 
-/** A group's share of its dock's height while nobody sized it. */
-export function groupShare(id: string): number {
-  return SHARES.get(id) ?? 1;
+/** A group the user made gets what a list of a few rows needs. */
+const NEW_GROUP_ROOM: GroupRoom = { height: 198, share: 1 };
+
+export function groupRoom(id: string): GroupRoom {
+  return ROOM.get(id) ?? NEW_GROUP_ROOM;
 }
 
 /** The columns a workspace keeps a width of: the docks, and the form of a

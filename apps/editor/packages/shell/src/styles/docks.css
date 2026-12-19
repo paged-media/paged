@@ -103,6 +103,10 @@
 .pg-dock-tab[aria-selected="true"] .pg-dock-tab-label {
   box-shadow: inset 0 -2px 0 var(--pg-text-primary);
 }
+/* A labelled row shows no panel: its first words are its name. */
+[data-dl-collapsed] .pg-dock-tab[aria-selected] .pg-dock-tab-label {
+  box-shadow: none;
+}
 .pg-dock-tab-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -936,6 +940,25 @@
   color: var(--pg-link);
   font-weight: 600;
 }
+/* On a laptop the list keeps its rows: everything round it is closer. */
+@container pg-panel (max-height: 300px) {
+  .pg-style-families {
+    padding-block: 7px 4px;
+  }
+  .pg-style-row {
+    min-height: max(30px, var(--target, 28px));
+    padding-block: 1px;
+  }
+  .pg-style-row[data-applied="true"] {
+    min-height: max(35px, var(--target, 28px));
+  }
+  .pg-style-foot {
+    min-height: 41px;
+  }
+  .pg-local {
+    padding-block: 1px 6px;
+  }
+}
 
 /* ── pages ───────────────────────────────────────────────────────── */
 
@@ -1113,6 +1136,16 @@
 @container pg-panel (max-height: 420px) {
   .pg-paragraph-align ~ [data-section="Paragraph"] > .pg-section:first-child {
     border-top: none;
+  }
+}
+/* The least a group gets on a laptop holds "Indents and spacing" whole. */
+@container pg-panel (max-height: 240px) {
+  .pg-paragraph-body .pg-section-toggle {
+    min-height: max(32px, var(--target, 28px));
+  }
+  .pg-paragraph-body .pg-section-body {
+    gap: 8px;
+    padding-bottom: 8px;
   }
 }
 .pg-paragraph-rules {
