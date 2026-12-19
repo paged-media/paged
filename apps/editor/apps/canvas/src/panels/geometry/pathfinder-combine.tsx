@@ -374,9 +374,13 @@ export function PathfinderCombine() {
     [removeLayer],
   );
 
+  // A click acts on the live selection, not on the operand list: the list
+  // is read back asynchronously (names and fills of every operand), so
+  // just after a selection changes it is still empty or still the earlier
+  // selection's. The runs order the selection by real stacking themselves.
   const deps = {
     client,
-    getSelection: () => JSON.parse(orderKey) as ElementId[],
+    getSelection: () => elementSelection as ElementId[],
     setSelection: async (ids: ElementId[]) => {
       const applied = await client.setElementSelection(ids, "replace");
       setElementSelection(applied);
