@@ -1,6 +1,7 @@
 // Preloaded by every package's `bun test` (`--preload`): what every test
 // run needs before its first test loads. 1 is a workaround for a bun:test
-// defect, removed when bun fixes it; 2 keeps the tests' German at hand.
+// defect, removed when bun fixes it; 2 keeps the tests' German at hand; 3
+// keeps a failed DOM assertion readable.
 //
 // 1. toMatchObject writes into the value under test (bun 1.4.3). With an
 //    asymmetric matcher anywhere in the expected object —
@@ -12,7 +13,7 @@
 //    received value that the expected object reaches, runs bun's own
 //    matcher, and puts each one back.
 
-import { expect } from "bun:test";
+import { beforeAll, expect } from "bun:test";
 
 // 2. The editor's German, registered at once. In the editor the large
 //    catalogues load on demand (`defineTranslationsLoader`), and every
@@ -87,4 +88,29 @@ expect.extend({
       }
     }
   },
+});
+
+// 3. A DOM node prints as its own markup. bun prints a value that failed an
+//    assertion property by property, and a happy-dom node reaches the whole
+//    document, its window and React's fibers: one
+//    `expect(element).toBeNull()` wrote 400 MB, and the CI job ran out of
+//    time before it named the test. The preload that registers happy-dom
+//    runs after this one, hence the hook; a run without a DOM has no Node.
+//    (A node inside an object given to toEqual still prints in full: bun's
+//    diff of two objects does not ask this hook.)
+const MAX_MARKUP = 600;
+
+beforeAll(() => {
+  const proto = (globalThis as { Node?: { prototype: object } }).Node
+    ?.prototype;
+  if (!proto) return;
+  Object.defineProperty(proto, Symbol.for("nodejs.util.inspect.custom"), {
+    configurable: true,
+    value(this: Node & { outerHTML?: string }) {
+      const text = this.outerHTML ?? `${this.nodeName} ${this.nodeValue ?? ""}`;
+      return text.length > MAX_MARKUP
+        ? `${text.slice(0, MAX_MARKUP)}… (${text.length} characters)`
+        : text;
+    },
+  });
 });
