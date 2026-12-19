@@ -262,7 +262,7 @@ export async function mountCanvas(
 
   const pages = () => {
     const h = state().handle ?? handle;
-    return layoutPages(h.pageSizesPt).map((r, i) => ({
+    return layoutPages(h.pageSizesPt, h.pageOriginsPt).map((r, i) => ({
       ...r,
       id: h.pageIds[i],
     }));

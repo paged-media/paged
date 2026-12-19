@@ -69,7 +69,8 @@ const D: Pt = [420, 610];
 function driver(m: MountedCanvas) {
   /** Page-local pt on page 1 → client px under the live camera. */
   const client = (at: Pt): Pt => {
-    const page = layoutPages(m.state.handle!.pageSizesPt)[0]!;
+    const { pageSizesPt, pageOriginsPt } = m.state.handle!;
+    const page = layoutPages(pageSizesPt, pageOriginsPt)[0]!;
     const cam = m.state.camera;
     return [
       (page.x + at[0]) * cam.scale + cam.tx,

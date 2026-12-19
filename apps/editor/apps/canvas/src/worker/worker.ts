@@ -755,6 +755,7 @@ function applyReplyEffects(reply: WorkerToMain): void {
       // The page list or (engine ADR 1011) a page's place on the canvas
       // changed: the CPU lane re-reads where every page sits.
       if (reply.payload?.pageStructureChanged) renderer.refreshLayout();
+      else renderer.followLayout();
       renderer.markDirty(reply.payload?.pageIds ?? []);
     }
     scheduleResolution();

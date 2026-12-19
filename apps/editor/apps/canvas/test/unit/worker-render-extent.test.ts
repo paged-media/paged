@@ -221,6 +221,40 @@ describe("two pages that meet at the spine", () => {
     expect(x! + w!).toBeCloseTo(edge + 1 / scale, 9);
   });
 
+  test("a page that moved without the reply saying so is drawn where it stands now", () => {
+    // Bound on the right, the first page stands right of the spine.
+    const { canvas, calls } = fakeCanvas();
+    const book = facing();
+    const r = new WorkerRenderer(
+      canvas,
+      book,
+      CameraBuffer.allocate(),
+      1,
+      900,
+      300,
+    );
+    r.refreshLayout();
+    const { draw } = r as unknown as { draw(c: typeof camera): void };
+    const papers = () => {
+      calls.length = 0;
+      draw.call(r, camera);
+      return calls.filter((c) => c[0] === "strokeRect" || c[0] === "moveTo");
+    };
+    const before = papers();
+    r.followLayout();
+    expect(papers()).toEqual(before);
+    const info = book.pageInfo;
+    book.pageInfo = (i) => {
+      const [id, w, h, , y] = info(i)!;
+      return [id, w, h, i === 0 ? 500 : 300, y];
+    };
+    r.followLayout();
+    expect(papers().map((c) => c.slice(1))).toEqual([
+      [500, 0, 100, 80],
+      [300, 10, 100, 60],
+    ]);
+  });
+
   test("no edge is drawn between them; what sticks out keeps its own", async () => {
     const calls = await spread(1);
     expect(calls.some((c) => c[0] === "strokeRect")).toBe(false);

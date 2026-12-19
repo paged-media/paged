@@ -245,6 +245,9 @@ export class WorkerRenderer {
    *  is level (not turned). */
   private toDevicePx = { k: 1, tx: 0, level: true };
 
+  /** What `readLayout` last read, to tell whether a page moved since. */
+  private layoutRead = "";
+
   private lastCameraGeneration = -1n;
   /** Set when something changed and the next tick must redraw even if camera is steady. */
   private dirty = true;
@@ -297,6 +300,16 @@ export class WorkerRenderer {
   }
 
   /**
+   * Refresh the layout if a page moved. Call after a change whose reply does
+   * not say so: pages put in another order, or a book bound on the other
+   * side, stand elsewhere in their spreads (engine ADR 1011, amendment 2).
+   */
+  followLayout(): void {
+    if (JSON.stringify(this.pageInfos()) !== this.layoutRead)
+      this.refreshLayout();
+  }
+
+  /**
    * Editor ADR 1250 — draw document `doc` (the engine's active one) from
    * now on. The other documents keep their tiles: switching back finds
    * them, unless a change of that document dropped them meanwhile
@@ -308,16 +321,22 @@ export class WorkerRenderer {
     this.readLayout();
   }
 
+  private pageInfos(): PageInfo[] {
+    const infos: PageInfo[] = [];
+    for (let i = 0; i < this.wasm.pageCount(); i++) {
+      const info = this.wasm.pageInfo(i);
+      if (info) infos.push(info);
+    }
+    return infos;
+  }
+
   /** Re-read where each page of the drawn document sits. */
   private readLayout(): void {
-    const count = this.wasm.pageCount();
+    const infos = this.pageInfos();
+    this.layoutRead = JSON.stringify(infos);
     const sizes: Array<[number, number]> = [];
     const origins: Array<[number, number]> = [];
-    const infos: PageInfo[] = [];
-    for (let i = 0; i < count; i++) {
-      const info = this.wasm.pageInfo(i);
-      if (!info) continue;
-      infos.push(info);
+    for (const info of infos) {
       sizes.push([info[1], info[2]]);
       if (info[3] !== undefined && info[4] !== undefined) {
         origins.push([info[3], info[4]]);
