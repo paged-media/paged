@@ -41,6 +41,7 @@ import {
   type CollectionName,
   type DocumentMeta,
   type DocumentStats,
+  type WorkerToMain,
 } from "@paged-media/client";
 
 import {
@@ -100,6 +101,12 @@ interface ReadState<T> {
   loading: boolean;
 }
 
+/** A template's fields say what this session may do with them (`canCrop`,
+ *  engine ADR 1399), so a new role or host override is read again although
+ *  the document did not change. */
+const answersPerSession = (name: CollectionName, msg: WorkerToMain): boolean =>
+  name === "templateFields" && msg.kind === "sessionPolicyApplied";
+
 /**
  * `useCollection` with the failure told apart from an empty collection
  * (Direct Layout, PP): a panel that says "No fonts in use" for an empty
@@ -153,7 +160,7 @@ export function useCollectionRead<T>(name: CollectionName): CollectionRead<T> {
     };
     refetch();
     const off = client.subscribe((msg) => {
-      if (changesTheDocument(msg)) refetch();
+      if (changesTheDocument(msg) || answersPerSession(name, msg)) refetch();
     });
     return () => {
       cancelled = true;

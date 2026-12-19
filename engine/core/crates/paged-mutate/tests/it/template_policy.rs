@@ -90,6 +90,8 @@ fn field(name: &str, kind: TemplateFieldKind) -> FieldDef {
         constraints: Default::default(),
         module: None,
         members: vec![],
+        targets: vec![],
+        place: None,
     }
 }
 

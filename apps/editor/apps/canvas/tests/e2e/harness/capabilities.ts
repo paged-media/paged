@@ -141,6 +141,11 @@
 // the bookmark ops on the `navigation` fixture (its cross-reference
 // source and its two bookmarks). None has an editor UI of its own yet.
 
+// 2026-12-18: engine ADR 1399. applyFieldRemedy puts a remedy the
+// template's author approved in force on one of a field's targets; its
+// probe makes the `text` fixture's first frame a field that approves two
+// lines, then applies them to it.
+
 // 2026-12-19: protocol 93 (engine ADR 1397). AC-E2E-CAPS-COVER named four
 // new Mutation ops: removePicture and fitFrame (probed on a scratch frame
 // given PNG bytes), setHiddenTextView (view state, as setProofSetup) and
@@ -905,6 +910,11 @@ export const CAPABILITIES: Capability[] = [
     op: "duplicateSpread",
     status: "supported",
     note: "proto 93, ADR 1397; {spread}; probed on the first page's spread",
+  },
+  {
+    op: "applyFieldRemedy",
+    status: "supported",
+    note: "engine ADR 1399; {field, frameId, remedy?}; probed on the text fixture's first frame made a field that approves two lines",
   },
 ];
 

@@ -260,3 +260,17 @@ pan of Overview and zoom (the Navigator, `paged.navigator`) restores the positio
 the text selection. The Navigator offers the View menu's fits (page, spread, selection) and
 Previous view as their commands; the Direct Layout shelf opens it as a popover (Overview and
 zoom), which Escape dismisses, the focus returning to its button. See ADR 1248.
+
+## Amendment — 2026-12-19: a reveal says that it is one
+
+A reveal selects its target and then fits it, and the place it leaves keeps the selection from
+before. The trail told a reveal from a user's own selection by time: a selection change within
+400 ms of the navigation. An engine that answers slowly takes longer, and Back then gave back
+the reveal's selection instead of the user's.
+
+A reveal now runs inside `revealing(scope, …)` (`packages/shell/src/state/location-trail.tsx`),
+which keeps the selection it began with for the place it leaves, however long it takes: the
+issues, links, comparisons and checks (`issues/reveal-targets.ts`), the document map's lenses, a
+story's frames and the form's "Show on page". The time window remains for a navigation that does
+not say so, such as a plugin's. `host.viewport.revealText` moves the view before it selects and
+needs neither. Evidence: `apps/canvas/test/shell/direct-layout-locations.dom.test.tsx`.
