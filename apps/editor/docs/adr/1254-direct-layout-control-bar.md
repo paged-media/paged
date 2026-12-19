@@ -392,3 +392,12 @@ Evidence: `apps/canvas/test/control-bar/fill-target.dom.test.tsx` (DL-09.27).
 Evidence: `apps/canvas/test/control-bar/text-contexts.dom.test.tsx` (DL-09.13, 09.14, 09.16,
 09.17, 09.18, 09.19, 09.75), `apps/canvas/test/control-bar/table-text.dom.test.tsx` (DL-09.21), `packages/shell/test/stores/document-load-cancel.test.ts`
 (DL-09.02), `packages/shell/test/cockpit/loaded-thread.dom.test.tsx` (DL-09.15).
+
+## Amendment 2026-12-19: a bar drawn wider than its estimates allocates again
+
+The bar decides what goes to More from estimated widths. Where the drawn controls were wider (a
+long readout, a coarse pointer's 44 px targets), More and Customize were pushed past the edge of
+the window, at 1440 px too. The bar now compares what it drew with its room and, when it runs
+over, takes the shortfall off the room and allocates once more, until the target or the width
+changes. Evidence: "the chrome's pointer targets" in
+`apps/canvas/tests/e2e/direct-layout/matrix/matrix.spec.ts`.

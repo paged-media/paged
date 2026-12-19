@@ -46,6 +46,7 @@ import {
 
 import { workspaceBarStoreOf } from "../../chrome/control-bar/bar-allocation";
 import { useAdaptiveWorkspace } from "../../cockpit/workspace-class";
+import { TOUCH_TARGET_PX, useTouchSized } from "../../state/compact";
 import { useDensity, type Density } from "../../state/density";
 import { useDocumentSessions } from "../../state/documents/sessions";
 import { useEditorScope } from "../../state/editor-scope";
@@ -81,16 +82,22 @@ const DOCUMENT_ROW_CONTROLS = 680;
 export const DOCUMENT_TAB_MIN_PX = 128;
 export const DOCUMENT_LIST_PX = 44;
 
-/** What the row needs with `count` documents open. */
+/** What a target for a coarse pointer adds (editor ADR 294). */
+const TOUCH_EXTRA_PX = TOUCH_TARGET_PX - 28;
+
+/** What the row needs with `count` documents open. For a coarse pointer a
+ *  tab's cross is wider, and so are the save mark, Undo and Redo. */
 export function documentRowWidths(
   count: number,
   factor: number,
+  touch = false,
 ): AllocatorInput["documentRow"] {
   if (count < 2) return { controls: 0, tabsFull: 0, tabsCondensed: 0 };
-  const tab = DOCUMENT_TAB_MIN_PX * factor;
+  const extra = touch ? TOUCH_EXTRA_PX : 0;
+  const tab = DOCUMENT_TAB_MIN_PX * factor + extra;
   const list = DOCUMENT_LIST_PX * factor;
   return {
-    controls: DOCUMENT_ROW_CONTROLS * factor,
+    controls: DOCUMENT_ROW_CONTROLS * factor + 3 * extra,
     tabsFull: count * tab + list,
     tabsCondensed: tab + list,
     tab,
@@ -120,6 +127,7 @@ export function useAllocator(root: HTMLElement | null): void {
   const features = useRegistryView(registries.features);
   const scope = useEditorScope();
   const documents = useDocumentSessions(scope).open.length;
+  const touch = useTouchSized();
   // The bar's allocation (CB's call site): what the mounted bar published.
   const barStore = workspaceBarStoreOf(scope);
   const bar = useSyncExternalStore(
@@ -218,7 +226,7 @@ export function useAllocator(root: HTMLElement | null): void {
           : 0),
       docks,
       bar,
-      documentRow: documentRowWidths(documents, d * fontScale),
+      documentRow: documentRowWidths(documents, d * fontScale, touch),
     });
     live.setAllocation(next);
   }, [
@@ -231,5 +239,6 @@ export function useAllocator(root: HTMLElement | null): void {
     collapsed,
     bar,
     documents,
+    touch,
   ]);
 }

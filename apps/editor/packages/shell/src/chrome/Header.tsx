@@ -208,7 +208,7 @@ export function DocumentChip({ status }: { status?: string }) {
         alignItems: "center",
         gap: 7,
         minWidth: 0,
-        maxWidth: "clamp(90px, 14vw, 220px)",
+        maxWidth: "clamp(160px, 14vw, 220px)",
         color: handle ? "var(--pg-fg)" : "var(--pg-muted-fg)",
         fontSize: 13,
       }}

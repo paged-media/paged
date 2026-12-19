@@ -35,9 +35,15 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { browserGestures, type BrowserPage } from "@paged-media/test-kit";
+import {
+  browserGestures,
+  buildFixtureIdml,
+  rect,
+  type BrowserPage,
+} from "@paged-media/test-kit";
 
 import { documents, matrix } from "../../../drivers";
+import * as documentTabs from "../../../drivers/document-tabs";
 import { loadViaFileInput, openCanvas } from "../../../fidelity/canvas-driver";
 import { audit, axe, unexpected } from "./audit";
 
@@ -320,4 +326,126 @@ test.describe("Direct Layout: the chrome's pointer targets", () => {
           ).toBe(true);
         });
       });
+});
+
+/** Has the document landed (in the page)? Its name shows before that. */
+const isOpen = () => {
+  const { handle, snapshotsReady } = (
+    globalThis as unknown as {
+      __canvas: { handle: unknown; snapshotsReady: boolean };
+    }
+  ).__canvas;
+  return handle !== null && snapshotsReady;
+};
+
+test.describe("Direct Layout: the document's name in a narrow window", () => {
+  for (const width of [640, 720, 1280])
+    test(`${width} px: the name is readable, and whole in its tooltip`, async ({
+      page,
+    }) => {
+      test.setTimeout(240_000);
+      await page.setViewportSize({ width, height: 600 });
+      await open(page);
+      const name = FIELDWORK.file.replace(/\.idml$/, "");
+      const chip = page.locator(
+        '[data-dl-region="document-row"] [data-document-chip]',
+      );
+      await expect(chip).toHaveAttribute("title", new RegExp(`^${name}`));
+      // The opening's stage beside the name is gone: the resting row.
+      await expect(chip.locator("[data-header-loading-stage]")).toHaveCount(0, {
+        timeout: 120_000,
+      });
+      await expect(chip).toContainText(name);
+      const box = (await chip.boundingBox())!;
+      expect(box.width).toBeGreaterThan(100);
+      // Nothing after it is pushed off the row.
+      const proof = (await page.locator("[data-dl-proof]").boundingBox())!;
+      expect(proof.x + proof.width).toBeLessThanOrEqual(width);
+    });
+
+  // From the second document on the tabs say the names: the one on screen
+  // keeps its own whole, and the others go to the list first.
+  for (const [width, pointer, adapt] of [
+    [640, "fine", true],
+    [720, "fine", true],
+    [640, "coarse", true],
+    // The workspace does not adapt to the window: every tab is drawn.
+    [640, "fine", false],
+  ] as const)
+    test.describe(`three documents, ${pointer} pointer`, () => {
+      test.use(pointer === "coarse" ? matrix.coarsePointer : {});
+
+      test(`${width} px, ${pointer}, ${adapt ? "adapting" : "not adapting"}: the tab on screen keeps its name, the others give way`, async ({
+        page,
+      }) => {
+        test.setTimeout(240_000);
+        await page.setViewportSize({ width, height: 600 });
+        await openCanvas(page, {
+          search: "?workspace=direct",
+          adaptiveWorkspace: adapt,
+          answerReplacePrompts: false,
+        });
+        const names = ["Annual report cover", "Insert, spring", "Issue-04"];
+        for (const name of names) {
+          await page.setInputFiles('input[type="file"]', {
+            name: `${name}.idml`,
+            mimeType: "application/vnd.adobe.indesign-idml-package",
+            buffer: Buffer.from(
+              buildFixtureIdml({
+                name,
+                pages: [
+                  {
+                    id: "p1",
+                    items: [
+                      rect("box", [72, 72, 360, 288], { fill: "Color/Black" }),
+                    ],
+                  },
+                ],
+              }),
+            ),
+          });
+          // One at a time, each open before the next: the first has no tab.
+          if (name === names[0]) await page.waitForFunction(isOpen);
+          else
+            await expect(documentTabs.tab(page, name)).toHaveAttribute(
+              "aria-selected",
+              "true",
+              { timeout: 60_000 },
+            );
+        }
+        // The first one again: not the last tab, which any order keeps.
+        await page.locator("[data-dl-document-list]").click();
+        await page
+          .getByRole("menuitemradio", { name: new RegExp(`^${names[0]}`) })
+          .click();
+        const shown = documentTabs.tab(page, names[0]!);
+        await expect(shown).toHaveAttribute("aria-selected", "true");
+        await expect(shown).toHaveAttribute(
+          "title",
+          new RegExp(`^${names[0]}`),
+        );
+        await expect(page.locator("[data-dl-document-list]")).toHaveAttribute(
+          "data-dl-document-list",
+          adapt ? "2" : "0",
+        );
+
+        const cut = await shown.evaluate((el) => {
+          const strip = el.closest('[role="tablist"]')!.getBoundingClientRect();
+          const tab = el.parentElement!.getBoundingClientRect();
+          return {
+            name: [...el.querySelectorAll("span")].some(
+              (part) =>
+                part.childElementCount === 0 &&
+                part.scrollWidth > part.clientWidth + 1,
+            ),
+            tab: tab.left < strip.left - 1 || tab.right > strip.right + 1,
+          };
+        });
+        expect(cut).toEqual({ name: false, tab: false });
+        const found = await audit(editor(page));
+        const row = (line: string) => line.startsWith("document-row:");
+        expect(found.outOfReach.filter(row), "out of reach").toEqual([]);
+        expect(found.small.filter(row), "smaller than a target").toEqual([]);
+      });
+    });
 });

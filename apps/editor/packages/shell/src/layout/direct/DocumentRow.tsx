@@ -31,6 +31,8 @@
 //   contract (editor ADR 1236).
 // · Undo and Redo run the document's history (`paged.editor.undo`,
 //   `.redo`), never the workspace's (Window ▸ Undo workspace change).
+// · In a narrow row the page and the selection give way to the name
+//   (globals.css, `.pg-document-row`): the shelf and the bar say them too.
 // · Proof ▾ lists the View menu's screen modes (its "proof" group: Proof
 //   view, Outline, Overprint and Pixel Preview), checked as the menu
 //   checks them.
@@ -78,6 +80,7 @@ export function DocumentRow({ status }: { status?: string }) {
   const strings = useStrings();
   return (
     <div
+      className="pg-document-row"
       data-dl-region="document-row"
       role="group"
       aria-label={strings.t(DL.documentRow)}
@@ -107,7 +110,11 @@ function Breadcrumb({ status }: { status?: string }) {
   const picked = usePageSelection();
   const order = (useOptionalDocument()?.handle?.pageIds ?? []).map(String);
   return (
-    <nav aria-label={strings.t(DL.breadcrumb)} data-dl-breadcrumb>
+    <nav
+      aria-label={strings.t(DL.breadcrumb)}
+      data-dl-breadcrumb
+      style={{ minWidth: 0 }}
+    >
       <ol style={crumbsStyle}>
         <li style={crumbStyle}>
           <DocumentName status={status} />

@@ -539,6 +539,28 @@
   }
 }
 
+/* The document row in a narrow editor: the document's name stays readable,
+   and the crumbs after it give way first. The shelf names the page in view
+   and the pages picked, the bar what is selected. */
+.pg-document-row {
+  container: pg-document-row / inline-size;
+}
+@container pg-document-row (max-width: 900px) {
+  [data-dl-crumb="page"],
+  [data-dl-crumb="pages"] {
+    display: none !important;
+  }
+}
+@container pg-document-row (max-width: 720px) {
+  [data-dl-crumb="selection"] {
+    display: none !important;
+  }
+  /* The tab on screen says the name; Publication setup is in File. */
+  [data-dl-document-tabs] ~ [data-dl-breadcrumb] {
+    display: none;
+  }
+}
+
 /* Hover (Direct Layout ch32, DL-S-hover): a row that keeps secondary
  * actions (`data-reveal-row`, its actions in `data-row-secondary`) shows
  * them on hover with a restrained wash, and on keyboard focus anywhere in
