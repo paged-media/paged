@@ -36,9 +36,21 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { loadIdml, openCanvas, openPanel } from "./fidelity/canvas-driver";
+import {
+  loadIdml,
+  loadViaFileInput,
+  openCanvas,
+  openPanel,
+} from "./fidelity/canvas-driver";
 import { loadViaReactPath, screenPoint } from "./e2e/harness/viewport";
-import { bindToData, fieldOf, objGet, undoOnce } from "./e2e/harness/objects";
+import {
+  bindToData,
+  fieldOf,
+  objGet,
+  objQuery,
+  undoOnce,
+  updateStyle,
+} from "./e2e/harness/objects";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = pathResolve(__dirname, "..", "..", "..");
@@ -51,7 +63,9 @@ async function typeInto(field: Locator, value: string) {
   await input.press("Enter");
 }
 
-/** set → read back → one undo restores, for a typed text/number field. */
+/** set → read back → one undo restores, for a typed text/number field. A
+ *  style's field drafts until Update style writes the draft (Direct Layout
+ *  16.06): one undo step all the same. */
 async function roundTrip(
   page: Page,
   scope: Locator,
@@ -65,6 +79,7 @@ async function roundTrip(
   const before = await objGet(page, address, path);
   expect(before, `${address} ${path} reads`).not.toBe("refused");
   await typeInto(field, typed);
+  if (address.startsWith("style:")) await updateStyle(scope);
   await expect.poll(() => objGet(page, address, path)).toEqual(next);
   await undoOnce(page);
   await expect.poll(() => objGet(page, address, path)).toEqual(before);
@@ -179,6 +194,7 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
       .locator("select")
       .first()
       .selectOption("ParagraphStyle/Subtitle");
+    await updateStyle(panel);
     await expect
       .poll(() => objGet(page, address, "paragraphStyleNextStyle"))
       .toBe("ParagraphStyle/Subtitle");
@@ -289,6 +305,7 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
         ? "CellStyle/CellBase"
         : "CellStyle/CellDerived";
     await region.locator("select").first().selectOption(pick);
+    await updateStyle(table);
     await expect
       .poll(() => objGet(page, address, "tableStyleBodyRegionCellStyle"))
       .toBe(pick);
@@ -440,21 +457,50 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
   test("OM-OPT-9 — Text Variables and Section Options on variables.idml → one undo each @feat:sections-numbering-variables.text-variables @feat:sections-numbering-variables.sections @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("variables"));
+    // Opened through the file input: Section options are the Pages
+    // module's, which works on the editor's open document.
+    await loadViaFileInput(page, fixture("variables"));
+    // Text variables (Direct Layout 17.17): the shared definition is a
+    // draft in Definitions, and Apply writes it as one batch.
     await openPanel(page, "paged.text-variables");
-    const vars = page.locator('[data-object-options-panel="textVariable"]');
-    await expect(vars).toHaveAttribute("data-options-target", /^textVariable:/);
-    const tv = (await vars.getAttribute("data-options-target"))!;
-    await roundTrip(page, vars, tv, "textVariableTextBefore", "Page ");
+    const vars = page.locator('[data-text-variables-panel="ready"]');
+    await vars.locator('[data-variables-tab="definitions"]').click();
+    const picker = vars.locator("[data-variables-picker]");
+    const tv = `textVariable:${await picker.inputValue()}`;
+    const before = await objGet(page, tv, "textVariableTextBefore");
+    expect(before, `${tv} textVariableTextBefore reads`).not.toBe("refused");
+    await vars.locator('[data-variable-field="textBefore"]').fill("Page ");
+    await vars.locator('[data-cockpit-action="variable-apply"]').click();
+    await expect
+      .poll(() => objGet(page, tv, "textVariableTextBefore"))
+      .toBe("Page ");
+    await undoOnce(page);
+    await expect
+      .poll(() => objGet(page, tv, "textVariableTextBefore"))
+      .toEqual(before);
+
+    // Section options (Direct Layout 18.15): the section is edited from
+    // the row of the page it starts on, in the Pages module's List; Start
+    // section writes it, one undo step.
+    const [s] = await objQuery(page, "section");
+    expect(s).toMatch(/^section:/);
+    const prefix = await objGet(page, s!, "prefix");
     await openPanel(page, "paged.section-options");
-    const sec = page.locator('[data-section-options-panel="ready"]');
-    await expect(sec).toHaveAttribute("data-options-target", /^section:/);
-    const s = (await sec.getAttribute("data-options-target"))!;
-    await roundTrip(page, sec, s, "prefix", "A-");
-    await expect(fieldOf(sec, "numberingStyle")).toHaveAttribute(
-      "data-value-type",
-      "enum",
-    );
+    const list = page.locator("[data-pages-list]");
+    await list.locator("[data-start-section]").first().click();
+    const form = page.locator("[data-section-form]");
+    await expect(form.locator("[data-section-style]")).toBeVisible();
+    const include = form
+      .locator(
+        "input[data-section-include-prefix], [data-section-include-prefix] input",
+      )
+      .first();
+    if (!(await include.isChecked())) await include.check();
+    await form.locator("[data-section-prefix]").fill("A-");
+    await form.locator("[data-section-apply]").click();
+    await expect.poll(() => objGet(page, s!, "prefix")).toBe("A-");
+    await undoOnce(page);
+    await expect.poll(() => objGet(page, s!, "prefix")).toEqual(prefix);
   });
 
   test("OM-OPT-10 — Guides: position on guide:… → one undo @feat:layout-model.guides @feat:round-tripping.undo-redo @level:happy", async ({
@@ -537,7 +583,11 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
                   kind: string;
                   payload?: {
                     storyId?: string | null;
-                    tableContext?: { tableId: string } | null;
+                    tableContext?: {
+                      tableId: string;
+                      row: number;
+                      col: number;
+                    } | null;
                   };
                 }>;
               };
@@ -555,7 +605,7 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
               r.payload?.tableContext &&
               r.payload.storyId
             )
-              return { gx, gy };
+              return { gx, gy, ...r.payload.tableContext };
           }
         }
         return null;
@@ -571,9 +621,13 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
     await page.mouse.click(pt.x, pt.y);
     await openPanel(page, "paged.table");
     const panel = page.locator('[data-table-panel="ready"]');
-    const fields = panel.locator("[data-cell-schema-fields]");
-    await expect(fields).toHaveAttribute("data-cell-schema-fields", /^cell:/);
-    const address = (await fields.getAttribute("data-cell-schema-fields"))!;
+    // The Table panel's Cell view (Direct Layout 17.13) edits the clicked
+    // cell: its address is the hit cell's (`cell:<table>/<row>,<col>`).
+    await panel.locator('[data-table-view-tab="cell"]').click();
+    const fields = panel.locator('[data-table-view="cell"]');
+    await expect(fields).toBeVisible();
+    const address = `cell:${cell!.tableId}/${cell!.row},${cell!.col}`;
+    expect(await objGet(page, address, "rowSpan")).not.toBe("refused");
     // Engine 0.71.11 stores a cell's fill tint (core ADR 152). The SDK
     // still marks the row read-only; the editor's seam lifts that, so the
     // write lands and undoes in one step. (Its field is Cell ▸ Tint,
@@ -602,12 +656,13 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
     await expect
       .poll(() => objGet(page, address, "cellFillTint"))
       .toEqual(before);
-    // The span is the cell's live schema field.
+    // The span is the cell's live value: the Cell view's merge section
+    // reads it (Direct Layout 17.13), rows × columns.
     const span = await objGet(page, address, "columnSpan");
+    const rows = await objGet(page, address, "rowSpan");
     expect(typeof span).toBe("number");
-    await expect(fieldOf(fields, "columnSpan")).toHaveAttribute(
-      "data-value-type",
-      /.+/,
+    await expect(fields.locator("[data-cell-span]")).toHaveText(
+      `${rows} × ${span}`,
     );
   });
 });
