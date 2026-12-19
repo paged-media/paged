@@ -176,6 +176,9 @@ pub struct ColorSettingsState {
     pub rgb_policy: Option<String>,
     pub intent: paged_color::Intent,
     pub bpc: bool,
+    /// Engine ADR 1398 — the document's output intent by name; `None`
+    /// when it is the working space.
+    pub output_intent: Option<String>,
     /// Engine ADR 1398 — the settings the document was given (by
     /// `SetColorSettings`, or by the `.paged` it was loaded from), which
     /// its next `.paged` save keeps. `None`: never set, none saved.
@@ -191,9 +194,11 @@ pub struct InkSetting {
 
 /// Concept 2 — resolved soft-proof condition. The bytes are cloned
 /// out of the profile registry at SetProofSetup time so a later
-/// re-registration doesn't silently change the active proof.
+/// re-registration doesn't silently change the active proof. The setup
+/// stays while proofing is off, so on again is the same proof.
 #[derive(Debug, Clone)]
 struct ProofState {
+    on: bool,
     name: String,
     bytes: Vec<u8>,
     intent: paged_color::Intent,
@@ -207,6 +212,7 @@ impl Default for ColorSettingsState {
             rgb_policy: None,
             intent: paged_color::Intent::RelativeColorimetric,
             bpc: true,
+            output_intent: None,
             kept: None,
         }
     }

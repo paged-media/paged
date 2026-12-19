@@ -49,7 +49,7 @@ pub struct PdfOptions {
     #[arg(long, default_value = paged_host::export::DEFAULT_PDF_STANDARD)]
     pub standard: String,
     /// Output-intent profile NAME, resolved against what this run
-    /// registered. Defaults to the working space.
+    /// registered. Defaults to the document's, else the working space.
     #[arg(long)]
     pub output_intent: Option<String>,
     /// Human-readable output condition for the OutputIntent dict.

@@ -110,16 +110,16 @@ impl CanvasModel {
                 // Soft-proof active => CMYK renders through the PROOF
                 // condition (paper white = absolute colorimetric);
                 // otherwise the working space + document settings.
-                cmyk_icc_profile: match &self.proof_state {
+                cmyk_icc_profile: match self.active_proof() {
                     Some(p) => Some(p.bytes.as_slice()),
                     None => self.icc_bytes.as_deref(),
                 },
-                cmyk_intent: match &self.proof_state {
+                cmyk_intent: match self.active_proof() {
                     Some(p) if p.simulate_paper_white => paged_color::Intent::AbsoluteColorimetric,
                     Some(p) => p.intent,
                     None => self.color_settings.intent,
                 },
-                cmyk_bpc: match &self.proof_state {
+                cmyk_bpc: match self.active_proof() {
                     // Paper-white simulation wants the true media white:
                     // BPC would re-anchor the black point and dilute it.
                     Some(p) => !p.simulate_paper_white && self.color_settings.bpc,
@@ -226,7 +226,7 @@ impl CanvasModel {
     /// at full resolution. When it does, a snapshot reads the live pages
     /// and no second build is made.
     pub fn live_build_is_export_faithful(&self) -> bool {
-        self.proof_state.is_none()
+        self.active_proof().is_none()
             && self.resource_render_scale == 1.0
             && !self.live_build_has_markers()
             // The export leaves nonprinting items out (engine ADR 1095);
@@ -516,6 +516,12 @@ impl CanvasModel {
 
     pub fn registered_profile(&self, name: &str) -> Option<&[u8]> {
         self.color_profiles.get(name).map(|b| b.as_slice())
+    }
+
+    /// The soft proof the canvas shows; `None` while proofing is off, its
+    /// setup kept or not.
+    pub(super) fn active_proof(&self) -> Option<&ProofState> {
+        self.proof_state.as_ref().filter(|p| p.on)
     }
 
     pub fn color_settings_state(&self) -> &ColorSettingsState {

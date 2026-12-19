@@ -393,10 +393,14 @@ impl CanvasModel {
                 let mut rgb = c.rgb_policy.clone();
                 let mut intent = Some(c.intent.name().to_string());
                 let mut bpc = Some(c.bpc);
+                let mut output = None;
                 match field {
                     "cmykProfileName" => name = text_of(v).ok_or_else(bad)?,
                     "rgbPolicy" => rgb = text_of(v).ok_or_else(bad)?,
                     "intent" => intent = text_of(v).ok_or_else(bad)?,
+                    "outputIntentProfileName" => {
+                        output = Some(text_of(v).ok_or_else(bad)?.unwrap_or_default())
+                    }
                     _ => bpc = Some(bool_of(v).ok_or_else(bad)?),
                 }
                 m(Mutation::SetColorSettings {
@@ -404,11 +408,12 @@ impl CanvasModel {
                     rgb_policy: rgb,
                     intent,
                     bpc,
+                    output_intent_profile_name: output,
                 })
             }
             (VirtualTarget::Doc, "setProofSetup") => {
                 let p = self.proof_state.as_ref();
-                let mut name = p.map(|p| p.name.clone());
+                let mut name = self.active_proof().map(|p| p.name.clone());
                 let mut paper = p.is_some_and(|p| p.simulate_paper_white);
                 let mut intent = p.map(|p| p.intent.name().to_string());
                 match field {
@@ -1152,12 +1157,13 @@ impl CanvasModel {
                     rgb_policy: c.rgb_policy.clone(),
                     intent: Some(c.intent.name().to_string()),
                     bpc: Some(c.bpc),
+                    output_intent_profile_name: Some(c.output_intent.clone().unwrap_or_default()),
                 }
             }
             Mutation::SetProofSetup { .. } => {
                 let p = self.proof_state.as_ref();
                 Mutation::SetProofSetup {
-                    profile_name: p.map(|p| p.name.clone()),
+                    profile_name: self.active_proof().map(|p| p.name.clone()),
                     simulate_paper_white: p.is_some_and(|p| p.simulate_paper_white),
                     intent: p.map(|p| p.intent.name().to_string()),
                 }
@@ -1468,7 +1474,8 @@ impl CanvasModel {
                     "rgbPolicy" => text(&c.rgb_policy),
                     "renderingIntent" => Value::Text(c.intent.name().to_string()),
                     "blackPointCompensation" => Value::Bool(c.bpc),
-                    "proofProfile" => text(&pr.map(|p| p.name.clone())),
+                    "outputIntentProfile" => text(&c.output_intent),
+                    "proofProfile" => text(&self.active_proof().map(|p| p.name.clone())),
                     "proofSimulatePaperWhite" => {
                         Value::Bool(pr.is_some_and(|p| p.simulate_paper_white))
                     }

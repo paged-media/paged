@@ -147,7 +147,7 @@ pub struct PdfExportOptions {
     /// Every PDF/X level needs a resolvable output intent.
     pub standard: String,
     /// Output-intent profile NAME, resolved against the registered
-    /// profiles. `None`: the working space.
+    /// profiles. `None`: the document's, else the working space.
     pub output_intent: Option<String>,
     /// Human-readable output condition for the OutputIntent dict.
     pub output_condition: Option<String>,

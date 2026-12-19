@@ -3183,10 +3183,25 @@ pub struct DocumentMeta {
     pub rendering_intent: Option<String>,
     #[serde(default)]
     pub black_point_compensation: Option<bool>,
+    /// v93 (engine ADR 1398) — the RGB profile the file declares; `None`
+    /// when it declares none. Either way RGB is read as sRGB.
+    #[serde(default)]
+    pub rgb_profile_name: Option<String>,
+    /// v93 (engine ADR 1398) — the document's output intent: what an
+    /// export takes when it names none. `None`: the working CMYK space.
+    #[serde(default)]
+    pub output_intent_profile_name: Option<String>,
+    /// v93 — true when the profile of that name is registered.
+    #[serde(default)]
+    pub output_intent_active: bool,
     /// Concept 2 — active soft-proof condition (`None` = proofing
     /// off) + its paper-white flag.
     #[serde(default)]
     pub proof_profile_name: Option<String>,
+    /// v93 (engine ADR 1398) — the condition of the last soft proof, also
+    /// while proofing is off: its setup is kept.
+    #[serde(default)]
+    pub proof_device_name: Option<String>,
     #[serde(default)]
     pub proof_simulate_paper_white: Option<bool>,
     /// Concept 2 (Ink Manager) — global "Use Standard Lab Values

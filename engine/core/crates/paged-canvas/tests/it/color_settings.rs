@@ -117,6 +117,7 @@ fn set_color_settings_switches_the_working_space_and_back() {
             rgb_policy: None,
             intent: None,
             bpc: None,
+            output_intent_profile_name: None,
         })
         .expect("set settings");
     assert!(!outcome.page_ids.is_empty(), "settings change repaints");
@@ -130,6 +131,7 @@ fn set_color_settings_switches_the_working_space_and_back() {
             rgb_policy: None,
             intent: None,
             bpc: None,
+            output_intent_profile_name: None,
         })
         .expect("clear settings");
     let back_hex = model.color_preview("Color/cyan").expect("preview").rgb_hex;
@@ -176,6 +178,7 @@ fn unknown_profile_name_fails_the_mutation() {
             rgb_policy: None,
             intent: None,
             bpc: None,
+            output_intent_profile_name: None,
         })
         .expect_err("unknown profile");
     let msg = format!("{err:?}");
@@ -204,6 +207,7 @@ fn color_compute_resolves_and_flags_gamut() {
             rgb_policy: None,
             intent: None,
             bpc: None,
+            output_intent_profile_name: None,
         })
         .expect("activate");
     // A screaming Lab green-violet far outside any coated CMYK space.
@@ -346,6 +350,7 @@ fn the_kept_cmyk_transform_follows_the_colour_settings() {
             rgb_policy: None,
             intent: Some(intent.into()),
             bpc: Some(bpc),
+            output_intent_profile_name: None,
         })
         .expect("set colour settings");
     };

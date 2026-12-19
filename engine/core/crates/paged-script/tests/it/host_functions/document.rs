@@ -101,6 +101,12 @@ fn set_color_settings() {
     let meta = json_of(&ok(&mut m, "paged.documentMeta()"));
     assert_eq!(meta["renderingIntent"], "Perceptual");
     assert_eq!(meta["blackPointCompensation"], false);
+    // The output intent is a registered profile's name.
+    refuses(
+        &mut m,
+        "paged.setColorSettings({ outputIntentProfileName: 'No Such Profile' })",
+        "false",
+    );
 }
 
 #[test]

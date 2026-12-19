@@ -45,8 +45,8 @@ pub struct ExportPdfWireOptions {
     #[serde(default)]
     pub flatten_text: Option<String>,
     /// Output-intent profile NAME, resolved against the worker's
-    /// registered profile registry. `None` ⇒ the active working
-    /// space profile.
+    /// registered profile registry. `None` ⇒ the document's own
+    /// (`SetColorSettings`), else the active working space profile.
     #[serde(default)]
     pub output_intent_profile: Option<String>,
     /// Human-readable output condition for the OutputIntent dict.

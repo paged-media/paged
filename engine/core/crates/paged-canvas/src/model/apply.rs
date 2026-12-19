@@ -630,17 +630,31 @@ impl CanvasModel {
             rgb_policy,
             intent,
             bpc,
+            output_intent_profile_name,
         } = mutation
         {
-            let next_bytes = match cmyk_profile_name {
-                Some(name) => Some(self.color_profiles.get(name).cloned().ok_or_else(
-                    || crate::channel::WorkerError::NotImplemented {
+            let registered = |name: &String| {
+                self.color_profiles.get(name).cloned().ok_or_else(|| {
+                    crate::channel::WorkerError::NotImplemented {
                         what: format!(
                             "unknown color profile {name:?} — register it via RegisterColorProfile first"
                         ),
-                    },
-                )?),
-                None => None,
+                    }
+                })
+            };
+            let next_bytes = cmyk_profile_name.as_ref().map(registered).transpose()?;
+            let output_intent = match output_intent_profile_name {
+                // The one the document has may be a profile this session
+                // lacks; writing it back is no new choice.
+                Some(name) if self.color_settings.output_intent.as_ref() == Some(name) => {
+                    Some(name.clone())
+                }
+                Some(name) if !name.is_empty() => {
+                    registered(name)?;
+                    Some(name.clone())
+                }
+                Some(_) => None,
+                None => self.color_settings.output_intent.clone(),
             };
             self.icc_bytes = match next_bytes {
                 Some(bytes) => Some(bytes),
@@ -655,6 +669,7 @@ impl CanvasModel {
                     .and_then(paged_color::Intent::from_name)
                     .unwrap_or(paged_color::Intent::RelativeColorimetric),
                 bpc: bpc.unwrap_or(true),
+                output_intent: output_intent.clone(),
                 kept: None,
             };
             // Engine ADR 1398 — a `.paged` save keeps them. They are not
@@ -665,6 +680,7 @@ impl CanvasModel {
                 rgb_policy: rgb_policy.clone(),
                 intent: self.color_settings.intent.name().to_string(),
                 black_point_compensation: self.color_settings.bpc,
+                output_intent,
             });
             // The transform inputs changed out from under every
             // cached paint — full rebuild, everything repaints. The
@@ -715,6 +731,7 @@ impl CanvasModel {
                         }
                     })?;
                     Some(ProofState {
+                        on: true,
                         name: name.clone(),
                         bytes,
                         intent: intent
@@ -724,7 +741,10 @@ impl CanvasModel {
                         simulate_paper_white: *simulate_paper_white,
                     })
                 }
-                None => None,
+                None => self
+                    .proof_state
+                    .take()
+                    .map(|p| ProofState { on: false, ..p }),
             };
             self.rebuild_after_mutation().map_err(|e| {
                 crate::channel::WorkerError::NotImplemented {

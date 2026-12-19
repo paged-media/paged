@@ -519,8 +519,8 @@ fn host_functions() -> Vec<HostFn> {
         f!("paged.deleteGuide", "(guideId)", "bool", "author", "Delete a guide."),
         // --- document defaults & colour management ---
         f!("paged.setDocumentDefaults", "({fill?,stroke?,weight?})", "bool", "write", "Set the new-object fill/stroke/weight defaults (whole-triple)."),
-        f!("paged.setColorSettings", "({cmykProfileName?,rgbPolicy?,intent?,bpc?})", "bool", "write", "Replace the document colour-management settings."),
-        f!("paged.setProofSetup", "({profileName?,simulatePaperWhite?,intent?})", "bool", "write", "Soft-proofing configuration (profileName null turns proofing off)."),
+        f!("paged.setColorSettings", "({cmykProfileName?,rgbPolicy?,intent?,bpc?,outputIntentProfileName?})", "bool", "write", "Replace the document colour-management settings (the output intent only when named; '' returns it to the working space)."),
+        f!("paged.setProofSetup", "({profileName?,simulatePaperWhite?,intent?})", "bool", "write", "Soft-proofing configuration (profileName null turns proofing off and keeps the setup)."),
         f!("paged.importSwatchLibrary", "(bytes, groupName?)", "bool", "author", "Import an .ase swatch library (bytes = number[]) as one undoable op."),
         f!("paged.setInkSetting", "(spotId, {convertToProcess?,aliasTo?})", "bool", "write", "Replace one ink's output-time settings."),
         f!("paged.setUseStandardLabForSpots", "(enabled)", "bool", "write", "Prefer spots' Lab primary over their CMYK alternate in previews."),

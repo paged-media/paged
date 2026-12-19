@@ -275,7 +275,7 @@ pub fn catalog() -> Vec<Tool> {
                     "file": { "type": "string", "description": "The file's name without extension: lowercase letters, digits, '-'. Default: the document's name." },
                     "standard": { "type": "string", "enum": ["pdf17", "pdfx4", "pdfx1a", "pdfx3"], "description": "PDF only. Default: pdf17. Every PDF/X level needs an output intent." },
                     "flattener": { "type": "string", "enum": ["vector", "raster"], "description": "PDF/X-1a and X-3 only: how transparency is flattened. Without one a document that holds transparency is refused, naming its pages and objects." },
-                    "output_intent": { "type": "string", "description": "PDF only: the output-intent profile's name. Default: the document's working CMYK space." },
+                    "output_intent": { "type": "string", "description": "PDF only: the output-intent profile's name. Default: the document's output intent, else its working CMYK space." },
                     "marks": { "type": "boolean", "description": "PDF only: crop and registration marks, colour bars and page info, outside the bleed." }
                 }),
                 &["format"],

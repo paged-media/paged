@@ -5028,8 +5028,9 @@ fn paged_set_document_defaults(
     }))
 }
 
-/// `paged.setColorSettings({cmykProfileName?,rgbPolicy?,intent?,bpc?})` —
-/// replace the document colour-management settings
+/// `paged.setColorSettings({cmykProfileName?,rgbPolicy?,intent?,bpc?,
+/// outputIntentProfileName?})` — replace the document colour-management
+/// settings; the output intent only when it is named
 /// (`Mutation::SetColorSettings`).
 fn paged_set_color_settings(
     _this: &JsValue,
@@ -5043,6 +5044,7 @@ fn paged_set_color_settings(
         rgb_policy: Option<String>,
         intent: Option<String>,
         bpc: Option<bool>,
+        output_intent_profile_name: Option<String>,
     }
     let Some(spec) = from_js::<Spec>(args.get_or_undefined(0), ctx) else {
         return Ok(JsValue::from(false));
@@ -5052,6 +5054,7 @@ fn paged_set_color_settings(
         rgb_policy: spec.rgb_policy,
         intent: spec.intent,
         bpc: spec.bpc,
+        output_intent_profile_name: spec.output_intent_profile_name,
     }))
 }
 

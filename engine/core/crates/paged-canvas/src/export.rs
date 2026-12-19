@@ -83,6 +83,9 @@ pub struct CanvasExportSession {
     /// Engine ADR 1380 — the CMYK profile the document declares when the
     /// host has none to work in: the export says so.
     profile_unavailable: Option<String>,
+    /// Engine ADR 1398 — the document's output intent when its profile is
+    /// not registered: the file has none, and the export says so.
+    intent_unavailable: Option<String>,
     session: ExportSession,
     /// Engine ADR 1389 — the page items by their `Self` id, so a finding
     /// names the item it is about.
@@ -157,16 +160,25 @@ impl CanvasExportSession {
         face_bytes.retain(|_, v| !v.is_empty());
 
         // Profiles: the working space is the model's ACTIVE bytes;
-        // the output intent resolves by registry name, falling back
-        // to the working space (the common "export to the working
-        // condition" case).
+        // the output intent resolves by registry name: the job's, else
+        // the document's (engine ADR 1398), else the working space (the
+        // common "export to the working condition" case).
         let cmyk_working = model.active_cmyk_profile().map(|b| b.to_vec());
-        let output_intent = match &wire.output_intent_profile {
-            Some(name) => match model.registered_profile(name) {
+        let own_intent = model.color_settings_state().output_intent.as_ref();
+        let mut intent_unavailable = None;
+        let output_intent = match (&wire.output_intent_profile, own_intent) {
+            (Some(name), _) => match model.registered_profile(name) {
                 Some(bytes) => Some(bytes.to_vec()),
                 None => return Err(format!("output intent profile not registered: {name}")),
             },
-            None => cmyk_working.clone(),
+            (None, Some(name)) => {
+                let bytes = model.registered_profile(name).map(|b| b.to_vec());
+                if bytes.is_none() {
+                    intent_unavailable = Some(name.clone());
+                }
+                bytes
+            }
+            (None, None) => cmyk_working.clone(),
         };
         // Engine ADR 1380 — a declared profile the host lacks is reported
         // where the export would have used it, never replaced unnoticed.
@@ -182,10 +194,13 @@ impl CanvasExportSession {
                 None
             };
         if options.standard.is_pdfx() && output_intent.is_none() {
-            return Err(format!(
-                "{} requires an output intent profile",
-                options.standard.title()
-            ));
+            return Err(match &intent_unavailable {
+                Some(name) => format!("output intent profile not registered: {name}"),
+                None => format!(
+                    "{} requires an output intent profile",
+                    options.standard.title()
+                ),
+            });
         }
 
         // The CMM, configured for export (policy + destination).
@@ -257,6 +272,7 @@ impl CanvasExportSession {
                 doc_bleed,
                 doc_slug,
                 profile_unavailable,
+                intent_unavailable,
                 session,
                 items: {
                     let mut items = HashMap::new();
@@ -349,6 +365,11 @@ impl CanvasExportSession {
             .map(profile_unavailable_finding)
             .into_iter()
             .chain(
+                self.intent_unavailable
+                    .as_deref()
+                    .map(intent_unavailable_finding),
+            )
+            .chain(
                 result
                     .findings
                     .iter()
@@ -400,6 +421,20 @@ pub(crate) fn profile_unavailable_finding(declared: &str) -> crate::channel::Pre
         message: format!(
             "{profile} is not available: CMYK is written without it, and colours convert \
              with the naive formula"
+        ),
+        page_index: None,
+        item: None,
+    }
+}
+
+/// Engine ADR 1398 — the finding for a document's output intent whose
+/// profile the host does not have: another is never written in its place.
+fn intent_unavailable_finding(name: &str) -> crate::channel::PreflightFinding {
+    crate::channel::PreflightFinding {
+        code: "output_intent_unavailable".to_string(),
+        severity: "warning".to_string(),
+        message: format!(
+            "the document's output intent {name:?} is not available: the file has no output intent"
         ),
         page_index: None,
         item: None,

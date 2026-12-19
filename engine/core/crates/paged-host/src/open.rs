@@ -322,6 +322,7 @@ impl DocSession {
                         // converts with; both lanes must agree.
                         intent: Some("RelativeColorimetric".to_string()),
                         bpc: Some(true),
+                        output_intent_profile_name: None,
                     },
                 ))?;
                 expect_reply!(reply, WorkerToMainKind::MutationApplied { .. } => (),
