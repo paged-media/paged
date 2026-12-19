@@ -207,6 +207,30 @@ export function showDocumentCamera(
   interactionCoordinatorOf(scope).cameraChanged();
 }
 
+/** The camera's doors for `scope`'s document, the same functions for as
+ *  long as it is on screen. Made outside the component: in one, the React
+ *  Compiler keeps `() => view.revision` by the revision it read, and the
+ *  doors were new after every write (a running jump took that for another
+ *  document and ended). */
+function cameraDoors(
+  scope: EditorScope,
+  client: Pick<CanvasClient, "setCamera">,
+) {
+  const view = scope.get(CAMERA);
+  const viewport = scope.get(VIEWPORT);
+  return {
+    setCamera: (requested: Camera) =>
+      writeDocumentCamera(scope, client, requested, true),
+    anchorViewportResize: (from: ViewportSize, to: ViewportSize) =>
+      anchorDocumentCamera(scope, client, from, to),
+    peekCamera: () => view.camera.get(),
+    peekViewportSize: () => viewport.get(),
+    cameraRevision: () => view.revision,
+    anchorShift: () => view.shift,
+    navigation: view.navigation,
+  };
+}
+
 const Context = createContext<CameraContextValue | null>(null);
 
 /**
@@ -224,21 +248,7 @@ export function CameraProvider({ children }: PropsWithChildren) {
   const [viewportSize, setViewportSize] = useDocumentState(scope, VIEWPORT);
 
   // eslint-disable-next-line no-restricted-syntax -- its members are effect dependencies of their consumers (ADR 229)
-  const doors = useMemo(() => {
-    const view = scope.get(CAMERA);
-    const viewport = scope.get(VIEWPORT);
-    return {
-      setCamera: (requested: Camera) =>
-        writeDocumentCamera(scope, client, requested, true),
-      anchorViewportResize: (from: ViewportSize, to: ViewportSize) =>
-        anchorDocumentCamera(scope, client, from, to),
-      peekCamera: () => view.camera.get(),
-      peekViewportSize: () => viewport.get(),
-      cameraRevision: () => view.revision,
-      anchorShift: () => view.shift,
-      navigation: view.navigation,
-    };
-  }, [scope, client]);
+  const doors = useMemo(() => cameraDoors(scope, client), [scope, client]);
 
   // eslint-disable-next-line no-restricted-syntax -- its type argument types the value (ADR 229)
   const value = useMemo<CameraContextValue>(
