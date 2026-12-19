@@ -1,0 +1,96 @@
+# Scratch: regenerates the engine's generated files on a runner and uploads
+# the difference as a patch. Lives on a wip branch only; never merged.
+name: scratch / regenerate generated files
+on:
+  push:
+    branches: [wip/en3d-gen]
+permissions:
+  contents: read
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    defaults:
+      run:
+        working-directory: engine/core
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: free runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - id: pin
+        run: echo "channel=$(bash scripts/rust-channel.sh)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-28
+        with:
+          toolchain: ${{ steps.pin.outputs.channel }}
+          targets: wasm32-unknown-unknown
+      - uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: engine/core -> target
+          prefix-key: v0-rust-core
+          save-if: false
+      - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        with:
+          auto-install: true
+          proto-version: "0.63.1"
+      - name: bun install
+        working-directory: .
+        run: bun install --frozen-lockfile
+      - name: fetch the dependency graph
+        run: cargo fetch --locked
+      - name: catalog, schema, object model
+        run: |
+          set -euo pipefail
+          cargo run -q -p paged-introspect --example emit-catalog > crates/paged-introspect/catalog.json
+          cargo run -q -p paged-wire --features schema --example emit-schema > crates/paged-wire/schema/mutation.schema.json
+          cargo run -q -p paged-script --example emit-object-model > docs/reference/object-model.json
+          cargo run -q -p paged-cli --example emit-cli-surface > "$RUNNER_TEMP/cli.json" && cp "$RUNNER_TEMP/cli.json" crates/paged-cli/cli.json
+          cargo run -q -p paged-cli --example emit-cli-script-parity > "$RUNNER_TEMP/p.json" && cp "$RUNNER_TEMP/p.json" docs/reference/cli-script-parity.json
+      - name: idml coverage
+        run: |
+          cargo run -q -p idml-coverage > docs/reference/idml-coverage.json || echo "::warning::idml-coverage failed"
+          cargo run -q -p idml-coverage -- --ratchet || echo "::warning::idml-coverage --ratchet failed"
+      - name: generated corpus
+        run: bash scripts/regen-fixtures.sh
+      - name: CLI goldens
+        run: PAGED_UPDATE_GOLDEN=1 cargo test -p paged-cli --no-fail-fast 2>&1 | grep -E "FAILED|panicked|test result" | head -60 || true
+      - name: paged CLI binary
+        run: cargo build -p paged-cli
+      - name: engine wasm packages
+        uses: ./.github/actions/engine-wasm
+        with: { artifact: "true", wait: "false" }
+      - name: wasm sizes
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: node tooling/ci/wasm-size-ratchet.mjs || true
+      - name: extensions syncs
+        working-directory: platform/extensions
+        run: |
+          bun scripts/sync-wire.mjs
+          bun scripts/sync-catalog.mjs
+          bun scripts/gen-core-commands.mjs
+          bun scripts/gen-object-model.mjs
+      - name: client catalog
+        working-directory: apps/editor
+        run: node scripts/client-api-catalog.mjs
+      - name: parity matrix
+        working-directory: apps/editor/apps/canvas
+        run: |
+          PAGED_CLI_BIN="$GITHUB_WORKSPACE/engine/core/target/debug/paged" PARITY_WRITE=1 \
+            bun test --timeout 60000 --preload ../../../../tooling/js/bun-test-setup.ts ./tests/headless/parity 2>&1 | tail -60 || true
+      - name: the patch
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: |
+          git checkout -q -- engine/core/corpus
+          git add -A -N .
+          git diff --stat
+          git diff --binary > "$RUNNER_TEMP/gen.patch"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: gen-patch
+          path: ${{ runner.temp }}/gen.patch
+          retention-days: 3
