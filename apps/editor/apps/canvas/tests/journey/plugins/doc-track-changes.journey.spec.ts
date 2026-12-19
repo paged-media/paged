@@ -20,8 +20,9 @@
 // 300). A .docx opened with File ▸ Open: Cmd+Shift+E turns tracking on (the
 // status bar says so); typed text is recorded as an insertion, a deleted
 // word stays in the story struck through and gets a balloon in the margin
-// band; the Review panel's Accept All resolves both in one step, which
-// Cmd+Z takes back; No Markup empties the band.
+// band; the Review panel's decision over the whole document (its own fold,
+// which names the count; Direct Layout 26.04) accepts both in one step,
+// which undo takes back; No Markup empties the band.
 
 import { expect, test } from "@playwright/test";
 
@@ -94,12 +95,18 @@ test.describe("journey · Word track changes", () => {
       page.locator('[data-margin-balloon][data-margin-kind="delete"]'),
     ).toHaveCount(1, { timeout: 10_000 });
 
-    // The Review panel's Accept All: the insertion stays, the deletion goes.
+    // The Review panel's decision over the document: the fold and its button
+    // name the two changes; the insertion stays, the deletion goes.
     covers("command:media.paged.doc.command.review.showReview");
     await invoke(page, "media.paged.doc.command.review.showReview");
     const panel = page.locator("[data-review-panel]");
     await expect(panel).toBeVisible({ timeout: 10_000 });
-    await panel.locator("[data-review-accept-all]").click();
+    await panel
+      .getByText("Decide for the document · 2 changes", { exact: true })
+      .click();
+    await panel
+      .getByRole("button", { name: "Accept all 2 changes in the document" })
+      .click();
     await expect.poll(async () => (await changes()).length).toBe(0);
     await expect
       .poll(async () =>
