@@ -253,10 +253,7 @@ test.describe("W2.11 caret navigation", () => {
   test("CARET-NAV-1 — ArrowDown moves the caret to the next line @feat:editor-tools.text.caret-typing @feat:stories-text.caret-selection @level:gesture", async ({
     page,
   }) => {
-    if (!(await isMultiLine(page, storyId))) {
-      test.fixme(true, "text fixture story is single-line — no vertical nav");
-      return;
-    }
+    expect(await isMultiLine(page, storyId), "the story sets lines").toBe(true);
     await setCaret(page, storyId, 0);
     await blurFocus(page);
 
@@ -284,10 +281,7 @@ test.describe("W2.11 caret navigation", () => {
   test("CARET-NAV-2 — typing after ArrowDown inserts at the new line (op sandwich) @feat:editor-tools.text.caret-typing @feat:stories-text.caret-selection @level:gesture", async ({
     page,
   }) => {
-    if (!(await isMultiLine(page, storyId))) {
-      test.fixme(true, "text fixture story is single-line — no vertical nav");
-      return;
-    }
+    expect(await isMultiLine(page, storyId), "the story sets lines").toBe(true);
     await setCaret(page, storyId, 0);
     await blurFocus(page);
     await page.keyboard.press("ArrowDown");
@@ -337,10 +331,7 @@ test.describe("W2.11 caret navigation", () => {
   test("CARET-NAV-3 — Shift+ArrowDown extends the selection across two lines @feat:editor-tools.text.caret-typing @feat:stories-text.caret-selection @level:gesture", async ({
     page,
   }) => {
-    if (!(await isMultiLine(page, storyId))) {
-      test.fixme(true, "text fixture story is single-line — no vertical nav");
-      return;
-    }
+    expect(await isMultiLine(page, storyId), "the story sets lines").toBe(true);
     await setCaret(page, storyId, 0);
     await blurFocus(page);
 

@@ -197,13 +197,11 @@ test.describe("Top navigation", () => {
   }) => {
     const mac = await page.evaluate(() => /Mac/.test(navigator.platform));
     const { items } = await menus.list(page, ["File"]);
-    expect(items.find((name) => /^Save (?!as|a )/.test(name))).toMatch(
-      mac ? /⌘S$/ : /Ctrl\+S$/,
+    // A document not saved yet; afterwards the item is "Save".
+    expect(items).toContain(`Save as .paged… ${mac ? "⌘S" : "Ctrl+S"}`);
+    expect((await menus.list(page, ["Help"])).items).toContain(
+      "Documentation ↗",
     );
-    await expect(
-      await menus.reveal(page, ["Help", "Documentation"]),
-    ).toBeVisible();
-    await menus.close(page);
     // About Paged… opens the version details (Help › Copy version details
     // copies the same lines).
     await menus.run(page, ["Help", "About Paged…"]);
@@ -242,6 +240,10 @@ test.describe("Top navigation", () => {
   }) => {
     // Nothing selected: the bar is the document's, the page it shows first.
     await expect(bar.region(page)).toContainText(/1 \/ \d/);
+    // Its stepper is one row: the arrows either side of the page's number.
+    const row = async (name: string) =>
+      (await bar.region(page).getByRole("button", { name }).boundingBox())!.y;
+    expect(await row("Previous page")).toBe(await row("Next page"));
 
     await selectKinds(page, ["rectangle"]);
     await expect.poll(() => bar.target(page)).toBe("Rectangle");
@@ -262,7 +264,7 @@ test.describe("Top navigation", () => {
     // Two objects bring the align buttons.
     await selectKinds(page, ["rectangle", "textFrame"]);
     await expect(
-      bar.region(page).getByRole("button", { name: /^Align left/ }),
+      await bar.control(page, "button", /^Align left/),
     ).toBeVisible();
 
     // A text range switches the bar to type.

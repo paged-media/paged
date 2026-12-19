@@ -53,6 +53,10 @@ export interface ChromeNames {
   leftDock: string;
   /** The control bar (`group`, `toolbar` or `region`). */
   controlBar: string;
+  /** The bar's button for what its width leaves no room for, and the panel
+   *  (`dialog`) that button opens. */
+  more: RegExp;
+  moreControls: string;
   /** The control bar's first field: what it edits. */
   target: string;
   /** The trail of entered edit contexts and groups (`navigation`). */
@@ -83,6 +87,8 @@ const ENGLISH: ChromeNames = {
   rightDock: "Right dock",
   leftDock: "Left dock",
   controlBar: "Control bar",
+  more: /^More · \d+$/,
+  moreControls: "More controls",
   target: "Target",
   editContext: "Edit context",
   location: "Location",
@@ -105,6 +111,8 @@ const GERMAN: ChromeNames = {
   rightDock: "Rechtes Dock",
   leftDock: "Linkes Dock",
   controlBar: "Steuerungsleiste",
+  more: /^Mehr · \d+$/,
+  moreControls: "Weitere Steuerelemente",
   target: "Ziel",
   editContext: "Bearbeitungskontext",
   location: "Position",

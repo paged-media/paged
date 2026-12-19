@@ -172,7 +172,12 @@ test.describe("UXI workspace and camera", () => {
     ).toBeVisible();
 
     const splitter = page.locator('[data-dock-splitter="right"]');
-    await expect(splitter).toHaveAttribute("aria-valuenow", "320");
+    // The dock's default width is the shell's: 320 on the cockpit, 314 on
+    // Direct Layout.
+    const width = async () =>
+      Number(await splitter.getAttribute("aria-valuenow"));
+    const initial = await width();
+    expect(initial).toBeGreaterThan(300);
     const before = await viewState(page);
     const handleBefore = await handleCentre(page, "northWest");
     const handleDoc = toDoc(
@@ -181,7 +186,7 @@ test.describe("UXI workspace and camera", () => {
       handleBefore.y - before.viewport.top,
     );
 
-    // Drag the divider 120 px toward the canvas: the dock grows to 440.
+    // Drag the divider 120 px toward the canvas: the dock grows by as much.
     const box = (await splitter.boundingBox())!;
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
@@ -189,7 +194,7 @@ test.describe("UXI workspace and camera", () => {
     await page.mouse.down();
     for (let i = 1; i <= 6; i++) await page.mouse.move(x - 20 * i, y);
     await page.mouse.up();
-    await expect(splitter).toHaveAttribute("aria-valuenow", "440");
+    await expect.poll(width).toBe(initial + 120);
     const after = await settledView(
       page,
       (s) => s.viewport.w <= before.viewport.w - 119,
@@ -217,11 +222,11 @@ test.describe("UXI workspace and camera", () => {
     await expect(splitter).toHaveAttribute("aria-valuenow", "240");
     const narrow = await settledView(
       page,
-      (s) => s.viewport.w >= before.viewport.w + 79,
+      (s) => s.viewport.w >= before.viewport.w + (initial - 240) - 1,
     );
     expectAnchored(before, narrow);
     await splitter.dblclick();
-    await expect(splitter).toHaveAttribute("aria-valuenow", "320");
+    await expect.poll(width).toBe(initial);
     const back = await settledView(
       page,
       (s) => Math.abs(s.viewport.w - before.viewport.w) < 1,

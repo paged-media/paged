@@ -49,7 +49,11 @@ const openPanel = (page: Page, id: string) =>
 
 /** The search field of the left dock's first panel. */
 const leftSearch = (page: Page) =>
-  docks.onSide(page, "left").getByRole("searchbox").first();
+  docks
+    .onSide(page, "left")
+    .getByRole("searchbox")
+    .or(docks.onSide(page, "left").getByRole("textbox"))
+    .first();
 
 test.describe("hidden panels stay mounted (ADR 240)", () => {
   test("a query typed in the left panel survives the chrome toggle hiding the panels", async ({
@@ -122,12 +126,7 @@ test.describe("hidden panels stay mounted (ADR 240)", () => {
       return el.scrollTop;
     });
     expect(scrolled).toBeGreaterThan(0);
-    // Another tab of the same group.
-    await shortcuts
-      .locator("xpath=ancestor::*[@role='tablist'][1]")
-      .getByRole("tab", { selected: false })
-      .first()
-      .click();
+    await panels.cover(shortcuts);
     await expect(tabpanel).toBeHidden();
     await shortcuts.click();
     await expect(tabpanel).toBeVisible();
