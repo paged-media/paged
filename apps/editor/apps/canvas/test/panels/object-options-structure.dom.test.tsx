@@ -31,6 +31,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
+import { documentUnitStore } from "@paged-media/shell";
 
 import { GuidesPanel } from "../../src/panels/options/object-options-panels";
 import { richScene } from "./fixtures";
@@ -95,6 +96,67 @@ describe("Guides (paged.guides)", () => {
     }>;
     expect(spreads[0].guides[0].position).toBe(150);
     expect(shown(h, "position")).toBe("150 pt");
+  });
+
+  test("DL-18.09 — the page 7 guide moved to 21 mm and the rulers switched to points: the locked guide on page 6 stays at 18 mm, in points", async () => {
+    covers("panel:paged.guides");
+    const MM = 72 / 25.4;
+    const h = await mountPanel(GuidesPanel, {
+      id: "paged.guides",
+      document: "blank",
+    });
+    for (let n = 1; n < 7; n++) {
+      const pages = (await h.client.collection("pages")) as Array<{
+        selfId: string;
+      }>;
+      await h.mutate({
+        op: "insertPage",
+        args: { afterPageId: pages.at(-1)!.selfId, masterId: null },
+      } as never);
+    }
+    const spreadIds = (
+      (await h.client.collection("spreads")) as Array<{ selfId: string }>
+    ).map((s) => s.selfId);
+    expect(spreadIds).toHaveLength(7);
+    for (const [spreadId, at] of [
+      [spreadIds[5]!, 18 * MM],
+      [spreadIds[6]!, 30 * MM],
+    ] as const)
+      await h.mutate({
+        op: "insertGuide",
+        args: { spreadId, orientation: "vertical", position: at },
+      } as never);
+    await h.settle();
+    const guides = async () =>
+      (
+        (await h.client.collection("spreads")) as Array<{
+          guides: Array<{ id: string; position: number; locked?: boolean }>;
+        }>
+      ).flatMap((s) => s.guides);
+    const [page6, page7] = (await guides()).map((g) => `guide:${g.id}`);
+    const units = documentUnitStore(h.scope);
+    await h.act(() => units.set("mm"));
+
+    // Lock the page 6 guide from its row.
+    await h.choose(picker(h, "guide")!, page6!);
+    await h.click(h.field("locked").querySelector('[role="switch"]')!);
+    expect(shown(h, "locked")).toBe("true");
+    expect(pickerLabels(h, "guide")[0]).toContain("page 6, locked");
+
+    // Move the page 7 guide to 21 mm, then switch the rulers to points.
+    await h.choose(picker(h, "guide")!, page7!);
+    await h.typeInto("position", "21");
+    await h.act(() => units.set("pt"));
+    await h.choose(picker(h, "guide")!, page6!);
+    const [g6, g7] = await guides();
+    expect(g7!.position).toBeCloseTo(21 * MM, 3);
+    expect(g6!.locked).toBe(true);
+    expect(g6!.position).toBeCloseTo(18 * MM, 3);
+    expect(shown(h, "position")).toBe("51.02 pt");
+
+    // A locked guide refuses a move: it stays where it was.
+    await h.typeInto("position", "60");
+    expect((await guides())[0]!.position).toBeCloseTo(18 * MM, 3);
   });
 
   test("PN-207 (UX F-22): the guide picker describes the guide, not its id", async () => {

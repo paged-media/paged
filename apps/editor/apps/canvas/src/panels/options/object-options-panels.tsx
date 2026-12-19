@@ -21,7 +21,8 @@
 // schema-driven forms over their object-model addresses:
 //
 //   · Section Options  `section:<id>`       prefix, numbering style, start;
-//   · Guides           `guide:<id>`         position.
+//   · Guides           `guide:<id>`         position and lock (a locked
+//                                            guide stays put, engine ADR 1398).
 //
 // (Text Variables and Text Fields are the Type panels'
 // text-variables-panel.tsx and text-fields-panel.tsx, Direct Layout 17.17
@@ -59,7 +60,10 @@ import { sectionsIn } from "./section-strings";
 const M = defineMessages("app.objectOptionsPanels", {
   guide: "Guide",
   position: "Position",
+  locked: "Locked",
   verticalGuide: "Vertical guide at {at} pt, page {page}",
+  lockedVerticalGuide: "Vertical guide at {at} pt, page {page}, locked",
+  lockedHorizontalGuide: "Horizontal guide at {at} pt, page {page}, locked",
   horizontalGuide: "Horizontal guide at {at} pt, page {page}",
   guides: "Guides",
   noGuides: "No ruler guides (or this engine does not list them yet).",
@@ -320,15 +324,28 @@ function AddressListPanel({
 // --------------------------------------------------------------- guides
 
 const GUIDE_SECTIONS: readonly SectionSpec[] = [
-  { title: M.guide, fields: [{ path: "position", label: M.position }] },
+  {
+    title: M.guide,
+    fields: [
+      { path: "position", label: M.position },
+      { path: "locked", label: M.locked },
+    ],
+  },
 ];
 
 /** A guide has no name; it is described as InDesign's Guides dialog
  *  would place it ("Vertical guide at 100 pt, page 1"). */
 function guideLabel(strings: Strings, guide: GuideSummary): string {
   const at = Math.round(guide.position * 100) / 100;
+  const vertical = guide.orientation === "vertical";
   return strings.t(
-    guide.orientation === "vertical" ? M.verticalGuide : M.horizontalGuide,
+    guide.locked
+      ? vertical
+        ? M.lockedVerticalGuide
+        : M.lockedHorizontalGuide
+      : vertical
+        ? M.verticalGuide
+        : M.horizontalGuide,
     { at, page: guide.pageIndex + 1 },
   );
 }

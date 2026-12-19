@@ -451,6 +451,27 @@ export async function freeStories(
   return free;
 }
 
+/**
+ * Every story that can go onto a path: the free ones, then those that
+ * flow in text frames (engine ADR 1398: such a story moves onto the path
+ * with its id, and its frames keep an empty story of their own). A story
+ * a path already carries is never offered.
+ */
+export async function attachableStories(
+  host: BundleHost,
+): Promise<{ story: StorySummaryLike; framed: boolean }[]> {
+  const claimed = new Set(
+    (await textOnPathLinks(host)).map((link) => link.ref.story),
+  );
+  const out: { story: StorySummaryLike; framed: boolean }[] = [];
+  for (const story of await documentStories(host)) {
+    if (claimed.has(story.selfId)) continue;
+    const chain = await host.document.frameChain(story.selfId).catch(() => []);
+    out.push({ story, framed: chain.length > 0 });
+  }
+  return [...out.filter((s) => !s.framed), ...out.filter((s) => s.framed)];
+}
+
 const idOf = (raw: unknown): ElementId | null => {
   if (!raw || typeof raw !== "object") return null;
   const e = raw as { kind?: unknown; id?: unknown };

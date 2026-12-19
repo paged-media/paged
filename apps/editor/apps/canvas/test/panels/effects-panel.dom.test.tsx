@@ -450,3 +450,52 @@ describe("Effects panel: the 27 blend modes [effects-transparency.blend-modes-27
     ).toContain("IDML gets Multiply");
   });
 });
+
+// Direct Layout 18.06: each target's own effects (engine ADR 1398).
+describe("Effects panel: effects per target", () => {
+  test("DL-18.06 — reset the text shadow in a stroked frame: the stroke's and the fill's shadows keep their values and the global light does not change", async () => {
+    covers("panel:paged.effects");
+    const h = await mount();
+    const frame = addr(h.scene.textFrame);
+    await h.mutate(
+      set(frame, "frameStrokeColor", {
+        type: "colorRef",
+        value: "Color/Black",
+      }) as never,
+    );
+    await h.mutate(set(frame, "frameStrokeWeight", len(2)) as never);
+    const light = await h.get("doc", "documentGlobalLightAngle");
+    await h.select([h.scene.textFrame]);
+
+    for (const [id, size] of [
+      ["stroke", 3],
+      ["fill", 4],
+      ["content", 6],
+    ] as const) {
+      await h.click(target(h, id));
+      const name = `frame${id[0]!.toUpperCase()}${id.slice(1)}`;
+      const from = h.mark();
+      await h.click(pill(h, "Drop shadow"));
+      expect(h.mutations(from)).toEqual([
+        set(frame, `${name}DropShadow`, bool(true)),
+      ] as never);
+      await h.typeInto(`${name}DropShadowSize`, String(size));
+      expect(await h.get(frame, `${name}DropShadowSize`)).toEqual(len(size));
+    }
+
+    // Reset the text's shadow: off on the content target alone.
+    await h.click(target(h, "content"));
+    expect(pill(h, "Drop shadow").getAttribute("aria-checked")).toBe("true");
+    await h.click(pill(h, "Drop shadow"));
+    expect(await h.get(frame, "frameContentDropShadow")).toEqual(bool(false));
+    expect(await h.get(frame, "frameStrokeDropShadow")).toEqual(bool(true));
+    expect(await h.get(frame, "frameStrokeDropShadowSize")).toEqual(len(3));
+    expect(await h.get(frame, "frameFillDropShadow")).toEqual(bool(true));
+    expect(await h.get(frame, "frameFillDropShadowSize")).toEqual(len(4));
+    expect(await h.get(frame, "frameDropShadow")).toEqual(bool(false));
+    expect(await h.get("doc", "documentGlobalLightAngle")).toEqual(light);
+    // The stroke target shows its own shadow, still on.
+    await h.click(target(h, "stroke"));
+    expect(pill(h, "Drop shadow").getAttribute("aria-checked")).toBe("true");
+  });
+});

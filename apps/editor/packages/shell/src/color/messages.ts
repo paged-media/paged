@@ -32,8 +32,6 @@ export const COLOR = defineMessages("shell.color", {
   newObjectDefault: "New object default",
   defaultsHint:
     "Nothing is selected. Choose New object default to change what the next object uses.",
-  textStrokeUnavailable:
-    "Text stroke: the engine does not set a stroke on text yet. Choose Text fill, or the frame's stroke.",
   // the chooser
   swatches: "Swatches",
   none: "None",
