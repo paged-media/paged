@@ -24,7 +24,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 
-import { docks, panels, workspace } from "./drivers";
+import { docks, workspace } from "./drivers";
 import { openCanvas } from "./fidelity/canvas-driver";
 import { openDataStep } from "./journey/plugins/data-workspace";
 
