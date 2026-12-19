@@ -226,6 +226,12 @@ export {
   type ReferenceInsert,
 } from "./text-references.ts";
 
+export {
+  documentStays,
+  hostHere,
+  perDocument,
+  type PerDocument,
+} from "./open-document.ts";
 export { snapBypassHeld } from "./snap-bypass.ts";
 export { policyRefusal, type PolicyRefusal } from "./refusal.ts";
 export { isNotAmendable } from "./amend.ts";

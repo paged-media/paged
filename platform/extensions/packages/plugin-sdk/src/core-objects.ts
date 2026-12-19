@@ -125,6 +125,8 @@ export interface CoreObjects {
   /** Pre-71 only: remember a table's story (a `cell:` address carries
    *  none; the old wire's `TableCell` id needs it). A no-op at 71. */
   noteTableStory?(tableId: string, storyId: string): void;
+  /** Is the table's story noted, for the document on screen? */
+  knowsTableStory?(tableId: string): boolean;
   /** Engine changes (mutation / undo / redo / load). */
   onDidChange(listener: () => void): () => void;
   /** Drop derived caches (a host that loads without a broadcast). */

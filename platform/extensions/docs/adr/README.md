@@ -88,6 +88,7 @@ and each one names the plugins that follow it and those that do not.
 | [1114](1114-a-plug-in-asks-for-a-sign-off.md) | A plug-in asks for a sign-off and a person gives it (`host.publication.signOff`, `capabilities.publication.signOff`, `publication.signOff@1`) (PM-0023) | Accepted 2026-12-16 |
 | [1115](1115-a-story-range-names-its-paragraph-and-its-cell.md) | A story range names a caret's paragraph (`#<paragraph>`) and a table cell (`@<table>/<row>,<col>`); pre-71 `content` and an action script's text selection count story characters | Accepted 2026-12-18 |
 | [1116](1116-an-edit-context-holds-a-draft.md) | An edit context holds a draft (`exitPolicy: "draft"`, `onApply`, `onSaveCopy`, `pendingWork`; `editContext.draft@1`), starts in inspection (`entryMode`, `enterEditContext(…, { tool })`; `editContext.entryMode@1`), and a panel names the contexts it serves and its home (`contexts`, `home`, `priority`, `minWidth`) | Accepted 2026-12-18 |
+| [1117](1117-a-bundle-under-several-open-documents.md) | A bundle under several open documents: `document.activeId()` and `onDidChangeActive` (`document.active@1`), `onDidOpen` and `onWillSave` for a switch too, `host.forDocument(id)` keeps its doors on one (`document.forDocument@1`), `HeadlessHost.documents` | Accepted 2026-12-19 |
 
 Decisions made in other repositories that this repository's code rests on are listed in
 [`../README.md`](../README.md).

@@ -80,9 +80,7 @@ import type {
   JournalRecord,
   JournalSurface,
   Disposable,
-  DocumentChangeEvent,
   DocumentFontOutcome,
-  DocumentOpenedEvent,
   SvgExportRequest,
   SvgExportResult,
   SvgImportRequest,
@@ -216,6 +214,12 @@ import {
   type MlBackend,
 } from "./doors-ml.js";
 import { documentChangeOf } from "./document-change.js";
+import {
+  createDocumentEvents,
+  createDocumentsDoor,
+  layerSinks,
+  type OpenDocumentsBackend,
+} from "./open-documents.js";
 import {
   createDocumentsSurface,
   type DocumentsBackend,
@@ -1536,6 +1540,10 @@ export interface CreateBundleHostOptions extends EditContextFeatureOptions {
    *  `supports("documents.exportPaged@1")` / `supports("documents.open@1")`
    *  answer true. When absent, both doors reject. */
   documents?: DocumentsBackend;
+  /** ADR 1117 — the documents the host holds open: the one on screen, its
+   *  changes, and the editor of each (`supports("document.active@1")` and
+   *  `supports("document.forDocument@1")`). */
+  openDocuments?: OpenDocumentsBackend;
   /** ADR 1114 — how the host asks the person to sign a publication off
    *  (`supports("publication.signOff@1")`). Absent, the door rejects. */
   publication?: PublicationBackend;
@@ -2853,6 +2861,7 @@ export function createBundleHost(
   // Keyed by the string element id; only string-id kinds nest (a
   // storyRange/table address is structural, never a group child).
   let parentIndex: Map<string, ElementId> | null = null;
+  let parentIndexOf: PagedEditor["client"] | null = null;
   let parentIndexWired = false;
   const buildParentIndex = (roots: readonly SceneTreeNode[]) => {
     const index = new Map<string, ElementId>();
@@ -2959,6 +2968,13 @@ export function createBundleHost(
     return first ? (first.selfId as PageId) : null;
   };
 
+  const documentEvents = createDocumentEvents({
+    getEditor,
+    backend: options?.openDocuments,
+    store,
+    requireDocRead,
+    log,
+  });
   const document: DocumentSurface = {
     async mutate(
       mutation: MutationInput,
@@ -3375,7 +3391,7 @@ export function createBundleHost(
         // a script can group and ungroup) — the next read rebuilds it from
         // one fresh tree.
         parentIndexWired = true;
-        const off = getEditor().client.subscribe((msg) => {
+        documentEvents.subscribe((msg) => {
           if (
             documentChangeOf(msg) !== null ||
             // A newly opened document invalidates everything; the kind
@@ -3385,17 +3401,16 @@ export function createBundleHost(
             parentIndex = null;
           }
         });
-        store.add(toDisposable(off));
       }
-      if (!parentIndex) {
+      const { client } = getEditor();
+      if (!parentIndex || parentIndexOf !== client) {
+        parentIndexOf = client;
         // No in-flight de-duplication by design: a burst of CONCURRENT
         // first calls may each issue a read (they cannot each get a
         // WRONG answer, which a shared in-flight promise could once an
         // invalidation lands mid-read). Sequential presses — the actual
         // consumer shape — cost exactly one.
-        const reply = await getEditor().client.send({
-          kind: "requestSceneTree",
-        });
+        const reply = await client.send({ kind: "requestSceneTree" });
         // A host that cannot answer leaves the index EMPTY rather than
         // unset — a failed read must not turn into a rebuild storm on
         // every press (the cost this door exists to remove).
@@ -3610,39 +3625,7 @@ export function createBundleHost(
         return { svg: null, report: empty, error: String(error) };
       }
     },
-    onDidChange(listener: (e: DocumentChangeEvent) => void): Disposable {
-      requireDocRead("document.onDidChange");
-      // Every committed change, whatever committed it (ADR 327): a
-      // mutation, an undo/redo, a canvas gesture's commit, a script run.
-      // document-change.ts is the one place that decides what counts.
-      const off = getEditor().client.subscribe((msg) => {
-        const change = documentChangeOf(msg);
-        if (change) listener(change);
-      });
-      return store.add(toDisposable(off));
-    },
-    // W-22 — the raw `documentLoaded` broadcast, narrowed to a clonable
-    // snapshot (the handle's stats / ruler guides stay host-side).
-    onDidOpen(listener: (e: DocumentOpenedEvent) => void): Disposable {
-      requireDocRead("document.onDidOpen");
-      const off = getEditor().client.subscribe((msg) => {
-        if (msg.kind !== "documentLoaded") return;
-        const h = msg.payload;
-        try {
-          listener({
-            docId: h.docId,
-            pageCount: h.pageCount,
-            pageIds: [...h.pageIds],
-            pageSizesPt: h.pageSizesPt.map(
-              ([w, hgt]) => [w, hgt] as [number, number],
-            ),
-          });
-        } catch (err) {
-          log.error(`document.onDidOpen listener failed: ${String(err)}`);
-        }
-      });
-      return store.add(toDisposable(off));
-    },
+    ...documentEvents.surface,
     // Protocol 66 batch — the save hook. The host awaits every
     // registered listener before it serialises the document; the wrapper
     // makes a bundle's failure a logged event, never a failed save.
@@ -3698,12 +3681,11 @@ export function createBundleHost(
       return applied;
     },
     onDidChange(listener) {
-      const off = getEditor().client.subscribe((msg) => {
+      return documentEvents.subscribe((msg) => {
         if (msg.kind === "elementSelectionApplied") {
           listener(msg.payload.ids);
         }
       });
-      return store.add(toDisposable(off));
     },
   };
 
@@ -4490,13 +4472,8 @@ export function createBundleHost(
         );
       }
       const key = `${manifest.id}/${layerId}`;
-      const signals = getEditor().overlaySignals;
-      const sink =
-        typeof signals?.setOverlayLayer === "function" &&
-        typeof signals?.removeOverlayLayer === "function"
-          ? signals
-          : null;
-      if (!sink && !overlayLayerWarned) {
+      const sinks = layerSinks(() => getEditor().overlaySignals, key);
+      if (!sinks.wired && !overlayLayerWarned) {
         overlayLayerWarned = true;
         log.warn(
           "host.overlay.layer — this host renders no overlay layers " +
@@ -4504,23 +4481,21 @@ export function createBundleHost(
         );
       }
       liveOverlayLayers.add(layerId);
-      sink?.setOverlayLayer!(key, []);
+      sinks.set([]);
       let disposed = false;
       const handle: OverlayLayer = {
         id: layerId,
         set(shapes) {
-          if (disposed) return;
-          sink?.setOverlayLayer!(key, [...shapes]);
+          if (!disposed) sinks.set([...shapes]);
         },
         clear() {
-          if (disposed) return;
-          sink?.setOverlayLayer!(key, []);
+          if (!disposed) sinks.set([]);
         },
         dispose() {
           if (disposed) return;
           disposed = true;
           liveOverlayLayers.delete(layerId);
-          sink?.removeOverlayLayer!(key);
+          sinks.remove();
         },
       };
       store.add(handle);
@@ -6363,6 +6338,10 @@ export function createBundleHost(
     featureSet.add("documents.open@1");
   }
   if (options?.publication) featureSet.add("publication.signOff@1");
+  if (options?.openDocuments) {
+    featureSet.add("document.active@1");
+    featureSet.add("document.forDocument@1");
+  }
   if (options?.workers) {
     // The workers door always exists (no-worker fallback: spawn rejects);
     // this flag means a real WorkerBackend is wired, so a bundle can
@@ -6511,6 +6490,17 @@ export function createBundleHost(
     tools,
     objects,
     model,
+    forDocument: createDocumentsDoor({
+      host: () => host,
+      backend: options?.openDocuments,
+      store,
+      build: (editor) =>
+        createBundleHost(editor, manifest, {
+          ...options,
+          openDocuments: undefined,
+          objects: objectRegistry,
+        }),
+    }),
     supports: (feature) => {
       // `storage.blob@1` means bytes persist: a wired store that says it
       // cannot persist right now does not count (HOST-2).

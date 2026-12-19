@@ -77,9 +77,6 @@ import type {
   EnteredEditContext,
   HostHandleRouter,
   PluginLogger,
-  ToolSettingValue,
-  WillSaveEvent,
-  ClipboardPayload,
   CommandContribution,
   CollectionName,
   Disposable,
@@ -130,15 +127,10 @@ import {
   createDataProviderRegistry,
   type BindingProviderBackend,
   type DataProviderBackend,
-  type BlobStore,
-  type ClipboardBackend,
   type NativeDocumentBackend,
   type TextSelectionBackend,
   type DocumentContextBackend,
-  type SecretStoreBackend,
   type CreateBundleHostOptions,
-  type ToolSettingsBackend,
-  type WillSaveBackend,
 } from "./host-impl.js";
 import {
   createActionRegistry,
@@ -158,6 +150,17 @@ import {
 import { API_GENERATION_RANGE, explainApiMismatch } from "./version.js";
 import { mapBacking } from "./testing.js";
 import { createCoreObjects } from "./core-objects.js";
+import {
+  createHeadlessDocuments,
+  type HeadlessDocuments,
+} from "./harness-documents.js";
+import {
+  inMemoryBlobStore,
+  inMemoryClipboard,
+  inMemorySecretStore,
+  inMemoryToolSettings,
+  inMemoryWillSave,
+} from "./harness-stores.js";
 import { documentChangeOf } from "./document-change.js";
 import {
   createObjectRegistry,
@@ -281,152 +284,13 @@ export interface HarnessOptions
   nativeDocument?: NativeDocumentBackend | false;
 }
 
-/** A headless will-save registry: listeners register per plugin and
- *  `fire()` awaits them all, the way the editor's save path does — so a
- *  bundle's commit-before-save is assertable without an editor. */
-export function inMemoryWillSave(): WillSaveBackend & {
-  fire(): Promise<void>;
-  count(): number;
-} {
-  const listeners = new Set<(e: WillSaveEvent) => Promise<void>>();
-  return {
-    register(_pluginId, listener) {
-      listeners.add(listener);
-      return { dispose: () => void listeners.delete(listener) };
-    },
-    async fire() {
-      await Promise.all([...listeners].map((l) => l({ format: "paged" })));
-    },
-    count: () => listeners.size,
-  };
-}
-
-/** A headless tool-options store: what the editor's tool-options UI would
- *  hold, settable from a test with `set`. */
-export function inMemoryToolSettings(): ToolSettingsBackend & {
-  set(toolId: string, key: string, value: ToolSettingValue): void;
-} {
-  const values = new Map<string, Record<string, ToolSettingValue>>();
-  const subs = new Map<string, Set<() => void>>();
-  return {
-    get: (toolId) => ({ ...(values.get(toolId) ?? {}) }),
-    subscribe(toolId, listener) {
-      const set = subs.get(toolId) ?? new Set();
-      set.add(listener);
-      subs.set(toolId, set);
-      return () => void set.delete(listener);
-    },
-    set(toolId, key, value) {
-      values.set(toolId, { ...(values.get(toolId) ?? {}), [key]: value });
-      for (const l of subs.get(toolId) ?? []) l();
-    },
-  };
-}
-
-/** A headless in-memory `BlobStore` — per-plugin byte maps, so the
- *  conformance harness exercises `host.blob` (K-4 / S-08) without OPFS.
- *  Default-injected so `supports("storage.blob@1")` is true headlessly. */
-export function inMemoryBlobStore(): BlobStore {
-  const byPlugin = new Map<string, Map<string, Uint8Array>>();
-  const dir = (id: string) => {
-    let d = byPlugin.get(id);
-    if (!d) byPlugin.set(id, (d = new Map()));
-    return d;
-  };
-  return {
-    async write(id, key, bytes) {
-      dir(id).set(key, bytes.slice());
-    },
-    async read(id, key) {
-      const v = dir(id).get(key);
-      return v ? v.slice() : null;
-    },
-    async delete(id, key) {
-      dir(id).delete(key);
-    },
-    async keys(id) {
-      return Array.from(dir(id).keys());
-    },
-    async used(id) {
-      let n = 0;
-      for (const v of dir(id).values()) n += v.byteLength;
-      return n;
-    },
-  };
-}
-
-/** A headless in-memory `ClipboardBackend` — a single shared payload slot,
- *  so the conformance harness exercises `host.clipboard` (K-6 / S-14)
- *  without a real system clipboard. Default-injected so
- *  `supports("clipboard@1")` is true headlessly. Round-trips the payload
- *  by value (a fresh object on read) so a consumer test can't mutate the
- *  stored copy. */
-export function inMemoryClipboard(): ClipboardBackend {
-  let slot: ClipboardPayload | null = null;
-  return {
-    // Carries the svg half (extensions ADR 341), so `clipboard.svg@1`
-    // holds headlessly.
-    svg: true,
-    async read() {
-      if (!slot) return null;
-      // Clone so the reader can't mutate the stored grid.
-      return {
-        ...(slot.text !== undefined ? { text: slot.text } : {}),
-        ...(slot.tabular
-          ? { tabular: { rows: slot.tabular.rows.map((r) => [...r]) } }
-          : {}),
-        ...(slot.svg !== undefined ? { svg: slot.svg } : {}),
-      };
-    },
-    async write(payload) {
-      // HOST-3: a grid copy that brings no text gets its TSV text half
-      // (tabs between cells, newlines between rows), as the editor's
-      // backend writes it, so a paste into a plain editor lands something.
-      const text =
-        payload.text ??
-        payload.tabular?.rows.map((r) => r.join("\t")).join("\n");
-      slot = {
-        ...(text !== undefined ? { text } : {}),
-        ...(payload.tabular
-          ? { tabular: { rows: payload.tabular.rows.map((r) => [...r]) } }
-          : {}),
-        ...(payload.svg !== undefined ? { svg: payload.svg } : {}),
-      };
-    },
-  };
-}
-
-/** A headless in-memory `SecretStoreBackend` (D-11; rfc-credential-store) —
- *  per-plugin `ref→secret` maps, so the conformance harness exercises
- *  `host.secrets` set/exists/forget without a real keychain. Default-
- *  injected so `supports("secrets@1")` is true headlessly. It STORES the
- *  secret silently (no prompt) — the prompt is the EDITOR backing's job
- *  ("via host UI only"); a headless driver has no UI. Critically there is
- *  NO read-back path here either: the map is write-only from the door's
- *  perspective (`exists` is the only observation), upholding the no-`get`
- *  trust line even in the reference backing. */
-export function inMemorySecretStore(): SecretStoreBackend {
-  const byPlugin = new Map<string, Set<string>>();
-  const dir = (id: string) => {
-    let d = byPlugin.get(id);
-    if (!d) byPlugin.set(id, (d = new Set()));
-    return d;
-  };
-  return {
-    async set(id, ref, _secret) {
-      // The secret value is intentionally NOT retained by the harness —
-      // only the fact that the ref is "held" — so a test can never recover
-      // it (the no-get invariant, end to end).
-      dir(id).add(ref);
-    },
-    async exists(id, ref) {
-      return dir(id).has(ref);
-    },
-    async forget(id, ref) {
-      dir(id).delete(ref);
-    },
-  };
-}
+export {
+  inMemoryBlobStore,
+  inMemoryClipboard,
+  inMemorySecretStore,
+  inMemoryToolSettings,
+  inMemoryWillSave,
+} from "./harness-stores.js";
 
 /** What `createHeadlessHost` resolves to: a real engine-backed host plus
  *  the conformance affordances (load an IDML, read the contribution log,
@@ -607,6 +471,9 @@ export interface HeadlessHost {
   /** The tool-options store this host injected: `set()` stands in for the
    *  editor's tool-options UI, and `host.tools` reads it back. */
   readonly toolSettings: ReturnType<typeof inMemoryToolSettings>;
+  /** ADR 1117 — the documents open beside each other: open one more, switch
+   *  and close, as the user does with their tabs. */
+  readonly documents: HeadlessDocuments;
   /** Load an IDML package into the headless document. Resolves to the
    *  loaded page ids (or throws on a parse failure). */
   load(idml: Uint8Array): Promise<string[]>;
@@ -670,6 +537,7 @@ interface RegistryFace {
 interface DocumentLoads {
   begin(): RegistryFace[];
   end(reply: WorkerToMain, dropped: RegistryFace[]): void;
+  shown(docId: string | null): void;
 }
 
 /**
@@ -695,21 +563,36 @@ function makeEngineEditor(
   editor: PagedEditor;
   fanOut: (reply: WorkerToMain) => void;
   loads: DocumentLoads;
+  dispatch: (kind: string, payload?: unknown) => WorkerToMain;
+  addressed: <T>(docId: string, work: () => T) => T;
 } {
   const protocol = worker.protocolVersion;
   const listeners = new Set<(msg: WorkerToMain) => void>();
 
+  // The document the messages name (ADR 1117); null: the one on screen.
+  let doc: string | null = null;
+  const addressed = <T>(docId: string, work: () => T): T => {
+    const was = doc;
+    doc = docId;
+    try {
+      return work();
+    } finally {
+      doc = was;
+    }
+  };
   const fanOut = (reply: WorkerToMain): void => {
+    // The subscribers are the document on screen's.
+    if (doc !== null && doc !== openDocId) return;
     for (const l of listeners) l(reply);
   };
 
   /** Send one JSON envelope through the engine and parse the reply. */
   const dispatch = (kind: string, payload?: unknown): WorkerToMain => {
-    const envelope = JSON.stringify(
-      payload === undefined
-        ? { seq: seqCounter++, protocol, kind }
-        : { seq: seqCounter++, protocol, kind, payload },
-    );
+    const seq = seqCounter++;
+    const envelope = JSON.stringify({
+      ...{ seq, protocol, kind, payload },
+      ...(doc === null ? {} : { doc }),
+    });
     const raw = worker.handleMessage(envelope);
     return JSON.parse(raw) as WorkerToMain;
   };
@@ -781,6 +664,7 @@ function makeEngineEditor(
       // The open document is still open: its faces come back.
       for (const face of dropped) registerFace(face);
     },
+    shown: (docId) => void (openDocId = docId),
   };
 
   const recordingRegistry = <
@@ -1055,7 +939,7 @@ function makeEngineEditor(
       decodeImageDirect(bytes, maxDim) ?? null;
   }
 
-  return { editor, fanOut, loads };
+  return { editor, fanOut, loads, dispatch, addressed };
 }
 
 /**
@@ -1081,7 +965,7 @@ export async function createHeadlessHost(
   // K-9 — the LIST a bundle pushed through `overlay.setToolPreviews`.
   let lastPreviews: readonly ToolPreviewShape[] | null = null;
   const overlayLayerMap = new Map<string, readonly ToolPreviewShape[]>();
-  const { editor, fanOut, loads } = makeEngineEditor(
+  const { editor, fanOut, loads, dispatch, addressed } = makeEngineEditor(
     worker,
     contributions,
     (value) => {
@@ -1105,19 +989,26 @@ export async function createHeadlessHost(
   const subContexts =
     editor.registries.subContexts ?? createHeadlessSubContexts();
   /** Load bytes into the engine; the raw reply (documentLoaded or not). */
-  const loadDirect = (bytes: Uint8Array): WorkerToMain => {
-    const dropped = loads.begin();
+  const loadDirect = (bytes: Uint8Array, beside = false): WorkerToMain => {
+    const dropped = beside ? [] : loads.begin();
+    const { defaultFont, cmykProfile } = options;
+    const seq = seqCounter++;
     const reply = JSON.parse(
-      options.cmykProfile
+      beside
         ? worker.loadDocumentDirect(
-            seqCounter++,
+            seq,
             bytes,
-            options.defaultFont,
-            options.cmykProfile,
+            defaultFont,
+            cmykProfile,
+            undefined,
+            undefined,
+            "add",
           )
-        : options.defaultFont
-          ? worker.loadDocumentDirect(seqCounter++, bytes, options.defaultFont)
-          : worker.loadDocumentDirect(seqCounter++, bytes),
+        : cmykProfile
+          ? worker.loadDocumentDirect(seq, bytes, defaultFont, cmykProfile)
+          : defaultFont
+            ? worker.loadDocumentDirect(seq, bytes, defaultFont)
+            : worker.loadDocumentDirect(seq, bytes),
     ) as WorkerToMain;
     loads.end(reply, dropped);
     if (reply.kind === "documentLoaded") {
@@ -1129,10 +1020,22 @@ export async function createHeadlessHost(
     }
     return reply;
   };
-  const loadFailure = (reply: WorkerToMain): Error => {
+  const handleOf = (reply: WorkerToMain) => {
+    if (reply.kind === "documentLoaded") return reply.payload;
     const errKind =
       reply.kind === "loadFailed" ? reply.payload.error.kind : reply.kind;
-    return new Error(`headless load failed (${reply.kind}: ${errKind})`);
+    throw new Error(`headless load failed (${reply.kind}: ${errKind})`);
+  };
+  /** A load in the place of the document on screen landed: the editor
+   *  worker broadcasts its reply to every subscriber (`document.onDidOpen`,
+   *  the parent index), and so does the harness. Its page ids. */
+  const landed = (reply: WorkerToMain): string[] => {
+    const handle = handleOf(reply);
+    docContext = null;
+    objects.core?.invalidate();
+    fanOut(reply);
+    several.replaced(handle);
+    return handle.pageIds;
   };
 
   // Extensions ADR 348 — the caret the test plays and the document
@@ -1193,16 +1096,10 @@ export async function createHeadlessHost(
       ) {
         return { opened: false, reason: "declined" };
       }
-      const reply = loadDirect(bytes);
-      if (reply.kind !== "documentLoaded") throw loadFailure(reply);
-      docContext = null;
-      fanOut(reply);
-      opened.push({
-        name: request.name,
-        requester: request.requester.id,
-        pageIds: reply.payload.pageIds,
-      });
-      return { opened: true, pageIds: reply.payload.pageIds };
+      const pageIds = landed(loadDirect(bytes));
+      const { name, requester } = request;
+      opened.push({ name, requester: requester.id, pageIds });
+      return { opened: true, pageIds };
     },
   };
 
@@ -1245,11 +1142,7 @@ export async function createHeadlessHost(
             }
           },
           async open(bytes) {
-            const reply = loadDirect(bytes);
-            if (reply.kind !== "documentLoaded") throw loadFailure(reply);
-            docContext = null;
-            objects.core?.invalidate();
-            fanOut(reply);
+            landed(loadDirect(bytes));
           },
         });
 
@@ -1314,6 +1207,19 @@ export async function createHeadlessHost(
   // backend replaces the in-memory one but loses `fire` / `set`, so the
   // handle always exposes the in-memory pair it can drive.
   const willSave = inMemoryWillSave();
+  // ADR 1117 — the documents open beside each other.
+  const several = createHeadlessDocuments({
+    editor,
+    add: (bytes) => handleOf(loadDirect(bytes, true)),
+    ask: dispatch,
+    addressed,
+    shown(docId) {
+      loads.shown(docId);
+      docContext = null;
+      objects.core?.invalidate();
+    },
+    settle: () => willSave.fire(),
+  });
   const toolSettings = inMemoryToolSettings();
   // One storage for the harness's hosts, private to it: without one the
   // adapter falls back to `localStorage`, which a browser-like realm
@@ -1352,6 +1258,7 @@ export async function createHeadlessHost(
       // way the editor shell does, so the harness vouches for it.
       editContextEnterPoint: true,
       documents: documentsBackend,
+      openDocuments: several.backend,
       nativeDocument: nativeDocumentBackend,
       // v70 — page navigation, when the test supplies a backend (absent:
       // `supports("viewport.pages@1")` is false, as before).
@@ -1591,18 +1498,10 @@ export async function createHeadlessHost(
     workbookEditors,
     willSave,
     toolSettings,
+    documents: several.surface,
     async load(idml: Uint8Array): Promise<string[]> {
-      // loadDirect mirrors the worker's post-load resolve step. The editor
-      // worker broadcasts the load reply to every subscriber
-      // (`document.onDidOpen`, the parent index); so does the harness.
-      const reply = loadDirect(idml);
-      if (reply.kind === "documentLoaded") {
-        docContext = null;
-        objects.core?.invalidate();
-        fanOut(reply);
-        return reply.payload.pageIds;
-      }
-      throw loadFailure(reply);
+      // loadDirect mirrors the worker's post-load resolve step.
+      return landed(loadDirect(idml));
     },
     async newBlank(widthPt: number, heightPt: number): Promise<string[]> {
       const reply = (await editor.client.send({
@@ -1613,13 +1512,7 @@ export async function createHeadlessHost(
           font: options.defaultFont ? Array.from(options.defaultFont) : null,
         },
       } as MainToWorkerKind)) as WorkerToMain;
-      if (reply.kind === "documentLoaded") {
-        docContext = null;
-        objects.core?.invalidate();
-        fanOut(reply);
-        return reply.payload.pageIds;
-      }
-      throw loadFailure(reply);
+      return landed(reply);
     },
     async exportDocument(format, exportOptions = {}) {
       const send = (kind: string, payload: unknown) =>
