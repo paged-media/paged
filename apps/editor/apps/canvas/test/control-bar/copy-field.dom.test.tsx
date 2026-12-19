@@ -130,7 +130,20 @@ describe("DL-09.76 — Embedded copy editor: the field's limits on the bar, and 
     );
     expect(field(h, "copy-limit")!.textContent).toBe("40 characters");
     expect(field(h, "copy-used")!.textContent).toBe("16 of 40");
-    // The style is a readout: the template keeps the type.
+    // The style is a readout: the template keeps the type, so no style is
+    // held for the next text either (typed with it, the text is refused).
+    expect(contexts(h)).toContain(BAR_CONTEXT.caret);
+    const more = () =>
+      [...h.root.ownerDocument.querySelectorAll("[data-more-entry]")].map((e) =>
+        e.getAttribute("data-more-entry"),
+      );
+    const moreButton = bar(h).querySelector<HTMLElement>("[data-bar-more]")!;
+    await h.click(moreButton);
+    for (let i = 0; i < 30 && more().length === 0; i++) await h.settle();
+    expect(more()).toContain("paged.layout.trackingKerning");
+    expect(more()).not.toContain("paged.layout.nextText");
+    expect(field(h, "next-text")).toBeNull();
+    await h.click(moreButton);
     expect(field(h, "copy-style")!.getAttribute("role")).toBe("status");
     expect(field(h, "copy-style")!.querySelector("select, input")).toBeNull();
     // On the back the name takes two lines: the approved route is offered.

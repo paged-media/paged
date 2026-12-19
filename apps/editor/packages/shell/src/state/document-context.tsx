@@ -73,6 +73,13 @@ export interface LoadingState {
   provisional?: boolean;
   /** v84 — while `provisional`, the pages composed so far. */
   composedPageIds?: readonly PageId[];
+  /** v91 (engine ADR 1389) — the faces the text asks for that the document
+   *  lacks, as this load last reported them (its handle, then each
+   *  composition step). A load's own: a new load starts without. */
+  fontAlerts?: number;
+  /** The load can be cancelled now: its composition runs
+   *  (`cancelDocumentLoad`; study 09.02). */
+  cancellable?: boolean;
 }
 
 interface DocumentContextValue {

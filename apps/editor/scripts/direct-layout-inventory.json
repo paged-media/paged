@@ -507,7 +507,7 @@
       "source": "apps/editor/packages/shell/src/cockpit/canvas-frame/LoadingStatus.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`shell/cockpit/canvas-frame/LoadingStatus.tsx`",
       "delta": "Stage words exist on canvas and header. Missing: bar segment, font-alert count, Cancel, dropping late progress (load-generation token)."
     },
@@ -649,7 +649,7 @@
       "source": "apps/editor/apps/canvas/src/panels/properties-panel.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx ObjectControls",
       "delta": "FrameLevelControl.tsx skips text frames. Add Frame/Text level, Edit text, Columns, thread state."
     },
@@ -662,7 +662,7 @@
       "source": "apps/editor/apps/canvas/src/panels/properties-panel.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "engine-gap",
+      "status": "done",
       "observed": "`ThreadingController.tsx`",
       "delta": "Overset is known per frame, but `FlowFacts` gives characters, not lines. Add Show text and Continue story."
     },
@@ -675,7 +675,7 @@
       "source": "apps/editor/packages/shell/src/cockpit/canvas-frame/ThreadingController.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "ThreadingController",
       "delta": "The loaded cursor exists but has no bar. Add From/Remaining/Destination eligibility/Link here/Esc."
     },
@@ -688,7 +688,7 @@
       "source": "apps/editor/apps/canvas/src/ui/useTextEditing.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`ui/useTextEditing.ts:781`",
       "delta": "`heldTypingStyle` applies the style, but the bar does not show it. Add a Next text field separate from Paragraph."
     },
@@ -701,7 +701,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:693",
       "delta": "Missing target chip, Face, Ink, Local badge with reset, baseline bracket, per-group ↗. Clearing one property is an engine gap."
     },
@@ -714,7 +714,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx PropertySelect/NumField",
       "delta": "Mixed and Auto exist, and a single-path set leaves other runs alone. Add an \"unresolved\" state."
     },
@@ -727,7 +727,7 @@
       "source": "apps/editor/apps/canvas/src/panels/fonts-panel.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "delta": "none MISSING `FontSummary.missing` exists, but the select shows a missing family silently. The fallback face name is not on the wire."
     },
     {
@@ -751,7 +751,7 @@
       "source": "apps/editor/apps/canvas/src/panels/table-panel.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx TextControls",
       "delta": "Works in cells. Held style is skipped in cells (`sel.cell`). Add Cell text level, cell name, \"Select cell\"."
     },
@@ -1451,7 +1451,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ContextToolbar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "ContextToolbar.tsx",
       "delta": "No measurement, collapse or More popover."
     },
