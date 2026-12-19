@@ -375,6 +375,13 @@ pub enum PropertyPath {
     /// `Option<bool>`; undo of a write whose prior was `None` restores
     /// `Some(false)`).
     FrameTextWrapContourIncludeInside,
+    /// Engine ADR 1501 — `<TextWrapPreference TextWrapSide="…">`, the side
+    /// of the obstacle text stands on. `Value::Text` carrying the IDML
+    /// token (`"BothSides"`, `"LeftSide"`, `"RightSide"`,
+    /// `"SideTowardsSpine"`, `"SideAwayFromSpine"`, `"LargestArea"`); the
+    /// empty string clears it (both sides). Same `Option<TextWrap>`
+    /// handling as `FrameTextWrapContourType`.
+    FrameTextWrapSide,
     /// SDK Phase 5 (v1 sweep) — paragraph alignment / justification.
     /// Wire value is `Value::Text` carrying the IDML attribute string
     /// (`"LeftAlign"`, `"CenterAlign"`, `"RightAlign"`,

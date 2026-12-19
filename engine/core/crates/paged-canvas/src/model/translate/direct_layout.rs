@@ -17,7 +17,8 @@
  */
 
 //! The Direct Layout panels' edits (engine ADR 1394): a font replaced
-//! everywhere, bookmarks re-aimed, articles, a frame anchored in a story.
+//! everywhere, bookmarks re-aimed, articles, a frame anchored in a story
+//! and released from it.
 
 use super::*;
 
@@ -122,6 +123,26 @@ impl CanvasModel {
                     x_offset: *x_offset,
                     y_offset: *y_offset,
                 })
+            }
+            // Engine ADR 1500 — released where the build drew it.
+            Mutation::ReleaseAnchoredFrame { frame_id } => {
+                // The bare id or the `kind:id` address of a text or
+                // graphic frame, as `anchorFrame` reads it.
+                let id = if frame_id.contains(':') {
+                    use paged_wire::AddressKind as K;
+                    let address = paged_wire::Address::parse(frame_id).ok()?;
+                    if !matches!(address.kind(), K::TextFrame | K::Rectangle | K::Frame) {
+                        return None;
+                    }
+                    address.page_item_id()?.to_string()
+                } else {
+                    frame_id.clone()
+                };
+                let at = self.anchored_box(&id).and_then(|(page, spread, r)| {
+                    let (ox, oy) = page.spread_origin;
+                    Some((spread?, [r[0] + ox, r[1] + oy]))
+                });
+                Some(Operation::ReleaseAnchoredFrame { self_id: id, at })
             }
             Mutation::SetStyleExportTag {
                 style_id,

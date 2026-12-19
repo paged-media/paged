@@ -380,6 +380,10 @@ pub fn anchor_for(f: &LoweredFloat, w: f32, h: f32, geo: &PageGeo) -> (LoweredAn
     };
     let h_align = ["LeftAlign", "CenterAlign", "RightAlign"][hc as usize];
     let v_align = ["TopAlign", "CenterAlign", "BottomAlign"][vc as usize];
+    // Word's offset runs right from its reference; InDesign's X offset
+    // runs away from a left-aligned reference (engine ADR 1500), so a
+    // left-aligned one is written negated.
+    let hoff = if hc == 0 { -hoff } else { hoff };
     (
         LoweredAnchor {
             position: "Anchored".into(),

@@ -185,6 +185,14 @@ pub(super) fn text_wrap_entries(
             )),
         },
         PropertyEntry {
+            path: PropertyPath::FrameTextWrapSide,
+            value: Some(Value::Text(
+                tw.and_then(|t| t.side)
+                    .map(|s| s.as_idml().to_string())
+                    .unwrap_or_default(),
+            )),
+        },
+        PropertyEntry {
             path: PropertyPath::TextWrapInvert,
             value: Some(Value::Bool(tw.and_then(|t| t.invert).unwrap_or(false))),
         },

@@ -84,7 +84,7 @@ fn paragraph_start(paragraphs: &[paged_model::Paragraph], para_idx: usize) -> u3
 /// Where the anchored frame `self_id` stands: its story's index, the cell
 /// holding its paragraph (engine ADR 1050: a picture in a table cell, at any
 /// nesting) or `None` for the story's body, and the paragraph's index there.
-fn locate_anchored_frame(
+pub(super) fn locate_anchored_frame(
     doc: &Document,
     self_id: &str,
 ) -> Option<(usize, Option<CellAddr>, usize)> {
