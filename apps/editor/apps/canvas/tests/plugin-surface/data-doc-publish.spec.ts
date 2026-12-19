@@ -1244,9 +1244,13 @@ test.describe("plugin surface · paged.pdf", () => {
     // it: the contract has no `menu` contribution type at all, so
     // `commands/app/file.ts` hardcodes both the command and the menu entry on
     // the bundle's behalf.
-    expect(live.openPdf, "the host registers File ▸ Open PDF…").toBeTruthy();
+    // The row sits with the other foreign formats since Direct Layout MN-3.
+    expect(
+      live.openPdf,
+      "the host registers File ▸ Open by format ▸ PDF…",
+    ).toBeTruthy();
     expect(live.openPdf!.category).toBe("File");
-    expect(live.menu.map((m) => m.path)).toEqual(["File/Open PDF…"]);
+    expect(live.menu.map((m) => m.path)).toEqual(["File/Open by format/PDF…"]);
 
     // paged.pdf itself injects the rest (publish ADR 658): the command
     // behind Object ▸ Convert Placed PDF to Vectors, and File ▸ Import ▸ PDF

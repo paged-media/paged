@@ -37,6 +37,7 @@ import {
   workspace,
 } from "./drivers";
 import { openCanvas } from "./fidelity/canvas-driver";
+import { openDataStep } from "./journey/plugins/data-workspace";
 
 // UX audit F-23 — Review is registered but mostly "soon": the chooser does
 // not offer it beside the working modes (it shows while it is the one in
@@ -301,8 +302,9 @@ test.describe("Cockpit — per-mode REAL context-toolbar pills (W2.8)", () => {
     await expect(workspace).toHaveAttribute("data-on", "");
     // With no data source yet it opens at Connect source; Bind fields
     // says what is missing and leads back to it rather than dead controls.
+    // (The dock's width decides whether the steps are tabs or one selector.)
     await expect(page.locator('[data-data-workspace="connect"]')).toBeVisible();
-    await page.getByRole("tab", { name: "Bind fields" }).click();
+    await openDataStep(page, "bind");
     await expect(page.locator("[data-data-bind-empty]")).toBeVisible();
     await page.locator("[data-data-bind-open-sources]").click();
     await expect(page.locator('[data-data-workspace="connect"]')).toBeVisible();
