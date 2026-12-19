@@ -974,8 +974,9 @@ export function NumericField(props: NumericFieldProps) {
   const muted =
     readOnly ||
     (value === null && !mixed && unsetText == null) ||
-    // On the bar a value is a value; its label says when it is local.
-    (variant !== "bar" && (mixed || fieldState?.state === "inherited"));
+    // On the bar and in a panel a value is a value: the mark beside it or
+    // its label says when it is local.
+    (variant === "inline" && (mixed || fieldState?.state === "inherited"));
   const errorText = error
     ? numericErrorText(strings, error, (n) => withUnit(n))
     : null;
@@ -1056,16 +1057,18 @@ export function NumericField(props: NumericFieldProps) {
       aria-describedby={describedBy}
       className={
         variant === "panel"
-          ? `flex-1 min-w-0 ${prefix ? "pl-1" : "pl-2"} pr-2 bg-transparent outline-none text-[11.5px] disabled:text-muted-foreground`
+          ? "bg-transparent outline-none disabled:text-muted-foreground"
           : undefined
       }
       autoFocus={props.autoFocus}
       style={
         variant === "panel"
           ? {
-              fontFamily: "var(--font-mono)",
-              fontStyle:
-                fieldState?.state === "inherited" ? "italic" : undefined,
+              ...barInput,
+              flex: "1 1 0",
+              minWidth: 0,
+              height: "100%",
+              fontSize: PANEL_FONT,
               color: muted ? "var(--pg-muted-fg)" : undefined,
             }
           : {
@@ -1139,11 +1142,7 @@ export function NumericField(props: NumericFieldProps) {
     <span
       ref={scrubbable ? scrub.bind : undefined}
       data-scrub-handle=""
-      className={
-        variant === "panel"
-          ? "px-[7px] inline-flex items-center select-none rounded-l-[5px] text-muted-foreground bg-muted border-r border-input font-medium text-[11px]"
-          : undefined
-      }
+      className={variant === "panel" ? "select-none rounded-[3px]" : undefined}
       aria-hidden="true"
       data-pressed={scrub.isScrubbing ? "" : undefined}
       // The handle is the field's label: a click that did not drag puts
@@ -1160,7 +1159,8 @@ export function NumericField(props: NumericFieldProps) {
       }}
       title={scrubbable ? strings.t(INPUT.dragToAdjust) : undefined}
       style={{
-        ...(variant === "bar" ? barLabel : {}),
+        ...(variant === "inline" ? {} : barLabel),
+        ...(variant === "panel" ? panelHandle : {}),
         touchAction: "none",
         cursor: scrubbable ? "ew-resize" : "default",
         // Pressed while it scrubs: a solid target.
@@ -1237,29 +1237,34 @@ export function NumericField(props: NumericFieldProps) {
         <span id={stateId} className="sr-only" data-field-state-text="">
           {stateText}
         </span>
-        {(fieldState.state === "inherited" || fieldState.state === "bound") &&
-        // The bar's group has a way to its panel, and the panel's field this.
-        variant !== "bar" &&
-        fieldState.reveal ? (
-          // The definition the value comes from, shown without applying it.
-          <button
-            type="button"
-            data-field-reveal=""
-            aria-label={strings.t(FIELD_STATE.reveal, {
-              source: fieldState.source,
-            })}
-            title={strings.t(FIELD_STATE.reveal, {
-              source: fieldState.source,
-            })}
-            className="inline-flex items-center px-[4px] bg-transparent"
-            style={{ color: "var(--pg-link)", border: "none" }}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={fieldState.reveal}
-          >
-            <Icon name="ui-detail" size={11} />
-          </button>
-        ) : null}
       </>
+    ) : null;
+  const reveal =
+    (fieldState?.state === "inherited" || fieldState?.state === "bound") &&
+    // The bar's group has a way to its panel, and the panel's field this.
+    variant !== "bar" &&
+    fieldState.reveal ? (
+      // The definition the value comes from, shown without applying it.
+      <button
+        type="button"
+        data-field-reveal=""
+        aria-label={strings.t(FIELD_STATE.reveal, {
+          source: fieldState.source,
+        })}
+        title={strings.t(FIELD_STATE.reveal, {
+          source: fieldState.source,
+        })}
+        className={`inline-flex items-center px-[4px] bg-transparent${
+          variant === "panel"
+            ? " opacity-0 group-hover/field:opacity-100 group-focus-within/field:opacity-100 [@media(pointer:coarse)]:opacity-100"
+            : ""
+        }`}
+        style={{ color: "var(--pg-link)", border: "none" }}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={fieldState.reveal}
+      >
+        <Icon name="ui-detail" size={11} />
+      </button>
     ) : null;
   const reset =
     fieldState?.state === "local" && props.onReset && !readOnly ? (
@@ -1604,6 +1609,7 @@ export function NumericField(props: NumericFieldProps) {
       >
         {badge}
         {stateMark}
+        {reveal}
         {input}
         {showUnit && unitText ? (
           <span
@@ -1683,8 +1689,13 @@ export function NumericField(props: NumericFieldProps) {
         rootRef.current = el;
       }}
       title={rootTitle}
-      className={`relative inline-flex min-w-0 max-w-full items-stretch rounded-[6px] border bg-background h-[28px] ${error ? "border-[color:var(--status-error)]" : "border-input"} ${className}`}
-      style={props.style}
+      className={`group/field min-w-0 max-w-full ${className}`}
+      style={{
+        ...barBox,
+        ...panelBox,
+        border: `1px solid var(${error ? "--status-error" : "--pg-field-outline"})`,
+        ...props.style,
+      }}
       onBlur={onFocusOut}
     >
       {handle}
@@ -1692,16 +1703,40 @@ export function NumericField(props: NumericFieldProps) {
       {stateMark}
       {prefix && (
         <span
-          className="pl-2 inline-flex items-center select-none text-[11.5px]"
-          style={{ fontFamily: "var(--font-mono)", color: "var(--pg-fg)" }}
+          className="inline-flex items-center select-none whitespace-nowrap"
+          style={{ ...barLabel, fontSize: PANEL_FONT }}
           aria-hidden="true"
         >
           {prefix}
         </span>
       )}
-      {input}
-      {toggle}
-      {reset}
+      <span style={panelRow}>
+        <span
+          style={{
+            ...panelValue,
+            flexBasis: `calc(${barWidth(text)}ch + ${
+              [reveal, toggle, reset].filter(Boolean).length * 19
+            }px)`,
+          }}
+        >
+          {input}
+          {reveal}
+          {toggle}
+          {reset}
+        </span>
+        {steppable ? (
+          <BarSteppers
+            onPress={(e, dir) => {
+              // The click that ends a scrub that moved steps nothing.
+              if (scrubMovedRef.current) scrubMovedRef.current = false;
+              else stepBy(e, dir);
+            }}
+            scrub={scrubbable && !handle ? scrub.bind : undefined}
+            scrubbing={scrub.isScrubbing}
+            title={scrubbable ? strings.t(INPUT.dragToAdjust) : undefined}
+          />
+        ) : null}
+      </span>
       {message}
       {readings}
       {previewBox}
@@ -1711,7 +1746,7 @@ export function NumericField(props: NumericFieldProps) {
   );
 }
 
-/** The steppers at a bar field's end, for the pointer alone (the keys are
+/** The steppers at a field's end, for the pointer alone (the keys are
  *  the named way, so these say nothing to assistive technology): a press
  *  steps, as ↑ and ↓ do, and a drag scrubs. The focus stays where it is. */
 function BarSteppers({
@@ -1762,7 +1797,7 @@ function BarSteppers({
   );
 }
 
-/** How wide a bar field's text is, in figures (`ch`): a separator is
+/** How wide a field's text is, in figures (`ch`): a separator is
  *  about half of one. At least two, at most fourteen. */
 function barWidth(text: string): number {
   let w = 0;
@@ -1791,8 +1826,9 @@ const scrubReadout: CSSProperties = {
   color: "var(--pg-bg)",
 };
 
-// The control bar's field (`variant="bar"`): the brief's field geometry
-// (Direct Layout §04), the number and its unit together at the start.
+// The field's geometry (Direct Layout §04), the control bar's
+// (`variant="bar"`) and a panel's: the number and its unit together at the
+// start, the steppers at the end.
 const barBox: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
@@ -1847,6 +1883,45 @@ const barStepper: CSSProperties = {
   alignItems: "center",
   justifyContent: "center",
   width: 16,
+};
+
+// What a panel's field has of its own: it takes its row's width, and its
+// text is the dock's.
+const PANEL_FONT = "var(--dock-text, 13px)";
+
+const panelBox: CSSProperties = {
+  position: "relative",
+  height: "var(--density-control-h, 32px)",
+  flexShrink: 1,
+};
+
+// One line of the number (with its own buttons) and the steppers, which
+// wrap out of sight where both do not fit: a narrow field keeps its number.
+const panelRow: CSSProperties = {
+  display: "flex",
+  fontSize: PANEL_FONT,
+  fontVariantNumeric: "tabular-nums",
+  flex: "1 1 0",
+  flexWrap: "wrap",
+  alignItems: "center",
+  minWidth: 0,
+  height: "100%",
+  overflow: "hidden",
+};
+
+const panelValue: CSSProperties = {
+  display: "flex",
+  flexGrow: 1,
+  flexShrink: 1,
+  alignItems: "center",
+  minWidth: 0,
+  height: "100%",
+};
+
+/** The label or glyph before a panel field's number. */
+const panelHandle: CSSProperties = {
+  height: "100%",
+  paddingInline: "0 4px",
 };
 
 const inlineInput: CSSProperties = {
