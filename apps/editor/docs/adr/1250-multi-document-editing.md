@@ -430,13 +430,15 @@ before. What the build adds or does otherwise:
 **The document row**
 
 - The tabs appear with the second document. They are a tab list with one tab stop: the arrows, Home
-  and End move the focus, Enter or Space shows, Delete closes. The cross is for the pointer only;
+  and End move the focus, Enter or Space shows, Delete closes. The keys act on the tab that has
+  the focus, however it got it: a screen reader's cursor sets it without an arrow. The cross is for the pointer only;
   the list at the end of the row has every document, and Close, Close others and Move for the one
   on screen. `Cmd/Ctrl+F6` goes round, Window ▸ Documents lists them.
 - Two documents of one name are numbered in the order they were opened. A long name loses its
   middle, so its end (a date, a version) stays.
 - Closing a document with unsaved work shows it first and then asks: the question is about what the
-  user sees. Cancel keeps it and its place.
+  user sees. Cancel keeps it and its place. What a plugin still holds for the document on screen
+  is written first (`onWillSave`): it is an edit the question is about.
 
 **Files and recovery**
 
@@ -460,6 +462,9 @@ before. What the build adds or does otherwise:
   A copy so holds what was copied when its document changed or closed since, and pasting from
   another window or the command line is the same path. What a module keeps once per document (a
   sheet's workbook, a web frame's linked files) and linked pictures stay behind.
+- The page has one system clipboard, and one order of copies and pastes for all its documents
+  (`clipboard-order.ts`). A paste that waits for it lands in the document it was asked in, and a cut
+  deletes in the one it copied from, whichever is on screen by then.
 
 **Embedding** (decision 8)
 
