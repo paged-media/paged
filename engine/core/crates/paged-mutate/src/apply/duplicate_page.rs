@@ -408,6 +408,18 @@ fn pasteboard_bottom(doc: &Document) -> f32 {
     max_bottom
 }
 
+/// The pages a `DuplicatePage` redo payload puts in place: every page of
+/// the copied spread (engine ADR 1397: a whole spread's copy has several).
+/// Empty for a payload that does not read.
+pub fn clone_page_ids(json: &str) -> Vec<String> {
+    serde_json::from_str::<PageClone>(json)
+        .map(|c| {
+            let pages = c.spread.spread.pages.iter();
+            pages.filter_map(|p| p.self_id.clone()).collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Engine ADR 1397 — the copy of the whole spread `spread` (its `Self` id,
 /// or the id of one of its pages), as the `DuplicatePage` redo payload
 /// that puts it in place right after the source: every page and item with

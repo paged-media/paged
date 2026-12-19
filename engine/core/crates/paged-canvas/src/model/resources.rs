@@ -285,9 +285,10 @@ impl CanvasModel {
             .borrow()
             .get(link)
             .map(|img| (img.width, img.height));
-        // Engine ADR 1397 — or one the host reads where it is (engine ADR
-        // 1330) that has not drawn yet: a batch that places and fits.
-        cached.or_else(|| {
+        // Engine ADR 1397 — or one a `data:` link carries, or the host
+        // reads where it is (engine ADR 1330), that has not drawn yet: a
+        // batch that places and fits.
+        cached.or_else(|| data_uri_pixel_size(link)).or_else(|| {
             let bytes = self.asset_source.as_ref()?.link(link)?;
             let info = paged_raster::probe(&bytes).ok()?;
             Some((info.width, info.height))
@@ -301,11 +302,15 @@ impl CanvasModel {
         let (link, bytes) = self.picture_source(raw)?;
         match bytes {
             Some(bytes) => paged_raster::probe(bytes).ok().map(|i| (i.width, i.height)),
-            None => self
-                .image_decode_cache
-                .borrow()
-                .get(link?)
-                .map(|img| (img.width, img.height)),
+            None => {
+                let link = link?;
+                let cached = self
+                    .image_decode_cache
+                    .borrow()
+                    .get(link)
+                    .map(|img| (img.width, img.height));
+                cached.or_else(|| data_uri_pixel_size(link))
+            }
         }
     }
 
@@ -1105,4 +1110,16 @@ fn script_content(s: &paged_model::ScriptProperties) -> Option<crate::channel::R
         complex: s.complex,
         hint: s.hint.map(|h| h.as_name().to_string()),
     })
+}
+
+/// The pixel size of the picture a `data:` link carries in itself (no
+/// host to ask); `None` for any other link.
+fn data_uri_pixel_size(link: &str) -> Option<(u32, u32)> {
+    if !link.starts_with("data:") {
+        return None;
+    }
+    let bytes = crate::virtual_set::decode_asset(link).ok()?;
+    paged_raster::probe(&bytes)
+        .ok()
+        .map(|i| (i.width, i.height))
 }

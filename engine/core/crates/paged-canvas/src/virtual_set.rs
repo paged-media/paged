@@ -150,7 +150,7 @@ const BASE64: base64::engine::GeneralPurpose = base64::engine::general_purpose::
 
 /// An `imageBytes` value: a `data:<mime>;base64,<payload>` URI or bare
 /// base64.
-fn decode_asset(s: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn decode_asset(s: &str) -> Result<Vec<u8>, String> {
     let payload = match s.strip_prefix("data:") {
         Some(rest) => {
             let (meta, data) = rest

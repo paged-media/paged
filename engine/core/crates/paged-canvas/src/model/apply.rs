@@ -117,6 +117,15 @@ fn created_page_ids(
                 created_page_ids(f, i, out);
             }
         }
+        // A copy (a page's, or a whole spread's: engine ADR 1397) names
+        // every page it put in place in its redo payload.
+        (
+            Operation::DuplicatePage {
+                clone_spread_json: Some(json),
+                ..
+            },
+            _,
+        ) => out.extend(paged_mutate::clone_page_ids(json).into_iter().map(PageId)),
         (_, Operation::Batch { ops }) => {
             for i in ops.iter().rev() {
                 created_page_ids(&Operation::Batch { ops: Vec::new() }, i, out);

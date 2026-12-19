@@ -74,11 +74,11 @@ pub use apply::apply;
 pub use apply::apply_checked;
 pub use apply::is_locked;
 pub use apply::review::{comment_story, next_change_id, next_comment_id, resolve_changes};
-pub use apply::spread_copy;
 pub use apply::theme_interchange::{
     flatten_theme_for_interchange, restore_theme_from_labels, THEME_LABEL,
 };
 pub use apply::threads::find as thread_comment;
+pub use apply::{clone_page_ids, spread_copy};
 pub use apply::{duplicate_demand, duplicate_roots, DuplicateDemand};
 pub use apply::{
     expand_symbols_for_interchange, restore_symbols_from_labels, symbol_break_demand,
