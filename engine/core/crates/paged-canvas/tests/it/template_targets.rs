@@ -382,14 +382,9 @@ fn a_picture_zooms_only_within_the_templates_bounds() {
     let zoom = target.zoom.expect("a zoom");
     assert!((zoom - 100.0).abs() < 0.5, "filled: {zoom}");
     assert!(target.ppi.is_some() && target.fits);
-    let fill = m
-        .scene()
-        .spreads
-        .iter()
-        .flat_map(|s| s.spread.rectangles.iter())
-        .find(|r| r.self_id.as_deref() == Some(photo.raw_id()))
-        .and_then(|r| r.image_item_transform)
-        .expect("a transform");
+    // Placing stores the fit, not a transform: the target reports the one the
+    // fit gives, where a crop starts from.
+    let fill = target.transform.expect("the fit's transform");
     let scaled = |k: f32| {
         let mut t = fill;
         for v in t.iter_mut().take(4) {
