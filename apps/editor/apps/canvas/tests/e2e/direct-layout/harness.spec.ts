@@ -99,7 +99,8 @@ test.describe("Direct Layout harness", () => {
           at: [x + w / 3, y + h / 3],
         })
         .settle();
-      await expect.poll(() => bar.target(page)).toBe("Text frame");
+      // The object goes by its own name; "Text frame" names one without.
+      await expect.poll(() => bar.target(page)).toBe("Headline");
       const width = Number.parseFloat(await bar.read(page, "Width"));
       expect(width).toBeGreaterThan(0);
     });
