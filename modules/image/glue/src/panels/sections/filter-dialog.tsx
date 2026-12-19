@@ -16,7 +16,14 @@ import type { FilterDef, FilterValue, ParamSpec } from "../../filters";
 import type { FilterDialogState } from "../../session";
 import { GalleryWorkspace } from "./filter-gallery-workspace";
 import { defineMessages, t } from "@paged-media/strings";
-import { color, font, space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  color,
+  FieldSelect,
+  font,
+  Slider,
+  space,
+} from "@paged-media/panel-kit";
 
 import type { ReactNode } from "react";
 
@@ -212,16 +219,15 @@ function Param({
               onChange={onChange}
             />
           )}
-          <input
+          <Slider
             id={id}
-            type="range"
             data-filter-param={p.key}
             min={min}
             max={max}
             step={step}
             value={v}
             disabled={disabled}
-            onChange={(e) => onChange(Number(e.target.value))}
+            onChange={onChange}
           />
           <span style={{ ...mono, minWidth: "4.5em", textAlign: "right" }}>
             {readout(p, v)}
@@ -233,7 +239,7 @@ function Param({
       return (
         <div style={row}>
           {label}
-          <select
+          <FieldSelect
             id={id}
             data-filter-param={p.key}
             value={typeof value === "number" ? value : p.default}
@@ -245,20 +251,19 @@ function Param({
                 {t(o.label)}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </div>
       );
     case "toggle":
       return (
         <div style={row}>
           {label}
-          <input
-            id={id}
-            type="checkbox"
-            data-filter-param={p.key}
+          <Checkbox
+            label={null}
             checked={value === true}
             disabled={disabled}
-            onChange={(e) => onChange(e.target.checked)}
+            onChange={onChange}
+            inputProps={{ id, "data-filter-param": p.key }}
           />
         </div>
       );
@@ -340,17 +345,16 @@ function PointsParam({
           return (
             <div key={i} style={row}>
               <label htmlFor={`${id}-${i}`}>{t(M.pinBlur, { n: i + 1 })}</label>
-              <input
+              <Slider
                 id={`${id}-${i}`}
-                type="range"
                 data-filter-point={`${p.key}:${i}`}
                 min={p.min}
                 max={p.max}
                 step={1}
                 value={value[at] ?? 0}
-                onChange={(e) => {
+                onChange={(v) => {
                   const next = [...value];
-                  next[at] = Number(e.target.value);
+                  next[at] = v;
                   onChange(next);
                 }}
               />
@@ -429,7 +433,7 @@ function ImageParam({
   return (
     <div style={row}>
       <label htmlFor={id}>{t(p.label)}</label>
-      <select
+      <FieldSelect
         id={id}
         data-filter-param={p.key}
         value={value === 1 ? 1 : 0}
@@ -437,7 +441,7 @@ function ImageParam({
       >
         <option value={0}>{t(M.thisImage)}</option>
         <option value={1}>{file ?? t(M.aFile)}</option>
-      </select>
+      </FieldSelect>
     </div>
   );
 }
@@ -590,15 +594,13 @@ export function FilterDialog({
         </div>
       )}
       <div style={{ ...row, borderBottom: "none", flexWrap: "wrap" }}>
-        <label style={{ font: `12px ${font.sans}` }}>
-          <input
-            type="checkbox"
-            data-filter-preview
-            checked={dialog.preview}
-            onChange={(e) => onPreview(e.target.checked)}
-          />{" "}
-          {t(M.preview)}
-        </label>
+        <Checkbox
+          label={t(M.preview)}
+          checked={dialog.preview}
+          onChange={onPreview}
+          labelProps={{ style: { font: `12px ${font.sans}` } }}
+          inputProps={{ "data-filter-preview": true }}
+        />
         <button
           type="button"
           data-filter-before
@@ -610,19 +612,17 @@ export function FilterDialog({
           {dialog.before ? t(M.before) : t(M.after)}
         </button>
         {onSplit ? (
-          <label
-            style={{ font: `12px ${font.sans}` }}
-            title={t(FILTER_SPLIT.splitTitle)}
-          >
-            <input
-              type="checkbox"
-              data-filter-split-toggle
-              checked={dialog.split !== null}
-              disabled={!dialog.preview || dialog.before}
-              onChange={(e) => onSplit(e.target.checked ? 0.5 : null)}
-            />{" "}
-            {t(FILTER_SPLIT.split)}
-          </label>
+          <Checkbox
+            label={t(FILTER_SPLIT.split)}
+            checked={dialog.split !== null}
+            disabled={!dialog.preview || dialog.before}
+            onChange={(on) => onSplit(on ? 0.5 : null)}
+            labelProps={{
+              style: { font: `12px ${font.sans}` },
+              title: t(FILTER_SPLIT.splitTitle),
+            }}
+            inputProps={{ "data-filter-split-toggle": true }}
+          />
         ) : null}
         <span style={{ flex: 1 }} />
         <button type="button" data-filter-cancel onClick={onCancel}>
@@ -642,15 +642,14 @@ export function FilterDialog({
           <span style={{ font: `11px ${font.sans}` }}>
             {t(FILTER_SPLIT.before)}
           </span>
-          <input
-            type="range"
+          <Slider
             min={0}
             max={1}
             step={0.01}
             value={dialog.split}
             aria-label={t(FILTER_SPLIT.splitPosition)}
             data-filter-split={dialog.split}
-            onChange={(e) => onSplit(Number(e.target.value))}
+            onChange={onSplit}
             style={{ flex: 1 }}
           />
           <span style={{ font: `11px ${font.sans}` }}>

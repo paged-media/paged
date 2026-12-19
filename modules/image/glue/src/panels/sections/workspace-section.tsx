@@ -11,12 +11,18 @@ import { DialogFrame } from "./dialog-frame";
 import { useState } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { defineMessages, t } from "@paged-media/strings";
-import { space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  FieldSelect,
+  FieldTextarea,
+  space,
+} from "@paged-media/panel-kit";
 
 import type { ImageSession } from "../../session";
 import { RULER_UNITS, type RulerUnit } from "../../workspace";
 import { Section } from "./disclosure";
 import { mono, note, row, swatch } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.workspaceSection", {
   title: "Workspace",
@@ -89,7 +95,7 @@ export function WorkspaceSection({
     <Section title={t(M.title)} data-image-workspace-section>
       <div style={row}>
         <label htmlFor="pg-image-ruler-unit">{t(M.rulers)}</label>
-        <select
+        <FieldSelect
           id="pg-image-ruler-unit"
           data-image-ruler-unit
           value={ws.view.rulerUnit}
@@ -101,39 +107,30 @@ export function WorkspaceSection({
               {UNIT_WORD[u]()}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
-        <label>
-          <input
-            type="checkbox"
-            data-image-show-guides
-            checked={ws.view.guidesVisible}
-            disabled={off}
-            onChange={(e) => w.setGuidesVisible(e.target.checked)}
-          />
-          {t(M.showGuides)}
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            data-image-lock-guides
-            checked={ws.view.guidesLocked}
-            disabled={off}
-            onChange={(e) => w.setGuidesLocked(e.target.checked)}
-          />
-          {t(M.lockGuides)}
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            data-image-snap-guides
-            checked={ws.view.snapToGuides}
-            disabled={off}
-            onChange={(e) => w.setSnapToGuides(e.target.checked)}
-          />
-          {t(M.snapToGuides)}
-        </label>
+        <Checkbox
+          label={t(M.showGuides)}
+          checked={ws.view.guidesVisible}
+          disabled={off}
+          onChange={(on) => w.setGuidesVisible(on)}
+          inputProps={{ "data-image-show-guides": true }}
+        />
+        <Checkbox
+          label={t(M.lockGuides)}
+          checked={ws.view.guidesLocked}
+          disabled={off}
+          onChange={(on) => w.setGuidesLocked(on)}
+          inputProps={{ "data-image-lock-guides": true }}
+        />
+        <Checkbox
+          label={t(M.snapToGuides)}
+          checked={ws.view.snapToGuides}
+          disabled={off}
+          onChange={(on) => w.setSnapToGuides(on)}
+          inputProps={{ "data-image-snap-guides": true }}
+        />
       </div>
       <div style={row}>
         <span data-image-guide-count style={mono}>
@@ -202,7 +199,7 @@ export function WorkspaceSection({
         <div style={row}>
           <label htmlFor="pg-image-count-group">{t(M.group)}</label>
           <span style={swatch(rgb(group.color))} />
-          <select
+          <FieldSelect
             id="pg-image-count-group"
             data-image-count-group
             value={info.activeCount}
@@ -214,19 +211,16 @@ export function WorkspaceSection({
                 {g.name}
               </option>
             ))}
-          </select>
-          <label>
-            <input
-              type="checkbox"
-              data-image-count-visible
-              checked={group.visible}
-              disabled={off}
-              onChange={(e) =>
-                w.setCountGroup(info.activeCount, { visible: e.target.checked })
-              }
-            />
-            {t(M.visible)}
-          </label>
+          </FieldSelect>
+          <Checkbox
+            label={t(M.visible)}
+            checked={group.visible}
+            disabled={off}
+            onChange={(on) =>
+              w.setCountGroup(info.activeCount, { visible: on })
+            }
+            inputProps={{ "data-image-count-visible": true }}
+          />
         </div>
       )}
       <div style={row}>
@@ -267,7 +261,7 @@ export function WorkspaceSection({
       ) : (
         info.notes.map((n, i) => (
           <div key={i} style={{ ...row, alignItems: "flex-start" }}>
-            <textarea
+            <FieldTextarea
               aria-label={t(M.noteText, { n: i + 1 })}
               data-image-note-text={i}
               defaultValue={n.text}
@@ -396,16 +390,14 @@ export function NewGuideDialog({
         </label>
       </div>
       <div style={row}>
-        <label htmlFor="pg-image-guide-position">{t(M.position)}</label>
+        <span>{t(M.position)}</span>
         <span>
-          <input
-            id="pg-image-guide-position"
-            type="number"
+          <NumberField
             step={unit === "px" ? 1 : 0.01}
-            data-image-guide-position
             value={value}
-            style={{ width: 80 }}
-            onChange={(e) => setValue(Number(e.target.value))}
+            onChange={setValue}
+            ariaLabel={t(M.position)}
+            hook={{ "data-image-guide-position": true }}
           />{" "}
           {unit}
         </span>

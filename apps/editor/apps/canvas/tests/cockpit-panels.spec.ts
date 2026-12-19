@@ -60,9 +60,13 @@ test.describe("Cockpit — Export Center", () => {
     ).toBeVisible();
 
     await page.locator('[data-cockpit-action="export-center-pdf-x4"]').click();
-    await expect(page.locator("[data-export-dialog]")).toBeVisible();
-    // Drive a real PDF 1.7 export through to the download.
-    await page.locator("[data-export-standard]").selectOption("pdf17");
+    const dialog = page.locator("[data-export-dialog]");
+    await expect(dialog).toBeVisible();
+    // Drive a real PDF 1.7 export through to the download. The Export
+    // workspace's job view shows the same export settings beside the
+    // dialog (Direct Layout 21.04): the dialog's own field is the one
+    // this export reads.
+    await dialog.locator("[data-export-standard]").selectOption("pdf17");
     const downloadPromise = page.waitForEvent("download");
     await page.locator("[data-export-confirm]").click();
     const download = await downloadPromise;
@@ -145,18 +149,29 @@ test.describe("Cockpit — Publication health + stubs", () => {
     ).not.toHaveCount(0);
 
     await page.evaluate(() => window.__canvas.setMode("review"));
-    await expect(
-      page.locator("[data-comments-panel] [data-coming-soon]"),
-    ).toBeVisible();
+    // Review mode shows the comment threads twice: its left panel and the
+    // Comments section of its inspector (Direct Layout 22.16). Both are
+    // the same empty state.
+    const noComments = page.locator("[data-comments-panel] [data-coming-soon]");
+    await expect(noComments.first()).toBeVisible();
+    for (const empty of await noComments.all())
+      await expect(empty).toBeVisible();
 
     await page.evaluate(() => window.__canvas.setMode("data"));
     // Data mode seeds the paged.data workspace (editor ADR 1245). With no
     // data source yet it opens at its first step, Connect source, whose
     // body is the sources' import rather than dead controls.
-    await expect(page.locator('[data-data-workspace="connect"]')).toBeVisible();
-    await expect(
-      page.getByRole("tab", { name: "Connect source", selected: true }),
-    ).toBeVisible();
+    const workspace = page.locator('[data-data-workspace="connect"]');
+    await expect(workspace).toBeVisible();
+    // A narrow dock shows one step selector, a wide panel the six tabs
+    // (Direct Layout 30.01): either way the first step is the chosen one.
+    const chosen =
+      (await workspace.getAttribute("data-data-steps")) === "selector"
+        ? workspace
+            .getByRole("combobox", { name: /^Step/ })
+            .locator("option:checked")
+        : workspace.getByRole("tab", { selected: true });
+    await expect(chosen).toHaveText(/Connect source/);
     await expect(page.locator("[data-data-import-file]")).toBeVisible();
 
     await page.evaluate(() => window.__canvas.setMode("design"));

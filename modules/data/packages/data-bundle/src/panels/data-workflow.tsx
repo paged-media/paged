@@ -25,6 +25,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { readThroughWall, type WallReadOptions } from "@paged-media/helpers";
 import type { NumericFieldProps } from "@paged-media/plugin-api";
+import { Slider } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { WORKFLOW } from "../messages";
@@ -207,8 +208,7 @@ export function RecordScrubber({
         >
           {t(WORKFLOW.previous)}
         </button>
-        <input
-          type="range"
+        <Slider
           data-data-scrubber=""
           aria-label={t(WORKFLOW.scrubber)}
           min={1}
@@ -216,8 +216,8 @@ export function RecordScrubber({
           step={1}
           value={total === 0 ? 1 : shown + 1}
           disabled={total === 0}
-          onChange={(e) => {
-            const next = Number(e.currentTarget.value) - 1;
+          onChange={(position) => {
+            const next = position - 1;
             setScrub(next);
             if (timer.current !== null) clearTimeout(timer.current);
             timer.current = setTimeout(() => {
@@ -226,7 +226,7 @@ export function RecordScrubber({
               onPreview(next);
             }, SCRUB_MS);
           }}
-          style={{ flex: 1, minWidth: 80, accentColor: "var(--pg-primary)" }}
+          style={{ flex: 1, minWidth: 80 }}
         />
         <button
           type="button"

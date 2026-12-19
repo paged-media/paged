@@ -7,7 +7,7 @@
   `ActivateDocument`, `RequestDocuments`, the per-document font report,
   `replace_font_registry_scoped`), `paged-gpu` (the decoded-picture store's owners). Implements
   decisions 1, 2, 3 and 5 of [editor ADR 1250](../../../../apps/editor/docs/adr/1250-multi-document-editing.md)
-  on the engine and its client. Rides protocol 93 (ADR 1395's bump), before its release.
+  on the engine and its client. Its wire additions belong to protocol 93, before its release.
 
 ## Context
 

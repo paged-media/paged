@@ -40,7 +40,13 @@ import type { NumericFieldProps } from "@paged-media/plugin-api";
 
 import type { EdgeStyle } from "../engine";
 import type { BorderKind, SessionResult, WorkbookSession } from "../session";
-import { ColorInput, font, space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  ColorInput,
+  FieldSelect,
+  font,
+  space,
+} from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { FORMAT, NAMES, TOKENS } from "../messages";
@@ -168,7 +174,7 @@ export function FormatSection(props: {
 
       {/* Borders. */}
       <div style={st.row}>
-        <select
+        <FieldSelect
           data-sheet-fmt-border-style
           value={borderStyle}
           aria-label={t(FORMAT.borderStyle)}
@@ -180,7 +186,7 @@ export function FormatSection(props: {
               {tokenLabel(t, b)}
             </option>
           ))}
-        </select>
+        </FieldSelect>
         <ColorInput
           compact
           data-sheet-fmt-border-color=""
@@ -353,17 +359,20 @@ export function NamesSection(props: {
           onChange={(e) => setNameRefers(e.target.value)}
           style={{ ...st.input, width: 90 }}
         />
-        <label
-          style={{ ...st.body, display: "flex", alignItems: "center", gap: 4 }}
-        >
-          <input
-            data-sheet-name-local
-            type="checkbox"
-            checked={nameLocal}
-            onChange={(e) => setNameLocal(e.target.checked)}
-          />
-          {t(NAMES.thisSheetOnly)}
-        </label>
+        <Checkbox
+          label={t(NAMES.thisSheetOnly)}
+          checked={nameLocal}
+          onChange={setNameLocal}
+          labelProps={{
+            style: {
+              ...st.body,
+              display: "flex",
+              alignItems: "center",
+              gap: 4,
+            },
+          }}
+          inputProps={{ "data-sheet-name-local": true }}
+        />
         <button
           type="button"
           data-sheet-name-define

@@ -14,7 +14,13 @@ import { useEffect, useRef, useState } from "react";
 
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { defineMessages, t } from "@paged-media/strings";
-import { color, font, space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  color,
+  FieldSelect,
+  Slider as KitSlider,
+  space,
+} from "@paged-media/panel-kit";
 
 import type {
   ColorRangeOptions,
@@ -31,6 +37,7 @@ import type { VectorUiState } from "../../vector-session";
 import type { ImageSession } from "../../session";
 import { Section } from "./disclosure";
 import { mono, note, row } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.maskingPanel", {
   selection: "Selection",
@@ -217,7 +224,6 @@ const box = {
   margin: `${space[2]} 0`,
 } as const;
 const title = { fontWeight: 600, marginBottom: space[1] } as const;
-const num = { width: 64, font: `11px ${font.mono}` } as const;
 
 function Slider({
   label,
@@ -242,14 +248,13 @@ function Slider({
     <div style={row}>
       <label>
         {label}{" "}
-        <input
-          type="range"
+        <KitSlider
           min={min}
           max={max}
           step={step}
           value={value}
           data-masking-slider={attr}
-          onChange={(e) => onChange(Number(e.target.value))}
+          onChange={onChange}
         />
       </label>
       <span style={mono}>
@@ -384,7 +389,7 @@ export function ColorRangeDialog({
       <div style={row}>
         <label>
           {t(M.select)}{" "}
-          <select
+          <FieldSelect
             data-masking-select
             value={opts.select}
             onChange={(e) =>
@@ -396,7 +401,7 @@ export function ColorRangeDialog({
                 {t(l)}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </label>
       </div>
       {fuzzy && (
@@ -414,26 +419,24 @@ export function ColorRangeDialog({
         <div style={row}>
           <label>
             {t(M.lower)}{" "}
-            <input
-              type="number"
-              style={num}
+            <NumberField
               min={0}
               max={255}
-              data-masking-lower
               value={opts.lower}
-              onChange={(e) => onChange({ lower: Number(e.target.value) })}
+              ariaLabel={t(M.lower)}
+              onChange={(v) => onChange({ lower: v })}
+              hook={{ "data-masking-lower": true }}
             />
           </label>
           <label>
             {t(M.upper)}{" "}
-            <input
-              type="number"
-              style={num}
+            <NumberField
               min={0}
               max={255}
-              data-masking-upper
               value={opts.upper}
-              onChange={(e) => onChange({ upper: Number(e.target.value) })}
+              ariaLabel={t(M.upper)}
+              onChange={(v) => onChange({ upper: v })}
+              hook={{ "data-masking-upper": true }}
             />
           </label>
         </div>
@@ -441,15 +444,12 @@ export function ColorRangeDialog({
       {opts.select === "sampled" && (
         <>
           <div style={row}>
-            <label>
-              <input
-                type="checkbox"
-                data-masking-localized
-                checked={opts.localized}
-                onChange={(e) => onChange({ localized: e.target.checked })}
-              />{" "}
-              {t(M.localized)}
-            </label>
+            <Checkbox
+              label={t(M.localized)}
+              checked={opts.localized}
+              onChange={(on) => onChange({ localized: on })}
+              inputProps={{ "data-masking-localized": true }}
+            />
             <span style={mono}>
               {t(M.samples, { count: opts.samples.length })}
             </span>
@@ -499,18 +499,15 @@ export function ColorRangeDialog({
         />
       </div>
       <div style={row}>
-        <label>
-          <input
-            type="checkbox"
-            data-masking-invert
-            checked={opts.invert}
-            onChange={(e) => onChange({ invert: e.target.checked })}
-          />{" "}
-          {t(M.invert)}
-        </label>
+        <Checkbox
+          label={t(M.invert)}
+          checked={opts.invert}
+          onChange={(on) => onChange({ invert: on })}
+          inputProps={{ "data-masking-invert": true }}
+        />
         <label>
           {t(M.canvasPreview)}{" "}
-          <select
+          <FieldSelect
             data-masking-canvas-preview
             value={canvasPreview}
             onChange={(e) =>
@@ -522,7 +519,7 @@ export function ColorRangeDialog({
             <option value="onBlack">{t(M.blackMatte)}</option>
             <option value="onWhite">{t(M.whiteMatte)}</option>
             <option value="overlay">{t(M.quickMaskPreview)}</option>
-          </select>
+          </FieldSelect>
         </label>
       </div>
       <div style={note}>{t(M.colorRangeNote)}</div>
@@ -612,7 +609,7 @@ export function LoadSelectionDialog({
       <div style={row}>
         <label>
           {t(M.channel)}{" "}
-          <select
+          <FieldSelect
             data-masking-load-channel
             value={channel}
             onChange={(e) => onChange({ channel: Number(e.target.value) })}
@@ -624,17 +621,14 @@ export function LoadSelectionDialog({
                   {c.name}
                 </option>
               ))}
-          </select>
+          </FieldSelect>
         </label>
-        <label>
-          <input
-            type="checkbox"
-            data-masking-load-invert
-            checked={invert}
-            onChange={(e) => onChange({ invert: e.target.checked })}
-          />{" "}
-          {t(M.invert)}
-        </label>
+        <Checkbox
+          label={t(M.invert)}
+          checked={invert}
+          onChange={(on) => onChange({ invert: on })}
+          inputProps={{ "data-masking-load-invert": true }}
+        />
       </div>
       <div>
         {MODES.map(([m, l]) => (
@@ -692,7 +686,7 @@ export function SelectAndMaskWorkspace({
       <div style={row}>
         <label>
           {t(M.view)}{" "}
-          <select
+          <FieldSelect
             data-masking-view
             value={view}
             onChange={(e) => onView(e.target.value as MatteView)}
@@ -702,7 +696,7 @@ export function SelectAndMaskWorkspace({
                 {t(l)}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </label>
       </div>
       {view === "overlay" && (
@@ -726,15 +720,12 @@ export function SelectAndMaskWorkspace({
         onChange={(v) => onChange({ radius: v })}
       />
       <div style={row}>
-        <label>
-          <input
-            type="checkbox"
-            data-masking-smart
-            checked={opts.smartRadius}
-            onChange={(e) => onChange({ smartRadius: e.target.checked })}
-          />{" "}
-          {t(M.smartRadius)}
-        </label>
+        <Checkbox
+          label={t(M.smartRadius)}
+          checked={opts.smartRadius}
+          onChange={(on) => onChange({ smartRadius: on })}
+          inputProps={{ "data-masking-smart": true }}
+        />
       </div>
       <Slider
         label={t(M.smooth)}
@@ -773,15 +764,12 @@ export function SelectAndMaskWorkspace({
         onChange={(v) => onChange({ shiftEdge: v })}
       />
       <div style={row}>
-        <label>
-          <input
-            type="checkbox"
-            data-masking-decontaminate
-            checked={opts.decontaminate}
-            onChange={(e) => onChange({ decontaminate: e.target.checked })}
-          />{" "}
-          {t(M.decontaminate)}
-        </label>
+        <Checkbox
+          label={t(M.decontaminate)}
+          checked={opts.decontaminate}
+          onChange={(on) => onChange({ decontaminate: on })}
+          inputProps={{ "data-masking-decontaminate": true }}
+        />
       </div>
       {opts.decontaminate && (
         <Slider
@@ -806,7 +794,7 @@ export function SelectAndMaskWorkspace({
       <div style={row}>
         <label>
           {t(M.output)}{" "}
-          <select
+          <FieldSelect
             data-masking-output
             value={output}
             onChange={(e) => onOutput(e.target.value as RefineOutput)}
@@ -814,7 +802,7 @@ export function SelectAndMaskWorkspace({
             <option value="selection">{t(M.outSelection)}</option>
             <option value="layerMask">{t(M.outLayerMask)}</option>
             <option value="newLayerWithMask">{t(M.outNewLayer)}</option>
-          </select>
+          </FieldSelect>
         </label>
       </div>
       <div style={{ ...row, justifyContent: "center" }}>
@@ -1005,14 +993,13 @@ export function ChannelsListSection({
         />
         <label>
           {t(M.solidity)}{" "}
-          <input
-            type="number"
-            style={num}
+          <NumberField
             min={0}
             max={100}
-            data-masking-new-spot-solidity
             value={solidity}
-            onChange={(e) => setSolidity(Number(e.target.value))}
+            ariaLabel={t(M.solidity)}
+            onChange={setSolidity}
+            hook={{ "data-masking-new-spot-solidity": true }}
           />
         </label>
         <button
@@ -1026,17 +1013,12 @@ export function ChannelsListSection({
       </div>
       {info.channels.some((c) => c.kind === "spot") && (
         <div style={row}>
-          <label>
-            <input
-              type="checkbox"
-              data-masking-show-spots
-              checked={view.kind === "composite" && !!view.spots}
-              onChange={(e) =>
-                onView({ kind: "composite", spots: e.target.checked })
-              }
-            />{" "}
-            {t(M.spotsShown)}
-          </label>
+          <Checkbox
+            label={t(M.spotsShown)}
+            checked={view.kind === "composite" && !!view.spots}
+            onChange={(on) => onView({ kind: "composite", spots: on })}
+            inputProps={{ "data-masking-show-spots": true }}
+          />
         </div>
       )}
       <div style={note}>{t(M.channelsNote)}</div>

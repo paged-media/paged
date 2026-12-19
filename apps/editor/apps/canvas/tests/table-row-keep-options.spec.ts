@@ -135,6 +135,9 @@ test.describe("Table row keep options (engine 0.73.1)", () => {
     await openPanel(page, "paged.table");
     const panel = page.locator('[data-table-panel="ready"]');
     await expect(panel).toBeVisible();
+    // Keep options are the Row / column view's (Direct Layout 17.13: the
+    // Table panel's views are tabs).
+    await panel.locator('[data-table-view-tab="rowColumn"]').click();
 
     // Start row: the catalog's StartParagraph members.
     const start = fieldOf(panel, "rowStartRow");

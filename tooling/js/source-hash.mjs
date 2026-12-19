@@ -78,8 +78,15 @@ export const MODULES = {
     walk: true,
     crateDirs: ["src"],
     crateFiles: ["build.rs", "Cargo.toml"],
-    // sheet-core + sheet-fn build.rs read them.
-    extra: [{ dir: "registry/functions", ext: ".yaml" }],
+    // sheet-core + sheet-fn build.rs read them, and paged-data-core's
+    // (sheet-js takes its RecordSet, sheet ADR 535).
+    extra: [
+      { dir: "registry/functions", ext: ".yaml" },
+      {
+        dir: "../../engine/core/crates/paged-data-core/functions",
+        ext: ".yaml",
+      },
+    ],
     // sheet-* are members of engine/core's Cargo workspace.
     rootFiles: [
       "../../engine/core/Cargo.toml",

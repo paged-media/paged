@@ -45,9 +45,11 @@ import {
 } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import {
+  Checkbox,
   chrome,
   color,
   Disclosure,
+  FieldSelect,
   font,
   radius,
   space,
@@ -572,7 +574,7 @@ export function makeWorkbookPanel(
           {sheets.length > 0 && (
             <>
               <div style={kicker}>{t(M.sheetKicker)}</div>
-              <select
+              <FieldSelect
                 data-sheet-select
                 value={st.activeSheet ?? sheets[0].id}
                 aria-label={t(M.activeSheet)}
@@ -586,7 +588,7 @@ export function makeWorkbookPanel(
                       : `${s.name} (${s.rows} × ${s.cols})`}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
 
               <div style={row}>
                 <button
@@ -889,7 +891,7 @@ export function makeWorkbookPanel(
                       />
                     </span>
                   </label>
-                  <select
+                  <FieldSelect
                     data-sheet-sort-dir
                     value={sortAsc ? "asc" : "desc"}
                     aria-label={t(M.sortDirection)}
@@ -898,23 +900,21 @@ export function makeWorkbookPanel(
                   >
                     <option value="asc">{t(M.ascending)}</option>
                     <option value="desc">{t(M.descending)}</option>
-                  </select>
-                  <label
-                    style={{
-                      ...body,
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 4,
+                  </FieldSelect>
+                  <Checkbox
+                    label={t(M.hasHeader)}
+                    checked={sortHeader}
+                    onChange={setSortHeader}
+                    labelProps={{
+                      style: {
+                        ...body,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 4,
+                      },
                     }}
-                  >
-                    <input
-                      data-sheet-sort-header
-                      type="checkbox"
-                      checked={sortHeader}
-                      onChange={(e) => setSortHeader(e.target.checked)}
-                    />
-                    {t(M.hasHeader)}
-                  </label>
+                    inputProps={{ "data-sheet-sort-header": true }}
+                  />
                 </div>
                 <div style={row}>
                   <button
@@ -994,7 +994,7 @@ export function makeWorkbookPanel(
                *  so the panel cannot offer one the engine refuses. */}
               <Section id="charts" title={t(M.chartsSection)}>
                 <div style={{ ...row, marginTop: 0 }}>
-                  <select
+                  <FieldSelect
                     data-sheet-chart-kind
                     value={chartKind}
                     aria-label={t(M.chartType)}
@@ -1006,10 +1006,10 @@ export function makeWorkbookPanel(
                         {tokenLabel(t, k)}
                       </option>
                     ))}
-                  </select>
+                  </FieldSelect>
                   {/* Transpose rows/columns: which axis of the values block is a
                    *  series. Re-reads the same cells — never rewrites data. */}
-                  <select
+                  <FieldSelect
                     data-sheet-chart-series-in
                     value={chartSeriesIn}
                     onChange={(e) => setChartSeriesIn(e.target.value)}
@@ -1019,7 +1019,7 @@ export function makeWorkbookPanel(
                   >
                     <option value="columns">{t(M.seriesInColumns)}</option>
                     <option value="rows">{t(M.seriesInRows)}</option>
-                  </select>
+                  </FieldSelect>
                 </div>
                 <div style={row}>
                   <input

@@ -25,7 +25,8 @@
 // shares:
 //   - token discipline: no inline style hardcodes a hex / rgb() colour
 //     on a colour-bearing property (swatch / ink CONTENT chips are the
-//     documented exception and are excluded);
+//     documented exception and are excluded); a theme token with the
+//     kit's one fallback (`var(--pg-fg, #171717)`, ADR 233) is a token;
 //   - typography: panel text resolves IBM Plex Sans / Mono;
 //   - kit presence: the kit's semantic classes / components the panel
 //     composition declares are rendered (pg-label / pg-value rows for
@@ -42,8 +43,9 @@
 // Each representative's pass certifies its archetype; the test-map routes
 // this file's result onto every panel cell in those families.
 
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 
+import { docks } from "./drivers";
 import { openCanvas, openPanel } from "./fidelity/canvas-driver";
 
 const COLOUR_PROPS = [
@@ -94,11 +96,9 @@ interface PanelScan {
   comingSoon: boolean;
 }
 
-async function scanActivePanel(page: Page): Promise<PanelScan> {
-  return page.evaluate(
-    ({ COLOUR_PROPS, CONTENT_MARKERS }) => {
-      const dock = document.querySelector("[data-right-dock]");
-      if (!dock) return { found: false } as unknown as PanelScan;
+async function scanActivePanel(dock: Locator): Promise<PanelScan> {
+  return dock.evaluate(
+    (dock, { COLOUR_PROPS, CONTENT_MARKERS }) => {
       // The active panel renders below the (optional) tab strip; scan the
       // whole dock content.
       const HEX = /#[0-9a-fA-F]{3,8}\b/;
@@ -125,7 +125,23 @@ async function scanActivePanel(page: Page): Promise<PanelScan> {
           const prop = (propRaw ?? "").trim().toLowerCase();
           const value = rest.join(":");
           if (!COLOUR_PROPS.includes(prop)) continue;
-          if (HEX.test(value) || RGB.test(value) || NAMED.test(`:${value}`)) {
+          // A token the theme defines is a token, with or without the
+          // kit's ONE fallback (`var(--pg-fg, #171717)`, editor ADR 233
+          // §5: the light theme's value, shown only where a host defines
+          // no token). A `var()` of a name the theme lacks stays in the
+          // value, so its literal fallback is still a violation.
+          const literal = value.replace(
+            /var\(\s*(--[\w-]+)\s*(?:,(?:[^()]|\([^()]*\))*)?\)/g,
+            (whole, name: string) =>
+              getComputedStyle(e).getPropertyValue(name).trim() !== ""
+                ? ""
+                : whole,
+          );
+          if (
+            HEX.test(literal) ||
+            RGB.test(literal) ||
+            NAMED.test(`:${literal}`)
+          ) {
             literalColours.push(`${e.tagName}[${prop}]: ${value.trim()}`);
           }
         }
@@ -174,10 +190,17 @@ test.describe("Styleguide — panel archetypes", () => {
       page,
     }) => {
       await openPanel(page, arch.panel);
-      // Let the panel's composition render (binding hooks settle).
-      await expect(page.locator("[data-right-dock]").first()).toBeAttached();
+      // Let the panel's composition render (binding hooks settle). The
+      // panels' dock, by its landmark (the dock driver).
+      const dock = docks.dock(page, "Panels");
+      await expect(dock).toBeVisible();
+      // A stub panel loads on demand (its chunk off the first paint): the
+      // honest stub is on screen before the scan reads it.
+      if (arch.expectComingSoon) {
+        await expect(dock.locator("[data-coming-soon]")).toBeVisible();
+      }
       await page.waitForTimeout(120);
-      const scan = await scanActivePanel(page);
+      const scan = await scanActivePanel(dock);
 
       expect(scan.found, `${arch.panel} rendered nothing`).toBe(true);
 

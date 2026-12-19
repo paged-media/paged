@@ -52,6 +52,7 @@ import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { trustedHtml } from "@paged-media/helpers";
 import {
   About,
+  Checkbox,
   color,
   Disclosure,
   font,
@@ -992,23 +993,21 @@ function makeGridView(
                     ],
                   ] as const
                 ).map(([attr, label, checked, set]) => (
-                  <label
+                  <Checkbox
                     key={attr}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 4,
-                      color: "var(--pg-fg)",
+                    label={label}
+                    checked={checked}
+                    onChange={set}
+                    labelProps={{
+                      style: {
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 4,
+                        color: "var(--pg-fg)",
+                      },
                     }}
-                  >
-                    <input
-                      {...{ [attr]: true }}
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(e) => set(e.target.checked)}
-                    />
-                    {label}
-                  </label>
+                    inputProps={{ [attr]: true }}
+                  />
                 ))}
               </div>
             </Disclosure>
