@@ -514,7 +514,7 @@ fn paged_inspect_story_range_returns_character_entries() {
         .iter()
         .filter(|l| l.starts_with("[log] path"))
         .collect();
-    assert_eq!(path_lines.len(), 85, "got: {:?}", path_lines);
+    assert_eq!(path_lines.len(), 86, "got: {:?}", path_lines);
     for needle in [
         "characterFontSize",
         "characterLeading",
