@@ -579,6 +579,7 @@ mod tests {
             footnotes: Vec::new(),
             diagnostics: Vec::new(),
             cell_rects: Vec::new(),
+            anchored_boxes: Vec::new(),
             resource_tiles_needed: Vec::new(),
             scene_layer_frames: Vec::new(),
         }

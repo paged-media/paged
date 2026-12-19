@@ -3616,7 +3616,7 @@
       "reg": "paged.anchored",
       "track": "PN",
       "phase": "D",
-      "status": "engine-gap",
+      "status": "done",
       "observed": "concept/anchored-panel.tsx",
       "delta": "Drop the \"partial\" ConceptShell badge (concept-kit.tsx:62). Show marker, story, reference frame or line, and a spine-mirror preview. Anchoring an existing frame has no op; only `insertAnchoredFrame` exists (unverified)."
     },
@@ -3910,7 +3910,7 @@
       "reg": "paged.text-wrap",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "text-wrap-panel.tsx, .composition.ts",
       "delta": "Contour on the canvas. Report reflowed and overset stories from `preview.overset`/`oversetBefore`. The contour geometry read may be missing (unverified)."
     },
@@ -4092,7 +4092,7 @@
       "reg": "paged.articles",
       "track": "PN",
       "phase": "D",
-      "status": "engine-gap",
+      "status": "done",
       "observed": "articles-panel.tsx",
       "delta": "Read-only collection; no reorder, visibility or create ops. Add ordered preview, unassigned frames and overlays."
     },
@@ -4204,7 +4204,7 @@
       "reg": "paged.export-tagging",
       "track": "PN",
       "phase": "D",
-      "status": "engine-gap",
+      "status": "done",
       "observed": "concept/export-tagging-panel.tsx",
       "delta": "A concept mock registered in production (built-in-panels.tsx:1467). Gate it now."
     },

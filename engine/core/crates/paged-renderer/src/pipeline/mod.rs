@@ -44,6 +44,7 @@ use crate::module::{Geometry, ResolvedFrame};
 use crate::AssetResolver;
 
 mod anchored;
+mod anchored_place;
 mod appearance;
 mod auto_size;
 mod baseline_grid;
@@ -108,10 +109,13 @@ mod text_path;
 mod text_slots;
 mod text_warp;
 pub mod word_fields;
+mod wrap_alpha;
+mod wrap_zone;
 
 pub use anchored::AnchoredImageEmit;
 use anchored::{emit_anchored_frames_for_paragraph, emit_anchored_rect_image, AnchoredLook};
-pub use datefmt::DateParts;
+pub use anchored_place::AnchoredBox;
+pub use datefmt::{DateParts, DocumentClock};
 // Doc-link-only imports: referenced from `///` comments in this file.
 #[cfg(doc)]
 use anchored::{emit_anchored_textframe_story, MAX_ANCHORED_STORY_RECURSION};
@@ -206,67 +210,6 @@ pub struct FontMetricsOverride {
     pub ascender: f32,
     pub cap_height: Option<f32>,
     pub x_height: Option<f32>,
-}
-
-/// W1.18a — the document's date clock for `CreationDate` /
-/// `ModificationDate` / `OutputDate` text variables.
-///
-/// **Determinism.** Date variables must NEVER read the wall clock —
-/// two renders of the same model on different days would otherwise
-/// differ. Every field is an explicit [`DateParts`] supplied by the
-/// caller (or defaulted to [`DocumentClock::EPOCH`], a documented
-/// constant). `OutputDate` — the moment of *this* render — is the
-/// `output` field, defaulting to `modification` so an un-set clock
-/// still produces a stable, sensible value rather than "today".
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DocumentClock {
-    /// `CreationDateType` — when the document was first authored.
-    pub creation: DateParts,
-    /// `ModificationDateType` — when the document was last edited.
-    pub modification: DateParts,
-    /// `OutputDateType` — the instant of this render/export. Injected
-    /// (never `now()`) so output is reproducible; defaults to
-    /// `modification`.
-    pub output: DateParts,
-}
-
-impl DocumentClock {
-    /// A documented, deterministic fallback when the package carries no
-    /// metadata and the caller supplies no clock: the Unix epoch
-    /// midnight, 1970-01-01 00:00:00. Stable across machines and runs.
-    pub const EPOCH: DateParts = DateParts {
-        year: 1970,
-        month: 1,
-        day: 1,
-        hour: 0,
-        minute: 0,
-        second: 0,
-    };
-
-    /// Build a clock from optional package-derived creation /
-    /// modification dates. `output` defaults to `modification` (the
-    /// task's documented default) so OutputDate is deterministic even
-    /// when the caller doesn't pin a render instant. Absent dates fall
-    /// back to [`Self::EPOCH`].
-    pub fn from_metadata(creation: Option<DateParts>, modification: Option<DateParts>) -> Self {
-        let creation = creation.unwrap_or(Self::EPOCH);
-        let modification = modification.unwrap_or(creation);
-        Self {
-            creation,
-            modification,
-            output: modification,
-        }
-    }
-}
-
-impl Default for DocumentClock {
-    fn default() -> Self {
-        Self {
-            creation: Self::EPOCH,
-            modification: Self::EPOCH,
-            output: Self::EPOCH,
-        }
-    }
 }
 
 /// Knobs the caller tunes when driving the full pipeline.
@@ -617,6 +560,7 @@ pub struct BodyStoryPageDelta {
     /// The table cell rects the story pushed on the page (the cell
     /// hit-test map), replayed like `story_layout`.
     pub cell_rects: Vec<CellRect>,
+    pub anchored_boxes: Vec<AnchoredBox>,
     /// W2 — where each chain frame's piece of `commands` begins,
     /// relative to the start of the delta: `(chain_idx, rel_start)`,
     /// ascending. A replayed delta is appended at the page tail, so
@@ -826,6 +770,8 @@ pub struct BuiltPage {
     /// carries the template row index), so a click on a replayed header
     /// resolves to the source row.
     pub cell_rects: Vec<CellRect>,
+    /// Engine ADR 1500 — where each anchored object was drawn on this page.
+    pub anchored_boxes: Vec<AnchoredBox>,
     /// C-6 (I-06) — tiles a claimed image resource lacked at the chosen
     /// mip level while emitting this page. The whole-image lane (or a
     /// coarser cached level) painted in their place; the host fills the
@@ -2037,6 +1983,7 @@ pub fn build(document: &Document, options: &PipelineOptions) -> anyhow::Result<B
         footnotes: Vec::new(),
         diagnostics: Vec::new(),
         cell_rects: Vec::new(),
+        anchored_boxes: Vec::new(),
         resource_tiles_needed: Vec::new(),
         scene_layer_frames: Vec::new(),
     })

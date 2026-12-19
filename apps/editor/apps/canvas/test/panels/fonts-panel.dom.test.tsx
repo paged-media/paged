@@ -23,7 +23,8 @@
 // the host has (Load face…, a document font); every other face under
 // Resolved faces. Used / Substituted filter in the panel only. A face's
 // pages and first use (engine ADR 1394) take the user to it; Replace… sets
-// every use in a face that resolves, in one undo step.
+// every use in a face that resolves, in one undo step. Declared lists the
+// file's font list (the `declaredFonts` lookup, engine ADR 1500).
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -80,6 +81,20 @@ describe("Fonts panel: states", () => {
     );
     expect(tab(h.root, "used").getAttribute("data-active")).toBe("true");
     expect(h.root.querySelector("[data-font-find]")).toBeNull();
+  });
+
+  test("Declared, for a document with no font list: says so", async () => {
+    covers("panel:paged.fonts");
+    const h = await mount("blank");
+    await h.click(tab(h.root, "declared"));
+    for (let i = 0; i < 40; i++) {
+      if (h.root.querySelector('[data-fonts-declared="none"]')) break;
+      await h.settle();
+    }
+    expect(
+      h.root.querySelector('[data-fonts-declared="none"]')?.textContent,
+    ).toContain("This document declares no fonts.");
+    expect(tab(h.root, "declared").getAttribute("data-active")).toBe("true");
   });
 
   test("a missing family: under Needs attention, Unavailable, with its substitute and runs", async () => {
@@ -283,9 +298,17 @@ const italic = (text: string) => ({
   text,
   characterAttrs: `AppliedFont="Newsreader" FontStyle="Italic" PointSize="12"`,
 });
+/** The issue's font list as InDesign saved it: Inter, Newsreader Italic
+ *  (not available then either) and Minion Pro, which no text uses. */
+const ISSUE_FONTS =
+  `<FontFamily Self="ff1" Name="Inter"><Font Self="ff1a" FontFamily="Inter" Name="Inter Regular" PostScriptName="Inter-Regular" Status="Installed" FontStyleName="Regular" FontType="TrueType"/></FontFamily>` +
+  `<FontFamily Self="ff2" Name="Newsreader"><Font Self="ff2a" FontFamily="Newsreader" Name="Newsreader Italic" PostScriptName="Newsreader-Italic" Status="NotAvailable" FontStyleName="Italic" FontType="OpenTypeCFF"/></FontFamily>` +
+  `<FontFamily Self="ff3" Name="Minion Pro"><Font Self="ff3a" FontFamily="Minion Pro" Name="Minion Pro Regular" PostScriptName="MinionPro-Regular" Status="Installed" FontStyleName="Regular" FontType="OpenTypeCFF"/></FontFamily>`;
+
 const issueIdml = () =>
   buildFixtureIdml({
     name: "Issue 04",
+    fonts: ISSUE_FONTS,
     pages: ISSUE_PAGES.map((id) => ({
       id,
       items:
@@ -448,6 +471,42 @@ describe("Fonts panel: where a missing face is used", () => {
         ([, font, style]) => font === "Newsreader" && style === "Italic",
       ),
     ).toHaveLength(3);
+
+    // Declared: the file's font list, Minion Pro too, which no text uses,
+    // each with its PostScript name and the status InDesign saved.
+    await h.click(tab(h.root, "declared"));
+    await until(
+      h,
+      () =>
+        h.root
+          .querySelector("[data-fonts-declared]")
+          ?.getAttribute("data-fonts-declared") === "ready",
+      "the declared fonts",
+    );
+    const declared = [
+      ...h.root.querySelectorAll<HTMLElement>("[data-font-declared]"),
+    ].map((r) => [
+      r.getAttribute("data-font-declared"),
+      r.querySelector("[data-font-declared-ps]")?.textContent,
+      r.querySelector("[data-font-declared-status]")?.textContent,
+    ]);
+    expect(declared).toEqual([
+      [
+        "Inter Regular",
+        "Inter-Regular",
+        "When saved: Installed · Available in this editor",
+      ],
+      [
+        "Newsreader Italic",
+        "Newsreader-Italic",
+        "When saved: Not available · Available in this editor",
+      ],
+      [
+        "Minion Pro Regular",
+        "MinionPro-Regular",
+        "When saved: Installed · Not available in this editor",
+      ],
+    ]);
   });
 
   test("an affected page goes to that page", async () => {

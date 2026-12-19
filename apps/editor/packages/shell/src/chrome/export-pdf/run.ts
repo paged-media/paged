@@ -87,6 +87,7 @@ export function pdfWireOptions(
     bookmarks: form.bookmarks,
     headingOutline: form.headingOutline,
     tagged: form.tagged,
+    articlesReadingOrder: form.tagged && form.articlesReadingOrder,
     comments: form.comments,
   };
 }

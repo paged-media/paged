@@ -108,6 +108,9 @@ export interface Suite {
   lastCase: string | null;
   ed: HeadlessEditor;
   host: BundleHost;
+  /** Whether the live editor sets text in the editor's face (while a case
+   *  that sets text runs, `ParityCase.fonts`). */
+  fonts: boolean;
   ctx: DoorContext;
   bin: string | null;
   cases: Map<string, CaseState | { error: string }>;
@@ -135,6 +138,7 @@ export async function parity(): Promise<Suite> {
     lastCase: null,
     ed,
     host,
+    fonts: false,
     ctx,
     bin,
     cases: new Map(),
@@ -146,6 +150,25 @@ export async function parity(): Promise<Suite> {
 export async function disposeParity(): Promise<void> {
   await suite?.ed.dispose();
   suite = null;
+}
+
+/** A new editor on a new engine, with the editor's face or without:
+ *  editors in one process share the engine's messages, so the suite only
+ *  ever has one, and a face registered stays with the engine until it
+ *  is rebooted. */
+async function replaceEditor(s: Suite, fonts: boolean): Promise<void> {
+  await s.ed.dispose();
+  await rebootHeadlessEngine();
+  const ed = await editor(fonts);
+  s.ed = s.ctx.ed = ed;
+  s.host = s.ctx.host = ed.host({ id: "test.parity" });
+  s.fonts = fonts;
+}
+
+/** The editor a case runs on: with the editor's face while a case that
+ *  sets text runs (`ParityCase.fonts`), without it otherwise. */
+export async function useFonts(s: Suite, fonts: boolean): Promise<void> {
+  if (s.fonts !== fonts) await replaceEditor(s, fonts);
 }
 
 /** The session role each editor runs in now (a case may ask for one). */
@@ -190,13 +213,7 @@ export async function ensureLive(s: Suite, name: string): Promise<void> {
   const full = s.ed.engine.memoryBytes() > MEMORY_CEILING;
   if (!trap && !full) return;
   if (trap) s.traps.push({ after: s.lastCase, trap });
-  await s.ed.dispose();
-  await rebootHeadlessEngine();
-  const ed = await editor();
-  s.ed = ed;
-  s.host = ed.host({ id: "test.parity" });
-  s.ctx.ed = ed;
-  s.ctx.host = s.host;
+  await replaceEditor(s, s.fonts);
   s.lastCase = name;
 }
 
@@ -206,10 +223,12 @@ const MEMORY_CEILING = 1024 * 1024 * 1024;
  * The suite's editor runs without the default font, and the CLI with
  * `--no-default-font`: a font changes layout, never which surface reaches
  * what, and the default faces cost memory on every load (PAR-1, PAR-2),
- * which a run of some 1,500 loads cannot afford.
+ * which a run of some 1,500 loads cannot afford. A case that reads where
+ * its text was set (`ParityCase.fonts`) runs on an editor with the face
+ * (`useFonts`), and the CLI takes the same file through `--font`.
  */
-const editor = () =>
-  createHeadlessEditor({ idml: parityFixture(), fonts: false });
+const editor = (fonts = false) =>
+  createHeadlessEditor({ idml: parityFixture(), fonts });
 
 export function record(s: Suite, name: string, status: Status) {
   let row = s.results.get(name);

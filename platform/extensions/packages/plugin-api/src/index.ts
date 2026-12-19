@@ -493,11 +493,12 @@ export type {
   ValueSource,
 } from "./wire.js";
 // `host.document.lookup` and `pageDeleteConsequences`' queries and answers
-// (engine ADRs 1390, 1394).
+// (engine ADRs 1390, 1394, 1500, 1501).
 export type {
   BrokenThread,
   ConditionUse,
   CrossReferenceResult,
+  DeclaredFont,
   GlyphCoverage,
   LookupAnswer,
   LookupQuery,

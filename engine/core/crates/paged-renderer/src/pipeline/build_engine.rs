@@ -55,49 +55,6 @@ use crate::module::geometry::rewrite_tail_for_overprint;
 /// Queue one contiguous command block for the z-slot of the text frame
 /// `frame_id` on `page_idx`. A frame with no recorded slot (no `Self`
 /// id, or a page the walk never gave it) keeps the block where it is.
-/// thoughts ADR 027 — what a cached emission assumes of the page it is
-/// replayed into: the path buffer's fingerprint (the ids it hands out per
-/// intern key) and the other pools (the ids a command can refer to). Two
-/// lists with equal prints resolve a delta's ids alike.
-/// thoughts ADR 027 plan step 7 — a print of the paths and commands an
-/// emission appended to `list` from `path_base` / `cmd_base` on.
-fn range_print(list: &paged_compose::DisplayList, path_base: usize, cmd_base: usize) -> u64 {
-    use std::fmt::Write as _;
-    let mut h = paged_pixel::Fnv1a64::default();
-    for cmd in &list.commands[cmd_base..] {
-        let _ = write!(h, "c{cmd:?}");
-    }
-    for p in list.paths.slice(path_base, list.paths.len()) {
-        let _ = write!(h, "p{p:?}");
-    }
-    let _ = write!(h, "b{path_base}");
-    h.0
-}
-
-pub(super) fn pool_print(list: &paged_compose::DisplayList) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    list.paths.fingerprint().hash(&mut h);
-    other_pools_print(list).hash(&mut h);
-    h.finish()
-}
-
-/// The non-path pools' part of [`pool_print`]. A delta replays paths and
-/// commands only, so an emit that changed any of these is not cached.
-fn other_pools_print(list: &paged_compose::DisplayList) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    list.gradients.len().hash(&mut h);
-    list.radial_gradients.len().hash(&mut h);
-    list.sweep_gradients.len().hash(&mut h);
-    list.images.len().hash(&mut h);
-    list.meshes.len().hash(&mut h);
-    for ink in &list.spot_inks {
-        ink.name.hash(&mut h);
-    }
-    h.finish()
-}
-
 fn record_text_block(
     pending: &mut [Vec<text_slots::TextBlock>],
     slots: &HashMap<(usize, String), crate::module::TextSlot>,
@@ -999,6 +956,7 @@ pub(super) fn build_document_inner(
                 footnotes: Vec::new(),
                 diagnostics: Vec::new(),
                 cell_rects: Vec::new(),
+                anchored_boxes: Vec::new(),
                 resource_tiles_needed: Vec::new(),
                 scene_layer_frames: Vec::new(),
             });
@@ -1043,6 +1001,7 @@ pub(super) fn build_document_inner(
             footnotes: Vec::new(),
             diagnostics: Vec::new(),
             cell_rects: Vec::new(),
+            anchored_boxes: Vec::new(),
             resource_tiles_needed: Vec::new(),
             scene_layer_frames: Vec::new(),
         });
@@ -2662,7 +2621,7 @@ pub(super) fn build_document_inner(
     // frame's effective column width and shift its origin past any
     // intruding shape.
     let mut wrap_rects_per_page =
-        collect_wrap_rects_per_page(document, &spread_page_ranges, &auto_sized_bounds);
+        collect_wrap_rects_per_page(document, &spread_page_ranges, &auto_sized_bounds, options);
     for (page, wraps) in wrap_rects_per_page.iter_mut().zip(master_wraps) {
         page.extend(wraps);
     }
@@ -3299,7 +3258,10 @@ pub(super) fn build_document_inner(
             .collect();
         // The table cell rects already on each page: the story's own are
         // the tail past this, captured into the cache delta beside its lines.
-        let pre_cells: Vec<usize> = pages.iter().map(|p| p.cell_rects.len()).collect();
+        let pre_cells: Vec<(usize, usize)> = pages
+            .iter()
+            .map(|p| (p.cell_rects.len(), p.anchored_boxes.len()))
+            .collect();
         // The pool prints of the pages the story lays out on (its chain's),
         // for the cache capture below.
         let pre_prints: HashMap<usize, (u64, u64)> = chain_pages_pre
@@ -3894,7 +3856,8 @@ pub(super) fn build_document_inner(
                 let grew_list = list.paths.len() > snap.0 || list.commands.len() > snap.1;
                 let grew_layout = page.story_layout.len() > snap.5;
                 let grew_footnotes = page.footnotes.len() > snap.6;
-                let grew_cells = page.cell_rects.len() > pre_cells[page_idx];
+                let (cells, boxes) = pre_cells[page_idx];
+                let grew_cells = page.cell_rects.len() > cells || page.anchored_boxes.len() > boxes;
                 if let Some((_, d)) = verbatim.iter().find(|(p, _)| *p == page_idx) {
                     per_page.push((page_idx, d.clone()));
                     continue;
@@ -3933,7 +3896,8 @@ pub(super) fn build_document_inner(
                             commands: new_commands,
                             story_layout: new_story_layout,
                             footnotes: new_footnotes,
-                            cell_rects: page.cell_rects[pre_cells[page_idx]..].to_vec(),
+                            cell_rects: page.cell_rects[cells..].to_vec(),
+                            anchored_boxes: page.anchored_boxes[boxes..].to_vec(),
                             segments,
                         }),
                     ));
@@ -5076,7 +5040,7 @@ impl<'a> StoryEmitter<'a> {
         // compose_paragraph and is queued.
         let frame_height = head_frame_spread.height();
         for shape in head_wrap_rects {
-            if shape.kind != WrapKind::Around {
+            if shape.kind != WrapKind::Around || shape.invert {
                 continue;
             }
             let w = shape.bounds;
@@ -7999,6 +7963,7 @@ fn emit_paragraph_lines(
         line_x_shifts_64,
         twin_after,
         no_room: plan_no_room,
+        skipped_before,
         first_baseline_push_pt,
     } = build_perline_wrap_widths(em, styled_runs_ref, &mut lopts, frame_first_paragraph);
     // ADR 179 — a chain of frames of different widths, which the wrap
@@ -8912,8 +8877,14 @@ fn emit_paragraph_lines(
             }
         }
     }
-    // No line sits beside a jump-object wrap: lines meeting one move
+    // A line a wrap leaves no room moves down past it (engine ADR 1501),
+    // as no line sits beside a jump-object wrap: lines meeting one move
     // below it (`text_frame::jump_object_wraps`).
+    super::wrap_zone::skip_rows(
+        &mut laid_out.lines,
+        &skipped_before,
+        lopts.paragraph_leading_exact(),
+    );
     super::text_frame::jump_object_wraps(
         em,
         &mut laid_out.lines,

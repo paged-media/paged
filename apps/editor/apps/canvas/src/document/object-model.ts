@@ -50,7 +50,7 @@ import {
   type ObjectRegistry,
 } from "@paged-media/plugin-sdk";
 import type { PagedEditor } from "@paged-media/plugin-api";
-import { PROTOCOL_VERSION, type ElementId } from "@paged-media/client";
+import type { ElementId } from "@paged-media/client";
 import {
   editorAiTransport,
   scoped,
@@ -310,13 +310,7 @@ function createEditorObjects(): EditorObjects {
   }
 
   const sdkRegistry: ObjectRegistry = createObjectRegistry({
-    // The editor's own engine is built with this wire, so the seam is told
-    // the protocol. Its probe answers the pre-71 table for good when the
-    // first reader comes before the editor has mounted, as a chrome that
-    // draws at once does (ADR 1232, amendment of 2026-12-19).
-    core: withTableSeam(
-      createCoreObjects(getEditor, { protocol: PROTOCOL_VERSION }),
-    ),
+    core: withTableSeam(createCoreObjects(getEditor)),
   });
   // Sheet ADR 534, amendment 2 — every write through the registry the
   // editor hands out holds the client's history while it runs.

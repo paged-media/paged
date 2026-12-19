@@ -65,6 +65,7 @@ impl PropertyPath {
             PropertyPath::FrameTextWrapOffsets => "frame.textWrapOffsets",
             PropertyPath::FrameTextWrapContourType => "frame.textWrapContourType",
             PropertyPath::FrameTextWrapContourIncludeInside => "frame.textWrapContourIncludeInside",
+            PropertyPath::FrameTextWrapSide => "frame.textWrapSide",
             PropertyPath::FrameFittingCrops => "frame.fittingCrops",
             PropertyPath::FrameFittingType => "frame.fittingType",
             PropertyPath::FrameDropShadow => "frame.dropShadow",

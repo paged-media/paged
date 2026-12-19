@@ -198,6 +198,10 @@ fn text_wrap_parameters_undo_exactly() {
             Value::Bool(true),
         ),
         (
+            PropertyPath::FrameTextWrapSide,
+            Value::Text("LeftSide".to_string()),
+        ),
+        (
             PropertyPath::FrameTextWrapContourType,
             Value::Text("BoundingBox".to_string()),
         ),
@@ -233,6 +237,10 @@ fn text_wrap_parameters_undo_exactly() {
         (
             PropertyPath::FrameTextWrapContourIncludeInside,
             Value::Bool(true),
+        ),
+        (
+            PropertyPath::FrameTextWrapSide,
+            Value::Text("SideTowardsSpine".to_string()),
         ),
     ] {
         p.apply(set_op(node.clone(), path, value)).expect("setup");

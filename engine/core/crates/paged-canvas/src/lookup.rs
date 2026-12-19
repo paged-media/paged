@@ -23,6 +23,7 @@
 //! host's `document.lookup`). Nothing here changes the document.
 
 mod cross_references;
+mod declared_fonts;
 mod export_tags;
 mod find_place;
 mod glyphs;
@@ -34,6 +35,7 @@ mod usage;
 mod wrap;
 
 pub use cross_references::CrossReferenceResult;
+pub use declared_fonts::DeclaredFont;
 pub use export_tags::StyleExportTag;
 pub use glyphs::GlyphCoverage;
 pub use master_items::MasterItemOnPage;
@@ -112,6 +114,10 @@ pub enum LookupQuery {
     /// shows: each one's address on its master, its box on the page and
     /// whether the page overrides it.
     MasterItems { page_id: String },
+    /// Engine ADR 1500 — the fonts the document declares (an IDML's
+    /// `Resources/Fonts.xml`): family, style, PostScript name, the status
+    /// InDesign recorded and whether this editor has the family.
+    DeclaredFonts,
 }
 
 /// A lookup's answer: `kind` names the query's.
@@ -131,6 +137,7 @@ pub enum LookupAnswer {
     WrapContour(Option<WrapContour>),
     ExportTags(Vec<StyleExportTag>),
     MasterItems(Vec<MasterItemOnPage>),
+    DeclaredFonts(Vec<DeclaredFont>),
 }
 
 impl CanvasModel {
@@ -165,6 +172,7 @@ impl CanvasModel {
             LookupQuery::MasterItems { page_id } => {
                 LookupAnswer::MasterItems(self.master_items_on_page(page_id))
             }
+            LookupQuery::DeclaredFonts => LookupAnswer::DeclaredFonts(self.declared_fonts()),
         }
     }
 }

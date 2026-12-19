@@ -38,6 +38,7 @@ import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { rail } from "./drivers";
+import { shell } from "./drivers/shell";
 import { labelled, menuItemName } from "./drivers/scope";
 import { openCanvas, loadIdml } from "./fidelity/canvas-driver";
 
@@ -50,12 +51,21 @@ const FIXTURE = `${REPO_ROOT}/corpus/idml/generated/geometry-groups.idml`;
 const foot = (page: Page) =>
   page.getByRole("toolbar", { name: "Fill, stroke and view", exact: true });
 
-/** The screen-mode selector, named for the mode in use. */
-const screenMode = (page: Page, mode: string) =>
-  foot(page).getByRole("button", {
-    name: `Screen mode: ${mode}`,
-    exact: true,
-  });
+/** The screen modes' button while `mode` is in use: the rail's selector,
+ *  named for it; on Direct Layout Proof ▾ of the document row. */
+const screenMode = (page: Page, mode: "Normal" | "Proof view") =>
+  shell() === "direct"
+    ? page
+        .getByRole("button", { name: "Proof options", exact: true })
+        .and(
+          page.locator(
+            `[data-screen-mode="${mode === "Normal" ? "normal" : "preview"}"]`,
+          ),
+        )
+    : foot(page).getByRole("button", {
+        name: `Screen mode: ${mode}`,
+        exact: true,
+      });
 
 /** Put `name`'s slot on the rail: a short window's rail leaves families to
  *  All tools and always holds the tool in hand (editor ADR 1255). */
@@ -220,7 +230,10 @@ test.describe("Concept 1 — tool rail", () => {
     await expect(screenMode(page, "Normal")).toBeVisible();
     await screenMode(page, "Normal").click();
     await page
-      .getByRole("menuitemradio", { name: "Proof view", exact: true })
+      .getByRole(shell() === "direct" ? "menuitemcheckbox" : "menuitemradio", {
+        name: "Proof view",
+        exact: true,
+      })
       .click();
     await expect(screenMode(page, "Proof view")).toBeVisible();
     // W toggles back to Normal (text-suppressed like tool shortcuts).

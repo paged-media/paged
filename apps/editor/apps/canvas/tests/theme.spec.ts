@@ -57,8 +57,8 @@ test.describe("Design system — theme", () => {
         bodyFont: getComputedStyle(root).fontFamily,
       };
     });
-    expect(probes.railBg).toBe("#1f1f23");
-    expect(probes.surround).toBe("#0e0e10");
+    expect(probes.railBg).toBe("#242529");
+    expect(probes.surround).toBe("#454649");
     expect(probes.fontSans).toContain("IBM Plex Sans");
     expect(probes.bodyFont).toContain("IBM Plex Sans");
   });
@@ -74,7 +74,7 @@ test.describe("Design system — theme", () => {
         .getPropertyValue("--chrome-rail-bg")
         .trim(),
     );
-    expect(railBg).toBe("#f4f4f5");
+    expect(railBg).toBe("#fafbfc");
 
     // The choice survives a reload (localStorage), over the dark platform.
     await page.reload();

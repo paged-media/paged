@@ -580,6 +580,46 @@ fn frame_text_wrap_contour_round_trips() {
     );
 }
 
+/// Engine ADR 1501 — `frameTextWrapSide` writes the wrap's side, keeping
+/// its other fields; the empty token clears it; a token InDesign does not
+/// write is refused with the closed list.
+#[test]
+fn frame_text_wrap_side_round_trips() {
+    let mut project = Project::new(document_with_one_textframe("TextFrame/u1"));
+    let node = NodeId::TextFrame("TextFrame/u1".to_string());
+    let wrap = |p: &Project| p.document().spreads[0].spread.text_frames[0].text_wrap;
+    project
+        .apply(Operation::SetProperty {
+            node: node.clone(),
+            path: PropertyPath::FrameTextWrapMode,
+            value: Value::Text("BoundingBoxTextWrap".to_string()),
+        })
+        .expect("apply mode");
+    let applied = project
+        .apply(Operation::SetProperty {
+            node: node.clone(),
+            path: PropertyPath::FrameTextWrapSide,
+            value: Value::Text("SideAwayFromSpine".to_string()),
+        })
+        .expect("apply side");
+    let tw = wrap(&project).expect("text_wrap present");
+    assert_eq!(tw.side, Some(paged_model::TextWrapSide::SideAwayFromSpine));
+    assert_eq!(tw.mode, paged_model::TextWrapMode::BoundingBoxTextWrap);
+    crate::apply(project.document_mut(), &applied.inverse).expect("undo side");
+    assert_eq!(wrap(&project).and_then(|t| t.side), None);
+    assert_eq!(
+        wrap(&project).map(|t| t.mode),
+        Some(paged_model::TextWrapMode::BoundingBoxTextWrap)
+    );
+    let refused = project.apply(Operation::SetProperty {
+        node,
+        path: PropertyPath::FrameTextWrapSide,
+        value: Value::Text("Both".to_string()),
+    });
+    let message = format!("{:?}", refused.expect_err("an unknown side"));
+    assert!(message.contains("LargestArea"), "{message}");
+}
+
 /// W2.5 — element-level Visible / Locked apply + undo on a
 /// page item. Both are kind-agnostic `bool` fields; undo restores
 /// the prior value bytewise (plain `bool`, no `None` collapse).

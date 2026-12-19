@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "hostFunctions": 314,
-    "operations": 219
+    "hostFunctions": 315,
+    "operations": 220
   },
   "environment": {
     "cli": true
@@ -767,6 +767,33 @@
       },
       "fn": "paged.lookup",
       "read": "paged.lookup/wrapContour"
+    },
+    {
+      "cells": {
+        "automation": {
+          "status": "parity"
+        },
+        "boa": {
+          "status": "parity"
+        },
+        "cli": {
+          "status": "parity"
+        },
+        "editor-ui": {
+          "status": "gap"
+        },
+        "mcp": {
+          "status": "not-run"
+        },
+        "plugin-api": {
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "status": "gap"
+        }
+      },
+      "fn": "paged.lookup",
+      "read": "paged.lookup/declaredFonts"
     },
     {
       "cells": {
@@ -12613,6 +12640,67 @@
     },
     {
       "cases": [
+        "releaseAnchoredFrame"
+      ],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": true,
+      "op": "releaseAnchoredFrame"
+    },
+    {
+      "cases": [
         "setStyleExportTag"
       ],
       "cells": {
@@ -13169,27 +13257,27 @@
       "named": 10,
       "none": 1,
       "not-run": 54,
-      "parity": 162,
-      "typed": 201
+      "parity": 163,
+      "typed": 202
     },
     "boa": {
       "differs": 0,
       "gap": 1,
       "generic": 1,
-      "named": 216,
+      "named": 217,
       "none": 1,
       "not-run": 54,
-      "parity": 164,
+      "parity": 165,
       "typed": 1
     },
     "cli": {
       "differs": 0,
       "gap": 1,
       "generic": 0,
-      "named": 216,
+      "named": 217,
       "none": 1,
       "not-run": 54,
-      "parity": 164,
+      "parity": 165,
       "typed": 2
     },
     "editor-ui": {
@@ -13199,17 +13287,17 @@
       "named": 10,
       "none": 8,
       "not-run": 54,
-      "parity": 155,
-      "typed": 201
+      "parity": 156,
+      "typed": 202
     },
     "mcp": {
       "differs": 0,
       "gap": 1,
       "generic": 2,
-      "named": 216,
+      "named": 217,
       "none": 1,
       "not-run": 56,
-      "parity": 162,
+      "parity": 163,
       "typed": 0
     },
     "plugin-api": {
@@ -13219,15 +13307,15 @@
       "named": 0,
       "none": 1,
       "not-run": 54,
-      "parity": 164,
-      "typed": 211
+      "parity": 165,
+      "typed": 212
     },
     "viewer-sdk": {
       "differs": 0,
-      "gap": 219,
+      "gap": 220,
       "generic": 0,
       "named": 0,
-      "none": 219,
+      "none": 220,
       "not-run": 0,
       "parity": 0,
       "typed": 0

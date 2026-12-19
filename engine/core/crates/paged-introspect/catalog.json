@@ -1811,7 +1811,7 @@
       "params": "(handle, path, options?)",
       "returns": "{files, pages, bytes, diagnostics} JSON",
       "kind": "document",
-      "summary": "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, print-x1a, print-x3, press, proof, small, screen — standard (pdf17, pdfx4, pdfx1a, pdfx3), outputIntent, outputCondition, marks, cropMarks, registrationMarks, colorBars, pageInfo, marksOffset, pageFrom, pageTo, bookmarks, tagged, comments, bleed, includeSlug, hyperlinks, downsamplePpi, downsampleAbovePpi, grayDownsamplePpi, grayDownsampleAbovePpi, monoDownsamplePpi, monoDownsampleAbovePpi, imageCompression, jpegQuality, fontSubsetBelow, pdfVersion, colorPolicy, colorDestination, iccProfiles, effectDpi, effectCompression, richBlack, flattener, flattenerPreset, flattenText), .idml and .paged with none, .xml with XmlExportOptions (the XML structure, engine ADR 1358), .png, .jpg and .jpeg (or an options format of png or jpeg) with RenderOptions. The same bytes `paged export` and `paged render` write."
+      "summary": "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, print-x1a, print-x3, press, proof, small, screen — standard (pdf17, pdfx4, pdfx1a, pdfx3), outputIntent, outputCondition, marks, cropMarks, registrationMarks, colorBars, pageInfo, marksOffset, pageFrom, pageTo, bookmarks, tagged, articlesReadingOrder, comments, bleed, includeSlug, hyperlinks, downsamplePpi, downsampleAbovePpi, grayDownsamplePpi, grayDownsampleAbovePpi, monoDownsamplePpi, monoDownsampleAbovePpi, imageCompression, jpegQuality, fontSubsetBelow, pdfVersion, colorPolicy, colorDestination, iccProfiles, effectDpi, effectCompression, richBlack, flattener, flattenerPreset, flattenText), .idml and .paged with none, .xml with XmlExportOptions (the XML structure, engine ADR 1358), .png, .jpg and .jpeg (or an options format of png or jpeg) with RenderOptions. The same bytes `paged export` and `paged render` write."
     },
     {
       "name": "paged.renderDocument",
@@ -2007,7 +2007,7 @@
       "params": "(query)",
       "returns": "LookupAnswer JSON | null",
       "kind": "read",
-      "summary": "Ask one of the direct editor's lookups; query.kind names it, the answer ({ kind, answer }) says which. glyphCoverage { family, style?, text }: the characters the face sets in has no glyph for (missing), whether a face answered and whether it is a substitute. numbering { storyId, start?, end? }: per paragraph the range touches its list type, NumberingList, level and the label the page prints (a list continued across stories counts on from the stories before). table { tableId, storyId? }: rows, columns, header, footer and body rows, the table style, and per cell its span, cell style, the region cell style the table style gives it and the properties set on the cell itself, the paragraph and character styles its text holds as style: addresses, and its plain text. conditionUsage: per condition its runs, characters and stories. swatchUsage: per swatch and gradient its references from page items, text, styles and gradient stops. textFields { storyId? }: the text variables, Word fields and placeholders in the text, each with its field address, stored value and page, and printed: every page it prints on with the text it prints there (a master's running header, page by page). crossReferences { storyId? }: per cross-reference its source (story, start, end, page), format, destination (its story, page id and page name), the text it says now, outOfDate (Update would write other words) and unresolved. wrapContour { itemId }: a page item's text wrap in force (mode, side, offsets, invert) and the outline it keeps text out of in page coordinates (a box's corners or a contour's paths, with the reach past them). exportTags: each paragraph style's PDF tag and each character style's tags by export type, with an EPUB class. masterItems { pageId }: the master items a document page shows, each with its address on its master (master:<id> > rectangle:<id>, what an edit on the master names), its master, its box on the page and whether the page overrides it. A read: the document is untouched."
+      "summary": "Ask one of the direct editor's lookups; query.kind names it, the answer ({ kind, answer }) says which. glyphCoverage { family, style?, text }: the characters the face sets in has no glyph for (missing), whether a face answered and whether it is a substitute. numbering { storyId, start?, end? }: per paragraph the range touches its list type, NumberingList, level and the label the page prints (a list continued across stories counts on from the stories before). table { tableId, storyId? }: rows, columns, header, footer and body rows, the table style, and per cell its span, cell style, the region cell style the table style gives it and the properties set on the cell itself, the paragraph and character styles its text holds as style: addresses, and its plain text. conditionUsage: per condition its runs, characters and stories. swatchUsage: per swatch and gradient its references from page items, text, styles and gradient stops. textFields { storyId? }: the text variables, Word fields and placeholders in the text, each with its field address, stored value and page, and printed: every page it prints on with the text it prints there (a master's running header, page by page). crossReferences { storyId? }: per cross-reference its source (story, start, end, page), format, destination (its story, page id and page name), the text it says now, outOfDate (Update would write other words) and unresolved. wrapContour { itemId }: a page item's text wrap in force (mode, side, offsets, invert) and the outline it keeps text out of in page coordinates (a box's corners or a contour's paths, with the reach past them), which paths are holes and whether text stands in them, the contour type and where it comes from (frame, clippingPath, alphaChannel or notAvailable), and whether invert applies (not round a picture's contour). exportTags: each paragraph style's PDF tag and each character style's tags by export type, with an EPUB class. declaredFonts: the fonts the document declares (Resources/Fonts.xml): family, style, PostScript name, the status InDesign saved, and whether this editor has the family. masterItems { pageId }: the master items a document page shows, each with its address on its master (master:<id> > rectangle:<id>, what an edit on the master names), its master, its box on the page and whether the page overrides it. A read: the document is untouched."
     },
     {
       "name": "paged.pageDeleteConsequences",
@@ -2077,7 +2077,14 @@
       "params": "(frameId, storyId, offset, {position?, xOffset?, yOffset?, paragraph?})",
       "returns": "bool",
       "kind": "write",
-      "summary": "Anchor an existing frame (a text or graphic frame on a page) in a story at a char offset: it leaves the page and becomes an anchored object with its id, look, picture or story. position \"inline\" (default) makes it a character of its line; \"custom\" places it from the anchor by xOffset, yOffset pt. Refused for a threaded text frame, a group's member or a text frame in its own story (Mutation::AnchorFrame)."
+      "summary": "Anchor an existing frame (a text or graphic frame on a page) in a story at a char offset: it leaves the page and becomes an anchored object with its id, look, picture or story. position \"inline\" (default) makes it a character of its line; \"custom\" places it from the anchor by xOffset, yOffset pt, InDesign's X and Y Offset: X runs away from a left-aligned reference and toward the right otherwise. Refused for a threaded text frame, a group's member or a text frame in its own story (Mutation::AnchorFrame)."
+    },
+    {
+      "name": "paged.releaseAnchoredFrame",
+      "params": "(frameId)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Release an anchored object (a text or graphic frame anchored in a story): it leaves its text and stands on its spread where it was drawn, with its id, look, picture or story; its marker is gone. Refused for an anchored group or its member, and for an object whose text is overset (Mutation::ReleaseAnchoredFrame)."
     },
     {
       "name": "paged.setStyleExportTag",
@@ -2397,6 +2404,7 @@
     "frameTextWrapOffsets",
     "frameTextWrapContourType",
     "frameTextWrapContourIncludeInside",
+    "frameTextWrapSide",
     "frameFittingCrops",
     "frameFittingType",
     "frameDropShadow",
@@ -2877,6 +2885,7 @@
     "removeArticleMember",
     "moveArticleMember",
     "anchorFrame",
+    "releaseAnchoredFrame",
     "setStyleExportTag",
     "removePicture",
     "fitFrame",
@@ -4251,6 +4260,33 @@
         {
           "element": "ContourOption",
           "attribute": "IncludeInsideEdges",
+          "kind": "attr"
+        }
+      ]
+    },
+    {
+      "addressKind": "frame",
+      "path": "frameTextWrapSide",
+      "type": {
+        "kind": "enum",
+        "members": [
+          "BothSides",
+          "LeftSide",
+          "RightSide",
+          "SideTowardsSpine",
+          "SideAwayFromSpine",
+          "LargestArea"
+        ]
+      },
+      "wire": "text",
+      "nullable": true,
+      "default": "BothSides",
+      "access": "readWrite",
+      "bindable": true,
+      "idml": [
+        {
+          "element": "TextWrapPreference",
+          "attribute": "TextWrapSide",
           "kind": "attr"
         }
       ]
@@ -24221,6 +24257,33 @@
           {
             "element": "ContourOption",
             "attribute": "IncludeInsideEdges",
+            "kind": "attr"
+          }
+        ]
+      },
+      {
+        "addressKind": "frame",
+        "path": "frameTextWrapSide",
+        "type": {
+          "kind": "enum",
+          "members": [
+            "BothSides",
+            "LeftSide",
+            "RightSide",
+            "SideTowardsSpine",
+            "SideAwayFromSpine",
+            "LargestArea"
+          ]
+        },
+        "nullable": true,
+        "default": "BothSides",
+        "access": "readWrite",
+        "bindable": true,
+        "wire": "text",
+        "idml": [
+          {
+            "element": "TextWrapPreference",
+            "attribute": "TextWrapSide",
             "kind": "attr"
           }
         ]
