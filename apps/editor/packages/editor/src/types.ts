@@ -253,12 +253,15 @@ export interface EditorPermissions {
 export interface HostActions {
   /** Save: the `.paged` bytes, instead of a file write or a download, with
    *  the job and the revision they hold. Only that revision counts as
-   *  saved once it resolves. */
+   *  saved once it resolves. An editor that holds several documents names
+   *  the saved one (`EditorHandle.documents`); one that is not the job's
+   *  has no `jobId`. */
   save?(file: {
     bytes: Uint8Array;
     name: string;
     jobId?: string;
     revision?: number;
+    document?: string;
   }): Promise<void> | void;
   /** The actions bar's primary button (`paged.host.submit`). With a job,
    *  the request the customer approved: answer with its acknowledgement,
@@ -384,13 +387,34 @@ export interface IdDeprecation {
   readonly removeIn: string;
 }
 
+/** One open document of an editor that holds several
+ *  (`EditorHandle.documents`). */
+export interface OpenDocument {
+  /** What `activate` and `close` take, and what a save names. */
+  readonly id: string;
+  /** The name its tab shows. */
+  readonly name: string;
+  /** Is it the one on screen: what `save`, `exportPdf` and the field
+   *  methods act on. */
+  readonly active: boolean;
+  /** Has it changes that are not saved. */
+  readonly unsaved: boolean;
+}
+
 export type EditorEvent = {
-  /** The job and revision the event is about; null before any job. */
+  /** The job and revision the event is about; null before any job, and for
+   *  a change of another document than the job's. */
   readonly job: JobTag | null;
+  /** `change` and `fieldChange` in an editor that holds several documents:
+   *  the document's id. */
+  readonly document?: string;
 } & (
   | { type: "ready" }
   | { type: "change" }
   | { type: "fieldChange"; fields: readonly TemplateFieldSummary[] }
+  /** An editor that holds several documents: one opened, closed, was shown
+   *  or renamed. The open ones, in the order of their tabs. */
+  | { type: "documents"; documents: readonly OpenDocument[] }
   /** The engine stopped: nothing more can change in this editor. The host
    *  disposes it and creates it again (its `actions.restart` is what the
    *  editor's own notice offers). */
@@ -684,7 +708,28 @@ export interface EditorHandle {
   acknowledge(ack: SubmitAck): boolean;
   /** How this editor is set up, for the integrator. */
   diagnose(): IntegrationReport;
-  /** Start a blank one-page document of this size, in points. */
+  /**
+   * Open a document beside the open ones and show it. Only where the
+   * profile's feature `workspace.multipleDocuments` is on: elsewhere it
+   * refuses with `notPermitted`. Bytes that do not open reject with
+   * `documentRejected` and leave everything as it was. The methods without
+   * an id (`save`, `exportPdf`, the fields) act on the document on screen;
+   * `load` and the job's methods on the job's.
+   */
+  open(document: { bytes: Uint8Array; name?: string }): Promise<{
+    id: string;
+  }>;
+  /** The open documents, in the order of their tabs. */
+  documents(): readonly OpenDocument[];
+  /** Show a document. False when it is not open, or the customer chose to
+   *  finish what they have open in the one on screen. */
+  activate(id: string): Promise<boolean>;
+  /** Close a document, after the question its tab asks when it has changes
+   *  (`discard`: without asking). False when the customer kept it, or it is
+   *  not open. Refuses with `notPermitted` where `open` does. */
+  close(id: string, options?: { discard?: boolean }): Promise<boolean>;
+  /** Start a blank one-page document of this size, in points, in place of
+   *  the open one. */
   newDocument(widthPt: number, heightPt: number): Promise<void>;
   /** The open document as `.paged` bytes. */
   save(): Promise<Uint8Array>;
@@ -763,6 +808,10 @@ export interface MountedEditor {
 /** The handle's methods a host reaches through a frame. */
 export type BridgedMethod =
   | "load"
+  | "open"
+  | "documents"
+  | "activate"
+  | "close"
   | "newDocument"
   | "save"
   | "exportPdf"

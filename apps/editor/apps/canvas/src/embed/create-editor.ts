@@ -37,10 +37,10 @@ import {
   memoryStorage,
   mintBlankDocument,
   noStorage,
+  onEachDocument,
   pageStorage,
   setHostSettingsPolicy,
   type StorageAdapter,
-  openDocumentFile,
   type EditorProfile,
   type FeatureId,
   type FeatureStore,
@@ -78,6 +78,14 @@ import {
   type IntegrationReport,
 } from "./diagnostics";
 import type { JobTag, JobToken, JobVerification } from "./job";
+import {
+  createHostDocuments,
+  createJobDocument,
+  type DocumentFile,
+  type HostDocuments,
+  type JobDocument,
+  type OpenDocument,
+} from "./open-documents";
 import { setJobSession } from "./job-scope";
 import {
   createJobSession,
@@ -209,11 +217,20 @@ function storageOf(choice: EditorConfig["storage"]): StorageAdapter {
 }
 
 /** Every event names the job and the revision it is about (editor ADR
- *  1253): `job` is null only before the first job opened. */
-export type EditorEvent = { readonly job: JobTag | null } & (
+ *  1253): `job` is null before the first job opened, and for a change of
+ *  another document than the job's. */
+export type EditorEvent = {
+  readonly job: JobTag | null;
+  /** `change` and `fieldChange` in an editor that holds several documents
+   *  (editor ADR 1250): the document's id. */
+  readonly document?: string;
+} & (
   | { type: "ready" }
   | { type: "change" }
   | { type: "fieldChange"; fields: readonly TemplateFieldSummary[] }
+  /** An editor that holds several documents: one opened, closed, was shown
+   *  or renamed. The open ones, in the order of their tabs. */
+  | { type: "documents"; documents: readonly OpenDocument[] }
   /** The engine stopped: nothing more can change in this editor. The host
    *  disposes it and creates it again (its `actions.restart` is what the
    *  editor's own notice offers). */
@@ -259,7 +276,26 @@ export interface EditorHandle {
    *  engine, profile and role, storage, the host actions it answers and
    *  what needs attention (a region command without a handler). */
   diagnose(): IntegrationReport;
-  /** Start a blank one-page document of this size, in points. */
+  /**
+   * Open a document beside the open ones and show it (editor ADR 1250).
+   * Only where the profile's feature `workspace.multipleDocuments` is on:
+   * elsewhere it refuses with `notPermitted`. Bytes that do not open reject
+   * with `documentRejected` and leave everything as it was. The methods
+   * without an id (`save`, `exportPdf`, the fields) act on the document on
+   * screen; `load` and the job's methods on the job's.
+   */
+  open(document: DocumentFile): Promise<{ id: string }>;
+  /** The open documents, in the order of their tabs. */
+  documents(): readonly OpenDocument[];
+  /** Show a document. False when it is not open, or the customer chose to
+   *  finish what they have open in the one on screen. */
+  activate(id: string): Promise<boolean>;
+  /** Close a document, after the question its tab asks when it has changes
+   *  (`discard`: without asking). False when the customer kept it, or it is
+   *  not open. Refuses with `notPermitted` where `open` does. */
+  close(id: string, options?: { discard?: boolean }): Promise<boolean>;
+  /** Start a blank one-page document of this size, in points, in place of
+   *  the open one. */
   newDocument(widthPt: number, heightPt: number): Promise<void>;
   /** The open document as `.paged` bytes. */
   save(): Promise<Uint8Array>;
@@ -285,7 +321,8 @@ export interface EditorHandle {
   /** The template's values by field name. */
   getFieldValues(): Promise<Record<string, FieldValue>>;
   /** Fill fields: one undo step, checked against the session's role. The
-   *  answer names the job and the revision it reached. */
+   *  answer names the job and the revision it reached; no job when the
+   *  document on screen is another than the job's. */
   setFieldValues(values: Readonly<Record<string, FieldInput>>): Promise<
     | { ok: true; job: JobTag | null }
     | {
@@ -309,7 +346,8 @@ export interface EditorHandle {
    * Null until the region is rendered, or when the profile has no such item.
    */
   hostSlot(id: string): HTMLElement | null;
-  /** The engine client, for what the handle does not cover. */
+  /** The engine client of the document on screen, for what the handle does
+   *  not cover. */
   readonly client: CanvasClient;
   /** The object model the loaded modules contribute to: their typed
    *  commands (`invoke`, `commands`) and objects, for what the handle does
@@ -409,23 +447,23 @@ export async function createEditor(
   // The session exists once the shell is up; the host's save reads it
   // when it runs.
   let session: JobSession | null = null;
+  let jobDocument: JobDocument | null = null;
+  /** The job a saved document is of: none for another than the job's. */
+  const jobOf = (document?: string) =>
+    document === undefined || jobDocument?.is(document) ? session?.tag() : null;
   let emitLater: ((event: EditorEvent) => void) | null = null;
   const storage = storageOf(config.storage);
   const mounted = mountEditor(element, {
     profile,
     menuDeprecations,
-    actions: timedActions(
-      config.actions ?? {},
-      timeoutMs,
-      () => session?.tag(),
-      (error) =>
-        emitLater?.({
-          type: "diagnostic",
-          diagnostic: makeDiagnostic("hostTimeout", error.message, {
-            action: "save",
-          }),
-          job: session?.tag() ?? null,
+    actions: timedActions(config.actions ?? {}, timeoutMs, jobOf, (error) =>
+      emitLater?.({
+        type: "diagnostic",
+        diagnostic: makeDiagnostic("hostTimeout", error.message, {
+          action: "save",
         }),
+        job: session?.tag() ?? null,
+      }),
     ),
     library: false,
     strings,
@@ -461,31 +499,18 @@ export async function createEditor(
     setStatus: () => {},
     pushWarning: (w: string) => console.warn(`[paged editor] ${w}`),
   };
+  const documents: HostDocuments = createHostDocuments(paged, strings);
+  const jobDoc = (jobDocument = createJobDocument(paged));
   const jobs = createJobSession({
-    client,
-    async open(file) {
-      // A load that does not land leaves the open document as it was
-      // (document-loader.ts); only a `documentLoaded` says it landed.
-      let landed = false;
-      const off = onDocumentChange(client, (c) => {
-        if (c.replaced) landed = true;
-      });
-      try {
-        await openDocumentFile(
-          paged,
-          new File([file.bytes.slice()], file.name),
-          sinks,
-        );
-      } finally {
-        off();
-      }
-      return landed;
+    get client() {
+      return jobDoc.client;
     },
+    open: (file) => jobDoc.open(file),
     async trial(bytes) {
       const side = await openSideDocument(mounted.instance.scope, bytes);
       return side ? { client: side.client, dispose: side.dispose } : null;
     },
-    pages: () => paged.document.handle?.pageIds ?? [],
+    pages: () => jobDoc.pages(),
     role: () => mounted.instance.role.get(),
     ...(config.actions?.submit
       ? { submit: (request) => config.actions!.submit!(request) }
@@ -509,7 +534,7 @@ export async function createEditor(
           job: event.job,
         });
     },
-    watch: (listener) => onDocumentChange(client, listener),
+    watch: (listener) => jobDoc.watch(() => listener()),
   });
   session = jobs;
   setJobSession(mounted.instance.scope, jobs);
@@ -538,20 +563,34 @@ export async function createEditor(
   jobs.ready();
   const tag = () => jobs.tag();
 
-  let lastFields = "";
-  // Every change of the document: a gesture's or a script's as much as a
+  // Every change of a document: a gesture's or a script's as much as a
   // panel's. The fields are read after the change; a read that settles
   // once another edit or another job has come is dropped.
-  const offClient = onDocumentChange(client, () => {
-    const at = tag();
-    emit({ type: "change", job: at });
-    void client.templateFields().then((rows) => {
-      if (at && !jobs.model.isCurrent(at)) return;
-      const key = JSON.stringify(rows.map((r) => [r.field.name, r.value]));
-      if (key === lastFields) return;
-      lastFields = key;
-      emit({ type: "fieldChange", fields: rows, job: at });
+  const offClient = onEachDocument(paged.scope, ({ key: id, client: of }) => {
+    let lastFields = "";
+    const named = () => (documents.several() ? { document: id } : {});
+    return onDocumentChange(of, () => {
+      const at = jobDoc.is(id) ? tag() : null;
+      emit({ type: "change", job: at, ...named() });
+      const mark = of.editMark;
+      of.templateFields().then(
+        (rows) => {
+          if (at ? !jobs.model.isCurrent(at) : of.editMark !== mark) return;
+          const key = JSON.stringify(rows.map((r) => [r.field.name, r.value]));
+          if (key === lastFields) return;
+          lastFields = key;
+          emit({ type: "fieldChange", fields: rows, job: at, ...named() });
+        },
+        () => {
+          // The document closed while it was read, or the engine stopped
+          // (`engineFailure` says so).
+        },
+      );
     });
+  });
+  const offDocuments = documents.onChange((open) => {
+    if (documents.several())
+      emit({ type: "documents", documents: open, job: tag() });
   });
 
   const offFatal = client.onFatal((error) =>
@@ -593,33 +632,41 @@ export async function createEditor(
       return kept;
     },
     diagnose: () => report(),
+    open: (file) => documents.open(file),
+    documents: () => documents.list(),
+    activate: (id) => documents.activate(id),
+    close: (id, options) => documents.close(id, options),
     async newDocument(widthPt, heightPt) {
-      await mintBlankDocument(paged, [widthPt, heightPt], sinks);
+      await mintBlankDocument(paged, [widthPt, heightPt], sinks, undefined, {
+        replace: true,
+      });
     },
-    save: () => client.exportPaged(),
+    save: () => documents.active().client.exportPaged(),
     async exportPdf(options = {}) {
       // The one permission check (editor ADR 1253): the API asks what
       // File ▸ Export asks. The engine does not refuse an export yet
       // (Direct Layout EN-3); this is the editor's refusal.
       assertPermitted(registries.commands, EXPORT_PDF_COMMAND, "exportPdf");
-      const r = await client.exportPdf(options);
+      const r = await documents.active().client.exportPdf(options);
       return r.bytes;
     },
-    fields: () => client.templateFields(),
+    fields: () => documents.active().client.templateFields(),
     async fitSelection() {
       await registries.commands.invoke(FIT_SELECTION);
     },
     async getFieldValues() {
       const out: Record<string, FieldValue> = {};
-      for (const row of await client.templateFields()) {
+      for (const row of await handle.fields()) {
         if (row.value) out[row.field.name] = row.value;
       }
       return out;
     },
     async setFieldValues(values) {
-      const result = await client.setTemplateFields(toValues(values));
-      if (result.ok) return { ok: true, job: tag() };
-      return { ok: false, problems: problemsOf(result), job: tag() };
+      const at = documents.active();
+      const result = await at.client.setTemplateFields(toValues(values));
+      const job = jobDoc.is(at.key) ? tag() : null;
+      if (result.ok) return { ok: true, job };
+      return { ok: false, problems: problemsOf(result), job };
     },
     async setRole(role) {
       mounted.instance.role.set(role);
@@ -665,13 +712,17 @@ export async function createEditor(
       element.querySelector<HTMLElement>(
         `[data-host-component="${CSS.escape(id)}"]`,
       ),
-    client,
+    get client() {
+      return documents.active().client;
+    },
     objects: mounted.instance.services.objects.model.objects,
     dispose() {
       offClient();
+      offDocuments();
       offFatal();
       offAliases();
       jobs.dispose();
+      jobDoc.dispose();
       setJobSession(mounted.instance.scope, null);
       setHostSettingsPolicy(mounted.instance.scope, {});
       listeners.clear();
@@ -724,7 +775,7 @@ export async function createEditor(
 export function timedActions(
   actions: HostActions,
   timeoutMs: number,
-  job: () => JobTag | null | undefined,
+  job: (document?: string) => JobTag | null | undefined,
   timedOut?: (error: EditorError) => void,
 ): HostActions {
   const save = actions.save;
@@ -732,7 +783,7 @@ export function timedActions(
   return {
     ...actions,
     save: (file) => {
-      const at = job();
+      const at = job(file.document);
       return withHostTimeout(
         Promise.resolve().then(() =>
           save({ ...file, ...(at ? { jobId: at.jobId } : {}) }),

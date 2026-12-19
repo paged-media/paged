@@ -116,12 +116,15 @@ export interface HostActions {
   /** Save: the `.paged` bytes, instead of a file write or a download, with
    *  the job and the revision they hold (editor ADR 1253). The revision is
    *  saved once the returned promise resolves: an edit made meanwhile stays
-   *  unsaved. */
+   *  unsaved. An editor that holds several documents names the saved one
+   *  (`EditorHandle.documents`, editor ADR 1250); one that is not the job's
+   *  has no `jobId`. */
   save?(file: {
     bytes: Uint8Array;
     name: string;
     jobId?: string;
     revision?: number;
+    document?: string;
   }): Promise<void> | void;
   /** The actions bar's primary button (`paged.host.submit`) and the
    *  review's basket action: the customer's request for the approved

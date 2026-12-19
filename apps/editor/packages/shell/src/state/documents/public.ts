@@ -49,6 +49,8 @@ export {
   type DocumentSessionsSnapshot,
   type DocumentSwitch,
 } from "./sessions";
+export { onEachDocument, onShownDocument } from "./follow";
+export { documentNames, documentNameOf, onDocumentNames } from "./names";
 export {
   confirmOpen,
   openDocumentIn,

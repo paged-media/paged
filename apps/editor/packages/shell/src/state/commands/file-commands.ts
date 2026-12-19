@@ -146,14 +146,18 @@ export async function mintBlankDocument(
     pushWarning: (w: string) => void;
   },
   layout?: { pages?: number; facingPages?: boolean },
+  options: { replace?: boolean } = {},
 ): Promise<DocumentHandle | null> {
   const [widthPt, heightPt] = sizePt;
-  const { result } = await openDocumentIn(editor, (target) =>
-    createBlankDocument(
-      target.client,
-      { widthPt, heightPt, ...layout },
-      target.callbacks(sinks),
-    ),
+  const { result } = await openDocumentIn(
+    editor,
+    (target) =>
+      createBlankDocument(
+        target.client,
+        { widthPt, heightPt, ...layout },
+        target.callbacks(sinks),
+      ),
+    options,
   );
   return result;
 }

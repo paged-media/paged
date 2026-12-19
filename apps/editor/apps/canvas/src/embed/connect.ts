@@ -243,6 +243,9 @@ export function connectEditor(
                   ...(msg.revision !== undefined
                     ? { revision: msg.revision }
                     : {}),
+                  ...(msg.document !== undefined
+                    ? { document: msg.document }
+                    : {}),
                 });
               case "submit":
                 return actions.submit?.(msg.request);

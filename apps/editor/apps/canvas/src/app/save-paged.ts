@@ -133,6 +133,7 @@ export interface SavePagedContext {
     bytes: Uint8Array;
     name: string;
     revision: number;
+    document?: string;
   }) => unknown;
   sourceName: string | null | undefined;
   /** Hands the bytes to the browser as a download (a DOM `<a download>`
@@ -457,7 +458,14 @@ async function runSave(
   if (ctx.hostSave) {
     report.dispatch({ type: "sync-started", target: { kind: "host" } });
     try {
-      await ctx.hostSave({ bytes, name: baseName, revision: savedRevision });
+      const several = documentSessionsOf(scope).multiple();
+      const document = several ? documentSessionOf(scope)?.key : undefined;
+      await ctx.hostSave({
+        bytes,
+        name: baseName,
+        revision: savedRevision,
+        ...(document !== undefined ? { document } : {}),
+      });
     } catch (err) {
       report.dispatch({
         type: "sync-failed",

@@ -115,6 +115,15 @@ const CHANGES = scoped("documentNameChanges", (editor) => {
   };
 });
 
+/** Hear every change of which documents are open, which is on screen and
+ *  what they are called. Returns the unsubscribe. */
+export function onDocumentNames(
+  editor: EditorScope,
+  listener: () => void,
+): () => void {
+  return editorScopeOf(editor).get(CHANGES).subscribe(listener);
+}
+
 /** The open documents' names, by session key, drawn again when one opens,
  *  goes or is renamed (Save a copy as…, a load that names its file). */
 export function useDocumentNames(
