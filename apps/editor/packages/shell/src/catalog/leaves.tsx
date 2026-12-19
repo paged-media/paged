@@ -56,6 +56,7 @@ import {
   useDisclosure,
   useFieldName,
   useRowLabelId,
+  useSectionBrief,
   useSectionSummary,
   useSectionValues,
 } from "@paged-media/panel-kit";
@@ -183,8 +184,7 @@ export function LeafRow({
         <FieldLabel
           as="div"
           id={labelId}
-          className="text-[11.5px] mb-[5px]"
-          style={{ color: "var(--pg-muted-fg)" }}
+          className="pg-field-name pg-field-over"
         >
           {label}
           {adornment}
@@ -507,12 +507,14 @@ export function ColorSwatchLeaf({ value, onCommit, props }: LeafProps) {
   );
 }
 
-/** Titled section. Layout-only — the kit's section grammar:
- *  full-bleed hairline border-top (the panel pads 12px; the section
- *  pulls -12px to span edge-to-edge) with the 10px uppercase kicker
- *  BELOW the line. `heading: false` keeps only the `data-section`
- *  hook; `collapsible` renders the PK.Section disclosure header
- *  (12.5px semibold + chevron) instead of the kicker. */
+/** Titled section. Layout-only: the fields under a heading, from edge to
+ *  edge of a panel padded 12px. `heading: false` keeps only the
+ *  `data-section` hook. `collapsible` makes the heading a disclosure: the
+ *  chevron and the title at its start, and at its end `aside` (a pin)
+ *  while it is open, what it holds while it is closed. With `brief` the
+ *  heading shows only what is set ("With next 2 lines", else `resting`),
+ *  and its description still lists every value. `after` is drawn under the
+ *  fields; `searchTerms` are its words for the inspector's search. */
 export function LayoutSectionLeaf({ props }: LeafProps) {
   const title = typeof props.title === "string" ? props.title : undefined;
   const heading = props.heading !== false;
@@ -524,7 +526,13 @@ export function LayoutSectionLeaf({ props }: LeafProps) {
   const searchHit =
     collapsible &&
     query !== "" &&
-    matchesQuery(query, [title ?? "", ...childNodeTerms(props.childNodes)]);
+    matchesQuery(query, [
+      title ?? "",
+      ...(Array.isArray(props.searchTerms)
+        ? (props.searchTerms as string[])
+        : []),
+      ...childNodeTerms(props.childNodes),
+    ]);
   const open = disclosure.open || searchHit;
   const { toggle, region } = disclosure;
   // DL-11.02: a closed section lists the values its fields report
@@ -533,9 +541,15 @@ export function LayoutSectionLeaf({ props }: LeafProps) {
   // current, and reopening finds every value (and a draft) as it was.
   const values = useSectionValues();
   const summary = useSectionSummary(values);
+  const short = useSectionBrief(values);
+  const brief =
+    props.brief === true && short !== null
+      ? short || strFromProps(props, "resting") || ""
+      : null;
   const titleId = useId();
   const summaryId = useId();
   const told = !open && summary !== "";
+  const after = props.after as React.ReactNode;
   if (!heading) {
     return (
       <div className="flex flex-col gap-[9px]" data-section={title}>
@@ -546,13 +560,13 @@ export function LayoutSectionLeaf({ props }: LeafProps) {
   if (collapsible) {
     return (
       <div
-        className="-mx-3 border-t border-input px-3"
+        className="pg-section"
         data-section={title}
         data-search-match={searchHit ? "" : undefined}
       >
         <button
           type="button"
-          className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent py-[9px] text-left"
+          className="pg-section-toggle"
           data-section-toggle
           {...toggle}
           aria-expanded={open}
@@ -560,49 +574,55 @@ export function LayoutSectionLeaf({ props }: LeafProps) {
           aria-labelledby={titleId}
           aria-describedby={told ? summaryId : undefined}
         >
-          <span
-            id={titleId}
-            className="whitespace-nowrap text-[12.5px] font-semibold"
-            style={{ color: "var(--pg-fg)", fontFamily: "var(--font-sans)" }}
-          >
+          <Icon
+            name={open ? "ui-chevron-down" : "ui-chevron-right"}
+            size={14}
+            className="pg-section-chevron"
+          />
+          <span id={titleId} className="pg-section-title">
             {title}
           </span>
           <span
             id={summaryId}
             hidden={!told}
             data-section-summary=""
-            className="min-w-0 flex-1 truncate text-right text-[11px]"
-            style={{
-              color: "var(--pg-muted-fg)",
-              fontFamily: "var(--font-sans)",
-            }}
+            className={brief === null ? "pg-section-summary" : "sr-only"}
           >
             {told ? summary : null}
           </span>
-          <Icon
-            name={open ? "ui-chevron-down" : "ui-chevron-right"}
-            size={14}
-            className="ml-auto shrink-0"
-            style={{ color: "var(--pg-muted-fg)" }}
-          />
+          {told && brief ? (
+            <span
+              aria-hidden="true"
+              data-section-brief=""
+              className="pg-section-summary"
+              title={summary}
+            >
+              {brief}
+            </span>
+          ) : null}
         </button>
-        <div
-          {...region}
-          hidden={!open}
-          className={open ? "flex flex-col gap-[9px] pb-3" : undefined}
-        >
+        {open && props.aside ? (
+          <div className="pg-section-aside">
+            {props.aside as React.ReactNode}
+          </div>
+        ) : null}
+        <div {...region} hidden={!open} className="pg-section-body">
           <SectionValuesScope values={values}>
             {(props.children as React.ReactNode) ?? null}
+            {after}
           </SectionValuesScope>
         </div>
       </div>
     );
   }
   return (
-    <div className="-mx-3 border-t border-input px-3 pt-2" data-section={title}>
-      {title ? <div className="pg-label mb-2">{title}</div> : null}
-      <div className="flex flex-col gap-[9px]">
+    <div className="pg-section" data-section={title}>
+      {title ? (
+        <div className="pg-section-heading pg-section-title">{title}</div>
+      ) : null}
+      <div className="pg-section-body">
         {(props.children as React.ReactNode) ?? null}
+        {after}
       </div>
     </div>
   );
@@ -612,8 +632,8 @@ export function LayoutSectionLeaf({ props }: LeafProps) {
  *  Props: `count` (columns), optional `sublabels` (8.5px centred
  *  labels under each cell), optional `caption` (10.5px muted text
  *  after the grid — "Drop cap"), optional `label` (stacked above). */
-/** One cell of a cluster: its control, named by the row's label and the
- *  cell's sublabel ("Font Size"), and the sublabel under it. */
+/** One cell of a cluster: the cell's sublabel over its control, which is
+ *  named by the row's label and the sublabel ("Font Size"). */
 function ClusterCell(props: {
   id: string;
   sublabel: string;
@@ -621,23 +641,26 @@ function ClusterCell(props: {
 }) {
   const row = useRowLabelId();
   return (
-    <div className="flex min-w-0 flex-col gap-[3px]">
+    <div className="flex min-w-0 flex-col">
+      <FieldLabel
+        id={props.id}
+        className="pg-field-name pg-field-over"
+        title={props.sublabel || undefined}
+      >
+        {props.sublabel}
+      </FieldLabel>
       <LabelledBy
         id={row ? `${row} ${props.id}` : props.id}
         text={props.sublabel}
       >
         {props.children}
       </LabelledBy>
-      <FieldLabel
-        id={props.id}
-        className="select-none text-center text-[8.5px]"
-        style={{ color: "var(--pg-muted-fg)" }}
-      >
-        {props.sublabel}
-      </FieldLabel>
     </div>
   );
 }
+
+/** Between two fields side by side (the brief's pair). */
+const PAIR_GAP = 14;
 
 export function LayoutClusterLeaf({ props }: LeafProps) {
   const count =
@@ -674,6 +697,7 @@ export function LayoutClusterLeaf({ props }: LeafProps) {
     count === 2 ? (
       <FieldGrid
         columns={2}
+        gap={PAIR_GAP}
         className="min-w-0 flex-1"
         data-cluster={labelFromProps(props)}
       >
@@ -1134,7 +1158,11 @@ export function CheckboxLeaf({ value, onCommit, props }: LeafProps) {
   const on = unwrapBoolValue(value);
   const mixed = !seam && props.mixed === true;
   return (
-    <div data-check-row={label} data-seam={seam ? "true" : undefined}>
+    <div
+      className="pg-check-row"
+      data-check-row={label}
+      data-seam={seam ? "true" : undefined}
+    >
       <Checkbox
         label={
           <>
@@ -1153,6 +1181,7 @@ export function CheckboxLeaf({ value, onCommit, props }: LeafProps) {
           onCommit?.({ type: "bool", value: next } as Value);
         }}
       />
+      {props.trailing as React.ReactNode}
     </div>
   );
 }
@@ -1290,6 +1319,8 @@ export function ToggleGroupLeaf({ value, onCommit, props }: LeafProps) {
   const { resolved, text } = unwrapTextValueForToggle(value);
   const inert = seam || onCommit == null;
   const icons = options.length > 0 && ICON_OPTION.test(options[0].label);
+  // As wide as the panel, every segment alike (`fill`), or as its glyphs.
+  const tight = icons && props.fill !== true;
   return (
     <LeafRow {...rowProps(props)}>
       <div
@@ -1299,7 +1330,7 @@ export function ToggleGroupLeaf({ value, onCommit, props }: LeafProps) {
         data-seam={seam ? "true" : undefined}
         data-mixed={!seam && !resolved ? "" : undefined}
         style={{
-          width: icons ? "fit-content" : "100%",
+          width: tight ? "fit-content" : "100%",
           opacity: inert ? 0.55 : 1,
         }}
       >
@@ -1315,8 +1346,8 @@ export function ToggleGroupLeaf({ value, onCommit, props }: LeafProps) {
               title={opt.value}
               className="flex h-[28px] cursor-pointer items-center justify-center border-0 text-[11px] disabled:cursor-default"
               style={{
-                flex: icons ? "none" : 1,
-                width: icons ? 32 : "auto",
+                flex: tight ? "none" : 1,
+                width: tight ? 32 : "auto",
                 padding: icons ? 0 : "0 8px",
                 fontFamily: "var(--font-sans)",
                 borderRight:
@@ -1324,11 +1355,11 @@ export function ToggleGroupLeaf({ value, onCommit, props }: LeafProps) {
                     ? "1px solid var(--pg-border)"
                     : "none",
                 background: active
-                  ? "var(--chrome-slot-active)"
-                  : "var(--pg-bg)",
+                  ? "var(--pg-selected-ref)"
+                  : "var(--pg-field)",
                 color: active
-                  ? "var(--chrome-icon-active)"
-                  : "var(--pg-muted-fg)",
+                  ? "var(--pg-selected-ref-fg)"
+                  : "var(--pg-text-primary)",
               }}
               onClick={() => {
                 onCommit?.({ type: "text", value: opt.value } as Value);

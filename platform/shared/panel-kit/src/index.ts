@@ -54,6 +54,7 @@ export {
   SectionValues,
   SectionValuesScope,
   useDisclosure,
+  useSectionBrief,
   useSectionSummary,
   useSectionValues,
   type DisclosureProps,

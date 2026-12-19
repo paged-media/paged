@@ -270,6 +270,15 @@ const ENTRIES: CatalogEntry[] = [
       heading: "boolean",
       collapsible: "boolean",
       defaultOpen: "boolean",
+      // A short form of a closed section's values, and what it says when
+      // nothing is set.
+      brief: "boolean",
+      resting: "string",
+      searchTerms: "JsonValue",
+      // Rendered content the panel puts at the heading's end, and under
+      // the fields.
+      aside: "JsonValue",
+      after: "JsonValue",
     },
     bindings: { reads: [], writes: [] },
     leaf: LayoutSectionLeaf,

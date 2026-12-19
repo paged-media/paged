@@ -45,7 +45,7 @@ import { CustomizeBar } from "@paged-media/shell/control-bar-ui";
 import { appCatalogRegistry } from "../catalog-registry";
 import { characterComposition } from "../type/character.composition";
 import { objectTransformComposition } from "../geometry/object-transform.composition";
-import { paragraphComposition } from "../type/paragraph.composition";
+import { ParagraphSection } from "../type/paragraph-panel";
 import { StrokeBody } from "../appearance/stroke-body";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -108,7 +108,7 @@ function ControlStrip() {
             className="shrink-0 min-w-[14rem]"
             data-control-section="paragraph"
           >
-            <CompositionRenderer composition={paragraphComposition(strings)} />
+            <ParagraphSection actions={false} />
           </div>
         ) : null}
       </div>

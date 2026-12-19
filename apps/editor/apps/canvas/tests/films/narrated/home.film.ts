@@ -507,6 +507,12 @@ film("home", async (k) => {
       .poll(async () => (await caret(page))?.storyId ?? "")
       .toBe(bodyStory);
     await openPanel(page, "paged.paragraph");
+    await press(
+      k,
+      page.locator(
+        '[data-paragraph-panel="ready"] [data-section="Rules and drop caps"] > [data-section-toggle]',
+      ),
+    );
     await retype(k, field(page, "paragraphDropCapLines"), "3");
     await retype(k, field(page, "paragraphDropCapCharacters"), "1");
     k.focus(LOWER1);

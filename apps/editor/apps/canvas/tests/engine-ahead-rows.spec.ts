@@ -36,7 +36,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { loadIdml, openCanvas, openPanel } from "./fidelity/canvas-driver";
 import { generatedFixture, loadFixture } from "./e2e/harness/fixtures";
-import { mutate, setCaret } from "./e2e/harness/ui";
+import { mutate, openSection, setCaret } from "./e2e/harness/ui";
 import { fieldOf, undoOnce, updateStyle } from "./e2e/harness/objects";
 import { engineGet, engineHasPath } from "./e2e/harness/engine";
 
@@ -49,6 +49,8 @@ async function commitNumber(field: Locator, value: number) {
 
 interface AheadRow {
   path: string;
+  /** The panel's collapsed section that holds it. */
+  section?: string;
   /** Which paragraph / character surface lays it out. */
   family: "paragraph" | "character";
   set: (field: Locator) => Promise<unknown>;
@@ -71,24 +73,28 @@ const TAGS = {
 const ROWS: AheadRow[] = [
   {
     path: "paragraphAutoLeading",
+    section: "Justification",
     family: "paragraph",
     set: (f) => commitNumber(f, 135),
     expected: 135,
   },
   {
     path: "paragraphSingleWordJustification",
+    section: "Justification",
     family: "paragraph",
     set: (f) => f.locator("select").selectOption("LeftAlign"),
     expected: "LeftAlign",
   },
   {
     path: "paragraphLastLineIndent",
+    section: "First and last line",
     family: "paragraph",
     set: (f) => commitNumber(f, 12),
     expected: 12,
   },
   {
     path: "paragraphBalanceRaggedLines",
+    section: "Justification",
     family: "paragraph",
     set: (f) => f.locator("select").selectOption("FullyBalanced"),
     expected: "FullyBalanced",
@@ -163,6 +169,12 @@ test.describe("Rows ahead of the engine: a paragraph's line setting, a character
       await openPanel(page, panelId);
       const scope = page.locator(`[data-${row.family}-panel="ready"]`);
       await expect(scope).toBeVisible();
+      if (row.section)
+        await openSection(
+          page,
+          `[data-${row.family}-panel="ready"]`,
+          row.section,
+        );
       await hiddenOrRoundTrip(
         page,
         scope,

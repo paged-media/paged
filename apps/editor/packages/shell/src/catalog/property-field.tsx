@@ -1204,6 +1204,8 @@ export function PropertyField(props: PropertyFieldProps) {
         prefix={chrome.prefix}
         options={options}
         words={label}
+        briefWords={chrome.briefWords}
+        resting={chrome.resting}
       />
       {label ? (
         control
@@ -1232,10 +1234,21 @@ function SummaryValue(props: {
   prefix: unknown;
   options: FieldOption[];
   words?: string;
+  /** Its words in the section's short form (`briefWords`), and the values
+   *  that say nothing there beside zero, off and none (`resting`). */
+  briefWords: unknown;
+  resting: unknown;
 }) {
   const strings = useStrings();
   const docUnit = useDocumentUnit();
   const { widget, value } = props;
+  const flag = widget === "toggle" || widget === "checkbox";
+  const resting =
+    !props.mixed &&
+    (value === 0 ||
+      value === "" ||
+      (flag && value !== true) ||
+      (Array.isArray(props.resting) && props.resting.includes(value)));
   let text: string | null = null;
   if (props.mixed) text = strings.t(SECTION.mixed);
   else if (value === null || value === undefined) text = null;
@@ -1262,7 +1275,19 @@ function SummaryValue(props: {
     text !== null && typeof props.prefix === "string" && props.prefix
       ? `${props.prefix} ${text}`
       : undefined;
-  return <SectionValue words={props.words} text={text} cell={cell} />;
+  return (
+    <SectionValue
+      words={props.words}
+      text={text}
+      cell={cell}
+      // A switch that is on says its name alone.
+      brief={flag && !props.mixed ? "" : undefined}
+      briefWords={
+        typeof props.briefWords === "string" ? props.briefWords : undefined
+      }
+      resting={resting}
+    />
+  );
 }
 
 function LabelledRow({
@@ -1345,7 +1370,11 @@ export function PropertyFieldLeaf({ props }: LeafProps) {
           : undefined
       }
       style={
-        style === "segments" || style === "select" || style === "collection"
+        style === "segments" ||
+        style === "select" ||
+        style === "collection" ||
+        style === "checkbox" ||
+        style === "slider"
           ? style
           : undefined
       }

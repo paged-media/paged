@@ -58,7 +58,12 @@ import {
   objQuery,
   undoOnce,
 } from "./e2e/harness/objects";
-import { mutate, selectElements, setCaret } from "./e2e/harness/ui";
+import {
+  mutate,
+  openSection,
+  selectElements,
+  setCaret,
+} from "./e2e/harness/ui";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = pathResolve(__dirname, "..", "..", "..");
@@ -610,6 +615,11 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     const story = (await elementOf(page, "story")).id;
     await setCaret(page, story, 0, 3);
     await openPanel(page, "paged.paragraph");
+    await openSection(
+      page,
+      '[data-panel-host="paged.paragraph"]',
+      "Rules and drop caps",
+    );
     // The Paragraph panel's own rows: Properties holds a Paragraph section
     // too (Direct Layout 17.02), mounted behind its dock tab.
     const row = page.locator(

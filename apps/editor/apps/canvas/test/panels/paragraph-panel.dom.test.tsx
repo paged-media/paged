@@ -219,18 +219,19 @@ describe("Paragraph panel: every control writes the paragraph", () => {
     });
   }
 
-  test("Hyphenate: the switch flips it", async () => {
+  test("Hyphenate: the checkbox flips it", async () => {
     covers("panel:paged.paragraph");
     const h = await mount();
     await h.caret(h.scene.storyId, 2);
     const before = (
       (await h.get(at(h), "paragraphHyphenation")) as { value: boolean }
     ).value;
-    const sw = h
+    const box = h
       .field("paragraphHyphenation")
-      .querySelector<HTMLElement>('[role="switch"]')!;
+      .querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(box.checked).toBe(before);
     const from = h.mark();
-    await h.click(sw);
+    await h.click(box);
     expectOneSet(
       h,
       h.mutations(from) as unknown as Sent,
@@ -290,6 +291,7 @@ describe("Paragraph panel: every control writes the paragraph", () => {
     covers("panel:paged.paragraph");
     const h = await mount();
     await h.caret(h.scene.storyId, 2);
+    await h.click(h.view.getByRole("button", { name: "Rules and drop caps" }));
     const pill = () =>
       h.root.querySelector<HTMLButtonElement>(
         '[data-toggle-switch="rule-above"]',
@@ -306,7 +308,7 @@ describe("Paragraph panel: every control writes the paragraph", () => {
 
     from = h.mark();
     await h.typeInto(
-      h.view.getByRole("spinbutton", { name: "rule-above weight" }),
+      h.view.getByRole("spinbutton", { name: "Rule above: Weight" }),
       "3",
     );
     sent = h.mutations(from) as unknown as Sent;

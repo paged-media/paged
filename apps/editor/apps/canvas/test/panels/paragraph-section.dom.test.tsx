@@ -18,18 +18,20 @@
  */
 
 // The Paragraph section (Direct Layout 17.11), as the Paragraph panel and
-// the Properties inspector host it: the style leads, spacing sits beside
-// the alignment, the indents have their diagram, mixed keeps stay visible
-// in the closed summary, and "Check breaks" opens the Typography debugger.
-// Over the real engine.
+// the Properties inspector host it: the style and the alignment lead, the
+// indents and the spacing are open, every other section says in its heading
+// what it holds (mixed keeps stay visible there), the pin keeps the open
+// fields on the control bar, and "Check breaks" opens the Typography
+// debugger. Over the real engine.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
-import { getViewToggle } from "@paged-media/shell";
+import { barPinsOf, getViewToggle, type BarPin } from "@paged-media/shell";
 
 import { ParagraphPanel } from "../../src/panels/type/paragraph-panel";
 import { textScene, type TextScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
+import { choosePanelMenu } from "./support/panel-menu";
 
 afterEach(unmountAll);
 
@@ -113,7 +115,7 @@ describe("Paragraph section", () => {
     expect(keepSummary(h)).toContain("Mixed");
   });
 
-  test("spacing leads, beside the alignment, before the indents", async () => {
+  test("the alignment leads, then the indents and the spacing, open; the rest is closed", async () => {
     covers("panel:paged.paragraph");
     const h = await mount();
     await h.caret(h.scene.storyId, 2);
@@ -121,8 +123,102 @@ describe("Paragraph section", () => {
       ...h.root.querySelectorAll<HTMLElement>("[data-property-field]"),
     ].map((e) => e.getAttribute("data-property-field"));
     const i = (p: string) => order.indexOf(p);
-    expect(i("paragraphJustification")).toBeLessThan(i("paragraphSpaceBefore"));
-    expect(i("paragraphSpaceAfter")).toBeLessThan(i("paragraphLeftIndent"));
+    expect(i("paragraphJustification")).toBeLessThan(i("paragraphLeftIndent"));
+    expect(i("paragraphRightIndent")).toBeLessThan(i("paragraphSpaceBefore"));
+    expect(i("paragraphSpaceAfter")).toBeLessThan(i("paragraphKeepWithNext"));
+    const open = [
+      ...h.root.querySelectorAll<HTMLElement>("[data-section-toggle]"),
+    ].map((t) => [
+      t.closest("[data-section]")!.getAttribute("data-section"),
+      t.getAttribute("aria-expanded"),
+    ]);
+    expect(open).toEqual([
+      ["Indents and spacing", "true"],
+      ["Keep options", "false"],
+      ["First and last line", "false"],
+      ["Rules and drop caps", "false"],
+      ["Span columns", "false"],
+      ["Justification", "false"],
+    ]);
+  });
+
+  const brief = (h: H, section: string) =>
+    h.root.querySelector(
+      `[data-section="${section}"] > [data-section-toggle] [data-section-brief]`,
+    )?.textContent;
+
+  test("a closed section's heading shows what is set, and lists every value as its description", async () => {
+    covers("panel:paged.paragraph");
+    const h = await mount();
+    // No text: nothing to say.
+    expect(brief(h, "Keep options")).toBeUndefined();
+    await h.caret(h.scene.storyId, 2);
+    expect(brief(h, "Keep options")).toBe("Off");
+    expect(brief(h, "First and last line")).toBe("None");
+    expect(brief(h, "Rules and drop caps")).toBe("None");
+    expect(brief(h, "Span columns")).toBe("Single column");
+    expect(brief(h, "Justification")).toBe("Standard");
+
+    const set = (path: string, value: unknown) =>
+      h.mutate({
+        op: "set",
+        args: { address: at(h, 2), path, value },
+      } as never);
+    await set("paragraphKeepWithNext", { type: "length", value: 2 });
+    await set("paragraphKeepLinesTogether", { type: "bool", value: true });
+    await h.settle();
+    expect(brief(h, "Keep options")).toBe(
+      "With next 2 lines · Keep lines together",
+    );
+    expect(keepSummary(h)).toContain("Keep with next 2 lines");
+    expect(keepSummary(h)).toContain("All lines in paragraph Off");
+    await h.click(h.root.querySelector('[data-toggle-switch="rule-above"]')!);
+    expect(brief(h, "Rules and drop caps")).toBe("Rule above");
+  });
+
+  test("the pin keeps the open section's four fields on the control bar", async () => {
+    covers("panel:paged.paragraph");
+    const h = await mount();
+    const pin = () =>
+      h.root.querySelector<HTMLElement>('[data-section-pin="text"]');
+    // No bar takes pins here: no pin.
+    expect(pin()).toBeNull();
+    const asked: BarPin[] = [];
+    await h.act(() => {
+      barPinsOf(h.scope).register((p) => void asked.push(p));
+    });
+    for (let i = 0; i < 20 && pin() === null; i++) await h.settle();
+    expect(pin()!.getAttribute("aria-pressed")).toBe("false");
+    expect(pin()!.getAttribute("aria-label")).toBe(
+      "Keep Indents and spacing on the control bar",
+    );
+    await h.click(pin()!);
+    expect(asked.map((p) => [p.context, p.control, p.label])).toEqual([
+      ["text", "paragraphLeftIndent", "Left indent"],
+      ["text", "paragraphRightIndent", "Right indent"],
+      ["text", "paragraphSpaceBefore", "Space before"],
+      ["text", "paragraphSpaceAfter", "Space after"],
+    ]);
+  });
+
+  test("a low dock's align menu says the alignment and writes it", async () => {
+    covers("panel:paged.paragraph");
+    const h = await mount();
+    await h.caret(h.scene.storyId, 2);
+    const menu = () => h.root.querySelector<HTMLElement>("[data-align-menu]")!;
+    expect(menu().textContent).toBe("Left");
+    await h.click(menu());
+    await h.click(document.querySelector('[data-align-option="RightAlign"]')!);
+    expect(await value(h, 2, "paragraphJustification")).toBe("RightAlign");
+    expect(menu().textContent).toBe("Right");
+  });
+
+  test("the panel's menu has Edit style and Check breaks, which need text", async () => {
+    covers("panel:paged.paragraph");
+    const h = await mount();
+    await h.caret(h.scene.storyId, 2);
+    await choosePanelMenu(h, '[data-paragraph-menu="check-breaks"]');
+    expect(getViewToggle(h.scope, "typography")).toBe(true);
   });
 
   test("the paragraph style leads the section", async () => {

@@ -213,6 +213,10 @@
     display: none !important;
   }
 }
+/* Outside such a panel (the inspector, a popover) there is room. */
+.pg-short-only:not(.pg-panel .pg-short-only) {
+  display: none !important;
+}
 /* The row at a panel's foot: what the list shows at its start, what acts
    on it at its end. */
 .pg-panel-foot {
@@ -252,6 +256,108 @@
   color: var(--pg-text-secondary);
   font-size: var(--dock-text-2);
   line-height: 17px;
+}
+
+/* ── a section of fields: its heading, and what it holds ──────────── */
+
+/* From edge to edge of a panel that pads its content. */
+.pg-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  margin-inline: calc(-1 * var(--density-pad, 12px));
+  border-top: 1px solid var(--pg-border);
+  color: var(--pg-text-primary);
+  font-family: var(--font-sans);
+}
+.pg-section:first-child {
+  border-top: none;
+}
+.pg-section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: max(36px, var(--target, 28px));
+  padding: 0 var(--density-pad, 12px);
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.pg-section-toggle:hover {
+  background: var(--hover);
+}
+.pg-section-toggle:focus-visible {
+  outline: 2px solid var(--pg-focus);
+  outline-offset: -2px;
+}
+.pg-section-chevron {
+  flex-shrink: 0;
+  color: var(--pg-text-secondary);
+}
+[dir="rtl"] .pg-section-toggle[aria-expanded="false"] > .pg-section-chevron {
+  transform: scaleX(-1);
+}
+.pg-section-title {
+  overflow: hidden;
+  flex-shrink: 0;
+  max-width: 100%;
+  font-size: var(--dock-text, 13px);
+  font-weight: 600;
+  line-height: var(--dock-line, 18px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A closed section says what it holds, at the end of its heading. */
+.pg-section-summary {
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+  color: var(--pg-text-secondary);
+  font-size: var(--dock-text-2, 12px);
+  line-height: var(--dock-line, 18px);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-section-summary[hidden] {
+  display: none;
+}
+.pg-section-aside {
+  display: inline-flex;
+  align-items: center;
+  padding-inline-end: 6px;
+}
+.pg-section-heading {
+  padding: 9px var(--density-pad, 12px) 5px;
+}
+.pg-section-body {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 3px var(--density-pad, 12px) 14px;
+}
+.pg-section-body[hidden] {
+  display: none;
+}
+/* A checkbox, and beside it what belongs to the same line. */
+.pg-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--target, 28px);
+}
+/* Checkboxes under one another stand as a list. */
+.pg-section-body
+  > :has(.pg-check-row)
+  + :has(.pg-check-row):not(:has(.pg-section)) {
+  margin-top: -10px;
 }
 
 /* ── words that act ──────────────────────────────────────────────── */
@@ -380,10 +486,15 @@
 .pg-field-name {
   overflow: hidden;
   color: var(--pg-text-secondary);
-  font-size: var(--dock-text-2);
+  font-size: var(--dock-text-2, 12px);
   line-height: 17px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Over the field it names. */
+.pg-field-over {
+  display: block;
+  margin-bottom: 4px;
 }
 .pg-panel-find {
   flex-shrink: 0;
@@ -956,4 +1067,66 @@
     background: Highlight;
     color: HighlightText;
   }
+}
+
+/* ── Paragraph ───────────────────────────────────────────────────── */
+
+.pg-paragraph-body {
+  padding: 0 var(--density-pad, 12px);
+}
+.pg-paragraph-style {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline: calc(-1 * var(--density-pad, 12px));
+  padding: 9px var(--density-pad, 12px);
+  border-bottom: 1px solid var(--pg-border);
+  color: var(--pg-text-secondary);
+  font-size: var(--dock-text);
+  line-height: var(--dock-line);
+}
+.pg-paragraph-mark {
+  color: var(--pg-link);
+  font-weight: 600;
+}
+.pg-paragraph-style-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-paragraph-align {
+  padding: 12px 0;
+}
+.pg-paragraph-align ~ [data-section="Paragraph"] > .pg-section:first-child {
+  border-top: 1px solid var(--pg-border);
+}
+@container pg-panel (max-height: 420px) {
+  .pg-paragraph-align ~ [data-section="Paragraph"] > .pg-section:first-child {
+    border-top: none;
+  }
+}
+.pg-paragraph-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pg-paragraph-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 0 4px;
+}
+.pg-paragraph-foot {
+  gap: 8px;
+  padding: 6px;
+}
+.pg-indent-diagram {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 160px;
+}
+.pg-indent-edges {
+  display: flex;
+  justify-content: space-between;
 }

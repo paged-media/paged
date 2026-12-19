@@ -59,6 +59,7 @@ export {
   type BarLayoutInput,
   type BarMode,
 } from "./chrome/control-bar/bar-layout";
+export { appliesIn } from "./registries/controls";
 export {
   BAR_CONTEXT,
   LAYOUT_CONTEXT,

@@ -82,6 +82,12 @@ export function PanelMenuHost({
   return <PanelMenuContext value={value}>{children}</PanelMenuContext>;
 }
 
+/** Whether a group's "⋯" takes this panel's entries (else the panel draws
+ *  its own, and shows where it sits). */
+export function usePanelMenuHosted(): boolean {
+  return useContext(PanelMenuContext) !== null;
+}
+
 /** The panel's own menu: in its group's "⋯", or a "⋯" of its own here. */
 export function PanelMenu({
   label,

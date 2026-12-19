@@ -27,6 +27,7 @@ import { test, expect } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { openSection } from "./e2e/harness/ui";
 import { openCanvas, loadIdml, openPanel } from "./fidelity/canvas-driver";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -41,13 +42,15 @@ test.describe("Phase 3 — Paragraph panel (declarative composition)", () => {
     await openPanel(page, "paged.paragraph");
   });
 
-  test("AC-PARA-1 — Paragraph panel mounts and shows section title @feat:editor-shell.panels.paragraph @level:smoke", async ({
+  test("AC-PARA-1 — Paragraph panel mounts with Indents and spacing open and the rules in their section @feat:editor-shell.panels.paragraph @level:smoke", async ({
     page,
   }) => {
     await expect(page.locator('[data-paragraph-panel="ready"]')).toBeVisible();
     await expect(
-      page.locator('[data-paragraph-panel="ready"] [data-section="Paragraph"]'),
-    ).toBeVisible();
+      page.locator(
+        '[data-paragraph-panel="ready"] [data-section="Indents and spacing"] > [data-section-toggle]',
+      ),
+    ).toHaveAttribute("aria-expanded", "true");
     // W2.1 (2026-06-06): L/R indents, drop caps, hyphenation and keep
     // options flipped seam→live on protocol v28. "Align to baseline grid"
     // has no path on the wire, so Direct Layout (DL-D6, ADR 207 amended
@@ -58,16 +61,16 @@ test.describe("Phase 3 — Paragraph panel (declarative composition)", () => {
     await expect(
       page
         .locator('[data-paragraph-panel="ready"]')
-        .getByRole("switch", { name: "Align to baseline grid" }),
+        .getByText("Align to baseline grid"),
     ).toHaveCount(0);
-    // The Paragraph rules disclosure is now a live bespoke section
-    // (whole-struct `Value::ParagraphRule`): two rule rows, each with
-    // an on/off pill that clears to null when toggled off.
-    await expect(
-      page.locator(
-        '[data-paragraph-panel="ready"] [data-section="Paragraph rules"]',
-      ),
-    ).toBeVisible();
+    // The paragraph rules are live bespoke rows (whole-struct
+    // `Value::ParagraphRule`), each with an on/off pill that clears to
+    // null when toggled off, with the drop cap in a section of their own.
+    await openSection(
+      page,
+      '[data-paragraph-panel="ready"]',
+      "Rules and drop caps",
+    );
     await expect(
       page.locator('[data-paragraph-panel="ready"] [data-rule-row]'),
     ).toHaveCount(2);
@@ -103,7 +106,7 @@ test.describe("Phase 3 — Paragraph panel (declarative composition)", () => {
     // show "—".)
     // Keep with next is a line COUNT (a number field), not a switch.
     await expect(
-      keep.locator('div.grid:has(> span:text-is("Keep with next")) input'),
+      keep.locator('div.mb-px:has(> div:text-is("Keep with next")) input'),
     ).toBeVisible();
     await expect(
       keep.locator('[data-check-row="Keep lines together"]'),
@@ -123,7 +126,7 @@ test.describe("Phase 3 — Paragraph panel (declarative composition)", () => {
       ),
     ).toHaveCount(4);
     await expect(
-      span.locator('div.grid:has(> span:text-is("Columns")) select'),
+      span.locator('div.mb-px:has(> div:text-is("Columns")) select'),
     ).toBeVisible();
     // No caret yet: every v64 control is inert (no commit target).
     await expect(

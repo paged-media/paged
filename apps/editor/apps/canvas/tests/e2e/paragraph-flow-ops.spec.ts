@@ -49,6 +49,7 @@ import {
   fillRowMetric,
   mutate,
   openPanel,
+  openSection,
   setCaret,
   togglePill,
 } from "./harness/ui";
@@ -170,16 +171,6 @@ async function setProp(
   expect(reply.kind, `setup write ${path}`).toBe("mutationApplied");
 }
 
-async function openSection(page: Page, root: string, title: string) {
-  const toggle = page.locator(
-    `${root} [data-section="${title}"] > [data-section-toggle]`,
-  );
-  await expect(toggle).toBeVisible();
-  if ((await toggle.getAttribute("aria-expanded")) !== "true")
-    await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-}
-
 /** The kit select under a field label — an 84px row or a stacked one. */
 function rowSelect(page: Page, root: string, label: string) {
   return page
@@ -189,7 +180,7 @@ function rowSelect(page: Page, root: string, label: string) {
     .first();
 }
 
-/** The metric above a cluster sub-label ("Start lines", "Space after"…). */
+/** The metric under its own label ("Start lines", "Space after"…). */
 async function fillClusterMetric(
   page: Page,
   root: string,
@@ -197,7 +188,9 @@ async function fillClusterMetric(
   value: number,
 ) {
   const input = page
-    .locator(`${root} div.flex-col:has(> span:text-is("${sublabel}")) input`)
+    .locator(
+      `${root} :is(div.flex-col:has(> span:text-is("${sublabel}")), div.mb-px:has(> div:text-is("${sublabel}"))) input`,
+    )
     .first();
   await expect(input).toBeVisible();
   await expect(input).toBeEnabled();

@@ -1164,6 +1164,7 @@ export {
 export {
   PanelMenu,
   PanelMenuButton,
+  usePanelMenuHosted,
   type PanelMenuItem,
 } from "./layout/panel-menu";
 export {

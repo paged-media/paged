@@ -51,31 +51,53 @@
 // still answers the field — `absent` there is a seam, never core's
 // answer for some other paragraph.
 
+import { Suspense } from "react";
 import {
   CatalogRegistryProvider,
   CompositionRenderer,
-  Icon,
   ObjectFieldFrame,
+  PanelMenu,
   TogglePill,
+  lazyPart,
+  useBarPinsAvailable,
   useObjectField,
+  usePanelMenuHosted,
+  type FeatureId,
 } from "@paged-media/shell";
+import { FieldGrid, SectionValue } from "@paged-media/panel-kit";
 import { NumberInput } from "@paged-media/ui";
 import type { ParagraphRuleSpec } from "@paged-media/client";
 
+import { PROPERTIES_PANEL_ID } from "../../cockpit/inspector-focus";
 import { appCatalogRegistry } from "../catalog-registry";
-import { paragraphComposition } from "./paragraph.composition";
+import { AlignMenu } from "./align-menu";
 import {
-  CheckBreaks,
+  alignComposition,
+  indentFields,
+  indentsTitle,
+  paragraphSections,
+} from "./paragraph.composition";
+import {
   IndentDiagram,
+  ParagraphActions,
   ParagraphStyleRow,
+  useParagraphMenu,
 } from "./paragraph-extras";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.paragraphPanel", {
-  rules: "Paragraph rules",
+  options: "Options for Paragraph",
   ruleAbove: "Rule above",
   ruleBelow: "Rule below",
+  weight: "Weight",
+  offset: "Offset",
+  on: "On",
+  off: "Off",
+  mixed: "Mixed",
 });
+
+/** A pinned field needs what search's "Pin to bar" asks for. */
+const PIN_FEATURES: readonly FeatureId[] = [`panel:${PROPERTIES_PANEL_ID}`];
 
 /** A rule with `on: false` is "present but off"; `null` — or, through
  *  host.objects, a spec whose every field is null — is "no rule at all".
@@ -106,6 +128,7 @@ function RuleRow({
   testId: string;
   path: "paragraphRuleAbove" | "paragraphRuleBelow";
 }) {
+  const strings = useStrings();
   const field = useObjectField({ path, scope: "content" });
   const spec =
     field.state.state === "value" &&
@@ -132,6 +155,8 @@ function RuleRow({
     write({ ...withDefaults(spec), ...delta });
   };
   const absent = field.bindingState === "absent";
+  const weight = strings.t(M.weight);
+  const offset = strings.t(M.offset);
   return (
     <ObjectFieldFrame
       field={field}
@@ -139,9 +164,25 @@ function RuleRow({
       data-seam={absent ? "true" : undefined}
     >
       <div style={{ opacity: absent ? 0.55 : 1 }}>
-        <div className="flex items-center gap-[9px] py-[5px]">
+        {/* The closed section's heading: "Rule above", and nothing while
+            it is off. */}
+        <SectionValue
+          words={name}
+          text={
+            field.state.state === "mixed"
+              ? strings.t(M.mixed)
+              : field.state.state === "value"
+                ? strings.t(on ? M.on : M.off)
+                : null
+          }
+          brief={field.state.state === "mixed" ? undefined : ""}
+          resting={field.state.state === "value" && !on}
+        />
+        <div className="pg-check-row">
+          <span>{name}</span>
           <TogglePill
             checked={on}
+            mixed={field.state.state === "mixed"}
             disabled={disabled}
             testId={testId}
             label={name}
@@ -150,88 +191,136 @@ function RuleRow({
               write(next ? withDefaults(spec) : null);
             }}
           />
-          <span
-            className="flex-1 text-xs"
-            style={{ color: on ? "var(--pg-fg)" : "var(--pg-muted-fg)" }}
-          >
-            {name}
-          </span>
-          {on && (
-            <Icon
-              name="ui-chevron-down"
-              size={13}
-              style={{ color: "var(--pg-muted-fg)" }}
-            />
-          )}
         </div>
         {on && (
-          <div
-            className="mb-[6px] ml-1 grid grid-cols-2 gap-2 py-2 pl-3"
-            data-rule-fields={testId}
-            style={{ borderLeft: "2px solid var(--pg-primary-soft)" }}
-          >
-            <NumberInput
-              suffix="pt"
-              value={spec?.weight ?? 1}
-              min={0}
-              disabled={disabled}
-              onChange={() => {}}
-              onCommit={(next) => patch({ weight: next })}
-              aria-label={`${testId} weight`}
-            />
-            <NumberInput
-              suffix="pt"
-              value={spec?.offset ?? 0}
-              disabled={disabled}
-              onChange={() => {}}
-              onCommit={(next) => patch({ offset: next })}
-              aria-label={`${testId} offset`}
-            />
-          </div>
+          <FieldGrid columns={2} gap={14} data-rule-fields={testId}>
+            <div>
+              <span className="pg-field-name pg-field-over" aria-hidden="true">
+                {weight}
+              </span>
+              <NumberInput
+                suffix="pt"
+                value={spec?.weight ?? 1}
+                min={0}
+                disabled={disabled}
+                onChange={() => {}}
+                onCommit={(next) => patch({ weight: next })}
+                aria-label={`${name}: ${weight}`}
+              />
+            </div>
+            <div>
+              <span className="pg-field-name pg-field-over" aria-hidden="true">
+                {offset}
+              </span>
+              <NumberInput
+                suffix="pt"
+                value={spec?.offset ?? 0}
+                disabled={disabled}
+                onChange={() => {}}
+                onCommit={(next) => patch({ offset: next })}
+                aria-label={`${name}: ${offset}`}
+              />
+            </div>
+          </FieldGrid>
         )}
       </div>
     </ObjectFieldFrame>
   );
 }
 
-/** The Paragraph section (Direct Layout 17.11): the style first, then
- *  alignment and spacing, the indents with their diagram, the compact
- *  summaries of keeps, span and rules, and "Check breaks". The Paragraph
- *  panel and the Properties inspector's Paragraph section render this one
- *  section (inside a catalog registry). */
-export function ParagraphSection() {
+const SectionPin = lazyPart(() => import("./section-pin"));
+
+/** The pin of Indents and spacing, where a control bar takes pins. */
+function IndentsPin() {
   const strings = useStrings();
+  const available = useBarPinsAvailable();
+  if (!available) return null;
   return (
-    <div className="flex flex-col gap-[9px]" data-paragraph-section="">
-      <ParagraphStyleRow />
-      <CompositionRenderer composition={paragraphComposition(strings)} />
-      <IndentDiagram />
-      <div
-        className="-mx-3 border-t border-input px-3 pt-2"
-        data-section="Paragraph rules"
-      >
-        <div className="pg-label mb-1">{strings.t(M.rules)}</div>
+    <Suspense fallback={null}>
+      <SectionPin
+        section={indentsTitle(strings)}
+        context="text"
+        fields={indentFields(strings)}
+        features={PIN_FEATURES}
+      />
+    </Suspense>
+  );
+}
+
+/** The Paragraph section (Direct Layout 17.11): the style and the
+ *  alignment first where there is room for them, then the sections of
+ *  fields (paragraph.composition.ts), each closed one saying what it
+ *  holds. The Paragraph panel and the Properties inspector's Paragraph
+ *  section render this one section (inside a catalog registry); `actions`
+ *  draws "Check breaks" and "Edit style…" under it, which the panel has in
+ *  its footer. */
+export function ParagraphSection({ actions = true }: { actions?: boolean }) {
+  const strings = useStrings();
+  const ruleNames = [strings.t(M.ruleAbove), strings.t(M.ruleBelow)] as const;
+  const sections = paragraphSections(strings, {
+    pin: <IndentsPin />,
+    align: <AlignMenu />,
+    diagram: <IndentDiagram />,
+    ruleNames,
+    rules: (
+      <div data-section="Paragraph rules" className="pg-paragraph-rules">
         <RuleRow
-          name={strings.t(M.ruleAbove)}
+          name={ruleNames[0]}
           testId="rule-above"
           path="paragraphRuleAbove"
         />
         <RuleRow
-          name={strings.t(M.ruleBelow)}
+          name={ruleNames[1]}
           testId="rule-below"
           path="paragraphRuleBelow"
         />
       </div>
-      <CheckBreaks />
+    ),
+  });
+  return (
+    <div data-paragraph-section="">
+      <ParagraphStyleRow />
+      <div className="pg-paragraph-align pg-tall-only">
+        <CompositionRenderer composition={alignComposition()} />
+      </div>
+      <div data-section="Paragraph">
+        {sections.map((composition) => (
+          <CompositionRenderer
+            key={String(composition.props?.title)}
+            composition={composition}
+          />
+        ))}
+      </div>
+      {actions ? (
+        <div className="pg-paragraph-actions">
+          <ParagraphActions />
+        </div>
+      ) : null}
     </div>
   );
 }
 
 export function ParagraphPanel() {
+  const strings = useStrings();
+  const hosted = usePanelMenuHosted();
+  const entries = useParagraphMenu();
   return (
     <CatalogRegistryProvider registry={appCatalogRegistry()}>
-      <div className="p-3" data-paragraph-panel="ready">
-        <ParagraphSection />
+      <div className="pg-panel" data-paragraph-panel="ready">
+        <div className="pg-panel-scroll">
+          <div className="pg-paragraph-body">
+            <ParagraphSection actions={false} />
+          </div>
+        </div>
+        {/* A low dock has both in the panel's menu alone. */}
+        <div
+          className={hosted ? "pg-panel-foot pg-tall-only" : "pg-panel-foot"}
+        >
+          <PanelMenu label={strings.t(M.options)} items={entries} />
+          <span className="pg-panel-foot-end pg-paragraph-foot">
+            <ParagraphActions />
+          </span>
+        </div>
       </div>
     </CatalogRegistryProvider>
   );

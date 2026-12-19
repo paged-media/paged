@@ -243,9 +243,18 @@ decides what shows first.
   is tinted. Under the list "Only this selection" says the style's value and the local one, with its
   reset; the footer goes to the pages the style is used on and edits it. New, Redefine, Delete, Clear
   and Style Options are in the panel's menu, Find too while the list is short or the dock is low.
+- **Paragraph.** Sections in sentence case, one open: Indents and spacing holds the two indents, the
+  two spaces and Hyphenate, its labels over the fields, two fields a row, and a pin that keeps the
+  four on the control bar. Keep options, First and last line, Rules and drop caps, Span columns and
+  Justification are closed and say in the heading what differs from the usual ("With next 2 lines",
+  else Off, None, Standard); the full list of values is the heading's description. A low dock has the
+  alignment as a menu beside Hyphenate, a tall one the row of four under the style's name, the first
+  and last line's indents drawn, and a footer with Check breaks and Edit style; both are in the
+  panel's menu always. Align to baseline grid has no path on the wire and is not shown.
 
 Evidence: `apps/canvas/test/shell/direct-layout-dock-header.dom.test.tsx`,
 `apps/canvas/test/panels/pages-*.dom.test.tsx`, `apps/canvas/test/panels/layers-panel.dom.test.tsx`,
 `apps/canvas/test/panels/*-styles-browser.dom.test.tsx`,
+`apps/canvas/test/panels/paragraph-section.dom.test.tsx`,
 `apps/canvas/tests/batch-minted-pages.spec.ts` and `apps/canvas/tests/e2e/layers-retarget.spec.ts` on
 both shells.

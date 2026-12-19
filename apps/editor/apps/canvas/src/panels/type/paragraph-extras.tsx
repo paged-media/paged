@@ -21,16 +21,16 @@
 // brief's 17.11), shared by the Paragraph panel and the Properties
 // inspector's Paragraph section:
 //
-//   · the paragraph style the text is in, leading the section, with
-//     "Edit style…" (the shared definition's review, in Paragraph styles);
+//   · the paragraph style the text is in, over a tall panel's sections;
 //   · the indent diagram: the left, right and first-line indents drawn on
 //     a paragraph, with the line's start and end marked for its writing
 //     direction (right to left puts the start on the right);
-//   · "Check breaks": the Typography debugger on this paragraph's story,
-//     its lines tinted on the canvas (editor ADR 1238).
+//   · "Edit style…", the shared definition's review in Paragraph styles,
+//     and "Check breaks", the Typography debugger on this paragraph's story
+//     with its lines tinted on the canvas (editor ADR 1238): the panel's
+//     footer, and entries of its menu.
 
 import {
-  CockpitBtn,
   cockpitActionsOf,
   displayName,
   setViewToggle,
@@ -38,6 +38,7 @@ import {
   useContentSelection,
   useEditorScope,
   useObjectProperty,
+  type PanelMenuItem,
 } from "@paged-media/shell";
 import type { ParagraphStyleSummary } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -48,6 +49,8 @@ const M = defineMessages("app.paragraphExtras", {
   style: "Paragraph style",
   mixed: "Mixed",
   editStyle: "Edit style…",
+  needsText: "Select text first.",
+  severalStyles: "The selected text has several styles.",
   indents: "Indents",
   lineStart: "Line start",
   lineEnd: "Line end",
@@ -59,45 +62,127 @@ const M = defineMessages("app.paragraphExtras", {
 const PARAGRAPH_STYLES_PANEL = "paged.paragraph-styles";
 const TYPOGRAPHY_PANEL = "paged.typography";
 
-/** The paragraph style the selected text is in, and "Edit style…". */
-export function ParagraphStyleRow() {
+/** The paragraph style the selected text is in: its name ("Mixed" over
+ *  several; null with no text), its id, and the way to its definition. */
+function useParagraphStyle() {
   const strings = useStrings();
   const scope = useEditorScope();
-  const edit = useEditStyle();
+  const editStyle = useEditStyle();
   const applied = useObjectProperty({
     path: "appliedParagraphStyle",
     scope: "content",
   });
   const styles = useCollection<ParagraphStyleSummary>("paragraphStyles");
   const s = applied.state;
-  if (s.state !== "value" && s.state !== "mixed") return null;
   const id = s.state === "value" && typeof s.value === "string" ? s.value : "";
   const name =
     s.state === "mixed"
       ? strings.t(M.mixed)
-      : displayName(styles?.find((x) => x.selfId === id)?.name ?? id);
+      : s.state === "value"
+        ? displayName(styles?.find((x) => x.selfId === id)?.name ?? id)
+        : null;
+  return {
+    id,
+    name,
+    mixed: s.state === "mixed",
+    // The review shows in Paragraph styles, beside the list.
+    edit: () => {
+      cockpitActionsOf(scope).openPanel?.(PARAGRAPH_STYLES_PANEL);
+      editStyle(`style:paragraph/${id}`);
+    },
+  };
+}
+
+/** "Check breaks": the Typography debugger on the selected text. */
+function useCheckBreaks() {
+  const scope = useEditorScope();
+  const { contentSelection } = useContentSelection();
+  return {
+    ready: contentSelection != null,
+    run: () => {
+      setViewToggle(scope, "typography", true);
+      cockpitActionsOf(scope).openPanel?.(TYPOGRAPHY_PANEL);
+    },
+  };
+}
+
+/** The paragraph style the selected text is in, over a tall panel's
+ *  sections (a low dock has Styles beside it). */
+export function ParagraphStyleRow() {
+  const strings = useStrings();
+  const style = useParagraphStyle();
+  if (style.name === null) return null;
   return (
     <div
-      className="flex items-center gap-2"
-      data-paragraph-style-row={s.state === "mixed" ? "mixed" : id}
+      className="pg-paragraph-style pg-tall-only"
+      data-paragraph-style-row={style.mixed ? "mixed" : style.id}
+      title={strings.t(M.style)}
     >
-      <span className="pg-label">{strings.t(M.style)}</span>
-      <span className="min-w-0 flex-1 truncate text-xs">{name}</span>
-      {id ? (
-        <CockpitBtn
-          sm
-          testId="paragraph-edit-style"
-          onClick={() => {
-            // The review shows in Paragraph styles, beside the list.
-            cockpitActionsOf(scope).openPanel?.(PARAGRAPH_STYLES_PANEL);
-            edit(`style:paragraph/${id}`);
-          }}
-        >
-          {strings.t(M.editStyle)}
-        </CockpitBtn>
-      ) : null}
+      <span className="pg-paragraph-mark" aria-hidden="true">
+        ¶
+      </span>
+      <span className="sr-only">{strings.t(M.style)}</span>
+      <span className="pg-paragraph-style-name">{style.name}</span>
     </div>
   );
+}
+
+/** "Check breaks" and "Edit style…". */
+export function ParagraphActions() {
+  const strings = useStrings();
+  const style = useParagraphStyle();
+  const breaks = useCheckBreaks();
+  return (
+    <>
+      <button
+        type="button"
+        className="pg-outline-button"
+        data-cockpit-action="paragraph-check-breaks"
+        title={strings.t(M.checkBreaksTitle)}
+        disabled={!breaks.ready}
+        onClick={breaks.run}
+      >
+        {strings.t(M.checkBreaks)}
+      </button>
+      <button
+        type="button"
+        className="pg-outline-button pg-primary-button"
+        data-cockpit-action="paragraph-edit-style"
+        disabled={!style.id}
+        onClick={style.edit}
+      >
+        {strings.t(M.editStyle)}
+      </button>
+    </>
+  );
+}
+
+/** The same two, as the panel's own entries of its group's "⋯". */
+export function useParagraphMenu(): PanelMenuItem[] {
+  const strings = useStrings();
+  const style = useParagraphStyle();
+  const breaks = useCheckBreaks();
+  const needsText = strings.t(M.needsText);
+  return [
+    {
+      id: "edit-style",
+      label: strings.t(M.editStyle),
+      unavailable: style.id
+        ? null
+        : style.mixed
+          ? strings.t(M.severalStyles)
+          : needsText,
+      onSelect: style.edit,
+      data: { "data-paragraph-menu": "edit-style" },
+    },
+    {
+      id: "check-breaks",
+      label: strings.t(M.checkBreaks),
+      unavailable: breaks.ready ? null : needsText,
+      onSelect: breaks.run,
+      data: { "data-paragraph-menu": "check-breaks" },
+    },
+  ];
 }
 
 const num = (s: { state: string; value?: unknown }): number | null =>
@@ -145,7 +230,7 @@ export function IndentDiagram() {
   return (
     <div
       data-indent-diagram={rtl ? "rtl" : "ltr"}
-      className="flex flex-col gap-1"
+      className="pg-indent-diagram"
       aria-label={strings.t(M.indents)}
     >
       <svg width={W} height={36} aria-hidden="true">
@@ -162,7 +247,7 @@ export function IndentDiagram() {
           />
         ))}
       </svg>
-      <div className="flex justify-between text-[10px] text-muted-foreground">
+      <div className="pg-panel-note pg-indent-edges">
         <span data-indent-edge={rtl ? "end" : "start"}>
           {strings.t(rtl ? M.lineEnd : M.lineStart)}
         </span>
@@ -170,28 +255,6 @@ export function IndentDiagram() {
           {strings.t(rtl ? M.lineStart : M.lineEnd)}
         </span>
       </div>
-    </div>
-  );
-}
-
-/** "Check breaks": the Typography debugger on the selected text. */
-export function CheckBreaks() {
-  const strings = useStrings();
-  const scope = useEditorScope();
-  const { contentSelection } = useContentSelection();
-  return (
-    <div title={strings.t(M.checkBreaksTitle)}>
-      <CockpitBtn
-        sm
-        testId="paragraph-check-breaks"
-        disabled={!contentSelection}
-        onClick={() => {
-          setViewToggle(scope, "typography", true);
-          cockpitActionsOf(scope).openPanel?.(TYPOGRAPHY_PANEL);
-        }}
-      >
-        {strings.t(M.checkBreaks)}
-      </CockpitBtn>
     </div>
   );
 }
