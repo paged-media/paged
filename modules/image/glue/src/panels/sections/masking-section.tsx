@@ -18,7 +18,6 @@ import {
   Checkbox,
   color,
   FieldSelect,
-  font,
   Slider as KitSlider,
   space,
 } from "@paged-media/panel-kit";
@@ -38,6 +37,7 @@ import type { VectorUiState } from "../../vector-session";
 import type { ImageSession } from "../../session";
 import { Section } from "./disclosure";
 import { mono, note, row } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.maskingPanel", {
   selection: "Selection",
@@ -224,7 +224,6 @@ const box = {
   margin: `${space[2]} 0`,
 } as const;
 const title = { fontWeight: 600, marginBottom: space[1] } as const;
-const num = { width: 64, font: `11px ${font.mono}` } as const;
 
 function Slider({
   label,
@@ -420,26 +419,24 @@ export function ColorRangeDialog({
         <div style={row}>
           <label>
             {t(M.lower)}{" "}
-            <input
-              type="number"
-              style={num}
+            <NumberField
               min={0}
               max={255}
-              data-masking-lower
               value={opts.lower}
-              onChange={(e) => onChange({ lower: Number(e.target.value) })}
+              ariaLabel={t(M.lower)}
+              onChange={(v) => onChange({ lower: v })}
+              hook={{ "data-masking-lower": true }}
             />
           </label>
           <label>
             {t(M.upper)}{" "}
-            <input
-              type="number"
-              style={num}
+            <NumberField
               min={0}
               max={255}
-              data-masking-upper
               value={opts.upper}
-              onChange={(e) => onChange({ upper: Number(e.target.value) })}
+              ariaLabel={t(M.upper)}
+              onChange={(v) => onChange({ upper: v })}
+              hook={{ "data-masking-upper": true }}
             />
           </label>
         </div>
@@ -996,14 +993,13 @@ export function ChannelsListSection({
         />
         <label>
           {t(M.solidity)}{" "}
-          <input
-            type="number"
-            style={num}
+          <NumberField
             min={0}
             max={100}
-            data-masking-new-spot-solidity
             value={solidity}
-            onChange={(e) => setSolidity(Number(e.target.value))}
+            ariaLabel={t(M.solidity)}
+            onChange={setSolidity}
+            hook={{ "data-masking-new-spot-solidity": true }}
           />
         </label>
         <button

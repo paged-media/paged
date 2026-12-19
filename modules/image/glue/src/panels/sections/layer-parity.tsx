@@ -46,6 +46,7 @@ import {
 } from "../../develop";
 
 import { mono, note, row, sectionTitle } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.layerParity", {
   search: "Search layers by name",
@@ -282,7 +283,6 @@ export function matchesLayerFilter(l: LayerInfo, f: LayerFilter): boolean {
 }
 
 const small = { font: `11px ${font.sans}` } as const;
-const numberStyle = { width: 52, font: `11px ${font.mono}` } as const;
 
 // ───────────────────────────── filter bar ─────────────────────────────
 
@@ -737,16 +737,14 @@ function Field({
         aria-label={label}
         onChange={set}
       />
-      <input
-        type="number"
+      <NumberField
         min={min}
         max={max}
         step={step}
         value={Number(v.toFixed(3))}
         disabled={disabled}
-        aria-label={label}
-        onChange={(e) => set(Number(e.target.value))}
-        style={numberStyle}
+        onChange={set}
+        ariaLabel={label}
       />
     </div>
   );
@@ -964,23 +962,21 @@ function StopsEditor({
       <div style={{ ...small, marginTop: space[1] }}>{t(M.stops)}</div>
       {stops.map((s, k) => (
         <div key={k} style={{ ...row, gap: 4 }} data-image-prop-stop={k}>
-          <input
-            type="number"
+          <NumberField
             min={0}
             max={100}
             step={1}
-            aria-label={t(M.position)}
             value={Math.round(s.at * 100)}
             disabled={disabled}
-            onChange={(e) => {
+            onChange={(v) => {
               const next = stops.slice();
               next[k] = {
                 ...s,
-                at: Math.min(100, Math.max(0, Number(e.target.value))) / 100,
+                at: Math.min(100, Math.max(0, v)) / 100,
               };
               write(next);
             }}
-            style={numberStyle}
+            ariaLabel={t(M.position)}
           />
           <ColorInput
             ariaLabel={t(M.filterColour)}
@@ -1066,24 +1062,19 @@ function CurvesPoints({
       {shown.map(([i, o], k) => (
         <div key={k} style={{ ...row, gap: 4 }}>
           {[i, o].map((v, side) => (
-            <input
+            <NumberField
               key={side}
-              type="number"
               min={0}
               max={255}
               step={1}
               value={v}
               disabled={disabled}
-              data-image-prop-curve-point={`${k}:${side}`}
-              onChange={(e) => {
+              onChange={(n) => {
                 const next = shown.map((p) => [p[0], p[1]] as [number, number]);
-                next[k]![side] = Math.min(
-                  255,
-                  Math.max(0, Number(e.target.value)),
-                );
+                next[k]![side] = Math.min(255, Math.max(0, n));
                 write(channel, next);
               }}
-              style={numberStyle}
+              hook={{ "data-image-prop-curve-point": `${k}:${side}` }}
             />
           ))}
           <button
@@ -1744,16 +1735,14 @@ export function BlendingOptionsDialog({
             style={{ ...small, display: "flex", flexDirection: "column" }}
           >
             {t(m)}
-            <input
-              type="number"
+            <NumberField
               min={0}
               max={255}
               step={1}
               value={sliders[channel * 8 + s * 4 + k] ?? 0}
               disabled={disabled}
-              data-image-blend-if-slider={`${s}:${k}`}
-              onChange={(e) => set(s, k, Number(e.target.value))}
-              style={numberStyle}
+              onChange={(v) => set(s, k, v)}
+              hook={{ "data-image-blend-if-slider": `${s}:${k}` }}
             />
           </label>
         ))}

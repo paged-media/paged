@@ -9,15 +9,10 @@ import { useState } from "react";
 import type { ResampleFilter, TrimBy } from "../../engine";
 import type { IndexedPalette } from "../../mode-engine";
 import { defineMessages, t } from "@paged-media/strings";
-import {
-  Checkbox,
-  color,
-  FieldSelect,
-  font,
-  space,
-} from "@paged-media/panel-kit";
+import { Checkbox, color, FieldSelect, space } from "@paged-media/panel-kit";
 
 import { mono, note, row } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.dialogs", {
   imageSize: "Image size",
@@ -81,8 +76,6 @@ const dialogStyle = {
 } as const;
 
 const title = { fontWeight: 600, marginBottom: space[1] } as const;
-
-const numberStyle = { width: 72, font: `11px ${font.mono}` } as const;
 
 function Buttons({
   okDisabled,
@@ -185,44 +178,38 @@ export function ImageSizeDialog({
       <div style={title}>{t(M.imageSize)}</div>
       <div style={{ ...note, marginTop: 0 }}>{t(M.pixelDimensions)}</div>
       <div style={row}>
-        <label htmlFor="pg-image-size-w">{t(M.width)}</label>
-        <input
-          id="pg-image-size-w"
-          type="number"
+        <span>{t(M.width)}</span>
+        <NumberField
           min={1}
-          data-image-resize-w
           value={w}
           disabled={!resample}
-          style={numberStyle}
-          onChange={(e) => setPxW(Number(e.target.value))}
+          onChange={setPxW}
+          ariaLabel={t(M.width)}
+          hook={{ "data-image-resize-w": true }}
         />
         <span style={mono}>px</span>
       </div>
       <div style={row}>
-        <label htmlFor="pg-image-size-h">{t(M.height)}</label>
-        <input
-          id="pg-image-size-h"
-          type="number"
+        <span>{t(M.height)}</span>
+        <NumberField
           min={1}
-          data-image-resize-h
           value={h}
           disabled={!resample}
-          style={numberStyle}
-          onChange={(e) => setPxH(Number(e.target.value))}
+          onChange={setPxH}
+          ariaLabel={t(M.height)}
+          hook={{ "data-image-resize-h": true }}
         />
         <span style={mono}>px</span>
       </div>
       <div style={{ ...note, marginTop: space[1] }}>{t(M.documentSize)}</div>
       <div style={row}>
-        <label htmlFor="pg-image-size-lw">{t(M.width)}</label>
-        <input
-          id="pg-image-size-lw"
-          type="number"
+        <span>{t(M.width)}</span>
+        <NumberField
           step={0.01}
-          data-image-size-length-w
           value={Number(pxToLength(w, res, unit).toFixed(2))}
-          style={numberStyle}
-          onChange={(e) => setLenW(Number(e.target.value))}
+          onChange={setLenW}
+          ariaLabel={t(M.width)}
+          hook={{ "data-image-size-length-w": true }}
         />
         <FieldSelect
           aria-label={t(M.unit)}
@@ -236,31 +223,26 @@ export function ImageSizeDialog({
         </FieldSelect>
       </div>
       <div style={row}>
-        <label htmlFor="pg-image-size-lh">{t(M.height)}</label>
-        <input
-          id="pg-image-size-lh"
-          type="number"
+        <span>{t(M.height)}</span>
+        <NumberField
           step={0.01}
-          data-image-size-length-h
           value={Number(pxToLength(h, res, unit).toFixed(2))}
-          style={numberStyle}
-          onChange={(e) => setLenH(Number(e.target.value))}
+          onChange={setLenH}
+          ariaLabel={t(M.height)}
+          hook={{ "data-image-size-length-h": true }}
         />
       </div>
       <div style={row}>
-        <label htmlFor="pg-image-size-ppi">{t(M.resolution)}</label>
-        <input
-          id="pg-image-size-ppi"
-          type="number"
+        <span>{t(M.resolution)}</span>
+        <NumberField
           min={1}
           step={1}
-          data-image-size-ppi
           value={Number(res.toFixed(2))}
-          style={numberStyle}
-          onChange={(e) => {
-            const v = Number(e.target.value);
+          onChange={(v) => {
             if (v > 0) setRes(v);
           }}
+          ariaLabel={t(M.resolution)}
+          hook={{ "data-image-size-ppi": true }}
         />
         <span style={mono}>{t(M.ppi)}</span>
       </div>
@@ -387,17 +369,15 @@ export function RotateDialog({
     >
       <div style={title}>{t(M.rotate)}</div>
       <div style={row}>
-        <label htmlFor="pg-image-rotate-angle">{t(M.angle)}</label>
-        <input
-          id="pg-image-rotate-angle"
-          type="number"
+        <span>{t(M.angle)}</span>
+        <NumberField
           min={-359.99}
           max={359.99}
           step={0.1}
-          data-image-rotate-angle
           value={angle}
-          style={numberStyle}
-          onChange={(e) => setAngle(Number(e.target.value))}
+          onChange={setAngle}
+          ariaLabel={t(M.angle)}
+          hook={{ "data-image-rotate-angle": true }}
         />
       </div>
       <div style={row}>
@@ -473,19 +453,15 @@ export function IndexedColorDialog({
         </FieldSelect>
       </div>
       <div style={row}>
-        <label htmlFor="pg-image-indexed-colours">{t(M.colours)}</label>
-        <input
-          id="pg-image-indexed-colours"
-          data-image-indexed-colours
-          type="number"
+        <span>{t(M.colours)}</span>
+        <NumberField
           min={2}
           max={256}
           value={colours}
           disabled={palette !== "adaptive"}
-          style={numberStyle}
-          onChange={(e) =>
-            setColours(Math.max(2, Math.min(256, Number(e.target.value) || 2)))
-          }
+          onChange={(v) => setColours(Math.max(2, Math.min(256, v || 2)))}
+          ariaLabel={t(M.colours)}
+          hook={{ "data-image-indexed-colours": true }}
         />
       </div>
       <Buttons

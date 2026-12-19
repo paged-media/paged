@@ -377,21 +377,7 @@
       ],
       "extensions": [".tsx"],
       "patterns": ["type=\"number\""],
-      "baseline": [
-        "modules/image/glue/src/panels/image-panel.tsx",
-        "modules/image/glue/src/panels/sections/canvas-section.tsx",
-        "modules/image/glue/src/panels/sections/export-dialog.tsx",
-        "modules/image/glue/src/panels/sections/image-dialogs.tsx",
-        "modules/image/glue/src/panels/sections/layer-parity.tsx",
-        "modules/image/glue/src/panels/sections/layer-style.tsx",
-        "modules/image/glue/src/panels/sections/masking-section.tsx",
-        "modules/image/glue/src/panels/sections/ml-section.tsx",
-        "modules/image/glue/src/panels/sections/preset-manager.tsx",
-        "modules/image/glue/src/panels/sections/retouch-sections.tsx",
-        "modules/image/glue/src/panels/sections/smart-object-section.tsx",
-        "modules/image/glue/src/panels/sections/workspace-section.tsx",
-        "modules/image/glue/test/layer-parity.dom.test.tsx"
-      ]
+      "baseline": []
     },
     {
       "name": "preset-face-shade",

@@ -69,6 +69,7 @@ import {
 import type { LayerStylePane } from "../../session";
 
 import { note, row, sectionTitle } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.layerStyle", {
   title: "Layer style — {name}",
@@ -214,7 +215,6 @@ const CONTOUR_LABEL: Record<string, () => string> = {
 };
 
 const small = { font: `11px ${font.sans}` } as const;
-const numberStyle = { width: 52, font: `11px ${font.mono}` } as const;
 const hex = (c: Rgb) => rgbToHex(c);
 const rgbOf = (h: string): Rgb => hexToRgb(h) ?? [0, 0, 0];
 
@@ -253,17 +253,15 @@ function Num({
         aria-label={label}
         onChange={set}
       />
-      <input
-        type="number"
+      <NumberField
         min={min}
         max={max}
         step={step}
         value={Number(value.toFixed(2))}
         disabled={disabled}
-        aria-label={label}
-        data-image-style-number={field}
-        onChange={(e) => set(Number(e.target.value))}
-        style={numberStyle}
+        onChange={set}
+        ariaLabel={label}
+        hook={{ "data-image-style-number": field }}
       />
     </div>
   );

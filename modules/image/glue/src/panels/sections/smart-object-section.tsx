@@ -11,9 +11,10 @@ import type { ImageSession } from "../../session";
 import type { SmartInfo, TransformFields } from "../../smart-engine";
 import { IDENTITY_FIELDS } from "../../smart-engine";
 import { defineMessages, t } from "@paged-media/strings";
-import { Checkbox, color, font, Slider, space } from "@paged-media/panel-kit";
+import { Checkbox, color, Slider, space } from "@paged-media/panel-kit";
 
 import { mono, note, row, sectionTitle } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.smartObject", {
   title: "Smart object",
@@ -80,7 +81,6 @@ const box = {
   padding: space[2],
   margin: `${space[2]} 0`,
 } as const;
-const numberStyle = { width: 64, font: `11px ${font.mono}` } as const;
 
 function sourceText(info: SmartInfo): string {
   if (info.vector) return t(M.vectorSource);
@@ -262,21 +262,19 @@ export function SmartObjectSection({
               />
               <span>{f.name}</span>
               {f.known ? null : <span style={mono}>{t(M.unknown)}</span>}
-              <input
-                type="number"
-                aria-label={t(M.opacity)}
-                data-image-smart-filter-opacity={i}
+              <NumberField
                 min={0}
                 max={100}
                 step={1}
-                style={numberStyle}
                 value={Math.round(f.opacity * 100)}
                 disabled={disabled}
-                onChange={(e) =>
+                onChange={(v) =>
                   void smart().setFilter(active, i, {
-                    opacity: Number(e.target.value) / 100,
+                    opacity: v / 100,
                   })
                 }
+                ariaLabel={t(M.opacity)}
+                hook={{ "data-image-smart-filter-opacity": i }}
               />
               <button
                 type="button"
@@ -367,15 +365,13 @@ export function SmartTransformDialog({
   const [f, setF] = useState<TransformFields>({ ...IDENTITY_FIELDS });
   const field = (k: keyof TransformFields, label: string) => (
     <div style={row} key={k}>
-      <label htmlFor={`pg-image-smart-tx-${k}`}>{t(label)}</label>
-      <input
-        id={`pg-image-smart-tx-${k}`}
-        type="number"
+      <span>{t(label)}</span>
+      <NumberField
         step={k.startsWith("scale") ? 1 : 0.1}
-        style={numberStyle}
-        data-image-smart-tx={k}
         value={f[k]}
-        onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })}
+        ariaLabel={t(label)}
+        onChange={(v) => setF({ ...f, [k]: v })}
+        hook={{ "data-image-smart-tx": k }}
       />
     </div>
   );

@@ -401,13 +401,9 @@ describe("Content-Aware Move and healing options", () => {
       target: { value: "extend" },
     });
     expect(onMove).toHaveBeenLastCalledWith({ mode: "extend" });
-    fireEvent.change(q(root, "[data-image-cam-structure]"), {
-      target: { value: "6" },
-    });
+    commit(root, "[data-image-cam-structure]", "6");
     expect(onMove).toHaveBeenLastCalledWith({ structure: 6 });
-    fireEvent.change(q(root, "[data-image-cam-scale]"), {
-      target: { value: "150" },
-    });
+    commit(root, "[data-image-cam-scale]", "150");
     expect(onTransform).toHaveBeenLastCalledWith({ scale: 150 });
     fireEvent.click(q(root, "[data-image-cam-commit]"));
     expect(onCommit).toHaveBeenCalledTimes(1);

@@ -32,6 +32,7 @@ import { referenceCandidates } from "../../binding-provider/links-provider";
 import { MAX_REFERENCES, type MlUiState } from "../../ml-features";
 import type { ImageSession } from "../../session";
 import { mono, note, row, sectionTitle } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.mlPanel", {
   title: "Generate and neural filters",
@@ -181,31 +182,28 @@ export function MlSection({
         />
       </div>
       <div style={row}>
-        <label htmlFor="pg-image-ml-seed">{t(M.seed)}</label>
-        <input
-          id="pg-image-ml-seed"
-          type="number"
+        <span>{t(M.seed)}</span>
+        <NumberField
           value={seed}
           min={-1}
-          onChange={(e) => setSeed(Number(e.target.value))}
+          onChange={setSeed}
+          ariaLabel={t(M.seed)}
         />
-        <label htmlFor="pg-image-ml-steps">{t(M.steps)}</label>
-        <input
-          id="pg-image-ml-steps"
-          type="number"
+        <span>{t(M.steps)}</span>
+        <NumberField
           value={steps}
           min={1}
           max={100}
-          onChange={(e) => setSteps(Number(e.target.value))}
+          onChange={setSteps}
+          ariaLabel={t(M.steps)}
         />
-        <label htmlFor="pg-image-ml-variations">{t(M.variations)}</label>
-        <input
-          id="pg-image-ml-variations"
-          type="number"
+        <span>{t(M.variations)}</span>
+        <NumberField
           value={variations}
           min={1}
           max={8}
-          onChange={(e) => setVariations(Number(e.target.value))}
+          onChange={setVariations}
+          ariaLabel={t(M.variations)}
         />
       </div>
       <div style={row}>
@@ -267,14 +265,13 @@ export function MlSection({
         </div>
       )}
       <div style={row}>
-        <label htmlFor="pg-image-ml-grow">{t(M.expandTo)}</label>
-        <input
-          id="pg-image-ml-grow"
-          type="number"
+        <span>{t(M.expandTo)}</span>
+        <NumberField
           value={grow}
           min={101}
           max={400}
-          onChange={(e) => setGrow(Number(e.target.value))}
+          onChange={setGrow}
+          ariaLabel={t(M.expandTo)}
         />
         <span style={mono}>%</span>
         <label htmlFor="pg-image-ml-ax">{t(M.anchor)}</label>

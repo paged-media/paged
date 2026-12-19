@@ -47,6 +47,7 @@ import {
   type SpotType,
 } from "../../retouch-engine";
 import { mono, note, panelTitle, row, sectionTitle } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.caf", {
   title: "Content-Aware Fill",
@@ -409,27 +410,25 @@ export function RetouchOptionsSection({
         </FieldSelect>
       </div>
       <div style={row}>
-        <label htmlFor="pg-image-cam-structure">{t(MV.structure)}</label>
-        <input
-          id="pg-image-cam-structure"
-          type="number"
+        <span>{t(MV.structure)}</span>
+        <NumberField
           min={1}
           max={7}
-          data-image-cam-structure
           value={move.structure}
-          onChange={(e) => onMove({ structure: Number(e.target.value) })}
+          onChange={(v) => onMove({ structure: v })}
+          ariaLabel={t(MV.structure)}
+          hook={{ "data-image-cam-structure": true }}
         />
       </div>
       <div style={row}>
-        <label htmlFor="pg-image-cam-colour">{t(MV.colour)}</label>
-        <input
-          id="pg-image-cam-colour"
-          type="number"
+        <span>{t(MV.colour)}</span>
+        <NumberField
           min={0}
           max={10}
-          data-image-cam-colour
           value={move.colour}
-          onChange={(e) => onMove({ colour: Number(e.target.value) })}
+          onChange={(v) => onMove({ colour: v })}
+          ariaLabel={t(MV.colour)}
+          hook={{ "data-image-cam-colour": true }}
         />
       </div>
       <div style={row}>
@@ -462,27 +461,25 @@ export function RetouchOptionsSection({
             {t(MV.pending, { dx: pending.dx, dy: pending.dy })}
           </div>
           <div style={row}>
-            <label htmlFor="pg-image-cam-scale">{t(MV.scale)}</label>
-            <input
-              id="pg-image-cam-scale"
-              type="number"
+            <span>{t(MV.scale)}</span>
+            <NumberField
               min={5}
               max={2000}
-              data-image-cam-scale
               value={pending.scale}
-              onChange={(e) => onTransform({ scale: Number(e.target.value) })}
+              onChange={(v) => onTransform({ scale: v })}
+              ariaLabel={t(MV.scale)}
+              hook={{ "data-image-cam-scale": true }}
             />
           </div>
           <div style={row}>
-            <label htmlFor="pg-image-cam-angle">{t(MV.angle)}</label>
-            <input
-              id="pg-image-cam-angle"
-              type="number"
+            <span>{t(MV.angle)}</span>
+            <NumberField
               min={-180}
               max={180}
-              data-image-cam-angle
               value={pending.angle}
-              onChange={(e) => onTransform({ angle: Number(e.target.value) })}
+              onChange={(v) => onTransform({ angle: v })}
+              ariaLabel={t(MV.angle)}
+              hook={{ "data-image-cam-angle": true }}
             />
           </div>
           <div style={row}>

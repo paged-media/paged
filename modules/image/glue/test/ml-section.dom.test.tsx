@@ -4,6 +4,7 @@
 
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import { typeNumber } from "./number-field";
 
 import type { MlUiState } from "../src/ml-features";
 import { MlSection } from "../src/panels/sections/ml-section";
@@ -80,10 +81,8 @@ describe("the ML section", () => {
     fireEvent.change(q('data-image-ml="prompt"')!, {
       target: { value: "a lake" },
     });
-    fireEvent.change(view_id("pg-image-ml-seed"), { target: { value: "7" } });
-    fireEvent.change(view_id("pg-image-ml-variations"), {
-      target: { value: "3" },
-    });
+    typeNumber(named("Seed"), "7");
+    typeNumber(named("Variations"), "3");
     fireEvent.click(q('data-image-ml="generate"')!);
     expect(features.generateImage).toHaveBeenCalledWith("a lake", {
       seed: 7,
@@ -165,6 +164,7 @@ describe("the ML section", () => {
   });
 });
 
-function view_id(id: string): HTMLInputElement {
-  return document.getElementById(id) as HTMLInputElement;
+/** The field with this accessible name. */
+function named(name: string): HTMLElement | null {
+  return document.querySelector(`[aria-label="${name}"]`);
 }

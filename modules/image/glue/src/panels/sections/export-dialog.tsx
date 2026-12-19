@@ -15,12 +15,12 @@ import {
   Checkbox,
   color,
   FieldSelect,
-  font,
   Slider,
   space,
 } from "@paged-media/panel-kit";
 
 import { mono, note, row } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.exportAs", {
   title: "Export as",
@@ -81,8 +81,6 @@ const dialogStyle = {
 } as const;
 
 const title = { fontWeight: 600, marginBottom: space[1] } as const;
-
-const numberStyle = { width: 72, font: `11px ${font.mono}` } as const;
 
 /** What the bytes the session opened carry (lengths; 0 = absent). */
 export interface SourceMetadata {
@@ -295,37 +293,31 @@ export function ExportAsDialog({
         </FieldSelect>
       </div>
       <div style={row}>
-        <label htmlFor="pg-export-scale">{t(M.scale)}</label>
-        <input
-          id="pg-export-scale"
-          type="number"
+        <span>{t(M.scale)}</span>
+        <NumberField
           min={1}
           max={1000}
-          data-export-scale
           value={scale}
-          style={numberStyle}
-          onChange={(e) => {
-            const v = Number(e.target.value);
+          onChange={(v) => {
             if (v > 0) setScale(v);
           }}
+          ariaLabel={t(M.scale)}
+          hook={{ "data-export-scale": true }}
         />
         <span style={mono} data-export-size>
           {outW} × {outH} px
         </span>
       </div>
       <div style={row}>
-        <label htmlFor="pg-export-ppi">{t(M.resolution)}</label>
-        <input
-          id="pg-export-ppi"
-          type="number"
+        <span>{t(M.resolution)}</span>
+        <NumberField
           min={1}
-          data-export-ppi
           value={Number(res.toFixed(2))}
-          style={numberStyle}
-          onChange={(e) => {
-            const v = Number(e.target.value);
+          onChange={(v) => {
             if (v > 0) setRes(v);
           }}
+          ariaLabel={t(M.resolution)}
+          hook={{ "data-export-ppi": true }}
         />
         <span style={mono}>{t(M.ppi)}</span>
       </div>

@@ -22,6 +22,7 @@ import type { ImageSession } from "../../session";
 import { RULER_UNITS, type RulerUnit } from "../../workspace";
 import { Section } from "./disclosure";
 import { mono, note, row, swatch } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.workspaceSection", {
   title: "Workspace",
@@ -389,16 +390,14 @@ export function NewGuideDialog({
         </label>
       </div>
       <div style={row}>
-        <label htmlFor="pg-image-guide-position">{t(M.position)}</label>
+        <span>{t(M.position)}</span>
         <span>
-          <input
-            id="pg-image-guide-position"
-            type="number"
+          <NumberField
             step={unit === "px" ? 1 : 0.01}
-            data-image-guide-position
             value={value}
-            style={{ width: 80 }}
-            onChange={(e) => setValue(Number(e.target.value))}
+            onChange={setValue}
+            ariaLabel={t(M.position)}
+            hook={{ "data-image-guide-position": true }}
           />{" "}
           {unit}
         </span>

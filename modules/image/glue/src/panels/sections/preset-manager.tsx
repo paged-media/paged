@@ -22,6 +22,7 @@ import {
   type HistoryPrefs,
 } from "../../preset-store";
 import { note, row } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.presetManagerDialog", {
   title: "Preset manager",
@@ -371,14 +372,13 @@ export function HistoryOptionsDialog({
       <div style={titleStyle}>{t(H.title)}</div>
       <label style={row}>
         {t(H.depth)}
-        <input
-          type="number"
-          data-history-depth-input
+        <NumberField
           min={HISTORY_DEPTH_RANGE[0]}
           max={HISTORY_DEPTH_RANGE[1]}
           value={depth}
-          onChange={(e) => setDepth(Number(e.target.value))}
-          style={{ width: 80 }}
+          ariaLabel={t(H.depth)}
+          onChange={setDepth}
+          hook={{ "data-history-depth-input": true }}
         />
       </label>
       <div style={note}>
@@ -389,14 +389,13 @@ export function HistoryOptionsDialog({
       </div>
       <label style={row}>
         {t(H.memory)}
-        <input
-          type="number"
-          data-history-memory-input
+        <NumberField
           min={HISTORY_MEMORY_RANGE[0]}
           max={HISTORY_MEMORY_RANGE[1]}
           value={memoryMb}
-          onChange={(e) => setMemoryMb(Number(e.target.value))}
-          style={{ width: 80 }}
+          ariaLabel={t(H.memory)}
+          onChange={setMemoryMb}
+          hook={{ "data-history-memory-input": true }}
         />
       </label>
       <div style={note}>
