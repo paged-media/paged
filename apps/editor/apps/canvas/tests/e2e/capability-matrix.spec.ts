@@ -951,6 +951,42 @@ const TEXT_PROBES: Probe[] = [
     },
   },
   {
+    op: "applyFieldRemedy",
+    build: async ({ page, fx }) => {
+      await asAuthor(page);
+      const frame = fx.firstTextFrame;
+      if (!frame) return null;
+      const made = await tryMutate(page, {
+        op: "setPluginMetadata",
+        args: {
+          elementId: frame,
+          key: "x-paged:template",
+          value: JSON.stringify({
+            v: 1,
+            data: {
+              field: {
+                name: "probeField",
+                kind: "text",
+                constraints: { remedies: [{ kind: "lines", lines: 2 }] },
+              },
+            },
+          }),
+        },
+      });
+      return made.ok
+        ? {
+            op: "applyFieldRemedy",
+            args: {
+              field: "probeField",
+              frameId: frame.id,
+              remedy: { kind: "lines", lines: 2 },
+            },
+          }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  {
     op: "setStyleExportTag",
     build: async ({ page }) => {
       const styleId = await newStyle(page, "Character");

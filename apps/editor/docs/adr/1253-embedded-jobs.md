@@ -148,3 +148,43 @@ Amended 2026-12-18 by Direct Layout track EM-2 (14.11), see
   configuration").
 
 Test: `apps/canvas/test/embed/bridge-messages.dom.test.ts` (DL-14.11).
+
+Amended 2026-12-18 by Direct Layout track EM-1 (09.76, 14.01, 14.02, 14.04, 14.05), see
+[ADR 1248](1248-direct-layout-decisions.md) and engine
+[ADR 1399](../../../../engine/core/docs/adr/1399-a-field-goes-to-several-places-and-each-is-checked-on-its-own.md).
+
+- **Export is withheld in the engine too.** `permissions.export: false` adds the session
+  override `["document.export", "deny"]` (`permissionOverrides` in `embed/permissions.ts`),
+  carried by every session policy the editor sends (the shell's, `setRole`, a seed's lift), so
+  a script, a plugin or the CLI inside the editor is refused by the engine as the menus are by
+  the feature store. Saving and copying are not exports.
+- **A field in several places** (14.01): the Template panel's field editor sets the further
+  places a value goes to (Link by the frame's name, a place name for each), the lines the input
+  takes and the remedy offered when the value is too wide ("Offer two lines"), and keeps what it
+  does not edit (an overflow rule, a minimum resolution, a module's keys).
+- **Fit per place and approved remedies** (14.05): the form shows, for a field in several
+  places, where the value fits and where it does not, Show on card selects the place that does
+  not, and each remedy the author approved is one button (`applyFieldRemedy`, one undo step);
+  progress and the submit gate read the field's `fits`, so a name that fits the front alone
+  still blocks review.
+- **Preview as customer** (14.02): a disposable copy (`exportPaged`) in a second engine
+  (`compare/side-engine.ts`) in the filler's role, at a device's width (390 px phone by
+  default), with its form and a proof that takes the keyboard and the pointer as the canvas
+  does, so the engine refuses moving what the template locks. Its form runs in a preview
+  sandbox (`preview-sandbox.ts`): export and save are kept as test orders, the host's review
+  request does not reach it, no job or basket is touched, and a declined camera is a situation
+  the author can test. The in-place role preview stays for a quick look.
+- **The crop sheet** (14.04): Position artwork opens a sheet under the picture field with a
+  zoom slider within the template's bounds, arrows and arrow keys, Reset, the resolution it
+  would print at, Choose another picture from the device and, where the browser has one, the
+  camera, started only when asked. A declined camera is remembered for the editor and never
+  asked for again by itself. Nothing is written before Use this crop, so Cancel keeps the
+  previous crop.
+- **The copy editor's bar** (09.76): a caret in a field's text, in a filling session, adds the
+  bar context `paged.layout.field` after `text` (`resolveBarContexts`), whose group shows the
+  field, its paragraph style as a readout, the limit, how much is used, the fit with the
+  approved remedy as its route, and the next field. A pinned object control and a shortcut on
+  the field's frame stay refused by the engine.
+
+Tests: `apps/canvas/test/panels/em1-template.dom.test.tsx` (DL-14.01, DL-14.02, DL-14.04,
+DL-14.05), `apps/canvas/test/control-bar/copy-field.dom.test.tsx` (DL-09.76).

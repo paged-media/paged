@@ -26,7 +26,12 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 
-import type { CanvasClient, Role } from "@paged-media/client";
+import type {
+  CanvasClient,
+  Override,
+  Permission,
+  Role,
+} from "@paged-media/client";
 import type {
   CommandContribution,
   DirectLayoutRequest,
@@ -373,6 +378,9 @@ export interface EditorInstance {
   /** The features the host's permissions withhold (editor ADR 1253): set
    *  as denials before the first paint, a ceiling no rule lifts. */
   readonly denials: readonly FeatureId[];
+  /** The template permissions the host's permissions withhold in the
+   *  engine (engine ADR 1399): the session policy's overrides. */
+  readonly overrides: readonly [Permission, Override][];
   readonly problems: readonly ProfileProblem[];
   /** Called once the editor's client exists. */
   readonly onClient?: (client: CanvasClient) => void;

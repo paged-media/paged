@@ -31,8 +31,9 @@
 // · The selection that a navigation makes for where it goes belongs to
 //   where it goes: a reveal selects its target and then fits it (Issues,
 //   Preflight, Find), so the place it leaves is the selection the user had
-//   before that, when the change came within REVEAL_WINDOW_MS and the
-//   camera has not moved since.
+//   before that. A reveal says so itself (`revealing`), however long it
+//   takes; for one that does not (a plugin's), a change within
+//   REVEAL_WINDOW_MS counts, when the camera has not moved since.
 // · Going back restores the camera and the recorded selection. Selecting is
 //   not an undo step (ADR 1201 D-15): nothing here mutates the document,
 //   and nothing opens a panel.
@@ -88,7 +89,8 @@ export const LOCATIONS = defineMessages("shell.locations", {
 });
 
 /** How soon after a selection change a navigation counts it as its own
- *  (a reveal selects, then fits), in ms. */
+ *  (a reveal selects, then fits) when the reveal did not say it is one
+ *  (`revealing`), in ms. */
 export const REVEAL_WINDOW_MS = 400;
 
 const EMPTY_SELECTION: LocationSelection = { elements: [], cell: null };
@@ -275,6 +277,33 @@ export function bindLocationCamera(
   };
 }
 
+// ── a reveal ─────────────────────────────────────────────────────────────
+
+const REVEAL = scoped("locationReveal", () => ({
+  /** The selection now, read from the mounted controller. */
+  read: null as (() => LocationSelection) | null,
+  /** What was selected as the running reveal began. */
+  left: null as LocationSelection | null,
+}));
+
+/** Run a reveal: `run` selects its target and then navigates to it. The
+ *  place it leaves keeps the selection from before `run`, however long the
+ *  engine takes between the two. */
+export async function revealing<T>(
+  scope: EditorScope,
+  run: () => Promise<T>,
+): Promise<T> {
+  const slot = scope.get(REVEAL);
+  const left = slot.read?.() ?? null;
+  slot.left = left;
+  try {
+    return await run();
+  } finally {
+    // A later reveal's note is its own.
+    if (slot.left === left) slot.left = null;
+  }
+}
+
 // ── the controller ────────────────────────────────────────────────────
 
 const sameId = (a: ElementId, b: ElementId) => keyOf(a) === keyOf(b);
@@ -356,6 +385,15 @@ export function LocationTrailController() {
     };
   }, [elements, cell, text, cameraRevision]);
 
+  useLayoutEffect(() => {
+    const slot = scope.get(REVEAL);
+    const read = () => trackRef.current.current;
+    slot.read = read;
+    return () => {
+      if (slot.read === read) slot.read = null;
+    };
+  }, [scope]);
+
   // The selected objects' names, learned as they are selected.
   const namesRef = useRef(new Map<string, string>());
   useEffect(() => {
@@ -426,11 +464,9 @@ export function LocationTrailController() {
             ? [pageId]
             : [];
       const centre = viewportCentreInDocument(at, size);
-      const left = selectionLeft(
-        trackRef.current,
-        performance.now(),
-        cameraRevision(),
-      );
+      const left =
+        scope.get(REVEAL).left ??
+        selectionLeft(trackRef.current, performance.now(), cameraRevision());
       // A table cell belongs to the place it is on: one left selected on
       // another page (a reveal selects a frame, not a cell) is no part of
       // this place, and a return here does not select it again.

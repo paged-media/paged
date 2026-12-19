@@ -399,27 +399,7 @@ pub enum VirtualTarget {
 /// STRING (`"swatch:Color/Red"`, `"style:object/ObjectStyle/x"`, `"doc"`).
 /// Deserialisation also takes the protocol-70 `VirtualTarget` object
 /// (`{ "kind": "layer", "layerId": "ua" }`) as a deprecated alias.
-pub mod address_wire {
-    use super::{Address, VirtualTarget};
-    use serde::{Deserialize, Deserializer, Serializer};
-
-    pub fn serialize<S: Serializer>(a: &Address, s: S) -> Result<S::Ok, S::Error> {
-        s.collect_str(a)
-    }
-
-    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Address, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(untagged)]
-        enum Form {
-            Text(String),
-            Legacy(VirtualTarget),
-        }
-        match Form::deserialize(d)? {
-            Form::Text(s) => Address::parse(&s).map_err(serde::de::Error::custom),
-            Form::Legacy(t) => Ok(t.into()),
-        }
-    }
-}
+pub mod address_wire;
 
 /// A byte buffer that crosses the message channel. Wraps `Vec<u8>`
 /// so transferable-via-`postMessage` semantics are explicit at call
@@ -2812,5 +2792,18 @@ pub enum Mutation {
         frame_id: String,
         page_id: PageId,
         transform: [f32; 6],
+    },
+    /// v93 (engine ADR 1399) — put a remedy the template's author approves
+    /// in force on `frame_id`, a target of the text field `field` (its own
+    /// frame or a further target), or with no `remedy` take the one in
+    /// force there away. A `lines` remedy lets the value take up to that
+    /// many lines there: the frame grows in height, the type keeps its
+    /// size. Refused for a remedy the field does not approve. A filler may:
+    /// it is filling the field. Undoable in one step.
+    ApplyFieldRemedy {
+        field: String,
+        frame_id: String,
+        #[serde(default)]
+        remedy: Option<paged_mutate::OverflowRemedy>,
     },
 }

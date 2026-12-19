@@ -242,7 +242,8 @@ impl CanvasModel {
             | Mutation::RemoveArticleMember { .. }
             | Mutation::MoveArticleMember { .. }
             | Mutation::AnchorFrame { .. }
-            | Mutation::SetStyleExportTag { .. } => {
+            | Mutation::SetStyleExportTag { .. }
+            | Mutation::ApplyFieldRemedy { .. } => {
                 self.translate_direct_layout(mutation, mint_offset)
             }
             // Engine ADR 1398 — the last Direct Layout panels' edits.

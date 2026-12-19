@@ -26,7 +26,7 @@
 // has is left out (the answer says how many were found).
 
 import type { ElementId, SceneTreeNode } from "@paged-media/client";
-import { scopeOf, type PagedEditor } from "@paged-media/shell";
+import { revealing, scopeOf, type PagedEditor } from "@paged-media/shell";
 
 import { pageDoorsOf } from "../plugins/plugin-pages";
 
@@ -82,13 +82,15 @@ export async function revealItems(
 ): Promise<number> {
   const items = await resolveItems(paged, ids);
   if (items.length === 0) return 0;
-  const selected = await paged.client.setElementSelection(items, "replace");
-  paged.selection.setElementSelection(selected);
-  paged.selection.setElementGeometry(
-    await paged.client.elementGeometry(selected),
-  );
-  // The view follows when the editor has Fit selection (a bare host may
-  // not); the selection stands either way.
-  await deps.invoke("paged.view.fitSelection").catch(() => undefined);
-  return items.length;
+  return revealing(scopeOf(paged), async () => {
+    const selected = await paged.client.setElementSelection(items, "replace");
+    paged.selection.setElementSelection(selected);
+    paged.selection.setElementGeometry(
+      await paged.client.elementGeometry(selected),
+    );
+    // The view follows when the editor has Fit selection (a bare host may
+    // not); the selection stands either way.
+    await deps.invoke("paged.view.fitSelection").catch(() => undefined);
+    return items.length;
+  });
 }

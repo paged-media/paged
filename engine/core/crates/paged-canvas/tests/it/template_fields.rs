@@ -60,6 +60,8 @@ fn field(name: &str, kind: TemplateFieldKind, constraints: Constraints) -> Field
         constraints,
         module: None,
         members: vec![],
+        targets: vec![],
+        place: None,
     }
 }
 

@@ -20,7 +20,8 @@
 //! an article, a bookmark's destination, an export tag and a guide's lock
 //! print nothing; a font replaced, a frame anchored in the text, an effect
 //! on one target and a frame moved to another spread's page move what is
-//! drawn.
+//! drawn. A template field's approved remedy (engine ADR 1399) grows its
+//! overset frame, and the text it held back prints.
 
 use super::*;
 
@@ -194,6 +195,30 @@ pub(super) fn direct_layout_cases(c: &mut Vec<Case>) {
             frame_id: frame,
             page_id: page_at(m, last),
             transform: [1.0, 0.0, 0.0, 1.0, 20.0, 20.0],
+        }
+    }));
+    c.push(paints("ApplyFieldRemedy", "text-overset", |m| {
+        let frame = lone_overset_frame(m);
+        // The template's author makes the frame a text field that
+        // approves two lines; the remedy is then the filler's to apply.
+        m.set_session_policy(paged_template::SessionPolicy {
+            role: paged_template::Role::Author,
+            overrides: vec![],
+        });
+        m.apply_mutation(&Mutation::SetPluginMetadata {
+            element_id: ElementId::TextFrame(frame.clone()),
+            key: paged_template::TEMPLATE_KEY.into(),
+            value: Some(
+                r#"{"v":1,"data":{"field":{"name":"sweep","kind":"text","constraints":{"remedies":[{"kind":"lines","lines":2}]}}}}"#
+                    .into(),
+            ),
+            caller: None,
+        })
+        .expect("the author's field");
+        Mutation::ApplyFieldRemedy {
+            field: "sweep".into(),
+            frame_id: frame,
+            remedy: Some(paged_template::OverflowRemedy::Lines { lines: 2 }),
         }
     }));
 }

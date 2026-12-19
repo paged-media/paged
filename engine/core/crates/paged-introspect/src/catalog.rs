@@ -821,6 +821,8 @@ fn host_functions() -> Vec<HostFn> {
            "Lock or unlock a ruler guide (Guide/<spread>/<n>): a locked guide refuses paged.moveGuide; the guide's `locked` path reads it (Mutation::SetGuideLocked)."),
         f!("paged.moveFrameToPage", "(frameId, pageId, [a,b,c,d,tx,ty])", "bool", "write",
            "Move a page item onto a page of any spread with that transform in the page's space; it keeps its id (Mutation::MoveFrameToPage)."),
+        f!("paged.applyFieldRemedy", "(field, frameId, remedy?)", "bool", "write",
+           "Put a remedy the template field's author approves in force on one of its targets: remedy {kind: \"lines\", lines} lets the value take up to that many lines in frameId (the frame grows in height, the type keeps its size). No remedy takes the one there away. Refused for a remedy the field does not approve; a filler may, it is filling the field. Each target's fit reads in paged.templateFields() (Mutation::ApplyFieldRemedy)."),
         // --- a document's links and fonts (engine ADRs 1330, 1331) ---
         f!("paged.documentLinks", "(handle?)", "[{id, name, uri, path, status, size, modified, format, drawn}]", "document",
            "The document's links: each placed file by its frame's address (id), where it resolves now (path: a sandbox path, null outside the sandbox or when missing) and its status: normal, missing, outOfDate (the file changed since the document read it) or embedded. Links are read from disk when the document draws; what `paged links list` prints."),

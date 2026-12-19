@@ -182,6 +182,7 @@ fn mutation_text(name: &str) -> Option<&'static str> {
         "SetTargetEffectProperty" => "Set effect",
         "SetGuideLocked" => "Lock guide",
         "MoveFrameToPage" => "Move to page",
+        "ApplyFieldRemedy" => "Make the field fit",
         _ => return None,
     })
 }
@@ -367,6 +368,7 @@ fn operation_name(op: &Operation) -> &'static str {
         Operation::SetTargetEffectProperty { .. } => "SetTargetEffectProperty",
         Operation::SetGuideLocked { .. } => "SetGuideLocked",
         Operation::SetFrameStory { .. } => "SetFrameStory",
+        Operation::ApplyFieldRemedy { .. } => "ApplyFieldRemedy",
         Operation::RemoveHyperlink { .. } => "RemoveHyperlink",
         Operation::DeleteHyperlink { .. } => "DeleteHyperlink",
         Operation::InsertItemHyperlink { .. } => "InsertItemHyperlink",

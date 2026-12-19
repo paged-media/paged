@@ -1567,6 +1567,12 @@ pub enum Operation {
         tag: Option<String>,
         class: Option<String>,
     },
+    /// Engine ADR 1399 — `field`'s approved remedy on `frame_id` (`None`: off). Inverse: a batch.
+    ApplyFieldRemedy {
+        field: String,
+        frame_id: String,
+        remedy: Option<paged_template::OverflowRemedy>,
+    },
     /// Engine ADR 1394 — Replace Font: the styles holding `family`
     /// (`style`) and the runs still set in it take `with_family`
     /// (`with_style`, else each keeps its style). Inverse: a batch.
@@ -2132,9 +2138,7 @@ pub enum Operation {
     // a footer band (the last M rows). Header / footer rows replay
     // across NextTextFrame breaks (see `pipeline/tables.rs`). These ops
     // grow / shrink those bands. Insert mints an empty row at the band
-    // boundary and bumps the band count; the inverse removes it. All
-    // ride v35 — additive `Operation` variants on the unpublished
-    // protocol (the W1.22 list-definition precedent).
+    // boundary and bumps the band count; the inverse removes it.
     /// W1.12a — insert an empty row at the TOP of the header band
     /// (header index 0; existing header rows + the whole body shift
     /// down by one). `header_row_count` increments. Inverse:

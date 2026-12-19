@@ -11003,7 +11003,8 @@
             "duplicateSpread",
             "setTargetEffectProperty",
             "setGuideLocked",
-            "moveFrameToPage"
+            "moveFrameToPage",
+            "applyFieldRemedy"
           ],
           "repeatable": false,
           "required": true,

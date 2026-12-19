@@ -115,23 +115,35 @@ pub fn apply(doc: &mut Document, op: &Operation) -> Result<AppliedOperation, Ope
     Ok(applied)
 }
 
-/// The dispatch itself, without the index-refresh post-condition. In-crate
-/// recursion goes through here so one logical mutation rebuilds once; see
-/// [`apply`].
-/// [`apply`] after [`crate::finite::check`] and [`permit::check`]: refuses
-/// an operation that carries a non-finite number, or one the session's role
-/// and the document's template policy do not permit, before anything
-/// applies. Undo, redo and rollback use [`apply`]: they are exempt.
+/// What a session may not ask for: [`crate::finite::check`] refuses an
+/// operation that carries a non-finite number, [`permit::check`] one the
+/// session's role and the document's template policy do not permit. Nothing
+/// is applied. A caller that adds consequences of its own to what was asked
+/// (the canvas refits an auto-fit picture with a resize, engine ADR 1397)
+/// checks the operation as asked, then [`apply`]s the whole.
+pub fn check(
+    doc: &Document,
+    op: &Operation,
+    session: &paged_template::SessionPolicy,
+) -> Result<(), OperationError> {
+    crate::finite::check(op)?;
+    permit::check(doc, op, session)
+}
+
+/// [`apply`] after [`check`]. Undo, redo and rollback use [`apply`]: they
+/// are exempt.
 pub fn apply_checked(
     doc: &mut Document,
     op: &Operation,
     session: &paged_template::SessionPolicy,
 ) -> Result<AppliedOperation, OperationError> {
-    crate::finite::check(op)?;
-    permit::check(doc, op, session)?;
+    check(doc, op, session)?;
     apply(doc, op)
 }
 
+/// The dispatch itself, without the index-refresh post-condition. In-crate
+/// recursion goes through here so one logical mutation rebuilds once; see
+/// [`apply`].
 pub(crate) fn apply_inner(
     doc: &mut Document,
     op: &Operation,
@@ -951,6 +963,12 @@ pub(crate) fn apply_inner(
         } => {
             effect_stack::apply_target_effect_field(doc, node, *target, *path, &value.normalized())
         }
+        // Engine ADR 1399 — a field's remedy on one target.
+        Operation::ApplyFieldRemedy {
+            field,
+            frame_id,
+            remedy,
+        } => field_remedy::apply_field_remedy(doc, field, frame_id, *remedy),
         // Engine ADR 1394 — Replace Font.
         Operation::ReplaceFont {
             family,
@@ -1622,6 +1640,7 @@ mod content_control;
 mod duplicate_page;
 mod endnote;
 mod export_tag;
+pub mod field_remedy;
 mod flow;
 mod footnote;
 mod guides;

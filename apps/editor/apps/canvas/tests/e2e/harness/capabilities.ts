@@ -146,6 +146,10 @@
 // moveFrameToPage. Each got a real-args probe on the geometry fixture: an
 // effect field on a scratch frame's stroke, a scratch guide locked, a
 // scratch frame moved onto a scratch page of another spread.
+// 2026-12-18: engine ADR 1399. applyFieldRemedy puts a remedy the
+// template's author approved in force on one of a field's targets; its
+// probe makes the `text` fixture's first frame a field that approves two
+// lines, then applies them to it.
 
 // 2026-12-19: protocol 93 (engine ADR 1397). AC-E2E-CAPS-COVER named four
 // new Mutation ops: removePicture and fitFrame (probed on a scratch frame
@@ -927,6 +931,11 @@ export const CAPABILITIES: Capability[] = [
     op: "moveFrameToPage",
     status: "supported",
     note: "proto 93, ADR 1398; {frameId, pageId, transform}; probed with a scratch frame onto a scratch page of another spread",
+  },
+  {
+    op: "applyFieldRemedy",
+    status: "supported",
+    note: "engine ADR 1399; {field, frameId, remedy?}; probed on the text fixture's first frame made a field that approves two lines",
   },
 ];
 

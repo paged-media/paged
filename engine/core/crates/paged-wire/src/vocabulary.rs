@@ -271,6 +271,7 @@ mutation_vocabulary! {
     SetTargetEffectProperty,
     SetGuideLocked,
     MoveFrameToPage,
+    ApplyFieldRemedy,
 }
 
 #[cfg(feature = "mutations")]

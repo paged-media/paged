@@ -2129,6 +2129,13 @@
       "summary": "Move a page item onto a page of any spread with that transform in the page's space; it keeps its id (Mutation::MoveFrameToPage)."
     },
     {
+      "name": "paged.applyFieldRemedy",
+      "params": "(field, frameId, remedy?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Put a remedy the template field's author approves in force on one of its targets: remedy {kind: \"lines\", lines} lets the value take up to that many lines in frameId (the frame grows in height, the type keeps its size). No remedy takes the one there away. Refused for a remedy the field does not approve; a filler may, it is filling the field. Each target's fit reads in paged.templateFields() (Mutation::ApplyFieldRemedy)."
+    },
+    {
       "name": "paged.documentLinks",
       "params": "(handle?)",
       "returns": "[{id, name, uri, path, status, size, modified, format, drawn}]",
@@ -2877,7 +2884,8 @@
     "duplicateSpread",
     "setTargetEffectProperty",
     "setGuideLocked",
-    "moveFrameToPage"
+    "moveFrameToPage",
+    "applyFieldRemedy"
   ],
   "elements": [
     {
