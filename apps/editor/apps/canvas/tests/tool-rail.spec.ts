@@ -355,6 +355,7 @@ test.describe("Concept 1 — tool rail", () => {
     // Rectangle Frame is the slot's group default and carries a real
     // gesture — the rail's `f` promise. Alt+click cycles to the other
     // two, which are wired to the Ellipse / Polygon handlers.
+    await onRail(page, "Rectangle Frame");
     await rail.tool(page, "Rectangle Frame").click();
     await expect.poll(() => rail.active(page)).toBe("Rectangle Frame");
     const hasGesture = (id: string) =>
