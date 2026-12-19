@@ -406,15 +406,26 @@ test.describe("UXI module conformance (G2)", () => {
   }) => {
     await openUxiFixture(page, "E");
     const frame = await insertRect(page, 300, 400);
+    // The menu is built for its target as it opens (the brief's 08.15):
+    // the selected objects, read from the editor's selection, so the
+    // selection reaches the editor as a click's would before Shift+F10.
     await page.evaluate(async (r) => {
-      const c = (globalThis as unknown as CanvasGlobal).__canvas;
-      await (
-        c.client as unknown as {
+      const c = (globalThis as unknown as CanvasGlobal).__canvas as never as {
+        client: CanvasGlobal["__canvas"]["client"] & {
           setElementSelection(i: unknown[], m: string): Promise<unknown[]>;
-        }
-      ).setElementSelection([r], "replace");
-      await c.registries.commands.invoke("paged.edit.contextMenu");
+        };
+        setElementSelection(i: unknown[]): void;
+        setElementGeometry(g: unknown[]): void;
+      };
+      const ids = await c.client.setElementSelection([r], "replace");
+      c.setElementSelection(ids);
+      c.setElementGeometry(await c.client.elementGeometry(ids));
     }, frame);
+    await page.evaluate(() =>
+      (
+        globalThis as unknown as CanvasGlobal
+      ).__canvas.registries.commands.invoke("paged.edit.contextMenu"),
+    );
     const menu = page.locator('[data-testid="canvas-context-menu"]');
     await expect(menu).toBeVisible();
     const rows = await menu
