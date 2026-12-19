@@ -50,7 +50,11 @@ import {
   useObjectModel,
 } from "@paged-media/shell";
 import { FieldSelect, LoadFailed } from "@paged-media/panel-kit";
-import type { GuideSummary, SpreadSummary } from "@paged-media/client";
+import type {
+  GuideSummary,
+  PageSummary,
+  SpreadSummary,
+} from "@paged-media/client";
 
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
@@ -334,8 +338,13 @@ const GUIDE_SECTIONS: readonly SectionSpec[] = [
 ];
 
 /** A guide has no name; it is described as InDesign's Guides dialog
- *  would place it ("Vertical guide at 100 pt, page 1"). */
-function guideLabel(strings: Strings, guide: GuideSummary): string {
+ *  would place it ("Vertical guide at 100 pt, page 1"), the page by its
+ *  folio in the document. */
+function guideLabel(
+  strings: Strings,
+  guide: GuideSummary,
+  page: string,
+): string {
   const at = Math.round(guide.position * 100) / 100;
   const vertical = guide.orientation === "vertical";
   return strings.t(
@@ -346,18 +355,26 @@ function guideLabel(strings: Strings, guide: GuideSummary): string {
       : vertical
         ? M.verticalGuide
         : M.horizontalGuide,
-    { at, page: guide.pageIndex + 1 },
+    { at, page },
   );
 }
 
 export function GuidesPanel() {
   const strings = useStrings();
   const spreads = useCollection<SpreadSummary>("spreads");
+  const pages = useCollection<PageSummary>("pages");
+  // The page a guide sits on, by its folio (its index in the spread
+  // repeats from spread to spread).
+  const folio = (spread: SpreadSummary, guide: GuideSummary) => {
+    const id = spread.pageIds?.[guide.pageIndex];
+    const page = id ? pages?.find((p) => p.selfId === id) : undefined;
+    return page ? page.name || String(page.index) : String(guide.pageIndex + 1);
+  };
   const labelOf = (address: string) => {
     const id = idOf(address);
     for (const s of spreads ?? [])
       for (const g of s.guides ?? [])
-        if (g.id === id) return guideLabel(strings, g);
+        if (g.id === id) return guideLabel(strings, g, folio(s, g));
     return undefined;
   };
   return (

@@ -156,7 +156,7 @@ export function CommentsPanel() {
   const pages = useCollection<PageSummary>("pages");
   const pageOf = (id: string | null | undefined): string | null => {
     const page = id ? pages?.find((p) => p.selfId === id) : undefined;
-    return page ? (page.name ?? String(page.index)) : null;
+    return page ? page.name || String(page.index) : null;
   };
   const { elementSelection } = useSelection();
   const { contentSelection } = useContentSelection();
