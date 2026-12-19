@@ -422,8 +422,8 @@ const skipBadge: CSSProperties = {
   fontWeight: 600,
 };
 const mark: CSSProperties = {
-  background: "var(--pg-highlight, #fde68a)",
-  color: "inherit",
+  background: "var(--pg-warning-bed)",
+  color: "var(--pg-warning-fg)",
   borderRadius: 2,
   padding: "0 1px",
 };

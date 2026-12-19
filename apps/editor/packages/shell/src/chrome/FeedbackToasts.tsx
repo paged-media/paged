@@ -325,7 +325,9 @@ function Toast({ toast }: { toast: FeedbackToast }) {
 const regionStyle: React.CSSProperties = {
   position: "fixed",
   left: "50%",
-  bottom: 24,
+  // Above the bar along the window's foot (the shelf, 40 px; the mode
+  // bar): its page controls stay in reach while a message shows.
+  bottom: 52,
   transform: "translateX(-50%)",
   zIndex: 61,
   display: "flex",

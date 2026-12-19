@@ -23,17 +23,19 @@
 // carries it, visible seams elsewhere. The story inspector is the Story
 // status of Direct Layout 17.12 (panels/type/story-status.tsx).
 
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
 import { CommentsPanel } from "../lazy-panels";
 import {
+  chooseOutputJob,
   CockpitPanelHeader,
   CockpitSection,
-  Icon,
-  PAGED_FILE_PUBLICATION_SETUP,
-  StatusPill,
-  chooseOutputJob,
   formatWords,
+  Icon,
+  lazyPart,
   outputJobChoices,
+  PAGED_FILE_PUBLICATION_SETUP,
+  type PanelProps,
+  StatusPill,
   useCockpitActions,
   useCollection,
   useDocumentMeta,
@@ -43,7 +45,6 @@ import {
   usePaged,
   useScreenMode,
   workingProfileLabel,
-  type PanelProps,
 } from "@paged-media/shell";
 import type { ElementId, FontSummary, LinkSummary } from "@paged-media/client";
 import { KitSelect, formatLength, useDocumentUnit } from "@paged-media/ui";
@@ -55,7 +56,7 @@ import { useJobFacts } from "../output/job-check";
 
 // The story's status (Direct Layout 17.12) loads the first time the Story
 // inspector shows it.
-const StoryStatus = lazy(() =>
+const StoryStatus = lazyPart(() =>
   import("../type/story-status").then((m) => ({ default: m.StoryStatus })),
 );
 
@@ -573,7 +574,8 @@ export function ReviewInspectorPanel(_props: PanelProps) {
               borderRadius: "var(--radius-sm)",
               padding: "2px 10px",
               fontSize: 12,
-              background: section === id ? "var(--pg-accent)" : "transparent",
+              background:
+                section === id ? "var(--pg-selected-ref)" : "transparent",
               color: "var(--pg-fg)",
               cursor: "pointer",
             }}

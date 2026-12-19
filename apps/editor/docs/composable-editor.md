@@ -227,7 +227,11 @@ The Direct Layout workspace ([ADR 1251](adr/1251-direct-layout-shell.md), behind
 - **`shelf`.** The bottom shelf: drawers (Preflight, Links, Data, Find results), page
   navigation, fit and zoom, full screen and All panels. `mode-bar` set to null hides it too.
 - **`document-row`.** The row above the canvas: document tabs, the breadcrumb, the save
-  status, Undo and Redo, and Proof. `panel-rail` set to null hides the dock groups' tab strips.
+  status, the publication's readiness, Undo and Redo, and Proof. `header` set to null hides it
+  too, and a header list that names Undo or Redo takes it out of the row.
+
+`panel-rail` set to null hides the dock groups' tab strips. `canvas.thumbnails` shows the page
+strip only where the profile has neither `left` nor the shelf.
 
 ### 5.3 The `EditorProfile`
 

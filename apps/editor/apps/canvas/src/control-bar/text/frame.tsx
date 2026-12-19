@@ -113,7 +113,7 @@ function ThreadState() {
       title={strings.t(title)}
       style={{
         ...readout,
-        color: state === "overset" ? "var(--pg-danger)" : readout.color,
+        color: state === "overset" ? "var(--status-error-fg)" : readout.color,
       }}
     >
       {strings.t(word)}
@@ -131,7 +131,7 @@ function OversetLines() {
       data-control-field="overset-lines"
       data-overset-lines={lines ?? undefined}
       title={strings.t(TEXT.oversetTitle)}
-      style={{ ...readout, color: "var(--pg-danger)" }}
+      style={{ ...readout, color: "var(--status-error-fg)" }}
     >
       {!flow
         ? "…"
@@ -326,7 +326,7 @@ const popover: React.CSSProperties = {
   padding: 10,
   border: "1px solid var(--chrome-border)",
   borderRadius: "var(--radius-md)",
-  background: "var(--pg-surface, var(--pg-bg))",
+  background: "var(--pg-bg)",
   boxShadow: "var(--shadow-popover, 0 6px 20px rgba(0,0,0,.18))",
 };
 

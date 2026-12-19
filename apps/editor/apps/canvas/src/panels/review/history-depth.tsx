@@ -29,16 +29,17 @@
 // is first shown). A settings reset never shortens a history: the default
 // is the deepest.
 
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 
 import {
   bindStoredSetting,
+  type EditorScope,
+  lazyPart,
   NUMBER_CODEC,
   registerSettingsPage,
   scoped,
   SettingRow,
   storedSetting,
-  type EditorScope,
 } from "@paged-media/shell";
 import type { WorkerToMain } from "@paged-media/client";
 
@@ -148,7 +149,7 @@ export function applyHistoryDepthPreference(
   };
 }
 
-const UndoHistorySettings = lazy(() =>
+const UndoHistorySettings = lazyPart(() =>
   import("./undo-history-settings").then((m) => ({
     default: m.UndoHistorySettings,
   })),

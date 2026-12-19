@@ -20,17 +20,19 @@
 // state, which the first load holds. The dialog itself (`package-dialog.tsx`)
 // loads the first time the command opens it.
 
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
+  type CommandContribution,
   commandNeeds,
   createValueStore,
+  Deferred,
+  type EditorScope,
+  lazyPart,
   scoped,
   scopeOf,
   useScoped,
   whenNeeds,
-  type CommandContribution,
-  type EditorScope,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -63,7 +65,7 @@ export function buildPackageCommands(): CommandContribution[] {
   ];
 }
 
-const Package = lazy(() =>
+const Package = lazyPart(() =>
   import("./package-dialog").then((m) => ({ default: m.Package })),
 );
 
@@ -72,8 +74,8 @@ export function PackageDialog() {
   const store = useScoped(OPEN);
   const open = useSyncExternalStore(store.subscribe, store.get, store.get);
   return open ? (
-    <Suspense fallback={null}>
+    <Deferred onFailed={() => store.set(false)}>
       <Package onClose={() => store.set(false)} />
-    </Suspense>
+    </Deferred>
   ) : null;
 }

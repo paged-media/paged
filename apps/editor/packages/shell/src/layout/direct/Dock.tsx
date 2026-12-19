@@ -572,7 +572,7 @@ export function GroupHeader({
           panel: groupName,
         })}
         onClick={() => layout.setClosed(group.id, !collapsed)}
-        style={{ ...iconButtonStyle, width: 20, marginLeft: 2 }}
+        style={{ ...iconButtonStyle, flexShrink: 0 }}
       >
         <Icon
           name={collapsed ? "ui-chevron-right" : "ui-chevron-down"}

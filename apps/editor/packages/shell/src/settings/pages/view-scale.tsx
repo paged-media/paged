@@ -146,11 +146,11 @@ export function ViewScalePage() {
             style={{
               ...choiceStyle,
               borderColor:
-                current === id ? "var(--pg-accent)" : "var(--chrome-border)",
+                current === id ? "var(--pg-primary)" : "var(--chrome-border)",
             }}
           >
             <span style={{ fontWeight: 600 }}>{name}</span>
-            <span style={{ color: "var(--chrome-muted-fg)", fontSize: 12 }}>
+            <span style={{ color: "var(--pg-muted-fg)", fontSize: 12 }}>
               {detail}
             </span>
           </button>
@@ -208,7 +208,7 @@ const headingStyle = {
   fontSize: 11,
   textTransform: "uppercase",
   letterSpacing: "0.04em",
-  color: "var(--chrome-muted-fg)",
+  color: "var(--pg-muted-fg)",
   margin: "6px 0 4px",
 } as const;
 
@@ -237,5 +237,5 @@ const rowStyle = {
 const noteStyle = {
   margin: 0,
   fontSize: 12,
-  color: "var(--chrome-muted-fg)",
+  color: "var(--pg-muted-fg)",
 } as const;

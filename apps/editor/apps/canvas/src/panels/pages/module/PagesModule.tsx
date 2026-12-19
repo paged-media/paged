@@ -29,16 +29,10 @@
 // ("6–9"), a section by its prefix and a heading by its words, and goes
 // to the physical page it names.
 
-import {
-  lazy,
-  startTransition,
-  Suspense,
-  useState,
-  useLayoutEffect,
-} from "react";
+import { startTransition, Suspense, useState, useLayoutEffect } from "react";
 
 import { LoadFailed } from "@paged-media/panel-kit";
-import { useDocument, useEditorScope } from "@paged-media/shell";
+import { lazyPart, useDocument, useEditorScope } from "@paged-media/shell";
 import type { Strings } from "@paged-media/strings";
 
 import { ArtboardsPanel, VariantsPanel } from "../../lazy-panels";
@@ -55,10 +49,10 @@ import { usePagesModuleState, type PagesModuleState } from "./use-pages-module";
 // form) and the Spreads map load the first time someone switches to them.
 // The views sit in one boundary that is there from the first paint, and a
 // switch is a transition: the current view stays until the next has loaded.
-const ListView = lazy(() =>
+const ListView = lazyPart(() =>
   import("./ListView").then((m) => ({ default: m.ListView })),
 );
-const SpreadsView = lazy(() =>
+const SpreadsView = lazyPart(() =>
   import("./SpreadsView").then((m) => ({ default: m.SpreadsView })),
 );
 

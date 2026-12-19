@@ -25,7 +25,7 @@
 // opened in this editor.
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import { waitFor } from "@testing-library/react";
 
 import {
@@ -34,6 +34,7 @@ import {
   ExportPdfDialog,
   openFile,
   readOutputJob,
+  useEditContextStack,
   type PanelProps,
 } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
@@ -45,13 +46,21 @@ import {
   shownTargets,
 } from "../../src/panels/output/export-targets";
 import { ExportInspectorPanel } from "../../src/panels/output/export-views";
-import { useOutputWatch } from "../../src/panels/output/export-center/sources";
+import {
+  noteModuleContexts,
+  useOutputWatch,
+} from "../../src/panels/output/export-center/sources";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { linksDocument } from "./support/cockpit";
 
 // The output job starts from its defaults, whatever an earlier file stored.
 beforeEach(() => localStorage.clear());
 afterEach(unmountAll);
+
+/** The mounted editor's editing contexts. */
+const CONTEXTS: { current: ReturnType<typeof useEditContextStack> | null } = {
+  current: null,
+};
 
 /** Whether the Export center is open (closed, then opened again). */
 const CENTER = createValueStore(true);
@@ -60,6 +69,10 @@ const CENTER = createValueStore(true);
  *  Export center Window opens, and the job's Export settings. */
 function Editor(props: PanelProps) {
   useOutputWatch();
+  const contexts = useEditContextStack();
+  useLayoutEffect(() => {
+    CONTEXTS.current = contexts;
+  });
   const open = useSyncExternalStore(CENTER.subscribe, CENTER.get, CENTER.get);
   return (
     <>
@@ -220,6 +233,72 @@ describe("Export center (paged.export-center)", () => {
       inCenter(h, '[data-export-source="media.paged.sheet.exporter.xlsx"]')
         ?.textContent,
     ).toContain("Excel workbook");
+  });
+
+  test("Source offers a module's write-back for a placed file, and once its own editing context was entered or is the document's; another module's context offers nothing", async () => {
+    covers("panel:paged.export-center");
+    CENTER.set(true);
+    const SOURCE = '[data-export-source="media.paged.sheet.exporter.xlsx"]';
+    // A file its importer is given directly, as placing a picture does.
+    const placed = await mountPanel(Editor, {
+      id: "paged.export-center",
+      document: linksDocument(),
+    });
+    await placed.act(() => void registerWorkbookModule(placed));
+    expect(inCenter(placed, SOURCE)).toBeNull();
+    await placed.act(() =>
+      placed.registries.importers.resolve("Budget.xlsx")!.import({
+        name: "Budget.xlsx",
+        bytes: new Uint8Array([80, 75]),
+        mimeType: "",
+      }),
+    );
+    expect(inCenter(placed, SOURCE)).not.toBeNull();
+    unmountAll();
+
+    // A workbook the publication already holds: nothing is imported, its
+    // context is entered.
+    const reopened = async () => {
+      const h = await mountPanel(Editor, {
+        id: "paged.export-center",
+        document: linksDocument(),
+      });
+      await h.act(() => {
+        for (const [id, type] of [
+          ["media.paged.sheet", "sheet"],
+          ["media.paged.draw", "vectorGraphic"],
+        ])
+          noteModuleContexts(h.scope, {
+            id,
+            contributes: { editContexts: [{ type }] },
+          });
+        registerWorkbookModule(h);
+      });
+      expect(inCenter(h, SOURCE)).toBeNull();
+      return h;
+    };
+    const held = await reopened();
+    const enter = (type: string) =>
+      held.act(
+        () =>
+          void CONTEXTS.current!.enter(
+            { type, entry: "doubleClick", matches: () => true },
+            { kind: "rectangle", id: "u1" },
+          ),
+      );
+    await enter("vectorGraphic");
+    expect(inCenter(held, SOURCE)).toBeNull();
+    await enter("sheet");
+    expect(inCenter(held, SOURCE)).not.toBeNull();
+    unmountAll();
+
+    // The whole publication is the module's, as a reopened deck is.
+    const whole = await reopened();
+    await whole.act(
+      () =>
+        void whole.registries.documentContext.set("media.paged.sheet", "sheet"),
+    );
+    expect(inCenter(whole, SOURCE)).not.toBeNull();
   });
 
   test("Review issue opens what fixes the issue", async () => {

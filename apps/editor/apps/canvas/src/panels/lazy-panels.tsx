@@ -39,8 +39,9 @@
 // imports it; a module that also holds a command, a store or a constant
 // another module imports stays in the entry whatever this file says.
 
-import { lazy, Suspense, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
+import { lazyPart } from "@paged-media/shell";
 import type { PanelProps } from "@paged-media/shell";
 
 function Deferred({ children }: { children: ReactNode }) {
@@ -51,7 +52,7 @@ function Deferred({ children }: { children: ReactNode }) {
   );
 }
 
-const ScriptEditor = lazy(() =>
+const ScriptEditor = lazyPart(() =>
   import("./automation/script-editor").then((m) => ({
     default: m.ScriptEditorPanel,
   })),
@@ -64,7 +65,7 @@ export function ScriptEditorPanel(props: PanelProps) {
   );
 }
 
-const GenerateImage = lazy(() =>
+const GenerateImage = lazyPart(() =>
   import("./ml/generate-image-panel").then((m) => ({
     default: m.GenerateImagePanel,
   })),
@@ -79,7 +80,7 @@ export function GenerateImagePanel() {
 
 // The shell's AI Assistant (editor ADR 221), from the shell's own subpath
 // for it: the shell's barrel loads with the page (Direct Layout BUD-2).
-const Assistant = lazy(() =>
+const Assistant = lazyPart(() =>
   import("@paged-media/shell/ai-assistant-ui").then((m) => ({
     default: m.AIAssistant,
   })),
@@ -92,7 +93,7 @@ export function AIAssistantPanel() {
   );
 }
 
-const Models = lazy(() =>
+const Models = lazyPart(() =>
   import("./ml/models-panel").then((m) => ({ default: m.ModelsPanel })),
 );
 export function ModelsPanel() {
@@ -103,7 +104,7 @@ export function ModelsPanel() {
   );
 }
 
-const ImportReport = lazy(() =>
+const ImportReport = lazyPart(() =>
   import("./review/import-report-panel").then((m) => ({
     default: m.ImportReportPanel,
   })),
@@ -116,7 +117,7 @@ export function ImportReportPanel() {
   );
 }
 
-const XRay = lazy(() =>
+const XRay = lazyPart(() =>
   import("./review/xray-panel").then((m) => ({ default: m.XRayPanel })),
 );
 export function XRayPanel() {
@@ -127,7 +128,7 @@ export function XRayPanel() {
   );
 }
 
-const Typography = lazy(() =>
+const Typography = lazyPart(() =>
   import("./type/typography-panel").then((m) => ({
     default: m.TypographyPanel,
   })),
@@ -140,7 +141,7 @@ export function TypographyPanel() {
   );
 }
 
-const Journal = lazy(() =>
+const Journal = lazyPart(() =>
   import("./review/journal-panel").then((m) => ({ default: m.JournalPanel })),
 );
 export function JournalPanel() {
@@ -151,7 +152,7 @@ export function JournalPanel() {
   );
 }
 
-const Variants = lazy(() =>
+const Variants = lazyPart(() =>
   import("./pages/variants-panel").then((m) => ({ default: m.VariantsPanel })),
 );
 export function VariantsPanel() {
@@ -162,7 +163,7 @@ export function VariantsPanel() {
   );
 }
 
-const Library = lazy(() =>
+const Library = lazyPart(() =>
   import("./review/library-panel").then((m) => ({ default: m.LibraryPanel })),
 );
 export function LibraryPanel() {
@@ -173,7 +174,7 @@ export function LibraryPanel() {
   );
 }
 
-const TextWrap = lazy(() =>
+const TextWrap = lazyPart(() =>
   import("./type/text-wrap-panel").then((m) => ({
     default: m.TextWrapPanel,
   })),
@@ -186,7 +187,7 @@ export function TextWrapPanel() {
   );
 }
 
-const Anchored = lazy(() =>
+const Anchored = lazyPart(() =>
   import("./geometry/anchored-panel").then((m) => ({
     default: m.AnchoredPanel,
   })),
@@ -199,7 +200,7 @@ export function AnchoredPanel() {
   );
 }
 
-const Contract = lazy(() =>
+const Contract = lazyPart(() =>
   import("./output/contract-panel").then((m) => ({ default: m.ContractPanel })),
 );
 export function ContractPanel() {
@@ -210,7 +211,7 @@ export function ContractPanel() {
   );
 }
 
-const CheckWorkspace = lazy(() =>
+const CheckWorkspace = lazyPart(() =>
   import("./output/check/check-workspace").then((m) => ({
     default: m.CheckWorkspacePanel,
   })),
@@ -223,7 +224,7 @@ export function CheckWorkspacePanel() {
   );
 }
 
-const ExportCenter = lazy(() =>
+const ExportCenter = lazyPart(() =>
   import("./output/export-center-panel").then((m) => ({
     default: m.ExportCenterPanel,
   })),
@@ -236,7 +237,7 @@ export function ExportCenterPanel() {
   );
 }
 
-const Outputs = lazy(() =>
+const Outputs = lazyPart(() =>
   import("./output/export-views").then((m) => ({
     default: m.OutputsPanel,
   })),
@@ -249,7 +250,7 @@ export function OutputsPanel(props: PanelProps) {
   );
 }
 
-const ExportInspector = lazy(() =>
+const ExportInspector = lazyPart(() =>
   import("./output/export-views").then((m) => ({
     default: m.ExportInspectorPanel,
   })),
@@ -262,7 +263,7 @@ export function ExportInspectorPanel(props: PanelProps) {
   );
 }
 
-const ExportTagging = lazy(() =>
+const ExportTagging = lazyPart(() =>
   import("./output/export-tagging-panel").then((m) => ({
     default: m.ExportTaggingPanel,
   })),
@@ -275,7 +276,7 @@ export function ExportTaggingPanel() {
   );
 }
 
-const AssetExport = lazy(() =>
+const AssetExport = lazyPart(() =>
   import("./output/asset-export-panel").then((m) => ({
     default: m.AssetExportPanel,
   })),
@@ -288,7 +289,7 @@ export function AssetExportPanel() {
   );
 }
 
-const Actions = lazy(() =>
+const Actions = lazyPart(() =>
   import("./automation/actions-panel").then((m) => ({
     default: m.ActionsPanel,
   })),
@@ -301,7 +302,7 @@ export function ActionsPanel(props: PanelProps) {
   );
 }
 
-const Data = lazy(() =>
+const Data = lazyPart(() =>
   import("./data/data-panel").then((m) => ({ default: m.DataPanel })),
 );
 export function DataPanel() {
@@ -312,7 +313,7 @@ export function DataPanel() {
   );
 }
 
-const Template = lazy(() =>
+const Template = lazyPart(() =>
   import("./data/template/template-panel").then((m) => ({
     default: m.TemplatePanel,
   })),
@@ -325,7 +326,7 @@ export function TemplatePanel() {
   );
 }
 
-const FindResults = lazy(() =>
+const FindResults = lazyPart(() =>
   import("../find/find-results").then((m) => ({
     default: m.FindResultsPanel,
   })),
@@ -338,7 +339,7 @@ export function FindResultsPanel() {
   );
 }
 
-const DocumentMap = lazy(() =>
+const DocumentMap = lazyPart(() =>
   import("./pages/document-map-panel").then((m) => ({
     default: m.DocumentMapPanel,
   })),
@@ -351,7 +352,7 @@ export function DocumentMapPanel(props: PanelProps) {
   );
 }
 
-const Stories = lazy(() =>
+const Stories = lazyPart(() =>
   import("./structure/stories-panel").then((m) => ({
     default: m.StoriesPanel,
   })),
@@ -366,7 +367,7 @@ export function StoriesPanel() {
 
 // Direct Layout 20.01–20.04 — Reading order and the References family
 // load when first shown.
-const Articles = lazy(() =>
+const Articles = lazyPart(() =>
   import("./structure/articles-panel").then((m) => ({
     default: m.ArticlesPanel,
   })),
@@ -379,7 +380,7 @@ export function ArticlesPanel() {
   );
 }
 
-const Inspector = lazy(() =>
+const Inspector = lazyPart(() =>
   import("./inspector/inspector-panel").then((m) => ({
     default: m.InspectorPanel,
   })),
@@ -392,7 +393,7 @@ export function InspectorPanel() {
   );
 }
 
-const Appearance = lazy(() =>
+const Appearance = lazyPart(() =>
   import("./appearance/appearance-panel").then((m) => ({
     default: m.AppearancePanel,
   })),
@@ -405,7 +406,7 @@ export function AppearancePanel() {
   );
 }
 
-const Effects = lazy(() =>
+const Effects = lazyPart(() =>
   import("./appearance/effects-panel").then((m) => ({
     default: m.EffectsPanel,
   })),
@@ -418,7 +419,7 @@ export function EffectsPanel() {
   );
 }
 
-const Transparency = lazy(() =>
+const Transparency = lazyPart(() =>
   import("./appearance/transparency-panel").then((m) => ({
     default: m.TransparencyPanel,
   })),
@@ -431,7 +432,7 @@ export function TransparencyPanel() {
   );
 }
 
-const PictureAdjustments = lazy(() =>
+const PictureAdjustments = lazyPart(() =>
   import("./appearance/picture-adjustments-panel").then((m) => ({
     default: m.PictureAdjustmentsPanel,
   })),
@@ -444,7 +445,7 @@ export function PictureAdjustmentsPanel() {
   );
 }
 
-const Hyperlinks = lazy(() =>
+const Hyperlinks = lazyPart(() =>
   import("./structure/hyperlinks-panel").then((m) => ({
     default: m.HyperlinksPanel,
   })),
@@ -457,7 +458,7 @@ export function HyperlinksPanel() {
   );
 }
 
-const Bookmarks = lazy(() =>
+const Bookmarks = lazyPart(() =>
   import("./structure/bookmarks-panel").then((m) => ({
     default: m.BookmarksPanel,
   })),
@@ -470,7 +471,7 @@ export function BookmarksPanel() {
   );
 }
 
-const CrossReferences = lazy(() =>
+const CrossReferences = lazyPart(() =>
   import("./structure/cross-references-panel").then((m) => ({
     default: m.CrossReferencesPanel,
   })),
@@ -483,7 +484,7 @@ export function CrossReferencesPanel() {
   );
 }
 
-const ObjectOptions = lazy(() =>
+const ObjectOptions = lazyPart(() =>
   import("./options/object-options-panel").then((m) => ({
     default: m.ObjectOptionsPanel,
   })),
@@ -496,7 +497,7 @@ export function ObjectOptionsPanel() {
   );
 }
 
-const Attributes = lazy(() =>
+const Attributes = lazyPart(() =>
   import("./output/attributes-panel").then((m) => ({
     default: m.AttributesPanel,
   })),
@@ -509,7 +510,7 @@ export function AttributesPanel() {
   );
 }
 
-const Artboards = lazy(() =>
+const Artboards = lazyPart(() =>
   import("./pages/artboards-panel").then((m) => ({
     default: m.ArtboardsPanel,
   })),
@@ -522,7 +523,7 @@ export function ArtboardsPanel() {
   );
 }
 
-const Comments = lazy(() =>
+const Comments = lazyPart(() =>
   import("./review/comments-panel").then((m) => ({ default: m.CommentsPanel })),
 );
 export function CommentsPanel() {
@@ -533,7 +534,7 @@ export function CommentsPanel() {
   );
 }
 
-const Bullets = lazy(() =>
+const Bullets = lazyPart(() =>
   import("./type/bullets-panel").then((m) => ({ default: m.BulletsPanel })),
 );
 export function BulletsPanel() {
@@ -544,7 +545,7 @@ export function BulletsPanel() {
   );
 }
 
-const TextFields = lazy(() =>
+const TextFields = lazyPart(() =>
   import("./type/text-fields-panel").then((m) => ({
     default: m.TextFieldsPanel,
   })),
@@ -557,7 +558,7 @@ export function TextFieldsPanel() {
   );
 }
 
-const TextVariables = lazy(() =>
+const TextVariables = lazyPart(() =>
   import("./type/text-variables-panel").then((m) => ({
     default: m.TextVariablesPanel,
   })),
@@ -570,7 +571,7 @@ export function TextVariablesPanel() {
   );
 }
 
-const Table = lazy(() =>
+const Table = lazyPart(() =>
   import("./tables/table-panel").then((m) => ({ default: m.TablePanel })),
 );
 export function TablePanel() {
@@ -581,7 +582,7 @@ export function TablePanel() {
   );
 }
 
-const Preflight = lazy(() =>
+const Preflight = lazyPart(() =>
   import("./output/preflight-panel").then((m) => ({
     default: m.PreflightPanel,
   })),
@@ -594,7 +595,7 @@ export function PreflightPanel() {
   );
 }
 
-const PublicationHealth = lazy(() =>
+const PublicationHealth = lazyPart(() =>
   import("./output/publication-health-panel").then((m) => ({
     default: m.PublicationHealthPanel,
   })),
@@ -607,7 +608,7 @@ export function PublicationHealthPanel() {
   );
 }
 
-const Separations = lazy(() =>
+const Separations = lazyPart(() =>
   import("./output/separations-panel").then((m) => ({
     default: m.SeparationsPanel,
   })),
@@ -620,7 +621,7 @@ export function SeparationsPanel() {
   );
 }
 
-const Info = lazy(() =>
+const Info = lazyPart(() =>
   import("./inspector/info-panel").then((m) => ({ default: m.InfoPanel })),
 );
 export function InfoPanel() {
@@ -631,7 +632,7 @@ export function InfoPanel() {
   );
 }
 
-const Conditions = lazy(() =>
+const Conditions = lazyPart(() =>
   import("./type/conditions-panel").then((m) => ({
     default: m.ConditionsPanel,
   })),
@@ -644,7 +645,7 @@ export function ConditionsPanel() {
   );
 }
 
-const ConditionSets = lazy(() =>
+const ConditionSets = lazyPart(() =>
   import("./type/condition-sets-panel").then((m) => ({
     default: m.ConditionSetsPanel,
   })),
@@ -657,7 +658,7 @@ export function ConditionSetsPanel() {
   );
 }
 
-const TextFrameOptions = lazy(() =>
+const TextFrameOptions = lazyPart(() =>
   import("./type/text-frame-options-panel").then((m) => ({
     default: m.TextFrameOptionsPanel,
   })),
@@ -670,7 +671,7 @@ export function TextFrameOptionsPanel() {
   );
 }
 
-const ConditionOptions = lazy(() =>
+const ConditionOptions = lazyPart(() =>
   import("./type/condition-details").then((m) => ({
     default: m.ConditionOptionsPanel,
   })),
@@ -683,7 +684,7 @@ export function ConditionOptionsPanel() {
   );
 }
 
-const NumberingListOptions = lazy(() =>
+const NumberingListOptions = lazyPart(() =>
   import("./type/named-lists").then((m) => ({
     default: m.NumberingListOptionsPanel,
   })),
@@ -696,7 +697,7 @@ export function NumberingListOptionsPanel() {
   );
 }
 
-const Fonts = lazy(() =>
+const Fonts = lazyPart(() =>
   import("./type/fonts-panel").then((m) => ({ default: m.FontsPanel })),
 );
 export function FontsPanel() {
@@ -707,7 +708,7 @@ export function FontsPanel() {
   );
 }
 
-const Glyphs = lazy(() =>
+const Glyphs = lazyPart(() =>
   import("./type/glyphs-panel").then((m) => ({ default: m.GlyphsPanel })),
 );
 export function GlyphsPanel() {
@@ -718,7 +719,7 @@ export function GlyphsPanel() {
   );
 }
 
-const Index = lazy(() =>
+const Index = lazyPart(() =>
   import("./type/index-panel").then((m) => ({ default: m.IndexPanel })),
 );
 export function IndexPanel() {
@@ -729,7 +730,7 @@ export function IndexPanel() {
   );
 }
 
-const Tabs = lazy(() =>
+const Tabs = lazyPart(() =>
   import("./type/tabs-panel").then((m) => ({ default: m.TabsPanel })),
 );
 export function TabsPanel() {
@@ -740,7 +741,7 @@ export function TabsPanel() {
   );
 }
 
-const Constraints = lazy(() =>
+const Constraints = lazyPart(() =>
   import("./output/constraints-panel").then((m) => ({
     default: m.ConstraintsPanel,
   })),
@@ -753,7 +754,7 @@ export function ConstraintsPanel() {
   );
 }
 
-const LazyKeyboardShortcutsPanel = lazy(() =>
+const LazyKeyboardShortcutsPanel = lazyPart(() =>
   import("./automation/keyboard-shortcuts-panel").then((m) => ({
     default: m.KeyboardShortcutsPanel,
   })),
@@ -766,7 +767,7 @@ export function KeyboardShortcutsPanel(props: PanelProps) {
   );
 }
 
-const LazyInkManagerPanel = lazy(() =>
+const LazyInkManagerPanel = lazyPart(() =>
   import("./color/ink-manager-panel").then((m) => ({
     default: m.InkManagerPanel,
   })),
@@ -779,7 +780,7 @@ export function InkManagerPanel() {
   );
 }
 
-const LazyDataGridPanel = lazy(() =>
+const LazyDataGridPanel = lazyPart(() =>
   import("./data/generated-pages").then((m) => ({
     default: m.GeneratedPagesPanel,
   })),
@@ -792,7 +793,7 @@ export function DataGridPanel(props: PanelProps) {
   );
 }
 
-const LazyDataSourcePanel = lazy(() =>
+const LazyDataSourcePanel = lazyPart(() =>
   import("./data/data-views").then((m) => ({ default: m.DataSourcePanel })),
 );
 export function DataSourcePanel(props: PanelProps) {
@@ -803,7 +804,7 @@ export function DataSourcePanel(props: PanelProps) {
   );
 }
 
-const LazyTemplateFormPanel = lazy(() =>
+const LazyTemplateFormPanel = lazyPart(() =>
   import("./data/template/form-panel").then((m) => ({
     default: m.TemplateFormPanel,
   })),
@@ -816,7 +817,7 @@ export function TemplateFormPanel() {
   );
 }
 
-const LazyComponentLibraryPanel = lazy(() =>
+const LazyComponentLibraryPanel = lazyPart(() =>
   import("./dev/stub-panels").then((m) => ({
     default: m.ComponentLibraryPanel,
   })),
@@ -829,7 +830,7 @@ export function ComponentLibraryPanel() {
   );
 }
 
-const LazyReplPanel = lazy(() =>
+const LazyReplPanel = lazyPart(() =>
   import("./dev/repl-panel").then((m) => ({ default: m.ReplPanel })),
 );
 export function ReplPanel(props: PanelProps) {
@@ -840,7 +841,7 @@ export function ReplPanel(props: PanelProps) {
   );
 }
 
-const LazySchemaListDemoPanel = lazy(() =>
+const LazySchemaListDemoPanel = lazyPart(() =>
   import("./dev/schema-list-demo-panel").then((m) => ({
     default: m.SchemaListDemoPanel,
   })),
@@ -853,7 +854,7 @@ export function SchemaListDemoPanel() {
   );
 }
 
-const LazySchemaTreeDemoPanel = lazy(() =>
+const LazySchemaTreeDemoPanel = lazyPart(() =>
   import("./dev/schema-tree-demo-panel").then((m) => ({
     default: m.SchemaTreeDemoPanel,
   })),
@@ -866,7 +867,7 @@ export function SchemaTreeDemoPanel() {
   );
 }
 
-const LazyAlignPanel = lazy(() =>
+const LazyAlignPanel = lazyPart(() =>
   import("./geometry/align-panel").then((m) => ({ default: m.AlignPanel })),
 );
 export function AlignPanel() {
@@ -877,7 +878,7 @@ export function AlignPanel() {
   );
 }
 
-const LazyFrameFittingPanel = lazy(() =>
+const LazyFrameFittingPanel = lazyPart(() =>
   import("./geometry/frame-fitting-panel").then((m) => ({
     default: m.FrameFittingPanel,
   })),
@@ -890,7 +891,7 @@ export function FrameFittingPanel() {
   );
 }
 
-const LazyObjectTransformPanel = lazy(() =>
+const LazyObjectTransformPanel = lazyPart(() =>
   import("./geometry/object-transform-panel").then((m) => ({
     default: m.ObjectTransformPanel,
   })),
@@ -903,7 +904,7 @@ export function ObjectTransformPanel() {
   );
 }
 
-const LazyPathfinderPanel = lazy(() =>
+const LazyPathfinderPanel = lazyPart(() =>
   import("./geometry/pathfinder-panel").then((m) => ({
     default: m.PathfinderPanel,
   })),
@@ -916,7 +917,7 @@ export function PathfinderPanel() {
   );
 }
 
-const LazyControlPanel = lazy(() =>
+const LazyControlPanel = lazyPart(() =>
   import("./inspector/control-panel").then((m) => ({
     default: m.ControlPanel,
   })),
@@ -929,7 +930,7 @@ export function ControlPanel() {
   );
 }
 
-const LazyHistoryPanel = lazy(() =>
+const LazyHistoryPanel = lazyPart(() =>
   import("./review/history-panel").then((m) => ({ default: m.HistoryPanel })),
 );
 export function HistoryPanel(props: PanelProps) {
@@ -940,7 +941,7 @@ export function HistoryPanel(props: PanelProps) {
   );
 }
 
-const LazyProblemsPanel = lazy(() =>
+const LazyProblemsPanel = lazyPart(() =>
   import("./review/problems-panel").then((m) => ({ default: m.ProblemsPanel })),
 );
 export function ProblemsPanel() {
@@ -951,7 +952,7 @@ export function ProblemsPanel() {
   );
 }
 
-const LazyLinksPanel = lazy(() =>
+const LazyLinksPanel = lazyPart(() =>
   import("./structure/links-panel").then((m) => ({ default: m.LinksPanel })),
 );
 export function LinksPanel() {
@@ -962,7 +963,7 @@ export function LinksPanel() {
   );
 }
 
-const LazyTreePanel = lazy(() =>
+const LazyTreePanel = lazyPart(() =>
   import("./structure/tree-panel").then((m) => ({ default: m.TreePanel })),
 );
 export function TreePanel(props: PanelProps) {
@@ -973,7 +974,7 @@ export function TreePanel(props: PanelProps) {
   );
 }
 
-const LazyCellStylesPanel = lazy(() =>
+const LazyCellStylesPanel = lazyPart(() =>
   import("./styles/cell-styles-panel").then((m) => ({
     default: m.CellStylesPanel,
   })),
@@ -986,7 +987,7 @@ export function CellStylesPanel() {
   );
 }
 
-const LazyObjectStylesPanel = lazy(() =>
+const LazyObjectStylesPanel = lazyPart(() =>
   import("./styles/object-styles-panel").then((m) => ({
     default: m.ObjectStylesPanel,
   })),
@@ -999,7 +1000,7 @@ export function ObjectStylesPanel() {
   );
 }
 
-const LazyTableStylesPanel = lazy(() =>
+const LazyTableStylesPanel = lazyPart(() =>
   import("./styles/table-styles-panel").then((m) => ({
     default: m.TableStylesPanel,
   })),
@@ -1012,7 +1013,7 @@ export function TableStylesPanel() {
   );
 }
 
-const LazyZoomNavigatorPanel = lazy(() =>
+const LazyZoomNavigatorPanel = lazyPart(() =>
   import("./view/zoom-navigator-panel").then((m) => ({
     default: m.ZoomNavigatorPanel,
   })),

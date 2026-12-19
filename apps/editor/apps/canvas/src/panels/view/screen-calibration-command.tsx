@@ -21,13 +21,15 @@
 // View commands call and the host the app mounts. The form itself
 // (./screen-calibration-dialog) loads the first time the dialog opens.
 
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
   createValueStore,
+  Deferred,
+  type EditorScope,
+  lazyPart,
   scoped,
   useScoped,
-  type EditorScope,
 } from "@paged-media/shell";
 
 interface OpenState {
@@ -51,7 +53,7 @@ export function openScreenCalibration(
   });
 }
 
-const CalibrationForm = lazy(() =>
+const CalibrationForm = lazyPart(() =>
   import("./screen-calibration-dialog").then((m) => ({
     default: m.CalibrationForm,
   })),
@@ -60,9 +62,9 @@ const CalibrationForm = lazy(() =>
 export function ScreenCalibrationDialog() {
   const store = useScoped(SCREEN_CALIBRATION_OPEN);
   const state = useSyncExternalStore(store.subscribe, store.get, store.get);
-  return (
-    <Suspense fallback={null}>
-      {state.open ? <CalibrationForm apply={state.apply} /> : null}
-    </Suspense>
-  );
+  return state.open ? (
+    <Deferred onFailed={() => store.set({ open: false, apply: false })}>
+      <CalibrationForm apply={state.apply} />
+    </Deferred>
+  ) : null;
 }

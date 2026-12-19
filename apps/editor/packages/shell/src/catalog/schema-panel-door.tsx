@@ -22,11 +22,12 @@
 // is on the editor's first paint, so the renderer (its sections, header,
 // arrangement and lists' arrangement) stays out of the first load.
 
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 
+import { lazyPart } from "../chrome/lazy-part";
 import type { BindingsSurface, PanelSchema } from "./schema-panel-types";
 
-const Renderer = lazy(() =>
+const Renderer = lazyPart(() =>
   import("./schema-panel-renderer").then((m) => ({
     default: m.SchemaPanelRenderer,
   })),

@@ -78,7 +78,7 @@ import {
   tabSnapshotOf,
   type TabSnapshot,
 } from "./tab-snapshot";
-import type { DockSide } from "./composition";
+import type { ColumnId, DockSide } from "./composition";
 import {
   activateTab,
   addTab,
@@ -167,7 +167,7 @@ export interface DirectLayoutState {
     options?: { pin?: boolean; announce?: string },
   ): boolean;
   /** The width a dock was dragged to (not an undo step). */
-  resizeDock(side: DockSide, px: number): void;
+  resizeDock(side: ColumnId, px: number): void;
   /** The height a group was given (null shares; not an undo step). */
   resizeGroup(groupId: string, px: number | null): void;
   /** Close or open a dock (`dock.<side>`) or a group: the user's choice
@@ -400,7 +400,7 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   const move = (tabId: string, groupId: string, index?: number) => {
     moveTo(tabId, { kind: "tab", groupId, index: index ?? Infinity });
   };
-  const resizeDock = (side: DockSide, px: number) =>
+  const resizeDock = (side: ColumnId, px: number) =>
     change((ws) => setDockWidth(ws, side, px), null);
   const resizeGroup = (groupId: string, px: number | null) =>
     change((ws) => setGroupHeight(ws, groupId, px), null);

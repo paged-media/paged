@@ -170,8 +170,14 @@ class ControlBoundary extends Component<
           ) : null}
         </span>
       );
+    // Empty, the control drew nothing: globals.css hides its field, the
+    // label with it.
     return (
-      <span key={this.state.generation} style={{ display: "contents" }}>
+      <span
+        key={this.state.generation}
+        data-bar-control=""
+        style={{ display: "contents" }}
+      >
         {this.props.children}
       </span>
     );
@@ -1158,7 +1164,7 @@ const popoverStyle: React.CSSProperties = {
   padding: 12,
   borderRadius: "var(--radius-lg, 8px)",
   border: "1px solid var(--chrome-border)",
-  background: "var(--pg-popover, var(--pg-bar))",
+  background: "var(--pg-bar)",
   boxShadow: "var(--shadow-popover, 0 8px 24px rgba(0,0,0,.18))",
 };
 
@@ -1211,6 +1217,6 @@ const failedStyle: React.CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   gap: 4,
-  color: "var(--pg-warn, var(--pg-muted-fg))",
+  color: "var(--pg-warning-fg)",
   fontSize: 11.5,
 };

@@ -127,6 +127,11 @@ const BOTH_SHELLS = [
   "styleguide-chrome.spec.ts",
   "styleguide-panels.spec.ts",
   "tool-rail.spec.ts",
+  "journey/focused/demos.journey.spec.ts",
+  "journey/focused/mobile-fill.journey.spec.ts",
+  "journey/focused/solo-mode.journey.spec.ts",
+  "journey/focused/template-fill.journey.spec.ts",
+  "journey/focused/template-styled.journey.spec.ts",
   "workflow-mode.spec.ts",
 ];
 

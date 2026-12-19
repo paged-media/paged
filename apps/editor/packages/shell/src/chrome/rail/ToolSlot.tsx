@@ -25,8 +25,6 @@
 // slot.
 
 import {
-  lazy,
-  Suspense,
   useEffect,
   useRef,
   useState,
@@ -36,6 +34,8 @@ import {
 import { createPortal } from "react-dom";
 import { useStrings } from "@paged-media/strings";
 import { applicabilityOf, applicabilityStyle } from "../applicability";
+import { Deferred } from "../ContainedError";
+import { lazyPart } from "../lazy-part";
 import { Icon, hasIcon } from "../../icons";
 import { PluginGlyph } from "../../icons/plugin-glyph";
 import {
@@ -66,7 +66,7 @@ const LONG_PRESS_MS = 240;
 // a long-press (LONG_PRESS_MS) or Shift+F10 finds the items loaded.
 // The module loader keeps the chunk: a second import() is the same one.
 const loadFlyoutItems = () => import("./SlotFlyout");
-const SlotFlyoutItems = lazy(loadFlyoutItems);
+const SlotFlyoutItems = lazyPart(loadFlyoutItems);
 
 export function ToolSlot({
   slot,
@@ -411,7 +411,7 @@ export function ToolSlot({
           >
             {/* Until the items arrive, the flyout stands empty at its
                 place: nothing around it moves. */}
-            <Suspense fallback={null}>
+            <Deferred onFailed={() => setFlyoutOpen(false)}>
               <SlotFlyoutItems
                 slot={slot}
                 face={face}
@@ -445,7 +445,7 @@ export function ToolSlot({
                 }
                 onShown={flyoutShown}
               />
-            </Suspense>
+            </Deferred>
           </div>,
           portalContainer ?? document.body,
         )}

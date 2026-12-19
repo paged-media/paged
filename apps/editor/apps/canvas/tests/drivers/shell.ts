@@ -45,7 +45,12 @@
 // spec spells them: `cockpit.panelRail`, `cockpit.panelRailItem`,
 // `cockpit.modeBar`.
 
-import { test as base, type Locator, type TestType } from "@playwright/test";
+import {
+  expect,
+  test as base,
+  type Locator,
+  type TestType,
+} from "@playwright/test";
 
 import { scopeOf, type Target } from "./scope";
 
@@ -65,6 +70,22 @@ export function shell(): Shell {
     // Outside a test (a describe block being collected): the default.
     return "legacy";
   }
+}
+
+/** The editors in `page` (a page, a frame) are laid out by this test's
+ *  shell. For a spec that opens a page of its own: an embedded editor
+ *  takes the workspace from its host, so a host page that does not pass
+ *  the switch on would be tested in the other one. */
+export async function expectShell(page: {
+  locator(selector: string): Locator;
+}): Promise<void> {
+  const bodies = page.locator("[data-shell-body]");
+  await expect(bodies.first()).toBeAttached();
+  for (const body of await bodies.all())
+    await expect(body).toHaveAttribute(
+      "data-shell-body",
+      shell() === "direct" ? "direct" : "cockpit",
+    );
 }
 
 /** Whether a call runs inside a test (or its hooks), where a modifier

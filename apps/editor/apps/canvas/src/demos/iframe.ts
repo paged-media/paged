@@ -26,7 +26,7 @@
 import cardUrl from "../../demos/assets/business-card.paged?url";
 
 import { connectEditor } from "../embed";
-import { demoPage, section } from "./page";
+import { demoPage, demoProfile, section } from "./page";
 
 const page = demoPage({
   title: "Editor in an iframe",
@@ -53,12 +53,12 @@ const note = (text: string) => {
 
 page.status("connecting…");
 const editor = await connectEditor(frame, {
-  profile: {
+  profile: demoProfile({
     extends: "template-fill",
     regions: {
       "actions-bar": { items: [{ kind: "spacer" }, "paged.host.submit"] },
     },
-  },
+  }),
   actions: {
     async submit() {
       const values = await editor.getFieldValues();

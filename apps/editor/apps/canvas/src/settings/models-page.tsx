@@ -23,11 +23,11 @@
 // dock that wants it. The body is the panel's own chunk, fetched when the
 // page is first shown.
 
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 
-import { registerSettingsPage } from "@paged-media/shell";
+import { lazyPart, registerSettingsPage } from "@paged-media/shell";
 
-const Models = lazy(() =>
+const Models = lazyPart(() =>
   import("../panels/ml/models-panel").then((m) => ({ default: m.ModelsPanel })),
 );
 

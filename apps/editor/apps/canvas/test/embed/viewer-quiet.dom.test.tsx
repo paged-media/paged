@@ -95,6 +95,19 @@ describe("a viewer is canvas-only and quiet", () => {
     expect(root.querySelector(WELLS)).toBeNull();
   });
 
+  for (const [role, shown] of [
+    ["filler", false],
+    ["author", true],
+  ] as const) {
+    test(`a template's ${role} gets ${shown ? "the" : "no"} hints and wells`, async () => {
+      const { editor } = await mount({ profile: "template-fill", role });
+      const root = editor.root();
+      expect(railTools(root)).toContain(SELECT_TOOL_ID);
+      expect(root.querySelector(HINTS) !== null).toBe(shown);
+      expect(root.querySelector(WELLS) !== null).toBe(shown);
+    });
+  }
+
   test("a host turns the thumbnails off through the profile's canvas furniture", async () => {
     const { editor, profile } = await mount({
       profile: { extends: "viewer", canvas: { thumbnails: false } },
