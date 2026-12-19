@@ -46,6 +46,7 @@ import {
 
 import { bakeWebFlow, bakeWebFlows, type FlowBakeOutcome } from "./bake";
 import { loadWebEngine } from "./engine-loader";
+import { hostHere, onScreen } from "./open-document";
 import { publishRenderReport } from "./render-report";
 import { loadWebSource, writeWebSource } from "./source-part";
 
@@ -67,7 +68,7 @@ function reportRefusal(
 ): void {
   const message = t(M.chainNotSaved, { op, reason: reason ?? t(M.refused) });
   host.log.warn(message);
-  if (target) {
+  if (target && onScreen(host)) {
     host.diagnostics.set(sourceKeyFor(target) + FLOW_DIAG_SUFFIX, [
       { severity: "error", message, source: "render" },
     ]);
@@ -121,26 +122,29 @@ export async function renderSelectedWebFlow(host: BundleHost): Promise<void> {
     return;
   }
 
+  const here = hostHere(host);
   const sourceId = selection[0];
   const sourceTarget = asFrameTarget(sourceId);
-  const source = sourceTarget ? await readFlowSource(host, sourceId) : null;
+  const source = sourceTarget ? await readFlowSource(here, sourceId) : null;
   const engine = await loadWebEngine(host);
 
   let outcome: FlowBakeOutcome;
   if (source?.flow) {
     // A PERSISTED flow (single or CSS multi-flow) → render every flow group.
-    outcome = await bakeWebFlows(host, sourceId, engine);
+    outcome = await bakeWebFlows(here, sourceId, engine);
   } else {
     // No persisted flow → the ephemeral selection-derived single flow.
-    const chain = await resolveFlowChain(host, selection);
+    const chain = await resolveFlowChain(here, selection);
     if (!chain) {
       host.log.info(
         "renderWebFlow: this web frame has no flow — thread it into target frames first",
       );
       return;
     }
-    outcome = await bakeWebFlow(host, chain, engine);
+    outcome = await bakeWebFlow(here, chain, engine);
   }
+  // Its document was left: what it came to is not the one's on screen.
+  if (!onScreen(here)) return;
 
   if (sourceTarget) {
     host.diagnostics.set(
@@ -149,7 +153,7 @@ export async function renderSelectedWebFlow(host: BundleHost): Promise<void> {
     );
   }
 
-  publishRenderReport({
+  publishRenderReport(here, {
     op: "renderFlow",
     rendered: outcome.rendered,
     submitted: outcome.submittedCount,
@@ -208,7 +212,8 @@ export async function threadSelectedIntoFlow(
     return;
   }
 
-  const source = await readFlowSource(host, sourceId);
+  const here = hostHere(host);
+  const source = await readFlowSource(here, sourceId);
   if (!source) {
     host.log.info("threadWebFlow: the first selected frame is not a web frame");
     return;
@@ -233,9 +238,9 @@ export async function threadSelectedIntoFlow(
     return;
   }
 
-  const written = await writeWebSource(host, sourceId, next);
+  const written = await writeWebSource(here, sourceId, next);
   if (!written.applied) {
-    reportRefusal(host, sourceTarget, "threadWebFlow", written.reason);
+    reportRefusal(here, sourceTarget, "threadWebFlow", written.reason);
     return;
   }
   const chainLength = (next.flow?.recipients.length ?? 0) + 1;
@@ -262,8 +267,9 @@ export async function threadSelectedIntoNamedFlow(
     );
     return;
   }
+  const here = hostHere(host);
   const sourceTarget = asFrameTarget(selection[0]);
-  const source = sourceTarget ? await readFlowSource(host, selection[0]) : null;
+  const source = sourceTarget ? await readFlowSource(here, selection[0]) : null;
   if (!source) {
     host.log.info(
       "threadWebFlowNamed: the first selected frame is not a web frame",
@@ -278,7 +284,7 @@ export async function threadSelectedIntoNamedFlow(
     return;
   }
   const name = flows[1].name;
-  await threadSelectedIntoFlow(host, name);
+  await threadSelectedIntoFlow(here, name, selection);
   host.log.info(`threadWebFlowNamed: routed into named flow '${name}'`);
 }
 
@@ -309,7 +315,8 @@ export async function unthreadSelectedFromFlow(
     return;
   }
 
-  const source = await readFlowSource(host, sourceId);
+  const here = hostHere(host);
+  const source = await readFlowSource(here, sourceId);
   if (!source) {
     host.log.info(
       "unthreadWebFlow: the first selected frame is not a web frame",
@@ -336,10 +343,10 @@ export async function unthreadSelectedFromFlow(
     return;
   }
 
-  const written = await writeWebSource(host, sourceId, next);
+  const written = await writeWebSource(here, sourceId, next);
   if (!written.applied) {
     reportRefusal(
-      host,
+      here,
       asFrameTarget(sourceId),
       "unthreadWebFlow",
       written.reason,

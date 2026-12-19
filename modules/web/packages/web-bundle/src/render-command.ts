@@ -31,6 +31,7 @@ import { sourceKeyFor, asFrameTarget } from "../../web-model/src";
 import { bakeWebFrame } from "./bake";
 import { publishRenderReport } from "./render-report";
 import { loadWebEngine } from "./engine-loader";
+import { hostHere, onScreen } from "./open-document";
 
 /** Diagnostics key for the render lane — distinct from the source
  *  panel's lint key so a render note doesn't clobber lint output. */
@@ -48,8 +49,11 @@ export async function renderSelectedWebFrame(host: BundleHost): Promise<void> {
   // engine produces a real C-1 sceneLayer that core composes inside the
   // frame. The canvas also re-renders by itself (auto-render.ts); this
   // command renders now, whatever changed.
+  const here = hostHere(host);
   const engine = await loadWebEngine(host);
-  const outcome = await bakeWebFrame(host, id, engine);
+  const outcome = await bakeWebFrame(here, id, engine);
+  // Its document was left: what it came to is not the one's on screen.
+  if (!onScreen(here)) return;
 
   // Publish the render diagnostics where the Problems panel sees them,
   // keyed off the target so they clear when the source key changes.
@@ -61,7 +65,7 @@ export async function renderSelectedWebFrame(host: BundleHost): Promise<void> {
     );
   }
 
-  publishRenderReport({
+  publishRenderReport(here, {
     op: "renderFrame",
     rendered: outcome.rendered,
     submitted: outcome.submitted ? 1 : 0,

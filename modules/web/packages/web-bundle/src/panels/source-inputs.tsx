@@ -38,6 +38,7 @@ import {
 } from "../../../web-model/src";
 
 import { resolveBindings, watchProviders, type Bindings } from "../bindings";
+import { hostHere } from "../open-document";
 import { readDocumentValues, writeDocumentValues } from "../source-part";
 import { SampleData } from "./element-inspector";
 import {
@@ -110,8 +111,9 @@ function BoundData({
     return name.startsWith("doc.") && k !== "title" && k !== "pages" ? k : null;
   };
   const save = async (key: string, value: string) => {
-    const current = await readDocumentValues(host);
-    const out = await writeDocumentValues(host, { ...current, [key]: value });
+    const here = hostHere(host);
+    const current = await readDocumentValues(here);
+    const out = await writeDocumentValues(here, { ...current, [key]: value });
     setNote(
       out.applied
         ? null

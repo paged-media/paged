@@ -50,6 +50,14 @@
 // each auto-render pass). A face over the asset budget, or one only in a
 // format the canvas cannot take (WOFF, WOFF2), is said as a problem.
 //
+// Several documents may be open, and all render through the one engine and
+// the one face table. `host` is therefore the document the render is for
+// (open-document.ts): the same URL names another file in another document,
+// so a render first puts its own document's bytes back where another's were,
+// and what a rule resolved to and which frame uses which face are kept per
+// document. The engine cannot forget a font, so a family one document has
+// and another lacks keeps the first one's face.
+//
 // After a render the engine reports what did not load; `resourceDiagnostics`
 // turns that into problems. `faceDiagnostics` turns the host's submit reply
 // (`fontFallbacks`, protocol 68) into problems. With the bundled face in the
@@ -76,6 +84,7 @@ import {
   type CssFace,
 } from "./css-faces";
 import type { WebEngine } from "./engine-loader";
+import { editorHost, stillOpen } from "./open-document";
 import { readResourcePart } from "./source-part";
 
 const M = defineMessages("web.resources", {
@@ -99,7 +108,8 @@ export const BUNDLED_FAMILY = "Inter";
  *  loop the reader forever). */
 const MAX_RESOURCES = 64;
 
-const facesAsked = new WeakMap<WebEngine, Set<string>>();
+/** The faces asked of each document's asset store, per engine. */
+const facesAsked = new WeakMap<WebEngine, WeakMap<object, Set<string>>>();
 
 /** Styles to ask the asset store for, beyond the family's default face. */
 function stylesUsed(doc: string): (string | undefined)[] {
@@ -128,10 +138,11 @@ const sceneFaces = new WeakMap<
 >();
 
 function sceneFaceTable(host: object): Map<string, Promise<Disposable | null>> {
-  let table = sceneFaces.get(host);
+  const editor = editorHost(host);
+  let table = sceneFaces.get(editor);
   if (!table) {
     table = new Map();
-    sceneFaces.set(host, table);
+    sceneFaces.set(editor, table);
   }
   return table;
 }
@@ -181,7 +192,9 @@ const faceKey = (family: string, style?: string) =>
 
 /** Whether the host's scene-layer face table holds the bundled face. */
 async function bundledFaceShared(host: object): Promise<boolean> {
-  const pending = sceneFaces.get(host)?.get(faceKey(BUNDLED_FAMILY));
+  const pending = sceneFaces
+    .get(editorHost(host))
+    ?.get(faceKey(BUNDLED_FAMILY));
   return pending !== undefined && (await pending) !== null;
 }
 
@@ -198,17 +211,18 @@ async function shareBundledFace(
     if (!bytes || bytes.byteLength === 0) return;
     await shareSceneFace(host, bytes, BUNDLED_FAMILY);
   }
-  bundledShared.set(host, await bundledFaceShared(host));
+  bundledShared.set(editorHost(host), await bundledFaceShared(host));
 }
 
 /** Give back every face this bundle handed the host (deactivation).
  *  Resolves once each registration has settled and been disposed. */
 export async function releaseSceneFaces(host: object): Promise<void> {
-  const table = sceneFaces.get(host);
-  const css = cssFaces.get(host);
-  sceneFaces.delete(host);
-  cssFaces.delete(host);
-  bundledShared.delete(host);
+  const editor = editorHost(host);
+  const table = sceneFaces.get(editor);
+  const css = cssFaces.get(editor);
+  sceneFaces.delete(editor);
+  cssFaces.delete(editor);
+  bundledShared.delete(editor);
   const pending = [...(table?.values() ?? []), ...(css?.shared.values() ?? [])];
   await Promise.all(pending.map((p) => p.then((d) => d?.dispose())));
 }
@@ -222,25 +236,44 @@ interface ResolvedFace {
   diagnostic: WebDiagnostic | null;
 }
 
-/** Per host: the faces `@font-face` rules handed over (`family\0style\0hash`
- *  → registration), what each rule resolved to, and which faces each
- *  rendering frame used. */
-interface CssFaceState {
-  shared: Map<string, Promise<Disposable | null>>;
+/** One document's: what each `@font-face` rule resolved to, and which faces
+ *  each rendering frame used. */
+interface DocumentFaces {
   resolved: Map<string, ResolvedFace>;
   users: Map<string, Set<string>>;
+}
+
+/** Per host: the faces `@font-face` rules handed over (`family\0style\0hash`
+ *  → registration), and what each open document has of them. */
+interface CssFaceState {
+  shared: Map<string, Promise<Disposable | null>>;
+  documents: Map<object, DocumentFaces>;
 }
 
 const cssFaces = new WeakMap<object, CssFaceState>();
 
 function cssFaceState(host: object): CssFaceState {
-  let state = cssFaces.get(host);
+  const editor = editorHost(host);
+  let state = cssFaces.get(editor);
   if (!state) {
-    state = { shared: new Map(), resolved: new Map(), users: new Map() };
-    cssFaces.set(host, state);
+    state = { shared: new Map(), documents: new Map() };
+    cssFaces.set(editor, state);
   }
   return state;
 }
+
+function documentFaces(state: CssFaceState, host: object): DocumentFaces {
+  let faces = state.documents.get(host);
+  if (!faces) {
+    faces = { resolved: new Map(), users: new Map() };
+    state.documents.set(host, faces);
+  }
+  return faces;
+}
+
+/** What `host`'s document has of them, or undefined before its first. */
+const facesHeld = (host: object): DocumentFaces | undefined =>
+  cssFaces.get(editorHost(host))?.documents.get(host);
 
 const MB = 1024 * 1024;
 
@@ -307,11 +340,12 @@ async function shareCssFaces(
 ): Promise<WebDiagnostic[]> {
   if (rules.length === 0) {
     // Nothing to hand over: the frame now uses no face (no door is asked).
-    if (user !== undefined) cssFaces.get(host)?.users.set(user, new Set());
+    if (user !== undefined) facesHeld(host)?.users.set(user, new Set());
     return [];
   }
   if (!takesSceneFaces(host)) return [];
   const state = cssFaceState(host);
+  const mine = documentFaces(state, host);
   const diagnostics: WebDiagnostic[] = [];
   const faces: {
     key: string;
@@ -326,10 +360,10 @@ async function shareCssFaces(
       rule.base,
       ...rule.srcs,
     ].join("\u0000");
-    let resolved = state.resolved.get(ruleKey) ?? null;
+    let resolved = mine.resolved.get(ruleKey) ?? null;
     if (!resolved) {
       resolved = await resolveFace(host, rule);
-      if (resolved) state.resolved.set(ruleKey, resolved);
+      if (resolved) mine.resolved.set(ruleKey, resolved);
     }
     if (!resolved) continue;
     if (resolved.diagnostic) diagnostics.push(resolved.diagnostic);
@@ -352,7 +386,7 @@ async function shareCssFaces(
     }
   }
   if (user !== undefined)
-    state.users.set(user, new Set(faces.map((f) => f.key)));
+    mine.users.set(user, new Set(faces.map((f) => f.key)));
   for (const face of faces) {
     let pending = state.shared.get(face.key);
     if (!pending) {
@@ -395,7 +429,7 @@ export function heldFaces(
   }
   const out: HeldFace[] = [];
   const seen = new Set<string>();
-  for (const [ruleKey, resolved] of cssFaces.get(host)?.resolved ?? []) {
+  for (const [ruleKey, resolved] of facesHeld(host)?.resolved ?? []) {
     const bytes = resolved.bytes;
     if (!bytes) continue;
     const [declared, style] = ruleKey.split("\u0000");
@@ -411,19 +445,27 @@ export function heldFaces(
 }
 
 /** Keep the `@font-face` faces the frames in `live` used at their last
- *  render and give back every other one (the auto renderer calls this after
- *  each pass with the web frames it found). */
+ *  render, and those the other open documents' frames use, and give back
+ *  every other one (the auto renderer calls this after each pass with the
+ *  web frames it found). */
 export async function retainSceneFaces(
   host: object,
   live: Iterable<string>,
 ): Promise<void> {
-  const state = cssFaces.get(host);
+  const state = cssFaces.get(editorHost(host));
   if (!state) return;
   const keep = new Set(live);
-  for (const user of [...state.users.keys()])
-    if (!keep.has(user)) state.users.delete(user);
+  const mine = state.documents.get(host);
+  for (const user of [...(mine?.users.keys() ?? [])])
+    if (!keep.has(user)) mine?.users.delete(user);
   const used = new Set<string>();
-  for (const keys of state.users.values()) for (const k of keys) used.add(k);
+  for (const [document, faces] of [...state.documents]) {
+    if (!stillOpen(document)) {
+      state.documents.delete(document);
+      continue;
+    }
+    for (const keys of faces.users.values()) for (const k of keys) used.add(k);
+  }
   const gone: Promise<Disposable | null>[] = [];
   for (const [key, pending] of [...state.shared]) {
     if (used.has(key)) continue;
@@ -446,11 +488,10 @@ export async function registerSourceFaces(
   if (!engine.registerFont || !host.supports("assets.fonts@1")) return;
   const families = familiesUsed(doc);
   if (families.length === 0) return;
-  let asked = facesAsked.get(engine);
-  if (!asked) {
-    asked = new Set();
-    facesAsked.set(engine, asked);
-  }
+  let documents = facesAsked.get(engine);
+  if (!documents) facesAsked.set(engine, (documents = new WeakMap()));
+  let asked = documents.get(host);
+  if (!asked) documents.set(host, (asked = new Set()));
   const styles = stylesUsed(doc);
   for (const family of families) {
     for (const style of styles) {
@@ -530,17 +571,77 @@ export function relativePath(url: string, base = ""): string | null {
 
 const ASSET_IMAGE = /^paged-image:(.+)$/;
 
+/** What the engine holds, by URL: whose document's bytes, and whether they
+ *  are none, put there because that document has no such file and another's
+ *  would be drawn in its place. */
+interface Mounts {
+  urls: Map<string, { of: object; none: boolean }>;
+  /** The document whose resources go in now; null once two are at it. */
+  by: object | null;
+  /** The URLs of its last render it has no file for, beyond those the
+   *  engine reports. */
+  missing: string[];
+}
+
+const engineMounts = new WeakMap<WebEngine, Mounts>();
+
+function mountsOf(engine: WebEngine): Mounts {
+  let mounts = engineMounts.get(engine);
+  if (!mounts) {
+    mounts = { urls: new Map(), by: null, missing: [] };
+    engineMounts.set(engine, mounts);
+  }
+  return mounts;
+}
+
+const NO_BYTES = new Uint8Array(0);
+
+/** Rounds after which a render goes on with what the engine holds. */
+const MAX_ROUNDS = 8;
+
 /** Hand the engine the bytes of every resource the document points at that
  *  the document holds (container parts, asset-store images), once per
- *  engine. Stylesheets loaded this way are scanned for their own URLs.
- *  Answers the `@font-face` rules those stylesheets declare. */
+ *  engine, and again where it holds another document's. Stylesheets loaded
+ *  this way are scanned for their own URLs. Answers the `@font-face` rules
+ *  those stylesheets declare. */
 export async function registerSourceResources(
   host: InputsHost,
   engine: WebEngine,
   doc: string,
 ): Promise<CssFace[]> {
+  if (!engine.registerResource) return [];
+  const mounts = mountsOf(engine);
+  // Every read waits, and another document's render may take a URL back
+  // meanwhile. The round nobody came into leaves them all this document's.
+  for (let round = 1; ; round += 1) {
+    mounts.by = host;
+    mounts.missing = [];
+    const faces = await mountResources(host, engine, doc, mounts);
+    if (mounts.by === host || round === MAX_ROUNDS) return faces;
+  }
+}
+
+/** Put `host`'s document's resources back for a render of `doc` that does
+ *  not prepare the rest (the inspected render), where the engine holds
+ *  another document's. */
+export async function reclaimResources(
+  host: InputsHost,
+  engine: WebEngine,
+  doc: string,
+): Promise<void> {
+  const mounts = mountsOf(engine);
+  if (mounts.urls.size === 0 || mounts.by === host) return;
+  await registerSourceResources(host, engine, doc);
+}
+
+async function mountResources(
+  host: InputsHost,
+  engine: WebEngine,
+  doc: string,
+  mounts: Mounts,
+): Promise<CssFace[]> {
+  const { urls } = mounts;
   const faces: CssFace[] = [];
-  if (!engine.registerResource) return faces;
   const queue: { url: string; base: string }[] = resourceUrls(doc).map(
     (url) => ({ url, base: "" }),
   );
@@ -551,7 +652,9 @@ export async function registerSourceResources(
     const key = asset ? url.split(/[?#]/)[0] : relativePath(url, base);
     if (key === null || seen.has(key)) continue;
     seen.add(key);
-    const known = engine.hasResource?.(key) ?? false;
+    const held = urls.get(key);
+    const usable = !held || (held.of === host && !held.none);
+    const known = usable && (engine.hasResource?.(key) ?? false);
     let bytes: Uint8Array | null = null;
     if (!known) {
       if (asset) {
@@ -563,13 +666,21 @@ export async function registerSourceResources(
       } else {
         bytes = await readResourcePart(host, key);
       }
-      if (!bytes) continue; // the engine reports it as not loaded
-      engine.registerResource(key, bytes);
+      // Nothing under this URL: the engine reports it as not loaded, unless
+      // it holds another document's file there, which must not be drawn.
+      if (!bytes && !held) continue;
+      engine.registerResource!(key, bytes ?? NO_BYTES);
+      urls.set(key, { of: host, none: bytes === null });
+      if (mounts.by !== host) mounts.by = null;
+      if (!bytes) {
+        mounts.missing.push(key);
+        continue;
+      }
     }
     // A stylesheet's own URLs resolve against its directory (scanned once,
     // when its bytes are read; remembered per engine after that).
     if (!asset && /\.css$/i.test(key)) {
-      let nested = sheetUrls(engine).get(key);
+      let nested = bytes ? undefined : sheetUrls(engine).get(key);
       if (!nested && bytes) {
         nested = resourceUrls(new TextDecoder().decode(bytes));
         sheetUrls(engine).set(key, nested);
@@ -578,7 +689,7 @@ export async function registerSourceResources(
         ? key.slice(0, key.lastIndexOf("/") + 1)
         : "";
       for (const u of nested ?? []) queue.push({ url: u, base: dir });
-      let rules = sheetFaces(engine).get(key);
+      let rules = bytes ? undefined : sheetFaces(engine).get(key);
       if (!rules && bytes) {
         rules = fontFaceRules(new TextDecoder().decode(bytes), dir);
         sheetFaces(engine).set(key, rules);
@@ -623,12 +734,24 @@ export async function prepareEngineInputs(
 ): Promise<WebDiagnostic[]> {
   await registerSourceFaces(host, engine, doc);
   const sheetRules = await registerSourceResources(host, engine, doc);
-  return shareCssFaces(host, [...fontFaceRules(doc), ...sheetRules], user);
+  const problems = await shareCssFaces(
+    host,
+    [...fontFaceRules(doc), ...sheetRules],
+    user,
+  );
+  // Handing the faces over waits too: the URLs are this document's when the
+  // engine is asked to render.
+  if (mountsOf(engine).by !== host)
+    await registerSourceResources(host, engine, doc);
+  return problems;
 }
 
 /** The engine's report of what the last render could not load, as problems. */
 export function resourceDiagnostics(engine: WebEngine): WebDiagnostic[] {
-  const misses = engine.takeResourceMisses?.() ?? [];
+  const mounts = mountsOf(engine);
+  const misses = [
+    ...new Set([...(engine.takeResourceMisses?.() ?? []), ...mounts.missing]),
+  ];
   return misses.map((url) => ({
     severity: "warning" as const,
     message: /^[a-z][a-z0-9+.-]*:\/\//i.test(url)
@@ -653,7 +776,7 @@ export function fontFallbacksOf(
 ): string[] | null {
   const raw: unknown = reply?.fontFallbacks;
   if (!Array.isArray(raw)) return null;
-  const bundledExpected = bundledShared.get(host) !== true;
+  const bundledExpected = bundledShared.get(editorHost(host)) !== true;
   return raw
     .filter((f): f is string => typeof f === "string")
     .filter((f) => !(bundledExpected && isBundledFace(f)));
