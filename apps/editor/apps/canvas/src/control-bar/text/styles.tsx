@@ -55,7 +55,7 @@ export function ParagraphStyle() {
       testId="paragraph-style"
       options={rows.map((r) => [r.selfId, cleanStyleName(r.name)] as const)}
       nameOf={(v) => cleanStyleName(v.replace(/^ParagraphStyle\//, ""))}
-      width={132}
+      width={124}
     />
   );
 }
@@ -99,7 +99,7 @@ export function CharacterStyle() {
     <CharacterStyleSelect
       testId="character-style"
       title={strings.t(PICK.characterStyle)}
-      width={112}
+      width={104}
     />
   );
 }

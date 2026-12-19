@@ -177,7 +177,7 @@ export function rangeContribution(): TextBarContribution {
         {
           type: "select",
           property: "appliedParagraphStyle",
-          minWidth: 132,
+          minWidth: 124,
           render: ParagraphStyle,
         },
       ),
@@ -197,7 +197,7 @@ export function rangeContribution(): TextBarContribution {
         {
           type: "select",
           property: "appliedCharacterStyle",
-          minWidth: 112,
+          minWidth: 104,
           availability: rangeOnly(() => t(TEXT.rangeOnly)),
           render: CharacterStyle,
         },
@@ -205,7 +205,7 @@ export function rangeContribution(): TextBarContribution {
       c("fontFamily", "font", t(PICK.font), TEXT_CONTEXTS, {
         type: "select",
         property: "characterFontFamily",
-        minWidth: 132,
+        minWidth: 124,
         render: FontFamily,
       }),
       c("fontStyle", "font", t(PICK.face), TEXT_CONTEXTS, {

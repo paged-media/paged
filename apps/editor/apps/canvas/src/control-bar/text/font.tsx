@@ -99,7 +99,7 @@ export function FontFamily() {
         testId="font-family"
         options={options}
         nameOf={name}
-        width={132}
+        width={124}
         before={
           standing.missing ? (
             <span
