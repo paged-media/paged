@@ -37,6 +37,8 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { legacyOnly, shell } from "../drivers";
+import * as documentTabs from "../drivers/document-tabs";
 import { openCanvas } from "../fidelity/canvas-driver";
 
 type Page = import("@playwright/test").Page;
@@ -104,6 +106,21 @@ const meta = (page: Page) =>
   );
 
 const dirty = async (page: Page) => (await meta(page)).dirty;
+
+/** The header's save status says there are unsaved changes, or does not;
+ *  the cockpit's document title bar says "Edited" as well. */
+async function showsUnsaved(page: Page, unsaved: boolean): Promise<void> {
+  await expect(
+    page.getByRole("button", { name: "Unsaved changes", exact: true }),
+  ).toHaveCount(unsaved ? 1 : 0);
+  await legacyOnly(test, "the document title bar", () =>
+    unsaved
+      ? expect(page.locator("[data-doc-title-bar]")).toContainText("Edited")
+      : expect(page.locator("[data-doc-title-bar]")).not.toContainText(
+          "Edited",
+        ),
+  );
+}
 
 /** Page items in the document (scene-tree nodes below spreads and pages). */
 const itemCount = (page: Page) =>
@@ -234,9 +251,7 @@ test.describe("plugin-doc — file entry (File▸Open importer union)", () => {
     // F-08: the Word document opens clean, though the importer built it
     // with mutations after the open (styles, grow rules, the pour).
     expect(await dirty(page)).toBe(false);
-    await expect(page.locator("[data-doc-title-bar]")).not.toContainText(
-      "Edited",
-    );
+    await showsUnsaved(page, false);
   });
 
   test("AC-DOCFE-3 — a dropped .docx opens clean, the first edit dirties it, and a drop on the edited document asks first @feat:plugin-doc.file-entry @level:gesture", async ({
@@ -259,20 +274,30 @@ test.describe("plugin-doc — file entry (File▸Open importer union)", () => {
     await expect.poll(() => dirty(page), { timeout: 5_000 }).toBe(false);
     await page.waitForTimeout(500);
     expect(await dirty(page)).toBe(false);
-    await expect(page.locator("[data-doc-title-bar]")).not.toContainText(
-      "Edited",
-    );
+    await showsUnsaved(page, false);
 
     // The first real edit turns the flag on.
     await invoke(page, "paged.insert.rectangle");
     await expect.poll(() => dirty(page), { timeout: 5_000 }).toBe(true);
-    await expect(page.locator("[data-doc-title-bar]")).toContainText("Edited");
+    await showsUnsaved(page, true);
     const before = await itemCount(page);
 
     // F-01 for Word: dropping a file on the edited document asks the
     // File ▸ Open question; Cancel keeps the document and its edit.
     const prompt = page.getByTestId("replace-document-dialog");
     await dropDocx(page);
+    if (shell() === "direct") {
+      // On Direct Layout it opens beside, clean; the edited one is kept.
+      await documentTabs.expectOpenedBeside(page, 2);
+      await expect.poll(() => dirty(page), { timeout: 20_000 }).toBe(false);
+      await expect
+        .poll(() => itemCount(page), { timeout: 20_000 })
+        .toBe(before - 1);
+      await documentTabs.showAt(page, 0);
+      await expect.poll(() => dirty(page)).toBe(true);
+      expect(await itemCount(page)).toBe(before);
+      return;
+    }
     await expect(prompt).toBeVisible({ timeout: 10_000 });
     await expect(prompt).toContainText("doc-memo.docx");
     await page.getByTestId("replace-document-keep").click();

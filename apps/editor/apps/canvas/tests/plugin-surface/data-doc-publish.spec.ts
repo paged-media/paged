@@ -83,7 +83,8 @@ import { mutate } from "../e2e/harness/ui";
 import { treeCount } from "../e2e/harness/viewport";
 import { Designer } from "../journey/driver/designer";
 import { skipWithoutEngine } from "../journey/plugins/data-engine-gate";
-import { cockpit, legacyOnly } from "../drivers";
+import { cockpit, legacyOnly, shell } from "../drivers";
+import * as documentTabs from "../drivers/document-tabs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PDF_FIXTURE = pathResolve(HERE, "../../public/sample.pdf");
@@ -1296,6 +1297,24 @@ test.describe("plugin surface · paged.pdf", () => {
       return opened;
     };
     const ask = page.getByTestId("replace-document-dialog");
+
+    if (shell() === "direct") {
+      // On Direct Layout the PDF opens beside: nothing to ask, the work is
+      // kept in its own tab.
+      await pickPdf();
+      await documentTabs.expectOpenedBeside(page, 2);
+      await expect
+        .poll(() => treeCount(page, "rectangle"), { timeout: 45_000 })
+        .toBe(0);
+      expect((await designer.handle()).pageCount).toBeGreaterThan(0);
+      await documentTabs.showAt(page, 0);
+      await expect
+        .poll(() => treeCount(page, "rectangle"), {
+          message: "the edited document kept the work",
+        })
+        .toBe(1);
+      return;
+    }
 
     // Cancel: the question names the file, and the rectangle stays. The
     // pdf lane (pdf.js + the wasm mapper) is the slowest importer, and
