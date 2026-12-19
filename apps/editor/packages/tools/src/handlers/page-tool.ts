@@ -50,7 +50,6 @@ import {
   type CanvasPointerEvent,
   type GestureHandler,
   type PagedEditor,
-  type ToolOptionField,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import { formatLengthPair, type LengthUnit } from "@paged-media/ui";
@@ -71,22 +70,10 @@ import {
   pxToPt,
   type PageDrag,
 } from "./shared";
+import { PAGE_TOOL_ID } from "../tool-options";
 
-export const PAGE_TOOL_ID = "paged.tool.page";
-
-/** Direct Layout 09.04 — the bar's readout: the page the tool acts on, as
- *  "7 of 96". The tool writes it; nobody sets it. */
-export const PAGE_OPTION_FIELDS: ToolOptionField[] = [
-  {
-    kind: "select",
-    key: "page",
-    get label() {
-      return t(PAGE_TOOL.page);
-    },
-    options: [],
-    readout: true,
-  },
-];
+// The tool's id, options and defaults: read before this handler loads.
+export { PAGE_TOOL_ID, PAGE_OPTION_FIELDS } from "../tool-options";
 
 /** Pages can't shrink past this (InDesign's own floor is 1pt; ours
  *  keeps the resize handle grabbable). */

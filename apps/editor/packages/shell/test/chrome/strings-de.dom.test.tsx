@@ -49,6 +49,8 @@ import "../../src/index";
 // Loaded when its flag is on (PagedShell.tsx): its messages too, so the
 // whole shell is here.
 import "../../src/layout/direct/DirectWorkspace";
+// Loaded when its panel is first shown (the editor app's lazy-panels.tsx).
+import "../../src/ai-assistant-ui";
 import { CommandPalette, notifyPalette } from "../../src/chrome/CommandPalette";
 import { detachedEditorScope } from "../../src/state/editor-scope";
 import { menuLabel } from "../../src/chrome/messages";

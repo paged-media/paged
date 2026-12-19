@@ -97,3 +97,24 @@ the contract and extended in the shell ([ADR 226](226-contribution-types-have-on
 The cited assertions in `apps/canvas/src/plugin-api-compat.ts` moved next to the shell types:
 `_ToolRegistrable` in `packages/shell/src/registries/tool.ts` and `_ContractHandlerMountable`
 in `packages/shell/src/tools/gesture-handler.ts`.
+
+## Amendment, 2026-12-18: a built-in tool's handler loads when the tool is armed
+
+The built-in handlers left the editor's first load (Direct Layout BUD-2, the JS budget of
+[ADR 1232](1232-performance-budgets.md)). The contract is unchanged: `gesture` is still a
+synchronous factory.
+
+- `lazyGesture(load)` (`packages/shell/src/tools/lazy-gesture.ts`) wraps a dynamic import in
+  such a factory. Until the module is there, the factory returns a stand-in that records what
+  the spine and the canvas send it (activation, pointer events, keys, deactivation) and
+  replays them to the real handler, in order, once it loads. A press right after arming
+  lands. A tool switched away from before its handler loads, with nothing pressed, makes no
+  handler. A handler that fails to load is logged and the next arming tries again.
+- The rail starts the load when the pointer rests on a slot or a slot takes focus
+  (`preloadToolGesture`), so a click on the rail usually finds the handler there.
+- A tool's data stays in the first load: id, title, shortcut, rail face and its options
+  (`packages/tools/src/tool-options.ts`). The control bar reads them before any handler has
+  loaded.
+- `@paged-media/tools` re-exports no handler module, because a module re-exported by a barrel
+  that loads with the page is counted as loaded with it. Tests and hosts that drive a handler
+  by hand import it from `@paged-media/tools/handlers`.

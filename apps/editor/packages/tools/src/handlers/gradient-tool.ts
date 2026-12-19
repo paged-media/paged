@@ -45,13 +45,11 @@ import type {
   CanvasPointerEvent,
   GestureHandler,
   PagedEditor,
-  ToolOptionField,
   ToolPreviewShape,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 
 import { GRADIENT_RAMP } from "../feedback-messages";
-import { GRADIENT_TOOL } from "../messages";
 import { createGradientAnnotation, stopMarker } from "./gradient-annotation";
 import {
   createFreeformGradientEditor,
@@ -65,6 +63,7 @@ import {
   pxToPt,
   type PageDrag,
 } from "./shared";
+import { GRADIENT_SWATCH_TOOL_ID } from "../tool-options";
 
 const MIN_LENGTH_PT = 1;
 /** Screen px: a ramp stop's marker half-size, and its label's offset. */
@@ -153,54 +152,13 @@ export function gradientRampPreview(
   return shapes;
 }
 
-export const GRADIENT_SWATCH_TOOL_ID = "paged.tool.gradientSwatch";
-
 export type GradientMode = "linear" | FreeformMode;
 
-/** The tool's options: the mode (Linear listed first, so an unset value
- *  shows as the default it reads as) and the spread of new freeform
- *  points. The words are getters, read in the editor's locale when the
- *  popover shows them. */
-export const GRADIENT_OPTION_FIELDS: ToolOptionField[] = [
-  {
-    kind: "select",
-    key: "mode",
-    get label() {
-      return t(GRADIENT_TOOL.mode);
-    },
-    options: [
-      {
-        value: "linear",
-        get label() {
-          return t(GRADIENT_TOOL.linear);
-        },
-      },
-      {
-        value: "freeformPoints",
-        get label() {
-          return t(GRADIENT_TOOL.freeformPoints);
-        },
-      },
-      {
-        value: "freeformLines",
-        get label() {
-          return t(GRADIENT_TOOL.freeformLines);
-        },
-      },
-    ],
-  },
-  {
-    kind: "number",
-    key: "spread",
-    get label() {
-      return t(GRADIENT_TOOL.spread);
-    },
-    min: 0,
-    max: 100,
-    step: 1,
-    unit: "%",
-  },
-];
+// The tool's id, options and defaults: read before this handler loads.
+export {
+  GRADIENT_OPTION_FIELDS,
+  GRADIENT_SWATCH_TOOL_ID,
+} from "../tool-options";
 
 /** The mode the tool's settings hold (Linear when unset or unknown). */
 export function gradientModeOf(paged: PagedEditor): GradientMode {

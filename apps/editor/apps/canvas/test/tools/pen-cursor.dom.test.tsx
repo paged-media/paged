@@ -31,7 +31,7 @@ import {
   resolveCursorCss,
   scopeOf,
 } from "@paged-media/shell";
-import { penCursor } from "@paged-media/tools";
+import { penCursor } from "@paged-media/tools/handlers";
 
 import { mountCanvas, type MountedCanvas } from "./canvas-dom";
 
