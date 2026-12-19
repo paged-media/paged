@@ -57,7 +57,12 @@ export class ViewerError extends Error {
   }
 }
 
-export type LayoutMode = "single" | "continuous";
+/**
+ * How the pages are laid out: one page at a time, every page in one column
+ * (the default), or the pages of a spread side by side with the spreads in
+ * one column, as a layout editor shows a document with facing pages.
+ */
+export type LayoutMode = "single" | "continuous" | "spreads";
 
 export interface ViewerEvents extends Record<string, unknown> {
   loaded: { pageCount: number };
@@ -242,12 +247,18 @@ export async function createViewer(
 
   /** Layout the camera works against — single mode sees one page at y=0. */
   function activeLayout(): SessionPagesLayout {
-    if (mode === "continuous") return layout;
+    if (mode !== "single") return layout;
     const p = layout.pages[page];
     return p
       ? { gapPt: layout.gapPt, pages: [{ ...p, xPt: 0, yPt: 0, index: 0 }] }
       : { gapPt: layout.gapPt, pages: [] };
   }
+
+  /** Tell the session which arrangement the mode shows. */
+  function arrange(): void {
+    session.setPageArrangement?.(mode === "spreads");
+  }
+  arrange();
 
   function requestFrame(): void {
     if (frameQueued || disposed || !bound) return;
@@ -312,7 +323,7 @@ export async function createViewer(
     if (zoomChanged) events.emit("zoomChanged", { zoom: camera.zoom });
     if (scrollChanged)
       events.emit("scrollChanged", { x: camera.x, y: camera.y });
-    if (mode === "continuous") {
+    if (mode !== "single") {
       const now = currentPageAt(camera, layout, viewport());
       if (now !== page) {
         page = now;
@@ -330,7 +341,7 @@ export async function createViewer(
     page = clamped;
     session.setPage(page);
     events.emit("pageChanged", { page });
-    if (mode === "continuous") {
+    if (mode !== "single") {
       applyCamera(scrollToPage(camera, layout, page, viewport()), true);
     } else {
       applyCamera(fitPage(activeLayout(), 0, "page", viewport(), limits), true);
@@ -519,6 +530,8 @@ export async function createViewer(
     layoutMode(next) {
       if (next && next !== mode) {
         mode = next;
+        arrange();
+        layout = session.pageLayout();
         applyCamera(
           fitPage(
             activeLayout(),

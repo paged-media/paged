@@ -49,8 +49,9 @@ export interface SessionDiagnostics {
 export interface SessionPageRect {
   index: number;
   /**
-   * The page's left edge. 0 in the default vertical stack; the pages of a
-   * spread sit side by side. Sessions older than protocol 77 omit it.
+   * The page's left edge. 0 in the default vertical stack; with
+   * `setPageArrangement(true)` the pages of a spread sit side by side, a
+   * left-hand page left of 0. Sessions older than protocol 77 omit it.
    */
   xPt?: number;
   yPt: number;
@@ -80,6 +81,12 @@ export interface ViewerSessionApi {
   pageCount(): number;
   setPage(index: number): void;
   pageLayout(): SessionPagesLayout;
+  /**
+   * Whether `pageLayout` and `present` put the pages of a spread side by
+   * side instead of stacking every page (the default). Keeps for the
+   * documents loaded after it. Optional: older builds only stack.
+   */
+  setPageArrangement?(spreads: boolean): void;
   /**
    * Camera-transformed present of the page layout. `zoom` is CSS px per
    * pt; `scrollX`/`scrollY` place the doc origin in CSS px; `onlyPage`
@@ -130,6 +137,11 @@ export interface ViewerSessionLike {
   set_page(index: number): void;
   /** @deprecated Call `pageLayout` on `adaptSession(session)`. */
   page_layout(): SessionPagesLayout;
+  /**
+   * Optional: older builds lack it.
+   * @deprecated Call `setPageArrangement` on `adaptSession(session)`.
+   */
+  set_page_arrangement?(spreads: boolean): void;
   /**
    * Camera-transformed present of the page layout. `zoom` is CSS px per
    * pt; `scrollX`/`scrollY` place the doc origin in CSS px; `onlyPage`
@@ -198,6 +210,10 @@ export function adaptSession(
       session.resize(width, height, devicePixelRatio),
     free: () => session.free?.(),
   };
+  if (typeof session.set_page_arrangement === "function") {
+    api.setPageArrangement = (spreads) =>
+      session.set_page_arrangement!(spreads);
+  }
   if (typeof session.recoverGpu === "function") {
     api.recoverGpu = () => session.recoverGpu!();
   }

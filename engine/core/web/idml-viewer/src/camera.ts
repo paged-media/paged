@@ -18,9 +18,9 @@
 
 /**
  * Pure camera math over the page layout. Doc space is pt (each page at
- * its canvas place per `page_layout()`: by default a vertical stack, with
- * the pages of a spread side by side); the camera maps a
- * doc point `p` to viewport CSS px as `scroll + p * zoom`. Everything
+ * its canvas place per `page_layout()`: a vertical stack, or the pages of
+ * a spread side by side in the `"spreads"` mode); the camera maps a doc
+ * point `p` to viewport CSS px as `scroll + p * zoom`. Everything
  * here is side-effect-free so the invariants (zoom-to-anchor, fit,
  * clamps, current-page) are unit-testable without a canvas.
  */

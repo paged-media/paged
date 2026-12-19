@@ -87,8 +87,24 @@ export class FakeSession implements ViewerSessionLike {
     this.pageSets.push(index);
   }
 
+  /** What `set_page_arrangement` was last told. */
+  spreads: boolean | null = null;
+  set_page_arrangement(spreads: boolean): void {
+    this.spreads = spreads;
+  }
+
+  /** With spreads: page 1 right of the spine, then pairs, as the wasm's. */
   page_layout(): SessionPagesLayout {
-    return this.layout;
+    if (!this.spreads) return this.layout;
+    const { gapPt, pages } = this.layout;
+    return {
+      gapPt,
+      pages: pages.map((p) => ({
+        ...p,
+        xPt: p.index % 2 === 1 ? -p.widthPt : 0,
+        yPt: Math.ceil(p.index / 2) * (p.heightPt + gapPt),
+      })),
+    };
   }
 
   present(
