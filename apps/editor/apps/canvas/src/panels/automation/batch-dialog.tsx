@@ -36,8 +36,9 @@
 //      which is true — its result was just written out — so the next open
 //      does not ask about it.
 //
-// The open document is asked about ONCE, before the first file (the
-// replace question, ADR 230). Nothing is written back to the picked files:
+// Where the editor holds several documents the batch runs in a tab of its
+// own (editor ADR 1250). Where it holds one, the open document is asked
+// about ONCE, before the first file (the replace question, ADR 230). Nothing is written back to the picked files:
 // a browser cannot, and a batch that overwrote its inputs would be the
 // destructive default Photoshop's own Batch makes optional.
 
@@ -46,8 +47,11 @@ import type { CSSProperties, ReactNode } from "react";
 
 import {
   BATCH_FORMATS,
-  confirmDiscard,
+  confirmOpen,
   createValueStore,
+  documentSessionsOf,
+  editorOnScreen,
+  editorWithDocument,
   mintBlankDocument,
   ModalDialog,
   ModalDialogTitle,
@@ -139,10 +143,9 @@ export const BATCH_MENU_ITEMS: RouteContribution[] = [placed(BATCH_COMMAND)];
 
 /** Export the open document as `format`. */
 async function exportAs(
-  editor: PagedEditor,
+  client: PagedEditor["client"],
   format: BatchFormat,
 ): Promise<Uint8Array> {
-  const client = editor.client;
   if (format === "idml") return (await client.exportIdml()).bytes;
   if (format === "paged") return client.exportPaged();
   return (await client.exportPdf({ standard: "pdf17" })).bytes;
@@ -166,12 +169,14 @@ export function appBatchDeps(
     setStatus?: (s: string) => void;
   } = {},
 ): BatchDeps<File> {
-  const client = editor.client;
   const warnings: string[] = [];
   const sinks = {
     setStatus: options.setStatus ?? (() => {}),
     pushWarning: (w: string) => void warnings.push(w),
   };
+  // The batch's document stays on screen (`runInBatchDocument`), and each
+  // file replaces the one before it.
+  const client = editor.client;
   return {
     async open(file) {
       warnings.length = 0;
@@ -179,19 +184,45 @@ export function appBatchDeps(
       if (!blank) throw new Error(warnings.at(-1) ?? t(M.noDocument));
       const before = client.openDocument;
       const mark = client.editMark;
-      await openFile(editor, file, sinks);
+      await openFile(await editorWithDocument(editor, blank), file, sinks);
       // It opened (a new load) or it added to the blank (an edit).
       if (client.openDocument === before && client.editMark === mark) {
         throw new Error(warnings.at(-1) ?? t(M.noDocument));
       }
     },
     player: playerDeps(editor.registries.commands, client),
-    exportAs: (format) => exportAs(editor, format),
+    exportAs: (format) => exportAs(client, format),
     deliver:
       options.deliver ??
       ((name, bytes, format) => downloadBytes(bytes, name, MIME[format])),
     afterFile: () => client.markSaved(),
   };
+}
+
+/**
+ * Run a batch in a document of its own (editor ADR 1250): where several may
+ * be open the files open one after the other in a new tab, and the open
+ * documents are left alone; everywhere else they replace the open one,
+ * after its question. The screen stays with the batch while it runs.
+ */
+async function runInBatchDocument<T>(
+  editor: PagedEditor,
+  run: (editor: PagedEditor) => Promise<T>,
+): Promise<T | null> {
+  if (
+    !(await confirmOpen(editor.scope, editor.client, { action: t(M.opening) }))
+  )
+    return null;
+  const sessions = documentSessionsOf(editor.scope);
+  if (sessions.multiple()) {
+    const session = sessions.begin();
+    if (!(await sessions.activate(session.key))) {
+      await sessions.drop(session.key);
+      return null;
+    }
+  }
+  const release = sessions.hold({ inPlace: true });
+  return run(await editorOnScreen(editor)).finally(release);
 }
 
 export function BatchDialog() {
@@ -237,18 +268,20 @@ function BatchForm({ close }: { close: () => void }) {
 
   const run = async () => {
     if (!action) return;
-    if (!(await confirmDiscard(editor, t(M.opening)))) return;
-    abort.current = { aborted: false };
-    setRunning(true);
-    setLog([]);
-    setSummary(null);
-    const result = await withImportHooksSuppressed(editor.scope, () =>
-      runBatch(files, action, format, appBatchDeps(editor), {
-        onProgress: setProgress,
-        onLog: (entry) => setLog((prev) => [...prev, entry]),
-        signal: abort.current,
-      }),
-    );
+    const result = await runInBatchDocument(editor, (at) => {
+      abort.current = { aborted: false };
+      setRunning(true);
+      setLog([]);
+      setSummary(null);
+      return withImportHooksSuppressed(at.scope, () =>
+        runBatch(files, action, format, appBatchDeps(at), {
+          onProgress: setProgress,
+          onLog: (entry) => setLog((prev) => [...prev, entry]),
+          signal: abort.current,
+        }),
+      );
+    });
+    if (!result) return;
     setRunning(false);
     setSummary(
       result.cancelled

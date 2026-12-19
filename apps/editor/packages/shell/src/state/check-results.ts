@@ -67,7 +67,11 @@ import {
 } from "@paged-media/client";
 
 import { useOptionalCanvasClient } from "./canvas-client-context";
-import { scoped, useEditorScope, type EditorScope } from "./editor-scope";
+import {
+  documentScoped,
+  useEditorScope,
+  type EditorScope,
+} from "./editor-scope";
 import { describesNow, type DocumentRevision } from "./style-impact";
 
 /** What a result claims about. */
@@ -514,7 +518,7 @@ class CheckResultStore {
   }
 }
 
-const CHECKS = scoped("checkResults", () => new CheckResultStore());
+const CHECKS = documentScoped("checkResults", () => new CheckResultStore());
 
 /** Wire `scope`'s store to the editor's client (idempotent). */
 export function attachCheckResults(

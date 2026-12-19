@@ -59,7 +59,7 @@ import {
   type loadBundle,
 } from "@paged-media/plugin-sdk";
 import {
-  confirmReplace,
+  confirmLeave,
   createEditorScope,
   setDocumentSourceSink,
   type DirtySource,
@@ -182,7 +182,10 @@ async function mayLeave(
     session?.tag()?.revision === sent.request.revision
   )
     return true;
-  return confirmReplace(at, client, { action: t(HOST.leaving) });
+  return confirmLeave(
+    { scope: at, client: client as CanvasClient },
+    t(HOST.leaving),
+  );
 }
 
 export function hostCommands(

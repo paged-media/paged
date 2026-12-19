@@ -30,7 +30,7 @@ import { useSyncExternalStore } from "react";
 
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   useEditorScope,
   type EditorScope,
   type ValueStore,
@@ -53,7 +53,7 @@ export interface DropIntentDrag {
   } | null;
 }
 
-const DRAG = scoped("dropIntentDrag", () =>
+const DRAG = documentScoped("dropIntentDrag", () =>
   createValueStore<DropIntentDrag | null>(null),
 );
 

@@ -29,7 +29,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import {
   createValueStore,
   onImported,
-  scoped,
+  documentScoped,
   useEditorScope,
   useRegistries,
   useRegistryView,
@@ -79,7 +79,7 @@ export function moduleOf(id: string): string {
 }
 
 /** The modules whose documents were opened in this editor. */
-const SOURCES = scoped("exportSourceModules", () =>
+const SOURCES = documentScoped("exportSourceModules", () =>
   createValueStore<readonly string[]>([]),
 );
 

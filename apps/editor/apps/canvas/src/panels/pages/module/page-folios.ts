@@ -25,12 +25,15 @@
 
 import {
   scopeOf,
-  scoped,
+  documentScoped,
   type EditorScope,
   type PagedEditor,
 } from "@paged-media/shell";
 
-const FOLIOS = scoped("pagesModuleFolios", () => new Map<string, string>());
+const FOLIOS = documentScoped(
+  "pagesModuleFolios",
+  () => new Map<string, string>(),
+);
 
 /** Keep the folios of the page map just read (the module's layout effect). */
 export function rememberFolios(

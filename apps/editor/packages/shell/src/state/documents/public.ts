@@ -1,0 +1,64 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The shell's public names for the documents an editor holds open (editor
+// ADR 1250): the document scopes, the sessions, where an open lands, and
+// the providers that draw and serve them.
+
+export {
+  documentScoped,
+  documentScopeOf,
+  editorScopeOf,
+  isActiveDocumentScope,
+  useOwnEditorScope,
+} from "../editor-scope";
+export { takeFirstFit } from "../camera-context";
+export {
+  closeDocumentTab,
+  confirmLeave,
+  editorOnScreen,
+  editorWithDocument,
+} from "../commands/file-commands";
+export {
+  allowsSeveralDocuments,
+  documentIdOf,
+  documentSessionOf,
+  documentSessionsOf,
+  liveDocumentOf,
+  MULTIPLE_DOCUMENTS_FEATURE,
+  showDocumentOf,
+  useDocumentSessions,
+  type DocumentSession,
+  type DocumentSessions,
+  type DocumentSessionsSnapshot,
+  type DocumentSwitch,
+} from "./sessions";
+export {
+  confirmOpen,
+  openDocumentIn,
+  type OpenOutcome,
+  type OpenSinks,
+  type OpenTarget,
+} from "./open-target";
+export {
+  DocumentSessionsProvider,
+  OpenDocumentServices,
+  PerDocument,
+} from "./per-document";
+export { documentRecordOf, type DocumentRecord } from "../document-context";

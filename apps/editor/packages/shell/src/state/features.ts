@@ -62,6 +62,11 @@ export const CHROME_FEATURES = [
   // (never a glob), and it is read once, when the shell mounts
   // (layout/direct/flag.ts), not through `allows`.
   "workspace.directLayout",
+  // Several documents open in one window (editor ADR 1250, decision 8):
+  // opt-in the same way, read the same way (state/documents/sessions.ts).
+  // On in the full editor's preset alone, and only where the body has a
+  // document row to switch them in.
+  "workspace.multipleDocuments",
 ] as const;
 
 /** `command:paged.object.lock`, `menu:Window/*`, `chrome:rulers`, … */

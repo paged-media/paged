@@ -40,6 +40,7 @@ import type { PanelProps } from "../registries/panel";
 import { useChromeRegions } from "../state/chrome-regions";
 import { useTouchSized } from "../state/compact";
 import { useOptionalDocument } from "../state/document-context";
+import { PerDocument } from "../state/documents/per-document";
 import { useEditorScope } from "../state/editor-scope";
 import { useRegistryView } from "../state/live";
 import { usePaged } from "../state/paged-editor";
@@ -226,10 +227,18 @@ export function CanvasColumn({
       {/* W2.8 — headless guide-drag controller (ruler → drag →
           insert/move/delete guide). Only on the real canvas surface,
           not the export-style overrides (which have no rulers). */}
-      {!isOverride && <GuideDragController />}
+      {!isOverride && (
+        <PerDocument>
+          <GuideDragController />
+        </PerDocument>
+      )}
       {/* W2.9 — headless threading controller (out-port → loaded
           cursor → linkFrames / insertTextFrame; overset badge set). */}
-      {!isOverride && <ThreadingController />}
+      {!isOverride && (
+        <PerDocument>
+          <ThreadingController />
+        </PerDocument>
+      )}
       {sheetFormId !== null && (
         <section
           data-field-sheet

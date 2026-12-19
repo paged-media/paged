@@ -95,7 +95,6 @@ import { useFeedbackWiring } from "./shell/wiring/useFeedbackWiring";
 import { usePublishFps } from "./shell/wiring/usePublishFps";
 import { useWorkerMessages } from "./shell/wiring/useWorkerMessages";
 import { CameraProvider } from "./state/camera-context";
-import { CanvasClientProvider } from "./state/canvas-client-context";
 import { ChromeRegionsProvider, chromeRegionsOf } from "./state/chrome-regions";
 import { dropFile, dropFileAs } from "./state/commands/file-commands";
 import { ContentSelectionProvider } from "./state/content-selection-context";
@@ -112,10 +111,11 @@ import type { DropIntent } from "./state/drop-intent";
 import { EditContextStackProvider } from "./state/edit-context-stack";
 import { EditorRoot } from "./state/editor-root";
 import {
-  createEditorScope,
-  EditorScopeProvider,
-  type EditorScope,
-} from "./state/editor-scope";
+  DocumentSessionsProvider,
+  OpenDocumentServices,
+} from "./state/documents/per-document";
+import { allowsSeveralDocuments } from "./state/documents/sessions";
+import { createEditorScope, type EditorScope } from "./state/editor-scope";
 import { FormattingAffectsProvider } from "./state/formatting-affects-context";
 import { GuideDragProvider } from "./state/guide-drag-context";
 import { InstrumentationProvider } from "./state/instrumentation-context";
@@ -313,76 +313,78 @@ export function PagedShell({
     chooseDirectLayout(scope ?? ownScope, features, directLayout),
   );
   return (
-    <EditorScopeProvider scope={scope ?? ownScope}>
+    <DocumentSessionsProvider
+      scope={scope ?? ownScope}
+      client={client}
+      multiple={direct && allowsSeveralDocuments(features)}
+    >
       <DebugErrorBoundary label="paged-shell" scope={scope ?? ownScope}>
         <EditorDocumentUnitProvider>
-          <CanvasClientProvider client={client}>
-            <ChromeRegionsProvider value={chromeRegions}>
-              <SessionPolicyProvider
-                policy={sessionPolicy ?? DEFAULT_SESSION}
-                {...(onSessionRoleChange
-                  ? { onRoleChange: onSessionRoleChange }
-                  : {})}
-              >
-                <ThemeProvider>
-                  <EditorRoot ownsPage={ownsPage}>
-                    <InteractionProvider>
-                      <CameraProvider>
-                        <DocumentProvider>
-                          {/* ToolProvider above SelectionProvider: the selection
-                           *  context's `activeTool` facade reads the tool stack. */}
-                          <ToolProvider>
-                            <WorkflowModeProvider initialMode={initialMode}>
-                              <ScreenModeProvider>
-                                <ToolSettingsProvider
-                                  defaults={toolOptionDefaults}
-                                >
-                                  <FormattingAffectsProvider>
-                                    <SelectionProvider>
-                                      <ContentSelectionProvider>
-                                        <StoryRangeProvider
-                                          resolver={storyRanges ?? null}
-                                        >
-                                          <OverlaySignalsProvider>
-                                            {/* W2.8 — guide creation/drag state, shared
+          <ChromeRegionsProvider value={chromeRegions}>
+            <SessionPolicyProvider
+              policy={sessionPolicy ?? DEFAULT_SESSION}
+              {...(onSessionRoleChange
+                ? { onRoleChange: onSessionRoleChange }
+                : {})}
+            >
+              <ThemeProvider>
+                <EditorRoot ownsPage={ownsPage}>
+                  <InteractionProvider>
+                    <CameraProvider>
+                      <DocumentProvider>
+                        {/* ToolProvider above SelectionProvider: the selection
+                         *  context's `activeTool` facade reads the tool stack. */}
+                        <ToolProvider>
+                          <WorkflowModeProvider initialMode={initialMode}>
+                            <ScreenModeProvider>
+                              <ToolSettingsProvider
+                                defaults={toolOptionDefaults}
+                              >
+                                <FormattingAffectsProvider>
+                                  <SelectionProvider>
+                                    <ContentSelectionProvider>
+                                      <StoryRangeProvider
+                                        resolver={storyRanges ?? null}
+                                      >
+                                        <OverlaySignalsProvider>
+                                          {/* W2.8 — guide creation/drag state, shared
                                   by the ruler hit zones, the controller,
                                   and the guide overlay. */}
-                                            <GuideDragProvider>
-                                              {/* W2.9 — text-frame threading state
+                                          <GuideDragProvider>
+                                            {/* W2.9 — text-frame threading state
                                     (ports + loaded cursor + controller). */}
-                                              <ThreadingProvider>
-                                                {/* W3.A2 — table cell selection,
+                                            <ThreadingProvider>
+                                              {/* W3.A2 — table cell selection,
                                       shared by the canvas hit handler,
                                       the Table panel, and the cell
                                       overlay. */}
-                                                <TableSelectionProvider>
-                                                  <InstrumentationProvider>
-                                                    {/* W3.2 — the edit-context stack
+                                              <TableSelectionProvider>
+                                                <InstrumentationProvider>
+                                                  {/* W3.2 — the edit-context stack
                                         (B-02/W-03): the active scoped-
                                         editing-mode stack + breadcrumb +
                                         write-scope. Above PagedEditor so
                                         chrome + canvas integration can
                                         read it. */}
-                                                    <EditContextStackProvider>
-                                                      {/* ADR 023 phase C — the binding-
+                                                  <EditContextStackProvider>
+                                                    {/* ADR 023 phase C — the binding-
                                         provider seam. Deliberately
                                         INSIDE the edit-context stack:
                                         a provider's lifetime is that
                                         stack's, and reading them in
                                         that order is the point. */}
-                                                      <BindingProviderProvider
+                                                    <BindingProviderProvider
+                                                      host={
+                                                        bindingProviders ?? null
+                                                      }
+                                                    >
+                                                      <ObjectModelProvider
                                                         host={
-                                                          bindingProviders ??
-                                                          null
+                                                          objectModel ?? null
                                                         }
                                                       >
-                                                        <ObjectModelProvider
-                                                          host={
-                                                            objectModel ?? null
-                                                          }
-                                                        >
-                                                          <PagedEditorProvider>
-                                                            {/* Actions — the command recorder.
+                                                        <PagedEditorProvider>
+                                                          {/* Actions — the command recorder.
                                         INSIDE PagedEditorProvider (it
                                         needs the registries) and OUTSIDE
                                         ShellChrome, because the right
@@ -391,78 +393,75 @@ export function PagedShell({
                                         would stop recording the moment
                                         the user switched tabs to do the
                                         thing they were recording. */}
-                                                            <ActionsProvider>
-                                                              <SeedFeatures
-                                                                features={
-                                                                  features
-                                                                }
-                                                              />
-                                                              {/* Editor ADR 287 — the View menu's
+                                                          <ActionsProvider>
+                                                            <SeedFeatures
+                                                              features={
+                                                                features
+                                                              }
+                                                            />
+                                                            {/* Editor ADR 287 — the View menu's
                                         mode and snapping, handed to the
                                         engine. */}
-                                                              <ViewSettingsSync />
-                                                              <ShellChrome
-                                                                panels={panels}
-                                                                overlays={
-                                                                  overlays
-                                                                }
-                                                                tools={tools}
-                                                                headerExtras={
-                                                                  headerExtras
-                                                                }
-                                                                notices={
-                                                                  notices
-                                                                }
-                                                                modes={modes}
-                                                                panelRail={
-                                                                  panelRail
-                                                                }
-                                                                canvasComponent={
-                                                                  canvasComponent
-                                                                }
-                                                                initialDocumentSizePt={
-                                                                  initialDocumentSizePt
-                                                                }
-                                                                guardUnload={
-                                                                  guardUnload
-                                                                }
-                                                                direct={direct}
-                                                                preview={
-                                                                  directLayout?.preview ===
-                                                                  true
-                                                                }
-                                                              >
-                                                                {children}
-                                                              </ShellChrome>
-                                                            </ActionsProvider>
-                                                          </PagedEditorProvider>
-                                                        </ObjectModelProvider>
-                                                      </BindingProviderProvider>
-                                                    </EditContextStackProvider>
-                                                  </InstrumentationProvider>
-                                                </TableSelectionProvider>
-                                              </ThreadingProvider>
-                                            </GuideDragProvider>
-                                          </OverlaySignalsProvider>
-                                        </StoryRangeProvider>
-                                      </ContentSelectionProvider>
-                                    </SelectionProvider>
-                                  </FormattingAffectsProvider>
-                                </ToolSettingsProvider>
-                              </ScreenModeProvider>
-                            </WorkflowModeProvider>
-                          </ToolProvider>
-                        </DocumentProvider>
-                      </CameraProvider>
-                    </InteractionProvider>
-                  </EditorRoot>
-                </ThemeProvider>
-              </SessionPolicyProvider>
-            </ChromeRegionsProvider>
-          </CanvasClientProvider>
+                                                            <ViewSettingsSync />
+                                                            <ShellChrome
+                                                              panels={panels}
+                                                              overlays={
+                                                                overlays
+                                                              }
+                                                              tools={tools}
+                                                              headerExtras={
+                                                                headerExtras
+                                                              }
+                                                              notices={notices}
+                                                              modes={modes}
+                                                              panelRail={
+                                                                panelRail
+                                                              }
+                                                              canvasComponent={
+                                                                canvasComponent
+                                                              }
+                                                              initialDocumentSizePt={
+                                                                initialDocumentSizePt
+                                                              }
+                                                              guardUnload={
+                                                                guardUnload
+                                                              }
+                                                              direct={direct}
+                                                              preview={
+                                                                directLayout?.preview ===
+                                                                true
+                                                              }
+                                                            >
+                                                              {children}
+                                                            </ShellChrome>
+                                                          </ActionsProvider>
+                                                        </PagedEditorProvider>
+                                                      </ObjectModelProvider>
+                                                    </BindingProviderProvider>
+                                                  </EditContextStackProvider>
+                                                </InstrumentationProvider>
+                                              </TableSelectionProvider>
+                                            </ThreadingProvider>
+                                          </GuideDragProvider>
+                                        </OverlaySignalsProvider>
+                                      </StoryRangeProvider>
+                                    </ContentSelectionProvider>
+                                  </SelectionProvider>
+                                </FormattingAffectsProvider>
+                              </ToolSettingsProvider>
+                            </ScreenModeProvider>
+                          </WorkflowModeProvider>
+                        </ToolProvider>
+                      </DocumentProvider>
+                    </CameraProvider>
+                  </InteractionProvider>
+                </EditorRoot>
+              </ThemeProvider>
+            </SessionPolicyProvider>
+          </ChromeRegionsProvider>
         </EditorDocumentUnitProvider>
       </DebugErrorBoundary>
-    </EditorScopeProvider>
+    </DocumentSessionsProvider>
   );
 }
 
@@ -588,7 +587,11 @@ function ShellChrome({
   };
   const services = (
     <>
-      {guardUnload && <UnsavedChangesGuard />}
+      {guardUnload && (
+        <OpenDocumentServices>
+          <UnsavedChangesGuard />
+        </OpenDocumentServices>
+      )}
       {debugHandlesEnabled() && (
         <DebugContextProbe targetRef={debugContextRef} />
       )}

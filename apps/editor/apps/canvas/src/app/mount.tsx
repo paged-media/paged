@@ -276,8 +276,8 @@ export function mountEditor(
   // Editor ADR 1204 — the recovery journal, this editor's own session.
   const recovery =
     (options.recovery ?? library)
-      ? startRecovery(instance.scope, () =>
-          instance.services.documentIdentity.current(),
+      ? startRecovery(instance.scope, (docId) =>
+          instance.services.documentIdentity.of(docId),
         )
       : Promise.resolve(null);
   // The start is decided once the journal has said what it offers: then

@@ -22,8 +22,6 @@ import {
   useCallback,
   useContext,
   useMemo,
-  useRef,
-  useState,
   type PropsWithChildren,
 } from "react";
 
@@ -36,6 +34,12 @@ import {
 } from "@paged-media/client";
 
 import { useCanvasClient } from "./canvas-client-context";
+import {
+  documentState,
+  useDocumentScope,
+  useDocumentState,
+} from "./document-state";
+import { documentScoped, isActiveDocumentScope, scoped } from "./editor-scope";
 
 interface ContentSelectionContextValue {
   /** Canonical content selection (story + offsets + affinity). */
@@ -119,8 +123,8 @@ const Context = createContext<ContentSelectionContextValue | null>(null);
 
 // The held style, mirrored for the text input path, which inserts from a
 // key handler outside React's render (`heldTypingStyle`). One caret per
-// editor, so it is kept by the editor's client (plan task E1): written
-// only by that editor's provider's setter.
+// open document, so it is kept by the document's client (plan task E1;
+// editor ADR 1250): written only by the provider's setter for it.
 const heldBy = new WeakMap<object, TypingStyle | null>();
 
 /** The character style held for the caret `sel` in `client`'s editor
@@ -143,61 +147,93 @@ export function heldTypingStyle(
     : null;
 }
 
-export function ContentSelectionProvider({ children }: PropsWithChildren) {
-  const client = useCanvasClient();
-  const [contentSelection, setContentSelectionRaw] =
-    useState<ContentSelection | null>(null);
-  const [caret, setCaret] = useState<CaretGeometry | null>(null);
-  const [selectionRects, setSelectionRects] = useState<SelectionRect[]>([]);
-  const contentSelectionRef = useRef<ContentSelection | null>(null);
+const SELECTION = documentState<ContentSelection | null>(
+  "contentSelection",
+  () => null,
+);
+const CARET = documentState<CaretGeometry | null>("caret", () => null);
+const RECTS = documentState<SelectionRect[]>("selectionRects", () => []);
+const TYPING_STYLE = documentState<TypingStyle | null>(
+  "typingStyle",
+  () => null,
+);
+const PAGE_PIN = documentState<PagePin | null>("pagePin", () => null);
+
+/** What an open document's caret keeps outside React's state (editor ADR
+ *  1250, rows 14 and 19). */
+const CARET_STATE = documentScoped("caretState", () => ({
+  selection: { current: null as ContentSelection | null },
   // The newest selection's number. A caret or rects answer is applied only
   // while its selection is still the newest, so an answer that arrives
   // after the selection moved or was cleared (Escape) is dropped (SH-106,
   // ADR 248).
-  const newestSelection = useRef(0);
-  const [typingStyle, setTypingStyleRaw] = useState<TypingStyle | null>(null);
-  const [pagePin, setPagePin] = useState<PagePin | null>(null);
-  // The selection's listeners: one set for the provider's life.
-  const [selectionListeners] = useState(() => new Set<() => void>());
-  // eslint-disable-next-line no-restricted-syntax -- a member of the context value, an effect dependency of its consumers (ADR 229)
-  const subscribeSelection = useCallback(
-    (listener: () => void) => {
-      selectionListeners.add(listener);
+  newest: 0,
+  // A typed caret's notice to the selection's listeners, held while keys
+  // keep coming (F-56): when it was first held, and the timer that sends it.
+  held: null as {
+    since: number;
+    timer: ReturnType<typeof setTimeout>;
+  } | null,
+}));
+
+/** The selection's listeners, per editor: a plugin's reader of the caret
+ *  hears the document on screen, whichever it is. */
+const LISTENERS = scoped("contentSelectionListeners", () => {
+  const listeners = new Set<() => void>();
+  return {
+    listeners,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
       return () => {
-        selectionListeners.delete(listener);
+        listeners.delete(listener);
       };
     },
-    [selectionListeners],
+  };
+});
+
+export function ContentSelectionProvider({ children }: PropsWithChildren) {
+  const client = useCanvasClient();
+  const scope = useDocumentScope();
+  const [contentSelection, setContentSelectionRaw] = useDocumentState(
+    scope,
+    SELECTION,
   );
+  const [caret, setCaret] = useDocumentState(scope, CARET);
+  const [selectionRects, setSelectionRects] = useDocumentState(scope, RECTS);
+  const [typingStyle, setTypingStyleRaw] = useDocumentState(
+    scope,
+    TYPING_STYLE,
+  );
+  const [pagePin, setPagePin] = useDocumentState(scope, PAGE_PIN);
+  const state = scope.get(CARET_STATE);
+  const contentSelectionRef = state.selection;
+  const { listeners, subscribe: subscribeSelection } = scope.get(LISTENERS);
   // eslint-disable-next-line no-restricted-syntax -- a member of the context value, an effect dependency of its consumers (ADR 229)
   const setTypingStyle = useCallback(
     (style: TypingStyle | null) => {
       heldBy.set(client, style);
       setTypingStyleRaw(style);
     },
-    [client],
+    [client, setTypingStyleRaw],
   );
-  // A typed caret's notice to the selection's listeners, held while keys
-  // keep coming (F-56): when it was first held, and the timer that sends it.
-  const heldNotice = useRef<{
-    since: number;
-    timer: ReturnType<typeof setTimeout>;
-  } | null>(null);
   // eslint-disable-next-line no-restricted-syntax -- a member of the context value, an effect dependency of its consumers (ADR 229)
   const setContentSelection = useCallback(
     (sel: ContentSelection | null, opts?: { typing?: boolean }) => {
+      const at = scope.get(CARET_STATE);
       setContentSelectionRaw(sel);
       // The ref leads the render, so a listener reads the new selection,
       // and so does a panel that reads the caret reader handed to plugins
       // (`getEditor().contentSelection.contentSelectionRef`) while it
       // renders. This setter is the only writer of the selection, so the
       // ref always holds the newest one.
-      contentSelectionRef.current = sel;
+      at.selection.current = sel;
       const notify = () => {
-        const held = heldNotice.current;
-        if (held) clearTimeout(held.timer);
-        heldNotice.current = null;
-        for (const fn of [...selectionListeners]) {
+        if (at.held) clearTimeout(at.held.timer);
+        at.held = null;
+        // A caret that moves in a document behind another is nobody's
+        // selection now.
+        if (!isActiveDocumentScope(scope)) return;
+        for (const fn of [...listeners]) {
           try {
             fn();
           } catch {
@@ -207,13 +243,13 @@ export function ContentSelectionProvider({ children }: PropsWithChildren) {
       };
       if (opts?.typing) {
         const now = Date.now();
-        const since = heldNotice.current?.since ?? now;
-        if (heldNotice.current) clearTimeout(heldNotice.current.timer);
+        const since = at.held?.since ?? now;
+        if (at.held) clearTimeout(at.held.timer);
         const wait = Math.max(
           0,
           Math.min(TYPING_SETTLE_MS, since + TYPING_HOLD_MAX_MS - now),
         );
-        heldNotice.current = { since, timer: setTimeout(notify, wait) };
+        at.held = { since, timer: setTimeout(notify, wait) };
       } else {
         notify();
       }
@@ -221,8 +257,8 @@ export function ContentSelectionProvider({ children }: PropsWithChildren) {
       // old caret goes (an insert applies it before it moves the caret).
       setTypingStyle(null);
       void client.setSelection(sel);
-      const asked = ++newestSelection.current;
-      const current = () => asked === newestSelection.current;
+      const asked = ++at.newest;
+      const current = () => asked === at.newest;
       if (sel) {
         void client
           .caretGeometry(sel)
@@ -241,7 +277,15 @@ export function ContentSelectionProvider({ children }: PropsWithChildren) {
         setSelectionRects([]);
       }
     },
-    [client, setTypingStyle, selectionListeners],
+    [
+      client,
+      scope,
+      listeners,
+      setContentSelectionRaw,
+      setCaret,
+      setSelectionRects,
+      setTypingStyle,
+    ],
   );
 
   // eslint-disable-next-line no-restricted-syntax -- the context value its consumers compare (ADR 229)
@@ -266,11 +310,15 @@ export function ContentSelectionProvider({ children }: PropsWithChildren) {
       contentSelection,
       setContentSelection,
       caret,
+      setCaret,
       selectionRects,
+      setSelectionRects,
+      contentSelectionRef,
       typingStyle,
       setTypingStyle,
       subscribeSelection,
       pagePin,
+      setPagePin,
     ],
   );
 

@@ -127,7 +127,7 @@ export async function openSample(
   },
   deps: {
     fetcher?: typeof fetch;
-    open?: typeof openDocumentFile;
+    open?: (...args: Parameters<typeof openDocumentFile>) => Promise<unknown>;
     /** The catalog the sample came from, when not the build's own. */
     base?: string;
   } = {},

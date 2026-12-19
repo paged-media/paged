@@ -38,7 +38,7 @@ import {
 import {
   createValueStore,
   placed,
-  scoped,
+  documentScoped,
   scopeOf,
   useOptionalPaged,
   useScoped,
@@ -52,7 +52,7 @@ type Reads = ReadonlyMap<string, TextRead<unknown>>;
 const NOTHING: Reads = new Map();
 
 /** The selection's reads of the toggle properties, per editor. */
-export const TEXT_FORMAT_STATE = scoped("textFormatState", () =>
+export const TEXT_FORMAT_STATE = documentScoped("textFormatState", () =>
   createValueStore<Reads>(NOTHING),
 );
 

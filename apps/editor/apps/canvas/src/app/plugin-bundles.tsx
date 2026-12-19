@@ -21,9 +21,12 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import {
   setActionsDoor,
   setCommentAnchorLookup,
+  documentIdOf,
+  documentRecordOf,
+  editorOnScreen,
   loadDocumentFile,
+  openDocumentIn,
   takePendingImportSource,
-  useDocument,
   usePaged,
   useRegistries,
   useEditContextStack,
@@ -33,7 +36,6 @@ import {
   type ShellSchemaPanelRendererProps,
   notifySinkOf,
 } from "@paged-media/shell";
-import type { DocumentHandle } from "@paged-media/client";
 import { loadBundle, mlObjectModel } from "@paged-media/plugin-sdk";
 import { createEditorMlService } from "../ml/create-editor-ml";
 import { browserPngCodec } from "../ml/png-codec";
@@ -88,7 +90,7 @@ import { requestListFocus } from "@paged-media/shell/state/list-focus";
 import { referenceTypedCommands } from "@paged-media/helpers";
 import { referenceDoorOf } from "../commands/reference-commands";
 import { appCatalogRegistry } from "../panels/catalog-registry";
-import { problemsOf } from "../panels/review/problems-store";
+import { editorProblemsOf, problemsOf } from "../panels/review/problems-store";
 import { exitEditContextAsked } from "./exit-edit-context";
 import { useEditorInstance } from "./instance";
 
@@ -126,28 +128,33 @@ void _schemaRendererCompat;
  * handlers never close over a stale snapshot.
  */
 
+/** The load's progress goes nowhere: an importer says its own. */
+const SILENT = { setStatus: () => {}, pushWarning: () => {} };
+
+/** `bytes` in a fresh (non-shared) buffer: a plugin's may be backed by
+ *  shared memory, which is no valid BlobPart. */
+function ownBytes(bytes: Uint8Array): ArrayBuffer {
+  const own = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(own).set(bytes);
+  return own;
+}
+
 export function PluginBundles() {
   const { surfaces, scope, services } = useEditorInstance();
   const paged = usePaged();
   const registries = useRegistries();
   // ADR 323 — the editor's object registry's core seam reads this editor.
   services.objects.setEditor(paged);
-  // The document context (setHandle + snapshot sinks) so a plugin importer that
-  // opens a NEW document via host.nativeDocument.open activates it in the view,
-  // exactly like File▸Open.
-  const doc = useDocument();
   // v66 — `host.shell.enterEditContext`: the same entry the double-click
   // takes, by type (its closure tracks the registries and client).
   const { enterContextByType } = useEditContextEntry();
   // The mount-once effect below hands out closures that read the live
-  // editor handle, document context and entry through these refs, each
+  // editor handle and entry through these refs, each
   // written after its render commits (ADR 229).
   const pagedRef = useRef(paged);
-  const docRef = useRef(doc);
   const enterContextRef = useRef(enterContextByType);
   useLayoutEffect(() => {
     pagedRef.current = paged;
-    docRef.current = doc;
     enterContextRef.current = enterContextByType;
   });
   // Extensions ADR 334 — `host.shell.exitEditContext`: leave the ACTIVE
@@ -182,9 +189,7 @@ export function PluginBundles() {
     // `network: false`, so the door is dormant but correctly wired for the
     // first bundle that asks (paged.data's remote adapter, M1).
     const consent = editorConsent.backend;
-    const detachIdentity = documentIdentity.attach(
-      () => pagedRef.current?.client.openDocument ?? null,
-    );
+    const detachIdentity = documentIdentity.attach(() => documentIdOf(scope));
     // D-11 (rfc-credential-store): the reference-only credential store behind
     // host.secrets — lets a bundle (paged.data's authenticated DB-attach /
     // remote sources) have the host HOLD a credential by ref. set/exists/forget
@@ -208,42 +213,35 @@ export function PluginBundles() {
     // importer-opened native document actually renders. Mirrors PagedShell's
     // own drop handler; status/warnings go to the plugin's own log, so they no-op.
     const openBytes = async (bytes: Uint8Array, name: string) => {
-      const client = pagedRef.current?.client;
-      if (!client) return;
-      const d = docRef.current;
+      const editor = pagedRef.current;
+      if (!editor) return;
       // U14 — `nativeDocument.open(bytes)` carries no file name, so the
       // backend hands a generic one ("Imported document"); the shell
       // parked the REAL picked/dropped file name when it dispatched the
       // import. Single-shot take: only an importer that actually opens
       // consumes it.
       const sourceFileName = takePendingImportSource(scope) ?? name;
-      // Copy into a fresh (non-shared) ArrayBuffer — the plugin bytes may be
-      // SharedArrayBuffer-backed, which isn't a valid BlobPart.
-      const ab = new ArrayBuffer(bytes.byteLength);
-      new Uint8Array(ab).set(bytes);
-      const before = client.openDocument;
-      await loadDocumentFile(client, new File([ab], sourceFileName), {
-        setHandle: d.setHandle,
-        setSourceName: d.setSourceName,
-        setLoading: d.setLoading,
-        setStatus: () => {},
-        setSnapshotsReady: d.setSnapshotsReady,
-        addSnapshot: (pageId, url) =>
-          d.setSnapshots((prev) => {
-            const next = new Map(prev);
-            next.set(pageId, url);
-            return next;
-          }),
-        resetForNewDocument: d.resetForNewDocument,
-        pushWarning: () => {},
-        scope,
-      });
+      const opened = await openDocumentIn(
+        editor,
+        (target) =>
+          loadDocumentFile(
+            target.client,
+            new File([ownBytes(bytes)], sourceFileName),
+            target.callbacks(SILENT),
+          ),
+        // The importer goes on building the document through doors that
+        // address the one on screen: this one, from here.
+        { now: true },
+      );
       // UXI-FIL-001 — a load that did not land is a failure the importer
       // must hear (it says so through `host.notify`), not an open: the
       // loader kept the open document and listed the failure in Problems
       // (editor ADR 1219).
-      if (client.openDocument === before)
+      if (!opened.landed)
         throw new Error(`${sourceFileName} could not be opened`);
+      // What the importer reads next through the editor's own handle (the
+      // page count, the selection) is this document's.
+      await editorOnScreen(editor);
     };
     const nativeDocument = createEditorNativeDocumentBackend(
       scope,
@@ -258,38 +256,26 @@ export function PluginBundles() {
     const detachDocuments = editorDocuments.attach({
       getClient: () => pagedRef.current?.client ?? null,
       openBytes: async (bytes, name) => {
-        const client = pagedRef.current?.client;
-        if (!client)
+        const editor = pagedRef.current;
+        if (!editor)
           throw new Error("no engine client to open the document in");
-        const d = docRef.current;
-        let handle: DocumentHandle | null = null;
         let failure: string | null = null;
-        const ab = new ArrayBuffer(bytes.byteLength);
-        new Uint8Array(ab).set(bytes);
         // `.paged` is appended so the loader's extension strip leaves the
         // asked-for name whole ("Catalog v1.2" keeps its ".2").
-        await loadDocumentFile(client, new File([ab], `${name}.paged`), {
-          setHandle: (h) => {
-            handle = h;
-            d.setHandle(h);
-          },
-          setSourceName: d.setSourceName,
-          setLoading: d.setLoading,
-          setStatus: (status: string) => {
-            if (status.startsWith("load failed")) failure = status;
-          },
-          setSnapshotsReady: d.setSnapshotsReady,
-          addSnapshot: (pageId, url) =>
-            d.setSnapshots((prev) => {
-              const next = new Map(prev);
-              next.set(pageId, url);
-              return next;
+        const opened = await openDocumentIn(editor, (target) =>
+          loadDocumentFile(
+            target.client,
+            new File([ownBytes(bytes)], `${name}.paged`),
+            target.callbacks({
+              setStatus: (status) => {
+                if (status.startsWith("load failed")) failure = status;
+              },
+              pushWarning: () => {},
             }),
-          resetForNewDocument: d.resetForNewDocument,
-          pushWarning: () => {},
-          scope,
-        });
-        if (failure || !handle)
+          ),
+        );
+        const handle = documentRecordOf(opened.scope).handle();
+        if (failure || !opened.landed || !handle)
           throw new Error(failure ?? "the document did not load");
         return handle;
       },
@@ -440,8 +426,9 @@ export function PluginBundles() {
         ),
       record: (entry) => journal.record(entry),
       notePlugin: notePluginLoaded,
+      // A bundle that did not start is missing in every document.
       publishProblem: (bundleId, key, diagnostics) =>
-        problemsSink.publish(bundleId, key, diagnostics),
+        editorProblemsOf(scope).publish(bundleId, key, diagnostics),
     });
     // The profile's bundles only (a solo preset names ONE). Filtering
     // here (rather than after registration) means the others never
@@ -453,8 +440,9 @@ export function PluginBundles() {
       entries: surfaces.bundles,
       activate: loadGuarded,
       record: (entry) => journal.record(entry),
+      // A bundle that did not start is missing in every document.
       publishProblem: (bundleId, key, diagnostics) =>
-        problemsSink.publish(bundleId, key, diagnostics),
+        editorProblemsOf(scope).publish(bundleId, key, diagnostics),
       importers: registries.importers,
     });
     const release = bundles.attach({

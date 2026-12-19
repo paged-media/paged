@@ -34,7 +34,13 @@ import type { DocumentHandle, LossEntry, PageId } from "@paged-media/client";
 import type { DocumentEntry } from "@paged-media/repository";
 
 import type { LoadingState } from "./document-context";
-import { createEmitter, scoped, type EditorScope } from "./editor-scope";
+import {
+  createEmitter,
+  documentScoped,
+  documentScopeOf,
+  scoped,
+  type EditorScope,
+} from "./editor-scope";
 import { declareDocumentSource, sourceOfFile } from "./document-source";
 import { commitOpenedFile } from "./open-file-handle";
 import {
@@ -49,6 +55,8 @@ const SNAPSHOT_WIDTH_PX = 256;
 export interface DocumentLoadLosses {
   name: string;
   losses: readonly LossEntry[];
+  /** The document that was opened (editor ADR 1250). */
+  scope: EditorScope;
 }
 
 const LOAD_LOSSES = scoped("documentLoadLosses", () =>
@@ -89,18 +97,25 @@ export interface DocumentLoaderCallbacks {
    *  restored from the recovery journal is no file the user opened; its
    *  first save makes it a library document, editor ADR 1204). */
   remember?: boolean;
-  /** The editor the document opens in: its library document, its source
-   *  for the identity store, its newest load (plan task E1). */
+  /** The document it opens as (editor ADR 1250): its library document, its
+   *  file, its newest load; and, through it, the editor's identity store. */
   scope: EditorScope;
 }
 
-/** The newest load (open or New). Every step after an await checks it, so
- *  a load another one superseded stops where it is: its handle, its page
- *  thumbnails, its "loaded N pages" status and its ready flag never land
- *  on the document that replaced it (SH-105, ADR 248). In the editor's
- *  scope because the document state the callbacks write is one per
- *  editor. */
-const LOADS = scoped("documentLoads", () => ({ newest: 0 }));
+/** The newest load (open or New) of a document. Every step after an await
+ *  checks it, so a load another one superseded stops where it is: its
+ *  handle, its page thumbnails, its "loaded N pages" status and its ready
+ *  flag never land on the document that replaced it (SH-105, ADR 248). One
+ *  per open document (editor ADR 1250): a load beside it supersedes none. */
+const LOADS = documentScoped("documentLoads", () => ({ newest: 0 }));
+
+/** Every load this editor began, in whichever document. */
+const BEGUN = scoped("documentLoadsBegun", () => ({ count: 0 }));
+
+function beginLoad(scope: EditorScope): number {
+  scope.get(BEGUN).count += 1;
+  return ++scope.get(LOADS).newest;
+}
 
 /**
  * How many loads (an open, File ▸ New) this editor has begun. A caller that
@@ -111,12 +126,12 @@ const LOADS = scoped("documentLoads", () => ({ newest: 0 }));
  * it begins.
  */
 export function documentLoadsBegun(scope: EditorScope): number {
-  return scope.get(LOADS).newest;
+  return scope.get(BEGUN).count;
 }
 
 /** The document the newest file load opened, and whether anything edited it
  *  while the load's tail ran (editor ADR 1203, amendment 2). */
-const OPENED = scoped("documentOpened", () => ({
+const OPENED = documentScoped("documentOpened", () => ({
   docId: null as string | null,
   editedWhileLoading: false,
 }));
@@ -158,7 +173,7 @@ export async function loadDocumentFile(
   cb: DocumentLoaderCallbacks,
 ): Promise<void> {
   const loads = cb.scope.get(LOADS);
-  const load = ++loads.newest;
+  const load = beginLoad(cb.scope);
   cb.setStatus(`loading ${file.name} (${file.size.toLocaleString()} bytes)…`);
   // UXI-PRF-003 — the stages of the load, each set when it is reached.
   const loading: LoadingState = { name: file.name, bytes: file.size };
@@ -205,9 +220,11 @@ export async function loadDocumentFile(
   // Protocol 80 (engine ADR 1305): what the opened file does not carry, for
   // the compatibility report (editor ADR 1222); an empty list says the
   // document opened whole.
-  cb.scope
-    .get(LOAD_LOSSES)
-    .emit({ name: file.name, losses: handle.losses ?? [] });
+  cb.scope.get(LOAD_LOSSES).emit({
+    name: file.name,
+    losses: handle.losses ?? [],
+    scope: documentScopeOf(cb.scope),
+  });
   // Only a load that landed replaces what the editor shows: its pages'
   // pictures and its name.
   cb.resetForNewDocument();
@@ -346,7 +363,7 @@ export async function createBlankDocument(
   cb: DocumentLoaderCallbacks,
 ): Promise<DocumentHandle | null> {
   const loads = cb.scope.get(LOADS);
-  const load = ++loads.newest;
+  const load = beginLoad(cb.scope);
   cb.setStatus("creating new document…");
   const loading: LoadingState = { name: "Untitled", bytes: 0 };
   cb.setLoading({ ...loading, stage: "recognized" });

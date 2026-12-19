@@ -24,6 +24,7 @@ import {
   useCanvasClient,
   useContentSelection,
   useDocument,
+  useEditorScope,
   useRegistries,
   useSelection,
   useEditContextStack,
@@ -74,7 +75,8 @@ export function CanvasAppIntegration() {
     useContentSelection();
   const registries = useRegistries();
   const { pages } = instance.services;
-  const problemsSink = problemsOf(instance.scope);
+  const scope = useEditorScope();
+  const problemsSink = problemsOf(scope);
 
   useDocumentReports(instance, client);
   // The brief's 21.03 and 21.08 — the documents opened through a module's
@@ -216,6 +218,7 @@ export function CanvasAppIntegration() {
     () =>
       registerCanvasCommands({
         instance,
+        scope,
         client,
         handle,
         sourceName,
@@ -235,6 +238,7 @@ export function CanvasAppIntegration() {
       registries,
       instance,
       instance.surfaces,
+      scope,
       client,
       handle,
       sourceName,

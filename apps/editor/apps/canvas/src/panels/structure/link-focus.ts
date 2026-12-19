@@ -21,9 +21,15 @@
 // editor's scope: the panel's own click sets it, and "Show in Links" on a
 // picture sets it to the picture's frame before it opens the panel.
 
-import { createValueStore, scoped, type EditorScope } from "@paged-media/shell";
+import {
+  createValueStore,
+  documentScoped,
+  type EditorScope,
+} from "@paged-media/shell";
 
-const PICKED = scoped("linkFocus", () => createValueStore<string | null>(null));
+const PICKED = documentScoped("linkFocus", () =>
+  createValueStore<string | null>(null),
+);
 
 /** The picked link (its host frame's self id), or null. */
 export function pickedLink(scope: EditorScope): string | null {

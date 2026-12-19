@@ -58,14 +58,17 @@ import {
   createContext,
   useCallback,
   useContext,
-  useLayoutEffect,
   useMemo,
-  useRef,
-  useState,
   type PropsWithChildren,
 } from "react";
 
 import type { PageId } from "@paged-media/client";
+
+import {
+  documentState,
+  useDocumentScope,
+  useDocumentState,
+} from "./document-state";
 
 /**
  * The loaded text cursor. `sourceFrameId` is the bare frame id (the
@@ -122,33 +125,29 @@ interface ThreadingContextValue {
 
 const Context = createContext<ThreadingContextValue | null>(null);
 
+// One of each per open document (editor ADR 1250, row 24): a story loaded
+// in one is still loaded when the user comes back to it (R02).
+const LOADED = documentState<LoadedCursor | null>("loadedStory", () => null);
+const CHAIN = documentState<ChainState>("threadChain", () => ({
+  withNext: new Set(),
+  withPrev: new Set(),
+}));
+const OVERSET = documentState<Set<string>>("oversetFrames", () => new Set());
+
 export function ThreadingProvider({ children }: PropsWithChildren) {
-  const [loaded, setLoaded] = useState<LoadedCursor | null>(null);
-  const [chain, setChainState] = useState<ChainState>({
-    withNext: new Set(),
-    withPrev: new Set(),
-  });
-  const [oversetFrames, setOversetFrames] = useState<Set<string>>(new Set());
-
-  // Mirror the loaded cursor in a ref so the controller's window
-  // listeners (bound once per loaded session) read the freshest value
-  // without re-subscribing.
-  const loadedRef = useRef<LoadedCursor | null>(null);
-  useLayoutEffect(() => {
-    loadedRef.current = loaded;
-  });
+  const scope = useDocumentScope();
+  const [loaded, setLoaded] = useDocumentState(scope, LOADED);
+  const [chain, setChainState] = useDocumentState(scope, CHAIN);
+  const [oversetFrames, setOversetFrames] = useDocumentState(scope, OVERSET);
 
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const loadCursor = useCallback((cursor: LoadedCursor) => {
-    loadedRef.current = cursor;
-    setLoaded(cursor);
-  }, []);
+  const loadCursor = useCallback(
+    (cursor: LoadedCursor) => setLoaded(cursor),
+    [setLoaded],
+  );
 
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const clearCursor = useCallback(() => {
-    loadedRef.current = null;
-    setLoaded(null);
-  }, []);
+  const clearCursor = useCallback(() => setLoaded(null), [setLoaded]);
 
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const continuesChain = useCallback(
@@ -185,7 +184,9 @@ export function ThreadingProvider({ children }: PropsWithChildren) {
       loadCursor,
       clearCursor,
       chain,
+      setChainState,
       oversetFrames,
+      setOversetFrames,
       isOverset,
       continuesChain,
       hasNext,

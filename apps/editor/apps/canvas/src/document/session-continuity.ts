@@ -18,12 +18,12 @@
  */
 
 // Session continuity (UX audit F-06; editor ADR 1224): the editor comes
-// back to the document the user was working on. The library document open
-// last is remembered in the editor's settings (`paged.session.lastDocument
-// .v1`); a closed document (File ▸ Close) is forgotten. At the next start,
-// when the recovery journal offers nothing (a crashed session's unsaved
-// work comes first, editor ADR 1204) and nothing else opened a document,
-// that library document opens again. File ▸ Open recent lists the
+// back to the documents the user was working on. The library documents open
+// last are remembered in the editor's settings (`paged.session.lastDocument
+// .v1`; editor ADR 1250 for several); a closed document (File ▸ Close) is
+// forgotten. At the next start, unless the recovery journal offers them (a
+// crashed session's unsaved work comes first, editor ADR 1204) or something
+// else opened a document, they open again. File ▸ Open recent lists the
 // library's documents and the files opened lately, newest first.
 
 import { useEffect, useSyncExternalStore } from "react";
@@ -34,6 +34,8 @@ import {
   createValueStore,
   currentLibraryDocument,
   documentLoadsBegun,
+  documentSessionsOf,
+  editorScopeOf,
   getLibrary,
   libraryVersion,
   openFile,
@@ -45,7 +47,8 @@ import {
   scoped,
   storedSetting,
   subscribeLibrary,
-  useEditorScope,
+  useDocumentSessions,
+  useOwnEditorScope,
   usePaged,
   type EditorScope,
   type PagedEditor,
@@ -64,19 +67,45 @@ const M = defineMessages("app.sessionContinuity", {
   noPermission: "the browser did not allow reading the file",
 });
 
-/** Kept as `{ "id": "<library id>" }`; nothing to reopen, by the key's
- *  absence. */
-const LAST_DOCUMENT_CODEC: SettingCodec<string | null> = {
-  decode: (raw) => (parseStored(raw) as { id?: unknown } | null)?.id,
-  encode: (id) => (id === null ? null : JSON.stringify({ id })),
+/** The library documents open when the editor was left: the one on screen,
+ *  and all of them in the order of their tabs (editor ADR 1250). */
+export interface LastDocuments {
+  readonly id: string;
+  readonly open: readonly string[];
+}
+
+const isId = (id: unknown): id is string =>
+  typeof id === "string" && id.length > 0;
+
+/** Kept as `{ "id": "<library id>", "open": ["<library id>", …] }`; `open`
+ *  only where there are several, so an entry of one document reads as it
+ *  always did. Nothing to reopen, by the key's absence. */
+const LAST_DOCUMENT_CODEC: SettingCodec<LastDocuments | null> = {
+  decode: (raw) => {
+    const kept = parseStored(raw) as { id?: unknown; open?: unknown } | null;
+    if (!isId(kept?.id)) return undefined;
+    const open = Array.isArray(kept.open) ? kept.open.filter(isId) : [];
+    return {
+      id: kept.id,
+      open: open.includes(kept.id) ? [...new Set(open)] : [kept.id],
+    };
+  },
+  encode: (last) =>
+    last === null
+      ? null
+      : JSON.stringify(
+          last.open.length > 1
+            ? { id: last.id, open: last.open }
+            : { id: last.id },
+        ),
 };
 
-/** The library document open last, by a shape check (ADR 247): storage
+/** The library documents open last, by a shape check (ADR 247): storage
  *  unreadable or the entry malformed, there is no document to reopen. */
-export const LAST_DOCUMENT_SETTING = storedSetting<string | null>(
+export const LAST_DOCUMENT_SETTING = storedSetting<LastDocuments | null>(
   LAST_DOCUMENT_KEY,
   null,
-  (id) => typeof id === "string" && id.length > 0,
+  (last) => last === null || isId((last as LastDocuments | undefined)?.id),
   { codec: LAST_DOCUMENT_CODEC },
 );
 
@@ -84,15 +113,27 @@ export const LAST_DOCUMENT_SETTING = storedSetting<string | null>(
 // reopens nothing.
 bindStoredSetting(LAST_DOCUMENT_SETTING);
 
-/** The library document stored as open last. */
+/** The library document stored as on screen last. */
 export function readLastDocument(scope: EditorScope): string | null {
-  return LAST_DOCUMENT_SETTING.read(scope);
+  return LAST_DOCUMENT_SETTING.read(scope)?.id ?? null;
 }
 
-/** Remember `id` (null forgets it); storage blocked, the next start opens
+/** Remember `last` (null forgets it); storage blocked, the next start opens
  *  nothing, as before. */
-function writeLastDocument(scope: EditorScope, id: string | null): void {
-  LAST_DOCUMENT_SETTING.write(scope, id);
+function writeLastDocuments(
+  scope: EditorScope,
+  last: LastDocuments | null,
+): void {
+  LAST_DOCUMENT_SETTING.write(scope, last);
+}
+
+/** The library documents open in `scope`'s editor; null when none of them
+ *  is one (an import that has not landed yet). */
+function libraryDocumentsOpen(scope: EditorScope): LastDocuments | null {
+  const { open, active } = documentSessionsOf(scope).snapshot();
+  const ids = open.map((s) => currentLibraryDocument(s.scope)?.id).filter(isId);
+  const shown = currentLibraryDocument(active.scope)?.id ?? ids.at(-1);
+  return shown ? { id: shown, open: [...new Set(ids)] } : null;
 }
 
 /** Whether the start is decided: the recovery journal has said what it
@@ -103,21 +144,22 @@ export function markStartDecided(scope: EditorScope): void {
   scope.get(START).set(true);
 }
 
-/** Remember the library document open now; forget it when the editor's
- *  document closes. Mounted once, by the canvas app. */
+/** Remember the library documents open now; forget them when the editor's
+ *  last document closes. Mounted once, by the canvas app. */
 export function useRememberLastDocument(): void {
-  const scope = useEditorScope();
+  const scope = useOwnEditorScope();
   const paged = usePaged();
   const version = useSyncExternalStore(
     (l) => subscribeLibrary(scope, l),
     () => libraryVersion(scope),
     () => libraryVersion(scope),
   );
+  const documents = useDocumentSessions(scope);
   const docId = paged.document.handle?.docId ?? null;
   useEffect(() => {
-    const current = currentLibraryDocument(scope);
-    if (current) writeLastDocument(scope, current.id);
-  }, [scope, version]);
+    const open = libraryDocumentsOpen(scope);
+    if (open) writeLastDocuments(scope, open);
+  }, [scope, version, documents]);
   // A document that closed (File ▸ Close) is not reopened at the next
   // start; one replaced by another is remembered as the other above.
   useEffect(() => {
@@ -126,7 +168,7 @@ export function useRememberLastDocument(): void {
       opened.once = true;
       return;
     }
-    if (opened.once) writeLastDocument(scope, null);
+    if (opened.once) writeLastDocuments(scope, null);
   }, [scope, docId]);
 }
 
@@ -136,7 +178,7 @@ const OPENED = scoped("sessionOpenedOnce", () => ({ once: false }));
  *  recovery journal offers nothing and nothing else opened a document.
  *  Mounted once, by the canvas app. */
 export function useReopenLastDocument(): void {
-  const scope = useEditorScope();
+  const scope = useOwnEditorScope();
   const paged = usePaged();
   const start = scope.get(START);
   const decided = useSyncExternalStore(start.subscribe, start.get, start.get);
@@ -155,36 +197,78 @@ export function useReopenLastDocument(): void {
 
 const REOPEN = scoped("sessionReopen", () => ({ tried: false }));
 
-/** Open the library document stored as open last, if the editor shows
- *  none and the journal offers nothing. Resolves whether it opened. */
+/**
+ * Open the library documents stored as open last, if the editor shows none:
+ * the one that was on screen, then, where the editor holds several, the
+ * others behind it, each in its tab's place. What the recovery journal
+ * offers comes first: an editor of one document reopens nothing while it
+ * offers something, one of several reopens the documents it does not offer.
+ * Resolves whether one opened.
+ */
 export async function reopenLastDocument(paged: PagedEditor): Promise<boolean> {
-  const scope = paged.scope;
+  const scope = editorScopeOf(paged.scope);
   if (paged.document.handle) return false;
   // A load that has begun is a document on its way: the handle is set only
   // when it lands. Reopening over it would take the newest load's place
   // and the file the user opened at the start would never show.
   const loads = documentLoadsBegun(scope);
   if (loads > 0) return false;
-  if (recoveryOffers(scope).current()) return false;
-  const id = readLastDocument(scope);
+  const sessions = documentSessionsOf(scope);
+  const several = sessions.multiple();
+  const offered = recoveryOffers(scope).list();
+  if (offered.length > 0 && !several) return false;
+  const last = LAST_DOCUMENT_SETTING.read(scope);
   const library = getLibrary(scope);
-  if (!id || !library) return false;
-  const entry = (await library.list().catch(() => [] as DocumentEntry[])).find(
-    (d) => d.id === id,
+  if (!last || !library) return false;
+  const known = new Map(
+    (await library.list().catch(() => [] as DocumentEntry[])).map((d) => [
+      d.id,
+      d,
+    ]),
   );
-  if (!entry) {
-    writeLastDocument(scope, null);
+  // The one the journal offers comes back through its question.
+  const waits = (entry: DocumentEntry) =>
+    offered.some(({ document: { source, name } }) =>
+      source.kind === "library"
+        ? source.documentId === entry.id
+        : name === entry.name,
+    );
+  const wanted = (several ? last.open : [last.id])
+    .map((id) => known.get(id))
+    .filter((d) => d !== undefined);
+  if (wanted.length === 0) {
+    writeLastDocuments(scope, null);
     return false;
   }
+  const entries = wanted.filter((d) => !waits(d));
+  const first = entries.find((d) => d.id === last.id) ?? entries[0];
+  if (!first) return false;
   // Something opened, or began to, while the library answered: that one
   // stays. Asked again when the library has read the document's bytes.
   const untouched = () =>
     !paged.document.handle && documentLoadsBegun(scope) === loads;
   if (!untouched()) return false;
-  return openLibraryDocument(paged, entry, {
-    action: t(M.reopening, { name: entry.name }),
+  const opened = await openLibraryDocument(paged, first, {
+    action: t(M.reopening, { name: first.name }),
     stillWanted: untouched,
   });
+  if (!opened) return false;
+  for (const entry of entries) {
+    if (entry === first) continue;
+    await openLibraryDocument(paged, entry, {
+      action: t(M.reopening, { name: entry.name }),
+      background: true,
+      confirmed: true,
+    });
+  }
+  // In the order their tabs had; what opened meanwhile stays behind them.
+  entries.forEach((entry, index) => {
+    const tab = sessions
+      .snapshot()
+      .open.find((s) => currentLibraryDocument(s.scope)?.id === entry.id);
+    if (tab && entries.length > 1) sessions.move(tab.key, index);
+  });
+  return true;
 }
 
 /** One row of File ▸ Open recent. A file's `access` says whether the

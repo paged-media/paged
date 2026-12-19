@@ -842,6 +842,8 @@
   "shell.replace.requester": "{requester} möchte {document} anstelle dieses Dokuments öffnen. ",
   "shell.replace.saveFirst": "Speichern Sie zuerst mit {chord}, oder fahren Sie fort, um sie zu verwerfen.",
   "shell.replace.unsaved": "Dieses Dokument enthält nicht gespeicherte Änderungen. {who}{action} verwirft sie.",
+  "shell.replace.alreadyOpen": "{name} ist bereits geöffnet",
+  "shell.replace.openCopy": "Zweites Exemplar öffnen",
   "shell.replace.closing": "{name} wird geschlossen",
   "shell.replaceDocument.aDocument": "ein Dokument",
   "shell.replaceDocument.cancel": "Abbrechen",

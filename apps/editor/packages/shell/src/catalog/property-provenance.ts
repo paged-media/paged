@@ -67,7 +67,7 @@ import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { useContentSelection } from "../state/content-selection-context";
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   useScoped,
   type EditorScope,
   type ValueStore,
@@ -116,7 +116,7 @@ export interface PropertyProvenance {
 /** What shows a source's definition: true when it did. */
 export type SourceRevealDoor = (source: StyleRef) => boolean;
 
-const SOURCE_REVEAL = scoped(
+const SOURCE_REVEAL = documentScoped(
   "sourceReveal",
   (): ValueStore<SourceRevealDoor | null> =>
     createValueStore<SourceRevealDoor | null>(null),

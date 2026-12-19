@@ -105,7 +105,7 @@ import { StarDialog } from "../panels/geometry/star-dialog";
 import { BarcodeDialog } from "../panels/geometry/barcode-dialog";
 import { ReflectDialog } from "../panels/geometry/reflect-dialog";
 import { CanvasPanel } from "../panels/canvas/canvas-panel";
-import { problemsOf } from "../panels/review/problems-store";
+import { editorProblemsOf } from "../panels/review/problems-store";
 import { AddConstraintDialog } from "../constraints/add-constraint";
 // Direct Layout ST — the app's own Settings pages (the interface language).
 import "../settings/language-page";
@@ -337,13 +337,17 @@ export function CanvasAppRoot() {
       defaultFontProvider: async () => {
         const bytes = await fetchDefaultFont();
         if (!bytes) {
-          problemsOf(instance.scope).publish("paged.editor", "default-font", [
-            {
-              severity: "warning",
-              message: t(M.defaultFontUnavailable),
-              source: "fonts",
-            },
-          ]);
+          editorProblemsOf(instance.scope).publish(
+            "paged.editor",
+            "default-font",
+            [
+              {
+                severity: "warning",
+                message: t(M.defaultFontUnavailable),
+                source: "fonts",
+              },
+            ],
+          );
         }
         return bytes;
       },
