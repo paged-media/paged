@@ -194,26 +194,20 @@ impl CanvasModel {
     }
 
     /// The graphic frame `raw`'s bounds, picture transform and fitting
-    /// reference point.
+    /// reference point. A picture placed by a fit and not moved since has
+    /// no transform of its own: its transform is the one that fit gives.
     fn field_picture_frame(
         &self,
         raw: &str,
     ) -> Option<(paged_model::Bounds, Option<[f32; 6]>, Option<String>)> {
-        self.scene.spreads.iter().find_map(|p| {
+        use paged_model::fitting::{fit_transform, FitMode};
+        let (bounds, own, fitting) = self.scene.spreads.iter().find_map(|p| {
             let s = &p.spread;
             let is = |sid: &Option<String>| sid.as_deref() == Some(raw);
             s.rectangles
                 .iter()
                 .find(|f| is(&f.self_id))
-                .map(|f| {
-                    (
-                        f.bounds,
-                        f.image_item_transform,
-                        f.frame_fitting
-                            .as_ref()
-                            .and_then(|ff| ff.reference_point.clone()),
-                    )
-                })
+                .map(|f| (f.bounds, f.image_item_transform, f.frame_fitting.clone()))
                 .or_else(|| {
                     s.ovals
                         .iter()
@@ -226,14 +220,22 @@ impl CanvasModel {
                         .find(|f| is(&f.self_id))
                         .map(|f| (f.bounds, f.image_item_transform, None))
                 })
-        })
+        })?;
+        let reference = fitting.as_ref().and_then(|f| f.reference_point.clone());
+        let fitted = || {
+            let mode = FitMode::from_idml(fitting.as_ref()?.fitting_on_empty_frame.as_deref()?)?;
+            let (w, h) = self.picture_pixel_size(raw)?;
+            fit_transform(mode, reference.as_deref(), bounds, w as f32, h as f32)
+        };
+        let transform = own.or_else(fitted);
+        Some((bounds, transform, reference))
     }
 
     /// The zoom of the picture in the graphic frame `raw` (engine ADR
     /// 1396): its scale, or `with`'s when given, against the scale at
     /// which it fills the frame, in percent. `None` for a frame with no
     /// picture of a known size, or one whose picture is stretched over
-    /// the frame (no transform of its own).
+    /// the frame (no transform of its own and no fit).
     pub fn picture_zoom(&self, raw: &str, with: Option<[f32; 6]>) -> Option<f32> {
         use paged_model::fitting::{fit_transform, FitMode};
         let (bounds, own, reference) = self.field_picture_frame(raw)?;
