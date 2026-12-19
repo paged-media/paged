@@ -117,13 +117,31 @@ describe("several open documents (ADR 1117)", () => {
 
   it("gives a bundle its turn to write into the document being left", async () => {
     await withTwo(async (h, a, b) => {
-      let left: string | null = null;
-      h.host.document.onWillSave(async () => {
+      const left: unknown[] = [];
+      h.host.document.onWillSave(async (e) => {
         await Promise.resolve();
-        left = h.host.document.activeId();
+        left.push([h.host.document.activeId(), e.switching]);
       });
       await h.documents.show(b);
-      expect(left).toBe(a);
+      expect(left).toEqual([[a, true]]);
+    });
+  });
+
+  it("the headless engine shows what was opened beside, and each document keeps its selection", async () => {
+    await withTwo(async (h, a, b) => {
+      const inA = await addFrame(h.host);
+      await h.host.selection.set([inA]);
+      await h.documents.show(b);
+      expect(h.host.selection.get()).toEqual([]);
+      const before = await frames(h.host);
+      const c = await h.documents.openBeside(minimalIdml());
+      await addFrame(h.host);
+      expect(await frames(h.host)).toBe(1);
+      await h.documents.show(b);
+      expect(await frames(h.host)).toBe(before);
+      expect(h.documents.list()).toEqual([a, b, c]);
+      await h.documents.show(a);
+      expect(h.host.selection.get()).toEqual([inA]);
     });
   });
 

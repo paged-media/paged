@@ -38,7 +38,7 @@ import type {
  *  `fire()` awaits them all, the way the editor's save path does — so a
  *  bundle's commit-before-save is assertable without an editor. */
 export function inMemoryWillSave(): WillSaveBackend & {
-  fire(): Promise<void>;
+  fire(event?: Partial<WillSaveEvent>): Promise<void>;
   count(): number;
 } {
   const listeners = new Set<(e: WillSaveEvent) => Promise<void>>();
@@ -47,8 +47,10 @@ export function inMemoryWillSave(): WillSaveBackend & {
       listeners.add(listener);
       return { dispose: () => void listeners.delete(listener) };
     },
-    async fire() {
-      await Promise.all([...listeners].map((l) => l({ format: "paged" })));
+    async fire(event) {
+      await Promise.all(
+        [...listeners].map((l) => l({ format: "paged", ...event })),
+      );
     },
     count: () => listeners.size,
   };

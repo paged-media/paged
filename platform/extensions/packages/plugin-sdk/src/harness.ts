@@ -606,6 +606,9 @@ function makeEngineEditor(
   // lays out with them; a load that fails gives them back.
   const registry: RegistryFace[] = [];
   let openDocId: string | null = null;
+  // Each open document keeps its selection, as the editor's do.
+  let elementSelection: ElementId[] = [];
+  const selections = new Map<string, ElementId[]>();
   const documentScope = (payload: unknown): boolean =>
     ((payload as { scope?: string } | null | undefined)?.scope ??
       "document") === "document";
@@ -664,7 +667,11 @@ function makeEngineEditor(
       // The open document is still open: its faces come back.
       for (const face of dropped) registerFace(face);
     },
-    shown: (docId) => void (openDocId = docId),
+    shown(docId) {
+      if (openDocId !== null) selections.set(openDocId, elementSelection);
+      openDocId = docId;
+      elementSelection = (docId && selections.get(docId)) || [];
+    },
   };
 
   const recordingRegistry = <
@@ -709,7 +716,6 @@ function makeEngineEditor(
     },
   };
 
-  let elementSelection: ElementId[] = [];
   let toolPreview: ToolPreviewShape | null = null;
   let toolPreviews: readonly ToolPreviewShape[] | null = null;
 
@@ -1218,7 +1224,7 @@ export async function createHeadlessHost(
       docContext = null;
       objects.core?.invalidate();
     },
-    settle: () => willSave.fire(),
+    settle: () => willSave.fire({ switching: true }),
   });
   const toolSettings = inMemoryToolSettings();
   // One storage for the harness's hosts, private to it: without one the

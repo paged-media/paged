@@ -84,10 +84,13 @@ export function createHeadlessDocuments(
   const known = (docId: string) => {
     if (!open.has(docId)) throw new Error(`no open document "${docId}"`);
   };
-  const activate = (docId: string) => {
+  const engineShows = (docId: string) => {
     const reply = deps.ask("activateDocument", { doc: docId });
     if (reply.kind !== "documentActivated")
       throw new Error(`unexpected reply: ${reply.kind}`);
+  };
+  const activate = (docId: string) => {
+    engineShows(docId);
     become(docId, true);
   };
 
@@ -135,6 +138,7 @@ export function createHeadlessDocuments(
         if (active !== null) await deps.settle();
         const opened = deps.add(bytes);
         open.set(opened.docId, opened);
+        engineShows(opened.docId);
         become(opened.docId, false);
         return opened.docId;
       },

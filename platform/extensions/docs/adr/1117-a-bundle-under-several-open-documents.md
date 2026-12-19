@@ -5,7 +5,7 @@
   the editor's `direct-layout-plan.md`).
 - **Scope:** `packages/plugin-api/src/open-documents.ts` (new: `activeId`,
   `onDidChangeActive`, `DocumentOpenedEvent.returning`, `forDocument`), `host-document.ts`,
-  `host.ts` (`WillSaveEvent.switching`); `packages/plugin-sdk/src/open-documents.ts` (new:
+  `host.ts` (`WillSaveEvent.switching`), `editor.ts` (`ActivateReason`); `packages/plugin-sdk/src/open-documents.ts` (new:
   `OpenDocumentsBackend`), `harness-documents.ts` (new: `HeadlessHost.documents`),
   `harness-stores.ts` (the in-memory backends, moved out of `harness.ts`). plugin-sdk and
   plugin-api move to 0.74.3-canary.179, `API_VERSION` to 0.2.623. Additive.
@@ -49,10 +49,15 @@ which act on what the user sees. It left four gaps:
    and writes through it. Once that document is closed, a write answers `{ applied: false }` and
    a read rejects. The members that are the editor's (contributions, the shell, the registries
    bundles share) are the bundle's own.
-6. **A host that holds one document stays honest.** Both flags are false, `activeId()` is null,
+6. **The tool in hand starts over in each document.** Its handler is deactivated (`"switch"`) in the
+   one being left, before the save listeners run, and a fresh one is activated in the one that
+   comes, with `reason: "document"` (`GestureHandler.onActivate`). A tool that writes when it is
+   picked, as the perspective grid makes the grid it edits, writes nothing then: coming on screen
+   must not change a document.
+7. **A host that holds one document stays honest.** Both flags are false, `activeId()` is null,
    `forDocument` answers null, and `onDidOpen` follows the client's `documentLoaded` broadcast as
    before.
-7. **The headless host holds several documents** (`HeadlessHost.documents`: `openBeside`, `show`,
+8. **The headless host holds several documents** (`HeadlessHost.documents`: `openBeside`, `show`,
    `close`, `list`), in one engine, so a bundle's tests can play a user who switches.
 
 ## Consequences
@@ -65,5 +70,9 @@ which act on what the user sees. It left four gaps:
 - What a bundle holds only in memory and drops on `onDidOpen` is read again when the user comes
   back. A bundle for which that is slow, or which holds what no part of the file does, keeps it
   by id.
-- `host.objects`, `host.diagnostics`, `host.blob` and `host.dataProviders` are not kept on a
-  document by `forDocument`: they are shared registries, or the bundle's own store.
+- `host.objects`, `host.viewport`, `host.diagnostics`, `host.blob` and `host.dataProviders` are not
+  kept on a document by `forDocument`: they are about the screen, shared registries, or the bundle's
+  own store. A plan of the object registry is carried out in the document on screen, so a flow that
+  ends with one asks first whether its document still is.
+- A face a bundle registers is the session's, in every open document. Two documents whose bundle
+  parts hold different bytes for one family and style still meet there.
