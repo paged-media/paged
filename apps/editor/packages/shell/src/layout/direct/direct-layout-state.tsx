@@ -67,6 +67,8 @@ import {
   type EditorScope,
 } from "../../state/editor-scope";
 import { operationFeedbackOf } from "../../state/operation-feedback";
+import type { ModeContribution } from "../../registries/mode";
+import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
 import { useWorkflowMode } from "../../state/workflow-mode-context";
 import { NOTHING_HIDDEN, sameAllocation, type Allocation } from "./allocator";
@@ -90,6 +92,7 @@ import {
   isNamed,
   isNoMove,
   locate,
+  modeWorkspace,
   renameNamedWorkspace,
   resetArrangement,
   saveNamedWorkspace,
@@ -105,6 +108,7 @@ import {
   workspaceOf,
   type DockDestination,
   type LayoutV2,
+  type ModePanels,
   type WorkspaceHistory,
   type WorkspaceIncludes,
   type WorkspaceLayout,
@@ -185,6 +189,10 @@ export interface DirectLayoutState {
   /** Reset the workspace on show to its default arrangement (an undo
    *  step). */
   resetWorkspace(): void;
+  /** What a reset gives the workspace on show. */
+  readonly resetTo: WorkspaceLayout;
+  /** The workspace `key`, as stored or as it opens. */
+  workspaceNamed(key: string): WorkspaceLayout;
   /** Show a panel where it is (or where it belongs) and focus its tab. */
   reveal(panelId: string): void;
   /** The tab "Move panel…" is open for, or null. */
@@ -231,11 +239,29 @@ function reportStorageFailure(scope: EditorScope): void {
   });
 }
 
+/** The panels a mode's workspace opens with, beside the reference docks:
+ *  its slots, unless it is the reference arrangement itself. */
+function panelsOf(mode: ModeContribution | undefined): ModePanels {
+  const slots = mode?.referenceDocks ? undefined : mode?.slots;
+  if (!slots) return {};
+  return {
+    left: slots.left,
+    right: slots.tabs ?? (slots.inspector ? [slots.inspector] : []),
+  };
+}
+
 export function DirectLayoutProvider({ children }: PropsWithChildren) {
   const scope = useEditorScope();
   const registries = useRegistries();
   const { mode, setMode } = useWorkflowMode();
-  const [loaded] = useState(() => loadLayout(scope));
+  // A workspace never changed opens with its mode's panels (the modes
+  // register in an effect of the shell, which has run when this module has
+  // loaded; a later one is read as it registers).
+  const modes = useRegistryView(registries.modes);
+  const opensWith = (key: string) => modeWorkspace(panelsOf(modes.get(key)));
+  const [loaded] = useState(() =>
+    loadLayout(scope, (key) => panelsOf(registries.modes.get(key))),
+  );
   const [layout, setLayout] = useState<LayoutV2>(loaded.layout);
   const [labels, setLabels] = useState<{
     undo: string | null;
@@ -252,7 +278,7 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   const [moveRequest, requestMove] = useState<string | null>(null);
   const history = scope.get(CONTROLLER).history;
   const name = selectedWorkspace(layout, mode);
-  const workspace = workspaceOf(layout, name);
+  const workspace = workspaceOf(layout, name, opensWith);
 
   useEffect(() => {
     if (loaded.failed) reportStorageFailure(scope);
@@ -271,7 +297,7 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
     step: string | null,
     focus: string | null = null,
   ) => {
-    const next = updateWorkspace(layout, name, fn);
+    const next = updateWorkspace(layout, name, fn, opensWith);
     if (next === layout) return;
     if (step !== null) {
       history.record(layout, step);
@@ -333,12 +359,15 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
     )
       return false;
     setLastShown(tabId);
-    let next = updateWorkspace(layout, name, (ws) =>
-      setPinned(applyDestination(ws, tabId, to), tabId, pin),
+    let next = updateWorkspace(
+      layout,
+      name,
+      (ws) => setPinned(applyDestination(ws, tabId, to), tabId, pin),
+      opensWith,
     );
     // The moved tab is shown where it went: a dock the user closed, or a
     // group they collapsed, opens to show it.
-    const there = locate(workspaceOf(next, name), tabId);
+    const there = locate(workspaceOf(next, name, opensWith), tabId);
     if (there)
       for (const c of [dockCollapseId(there.dock), there.group.id]) {
         next = setCollapsed(next, c, false);
@@ -459,11 +488,15 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
       remedy: { label: t(DL.undo), command: WORKSPACE_UNDO_COMMAND },
     });
   };
+  const resetTo = resetArrangement(
+    workspace,
+    opensWith(isNamed(workspace) ? workspace.mode : name),
+  );
   // A reset sets the workspace's sizes too: undoing it brings the widths
   // and heights back (the brief's 12.07).
   const resetWorkspace = () =>
     changeLayout(
-      updateWorkspace(layout, name, resetArrangement),
+      updateWorkspace(layout, name, () => resetTo, opensWith),
       t(DL.stepResetWorkspace),
       name,
     );
@@ -474,14 +507,14 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
     const before = history.undo(layout);
     if (!before) return;
     syncLabels();
-    store(carryUnrecorded(layout, before, sized));
+    store(carryUnrecorded(layout, before, sized, opensWith));
   };
   const redo = () => {
     const sized = history.redoSized();
     const after = history.redo(layout);
     if (!after) return;
     syncLabels();
-    store(carryUnrecorded(layout, after, sized));
+    store(carryUnrecorded(layout, after, sized, opensWith));
   };
 
   // The editor's panel placement opens panels in the groups. A panel
@@ -496,7 +529,7 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
     const side: DockSide = panel.defaultDock === "left" ? "left" : "right";
     const raise = options?.activate !== false;
     if (raise) setLastShown(id);
-    let next = updateWorkspace(layout, name, (ws) => {
+    const open = (ws: WorkspaceLayout) => {
       // Opened behind the tab on show (ADR 023's lane): a panel already
       // open stays as it is, a new one joins without being raised.
       if (!raise && locate(ws, id)) return ws;
@@ -514,9 +547,10 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
             ?.active ?? null)
         : null;
       return shown !== null ? activateTab(opened, shown) : opened;
-    });
+    };
+    let next = updateWorkspace(layout, name, open, opensWith);
     if (raise) {
-      const at = locate(workspaceOf(next, name), id);
+      const at = locate(workspaceOf(next, name, opensWith), id);
       if (at)
         for (const c of [dockCollapseId(at.dock), at.group.id]) {
           next = setCollapsed(next, c, false);
@@ -539,7 +573,7 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   const live = {
     openPanel,
     close,
-    tabSnapshot: () => tabSnapshotOf(workspaceOf(layout, name)),
+    tabSnapshot: () => tabSnapshotOf(workspace),
     restoreTabs: (snapshot: TabSnapshot) =>
       change((ws) => restoreTabSnapshot(ws, snapshot), null),
     undo,
@@ -601,6 +635,8 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
     renameWorkspace,
     deleteWorkspace,
     resetWorkspace,
+    resetTo,
+    workspaceNamed: (key) => workspaceOf(layout, key, opensWith),
     reveal,
     moveRequest,
     requestMove,

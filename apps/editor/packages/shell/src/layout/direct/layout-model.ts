@@ -129,6 +129,48 @@ export function defaultWorkspace(): WorkspaceLayout {
   return { docks: { left: dock("left"), right: dock("right") }, lastGroup: {} };
 }
 
+/** The panels a workflow mode brings to its workspace (its `slots`,
+ *  registries/mode.ts): the left one, and the right ones in order. */
+export interface ModePanels {
+  readonly left?: string;
+  readonly right?: readonly string[];
+}
+
+/** The group each dock gives a mode's own panels, above the brief's. */
+export const MODE_GROUPS: Readonly<Record<DockSide, string>> = {
+  left: "left.mode",
+  right: "right.mode",
+};
+
+/** The arrangement a mode's workspace opens with: the brief's groups, and
+ *  above them, in one group of their own, the mode's panels that have no
+ *  place in those. The first panel of each side is shown where it lives. */
+export function modeWorkspace(panels: ModePanels = {}): WorkspaceLayout {
+  let ws = defaultWorkspace();
+  const bySide = {
+    left: panels.left === undefined ? [] : [panels.left],
+    right: panels.right ?? [],
+  };
+  for (const side of ["left", "right"] as const) {
+    const ids = bySide[side];
+    const own = ids.filter((id, i) => ids.indexOf(id) === i && !locate(ws, id));
+    if (own.length > 0) {
+      const dock = ws.docks[side]!;
+      const group: LayoutGroup = {
+        id: MODE_GROUPS[side],
+        active: own[0]!,
+        tabs: own.map(tab),
+      };
+      ws = withDock(ws, side, { ...dock, groups: [group, ...dock.groups] });
+    }
+    if (ids[0] !== undefined) ws = activateTab(ws, ids[0]);
+  }
+  return ws;
+}
+
+/** What a workspace that was never changed shows, by its name. */
+export type OpensWith = (name: string) => WorkspaceLayout;
+
 /** A layout with no saved workspace: each one starts as the default. */
 export function defaultLayout(): LayoutV2 {
   return {
@@ -141,9 +183,14 @@ export function defaultLayout(): LayoutV2 {
   };
 }
 
-/** A workspace of `layout`, the default when none is saved under `name`. */
-export function workspaceOf(layout: LayoutV2, name: string): WorkspaceLayout {
-  return layout.workspaces[name] ?? defaultWorkspace();
+/** A workspace of `layout`; what it opens with when none is saved under
+ *  `name`. */
+export function workspaceOf(
+  layout: LayoutV2,
+  name: string,
+  opensWith: OpensWith = defaultWorkspace,
+): WorkspaceLayout {
+  return layout.workspaces[name] ?? opensWith(name);
 }
 
 /** The width a dock is drawn at: the user's, else the brief's default. */
@@ -281,13 +328,15 @@ export const RESTORED_GROUP = "right.restored";
 
 /** A v2 layout from the cockpit's v1 blobs (as their readers checked them;
  *  nothing is written back), or null when there is nothing to migrate.
- *  Each mode becomes a workspace of its name: the brief's default, with
- *  the mode's open tabs that have no place in it in one more right-dock
- *  group (in their order, unknown ids included), the active tab raised
- *  where it lives, and the docks' widths and the left pin kept. */
+ *  Each mode becomes a workspace of its name: the brief's default and the
+ *  mode's left panel, with the mode's open tabs that have no place in it in
+ *  one more right-dock group (in their order, unknown ids included), the
+ *  active tab raised where it lives, and the docks' widths and the left pin
+ *  kept. A mode with no stored tabs opens with its own (`panelsOf`). */
 export function migrateFromV1(
   cockpit: Readonly<Record<string, CockpitV1Mode | undefined>>,
   docks: Readonly<Record<string, DocksV1Mode | undefined>>,
+  panelsOf: (mode: string) => ModePanels = () => ({}),
 ): LayoutV2 | null {
   const modes = [
     ...new Set([...Object.keys(cockpit), ...Object.keys(docks)]),
@@ -295,8 +344,9 @@ export function migrateFromV1(
   if (modes.length === 0) return null;
   const workspaces: Record<string, WorkspaceLayout> = {};
   for (const mode of modes) {
-    let ws = defaultWorkspace();
     const tabs = cockpit[mode];
+    const panels = panelsOf(mode);
+    let ws = modeWorkspace(tabs ? { left: panels.left } : panels);
     if (tabs) {
       const extra = tabs.rightTabs.filter(
         (id, i, all) => all.indexOf(id) === i && !locate(ws, id),
@@ -339,11 +389,12 @@ export function resolveLayout(
     cockpit: Readonly<Record<string, CockpitV1Mode | undefined>>;
     docks: Readonly<Record<string, DocksV1Mode | undefined>>;
   },
+  panelsOf?: (mode: string) => ModePanels,
 ): { layout: LayoutV2; source: "stored" | "migrated" | "default" } {
   const stored = parseLayout(v2);
   if (stored) return { layout: stored, source: "stored" };
   const old = v1();
-  const migrated = migrateFromV1(old.cockpit, old.docks);
+  const migrated = migrateFromV1(old.cockpit, old.docks, panelsOf);
   if (migrated) return { layout: migrated, source: "migrated" };
   return { layout: defaultLayout(), source: "default" };
 }
@@ -925,10 +976,12 @@ export function withWorkspacePins(
   };
 }
 
-/** The arrangement a reset gives: the brief's default for a mode's own
- *  workspace; a named one keeps its name, mode and includes. */
-export function resetArrangement(ws: WorkspaceLayout): WorkspaceLayout {
-  const fresh = defaultWorkspace();
+/** The arrangement a reset gives: what the workspace opened with (`fresh`)
+ *  for a mode's own; a named one keeps its name, mode and includes. */
+export function resetArrangement(
+  ws: WorkspaceLayout,
+  fresh: WorkspaceLayout = defaultWorkspace(),
+): WorkspaceLayout {
   if (!isNamed(ws)) return fresh;
   return { ...ws, docks: fresh.docks, lastGroup: fresh.lastGroup };
 }
@@ -1018,8 +1071,9 @@ export function updateWorkspace(
   layout: LayoutV2,
   name: string,
   fn: (ws: WorkspaceLayout) => WorkspaceLayout,
+  opensWith?: OpensWith,
 ): LayoutV2 {
-  const before = workspaceOf(layout, name);
+  const before = workspaceOf(layout, name, opensWith);
   const after = fn(before);
   if (after === before) return layout;
   return { ...layout, workspaces: { ...layout.workspaces, [name]: after } };
@@ -1052,6 +1106,7 @@ export function carryUnrecorded(
   current: LayoutV2,
   restored: LayoutV2,
   sized: string | null = null,
+  opensWith: OpensWith = defaultWorkspace,
 ): LayoutV2 {
   const workspaces: Record<string, WorkspaceLayout> = {
     ...restored.workspaces,
@@ -1059,10 +1114,10 @@ export function carryUnrecorded(
   for (const [key, now] of Object.entries(current.workspaces)) {
     // The step set this workspace's sizes (a reset): they come back with it.
     if (key === sized) continue;
-    // A mode's workspace not yet stored is its default; a named one the
+    // A mode's workspace not yet stored is what it opens with; a named one the
     // step did not have stays away (undoing Save as).
     const ws =
-      restored.workspaces[key] ?? (isNamed(now) ? null : defaultWorkspace());
+      restored.workspaces[key] ?? (isNamed(now) ? null : opensWith(key));
     if (!ws) continue;
     const heights = new Map<string, number | null>();
     for (const dock of Object.values(now.docks))

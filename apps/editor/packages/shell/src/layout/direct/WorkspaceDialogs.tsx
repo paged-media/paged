@@ -53,8 +53,6 @@ import {
   INCLUDE_ALL,
   isNamed,
   nameTaken,
-  resetArrangement,
-  workspaceOf,
   type TabWhere,
   type WorkspaceChange,
   type WorkspaceIncludes,
@@ -192,7 +190,7 @@ function SaveDialog({ onClose }: { onClose(): void }) {
     duplicate === null
       ? []
       : describeWorkspaceChanges(
-          workspaceOf(layout.layout, duplicate),
+          layout.workspaceNamed(duplicate),
           layout.workspace,
           w.shows,
         );
@@ -395,7 +393,7 @@ function ResetDialog({ onClose }: { onClose(): void }) {
   const ids = useId();
   const changes = describeWorkspaceChanges(
     layout.workspace,
-    resetArrangement(layout.workspace),
+    layout.resetTo,
     w.shows,
   );
   const name = w.displayName(layout.name);

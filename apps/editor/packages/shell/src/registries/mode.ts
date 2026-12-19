@@ -75,8 +75,13 @@ export interface ModeContribution {
   blurb?: string;
   /** Mode-specific left segment of the ContextToolbar. */
   toolbarLeft?: ComponentType<ModeToolbarProps>;
-  /** Cockpit slot assignment (the fixed layout). */
+  /** Cockpit slot assignment (the fixed layout). Direct Layout opens the
+   *  mode's workspace with the same panels: those the reference docks do
+   *  not hold lead their dock, in a group of their own. */
   slots?: ModeCockpitSlots;
+  /** On Direct Layout the mode's workspace is the reference docks alone,
+   *  without the panels of its `slots` (the app's Design). */
+  referenceDocks?: boolean;
   /** Command ids surfaced as "Suggested in <Mode>" in the palette. */
   paletteSuggestions?: string[];
   /** Context menus this mode keeps on the menu bar regardless of the

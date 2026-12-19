@@ -159,3 +159,23 @@ the strip names the missing target in its heading; the locked panel's controls s
 disabled, inert fieldset, so nothing is written and no other object takes the edit; it offers
 Follow selection, the page that held the target ("Show page N"), and Copy value where a value is
 known. Tests: `apps/canvas/test/states/action-removed-target.dom.test.tsx` (`DL-S-removed-target`).
+
+## Amendment (2026-12-19): a mode's workspace opens with the mode's panels
+
+Until now every workflow mode opened with the same docks, so choosing Check showed none of its
+panels. A workspace that was never changed now opens with the panels its mode names
+(`ModeContribution.slots`, the cockpit's own list, so both bodies agree):
+
+- A panel the reference groups hold is shown where it is (Content shows Stories in the Layers
+  group). The others lead their dock in one group of the mode's, `left.mode` and `right.mode`:
+  Check has the Check panel on the left and Output readiness on the right, above the reference
+  groups. A short window closes the lowest group first, so the mode's stays.
+- Design is the reference composition alone (`ModeContribution.referenceDocks`). A host
+  profile's own modes have no such mark: their panels lead.
+- Reset, Undo and the Replace preview go back to what the mode opens with. A workspace already
+  stored stays as it is. The migration of the cockpit's blobs gives a mode its left panel; its
+  right tabs are the ones the user had.
+
+Evidence: `packages/shell/test/direct-layout/layout-model.test.ts` ("what a workflow mode's
+workspace opens with"), `apps/canvas/test/shell/direct-layout-mode-docks.dom.test.tsx` and
+`apps/canvas/tests/workflow-mode.spec.ts` on both shells.
