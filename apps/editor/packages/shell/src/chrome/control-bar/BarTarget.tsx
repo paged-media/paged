@@ -93,23 +93,20 @@ async function readStory(client: Client, storyId: string) {
   }
 }
 
-/** The name an object goes by: its own, else its kind. */
-/** The frame that holds the caret: where it is laid out, or, with no
- *  geometry (overset, not composed yet), the first frame of the story's
- *  thread. */
-async function frameOfCaret(
+/** The frame the text is named by: the one the caret is laid out in
+ *  (`at`), or, with no geometry (overset, not composed yet), the first
+ *  frame of the story's thread. */
+async function frameOfText(
   client: Client,
-  sel: { storyId: string; start: number; end: number },
+  storyId: string,
+  at: string | null | undefined,
 ): Promise<string | null> {
-  const caret = await client
-    .caretGeometry({ ...sel, end: sel.start } as never)
-    .catch(() => null);
-  const at = (caret as { frameId?: string | null } | null)?.frameId;
   if (at) return at;
-  const links = await client.frameChain(sel.storyId).catch(() => []);
+  const links = await client.frameChain(storyId).catch(() => []);
   return links[0]?.frameId ?? null;
 }
 
+/** The name an object goes by: its own, else its kind. */
 async function nameOf(
   model: ReturnType<typeof useObjectModel>,
   id: ElementId,
@@ -143,25 +140,37 @@ function useTargetText(): string {
   const model = useObjectModel();
   const doc = useOptionalDocument();
   const selection = useOptionalSelection();
-  const content = useOptionalContentSelection()?.contentSelection ?? null;
+  const text = useOptionalContentSelection();
   const ids = selection?.elementSelection ?? [];
+  const sel = text?.contentSelection;
+  // The text is named by the frame the caret is laid out in, which the
+  // selection already knows: a typed key moves the caret, seldom its frame,
+  // so it asks the engine for nothing here.
+  const content = sel
+    ? {
+        storyId: sel.storyId,
+        frameId: text.caret?.frameId ?? null,
+        cell: !!sel.cell,
+        range: sel.end > sel.start ? [sel.start, sel.end] : null,
+      }
+    : null;
   const key = JSON.stringify({ ids, content });
-  const [text, setText] = useState("");
+  const [said, setSaid] = useState("");
   useEffect(() => {
     const { ids: list, content: sel } = JSON.parse(key) as {
       ids: ElementId[];
       content: {
         storyId: string;
-        start: number;
-        end: number;
-        cell?: unknown;
+        frameId: string | null;
+        cell: boolean;
+        range: [number, number] | null;
       } | null;
     };
     let live = true;
     void (async () => {
       let next: string;
       if (sel && client) {
-        const frameId = await frameOfCaret(client, sel);
+        const frameId = await frameOfText(client, sel.storyId, sel.frameId);
         const name = frameId
           ? await nameOf(
               model,
@@ -172,11 +181,9 @@ function useTargetText(): string {
         if (sel.cell) {
           // No count: the offsets are the cell's, not the story's (09.21).
           next = strings.t(M.targetInCell, { name });
-        } else if (sel.end > sel.start) {
+        } else if (sel.range) {
           const story = await readStory(client, sel.storyId);
-          const count = story
-            ? countWords(rangeText(story, sel.start, sel.end))
-            : 0;
+          const count = story ? countWords(rangeText(story, ...sel.range)) : 0;
           next = strings.t(M.targetWords, { name, count });
         } else next = strings.t(M.targetCaret, { name });
       } else if (list.length === 1) {
@@ -190,7 +197,7 @@ function useTargetText(): string {
       } else if (list.length > 1) {
         next = strings.t(M.targetObjects, { count: list.length });
       } else next = "";
-      if (live) setText(next);
+      if (live) setSaid(next);
     })();
     return () => {
       live = false;
@@ -198,7 +205,7 @@ function useTargetText(): string {
   }, [key, client, model, strings]);
   if (doc?.loading) return strings.t(M.targetOpening);
   if (!doc?.handle) return strings.t(M.targetNone);
-  return text || strings.t(M.targetDocument);
+  return said || strings.t(M.targetDocument);
 }
 
 /** The Cell | Cell text switch (09.21), for a caret or text in a table
@@ -305,7 +312,11 @@ function TextLevelSwitch() {
   const toFrame = () => {
     if (!content) return;
     void (async () => {
-      const frameId = await frameOfCaret(client, content);
+      const frameId = await frameOfText(
+        client,
+        content.storyId,
+        contentCtx.caret?.frameId,
+      );
       contentCtx.setContentSelection(null);
       if (!frameId) return;
       const applied = await client.setElementSelection(
@@ -366,15 +377,13 @@ const nameStyle: React.CSSProperties = {
 const segmentsStyle: React.CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
-  height: 24,
-  padding: 2,
-  gap: 2,
   borderRadius: "var(--radius-md)",
   border: "1px solid var(--chrome-border)",
 };
 
 const segmentStyle: React.CSSProperties = {
-  height: 18,
+  height: "var(--target, 28px)",
+  minWidth: "var(--target, 28px)",
   padding: "0 8px",
   border: "none",
   borderRadius: "var(--radius-sm)",

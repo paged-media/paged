@@ -44,7 +44,13 @@ import {
   type ObjectNode,
 } from "../../src/panels/structure/layer-objects";
 import { LayersPanel } from "../../src/panels/structure/layers-panel";
-import { apply, shapesScene, type ShapesScene } from "./fixtures";
+import {
+  apply,
+  shapesScene,
+  textScene,
+  type ShapesScene,
+  type TextScene,
+} from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);
@@ -463,6 +469,8 @@ describe("Layers objects: which items an edit makes it read again", () => {
     // Absent (an insert, a group write, an older engine) and null: all.
     expect(reachOf(applied({}))).toBe("all");
     expect(reachOf(applied({ changedIds: null }))).toBe("all");
+    // A burst of typed keys writes text, no item.
+    expect(reachOf(applied({ typed: true }))).toBe("new");
     // The field means nothing on another reply.
     expect(reachOf({ kind: "undoApplied", payload: { changedIds: [] } })).toBe(
       "all",
@@ -503,7 +511,7 @@ describe("Layers objects: which items an edit makes it read again", () => {
 });
 
 describe("Layers objects: reads after an edit", () => {
-  const propertyReads = (h: H, from: number) =>
+  const propertyReads = (h: PanelHarness<unknown>, from: number) =>
     h
       .sent("requestElementProperties", from)
       .map((m) =>
@@ -529,6 +537,35 @@ describe("Layers objects: reads after an edit", () => {
     expect(h.sent("requestSceneTree", from)).toHaveLength(1);
     expect(propertyReads(h, from)).toEqual([]);
     expect(objRow(h, h.scene.oval)).not.toBeNull();
+  });
+
+  // In the 40-page stress document every object was read again behind a
+  // burst of keys, and the next keys waited for it (editor ADR 1232).
+  test("a burst of typing reads the tree and no item's properties", async () => {
+    const h = await mountPanel<TextScene>(LayersPanel, {
+      id: "paged.layers",
+      scene: textScene,
+    });
+    for (let i = 0; i < 100; i++) {
+      if (h.root.querySelector('[data-layer-objects="ready"]')) break;
+      await h.act(() => new Promise((r) => setTimeout(r, 20)));
+    }
+    await h.settle();
+    const from = h.mark();
+    await h.act(async () => {
+      for (const [i, text] of [..."typed"].entries())
+        await h.client.mutate(
+          {
+            op: "insertText",
+            args: { storyId: h.scene.storyId, offset: i, text },
+          },
+          { typing: true },
+        );
+    });
+    await h.act(() => new Promise((r) => setTimeout(r, 160)));
+    await reread(h as never);
+    expect(h.sent("requestSceneTree", from)).toHaveLength(1);
+    expect(propertyReads(h, from)).toEqual([]);
   });
 
   test("a rename is read: the facts follow a mutation", async () => {

@@ -27,6 +27,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   CanvasClient,
+  documentChangeOf,
   PROTOCOL_VERSION,
   TYPING_SETTLE_MS,
 } from "@paged-media/client";
@@ -117,6 +118,10 @@ describe("typed changes reach subscribers once per burst", () => {
     if (merged.kind !== "mutationApplied") throw new Error("kind");
     expect([...merged.payload.pageIds].sort()).toEqual(["p1", "p2", "p3"]);
     expect(merged.payload.appliedSeq).toBe(3);
+    // It says it was typed; an untyped write's change does not.
+    expect(documentChangeOf(merged)?.typed).toBe(true);
+    await client.mutate(insert(3));
+    expect(documentChangeOf(seen[1]!)?.typed).toBe(false);
   });
 
   test("another change lets the held one out first, in order; an untyped write is not held", async () => {

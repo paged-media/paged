@@ -105,6 +105,26 @@ async function labelOf(
 const pageOf = (pageId: string): string => `page:${pageId}`;
 
 describe("[plugin-slide.object-model] slide data on page labels (protocol 70)", () => {
+  it("listing the slides asks for the pages once, however many there are", async () => {
+    // The editor lists them after every change of any document.
+    const client = h.host.editor.client as unknown as {
+      collection: (name: string) => Promise<unknown>;
+      send: (m: unknown) => Promise<unknown>;
+    };
+    const asked: string[] = [];
+    const { collection, send } = client;
+    client.collection = (name) => {
+      asked.push(name);
+      return collection.call(client, name);
+    };
+    client.send = (m) => {
+      asked.push(JSON.stringify(m));
+      return send.call(client, m);
+    };
+    expect(await h.objects.query(`${P}/slide`)).toEqual(slides);
+    expect(asked.filter((a) => /^pages$|"page[":]/.test(a))).toEqual(["pages"]);
+  });
+
   it("the import writes each slide to its own page label and only the deck to the document label", async () => {
     for (const s of report.slides) {
       const label = await labelOf(pageOf(s.pageId));
