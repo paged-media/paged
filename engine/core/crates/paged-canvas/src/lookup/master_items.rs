@@ -136,7 +136,7 @@ impl CanvasModel {
                     master_id: level.master_id.clone(),
                     master_name: master.name.clone(),
                     bounds: [on_page.top, on_page.left, on_page.bottom, on_page.right],
-                    overridden: level.overrides.iter().any(|o| *o == id),
+                    overridden: level.overrides.contains(&id),
                 });
             }
         }
