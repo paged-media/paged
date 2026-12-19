@@ -562,8 +562,19 @@ describe("the table cell target", () => {
       "paged.table.selectRow",
       "paged.table.selectColumn",
       "paged.table.selectTable",
-    ])
+    ]) {
+      // From the caret in the cell, as the cell's menu is opened: each
+      // selection takes the caret out of the text.
+      e.state.contentSelection.setContentSelection({
+        storyId,
+        start: 0,
+        end: 0,
+        affinity: false,
+        cell: { tableId, row: 1, col: 1 },
+      });
       await e.invoke(id, at);
+      expect(e.state.contentSelection.contentSelection).toBeNull();
+    }
     await e.idle();
     expect(e.problems()).toEqual([]);
     expect(

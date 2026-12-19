@@ -238,6 +238,16 @@ export function buildPictureCommands(
           pictureFrames(paged).map((id) => deps.addressOf(id)),
         );
         if (refused) deps.report("error", refused);
+        // The frames stay selected, now empty: their geometry says so, and
+        // the picture's commands stop applying to them.
+        try {
+          const selected = paged.selection.elementSelection;
+          paged.selection.setElementGeometry(
+            await paged.client.elementGeometry(selected),
+          );
+        } catch {
+          /* geometry is selection chrome: its absence never blocks this. */
+        }
       },
     },
     {
