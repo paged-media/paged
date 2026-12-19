@@ -30,18 +30,18 @@ import { KitSelect } from "@paged-media/ui";
 import { Icon } from "../../icons";
 import type { ToolContribution } from "../../registries/tool";
 import { TOOL_RAIL } from "../messages";
-import type {
-  FamilyCard,
-  RailLayout,
-  RailOpensWith,
-  RailPrefs,
-} from "./arrangement";
+import type { RailLayout, RailOpensWith, RailPrefs } from "./arrangement";
+import { railInventory } from "./family-card";
 import { formatShortcut, type SlotModel } from "./model";
 import { SlotGlyph } from "./ToolSlot";
 
 export interface AllToolsProps {
-  families: readonly FamilyCard[];
-  planned: readonly ToolContribution[];
+  /** Every slot of the rail, drawn or not, in rail order: its families
+   *  are the inventory. */
+  allSlots: readonly SlotModel[];
+  /** Every registered tool, the planned ones too. */
+  tools: readonly ToolContribution[];
+  usable: (tool: ToolContribution) => boolean;
   /** The slots the user can pin, in rail order. */
   slots: readonly SlotModel[];
   faceOf: (slot: SlotModel) => ToolContribution;
@@ -61,8 +61,9 @@ const matches = (tool: ToolContribution, query: string) =>
   (tool.shortcut ?? "").toLowerCase() === query;
 
 export default function AllTools({
-  families,
-  planned,
+  allSlots,
+  tools,
+  usable,
   slots,
   faceOf,
   prefs,
@@ -76,6 +77,7 @@ export default function AllTools({
 }: AllToolsProps) {
   const strings = useStrings();
   const t = strings.t;
+  const { families, planned } = railInventory(allSlots, tools, usable);
   // A draft until Save pins: the rail does not move while the user works.
   const [layout, setLayout] = useState<RailLayout>(
     prefs.layout ?? defaultLayout,

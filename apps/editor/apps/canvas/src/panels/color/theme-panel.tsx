@@ -50,6 +50,7 @@ import {
 } from "@paged-media/shell";
 import type { SwatchSummary } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { ThemePreview, type PreviewStyle } from "./theme-preview";
 
@@ -523,15 +524,14 @@ export function ThemePanel() {
               </li>
             ))}
           </ul>
-          <label className="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
-              data-action="relink"
-              checked={relink}
-              onChange={(e) => setRelink(e.target.checked)}
-            />
+          <KitCheckbox
+            className="flex items-center gap-2 text-xs"
+            data-action="relink"
+            checked={relink}
+            onChange={(e) => setRelink(e.target.checked)}
+          >
             {strings.t(M.relink)}
-          </label>
+          </KitCheckbox>
           <div className="flex gap-2">
             <button
               type="button"

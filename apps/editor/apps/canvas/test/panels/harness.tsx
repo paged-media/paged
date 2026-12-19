@@ -224,7 +224,7 @@ export interface PanelHarness<S = undefined> {
    *  Enter) and settle. `path` names a `[data-property-field]`,
    *  or pass the input itself. */
   typeInto(target: string | HTMLElement, text: string): Promise<void>;
-  /** Choose an option (by value) in a field's `<select>` and settle. */
+  /** Choose an option (by value) in a field's select and settle. */
   choose(target: string | HTMLElement, value: string): Promise<void>;
   /** Click a segment of a field's toggle group (`data-option-value`). */
   press(path: string, optionValue: string): Promise<void>;

@@ -598,6 +598,56 @@
           }
         },
         {
+          "id": "media.paged.data.command.repeatWithData",
+          "title": "Repeat the selected group with data",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "group": {
+                "kind": "text",
+                "optional": true
+              },
+              "query": {
+                "kind": "text",
+                "optional": true
+              },
+              "columns": {
+                "kind": "number",
+                "optional": true
+              },
+              "columnGapPt": {
+                "kind": "number",
+                "unit": "pt",
+                "optional": true
+              },
+              "rowGapPt": {
+                "kind": "number",
+                "unit": "pt",
+                "optional": true
+              },
+              "preview": {
+                "kind": "bool",
+                "optional": true
+              },
+              "imageFields": {
+                "kind": "map",
+                "of": {
+                  "kind": "text"
+                },
+                "optional": true
+              },
+              "fit": {
+                "kind": "text",
+                "optional": true
+              },
+              "imageBase": {
+                "kind": "text",
+                "optional": true
+              }
+            }
+          }
+        },
+        {
           "id": "media.paged.data.templateFieldTargets",
           "title": "List the template fields data can fill",
           "args": {

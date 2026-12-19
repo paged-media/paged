@@ -25,6 +25,10 @@ import { defineTranslationsLoader } from "@paged-media/strings";
 // Every message the German covers, so a catalogue never names a key
 // that is not defined.
 import "./messages";
+import "./feedback-messages";
+import "./handlers/frame-options";
+import "./handlers/next-drag";
+import "./pages/messages";
 
 defineTranslationsLoader(
   "de",

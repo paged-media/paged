@@ -284,6 +284,118 @@ export interface BindingsPanelProps extends Partial<PanelProps> {
   onFacts?(facts: WorkflowFacts): void;
 }
 
+/** Data ADR 566 — every bound field of query `q` over its records (at most
+ *  OUTLIER_CAP) as the fields show them; a query that has not run runs
+ *  first. Reading writes nothing. Outside the component: its loops and
+ *  conditionals stay out of the panel's promise chain (editor ADR 229). */
+async function scanFieldValues(
+  host: BundleHost,
+  session: DataSourceSession,
+  q: string,
+): Promise<FieldValues[]> {
+  let total = (await session.recordCount(q)) ?? 0;
+  if (total === 0) {
+    await session.refreshData();
+    total = (await session.recordCount(q)) ?? 0;
+  }
+  const n = Math.min(total, OUTLIER_CAP);
+  const fields: FieldValues[] = [];
+  for (const b of session.boundFields().filter((f) => f.query === q)) {
+    const values: (string | null)[] = [];
+    for (let i = 0; i < n; i++) {
+      const r = await session.evaluateAt(q, b.expr, i);
+      values.push(r.error ? null : r.display);
+    }
+    const image = b.kind === "image";
+    // A picture on another origin is read only where the user
+    // consented to it, as the asset pipeline reads it.
+    const pictures = image
+      ? await Promise.all(
+          values.map((v) =>
+            v
+              ? measureImageRatio(v, {
+                  admits: (o) => consentedOrigins(host).includes(o),
+                })
+              : null,
+          ),
+        )
+      : [];
+    fields.push({
+      bindingId: b.id,
+      label: b.expr,
+      kind: image ? "image" : "text",
+      values,
+      ...(image
+        ? {
+            ratios: pictures.map((p) => p?.ratio ?? null),
+            missing: pictures.map((p) => p?.missing ?? null),
+          }
+        : {}),
+    });
+  }
+  return fields;
+}
+
+/** The records among `outliers`' candidates whose values leave a story
+ *  overset that is not overset now; null when one could not be tried. */
+async function overflowingRecords(
+  session: DataSourceSession,
+  outliers: readonly Outlier[],
+): Promise<number[] | null> {
+  const over: number[] = [];
+  for (const record of overflowCandidates(outliers)) {
+    const stories = await session.newlyOversetAt(record);
+    if (stories === null) return null;
+    if (stories.length > 0) over.push(record);
+  }
+  return over;
+}
+
+/** The text caret, where the host has one to give. */
+function textCaretOf(
+  host: BundleHost,
+): { storyId: string; offset: number } | null {
+  try {
+    return host.supports("text.caret@1") ? (host.text?.caret() ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The paragraph the caret is in and its story's end, in characters: with
+ *  "one paragraph per record", record 0 is that paragraph, record 1 the
+ *  next, and so on. The caret is a content offset (run bytes and one per
+ *  paragraph break: `TextCaret`); the story range counts characters (core:
+ *  a paragraph break is not a character). Without a story read, the first
+ *  paragraph, and the range ends at the caret. */
+async function caretStoryPlace(
+  host: BundleHost,
+  caret: { storyId: string; offset: number },
+): Promise<{ caretParagraph: number; end: number }> {
+  const unread = { caretParagraph: 0, end: caret.offset };
+  try {
+    const story = await host.document.storyContent(caret.storyId);
+    if (!story) return unread;
+    const texts = paragraphTexts(story);
+    const utf8 = new TextEncoder();
+    let from = 0;
+    const caretParagraph = Math.max(
+      0,
+      texts.findIndex((t) => {
+        const to = from + utf8.encode(t).length;
+        from = to + 1;
+        return caret.offset <= to;
+      }),
+    );
+    return {
+      caretParagraph,
+      end: contentToChar(texts, Number.MAX_SAFE_INTEGER),
+    };
+  } catch {
+    return unread;
+  }
+}
+
 export function makeBindingsPanel(
   host: BundleHost,
   session: DataSourceSession,
@@ -589,53 +701,15 @@ export function makeBindingsPanel(
         return;
       }
       setScanning(true);
-      try {
-        let total = (await session.recordCount(q)) ?? 0;
-        if (total === 0) {
-          await session.refreshData();
-          total = (await session.recordCount(q)) ?? 0;
-        }
-        const n = Math.min(total, OUTLIER_CAP);
-        const fields: FieldValues[] = [];
-        for (const b of session.boundFields().filter((f) => f.query === q)) {
-          const values: (string | null)[] = [];
-          for (let i = 0; i < n; i++) {
-            const r = await session.evaluateAt(q, b.expr, i);
-            values.push(r.error ? null : r.display);
-          }
-          const image = b.kind === "image";
-          // A picture on another origin is read only where the user
-          // consented to it, as the asset pipeline reads it.
-          const pictures = image
-            ? await Promise.all(
-                values.map((v) =>
-                  v
-                    ? measureImageRatio(v, {
-                        admits: (o) => consentedOrigins(host).includes(o),
-                      })
-                    : null,
-                ),
-              )
-            : [];
-          fields.push({
-            bindingId: b.id,
-            label: b.expr,
-            kind: image ? "image" : "text",
-            values,
-            ...(image
-              ? {
-                  ratios: pictures.map((p) => p?.ratio ?? null),
-                  missing: pictures.map((p) => p?.missing ?? null),
-                }
-              : {}),
-          });
-        }
-        setScanned(fields);
-        setOutliers(findOutliers(fields));
-      } finally {
-        setScanning(false);
-        refresh();
-      }
+      return scanFieldValues(host, session, q)
+        .then((fields) => {
+          setScanned(fields);
+          setOutliers(findOutliers(fields));
+        })
+        .finally(() => {
+          setScanning(false);
+          refresh();
+        });
     }
 
     /** Render the records with the longest values one by one and note the
@@ -648,21 +722,15 @@ export function makeBindingsPanel(
       if (!q || !outliers) return;
       setChecking(true);
       setUnchecked(false);
-      try {
-        const over: number[] = [];
-        for (const record of overflowCandidates(outliers)) {
-          const stories = await session.newlyOversetAt(record);
-          if (stories === null) {
-            setUnchecked(true);
-            return;
-          }
-          if (stories.length > 0) over.push(record);
-        }
-        setOutliers(findOutliers(scanned, over));
-      } finally {
-        setChecking(false);
-        refresh();
-      }
+      return overflowingRecords(session, outliers)
+        .then((over) => {
+          if (over === null) setUnchecked(true);
+          else setOutliers(findOutliers(scanned, over));
+        })
+        .finally(() => {
+          setChecking(false);
+          refresh();
+        });
     }
 
     /** Where a rule applies, from what the user has selected: a table cell
@@ -683,41 +751,9 @@ export function makeBindingsPanel(
           headerRows: 1,
         };
       }
-      let caret: { storyId: string; offset: number } | null = null;
-      try {
-        caret = host.supports("text.caret@1")
-          ? (host.text?.caret() ?? null)
-          : null;
-      } catch {
-        caret = null;
-      }
+      const caret = textCaretOf(host);
       if (!caret) return null;
-      let end = caret.offset;
-      // The paragraph the caret is in: with "one paragraph per record", record
-      // 0 is that paragraph, record 1 the next, and so on. The caret is a
-      // content offset (run bytes and one per paragraph break: `TextCaret`);
-      // the story range counts characters (core: a paragraph break is not a
-      // character).
-      let caretParagraph = 0;
-      try {
-        const story = await host.document.storyContent(caret.storyId);
-        if (story) {
-          const texts = paragraphTexts(story);
-          const utf8 = new TextEncoder();
-          let from = 0;
-          caretParagraph = Math.max(
-            0,
-            texts.findIndex((t) => {
-              const to = from + utf8.encode(t).length;
-              from = to + 1;
-              return caret!.offset <= to;
-            }),
-          );
-          end = contentToChar(texts, Number.MAX_SAFE_INTEGER);
-        }
-      } catch {
-        // no story read: the range ends at the caret
-      }
+      const { caretParagraph, end } = await caretStoryPlace(host, caret);
       if (ruleScope === "paragraphs") {
         return {
           kind: "storyParagraphs",

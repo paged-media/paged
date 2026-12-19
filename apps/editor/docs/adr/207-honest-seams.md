@@ -233,3 +233,100 @@ rule is unchanged: no activation command, no keybinding, a reserved shortcut tha
 (Gap's U, Content Collector's B). A module's own tool of the same name (Image's Note) is a working
 tool and keeps its slot. Evidence: `DL-10.06` in `apps/canvas/test/shell/tool-rail.dom.test.tsx`.
 
+## Amendment 2026-12-18: the Type panels read what the page prints
+
+Amended 2026-12-18 by Direct Layout track PN-3 (17.07, 17.10, 17.17), see
+[ADR 1248](1248-direct-layout-decisions.md). Protocol 92's edits and reads for the panels (engine
+ADR 1394) close the seams the PN-2h amendment above left marked:
+
+- **Fonts** (`panels/type/fonts-panel.tsx`, `font-actions.ts`, `font-replace.tsx`): a face lists
+  the pages its text is set on ("Affected pages · p6 and p14", each a way to its page) and Locate
+  first use takes the user to the first character set in it (the editor's one text reveal). Replace…
+  sets every use in a face the document resolves as one `replaceFont` (one undo step), after a dry
+  run on a copy names the pages it sets anew and any story it would leave overset. There is no
+  Declared tab: the engine reads the faces from the text only (`FontSummary` names no declared
+  font), so the panel offers Used and Substituted.
+- **Named lists** (`named-lists.tsx`, `list-reads.ts`): the numbering read gives the labels the page
+  prints, so a list continued across stories shows each story's first and last number as printed
+  (Fold reads 4 after Prepare's three items); the "carried" marker is gone, and Bullets and
+  numbering's note on such a list no longer says the count is not reported.
+- **Text variables** (`text-variables-panel.tsx`, `variable-printing.ts`): every page a use prints on
+  is listed with the text it prints there (a running header on a master: each page's own heading).
+  A draft of the shared definition previews each of those pages: a rename prints what the uses
+  print now, a draft of the printed text is read from a copy of the document with the draft
+  applied (a custom variable's text is known without one). The "not reported per page yet" note is
+  gone.
+
+Evidence: `DL-17.07` in `apps/canvas/test/panels/fonts-panel.dom.test.tsx`, `DL-17.10` in
+`lists.dom.test.tsx` and `DL-17.17` in `text-variables.dom.test.tsx`.
+
+## Amendment (2026-12-18): the Anchor and Wrap panels
+
+Amended 2026-12-18 by Direct Layout track PN-3 (18.02, 18.23), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **Anchored Object** (`panels/geometry/anchored-panel.tsx`, Properties → Anchor) has no
+  "partial" badge or implementation note now. It names where the marker stands (the story, the
+  paragraph, the words before it), read from the object model (`paged.textObjects(...,
+  "anchoredFrames")`, narrowed to the character in one script, `anchored-marker.ts`): for any
+  anchored frame, where `ParagraphContent.pictures` lists only those that hold an image. Go to
+  anchor puts the text cursor at the marker. Each mode shows only the controls it uses (inline:
+  the baseline offset; above line: the alignment; custom: the anchor point, the references and
+  what the offsets are measured from, the offsets, the alignment, the spine). A text or graphic
+  frame on a page offers Anchor in story…: the panel names the place under the text cursor before
+  it anchors there (`anchorFrame`, engine ADR 1394 §5) and shows the engine's refusal in its
+  words.
+- **Gated, with the reason shown.** Spine relative is kept with the document for InDesign; with it
+  on, the panel says this build places the object by the same offsets on a left page: the
+  renderer's custom position (`pipeline/anchored.rs`, `custom_top_left` →
+  `resolve_custom_anchor_pos`) never reads `AnchoredObjectSetting.spine_relative`. Release is not
+  offered: no op puts an anchored frame back onto its page (the inverse of `anchorFrame`).
+- **Text Wrap** (`panels/type/text-wrap-panel.tsx`, Properties → Wrap, now loaded when first
+  shown) draws each selected item's wrap outline on the canvas while it is open
+  (`overlays/wrap-contour.tsx`, the `wrapContour` lookup) with the item's bounds, so the offsets
+  are the gap. The offsets are linked or each their own. "Wrap to" is no longer a seam: the side
+  the document sets is read through the lookup and shown; no path writes it
+  (`TextWrap.side` has no `frameTextWrapSide`). After a change the panel names the stories around
+  the items that reflowed and those newly overset (line evidence before and after), reaches the
+  first new overflow, and Revert writes back the wrap the selection had, in one step.
+- **Offered only where the engine draws it.** Every contour is the item's own path
+  (`pipeline/geom.rs`, `wrap_outline`), so Contour offers Graphic frame; a type read from InDesign
+  (Detect edges, Alpha channel, Photoshop path, Same as clipping) is shown as kept, not offered:
+  the renderer never reads `TextWrap.contour_type`. Invert and Include inside edges are kept with
+  the document and the panel says so: `WrapShape::x_extent_in_band` carves one span per line and
+  reads neither `TextWrap.invert` nor `TextWrap.include_inside_edges` (engine ADR 151).
+
+Evidence: `anchored-panel.dom.test.tsx` and `text-wrap-panel.dom.test.tsx` under
+`apps/canvas/test/panels/`. Neither study is claimed: 18.02's acceptance needs the spine mirror,
+18.23's an inverted contour with an inner edge.
+
+## Amendment 2026-12-18: the article edits are real; export tagging reads the engine and stays unbacked
+
+Amended 2026-12-18 by Direct Layout track PN-3 (the brief's 20.01 and 21.05), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **Articles** (`panels/structure/articles-panel.tsx`). The seams of 2026-12-18 (Move up, Move
+  down, Add selection and Remove, switched off with "no operation changes an article") are
+  live, on the article ops of engine ADR 1394: a chosen member moves along the reading order or
+  leaves the article; a chosen item outside the article is added after the member chosen
+  before it ("Add after …", with an insertion line under that member) or at the end; a chosen
+  article is renamed, gets the canvas selection, or is deleted (its items stay on their pages);
+  New article makes one from the canvas selection. Each is one undo step and the buttons are
+  reached with the keyboard from the tree. Moving a row changes the reading order only: no
+  geometry and no stacking order. The spread still shows no reading-order numbers, because
+  there is no overlay for them. The study is not claimed: its acceptance reads the order back
+  from a tagged PDF, and the PDF writer orders its structure tree by story and does not read
+  the articles.
+- **Export tagging** (`panels/output/export-tagging-panel.tsx`) is no longer a concept mock. It
+  lists the paragraph and character styles with their export tags from the `exportTags`
+  lookup, and sets the one mapping an export writes and the tests read back: a paragraph
+  style's PDF tag, which the tagged PDF role-maps to (`setStyleExportTag`, one undo step). The
+  rest is shown without controls, saying why: a character style's tags are kept with the
+  document but no export reads them, a paragraph style has no EPUB or HTML tag, and there is no
+  EPUB or HTML export. So it stays `unbacked`: development builds only, and a release profile
+  has no mapping control.
+
+Evidence: `apps/canvas/test/panels/articles-panel.dom.test.tsx` and
+`apps/canvas/test/panels/export-tagging-panel.dom.test.tsx` (the role map read from the
+exported PDF; both mappings kept through a `.paged` save and reopen);
+`apps/canvas/test/unit/panels/development-panels.dom.test.ts` for the gate.

@@ -24,9 +24,10 @@
 // editor over a picked list.
 //
 // What the list does is read from the engine (protocol 92's `numbering`
-// lookup, engine ADR 1390), the paragraphs that take the list from their
-// paragraph style included: "Used by · N stories", the first and last
-// number of each story at the story break and the pages they are on. A
+// lookup, engine ADRs 1390 and 1394), the paragraphs that take the list
+// from their paragraph style included: "Used by · N stories", the first and
+// last number each story prints at the story break (a list continued across
+// stories counts on from the story before) and the pages they are on. A
 // continuity draft is previewed from a copy of the document in a second
 // engine (list-reads.ts), so the first number after a story break is the
 // engine's own while the draft changes; the open document is not touched.
@@ -80,8 +81,6 @@ export const NL = defineMessages("app.namedLists", {
   first: "First",
   last: "Last",
   noUse: "No paragraph counts in this list.",
-  carried:
-    "A story that carries the count on from an earlier one: the engine does not report its numbers yet (it counts each story alone).",
   affectedPages: "Affected pages · {pages}",
   storiesFailed: "Which stories use this list could not be read.",
   checking: "Numbering the draft…",
@@ -130,13 +129,10 @@ const MUTED = { color: "var(--pg-muted-fg)", lineHeight: 1.45 };
 function StoryBreak({
   doc,
   listId,
-  continues,
   preview,
 }: {
   doc: DocumentLists;
   listId: string;
-  /** The draft continues the list across stories. */
-  continues: boolean;
   preview: PreviewRead;
 }) {
   const strings = useStrings();
@@ -158,12 +154,7 @@ function StoryBreak({
           : strings.t(NL.previewUnavailable)}
       </div>
     );
-  const rows = listStoryRows(
-    doc,
-    listId,
-    continues,
-    preview.numbering ?? undefined,
-  );
+  const rows = listStoryRows(doc, listId, preview.numbering ?? undefined);
   if (rows.length === 0)
     return (
       <div
@@ -197,29 +188,16 @@ function StoryBreak({
               <td className="max-w-[140px] truncate" title={r.excerpt}>
                 {r.excerpt}
               </td>
-              <td
-                className="pg-value text-right"
-                data-story-first={r.carried ? "carried" : r.first}
-                title={r.carried ? strings.t(NL.carried) : undefined}
-              >
-                {r.carried ? "–" : r.first}
+              <td className="pg-value text-right" data-story-first={r.first}>
+                {r.first}
               </td>
-              <td
-                className="pg-value text-right"
-                data-story-last={r.carried ? "carried" : r.last}
-                title={r.carried ? strings.t(NL.carried) : undefined}
-              >
-                {r.carried ? "–" : r.last}
+              <td className="pg-value text-right" data-story-last={r.last}>
+                {r.last}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      {rows.some((r) => r.carried) ? (
-        <div className="pg-ui-xs pt-1" data-named-list-carried="" style={MUTED}>
-          {strings.t(NL.carried)}
-        </div>
-      ) : null}
       {pages ? (
         <div
           className="pg-ui-xs pt-1"
@@ -276,9 +254,7 @@ export function NamedListEditor({
   // The stories using the list; a continuity draft's numbers come from a
   // copy of the document with the draft applied.
   const doc = useDocumentLists(true);
-  const using = doc.value
-    ? listStoryRows(doc.value, list.selfId, list.continueAcrossStories)
-    : [];
+  const using = doc.value ? listStoryRows(doc.value, list.selfId) : [];
   const continuityDraft =
     shown.continueAcrossStories !== list.continueAcrossStories;
   const preview = useNumberingPreview(
@@ -355,12 +331,7 @@ export function NamedListEditor({
             attr="data-named-list-use-failed"
           />
         ) : doc.value ? (
-          <StoryBreak
-            doc={doc.value}
-            listId={list.selfId}
-            continues={shown.continueAcrossStories}
-            preview={preview}
-          />
+          <StoryBreak doc={doc.value} listId={list.selfId} preview={preview} />
         ) : null}
       </div>
       <div className="flex justify-end gap-[5px] px-3 pb-1 pt-1">

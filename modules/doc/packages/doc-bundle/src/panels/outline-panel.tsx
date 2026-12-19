@@ -37,6 +37,7 @@ import { OUTLINE } from "../messages.js";
 
 import {
   OUTLINE_CAP,
+  exportLimits,
   headingOccurrence,
   outlineEntries,
   type DocPanelNotice,
@@ -272,6 +273,7 @@ export function makeOutlinePanel(
     const outline = outlineEntries(ir);
     const diagnostics = sortedDiagnostics(ir);
     const saveBackLive = doc.storyId != null;
+    const limits = exportLimits(ir);
     const counts = [
       t(OUTLINE.paragraphs, { count: summary.paragraphs }),
       summary.tables > 0 ? t(OUTLINE.tables, { count: summary.tables }) : null,
@@ -309,21 +311,41 @@ export function makeOutlinePanel(
             {counts.join(" · ")}
           </div>
           <div style={note}>{summary.pageLine}</div>
-          <div
-            data-doc-readiness={saveBackLive ? "live" : "verbatim"}
-            role={saveBackLive ? undefined : "status"}
-            style={saveBackLive ? note : warnLine}
-          >
-            {t(saveBackLive ? OUTLINE.live : OUTLINE.keepsOriginal)}
-            {!saveBackLive && actions.saveCopy ? (
-              <button
-                type="button"
-                data-doc-save-copy
-                onClick={() => void actions.saveCopy!()}
-                style={{ marginLeft: 6 }}
-              >
-                {t(OUTLINE.saveCopy)}
-              </button>
+          {/* Saving back to Word: what export writes back, and what it
+              keeps from the original instead (approximated here, not
+              shown here, refused at export). */}
+          <div role="group" aria-label={t(OUTLINE.savingBack)} data-doc-export>
+            <div
+              data-doc-readiness={saveBackLive ? "live" : "verbatim"}
+              role={saveBackLive ? undefined : "status"}
+              style={saveBackLive ? note : warnLine}
+            >
+              {t(saveBackLive ? OUTLINE.live : OUTLINE.keepsOriginal)}
+              {!saveBackLive && actions.saveCopy ? (
+                <button
+                  type="button"
+                  data-doc-save-copy
+                  onClick={() => void actions.saveCopy!()}
+                  style={{ marginLeft: 6 }}
+                >
+                  {t(OUTLINE.saveCopy)}
+                </button>
+              ) : null}
+            </div>
+            {saveBackLive ? (
+              <div style={note} data-doc-export-limits>
+                {t(
+                  limits.approximated > 0 && limits.omitted > 0
+                    ? OUTLINE.limitsBoth
+                    : limits.approximated > 0
+                      ? OUTLINE.limitsApproximated
+                      : limits.omitted > 0
+                        ? OUTLINE.limitsOmitted
+                        : OUTLINE.limitsNone,
+                  limits,
+                )}{" "}
+                {t(OUTLINE.limitsSkips)}
+              </div>
             ) : null}
           </div>
         </div>

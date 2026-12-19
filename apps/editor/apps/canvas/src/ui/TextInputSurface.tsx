@@ -43,6 +43,7 @@ import {
 } from "@paged-media/shell";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { FieldTextarea } from "@paged-media/panel-kit";
 
 import type { PageRect } from "./layout";
 
@@ -111,7 +112,7 @@ export function TextInputSurface(props: TextInputSurfaceProps) {
   const fontSize = Math.min(Math.max(height * 0.75, 11), 48);
 
   return (
-    <textarea
+    <FieldTextarea
       {...{ [CANVAS_SURFACE_ATTR]: "text" }}
       aria-label={strings.t(M.storyText)}
       // Reached by focus from the canvas, never by Tab: the caret IS the

@@ -141,6 +141,13 @@
 // the bookmark ops on the `navigation` fixture (its cross-reference
 // source and its two bookmarks). None has an editor UI of its own yet.
 
+// 2026-12-18: protocol 92 (engine ADR 1394). AC-E2E-CAPS-COVER named ten
+// new Mutation ops: replaceFont, setBookmarkDestination, the six article
+// ops, anchorFrame and setStyleExportTag. Each got a real-args probe: the
+// bookmark one on the `navigation` fixture, the rest on the `text` fixture
+// (the article probes make their own scratch article and read its id off
+// the articles collection; anchorFrame anchors a scratch rectangle).
+
 // 2026-10-19: the workspace engine is at protocol 74. AC-E2E-CAPS-COVER
 // named two new Mutation ops (core ADR 184): acceptTrackedChange and
 // rejectTrackedChange. No generated fixture carries a tracked change and
@@ -821,6 +828,57 @@ export const CAPABILITIES: Capability[] = [
     op: "expandAppearance",
     status: "supported",
     note: "proto 78, engine ADR 1042; {elementId}; probed on a scratch frame with a zig zag",
+  },
+  // Protocol 92, engine ADR 1394 (the panels' edits): ten Mutation ops.
+  {
+    op: "replaceFont",
+    status: "supported",
+    note: "proto 92, ADR 1394; {family, style?, withFamily, withStyle?}; probed on the text fixture's first font, onto Inter",
+  },
+  {
+    op: "setBookmarkDestination",
+    status: "supported",
+    note: "proto 92, ADR 1394; {bookmarkId, page?, destination?}; probed on the navigation fixture's first bookmark",
+  },
+  {
+    op: "createArticle",
+    status: "supported",
+    note: "proto 92, ADR 1394; {name, members?, index?}; probed with the text fixture's first frame",
+  },
+  {
+    op: "renameArticle",
+    status: "supported",
+    note: "proto 92, ADR 1394; {articleId, name}; probed on a scratch article",
+  },
+  {
+    op: "deleteArticle",
+    status: "supported",
+    note: "proto 92, ADR 1394; {articleId}; probed on a scratch article",
+  },
+  {
+    op: "addArticleMember",
+    status: "supported",
+    note: "proto 92, ADR 1394; {articleId, item, index?}; probed on a scratch article with the text fixture's last frame",
+  },
+  {
+    op: "removeArticleMember",
+    status: "supported",
+    note: "proto 92, ADR 1394; {articleId, item}; probed on a scratch article's member",
+  },
+  {
+    op: "moveArticleMember",
+    status: "supported",
+    note: "proto 92, ADR 1394; {articleId, item, index}; probed on a scratch article of two members",
+  },
+  {
+    op: "anchorFrame",
+    status: "supported",
+    note: "proto 92, ADR 1394; {frameId, storyId, offset, …}; probed with a scratch rectangle into the first story",
+  },
+  {
+    op: "setStyleExportTag",
+    status: "supported",
+    note: "proto 92, ADR 1394; {styleId, exportType: PDF|EPUB, tag?, class?}; probed on a scratch character style",
   },
 ];
 

@@ -244,6 +244,7 @@ export type {
   TransformBoxSurface,
   ShellSurface,
   OpenPanelOptions,
+  PanelFocus,
   FilePickerOptions,
   PickedFile,
   // K-10 — the save-file door's payload (the inverse of PickedFile).

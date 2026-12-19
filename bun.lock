@@ -117,6 +117,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@paged-media/canvas-wasm": "workspace:*",
+        "@paged-media/ui": "workspace:*",
         "react": "catalog:",
         "react-dom": "catalog:",
       },
@@ -765,7 +766,7 @@
     },
     "platform/extensions/packages/plugin-api": {
       "name": "@paged-media/plugin-api",
-      "version": "0.74.3-canary.172",
+      "version": "0.74.3-canary.174",
       "dependencies": {
         "@types/react": "catalog:",
       },
@@ -775,7 +776,7 @@
     },
     "platform/extensions/packages/plugin-sdk": {
       "name": "@paged-media/plugin-sdk",
-      "version": "0.74.3-canary.172",
+      "version": "0.74.3-canary.174",
       "bin": {
         "paged-plugin": "./bin/paged-plugin.mjs",
       },

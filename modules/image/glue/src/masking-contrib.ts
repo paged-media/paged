@@ -10,7 +10,7 @@ import type {
   Disposable,
   ToolSettingValue,
 } from "@paged-media/plugin-api";
-import { contributeTool } from "@paged-media/plugin-sdk";
+import { contributeTool } from "./tool-families";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { makeMagneticGesture, makeRefineBrushGesture } from "./magnetic-tool";
@@ -195,8 +195,6 @@ export function contributeMasking(
       id: "media.paged.image.tool.magneticLasso",
       title: t(TOOL.magneticLasso),
       icon: "tool-lasso",
-      group: "media.paged.image.tool.lasso",
-      section: "selection",
       options: {
         toolId: MAGNETIC_LASSO_TOOL_ID,
         fields: magneticOptionFields(),
@@ -209,8 +207,6 @@ export function contributeMasking(
       id: "media.paged.image.tool.refineEdge",
       title: t(TOOL.refineEdge),
       icon: "tool-magic-wand",
-      group: "media.paged.image.tool.magicWand",
-      section: "selection",
       gesture: () => makeRefineBrushGesture(host, session),
     }),
   );

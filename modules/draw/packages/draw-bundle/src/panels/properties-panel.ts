@@ -24,9 +24,12 @@
 //
 //   · element-anchored kinds (appearance, symbolInstance) follow the
 //     selection: `<selected item> > <kind>`;
-//   · library / recipe kinds live on the document: a list of the
-//     document's objects (publishObjectList) picks ONE, and the rows below
-//     address `{ bind }` the picked one.
+//   · library / recipe kinds live on the document: ONE searchable index
+//     of every saved definition, filtered by type (Direct Layout 24.01),
+//     picks ONE, and the rows of its kind address `{ bind }` the picked
+//     one. The picked generator shows its source, "Open in …" (its own
+//     options panel, on the same definition) and Update this; with the
+//     automatic update off, a note says the copies wait for Update this.
 //
 // List and struct values (plugin-sdk 0.2.45, DESIGN.md §12.8) are rows too:
 // path points (items of anchor / left / right), appearance and graphic
@@ -38,15 +41,27 @@
 import type {
   BundleHost,
   Disposable,
+  SceneTreeNode,
   PanelSchema,
   PanelSchemaPropertyRow,
   PanelSchemaRow,
   PropertyFieldAddress,
 } from "@paged-media/plugin-api";
-import { propertyRows, publishObjectList } from "@paged-media/plugin-sdk";
+import { commandRow, propertyRows, textRow } from "@paged-media/plugin-sdk";
 
-import { BIND_RECIPE_REVISION } from "../link-index";
-import { DRAW_ID } from "../object-model/shared";
+import {
+  recipeAutoUpdateEnabled,
+  onRecipeAutoUpdateChange,
+} from "../commands/recipe-auto-update";
+import {
+  OPEN_RECIPE_OPTIONS_COMMAND_ID,
+  RECIPE_KINDS,
+  recipeOfAddress,
+  recipeSources,
+  type RecipeKind,
+} from "../commands/recipe-update";
+import { BIND_RECIPE_REVISION, linkIndex } from "../link-index";
+import { DRAW_ID, localIdOf } from "../object-model/shared";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { tokenLabel } from "./panel-parts";
@@ -183,6 +198,26 @@ const M = defineMessages("draw.properties", {
   title: "Draw settings",
   selectedObject: "Selected object",
   path: "Path",
+  savedDefinitions: "Saved definitions",
+  findDefinition: "Find a definition",
+  type: "Type",
+  all: "All",
+  repeats: "Repeats",
+  blends: "Blends",
+  patterns: "Patterns",
+  graphicStyles: "Graphic styles",
+  symbols: "Symbols",
+  sourceOnPage: "Source · {name} on page {page}",
+  sourceOne: "Source · {name}",
+  sourceMany: "Source · {count, plural, one {# object} other {# objects}}",
+  openRepeat: "Open in Repeat options",
+  openBlend: "Open in Blend options",
+  openPattern: "Open in Pattern options",
+  openObjectsOnPath: "Open in Objects on path",
+  openLivePaint: "Open in Live paint",
+  updateThis: "Update this",
+  autoUpdateOff:
+    "Automatic updates are off for all five Draw generators: the copies change only when you choose Update this.",
 });
 
 /** Enum rows show human labels ("easeIn" → "Ease in"), never the token;
@@ -286,29 +321,98 @@ type DocKind =
   | "livePaint"
   | "objectsOnPath";
 
-/** Each kind's section title is a message key. */
-const DOC_KINDS: ReadonlyArray<{ kind: DocKind; title: string }> = [
-  { kind: "repeat", title: M.repeat },
-  { kind: "blend", title: M.blend },
-  { kind: "pattern", title: M.pattern },
-  { kind: "objectsOnPath", title: M.objectsOnPath },
-  { kind: "graphicStyle", title: M.graphicStyle },
-  { kind: "symbol", title: M.symbol },
-  { kind: "livePaint", title: M.livePaint },
+/** Each kind's section title and filter label (message keys). */
+const DOC_KINDS: ReadonlyArray<{
+  kind: DocKind;
+  title: string;
+  plural: string;
+}> = [
+  { kind: "repeat", title: M.repeat, plural: M.repeats },
+  { kind: "blend", title: M.blend, plural: M.blends },
+  { kind: "pattern", title: M.pattern, plural: M.patterns },
+  { kind: "objectsOnPath", title: M.objectsOnPath, plural: M.objectsOnPath },
+  { kind: "graphicStyle", title: M.graphicStyle, plural: M.graphicStyles },
+  { kind: "symbol", title: M.symbol, plural: M.symbols },
+  { kind: "livePaint", title: M.livePaint, plural: M.livePaint },
 ];
 
-/** Published bindings: the rows of a document kind's list, and the pick. */
-export const listBinding = (kind: DocKind) =>
-  `media.paged.draw.properties.${kind}s`;
+/** Each generator's "Open in …" label and its update command (the one the
+ *  generator's own panel runs for Update this), with the payload member
+ *  that names the recipe. */
+const GENERATORS: Readonly<
+  Record<RecipeKind, { open: string; update: string; idField: string }>
+> = {
+  repeat: {
+    open: M.openRepeat,
+    update: "media.paged.draw.command.updateRepeat",
+    idField: "repeatId",
+  },
+  blend: {
+    open: M.openBlend,
+    update: "media.paged.draw.command.updateBlend",
+    idField: "blendId",
+  },
+  pattern: {
+    open: M.openPattern,
+    update: "media.paged.draw.command.editPatternField",
+    idField: "patternId",
+  },
+  objectsOnPath: {
+    open: M.openObjectsOnPath,
+    update: "media.paged.draw.command.updateObjectsOnPath",
+    idField: "onPathId",
+  },
+  livePaint: {
+    open: M.openLivePaint,
+    update: "media.paged.draw.command.regenerateLivePaint",
+    idField: "groupId",
+  },
+};
+
+/** Published bindings of the one index of saved definitions (Direct
+ *  Layout 24.01) and of the definition picked in it. */
+export const DEFINITIONS = {
+  /** The index's rows: `{ selfId, name, secondary, type, source }`. */
+  rows: "media.paged.draw.properties.definitions",
+  /** The picked definition's address. */
+  pick: "media.paged.draw.properties.definition",
+  /** Its source line ("Source · Fold mark on page 7"). */
+  source: "media.paged.draw.properties.definition.source",
+  /** It is a generator (it has copies to update and an options panel). */
+  generator: "media.paged.draw.properties.definition.generator",
+  /** The open command's payload (`{ recipe }`). */
+  openPayload: "media.paged.draw.properties.definition.open",
+  /** Its generator's update payload (`{ repeatId }`, `{ blendId }`, …). */
+  updatePayload: "media.paged.draw.properties.definition.update",
+  /** A generator is picked and the automatic update is off. */
+  autoUpdateOff: "media.paged.draw.properties.autoUpdateOff",
+} as const;
+
+/** The pick of one kind: what that kind's rows address; set only while a
+ *  definition of that kind is the picked one. */
 export const pickBinding = (kind: DocKind) =>
   `media.paged.draw.properties.${kind}`;
+/** A definition of `kind` is the picked one (its section shows). */
+export const pickedKindBinding = (kind: DocKind) =>
+  `media.paged.draw.properties.is.${kind}`;
 
-const listRow = (kind: DocKind): PanelSchemaRow => ({
+const definitionIndex = (): PanelSchemaRow => ({
   widget: "paged.list",
   list: {
-    items: { kind: "binding", bind: listBinding(kind) },
+    items: { kind: "binding", bind: DEFINITIONS.rows },
     labelField: "name",
-    selectionBinding: pickBinding(kind),
+    secondaryField: "secondary",
+    selectionBinding: DEFINITIONS.pick,
+    search: { placeholder: t(M.findDefinition), fields: ["source"] },
+    filter: {
+      field: "type",
+      label: t(M.type),
+      all: t(M.all),
+      options: DOC_KINDS.map(({ kind, plural }) => ({
+        value: kind,
+        label: t(plural),
+      })),
+    },
   },
 });
 
@@ -342,10 +446,46 @@ export const drawPropertiesPanel = (): PanelSchema => ({
       collapsible: true,
       rows: rowsOf("path", "selection"),
     },
+    // Direct Layout 24.01: ONE searchable index of the document's saved
+    // definitions, filtered by type; the picked one's source, the way
+    // into its own options panel, and Update this.
+    {
+      id: "definitions",
+      title: t(M.savedDefinitions),
+      rows: [
+        definitionIndex(),
+        textRow({ bind: DEFINITIONS.source }),
+        ...RECIPE_KINDS.map((kind) =>
+          commandRow(
+            {
+              command: OPEN_RECIPE_OPTIONS_COMMAND_ID,
+              label: t(GENERATORS[kind].open),
+              payloadBind: DEFINITIONS.openPayload,
+              primary: true,
+            },
+            { visible: { bind: pickedKindBinding(kind) } },
+          ),
+        ),
+        ...RECIPE_KINDS.map((kind) =>
+          commandRow(
+            {
+              command: GENERATORS[kind].update,
+              label: t(M.updateThis),
+              payloadBind: DEFINITIONS.updatePayload,
+            },
+            { visible: { bind: pickedKindBinding(kind) } },
+          ),
+        ),
+        textRow(t(M.autoUpdateOff), {
+          visible: { bind: DEFINITIONS.autoUpdateOff },
+        }),
+      ],
+    },
     ...DOC_KINDS.map(({ kind, title }) => ({
+      id: `definition.${kind}`,
       title: t(title),
-      collapsible: true,
-      rows: [listRow(kind), ...rowsOf(kind, { bind: pickBinding(kind) })],
+      visible: { bind: pickedKindBinding(kind) },
+      rows: rowsOf(kind, { bind: pickBinding(kind) }),
     })),
   ],
 });
@@ -399,18 +539,143 @@ function coalescedChanges(host: BundleHost, ms = 50): BundleHost & Disposable {
   });
 }
 
-/** Keep the document-kind lists live. */
-export function publishDrawPropertyLists(host: BundleHost): Disposable {
-  const shared = coalescedChanges(host);
-  const subs = DOC_KINDS.map(({ kind }) =>
-    publishObjectList(shared, {
-      rows: listBinding(kind),
-      select: pickBinding(kind),
-      selector: () => kindOf(kind),
+/** One row of the index. */
+interface DefinitionRow {
+  selfId: string;
+  name: string;
+  /** The kind, as the filter labels it ("Repeat"). */
+  secondary: string;
+  /** The kind (the filter's field). */
+  type: DocKind;
+  /** The source line, for a generator whose sources are on the page. */
+  source?: string;
+}
+
+/** A recipe's source line: its one source's name and page, or how many
+ *  objects it is built from; null when none is on the page. */
+async function sourceLineOf(
+  host: BundleHost,
+  recipe: { kind: RecipeKind; id: string },
+): Promise<string | null> {
+  const sources = await recipeSources(host, recipe);
+  if (sources.length === 0) return null;
+  if (sources.length > 1) return t(M.sourceMany, { count: sources.length });
+  const want = sources[0]!.id;
+  let found: { label: string; page: string | null } | null = null;
+  const walk = (nodes: readonly SceneTreeNode[], page: string | null) => {
+    for (const n of nodes) {
+      if (found) return;
+      const here = n.kind.toLowerCase() === "page" ? n.label : page;
+      if (n.id && n.id.id === want) found = { label: n.label, page: here };
+      else if (n.children) walk(n.children, here);
+    }
+  };
+  walk(await linkIndex(host).tree(), null);
+  const at = found as { label: string; page: string | null } | null;
+  if (!at) return null;
+  return at.page !== null
+    ? t(M.sourceOnPage, { name: at.label, page: at.page })
+    : t(M.sourceOne, { name: at.label });
+}
+
+/** The document's saved definitions, every kind in one list, in the
+ *  index's order (by kind, then as the document stores them). */
+async function readDefinitions(host: BundleHost): Promise<DefinitionRow[]> {
+  const perKind = await Promise.all(
+    DOC_KINDS.map(async ({ kind, title }) => {
+      const addresses = await host.objects
+        .query(kindOf(kind))
+        .catch(() => [] as string[]);
+      return Promise.all(
+        addresses.map(async (selfId): Promise<DefinitionRow> => {
+          const v = await host.objects
+            .get(selfId, "name")
+            .catch(() => ({ kind: "absent" as const }));
+          const name =
+            v.kind === "value" && v.value !== null && v.value !== undefined
+              ? String(v.value)
+              : (localIdOf(selfId) ?? selfId);
+          const recipe = recipeOfAddress(selfId);
+          const source = recipe ? await sourceLineOf(host, recipe) : null;
+          return {
+            selfId,
+            name,
+            secondary: t(title),
+            type: kind,
+            ...(source !== null ? { source } : {}),
+          };
+        }),
+      );
     }),
   );
+  return perKind.flat();
+}
+
+/** Keep the index live, and publish what the picked definition gates:
+ *  its kind's pick (the rows below address it), its source line, the
+ *  payloads of Open in … and Update this, and the automatic-update note. */
+export function publishDrawPropertyLists(host: BundleHost): Disposable {
+  const shared = coalescedChanges(host);
+  let disposed = false;
+  let generation = 0;
+  let rows: DefinitionRow[] = [];
+
+  const publishPick = () => {
+    const chosen = host.bindings.get(DEFINITIONS.pick);
+    const row = rows.find((r) => r.selfId === chosen) ?? null;
+    for (const { kind } of DOC_KINDS) {
+      const on = row?.type === kind;
+      host.bindings.publish(pickedKindBinding(kind), on);
+      if (on) host.bindings.publish(pickBinding(kind), row!.selfId);
+      else host.bindings.delete(pickBinding(kind));
+    }
+    const recipe = row ? recipeOfAddress(row.selfId) : null;
+    if (row?.source) host.bindings.publish(DEFINITIONS.source, row.source);
+    else host.bindings.delete(DEFINITIONS.source);
+    host.bindings.publish(DEFINITIONS.generator, recipe !== null);
+    if (recipe) {
+      host.bindings.publish(DEFINITIONS.openPayload, { recipe: row!.selfId });
+      host.bindings.publish(DEFINITIONS.updatePayload, {
+        [GENERATORS[recipe.kind].idField]: recipe.id,
+      });
+    } else {
+      host.bindings.delete(DEFINITIONS.openPayload);
+      host.bindings.delete(DEFINITIONS.updatePayload);
+    }
+    host.bindings.publish(
+      DEFINITIONS.autoUpdateOff,
+      recipe !== null && !recipeAutoUpdateEnabled(host),
+    );
+  };
+
+  const refresh = async () => {
+    const mine = ++generation;
+    const next = await readDefinitions(host).catch(() => [] as DefinitionRow[]);
+    if (disposed || mine !== generation) return;
+    rows = next;
+    host.bindings.publish(DEFINITIONS.rows, rows);
+    // The pick stays valid: it falls back to the first row when its
+    // definition is gone.
+    const chosen = host.bindings.get(DEFINITIONS.pick);
+    if (!rows.some((r) => r.selfId === chosen)) {
+      if (rows[0]) host.bindings.publish(DEFINITIONS.pick, rows[0].selfId);
+      else host.bindings.delete(DEFINITIONS.pick);
+    }
+    publishPick();
+  };
+
+  const subs: Disposable[] = [
+    shared.objects.onDidChange(() => void refresh()),
+    host.bindings.onDidChange((name) => {
+      if (name === DEFINITIONS.pick) publishPick();
+    }),
+    onRecipeAutoUpdateChange(() => publishPick()),
+  ];
+  void refresh();
   return {
     dispose: () => {
+      disposed = true;
+      generation++;
       subs.forEach((s) => s.dispose());
       shared.dispose();
     },

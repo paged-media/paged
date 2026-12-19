@@ -29,14 +29,20 @@ import type {
   TemplateFieldRef,
 } from "@paged-media/plugin-api";
 import type { TemplateFieldSummary } from "@paged-media/client";
-import { FieldInput, FieldTextarea, space } from "@paged-media/panel-kit";
+import {
+  FieldInput,
+  FieldSelect,
+  FieldTextarea,
+  space,
+  useFieldName,
+} from "@paged-media/panel-kit";
 import {
   chooseFiles,
   useObjectModel,
   type ShellObjectsSurface,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
-import { NumberInput } from "@paged-media/ui";
+import { KitCheckbox, NumberInput } from "@paged-media/ui";
 
 import { FORM } from "./messages";
 
@@ -200,6 +206,9 @@ export function ModuleFieldControl({
   onProblem(problem: string | null): void;
 }): ReactElement {
   const [loaded, write] = useModuleField(row);
+  // The row's name (the form's field label), for the one control that
+  // takes no FieldInput.
+  const named = useFieldName();
   const name = row.field.name;
   const commit = (value: unknown) => {
     onProblem(null);
@@ -241,7 +250,7 @@ export function ModuleFieldControl({
       );
     case "choice":
       return (
-        <select
+        <FieldSelect
           data-field-input={name}
           value={typeof value === "string" ? value : ""}
           onChange={(e) => commit(e.currentTarget.value)}
@@ -252,12 +261,12 @@ export function ModuleFieldControl({
               {o.label ?? o.value}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       );
     case "toggle":
       return (
-        <input
-          type="checkbox"
+        <KitCheckbox
+          {...named}
           data-field-input={name}
           checked={value === true}
           onChange={(e) => commit(e.currentTarget.checked)}

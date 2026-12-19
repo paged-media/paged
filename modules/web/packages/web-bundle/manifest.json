@@ -638,6 +638,24 @@
               }
             }
           }
+        },
+        {
+          "id": "media.paged.web.command.openWebSource",
+          "title": "Open web source",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "tab": {
+                "kind": "enum",
+                "members": ["code", "inputs", "layout", "check"],
+                "optional": true
+              },
+              "review": {
+                "kind": "bool",
+                "optional": true
+              }
+            }
+          }
         }
       ],
       "templateFields": [

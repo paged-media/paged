@@ -143,3 +143,51 @@ landing).
 - **The harness** answers `hints()` on the gesture DSL: the phase the unit backend tracks
   (`pressed` on down, `dragging` past the click threshold, `hover` or `idle` by the page under the
   pointer) and the held modifiers, handed to the handler's `hints(state)`.
+
+## Amendment 4 (2026-12-18): a panel's focus on return (Direct Layout 30.02)
+
+A bundle that opens another of its panels from a list row and leads back (the Data overview's Open
+at Bind fields, then Back to overview) had no way to say which row the user came from. The dock
+keeps an inactive panel's search, selection and scroll (editor ADR 240), but the focus moved to the
+other panel and did not come back: a keyboard user starts over at the top of the list, and with a
+search that shows several matching rows the user cannot tell which one they left.
+
+- **`OpenPanelOptions.focus?: PanelFocus`**, `PanelFocus = { id, query? }`: the row the panel
+  should show with the focus. `id` is the row's id as the panel's list holds it (for a list over
+  `publishObjectList`, the object's address). The host shows the row in its list's search (the
+  `query` given, else the list's own unless that hides the row, which is then cleared), scrolls it
+  into view, highlights it and focuses it, once. The selection stays the bundle's: a bundle that
+  wants the row selected publishes its selection binding as before. A panel whose lists do not
+  hold the id ignores it, as a panel without a target ignores `target`.
+- This is the smaller of the two places the request could live. A `focus`/`search` state on
+  `SchemaListSpec` would be state the bundle keeps for the host's list and writes back on every
+  change; the host already keeps the query and the scroll, so only the return needs saying, and
+  it is said where the panel is opened.
+- **The editor** (shell `state/list-focus.ts`): `openPanel` records the request per editor before
+  it shows the panel; the schema list that holds the row takes it and marks it done. No probe: a
+  host of an older contract ignores the option and opens the panel as before.
+- Versions: plugin-sdk and plugin-api 0.74.3-canary.173, API_VERSION 0.2.617 (placeholders,
+  renumbered on landing). First consumer: paged.data's Data overview (editor ADR 1245, amendment
+  2026-12-18 "the way back to the overview"). Claim: `DL-30.02` in the editor's
+  `test/data/overview-return.dom.test.tsx`; the host's behaviour in
+  `test/panels/list-focus.dom.test.tsx`.
+
+## Amendment 5 (2026-12-18): a tool's own glyph, why a command does not apply (Direct Layout MC)
+
+The module tool families (editor ADR 1255, amendment of 2026-12-18) and the Draw menu study (08.11)
+found two things the contract did not say (plugin-sdk and plugin-api 0.74.3-canary.174,
+API_VERSION 0.2.618).
+
+- **`ToolContribution.iconSvg?`**: the tool's glyph from the bundle's own icon set, the inner markup
+  of a 24×24 line glyph in currentColor, sanitized by the host as `PanelContribution.iconSvg` is
+  (K-8). The rail, its family cards and All tools draw it in place of `icon`, which stays the host
+  glyph other surfaces show. Image's tone and detail tools carry theirs (Dodge, Burn, Sponge, Blur,
+  Sharpen and Smudge each a face of its own), so the host's first load holds none of them.
+- **`CommandContribution.applicability?: (state) => CommandApplicability`**: whether a command
+  applies now and, when it does not, why, in the user's words (`{ state: "here" | "elsewhere" |
+  "absent" | "disabled", reason? }`, the host's applicability vocabulary of editor ADR 1218). A
+  menu keeps the row and greys it with the reason, the palette lists it with the reason, and an
+  invocation that does not apply runs nothing. It is asked with the editor handle whenever a menu or
+  the palette draws the command, so a bundle answers synchronously from what it already knows: the
+  selection (`host.selection.get()`, kinds included). A command whose payload names its own target
+  (an element id) declares none: the selection does not decide for it.

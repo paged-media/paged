@@ -156,6 +156,41 @@ describe("paged.character-styles: findings", () => {
     });
   });
 
+  // A content offset counts UTF-8 bytes too: past "ö" (one character, two
+  // bytes) it is one more than the character the caret stands at.
+  test("PN-152: past a non-ASCII letter the held style goes on the typed character, not the one after it", async () => {
+    covers("panel:paged.character-styles");
+    const h = await mount();
+    const storyId = h.scene.storyId;
+    // "Hello world" becomes "Hellö world".
+    await h.mutate({
+      op: "deleteRange",
+      args: { storyId, start: 4, end: 5 },
+    } as never);
+    await h.mutate({
+      op: "insertText",
+      args: { storyId, offset: 4, text: "ö" },
+    } as never);
+    // "Hellö w|orld": content 8, story character 7.
+    await h.caret(storyId, 8);
+    await h.click(applyItem(h, h.scene.characterStyle));
+    const sel = { storyId, start: 8, end: 8, affinity: false };
+    await h.act(() =>
+      insertAt(
+        h.client as unknown as CanvasClient,
+        sel as never,
+        "Z",
+        () => {},
+      ),
+    );
+    await h.settle();
+    const style = (a: number, b: number) =>
+      h.get(`storyRange:${storyId}@${a}..${b}`, "appliedCharacterStyle");
+    const held = { type: "text", value: h.scene.characterStyle };
+    expect(await style(7, 8)).toEqual(held);
+    expect(await style(8, 9)).not.toEqual(held);
+  });
+
   // A mixed range showed the "[None]" option, which says no style is
   // applied, when two different ones are. Fixed: it says the selection
   // has more than one style, and no row is marked.

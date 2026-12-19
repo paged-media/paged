@@ -21,7 +21,12 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { segmentDistance, simplifyRdp, simplifyRdpIndices } from "../src";
+import {
+  lineDistance,
+  segmentDistance,
+  simplifyRdp,
+  simplifyRdpIndices,
+} from "../src";
 import {
   assertClose,
   assertTrue,
@@ -202,5 +207,25 @@ describe("rdp — simplifyRdp / simplifyRdpIndices (properties)", () => {
         expect(JSON.stringify(input)).toBe(before);
       }),
     );
+  });
+});
+
+describe("lineDistance — the engine's decimation measure", () => {
+  it("is the distance to the line, beyond the segment's ends too", () => {
+    expect(lineDistance([5, 3], [0, 0], [1, 0])).toBe(3);
+    expect(segmentDistance([5, 3], [0, 0], [1, 0])).toBeCloseTo(5, 12);
+    expect(lineDistance([2, 2], [1, 1], [1, 1])).toBeCloseTo(Math.SQRT2, 12);
+  });
+
+  it("keeps a point past the chord's end only when its line distance exceeds the tolerance", () => {
+    // The middle point sits 0.5 off the line through the ends but 3 past
+    // the far end: the segment measure keeps it, the line measure drops it.
+    const points: Array<[number, number]> = [
+      [0, 0],
+      [13, 0.5],
+      [10, 0],
+    ];
+    expect(simplifyRdpIndices(points, 1)).toEqual([0, 1, 2]);
+    expect(simplifyRdpIndices(points, 1, lineDistance)).toEqual([0, 2]);
   });
 });

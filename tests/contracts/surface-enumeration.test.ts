@@ -70,6 +70,32 @@ const SHELL: NonNullable<ManifestConformanceOptions["shell"]> = {
   pickFile: async () => [],
 };
 
+/** Image's Back to frame is offered only on a host that can leave an edit
+ *  context from a command (`shell.exitEditContext@1`, editor ADR 207's
+ *  amendment: no row that does nothing), so image's check is handed one. */
+const IMAGE_SHELL: NonNullable<ManifestConformanceOptions["shell"]> = {
+  ...SHELL,
+  exitEditContext: async () => false,
+};
+
+/** Rows the static reader counts that a headless activation cannot place,
+ *  because they follow the open DOCUMENT rather than a host capability:
+ *  each says why and names the test that proves the placement. Every entry
+ *  must still be one the reader finds, so a stale one fails. */
+const PLACED_BY_DOCUMENT: Readonly<
+  Record<string, { menus: readonly string[]; reason: string }>
+> = {
+  "media.paged.slide": {
+    menus: [
+      "File/Other formats/Export presentation… -> media.paged.slide.command.export",
+      "File/Other formats/Save as presentation template… -> media.paged.slide.command.saveAsTemplate",
+    ],
+    reason:
+      "a deck's File rows are placed while a deck is open (Direct Layout 08.01); " +
+      "modules/slide/packages/slide-bundle/test/output-commands.spec.ts places and removes them",
+  },
+};
+
 interface Recorded {
   menus: string[];
   keybindings: string[];
@@ -135,7 +161,9 @@ describe("the surface gate enumerates exactly what each bundle registers", () =>
           resolveFrom: ENGINE_ANCHOR,
           ...(entry.id === "media.paged.slide"
             ? { pages: PAGES, shell: SHELL }
-            : {}),
+            : entry.id === "media.paged.image"
+              ? { shell: IMAGE_SHELL }
+              : {}),
         });
         const mine = surface.items.filter((i) => i.owner === entry.id);
         // A binding the host registers too (doc's Cmd+F names the host's
@@ -148,10 +176,15 @@ describe("the surface gate enumerates exactly what each bundle registers", () =>
         seen.keybindings = seen.keybindings.filter(
           (k) => !elsewhere.has(`keybinding:${k}`),
         );
+        const byDocument = new Set(PLACED_BY_DOCUMENT[entry.id]?.menus ?? []);
+        const staticMenus = mine
+          .filter((i) => i.kind === "menu")
+          .map((i) => `${i.id} -> ${i.command}`);
+        expect([...byDocument].filter((m) => !staticMenus.includes(m))).toEqual(
+          [],
+        );
         const statically: Recorded = {
-          menus: mine
-            .filter((i) => i.kind === "menu")
-            .map((i) => `${i.id} -> ${i.command}`),
+          menus: staticMenus.filter((m) => !byDocument.has(m)),
           keybindings: mine
             .filter((i) => i.kind === "keybinding")
             .map((i) => i.id),

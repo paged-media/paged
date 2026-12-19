@@ -173,6 +173,29 @@ frame holds the text and the label, and export reads the label's sections (`disc
 the true line is "Your edits are written back", not the warning. A save-back that fails is known only
 when the export runs. DL-26.01 stays unclaimed.
 
+## Amendment 2026-12-18 — the export limits beside the filename
+
+The amendment above leaves DL-26.01 unclaimed because its acceptance, read word for word, asks for
+the "keeps the original text" warning while a heading is shown, and that warning holds only when no
+story maps back. The study's design names what the warning is for: "keep export limits beside the
+filename during navigation". The acceptance's "original-text warning" is read as that export-limits
+line, the one place the panel says what Word export does with this document, which shows the
+original-text warning whenever that is the case and the true limits otherwise.
+
+- The line sits in the panel's sticky header, under the filename, as a group named "Saving back to
+  Word" (`data-doc-export`). It always says what export writes back: "Your edits are written back
+  into the .docx when you export it", or, where nothing on the canvas maps back, "Word export keeps
+  the original text" with Save a copy.
+- When edits are written back it also says what export keeps from the original instead: the
+  import's notes drawn approximately here and those not shown here (`exportLimits`,
+  `panels/outline-model.ts`; the splice writes neither from its stand-in), and that an edit Word
+  cannot take is named in Activity and errors at export (`media.paged.doc/save-back`).
+- In the original-text case the export says the same words through `host.notify`, unchanged.
+
+`test/panels/outline-export-line.dom.test.tsx` claims DL-26.01: the second "Fold tests" heading
+lands on page 6, the line stays the sticky first block of the scrolled panel, and a placement the
+host refused shows the original-text warning there and at export.
+
 ## Related
 
 - [ADR 601](601-own-package-container.md), [ADR 600](600-docx-lowered-onto-native-model.md), [ADR 603](603-two-entry-points.md) — the container that carries untouched parts; the lowering that is diffed; where the source bytes come from

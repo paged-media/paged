@@ -45,6 +45,10 @@
 // a momentary Hand) KEEPS the in-flight gesture so it resumes on
 // release; `"switch"` cancels it. Escape cancels mid-drag (zero
 // mutation).
+//
+// As the Rectangle FRAME tool (Direct Layout 09.29) the drag keeps the
+// frame options' ratio, and each frame it makes carries their fitting
+// rule (`./frame-options`), in the same undo step as the insert.
 
 import type {
   CanvasPointerEvent,
@@ -54,6 +58,12 @@ import type {
 
 import type { Mutation } from "@paged-media/client";
 
+import {
+  endForRatio,
+  frameFitting,
+  frameRatio,
+  withFrameFitting,
+} from "./frame-options";
 import {
   drawBoundsFor,
   gridCellsFor,
@@ -113,9 +123,21 @@ export function createRectangleHandler(
   ];
 
   /** Bounds for the current sample, modifier-resolved (Shift → square,
-   *  Alt → from centre) — the same rule the Ellipse/Polygon tools use. */
-  const boundsFor = (end: [number, number]): Bounds =>
-    drawBoundsFor(startLocal!, end, lastMods);
+   *  Alt → from centre) — the same rule the Ellipse/Polygon tools use. A
+   *  frame's ratio, when one is set, takes Shift's place. */
+  const boundsFor = (end: [number, number]): Bounds => {
+    const ratio =
+      options.frame && paged ? frameRatio(paged.toolSettings) : null;
+    return ratio
+      ? drawBoundsFor(startLocal!, endForRatio(startLocal!, end, ratio), {
+          shift: false,
+          alt: lastMods.alt,
+        })
+      : drawBoundsFor(startLocal!, end, lastMods);
+  };
+  /** The fitting rule the frames carry (none for a shape). */
+  const fittingNow = (): string | null =>
+    options.frame && paged ? frameFitting(paged.toolSettings) : null;
 
   /** Repaint from the last known end + grid dims: a single rect at 1×1,
    *  or the N×M cell grid otherwise. */
@@ -192,13 +214,17 @@ export function createRectangleHandler(
       // options dialog there; that's a follow-up.
       if (bottom - top < MIN_SIZE_PT || right - left < MIN_SIZE_PT) return;
       const cells = gridCellsFor(bounds, gridCols, gridRows, GRIDIFY_GUTTER_PT);
+      const fitting = fittingNow();
       // 1×1 → a single insertFrame (DR-07 — no residual grid). Engine op
       // landed with protocol v24; the reply's `createdId` selects the
       // fresh frame (shared post-insert flow).
       if (cells.length === 1) {
         void commit(
           paged,
-          { op: "insertFrame", args: { pageId, bounds: cells[0] } },
+          withFrameFitting(
+            [{ op: "insertFrame", args: { pageId, bounds: cells[0] } }],
+            fitting,
+          ),
           "insertFrame",
         );
         return;
@@ -212,7 +238,9 @@ export function createRectangleHandler(
       if (ops.length === 0) return;
       void commit(
         paged,
-        { op: "batch", args: { ops } },
+        fitting
+          ? withFrameFitting(ops, fitting)
+          : { op: "batch", args: { ops } },
         "insertFrame (gridify)",
       );
     },

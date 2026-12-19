@@ -52,6 +52,7 @@ import {
   refusalText,
 } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import {
   aliasLoops,
@@ -351,18 +352,15 @@ export function InkManagerPanel() {
               <span className="flex-1 truncate" title={ink.name}>
                 {ink.name}
               </span>
-              <label
+              <KitCheckbox
                 className="flex items-center gap-1 text-[10px]"
-                title={strings.t(M.convertToProcess)}
+                data-action="convert-to-process"
+                checked={ink.convertToProcess}
+                onChange={(e) => setConvert(ink, e.target.checked)}
+                labelProps={{ title: strings.t(M.convertToProcess) }}
               >
-                <input
-                  type="checkbox"
-                  data-action="convert-to-process"
-                  checked={ink.convertToProcess}
-                  onChange={(e) => setConvert(ink, e.target.checked)}
-                />
                 →CMYK
-              </label>
+              </KitCheckbox>
               <FieldSelect
                 className="text-[10px] border border-input rounded max-w-[80px]"
                 data-action="alias-ink"
@@ -396,15 +394,14 @@ export function InkManagerPanel() {
         )}
       </ul>
 
-      <label className="flex items-center gap-2 text-xs">
-        <input
-          type="checkbox"
-          data-action="standard-lab"
-          checked={standardLab}
-          onChange={(e) => toggleStandardLab(e.target.checked)}
-        />
+      <KitCheckbox
+        className="flex items-center gap-2 text-xs"
+        data-action="standard-lab"
+        checked={standardLab}
+        onChange={(e) => toggleStandardLab(e.target.checked)}
+      >
         {strings.t(M.standardLab)}
-      </label>
+      </KitCheckbox>
 
       {loops.length > 0 && (
         <Refusal

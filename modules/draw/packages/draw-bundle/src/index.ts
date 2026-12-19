@@ -1629,6 +1629,7 @@ export {
   tableShapes,
 } from "./handlers/preview-shapes";
 export {
+  DISTORTION_OWN_SLOT,
   LIQUIFY_OPTIONS,
   SYMBOLISM_OPTIONS,
   SYMBOL_SPRAYER_OPTIONS,

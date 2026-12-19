@@ -69,10 +69,17 @@ export interface PerspectiveCropMachine {
   clear(): void;
   /** The grid lines through the quad (thirds), image px. */
   grid(): Pt[][];
+  /** Hear the quad change (the bar's corners and size, Direct Layout
+   *  09.50, and the tool's overlay when the bar cancels). */
+  onChange(listener: () => void): () => void;
 }
 
 export function createPerspectiveCropMachine(): PerspectiveCropMachine {
   let quad: CropQuad | null = null;
+  const listeners = new Set<() => void>();
+  const changed = () => {
+    for (const l of [...listeners]) l();
+  };
   let drag:
     | { kind: "rect"; from: Pt }
     | { kind: "corner"; i: number }
@@ -100,8 +107,10 @@ export function createPerspectiveCropMachine(): PerspectiveCropMachine {
           return;
         }
       }
+      const had = quad !== null;
       quad = null;
       drag = { kind: "rect", from: p };
+      if (had) changed();
     },
     move(p) {
       if (!drag) return;
@@ -122,16 +131,20 @@ export function createPerspectiveCropMachine(): PerspectiveCropMachine {
         const dy = p[1] - drag.from[1];
         quad = drag.start.map(([x, y]) => [x + dx, y + dy]) as CropQuad;
       }
+      changed();
     },
     up() {
       // A click without a drag leaves no (empty) quad behind.
       if (quad && perspectiveCropSize(quad).width <= 1 && drag?.kind === "rect")
         quad = null;
       drag = null;
+      changed();
     },
     clear() {
+      const had = quad !== null;
       quad = null;
       drag = null;
+      if (had) changed();
     },
     grid() {
       if (!quad) return [];
@@ -151,6 +164,10 @@ export function createPerspectiveCropMachine(): PerspectiveCropMachine {
         out.push([applyMatrix3(h, [0, t]), applyMatrix3(h, [1, t])]);
       }
       return out;
+    },
+    onChange(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
     },
   };
 }
@@ -201,8 +218,10 @@ export function makePerspectiveCropGesture(
   };
   const at = (e: CanvasPointerEvent): Pt | null =>
     fit && e.pagePoint ? pageToImage(fit, e.pagePoint) : null;
+  let unhear: (() => void) | null = null;
   return {
     onActivate(_paged: PagedEditor) {
+      unhear ??= machine.onChange(render);
       void resolveFrameFit(
         host,
         session.state().source,
@@ -213,6 +232,8 @@ export function makePerspectiveCropGesture(
       });
     },
     onDeactivate() {
+      unhear?.();
+      unhear = null;
       machine.clear();
       layer?.clear();
       fit = null;

@@ -115,6 +115,7 @@ import type {
 
 import type { DocumentSurface } from "./host-document.js";
 import type { ControlBarDoors } from "./host-control-bar.js";
+import type { OpenPanelOptions } from "./host-shell.js";
 import type { PluginManifest, WasmArtifact } from "./manifest.js";
 import type { SchemaPanelContribution } from "./panel-schema.js";
 import type { WidgetSurface } from "./widgets.js";
@@ -2199,12 +2200,7 @@ export interface OverlayLayer extends Disposable {
 
 // ---------------------------------------------------------------- shell
 
-/** Extensions ADR 348 amendment 1 — how {@link ShellSurface.openPanel}
- *  opens a panel. */
-export interface OpenPanelOptions {
-  /** The object the panel should edit (an ADR 131 address). */
-  target?: string;
-}
+export type { OpenPanelOptions, PanelFocus } from "./host-shell.js";
 
 /**
  * Shell actions the HOST APP injects at `loadBundle` time (the
@@ -2224,7 +2220,9 @@ export interface ShellSurface {
    *  `options.target` first points a panel that edits one object at it —
    *  an ADR 131 address, e.g. `style:paragraph/ParagraphStyle/Heading 1`
    *  for the host's Style Options (`paged.style-options`); a panel that
-   *  takes no target ignores it. */
+   *  takes no target ignores it. Amendment 4: `options.focus` names the
+   *  list row the focus goes back to (the user returning from a step the
+   *  panel opened); a host that does not move the focus opens the panel. */
   openPanel(panelId: string, options?: OpenPanelOptions): void;
   closePanel(panelId: string): void;
   /** Open the host's file picker and resolve to the chosen files' bytes

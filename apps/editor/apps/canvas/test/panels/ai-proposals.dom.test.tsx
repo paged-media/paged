@@ -26,11 +26,8 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
-import {
-  AIAssistant,
-  resetAiAvailability,
-  setAiAvailability,
-} from "@paged-media/shell";
+import { resetAiAvailability, setAiAvailability } from "@paged-media/shell";
+import { AIAssistant } from "@paged-media/shell/ai-assistant-ui";
 
 import { textScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";

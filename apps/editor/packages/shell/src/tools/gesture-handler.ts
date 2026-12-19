@@ -106,6 +106,16 @@ export interface GestureHandler extends Api.GestureHandler {
    *  shell-side member: a contract handler without it is never busy. */
   busy?(): boolean;
 
+  /** Can this handler's drag be suspended mid-press and resumed with
+   *  nothing lost (D-09, editor ADR 1201)? Asked when a press begins. A
+   *  handler that answers true lets a held Space give the Hand at once: it
+   *  keeps what the drag has built through `onDeactivate("suspend")`,
+   *  hears none of the moves the Hand pans with, and has the drag back,
+   *  the same press, when Space is let go. The press's release and cancel
+   *  still reach it while it is suspended. Absent or false: the Hand waits
+   *  until the drag settles. A shell-side member, as `busy` is. */
+  suspendsLosslessly?(): boolean;
+
   /** State-dependent cursor (Pen near an anchor differs from Pen on
    *  empty canvas). Returning undefined falls back to the tool's base
    *  cursor. */

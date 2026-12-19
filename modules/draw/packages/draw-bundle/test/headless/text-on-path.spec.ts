@@ -405,11 +405,11 @@ describe("draw conformance — type on a path (C-29, engine protocol v58)", () =
         );
       expect(tools.map((t) => t.id)).toEqual([...TEXT_ON_PATH_TOOL_IDS]);
       expect(tools[0]!.shortcut).toBe("shift+h");
-      // It sits in the built-in `type` group, one slot past the editor's
-      // gesture-less `paged.tool.typePath` placeholder, and borrows that
-      // placeholder's REAL glyph token (an invented one renders the rail
-      // button glyphless — the stroke panel's recorded lesson).
-      expect(tools[0]!.group).toBe("type");
+      // It is Draw's Anchors and paths' (Direct Layout 10.07), and borrows
+      // the editor's `paged.tool.typePath` REAL glyph token (an invented
+      // one renders the rail button glyphless — the stroke panel's
+      // recorded lesson).
+      expect(tools[0]!.group).toBe("anchors");
       expect(tools[0]!.icon).toBe("tool-typePath");
       // Unique KEYS: a keyless tool (Repeat, Knife — see tools.ts) has no
       // key to collide, so it is not counted as one.

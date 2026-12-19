@@ -61,6 +61,9 @@ export const EDIT_KIND = defineMessages("image.editKind", {
     "Moves, scales or rotates the picture inside its frame; the image's pixels are not changed.",
   editing: "Editing: {what}",
   nonDestructive: "non-destructive",
+  // The bar's Target (Direct Layout 09.51–09.57).
+  target: "Target",
+  imageType: "Image type",
 });
 
 /** A layer row's badge: its kind's label and hint (message keys), and

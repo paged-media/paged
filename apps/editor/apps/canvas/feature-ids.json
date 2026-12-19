@@ -3,9 +3,9 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 1060,
+    "command": 1061,
     "keybinding": 225,
-    "menu": 744,
+    "menu": 745,
     "panel": 141,
     "tool": 123
   },
@@ -1037,6 +1037,11 @@
     },
     {
       "id": "command:media.paged.draw.command.offsetPathOptions",
+      "kind": "command",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "command:media.paged.draw.command.openRecipeOptions",
       "kind": "command",
       "owner": "media.paged.draw"
     },
@@ -6559,6 +6564,11 @@
       "id": "menu:Context/Unhide",
       "kind": "menu",
       "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Context/objects/Make blend",
+      "kind": "menu",
+      "owner": "media.paged.draw"
     },
     {
       "id": "menu:Data/Apply a data set…",

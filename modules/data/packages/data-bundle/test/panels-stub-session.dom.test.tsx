@@ -1110,11 +1110,11 @@ describe("the data workspace's review list [data.workspace]", () => {
       document: {
         tree: async () => [
           {
-            kind: "spread",
+            kind: "Spread",
             label: "Spread 1",
             children: [
               {
-                kind: "page",
+                kind: "Page",
                 label: "1",
                 children: [
                   {
@@ -1125,7 +1125,7 @@ describe("the data workspace's review list [data.workspace]", () => {
                 ],
               },
               {
-                kind: "page",
+                kind: "Page",
                 label: "2",
                 children: [
                   {

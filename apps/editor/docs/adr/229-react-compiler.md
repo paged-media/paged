@@ -146,3 +146,24 @@ render before it, so they read the committed one as before), and `useObjectBindi
 binder's and four in the shell's chrome (the command palette, the fill and stroke cluster, the
 tool rail). The bailouts left in the ratchet are `PagedEditorBinder`, data's `BindingsPanel` and
 draw's `Component`.
+
+## Amendment 2026-12-18
+
+Zero debt reached (Direct Layout CL-2): no suppression in `eslint-suppressions.json` and no
+bailout in any `compiler-coverage.json`.
+
+- The editor handle is no longer written during render. `PagedEditorBinder` writes the
+  registry's handle in an insertion effect, so a command handler, a key and every layout effect
+  and effect see the committed handle. A surface that asks the command registry while it
+  renders passes the editor it renders with: `CommandRegistry.applicability(id, editor)`, and
+  `entryApplicability` / `entryApplies` hand their `getState()` on, so the menus, the context
+  menu and the palette judge a command by the same handle as its entry. A feature rule's
+  predicate that reads the state while a surface renders sees the last committed handle.
+- The command palette clears its query when it opens, in the open handler; the fill and stroke
+  cluster and the tool rail set what follows from a value while rendering (React's "storing
+  information from previous renders"), and their effects only load or write.
+- Data's `BindingsPanel` keeps its loops, conditionals and `try` blocks in functions outside the
+  component (`scanFieldValues`, `overflowingRecords`, `textCaretOf`, `caretStoryPlace`) and
+  chains their promises; draw's Path options panel writes its session (the draft, the open
+  section, the focus request it took) through functions of its factory, from handlers and
+  effects only.
