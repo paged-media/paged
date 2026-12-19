@@ -86,7 +86,7 @@ function panel(page: Page): Locator {
 }
 
 function row(page: Page, id: string): Locator {
-  return panel(page).locator(`[role="option"][data-swatch-id="${id}"]`);
+  return panel(page).locator(`[data-swatch-id="${id}"]`);
 }
 
 /** The first rectangle of the scene tree. */
@@ -263,7 +263,7 @@ test.describe("Swatches — the browser under a colour destination", () => {
   test("AC-SWATCH-LIST — list and grid, each row says what the swatch is, search narrows and says when nothing matches @feat:editor-shell.panels.swatches @level:happy", async ({
     page,
   }) => {
-    const list = panel(page).locator('[role="listbox"][data-swatch-chooser]');
+    const list = panel(page).locator('[role="grid"][data-swatch-chooser]');
     await expect(list).toHaveAttribute("data-swatch-chooser", "list");
     await expect(
       panel(page).locator('[data-swatch-layout="list"]'),

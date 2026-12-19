@@ -414,7 +414,7 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
     const address = `swatch:${id}`;
     const panel = page.locator('[data-swatches-panel="ready"]');
     await panel
-      .locator(`[role="option"][data-swatch-id="${id}"]`)
+      .locator(`[data-swatch-id="${id}"]`)
       .locator('[data-action="edit-swatch"]')
       .click();
     const definition = panel.locator(`[data-swatch-definition="${id}"]`);

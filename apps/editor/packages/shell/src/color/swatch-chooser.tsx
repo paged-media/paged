@@ -32,6 +32,11 @@
 // extends it, without applying anything. Enter applies the focused row,
 // Space toggles it.
 //
+// A list of swatches and nothing else is a listbox. With controls in it (a
+// row's details, a group's toggle and drawer) it is a grid: an option may
+// hold no control, assistive technology would never reach it. The rows,
+// their keys and the one tab stop are the same in both.
+//
 // A chip is the engine's colour of the swatch (`colorPreview`, through
 // the document's colour management) or the gradient's ramp
 // (`gradientDetail`). A row whose id names no document swatch (an edit
@@ -357,10 +362,11 @@ export function SwatchChooser(props: SwatchChooserProps) {
     if (onPick && pickBlocked === null) onPick(id);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const target = (e.target as HTMLElement).closest<HTMLElement>(
-      "[data-chooser-option]",
-    );
+    const from = e.target as HTMLElement;
+    const target = from.closest<HTMLElement>("[data-chooser-option]");
     if (!target) return;
+    // Enter and Space on a row's own control are that control's.
+    if ((e.key === "Enter" || e.key === " ") && from.closest("button")) return;
     const key = target.getAttribute("data-chooser-option")!;
     const id = key === "\u0000none" ? null : key;
     const at = order.indexOf(key);
@@ -388,6 +394,17 @@ export function SwatchChooser(props: SwatchChooserProps) {
       ?.focus();
   };
 
+  const controls = rowEnd !== undefined || groups.length > 0;
+  // A grid's cell is the row's content (a list) or the chip (chips).
+  const itemRole = !controls ? "option" : view === "list" ? "row" : "gridcell";
+  const content = (cells: ReactNode) =>
+    itemRole === "row" ? (
+      <div role="gridcell" style={cellStyle}>
+        {cells}
+      </div>
+    ) : (
+      cells
+    );
   const option = (row: Row) => {
     const preview = previews.get(row.id);
     const resolved = row.kind === "gradient" || preview !== null;
@@ -426,7 +443,7 @@ export function SwatchChooser(props: SwatchChooserProps) {
     return (
       <div
         key={row.id}
-        role="option"
+        role={itemRole}
         aria-selected={isSelected || (selected === undefined && isCurrent)}
         aria-label={words}
         aria-current={isCurrent ? "true" : undefined}
@@ -454,85 +471,100 @@ export function SwatchChooser(props: SwatchChooserProps) {
               }
         }
       >
-        {chip}
-        {view === "list" && (
+        {content(
           <>
-            <CurrentCheck on={isCurrent} />
-            <span data-swatch-name="" title={row.name} style={nameStyle}>
-              {row.name}
-            </span>
-            {preview?.outOfGamut && (
-              <span
-                data-swatch-gamut="out"
-                title={strings.t(COLOR.outOfGamut)}
-                style={{ color: "var(--status-review)" }}
-              >
-                <Icon name="ui-warn" size={12} />
-              </span>
+            {chip}
+            {view === "list" && (
+              <>
+                <CurrentCheck on={isCurrent} />
+                <span data-swatch-name="" title={row.name} style={nameStyle}>
+                  {row.name}
+                </span>
+                {preview?.outOfGamut && (
+                  <span
+                    data-swatch-gamut="out"
+                    title={strings.t(COLOR.outOfGamut)}
+                    style={{ color: "var(--status-review)" }}
+                  >
+                    <Icon name="ui-warn" size={12} />
+                  </span>
+                )}
+                {reserved && (
+                  <span title={strings.t(COLOR.reserved)} style={mutedStyle}>
+                    <Icon name="ui-lock" size={11} />
+                  </span>
+                )}
+                <span data-swatch-identity="" style={identityStyle}>
+                  {row.identity}
+                </span>
+              </>
             )}
-            {reserved && (
-              <span title={strings.t(COLOR.reserved)} style={mutedStyle}>
-                <Icon name="ui-lock" size={11} />
-              </span>
-            )}
-            <span data-swatch-identity="" style={identityStyle}>
-              {row.identity}
-            </span>
-            {rowEnd && (
-              // Secondary: shown on hover and keyboard focus, laid out
-              // always, so the row never shifts (globals.css).
-              <span data-row-secondary="" style={secondaryStyle}>
-                {rowEnd(row.id)}
-              </span>
-            )}
-          </>
+          </>,
+        )}
+        {view === "list" && rowEnd && (
+          // Secondary: shown on hover and keyboard focus, laid out
+          // always, so the row never shifts (globals.css).
+          <span role="gridcell" data-row-secondary="" style={secondaryStyle}>
+            {rowEnd(row.id)}
+          </span>
         )}
       </div>
     );
   };
 
+  // With nothing listed what it holds is a note, no list.
+  const role = total === 0 ? "group" : controls ? "grid" : "listbox";
+  const line = controls && view === "grid" ? "row" : undefined;
   return (
     <div
-      role="listbox"
+      role={role}
       aria-label={props.label ?? strings.t(COLOR.swatches)}
-      aria-multiselectable={onSelect ? true : undefined}
+      aria-multiselectable={onSelect && total > 0 ? true : undefined}
       data-swatch-chooser={view}
       onKeyDown={onKeyDown}
       style={{ display: "flex", flexDirection: "column", gap: 2 }}
     >
       {showNone && (
-        <div
-          role="option"
-          aria-selected={current === null && selected === undefined}
-          aria-label={`${strings.t(COLOR.none)} · ${strings.t(COLOR.noFill)}`}
-          aria-current={current === null ? "true" : undefined}
-          tabIndex={stop === "\u0000none" ? 0 : -1}
-          data-chooser-option={"\u0000none"}
-          data-swatch-none=""
-          title={strings.t(COLOR.none)}
-          onClick={(e) => press(null, e)}
-          style={view === "grid" ? gridCell : listRow}
-        >
-          <span
-            aria-hidden
-            data-swatch-chip=""
-            data-swatch-symbol="none"
-            style={{
-              ...chipStyle(view === "grid" ? 20 : 16),
-              background: "var(--pg-panel)",
-            }}
+        <div role={line} style={{ display: "contents" }}>
+          <div
+            role={itemRole}
+            aria-selected={current === null && selected === undefined}
+            aria-label={`${strings.t(COLOR.none)} · ${strings.t(COLOR.noFill)}`}
+            aria-current={current === null ? "true" : undefined}
+            tabIndex={stop === "\u0000none" ? 0 : -1}
+            data-chooser-option={"\u0000none"}
+            data-swatch-none=""
+            title={strings.t(COLOR.none)}
+            onClick={(e) => press(null, e)}
+            style={view === "grid" ? gridCell : listRow}
           >
-            <NoneMark />
-          </span>
-          {view === "list" && (
-            <>
-              <CurrentCheck on={current === null && selected === undefined} />
-              <span style={nameStyle}>{strings.t(COLOR.none)}</span>
-              <span data-swatch-identity="" style={identityStyle}>
-                {strings.t(COLOR.noFill)}
-              </span>
-            </>
-          )}
+            {content(
+              <>
+                <span
+                  aria-hidden
+                  data-swatch-chip=""
+                  data-swatch-symbol="none"
+                  style={{
+                    ...chipStyle(view === "grid" ? 20 : 16),
+                    background: "var(--pg-panel)",
+                  }}
+                >
+                  <NoneMark />
+                </span>
+                {view === "list" && (
+                  <>
+                    <CurrentCheck
+                      on={current === null && selected === undefined}
+                    />
+                    <span style={nameStyle}>{strings.t(COLOR.none)}</span>
+                    <span data-swatch-identity="" style={identityStyle}>
+                      {strings.t(COLOR.noFill)}
+                    </span>
+                  </>
+                )}
+              </>,
+            )}
+          </div>
         </div>
       )}
       {sections.map((s) => {
@@ -543,7 +575,7 @@ export function SwatchChooser(props: SwatchChooserProps) {
         return (
           <div
             key={s.key || "\u0000rest"}
-            role="group"
+            role={role === "grid" ? "rowgroup" : "group"}
             aria-label={strings.t(COLOR.group, { name: s.title, count })}
             data-swatch-section={
               s.group ? "group" : s.key === "" ? "document" : s.key
@@ -552,42 +584,54 @@ export function SwatchChooser(props: SwatchChooserProps) {
             data-swatch-group-count={s.group ? count : undefined}
           >
             {(groups.length > 0 || s.key === "gradients") && (
-              <div data-swatch-group-header="" style={headerStyle}>
-                {s.group ? (
-                  <button
-                    type="button"
-                    data-group-toggle=""
-                    aria-expanded={open}
-                    aria-label={strings.t(
-                      open ? COLOR.collapse : COLOR.expand,
-                      {
-                        name: s.title,
-                      },
-                    )}
-                    onClick={() => toggleGroup(s.key)}
-                    style={toggleStyle}
-                  >
-                    <Icon
-                      name={open ? "ui-chevron-down" : "ui-chevron-right"}
-                      size={12}
-                    />
-                    <span data-swatch-group-name="" style={nameStyle}>
-                      {s.title}
+              <div
+                role={controls ? "row" : undefined}
+                data-swatch-group-header=""
+                style={headerStyle}
+              >
+                <span
+                  role={controls ? "gridcell" : undefined}
+                  style={headerCellStyle}
+                >
+                  {s.group ? (
+                    <button
+                      type="button"
+                      data-group-toggle=""
+                      aria-expanded={open}
+                      aria-label={strings.t(
+                        open ? COLOR.collapse : COLOR.expand,
+                        { name: s.title },
+                      )}
+                      onClick={() => toggleGroup(s.key)}
+                      style={toggleStyle}
+                    >
+                      <Icon
+                        name={open ? "ui-chevron-down" : "ui-chevron-right"}
+                        size={12}
+                      />
+                      <span data-swatch-group-name="" style={nameStyle}>
+                        {s.title}
+                      </span>
+                      <span className="pg-value" data-swatch-group-size="">
+                        {count}
+                      </span>
+                    </button>
+                  ) : (
+                    <span style={{ ...toggleStyle, cursor: "default" }}>
+                      <span style={nameStyle}>{s.title}</span>
                     </span>
-                    <span className="pg-value" data-swatch-group-size="">
-                      {count}
-                    </span>
-                  </button>
-                ) : (
-                  <span style={{ ...toggleStyle, cursor: "default" }}>
-                    <span style={nameStyle}>{s.title}</span>
+                  )}
+                </span>
+                {s.group && groupEnd && (
+                  <span role="gridcell" style={secondaryStyle}>
+                    {groupEnd(s.group)}
                   </span>
                 )}
-                {s.group && groupEnd?.(s.group)}
               </div>
             )}
             {open && (
               <div
+                role={s.rows.length > 0 ? line : undefined}
                 style={
                   view === "grid"
                     ? {
@@ -720,6 +764,15 @@ const listRow: CSSProperties = {
   cursor: "pointer",
 };
 
+/** The content of a row that is a grid's: the row's own layout. */
+const cellStyle: CSSProperties = {
+  display: "flex",
+  flex: 1,
+  minWidth: 0,
+  alignItems: "center",
+  gap: 8,
+};
+
 const secondaryStyle: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
@@ -750,6 +803,12 @@ const headerStyle: CSSProperties = {
   alignItems: "center",
   gap: 4,
   marginTop: 4,
+};
+
+const headerCellStyle: CSSProperties = {
+  display: "flex",
+  flex: 1,
+  minWidth: 0,
 };
 
 const toggleStyle: CSSProperties = {

@@ -121,9 +121,7 @@ test("swatches", async ({ page }) => {
   await selectInPage(page, [frames[0]!]);
   // A press on a swatch fills the selected frame (the panel's destination).
   const row = (id: string) =>
-    page.locator(
-      `[data-swatches-panel="ready"] [role="option"][data-swatch-id="${id}"]`,
-    );
+    page.locator(`[data-swatches-panel="ready"] [data-swatch-id="${id}"]`);
   await expect(row(swatches[0]!)).toBeVisible();
   const out: Sample[] = [];
   for (let i = 0; i < ROUNDS; i++) {

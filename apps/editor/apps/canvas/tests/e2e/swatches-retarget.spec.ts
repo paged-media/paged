@@ -119,7 +119,7 @@ function grid(page: Page) {
 async function renderedSwatchIds(page: Page): Promise<string[]> {
   return grid(page)
     .locator(
-      '[data-swatch-section]:not([data-swatch-section="gradients"]) [role="option"][data-swatch-id]',
+      '[data-swatch-section]:not([data-swatch-section="gradients"]) [data-swatch-id]',
     )
     .evaluateAll((els) =>
       els.map((e) => e.getAttribute("data-swatch-id") ?? ""),
@@ -156,7 +156,7 @@ async function engineSwatchIds(page: Page): Promise<string[]> {
 
 /** The panel's row for a swatch id. */
 function swatchRow(page: Page, id: string) {
-  return grid(page).locator(`[role="option"][data-swatch-id="${id}"]`);
+  return grid(page).locator(`[data-swatch-id="${id}"]`);
 }
 
 /** A swatch's Definition drawer, opened from its row's ↗. */
@@ -170,7 +170,7 @@ async function openDefinition(page: Page, id: string) {
 /** The panel's row for a swatch name (a row's accessible name is the
  *  swatch's name and what it is). */
 function swatchRowNamed(page: Page, name: string) {
-  return grid(page).locator(`[role="option"][aria-label^="${name} · "]`);
+  return grid(page).locator(`[data-swatch-id][aria-label^="${name} · "]`);
 }
 
 /** Pick one row with Cmd or Ctrl (a pick applies nothing) and read

@@ -89,7 +89,7 @@ function panel(page: Page): Locator {
 }
 
 function row(scope: Locator, id: string): Locator {
-  return scope.locator(`[role="option"][data-swatch-id="${id}"]`);
+  return scope.locator(`[data-swatch-id="${id}"]`);
 }
 
 /** Open the document through the React file input: the panel then sees it
