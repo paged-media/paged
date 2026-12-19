@@ -32,7 +32,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { PNG } from "pngjs";
 
 import { Designer } from "./journey/driver/designer";
-import { dragMouse, screenPoint, treeIds } from "./e2e/harness/viewport";
+import {
+  dragMouse,
+  screenPoint,
+  showSlot,
+  treeIds,
+} from "./e2e/harness/viewport";
 
 type Ref = { kind: string; id: string };
 
@@ -84,6 +89,7 @@ async function pickTool(
   slot: string,
   toolId: string,
 ): Promise<void> {
+  await showSlot(page, slot);
   const button = page.locator(`[data-tool-slot="${slot}"]`);
   if (
     (await page

@@ -27,7 +27,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { openCanvas } from "../fidelity/canvas-driver";
-import { dragMouse, loadViaReactPath, screenPoint } from "./harness/viewport";
+import {
+  activateTool,
+  dragMouse,
+  loadViaReactPath,
+  screenPoint,
+  showSlot,
+} from "./harness/viewport";
 
 type ElementRef = { kind: string; id: string };
 
@@ -121,6 +127,7 @@ test.describe("live shapes: the widgets of the selected shape", () => {
   test("the Polygon tool draws a live polygon; its side widget adds sides and its star widget makes a star, one undo step each @feat:plugin-draw.live-shapes @level:gesture", async ({
     page,
   }) => {
+    await showSlot(page, "shape");
     await page.locator('[data-tool-slot="shape"]').click({ button: "right" });
     await page
       .locator('[data-tool-flyout="shape"] [data-tool="paged.tool.polygon"]')
@@ -129,7 +136,7 @@ test.describe("live shapes: the widgets of the selected shape", () => {
     const to = await screenPoint(page, 260, 260);
     await dragMouse(page, from, to);
     // The widgets work under the selection tools: back to Selection.
-    await page.locator('[data-tool-slot="select"]').click();
+    await activateTool(page, "select");
     const handles = page.locator(
       "[data-live-shape-handles][data-live-shape-kind='polygon']",
     );
@@ -245,15 +252,16 @@ test.describe("live shapes: the widgets of the selected shape", () => {
       ),
     ).toBeVisible();
     const w = await widgetAt(page, "polygon-corner-0");
-    // 30 pt in along both edges of the right angle: a 30 pt radius.
-    const inside = await screenPoint(page, 150, 150);
+    // 60 pt in along both edges of the right angle: a 60 pt radius, well
+    // past where the widget rests however small the fitted page is.
+    const inside = await screenPoint(page, 180, 180);
     await dragMouse(page, w, inside);
     await expect
       .poll(() => prop(page, ref, "frameCornerOptionTopLeft"))
       .toBe("RoundedCorner");
     const r = (await prop(page, ref, "frameCornerRadiusTopLeft")) as number;
-    expect(r).toBeGreaterThan(25);
-    expect(r).toBeLessThan(35);
+    expect(r).toBeGreaterThan(55);
+    expect(r).toBeLessThan(65);
     // One radius for the polygon: all four slots, as the presets write.
     expect(await prop(page, ref, "frameCornerRadiusBottomLeft")).toBe(r);
     await undo(page);

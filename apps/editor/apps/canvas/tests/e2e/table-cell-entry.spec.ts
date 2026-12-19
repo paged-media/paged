@@ -37,7 +37,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { openCanvas, openPanel } from "../fidelity/canvas-driver";
-import { loadViaReactPath, screenPoint } from "./harness/viewport";
+import {
+  activateTool,
+  loadViaReactPath,
+  screenPoint,
+} from "./harness/viewport";
 
 interface Cell {
   storyId: string;
@@ -152,7 +156,7 @@ test.describe("ED-8 — table cells from the Selection tool and from automation"
     await openCanvas(page);
     await loadViaReactPath(page, "tables");
     const cell = await findCell(page);
-    await page.locator('[data-tool-slot="select"]').click();
+    await activateTool(page, "select");
     const at = await screenPoint(page, cell.x, cell.y);
     await page.mouse.dblclick(at.x, at.y);
 

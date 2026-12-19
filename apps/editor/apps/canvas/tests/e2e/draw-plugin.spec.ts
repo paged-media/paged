@@ -39,6 +39,7 @@ import { fitFirstPage } from "../fidelity/canvas-driver";
 
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
+import { activateTool } from "./harness/viewport";
 
 type ElementRef = { kind: string; id: string };
 
@@ -172,10 +173,7 @@ async function undo(page: Page): Promise<void> {
 }
 
 async function activatePenTool(page: Page): Promise<void> {
-  await page.locator('[data-tool-slot="pen"]').click();
-  await expect(
-    page.locator('[data-tool-slot="pen"][data-active="true"]'),
-  ).toBeVisible();
+  await activateTool(page, "pen");
 }
 
 /** Click (down+up, no travel) at absolute screen coords. */

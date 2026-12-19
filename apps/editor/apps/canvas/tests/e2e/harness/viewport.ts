@@ -135,15 +135,24 @@ export async function screenPoint(
 
 /** A slot's first tool, by the name All tools lists it under. */
 const FIRST_TOOL: Readonly<Record<string, string>> = {
+  directSelect: "Direct Selection",
   eyedropper: "Eyedropper",
   frame: "Rectangle Frame",
+  gradientFeather: "Gradient Feather",
+  gradientSwatch: "Gradient Swatch",
+  hand: "Hand",
+  line: "Line",
+  measure: "Measure",
+  note: "Note",
   page: "Page",
   pen: "Pen",
   pencil: "Pencil",
+  scissors: "Scissors",
   select: "Selection",
   shape: "Rectangle",
   transform: "Free Transform",
   type: "Type",
+  zoom: "Zoom",
 };
 
 /** Activate a tool through the REAL tool rail: its slot, or All tools when
@@ -161,6 +170,15 @@ export async function activateTool(page: Page, slot: string): Promise<void> {
   await expect(
     page.locator(`[data-tool-slot="${slot}"][data-active="true"]`),
   ).toBeVisible();
+}
+
+/** Have `slot` on the rail, whatever the window's height: a short rail
+ *  leaves slots to All tools, and always holds the tool in hand. For a spec
+ *  that goes on to use the slot itself (its flyout, Alt+click, its options). */
+export async function showSlot(page: Page, slot: string): Promise<void> {
+  await expect(rail.toolbar(page)).toBeVisible();
+  if ((await page.locator(`[data-tool-slot="${slot}"]`).count()) === 0)
+    await activateTool(page, slot);
 }
 
 /** Count elements of one kind via a fresh scene-tree walk. */

@@ -42,6 +42,7 @@ import { fitFirstPage } from "../fidelity/canvas-driver";
 
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
+import { activateTool } from "./harness/viewport";
 
 async function countKind(page: Page, kind: string): Promise<number> {
   return page.evaluate(async (k) => {
@@ -121,10 +122,7 @@ async function undo(page: Page): Promise<void> {
 }
 
 async function activateRectangleTool(page: Page): Promise<void> {
-  await page.locator('[data-tool-slot="shape"]').click();
-  await expect(
-    page.locator('[data-tool-slot="shape"][data-active="true"]'),
-  ).toBeVisible();
+  await activateTool(page, "shape");
 }
 
 test.describe("E2E tools-ui (real viewport drag)", () => {

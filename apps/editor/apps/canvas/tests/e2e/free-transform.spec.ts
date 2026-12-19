@@ -28,6 +28,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
 
 import { cameraScale, screenPoint } from "./harness/viewport";
+import { bar, legacyOnly, shell } from "../drivers";
 import { Designer } from "../journey/driver/designer";
 
 type Ref = { kind: string; id: string };
@@ -348,23 +349,47 @@ test.describe("Free Transform tool", () => {
     });
     const ref: Ref = { kind: "rectangle", id };
     await freeTransformOn(designer, page, ref);
-    const bar = page.locator("[data-free-transform-controls]");
-    await expect(bar).toBeVisible();
-    await bar.locator('[data-reference="nw"]').click();
-    await expect(bar.locator('[data-reference="nw"]')).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await bar.locator('[data-box-mode="perspective"]').click();
-    await expect(bar.locator('[data-box-mode="perspective"]')).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await bar.locator('[data-box-mode="freeTransform"]').click();
+    await legacyOnly(
+      test,
+      "the cockpit's Free Transform controls",
+      async () => {
+        const group = page.locator("[data-free-transform-controls]");
+        await expect(group).toBeVisible();
+        await group.locator('[data-reference="nw"]').click();
+        await expect(group.locator('[data-reference="nw"]')).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await group.locator('[data-box-mode="perspective"]').click();
+        await expect(
+          group.locator('[data-box-mode="perspective"]'),
+        ).toHaveAttribute("aria-pressed", "true");
+        await group.locator('[data-box-mode="freeTransform"]').click();
 
-    const shear = bar.locator('[data-control-field="ft-shear"] input');
-    await shear.fill("20");
-    await shear.press("Enter");
+        const shear = group.locator('[data-control-field="ft-shear"] input');
+        await shear.fill("20");
+        await shear.press("Enter");
+      },
+    );
+    if (shell() === "direct") {
+      // The same three controls by role: Pivot, Mode and Shear by, whose
+      // Enter shows the result and Apply makes it.
+      const group = bar.region(page);
+      const corner = group.getByRole("radio", {
+        name: "Top left",
+        exact: true,
+      });
+      await corner.click();
+      await expect(corner).toBeChecked();
+      const mode = group.getByRole("combobox", { name: "Mode", exact: true });
+      await mode.selectOption({ label: "Perspective" });
+      await expect(mode.locator("option:checked")).toHaveText("Perspective");
+      await mode.selectOption({ label: "Free Transform" });
+      const shear = group.getByRole("spinbutton", { name: /^Slant about/ });
+      await shear.fill("20");
+      await shear.press("Enter");
+      await group.getByRole("button", { name: /Apply$/ }).click();
+    }
     await expect
       .poll(async () => {
         const t = (await geometry(page, ref)).itemTransform;
