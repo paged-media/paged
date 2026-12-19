@@ -339,6 +339,110 @@ fn a_scene_layer_paints_over_the_frames_claimed_tiles() {
     );
 }
 
+/// A module that shows a frame's whole picture replaces the placed one:
+/// what it erased, masked or hid is a hole to the frame's fill, not the
+/// picture as it was. All of the picture is every tile of the level, or an
+/// image in the scene layer; without either the placed picture stays.
+#[test]
+fn a_claimed_picture_replaces_the_placed_one_once_it_is_all_there() {
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+        4,
+        4,
+        image::Rgba([0, 200, 0, 255]),
+    ))
+    .write_to(&mut png, image::ImageFormat::Png)
+    .unwrap();
+    let mut doc = sample_doc();
+    let mut rect = paged_model::Rectangle::new(
+        "pic",
+        paged_model::Bounds {
+            top: 20.0,
+            left: 20.0,
+            bottom: 60.0,
+            right: 60.0,
+        },
+    );
+    rect.has_image_element = true;
+    rect.image_bytes = Some(png.into_inner());
+    let spread = &mut doc.spreads[0].spread;
+    spread
+        .frames_in_order
+        .push(paged_model::FrameRef::Rectangle(spread.rectangles.len()));
+    spread.rectangles.push(rect);
+
+    // The widths, px, of the pictures a build draws.
+    let drawn = |claimed: bool, levels: (u32, u32), layer: bool| -> Vec<u32> {
+        let provider = OneTile { revision: 1 };
+        let mut providers = HashMap::new();
+        if claimed {
+            providers.insert(
+                "pic".to_string(),
+                pipeline::ResourceProviderEntry {
+                    image_id: "x-paged-image:pic",
+                    pyramid: paged_renderer::resource_provider::ResourcePyramid {
+                        base_width: levels.0,
+                        base_height: levels.1,
+                        levels: 1,
+                        tile_size: 8,
+                    },
+                    provider: &provider,
+                },
+            );
+        }
+        let mut layers = HashMap::new();
+        if layer {
+            layers.insert(
+                "pic".to_string(),
+                SceneLayer {
+                    items: vec![SceneItem::Image {
+                        rgba: vec![0u8; 2 * 2 * 4].into(),
+                        width: 2,
+                        height: 2,
+                        x: 0.0,
+                        y: 0.0,
+                        w: 40.0,
+                        h: 40.0,
+                    }],
+                },
+            );
+        }
+        let built = pipeline::build_document(
+            &doc,
+            &PipelineOptions {
+                scene_layers: Some(&layers),
+                resource_providers: Some(&providers),
+                ..PipelineOptions::default()
+            },
+        )
+        .unwrap();
+        let page = &built.pages[0];
+        page.list
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                DisplayCommand::Image { image_id, .. } => {
+                    page.list.images.get(image_id.0 as usize).map(|i| i.width)
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    const PLACED: u32 = 4;
+    const TILE: u32 = 8;
+    const LAYER: u32 = 2;
+    assert_eq!(drawn(false, (8, 8), false), [PLACED]);
+    // Every tile is there: the tile is the picture.
+    assert_eq!(drawn(true, (8, 8), false), [TILE]);
+    // One of two tiles: the placed picture holds the place under it.
+    assert_eq!(drawn(true, (16, 8), false), [PLACED, TILE]);
+    // The module's own image, transparent here, is the picture.
+    assert_eq!(drawn(true, (8, 8), true), [LAYER]);
+    assert_eq!(drawn(true, (16, 8), true), [LAYER]);
+    // A layer on a frame nobody claimed lies over its picture, as before.
+    assert_eq!(drawn(false, (8, 8), true), [PLACED, LAYER]);
+}
+
 // ---------------------------------------------------------------------------
 // v68 — scene-layer text in its own face.
 //

@@ -2030,6 +2030,7 @@ pub(super) fn emit_frame_module_content(
         item_transform,
         options.resource_providers,
         options.render_scale,
+        self_id.is_some_and(|id| has_scene_image(id, options.scene_layers)),
     );
     emit_frame_scene_layer(
         page,
@@ -2044,6 +2045,47 @@ pub(super) fn emit_frame_module_content(
     );
 }
 
+/// Whether the module that claimed this frame's picture shows all of it, so
+/// the placed picture is not painted under it: the pixels it erased, masked
+/// or hid are then holes to the frame's fill, as they will be once the edit
+/// is in the document, and not the picture as it was. All of it is an image
+/// in the frame's scene layer, or every tile of the level drawn; until then
+/// the placed picture holds the place.
+pub(super) fn module_shows_the_picture(
+    self_id: Option<&str>,
+    options: &PipelineOptions<'_>,
+) -> bool {
+    let Some(id) = self_id else { return false };
+    let Some(entry) = options.resource_providers.and_then(|r| r.get(id)) else {
+        return false;
+    };
+    has_scene_image(id, options.scene_layers) || {
+        let level = crate::resource_provider::mip_level_for_scale(
+            options.render_scale,
+            entry.pyramid.max_level(),
+        );
+        crate::resource_provider::missing_tiles(
+            entry.provider,
+            entry.image_id,
+            &entry.pyramid,
+            level,
+        )
+        .is_empty()
+    }
+}
+
+/// Whether the frame's scene layer draws an image.
+fn has_scene_image(
+    id: &str,
+    layers: Option<&std::collections::HashMap<String, paged_compose::SceneLayer>>,
+) -> bool {
+    layers.and_then(|l| l.get(id)).is_some_and(|l| {
+        l.items
+            .iter()
+            .any(|i| matches!(i, paged_compose::SceneItem::Image { .. }))
+    })
+}
+
 /// C-6 (I-06) — assemble a claimed image resource's pyramid tiles into a
 /// frame, mirroring [`emit_frame_scene_layer`]'s seam. Looks the frame's
 /// `Self` id up in the provider registry; on a hit, picks the mip level
@@ -2052,7 +2094,9 @@ pub(super) fn emit_frame_module_content(
 /// uses), and records any tiles the provider lacked at that level onto
 /// `page.resource_tiles_needed` for the host to fill asynchronously.
 /// Compose never blocks: cold tiles simply don't paint (the native
-/// whole-image lane already drew first paint). A no-op when no registry is
+/// whole-image lane already drew first paint). With an image in the
+/// frame's scene layer (`covered`) that image is the picture: the tiles
+/// are kept warm but not painted under it. A no-op when no registry is
 /// wired, the frame has no id, or no provider claimed it — so the
 /// no-plugin path is untouched. `inset`/`item_transform` carry the same
 /// meaning as in [`emit_frame_scene_layer`].
@@ -2067,6 +2111,7 @@ pub(super) fn emit_frame_resource_tiles(
         &std::collections::HashMap<String, crate::pipeline::ResourceProviderEntry<'_>>,
     >,
     render_scale: f32,
+    covered: bool,
 ) {
     let Some(registry) = registry else { return };
     let Some(id) = self_id else { return };
@@ -2086,15 +2131,24 @@ pub(super) fn emit_frame_resource_tiles(
 
     let level =
         crate::resource_provider::mip_level_for_scale(render_scale, entry.pyramid.max_level());
-    let missing = crate::resource_provider::assemble_resource_tiles(
-        &mut page.list,
-        entry.provider,
-        entry.image_id,
-        &entry.pyramid,
-        level,
-        content_outer,
-        (content_w, content_h),
-    );
+    let missing = if covered {
+        crate::resource_provider::missing_tiles(
+            entry.provider,
+            entry.image_id,
+            &entry.pyramid,
+            level,
+        )
+    } else {
+        crate::resource_provider::assemble_resource_tiles(
+            &mut page.list,
+            entry.provider,
+            entry.image_id,
+            &entry.pyramid,
+            level,
+            content_outer,
+            (content_w, content_h),
+        )
+    };
     if !missing.is_empty() {
         page.resource_tiles_needed
             .push(crate::resource_provider::ResourceTilesNeeded {

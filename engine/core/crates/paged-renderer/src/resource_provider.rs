@@ -163,6 +163,18 @@ pub fn mip_level_for_scale(scale: f32, max_level: u8) -> u8 {
     lvl as u8
 }
 
+/// The tile grid origins of `level` the provider does not have yet.
+pub fn missing_tiles(
+    provider: &dyn ImageResourceProvider,
+    image_id: &str,
+    pyramid: &ResourcePyramid,
+    level: u8,
+) -> Vec<[u32; 2]> {
+    let mut grid = pyramid.tile_grid(level);
+    grid.retain(|[x, y]| provider.tile(image_id, level, *x, *y).is_none());
+    grid
+}
+
 /// Assemble the cached tiles of one claimed image into `list` as ordinary
 /// [`DisplayCommand::Image`] entries, clipped to the frame's content box.
 ///
