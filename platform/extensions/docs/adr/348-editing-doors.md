@@ -191,3 +191,16 @@ API_VERSION 0.2.618).
   the palette draws the command, so a bundle answers synchronously from what it already knows: the
   selection (`host.selection.get()`, kinds included). A command whose payload names its own target
   (an element id) declares none: the selection does not decide for it.
+
+## Amendment 6 (2026-12-19): an applicability that learns its answer late
+
+Convert placed PDF to vectors (08.11) learns whether a selected frame holds a placed PDF from the
+document, after the selection changed; until the read lands its row is offered. Nothing told the
+host when the answer landed, so the menu bar kept the PDF menu for any selected rectangle
+(plugin-sdk and plugin-api 0.74.3-canary.176, API_VERSION 0.2.620).
+
+- **`CommandContribution.onDidChangeApplicability?: (listener) => Disposable`**: the bundle calls
+  the listener when its answer changed; the host's menus and palette ask again, and a module menu
+  whose rows all stopped applying leaves the bar. The host subscribes while the command is
+  registered. A command whose answer follows only the selection, the edit context or the document
+  needs none: the host redraws on those.
