@@ -191,9 +191,9 @@ const overlap = () =>
 describe("DL-10.09 — Draw · Regions and cuts: a face is shown before it is picked or painted", () => {
   test("DL-10.09 — on two overlapping squares in a Live Paint group, Shift+V shows and picks the face under the pointer (filled, alone), K shows the paint on that face and a click paints it alone; one undo takes the paint back, and the two squares are the separate outlines they were", async () => {
     covers(
-      `tool:${T}livePaintSelect`,
-      `tool:${T}livePaintBucket`,
-      `command:${MAKE_LIVE_PAINT_GROUP_COMMAND_ID}`,
+      "tool:media.paged.draw.tool.livePaintSelect",
+      "tool:media.paged.draw.tool.livePaintBucket",
+      "command:media.paged.draw.command.makeLivePaintGroup",
     );
     const { m, host } = await mountDraw(overlap());
     const A = { kind: "polygon", id: "ua" } as ElementId;
