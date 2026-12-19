@@ -526,6 +526,7 @@ export function LayerTree(props: LayerTreeProps) {
             tabIndex={-1}
             className="min-w-0 flex-1 truncate border-0 bg-transparent p-0 text-left font-medium"
             data-list-row-select=""
+            title={name}
             aria-keyshortcuts={props.can.rename ? "F2" : undefined}
             onDoubleClick={() =>
               props.can.rename &&
@@ -604,8 +605,10 @@ export function LayerTree(props: LayerTreeProps) {
       >
         <span className="shrink-0">{kindWord(item.kind, strings)}</span>
         <span
-          className="min-w-0 flex-1 truncate text-muted-foreground"
+          // On the selected row's tint the muted grey falls under 4.5:1.
+          className={`min-w-0 flex-1 truncate ${selected ? "" : "text-muted-foreground"}`}
           data-object-words=""
+          title={words.name ?? undefined}
         >
           {words.name}
           {words.detail ? ` ${words.detail}` : ""}
@@ -614,7 +617,7 @@ export function LayerTree(props: LayerTreeProps) {
         {f?.page ? (
           <span
             aria-hidden="true"
-            className="pg-value shrink-0 text-[10px] text-muted-foreground"
+            className={`pg-value shrink-0 text-[10px] ${selected ? "" : "text-muted-foreground"}`}
           >
             {ctx.folios.get(f.page) ?? f.page}
           </span>

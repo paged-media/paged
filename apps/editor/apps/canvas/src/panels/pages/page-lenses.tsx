@@ -192,6 +192,7 @@ export function LensTabs({
           role="tab"
           aria-selected={lens === id}
           data-page-lens={id}
+          title={lensLabel(id, strings, noun)}
           onClick={() => onLens(id)}
           onKeyDown={(e) => {
             if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -211,7 +212,9 @@ export function LensTabs({
           }}
           tabIndex={lens === id ? 0 : -1}
           style={{
-            flex: 1,
+            // As wide as its word, not a fifth each: in a narrow dock the
+            // short names leave their room to "Structure".
+            flex: "1 1 auto",
             minWidth: 0,
             height: 24,
             padding: "0 4px",

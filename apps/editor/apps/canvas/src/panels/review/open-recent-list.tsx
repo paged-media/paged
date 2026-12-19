@@ -259,7 +259,9 @@ export function OpenRecentList({ onClose }: { onClose: () => void }) {
               onKeyDown={(e) => onRowKey(e, row)}
               style={on ? { ...rowStyle, ...selectedStyle } : rowStyle}
             >
-              <span style={nameStyle}>{row.name}</span>
+              <span style={nameStyle} title={row.name}>
+                {row.name}
+              </span>
               <span style={mutedStyle} data-open-recent-detail="">
                 {detailOf(row, strings, row.at >= dayStart)}
               </span>
