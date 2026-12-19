@@ -18,8 +18,6 @@
  */
 
 import {
-  lazy,
-  Suspense,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -30,6 +28,8 @@ import {
 import { createPortal } from "react-dom";
 import { useStrings } from "@paged-media/strings";
 import { applicabilityOf, applicabilityStyle } from "../applicability";
+import { Deferred } from "../ContainedError";
+import { lazyPart } from "../lazy-part";
 
 import { useRegistries } from "../../state/registries-context";
 import { useRegistryView } from "../../state/live";
@@ -86,9 +86,9 @@ import {
 } from "./styles";
 
 // All tools and Customize (editor ADR 1255), loaded when first opened.
-const AllTools = lazy(() => import("./AllTools"));
+const AllTools = lazyPart(() => import("./AllTools"));
 // A torn-off group's palette, loaded at the first tear-off.
-const FloatingToolPalette = lazy(() =>
+const FloatingToolPalette = lazyPart(() =>
   import("./FloatingPalette").then((m) => ({
     default: m.FloatingToolPalette,
   })),
@@ -577,7 +577,7 @@ export function ToolRail({
       {tooltip.node}
       {allToolsAt &&
         createPortal(
-          <Suspense fallback={null}>
+          <Deferred onFailed={() => setAllToolsAt(null)}>
             <AllTools
               allSlots={allSlots}
               tools={tools.list()}
@@ -607,7 +607,7 @@ export function ToolRail({
               }}
               style={{ left: allToolsAt.left, top: allToolsAt.top }}
             />
-          </Suspense>,
+          </Deferred>,
           portalContainer ?? document.body,
         )}
       {foot != null && (
@@ -630,7 +630,7 @@ export function ToolRail({
           .find((s) => s.group === group);
         if (!slot) return null;
         return createPortal(
-          <Suspense key={group} fallback={null}>
+          <Deferred key={group} onFailed={() => closeTearOff(group)}>
             <FloatingToolPalette
               slot={slot}
               pos={pos}
@@ -639,7 +639,7 @@ export function ToolRail({
               onMove={(p) => moveTearOff(group, p)}
               onClose={() => closeTearOff(group)}
             />
-          </Suspense>,
+          </Deferred>,
           portalContainer ?? document.body,
         );
       })}

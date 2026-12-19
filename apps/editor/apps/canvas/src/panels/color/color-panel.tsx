@@ -38,7 +38,7 @@
 //     and `gradient-definition.tsx`.
 //
 // Color, Stroke and Swatches are dock tabs of the first paint, so Harmony
-// and Gradients load the first time one opens: `lazy()` under a Suspense
+// and Gradients load the first time one opens: `lazyPart()` under a Suspense
 // boundary that is there from the first paint, the switch a transition (the
 // current tab stays until the next has loaded). Once open, a tab stays
 // mounted while hidden and keeps its state.
@@ -55,7 +55,6 @@
 // `target.apply` (one mutation, one undo step) instead of the destination.
 
 import {
-  lazy,
   Suspense,
   useEffect,
   useLayoutEffect,
@@ -66,8 +65,13 @@ import {
 
 import {
   CatalogRegistryProvider,
+  type ColorDestination,
   ColorDestinationBar,
   CompositionRenderer,
+  lazyPart,
+  type PaintColor,
+  type PaintTarget,
+  type ProvidedProperty,
   useBindingProviderHost,
   useCanvasClient,
   useColorDestination,
@@ -75,10 +79,6 @@ import {
   usePaintTarget,
   useProviderProperty,
   writeSelectionProperty,
-  type ColorDestination,
-  type PaintColor,
-  type PaintTarget,
-  type ProvidedProperty,
 } from "@paged-media/shell";
 import { Tab, TabList, TabPanel } from "@paged-media/panel-kit";
 import { ColorMixer, hexToRgb, type MixerValue } from "@paged-media/ui";
@@ -108,10 +108,10 @@ const M = defineMessages("app.colorPanel", {
   loading: "Loading…",
 });
 
-const HarmonyTab = lazy(() =>
+const HarmonyTab = lazyPart(() =>
   import("./harmony-tab").then((m) => ({ default: m.HarmonyTab })),
 );
-const GradientsTab = lazy(() =>
+const GradientsTab = lazyPart(() =>
   import("./gradients-tab").then((m) => ({ default: m.GradientsTab })),
 );
 

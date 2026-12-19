@@ -27,14 +27,16 @@
 // the first time it shows (`replace-picture-sheet.tsx`). An editor with no
 // sheet mounted (a host's own shell) places as before, without asking.
 
-import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import {
   createValueStore,
+  Deferred,
+  type EditorScope,
+  lazyPart,
   scoped,
   useEditorScope,
   useScoped,
-  type EditorScope,
 } from "@paged-media/shell";
 
 /** What Place asks before it replaces a picture. */
@@ -83,7 +85,7 @@ export function askReplacePicture(
   });
 }
 
-const ReplacePictureBody = lazy(() =>
+const ReplacePictureBody = lazyPart(() =>
   import("./replace-picture-sheet").then((m) => ({
     default: m.ReplacePictureBody,
   })),
@@ -110,8 +112,8 @@ export function ReplacePictureSheet() {
   );
   useEffect(() => mountSheet(scope), [scope]);
   return pending ? (
-    <Suspense fallback={null}>
+    <Deferred onFailed={() => pending.answer("cancel")}>
       <ReplacePictureBody facts={pending.facts} answer={pending.answer} />
-    </Suspense>
+    </Deferred>
   ) : null;
 }

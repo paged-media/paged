@@ -23,13 +23,14 @@
 // (a section starts from its page's row), `paged.master-pages` at the
 // Masters and `paged.master-options` at a master's Definition.
 
-import { lazy, Suspense } from "react";
+import { lazyPart } from "@paged-media/shell";
+import { Suspense } from "react";
 
 import { PagesModule } from "./PagesModule";
 
 // The Masters tab sits behind the Pages tab in the default dock: it loads
 // the first time it is shown.
-const MastersModule = lazy(() =>
+const MastersModule = lazyPart(() =>
   import("./MastersModule").then((m) => ({ default: m.MastersModule })),
 );
 

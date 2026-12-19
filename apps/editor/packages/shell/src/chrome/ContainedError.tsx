@@ -26,9 +26,11 @@
 //     panel is rendered anew) and the error's message behind Details;
 //   · a DIALOG has no place of its own once it has thrown (its markup is a
 //     portal): it closes, and the failure goes to the feedback channel
-//     with "Try again" as its remedy.
+//     with "Try again" as its remedy;
+//   · a part that loads when first shown (`Deferred`) and whose files do
+//     not arrive closes the same way.
 //
-// Both record the crash in the journal the way the root boundary does:
+// All record the crash in the journal the way the root boundary does:
 // the boundary's label and the error's kind, never its message.
 
 import React from "react";
@@ -40,12 +42,19 @@ import {
   FEEDBACK_STRINGS,
   operationFeedbackOf,
 } from "../state/operation-feedback";
+import { PartLoadError } from "./lazy-part";
 
 const M = defineMessages("shell.containedError", {
   panelTitle: "{panel} stopped working.",
   panelBody:
     "An error occurred in this panel. The rest of the editor keeps working.",
   retry: "Try again",
+  partTitle: "{panel} could not be loaded.",
+  partBody:
+    "Its files did not arrive. Check the connection, then try again; if Paged was updated meanwhile, save and reload. The rest of the editor keeps working.",
+  partAction: "load this part of the editor",
+  partReason:
+    "its files did not arrive. Check the connection, then try again; if Paged was updated meanwhile, save and reload",
   dialogAction: "show {dialog}",
   dialogReason: "an error occurred in it. The rest of the editor keeps working",
   exportDialog: "the export dialog",
@@ -73,6 +82,8 @@ interface BoundaryProps {
   /** Called once per caught error, after it is recorded. */
   onCaught?: (error: Error, retry: () => void) => void;
   fallback: (error: Error, retry: () => void) => React.ReactNode;
+  /** The errors that are this boundary's; absent, every one. */
+  only?: (error: Error) => boolean;
   children?: React.ReactNode;
 }
 
@@ -83,9 +94,11 @@ class Boundary extends React.Component<BoundaryProps, { error: Error | null }> {
     return { error };
   }
   retry = () => {
+    askAgain(this.state.error);
     this.setState({ error: null });
   };
   override componentDidCatch(error: Error) {
+    if (this.props.only && !this.props.only(error)) return;
     // eslint-disable-next-line no-console
     console.error(`[${this.props.label}] caught:`, error);
     journal.record({
@@ -99,10 +112,55 @@ class Boundary extends React.Component<BoundaryProps, { error: Error | null }> {
     this.props.onCaught?.(error, this.retry);
   }
   override render() {
-    return this.state.error
-      ? this.props.fallback(this.state.error, this.retry)
-      : this.props.children;
+    const { error } = this.state;
+    if (!error) return this.props.children;
+    // Not this boundary's: the next one out has it.
+    if (this.props.only && !this.props.only(error)) throw error;
+    return this.props.fallback(error, this.retry);
   }
+}
+
+/** A part whose files did not arrive asks for them again on its next
+ *  mount. */
+function askAgain(error: Error | null): void {
+  if (error instanceof PartLoadError) error.again();
+}
+
+/** The place of a part that loads when it is first shown and is no panel: a
+ *  dialog, a flyout, marks over the page. Empty while it loads; when its
+ *  files do not arrive the part is closed (`onFailed`), the feedback channel
+ *  says so, and the next time it is shown asks for them again. An error of
+ *  the part itself is not caught here. */
+export function Deferred({
+  onFailed,
+  children,
+}: {
+  onFailed?: () => void;
+  children: React.ReactNode;
+}) {
+  const scope = useEditorScope();
+  const strings = useStrings();
+  return (
+    <Boundary
+      label="part"
+      only={(error) => error instanceof PartLoadError}
+      onCaught={(error) => {
+        askAgain(error);
+        operationFeedbackOf(scope).report({
+          action: strings.t(M.partAction),
+          outcome: "recoverable-failure",
+          reason: strings.t(M.partReason),
+          detail: error.message,
+          source: "paged.shell",
+          key: "paged.shell|part",
+        });
+        onFailed?.();
+      }}
+      fallback={() => null}
+    >
+      <React.Suspense fallback={null}>{children}</React.Suspense>
+    </Boundary>
+  );
 }
 
 /** A panel's own error net: `id` names it in the journal, `name` in the
@@ -135,9 +193,16 @@ export function PanelErrorBoundary({
           }}
         >
           <strong style={{ color: "var(--status-error)" }}>
-            {strings.t(M.panelTitle, { panel: name })}
+            {strings.t(
+              error instanceof PartLoadError ? M.partTitle : M.panelTitle,
+              { panel: name },
+            )}
           </strong>
-          <span>{strings.t(M.panelBody)}</span>
+          <span>
+            {strings.t(
+              error instanceof PartLoadError ? M.partBody : M.panelBody,
+            )}
+          </span>
           <button type="button" data-panel-error-retry="" onClick={retry}>
             {strings.t(M.retry)}
           </button>

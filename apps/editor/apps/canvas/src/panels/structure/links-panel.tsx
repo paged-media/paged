@@ -43,7 +43,6 @@
 // who served it.
 
 import {
-  lazy,
   Suspense,
   useRef,
   useState,
@@ -53,7 +52,10 @@ import {
 
 import {
   collectionListProps,
+  lazyPart,
+  type ListRowBadge,
   ListRows,
+  type ListRowSpec,
   operationFeedbackOf,
   outputJobName,
   useCollection,
@@ -66,8 +68,6 @@ import {
   useRegistryView,
   useSelection,
   useSessionRole,
-  type ListRowBadge,
-  type ListRowSpec,
 } from "@paged-media/shell";
 import type { LinkSummary, PageSummary } from "@paged-media/client";
 import type { ProvidedLinkRow } from "@paged-media/plugin-api";
@@ -108,7 +108,7 @@ import { pickLink, pickedLink, subscribePickedLink } from "./link-focus";
 const PLACE_PICTURE = "paged.insert.placeImage";
 
 // The relink review shows only after a relink is previewed: it loads then.
-const RelinkReview = lazy(() =>
+const RelinkReview = lazyPart(() =>
   import("./links/relink-review").then((m) => ({ default: m.RelinkReview })),
 );
 

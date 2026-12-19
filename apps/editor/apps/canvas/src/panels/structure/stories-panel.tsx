@@ -38,13 +38,15 @@
 // from what the engine answers today; when the engine's StorySummary
 // carries them (EN-2) the reads go and the rows stay.
 
-import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useLayoutEffect, useRef, useState } from "react";
 
 import {
   CockpitPanelHeader,
   ComingSoon,
-  ListRows,
   groupSpreads,
+  lazyPart,
+  ListRows,
+  type ListRowSpec,
   useCamera,
   useCanvasClient,
   useCollection,
@@ -52,7 +54,6 @@ import {
   useCurrentPage,
   useDocument,
   useSelection,
-  type ListRowSpec,
 } from "@paged-media/shell";
 import type {
   PageSummary,
@@ -71,7 +72,7 @@ import {
 } from "./story-facts";
 import { revealStoryStart, type RevealDeps } from "./story-reveal";
 
-const StoryDetail = lazy(() =>
+const StoryDetail = lazyPart(() =>
   import("./story-detail").then((m) => ({ default: m.StoryDetail })),
 );
 

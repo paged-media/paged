@@ -22,18 +22,20 @@
 // dialog (`publication-setup-dialog.tsx`) loads the first time it opens.
 // The document's name in the breadcrumb opens it too (shell DocumentRow).
 
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
+  type CommandContribution,
   commandNeeds,
   createValueStore,
+  Deferred,
+  type EditorScope,
+  lazyPart,
   PAGED_FILE_PUBLICATION_SETUP,
   scoped,
   scopeOf,
   useScoped,
   whenNeeds,
-  type CommandContribution,
-  type EditorScope,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -104,7 +106,7 @@ export function buildPublicationSetupCommands(): CommandContribution[] {
   ];
 }
 
-const PublicationSetup = lazy(() =>
+const PublicationSetup = lazyPart(() =>
   import("./publication-setup-dialog").then((m) => ({
     default: m.PublicationSetup,
   })),
@@ -115,12 +117,12 @@ export function PublicationSetupDialog() {
   const store = useScoped(OPEN);
   const section = useSyncExternalStore(store.subscribe, store.get, store.get);
   return section !== null ? (
-    <Suspense fallback={null}>
+    <Deferred onFailed={() => store.set(null)}>
       <PublicationSetup
         section={section}
         onSection={(next) => store.set(next)}
         onClose={() => store.set(null)}
       />
-    </Suspense>
+    </Deferred>
   ) : null;
 }

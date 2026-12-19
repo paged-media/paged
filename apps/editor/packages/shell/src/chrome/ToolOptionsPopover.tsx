@@ -17,10 +17,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-import { lazy, Suspense, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { useStrings } from "@paged-media/strings";
 
 import type { ToolOptionsSpec } from "../tools/tool-options";
+import { Deferred } from "./ContainedError";
+import { lazyPart } from "./lazy-part";
 import { TOOL_OPTIONS } from "./messages";
 
 // Concept 1 (T8) — the double-click tool-options popover, and the same
@@ -34,7 +36,7 @@ import { TOOL_OPTIONS } from "./messages";
  *  the pointer comes to a tool with options); the module loader keeps the
  *  chunk, so a second import() is the same one. */
 export const loadToolOptionFields = () => import("./tool-option-control");
-const ToolOptionsFields = lazy(() =>
+const ToolOptionsFields = lazyPart(() =>
   loadToolOptionFields().then((m) => ({ default: m.ToolOptionsFields })),
 );
 
@@ -53,9 +55,9 @@ export function ToolOptionsPopover({
       aria-label={strings.t(TOOL_OPTIONS.label)}
       data-tool-options={spec.toolId}
     >
-      <Suspense fallback={null}>
+      <Deferred>
         <ToolOptionsFields spec={spec} />
-      </Suspense>
+      </Deferred>
     </div>
   );
 }
@@ -71,9 +73,9 @@ export function ToolOptionsInline({ spec }: { spec: ToolOptionsSpec }) {
       data-tool-options-inline={spec.toolId}
       style={inlineStyle}
     >
-      <Suspense fallback={null}>
+      <Deferred>
         <ToolOptionsFields spec={spec} />
-      </Suspense>
+      </Deferred>
     </span>
   );
 }

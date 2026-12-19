@@ -24,17 +24,19 @@
 // drawing loads with the first contour; with the panel closed it reads
 // nothing.
 
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
-  useEditorScope,
+  Deferred,
+  lazyPart,
   type OverlayContribution,
   type OverlayProps,
+  useEditorScope,
 } from "@paged-media/shell";
 
 import { wrapContourKey } from "../panels/type/wrap-contour-state";
 
-const Marks = lazy(() =>
+const Marks = lazyPart(() =>
   import("./wrap-contour-marks").then((m) => ({
     default: m.WrapContourMarks,
   })),
@@ -45,9 +47,9 @@ function WrapContourRender(props: OverlayProps) {
   const outlines = useSyncExternalStore(store.subscribe, store.get, store.get);
   if (outlines.length === 0) return null;
   return (
-    <Suspense fallback={null}>
+    <Deferred>
       <Marks {...props} outlines={outlines} />
-    </Suspense>
+    </Deferred>
   );
 }
 
