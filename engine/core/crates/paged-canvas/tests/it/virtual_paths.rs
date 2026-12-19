@@ -1349,18 +1349,31 @@ fn every_derived_row_reads_what_its_collection_reports() {
                 };
                 (target, want)
             }
-            // Engine ADR 1397 — the paint of the text the story's head
-            // frame shows: read, and written back as it was.
+            // Engine ADR 1397 — the paint of the text a frame shows needs
+            // that text laid out: probed on a document with its font, read
+            // and written back as it was.
             ("frame", "frameTextFillColor" | "frameTextFillTint") => {
-                let head = m
-                    .frame_chain(&t.story)
-                    .into_iter()
-                    .next()
-                    .expect("the story has a frame");
+                let mut text = crate::core_gaps::model();
                 let target = VirtualTarget::Element {
-                    element_id: paged_wire::ElementId::TextFrame(head.frame_id.clone()),
+                    element_id: paged_wire::ElementId::TextFrame("tf".into()),
                 };
-                (target, None)
+                let label = format!("{} {}", row.address_kind, row.path);
+                let read = text
+                    .get_property(&target, row.path)
+                    .unwrap_or_else(|e| panic!("{label}: {e}"));
+                text.apply_mutation(&Mutation::Set {
+                    address: target.clone().into(),
+                    path: row.path.to_string(),
+                    value: read.clone(),
+                })
+                .unwrap_or_else(|e| panic!("{label}: {e:?}"));
+                assert_eq!(
+                    text.get_property(&target, row.path).expect("read back"),
+                    read,
+                    "{label}"
+                );
+                checked += 1;
+                continue;
             }
             ("frame", "page") => {
                 let page = m

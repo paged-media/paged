@@ -158,7 +158,9 @@ fn idml() -> Vec<u8> {
     buf
 }
 
-fn model() -> CanvasModel {
+/// [`idml`]'s document, loaded with Inter, so its text is laid out (the
+/// derived-row probe of `virtual_paths` reads `tf`'s paint from it).
+pub(crate) fn model() -> CanvasModel {
     let font = std::fs::read(
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/fonts/Inter.ttf"),
     )
