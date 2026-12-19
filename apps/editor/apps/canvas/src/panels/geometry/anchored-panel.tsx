@@ -34,10 +34,11 @@
 // group's member, the frame's own story) is shown in its words.
 //
 // The marker's place is read from the object model (anchored-marker.ts).
-// Not offered, because the engine has no way to do them: releasing an
-// anchored frame back onto the page, and mirroring a custom position on a
-// left page (the build places it by the same offsets on either side; the
-// spine switch is kept with the document for InDesign and says so).
+// Relative to the spine, a custom position mirrors on a right-hand page as
+// InDesign's does (engine ADR 1500). Release puts the object on its page
+// where it stands, keeping its id and look (`releaseAnchoredFrame`, one
+// undo step); the engine's refusal (an anchored group, overset text) is
+// shown in its words.
 
 import { useEffect, useState } from "react";
 
@@ -138,7 +139,11 @@ const M = defineMessages("app.conceptAnchoredPanel", {
   mode: "Mode",
   spineRelative: "Spine relative",
   spineNote:
-    "Kept with the document for InDesign. This build places the object by the same offsets on a left page.",
+    "On a right-hand page the object mirrors: its anchor point and alignment change sides, so it keeps its place relative to the spine.",
+  release: "Release",
+  releaseNote:
+    "Release puts the object on its page where it stands now; its anchor leaves the text.",
+  releaseRefused: "The object could not be released: {reason}",
   lockPosition: "Lock position",
   measuredFrom: "Offsets measured from {h} (horizontal) and {v} (vertical).",
   inlineNote: "The object stands in its line like a character.",
@@ -599,6 +604,64 @@ function MarkerSection({ id }: { id: ElementId }) {
   );
 }
 
+/** Release: the object onto its page where it stands, its anchor gone. */
+function ReleaseSection({ id }: { id: ElementId }) {
+  const strings = useStrings();
+  const client = useCanvasClient();
+  const { setElementSelection, setElementGeometry } = useSelection();
+  const [refused, setRefused] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const release = async () => {
+    setBusy(true);
+    setRefused(null);
+    const reply = await client
+      .mutate({
+        op: "releaseAnchoredFrame",
+        args: { frameId: String(id.id) },
+      })
+      .catch((err: unknown) => ({
+        kind: "mutationFailed" as const,
+        payload: { error: err },
+      }));
+    setBusy(false);
+    if (reply.kind === "mutationFailed") {
+      setRefused(
+        strings.t(M.releaseRefused, {
+          reason: refusalText((reply.payload as { error: unknown }).error),
+        }),
+      );
+      return;
+    }
+    // The object keeps its id: select it, now on its page.
+    const selected = await client
+      .setElementSelection([id], "replace")
+      .catch(() => [] as ElementId[]);
+    setElementSelection(selected);
+    setElementGeometry(await client.elementGeometry(selected).catch(() => []));
+  };
+
+  return (
+    <div className="flex flex-col gap-1.5" data-anchored-release="">
+      <div className="text-[11px] text-muted-foreground">
+        {strings.t(M.releaseNote)}
+      </div>
+      <Refusal text={refused} attr="data-anchored-release-refused" />
+      <div>
+        <CockpitBtn
+          sm
+          tone="soft"
+          testId="anchored-release"
+          disabled={busy}
+          onClick={() => void release()}
+        >
+          {strings.t(M.release)}
+        </CockpitBtn>
+      </div>
+    </div>
+  );
+}
+
 /** The frame waiting to be anchored, and how. */
 interface Pending {
   frame: ElementId;
@@ -989,6 +1052,7 @@ export function AnchoredPanel() {
             on={unwrapBool(values.anchoredLockPosition)}
             onCommit={(v) => setBool("anchoredLockPosition", v)}
           />
+          <ReleaseSection id={id!} />
         </>
       )}
     </div>
