@@ -1205,6 +1205,7 @@ export async function createHeadlessHost(
     createObjectRegistry({
       core: createCoreObjects(() => editor, {
         protocol: engine.protocolVersion,
+        shown: () => several.backend.activeId(),
       }),
       log: options.console ?? console,
     });

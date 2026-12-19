@@ -127,6 +127,65 @@ describe("several open documents (ADR 1117)", () => {
     });
   });
 
+  it("an object batch planned for a document is never carried out in another", async () => {
+    await withTwo(async (h, a, b) => {
+      const kind = {
+        kind: "pin",
+        title: "Pin",
+        schema: [{ path: "x", type: { kind: "number" as const } }],
+      };
+      let during = async () => {};
+      const pageId = (await h.host.document.collection<{ selfId: string }>(
+        "pages",
+      ))![0]!.selfId;
+      h.loadBundle({
+        manifest: {
+          id: "acme.pins",
+          name: "Pins",
+          version: "0.0.0",
+          apiVersion: "^0.2.0",
+          capabilities: { document: { read: "broad", write: "broad" } },
+          contributes: { objectModel: { kinds: [kind] } },
+        },
+        activate: (host) =>
+          host.contribute.objectModel({
+            kinds: [
+              {
+                ...kind,
+                hostOf: () => "doc",
+                list: () => [],
+                get: () => ({ kind: "absent" }),
+                async batch() {
+                  await during();
+                  const args = { pageId, bounds: [10, 10, 60, 60] };
+                  return {
+                    kind: "mutations",
+                    mutations: [{ op: "insertTextFrame", args }] as never,
+                  };
+                },
+              },
+            ],
+          }),
+      });
+      const make = () =>
+        h.objects.batch([
+          { op: "create", parent: "doc", kind: "plugin:acme.pins/pin" },
+        ] as never);
+      const none = await frames(h.host);
+      during = () => h.documents.show(b);
+      expect(await make()).toMatchObject({
+        applied: false,
+        reason: expect.stringContaining("another document"),
+      });
+      expect(await frames(h.host)).toBe(none);
+      await h.documents.show(a);
+      expect(await frames(h.host)).toBe(none);
+      during = async () => {};
+      await make();
+      expect(await frames(h.host)).toBe(none + 1);
+    });
+  });
+
   it("the headless engine shows what was opened beside, and each document keeps its selection", async () => {
     await withTwo(async (h, a, b) => {
       const inA = await addFrame(h.host);

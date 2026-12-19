@@ -44,7 +44,8 @@ which act on what the user sees. It left four gaps:
    after it, with what the document on screen has selected: what a bundle shows about the
    selection is as stale after a switch as after a click.
 4. **`document.onWillSave` runs before a switch,** with the document being left still the one the
-   doors address, and the switch waits for it as a save does. `switching: true` says that no
+   doors address, and the switch waits for it as a save does. Closing the document on screen asks
+   in the same way first: what a bundle still holds is an edit the question is about. `switching: true` says that no
    file is written. The editor has taken the focus out of the field the user types in by then,
    so a bundle's field that writes on blur needs nothing of its own.
 5. **`host.forDocument(id)`** (`document.forDocument@1`) is the bundle's host with its document
@@ -75,7 +76,7 @@ which act on what the user sees. It left four gaps:
   by id.
 - `host.objects`, `host.viewport`, `host.diagnostics`, `host.blob` and `host.dataProviders` are not
   kept on a document by `forDocument`: they are about the screen, shared registries, or the bundle's
-  own store. A plan of the object registry is carried out in the document on screen, so a flow that
-  ends with one asks first whether its document still is.
+  own store. A batch of the object registry is carried out in the document it was planned for, or
+  refused when another came on screen meanwhile.
 - A face a bundle registers is the session's, in every open document. Two documents whose bundle
   parts hold different bytes for one family and style still meet there.
