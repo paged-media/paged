@@ -33,7 +33,6 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 import { Checkbox, color } from "@paged-media/panel-kit";
 import { Icon, useDocument, useRegistries } from "@paged-media/shell";
-import { useStrings } from "@paged-media/strings";
 import { KitSelect, NumberInput, SliderField } from "@paged-media/ui";
 
 import {
@@ -48,13 +47,14 @@ import {
 } from "../delete-pages-dialog";
 import { useHighlightedMaster } from "./master-highlight";
 import { M } from "./messages";
+import { usePageStrings } from "./page-words";
 import { masterText, type MapPage, type MapSpread } from "./page-map";
 import { pickOf, type PagesModuleState } from "./use-pages-module";
 import { sectionTitle, groupBySection } from "./sections";
 import * as s from "./styles";
 
 export function ThumbnailsView({ state }: { state: PagesModuleState }) {
-  const strings = useStrings();
+  const strings = usePageStrings();
   const { snapshots } = useDocument();
   const { map, picked, viewedSpread, target } = state;
   const [stored, setSize] = useState(55);
@@ -266,7 +266,7 @@ function InsertFooter({
   state: PagesModuleState;
   onPreview: (on: boolean) => void;
 }) {
-  const strings = useStrings();
+  const strings = usePageStrings();
   const { commands } = useRegistries();
   const { map, target, picked } = state;
   const [open, setOpen] = useState(false);

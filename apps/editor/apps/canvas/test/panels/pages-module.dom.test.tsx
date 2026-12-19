@@ -308,7 +308,7 @@ describe("Pages → List (18.18)", () => {
     await h.click(need(h, `[data-page-check="${ids(h)[0]}"]`));
     const earlier = need<HTMLButtonElement>(h, '[data-page-verb="earlier"]');
     expect(earlier.disabled).toBe(true);
-    expect(earlier.title).toBe("Page 1 is already the first page.");
+    expect(earlier.title).toBe("Page 1 is already first.");
   });
 
   test("DL-18.18 — in a one-page file, deleting the last page is unavailable in the list and in the menu", async () => {
@@ -497,5 +497,46 @@ describe("Pages → Spreads (18.21)", () => {
       (e) => e.textContent,
     );
     expect(shown).toEqual(["0 objects", "1 object"]);
+  });
+});
+
+describe("Pages in a document that names its pages (extensions ADR 1111)", () => {
+  test("a deck's pages are slides in every view and in the search", async () => {
+    covers("panel:paged.pages");
+    const h = (await mountPanel(PagesPanel, {
+      id: "paged.pages",
+      scene: pagesScene(2),
+      registries: (r) => {
+        registerPageCommands(r);
+        r.editContexts.register({
+          type: "deck",
+          entry: "doubleClick",
+          matches: () => false,
+          pageNoun: { one: "slide", other: "slides" },
+        });
+        r.documentContext.set("deck.plugin", "deck");
+      },
+    })) as H;
+    routeShellEvents(h);
+    await withViewport(h, [800, 600]);
+    const label = (sel: string) => need(h, sel).getAttribute("aria-label");
+    const first = ids(h)[0]!;
+    expect(label(`[data-page-tile="${first}"]`)).toBe("Slide 1");
+    expect(need(h, "[data-pages-footer]").textContent).toContain("1 slide · ");
+    await showView(h, "list");
+    expect(label(`[data-page-go="${first}"]`)).toBe("Go to slide 1");
+    expect(label('[data-page-verb="delete"]')).toBe("Delete slide 1…");
+    await showView(h, "spreads");
+    expect(h.root.querySelector('[aria-label="Go to slide 2"]')).not.toBeNull();
+    const search = need<HTMLInputElement>(h, 'input[type="search"]');
+    await h.act(() => {
+      fireEvent.change(search, { target: { value: "2" } });
+    });
+    await h.settle();
+    expect(h.root.textContent).toContain("Slide 2");
+    // The document takes its noun with it.
+    await h.act(() => h.registries.documentContext.clear());
+    await h.settle();
+    expect(h.root.querySelector('[aria-label="Go to page 2"]')).not.toBeNull();
   });
 });
