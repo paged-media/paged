@@ -374,4 +374,43 @@ describe("Masters → Definition (18.12)", () => {
     await h.settle();
     expect((await mastersOf(h.client)).map((m) => m.selfId)).toEqual(["um"]);
   });
+
+  test("the name field follows an undo: it shows the name restored, and leaving it writes nothing", async () => {
+    covers("panel:paged.master-options");
+    const h = (await mountPanel(MasterDefinitionPanel, {
+      id: "paged.master-options",
+      scene: pagesScene(2, async (_pages, mutate) => {
+        await mutate({
+          op: "createMaster",
+          args: { master: "uB", name: "B-Body", widthPt: 612, heightPt: 792 },
+        });
+      }),
+    })) as H;
+    await h.click(need(h, '[data-master-row="uB"]'));
+    const name = need<HTMLInputElement>(h, "[data-master-name]");
+    await h.act(() => {
+      fireEvent.focus(name);
+      fireEvent.change(name, { target: { value: "B-Feature" } });
+    });
+    await h.act(() => {
+      fireEvent.keyDown(name, { key: "Enter" });
+    });
+    await h.settle();
+    expect(name.value).toBe("B-Feature");
+    // Undo: the master is B-Body again, and so is its name field.
+    await h.act(() => h.client.undo());
+    expect(
+      (await mastersOf(h.client)).find((m) => m.selfId === "uB")!.label,
+    ).toBe("B-Body");
+    expect(need<HTMLInputElement>(h, "[data-master-name]").value).toBe(
+      "B-Body",
+    );
+    // Leaving the field (a click on Delete, say) does not rename it back.
+    const from = h.mark();
+    await h.act(() => {
+      fireEvent.blur(need(h, "[data-master-name]"));
+    });
+    await h.settle();
+    expect(h.mutations(from)).toEqual([]);
+  });
 });

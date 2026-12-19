@@ -596,12 +596,23 @@ export function StructureLens({
       .catch(() => {});
   };
   // An overset story: its last frame, where the text runs out, selected
-  // and shown, and the story opened where it can be fixed.
+  // and shown, and the story opened where it can be fixed. The facts come
+  // in after the row (they read every story's text and flow): a click
+  // before they have asks the story's frame chain for its last frame.
   const revealIssue = (storyId: string) => {
     const f = facts?.get(storyId);
     const last = f?.frames[f.frames.length - 1]?.frameId ?? null;
-    if (last)
-      actions.selectAndShow([{ kind: "textFrame", id: last } as ElementId]);
+    const show = (frameId: string) =>
+      actions.selectAndShow([{ kind: "textFrame", id: frameId } as ElementId]);
+    if (last) show(last);
+    else
+      void client
+        .frameChain(storyId)
+        .then((chain) => {
+          const end = chain[chain.length - 1];
+          if (end) show(end.frameId);
+        })
+        .catch(() => {});
     onRevealStory(storyId);
   };
 

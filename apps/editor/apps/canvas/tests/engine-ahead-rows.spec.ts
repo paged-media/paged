@@ -37,7 +37,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { loadIdml, openCanvas, openPanel } from "./fidelity/canvas-driver";
 import { generatedFixture, loadFixture } from "./e2e/harness/fixtures";
 import { mutate, setCaret } from "./e2e/harness/ui";
-import { fieldOf, undoOnce } from "./e2e/harness/objects";
+import { fieldOf, undoOnce, updateStyle } from "./e2e/harness/objects";
 import { engineGet, engineHasPath } from "./e2e/harness/engine";
 
 async function commitNumber(field: Locator, value: number) {
@@ -133,6 +133,9 @@ async function hiddenOrRoundTrip(
   ).toBeVisible();
   const before = await engineGet(page, address, row.path);
   await row.set(field);
+  // A style's field drafts until Update style writes the draft as one
+  // step (Direct Layout 16.06).
+  if (address.startsWith("style:")) await updateStyle(scope);
   await expect
     .poll(() => engineGet(page, address, row.path))
     .toEqual(row.expected);

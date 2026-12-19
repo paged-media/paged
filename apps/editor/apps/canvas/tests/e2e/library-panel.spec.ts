@@ -123,8 +123,10 @@ test.describe("library panel @feat:editor-shell.panels.library", () => {
     await save(page);
     await expect(versions).toHaveCount(3);
 
-    // Restore the first save: a fourth version, with the one it replaces still listed.
+    // Restore the first save: a fourth version, with the one it replaces
+    // still listed. Restore… asks in the panel first (Direct Layout 15.08).
     await versions.nth(1).locator("[data-library-restore]").click();
+    await panel.locator("[data-library-restore-go]").click();
     await expect(versions).toHaveCount(4);
     await expect(versions.first()).toContainText("Restore");
 

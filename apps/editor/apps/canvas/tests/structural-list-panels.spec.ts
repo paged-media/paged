@@ -29,7 +29,11 @@ import { test, expect } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { openCanvas, loadIdml, openPanel } from "./fidelity/canvas-driver";
+import {
+  loadViaFileInput,
+  openCanvas,
+  openPanel,
+} from "./fidelity/canvas-driver";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -37,9 +41,12 @@ const REPO_ROOT = pathResolve(__dirname, "..", "..", "..");
 const FIXTURE = `${REPO_ROOT}/corpus/idml/generated/text-advanced.idml`;
 
 test.describe("Phase 5 — Wave 1 structural panels", () => {
+  // The Pages module works on the editor's open document, so the fixture
+  // opens the way a person opens it (the file input), not through the
+  // client alone.
   test.beforeEach(async ({ page }) => {
     await openCanvas(page);
-    await loadIdml(page, FIXTURE);
+    await loadViaFileInput(page, FIXTURE);
   });
 
   // Direct Layout PN-2: the Page list is the Pages module's List view

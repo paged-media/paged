@@ -53,7 +53,16 @@ export function MasterDetails({
 }) {
   const strings = useStrings();
   const client = useCanvasClient();
-  const [draft, setDraft] = useState(master.label);
+  // The name field's draft follows the master's name: after an undo, or a
+  // rename made elsewhere, it shows the name the master has now, so a blur
+  // cannot write the earlier draft back.
+  const [edit, setEdit] = useState({
+    label: master.label,
+    draft: master.label,
+  });
+  const draft = edit.label === master.label ? edit.draft : master.label;
+  const setDraft = (value: string) =>
+    setEdit({ label: master.label, draft: value });
   const [replacement, setReplacement] = useState<string>("");
   const [refusal, setRefusal] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -93,7 +102,12 @@ export function MasterDetails({
     if (refused) {
       setRefusal(strings.t(MM.renameRefused, { reason: refused }));
       setDraft(master.label);
-    } else setRefusal(null);
+    } else {
+      setRefusal(null);
+      // Written: the draft is the name now, and an undo shows the name
+      // it restores.
+      setEdit({ label: next, draft: next });
+    }
   };
 
   const replaceAndDelete = async () => {

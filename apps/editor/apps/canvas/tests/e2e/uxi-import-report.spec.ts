@@ -90,7 +90,7 @@ test.describe("UXI-T66 — the compatibility report", () => {
     const before = await itemCount(page);
     await expectUndoSteps(page, 1, async () => {
       const chooser = page.waitForEvent("filechooser");
-      await clickMenuRow(page, "File/Import/SVG…");
+      await clickMenuRow(page, "File/Import artwork/SVG…");
       await (
         await chooser
       ).setFiles({
