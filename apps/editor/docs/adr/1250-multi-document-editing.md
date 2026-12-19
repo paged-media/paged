@@ -425,15 +425,22 @@ before. What the build adds or does otherwise:
 - The components that show a document are mounted again for each (`PerDocument`), overlays, panels
   and the module view included. The canvas element, its surfaces and the worker are not.
 - The Find query is the editor's and its hits are the document's. Problems (row 58) is a document's
-  store over the editor's: a document's findings go with it, and what is about the editor stays.
+  store over the editor's: a document's findings go with it, and what is about the editor stays (a
+  plugin that did not load is missing in every document).
+- The location trail is a document's (row 21), and so is the note a reveal leaves for it
+  (`revealing`): one still running when another document is shown says nothing about that one.
+- The session's role and the host's withheld permissions (engine ADR 1399) hold in every open
+  document and in each opened later; every document's client hears a change of them.
+- The sessions load with the editor. To keep its first load within budget, the forms of Transform
+  each, Create guides and Batch and the compare view now load when first opened.
 
 **The document row**
 
 - The tabs appear with the second document. They are a tab list with one tab stop: the arrows, Home
   and End move the focus, Enter or Space shows, Delete closes. The keys act on the tab that has
-  the focus, however it got it: a screen reader's cursor sets it without an arrow. The cross is for the pointer only;
-  the list at the end of the row has every document, and Close, Close others and Move for the one
-  on screen. `Cmd/Ctrl+F6` goes round, Window ▸ Documents lists them.
+  the focus, however it got it: a screen reader's cursor sets it without an arrow. The cross is for
+  the pointer only; the list at the end of the row has every document, and Close, Close others and
+  Move for the one on screen. `Cmd/Ctrl+F6` goes round, Window ▸ Documents lists them.
 - Two documents of one name are numbered in the order they were opened. A long name loses its
   middle, so its end (a date, a version) stays.
 - Closing a document with unsaved work shows it first and then asks: the question is about what the
