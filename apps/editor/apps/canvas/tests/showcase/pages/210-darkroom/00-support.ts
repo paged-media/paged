@@ -350,8 +350,13 @@ export async function resampleTo(
 ): Promise<boolean> {
   const opener = ctx.page.locator("[data-image-open-image-size]");
   if ((await opener.count()) > 0) await opener.first().click();
-  await ctx.page.locator("[data-image-resize-w]").fill(String(w));
-  await ctx.page.locator("[data-image-resize-h]").fill(String(h));
+  // The sizes are the host's numeric fields: typed, then Enter commits.
+  const width = ctx.page.locator("[data-image-resize-w] input");
+  await width.fill(String(w));
+  await width.press("Enter");
+  const height = ctx.page.locator("[data-image-resize-h] input");
+  await height.fill(String(h));
+  await height.press("Enter");
   await ctx.page.locator("[data-image-resize-filter]").selectOption(filter);
   const apply = ctx.page.locator("[data-image-resize-apply]");
   if (await apply.isDisabled()) return false;

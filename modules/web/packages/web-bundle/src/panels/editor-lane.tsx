@@ -31,14 +31,14 @@
 import { type ComponentType, type ReactElement, type Ref } from "react";
 
 import type { CodeEditorProps } from "@paged-media/plugin-api";
-import { font, radius, space } from "@paged-media/panel-kit";
+import { FieldTextarea, font, radius, space } from "@paged-media/panel-kit";
 
 /** The bundle's honest plain-textarea fallback. Same props CONTRACT as
  *  the host widget so the panel wires both lanes identically; the
  *  `diagnostics` prop is accepted but renders no gutter (the panel's
  *  diagnostics list below the preview still shows every finding).
  *
- *  Forwards a ref to its underlying <textarea> so the "Find in source"
+ *  Forwards a ref to its underlying text area so the "Find in source"
  *  affordance can drive the caret in THIS lane (the host widget lane has
  *  no selection prop — see find-in-source.ts's seam note). */
 export function FallbackCodeEditor({
@@ -46,7 +46,7 @@ export function FallbackCodeEditor({
   ...props
 }: CodeEditorProps & { ref?: Ref<HTMLTextAreaElement> }): ReactElement {
   return (
-    <textarea
+    <FieldTextarea
       ref={ref}
       data-web-editor-fallback={props.language ?? "text"}
       value={props.value}

@@ -57,6 +57,14 @@ pub struct MergeLabel {
     /// The data query its records came from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub query: Option<String>,
+    /// Each record's key, by its row in the record set (data ADR 572): a
+    /// merged frame's label names the record it shows by its key, so it
+    /// is found again after the source's rows move. Empty: no keys.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keys: Vec<String>,
+    /// The revision of the query result the records are (data ADR 572).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
 }
 
 /// How the batch is written.
@@ -84,6 +92,10 @@ struct LabelData<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     query: Option<&'a str>,
     record: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    key: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    revision: Option<u64>,
     frame: usize,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     created_page: bool,
@@ -245,6 +257,8 @@ fn content(
                         merge: &l.merge,
                         query: l.query.as_deref(),
                         record: rec.record,
+                        key: l.keys.get(rec.record).map(String::as_str),
+                        revision: l.revision,
                         frame: f.template,
                         created_page,
                     },
@@ -508,6 +522,8 @@ mod tests {
         let label = MergeLabel {
             merge: "m".into(),
             query: Some("q".into()),
+            keys: Vec::new(),
+            revision: None,
         };
         let o = WriteOptions {
             template: TemplateUse::Keep,
@@ -531,6 +547,47 @@ mod tests {
             first,
             r#"{"v":1,"data":{"kind":"merge","merge":"m","query":"q","record":0,"frame":0,"createdPage":true}}"#
         );
+    }
+
+    #[test]
+    fn labels_name_each_record_by_its_key_and_revision() {
+        // Data ADR 572: the label of a merged frame names the record it
+        // shows by its key, so it is found again after the rows move.
+        let label = MergeLabel {
+            merge: "m".into(),
+            query: Some("q".into()),
+            keys: vec!["B".into(), "C".into()],
+            revision: Some(3),
+        };
+        let o = WriteOptions {
+            template: TemplateUse::Keep,
+            label: Some(&label),
+            template_present: true,
+            ..Default::default()
+        };
+        let labels: Vec<String> = ops(merge_batch(&plan(2), &template(), &o))
+            .iter()
+            .filter_map(|m| match m {
+                Mutation::SetPluginMetadata { value, key, .. } if key == LABEL_KEY => value.clone(),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            labels.first().map(String::as_str),
+            Some(
+                r#"{"v":1,"data":{"kind":"merge","merge":"m","query":"q","record":0,"key":"B","revision":3,"frame":0,"createdPage":true}}"#
+            )
+        );
+        assert!(
+            labels.iter().any(|l| l.contains(r#""record":1,"key":"C""#)),
+            "{labels:?}"
+        );
+        // A label given keys deserialises with them, and one without as before.
+        let read: MergeLabel =
+            serde_json::from_str(r#"{"merge":"m","keys":["B"],"revision":3}"#).unwrap();
+        assert_eq!(read.keys, ["B"]);
+        let old: MergeLabel = serde_json::from_str(r#"{"merge":"m"}"#).unwrap();
+        assert!(old.keys.is_empty() && old.revision.is_none());
     }
 
     #[test]

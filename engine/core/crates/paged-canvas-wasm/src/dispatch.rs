@@ -1391,13 +1391,9 @@ impl WorkerCore {
                 // that reads as "these paths divide into nothing".
                 let result = match self.model.as_ref() {
                     Some(m) => m.planar_regions(&element_ids, point),
-                    None => paged_canvas::channel::PlanarRegionsResult {
-                        found: false,
-                        faces: Vec::new(),
-                        input_count: 0,
-                        complete: false,
-                        reason: Some("no document loaded".to_string()),
-                    },
+                    None => {
+                        paged_canvas::channel::PlanarRegionsResult::refused("no document loaded")
+                    }
                 };
                 WorkerToMainKind::PlanarRegions { result }
             }

@@ -9,7 +9,7 @@ import { DialogFrame } from "./dialog-frame";
 import { useState } from "react";
 
 import { defineMessages, t } from "@paged-media/strings";
-import { color, space } from "@paged-media/panel-kit";
+import { Checkbox, color, space } from "@paged-media/panel-kit";
 
 import {
   PRESET_KINDS,
@@ -22,6 +22,7 @@ import {
   type HistoryPrefs,
 } from "../../preset-store";
 import { note, row } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.presetManagerDialog", {
   title: "Preset manager",
@@ -371,14 +372,13 @@ export function HistoryOptionsDialog({
       <div style={titleStyle}>{t(H.title)}</div>
       <label style={row}>
         {t(H.depth)}
-        <input
-          type="number"
-          data-history-depth-input
+        <NumberField
           min={HISTORY_DEPTH_RANGE[0]}
           max={HISTORY_DEPTH_RANGE[1]}
           value={depth}
-          onChange={(e) => setDepth(Number(e.target.value))}
-          style={{ width: 80 }}
+          ariaLabel={t(H.depth)}
+          onChange={setDepth}
+          hook={{ "data-history-depth-input": true }}
         />
       </label>
       <div style={note}>
@@ -389,14 +389,13 @@ export function HistoryOptionsDialog({
       </div>
       <label style={row}>
         {t(H.memory)}
-        <input
-          type="number"
-          data-history-memory-input
+        <NumberField
           min={HISTORY_MEMORY_RANGE[0]}
           max={HISTORY_MEMORY_RANGE[1]}
           value={memoryMb}
-          onChange={(e) => setMemoryMb(Number(e.target.value))}
-          style={{ width: 80 }}
+          ariaLabel={t(H.memory)}
+          onChange={setMemoryMb}
+          hook={{ "data-history-memory-input": true }}
         />
       </label>
       <div style={note}>
@@ -405,15 +404,13 @@ export function HistoryOptionsDialog({
           max: HISTORY_MEMORY_RANGE[1],
         })}
       </div>
-      <label style={{ ...row, justifyContent: "flex-start" }}>
-        <input
-          type="checkbox"
-          data-history-auto-snapshot
-          checked={autoSnapshot}
-          onChange={(e) => setAutoSnapshot(e.target.checked)}
-        />
-        {t(H.autoSnapshot)}
-      </label>
+      <Checkbox
+        label={t(H.autoSnapshot)}
+        checked={autoSnapshot}
+        onChange={setAutoSnapshot}
+        labelProps={{ style: { ...row, justifyContent: "flex-start" } }}
+        inputProps={{ "data-history-auto-snapshot": true }}
+      />
       <div style={note} data-history-memory-used>
         {t(H.used, { history: mb(usedBytes), snapshots: mb(snapshotBytes) })}
       </div>

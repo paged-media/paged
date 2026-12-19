@@ -569,10 +569,14 @@ describe("draw conformance — LIVE PAINT v0 (the recipe, pure)", () => {
     it("the panel note states regenerable-not-live, the missing gaps and edges, the caps and the z-order", () => {
       // Plain words for each fact (the panel's About text).
       expect(t(LIVE_PAINT_NOTE)).toContain(
-        "nothing is repainted until you choose Regenerate",
+        "nothing is repainted until you choose Update this",
       );
       expect(t(LIVE_PAINT_NOTE)).toContain("gaps are not closed for you");
-      expect(t(LIVE_PAINT_NOTE)).toContain("edges cannot be painted");
+      // Draw ADR 371: the panel shows a gap; it still closes none.
+      expect(t(LIVE_PAINT_NOTE)).toContain(
+        "Show edge marks where a path stops short",
+      );
+      expect(t(LIVE_PAINT_NOTE)).toContain("Edges cannot be painted");
       expect(t(LIVE_PAINT_NOTE)).toContain(
         "at most 1000 paths and 100 000 areas",
       );

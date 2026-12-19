@@ -32,7 +32,12 @@ import type { CSSProperties, ReactElement } from "react";
 
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
 import { dataUrl } from "@paged-media/helpers";
-import { Disclosure, StatusLine, color } from "@paged-media/panel-kit";
+import {
+  Disclosure,
+  FieldSelect,
+  StatusLine,
+  color,
+} from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 import { rasterizePdfPage } from "../pdfium";
@@ -178,7 +183,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
               <h3 style={headStyle}>{strings.t(M.sourcePage)}</h3>
               <label style={rowStyle}>
                 <span style={labelStyle}>{strings.t(M.page)}</span>
-                <select
+                <FieldSelect
                   data-pdf-vectors-page=""
                   aria-label={strings.t(M.sourcePage)}
                   value={page}
@@ -192,7 +197,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
                       })}
                     </option>
                   ))}
-                </select>
+                </FieldSelect>
               </label>
               <div style={rowStyle} data-pdf-vectors-source-size="">
                 <span style={labelStyle}>{strings.t(M.sourceSize)}</span>
@@ -214,7 +219,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
               </div>
               <label style={rowStyle}>
                 <span style={labelStyle}>{strings.t(M.pageBox)}</span>
-                <select
+                <FieldSelect
                   data-pdf-vectors-box=""
                   aria-label={strings.t(M.pageBox)}
                   value={box}
@@ -230,7 +235,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
                       {strings.t(BOX_LABEL[b])}
                     </option>
                   ))}
-                </select>
+                </FieldSelect>
               </label>
               {info.format === "ai" ? (
                 <p
@@ -245,7 +250,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
               <h3 style={headStyle}>{strings.t(M.placement)}</h3>
               <label style={rowStyle}>
                 <span style={labelStyle}>{strings.t(M.page)}</span>
-                <select
+                <FieldSelect
                   data-pdf-vectors-target=""
                   aria-label={strings.t(M.destination)}
                   value={destination?.id ?? ""}
@@ -257,7 +262,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
                       {strings.t(M.destinationOption, { name: p.name })}
                     </option>
                   ))}
-                </select>
+                </FieldSelect>
               </label>
               <div style={rowStyle} data-pdf-vectors-scale="">
                 <span style={labelStyle}>{strings.t(M.scale)}</span>
@@ -294,7 +299,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
             </section>
             <section data-pdf-vectors-group="text" style={groupStyle}>
               <h3 style={headStyle}>{strings.t(M.textHandling)}</h3>
-              <select
+              <FieldSelect
                 data-pdf-vectors-text=""
                 aria-label={strings.t(M.textHandling)}
                 value={text}
@@ -308,7 +313,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
               >
                 <option value="frames">{strings.t(M.textFrames)}</option>
                 <option value="outlines">{strings.t(M.textOutlines)}</option>
-              </select>
+              </FieldSelect>
               <p
                 data-pdf-vectors-outline-note=""
                 style={{ margin: "6px 0 0", color: color.mutedFg }}

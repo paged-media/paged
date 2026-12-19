@@ -27,6 +27,7 @@
 import type { ReactElement } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import type { OverlayProps } from "@paged-media/plugin-api";
+import { FieldTextarea } from "@paged-media/panel-kit";
 
 import { imageToPage } from "./frame-fit";
 import type { ImageSession } from "./session";
@@ -71,7 +72,7 @@ export function makeTypeOverlay(session: ImageSession) {
           width={box.width * scale}
           height={box.height * scale}
         >
-          <textarea
+          <FieldTextarea
             data-image-type-editor
             aria-label="Type"
             autoFocus

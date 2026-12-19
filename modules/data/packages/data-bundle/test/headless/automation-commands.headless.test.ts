@@ -98,5 +98,56 @@ describe.skipIf(!gate.ready && !gate.required)(
       expect(plan.totalRecords).toBe(3);
       expect(plan.units.map((u) => u.records)).toEqual([[0, 2], [1]]);
     });
+
+    it("useRecords takes a query's records by revision and key; the batch plan refuses them once the data changed (data ADR 572)", async () => {
+      covers("command:media.paged.data.useRecords");
+      await invoke(env, "importSource", {
+        bytes: new TextEncoder().encode(CSV),
+        fileName: "products.csv",
+      });
+      const q = await env.objects.batch([
+        {
+          op: "create",
+          kind: `plugin:${D}/query`,
+          handle: "q",
+          props: { sql: "SELECT * FROM products WHERE shown = 'yes'" },
+        },
+      ]);
+      expect(q.applied, q.reason).toBe(true);
+      const used = (await invoke(env, "useRecords", { query: "q" })) as {
+        query: string;
+        revision: number;
+        keys: string[];
+      };
+      expect(used.query).toBe("q");
+      expect(used.keys).toEqual(["#1", "#2"]);
+      expect(
+        (
+          (await invoke(env, "planBatch", {
+            query: "q",
+            mode: "perRecord",
+          })) as {
+            totalRecords: number;
+          }
+        ).totalRecords,
+      ).toBe(2);
+
+      // The source changes: the records in use are refused, not re-read.
+      await invoke(env, "importSource", {
+        bytes: new TextEncoder().encode(
+          CSV.replace("B-2,4,Beta,no", "B-2,4,Beta,yes"),
+        ),
+        fileName: "products.csv",
+      });
+      await expect(
+        invoke(env, "planBatch", { query: "q", mode: "perRecord" }),
+      ).rejects.toThrow(`revision ${used.revision} is now`);
+      const again = (await invoke(env, "useRecords", { query: "q" })) as {
+        revision: number;
+        keys: string[];
+      };
+      expect(again.revision).toBe(used.revision + 1);
+      expect(again.keys).toEqual(["#1", "#2", "#3"]);
+    });
   },
 );

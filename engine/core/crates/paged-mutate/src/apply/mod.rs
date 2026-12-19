@@ -1657,7 +1657,7 @@ mod planar_ops;
 /// helper the row / column inserts use, so a table's first cells and
 /// every cell added to it later wear the same InDesign defaults.
 pub(crate) use path_topology::new_table_cell;
-pub use planar_ops::element_path;
+pub use planar_ops::{element_path, element_path_open};
 mod relink_image;
 mod remove_node;
 mod reorder;

@@ -17,9 +17,12 @@
  */
 // The session's pure helpers (moved out of session.ts, which re-exports
 // them): the provider-cell transport, A1 naming of a selection, paste
-// special's combination and the TSV clipboard fallback.
+// special's combination, the TSV clipboard fallback, the change regions of
+// a set of cells, style-entry reads and the next-frame scheduler.
 
 import { a1OfCell, a1OfRange, columnLetters } from "../../sheet-host-model/src";
+
+import type { CellRegion } from "./session";
 
 /** S-15 — coerce one provider cell value to the string the engine's
  *  `setCell` ingests (it parses the input back to a typed value in Rust —
@@ -136,4 +139,67 @@ export function tsvToRows(text: string): string[][] {
   const body = normalized.endsWith("\n") ? normalized.slice(0, -1) : normalized;
   if (body === "") return [];
   return body.split("\n").map((line) => line.split("\t"));
+}
+
+/** The regions (one bounding box per sheet) covering `cells`. */
+export function regionsOf(
+  cells: readonly { sheet: number; row: number; col: number }[],
+): CellRegion[] {
+  const bySheet = new Map<number, CellRegion>();
+  for (const { sheet, row, col } of cells) {
+    const r = bySheet.get(sheet);
+    if (!r) {
+      bySheet.set(sheet, {
+        sheet,
+        firstRow: row,
+        firstCol: col,
+        lastRow: row,
+        lastCol: col,
+      });
+      continue;
+    }
+    r.firstRow = Math.min(r.firstRow, row);
+    r.firstCol = Math.min(r.firstCol, col);
+    r.lastRow = Math.max(r.lastRow, row);
+    r.lastCol = Math.max(r.lastCol, col);
+  }
+  return [...bySheet.values()];
+}
+
+/** A style property entry's text (an unset entry reads as "" or null). */
+export function styleEntryText(v: unknown): string | null {
+  const raw =
+    v && typeof v === "object" && "value" in v
+      ? (v as { value: unknown }).value
+      : null;
+  return raw === null || raw === undefined || raw === "" ? null : String(raw);
+}
+
+/** A style property entry's number, or null. */
+export function styleEntryNum(v: unknown): number | null {
+  const t = styleEntryText(v);
+  const n = t === null ? NaN : Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Run `cb` at the next animation frame — or, with no
+ *  `requestAnimationFrame` (a worker, the headless host), after the
+ *  current microtask turn. A hidden tab never fires rAF, so a timeout
+ *  races it: the work still lands, just not frame-aligned. */
+export function nextFrame(cb: () => void): void {
+  const raf = (
+    globalThis as { requestAnimationFrame?: (f: () => void) => unknown }
+  ).requestAnimationFrame;
+  if (typeof raf !== "function") {
+    queueMicrotask(cb);
+    return;
+  }
+  let ran = false;
+  const once = () => {
+    if (ran) return;
+    ran = true;
+    cb();
+  };
+  raf(once);
+  setTimeout(once, 100);
 }

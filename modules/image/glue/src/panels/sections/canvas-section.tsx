@@ -7,6 +7,7 @@ import type { ImageSession } from "../../session";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { mono, note, row, sectionTitle } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.canvas", {
   title: "Canvas",
@@ -68,22 +69,18 @@ export function CanvasSection({
         ))}
       </div>
       <div style={row}>
-        <label htmlFor="pg-image-canvas-w">{t(M.size)}</label>
-        <input
-          id="pg-image-canvas-w"
-          type="number"
+        <span>{t(M.size)}</span>
+        <NumberField
           min={1}
-          style={{ width: "5em" }}
           value={size.width}
-          onChange={(e) => onSize({ ...size, width: Number(e.target.value) })}
+          onChange={(v) => onSize({ ...size, width: v })}
+          ariaLabel={t(M.size)}
         />
         <span style={mono}>×</span>
-        <input
-          type="number"
+        <NumberField
           min={1}
-          style={{ width: "5em" }}
           value={size.height}
-          onChange={(e) => onSize({ ...size, height: Number(e.target.value) })}
+          onChange={(v) => onSize({ ...size, height: v })}
         />
       </div>
       <div style={row}>

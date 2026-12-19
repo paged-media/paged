@@ -247,8 +247,15 @@ describe("Live paint panel — rendered against the engine", () => {
         rows[0]!.getAttribute("data-draw-live-paint-face-materialised"),
       ).toBe("true");
       // A face reads as "Region n" with its swatch's NAME (the face id
-      // and the swatch self-id are not for people).
-      expect(rows[0]!.textContent).toContain("Region 1");
+      // and the swatch self-id are not for people). n counts the faces of
+      // the arrangement in the engine's order (draw ADR 371): the overlap
+      // is the second of the pair's three.
+      expect(rows[0]!.textContent).toContain("Region 2");
+      expect(rows[0]!.getAttribute("aria-label")).toBe("Region 2 · Black");
+      // The filter row counts the arrangement: the list shows the filled.
+      expect(panel.get("[data-draw-live-paint-filters]").textContent).toBe(
+        "All 3 · Filled 1 · Empty 2",
+      );
       expect(rows[0]!.textContent).toContain("Black");
       expect(rows[0]!.textContent).not.toContain("Color/Black");
       expect(panel.get(ROW).textContent).toContain(
@@ -319,10 +326,10 @@ describe("Live paint panel — rendered against the engine", () => {
       );
       await panel.click("[data-draw-live-paint-face-delete]");
       expect(panel.get("[data-confirm-dialog]").textContent).toContain(
-        "Remove the fill of Region 1?",
+        "Remove the fill of Region 2?",
       );
       expect(panel.get("[data-confirm-dialog]").textContent).toContain(
-        "so the next Regenerate removes it",
+        "so the next update removes it",
       );
       expect(await fills()).toHaveLength(1);
       await panel.click("[data-confirm-action]");
@@ -470,7 +477,8 @@ describe("Live paint panel — rendered against the engine", () => {
       await drive(() => undefined, panel.work);
       const dialog = panel.get("[data-confirm-dialog]").textContent;
       expect(dialog).toContain("Updating will remove 1 fill.");
-      expect(dialog).toContain("Region 1 · Black");
+      // The retired overlap is listed after the two faces that are left.
+      expect(dialog).toContain("Region 3 · Black");
       // Nothing is written before the answer: the fill survives.
       expect((await livePaintLinks(h.host, "lp-1")).fills).toHaveLength(1);
       await panel.click("[data-confirm-action]");

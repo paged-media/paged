@@ -236,6 +236,17 @@ export function bootCountedStore(engine: CountedEngine): CountedStore {
       log.rowsOut += n ?? 0;
       return n;
     },
+    // Data ADR 572: one snapshot runs the query typed and as written.
+    ...(inner.snapshot
+      ? {
+          async snapshot(q: string, sql: string, sources: readonly string[]) {
+            log.queries += 1;
+            const ref = await inner.snapshot!(q, sql, sources);
+            log.rowsOut += ref.keys.length;
+            return ref;
+          },
+        }
+      : {}),
     async describe(sql) {
       log.queries += 1;
       return inner.describe(sql);

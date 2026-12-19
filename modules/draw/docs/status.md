@@ -435,8 +435,12 @@ Recolouring a raster is pixel work and is not registered.
   its items new ids. With them, an instance carries a transform, opacity, blend mode and tint
   only (no Symbol Styler); the Stainer stains with the colour in its own options; migrating a
   v0 library drops what an instance changed on its own items and its stacking order.
-- **Live paint** has no gap handling and cannot stroke edges (WP6.6 leaves both to the
-  engine's arrangement work, WP2.4). The engine's arrangement (engine ADR 1019) takes up to
+- **Live paint** closes no gap and cannot stroke edges (WP6.6 leaves both to the engine's
+  arrangement work, WP2.4). It does report gaps (engine ADR 1395, ADR 371): a region an open
+  path leaves undrawn is not painted, the panel shows where with Show edge, and the next update
+  removes its fill. The panel lists every region of the arrangement (All, Filled, Empty), and
+  a test feeds it the engine's gap answer until the editor's engine wasm carries it. The
+  engine's arrangement (engine ADR 1019) takes up to
   1000 inputs and 100 000 faces, and refuses an input past its work budget with a sentence
   that names the stage rather than running on. A fill is inserted above the paths that
   bound it.

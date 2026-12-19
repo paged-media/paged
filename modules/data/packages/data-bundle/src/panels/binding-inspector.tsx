@@ -32,7 +32,11 @@ import {
   type ReactElement,
 } from "react";
 import type { BundleHost, ElementId } from "@paged-media/plugin-api";
-import { space, status as statusColor } from "@paged-media/panel-kit";
+import {
+  FieldSelect,
+  space,
+  status as statusColor,
+} from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { BINDINGS as B, INSPECTOR as M } from "../messages";
@@ -255,7 +259,7 @@ export function BindingInspector({
               {b.missing !== null && (
                 <label style={row}>
                   {t(M.missing)}
-                  <select
+                  <FieldSelect
                     data-data-inspected-missing
                     value={b.missing}
                     onChange={(e) =>
@@ -267,7 +271,7 @@ export function BindingInspector({
                         {t(label)}
                       </option>
                     ))}
-                  </select>
+                  </FieldSelect>
                 </label>
               )}
               <div style={row}>

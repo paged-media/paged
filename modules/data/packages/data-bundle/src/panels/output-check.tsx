@@ -29,7 +29,7 @@ import type { BundleHost } from "@paged-media/plugin-api";
 import { space, status as statusColor } from "@paged-media/panel-kit";
 import { useStrings, type Strings } from "@paged-media/strings";
 
-import { OUTPUT as M } from "../messages";
+import { OUTPUT as M, RECORDS as R } from "../messages";
 import type { DataSourceSession } from "../session";
 import type { WorkflowStepId } from "../workflow";
 import { useSessionSnapshot } from "./use-session";
@@ -152,9 +152,28 @@ export function OutputCheck({
   const query =
     snapshot.output ?? session.outputQuery?.() ?? snapshot.queries[0] ?? null;
 
+  // Data ADR 572: the check is of the records in use; once they changed,
+  // it is refused until they are chosen again.
+  const used = snapshot.used ?? null;
   async function check() {
     setChecking(true);
-    setVerdict(await runCheck(host, t(M.noDocument)));
+    const now =
+      used && session.refStatus ? await session.refStatus(used) : null;
+    setVerdict(
+      used && now && now.status !== "current"
+        ? {
+            kind: "failed",
+            reason:
+              now.status === "stale"
+                ? t(R.changed, {
+                    query: used.query,
+                    was: used.revision,
+                    now: now.revision,
+                  })
+                : t(R.gone, { query: used.query }),
+          }
+        : await runCheck(host, t(M.noDocument)),
+    );
     setChecking(false);
   }
 
@@ -180,8 +199,19 @@ export function OutputCheck({
     <section style={wrap} data-data-output aria-label={t(M.title)}>
       <strong title={t(M.titleHint)}>{t(M.title)}</strong>
       <div style={row}>
-        <span data-data-output-records>
-          {query === null ? t(M.noRecords) : t(M.records, { query })}
+        <span
+          data-data-output-records
+          data-data-records-in-use={used?.revision}
+        >
+          {used
+            ? t(R.inUse, {
+                count: used.keys.length,
+                query: used.query,
+                revision: used.revision,
+              })
+            : query === null
+              ? t(M.noRecords)
+              : t(M.records, { query })}
         </span>
         <button type="button" onClick={() => go("records")}>
           {t(M.change)}

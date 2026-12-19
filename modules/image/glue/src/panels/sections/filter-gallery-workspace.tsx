@@ -11,7 +11,7 @@
 
 import { useState, type ReactNode } from "react";
 import { defineMessages, t } from "@paged-media/strings";
-import { color, space } from "@paged-media/panel-kit";
+import { Checkbox, color, space } from "@paged-media/panel-kit";
 
 import type { FilterDef, FilterValue } from "../../filters";
 import {
@@ -136,14 +136,14 @@ export function GalleryWorkspace({
                   background: i === active ? color.primarySoft : undefined,
                 }}
               >
-                <input
-                  type="checkbox"
-                  aria-label={t(l.visible ? M.visible : M.hidden)}
-                  data-filter-gallery-eye={i}
+                <Checkbox
+                  label={null}
                   checked={l.visible}
-                  onChange={(e) =>
-                    setLayer(i, { ...l, visible: e.target.checked })
-                  }
+                  onChange={(on) => setLayer(i, { ...l, visible: on })}
+                  inputProps={{
+                    "aria-label": t(l.visible ? M.visible : M.hidden),
+                    "data-filter-gallery-eye": i,
+                  }}
                 />
                 <button
                   type="button"

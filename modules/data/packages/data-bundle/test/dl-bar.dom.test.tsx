@@ -271,9 +271,11 @@ describe.skipIf(!gate.ready && !gate.required)(
       expect(await s.recordCount("in_stock")).toBe(24);
 
       // With a source the bar keeps source, query and record together.
+      // (Direct Layout 30.01 adds the six steps after them.)
       expect(barOf(env).groups.map((g) => g.id)).toEqual([
         `${NS}.record`,
         `${NS}.check`,
+        `${NS}.steps`,
       ]);
       const root = mountBar(env);
       await until(env, () => {
