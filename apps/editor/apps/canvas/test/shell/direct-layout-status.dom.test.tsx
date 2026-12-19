@@ -33,7 +33,6 @@ import { CanvasClient } from "@paged-media/client";
 import {
   createEditorScope,
   memoryStorage,
-  PagedShell,
   setEditorStorage,
   type ModeContribution,
 } from "@paged-media/shell";
@@ -42,6 +41,7 @@ import { BUILT_IN_TOOLS } from "@paged-media/tools";
 import { runLayoutCheck } from "../../src/issues/layout-check";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 import { CHECKS, checksDocument, interBytes } from "../panels/support/checks";
+import { TestShell } from "../support/test-shell";
 
 const MODES: ModeContribution[] = [
   {
@@ -75,11 +75,10 @@ async function mount() {
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
         scope={scope}
-        ownsPage={false}
-        guardUnload={false}
+        embedded
         panels={["paged.pages", "paged.preflight"].map((id) => ({
           id,
           title: id.replace("paged.", ""),
@@ -87,8 +86,6 @@ async function mount() {
         }))}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
         directLayout={{ preview: true, url: true }}
       />,
     );

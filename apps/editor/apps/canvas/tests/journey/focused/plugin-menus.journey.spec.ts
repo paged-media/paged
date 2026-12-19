@@ -43,6 +43,7 @@
 
 import { test, expect } from "@playwright/test";
 
+import { menus as menuBar } from "../../drivers";
 import { Designer } from "../driver/designer";
 
 interface MenuItemLite {
@@ -92,11 +93,22 @@ test.describe("journey · plugin menu contributions", () => {
     const draw = all.filter((m) => m.command.startsWith("media.paged.draw."));
     const plugin = all.filter((m) => m.command.startsWith("media.paged."));
 
-    // A NEW top-level menu, beside the host's own — not instead of them.
+    // A directory of its own, beside the host's menus — not instead of
+    // them. It carries the module's name, or the name of what the module
+    // makes (Spreadsheets; Direct Layout 08.08).
+    const MODULES = ["Draw", "Image", "Spreadsheets", "Web"];
     const tops = new Set(all.map((m) => m.path.split("/")[0]));
-    for (const t of ["Draw", "Image", "Sheet", "Web"]) {
-      expect(tops, `${t} is a top-level menu`).toContain(t);
+    for (const t of MODULES) {
+      expect(tops, `${t} is a menu of its own`).toContain(t);
     }
+    // The bar shows those directories in one place, Plugins, and the rows
+    // in them.
+    const directories = (await menuBar.list(page, ["Plugins"])).submenus;
+    for (const t of MODULES) {
+      expect(directories, `Plugins lists ${t}`).toContain(t);
+    }
+    await menuBar.reveal(page, ["Plugins", "Spreadsheets", "Add sheet"]);
+    await menuBar.close(page);
     for (const hostMenu of ["File", "Edit", "View", "Object", "Window"]) {
       expect(tops, `the host's ${hostMenu} menu survives`).toContain(hostMenu);
     }

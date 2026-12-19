@@ -31,7 +31,6 @@ import { StrictMode, useEffect } from "react";
 
 import { CanvasClient, type ElementId } from "@paged-media/client";
 import {
-  PagedShell,
   confirmReplace,
   createEditorScope,
   useEditContextStack,
@@ -46,6 +45,7 @@ import {
 import { BUILT_IN_TOOLS } from "@paged-media/tools";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const MODES: ModeContribution[] = [
   {
@@ -125,17 +125,15 @@ async function mountShell(
   const scope: EditorScope = createEditorScope();
   probe = null;
   const shell = (
-    <PagedShell
+    <TestShell
       client={client}
       scope={scope}
       panels={[{ id: "test.left", title: "Left", component: () => null }]}
       tools={BUILT_IN_TOOLS}
       modes={MODES}
-      initialMode="design"
-      canvasComponent={() => <div data-test-canvas />}
     >
       <Capture />
-    </PagedShell>
+    </TestShell>
   );
   await act(async () => {
     render(opts.strict ? <StrictMode>{shell}</StrictMode> : shell);

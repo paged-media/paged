@@ -360,18 +360,27 @@ test.describe("journey · embedding demos", () => {
     await page.locator("[data-demo-check]").click();
     await expect(verdict).toContainText("ready to print", { timeout: 30_000 });
 
-    // A name too long for its line: Submit exports nothing (the editor's
-    // proof does not pass, so the form says which field blocks it; editor
-    // ADR 1253), and the host's checks list it as an error.
+    // A name too long for its line: Submit waits and says why (editor ADR
+    // 1225, amended), a press on it exports nothing, the form says which
+    // field blocks it, and the host's checks list it as an error.
     const name = page.locator('[data-field-input="name"]');
     await expect(name).toBeVisible({ timeout: 15_000 });
     await name.fill("Maximiliane Alexandra Rosenkranz");
     await name.press("Enter");
     const submit = page.locator('[data-region-command="paged.host.submit"]');
-    await submit.click();
+    await expect(submit).toHaveAccessibleDescription(
+      "Make the text fit: 1 field runs over its frame",
+      { timeout: 30_000 },
+    );
+    await expect(submit).toBeDisabled();
+    // Pressed all the same, past Playwright's wait for an enabled button.
+    await submit.click({ force: true });
+    await expect(
+      page.locator('[data-template-field="name"] [data-field-overset]'),
+    ).toBeVisible();
+    await page.locator("[data-form-finish]").click();
     await expect(page.locator("[data-form-blocked]")).toContainText(
       "does not fit",
-      { timeout: 30_000 },
     );
     await expect(page.locator("[data-demo-pdf]")).toContainText(
       "Submit checks the card and exports it.",

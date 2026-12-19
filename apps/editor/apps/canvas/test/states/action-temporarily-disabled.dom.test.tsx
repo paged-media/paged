@@ -44,7 +44,6 @@ import {
   createEditorScope,
   memoryStorage,
   openCanvasContextMenu,
-  PagedShell,
   setEditorStorage,
   useDocument,
   useOptionalPaged,
@@ -69,6 +68,7 @@ import { PagesPanel } from "../../src/panels/pages/module/panels";
 import { mountPanel, unmountAll } from "../panels/harness";
 import { routeShellEvents, withViewport } from "../panels/support/structure";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 afterEach(() => {
   unmountAll();
@@ -141,21 +141,18 @@ async function mountShell() {
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
         scope={scope}
-        ownsPage={false}
-        guardUnload={false}
+        embedded
         panels={[
           { id: "test.left", title: "Left", component: () => <p>left</p> },
         ]}
         modes={MODES}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
       >
         <Register handle={handle} onReady={(_r, p) => void (paged = p)} />
         <CanvasContextMenuHost />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   await settle();

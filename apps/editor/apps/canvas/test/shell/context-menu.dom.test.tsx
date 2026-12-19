@@ -37,7 +37,6 @@ import {
 import {
   CONTEXT_MENU_ROOT,
   FRAME_SURFACE_ATTR,
-  PagedShell,
   useDocument,
   useRegistries,
   type ModeContribution,
@@ -55,6 +54,7 @@ import {
   CLIPBOARD_KEYBINDINGS,
 } from "../../src/commands/clipboard-commands";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const MODES: ModeContribution[] = [
   {
@@ -167,18 +167,17 @@ async function mount() {
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
         panels={[
           { id: "test.left", title: "Left", component: () => <p>left</p> },
         ]}
         modes={MODES}
-        initialMode="design"
         canvasComponent={TestCanvas}
       >
         <Register handle={handle} onRegistries={(r) => (registries = r)} />
         <CanvasContextMenuHost />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   await settle();

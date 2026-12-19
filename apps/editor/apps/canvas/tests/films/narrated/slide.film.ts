@@ -31,8 +31,17 @@ import { basename, join } from "node:path";
 import { film, type Kit } from "../kit/film";
 import { hover, menu, press } from "../kit/ui";
 import { cameraScale } from "../../e2e/harness/viewport";
+import { cockpit, panels, shell } from "../../drivers";
 import { typeHuman } from "../kit/pointer";
 import { cutToSample, sampleRole } from "../kit/samples";
+
+/** The one control that shows panel `title`: its launcher on the legacy
+ *  cockpit's panel rail, as the take was cut; its dock tab on the Direct
+ *  Layout shell, which has no rail. */
+const showPanel = (page: Page, title: string): Locator =>
+  shell() === "legacy"
+    ? cockpit.panelRailItem(page, title)
+    : panels.tab(page, title);
 
 const ASSETS = join(process.env.PAGED_MEDIA_ROOT ?? "", "assets");
 const NOTE = "Ask who reads the mailing edition.";
@@ -194,10 +203,7 @@ film("slide", async (k) => {
 
   // ── The Slides panel; the chart slide, fitted. ──
   await k.scene("slides", async () => {
-    await press(
-      k,
-      page.locator('[data-panel-rail-item="media.paged.slide.panel.slides"]'),
-    );
+    await press(k, showPanel(page, "Slides"));
     await expect(thumbs(page)).toHaveCount(6, { timeout: 10_000 });
     await expect(thumbs(page).locator("img")).toHaveCount(6, {
       timeout: 30_000,
@@ -282,10 +288,7 @@ film("slide", async (k) => {
   // ── Speaker notes beside the slide. ──
   await k.scene("notes", async () => {
     await k.key("Escape");
-    await press(
-      k,
-      page.locator('[data-panel-rail-item="media.paged.slide.panel.notes"]'),
-    );
+    await press(k, showPanel(page, "Speaker notes"));
     const field = page.locator("[data-notes-text]");
     await expect(page.locator('[data-notes-panel="ready"]')).toContainText(
       "Slide 2",
@@ -362,10 +365,7 @@ film("slide", async (k) => {
 
   // ── What it kept: the order, the hidden slide, the notes, the edit. ──
   await k.scene("limits", async () => {
-    const rail = page.locator(
-      '[data-panel-rail-item="media.paged.slide.panel.slides"]',
-    );
-    await press(k, rail);
+    await press(k, showPanel(page, "Slides"));
     await expect(thumbs(page).locator("img")).toHaveCount(6, {
       timeout: 30_000,
     });
@@ -374,10 +374,7 @@ film("slide", async (k) => {
     ).toHaveAttribute("aria-pressed", "true");
     await goToSlide(k, 1);
     await k.hold(1200);
-    await press(
-      k,
-      page.locator('[data-panel-rail-item="media.paged.slide.panel.notes"]'),
-    );
+    await press(k, showPanel(page, "Speaker notes"));
     await expect(page.locator("[data-notes-text]")).toHaveValue(NOTE);
     await k.hold(800);
   });

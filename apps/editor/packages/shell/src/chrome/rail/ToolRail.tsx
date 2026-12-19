@@ -45,7 +45,7 @@ import { useChromeRegions } from "../../state/chrome-regions";
 import { TOOL_RAIL } from "../messages";
 import { usePortalContainer } from "../../state/editor-root";
 import { Icon } from "../../icons";
-import { popoverAnchor } from "./RailTooltip";
+import { flyoutPlacement, popoverAnchor } from "./RailTooltip";
 import { useEditorScope } from "../../state/editor-scope";
 import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import {
@@ -87,6 +87,8 @@ import {
 
 // All tools and Customize (editor ADR 1255), loaded when first opened.
 const AllTools = lazyPart(() => import("./AllTools"));
+/** The tallest All tools stands, where the window has the room. */
+const ALL_TOOLS_MAX_HEIGHT = 640;
 // A torn-off group's palette, loaded at the first tear-off.
 const FloatingToolPalette = lazyPart(() =>
   import("./FloatingPalette").then((m) => ({
@@ -228,15 +230,20 @@ export function ToolRail({
     [scope],
   );
   const layout = prefs.layout ?? defaultLayout;
-  const [allToolsAt, setAllToolsAt] = useState<{
-    left: number;
-    top: number;
-  } | null>(null);
+  const [allToolsAt, setAllToolsAt] = useState<
+    ({ left: number } & ReturnType<typeof flyoutPlacement>) | null
+  >(null);
   const allToolsRef = useRef<HTMLButtonElement | null>(null);
   const openAllTools = () => {
     const at = popoverAnchor(allToolsRef.current);
+    const box = allToolsRef.current?.getBoundingClientRect();
     tooltip.hide();
-    setAllToolsAt(at ?? { left: 72, top: 48 });
+    // The button ends the rail, low in the window: the panel opens up from
+    // it there, as a slot's flyout does, and never runs past the edge.
+    setAllToolsAt({
+      left: at?.left ?? 72,
+      ...flyoutPlacement(box ?? { top: 48, bottom: 48 }, window.innerHeight),
+    });
   };
 
   // Escape closes All tools wherever the focus is (a click leaves it on the
@@ -605,7 +612,10 @@ export function ToolRail({
                 setAllToolsAt(null);
                 allToolsRef.current?.focus();
               }}
-              style={{ left: allToolsAt.left, top: allToolsAt.top }}
+              style={{
+                ...allToolsAt,
+                maxHeight: Math.min(ALL_TOOLS_MAX_HEIGHT, allToolsAt.maxHeight),
+              }}
             />
           </Deferred>,
           portalContainer ?? document.body,

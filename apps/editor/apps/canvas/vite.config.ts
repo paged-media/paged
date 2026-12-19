@@ -18,8 +18,8 @@
  */
 
 import { defineConfig } from "vite";
-import { buildModuleManifest, MODULE_HOST } from "./scripts/module-index.mjs";
 import { dynamicJsonImports } from "./scripts/dynamic-json-imports";
+import { buildModuleManifest, MODULE_HOST } from "./scripts/module-index.mjs";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import babel from "@rolldown/plugin-babel";
 import { resolve, sep } from "node:path";

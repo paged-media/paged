@@ -176,3 +176,115 @@ describe("the worker's CPU render schedule", () => {
     expect(rendered).toContain("p5");
   });
 });
+
+/** One page whose picture is `art.now` when its tile is rendered, with
+ *  decodes the test ends itself, in any order. */
+function slowDecodes() {
+  const art = { now: "" };
+  const shown: string[] = [];
+  const decodes: Array<{ art: string; end: () => Promise<void> }> = [];
+  const decode = globalThis as { createImageBitmap?: unknown };
+  const stub = decode.createImageBitmap;
+  decode.createImageBitmap = async (blob: Blob) => {
+    const what = await blob.text();
+    await new Promise<void>((done) =>
+      decodes.push({
+        art: what,
+        end: async () => {
+          done();
+          await new Promise((res) => setTimeout(res, 0));
+        },
+      }),
+    );
+    return { art: what, width: 256, height: 331, close() {} };
+  };
+  const wasm: RendererWasm = {
+    pageCount: () => 1,
+    pageInfo: (i) => (i === 0 ? ["p0", PAGE[0], PAGE[1]] : undefined),
+    renderTilePng: () => new TextEncoder().encode(art.now),
+  };
+  const ctx = new Proxy(
+    {},
+    {
+      get: (_t, name) =>
+        name === "drawImage"
+          ? (tile: { art: string }) => void shown.push(tile.art)
+          : () => {},
+      set: () => true,
+    },
+  ) as unknown as OffscreenCanvasRenderingContext2D;
+  const camera = CameraBuffer.allocate();
+  camera.write({ scale: 1, tx: 94, ty: 54 });
+  const r = new WorkerRenderer(
+    {
+      width: 0,
+      height: 0,
+      getContext: () => ctx,
+    } as unknown as OffscreenCanvas,
+    wasm,
+    camera,
+    1,
+    800,
+    900,
+  );
+  r.refreshLayout();
+  const draw = async () => {
+    r.drawNow();
+    await new Promise((res) => setTimeout(res, 0));
+  };
+  return {
+    r,
+    art,
+    decodes,
+    draw,
+    /** What the page shows on the next draw. */
+    onScreen: async () => {
+      shown.length = 0;
+      await draw();
+      return shown.at(-1) ?? null;
+    },
+    restore: () => void (decode.createImageBitmap = stub),
+  };
+}
+
+describe("a page that changes while its tile still decodes", () => {
+  for (const [order, ends] of [
+    ["the older decode ends first", [0, 1]],
+    ["the newer decode ends first", [1, 0]],
+  ] as const)
+    test(`two edits close together show the second one: ${order}`, async () => {
+      const s = slowDecodes();
+      try {
+        s.art.now = "first edit";
+        await s.draw();
+        s.art.now = "second edit";
+        s.r.markDirty(["p0"]);
+        await s.draw();
+        expect(s.decodes.map((d) => d.art)).toEqual([
+          "first edit",
+          "second edit",
+        ]);
+        for (const i of ends) await s.decodes[i].end();
+        expect(await s.onScreen()).toBe("second edit");
+        expect(s.r.tileCount()).toBe(1);
+      } finally {
+        s.restore();
+      }
+    });
+
+  test("a view mode chosen meanwhile is the one shown", async () => {
+    const s = slowDecodes();
+    try {
+      s.art.now = "preview";
+      await s.draw();
+      s.art.now = "outline";
+      s.r.setViewMode("outline");
+      await s.decodes[0].end();
+      await s.draw();
+      await s.decodes[1]?.end();
+      expect(await s.onScreen()).toBe("outline");
+    } finally {
+      s.restore();
+    }
+  });
+});

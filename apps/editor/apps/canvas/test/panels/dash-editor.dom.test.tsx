@@ -23,6 +23,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
+import { fireEvent } from "@testing-library/react";
 
 import { StrokePanel } from "../../src/panels/appearance/stroke-panel";
 import { richScene, type RichScene } from "./fixtures";
@@ -87,6 +88,40 @@ describe("Stroke panel: the dash editor", () => {
     // Off then on restores the pairs the line had (6 / 3 for a fresh editor).
     const back = (await dashOf(h)) as { value: number[] };
     expect(back.value.length).toBeGreaterThanOrEqual(2);
+  });
+
+  test("fields typed one right after the other all count, and switching off keeps the last of them", async () => {
+    covers("panel:paged.stroke");
+    const h = await mount();
+    await h.select([h.scene.rect]);
+    await h.click(preset(h, "dashed"));
+    // No awaiting in between: each field is typed before the edit of the
+    // last one is read back.
+    const type = (label: string, value: string) => {
+      const input = editor(h).querySelector<HTMLInputElement>(
+        `[aria-label="${label}"]`,
+      )!;
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value } });
+      fireEvent.keyDown(input, { key: "Enter" });
+    };
+    type("Dash 1 (pt)", "8");
+    type("Gap 1 (pt)", "4");
+    type("Dash 2 (pt)", "2");
+    type("Gap 2 (pt)", "4");
+    await h.settle();
+    expect(await dashOf(h)).toEqual({ type: "lengths", value: [8, 4, 2, 4] });
+
+    const toggle = () =>
+      editor(h).querySelector<HTMLButtonElement>(
+        '[data-toggle-switch="dash-dashed"]',
+      )!;
+    type("Gap 2 (pt)", "5");
+    fireEvent.click(toggle());
+    await h.settle();
+    expect(await dashOf(h)).toEqual({ type: "lengths", value: [] });
+    await h.click(toggle());
+    expect(await dashOf(h)).toEqual({ type: "lengths", value: [8, 4, 2, 5] });
   });
 
   test("nothing selected: the presets are disabled", async () => {

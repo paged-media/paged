@@ -283,11 +283,12 @@ test.describe("journey · a plugin's document face lives as long as its document
     expect(await missing(page), "B does not lay out with A's face").toBe(true);
     await openPanel(page, "paged.fonts");
     await expect(page.locator('[data-fonts-panel="ready"]')).toBeVisible();
-    const row = page.locator("[data-font-list] [data-list-row]", {
+    // Needs attention lists the face, once (Direct Layout 17.07).
+    const row = page.locator("[data-font-face-missing]", {
       hasText: FAMILY,
     });
     await expect(row).toHaveCount(1);
-    await expect(row.locator('[data-row-badge="missing"]')).toBeVisible();
+    await expect(row.getByText("Unavailable", { exact: true })).toBeVisible();
 
     // B is drawn in a substitute, not in A's face: giving B the face is a
     // registration (not "held") and redraws the page.

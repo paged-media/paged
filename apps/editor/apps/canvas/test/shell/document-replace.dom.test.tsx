@@ -29,7 +29,6 @@ import { useEffect } from "react";
 
 import { CanvasClient } from "@paged-media/client";
 import {
-  PagedShell,
   setDocumentSaver,
   createEditorScope,
   useRegistries,
@@ -39,6 +38,7 @@ import {
 import { covers, gestureFixture } from "@paged-media/test-kit";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const MODES: ModeContribution[] = [
   {
@@ -84,18 +84,16 @@ async function mountShell() {
   const scope = createEditorScope();
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
         scope={scope}
         panels={[
           { id: "test.left", title: "Left", component: () => <p>left</p> },
         ]}
         modes={MODES}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
       >
         <Capture onRegistries={(r) => (registries = r)} />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   await settle();

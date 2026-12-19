@@ -270,9 +270,22 @@ test.describe("journey · paged.slide files and output", () => {
     await closeMenus(page);
     const panel = page.locator('[data-custom-shows="ready"]');
     await expect(panel).toBeVisible({ timeout: 15_000 });
-    await expect(panel.locator('[data-custom-show="Kurz"]')).toBeVisible();
+    // Choosing a show is apart from playing it (Direct Layout 28.09): the
+    // Show list offers it, and its playback order names its two slides.
+    await panel
+      .getByRole("combobox", { name: "Show", exact: true })
+      .selectOption("Kurz");
+    await expect
+      .poll(() =>
+        panel
+          .locator("[data-custom-show-slide]")
+          .evaluateAll((rows) =>
+            rows.map((r) => r.getAttribute("data-custom-show-slide")),
+          ),
+      )
+      .toEqual(["3", "1"]);
 
-    // Show plays slide 3, then slide 1, then the end.
+    // Play show plays slide 3, then slide 1, then the end.
     await panel.locator('[data-custom-show-play="Kurz"]').click();
     const stage = page.locator(
       '[data-paged-presentation="show"] [data-show-stage]',

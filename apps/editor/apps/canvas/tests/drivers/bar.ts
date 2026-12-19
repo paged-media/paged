@@ -22,7 +22,9 @@
 // fields are named by what they set, with the unit after it in
 // parentheses ("Leading (pt)"); a spec names the field ("Leading"). Its
 // first field says what the controls edit (the brief's "Target first"):
-// `target` reads it.
+// `target` reads it. While an edit context is entered, the bar shows the
+// trail of contexts entered (`trail`, a `navigation` whose current entry
+// is the context's own name), in the bar or floating over the work area.
 
 import { expect, type Locator } from "@playwright/test";
 
@@ -94,4 +96,21 @@ export async function target(target: Target): Promise<string | null> {
         : (el.textContent ?? ""),
     );
   return text.replace(/\s+/g, " ").trim();
+}
+
+/** The trail of the entered edit contexts and groups; its current entry
+ *  (`aria-current`) names the context the bar edits. */
+export function trail(target: Target): Locator {
+  const scope = scopeOf(target);
+  return scope.root.getByRole("navigation", {
+    name: scope.names.editContext,
+    exact: true,
+  });
+}
+
+/** The name of the edit context the bar is in, or null outside one. */
+export async function context(target: Target): Promise<string | null> {
+  const here = trail(target).locator('[aria-current="location"]');
+  if ((await here.count()) === 0) return null;
+  return ((await here.first().textContent()) ?? "").trim();
 }

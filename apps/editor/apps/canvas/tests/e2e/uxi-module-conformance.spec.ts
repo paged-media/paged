@@ -463,6 +463,59 @@ test.describe("UXI module conformance (G2)", () => {
     expect(await undoDepth(page)).toBe(depth);
   });
 
+  test("DL-09.13 — double-click a word, then Escape: the caret was in the word with nothing selected, the same frame has its handles again, and the view stood still @feat:stories-text.caret-selection @level:edge", async ({
+    page,
+  }) => {
+    await openUxiFixture(page, "C");
+    const id = UXI_C.first.id;
+    const handles = page.locator("[data-selection-handle]");
+    const click = await clientPointOf(page, { at: UXI_C.first.at });
+    await page.mouse.click(click.x, click.y);
+    await expect.poll(() => selectedIds(page)).toEqual([id.id]);
+    await expect(handles).toHaveCount(8);
+    const boxes = () =>
+      handles.evaluateAll((els) =>
+        els.map((el) => {
+          const b = el.getBoundingClientRect();
+          return [
+            el.getAttribute("data-selection-handle"),
+            Math.round(b.x),
+            Math.round(b.y),
+          ];
+        }),
+      );
+    const before = { stage: await stage(page), handles: await boxes() };
+    const depth = await undoDepth(page);
+
+    await dblclickAt(page, UXI_C.first.at);
+    const caret = () =>
+      page.evaluate(() => {
+        const c = (
+          globalThis as unknown as {
+            __canvas: {
+              contentSelection?: {
+                storyId: string;
+                start: number;
+                end: number;
+              } | null;
+            };
+          }
+        ).__canvas.contentSelection;
+        return c ? { story: c.storyId, length: c.end - c.start } : null;
+      });
+    await expect.poll(caret).toEqual({ story: UXI_C.storyId, length: 0 });
+    await expect(handles).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await expect.poll(caret).toBeNull();
+    await expect.poll(() => selectedIds(page)).toEqual([id.id]);
+    await expect(handles).toHaveCount(8);
+    expect({ stage: await stage(page), handles: await boxes() }).toEqual(
+      before,
+    );
+    expect(await undoDepth(page)).toBe(depth);
+  });
+
   test("UXI-T36 — a double-click on a picture frame enters its content: a drag moves the picture, not the frame, one undo step @feat:editor-tools.content-transform @level:edge", async ({
     page,
   }) => {
