@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./control-bar-ui": "./src/control-bar-ui.ts",
+    "./ai-assistant-ui": "./src/ai-assistant-ui.ts",
     "./rail": "./src/chrome/rail/ToolRail.tsx",
     "./state/*": "./src/state/*.ts",
     "./state/*.tsx": "./src/state/*.tsx",
