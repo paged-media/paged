@@ -101,3 +101,15 @@ The engine's doors move together: the protocol messages, `paged.*` in scripts (a
 - `changedPages` compares the copy's display lists with the document's: a page the incremental
   build and a cold one draw differently would read as changed. A no-op write's dry run answers
   none, which the tests hold.
+
+## Amendment 2026-12-18 — a dry run answers the copy's folios
+
+Direct Layout 18.15 ([editor ADR 1248](../../../../apps/editor/docs/adr/1248-direct-layout-decisions.md))
+previews a numbering section before it is made: the folios on both sides of the break. The
+editor computed them itself, a second Roman and alphabetic numbering beside `paged_model::roman`
+and `paged_model::alpha`. `PreviewReport` now also carries `folios`: the copy's page names after
+the write, in page order, the names the `pages` collection would then report. Additive (a
+`#[serde(default)]` field, optional in TypeScript), so no protocol bump. Tests:
+`crates/paged-canvas/tests/it/direct_layout_reads.rs`
+(`a_section_dry_run_answers_the_folios_it_would_give`) and the editor's
+`apps/canvas/test/panels/pages-sections.dom.test.tsx`.

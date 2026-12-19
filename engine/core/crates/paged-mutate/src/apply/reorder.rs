@@ -24,6 +24,88 @@
 //! makes "a reorder cannot smuggle an item out of a group or into a
 //! B-18 container" a structural property rather than a validation rule
 //! somebody has to remember to keep in sync with `PasteInto`'s.
+//!
+//! # Why this is not `MoveNode`
+//!
+//! `MoveNode { new_parent, position }` moves a node between spreads
+//! and positions it in its KIND vec (`Spread::text_frames`,
+//! `::rectangles`, …). That vec is not paint order: the renderer,
+//! the hit-tester and the scene tree all walk
+//! [`paged_model::Spread::frames_in_order`] whenever it is
+//! non-empty, and `MoveNode`'s forward path re-registers the node
+//! with `z_slot: None` — i.e. **on top**, whatever `position` said.
+//! So on any parsed document `MoveNode` cannot express a z change
+//! at all, and on a synthesised one it can only permute within a
+//! single kind. `ReorderNode` operates on the z table itself.
+//!
+//! # Scope — the containment guarantee
+//!
+//! The op takes **no parent**. It locates the node's current
+//! sibling list and permutes that list in place:
+//!
+//!   * top-level page item → the spread's `frames_in_order`
+//!     (materialised first via the render-neutral
+//!     `ensure_frames_in_order` when the parse left it empty);
+//!   * group member → that `Group::members`;
+//!   * B-18 pasted-in child → that `Spread::nested_children` entry.
+//!
+//! Because the destination list is *derived* from where the node
+//! already is, a reorder can never move an item out of a group,
+//! into a container behind [`Operation::PasteInto`]'s validation,
+//! or across spreads. Containment is structural, not checked.
+//! Reparenting stays with the ops built for it — `PasteInto` /
+//! `ReleaseFrom`, `CreateGroup` / `DissolveGroup`, `MoveNode`.
+//!
+//! An item that is nobody's sibling — a C-28 opacity-mask artwork,
+//! which is consumed BY the mask and painted from no list — is
+//! rejected with an honest error rather than silently no-op'd.
+//!
+//! # Honest limit — Arrange is WITHIN a layer
+//!
+//! The renderer sorts `frames_in_order` by `ItemLayer` before it
+//! paints (Q-10, `paged_renderer::pipeline::build_engine`), so the
+//! z table is only the tiebreaker *within* a layer. Bring-to-front
+//! therefore cannot lift an item above one on a higher layer — the
+//! op applies and the table changes, but nothing moves on canvas.
+//! This is InDesign's model, where crossing layers is a different
+//! gesture, not an Arrange. Pinned by
+//! `a_layer_sort_outranks_arrange_within_the_spread`.
+//!
+//! **THAT GESTURE IS A DIFFERENT OP (C-35, closed at v62).** Moving
+//! an item ACROSS layers is `SetProperty(ItemLayer)`, not a
+//! reorder: `apply_move_node` still accepts only `NodeId::Spread`
+//! as a parent, because a layer is not a container in IDML — it is
+//! a reference each leaf item carries. Reorder positions an item
+//! within its layer; `ItemLayer` chooses the layer. Both are
+//! needed, and a Layers panel drives both.
+//!
+//! This comment used to say the gesture was INEXPRESSIBLE and that
+//! adding it was "a wire change tracked as its own decision". That
+//! decision was taken; the path exists and the note below is what
+//! replaced it.
+//!
+//! # Both save paths carry it
+//!
+//! The new order rides `Spread::frames_in_order`, so it survives a
+//! `.paged` save (the native model part). It now survives `.idml`
+//! too: the writer gained a z-reorder save-back lane
+//! (`idml-export`'s `reorder.rs`) that splices each page item's
+//! serialised BYTES into its new slot. Byte-splicing rather than
+//! re-minting is the load-bearing choice — the `write_new_*`
+//! emitters rebuild only what the model tracks, so a re-mint would
+//! silently strip `<Image>`, `<TextWrapPreference>`,
+//! `<ClippingPathSettings>` and every unparsed attribute the first
+//! time someone pressed bring-to-front. Pinned by
+//! `a_reorder_survives_both_paged_and_idml_export`.
+//!
+//! # Inverse
+//!
+//! Always `ReorderNode { node, target: Index(slot_it_came_from) }`,
+//! whichever verb was applied — the same "exact stacking slot"
+//! property `RemoveNode`'s `z_slot` was built to preserve. One undo
+//! restores the previous order bytewise. `Index` counts the node's
+//! FINAL slot in the resulting list (0 = backmost / painted first),
+//! so remove-at-`to` + insert-at-`from` is an exact reversal.
 
 use paged_model::{FrameRef, Spread};
 

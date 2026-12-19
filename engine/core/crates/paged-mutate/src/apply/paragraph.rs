@@ -1366,6 +1366,16 @@ pub(super) fn apply_character_field_on_run(
         PropertyPath::CharacterLigatures => {
             set_run_bool_field(run, path, value, true, |r| &mut r.ligatures_on)
         }
+        // Engine ADR 1398 — the text's stroke.
+        PropertyPath::CharacterStrokeColor | PropertyPath::CharacterStrokeWeight => {
+            super::word::set_text_stroke_field(
+                &mut run.stroke_color,
+                &mut run.stroke_weight,
+                path,
+                value,
+            )
+            .expect("a text stroke path")
+        }
         // Engine ADR 1018 — Word's character additions.
         p if super::word::is_decoration_path(p) => {
             super::word::set_decoration_field(&mut run.decorations, &mut run.underline, p, value)

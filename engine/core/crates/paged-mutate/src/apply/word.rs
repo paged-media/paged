@@ -246,3 +246,29 @@ mod tests {
         assert!(parse_underline_type("single@maybe").is_err());
     }
 }
+
+/// Engine ADR 1398 — the text's stroke on one level (a run, a paragraph or
+/// a character style): its colour and weight. `None` when `path` is not
+/// one of the two.
+pub(crate) fn set_text_stroke_field(
+    stroke_color: &mut Option<String>,
+    stroke_weight: &mut Option<f32>,
+    path: PropertyPath,
+    value: &Value,
+) -> Option<Result<Pair, OperationError>> {
+    Some(match path {
+        PropertyPath::CharacterStrokeColor => color(path, value, stroke_color),
+        PropertyPath::CharacterStrokeWeight => length(path, value, stroke_weight),
+        _ => return None,
+    })
+}
+
+/// [`set_text_stroke_field`] on a style definition: the prior value.
+pub(crate) fn set_style_text_stroke(
+    stroke_color: &mut Option<String>,
+    stroke_weight: &mut Option<f32>,
+    path: PropertyPath,
+    value: &Value,
+) -> Option<Result<Value, OperationError>> {
+    set_text_stroke_field(stroke_color, stroke_weight, path, value).map(|r| r.map(|(prev, _)| prev))
+}

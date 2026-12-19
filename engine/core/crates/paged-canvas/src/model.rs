@@ -62,6 +62,7 @@ mod scene_layers;
 mod session;
 pub use object_rows::ITEM_LABEL_KEY;
 mod structure;
+mod target_effects;
 pub mod text_units;
 pub use text_units::{TextSpan, TextUnit};
 #[cfg(test)]
@@ -335,6 +336,9 @@ pub struct RulerGuideWire {
     pub page_id: PageId,
     pub orientation: GuideOrientationWire,
     pub location: f32,
+    /// v93 (engine ADR 1398) — the guide is locked.
+    #[serde(default)]
+    pub locked: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Tsify, PartialEq, Eq)]

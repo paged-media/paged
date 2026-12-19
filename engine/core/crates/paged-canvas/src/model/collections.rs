@@ -315,6 +315,7 @@ impl CanvasModel {
                         },
                         position: g.location,
                         page_index: g.page_index,
+                        locked: g.locked,
                     })
                     .collect();
                 // InDesign names no spread; its Pages panel labels one by

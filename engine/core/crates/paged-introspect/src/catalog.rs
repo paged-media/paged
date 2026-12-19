@@ -807,6 +807,13 @@ fn host_functions() -> Vec<HostFn> {
            "Anchor an existing frame (a text or graphic frame on a page) in a story at a char offset: it leaves the page and becomes an anchored object with its id, look, picture or story. position \"inline\" (default) makes it a character of its line; \"custom\" places it from the anchor by xOffset, yOffset pt. Refused for a threaded text frame, a group's member or a text frame in its own story (Mutation::AnchorFrame)."),
         f!("paged.setStyleExportTag", "(styleId, exportType, {tag?, class?})", "bool", "write",
            "Export Tagging: a style's tag for exportType PDF or EPUB (EPUB and HTML), with an EPUB/HTML class; neither removes the mapping. A paragraph style takes its PDF tag only; a character style both. Read with paged.lookup({kind: \"exportTags\"}) (Mutation::SetStyleExportTag)."),
+        // --- the last Direct Layout panels' edits (engine ADR 1398) ---
+        f!("paged.setTargetEffect", "(itemId, target, path, value)", "bool", "write",
+           "One InDesign effect field on a page item's fill, stroke or content target: path is the object path (frameDropShadowSize, frameInnerGlowEnabled, …), target fill | stroke | content, so a drop shadow on the text or the stroke is set or switched off alone. paged.set and paged.get name the same field as frame{Fill|Stroke|Content}{Family}{Field} (Mutation::SetTargetEffectProperty)."),
+        f!("paged.setGuideLocked", "(guideId, locked)", "bool", "write",
+           "Lock or unlock a ruler guide (Guide/<spread>/<n>): a locked guide refuses paged.moveGuide; the guide's `locked` path reads it (Mutation::SetGuideLocked)."),
+        f!("paged.moveFrameToPage", "(frameId, pageId, [a,b,c,d,tx,ty])", "bool", "write",
+           "Move a page item onto a page of any spread with that transform in the page's space; it keeps its id (Mutation::MoveFrameToPage)."),
         // --- a document's links and fonts (engine ADRs 1330, 1331) ---
         f!("paged.documentLinks", "(handle?)", "[{id, name, uri, path, status, size, modified, format, drawn}]", "document",
            "The document's links: each placed file by its frame's address (id), where it resolves now (path: a sandbox path, null outside the sandbox or when missing) and its status: normal, missing, outOfDate (the file changed since the document read it) or embedded. Links are read from disk when the document draws; what `paged links list` prints."),
@@ -998,6 +1005,8 @@ property_paths! {
         CharacterLeading => "characterLeading" : length().min(0.0).idml(idml![attr(CharacterStyleRange | ParagraphStyle | CharacterStyle, Leading), child(CharacterStyleRange | ParagraphStyle | CharacterStyle, Leading)]),
         CharacterTracking => "characterTracking" : number().range(-1000.0, 10000.0).default_num(0.0).idml(idml![attr(CharacterStyleRange | ParagraphStyle | CharacterStyle, Tracking)]),
         CharacterFillColor => "characterFillColor" : color().idml(idml![attr(CharacterStyleRange | ParagraphStyle | CharacterStyle, FillColor)]),
+        CharacterStrokeColor => "characterStrokeColor" : color().idml(idml![attr(CharacterStyleRange | ParagraphStyle | CharacterStyle, StrokeColor)]),
+        CharacterStrokeWeight => "characterStrokeWeight" : length_pos().idml(idml![attr(CharacterStyleRange | ParagraphStyle | CharacterStyle, StrokeWeight)]),
         ParagraphSpaceBefore => "paragraphSpaceBefore" : length().default_num(0.0).idml(idml![attr(ParagraphStyleRange | ParagraphStyle, SpaceBefore)]),
         ParagraphSpaceAfter => "paragraphSpaceAfter" : length().default_num(0.0).idml(idml![attr(ParagraphStyleRange | ParagraphStyle, SpaceAfter)]),
         ParagraphFirstLineIndent => "paragraphFirstLineIndent" : length().default_num(0.0).idml(idml![attr(ParagraphStyleRange | ParagraphStyle, FirstLineIndent)]),

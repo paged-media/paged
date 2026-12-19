@@ -39,6 +39,8 @@ pub(super) fn apply(
             | PropertyPath::CharacterLeading
             | PropertyPath::CharacterTracking
             | PropertyPath::CharacterFillColor
+            | PropertyPath::CharacterStrokeColor
+            | PropertyPath::CharacterStrokeWeight
             | PropertyPath::AppliedCharacterStyle
             | PropertyPath::AppliedConditions
             | PropertyPath::CharacterFontFamily

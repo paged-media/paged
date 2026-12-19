@@ -588,6 +588,9 @@ pub(crate) fn apply_inner(
             story_id,
             spec,
         } => apply_attach_text_to_path(doc, host, story_id, spec),
+        Operation::SetFrameStory { frame_id, story_id } => {
+            apply_set_frame_story(doc, frame_id, story_id.as_deref())
+        }
         Operation::DetachTextFromPath {
             host,
             index,
@@ -936,6 +939,18 @@ pub(crate) fn apply_inner(
             tag.as_deref(),
             class.as_deref(),
         ),
+        Operation::SetGuideLocked { guide_id, locked } => {
+            guides::apply_set_guide_locked(doc, guide_id, *locked)
+        }
+        // Engine ADR 1398 — an effect field on the fill, stroke or content.
+        Operation::SetTargetEffectProperty {
+            node,
+            target,
+            path,
+            value,
+        } => {
+            effect_stack::apply_target_effect_field(doc, node, *target, *path, &value.normalized())
+        }
         // Engine ADR 1394 — Replace Font.
         Operation::ReplaceFont {
             family,
@@ -1110,6 +1125,7 @@ pub(crate) fn apply_inner(
             position,
             page_index,
             guide_id,
+            locked,
         } => apply_insert_guide(
             doc,
             spread_id,
@@ -1117,6 +1133,7 @@ pub(crate) fn apply_inner(
             *position,
             *page_index,
             guide_id.clone(),
+            *locked,
         ),
         Operation::MoveGuide { guide_id, position } => apply_move_guide(doc, guide_id, *position),
         Operation::DeleteGuide { guide_id } => apply_delete_guide(doc, guide_id),
@@ -1585,6 +1602,7 @@ mod conditions;
 mod duplicate_nodes;
 pub(crate) mod effect_stack;
 mod expand_appearance;
+mod range_label;
 pub use duplicate_nodes::{duplicate_demand, duplicate_roots, DuplicateDemand};
 mod snippet;
 mod symbol;

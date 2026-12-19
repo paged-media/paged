@@ -60,6 +60,8 @@ use tsify_next::Tsify;
 
 mod address;
 mod find;
+mod selection;
+pub use selection::{ElementSelection, SelectionMode};
 mod virtual_target;
 mod vocabulary;
 pub use find::{FindHit, FindMode, FindSkip, FindSpec};
@@ -238,104 +240,6 @@ impl ElementId {
             ElementId::StoryRange { .. } => "StoryRange",
             ElementId::Table { .. } => "Table",
             ElementId::TableCell { .. } => "TableCell",
-        }
-    }
-}
-
-/// How a `SetElementSelection` request combines with the current set.
-/// Mirrors the canonical macOS / industry convention:
-/// - `Replace` — plain click; selection becomes the request.
-/// - `Add` — Shift-click; union (already-selected ids stay).
-/// - `Toggle` — Cmd/Ctrl-click; ids already in the set are removed,
-///   ids not in the set are added.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub enum SelectionMode {
-    Replace,
-    Add,
-    Toggle,
-}
-
-/// The application-state set of selected elements. Order is preserved
-/// in selection order so the UI can render "primary" selection chrome
-/// (e.g., the last-selected item) differently if it wants.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ElementSelection {
-    pub ids: Vec<ElementId>,
-}
-
-impl ElementSelection {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.ids.is_empty()
-    }
-
-    pub fn len(&self) -> usize {
-        self.ids.len()
-    }
-
-    pub fn contains(&self, id: &ElementId) -> bool {
-        self.ids.iter().any(|i| i == id)
-    }
-
-    pub fn clear(&mut self) {
-        self.ids.clear();
-    }
-
-    /// Replace the entire selection with `ids`. Duplicates in the
-    /// input are kept in first-occurrence order.
-    pub fn set(&mut self, ids: Vec<ElementId>) {
-        let mut out: Vec<ElementId> = Vec::with_capacity(ids.len());
-        for id in ids {
-            if !out.contains(&id) {
-                out.push(id);
-            }
-        }
-        self.ids = out;
-    }
-
-    /// Add `id` if not already present.
-    pub fn add(&mut self, id: ElementId) {
-        if !self.contains(&id) {
-            self.ids.push(id);
-        }
-    }
-
-    /// Add `id` if absent, remove it if present.
-    pub fn toggle(&mut self, id: ElementId) {
-        if let Some(pos) = self.ids.iter().position(|i| i == &id) {
-            self.ids.remove(pos);
-        } else {
-            self.ids.push(id);
-        }
-    }
-
-    /// Remove `id` if present; no-op otherwise.
-    pub fn remove(&mut self, id: &ElementId) {
-        if let Some(pos) = self.ids.iter().position(|i| i == id) {
-            self.ids.remove(pos);
-        }
-    }
-
-    /// Apply a `SelectionMode` against the current set with the given
-    /// request ids.
-    pub fn apply_mode(&mut self, ids: &[ElementId], mode: SelectionMode) {
-        match mode {
-            SelectionMode::Replace => self.set(ids.to_vec()),
-            SelectionMode::Add => {
-                for id in ids {
-                    self.add(id.clone());
-                }
-            }
-            SelectionMode::Toggle => {
-                for id in ids {
-                    self.toggle(id.clone());
-                }
-            }
         }
     }
 }
@@ -1434,8 +1338,10 @@ pub enum Mutation {
     /// v58 (C-29) — InDesign's **Type on a Path**: flow an existing
     /// story along an existing path element. `element_id` must be a
     /// Rectangle / GraphicLine / Polygon (the kinds the renderer's
-    /// text-path pass walks); the story must exist and must not
-    /// already flow into a text frame or onto another path. The
+    /// text-path pass walks); the story must exist and must not already
+    /// flow onto another path. A story in text frames moves onto the path
+    /// (v93, engine ADR 1398) with its id and comments; its frames take a
+    /// new, empty story; one undo step. The
     /// optional knobs are the ones the renderer HONOURS:
     /// `path_type_alignment` (`BaselinePathType` default /
     /// `CenterPathType` / `AscenderPathType` / `DescenderPathType`),
@@ -2834,5 +2740,37 @@ pub enum Mutation {
         tag: Option<String>,
         #[serde(default)]
         class: Option<String>,
+    },
+    /// v93 (engine ADR 1398) — one InDesign effect field of page item
+    /// `element_id`'s fill, stroke or content `target`: `path` is the object
+    /// path (`frameDropShadowSize`, `frameInnerGlowEnabled`, …), so a drop
+    /// shadow on the text or the stroke is set, and switched off, alone.
+    /// `Set` reaches it by the twin's name (`frameContentDropShadowSize`).
+    /// Refused for a target without the effect's slot (a polygon's stroke
+    /// has no drop shadow). Undoable in one step.
+    SetTargetEffectProperty {
+        element_id: ElementId,
+        target: paged_mutate::EffectTargetName,
+        path: paged_mutate::PropertyPath,
+        value: paged_mutate::Value,
+    },
+    /// v93 (engine ADR 1398) — lock or unlock ruler guide `guide_id` (its
+    /// `Guide/<spread>/<n>` id): a locked guide stays where it is, a
+    /// `moveGuide` on it is refused, and `GuideSummary.locked` says so.
+    /// Undoable in one step.
+    SetGuideLocked {
+        guide_id: String,
+        locked: bool,
+    },
+    /// v93 (engine ADR 1398) — move page item `frame_id` onto page
+    /// `page_id`, which may be on another spread, and place it there with
+    /// `transform` in that page's space (its origin at `(0, 0)`, as
+    /// `moveFrame` takes it). A move to another spread re-parents the item
+    /// and keeps its id, so a comment on its text and its links follow it.
+    /// One undo step. Master pages and group members are refused.
+    MoveFrameToPage {
+        frame_id: String,
+        page_id: PageId,
+        transform: [f32; 6],
     },
 }

@@ -80,6 +80,7 @@ fn ops_the_bridge_names() -> BTreeSet<String> {
         include_str!("../../src/labels.rs"),
         include_str!("../../src/provenance.rs"),
         include_str!("../../src/provenance/edits.rs"),
+        include_str!("../../src/provenance/panel_gaps.rs"),
         include_str!("../../src/hyperlinks.rs"),
     ]
     .concat();
@@ -176,7 +177,7 @@ fn every_reason_is_a_reason() {
 /// The bridge's own count, so the headline number in the module doc
 /// cannot drift from the code without a failure.
 #[test]
-fn the_script_surface_reaches_210_of_211() {
+fn the_script_surface_reaches_213_of_214() {
     // 144 of 145: v0.71.13 added insertFootnote and deleteFootnote (ADR
     // 163), deleteHyperlink and editHyperlink (ADR 164) and
     // updateTableOfContents (ADR 165); v72 generateIndex (ADR 168),
@@ -205,9 +206,11 @@ fn the_script_surface_reaches_210_of_211() {
     // v81 relinkImage (engine ADR 1308); v82 setFacingPages (engine ADR
     // 1312); v91 clearProperty and setTextDefaults (engine ADR 1389); v92
     // replaceFont, setBookmarkDestination, the six article edits,
-    // anchorFrame and setStyleExportTag (engine ADR 1394).
-    assert_eq!(ops_the_bridge_names().len(), 210);
-    assert_eq!(paged_wire::MUTATION_NAMES.len(), 211);
+    // anchorFrame and setStyleExportTag (engine ADR 1394); v93
+    // setTargetEffectProperty, setGuideLocked and moveFrameToPage (engine
+    // ADR 1398).
+    assert_eq!(ops_the_bridge_names().len(), 213);
+    assert_eq!(paged_wire::MUTATION_NAMES.len(), 214);
 }
 
 /// The names the bridge actually installs, read out of `install_bridge`

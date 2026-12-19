@@ -43,6 +43,8 @@ impl PropertyPath {
             PropertyPath::CharacterLeading => "character.leading",
             PropertyPath::CharacterTracking => "character.tracking",
             PropertyPath::CharacterFillColor => "character.fillColor",
+            PropertyPath::CharacterStrokeColor => "character.strokeColor",
+            PropertyPath::CharacterStrokeWeight => "character.strokeWeight",
             PropertyPath::ParagraphSpaceBefore => "paragraph.spaceBefore",
             PropertyPath::ParagraphSpaceAfter => "paragraph.spaceAfter",
             PropertyPath::ParagraphFirstLineIndent => "paragraph.firstLineIndent",

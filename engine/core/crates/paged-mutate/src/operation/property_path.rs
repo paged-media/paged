@@ -121,6 +121,15 @@ pub enum PropertyPath {
     /// `Value::ColorRef(Some(swatch_id))` or `Value::ColorRef(None)`
     /// for "no fill". Addressed against `NodeId::StoryRange`.
     CharacterFillColor,
+    /// Engine ADR 1398 — the text's stroke colour (`StrokeColor` on a run
+    /// or a text style): `Value::ColorRef(Some(swatch))`; `ColorRef(None)`
+    /// clears the level's own value (inherit). On a `StoryRange`, or a
+    /// paragraph / character style through `SetStyleProperty`. Paint-only.
+    CharacterStrokeColor,
+    /// Engine ADR 1398 — the text stroke's weight in points
+    /// (`StrokeWeight`): `Value::Length`, `Length(None)` clears (a stroke
+    /// with no weight draws at 1 pt). Paint-only.
+    CharacterStrokeWeight,
     /// SDK Phase 3 — paragraph space-before in points. Value is
     /// `Value::Length`. Addressed against `NodeId::StoryRange`;
     /// the apply layer rounds the range to paragraph boundaries

@@ -49,11 +49,13 @@ mod order;
 pub mod pattern;
 pub mod preferences;
 pub use preferences::{CompositingSpace, TransparencyPreference, ViewPreference};
+mod document_setup;
 pub mod report;
 pub mod review;
 pub mod script;
 pub mod text_fit;
 pub mod text_warp;
+pub use document_setup::{ColorSettings, GuideOrientation, RulerGuide, WorkingColorSettings};
 mod text_wrap;
 pub use text_wrap::{ContourOptionType, TextWrap, TextWrapMode, TextWrapSide};
 pub mod theme;
@@ -1144,27 +1146,6 @@ impl OfficeLineEnd {
             OfficeHeadKind::Arrow => ArrowheadType::Simple,
         }
     }
-}
-
-/// Ruler guide on a spread. See [`Spread::guides`].
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub struct RulerGuide {
-    pub orientation: GuideOrientation,
-    /// Coordinate (pt) along the perpendicular axis. For
-    /// `Vertical`, this is the page-local x; for `Horizontal`,
-    /// the page-local y.
-    pub location: f32,
-    /// Zero-based index into the spread's pages. IDML's
-    /// `PageIndex` attribute is 1-based on per-spread guides but
-    /// 0-based in real-world exports inspected — we read it
-    /// verbatim and let downstream consumers clamp.
-    pub page_index: u32,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum GuideOrientation {
-    Vertical,
-    Horizontal,
 }
 
 /// One `<Group>` page-item record. The renderer walks `members` to
@@ -3009,6 +2990,9 @@ pub struct Oval {
     pub image_bytes: Option<Vec<u8>>,
     /// W1.21: see [`Rectangle::image_clip`].
     pub image_clip: Option<ClippingPathSettings>,
+    /// Engine ADR 1398 — see [`Rectangle::frame_fitting`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_fitting: Option<FrameFittingOption>,
     /// `OverprintFill="true"`. See [`TextFrame::overprint_fill`].
     pub overprint_fill: bool,
     /// `OverprintStroke="true"`. See [`TextFrame::overprint_stroke`].
@@ -3124,6 +3108,7 @@ impl Oval {
             image_item_transform: None,
             image_bytes: None,
             image_clip: None,
+            frame_fitting: None,
             overprint_fill: false,
             overprint_stroke: false,
             nonprinting: false,
@@ -3643,6 +3628,9 @@ pub struct Polygon {
     pub image_bytes: Option<Vec<u8>>,
     /// W1.21: see [`Rectangle::image_clip`].
     pub image_clip: Option<ClippingPathSettings>,
+    /// Engine ADR 1398 — see [`Rectangle::frame_fitting`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_fitting: Option<FrameFittingOption>,
     /// `OverprintFill="true"`. See [`TextFrame::overprint_fill`].
     pub overprint_fill: bool,
     /// `OverprintStroke="true"`. See [`TextFrame::overprint_stroke`].
@@ -3790,6 +3778,7 @@ impl Polygon {
             image_item_transform: None,
             image_bytes: None,
             image_clip: None,
+            frame_fitting: None,
             overprint_fill: false,
             overprint_stroke: false,
             nonprinting: false,
@@ -5010,26 +4999,6 @@ pub struct Layer {
     /// so an item on a visible child layer inside a hidden parent group
     /// is still hidden.
     pub parent_id: Option<String>,
-}
-
-/// Document-level color management config. Mirrors the attributes that
-/// real InDesign exports carry on the `<Document>` element (CS6 / IDML
-/// 8.0). Empty defaults match "no opinion" and let the renderer pick
-/// a global fallback.
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
-pub struct ColorSettings {
-    /// `CMYKProfile` attribute, e.g. `"Coated FOGRA39 (ISO 12647-2:2004)"`.
-    pub cmyk_profile: Option<String>,
-    /// `RGBProfile` attribute, e.g. `"sRGB IEC61966-2.1"`.
-    pub rgb_profile: Option<String>,
-    /// `SolidColorIntent` — typically `"UseColorSettings"` (use the
-    /// document's working spaces) or one of `Perceptual`,
-    /// `Saturation`, `RelativeColorimetric`, `AbsoluteColorimetric`.
-    pub solid_color_intent: Option<String>,
-    /// `AfterBlendingIntent` — same value space as `solid_color_intent`.
-    pub after_blending_intent: Option<String>,
-    /// `DefaultImageIntent` — same value space.
-    pub default_image_intent: Option<String>,
 }
 
 /// `<DocumentPreference>` page-setup values the renderer ignores but
@@ -9688,6 +9657,10 @@ pub struct CharacterRun {
     /// inline `w:sdt`). Every run of one control carries it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub control: Option<ContentControl>,
+    /// Engine ADR 1398 — `x-paged:` labels on this text (a binding's oid):
+    /// a labelled span is the runs that carry the same key and value.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub labels: std::collections::BTreeMap<String, String>,
     pub text: String,
 }
 impl CharacterRun {

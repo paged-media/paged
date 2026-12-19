@@ -486,10 +486,29 @@ impl CanvasModel {
                         // re-anchored or deleted.
                         row.orphaned = true;
                     }
+                } else if let Some(start) = row.start.filter(|_| !row.story_id.is_empty()) {
+                    // v93 (engine ADR 1398) — a text thread is on the page
+                    // its first character is laid out on.
+                    if let Some((page, at)) = self.text_page(&row.story_id, start) {
+                        row.page = Some(page);
+                        row.at = Some(at);
+                    }
                 }
                 row
             })
             .collect()
+    }
+
+    /// The page story character `start` is laid out on and the caret's
+    /// top-left there; `None` for overset text or a story with no layout.
+    fn text_page(&self, story_id: &str, start: u32) -> Option<(String, [f64; 2])> {
+        let story = self.scene.stories.iter().find(|s| s.self_id == story_id)?;
+        let offset = crate::mutate::char_to_content_offset(&story.story.paragraphs, start);
+        let mut sel = crate::selection::ContentSelection::caret(story_id, offset);
+        // A thread starting at a line's end is on the next line.
+        sel.affinity = true;
+        let g = crate::geometry::caret_geometry(&self.built, &sel)?;
+        Some((g.page_id.0, [g.x_pt as f64, g.top_pt as f64]))
     }
 
     /// Engine ADR 1055 — whether what a comment anchor names is still in the

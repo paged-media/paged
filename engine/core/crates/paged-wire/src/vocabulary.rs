@@ -264,6 +264,9 @@ mutation_vocabulary! {
     MoveArticleMember,
     AnchorFrame,
     SetStyleExportTag,
+    SetTargetEffectProperty,
+    SetGuideLocked,
+    MoveFrameToPage,
 }
 
 #[cfg(feature = "mutations")]

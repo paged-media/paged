@@ -141,6 +141,12 @@
 // the bookmark ops on the `navigation` fixture (its cross-reference
 // source and its two bookmarks). None has an editor UI of its own yet.
 
+// 2026-12-18: protocol 93 (engine ADR 1398). AC-E2E-CAPS-COVER named three
+// new Mutation ops: setTargetEffectProperty, setGuideLocked and
+// moveFrameToPage. Each got a real-args probe on the geometry fixture: an
+// effect field on a scratch frame's stroke, a scratch guide locked, a
+// scratch frame moved onto a scratch page of another spread.
+
 // 2026-12-18: protocol 92 (engine ADR 1394). AC-E2E-CAPS-COVER named ten
 // new Mutation ops: replaceFont, setBookmarkDestination, the six article
 // ops, anchorFrame and setStyleExportTag. Each got a real-args probe: the
@@ -879,6 +885,22 @@ export const CAPABILITIES: Capability[] = [
     op: "setStyleExportTag",
     status: "supported",
     note: "proto 92, ADR 1394; {styleId, exportType: PDF|EPUB, tag?, class?}; probed on a scratch character style",
+  },
+  // Protocol 93, engine ADR 1398 (the last panels' edits): three Mutation ops.
+  {
+    op: "setTargetEffectProperty",
+    status: "supported",
+    note: "proto 93, ADR 1398; {elementId, target: fill|stroke|content, path, value}; probed with a drop shadow on a scratch frame's stroke",
+  },
+  {
+    op: "setGuideLocked",
+    status: "supported",
+    note: "proto 93, ADR 1398; {guideId, locked}; probed on a scratch guide",
+  },
+  {
+    op: "moveFrameToPage",
+    status: "supported",
+    note: "proto 93, ADR 1398; {frameId, pageId, transform}; probed with a scratch frame onto a scratch page of another spread",
   },
 ];
 
