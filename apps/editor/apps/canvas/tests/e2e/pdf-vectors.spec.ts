@@ -27,6 +27,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
 
+import { menus } from "../drivers";
 import { vectorPdf } from "./harness/vector-pdf";
 import { clickMenuRow, openShell } from "./harness/shell-surface";
 
@@ -123,9 +124,20 @@ test.describe("WP4.12 — PDF or AI as vectors", () => {
       "command:media.paged.pdf.command.convertPlaced",
     );
     await openShell(page, { doc: true });
-    // With nothing selected it refuses, says why, and changes nothing.
+    // With nothing selected the row is greyed and says why (Direct Layout
+    // 08.11, extensions ADR 348 amendment 5), and nothing changes.
     const before = await tree(page);
-    await clickMenuRow(page, "Plugins/PDF/Convert placed PDF to vectors");
+    const row = await menus.reveal(page, [
+      "Plugins",
+      "PDF",
+      "Convert placed PDF to vectors",
+    ]);
+    await expect(row).toHaveAttribute("aria-disabled", "true");
+    await expect(row).toHaveAccessibleDescription(
+      "Select one placed PDF or Illustrator frame.",
+    );
+    await row.click({ force: true });
+    await menus.close(page);
     await expect.poll(() => tree(page)).toBe(before);
   });
 });
