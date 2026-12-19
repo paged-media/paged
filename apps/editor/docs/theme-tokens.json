@@ -501,7 +501,7 @@
     "--paged-input": {
       "group": "Paged semantic channels",
       "light": "240 4% 54%",
-      "dark": "240 5% 49%",
+      "dark": "240 5% 50.5%",
       "highContrast": {
         "light": "240 4% 36%",
         "dark": "240 5% 62%"
@@ -656,7 +656,7 @@
     "--pg-control-border": {
       "group": "surfaces & interaction",
       "light": "#85858e",
-      "dark": "#777783",
+      "dark": "#7a7a87",
       "highContrast": {
         "light": "#57575e",
         "dark": "#9c9ca6"

@@ -47,14 +47,7 @@
 // own no-write-path disable still applies on top (so a row with no
 // selection stays disabled regardless).
 
-import {
-  createContext,
-  lazy,
-  Suspense,
-  useContext,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, Suspense, useContext, useMemo, useState } from "react";
 
 import type { Binding, CompositionNode } from "@paged-media/catalog";
 import type {
@@ -64,6 +57,7 @@ import type {
   Value,
 } from "@paged-media/client";
 
+import { lazyPart } from "../chrome/lazy-part";
 import { useCanvasClient } from "../state/canvas-client-context";
 import { useContentSelection } from "../state/content-selection-context";
 import { useStoryRange } from "../state/story-range";
@@ -114,8 +108,8 @@ import { useListFocus } from "../state/list-focus";
 
 // Schema v1.3's command and presentation rows: only module panels use them
 // and none is on the first paint, so they load with the first such row.
-const SchemaCommandRow = lazy(() => import("./schema-command-row"));
-const SchemaPropertyRowV2 = lazy(() => import("./schema-property-v2"));
+const SchemaCommandRow = lazyPart(() => import("./schema-command-row"));
+const SchemaPropertyRowV2 = lazyPart(() => import("./schema-property-v2"));
 
 /** The schema panel a row is in: a list takes the focus requests made for
  *  it (`openPanel(id, { focus })`, extensions ADR 348 amendment 4). */

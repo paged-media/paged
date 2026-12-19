@@ -87,6 +87,17 @@ const M = defineMessages("app.hostControls", {
 
 // ── custom renders ────────────────────────────────────────────────────
 
+/** ‹ n / N › beside one another: the bar's control is a column (its label
+ *  over its value), and stacked the steps made the bar a row higher than
+ *  any other target's, so that the first selection moved the page. */
+function PageSteps() {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center" }}>
+      <PageNavigator />
+    </span>
+  );
+}
+
 function GoToPage() {
   const strings = useStrings();
   const registries = useRegistries();
@@ -188,7 +199,7 @@ function controls(): ControlContribution[] {
     // 09.03 — the document.
     c("pageNavigator", "pages", t(M.page), [BAR_CONTEXT.document], {
       minWidth: 120,
-      render: PageNavigator,
+      render: PageSteps,
     }),
     c("goToPage", "pages", t(M.goTo), [BAR_CONTEXT.document], {
       command: PAGED_VIEW_GO_TO_PAGE,
@@ -262,7 +273,7 @@ const inputStyle: React.CSSProperties = {
   height: 26,
   width: 56,
   padding: "0 6px",
-  border: "1px solid var(--chrome-divider)",
+  border: "1px solid var(--pg-control-border)",
   borderRadius: "var(--radius-sm)",
   background: "var(--pg-muted)",
   color: "var(--pg-fg)",

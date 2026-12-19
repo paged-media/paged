@@ -22,12 +22,14 @@
 // the dialog's open state. The dialog itself (`apply-style-changes.tsx`)
 // loads the first time a redefinition opens it.
 
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import type { CanvasClient } from "@paged-media/client";
 import {
   createValueStore,
   documentScoped,
+  Deferred,
+  lazyPart,
   useCanvasClient,
   useEditorScope,
   useScoped,
@@ -126,7 +128,7 @@ export function useRedefineStyle(): (range: string) => Promise<boolean> {
   };
 }
 
-const ApplyStyleChanges = lazy(() =>
+const ApplyStyleChanges = lazyPart(() =>
   import("./apply-style-changes").then((m) => ({
     default: m.ApplyStyleChanges,
   })),
@@ -138,8 +140,8 @@ export function ApplyStyleChangesDialog() {
   const open = useSyncExternalStore(store.subscribe, store.get, store.get);
   if (!open) return null;
   return (
-    <Suspense fallback={null}>
+    <Deferred onFailed={() => store.set(null)}>
       <ApplyStyleChanges open={open} onClose={() => store.set(null)} />
-    </Suspense>
+    </Deferred>
   );
 }

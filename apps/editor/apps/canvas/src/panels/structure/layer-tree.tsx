@@ -526,6 +526,7 @@ export function LayerTree(props: LayerTreeProps) {
             tabIndex={-1}
             className="min-w-0 flex-1 truncate border-0 bg-transparent p-0 text-left font-medium"
             data-list-row-select=""
+            title={name}
             aria-keyshortcuts={props.can.rename ? "F2" : undefined}
             onDoubleClick={() =>
               props.can.rename &&
@@ -593,6 +594,7 @@ export function LayerTree(props: LayerTreeProps) {
   const renderItem = (n: LayerTreeNode, item: ObjectNode) => {
     const f = factsFor(n.id);
     const words = itemWords(item, f, ctx, strings);
+    const text = [words.name, words.detail].filter(Boolean).join(" ");
     const selected = elementSelection.some((id) => itemKey(id) === n.id);
     return (
       <span
@@ -604,17 +606,18 @@ export function LayerTree(props: LayerTreeProps) {
       >
         <span className="shrink-0">{kindWord(item.kind, strings)}</span>
         <span
-          className="min-w-0 flex-1 truncate text-muted-foreground"
+          // On the selected row's tint the muted grey falls under 4.5:1.
+          className={`min-w-0 flex-1 truncate ${selected ? "" : "text-muted-foreground"}`}
           data-object-words=""
+          title={text || undefined}
         >
-          {words.name}
-          {words.detail ? ` ${words.detail}` : ""}
+          {text}
         </span>
         <StateBadges facts={f} ctx={ctx} />
         {f?.page ? (
           <span
             aria-hidden="true"
-            className="pg-value shrink-0 text-[10px] text-muted-foreground"
+            className={`pg-value shrink-0 text-[10px] ${selected ? "" : "text-muted-foreground"}`}
           >
             {ctx.folios.get(f.page) ?? f.page}
           </span>

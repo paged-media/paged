@@ -41,9 +41,14 @@ import {
   usePaged,
 } from "@paged-media/shell";
 
+import {
+  useOutputWatch,
+  useSourceModules,
+} from "../../src/panels/output/export-center/sources";
 import { createOpenDocuments } from "../../src/plugins/plugin-open-documents";
 import { createWillSaveRegistry } from "../../src/plugins/plugin-will-save";
 import {
+  countingHandle,
   disposeFileShell,
   mountFileShell,
   settle,
@@ -96,6 +101,18 @@ function Plugin({ onHost }: { onHost(host: BundleHost): void }) {
   return null;
 }
 
+/** What the export surfaces know of the modules' own files. */
+function Outputs({
+  onModules,
+}: {
+  onModules(modules: readonly string[]): void;
+}) {
+  useOutputWatch();
+  const modules = useSourceModules();
+  useLayoutEffect(() => onModules(modules));
+  return null;
+}
+
 const tab = (name: string) =>
   [...document.querySelectorAll<HTMLElement>("[data-dl-document-tab]")].find(
     (t) => t.textContent === name,
@@ -107,6 +124,9 @@ async function show(name: string) {
   });
   await settle();
 }
+
+const bytesOf = async (h: { getFile(): Promise<File> }) =>
+  new Uint8Array(await (await h.getFile()).arrayBuffer());
 
 /** A and B open, B on screen, with a plugin that saw both open. */
 async function both(): Promise<{
@@ -280,5 +300,36 @@ describe("a plugin under several open documents", () => {
     expect(drawn()).toEqual([1]);
     await act(async () => grid.dispose());
     expect(drawn()).toEqual([]);
+  });
+
+  test("two publications of its kind: each offers its file format, and one of no kind does not", async () => {
+    const seen: { modules: readonly string[] } = { modules: [] };
+    const onModules = (modules: readonly string[]) => {
+      seen.modules = modules;
+    };
+    const s = await mountFileShell({
+      several: true,
+      children: <Outputs onModules={onModules} />,
+    });
+    const { documentContext } = s.registries;
+    // A module says what a document is as soon as it is on screen, so from
+    // one deck to the next the kind never changes.
+    let decks = true;
+    const off = documentSessionsOf(s.scope).switched.subscribe(() => {
+      if (decks) documentContext.set("media.paged.slide", "deck");
+    });
+    await act(async () => {
+      documentContext.set("media.paged.slide", "deck");
+    });
+    await s.open(s.a);
+    expect(seen.modules).toEqual(["media.paged.slide"]);
+    await s.open(s.b);
+    expect(seen.modules).toEqual(["media.paged.slide"]);
+    decks = false;
+    await s.open(countingHandle("C.paged", await bytesOf(s.a)));
+    expect(seen.modules).toEqual([]);
+    await show("B");
+    expect(seen.modules).toEqual(["media.paged.slide"]);
+    off();
   });
 });

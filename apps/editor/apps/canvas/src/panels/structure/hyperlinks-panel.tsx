@@ -177,7 +177,7 @@ function DestinationFields({
           {value.address.trim() !== "" && (
             <div
               className={`text-[11px] ${check.ok ? "text-muted-foreground" : ""}`}
-              style={check.ok ? undefined : { color: "var(--pg-danger)" }}
+              style={check.ok ? undefined : { color: "var(--status-error-fg)" }}
               data-address-check={check.ok ? "valid" : "invalid"}
             >
               {check.message}

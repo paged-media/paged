@@ -662,7 +662,7 @@ function FormProgressBar({
           fontSize: 11,
           color:
             p.requiredMissing.length > 0
-              ? "var(--pg-warning, #b54708)"
+              ? "var(--pg-warning-fg)"
               : "var(--pg-muted-fg)",
         }}
       >

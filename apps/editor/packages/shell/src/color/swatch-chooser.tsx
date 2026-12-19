@@ -458,7 +458,7 @@ export function SwatchChooser(props: SwatchChooserProps) {
         {view === "list" && (
           <>
             <CurrentCheck on={isCurrent} />
-            <span data-swatch-name="" style={nameStyle}>
+            <span data-swatch-name="" title={row.name} style={nameStyle}>
               {row.name}
             </span>
             {preview?.outOfGamut && (

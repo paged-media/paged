@@ -27,14 +27,16 @@
 // An editor without the host (a headless one, a script's) is never asked:
 // the command deletes at once there.
 
-import { lazy, Suspense, useLayoutEffect, useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 
 import {
   createValueStore,
   documentScoped,
+  Deferred,
+  type EditorScope,
+  lazyPart,
   useEditorScope,
   useScoped,
-  type EditorScope,
 } from "@paged-media/shell";
 
 import type { PagesPin } from "../../panels/pages/delete-pages-dialog";
@@ -65,7 +67,7 @@ function mountHost(scope: EditorScope): () => void {
   };
 }
 
-const DeletePagesDialog = lazy(() =>
+const DeletePagesDialog = lazyPart(() =>
   import("../../panels/pages/delete-pages-dialog").then((m) => ({
     default: m.DeletePagesDialog,
   })),
@@ -78,8 +80,8 @@ export function DeletePagesConfirmation() {
   const store = useScoped(CONFIRM).pin;
   const pin = useSyncExternalStore(store.subscribe, store.get, store.get);
   return pin ? (
-    <Suspense fallback={null}>
+    <Deferred onFailed={() => store.set(null)}>
       <DeletePagesDialog pin={pin} onClose={() => store.set(null)} />
-    </Suspense>
+    </Deferred>
   ) : null;
 }

@@ -26,12 +26,14 @@
 // The command and the open state load with the editor, the form
 // (`create-guides-form.tsx`) the first time it opens.
 
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
   commandNeeds,
   createValueStore,
+  Deferred,
   documentScoped,
+  lazyPart,
   scopeOf,
   useScoped,
   whenNeeds,
@@ -90,7 +92,7 @@ export function buildCreateGuidesCommands(): CommandContribution[] {
   ];
 }
 
-const CreateGuidesForm = lazy(() =>
+const CreateGuidesForm = lazyPart(() =>
   import("./create-guides-form").then((m) => ({
     default: m.CreateGuidesForm,
   })),
@@ -100,8 +102,8 @@ export function CreateGuidesDialog() {
   const store = useScoped(OPEN);
   const open = useSyncExternalStore(store.subscribe, store.get, store.get);
   return open ? (
-    <Suspense fallback={null}>
+    <Deferred onFailed={() => store.set(false)}>
       <CreateGuidesForm onClose={() => store.set(false)} />
-    </Suspense>
+    </Deferred>
   ) : null;
 }

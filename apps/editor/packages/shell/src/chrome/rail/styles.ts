@@ -31,12 +31,19 @@ export const SINGLE_RAIL_WIDTH = 54;
 /** A row of slots, for how many fit. */
 export const SLOT_PITCH = SLOT_SIZE + SLOT_GAP;
 
+/** What the tools keep when the window is too short for them and the foot:
+ *  two rows (Selection and the tool in hand) and All tools. */
+const TOOLS_MIN_HEIGHT = 3 * SLOT_PITCH;
+
 export const railStyle: CSSProperties = {
   width: RAIL_WIDTH,
   flexShrink: 0,
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "center",
+  // The foot has its full height while the tools keep theirs; in a shorter
+  // window the foot gives way and scrolls, so neither leaves the other out
+  // of reach.
+  display: "grid",
+  gridTemplateRows: `minmax(${TOOLS_MIN_HEIGHT}px, 1fr) minmax(0, auto)`,
+  justifyItems: "center",
   padding: `4px ${RAIL_PAD_X}px 6px`,
   boxSizing: "border-box",
   borderRight: "1px solid var(--chrome-border)",
@@ -46,7 +53,6 @@ export const railStyle: CSSProperties = {
 
 /** The tools and All tools below them: the tools scroll, All tools stays. */
 export const railToolbarStyle: CSSProperties = {
-  flex: "1 1 auto",
   minHeight: 0,
   display: "flex",
   flexDirection: "column",
@@ -85,7 +91,10 @@ export const allToolsStyle: CSSProperties = {
 };
 
 export const footStyle: CSSProperties = {
-  marginTop: "auto",
+  minHeight: 0,
+  overflowX: "hidden",
+  overflowY: "auto",
+  scrollbarWidth: "thin",
   display: "flex",
   flexDirection: "column",
   alignItems: "center",

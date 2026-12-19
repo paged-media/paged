@@ -130,14 +130,16 @@ describe("the PDF importer on the real engine", () => {
     expect(text).toContain("Second page");
   }, 60_000);
 
-  it("bytes that are not a PDF leave the open document alone, and say so", async () => {
+  it("bytes that are not a PDF leave the open document alone, and the host hears of it", async () => {
     covers("importer:media.paged.pdf.importer.pdf");
     const before = await h.host.document.collection("pages");
-    await importer.import({
-      name: "not.pdf",
-      bytes: new TextEncoder().encode("not a pdf at all"),
-      mimeType: "application/pdf",
-    });
+    await expect(
+      importer.import({
+        name: "not.pdf",
+        bytes: new TextEncoder().encode("not a pdf at all"),
+        mimeType: "application/pdf",
+      }),
+    ).rejects.toThrow("could not open");
     expect(await h.host.document.collection("pages")).toEqual(before);
     expect(errors.some((e) => e.includes("not.pdf"))).toBe(true);
   }, 60_000);

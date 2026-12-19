@@ -28,12 +28,14 @@
 // The command and the open state load with the editor, the form
 // (`transform-each-form.tsx`) the first time it opens.
 
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
   createValueStore,
-  placed,
+  Deferred,
   documentScoped,
+  lazyPart,
+  placed,
   scopeOf,
   useScoped,
   type CommandContribution,
@@ -115,7 +117,7 @@ export const TRANSFORM_EACH_MENU_ITEMS: RouteContribution[] = [
   placed(TRANSFORM_EACH_DIALOG_COMMAND, { when: transformEachApplies }),
 ];
 
-const TransformEachForm = lazy(() =>
+const TransformEachForm = lazyPart(() =>
   import("./transform-each-form").then((m) => ({
     default: m.TransformEachForm,
   })),
@@ -125,8 +127,8 @@ export function TransformEachDialog() {
   const store = useScoped(OPEN);
   const targets = useSyncExternalStore(store.subscribe, store.get, store.get);
   return targets ? (
-    <Suspense fallback={null}>
+    <Deferred onFailed={() => store.set(null)}>
       <TransformEachForm targets={targets} close={() => store.set(null)} />
-    </Suspense>
+    </Deferred>
   ) : null;
 }

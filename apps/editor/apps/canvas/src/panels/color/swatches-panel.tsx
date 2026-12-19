@@ -43,7 +43,6 @@
 // land says what failed and why.
 
 import {
-  lazy,
   Suspense,
   useRef,
   useState,
@@ -54,9 +53,11 @@ import {
 import {
   asPropertyFields,
   CatalogRegistryProvider,
+  type ChooserSelect,
   ColorDestinationBar,
   CompositionRenderer,
   Icon,
+  lazyPart,
   PAGED_INPUT_NUMERIC_SCRUB,
   PAGED_LAYOUT_SECTION,
   SwatchChooser,
@@ -73,7 +74,6 @@ import {
   useProviderFirstMutate,
   useProviderProperty,
   writeSelectionProperty,
-  type ChooserSelect,
 } from "@paged-media/shell";
 import {
   FieldSelect,
@@ -100,7 +100,7 @@ import {
 
 // The swatch libraries menu loads after the panel paints: it is a menu the
 // panel offers, not part of the first paint.
-const LibrariesMenu = lazy(() =>
+const LibrariesMenu = lazyPart(() =>
   import("./swatch-libraries").then((m) => ({ default: m.LibrariesMenu })),
 );
 
@@ -133,10 +133,10 @@ const M = defineMessages("app.swatchesBrowser", {
 
 export const SWATCHES_PANEL_ID = "paged.swatches";
 
-const SwatchDefinition = lazy(() =>
+const SwatchDefinition = lazyPart(() =>
   import("./swatch-definition").then((m) => ({ default: m.SwatchDefinition })),
 );
-const ColorGroupDrawer = lazy(() =>
+const ColorGroupDrawer = lazyPart(() =>
   import("./color-group-drawer").then((m) => ({
     default: m.ColorGroupDrawer,
   })),

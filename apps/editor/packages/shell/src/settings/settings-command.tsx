@@ -22,14 +22,16 @@
 // (SettingsDialog.tsx) and its pages load when Settings first opens; every
 // shell body mounts `DeferredSettingsDirectory` (layout/ShellServices.tsx).
 
-import { lazy, Suspense, useEffect } from "react";
+import { useEffect } from "react";
 import { defineMessages, t } from "@paged-media/strings";
 
+import { Deferred } from "../chrome/ContainedError";
+import { lazyPart } from "../chrome/lazy-part";
 import { placed } from "../chrome/menu/placement";
-import { scopeOf } from "../state/editor-scope";
+import { scopeOf, useEditorScope } from "../state/editor-scope";
 import { useRegistries } from "../state/registries-context";
 import "./shell-bindings";
-import { openSettings, useSettingsView } from "./session";
+import { closeSettings, openSettings, useSettingsView } from "./session";
 
 export const SETTINGS = defineMessages("settings", {
   title: "Settings",
@@ -109,7 +111,7 @@ export function useSettingsCommand(): void {
   }, [registries]);
 }
 
-const SettingsWindow = lazy(() =>
+const SettingsWindow = lazyPart(() =>
   import("./SettingsDialog").then((m) => ({ default: m.SettingsWindow })),
 );
 
@@ -117,9 +119,10 @@ const SettingsWindow = lazy(() =>
 export function DeferredSettingsDirectory() {
   useSettingsCommand();
   const view = useSettingsView();
+  const scope = useEditorScope();
   return view.open ? (
-    <Suspense fallback={null}>
+    <Deferred onFailed={() => closeSettings(scope, "revert")}>
       <SettingsWindow key={view.session} />
-    </Suspense>
+    </Deferred>
   ) : null;
 }

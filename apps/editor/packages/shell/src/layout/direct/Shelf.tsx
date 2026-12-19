@@ -144,33 +144,38 @@ export function Shelf() {
           </div>
         </section>
       )}
-      <div role="group" style={clusterStyle}>
-        {drawers.map((d) => (
-          <button
-            key={d.id}
-            type="button"
-            data-dl-shelf-drawer={d.id}
-            data-dl-id={d.panel}
-            aria-expanded={open === d.id}
-            aria-controls={open === d.id ? drawerDomId : undefined}
-            onClick={() => setOpen(open === d.id ? null : d.id)}
-            style={shelfButtonStyle(open === d.id)}
-          >
-            <Icon name={DRAWER_ICON[d.id]} size={14} />
-            {panels.get(d.panel)?.title}
-            {d.id === "preflight" && <PreflightState />}
-          </button>
-        ))}
+      <div className="pg-shelf" style={shelfRowStyle}>
+        <div role="group" style={clusterStyle}>
+          {drawers.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              data-dl-shelf-drawer={d.id}
+              data-dl-id={d.panel}
+              aria-expanded={open === d.id}
+              aria-controls={open === d.id ? drawerDomId : undefined}
+              onClick={() => setOpen(open === d.id ? null : d.id)}
+              title={panels.get(d.panel)?.title}
+              style={shelfButtonStyle(open === d.id)}
+            >
+              <Icon name={DRAWER_ICON[d.id]} size={14} />
+              <span className="pg-shelf-word">
+                {panels.get(d.panel)?.title}
+              </span>
+              {d.id === "preflight" && <PreflightState />}
+            </button>
+          ))}
+        </div>
+        <span style={{ flex: 1 }} />
+        <PageNavigator />
+        <LocationsButton />
+        <span style={dividerStyle} aria-hidden />
+        <FitMenu />
+        <OverviewPopover />
+        <ZoomControl side="top" />
+        <FullScreenButton />
+        <AllPanels />
       </div>
-      <span style={{ flex: 1 }} />
-      <PageNavigator />
-      <LocationsButton />
-      <span style={dividerStyle} aria-hidden />
-      <FitMenu />
-      <OverviewPopover />
-      <ZoomControl side="top" />
-      <FullScreenButton />
-      <AllPanels />
     </footer>
   );
 }
@@ -197,6 +202,12 @@ function PreflightState() {
       : status.warnings > 0
         ? strings.t(STATUS.warnings, { count: status.warnings })
         : strings.t(STATUS.clear);
+  // The status names the worst; the detail every one, so that an error
+  // does not hide the warnings beside it.
+  const counts =
+    status.errors > 0 && status.warnings > 0
+      ? `${result}, ${strings.t(STATUS.warnings, { count: status.warnings })}`
+      : result;
   const text =
     status.tone === "unchecked"
       ? strings.t(STATUS.unchecked)
@@ -228,7 +239,7 @@ function PreflightState() {
       ? [
           strings.t(STATUS.lastCompleted),
           strings.t(STATUS.layoutChecks),
-          current ? result : null,
+          current ? counts : null,
           strings.t(STATUS.coverage, {
             pages: pagesWords(strings, job?.range ?? null, pageCount),
           }),
@@ -245,7 +256,7 @@ function PreflightState() {
       : null,
     status.tone === "stale" || status.tone === "failed"
       ? view.result
-        ? strings.t(STATUS.previous, { result })
+        ? strings.t(STATUS.previous, { result: counts })
         : null
       : null,
     view.failure && status.tone === "failed" ? view.failure.reason : null,
@@ -492,11 +503,12 @@ function AllPanels() {
       data-dl-all-panels
       aria-haspopup="dialog"
       aria-label={strings.t(DL.allPanels)}
+      title={strings.t(DL.allPanels)}
       onClick={() => openPanelPicker(scope, null)}
       style={shelfButtonStyle(false)}
     >
       <Icon name="ui-grid" size={14} />
-      {strings.t(DL.allPanels)}
+      <span className="pg-shelf-word">{strings.t(DL.allPanels)}</span>
     </button>
   );
 }
@@ -505,16 +517,23 @@ function AllPanels() {
 
 const shelfStyle: CSSProperties = {
   position: "relative",
-  display: "flex",
-  alignItems: "center",
-  gap: 8,
   flexShrink: 0,
   height: 40,
-  padding: "0 8px",
   background: "var(--pg-bar)",
   color: "var(--pg-text-primary)",
   borderTop: "1px solid var(--pg-group-perimeter)",
   fontSize: 12.5,
+};
+
+// The controls' row, apart from the drawer: the container its narrow
+// arrangement is measured by (globals.css, `.pg-shelf`).
+const shelfRowStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  height: "100%",
+  padding: "0 8px",
+  whiteSpace: "nowrap",
 };
 
 const clusterStyle: CSSProperties = {
@@ -546,6 +565,8 @@ const iconButtonStyle: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
+  // A narrow shelf drops words, never a control's width.
+  flexShrink: 0,
   width: 26,
   height: 26,
   padding: 0,

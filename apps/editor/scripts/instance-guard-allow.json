@@ -42,9 +42,6 @@
       "listeners": "Subscribers to the page-item clipboard (see `seq`).",
       "pageItemClipboard": "The page-item clipboard (see `seq`)."
     },
-    "apps/canvas/src/commands/clipboard-order.ts": {
-      "last": "The last write of the system clipboard, which every paste waits for: the page has one system clipboard, whichever document or editor copied."
-    },
     "packages/shell/src/demo/overlay.tsx": {
       "current": "The live-demo playground's overlay (the dev and demo builds' guided demo): one guide per page, driven by the page's demo script.",
       "subscribers": "Subscribers to the page's demo overlay (see `current`).",
@@ -89,6 +86,9 @@
     },
     "apps/canvas/src/panels/review/history-panel.tsx": {
       "contextSnaps": "A WeakMap keyed by the edit context that owns the history (its owner object): one snapshot per context, so per editor by construction, and dropped with the context."
+    },
+    "apps/canvas/src/commands/clipboard-order.ts": {
+      "last": "The last write of the system clipboard, which a paste waits for: the browser has one system clipboard, and a paste in one editor may follow a copy in another on the page."
     },
     "apps/canvas/src/commands/app/undo-steps.ts": {
       "readers": "A WeakMap keyed by the editor's engine client: the document's next undo and redo steps Edit ▸ Undo and Redo name, one reader per engine, so per editor by construction, and dropped with the client."

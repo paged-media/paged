@@ -34,8 +34,8 @@
 //     always opens *something* real.
 //
 // Either way the engine owns the final parse via `host.nativeDocument.open`.
-// Capability-gated on `document.openNative@1`; a failure fails LOUD in the log
-// rather than throwing past the host (the mutate-never-throws convention).
+// Capability-gated on `document.openNative@1`; a file that cannot be opened is
+// logged and thrown to the host, which runs the import and reports it.
 
 import { hostHere } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
@@ -104,6 +104,8 @@ async function importPdf(host: BundleHost, file: ImportRequest): Promise<void> {
     host.log.error(
       `${PDF_IMPORTER_ID}: failed to open ${file.name} — ${String(err)}`,
     );
+    // The host tells the person: an importer that returns has opened it.
+    throw err;
   }
 }
 

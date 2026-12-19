@@ -17,8 +17,9 @@
  */
 
 // A publication opening, on the bar (study 09.02): the file, the stage the
-// load has really reached, its pages ready of all, the faces the document
-// lacks so far (Details: "2 font alerts", which opens Fonts), and Cancel
+// load has really reached, its pages ready of all, that the first spread is
+// on the canvas already (Preview) while the rest is composed, the faces the
+// document lacks so far (Details: "2 font alerts", which opens Fonts), and Cancel
 // while the composition runs. Cancel stops the engine's composition and
 // closes the document (`cancelDocumentLoad`): the editor forgets it, its
 // alerts with it, and a step of it that arrives late lands nowhere; the
@@ -43,6 +44,9 @@ const M = defineMessages("app.openingBar", {
   stage: "Stage",
   pages: "Pages",
   pagesOf: "{done} of {count}",
+  preview: "Preview",
+  firstSpread: "First spread",
+  firstSpreadTitle: "The first spread is shown while the rest is composed",
   details: "Details",
   fontAlerts: "{count, plural, one {# font alert} other {# font alerts}}",
   fontAlertsTitle:
@@ -93,6 +97,29 @@ function Pages() {
   );
 }
 
+/** The first page is composed first (engine ADR 1314), so it is there to
+ *  look at long before the publication is whole. */
+function Preview() {
+  const strings = useStrings();
+  const { loading, handle } = useDocument();
+  const first = handle?.pageIds[0];
+  if (
+    !loading?.provisional ||
+    first === undefined ||
+    !loading.composedPageIds?.includes(first)
+  )
+    return null;
+  return (
+    <span
+      data-control-field="opening-preview"
+      title={strings.t(M.firstSpreadTitle)}
+      style={readout}
+    >
+      {strings.t(M.firstSpread)}
+    </span>
+  );
+}
+
 function FontAlerts() {
   const strings = useStrings();
   const registries = useRegistries();
@@ -110,7 +137,7 @@ function FontAlerts() {
           .invoke("paged.panel.show.paged.fonts")
           .catch(() => {})
       }
-      style={{ ...button, color: "var(--pg-warn, #b45309)" }}
+      style={{ ...button, color: "var(--pg-warning-fg)" }}
     >
       {strings.t(M.fontAlerts, { count })}
     </button>
@@ -163,6 +190,11 @@ export function openingContribution(): BarContribution {
         type: "readout",
         minWidth: 64,
         render: Pages,
+      }),
+      c("openingPreview", "opening", t(M.preview), OPENING, {
+        type: "readout",
+        minWidth: 80,
+        render: Preview,
       }),
       c("openingFontAlerts", "opening", t(M.details), OPENING, {
         type: "action",

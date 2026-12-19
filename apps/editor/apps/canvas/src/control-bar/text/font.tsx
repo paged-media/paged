@@ -108,7 +108,7 @@ export function FontFamily() {
               aria-label={strings.t(PICK.missingFont)}
               title={title}
               style={{
-                color: "var(--pg-warn, #b45309)",
+                color: "var(--pg-warning-fg)",
                 display: "inline-flex",
               }}
             >
