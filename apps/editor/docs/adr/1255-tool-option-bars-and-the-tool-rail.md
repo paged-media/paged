@@ -242,10 +242,12 @@ families, one slot each, written in one table per module (`tool-families.ts` in
   selection holds no repeat, and where a repeat is made (Draw ▸ Repeat). A handle drag writes the
   steered parameters through the object model, as the bar does, so the rebuilt instances join the
   write's undo step: one undo restores both.
-- **Open (10.07).** Type on a Path attaches only a story no frame holds: the engine refuses a
-  framed story (`AttachTextToPath`, "already flows into a text frame"), and no operation moves a
-  story out of its frames onto a path. A preview of a selected framed story could only be a
-  refusal, so the study waits for that operation.
+- **The point and the story before the click (10.07).** Add Anchor Point shows the point it would
+  add, hollow; Delete and Convert fill the one they would take and name the outcome. Type on a Path
+  takes the story of the selected text frame, previews it on the path under the pointer and, after
+  a click, keeps the preview there until Enter, a second click or Attach story writes it; Escape or
+  Cancel leaves the story in its frame (draw ADR 370, amendment of the same day; the engine moves a
+  framed story since its ADR 1398).
 
 ## Amendment (2026-12-19): Image's families say what they act on (Direct Layout 10.13–10.21)
 

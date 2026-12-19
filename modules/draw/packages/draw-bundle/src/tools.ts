@@ -102,7 +102,7 @@ const M = defineMessages("draw.tools", {
   lassoSelect: "Lasso Select",
   livePaintBucket: "Live Paint Bucket",
   livePaintSelection: "Live Paint Selection",
-  typeOnPath: "Type on a Path (attach story)",
+  typeOnPath: "Type on a Path",
   repeat: "Repeat (steer the selected repeat)",
   knife: "Knife",
   reshape: "Reshape",
@@ -422,24 +422,14 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       gesture: () => createLivePaintSelectHandler(host),
     },
     // TYPE ON A PATH (C-29, engine protocol v58) — click a Rectangle /
-    // GraphicLine / Polygon and an EXISTING free story flows along it;
-    // alt+click detaches (handlers/text-on-path.ts). The engine has
+    // GraphicLine / Polygon and the chosen story is previewed on it; a
+    // second click, Enter or the bar attaches it; alt+click detaches
+    // (handlers/text-on-path.ts, Direct Layout 10.07). The engine has
     // rendered `<TextPath>` all along; v58 is the first way to CREATE
     // one, so nothing here is an approximation.
     //
-    // THE EDITOR ALREADY SHIPS AN INERT `paged.tool.typePath` — a
-    // built-in rail entry titled "Type on a Path" (icon `tool-typePath`,
-    // shortcut `shift+t`, TEXT cursor) that carries NO `gesture` and
-    // therefore does nothing when picked. A bundle cannot attach
-    // behaviour to a built-in id (`contributeTool` registers a NEW
-    // tool), so this one is Draw's own (Anchors and paths, 10.07) and
-    // takes a DISTINCT title, rather than shadowing the built-in or
-    // pretending to replace it. Retiring the placeholder is an editor-
-    // side call.
-    //
     // SHORTCUT (INV-REG-1, globally unique tool shortcuts): the
-    // canonical `shift+t` is exactly the inert built-in's key, so it is
-    // NOT free. Re-verified at pick time against the editor built-ins
+    // canonical `shift+t` is not free. Re-verified at pick time against the editor built-ins
     // (v a u b t f m l c e r s o g i k h z p n w x d j q \ = - plus the
     // shift+p/t/g trio), this bundle (= - shift+c/u/n/a/m/b/r/j/k/i/d/
     // s/q and, since Live Paint, shift+o/shift+v) and paged.image

@@ -1568,7 +1568,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "anchors in host pen group, lassoSelect own, reshape in transform, typeOnPath in type",
       "delta": "Make a new family. A plain Draw entry must not arm Add Anchor (`draw-bundle/src/edit-context.ts:62` plus controller :337)."
     },

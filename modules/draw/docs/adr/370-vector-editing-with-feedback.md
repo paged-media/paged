@@ -161,3 +161,29 @@ under Objects and images.
 `test/unit/commands/pathfinder-commands.test.ts` checks the commands.
 `tests/e2e/draw-precision.spec.ts` was changed to choose, Cancel and Apply; it has not been run in
 this change.
+
+## Amendment (2026-12-19): the point and the story before the click
+
+Direct Layout 10.07 (editor ADR 1255).
+
+- **Anchor tools.** Before the click, Add Anchor Point shows a hollow point where it would put one,
+  and Delete and Convert fill the point they would take, with "Delete point", "Make smooth" or
+  "Make corner" beside it. The preview and the click run one plan (`planAt` in
+  `handlers/anchors.ts`), so the click changes what was shown. Away from a path nothing shows.
+  Opening Draw arms none of these tools (extensions ADR 1116), so a first click on a curve adds no
+  point.
+- **Type on a Path previews, then writes.** A selected text frame, or a click into one, names the
+  story. Over a path the pointer shows the path outlined, the reading direction and the story's
+  first words with its length. A click keeps that preview on the path; a second click on it, Enter
+  or Attach story writes, in one undo step. Escape, Cancel, a click elsewhere and another tool end
+  the preview with nothing written, so a story stays in its frame until the attachment is
+  confirmed (engine ADR 1398 moves it then). A click used to attach at once.
+- **One state** (`src/type-path.ts`): the tool and the bar (09.43) share the story, the
+  destination and the preview, and one follower draws it, so it works where no bar is mounted. The
+  outline is the page's: a transformed path and a rectangle without a path of its own preview
+  where they stand. The glyphs themselves are not set along the path before the write; the overlay
+  has no door to the renderer's text-path pass.
+
+Tests: `apps/editor/apps/canvas/test/tools/dl-draw-families.dom.test.tsx` (DL-10.07, the mounted
+canvas over the engine), `test/gestures.spec.ts`, `test/headless/text-on-path.spec.ts` and
+`test/bar/type-path-bar.dom.test.tsx` of the draw bundle.

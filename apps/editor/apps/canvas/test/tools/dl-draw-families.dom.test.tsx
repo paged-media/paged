@@ -18,7 +18,7 @@
  */
 
 // Draw's tool families on the mounted canvas over the real engine (Direct
-// Layout 10.09, 10.10, 10.11; editor ADR 1255, amendments of 2026-12-18
+// Layout 10.07, 10.09, 10.10, 10.11; editor ADR 1255, amendments of 2026-12-18
 // and 2026-12-19): paged.draw loaded into the editor beside the built-in
 // tools, its tools reached by their keys and their family cards, judged by
 // the engine's document, its history, the tool in hand and what the tool
@@ -30,13 +30,19 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 import { loadBundle, silentConsole } from "@paged-media/plugin-sdk";
 import type { ToolPreviewShape } from "@paged-media/shell";
-import { buildFixtureIdml, covers, polygon } from "@paged-media/test-kit";
+import {
+  buildFixtureIdml,
+  covers,
+  polygon,
+  textFrame,
+} from "@paged-media/test-kit";
 import { dumpDiff } from "@paged-media/test-kit/headless";
 import {
   BIND_LIVE_PAINT_FACE,
   MAKE_LIVE_PAINT_GROUP_COMMAND_ID,
   drawBundle,
   livePaintLinks,
+  textOnPathOf,
 } from "@paged-media/draw";
 
 import { mountCanvas, type MountedCanvas } from "./canvas-dom";
@@ -284,5 +290,165 @@ describe("DL-10.09 — Draw · Regions and cuts: a face is shown before it is pi
       [400, 400],
       [200, 400],
     ]);
+  });
+});
+
+// ---------------------------------------------------------------- 10.07
+
+const CURVE = { kind: "polygon", id: "ucurve" } as ElementId;
+const CAPTION_FRAME = { kind: "textFrame", id: "ucaption" } as ElementId;
+const CAPTION = "The paper folds along the long edge";
+
+/** An open curve of two cubic segments, (100, 300) over (250, 200) to
+ *  (400, 300), and a text frame whose story is the caption. */
+const curveAndCaption = () => {
+  const point = (a: string, l: string, r: string) =>
+    `<PathPointType Anchor="${a}" LeftDirection="${l}" RightDirection="${r}"/>`;
+  return buildFixtureIdml({
+    name: "dl-anchors",
+    pages: [
+      {
+        id: PAGE,
+        items: [
+          `<Polygon Self="ucurve" GeometricBounds="200 100 300 400" ` +
+            `ItemTransform="1 0 0 1 0 0" FillColor="Swatch/None" ` +
+            `StrokeColor="Color/Black" StrokeWeight="1"><Properties>` +
+            `<PathGeometry><GeometryPathType PathOpen="true"><PathPointArray>` +
+            point("100 300", "100 300", "100 245") +
+            point("250 200", "180 200", "320 200") +
+            point("400 300", "400 245", "400 300") +
+            `</PathPointArray></GeometryPathType></PathGeometry>` +
+            `</Properties></Polygon>`,
+          textFrame("ucaption", [500, 100, 560, 400], "scaption"),
+        ],
+      },
+    ],
+    stories: [{ id: "scaption", paragraphs: [CAPTION] }],
+  });
+};
+
+const anchorsOf = async (m: MountedCanvas) =>
+  (await m.client.pathAnchors(CURVE))?.anchors.map((a) => a.anchor);
+
+const storyFrames = async (m: MountedCanvas) =>
+  (await m.client.frameChain("scaption")).map((l) => l.frameId);
+
+describe("DL-10.07 — Draw · Anchors and paths: the point and the text are seen before they change the path", () => {
+  test("DL-10.07 — Draw opened with no tool asked for: a click on the curve inserts no anchor; Add shows the point it would add, hollow, and Delete and Convert the point they would take, filled", async () => {
+    covers(
+      "tool:media.paged.draw.tool.addAnchor",
+      "tool:media.paged.draw.tool.deleteAnchor",
+      "tool:media.paged.draw.tool.convertAnchor",
+    );
+    const { m } = await mountDraw(curveAndCaption());
+    await m.g.tool("paged.tool.select").zoom(1).settle();
+    const drawn = await anchorsOf(m);
+    expect(drawn).toHaveLength(3);
+    const steps = await history(m);
+
+    // Draw is entered by a double-click on the curve, as any vector object
+    // is. The tool in hand stays the Selection tool.
+    await m.g.dblclick(on([250, 200])).settle();
+    expect(m.state.paged.editContext?.type).toBe("vectorGraphic");
+    expect(m.state.paged.tool.effectiveTool).toBe("paged.tool.select");
+    await m.g.click(on([162, 220])).settle();
+    expect(await anchorsOf(m)).toEqual(drawn);
+    expect(await history(m)).toBe(steps);
+
+    // Add: between two points the proposed one is a hollow ring on the
+    // curve, and away from the curve there is none.
+    await m.g.tool(`${T}addAnchor`).settle();
+    await m.g.move(on([250, 203])).settle();
+    await m.g.move(on([162, 218])).settle();
+    const proposed = preview(m) as unknown as Record<string, unknown>[];
+    expect(proposed).toHaveLength(1);
+    expect(proposed[0]).toMatchObject({ kind: "handle", shape: "round" });
+    expect(proposed[0]!.active).toBeUndefined();
+    expect(Math.abs((proposed[0]!.x as number) - 162)).toBeLessThan(6);
+    await m.g.move(on([250, 420])).settle();
+    expect(preview(m)).toEqual([]);
+    expect(await anchorsOf(m)).toEqual(drawn);
+
+    // Delete and Convert: the point under the pointer is highlighted, and
+    // what becomes of it named. Nothing is written yet.
+    for (const [tool, says] of [
+      ["deleteAnchor", "Delete point"],
+      ["convertAnchor", "Make corner"],
+    ] as const) {
+      await m.g.tool(`${T}${tool}`).settle();
+      await m.g.move(on([252, 201])).settle();
+      expect(preview(m)).toMatchObject([
+        { kind: "handle", x: 250, y: 200, active: true },
+        { kind: "text", text: says },
+      ]);
+    }
+    expect(await anchorsOf(m)).toEqual(drawn);
+    expect(await history(m)).toBe(steps);
+
+    // The click takes the point that was shown, in one step.
+    await m.g
+      .tool(`${T}deleteAnchor`)
+      .click(on([252, 201]))
+      .settle();
+    expect(await anchorsOf(m)).toEqual([
+      [100, 300],
+      [400, 300],
+    ]);
+    expect(await history(m)).toBe(steps + 1);
+  });
+
+  test("DL-10.07 — Type on a Path with the caption's frame selected: the pointer over the curve and a click preview the caption on it, Escape cancels, and the caption is still in its frame; a click and Enter run it along the curve in one step, and one undo puts it back", async () => {
+    covers("tool:media.paged.draw.tool.typeOnPath");
+    const { m, host } = await mountDraw(curveAndCaption());
+    await m.g.tool("paged.tool.select").zoom(1).settle();
+    await act(async () => {
+      m.state.paged.selection.setElementSelection([CAPTION_FRAME]);
+    });
+    const before = await m.dump();
+    const steps = await history(m);
+
+    await key({ key: "H", code: "KeyH", shiftKey: true });
+    await m.settle();
+    expect(m.state.paged.tool.effectiveTool).toBe(`${T}typeOnPath`);
+    // Over the curve: its outline, the reading direction, the words.
+    await m.g.move(on([250, 201])).settle();
+    const words = `“${CAPTION.slice(0, 32).trimEnd()}…” · 7 words`;
+    expect(preview(m)).toHaveLength(3);
+    expect(preview(m)[2]).toMatchObject({ kind: "text", text: words });
+
+    // A click keeps the preview on the curve and writes nothing.
+    await m.g.click(on([250, 201])).settle();
+    expect(m.state.paged.selection.elementSelection).toEqual([CURVE]);
+    expect(layered(m)).toHaveLength(3);
+    expect(layered(m)[2]).toMatchObject({ kind: "text", text: words });
+    expect(await storyFrames(m)).toEqual(["ucaption"]);
+
+    // Cancelled: the preview is gone and the caption is in its frame, the
+    // document untouched.
+    await key({ key: "Escape", code: "Escape" });
+    await m.settle();
+    expect(layered(m)).toEqual([]);
+    expect(dumpDiff(before, await m.dump())).toEqual([]);
+    expect(await storyFrames(m)).toEqual(["ucaption"]);
+    expect(await history(m)).toBe(steps);
+
+    // Again, and Enter attaches: one step out of the frame and back.
+    await m.g.click(on([250, 201])).settle();
+    expect(layered(m)).toHaveLength(3);
+    await key({ key: "Enter", code: "Enter" });
+    await m.settle();
+    await m.settle();
+    expect(layered(m)).toEqual([]);
+    expect(textOnPathOf(await host.document.getMetadata(CURVE))?.story).toBe(
+      "scaption",
+    );
+    expect(await storyFrames(m)).toEqual([]);
+    expect(await history(m)).toBe(steps + 1);
+    await act(async () => {
+      await m.client.undo();
+    });
+    await m.settle();
+    expect(await storyFrames(m)).toEqual(["ucaption"]);
+    expect(dumpDiff(before, await m.dump())).toEqual([]);
   });
 });

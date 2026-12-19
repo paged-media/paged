@@ -247,6 +247,31 @@ export const TEXT_ON_PATH_KINDS = new Set([
   "polygon",
 ]);
 
+/** Why a clicked element cannot host type on a path, or null when it
+ *  can (or when only the engine can say). Pure — exported so the
+ *  conformance spec pins the TextFrame wording without a round trip. */
+export function pathHostRefusal(kind: string): string | null {
+  if (TEXT_ON_PATH_KINDS.has(kind)) return null;
+  if (kind === "textFrame") {
+    return (
+      "a text frame cannot host type on a path — its glyphs are emitted by the " +
+      "STORY pass, so a second flow on the same frame would render a lie. " +
+      "Click a rectangle, graphic line or polygon"
+    );
+  }
+  if (kind === "oval") {
+    return (
+      "an oval cannot host type on a path — the model gives ovals no text_paths " +
+      "field and the renderer's text-path pass never walks them, so the link " +
+      "would draw nothing. Click a rectangle, graphic line or polygon"
+    );
+  }
+  return (
+    `a ${kind} cannot host type on a path (Rectangle / GraphicLine / Polygon ` +
+    "only — those are the kinds the renderer's text-path pass walks)"
+  );
+}
+
 /** The sentence a caller with no free story gets. Pinned by a
  *  conformance test: it must stay ACTIONABLE (it names the workflow that
  *  produces one) rather than degrade into "nothing happened". */
@@ -454,6 +479,14 @@ export async function freeStories(
   return free;
 }
 
+/** A story that can go onto a path, and the text frames it flows in
+ *  (none: it is free). */
+export interface AttachableStory {
+  story: StorySummaryLike;
+  framed: boolean;
+  frames: readonly string[];
+}
+
 /**
  * Every story that can go onto a path: the free ones, then those that
  * flow in text frames (engine ADR 1398: such a story moves onto the path
@@ -462,17 +495,44 @@ export async function freeStories(
  */
 export async function attachableStories(
   host: BundleHost,
-): Promise<{ story: StorySummaryLike; framed: boolean }[]> {
+): Promise<AttachableStory[]> {
   const claimed = new Set(
     (await textOnPathLinks(host)).map((link) => link.ref.story),
   );
-  const out: { story: StorySummaryLike; framed: boolean }[] = [];
+  const out: AttachableStory[] = [];
   for (const story of await documentStories(host)) {
     if (claimed.has(story.selfId)) continue;
     const chain = await host.document.frameChain(story.selfId).catch(() => []);
-    out.push({ story, framed: chain.length > 0 });
+    const frames = chain.map((link) => link.frameId);
+    out.push({ story, framed: frames.length > 0, frames });
   }
   return [...out.filter((s) => !s.framed), ...out.filter((s) => s.framed)];
+}
+
+/** The story with text that flows in the text frame `frame`, or null (an
+ *  empty frame has nothing to run along a path). */
+export async function storyInFrame(
+  host: BundleHost,
+  frame: ElementId,
+): Promise<string | null> {
+  const id = String((frame as { id: unknown }).id);
+  const found = (await attachableStories(host)).find((s) =>
+    s.frames.includes(id),
+  );
+  return found && (found.story.characterCount ?? 0) > 0
+    ? found.story.selfId
+    : null;
+}
+
+/** The story an attach runs when none is named: the one chosen (free, or
+ *  in a frame it then leaves), else the only free one; null when there is
+ *  no single answer. */
+export function pickStory(offered: readonly AttachableStory[]): string | null {
+  const pending = getTextOnPathStory();
+  if (pending && offered.some((s) => s.story.selfId === pending))
+    return pending;
+  const free = offered.filter((s) => !s.framed);
+  return free.length === 1 ? free[0]!.story.selfId : null;
 }
 
 const idOf = (raw: unknown): ElementId | null => {
@@ -492,9 +552,9 @@ export function resolvePathHost(
   return idOf(payload?.elementId) ?? host.selection.get()[0] ?? null;
 }
 
-/** The story an attach should flow: the payload's `storyId`, else the
- *  module-level pending story when it is still free, else the ONLY free
- *  story. `null` when the choice is not unambiguous — never a guess
+/** The story an attach should flow: the payload's `storyId`, else what
+ *  `pickStory` answers: the pending story while it can still be attached,
+ *  else the ONLY free story. `null` when the choice is not unambiguous — never a guess
  *  between several stories (attaching the wrong text is silent damage). */
 export async function resolveAttachStory(
   host: BundleHost,
@@ -502,12 +562,10 @@ export async function resolveAttachStory(
 ): Promise<{ storyId: string } | { storyId: null; reason: string }> {
   const named = strOrNull(payload?.storyId);
   if (named) return { storyId: named };
-  const pending = getTextOnPathStory();
-  const free = await freeStories(host);
-  if (pending && free.some((s) => s.selfId === pending)) {
-    return { storyId: pending };
-  }
-  if (free.length === 1) return { storyId: free[0]!.selfId };
+  const offered = await attachableStories(host);
+  const picked = pickStory(offered);
+  if (picked) return { storyId: picked };
+  const free = offered.filter((s) => !s.framed).map((s) => s.story);
   if (free.length === 0) return { storyId: null, reason: NO_FREE_STORY_NOTE };
   return {
     storyId: null,
@@ -527,6 +585,7 @@ export async function resolveAttachStory(
 // reads it. Defaults to null = "resolve it from the document".
 
 let pendingStory: string | null = null;
+const pendingListeners = new Set<() => void>();
 
 /** The story the tool will attach next (null = auto-resolve). */
 export function getTextOnPathStory(): string | null {
@@ -535,7 +594,15 @@ export function getTextOnPathStory(): string | null {
 
 /** Set the story the tool will attach next (`null` = auto-resolve). */
 export function setTextOnPathStory(storyId: string | null): void {
+  if (pendingStory === storyId) return;
   pendingStory = storyId;
+  for (const l of [...pendingListeners]) l();
+}
+
+/** Hear the pending story change; answers the stop. */
+export function onTextOnPathStoryChange(listener: () => void): () => void {
+  pendingListeners.add(listener);
+  return () => void pendingListeners.delete(listener);
 }
 
 // ------------------------------------------------------------ appliers

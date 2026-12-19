@@ -107,6 +107,7 @@ export const BAR = defineMessages("draw.bar", {
   attach: "Attach story",
   previewAttach: "Preview",
   cancelPreview: "Cancel",
+  previewWords: "“{text}” · {count, plural, one {# word} other {# words}}",
   ineligible: "Pick a rectangle, line or polygon to run the story along.",
   carriesText: "This path carries a story already.",
   flip: "Reading direction",
