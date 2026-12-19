@@ -95,6 +95,16 @@ export async function invoke(page: Page, id: string): Promise<void> {
   );
 }
 
+/** Show a tab of the Web source panel (Direct Layout 27.01): Code holds the
+ *  HTML and CSS, Check the browser preview and the last command's readout. */
+export async function showSourceTab(
+  page: Page,
+  tab: "code" | "inputs" | "layout" | "check",
+): Promise<void> {
+  await page.locator(`[data-web-tab="${tab}"]`).click();
+  await expect(page.locator(`[data-web-tab-panel="${tab}"]`)).toBeVisible();
+}
+
 /** Raw mutation through the worker client (setup steps that are not the
  *  step under test). Resolves with the reply envelope. */
 export async function mutate(

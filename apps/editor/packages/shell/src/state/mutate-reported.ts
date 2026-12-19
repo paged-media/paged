@@ -126,6 +126,18 @@ export function setMutationReportSink(
   else SINKS.delete(client);
 }
 
+/** The client each wrapping client stands for. */
+const WRAPPED = new WeakMap<object, object>();
+
+/** `wrapper` writes for `client` (typing folds its keys through one): what
+ *  it is refused is reported where `client`'s refusals are. */
+export function reportMutationsAs(
+  wrapper: Pick<CanvasClient, "mutate">,
+  client: Pick<CanvasClient, "mutate">,
+): void {
+  WRAPPED.set(wrapper, client);
+}
+
 type MutateOptions = NonNullable<Parameters<CanvasClient["mutate"]>[1]> & {
   /** The attempted action, a lowercase verb phrase in the editor's
    *  language ("unlink the frames"); default "apply the change". */
@@ -173,7 +185,7 @@ export async function mutateReported(
   const { action, ...mutateOptions } = options;
   const report = (error: unknown, refused: boolean) => {
     const r = refusedMutationReport(mutation, error, refused, action);
-    const sink = SINKS.get(client);
+    const sink = SINKS.get(WRAPPED.get(client) ?? client);
     if (sink) sink(r);
     else console.warn(`[mutation] ${r.detail}`);
   };

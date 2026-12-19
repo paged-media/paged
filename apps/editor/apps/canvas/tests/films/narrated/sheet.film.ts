@@ -40,6 +40,7 @@ import {
   textOfFrames,
 } from "../../e2e/harness/idml-stories";
 import { cameraScale, screenPoint } from "../../e2e/harness/viewport";
+import { panels } from "../../drivers";
 import { openPanel } from "../../fidelity/canvas-driver";
 import { cutToSample, moveTo, sampleRole } from "../kit/samples";
 
@@ -450,10 +451,7 @@ film("sheet", async (k) => {
       )
     ).parts[0].box[3];
     expect(tableBottom, "the table's bottom edge").toBeGreaterThan(100);
-    await press(
-      k,
-      page.locator('[data-dock-tab="media.paged.sheet.panel.workbook"]'),
-    );
+    await press(k, panels.tabById(page, "media.paged.sheet.panel.workbook"));
     const charts = page.locator('[data-sheet-section="charts"]');
     await press(k, charts.locator("summary"));
     await expect(page.locator("[data-sheet-chart-list]")).toContainText(

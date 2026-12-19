@@ -99,13 +99,13 @@ describe("Direct Layout 13.17: Compare versions", () => {
       new EngineWorker((await headlessEngine()).worker),
       new EngineWorker((await headlessEngine()).worker),
     ];
-    setSideEngineFactory(
-      s.scope,
-      () =>
-        new CanvasClient({
-          workerFactory: () => sides.shift()! as unknown as Worker,
-        }),
-    );
+    let asked = 0;
+    setSideEngineFactory(s.scope, () => {
+      asked += 1;
+      return new CanvasClient({
+        workerFactory: () => sides.shift()! as unknown as Worker,
+      });
+    });
     const { lib, id, earlier, later } = await libraryWithVersions(s.client);
     await act(async () => setLibrary(s.scope, lib as unknown as LibraryClient));
 
@@ -127,12 +127,13 @@ describe("Direct Layout 13.17: Compare versions", () => {
         b: { kind: "library", docId: id, target: later, label: "Later" },
       }),
     );
-    await until(
-      () =>
-        q("[data-compare-dialog]")?.getAttribute("data-compare-status") !==
-        "loading",
-      "the comparison is shown",
-    );
+    // The dialog's code loads on demand: not there yet is not shown yet.
+    await until(() => {
+      const status = q("[data-compare-dialog]")?.getAttribute(
+        "data-compare-status",
+      );
+      return status != null && status !== "loading";
+    }, "the comparison is shown");
     expect(q("[data-compare-failed]")).toBeNull();
     expect(q("[data-compare-dialog]")!.textContent).toContain(
       "Read-only: nothing here changes the document.",
@@ -144,6 +145,14 @@ describe("Direct Layout 13.17: Compare versions", () => {
       q<HTMLElement>(`[data-compare-side="${s_}"]`)!;
     expect(side("a").querySelector("img")).not.toBeNull();
     expect(side("b").querySelector("img")).not.toBeNull();
+
+    // The editor behind the dialog goes on (its camera, a late read): the
+    // comparison stays the one that was loaded, and no engine is made anew.
+    await act(async () => s.probe.setCamera({ ...camera, tx: -61 }));
+    await act(async () => s.probe.setCamera(camera));
+    await settle();
+    expect(asked).toBe(2);
+    expect(pageLine()).toBe("Page 1 of 3");
 
     // To page 3, which only the later version has: both sides move.
     const next = () => q<HTMLButtonElement>('button[aria-label="Next page"]')!;

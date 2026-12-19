@@ -70,6 +70,8 @@
 // hook and a diagnostic; this spec is the only thing that reads it.
 
 import { expect, test, type Page } from "@playwright/test";
+
+import { panels } from "../drivers";
 import { fitFirstPage } from "../fidelity/canvas-driver";
 
 import { openCanvas, openPanel } from "../fidelity/canvas-driver";
@@ -384,9 +386,9 @@ async function enterSheetContext(
   panel: string,
 ): Promise<void> {
   await openPanel(page, panel);
-  await expect(
-    page.locator(`[data-dock-tab="${panel}"][data-active]`),
-  ).toBeVisible({ timeout: 10_000 });
+  await expect(panels.tabById(page, panel, { selected: true })).toBeVisible({
+    timeout: 10_000,
+  });
   const at = await elementScreenCenter(page, frame);
   expect(at).not.toBeNull();
   await page.mouse.dblclick(at!.x, at!.y);
@@ -394,9 +396,7 @@ async function enterSheetContext(
     timeout: 10_000,
   });
   // The entry did NOT displace the panel that is about to retarget.
-  await expect(
-    page.locator(`[data-dock-tab="${panel}"][data-active]`),
-  ).toBeVisible();
+  await expect(panels.tabById(page, panel, { selected: true })).toBeVisible();
 }
 
 test.describe("E2E text-retarget (ADR 023 — the VALUE axis)", () => {

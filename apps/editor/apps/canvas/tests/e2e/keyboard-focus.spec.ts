@@ -30,6 +30,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
+import { rail } from "../drivers";
 import {
   SHELL,
   blurAll,
@@ -81,7 +82,8 @@ test.describe("focus: the ring, the menus, the toolbars, the dialogs", () => {
       return { style: style.outlineStyle, width: style.outlineWidth };
     });
     expect(ring).toEqual({ style: "solid", width: "2px" });
-    await page.locator("[data-panel-rail-item]").first().click();
+    // A chrome control clicked with the pointer: a tool rail button.
+    await rail.toolbar(page).getByRole("button").first().click();
     const clicked = await page.evaluate(() =>
       (document.activeElement as HTMLElement).matches(":focus-visible"),
     );

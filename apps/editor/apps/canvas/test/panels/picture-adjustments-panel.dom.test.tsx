@@ -23,6 +23,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
+import { fireEvent } from "@testing-library/react";
 
 import {
   OPEN_IN_IMAGE_EDITOR_COMMAND_ID,
@@ -122,6 +123,20 @@ describe("Picture adjustments [images-graphics.image-filter-stack]", () => {
     );
     await h.click(q(h, "[data-adjust-reset]"));
     expect(await h.get(addr(h.scene.rect), PATH)).toEqual(stack([]));
+  });
+
+  test("adjustments added one right after the other all count", async () => {
+    covers("panel:paged.picture-adjustments");
+    const h = await mount();
+    await h.select([h.scene.rect]);
+    const add = () => q<HTMLSelectElement>(h, "[data-adjust-add]");
+    fireEvent.change(add(), { target: { value: "exposure" } });
+    fireEvent.change(add(), { target: { value: "threshold" } });
+    await h.settle();
+    expect(rows(h)).toEqual(["exposure", "threshold"]);
+    expect(await h.get(addr(h.scene.rect), PATH)).toMatchObject({
+      value: [{ op: "exposure" }, { op: "threshold" }],
+    });
   });
 
   test("a preset appends its ops; an out-of-range value is refused in words", async () => {

@@ -46,6 +46,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 
+import { panels, workspace } from "../drivers";
 import {
   OUT,
   ROUNDS,
@@ -128,7 +129,7 @@ test("dock tab switch", async ({ page }) => {
   const { d } = await seed(page);
   const ids = ["paged.properties", "paged.swatches", "paged.layers"];
   for (const id of ids) await d.openPanel(id);
-  const tab = (id: string) => page.locator(`[data-dock-tab="${id}"]`);
+  const tab = (id: string) => panels.tabById(page, id);
   await expect(tab(ids[2]!)).toBeVisible();
   const out: Sample[] = [];
   for (let i = 0; i < ROUNDS; i++) {
@@ -159,12 +160,14 @@ test("chrome toggle", async ({ page }) => {
 
 test("mode round trip", async ({ page }) => {
   await seed(page);
-  const option = (id: string) => page.locator(`[data-mode-option="${id}"]`);
-  await expect(option("export")).toBeVisible();
+  // The workspace chooser: the cockpit's mode switcher takes one click;
+  // the Direct Layout header's menu adds the click that opens it, and the
+  // probe counts from that first input.
+  await expect(workspace.chooser(page)).toBeVisible();
   const out: Sample[] = [];
   for (let i = 0; i < ROUNDS; i++) {
     await resetProbe(page);
-    await option(i % 2 === 0 ? "export" : "design").click();
+    await workspace.choose(page, i % 2 === 0 ? "Export" : "Design");
     out.push(await sample(page, 500));
   }
   await expect(page.locator("[data-paged-canvas]")).toBeVisible();

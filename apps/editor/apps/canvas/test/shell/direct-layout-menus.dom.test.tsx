@@ -32,7 +32,6 @@ import {
   createEditorScope,
   memoryStorage,
   menuPlacements,
-  PagedShell,
   routeAddress,
   setEditorStorage,
   useRegistries,
@@ -43,6 +42,7 @@ import { BUILT_IN_TOOLS } from "@paged-media/tools";
 import { covers } from "@paged-media/test-kit";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const MODES: ModeContribution[] = [
   {
@@ -91,11 +91,10 @@ async function mount() {
   let registries: ShellRegistries | null = null;
   await act(async () => {
     render(
-      <PagedShell
+      <TestShell
         client={client}
         scope={scope}
-        ownsPage={false}
-        guardUnload={false}
+        embedded
         panels={[
           {
             id: "paged.pages",
@@ -105,8 +104,6 @@ async function mount() {
         ]}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
         directLayout={{ preview: true, url: true }}
       >
         <Capture
@@ -114,7 +111,7 @@ async function mount() {
             registries = r;
           }}
         />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   await settle();

@@ -36,7 +36,6 @@ import {
   type DocumentHandle,
 } from "@paged-media/client";
 import {
-  PagedShell,
   useContentSelection,
   useEscapeArbiter,
   useRegistries,
@@ -55,6 +54,7 @@ import {
 import { useTextEditing } from "../../src/ui/useTextEditing";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 import { textScene } from "../panels/fixtures";
+import { TestShell } from "../support/test-shell";
 
 afterEach(() => cleanup());
 
@@ -111,7 +111,7 @@ async function mount() {
   let probe: Probe | null = null;
   await act(async () => {
     render(
-      <PagedShell
+      <TestShell
         client={client}
         panels={[{ id: "test.left", title: "Left", component: () => null }]}
         tools={BUILT_IN_TOOLS}
@@ -124,7 +124,6 @@ async function mount() {
             slots: { left: "test.left" },
           },
         ]}
-        initialMode="design"
         canvasComponent={() => (
           <TextInputSurface
             camera={{ scale: 1, tx: 0, ty: 0 }}
@@ -134,7 +133,7 @@ async function mount() {
         )}
       >
         <Integration client={client} onProbe={(p) => (probe = p)} />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   const settle = async () => {

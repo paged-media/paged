@@ -30,7 +30,6 @@ import { useEffect, useState } from "react";
 
 import { CanvasClient } from "@paged-media/client";
 import {
-  PagedShell,
   awaitPlacementPoint,
   createEditorScope,
   placementArmed,
@@ -48,6 +47,7 @@ import {
 import { BUILT_IN_TOOLS } from "@paged-media/tools";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const MODES: ModeContribution[] = [
   {
@@ -128,18 +128,16 @@ async function mountShell(): Promise<{
   probe = null;
   await act(async () => {
     render(
-      <PagedShell
+      <TestShell
         client={client}
         scope={scope}
         panels={[{ id: "test.left", title: "Left", component: () => null }]}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
       >
         <Capture />
         <TestDialog />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   const settle = async () => {

@@ -383,7 +383,6 @@ const panelStyle: CSSProperties = {
   position: "fixed",
   zIndex: 55,
   width: 300,
-  maxHeight: "min(640px, calc(100vh - 24px))",
   display: "flex",
   flexDirection: "column",
   gap: 8,

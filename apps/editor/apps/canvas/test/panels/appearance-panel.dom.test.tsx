@@ -25,6 +25,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
+import { fireEvent } from "@testing-library/react";
 
 import {
   APPEARANCE_SECTIONS,
@@ -235,6 +236,52 @@ describe("Appearance panel", () => {
     expect(
       layerKinds(await h.get(addr(h.scene.rect), "frameAppearance")),
     ).toEqual([]);
+  });
+
+  test("a typed opacity and a click on the same layer's switch both count, read back in between or not", async () => {
+    covers("panel:paged.appearance");
+    const h = await mount();
+    await h.select([h.scene.rect]);
+    await h.click(action(h, "add-fill", "[data-appearance-actions]"));
+    const layer = '[data-appearance-section="layer"]';
+    const own = async () =>
+      layersOf(await h.get(addr(h.scene.rect), "frameAppearance"))!;
+
+    // No awaiting in between: leaving the field writes the opacity, and the
+    // click lands before that write is read back.
+    const opacity = h.root.querySelector<HTMLInputElement>(
+      `${layer} input[aria-label="Opacity"]`,
+    )!;
+    fireEvent.focus(opacity);
+    fireEvent.change(opacity, { target: { value: "40" } });
+    fireEvent.keyDown(opacity, { key: "Enter" });
+    fireEvent.click(action(h, "toggle", layer));
+    await h.settle();
+    expect((await own())[1]).toMatchObject({
+      kind: "fill",
+      opacityPct: 40,
+      enabled: false,
+    });
+
+    // Two moves one right after the other: the second one moves the layer
+    // where the first has put it. Each is one undo step.
+    fireEvent.click(action(h, "down", layer));
+    expect(sections(h).slice(0, 3)).toEqual(["stroke", "fill", "layer"]);
+    fireEvent.click(action(h, "up", layer));
+    fireEvent.click(action(h, "up", layer));
+    await h.settle();
+    expect((await own()).map((l) => l.kind)).toEqual([
+      "frameFill",
+      "frameStroke",
+      "fill",
+    ]);
+    await h.act(() => h.client.undo());
+    expect((await own()).map((l) => l.kind)).toEqual([
+      "frameFill",
+      "fill",
+      "frameStroke",
+    ]);
+    expect(sections(h).slice(0, 3)).toEqual(["stroke", "layer", "fill"]);
   });
 
   test("the frame's own fill moves above its stroke; Clear appearance restores the item", async () => {

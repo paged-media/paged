@@ -31,7 +31,6 @@ import { PNG } from "pngjs";
 import { CanvasClient, type ElementId } from "@paged-media/client";
 import {
   IMAGE_CONTENT_CONTEXT,
-  PagedShell,
   createEditorScope,
   useEditContextEntry,
   useEditContextStack,
@@ -44,6 +43,7 @@ import {
 import { BUILT_IN_TOOLS } from "@paged-media/tools";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const MODES: ModeContribution[] = [
   {
@@ -120,17 +120,15 @@ async function mount() {
   probe = null;
   await act(async () => {
     render(
-      <PagedShell
+      <TestShell
         client={client}
         scope={scope}
         panels={[{ id: "test.left", title: "Left", component: () => null }]}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
       >
         <Capture />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   await settle();

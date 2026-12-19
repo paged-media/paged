@@ -41,6 +41,7 @@
 // 251). Each step still reverses exactly what it inserted.
 
 import type { CanvasClient, Mutation } from "@paged-media/client";
+import { reportMutationsAs } from "@paged-media/shell";
 
 type InsertText = Extract<Mutation, { op: "insertText" }>;
 type Reply = Awaited<ReturnType<CanvasClient["mutate"]>>;
@@ -50,6 +51,14 @@ const bytes = (text: string): number => utf8.encode(text).length;
 
 function isInsert(m: Mutation): m is InsertText {
   return (m as { op?: string }).op === "insertText";
+}
+
+/** Whether `mutate`'s options ask for anything: a reported write
+ *  (`mutateReported`) passes an empty object when it has none. */
+function plain(options: readonly unknown[]): boolean {
+  return options.every(
+    (o) => o == null || Object.values(o).every((v) => v === undefined),
+  );
 }
 
 /** Whether `next` continues `pending`: the same story and cell, at the
@@ -156,7 +165,7 @@ export function createTypingCoalescer(client: CanvasClient): TypingCoalescer {
       if (typeof value !== "function") return value;
       if (prop === "mutate") {
         return (m: Mutation, ...rest: unknown[]) => {
-          if (isInsert(m) && rest.length === 0) return mutateInsert(m);
+          if (isInsert(m) && plain(rest)) return mutateInsert(m);
           flush();
           return (value as (...a: unknown[]) => unknown).call(
             target,
@@ -172,5 +181,7 @@ export function createTypingCoalescer(client: CanvasClient): TypingCoalescer {
     },
   });
 
+  // A refused key is said like any other refused write.
+  reportMutationsAs(proxy, client);
   return { client: proxy, flush, folded: () => folded };
 }
