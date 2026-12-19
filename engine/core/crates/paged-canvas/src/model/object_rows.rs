@@ -502,6 +502,9 @@ impl CanvasModel {
         if path == "cellText" {
             return self.resolve_cell_text(address, value, what);
         }
+        if let Some(m) = self.resolve_frame_text_paint(address, path, value, what) {
+            return Some(m);
+        }
         if path == "basedOn" {
             let VirtualTarget::Style { family, style_id } = address else {
                 return None;

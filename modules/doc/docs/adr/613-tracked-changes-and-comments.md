@@ -179,3 +179,17 @@ and leaves the preference written (`Some(false)`, no longer absent) in the saved
 (`characterHidden`, one undo step).
 
 Evidence: `test/panels/review-bar.dom.test.tsx` (DL-09.61), `test/panels/word-bar.dom.test.tsx`.
+
+## Amendment (2026-12-18, second): Show hidden text is a view preference (Direct Layout 09.60)
+
+The engine now has the session switch the amendment above waited for (engine ADR 1397):
+`setHiddenTextView { show }` shows or hides hidden text for this session, the layout honours it
+over the document preference, and it is view state, as the proof setup is: no undo step, nothing
+in the saved model. The object model reads it as `hiddenTextShown` on the `doc` address (the
+session's view, else the preference) and writes it through the same mutation; null returns to the
+preference. Show hidden text (the Home group's ¶, `word.showHidden`) reads and writes that path,
+so toggling it twice leaves the undo history and `documentShowHiddenText` as they were. Hide text
+is unchanged: the content edit `characterHidden`, one undo step.
+
+Evidence: `test/panels/word-bar.dom.test.tsx` (DL-09.60), `test/word-commands.spec.ts`,
+`test/headless/word-w1.spec.ts`.

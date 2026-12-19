@@ -26,6 +26,7 @@ mod cross_references;
 mod export_tags;
 mod find_place;
 mod glyphs;
+mod master_items;
 mod numbering;
 mod page_delete;
 mod tables;
@@ -35,6 +36,7 @@ mod wrap;
 pub use cross_references::CrossReferenceResult;
 pub use export_tags::StyleExportTag;
 pub use glyphs::GlyphCoverage;
+pub use master_items::MasterItemOnPage;
 pub use numbering::ParagraphNumbering;
 pub(crate) use page_delete::story_excerpt;
 pub use page_delete::{BrokenThread, PageDeleteConsequences, PictureOnPage};
@@ -106,6 +108,10 @@ pub enum LookupQuery {
     /// paragraph and character style's PDF tag (its own or `None`, the
     /// exporter's default then).
     ExportTags,
+    /// v93 (engine ADR 1397) — the master items document page `page_id`
+    /// shows: each one's address on its master, its box on the page and
+    /// whether the page overrides it.
+    MasterItems { page_id: String },
 }
 
 /// A lookup's answer: `kind` names the query's.
@@ -124,6 +130,7 @@ pub enum LookupAnswer {
     /// `None` when no page item has the id.
     WrapContour(Option<WrapContour>),
     ExportTags(Vec<StyleExportTag>),
+    MasterItems(Vec<MasterItemOnPage>),
 }
 
 impl CanvasModel {
@@ -155,6 +162,9 @@ impl CanvasModel {
                 LookupAnswer::WrapContour(self.wrap_contour(item_id))
             }
             LookupQuery::ExportTags => LookupAnswer::ExportTags(self.export_tags()),
+            LookupQuery::MasterItems { page_id } => {
+                LookupAnswer::MasterItems(self.master_items_on_page(page_id))
+            }
         }
     }
 }

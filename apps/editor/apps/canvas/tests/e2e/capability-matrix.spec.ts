@@ -1178,6 +1178,12 @@ const TEXT_PROBES: Probe[] = [
     }),
   },
   {
+    // v93 (engine ADR 1397): the session's view of hidden text. View
+    // state, like the proof setup: nothing to undo.
+    op: "setHiddenTextView",
+    build: async () => ({ op: "setHiddenTextView", args: { show: true } }),
+  },
+  {
     op: "importSwatchLibrary",
     build: async () => ({
       op: "importSwatchLibrary",
@@ -2595,6 +2601,14 @@ const GEOMETRY_PROBES: Probe[] = [
       args: { page: fx.pages[0].pageId },
     }),
   },
+  {
+    // v93 (engine ADR 1397): the whole spread, named by one of its pages.
+    op: "duplicateSpread",
+    build: async ({ fx }) => ({
+      op: "duplicateSpread",
+      args: { spread: fx.pages[0].pageId },
+    }),
+  },
   // ── protocol 70 (core f6a8c56 — the presentation batch, ADR 129/130):
   //    page order, page/document plugin labels, master CRUD and master
   //    item edits. Shapes from canvas-wasm 0.70.0's generated .d.ts and
@@ -3134,6 +3148,51 @@ const GEOMETRY_PROBES: Probe[] = [
         : null;
     },
     setupUndo: 2, // the frame + the placed picture
+  },
+  {
+    op: "removePicture",
+    // v93 (engine ADR 1397): the picture taken out of its frame, the
+    // frame kept. Probed on a frame given a picture's bytes.
+    build: async ({ page, fx }) => {
+      const ids = await newFrames(page, fx.pages[0].pageId, [
+        [10, 10, 120, 120],
+      ]);
+      return ids
+        ? after(
+            page,
+            {
+              op: "replaceImageBytes",
+              args: { elementId: ids[0].id, bytes: PNG_1X1 },
+            },
+            { op: "removePicture", args: { elementId: ids[0].id } },
+          )
+        : null;
+    },
+    setupUndo: 2, // the frame + its picture
+  },
+  {
+    op: "fitFrame",
+    // v93 (engine ADR 1397): the engine's fitting as a mutation, on a
+    // frame given a picture's bytes.
+    build: async ({ page, fx }) => {
+      const ids = await newFrames(page, fx.pages[0].pageId, [
+        [10, 10, 120, 120],
+      ]);
+      return ids
+        ? after(
+            page,
+            {
+              op: "replaceImageBytes",
+              args: { elementId: ids[0].id, bytes: PNG_1X1 },
+            },
+            {
+              op: "fitFrame",
+              args: { elementId: ids[0].id, fit: "Proportionally" },
+            },
+          )
+        : null;
+    },
+    setupUndo: 2, // the frame + its picture
   },
   {
     op: "bindCreated",

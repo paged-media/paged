@@ -27,14 +27,22 @@ use crate::mutate::char_to_content_offset;
 /// starts at the next paragraph's first character, so writing a paragraph
 /// range replaces that paragraph and keeps the break before it.
 pub(crate) fn content_span(story: &paged_model::Story, range: Option<(u32, u32)>) -> (u32, u32) {
-    let chars: Vec<char> = story
-        .paragraphs
+    paragraphs_span(&story.paragraphs, range)
+}
+
+/// [`content_span`] over `paragraphs` (a story's, or a table cell's: engine
+/// ADR 1397).
+pub(crate) fn paragraphs_span(
+    paragraphs: &[paged_model::Paragraph],
+    range: Option<(u32, u32)>,
+) -> (u32, u32) {
+    let chars: Vec<char> = paragraphs
         .iter()
         .flat_map(|p| p.runs.iter())
         .flat_map(|r| r.text.chars())
         .collect();
     let len = chars.len() as u32;
-    let end_of = |c: u32| char_to_content_offset(&story.paragraphs, c.min(len));
+    let end_of = |c: u32| char_to_content_offset(paragraphs, c.min(len));
     let start_of = |c: u32| match chars.get(c as usize) {
         Some(ch) => end_of(c + 1) - ch.len_utf8() as u32,
         None => end_of(c),
@@ -50,26 +58,26 @@ pub(crate) fn content_span(story: &paged_model::Story, range: Option<(u32, u32)>
 /// end of the paragraph it names or at the start of the next (engine ADR
 /// 1345), which the offset alone does not tell apart.
 pub(crate) fn content_span_in(
-    story: &paged_model::Story,
+    paragraphs: &[paged_model::Paragraph],
     range: Option<(u32, u32)>,
     paragraph: Option<u32>,
 ) -> (u32, u32) {
     if let (Some((a, b)), Some(p)) = (range, paragraph) {
         if a == b {
-            if let Some(at) = caret_in(story, a, p as usize) {
+            if let Some(at) = caret_in(paragraphs, a, p as usize) {
                 return (at, at);
             }
         }
     }
-    content_span(story, range)
+    paragraphs_span(paragraphs, range)
 }
 
 /// The content offset of story character `at` inside model paragraph `p`;
 /// `None` when the paragraph does not hold that offset.
-fn caret_in(story: &paged_model::Story, at: u32, p: usize) -> Option<u32> {
+fn caret_in(paragraphs: &[paged_model::Paragraph], at: u32, p: usize) -> Option<u32> {
     let mut chars = 0u32;
     let mut content = 0u32;
-    for (i, para) in story.paragraphs.iter().enumerate() {
+    for (i, para) in paragraphs.iter().enumerate() {
         if i > 0 {
             content += 1;
         }
@@ -98,10 +106,19 @@ fn caret_in(story: &paged_model::Story, at: u32, p: usize) -> Option<u32> {
 /// none (the space `storyRange` and `insertText` address) — with a `\n`
 /// wherever the range crosses into the next paragraph.
 pub(crate) fn story_text(story: &paged_model::Story, range: Option<(u32, u32)>) -> String {
+    paragraphs_text(&story.paragraphs, range)
+}
+
+/// [`story_text`] over `paragraphs` (a story's, or a table cell's: engine
+/// ADR 1397).
+pub(crate) fn paragraphs_text(
+    paragraphs: &[paged_model::Paragraph],
+    range: Option<(u32, u32)>,
+) -> String {
     let (start, end) = range.unwrap_or((0, u32::MAX));
     let mut pieces: Vec<String> = Vec::new();
     let mut offset: u32 = 0;
-    for para in &story.paragraphs {
+    for para in paragraphs {
         let text: String = para.runs.iter().map(|r| r.text.as_str()).collect();
         let len = text.chars().count() as u32;
         let (p0, p1) = (offset, offset + len);

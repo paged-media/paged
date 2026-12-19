@@ -62,7 +62,7 @@ describe("each target builds its own menu", () => {
     expect(rows.some((r) => r.command.startsWith("paged.object."))).toBe(false);
   });
 
-  test("picture (08.14): the picture, the frame, the frame as an object, then Delete frame", () => {
+  test("picture (08.14): the picture, the frame, the frame as an object, then Remove picture and Delete frame", () => {
     const rows = contextRows({ kind: "picture" });
     const own = rows.filter((r) => r.group !== "verbs");
     expect(own.map((r) => [r.group, r.command])).toEqual([
@@ -83,6 +83,7 @@ describe("each target builds its own menu", () => {
       ["object", "paged.object.sendBackward"],
       ["object", "paged.object.sendToBack"],
       ["object", "paged.object.lock"],
+      ["delete", "paged.picture.remove"],
       ["delete", "paged.object.delete"],
     ]);
     expect(rows.find((r) => r.command === "paged.object.lock")?.label).toBe(
@@ -92,9 +93,6 @@ describe("each target builds its own menu", () => {
       "Delete frame",
     );
     expect(rows.filter((r) => r.submenu === "Arrange")).toHaveLength(4);
-    // Remove picture waits for an operation that empties a frame (ADR 249,
-    // amended 2026-12-18): no row.
-    expect(rows.some((r) => r.command === "paged.picture.remove")).toBe(false);
   });
 
   test("objects (08.15): Delete names the count; the verbs stay a group (ADR 1242 §3, as amended)", () => {
@@ -170,24 +168,18 @@ describe("each target builds its own menu", () => {
     ).toBe(false);
   });
 
-  test("a row whose command needs engine support that does not exist is not offered (ADR 249 as amended)", () => {
-    const all = (
-      [
-        { kind: "text" },
-        { kind: "picture" },
-        { kind: "objects", count: 2 },
-        { kind: "cell", row: 1, column: "A" },
-        { kind: "page", pageId: "p1", page: 1 },
-        { kind: "pasteboard" },
-      ] as const
-    ).flatMap((target) => commands(target));
-    for (const missing of [
-      "paged.table.selectRow",
-      "paged.table.selectColumn",
-      "paged.table.selectTable",
-    ])
-      expect(all).not.toContain(missing);
-    expect(all).toContain("paged.table.selectCell");
+  test("cell (08.16): Select › the cell, its row, its column or its table", () => {
+    const select = contextRows({ kind: "cell", row: 3, column: "B" }).filter(
+      (r) => r.submenu === "Select",
+    );
+    expect(select.map((r) => [r.command, r.label])).toEqual([
+      ["paged.table.selectCell", "Cell"],
+      ["paged.table.selectRow", "Row"],
+      ["paged.table.selectColumn", "Column"],
+      ["paged.table.selectTable", "Table"],
+    ]);
+    // One group: the submenu is one block.
+    expect(new Set(select.map((r) => r.group)).size).toBe(1);
   });
 
   test("page (08.17): the page under the pointer, by number and id, never the selection", () => {

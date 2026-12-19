@@ -307,11 +307,15 @@ describe("Links browser: views", () => {
     await click(h, '[data-links-tab="files"]');
     expect(rows(h.root).map((r) => [r.key, r.primary, r.secondary])).toEqual([
       [`file:${ORIGINAL}`, "paper-fold.png", "2 placements"],
-      [contents, "p. 2", "Embedded"],
+      [contents, "p. 2", "Embedded · 2 ppi"],
       [full, "p. 7", "Embedded · 0.2 ppi"],
     ]);
+    // Both fall below 150 ppi: 2 pixels across an inch (the contents
+    // placement, its resolution worked out, engine ADR 1397) and the
+    // cropped full page.
     await click(h, '[data-links-tab="issues"]');
     expect(rows(h.root).map((r) => [r.key, r.badge])).toEqual([
+      [contents, "lo-res"],
       [full, "lo-res"],
     ]);
   });

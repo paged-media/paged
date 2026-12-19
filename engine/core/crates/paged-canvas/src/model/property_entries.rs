@@ -28,66 +28,7 @@ pub(super) fn group_union_aabb(
     spread: &paged_model::Spread,
     group_idx: usize,
 ) -> Option<paged_model::Bounds> {
-    use paged_model::{Bounds, FrameRef};
-    fn leaf_box(spread: &paged_model::Spread, r: FrameRef) -> Option<Bounds> {
-        let (bounds, it) = match r {
-            FrameRef::TextFrame(i) => spread
-                .text_frames
-                .get(i)
-                .map(|f| (f.bounds, f.item_transform)),
-            FrameRef::Rectangle(i) => spread
-                .rectangles
-                .get(i)
-                .map(|f| (f.bounds, f.item_transform)),
-            FrameRef::Oval(i) => spread.ovals.get(i).map(|f| (f.bounds, f.item_transform)),
-            FrameRef::GraphicLine(i) => spread
-                .graphic_lines
-                .get(i)
-                .map(|f| (f.bounds, f.item_transform)),
-            FrameRef::Polygon(i) => spread.polygons.get(i).map(|f| (f.bounds, f.item_transform)),
-            FrameRef::Instance(i) => spread
-                .instances
-                .get(i)
-                .map(|f| (f.bounds, Some(f.item_transform))),
-            FrameRef::Group(_) => None,
-        }?;
-        // `transform_bbox` returns the axis-aligned bbox of the
-        // oriented (bounds × item_transform) box in spread space.
-        Some(crate::hit::transform_bbox(bounds, it))
-    }
-    fn walk(spread: &paged_model::Spread, gi: usize, acc: &mut Option<Bounds>) {
-        let Some(group) = spread.groups.get(gi) else {
-            return;
-        };
-        // Engine ADR 1010: a clip group shows only what lies inside its
-        // clipping path, so the path is its extent (Illustrator's too).
-        let clip = group.clip_member();
-        let members: &[FrameRef] = match &clip {
-            Some(c) => std::slice::from_ref(c),
-            None => &group.members,
-        };
-        for m in members {
-            match *m {
-                FrameRef::Group(child) => walk(spread, child, acc),
-                leaf => {
-                    if let Some(b) = leaf_box(spread, leaf) {
-                        *acc = Some(match acc.take() {
-                            Some(a) => Bounds {
-                                left: a.left.min(b.left),
-                                top: a.top.min(b.top),
-                                right: a.right.max(b.right),
-                                bottom: a.bottom.max(b.bottom),
-                            },
-                            None => b,
-                        });
-                    }
-                }
-            }
-        }
-    }
-    let mut acc: Option<Bounds> = None;
-    walk(spread, group_idx, &mut acc);
-    acc
+    paged_model::group_bounds::group_union_aabb(spread, group_idx)
 }
 
 // ---- W0.3 — read-side enum→IDML-string mirrors + transform

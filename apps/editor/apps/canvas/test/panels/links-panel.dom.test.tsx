@@ -138,7 +138,9 @@ const PNG_2X2 = new Uint8Array([
 ]);
 
 // UX audit F-43, engine ADR 1313 — a picture placed from bytes, with no
-// file behind it, is a link too: counted, named, "embedded".
+// file behind it, is a link too: counted, named, embedded. Its resolution
+// is worked out (engine ADR 1397): 2 × 2 pixels in a 128 pt frame are low
+// resolution, the badge that outranks "embedded".
 describe("Links panel: an embedded picture", () => {
   test("a frame given a picture's bytes is listed as an embedded picture", async () => {
     covers("panel:paged.links");
@@ -157,7 +159,7 @@ describe("Links panel: an embedded picture", () => {
       rows(h.root).map((r) => ({ primary: r.primary, badge: r.badge })),
     ).toEqual([
       { primary: "photo.jpg", badge: "missing" },
-      { primary: "Embedded picture", badge: "embedded" },
+      { primary: "Embedded picture", badge: "lo-res" },
     ]);
   });
 });

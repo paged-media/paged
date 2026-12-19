@@ -834,6 +834,17 @@ pub(super) fn find_text_wrap_mut<'a>(
                     return Some(&mut p.text_wrap);
                 }
             }
+            // Engine ADR 1397 — a group's own wrap.
+            NodeId::Group(_) => {
+                if let Some(g) = parsed
+                    .spread
+                    .groups
+                    .iter_mut()
+                    .find(|g| g.self_id.as_deref() == Some(raw))
+                {
+                    return Some(&mut g.text_wrap);
+                }
+            }
             _ => {}
         }
     }

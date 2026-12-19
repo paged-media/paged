@@ -886,6 +886,11 @@ pub(super) fn apply_insert_node(
         }
         _ => None,
     };
+    // Engine ADR 1397 — a new text frame (its story minted with it) takes
+    // the document's text columns.
+    let defaults = minted
+        .is_some()
+        .then(|| crate::text_defaults::TextDefaults::read(&doc.designmap.labels));
 
     let spread = find_spread_mut(doc, parent_id)
         .ok_or_else(|| OperationError::NodeNotFound(parent.clone()))?;
@@ -921,6 +926,9 @@ pub(super) fn apply_insert_node(
             frame.stroke_color = stroke_color.clone();
             frame.stroke_weight = *stroke_weight;
             frame.item_transform = *item_transform;
+            if let Some(defaults) = &defaults {
+                defaults.apply_to_frame(&mut frame);
+            }
             // Minted or reattached above (before the spread borrow).
             frame.parent_story = text_frame_story.clone();
             spread.spread.text_frames.insert(position, frame);

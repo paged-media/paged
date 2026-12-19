@@ -63,6 +63,7 @@ export interface ModelDocumentProperties {
   proofProfile: string | null;
   proofSimulatePaperWhite: boolean;
   proofIntent: "Perceptual" | "Saturation" | "RelativeColorimetric" | "AbsoluteColorimetric" | null;
+  hiddenTextShown: boolean;
   facingPages: boolean;
   useStandardLabForSpots: boolean;
   activeConditionSet: ModelCondition;
@@ -115,6 +116,7 @@ export interface ModelDocumentWrites {
   proofProfile: string | null;
   proofSimulatePaperWhite: boolean;
   proofIntent: "Perceptual" | "Saturation" | "RelativeColorimetric" | "AbsoluteColorimetric" | null;
+  hiddenTextShown: boolean;
   facingPages: boolean;
   useStandardLabForSpots: boolean;
   activeConditionSet: ModelObjectArgument;
@@ -388,6 +390,7 @@ export interface ModelTextProperties {
   characterLigatures: boolean;
   characterOtfFeatures: string | null;
   characterHighlightColor: string | null;
+  characterFillTint: number | null;
   characterHidden: boolean;
   characterUnderlineType: "none" | "single" | "words" | "double" | "thick" | "dotted" | "dashed" | "dotDash" | "dotDotDash" | "wave" | "doubleWave" | null;
   characterUnderlineColor: string | null;
@@ -480,6 +483,7 @@ export interface ModelTextWrites {
   characterLigatures: boolean;
   characterOtfFeatures: string | null;
   characterHighlightColor: string | null;
+  characterFillTint: number | null;
   characterHidden: boolean;
   characterUnderlineType: "none" | "single" | "words" | "double" | "thick" | "dotted" | "dashed" | "dotDash" | "dotDotDash" | "wave" | "doubleWave" | null;
   characterUnderlineColor: string | null;
@@ -606,6 +610,7 @@ export interface ModelParagraphProperties {
   characterLigatures: boolean;
   characterOtfFeatures: string | null;
   characterHighlightColor: string | null;
+  characterFillTint: number | null;
   characterHidden: boolean;
   characterUnderlineType: "none" | "single" | "words" | "double" | "thick" | "dotted" | "dashed" | "dotDash" | "dotDotDash" | "wave" | "doubleWave" | null;
   characterUnderlineColor: string | null;
@@ -698,6 +703,7 @@ export interface ModelParagraphWrites {
   characterLigatures: boolean;
   characterOtfFeatures: string | null;
   characterHighlightColor: string | null;
+  characterFillTint: number | null;
   characterHidden: boolean;
   characterUnderlineType: "none" | "single" | "words" | "double" | "thick" | "dotted" | "dashed" | "dotDash" | "dotDotDash" | "wave" | "doubleWave" | null;
   characterUnderlineColor: string | null;
@@ -990,6 +996,8 @@ export interface ModelFrameProperties {
   group: ModelFrame | null;
   visibleBounds: [number, number, number, number];
   frameText: string | null;
+  frameTextFillColor: string | null;
+  frameTextFillTint: number | null;
   overflows: boolean;
 }
 
@@ -1185,6 +1193,8 @@ export interface ModelFrameWrites {
   opacityMaskInvert: boolean;
   opacityMaskClip: boolean;
   frameText: string | null;
+  frameTextFillColor: string | null;
+  frameTextFillTint: number | null;
 }
 
 /** A page item: a text frame, a graphic frame, a shape, a line, a group. A text frame knows its story and the text it holds. */

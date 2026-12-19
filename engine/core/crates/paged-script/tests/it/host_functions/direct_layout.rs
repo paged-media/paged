@@ -17,7 +17,8 @@
  */
 
 //! The Direct Layout panels' edits (engine ADR 1394): Replace Font, a
-//! bookmark re-aimed, articles, a frame anchored, a style's export tag.
+//! bookmark re-aimed, articles, a frame anchored, a style's export tag;
+//! and engine ADR 1397's hidden-text view and spread copy.
 
 use super::*;
 
@@ -270,4 +271,34 @@ fn set_style_export_tag() {
     );
     let tags = json_of(&ok(&mut m, "paged.lookup({ kind: 'exportTags' })"));
     assert!(tags.to_string().contains("stress"), "{tags}");
+}
+
+#[test]
+fn set_hidden_text_view() {
+    covers!("script:paged.setHiddenTextView");
+    let mut m = blank();
+    let shown = |m: &mut CanvasModel| {
+        json_of(&ok(m, "paged.get('doc', 'hiddenTextShown')"))["value"].clone()
+    };
+    assert_eq!(shown(&mut m), serde_json::json!(false));
+    let before = snapshot(&m);
+    assert_eq!(ok(&mut m, "paged.setHiddenTextView(true)"), "true");
+    assert_eq!(shown(&mut m), serde_json::json!(true));
+    // The session's view: not an undo step, not the document.
+    assert_eq!(ok(&mut m, "paged.undo()"), "false");
+    assert!(snapshot(&m) == before, "the view wrote the document");
+    assert_eq!(shown(&mut m), serde_json::json!(true));
+    // No argument follows the document's preference again.
+    assert_eq!(ok(&mut m, "paged.setHiddenTextView()"), "true");
+    assert_eq!(shown(&mut m), serde_json::json!(false));
+}
+
+#[test]
+fn duplicate_spread() {
+    covers!("script:paged.duplicateSpread");
+    let (mut m, pid, _, _) = with_story("Hello world");
+    refuses(&mut m, "paged.duplicateSpread('nowhere')", "false");
+    writes(&mut m, &format!("paged.duplicateSpread({pid:?})"), "true");
+    let pages = json_of(&ok(&mut m, "paged.pages()"));
+    assert_eq!(pages.as_array().map(Vec::len), Some(2), "{pages}");
 }

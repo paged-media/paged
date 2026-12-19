@@ -1082,8 +1082,11 @@ export async function createHeadlessEditor(
     clear: () => problemsSink.clear(TARGET_DIAGNOSTIC_SOURCE),
     role: () => "author",
     addressOf: (id) => editorObjectsOf(scope).addressOfElement(id),
-    selectTableCell: (cell) => {
-      opened.push({ kind: "tableCell", detail: cell });
+    selectTableCell: (cell, focus) => {
+      opened.push({
+        kind: "tableCell",
+        detail: focus ? { ...cell, focus } : cell,
+      });
     },
     replacePicture: async (_paged, frame) => {
       opened.push({ kind: "filePicker", detail: `relink:${frame}` });

@@ -932,7 +932,7 @@ fn picture_key(
 /// placement's area scale): `outer` the frame's transform to the page,
 /// `image_t` the picture's own transform into the frame, or, without one,
 /// the stretch of `img_w × img_h` over `bounds`.
-fn pt_per_source_px(
+pub fn pt_per_source_px(
     outer: Transform,
     image_t: Option<[f32; 6]>,
     bounds: paged_model::Bounds,

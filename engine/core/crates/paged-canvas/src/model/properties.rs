@@ -717,6 +717,8 @@ impl CanvasModel {
         let mut leadings: Vec<Option<f32>> = Vec::new();
         let mut trackings: Vec<Option<f32>> = Vec::new();
         let mut fill_colors: Vec<Option<String>> = Vec::new();
+        // Engine ADR 1397 — the text's fill tint.
+        let mut fill_tints: Vec<Option<f32>> = Vec::new();
         let mut applied_character_styles: Vec<String> = Vec::new();
         // W0.1 — character formatting read-side. One bucket per
         // mutable run field so the toolbar can populate its current
@@ -916,6 +918,7 @@ impl CanvasModel {
                 leadings.push(rr.leading);
                 trackings.push(rr.tracking);
                 fill_colors.push(rr.fill_color.clone());
+                fill_tints.push(rr.fill_tint);
                 applied_character_styles.push(run.character_style.clone().unwrap_or_default());
                 font_families.push(rr.font.clone());
                 font_styles.push(rr.font_style.clone());
@@ -977,6 +980,10 @@ impl CanvasModel {
             PropertyEntry {
                 path: PropertyPath::CharacterFillColor,
                 value: collapse_uniform(&fill_colors).map(Value::ColorRef),
+            },
+            PropertyEntry {
+                path: PropertyPath::CharacterFillTint,
+                value: collapse_uniform(&fill_tints).map(Value::Length),
             },
             PropertyEntry {
                 path: PropertyPath::ParagraphSpaceBefore,
