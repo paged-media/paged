@@ -144,6 +144,8 @@ interface CanvasWorkerInstance {
     height: number,
   ): Promise<boolean>;
   resizeGpu?(width: number, height: number): void;
+  /** The tone around the pages of a presented frame, 8-bit sRGB. */
+  setPasteboard?(red: number, green: number, blue: number): void;
   presentFrame?(
     scale: number,
     tx: number,
@@ -284,6 +286,8 @@ let gestureDrainHandle: ReturnType<typeof setTimeout> | null = null;
  *  in an unknown state (`trap.ts`). Null while it can. */
 let engineTrap: string | null = null;
 let renderer: WorkerRenderer | null = null;
+/** The tone around the pages, `#rrggbb`; null until the editor says. */
+let pasteboard: string | null = null;
 /** Pending canvas attach that arrived before the wasm finished loading. */
 let pendingAttach: {
   canvas: OffscreenCanvas;
@@ -495,6 +499,7 @@ type IncomingMessage =
       cssHeight: number;
     }
   | { kind: "resizeCanvas"; dpr: number; cssWidth: number; cssHeight: number }
+  | { kind: "setPasteboard"; color: string }
   | { kind: "renderPageVelloPng"; seq: number; pageId: string; dpi: number }
   | {
       kind: "loadDocumentBinary";
@@ -1361,6 +1366,15 @@ async function dispatch(data: IncomingMessage): Promise<void> {
     return;
   }
 
+  if (data.kind === "setPasteboard") {
+    if (!/^#[0-9a-f]{6}$/i.test(data.color)) return;
+    pasteboard = data.color;
+    // Before the engine is up the colour waits for `attachRenderer`.
+    if (worker) applyPasteboard(worker);
+    renderer?.setBackground(pasteboard);
+    return;
+  }
+
   // S-13 (K-7) — text measurement rides the typed `channel` envelope
   // but is served by the dedicated `CanvasWorker.measureText` query
   // (the v38 wasm method) rather than the generic `handleMessage`
@@ -1481,6 +1495,14 @@ async function webgpuAdapterAvailable(): Promise<boolean> {
   return false;
 }
 
+/** The engine's share of the pasteboard: it clears a presented frame with
+ *  it (the CPU path's renderer has its own). */
+function applyPasteboard(to: CanvasWorkerInstance): void {
+  if (pasteboard === null) return;
+  const rgb = parseInt(pasteboard.slice(1), 16);
+  to.setPasteboard?.((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
+}
+
 async function attachRenderer(
   canvas: OffscreenCanvas,
   dpr: number,
@@ -1531,6 +1553,7 @@ async function attachRenderer(
         : undefined,
   };
 
+  applyPasteboard(worker);
   renderer = new WorkerRenderer(
     canvas,
     wasmShim,
@@ -1540,6 +1563,7 @@ async function attachRenderer(
     cssHeight,
     {
       gpuActive,
+      ...(pasteboard !== null ? { background: pasteboard } : {}),
       onPresentFailed: gpuActive ? () => void handleGpuLoss() : undefined,
     },
   );

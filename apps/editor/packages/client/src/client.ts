@@ -1981,6 +1981,15 @@ export class CanvasClient {
   }
 
   /**
+   * The pasteboard: the tone drawn around the pages, `#rrggbb` (the
+   * editor's `--canvas-surround`). Screen only: no page, snapshot or
+   * export has it.
+   */
+  setPasteboard(color: string): void {
+    this.core.worker.postMessage({ kind: "setPasteboard", color });
+  }
+
+  /**
    * Tear the session down: stop listening and terminate the worker.
    * The wasm core, the loaded document and the undo history all live
    * in that worker, so this discards them — call it on unmount, and

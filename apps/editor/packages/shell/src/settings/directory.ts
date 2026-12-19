@@ -176,6 +176,7 @@ export function groupOfPage(page: SettingsPageId): SettingsGroup | undefined {
 export const ENTRY_LABELS = defineMessages("settings.label", {
   "paged.ml.settings": "Models and processing",
   "paged.theme": "Interface appearance",
+  "paged.pasteboard": "Pasteboard",
   "paged.density": "Interface density",
   "paged.contrast": "Contrast",
   "paged.textSize": "Interface text size",
@@ -246,6 +247,8 @@ export function entryLabel(strings: Strings, entry: DirectoryEntry): string {
  *  surfaces used before, and what people call it. Comma separated. */
 export const ALIASES = defineMessages("settings.alias", {
   "paged.theme": "theme, dark mode, light mode, colour scheme, color scheme",
+  "paged.pasteboard":
+    "pasteboard, canvas colour, canvas color, surround, artboard background",
   "paged.density":
     "density, spacing, compact, comfortable, professional, standard",
   "paged.contrast": "contrast, high contrast, accessibility",
@@ -374,6 +377,8 @@ const VALUE = defineMessages("settings.value", {
   system: "System",
   light: "Light",
   dark: "Dark",
+  midGrey: "Mid grey",
+  asInterface: "As the interface",
   standard: "Standard",
   comfortable: "Comfortable",
   compact: "Compact",
@@ -413,6 +418,14 @@ export function formatSettingValue(
         : value === "light"
           ? t(VALUE.light)
           : t(VALUE.system);
+    case "paged.pasteboard":
+      return value === "light"
+        ? t(VALUE.light)
+        : value === "medium"
+          ? t(VALUE.midGrey)
+          : value === "dark"
+            ? t(VALUE.dark)
+            : t(VALUE.asInterface);
     case "paged.density":
       return value === "compact"
         ? t(VALUE.compact)

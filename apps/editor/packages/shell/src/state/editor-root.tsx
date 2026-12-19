@@ -66,6 +66,7 @@ import {
 import { isComposingKey } from "../focus/key-ownership";
 import { useOptionalTheme } from "./theme-context";
 import { useDensity } from "./density";
+import { usePasteboard } from "./pasteboard";
 import { useContrast } from "./contrast";
 import { useTextSize } from "./text-size";
 
@@ -305,6 +306,7 @@ export function EditorRoot({
   // The interface density (state/density.ts): the attribute re-points the
   // density tokens of styles/theme.css for everything inside the root.
   const density = useDensity();
+  const pasteboard = usePasteboard();
   // High contrast (state/contrast.ts): the attribute re-points the theme's
   // tokens to their high-contrast variant, dark or light.
   const contrast = useContrast();
@@ -322,6 +324,7 @@ export function EditorRoot({
       ref={setRoot}
       data-paged-editor=""
       data-density={density}
+      data-pasteboard={pasteboard}
       data-contrast={contrast}
       data-text-size={textSize}
       className={dark ? "dark" : undefined}

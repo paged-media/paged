@@ -38,6 +38,23 @@
       "sites": [["storedSetting", "STORAGE_KEY"]]
     },
     {
+      "id": "paged.pasteboard",
+      "kind": "preference",
+      "storage": "localStorage",
+      "key": "paged.pasteboard",
+      "scope": "app",
+      "section": "appearance",
+      "label": "Pasteboard",
+      "resetGroup": "appearance",
+      "protected": false,
+      "default": "interface",
+      "values": ["interface", "light", "medium", "dark"],
+      "effect": "the tone around the pages: `data-pasteboard` on the editor's root element, which re-points `--canvas-surround` and its caption colour; the canvas hands the colour to the renderer (CanvasClient.setPasteboard). As the interface by default; never a page, a proof or an export (Edit ▸ Settings ▸ Appearance; editor ADR 1248)",
+      "source": "apps/editor/packages/shell/src/state/pasteboard.ts",
+      "marker": "\"paged.pasteboard\"",
+      "sites": [["storedSetting", "STORAGE_KEY"]]
+    },
+    {
       "id": "paged.density",
       "kind": "preference",
       "storage": "localStorage",

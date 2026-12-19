@@ -109,7 +109,7 @@ function PageDecorationsRender(props: OverlayProps) {
           textAnchor={below ? "middle" : "end"}
           fontSize={11}
           fontFamily="var(--font-sans)"
-          fill="var(--pg-muted-fg)"
+          fill="var(--canvas-surround-fg)"
         >
           {noun
             ? t(M.captionNamed, { noun: capitalise(noun.one), n: i + 1 })

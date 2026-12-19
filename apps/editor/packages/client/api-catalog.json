@@ -3,7 +3,7 @@
   "package": "@paged-media/client",
   "protocol": 93,
   "counts": {
-    "clientMembers": 131,
+    "clientMembers": 132,
     "wireKinds": 85,
     "exports": 114
   },
@@ -892,6 +892,12 @@
           "kind": "method",
           "signature": "resizeCanvas(dpr: number, cssWidth: number, cssHeight: number): void",
           "summary": "Notify the worker of a host canvas resize."
+        },
+        {
+          "name": "CanvasClient.setPasteboard",
+          "kind": "method",
+          "signature": "setPasteboard(color: string): void",
+          "summary": "The pasteboard: the tone drawn around the pages, `#rrggbb` (the editor's `--canvas-surround`)."
         },
         {
           "name": "CanvasClient.dispose",
