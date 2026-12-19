@@ -778,6 +778,16 @@ test.describe("E2E paragraph flow (protocol 64) — Bullets & Numbering list fie
     });
   }
 
+  /** The proposed assignment is a draft: Apply list writes what it
+   *  changed as one step (the brief's 17.01). */
+  async function applyList(page: Page) {
+    const apply = page.locator(
+      `${BULLETS} [data-cockpit-action="bullets-apply"]`,
+    );
+    await expect(apply).toBeEnabled();
+    await apply.click();
+  }
+
   async function fillField(page: Page, testId: string, value: string) {
     const f = page.locator(`${BULLETS} [data-bullets-field="${testId}"]`);
     await expect(f).toBeEnabled();
@@ -813,10 +823,12 @@ test.describe("E2E paragraph flow (protocol 64) — Bullets & Numbering list fie
       value: 4,
     });
     await listSandwich(page, {
-      apply: () =>
-        page
+      apply: async () => {
+        await page
           .locator(`${BULLETS} [data-bullets-field="numbering-format"]`)
-          .selectOption("i, ii, iii, iv..."),
+          .selectOption("i, ii, iii, iv...");
+        await applyList(page);
+      },
       path: "paragraphNumberingFormat",
       expected: { type: "text", value: "i, ii, iii, iv..." },
       restored: { type: "text", value: "" },
@@ -828,30 +840,35 @@ test.describe("E2E paragraph flow (protocol 64) — Bullets & Numbering list fie
   }) => {
     await listOnFirstParagraph(page, "NumberedList");
     const r = range(chain.storyId, P0);
-    // Mode is a model write; restarting at the default 1 repaints nothing.
-    await page
-      .locator(`${BULLETS} [data-bullets-field="numbering-mode"]`)
-      .selectOption("restart");
-    await expect
-      .poll(async () => readProp(page, r, "paragraphNumberingContinue"))
-      .toEqual({ type: "bool", value: false });
+    const mode = page.locator(
+      `${BULLETS} [data-bullets-field="numbering-mode"]`,
+    );
+    const startAt = page.locator(
+      `${BULLETS} [data-num-input="numbering-start-at"]`,
+    );
+    // Restart at 5, proposed, then applied: one step that restarts the
+    // count (restartNumbering), which one undo takes back.
+    const restartAtFive = async () => {
+      await mode.selectOption("restart");
+      await expect(startAt).toBeEnabled();
+      await startAt.fill("5");
+      await startAt.press("Enter");
+      await applyList(page);
+    };
     await listSandwich(page, {
-      apply: async () => {
-        const f = page.locator(
-          `${BULLETS} input[aria-label="numbering-start-at"]`,
-        );
-        await expect(f).toBeEnabled();
-        await f.fill("5");
-        await f.press("Enter");
-      },
+      apply: restartAtFive,
       path: "paragraphNumberingStartAt",
       expected: { type: "length", value: 5 },
       restored: { type: "length", value: null },
     });
+    // Restarted: the paragraph does not continue the count.
+    await restartAtFive();
+    await expect
+      .poll(async () => readProp(page, r, "paragraphNumberingContinue"))
+      .toEqual({ type: "bool", value: false });
     // Mode back to the style default clears the override (Text "").
-    await page
-      .locator(`${BULLETS} [data-bullets-field="numbering-mode"]`)
-      .selectOption("");
+    await mode.selectOption("");
+    await applyList(page);
     await expect
       .poll(async () => readProp(page, r, "paragraphNumberingContinue"))
       .toEqual({ type: "text", value: "" });
@@ -933,7 +950,7 @@ test.describe("E2E paragraph flow (protocol 64) — Bullets & Numbering list fie
 });
 
 test.describe("E2E paragraph flow (protocol 64) — Smart text reflow", () => {
-  test("AC-E2E-FLOW-smartReflow — Max added pages caps the grown chain; Add pages while overset grows it until the story fits; undo drops them @feat:editor-shell.panels.stories @feat:stories-text.overset @level:happy", async ({
+  test("AC-E2E-FLOW-smartReflow — the page allowance caps the grown chain; Add pages while overset grows it until the story fits; undo drops them @feat:editor-shell.panels.stories @feat:stories-text.overset @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
@@ -965,22 +982,38 @@ test.describe("E2E paragraph flow (protocol 64) — Smart text reflow", () => {
     const basePages = (await meta()).pageCount;
     expect(await overset()).toBe(true);
 
+    // Story status, in the story's detail in Stories (the brief's 17.12).
     await openPanel(page, "paged.stories");
     await expect(page.locator('[data-stories-panel="ready"]')).toBeVisible();
-    await setCaret(page, chain.storyId, 0, 0);
-    const inspector = page.locator(`[data-story-reflow="${chain.storyId}"]`);
+    await page.locator(`[data-list-row="${chain.storyId}"]`).click();
+    const inspector = page.locator(`[data-story-status="${chain.storyId}"]`);
     await expect(inspector).toBeVisible();
-    const pill = inspector.locator('[data-toggle-switch="story-reflow-grow"]');
+    const pill = inspector.locator('[data-toggle-switch="story-status-grow"]');
     // The rule is read back from the stories collection (PN-111): a story
     // with no rule reads "off", never an unknown mixed state.
     await expect(pill).toHaveAttribute("data-on", "false");
     await expect(pill).not.toHaveAttribute("data-mixed");
 
-    // Max added pages = 1: the rule goes on with a cap — one generated
+    // Allow up to 1 extra page: a stored preference while reflow is off,
+    // which writes nothing to the document (editor ADR 1248).
+    const allowance = inspector.locator(
+      '[data-story-allowance] input[aria-label="Allow up to"]',
+    );
+    const allow = async (n: number) => {
+      await allowance.focus();
+      await allowance.fill(String(n));
+      await allowance.press("Enter");
+      await expect(
+        inspector.locator("[data-story-allowance-words]"),
+      ).toHaveText(n === 1 ? "1 extra page" : `${n} extra pages`);
+    };
+    await allow(1);
+    await expect(pill).toHaveAttribute("data-on", "false");
+    expect((await meta()).pageCount).toBe(basePages);
+
+    // Add pages turns the rule on with that cap, one step: one generated
     // page, and the story still oversets past it.
-    const max = inspector.locator('input[aria-label="story-reflow-max-pages"]');
-    await max.fill("1");
-    await max.press("Enter");
+    await pill.click();
     await expect(pill).toHaveAttribute("data-on", "true");
     await expect.poll(async () => (await meta()).pageCount).toBe(basePages + 1);
     await expect.poll(overset).toBe(true);
@@ -995,7 +1028,8 @@ test.describe("E2E paragraph flow (protocol 64) — Smart text reflow", () => {
     await expect.poll(async () => (await meta()).pageCount).toBe(basePages);
     await expect(pill).toHaveAttribute("data-on", "false");
 
-    // The pill alone: uncapped, the chain grows until the story fits.
+    // With room enough, the chain grows until the story fits.
+    await allow(50);
     await pill.click();
     await expect(pill).toHaveAttribute("data-on", "true");
     await expect

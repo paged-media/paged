@@ -282,6 +282,10 @@ export interface ToolOptionFieldBase {
   preset?: readonly ToolOptionPreset[];
 }
 
+/** Each kind's `default` is the value the tool reads while the store
+ *  holds none: the popover and the bar show it until one is set
+ *  (extensions ADR 348, amendment 7). Absent: a number shows its minimum
+ *  (0 without one), a toggle off, a select its first option. */
 export type ToolOptionField =
   | (ToolOptionFieldBase & {
       kind: "number";
@@ -289,11 +293,13 @@ export type ToolOptionField =
       max?: number;
       step?: number;
       unit?: string;
+      default?: number;
     })
-  | (ToolOptionFieldBase & { kind: "toggle" })
+  | (ToolOptionFieldBase & { kind: "toggle"; default?: boolean })
   | (ToolOptionFieldBase & {
       kind: "select";
       options: Array<{ value: string; label: string }>;
+      default?: string;
     });
 
 export interface ToolOptionsSpec {
@@ -550,7 +556,7 @@ export interface CommandContribution {
    */
   applicability?: (state: unknown) => CommandApplicability;
   /**
-   * Extensions ADR 348, amendment 5 — for an {@link applicability} that
+   * Extensions ADR 348, amendment 8 — for an {@link applicability} that
    * learns its answer after the selection changes (what a frame's placed
    * file is, read from the document): the bundle calls the listener when
    * the answer changed, and the menus and the palette ask again. A menu
@@ -1408,7 +1414,30 @@ export interface ToolPreviewPath {
   close?: boolean;
   /** Dashed stroke instead of the default solid (preview vocabulary). */
   dashed?: boolean;
+  /** Paint inside the closed contour (extensions ADR 348, amendment 6):
+   *  what a click would act on, shown before it. Ignored on an open
+   *  contour. Absent: an outline only. */
+  fill?: ToolPreviewFill;
+  /** Where each further contour starts in `anchors` (amendment 6): a face
+   *  with a hole is one path of several closed contours, filled even-odd.
+   *  Absent: one contour. */
+  subpathStarts?: readonly number[];
 }
+
+/**
+ * Extensions ADR 348, amendment 6 (Direct Layout 10.09) — the paint a
+ * closed preview contour is filled with:
+ *   - `"region"`: the region a click acts on (the face under the
+ *     pointer), the overlay's highlight tint;
+ *   - `"merge"`: what the gesture joins into one shape;
+ *   - `"remove"`: what the gesture deletes;
+ *   - `#rrggbb`: the paint the click applies, as sRGB.
+ * A host draws the tokens in its own overlay colours, translucent, and a
+ * paint at partial opacity so the artwork under it stays readable; a
+ * value it cannot read is drawn as `"region"`. Probe
+ * `supports("overlay.fill@1")`.
+ */
+export type ToolPreviewFill = "region" | "merge" | "remove" | `#${string}`;
 
 /**
  * A text tool-preview (the overlay TEXT primitive). Closes the RFI

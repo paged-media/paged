@@ -172,6 +172,11 @@ export const HOST_FEATURES: readonly string[] = [
   // like the channel's own `overlay.toolPreview@1`. The headless harness
   // records the shape verbatim.
   "overlay.text@1",
+  // ADR 348 amendment 6 — a fill inside a closed preview path (the face a
+  // click acts on, what a gesture merges or removes, the paint it
+  // applies). Static for `overlay.text@1`'s reason: a field on the same
+  // tool-preview channel, drawn by the renderer of the same host release.
+  "overlay.fill@1",
   // ADR 328 — the document-face door. STATIC like `assets.images@1`: the
   // engine's document registry answers it (protocol 70's `scope`), no
   // injected source is involved, and the worker handshake refuses an engine

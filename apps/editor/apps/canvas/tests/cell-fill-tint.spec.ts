@@ -33,7 +33,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { loadIdml, openCanvas, openPanel } from "./fidelity/canvas-driver";
 import { generatedFixture } from "./e2e/harness/fixtures";
 import { loadViaReactPath, screenPoint } from "./e2e/harness/viewport";
-import { fieldOf, undoOnce } from "./e2e/harness/objects";
+import { fieldOf, undoOnce, updateStyle } from "./e2e/harness/objects";
 import {
   engineGet,
   expectRenderChange,
@@ -195,6 +195,9 @@ test.describe("Cell fill tint (engine 0.71.11)", () => {
     const before = await engineGet(page, address, "cellFillTint");
     const next = before === 35 ? 45 : 35;
     await commitNumber(field, next);
+    // Style options draft; Update style writes the draft as one step
+    // (Direct Layout 16.06).
+    await updateStyle(panel);
     await expect
       .poll(() => engineGet(page, address, "cellFillTint"))
       .toBe(next);
