@@ -209,6 +209,32 @@ export class EngineWorker {
           if (reply.kind === "mutationApplied") this.resolve();
           return;
         }
+        // A face, as bytes (editor ADR 1250, decision 5).
+        const faces = this.engine as unknown as {
+          registerFontDirect?(
+            seq: number,
+            family: string,
+            style: string | undefined,
+            bytes: Uint8Array,
+            scope: string | undefined,
+            doc: string | undefined,
+          ): string;
+        };
+        if (data.op === "registerFont" && faces.registerFontDirect) {
+          this.emit(
+            JSON.parse(
+              faces.registerFontDirect(
+                data.seq,
+                data.family!,
+                data.style ?? undefined,
+                data.bytes!,
+                data.scope ?? undefined,
+                data.doc ?? undefined,
+              ),
+            ),
+          );
+          return;
+        }
         this.emit({ kind: "directBytesReply", seq: data.seq, bytes: null });
         return;
       }
@@ -329,6 +355,10 @@ type Incoming =
       bytes?: Uint8Array;
       path?: string;
       caller?: string | null;
+      family?: string;
+      style?: string | null;
+      scope?: string | null;
+      doc?: string | null;
     }
   | {
       kind: "loadDocumentBinary";

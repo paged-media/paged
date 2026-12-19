@@ -52,13 +52,15 @@ export async function loadDocument(
   // unresolvable document fonts. The result rides the binary
   // side-channel exactly like caller-passed bytes.
   const fontBytes = font ?? (await core.resolveDefaultFont());
-  if (core.fatal) throw core.fatal;
+  const refused = core.refused();
+  if (refused) throw refused;
   const handle = await core.replacingDocument(
     () => {
       const seq = core.nextSeq++;
       const promise = new Promise<DocumentHandle>((resolve, reject) => {
         core.loadDocPending.set(seq, { resolve, reject });
       });
+      core.claim(seq);
       const transfer: Transferable[] = [bytes.buffer];
       if (fontBytes) transfer.push(fontBytes.buffer);
       if (cmykIccProfile) transfer.push(cmykIccProfile.buffer);
@@ -70,6 +72,10 @@ export async function loadDocument(
           font: fontBytes ?? null,
           cmykIccProfile: cmykIccProfile ?? null,
           firstPages: options.firstPages ? [...options.firstPages] : null,
+          // Engine ADR 1396 — the document this load replaces, or (a
+          // document's client with none yet) a load beside the open ones.
+          doc: core.address("loadDocument") ?? null,
+          open: core.opensBeside ? "add" : null,
         },
         // Transfer ownership of the underlying buffers; the caller's
         // Uint8Array references become unusable after this. Saves a
