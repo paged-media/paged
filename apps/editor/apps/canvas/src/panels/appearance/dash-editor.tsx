@@ -33,10 +33,14 @@
 //  2. A DASH WITH MORE THAN THREE PAIRS shows the first three and says how
 //     many it hides, because an edit rewrites the array with the three it
 //     shows.
-//  3. EVERY EDIT IS ONE WRITE (one undo step) through the field's commit,
-//     for the whole selection.
+//  3. EVERY EDIT IS ONE WRITE (one undo step) through the field, for the
+//     whole selection.
+//  4. THE EDITS OF ONE ARRAY TAKE TURNS. A field rewrites the whole array,
+//     and the next field may be typed before this one is read back: each
+//     edit waits for the one before it and changes the pattern the item
+//     then has, so quick edits all count.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   TogglePill,
@@ -77,14 +81,17 @@ const FRESH: DashPair[] = [
   { dash: 0, gap: 0 },
 ];
 
-/** The lengths a field holds: the list itself, or the wire's wrapped
- *  `{ type: "lengths", value }`. `null` when it holds neither. */
-export function lengthsOf(f: ObjectField): number[] | null {
-  if (f.state.state !== "value") return null;
-  const v = f.state.value as unknown;
+/** The lengths in a read value: the list itself, or the wire's wrapped
+ *  `{ type: "lengths", value }`. `null` when it is neither. */
+function lengthsIn(v: unknown): number[] | null {
   if (Array.isArray(v)) return v as number[];
   const inner = (v as { value?: unknown } | null)?.value;
   return Array.isArray(inner) ? (inner as number[]) : null;
+}
+
+/** The lengths a field holds, `null` when it holds none. */
+export function lengthsOf(f: ObjectField): number[] | null {
+  return f.state.state === "value" ? lengthsIn(f.state.value) : null;
 }
 
 const padded = (pairs: readonly DashPair[]): DashPair[] =>
@@ -107,22 +114,40 @@ export function DashEditor() {
   const mixed = field.state.state === "mixed";
   const disabled = field.commit == null || (lengths == null && !mixed);
 
-  const write = (next: number[]) => void field.commit?.(next);
+  // The edit before this one (see 4 above).
+  const last = useRef<Promise<unknown>>(Promise.resolve());
+  /** One edit: `next` gets the pairs the item has when its turn comes
+   *  (`null`: solid) and answers the array to write. */
+  const write = (next: (now: DashPair[] | null) => number[]) => {
+    const { commit, commitEach } = field;
+    const turn = () => {
+      const from = (lengths: number[] | null) => {
+        const now = dashPairsFromLengths(lengths);
+        return next(now ? padded(now.pairs) : null);
+      };
+      return commitEach
+        ? commitEach((current) => from(lengthsIn(current)))
+        : commit?.(from(lengths));
+    };
+    last.current = last.current.then(turn, turn);
+  };
   // Going solid keeps the pattern it leaves, typed here or not, so that
   // dashing the line again brings it back (Direct Layout 18.22).
-  const solid = () => {
-    if (read) setKept(padded(read.pairs));
-    write([]);
-  };
+  const solid = () =>
+    write((now) => {
+      if (now && !mixed) setKept(now);
+      return [];
+    });
 
-  const edit = (index: number, part: keyof DashPair, value: number) => {
-    const next = pairs.map((p, i) =>
-      i === index ? { ...p, [part]: Math.max(0, value) } : p,
-    );
-    setKept(next);
-    // Editing a field of a solid stroke switches the line on.
-    write(dashLengthsFromPairs(next));
-  };
+  const edit = (index: number, part: keyof DashPair, value: number) =>
+    write((now) => {
+      // Editing a field of a solid stroke switches the line on.
+      const next = (now ?? kept).map((p, i) =>
+        i === index ? { ...p, [part]: Math.max(0, value) } : p,
+      );
+      setKept(next);
+      return dashLengthsFromPairs(next);
+    });
 
   const presets = [
     { key: "solid", label: M.solid, lengths: DASH_PRESET_LENGTHS.solid },
@@ -149,7 +174,7 @@ export function DashEditor() {
             data-dash-preset={p.key}
             disabled={disabled}
             onClick={() =>
-              p.lengths.length === 0 ? solid() : write([...p.lengths])
+              p.lengths.length === 0 ? solid() : write(() => [...p.lengths])
             }
             className="h-[24px] rounded border border-input px-2 text-xs disabled:opacity-40"
           >
@@ -164,7 +189,9 @@ export function DashEditor() {
           disabled={disabled}
           testId="dash-dashed"
           label={strings.t(M.dashed)}
-          onToggle={(on) => (on ? write(dashLengthsFromPairs(kept)) : solid())}
+          onToggle={(on) =>
+            on ? write(() => dashLengthsFromPairs(kept)) : solid()
+          }
         />
         {strings.t(M.dashed)}
       </label>

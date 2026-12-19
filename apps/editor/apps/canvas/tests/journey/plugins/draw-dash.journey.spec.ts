@@ -182,7 +182,11 @@ test.describe("journey · paged.draw stroke dash", () => {
     // ── 1. Object ▸ Stroke ▸ Dashes… RAISES THE STROKE PANEL — and writes
     //    nothing on its own. ──
     await invokeCommand(page, "paged.panel.show.paged.stroke");
-    const editor = page.locator("[data-dash-editor]");
+    // The Properties inspector's Stroke section is the same editor; its
+    // panel stays mounted in the tab behind this one.
+    const editor = page
+      .getByRole("tabpanel", { name: "Stroke", exact: true })
+      .locator("[data-dash-editor]");
     await expect(editor, "the Stroke panel's dash editor").toBeVisible({
       timeout: 8_000,
     });

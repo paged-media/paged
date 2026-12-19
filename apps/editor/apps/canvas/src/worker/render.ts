@@ -164,8 +164,11 @@ export class WorkerRenderer {
 
   /** Tiles in cache, of every open document; key = {@link tileKey}. */
   private readonly tiles = new Map<string, CachedTile>();
-  /** Set of {@link tileKey}s currently being awaited. */
-  private readonly pendingTiles = new Set<string>();
+  /** The {@link tileKey}s being decoded, each with the number of the load
+   *  that has it: a page that changes meanwhile starts a newer load under
+   *  the same key, and only that one's tile is kept. */
+  private readonly pendingTiles = new Map<string, number>();
+  private loadNo = 0;
   private readonly tileBudgetBytes: number;
   /** The draw count, the clock of the tiles' LRU. */
   private tickNo = 0;
@@ -388,7 +391,7 @@ export class WorkerRenderer {
     for (const key of [...this.failedTiles]) {
       if (hit(key)) this.failedTiles.delete(key);
     }
-    for (const key of [...this.pendingTiles]) {
+    for (const key of [...this.pendingTiles.keys()]) {
       if (hit(key)) this.pendingTiles.delete(key);
     }
     for (const [key, cached] of [...this.tiles]) {
@@ -412,6 +415,7 @@ export class WorkerRenderer {
   private dropAllTiles(): void {
     this.dirty = true;
     this.failedTiles.clear();
+    this.pendingTiles.clear();
     for (const t of this.tiles.values()) t.bitmap.close();
     this.tiles.clear();
   }
@@ -720,7 +724,10 @@ export class WorkerRenderer {
   private async loadTile(pageId: PageId, widthPx: number): Promise<void> {
     const key = tileKey({ doc: this.doc, pageId, widthPx });
     if (this.pendingTiles.has(key) || this.tiles.has(key)) return;
-    this.pendingTiles.add(key);
+    const load = ++this.loadNo;
+    this.pendingTiles.set(key, load);
+    /** Whether the tile is still this load's to answer for. */
+    const current = () => this.pendingTiles.get(key) === load;
     try {
       const bytes = this.wasm.renderTilePng(pageId, widthPx);
       if (!bytes) {
@@ -737,8 +744,9 @@ export class WorkerRenderer {
       // returns a transferable handle.
       const blob = new Blob([new Uint8Array(bytes)], { type: "image/png" });
       const bitmap = await createImageBitmap(blob);
-      if (!this.pendingTiles.has(key)) {
-        // Its page or document changed during the decode: stale.
+      if (!current()) {
+        // Its page, document or view changed during the decode: stale. A
+        // newer load may have the key already; it stays that load's.
         bitmap.close();
         return;
       }
@@ -754,9 +762,9 @@ export class WorkerRenderer {
     } catch {
       // The engine threw or the decode failed: the page shows its outline
       // (the chrome border) until it changes, and the loop goes on.
-      this.failedTiles.add(key);
+      if (current()) this.failedTiles.add(key);
     } finally {
-      this.pendingTiles.delete(key);
+      if (current()) this.pendingTiles.delete(key);
     }
   }
 
