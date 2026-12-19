@@ -44,7 +44,12 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { loadIdml, openCanvas, openPanel } from "./fidelity/canvas-driver";
+import {
+  loadIdml,
+  loadViaFileInput,
+  openCanvas,
+  openPanel,
+} from "./fidelity/canvas-driver";
 import { loadViaReactPath, screenPoint } from "./e2e/harness/viewport";
 import {
   bindToData,
@@ -168,10 +173,12 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
       ).__canvas.registries.menus.list(),
     );
     const paths = menus.map((m) => m.path);
-    expect(paths).toContain("Edit/Run command…");
-    expect(paths).toContain("Object/Insert field…");
-    expect(paths).toContain("Object/Insert hyperlink…");
-    expect(paths).toContain("Layout/Move page…");
+    // Where Direct Layout MN-3 moved them (each keeps its old address in
+    // `formerPaths`; apps/canvas/src/commands/menu-migration.ts).
+    expect(paths).toContain("File/Automate/Run document command…");
+    expect(paths).toContain("Insert/Fields and data/Field…");
+    expect(paths).toContain("Insert/Links and references/Hyperlink…");
+    expect(paths).toContain("Layout/Move pages…");
 
     const before = await count(page, "textVariable");
     await runCommand(page, "paged.core.runCommand");
@@ -198,7 +205,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     await expect(del).toBeHidden();
   });
 
-  test("CUI-2 — Insert ▸ Field at the caret (prefilled), the Text Fields panel's value field and Set value…, Insert ▸ Hyperlink: each one undo step @feat:data.bind.field-mapping @feat:cross-references-hyperlinks.hyperlinks @feat:round-tripping.undo-redo @level:happy", async ({
+  test("CUI-2 — Insert ▸ Field at the caret (prefilled), the Text Fields panel's Apply here and Set all, Insert ▸ Hyperlink: each one undo step @feat:data.bind.field-mapping @feat:cross-references-hyperlinks.hyperlinks @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
     await loadIdml(page, fixture("markers"));
@@ -226,32 +233,32 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     const [field] = await objQuery(page, "field");
     expect(await objGet(page, field!, "value")).toBe("Ann");
 
-    // The Text Fields panel: the field's value as a PropertyField.
+    // The Text Fields panel (Direct Layout 17.15): the field picked from
+    // its list is edited by occurrence. This occurrence's display value is
+    // written by Apply here (`setFieldValue`); the Source tab's Set all
+    // gives every occurrence of the source one value. One undo step each.
     await openPanel(page, "paged.text-fields");
-    const panel = page.locator('[data-object-options-panel="field"]');
-    await expect(panel).toHaveAttribute("data-options-target", field!);
-    const value = fieldOf(panel, "value");
-    await expect(value).toHaveAttribute("data-value-type", "text");
-    const input = value.locator("input, textarea").first();
+    const panel = page.locator('[data-text-fields-panel="ready"]');
+    await panel.locator("[data-field-row]").first().click();
+    await expect(panel.locator("[data-field-current]")).toBeVisible();
+    const input = panel.locator("[data-field-value]");
+    await expect(input).toHaveValue("Ann");
     await input.fill("Bob");
-    await input.press("Enter");
+    await panel.locator('[data-cockpit-action="field-apply-here"]').click();
     await expect.poll(() => objGet(page, field!, "value")).toBe("Bob");
     await undoOnce(page);
     await expect.poll(() => objGet(page, field!, "value")).toBe("Ann");
 
-    // Set value… = core.setFieldValue, prefilled from the field's address.
-    await panel.locator('[data-cockpit-action="field-set-value"]').click();
-    const set = await dialogFor(page, "setFieldValue");
-    await expect(set.locator('[data-core-command-arg="offset"]')).toHaveValue(
-      "0",
+    await panel.locator('[data-field-tab="source"]').click();
+    await panel.locator("[data-field-source-value]").fill("Cy");
+    await expect(panel.locator("[data-field-would-change]")).toHaveAttribute(
+      "data-field-would-change",
+      "1",
     );
-    await fillArg(set, "value", "Cy");
-    await runDialog(page, set);
+    await panel.locator('[data-cockpit-action="field-set-all"]').click();
     await expect.poll(() => objGet(page, field!, "value")).toBe("Cy");
     await undoOnce(page);
     await expect.poll(() => objGet(page, field!, "value")).toBe("Ann");
-    // The field binds by its own address (story + marker offset).
-    expect((await bindToData(page, value, "value")).selector).toBe(field);
 
     // Insert ▸ Hyperlink over a range.
     await setCaret(page, story, 2, 5);
@@ -276,6 +283,9 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     const item = await elementOf(page, "frame");
     await selectElements(page, [item]);
     await openPanel(page, "paged.pathfinder");
+    // The path verbs are the Pathfinder's Edit path tab (Direct Layout
+    // 18.19: Combine, Edit path and Convert are tabs).
+    await page.locator('[data-pathfinder-section="edit"]').click();
     const section = page.locator("[data-path-commands]");
     for (const op of [
       "pathPointInsert",
@@ -318,7 +328,9 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
   test("CUI-4 — Pages → List moves a page (movePage); Masters create through the typed command, rename and delete in the Definition, each one undo step @feat:editor-shell.panels.pages-list @feat:editor-shell.panels.master-pages @feat:master-spreads-overrides.apply-master-op @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("masters"));
+    // The Pages module works on the editor's open document: the fixture
+    // opens through the file input.
+    await loadViaFileInput(page, fixture("masters"));
     const pages = await objQuery(page, "page");
     expect(pages.length).toBeGreaterThanOrEqual(2);
     await openPanel(page, "paged.pages");
@@ -372,7 +384,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
   }) => {
     await loadIdml(page, fixture("markers"));
     await openPanel(page, "paged.text-variables");
-    const tv = page.locator('[data-object-options-panel="textVariable"]');
+    const tv = page.locator('[data-text-variables-panel="ready"]');
     const vars = await count(page, "textVariable");
     const listed = await objQuery(page, "textVariable");
     await tv.locator('[data-cockpit-action="text-variable-new"]').click();
@@ -385,9 +397,12 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     const fresh = (await objQuery(page, "textVariable")).find(
       (a) => !listed.includes(a),
     )!;
+    // Delete acts on the variable picked in Definitions (Direct Layout
+    // 17.17: Insert and Definitions are tabs).
+    await tv.locator('[data-variables-tab="definitions"]').click();
     await tv
-      .locator('[data-options-picker="textVariable"]')
-      .selectOption(fresh);
+      .locator("[data-variables-picker]")
+      .selectOption(fresh.slice(fresh.indexOf(":") + 1));
     await tv.locator('[data-cockpit-action="text-variable-delete"]').click();
     await expect.poll(() => count(page, "textVariable")).toBe(vars);
     await undoOnce(page);
@@ -461,11 +476,19 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
       (await bindToData(page, applied, "appliedConditions")).selector,
     ).toMatch(/^story/);
 
+    // Condition options (Direct Layout 17.03–17.05): the condition's
+    // visibility in the edition is a switch drafted before it applies; it
+    // reads the condition's `visible` on its address.
     await openPanel(page, "paged.condition-options");
-    const options = page.locator('[data-object-options-panel="condition"]');
-    await expect(fieldOf(options, "visible")).toHaveAttribute(
-      "data-value-type",
-      "bool",
+    const options = page.locator('[data-condition-options-panel="ready"]');
+    const selfId = cond!.slice("condition:".length);
+    await options.locator("[data-condition-options-pick]").selectOption(selfId);
+    const visible = options
+      .locator(`[data-condition-details="${selfId}"]`)
+      .getByRole("switch");
+    await expect(visible).toHaveAttribute(
+      "aria-checked",
+      String(await objGet(page, cond!, "visible")),
     );
   });
 
@@ -518,12 +541,17 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
       nl.locator("[data-named-list-across-documents]"),
     ).toBeDisabled();
 
+    // Master options are the Pages module's master Definition (Direct
+    // Layout PN-2, 18.12–18.13): the name field reads the master's `name`
+    // on its address.
     await openPanel(page, "paged.master-options");
-    const ms = page.locator('[data-object-options-panel="master"]');
-    await expect(fieldOf(ms, "name")).toHaveAttribute(
-      "data-value-type",
-      "text",
+    const ms = page.locator("[data-masters-module]");
+    const name = ms.locator("[data-master-name]");
+    await expect(name).toBeVisible();
+    const names = await Promise.all(
+      (await objQuery(page, "master")).map((m) => objGet(page, m, "name")),
     );
+    expect(names).toContain(await name.inputValue());
   });
 
   test("CUI-8 — Text Frame Options ▸ Page growth: story flowGrow on the selected frame's story, one undo step, Bind to data… @feat:editor-shell.panels.text-frame-options @feat:round-tripping.undo-redo @level:happy", async ({
@@ -582,7 +610,11 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     const story = (await elementOf(page, "story")).id;
     await setCaret(page, story, 0, 3);
     await openPanel(page, "paged.paragraph");
-    const row = page.locator('[data-rule-row="rule-above"]');
+    // The Paragraph panel's own rows: Properties holds a Paragraph section
+    // too (Direct Layout 17.02), mounted behind its dock tab.
+    const row = page.locator(
+      '[data-panel-host="paged.paragraph"] [data-rule-row="rule-above"]',
+    );
     await expect(row).toHaveAttribute(
       "data-property-field",
       "paragraphRuleAbove",
@@ -653,6 +685,10 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     );
     await page.mouse.click(pt.x, pt.y);
     await openPanel(page, "paged.table");
+    // The Table panel's views are tabs (Direct Layout 17.13): the row and
+    // column sizes are Row / column's.
+    const panel = page.locator('[data-table-panel="ready"]');
+    await panel.locator('[data-table-view-tab="rowColumn"]').click();
     const indexed = page.locator("[data-table-indexed-fields]");
     await expect(indexed).toHaveAttribute(
       "data-table-indexed-fields",
@@ -661,7 +697,6 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     const table = (await indexed.getAttribute("data-table-indexed-fields"))!;
     const row = hit!.row;
     const col = hit!.col;
-    const panel = page.locator('[data-table-panel="ready"]');
     const rowPath = `rows[${row}].height`;
     const height = fieldOf(panel, rowPath);
     await expect(height).toHaveAttribute("data-value-type", "length");
@@ -684,6 +719,8 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     );
     await openPanel(page, "paged.table");
 
+    // Delete table is the Table view's.
+    await panel.locator('[data-table-view-tab="table"]').click();
     const tables = await count(page, "table");
     await panel.locator('[data-cockpit-action="delete-table"]').click();
     await expect.poll(() => count(page, "table")).toBe(tables - 1);
