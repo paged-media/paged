@@ -34,10 +34,12 @@ import {
   docks,
   documents,
   editorScope,
+  legacyOnly,
   matrix,
   menus,
   panels,
   rail,
+  shell,
 } from "../../drivers";
 import { openCanvas } from "../../fidelity/canvas-driver";
 
@@ -99,8 +101,12 @@ test.describe("Direct Layout harness", () => {
           at: [x + w / 3, y + h / 3],
         })
         .settle();
-      // The object goes by its own name; "Text frame" names one without.
-      await expect.poll(() => bar.target(page)).toBe("Headline");
+      // The object goes by its own name; the cockpit's bar says its kind.
+      if (shell() === "direct")
+        await expect.poll(() => bar.target(page)).toBe("Headline");
+      await legacyOnly(test, "the bar names a target by its kind", () =>
+        expect.poll(() => bar.target(page)).toBe("Text frame"),
+      );
       const width = Number.parseFloat(await bar.read(page, "Width"));
       expect(width).toBeGreaterThan(0);
     });
