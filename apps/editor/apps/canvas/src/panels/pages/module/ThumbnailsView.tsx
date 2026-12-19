@@ -76,7 +76,7 @@ export function ThumbnailsView({
   const [previewInsert, setPreviewInsert] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<HTMLDivElement | null>(null);
-  const revealedAt = useRef<number | null>(null);
+  const shown = useRef<{ what: string; at: number } | null>(null);
   const room = useContainerWidth(listRef);
   const height = useContainerHeight(viewRef);
   const short = height !== null && height < SHORT_VIEW_PX;
@@ -118,23 +118,19 @@ export function ThumbnailsView({
   const current = grouped ? viewedSpread?.id : viewed?.id;
 
   // The spread in view follows the canvas, unless the pointer or the focus
-  // is in the list: what the user is on never moves away under them.
+  // is in the list: what the user is on never moves away under them. A list
+  // with a new height shows it whole again, unless the user has scrolled
+  // since.
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!current || !list) return;
     if (list.matches(":hover") || list.contains(document.activeElement)) return;
+    const what = `${current} ${columns} ${short}`;
+    if (shown.current?.what === what && shown.current.at !== list.scrollTop)
+      return;
     revealInSection(list, "data-thumbnail-spread", current);
-    revealedAt.current = list.scrollTop;
-  }, [current, columns, short]);
-  // A list with a new height shows it whole again, unless the user has
-  // scrolled since.
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!current || !list || list.scrollTop !== revealedAt.current) return;
-    revealInSection(list, "data-thumbnail-spread", current);
-    revealedAt.current = list.scrollTop;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new spread is the effect above
-  }, [height]);
+    shown.current = { what, at: list.scrollTop };
+  }, [current, columns, short, height]);
 
   const facing = grouped && map.spreads.some((x) => x.pages.length > 1);
   return (

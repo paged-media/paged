@@ -151,7 +151,10 @@ export async function choose(
   entry: string,
 ): Promise<void> {
   await openMenu(target, id);
-  await scopeOf(target).page.locator(entry).click();
+  const row = scopeOf(target).page.locator(entry);
+  await row.click();
+  // A press while the menu still closes would not open it again.
+  await expect(row).toHaveCount(0);
 }
 
 /** Open that menu and choose nothing. */
