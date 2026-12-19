@@ -23,7 +23,10 @@
 // ellipse (the liquify brush, a pin's rotation ring) as real cubics, a
 // small square (a handle, a pin) and an anchor table.
 
-import type { ToolPreviewShape } from "@paged-media/plugin-api";
+import type {
+  ToolPreviewFill,
+  ToolPreviewShape,
+} from "@paged-media/plugin-api";
 import {
   contourRanges,
   ellipseToPath,
@@ -105,4 +108,37 @@ export function squareShape(
     ],
     { close: true, dashed },
   );
+}
+
+/** A face of the planar arrangement as one closed preview path, its holes
+ *  included (`subpathStarts`), filled with `fill` (Direct Layout 10.09: the
+ *  face a click acts on, what a drag merges or removes, the paint a click
+ *  applies). Null for a face too small to draw. */
+export function faceShape(
+  pageId: string,
+  face: {
+    anchors: readonly {
+      anchor: readonly [number, number] | Vec2;
+      left: readonly [number, number] | Vec2;
+      right: readonly [number, number] | Vec2;
+    }[];
+    subpathStarts?: readonly number[];
+  },
+  fill?: ToolPreviewFill,
+): ToolPreviewShape | null {
+  if (face.anchors.length < 2) return null;
+  const holes = (face.subpathStarts ?? []).filter(
+    (i) => i > 0 && i < face.anchors.length,
+  );
+  return {
+    pageId,
+    anchors: face.anchors.map((a) => ({
+      anchor: [a.anchor[0], a.anchor[1]] as P,
+      left: [a.left[0], a.left[1]] as P,
+      right: [a.right[0], a.right[1]] as P,
+    })),
+    close: true,
+    ...(holes.length > 0 ? { subpathStarts: holes } : {}),
+    ...(fill ? { fill } : {}),
+  };
 }

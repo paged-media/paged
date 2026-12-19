@@ -22,6 +22,7 @@ import type { ReactNode } from "react";
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import {
   useOptionalOverlaySignals,
+  type ToolPreviewFill,
   type ToolPreviewShape,
 } from "../state/overlay-signals-context";
 
@@ -80,6 +81,23 @@ function ToolPreviewRender(props: OverlayProps) {
   );
 }
 
+/** How a closed preview path's fill is painted (Direct Layout 10.09): the
+ *  tokens in the overlay's own colours (the region a click acts on in the
+ *  preview teal, a merge in the guide violet, a removal in the target red),
+ *  a paint as itself, all translucent so the artwork under them reads. An
+ *  unreadable value is the region tint. The `fill` attribute carries the
+ *  token, which globals.css re-applies (presentation attributes cannot
+ *  resolve var()). */
+export function previewFill(fill: ToolPreviewFill): {
+  fill: string;
+  opacity: number;
+} {
+  if (fill === "merge") return { fill: "var(--overlay-guide)", opacity: 0.3 };
+  if (fill === "remove") return { fill: "var(--overlay-target)", opacity: 0.3 };
+  if (/^#[0-9a-f]{6}$/i.test(fill)) return { fill, opacity: 0.6 };
+  return { fill: "var(--overlay-snap)", opacity: 0.2 };
+}
+
 /** One preview shape → its SVG node (or null when its page is off
  *  screen). Split out of the component so the single- and multi-shape
  *  paths — and the retained plugin layers (W-20) — share one renderer:
@@ -127,13 +145,33 @@ export function renderPreviewShape(
       `C ${pr.x + from.right[0]},${pr.y + from.right[1]} ` +
       `${pr.x + to.left[0]},${pr.y + to.left[1]} ` +
       `${pr.x + to.anchor[0]},${pr.y + to.anchor[1]}`;
-    let d = `M ${pr.x + a[0].anchor[0]},${pr.y + a[0].anchor[1]}`;
-    for (let i = 0; i < a.length - 1; i++) d += ` ${seg(a[i], a[i + 1])}`;
-    if (p.close) d += ` ${seg(a[a.length - 1], a[0])} Z`;
+    // Each contour runs from its start to the next one's (a face with a
+    // hole is several, `subpathStarts`), closed back to its own first
+    // anchor.
+    const starts = [
+      0,
+      ...(p.subpathStarts ?? []).filter((i) => i > 0 && i < a.length),
+    ];
+    let d = "";
+    starts.forEach((from, k) => {
+      const to = (starts[k + 1] ?? a.length) - 1;
+      if (to <= from) return;
+      d += `${d ? " " : ""}M ${pr.x + a[from].anchor[0]},${pr.y + a[from].anchor[1]}`;
+      for (let i = from; i < to; i++) d += ` ${seg(a[i], a[i + 1])}`;
+      if (p.close) d += ` ${seg(a[to], a[from])} Z`;
+    });
+    const paint = p.close && p.fill ? previewFill(p.fill) : null;
     return (
       <path
         d={d}
-        fill="none"
+        {...(paint
+          ? {
+              fill: paint.fill,
+              fillOpacity: paint.opacity,
+              fillRule: "evenodd" as const,
+              "data-preview-fill": p.fill,
+            }
+          : { fill: "none" })}
         stroke="var(--overlay-snap)"
         strokeWidth={1.25}
         {...(p.dashed ? { strokeDasharray: "4 3" } : {})}

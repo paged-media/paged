@@ -47,6 +47,7 @@ import { usePortalContainer } from "../../state/editor-root";
 import { Icon } from "../../icons";
 import { popoverAnchor } from "./RailTooltip";
 import { useEditorScope } from "../../state/editor-scope";
+import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import {
   deriveClusters,
   deriveSections,
@@ -59,8 +60,10 @@ import {
 import {
   arrangeRail,
   familyNamer,
+  pinnedToolOf,
   railFaceOf,
   readRailPrefs,
+  toolPin,
   TOOL_RAIL_PREFS_SETTING,
   writeRailPrefs,
   type RailFamilies,
@@ -236,6 +239,21 @@ export function ToolRail({
     setAllToolsAt(at ?? { left: 72, top: 48 });
   };
 
+  // Escape closes All tools wherever the focus is (a click leaves it on the
+  // button that opened it); focus inside the dialog returns to that button.
+  useEscapeHandler({
+    id: "paged.toolRail.allTools",
+    tier: "menu",
+    enabled: allToolsAt !== null,
+    isActive: () => true,
+    resolve: () => {
+      const inside =
+        document.activeElement?.closest("[data-all-tools]") != null;
+      setAllToolsAt(null);
+      if (inside) allToolsRef.current?.focus();
+    },
+  });
+
   // How many slots fit: the tools' measured height, in rows of slots.
   const toolsRef = useRef<HTMLDivElement | null>(null);
   const [measured, setMeasured] = useState(0);
@@ -406,6 +424,8 @@ export function ToolRail({
     pins: prefs.pins,
     active: groupOf.get(effectiveTool) ?? baseGroup,
     picked: baseGroup,
+    activeTool: groupOf.has(effectiveTool) ? effectiveTool : toolState.base,
+    pickedTool: toolState.base,
     // Unmeasured (no layout yet): everything. A divider between
     // clusters takes a little of the height.
     capacity:
@@ -419,6 +439,17 @@ export function ToolRail({
         : Infinity,
   });
   const drawn = new Set(arrangement.slots.map((s) => s.group));
+  // The slot that shows the tool in hand: the tool's own when it is
+  // pinned alone (Direct Layout 10.10), else its family's.
+  const activeSlot = drawn.has(toolPin(effectiveTool))
+    ? toolPin(effectiveTool)
+    : groupOf.get(effectiveTool);
+  // A floating palette is a family's: a tool pinned alone tears off its
+  // family.
+  const tearOffSlot = (group: ToolGroupId, pos: { x: number; y: number }) => {
+    const tool = pinnedToolOf(group);
+    tearOff(tool === null ? group : (groupOf.get(tool) ?? group), pos);
+  };
   // A cluster whose every slot is hidden drops out whole, so it leaves
   // no orphaned divider behind. Pinned, the rail is the pins' one run.
   const visibleClusters = prefs.pins
@@ -500,11 +531,11 @@ export function ToolRail({
                     families={families}
                     temporary={slot.group === arrangement.temporary}
                     onEditTools={openAllTools}
-                    activeGroup={groupOf.get(effectiveTool)}
+                    activeGroup={activeSlot}
                     effectiveTool={effectiveTool}
                     restricted={restrictedTools}
                     onPick={pick}
-                    onTearOff={tearOff}
+                    onTearOff={tearOffSlot}
                     onHint={(tool, anchor) =>
                       tooltip.show({
                         tool,

@@ -95,9 +95,13 @@ test.describe("paged.web ADR 416 — source and render inspected together", () =
     await expect(
       notes.locator('[data-web-print-note="interaction"]'),
     ).toHaveCount(1);
-    // The two renderings, named.
+    // The two renderings, named; the browser preview says which version
+    // it shows, and inspecting edited nothing (paged.web's Check tab).
+    await expect(
+      page.locator('[data-web-render-kind="publication"]'),
+    ).toHaveText(/^Last saved rendering/);
     await expect(page.locator('[data-web-preview-kind="browser"]')).toHaveText(
-      "Browser preview (sandboxed)",
+      "Browser preview of saved version",
     );
 
     // Inspecting is a read.
@@ -146,6 +150,9 @@ test.describe("paged.web ADR 416 — source and render inspected together", () =
     await expect(
       sample.locator('[data-web-sample-missing="title"]'),
     ).toHaveText("{{title}} has no value");
+    // The sample data is on the source's Inputs tab (Direct Layout 27.01).
+    await page.locator('[data-web-tab="inputs"]').click();
+    await expect(sample).toBeVisible();
     const rows = await page.locator("[data-web-var-row]").count();
     await sample.locator('[data-web-sample-add="title"]').click();
     await expect(page.locator("[data-web-var-row]")).toHaveCount(rows + 1);

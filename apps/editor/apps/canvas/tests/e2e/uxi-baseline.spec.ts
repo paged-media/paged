@@ -139,7 +139,9 @@ test.describe("UXI baseline — A. pointer, selection, gesture and history", () 
     await expect(tree).toBeVisible();
     const selected = tree.locator('[role="treeitem"][aria-selected="true"]');
     await expect(selected).toHaveCount(1);
-    await expect(selected).toHaveAttribute(
+    // The row's item (its words, badges and target button) carries the
+    // object's key; the tree row around it is the shared tree's.
+    await expect(selected.locator("[data-object-row]")).toHaveAttribute(
       "data-object-row",
       `${A.back.id.kind}:${A.back.id.id}`,
     );

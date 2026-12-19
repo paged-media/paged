@@ -120,6 +120,10 @@ export interface MergeCommandResult {
   undoSteps: number;
   message: string;
   diagnostics: string[];
+  /** Data ADR 572: the records merged, by revision, and each record's key
+   *  in the order merged. */
+  revision?: number;
+  keys?: string[];
 }
 
 export function mergeCommandResult(
@@ -146,5 +150,13 @@ export function mergeCommandResult(
     undoSteps: r.mutateCalls,
     message: session.getState().message,
     diagnostics: r.diagnostics,
+    ...(r.ref
+      ? {
+          revision: r.ref.revision,
+          keys: r.records.map(
+            (m) => r.ref!.keys[m.record] ?? `#${m.record + 1}`,
+          ),
+        }
+      : {}),
   };
 }

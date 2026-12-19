@@ -9,6 +9,7 @@
 
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import { numberInput, typeNumber } from "./number-field";
 import { useState } from "react";
 
 import { FILTERS, filterDef, filterDefaults } from "../src/filters";
@@ -225,8 +226,8 @@ describe("the Image Size dialog", () => {
 
   it("keeps proportions, picks the method, and resamples on OK", () => {
     const { q, onResample } = sizeHarness();
-    fireEvent.change(q("[data-image-resize-w]"), { target: { value: "200" } });
-    expect(q("[data-image-resize-h]").value).toBe("100");
+    typeNumber(q("[data-image-resize-w]"), "200");
+    expect(numberInput(q("[data-image-resize-h]")).value).toBe("100");
     fireEvent.change(q("[data-image-resize-filter]"), {
       target: { value: "nearest" },
     });
@@ -237,15 +238,15 @@ describe("the Image Size dialog", () => {
   it("shows the printed size at the resolution; without Resample a length moves the resolution only", () => {
     const { q, onResolution, onResample } = sizeHarness();
     // 400 px at 300 ppi = 1.333 in = 3.39 cm.
-    expect(Number(q("[data-image-size-length-w]").value)).toBeCloseTo(3.39, 2);
+    expect(
+      Number(numberInput(q("[data-image-size-length-w]")).value),
+    ).toBeCloseTo(3.39, 2);
     fireEvent.click(q("[data-image-size-resample]"));
-    expect(q("[data-image-resize-w]").disabled).toBe(true);
+    expect(numberInput(q("[data-image-resize-w]")).disabled).toBe(true);
     fireEvent.change(q("[data-image-size-unit]"), { target: { value: "in" } });
-    fireEvent.change(q("[data-image-size-length-w]"), {
-      target: { value: "2" },
-    });
+    typeNumber(q("[data-image-size-length-w]"), "2");
     // 400 px across 2 in is 200 ppi.
-    expect(Number(q("[data-image-size-ppi]").value)).toBe(200);
+    expect(Number(numberInput(q("[data-image-size-ppi]")).value)).toBe(200);
     fireEvent.click(q("[data-image-resize-apply]"));
     expect(onResolution).toHaveBeenCalledWith(200);
     expect(onResample).not.toHaveBeenCalled();
@@ -256,8 +257,8 @@ describe("the Image Size dialog", () => {
   it("a pixel change waits for a GPU; Constrain off sizes each side alone", () => {
     const { q } = sizeHarness(false);
     fireEvent.click(q("[data-image-size-constrain]"));
-    fireEvent.change(q("[data-image-resize-w]"), { target: { value: "300" } });
-    expect(q("[data-image-resize-h]").value).toBe("200");
+    typeNumber(q("[data-image-resize-w]"), "300");
+    expect(numberInput(q("[data-image-resize-h]")).value).toBe("200");
     expect(q("[data-image-resize-apply]").disabled).toBe(true);
   });
 });
@@ -282,15 +283,13 @@ describe("the Trim and Rotate dialogs", () => {
     );
     const q = (sel: string) =>
       view.container.querySelector(sel) as HTMLInputElement;
-    fireEvent.change(q("[data-image-indexed-colours]"), {
-      target: { value: "64" },
-    });
+    typeNumber(q("[data-image-indexed-colours]"), "64");
     fireEvent.click(q("[data-image-indexed-apply]"));
     expect(onApply).toHaveBeenLastCalledWith("adaptive", 64);
     fireEvent.change(q("[data-image-indexed-palette]"), {
       target: { value: "web" },
     });
-    expect(q("[data-image-indexed-colours]").disabled).toBe(true);
+    expect(numberInput(q("[data-image-indexed-colours]")).disabled).toBe(true);
     fireEvent.click(q("[data-image-indexed-apply]"));
     expect(onApply).toHaveBeenLastCalledWith("web", 64);
   });
@@ -308,9 +307,7 @@ describe("the Trim and Rotate dialogs", () => {
     const q = (sel: string) =>
       view.container.querySelector(sel) as HTMLInputElement;
     expect(q("[data-image-rotate-apply]").disabled).toBe(true);
-    fireEvent.change(q("[data-image-rotate-angle]"), {
-      target: { value: "90" },
-    });
+    typeNumber(q("[data-image-rotate-angle]"), "90");
     fireEvent.click(q('[data-image-rotate-dir="ccw"]'));
     fireEvent.click(q("[data-image-rotate-apply]"));
     expect(onRotate).toHaveBeenCalledWith(-90);

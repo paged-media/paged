@@ -70,6 +70,17 @@ export async function undoOnce(page: Page): Promise<void> {
   );
 }
 
+/** Style options stage a change of a shared definition (Direct Layout
+ *  16.06): a field's commit drafts into the open "Edit style…" review, and
+ *  Update style writes the whole draft as ONE undo step. Press it in
+ *  `scope` (the Style options panel) and wait for the review to close. */
+export async function updateStyle(scope: Locator): Promise<void> {
+  const update = scope.locator('[data-cockpit-action="style-review-update"]');
+  await expect(update).toBeEnabled();
+  await update.click();
+  await expect(scope.locator("[data-style-options-draft]")).toHaveCount(0);
+}
+
 /** The `[data-property-field]` wrapper every object-model field renders
  *  (schema-driven or bespoke). */
 export function fieldOf(scope: Locator | Page, path: string): Locator {

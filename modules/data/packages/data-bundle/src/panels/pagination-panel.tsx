@@ -34,12 +34,14 @@ import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
 import type { WorkflowStepId } from "../workflow";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import {
-  Refusal,
-  StatusLine,
+  Checkbox,
   color,
+  FieldSelect,
   font,
   radius,
+  Refusal,
   space,
+  StatusLine,
 } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
@@ -152,7 +154,7 @@ export function makePaginationPanel(
         <p style={note}>{t(M.intro)}</p>
         <label style={row}>
           {t(M.flow)}
-          <select
+          <FieldSelect
             data-data-flow-pick
             value={flowId}
             onChange={(e) => setPicked(e.target.value)}
@@ -162,7 +164,7 @@ export function makePaginationPanel(
                 {f}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </label>
         <FlowInspector
           key={`${flowId}\u0000${JSON.stringify(recipe)}`}
@@ -251,7 +253,7 @@ export function makePaginationPanel(
         <div style={group}>
           <label style={row}>
             {t(M.template)}
-            <select
+            <FieldSelect
               data-data-flow-template
               value={recipe.template}
               onChange={(e) => void write({}, e.target.value)}
@@ -261,7 +263,7 @@ export function makePaginationPanel(
                   {e.template.id}
                 </option>
               ))}
-            </select>
+            </FieldSelect>
           </label>
           <label style={row}>
             {t(M.lineHeight)}
@@ -307,53 +309,45 @@ export function makePaginationPanel(
             />
           </label>
           <p style={note}>{t(M.groupByNote)}</p>
-          <label style={row}>
-            <input
-              type="checkbox"
-              data-data-flow-repeat
-              checked={opts.repeatHeader}
-              disabled={!grouped}
-              onChange={(e) =>
-                void write({
-                  repeatHeader: e.target.checked,
-                  continuedMarker: e.target.checked && opts.continuedMarker,
-                })
-              }
-            />
-            {t(M.repeatHeader)}
-          </label>
-          <label style={row}>
-            <input
-              type="checkbox"
-              data-data-flow-continued
-              checked={opts.continuedMarker}
-              disabled={!grouped || !opts.repeatHeader}
-              onChange={(e) =>
-                void write({ continuedMarker: e.target.checked })
-              }
-            />
-            {t(M.continuedMarker)}
-          </label>
-          <label style={row}>
-            <input
-              type="checkbox"
-              data-data-flow-footer
-              checked={!!opts.footer}
-              disabled={!grouped}
-              onChange={(e) =>
-                void write({
-                  footer: e.target.checked
-                    ? footerFrom(
-                        footerLabel || "{count}",
-                        footerField,
-                        opts.footer?.agg,
-                      )
-                    : null,
-                })
-              }
-            />
-            {t(M.footer)}
-          </label>
+          <Checkbox
+            label={t(M.repeatHeader)}
+            checked={opts.repeatHeader}
+            disabled={!grouped}
+            onChange={(on) =>
+              void write({
+                repeatHeader: on,
+                continuedMarker: on && opts.continuedMarker,
+              })
+            }
+            labelProps={{ style: row }}
+            inputProps={{ "data-data-flow-repeat": true }}
+          />
+          <Checkbox
+            label={t(M.continuedMarker)}
+            checked={opts.continuedMarker}
+            disabled={!grouped || !opts.repeatHeader}
+            onChange={(on) => void write({ continuedMarker: on })}
+            labelProps={{ style: row }}
+            inputProps={{ "data-data-flow-continued": true }}
+          />
+          <Checkbox
+            label={t(M.footer)}
+            checked={!!opts.footer}
+            disabled={!grouped}
+            onChange={(on) =>
+              void write({
+                footer: on
+                  ? footerFrom(
+                      footerLabel || "{count}",
+                      footerField,
+                      opts.footer?.agg,
+                    )
+                  : null,
+              })
+            }
+            labelProps={{ style: row }}
+            inputProps={{ "data-data-flow-footer": true }}
+          />
           {opts.footer ? (
             <>
               <label style={row}>
@@ -397,7 +391,7 @@ export function makePaginationPanel(
                 </label>
                 <label style={row}>
                   {t(M.footerAgg)}
-                  <select
+                  <FieldSelect
                     data-data-flow-footer-agg
                     value={opts.footer.agg ?? "sum"}
                     disabled={footerField.trim() === ""}
@@ -416,7 +410,7 @@ export function makePaginationPanel(
                         {t(a.label)}
                       </option>
                     ))}
-                  </select>
+                  </FieldSelect>
                 </label>
               </div>
             </>

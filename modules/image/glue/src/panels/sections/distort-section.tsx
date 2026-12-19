@@ -5,6 +5,7 @@
 // warp kind, so the sliders need no special cases.
 
 import { WARP_KINDS, type WarpKindName } from "../../engine";
+import { Slider } from "@paged-media/panel-kit";
 import type { ImageSession } from "../../session";
 import { warpKindLabel } from "../../words";
 import { defineMessages, t } from "@paged-media/strings";
@@ -99,18 +100,17 @@ export function DistortSection({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-warp-amount">{t(M.amount)}</label>
-        <input
+        <Slider
           id="pg-image-warp-amount"
           data-image-warp-amount
-          type="range"
           min={range.min}
           max={range.max}
           step={range.step}
           value={amount}
-          onChange={(e) =>
+          onChange={(v) =>
             onParams({
               ...params,
-              amount: { ...params.amount, [kind]: Number(e.target.value) },
+              amount: { ...params.amount, [kind]: v },
             })
           }
         />
@@ -119,17 +119,14 @@ export function DistortSection({
       {kind === "wave" && (
         <div style={row}>
           <label htmlFor="pg-image-warp-frequency">{t(M.frequency)}</label>
-          <input
+          <Slider
             id="pg-image-warp-frequency"
             data-image-warp-frequency
-            type="range"
             min={0.5}
             max={12}
             step={0.5}
             value={params.frequency}
-            onChange={(e) =>
-              onParams({ ...params, frequency: Number(e.target.value) })
-            }
+            onChange={(v) => onParams({ ...params, frequency: v })}
           />
           <span style={mono}>{params.frequency}</span>
         </div>
@@ -154,17 +151,14 @@ export function DistortSection({
 
       <div style={row}>
         <label htmlFor="pg-image-glass-scale">{t(M.glassScale)}</label>
-        <input
+        <Slider
           id="pg-image-glass-scale"
           data-image-glass-scale
-          type="range"
           min={4}
           max={96}
           step={1}
           value={params.glassScale}
-          onChange={(e) =>
-            onParams({ ...params, glassScale: Number(e.target.value) })
-          }
+          onChange={(v) => onParams({ ...params, glassScale: v })}
         />
         <span style={mono}>{params.glassScale} px</span>
       </div>
@@ -172,17 +166,14 @@ export function DistortSection({
         <label htmlFor="pg-image-glass-distortion">
           {t(M.glassDistortion)}
         </label>
-        <input
+        <Slider
           id="pg-image-glass-distortion"
           data-image-glass-distortion
-          type="range"
           min={0}
           max={32}
           step={0.5}
           value={params.glassDistortion}
-          onChange={(e) =>
-            onParams({ ...params, glassDistortion: Number(e.target.value) })
-          }
+          onChange={(v) => onParams({ ...params, glassDistortion: v })}
         />
         <span style={mono}>{params.glassDistortion} px</span>
       </div>

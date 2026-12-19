@@ -118,12 +118,13 @@ test.describe("the object tree", () => {
         await expect(tree(page)).toBeFocused();
         await expect(tree(page)).toHaveAttribute("role", "tree");
 
-        // Names: type, page, lock.
+        // Names: type, page, lock. The page by its printed folio, the
+        // page's name (the fixture names its page by its id).
         await expect(treeRow(page, A.locked.id)).toHaveAccessibleName(
-          /^Rectangle .*page 1, locked$/,
+          new RegExp(`^Rectangle .*page ${A.pageId}, locked$`),
         );
         await expect(treeRow(page, A.front.id)).toHaveAccessibleName(
-          /^Rectangle .*page 1$/,
+          new RegExp(`^Rectangle .*page ${A.pageId}$`),
         );
         await expect(treeRow(page, A.note.id)).toHaveAccessibleName(
           /^Text frame /,
@@ -346,9 +347,9 @@ test.describe("the menus", () => {
       c.setElementGeometry(await c.client.elementGeometry(ids));
     }, A.back.id);
     await expectHistoryUnchanged(page, async () => {
-      await clickMenuRow(page, "Object/Select next object above");
+      await clickMenuRow(page, "Object/Select/Select next object above");
       await expect.poll(() => mirror(page)).toEqual([key(A.front.id)]);
-      await clickMenuRow(page, "Object/Select next object below");
+      await clickMenuRow(page, "Object/Select/Select next object below");
       await expect.poll(() => mirror(page)).toEqual([key(A.back.id)]);
       // View ▸ Go to object tree: the tree, focused, its row selected.
       await clickMenuRow(page, "View/Go to object tree");

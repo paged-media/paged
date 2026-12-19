@@ -221,3 +221,66 @@ families, one slot each, written in one table per module (`tool-families.ts` in
   amendment 5); the rail draws it in place of `icon`. Image's tone and detail tools each have one,
   drawn to the icon rules, in the module's bundle.
 
+
+## Amendment (2026-12-19): Draw's regions, Liquify brushes and repeats (Direct Layout 10.07–10.11)
+
+- **The face before the click (10.09).** A preview path may carry a fill (extensions ADR 348,
+  amendment 6). The preview overlay draws the region a click acts on in the snap colour, the faces
+  a drag merges in the guide colour and the faces it removes in the target colour, all
+  translucent; a paint is drawn as itself, and a face with a hole even-odd. Live Paint Selection
+  and the Bucket fill the face under the pointer (the Bucket in the paint it will apply), and the
+  faces Selection picked stay marked on a retained layer until the next press. Shape Builder fills
+  the faces a drag merges, or with Alt removes.
+- **One tool pinned alone (10.10).** A pin may name a tool (`tool:<id>`) instead of its family's
+  slot. All tools offers it beside every tool that shares a slot ("Pin Twirl alone"). The rail
+  draws such a pin as a slot of its own, lit while that tool is in hand; the tool in hand adds no
+  temporary slot for its family then, and a short rail keeps it. A palette torn from it is its
+  family's. Each Liquify brush is its own tool with its own settings; a tool option shows its
+  default while unset (extensions ADR 348, amendment 7), so a brush's settings read what it uses.
+  Escape discards a preview without a write.
+- **The target before the tool (10.11).** The Repeat tool's bar says what to select when the
+  selection holds no repeat, and where a repeat is made (Draw ▸ Repeat). A handle drag writes the
+  steered parameters through the object model, as the bar does, so the rebuilt instances join the
+  write's undo step: one undo restores both.
+- **Open (10.07).** Type on a Path attaches only a story no frame holds: the engine refuses a
+  framed story (`AttachTextToPath`, "already flows into a text frame"), and no operation moves a
+  story out of its frames onto a path. A preview of a selected framed story could only be a
+  refusal, so the study waits for that operation.
+
+## Amendment (2026-12-19): Image's families say what they act on (Direct Layout 10.13–10.21)
+
+The families of the amendment of 2026-12-18 now carry what the studies ask of their bars and
+previews, in `modules/image/glue`:
+
+- **Selections (10.13).** Object selection takes the bar's Combine (Replace, Add, Subtract,
+  Intersect) as its base, as every selection tool does; a held modifier still wins for one
+  gesture. With no local model that segments (`ml.segment@1`, live), Select Subject, Select Sky
+  and Object selection ask nothing and change nothing: the status says how to enable one
+  (Settings ▸ Models) and what selects by hand. Object selection's bar reads the same, follows the
+  registry as models come and go, and carries Quick selection beside it (an `action` control
+  running the host's `paged.tool.activate.<id>`).
+- **Pixels and crop (10.14).** Move, Transform, Crop and Perspective crop lead with a header after
+  the Target: the layer, the selected bounds and the output size in image pixels (the crop rect,
+  the quad's upright size, else the canvas). The crop machine reports its changes for it.
+- **Erasers and fills (10.16).** Magic eraser on a locked layer names the lock and asks the engine
+  for nothing, ahead of any other refusal.
+- **Image paths (10.19).** Path selection and Direct selection read the work path's operation.
+- **Inspect and slice (10.21).** The Slice tool previews the next slice's outline, name and bounds
+  before the release (`setToolPreviews`), and the overlay labels each slice with both; the name is
+  the engine's next `slice_NN`.
+
+Consequences:
+
+- Painting, toning, filling and moving pixels are the engine's WebGPU kernels and have no CPU
+  path. 10.13 (the unsaved stroke), 10.14 and 10.18 are claimed by
+  `tests/journey/plugins/image-families.journey.spec.ts` on the local `journeys-gpu` lane (real
+  Chrome), which gates nothing and skips elsewhere; the DOM rigs cover the bars, the cards, search
+  and the keys around them.
+- **Open.** 10.15 needs a source-state picker for the history brushes and a header naming the
+  active layer and its pixel or mask target, and its mask stroke is GPU-only. 10.16's gradient
+  over a selection is GPU-only and wants a check of the pixels outside it. 10.20 needs the shape
+  tools' label to name the image layer (with the resolution for Pixels output), and its Shape
+  output is GPU-only.
+- The standard editor rig (`test/shell/support/standard-editor.tsx`) makes its blank document the
+  shell's open document and can mount the Direct Layout workspace, so a tool's bar context is
+  the one a designer sees.

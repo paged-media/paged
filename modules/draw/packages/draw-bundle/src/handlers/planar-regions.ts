@@ -71,6 +71,7 @@ import type {
   BundleHost,
   ElementId,
   PlanarFace,
+  PlanarGap,
   PlanarRegionsResult,
 } from "@paged-media/plugin-api";
 import {
@@ -175,6 +176,35 @@ export function faceToPageSpace(
       right: at(a.right),
     })),
     subpathStarts: face.subpathStarts,
+  };
+}
+
+/** A GAP of the arrangement (engine ADR 1395) in PAGE space: where an
+ *  open path stops short, so the faces it lists are closed only by the
+ *  segment from `from` to `to`, which nobody drew. */
+export interface PageGap {
+  id: string;
+  from: [number, number];
+  to: [number, number];
+  /** Whether `from` / `to` meet no other edge. */
+  dangling: [boolean, boolean];
+  /** The faces the gap opens. */
+  faceIds: string[];
+}
+
+/** Map a gap from the engine's RAW path space into PAGE space with
+ *  `matrix`, as {@link faceToPageSpace} maps a face. */
+export function gapToPageSpace(gap: PlanarGap, matrix: Affine | null): PageGap {
+  const at = (p: readonly [number, number]): [number, number] => {
+    const q = applyAffine(matrix, p[0], p[1]);
+    return [q[0], q[1]];
+  };
+  return {
+    id: gap.id,
+    from: at(gap.from),
+    to: at(gap.to),
+    dangling: [gap.dangling[0], gap.dangling[1]],
+    faceIds: [...gap.faceIds],
   };
 }
 

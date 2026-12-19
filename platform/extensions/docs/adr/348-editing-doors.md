@@ -191,3 +191,31 @@ API_VERSION 0.2.618).
   the palette draws the command, so a bundle answers synchronously from what it already knows: the
   selection (`host.selection.get()`, kinds included). A command whose payload names its own target
   (an element id) declares none: the selection does not decide for it.
+
+## Amendment 6 (2026-12-19): a preview path's fill (Direct Layout 10.09)
+
+Draw's Regions and cuts (editor ADR 1255, amendment of 2026-12-19) show the region a click acts on
+before the click, and the tool preview had no paint (plugin-sdk and plugin-api 0.74.3-canary.176,
+API_VERSION 0.2.620).
+
+- **`ToolPreviewPath.fill?: ToolPreviewFill`** fills a closed preview path: `"region"` (the face a
+  click acts on), `"merge"` (what the gesture joins into one shape), `"remove"` (what it deletes) or
+  the paint the click applies as `#rrggbb` sRGB. The host draws the tokens in its own overlay
+  colours (the preview teal, the guide violet, the target red) and a paint as itself, all
+  translucent; a value it cannot read is drawn as the region. Ignored on an open path.
+- **`ToolPreviewPath.subpathStarts?`**: where each further contour starts in `anchors`, so a face
+  with a hole is one path, filled even-odd.
+- `supports("overlay.fill@1")` is static, like `overlay.text@1`: a field on the same channel, drawn
+  by the renderer of the same host release. The Live Paint Bucket previews the paint of its swatch
+  (`document.swatchDisplay`), the Live Paint Selection the region, the Shape Builder's drag the faces
+  it merges or removes.
+
+## Amendment 7 (2026-12-19): a tool option's default (Direct Layout 10.10)
+
+A tool reads its own default for an option the store holds no value for, and the host could not
+know it: an unset number showed its minimum (Wrinkle's intensity read 1 % while the brush used
+50 %) until the bundle wrote its defaults into the store when the tool first activated (paged.draw's
+`seed`), so a popover or a bar shown before that disagreed with the tool. Each kind of `ToolOptionField` may now carry `default` (a number, a boolean or
+one of the select's values); the host's popover and bar show it while the option is unset, and
+`contribute.tool` refuses a select whose default it does not offer. A host without the field shows
+what it showed before, so no flag is needed (same release as amendment 6).

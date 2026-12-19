@@ -25,10 +25,15 @@
 // once too and moves the thumb. Escape during a drag puts the stored value
 // back and commits nothing.
 
+import { Slider } from "@paged-media/panel-kit";
 import { useId, useRef, useState } from "react";
-import type { InputHTMLAttributes, KeyboardEvent } from "react";
+import type { KeyboardEvent } from "react";
 
 import { NumericField, type NumericCommitMeta } from "./NumericField";
+
+/** The slider alone is panel-kit's: one thumb for the editor and the
+ *  modules. */
+export { Slider, type SliderProps } from "@paged-media/panel-kit";
 
 export interface SliderFieldProps {
   /** The property's name: the slider's and the number's ("Shadow
@@ -50,51 +55,6 @@ export interface SliderFieldProps {
   onCancelPreview?: (meta: NumericCommitMeta) => void;
   /** Data attributes on the slider row. */
   dataAttributes?: Readonly<Record<string, string | undefined>>;
-}
-
-export interface SliderProps extends Omit<
-  InputHTMLAttributes<HTMLInputElement>,
-  "type" | "value" | "defaultValue" | "onChange" | "min" | "max" | "step"
-> {
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  /** The value in words ("125 %"), where the position is not the value
-   *  itself (a zoom's logarithmic track). */
-  valueText?: string;
-  /** Every position the thumb moves to. */
-  onChange: (value: number) => void;
-}
-
-/** The slider alone: the thumb of `SliderField`, for a value whose number
- *  is shown elsewhere (a zoom with its own percentage field) or that is
- *  read off what it moves (a calibration bar). The rest of its props go
- *  on the input. */
-export function Slider({
-  value,
-  min,
-  max,
-  step,
-  valueText,
-  onChange,
-  style,
-  ...rest
-}: SliderProps) {
-  return (
-    <input
-      {...rest}
-      type="range"
-      data-slider-thumb=""
-      min={min}
-      max={max}
-      step={step}
-      value={value}
-      aria-valuetext={valueText ?? rest["aria-valuetext"]}
-      onChange={(e) => onChange(Number(e.target.value))}
-      style={{ accentColor: "var(--pg-primary)", ...style }}
-    />
-  );
 }
 
 const DRAG_KEYS = new Set([

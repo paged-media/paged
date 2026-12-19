@@ -1006,32 +1006,33 @@ impl CanvasModel {
     /// which costs N point-in-path tests plus one materialisation
     /// instead of a full enumeration. Without it, every face comes back.
     ///
-    /// Geometry comes from `paged_mutate::apply::element_path`, the very
-    /// function the region verbs read, so a face id reported here
-    /// addresses exactly the face `pathfinderFaces` will build.
+    /// Geometry comes from `paged_mutate::apply::element_path_open`, the
+    /// very outline the region verbs read, so a face id reported here
+    /// addresses exactly the face `pathfinderFaces` will build. Its open
+    /// flags give each face its gaps (engine ADR 1395).
     pub fn planar_regions(
         &self,
         ids: &[crate::element_selection::ElementId],
         point: Option<[f32; 2]>,
     ) -> crate::channel::PlanarRegionsResult {
-        use crate::channel::{PathAnchorTriple, PlanarFaceWire, PlanarRegionsResult};
-
-        let refuse = |reason: String| PlanarRegionsResult {
-            found: false,
-            faces: Vec::new(),
-            input_count: 0,
-            complete: false,
-            reason: Some(reason),
+        use crate::channel::{
+            PathAnchorTriple, PlanarFaceWire, PlanarGapWire, PlanarRegionsResult,
         };
+
+        let refuse = PlanarRegionsResult::refused;
         if ids.is_empty() {
             return refuse("no elements named".to_string());
         }
         let mut inputs: Vec<(Vec<paged_model::PathAnchor>, Vec<usize>)> =
             Vec::with_capacity(ids.len());
+        let mut open: Vec<Vec<bool>> = Vec::with_capacity(ids.len());
         for id in ids {
             let node = element_to_node_id(id);
-            match paged_mutate::apply::element_path(self.scene(), &node) {
-                Some(path) => inputs.push(path),
+            match paged_mutate::apply::element_path_open(self.scene(), &node) {
+                Some((anchors, starts, flags)) => {
+                    inputs.push((anchors, starts));
+                    open.push(flags);
+                }
                 None => return refuse(format!("{id:?} carries no path geometry")),
             }
         }
@@ -1050,27 +1051,49 @@ impl CanvasModel {
             subpath_starts: face.subpath_starts.iter().map(|s| *s as u32).collect(),
             area: face.area as f32,
             inside: [face.inside.0, face.inside.1],
+            edge_ids: face.edge_ids,
+            gap_ids: face.gap_ids,
+        };
+        let gap_wire = |gap: paged_mutate::planar::PlanarGap| PlanarGapWire {
+            id: gap.id,
+            input: gap.input as u32,
+            subpath: gap.subpath as u32,
+            from: [gap.from.0, gap.from.1],
+            to: [gap.to.0, gap.to.1],
+            dangling: gap.dangling,
+            edge_ids: gap.edge_ids,
+            chord_edge_ids: gap.chord_edge_ids,
+            face_ids: gap.face_ids,
         };
         match point {
-            Some(p) => match paged_mutate::planar::face_at_point(&inputs, (p[0], p[1])) {
-                Ok(hit) => PlanarRegionsResult {
-                    found: true,
-                    faces: hit.into_iter().map(to_wire).collect(),
-                    input_count: ids.len() as u32,
-                    // A point query returns one face; it makes no claim
-                    // about tiling the union.
-                    complete: true,
-                    reason: None,
-                },
+            Some(p) => match paged_mutate::planar::face_at_point_open(&inputs, &open, (p[0], p[1]))
+            {
+                Ok(hit) => {
+                    let (faces, gaps) = match hit {
+                        Some((face, gaps)) => (vec![to_wire(face)], gaps),
+                        None => (Vec::new(), Vec::new()),
+                    };
+                    PlanarRegionsResult {
+                        found: true,
+                        faces,
+                        input_count: ids.len() as u32,
+                        // A point query returns one face; it makes no claim
+                        // about tiling the union.
+                        complete: true,
+                        reason: None,
+                        gaps: gaps.into_iter().map(gap_wire).collect(),
+                    }
+                }
                 Err(e) => refuse(e.to_string()),
             },
-            None => match paged_mutate::planar::build_arrangement(&inputs) {
+            None => match paged_mutate::planar::build_arrangement_open(&inputs, &open) {
                 Ok(arrangement) => PlanarRegionsResult {
                     found: true,
                     complete: arrangement.complete,
                     input_count: arrangement.input_count as u32,
                     faces: arrangement.faces.into_iter().map(to_wire).collect(),
                     reason: None,
+                    gaps: arrangement.gaps.into_iter().map(gap_wire).collect(),
                 },
                 Err(e) => refuse(e.to_string()),
             },

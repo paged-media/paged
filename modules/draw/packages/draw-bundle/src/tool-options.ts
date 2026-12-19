@@ -44,11 +44,13 @@
 //      harness, an older editor) every option reads as its default, which
 //      is the tool exactly as it shipped.
 //
-//   2. NO DEFAULT ON A FIELD. `ToolOptionField` carries `min`/`max`/`step`
-//      and no `default`, and the popover shows an UNSET number as its
-//      `min` (an unset select as its first option, an unset toggle as
-//      off). A 6 pt nib would be displayed as 0.5 pt until first edited.
-//      Two things keep the display honest: `seed` writes each still-unset
+//   2. A FIELD'S DEFAULT. Until extensions ADR 348 amendment 7 a
+//      `ToolOptionField` carried no `default`, and the popover showed an
+//      UNSET number as its `min` (an unset select as its first option, an
+//      unset toggle as off): a 6 pt nib read 0.5 pt until first edited.
+//      Every declared field now carries its default, which the host shows
+//      while the option is unset. For a host from before that, two things
+//      still keep the display honest: `seed` writes each still-unset
 //      default into the host's store when the tool activates (the popover
 //      is reached by double-clicking the tool's own slot, i.e. after it
 //      activated), and every `select` here lists its default FIRST, so
@@ -192,8 +194,8 @@ export interface SelectOption<V extends string = string> {
 
 export type OptionDef = NumberOption | SelectOption;
 
-/** One tool's options: the contract's spec, plus the defaults and the
- *  ranges the contract has no room for. */
+/** One tool's options: the contract's spec, its labels as message keys
+ *  and every field's range and default required. */
 export interface ToolOptionsDef {
   toolId: string;
   fields: readonly OptionDef[];
@@ -225,8 +227,9 @@ export function defineToolOptions<D extends ToolOptionsDef>(def: D): D {
   return def;
 }
 
-/** The `ToolContribution.options` value: the definition with everything
- *  the contract does not model (`default`) stripped. */
+/** The `ToolContribution.options` value: the definition, its labels read
+ *  in the locale, each field with its default (extensions ADR 348,
+ *  amendment 7). */
 export function toolOptionsSpecOf(def: ToolOptionsDef): ToolOptionsSpec {
   return {
     toolId: def.toolId,
@@ -240,6 +243,7 @@ export function toolOptionsSpecOf(def: ToolOptionsDef): ToolOptionsSpec {
           max: f.max,
           ...(f.step !== undefined ? { step: f.step } : {}),
           ...(f.unit !== undefined ? { unit: t(f.unit) } : {}),
+          default: f.default,
         };
       }
       return {
@@ -247,6 +251,7 @@ export function toolOptionsSpecOf(def: ToolOptionsDef): ToolOptionsSpec {
         key: f.key,
         label: t(f.label),
         options: f.options.map((o) => ({ value: o.value, label: t(o.label) })),
+        default: f.default,
       };
     }),
   };
