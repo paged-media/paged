@@ -317,7 +317,7 @@ function controls(): ControlContribution[] {
     // 09.03 — the document.
     c("pageNavigator", "pages", t(M.page), [BAR_CONTEXT.document], {
       minWidth: 120,
-      render: PageNavigator,
+      render: PageSteps,
     }),
     c("goToPage", "pages", t(M.goTo), [BAR_CONTEXT.document], {
       command: PAGED_VIEW_GO_TO_PAGE,
@@ -483,4 +483,13 @@ const buttonStyle: React.CSSProperties = {
   color: "var(--pg-fg)",
   fontSize: 12,
   cursor: "pointer",
-};
+}; /** ‹ n / N › beside one another: the bar's control is a column (its label
+ *  over its value), and stacked the steps made the bar a row higher than
+ *  any other target's, so that the first selection moved the page. */
+function PageSteps() {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center" }}>
+      <PageNavigator />
+    </span>
+  );
+}

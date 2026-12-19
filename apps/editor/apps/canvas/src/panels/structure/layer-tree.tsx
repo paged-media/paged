@@ -594,6 +594,7 @@ export function LayerTree(props: LayerTreeProps) {
   const renderItem = (n: LayerTreeNode, item: ObjectNode) => {
     const f = factsFor(n.id);
     const words = itemWords(item, f, ctx, strings);
+    const text = [words.name, words.detail].filter(Boolean).join(" ");
     const selected = elementSelection.some((id) => itemKey(id) === n.id);
     return (
       <span
@@ -608,10 +609,9 @@ export function LayerTree(props: LayerTreeProps) {
           // On the selected row's tint the muted grey falls under 4.5:1.
           className={`min-w-0 flex-1 truncate ${selected ? "" : "text-muted-foreground"}`}
           data-object-words=""
-          title={words.name ?? undefined}
+          title={text || undefined}
         >
-          {words.name}
-          {words.detail ? ` ${words.detail}` : ""}
+          {text}
         </span>
         <StateBadges facts={f} ctx={ctx} />
         {f?.page ? (
