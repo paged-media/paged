@@ -131,8 +131,8 @@ export function SoftProofToggle() {
 }
 
 const btnStyle: CSSProperties = {
-  width: 30,
-  height: 22,
+  width: "max(30px, var(--target, 28px))",
+  height: "var(--target, 28px)",
   display: "flex",
   alignItems: "center",
   justifyContent: "center",

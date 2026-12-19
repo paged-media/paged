@@ -284,3 +284,12 @@ Consequences:
 - The standard editor rig (`test/shell/support/standard-editor.tsx`) makes its blank document the
   shell's open document and can mount the Direct Layout workspace, so a tool's bar context is
   the one a designer sees.
+
+## Amendment 2026-12-19 — the foot's targets, and what gives way in a short window
+
+The rail's foot (fill and stroke, proof, screen mode) has one target of 28 px per control, 44 px
+for a coarse pointer (ADR 294, amendment of the same day), in one column beside the single rail
+and in two beside the expanded one. It is taller for it, so it gives way to the tools: they take
+the height of all their slots up to seven tenths of the rail, and the foot scrolls in what is
+left. The height the dividers take is that of the clusters drawn, so a short rail shows every
+tool it has room for. Evidence: `apps/canvas/test/shell/tool-rail.dom.test.tsx`.

@@ -27,6 +27,11 @@
 // way to read them, and no boundary under 3:1, and axe finds no WCAG 2.2
 // AA violation; in three of them Tab goes round every region without losing
 // the focus.
+//
+// The bar is the opening's while the issue composes, so the pointer
+// targets are audited once more with the document open and the headline's
+// own bar drawn, for a fine and a coarse pointer in the three windows the
+// chrome is designed for.
 
 import { expect, test, type Page } from "@playwright/test";
 
@@ -209,7 +214,9 @@ test.describe("Direct Layout: the evaluation matrix", () => {
           .toEqual([]);
         expect.soft(found.nameless, "without a name").toEqual([]);
         expect.soft(found.cut, "cut words").toEqual([]);
-        expect.soft(unexpected(found.small), "under 24 px").toEqual([]);
+        expect
+          .soft(unexpected(found.small), "smaller than a target")
+          .toEqual([]);
         // The system chooses the colours there.
         if (!cell.forced)
           expect.soft(found.faint, "boundaries under 3:1").toEqual([]);
@@ -251,4 +258,66 @@ test.describe("Direct Layout: the evaluation matrix", () => {
           );
       });
     });
+});
+
+// The nine cells of a reference point keep to their grid.
+const inGrid =
+  /^bar: (Top|Bottom)?\s?([Ll]eft|[Rr]ight|Center|Top|Bottom) \((8 × 8|14 × 14) /;
+
+test.describe("Direct Layout: the chrome's pointer targets", () => {
+  for (const pointer of ["fine", "coarse"] as const)
+    for (const size of ["1440x900", "1280x720", "640x400"] as const)
+      test.describe(`${pointer} pointer, ${size}`, () => {
+        test.use(
+          compose(
+            viewport(size),
+            pointer === "coarse" ? matrix.coarsePointer : {},
+          ),
+        );
+
+        test(`${pointer}, ${size}: the rail, the bar, the row and the shelf of an open document are in reach at their size, none under another`, async ({
+          page,
+        }) => {
+          test.setTimeout(240_000);
+          await open(page);
+          const bar = page.locator("[data-paged-control-bar]");
+          await expect(bar).not.toContainText("Opening", { timeout: 120_000 });
+          if (size !== "640x400")
+            await expect(page.locator("[data-bar-target-level]")).toBeVisible();
+
+          const found = await audit(editor(page));
+          expect.soft(found.outOfReach, "out of reach").toEqual([]);
+          expect
+            .soft(unexpected(found.covered), "under another element")
+            .toEqual([]);
+          expect
+            .soft(
+              unexpected(found.small).filter((line) => !inGrid.test(line)),
+              "smaller than a target",
+            )
+            .toEqual([]);
+
+          // A press in the middle of the last control of the foot reaches
+          // it, however short the window (the foot scrolls).
+          const mode = page.locator(
+            '[data-dl-region="tool-rail"] [data-screen-mode]',
+          );
+          await mode.scrollIntoViewIfNeeded();
+          await mode.click();
+          const row = page.locator('[data-screen-mode-option="normal"]');
+          await expect(row).toBeVisible();
+          expect(
+            await row.evaluate((el) => {
+              const r = el.getBoundingClientRect();
+              return el.contains(
+                document.elementFromPoint(
+                  r.left + r.width / 2,
+                  r.top + r.height / 2,
+                ),
+              );
+            }),
+            "the screen modes open over the canvas, not inside the rail",
+          ).toBe(true);
+        });
+      });
 });

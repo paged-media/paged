@@ -276,6 +276,7 @@
   --density-dock-gutter: 6px; /* the gutter between dock groups */
   --density-gap: 8px; /* the vertical gap between controls */
   --density-pair-gap: 10px; /* the gap between paired fields */
+  --target: 28px; /* the smallest side of what the pointer presses */
   --chrome-header-h: 48px; /* the header */
   --chrome-toolbar-h: 44px; /* the current cockpit's one-row context toolbar */
   --chrome-tabstrip-h: 38px; /* the right dock's tab strip: a panel header */
@@ -364,6 +365,12 @@
   font-size: 15px;
   --density-row-h: 29px;
   --density-control-h: 32px;
+}
+
+/* ── touch — a compact layout, or a coarse primary pointer ────────
+ * (state/compact.ts). 44 px is TOUCH_TARGET_PX. */
+[data-paged-editor][data-touch] {
+  --target: 44px;
 }
 
 /* ── DARK — deep zinc, the lifted blue accent, a near-black canvas

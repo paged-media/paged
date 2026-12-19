@@ -30,6 +30,7 @@ import {
   fieldDraftKey,
   linkedSize,
   SharedReferencePointGrid,
+  useTouchSized,
   useFieldDraft,
   useObjectProperty,
   useReferencePoint,
@@ -290,9 +291,11 @@ export function RotationField({
 
 /** The reference point, as the bar shows it. */
 export function OriginControl({ disabled }: { disabled?: boolean }) {
+  const touch = useTouchSized();
   return (
     <span data-control-field="origin" style={{ display: "inline-flex" }}>
-      <SharedReferencePointGrid disabled={disabled} size={8} />
+      {/* As large as the bar has room for where the pointer is coarse. */}
+      <SharedReferencePointGrid disabled={disabled} size={touch ? 14 : 8} />
     </span>
   );
 }

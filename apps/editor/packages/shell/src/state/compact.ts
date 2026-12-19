@@ -20,16 +20,22 @@
 // Phones and tablets (editor ADR 294). The fill shapes (`template-fill`,
 // `form`) change layout below a breakpoint measured on the EDITOR's root,
 // not the window: an editor embedded in a narrow column of a wide page is
-// narrow. Their controls are touch-sized below the breakpoint and wherever
-// the primary pointer is coarse (a tablet held wide). A profile without a
-// compact layout, the full and focused editors, is a desktop editor at
-// every width and none of this applies to it.
+// narrow. A profile without a compact layout, the full and focused editors,
+// has the desktop layout at every width.
+//
+// The size of a pointer target is one rule for all of them (amendment of
+// 2026-12-19): touch-sized in a compact layout and wherever the primary
+// pointer is coarse. `useTouchTargets` puts it on the editor's root as
+// `data-touch`, which re-points `--target` (styles/theme.css), the smallest
+// side of a control of the chrome; a component that computes its own size
+// asks `useTouchSized`.
 
 import {
   createContext,
   createElement,
   useContext,
   useEffect,
+  useLayoutEffect,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -153,13 +159,21 @@ function coarseNow(): boolean {
   return window.matchMedia(COARSE).matches;
 }
 
-/** Whether a fill shape's controls are touch-sized now: compact, or a
- *  coarse primary pointer. Always false in a desktop editor. */
+/** Whether the controls are touch-sized now: a compact layout, or a coarse
+ *  primary pointer in any editor. */
 export function useTouchSized(): boolean {
-  const { compact } = useChromeRegions();
   const layout = useCompactLayout();
   const coarse = useSyncExternalStore(subscribeCoarse, coarseNow, () => false);
-  return compact !== null && (layout !== null || coarse);
+  return layout !== null || coarse;
+}
+
+/** Puts the rule on the editor's root, for the style sheets. */
+export function useTouchTargets(): void {
+  const root = useEditorRoot();
+  const touch = useTouchSized();
+  useLayoutEffect(() => {
+    root?.toggleAttribute("data-touch", touch);
+  }, [root, touch]);
 }
 
 /** The inline size of a touch target, or nothing when not touch-sized. */

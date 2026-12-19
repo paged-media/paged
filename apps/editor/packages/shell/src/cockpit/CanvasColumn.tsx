@@ -125,7 +125,9 @@ export function CanvasColumn({
   // Export-style modes replace the document viewport with a centred
   // work surface — no rulers / filmstrip around it (kit canvas.jsx).
   const isOverride = canvasOverride != null || moduleView !== undefined;
-  const touch = useTouchSized();
+  // Zoom buttons over the canvas are the fill shapes': a whole editor has
+  // its zoom in the chrome, which is touch-sized itself.
+  const touchZoom = useTouchSized() && chrome.compact !== null;
   const sheet = sheetFormId !== null;
   const doc = useOptionalDocument();
   const loadingStage = doc?.loading
@@ -203,7 +205,7 @@ export function CanvasColumn({
             canvasOverride != null && <PanelHost id={canvasOverride} />
           )}
         </div>
-        {!isOverride && touch && <TouchZoomControls />}
+        {!isOverride && touchZoom && <TouchZoomControls />}
         {focus && (
           <button
             type="button"

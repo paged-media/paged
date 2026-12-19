@@ -187,11 +187,12 @@ export function ZoomControl({
 const groupStyle = {
   display: "inline-flex",
   alignItems: "center",
-  height: 26,
+  // With its border, so the button's target is whole inside it.
+  height: "calc(var(--target, 28px) + 2px)",
   borderRadius: "var(--radius-md)",
   border: "1px solid var(--pg-control-border)",
   overflow: "hidden",
-  // In a narrow bar too: its list's button keeps its 24 px.
+  // In a narrow bar too: its list's button keeps its width.
   flexShrink: 0,
 } as const;
 
@@ -209,9 +210,7 @@ const triggerStyle = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  // WCAG 2.5.8: a pointer target of 24 px at least.
-  width: 24,
-  minHeight: 24,
+  width: "var(--target, 28px)",
   height: "100%",
   border: "none",
   borderLeft: "1px solid var(--pg-border)",

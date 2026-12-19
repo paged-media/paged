@@ -827,9 +827,16 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
   const width =
     fixedWidth ??
     (measured.width > 0 ? measured.width : Number.MAX_SAFE_INTEGER);
+  // The entries' widths are estimates (a group's summary is as long as its
+  // values, a coarse pointer's controls are wider). Where the bar as drawn
+  // runs past its edge, what it lacks is taken off the room and it is
+  // allocated again, until it fits or nothing else can give way.
+  const drawnFor = `${width}|${bar.contexts.join(" ")}|${entries.map((e) => e.id).join(" ")}`;
+  const [lacking, setLacking] = useState({ for: "", px: 0 });
+  const lacks = lacking.for === drawnFor ? lacking.px : 0;
   const allocation = {
     entries,
-    fixed: measured.fixed + 16,
+    fixed: measured.fixed + 16 + lacks,
     more: MORE_WIDTH,
     ordered: prefs.order !== undefined,
   };
@@ -845,6 +852,22 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
     freeze: held !== null,
     previous: held,
   });
+
+  const settled = layout.overflow || layout.frozen;
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el || settled) return;
+    const read = () => {
+      const over = el.scrollWidth - el.clientWidth;
+      if (over > 1) setLacking({ for: drawnFor, px: lacks + over });
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    // A value read later makes its group wider.
+    const ro = new ResizeObserver(read);
+    for (const child of el.children) ro.observe(child);
+    return () => ro.disconnect();
+  }, [drawnFor, lacks, settled, layout.shown.length]);
 
   // The field being edited moved into More (07.05): open More and give it
   // the focus back there; its draft is the same draft.

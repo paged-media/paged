@@ -275,3 +275,48 @@ describe("Escape closes what the pointer opened (editor ADR 1207)", () => {
     expect(q("[data-all-tools]")).toBeNull();
   });
 });
+
+describe("how many tools a rail shows (ADR 1255, amendment of 2026-12-19)", () => {
+  const realMatchMedia = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+  });
+
+  test("as many as its height holds, with the dividers of the clusters drawn; never fewer than two", async () => {
+    const h = await mount();
+    const every = railSlots().length;
+    const dividers = all("[data-tool-rail] [data-tool-cluster]").length - 1;
+    // 28 px and the gap after it per slot, 9 px per divider.
+    await h.act(() => height.set(every * 30 + dividers * 9));
+    await h.settle();
+    expect(railSlots().length).toBe(every);
+    await h.act(() => height.set(every * 30 + dividers * 9 - 1));
+    await h.settle();
+    expect(railSlots().length).toBe(every - 1);
+    await h.act(() => height.set(20));
+    await h.settle();
+    expect(railSlots().length).toBe(2);
+  });
+
+  test("a coarse pointer's slots are 44 px, so fewer fit", async () => {
+    window.matchMedia = ((query: string) => ({
+      matches: query === "(pointer: coarse)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as unknown as typeof window.matchMedia;
+    const h = await mount();
+    const dividers = all("[data-tool-rail] [data-tool-cluster]").length - 1;
+    await h.act(() => height.set(5 * 46 + dividers * 9));
+    await h.settle();
+    expect(railSlots().length).toBe(5);
+  });
+
+  test("the tools keep the height of their slots, the foot what is left", async () => {
+    await mount();
+    const slots = railSlots().length;
+    const dividers = all("[data-tool-rail] [data-tool-cluster]").length - 1;
+    const rows = q("[data-tool-rail]")!.style.gridTemplateRows;
+    expect(rows).toContain(`min(${(slots + 1) * 30 + dividers * 9}px, 70%)`);
+  });
+});

@@ -40,7 +40,9 @@ export interface Audit {
   /** Words cut, with no tooltip that has them whole (a name that only a
    *  screen reader hears does not count). */
   cut: string[];
-  /** Controls of the shell (not of a panel) smaller than `target` px. */
+  /** Controls of the shell (not of a panel) smaller than their region's
+   *  target: `CHROME` px in the chrome that is pressed all day, WCAG's
+   *  24 px elsewhere. */
   small: string[];
   /** A field's boundary under 3:1. */
   faint: string[];
@@ -58,7 +60,7 @@ interface Edge {
 
 function auditIn(
   root: HTMLElement,
-  target: number,
+  chrome: number,
 ): Omit<Audit, "faint"> & { edges: Edge[] } {
   const edges: Edge[] = [];
   const out: Omit<Audit, "faint"> = {
@@ -167,6 +169,9 @@ function auditIn(
       el.getAttribute("placeholder") ||
       (el as HTMLInputElement).labels?.length;
     if (!named) out.nameless.push(line(el));
+    const target = /^(bar|document-row|shelf|tool-rail)$/.test(place(el))
+      ? chrome
+      : 24;
     if (
       !el.closest("[data-dl-content]") &&
       el.closest("[data-dl-region]") &&
@@ -255,10 +260,19 @@ function auditIn(
   return { ...out, edges };
 }
 
-/** The audit of `root` (the editor's element); `target`: the smallest side
- *  a control of the shell may have, px. */
-export async function audit(root: Locator, target = 24): Promise<Audit> {
-  const { edges, ...found } = await root.evaluate(auditIn, target);
+/** The smallest side of a control in the bar, the document row, the shelf
+ *  and the tool rail, px (the brief's §06, "Pointer and touch"). */
+const CHROME = { fine: 28, coarse: 44 };
+
+/** The audit of `root` (the editor's element). */
+export async function audit(root: Locator): Promise<Audit> {
+  const coarse = await root.evaluate(
+    () => matchMedia("(pointer: coarse)").matches,
+  );
+  const { edges, ...found } = await root.evaluate(
+    auditIn,
+    coarse ? CHROME.coarse : CHROME.fine,
+  );
   const faint = edges.flatMap(({ field, under, edge, fill }) => {
     // A filled control shows by its fill.
     const best = Math.max(contrast(edge, under), contrast(fill, under));
@@ -281,28 +295,8 @@ function contrast(a: Rgba, b: Rgba): number {
  *  defect; what is not listed fails the spec that found it. */
 const OPEN: ReadonlyArray<{ found: RegExp; why: string }> = [
   {
-    found: /^aria-prohibited-attr: .*document-tabs/,
-    why: "the document row's strip has a label and no role",
-  },
-  {
-    found: /^document-row: .* \(7 × 7 /,
-    why: "the document row's save mark takes the focus at 7 px",
-  },
-  {
-    found: /^bar: \S+ \(\d+ × 18 /,
-    why: "the bar's Frame and Text switch is 18 px high",
-  },
-  {
     found: /^canvas: Document canvas .*, under editor: Import/,
     why: "the report of the open, over the middle of a canvas 177 px high until it is dismissed",
-  },
-  {
-    found: /^tool-rail: .* \((14|20|30) × (14|20|22) /,
-    why: "the wells at the rail's foot, as in the first shell: what they do is also in the bar, the Swatches panel and the View menu at full size",
-  },
-  {
-    found: /^nested-interactive: div\[aria-label/,
-    why: "a Swatches row is an option with its details button in it, as in the first shell",
   },
 ];
 

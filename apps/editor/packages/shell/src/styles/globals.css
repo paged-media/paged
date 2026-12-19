@@ -502,6 +502,27 @@
   }
 }
 
+/* Pointer targets (the brief's §06, editor ADR 294): what the pointer
+   presses in the Direct Layout bar, document row and shelf is `--target`
+   (theme.css) at least, whoever draws it; its mark may be smaller. The
+   rail sizes its slots itself, for it counts how many fit. A panel in the
+   shelf's drawer keeps the panel's own sizes, and the nine cells of a
+   reference point keep to their grid. */
+[data-paged-editor]
+  :is(
+    [data-dl-region="bar"],
+    [data-dl-region="document-row"],
+    [data-dl-region="shelf"]
+  )
+  :is(
+    button,
+    select,
+    input:not([type="checkbox"], [type="radio"], [type="range"])
+  ):not([data-dl-content] *, [data-reference-cell]) {
+  min-width: var(--target);
+  min-height: var(--target);
+}
+
 /* The shelf's controls in a narrow editor (Direct Layout ch03; the matrix's
    640 px): the words give way to their icons, whose names stay for a reader
    and as tooltips; nothing leaves the shelf. */

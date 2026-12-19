@@ -99,7 +99,7 @@ const triggerStyle: React.CSSProperties = {
   gap: 6,
   minWidth: 0,
   maxWidth: 170,
-  height: 24,
+  height: "var(--target, 28px)",
   padding: "0 6px",
   border: "none",
   borderRadius: "var(--radius-sm)",
@@ -111,7 +111,8 @@ const triggerStyle: React.CSSProperties = {
 };
 const dotTriggerStyle: React.CSSProperties = {
   ...triggerStyle,
-  height: "auto",
+  justifyContent: "center",
+  width: "var(--target, 28px)",
   padding: 0,
 };
 const dotStyle: React.CSSProperties = {

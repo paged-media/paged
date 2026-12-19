@@ -24,6 +24,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type Ref,
 } from "react";
 import { createPortal } from "react-dom";
 import { t, useStrings } from "@paged-media/strings";
@@ -50,6 +51,8 @@ import {
 import { contentSelectionInactive } from "../state/commands/tool-commands";
 import { IconButton, LoadFailed } from "@paged-media/panel-kit";
 import { FILL_STROKE } from "./messages";
+import { flyoutPlacement } from "./rail/RailTooltip";
+import { SLOT } from "./rail/styles";
 import { usePortalContainer } from "../state/editor-root";
 import { useCollectionRead } from "../catalog/use-collection";
 import { useEscapeHandler } from "../interaction/escape-arbiter";
@@ -460,117 +463,120 @@ export function FillStrokeCluster() {
     };
   }, [registries]);
 
-  const [picker, setPicker] = useState<{ left: number; top: number } | null>(
-    null,
-  );
-  const wellsRef = useRef<HTMLDivElement | null>(null);
+  const [picker, setPicker] = useState<
+    ({ left: number } & ReturnType<typeof flyoutPlacement>) | null
+  >(null);
+  const fillWell = useRef<HTMLButtonElement | null>(null);
 
   const openPicker = (well: FillStrokeWell) => {
     setActiveWell(well);
-    const rect = wellsRef.current?.getBoundingClientRect();
-    if (rect) setPicker({ left: rect.right + 6, top: rect.top });
+    const rect = fillWell.current?.getBoundingClientRect();
+    if (rect)
+      setPicker({
+        left: rect.right + 6,
+        ...flyoutPlacement(rect, window.innerHeight),
+      });
   };
 
   return (
     <div style={clusterStyle} data-fill-stroke-cluster="ready">
-      {/* Overlapping fill (front) + stroke (back) wells. */}
-      <div
-        ref={wellsRef}
-        style={{ position: "relative", width: 30, height: 30 }}
-      >
-        <Well
-          kind="stroke"
-          hex={strokeHex}
-          isNone={strokeRef === null && !stroke.mixed}
-          mixed={stroke.mixed === true}
-          active={activeWell === "stroke"}
-          style={{ right: 0, bottom: 0 }}
-          onOpen={() => openPicker("stroke")}
-          ring
-        />
-        <Well
-          kind="fill"
-          hex={fillHex}
-          isNone={fillRef === null && !fill.mixed}
-          mixed={fill.mixed === true}
-          active={activeWell === "fill"}
-          style={{ left: 0, top: 0 }}
-          onOpen={() => openPicker("fill")}
-        />
-      </div>
+      {/* Fill, then stroke: each its own target, side by side where the
+          rail has two columns. */}
+      <Well
+        ref={fillWell}
+        kind="fill"
+        hex={fillHex}
+        isNone={fillRef === null && !fill.mixed}
+        mixed={fill.mixed === true}
+        active={activeWell === "fill"}
+        onOpen={() => openPicker("fill")}
+      />
+      <Well
+        kind="stroke"
+        hex={strokeHex}
+        isNone={strokeRef === null && !stroke.mixed}
+        mixed={stroke.mixed === true}
+        active={activeWell === "stroke"}
+        onOpen={() => openPicker("stroke")}
+        ring
+      />
 
       {/* Swap (X) + default (D). */}
-      <div style={miniRow}>
-        <IconButton
-          label={strings.t(FILL_STROKE.swap)}
-          title={strings.t(FILL_STROKE.swapKey)}
-          data-fs-swap
-          disabled={noTarget && !defaultsOpen}
-          onClick={swap}
-          style={miniBtn}
-        >
-          ⇄
-        </IconButton>
-        <IconButton
-          label={strings.t(FILL_STROKE.default)}
-          title={strings.t(FILL_STROKE.defaultKey)}
-          data-fs-default
-          disabled={noTarget && !defaultsOpen}
-          onClick={applyDefault}
-          style={miniBtn}
-        >
-          ▣
-        </IconButton>
-      </div>
+      <IconButton
+        label={strings.t(FILL_STROKE.swap)}
+        title={strings.t(FILL_STROKE.swapKey)}
+        data-fs-swap
+        disabled={noTarget && !defaultsOpen}
+        onClick={swap}
+        style={targetStyle}
+      >
+        <span style={markStyle}>⇄</span>
+      </IconButton>
+      <IconButton
+        label={strings.t(FILL_STROKE.default)}
+        title={strings.t(FILL_STROKE.defaultKey)}
+        data-fs-default
+        disabled={noTarget && !defaultsOpen}
+        onClick={applyDefault}
+        style={targetStyle}
+      >
+        <span style={markStyle}>▣</span>
+      </IconButton>
 
       {/* Apply: [colour] · [gradient (disabled)] · [None]. */}
-      <div style={miniRow}>
-        <IconButton
-          label={strings.t(FILL_STROKE.applyColor)}
-          title={strings.t(FILL_STROKE.applyColor)}
-          data-fs-apply-color
-          disabled={!canApply}
-          onClick={() => apply(lastSolid.current)}
+      <IconButton
+        label={strings.t(FILL_STROKE.applyColor)}
+        title={strings.t(FILL_STROKE.applyColor)}
+        data-fs-apply-color
+        disabled={!canApply}
+        onClick={() => apply(lastSolid.current)}
+        style={targetStyle}
+      >
+        <span
           style={{
-            ...miniBtn,
+            ...markStyle,
             background: "var(--chrome-menu-text)",
             color: "var(--elevated)",
           }}
         >
           ◼
-        </IconButton>
-        <button
-          type="button"
-          title={
-            gradients.length > 0
-              ? strings.t(FILL_STROKE.applyGradient)
-              : strings.t(FILL_STROKE.noGradients)
-          }
-          data-fs-apply-gradient
-          disabled={!canApply || gradients.length === 0}
-          onClick={applyGradient}
+        </span>
+      </IconButton>
+      <button
+        type="button"
+        title={
+          gradients.length > 0
+            ? strings.t(FILL_STROKE.applyGradient)
+            : strings.t(FILL_STROKE.noGradients)
+        }
+        data-fs-apply-gradient
+        disabled={!canApply || gradients.length === 0}
+        onClick={applyGradient}
+        style={targetStyle}
+      >
+        <span
           style={{
-            ...miniBtn,
+            ...markStyle,
             ...(gradients.length > 0
               ? {
                   background: chipStops
                     ? rampCss(chipStops)
                     : "linear-gradient(135deg, var(--chrome-slot-active), var(--chrome-divider))",
                 }
-              : { opacity: 0.4, cursor: "not-allowed" }),
+              : { opacity: 0.4 }),
           }}
         />
-        <button
-          type="button"
-          title={strings.t(FILL_STROKE.applyNone)}
-          data-fs-apply-none
-          disabled={!canApply}
-          onClick={() => apply(null)}
-          style={miniBtn}
-        >
-          <NoneGlyph />
-        </button>
-      </div>
+      </button>
+      <button
+        type="button"
+        title={strings.t(FILL_STROKE.applyNone)}
+        data-fs-apply-none
+        disabled={!canApply}
+        onClick={() => apply(null)}
+        style={targetStyle}
+      >
+        <NoneGlyph />
+      </button>
 
       {/* J — formatting affects container vs. text. */}
       <IconButton
@@ -582,19 +588,21 @@ export function FillStrokeCluster() {
         })}
         data-fs-affects={affects}
         onClick={toggleAffects}
-        style={{
-          ...miniBtn,
-          width: 30,
-          fontSize: 10,
-          background:
-            affects === "text"
-              ? "var(--chrome-slot-active)"
-              : "var(--elevated)",
-          color:
-            affects === "text" ? "var(--elevated)" : "var(--chrome-menu-text)",
-        }}
+        style={targetStyle}
       >
-        {affects === "text" ? "T" : "□"}
+        <span
+          style={{
+            ...markStyle,
+            ...(affects === "text"
+              ? {
+                  background: "var(--chrome-slot-active)",
+                  color: "var(--elevated)",
+                }
+              : {}),
+          }}
+        >
+          {affects === "text" ? "T" : "□"}
+        </span>
       </IconButton>
 
       {/* Nothing selected: what the wells need, and the explicit choice
@@ -607,19 +615,21 @@ export function FillStrokeCluster() {
             aria-pressed={editDefaults}
             data-fs-defaults={editDefaults ? "on" : "off"}
             onClick={() => setEditDefaults(!editDefaults)}
-            style={{
-              ...miniBtn,
-              width: 30,
-              fontSize: 10,
-              background: editDefaults
-                ? "var(--pg-selected-ref)"
-                : "var(--elevated)",
-              color: editDefaults
-                ? "var(--pg-selected-ref-fg)"
-                : "var(--chrome-menu-text)",
-            }}
+            style={targetStyle}
           >
-            ✦
+            <span
+              style={{
+                ...markStyle,
+                ...(editDefaults
+                  ? {
+                      background: "var(--pg-selected-ref)",
+                      color: "var(--pg-selected-ref-fg)",
+                    }
+                  : {}),
+              }}
+            >
+              ✦
+            </span>
           </IconButton>
           {!editDefaults && (
             <div
@@ -650,9 +660,9 @@ export function FillStrokeCluster() {
             />
             <SwatchPicker
               style={{
+                ...picker,
                 position: "fixed",
-                left: picker.left,
-                top: picker.top,
+                maxHeight: Math.min(PICKER_MAX_HEIGHT, picker.maxHeight),
                 zIndex: 51,
               }}
               onPick={(id) => {
@@ -678,9 +688,9 @@ function Well({
   isNone,
   mixed,
   active,
-  style,
   onOpen,
   ring,
+  ref,
 }: {
   kind: FillStrokeWell;
   hex: string | null;
@@ -689,13 +699,14 @@ function Well({
    *  face, distinct from None's red slash. */
   mixed?: boolean;
   active: boolean;
-  style: CSSProperties;
   onOpen: () => void;
   ring?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const strings = useStrings();
   return (
     <button
+      ref={ref}
       type="button"
       data-well={kind}
       data-active={active ? "true" : "false"}
@@ -705,32 +716,32 @@ function Well({
           : strings.t(FILL_STROKE.strokeWell)
       }
       onClick={onOpen}
-      style={{
-        position: "absolute",
-        width: 20,
-        height: 20,
-        border: active
-          ? "2px solid var(--chrome-slot-active)"
-          : "1px solid var(--chrome-divider)",
-        borderRadius: 3,
-        padding: 0,
-        cursor: "pointer",
-        // Stroke well reads as a hollow square (ring); fill is
-        // solid; a heterogeneous multi-selection reads as a
-        // diagonal split (distinct from None's red slash).
-        background: mixed
-          ? "linear-gradient(135deg, var(--chrome-rail-bg) 47%, var(--chrome-divider) 47%, var(--chrome-divider) 53%, var(--chrome-rail-bg) 53%)"
-          : isNone
-            ? "var(--elevated)"
-            : (hex ?? "var(--chrome-divider)"),
-        // The stroke well's "hollow square" — the hole shows the
-        // rail through it, so it must track the chrome surface.
-        boxShadow: ring ? "inset 0 0 0 4px var(--chrome-rail-bg)" : undefined,
-        ...style,
-      }}
+      style={targetStyle}
       data-mixed={mixed || undefined}
     >
-      {isNone && !mixed && <NoneOverlay />}
+      <span
+        style={{
+          ...markStyle,
+          width: 20,
+          height: 20,
+          border: active
+            ? "2px solid var(--chrome-slot-active)"
+            : "1px solid var(--chrome-divider)",
+          // Stroke well reads as a hollow square (ring); fill is
+          // solid; a heterogeneous multi-selection reads as a
+          // diagonal split (distinct from None's red slash).
+          background: mixed
+            ? "linear-gradient(135deg, var(--chrome-rail-bg) 47%, var(--chrome-divider) 47%, var(--chrome-divider) 53%, var(--chrome-rail-bg) 53%)"
+            : isNone
+              ? "var(--elevated)"
+              : (hex ?? "var(--chrome-divider)"),
+          // The stroke well's "hollow square" — the hole shows the
+          // rail through it, so it must track the chrome surface.
+          boxShadow: ring ? "inset 0 0 0 4px var(--chrome-rail-bg)" : undefined,
+        }}
+      >
+        {isNone && !mixed && <NoneOverlay />}
+      </span>
     </button>
   );
 }
@@ -836,7 +847,7 @@ function NoneOverlay() {
 }
 function NoneGlyph() {
   return (
-    <svg viewBox="0 0 16 16" width={14} height={14} aria-hidden>
+    <svg viewBox="0 0 16 16" width={18} height={18} aria-hidden>
       <rect
         x={1.5}
         y={1.5}
@@ -858,28 +869,44 @@ function NoneGlyph() {
   );
 }
 
+// As many columns of targets as the rail has room for: one, or two.
 const clusterStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "center",
-  gap: 4,
+  justifySelf: "stretch",
+  display: "grid",
+  gridTemplateColumns: `repeat(auto-fit, ${SLOT})`,
+  columnGap: 2,
+  justifyContent: "center",
+  justifyItems: "center",
 };
 
-const miniRow: CSSProperties = { display: "flex", gap: 2 };
-
-const miniBtn: CSSProperties = {
-  width: 14,
-  height: 14,
+/** What the pointer presses: a slot of the rail, its mark in the middle
+ *  (the brief's §04: keep the glyph inside a larger hit area). */
+const targetStyle: CSSProperties = {
+  width: SLOT,
+  height: SLOT,
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: 3,
-  background: "var(--elevated)",
+  border: "none",
+  borderRadius: 5,
+  background: "transparent",
   color: "var(--chrome-menu-text)",
   cursor: "pointer",
   padding: 0,
-  fontSize: 9,
+};
+
+const markStyle: CSSProperties = {
+  width: 18,
+  height: 18,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  flexShrink: 0,
+  boxSizing: "border-box",
+  border: "1px solid var(--chrome-divider)",
+  borderRadius: 3,
+  background: "var(--elevated)",
+  fontSize: 11,
   lineHeight: 1,
 };
 
@@ -898,13 +925,14 @@ const srOnly: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
+const PICKER_MAX_HEIGHT = 280;
+
 const pickerStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: 6,
   padding: 8,
   width: 196,
-  maxHeight: 280,
   overflowY: "auto",
   borderRadius: 6,
   border: "1px solid var(--chrome-divider)",

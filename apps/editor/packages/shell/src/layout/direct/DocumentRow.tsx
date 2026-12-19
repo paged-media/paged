@@ -328,7 +328,7 @@ const rowStyle: CSSProperties = {
   alignItems: "center",
   gap: 10,
   flexShrink: 0,
-  height: "calc(var(--density-control-h) + 4px)",
+  height: "calc(max(var(--density-control-h), var(--target)) + 4px)",
   padding: "0 12px",
   background: "var(--pg-panel-header)",
   color: "var(--pg-text-primary)",

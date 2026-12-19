@@ -131,3 +131,30 @@ journeys run in both workspaces (`BOTH_SHELLS` in `playwright.config.ts`) and ch
 they got (`expectShell`). Evidence: `apps/canvas/test/shell/regions.dom.test.tsx`,
 `apps/canvas/test/embed/viewer-quiet.dom.test.tsx`,
 `apps/canvas/tests/journey/focused/{demos,mobile-fill}.journey.spec.ts`.
+
+## Amendment — 2026-12-19: one rule for the size of a pointer target, in every editor
+
+The touch sizes above were the fill shapes' alone. The full editor had 14 to 30 px wells and
+buttons at the rail's foot, an 18 px Frame | Text switch and a 7 px save mark for every pointer.
+The rule is now one, for all shapes: `useTouchSized` is true in a compact layout and wherever
+the primary pointer is coarse. `useTouchTargets` puts it on the editor's root (`data-touch`),
+which re-points one token, `--target` (`styles/theme.css`): 28 px for a fine pointer (the brief's
+28 to 32 px in dense areas), 44 px for a coarse one.
+
+- The Direct Layout bar, document row and shelf give every control at least that side, whoever
+  contributes it (`styles/globals.css`); the mark inside may be smaller. The row and the shelf
+  grow with it.
+- The tool rail's slots, its foot and the marks both shells share (save status, readiness, proof,
+  screen mode, zoom) take it themselves. The foot's controls stand apart, one target each, in as
+  many columns as the rail has room for.
+- In a short window the rail's foot gives way first and scrolls, then the tools do; two tools,
+  All tools and the foot's first control always stand. The shelf scrolls sideways when its
+  touch-sized controls do not fit. The bar allocates again when it is drawn wider than its
+  estimates said, so More and Customize stay on it.
+- The zoom buttons over the canvas stay the fill shapes': a whole editor has its zoom in the
+  shelf.
+
+The nine cells of a reference point keep to their grid (8 px in the bar, 14 px for a coarse
+pointer); the Transform panel has the same origin. Evidence:
+`apps/canvas/tests/e2e/direct-layout/matrix/matrix.spec.ts`, whose audit holds the four regions to
+28 and 44 px, and `apps/canvas/test/shell/tool-rail.dom.test.tsx`.

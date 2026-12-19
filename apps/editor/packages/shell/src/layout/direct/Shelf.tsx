@@ -518,7 +518,7 @@ function AllPanels() {
 const shelfStyle: CSSProperties = {
   position: "relative",
   flexShrink: 0,
-  height: 40,
+  height: "max(40px, calc(var(--target) + 8px))",
   background: "var(--pg-bar)",
   color: "var(--pg-text-primary)",
   borderTop: "1px solid var(--pg-group-perimeter)",
@@ -534,6 +534,10 @@ const shelfRowStyle: CSSProperties = {
   height: "100%",
   padding: "0 8px",
   whiteSpace: "nowrap",
+  // Touch-sized controls in a narrow editor: the row scrolls to the last.
+  overflowX: "auto",
+  overflowY: "hidden",
+  scrollbarWidth: "none",
 };
 
 const clusterStyle: CSSProperties = {
