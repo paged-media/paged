@@ -511,6 +511,10 @@ export const TWINS: readonly TwinSpec[] = [
     { ...T, all: BOOL },
     { result: { kind: "list", of: TEXT } },
   ),
+  // Draw settings' "Open in …" (Direct Layout 24.01): select a recipe's
+  // sources and raise its options panel; the recipe is its address. Typed
+  // like every new raiser: the untyped baseline does not grow.
+  twin("openRecipeOptions", { recipe: TEXT }, { result: SELECTION_RESULT }),
   // Image trace — the full option set, a preset and the live flag; the
   // re-trace takes the same (options it does not name keep the record's),
   // and the "…" raiser none.
