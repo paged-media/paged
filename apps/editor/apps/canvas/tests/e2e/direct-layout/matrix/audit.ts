@@ -28,6 +28,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 
+import { srgbToLinear } from "@paged-media/helpers";
+
 export interface Audit {
   /** Cut off by its region or the window, with no scrolling to it. */
   outOfReach: string[];
@@ -44,14 +46,27 @@ export interface Audit {
   faint: string[];
 }
 
-function auditIn(root: HTMLElement, target: number): Audit {
-  const out: Audit = {
+type Rgba = readonly [number, number, number, number];
+/** A field's boundary as drawn: its edge, its fill and what is behind it,
+ *  opaque, 0..255. */
+interface Edge {
+  field: string;
+  under: Rgba;
+  edge: Rgba;
+  fill: Rgba;
+}
+
+function auditIn(
+  root: HTMLElement,
+  target: number,
+): Omit<Audit, "faint"> & { edges: Edge[] } {
+  const edges: Edge[] = [];
+  const out: Omit<Audit, "faint"> = {
     outOfReach: [],
     covered: [],
     nameless: [],
     cut: [],
     small: [],
-    faint: [],
   };
   const drawn = (el: Element) => {
     const r = el.getBoundingClientRect();
@@ -193,7 +208,6 @@ function auditIn(root: HTMLElement, target: number): Audit {
   const paint = document.createElement("canvas").getContext("2d", {
     willReadFrequently: true,
   })!;
-  type Rgba = readonly [number, number, number, number];
   const rgba = (color: string): Rgba => {
     paint.clearRect(0, 0, 1, 1);
     paint.fillStyle = color;
@@ -211,17 +225,6 @@ function auditIn(root: HTMLElement, target: number): Audit {
     if (!el) return [255, 255, 255, 1];
     const own = rgba(getComputedStyle(el).backgroundColor);
     return own[3] === 1 ? own : over(own, behind(el.parentElement));
-  };
-  const light = (c: Rgba) => {
-    const [r, g, b] = c.slice(0, 3).map((v) => {
-      const s = v / 255;
-      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-  };
-  const ratio = (a: Rgba, b: Rgba) => {
-    const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
-    return (hi! + 0.05) / (lo! + 0.05);
   };
   for (const el of root.querySelectorAll<HTMLElement>(
     "input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea",
@@ -242,18 +245,36 @@ function auditIn(root: HTMLElement, target: number): Audit {
     const under = behind(box.parentElement);
     const edge = rgba(style.borderBottomColor);
     if (edge[3] === 0) continue;
-    const fill = behind(box);
-    // A filled control shows by its fill.
-    const best = Math.max(ratio(over(edge, under), under), ratio(fill, under));
-    if (best < 3) out.faint.push(line(el, `, ${best.toFixed(2)}:1`));
+    edges.push({
+      field: line(el),
+      under,
+      edge: over(edge, under),
+      fill: behind(box),
+    });
   }
-  return out;
+  return { ...out, edges };
 }
 
 /** The audit of `root` (the editor's element); `target`: the smallest side
  *  a control of the shell may have, px. */
-export function audit(root: Locator, target = 24): Promise<Audit> {
-  return root.evaluate(auditIn, target);
+export async function audit(root: Locator, target = 24): Promise<Audit> {
+  const { edges, ...found } = await root.evaluate(auditIn, target);
+  const faint = edges.flatMap(({ field, under, edge, fill }) => {
+    // A filled control shows by its fill.
+    const best = Math.max(contrast(edge, under), contrast(fill, under));
+    return best < 3 ? [`${field}, ${best.toFixed(2)}:1`] : [];
+  });
+  return { ...found, faint };
+}
+
+/** WCAG's contrast ratio. */
+function contrast(a: Rgba, b: Rgba): number {
+  const light = (c: Rgba) =>
+    0.2126 * srgbToLinear(c[0] / 255) +
+    0.7152 * srgbToLinear(c[1] / 255) +
+    0.0722 * srgbToLinear(c[2] / 255);
+  const [lo, hi] = [light(a), light(b)].sort((x, y) => x - y);
+  return (hi! + 0.05) / (lo! + 0.05);
 }
 
 /** What the audit still finds and why it stands. Take a line out with its
