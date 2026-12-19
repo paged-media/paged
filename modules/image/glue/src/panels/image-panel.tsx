@@ -33,9 +33,8 @@ import {
   StylesSection,
 } from "./sections/layer-style";
 import { styleOptionsFromBits } from "../layer-style";
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { BundleHost } from "@paged-media/plugin-api";
-import type { ReactNode } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { WARP_STYLES, type TypeWarp, type WarpStyle } from "../type-layer";
 import {
