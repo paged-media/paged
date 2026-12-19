@@ -23,6 +23,7 @@ import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import { useSelection } from "../state/selection-context";
 
 import { applyAffine } from "./affine";
+import { useFrameHandlesShown } from "./frame-handles";
 import { groupByPage, unionAabb } from "./selection-chrome";
 
 const TETHER_PX = 24;
@@ -40,11 +41,9 @@ const ROTATE_R = 5;
  * routes that dataset to a Rotate gesture.
  */
 function RotateHandleRender(props: OverlayProps) {
-  const { placedGeometry: elementGeometry, pathEditMode } = useSelection();
-  // Path-edit mode edits the element's POINTS, and every press on the
-  // canvas is the path's there — a frame handle would be drawn and
-  // dead. The outline stays; the handles come back with the mode off.
-  if (pathEditMode) return null;
+  const { placedGeometry: elementGeometry } = useSelection();
+  const shown = useFrameHandlesShown();
+  if (!shown) return null;
   if (elementGeometry.length === 0) return null;
   if (elementGeometry.length === 1) {
     return renderSingle(elementGeometry[0], props);
