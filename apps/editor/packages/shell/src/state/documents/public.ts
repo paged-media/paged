@@ -18,8 +18,8 @@
  */
 
 // The shell's public names for the documents an editor holds open (editor
-// ADR 1250): the document scopes, the sessions, where an open lands, and
-// the providers that draw and serve them.
+// ADR 1250): the document scopes, the sessions, where an open lands and
+// who hears of it, and the providers that draw and serve them.
 
 export {
   documentScoped,
@@ -67,4 +67,10 @@ export {
   OpenDocumentServices,
   PerDocument,
 } from "./per-document";
+export {
+  notifyImported,
+  onImported,
+  withImportHooksSuppressed,
+  type ImportedFile,
+} from "../import-hooks";
 export { documentRecordOf, type DocumentRecord } from "../document-context";
