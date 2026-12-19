@@ -270,6 +270,7 @@ fn the_hyperlinks_of_a_story_go_with_it() {
         end: 11,
         url: "https://paged.media".into(),
         page: None,
+        anchor: None,
     })
     .expect("hyperlink");
     assert_eq!(m.scene().designmap.hyperlinks.len(), 1);

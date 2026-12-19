@@ -238,7 +238,7 @@ export interface MountedPanel {
   disabled(selector: string): boolean;
   /** Click the first element matching `selector`, then settle. */
   click(selector: string): Promise<void>;
-  /** Set a form control's value (an `<input>` or a `<select>`, or the
+  /** Set a form control's value (an input or a select, or the
    *  host's numeric field inside the element `selector` finds: typed and
    *  committed with Enter). */
   change(selector: string, value: string): void;

@@ -111,6 +111,8 @@ fn created_style() -> CellStyleDef {
         right_edge_stroke_weight: Some(0.5),
         first_baseline_offset: Some("LeadingOffset".into()),
         minimum_first_baseline_offset: Some(3.0),
+        text_top_inset: Some(6.0),
+        text_left_inset: Some(3.0),
         ..Default::default()
     }
 }
@@ -173,6 +175,10 @@ fn a_created_cell_style_survives_export_and_reimport() {
     assert_eq!(back.right_edge_stroke_weight, Some(0.5));
     assert_eq!(back.first_baseline_offset.as_deref(), Some("LeadingOffset"));
     assert_eq!(back.minimum_first_baseline_offset, Some(3.0));
+    assert_eq!(
+        (back.text_top_inset, back.text_left_inset),
+        (Some(6.0), Some(3.0))
+    );
     // The reserved `[None]` is InDesign's own: never synthesised.
     assert!(!xml.contains(r#"Self="CellStyle/$ID/[None]""#), "{xml}");
     the_cell_applies(&re, "CellStyle/u20");

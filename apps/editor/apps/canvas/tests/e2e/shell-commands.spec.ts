@@ -448,19 +448,29 @@ test.describe("help, assistant and effects commands", () => {
         return null;
       }) as typeof window.open;
     });
-    for (const id of [
-      "paged.help.docs",
-      "paged.help.idmlReference",
-      "paged.help.reportIssue",
-    ])
+    const opened = () =>
+      page.evaluate(
+        () => (globalThis as unknown as { __opened: unknown[][] }).__opened,
+      );
+    for (const id of ["paged.help.docs", "paged.help.idmlReference"])
       await invoke(page, id);
-    const opened = await page.evaluate(
-      () => (globalThis as unknown as { __opened: unknown[][] }).__opened,
-    );
-    expect(opened.map((a) => a[1])).toEqual(["_blank", "_blank", "_blank"]);
-    expect(opened[0][0]).toBe("https://docs.paged.media/");
-    expect(opened[1][0]).toBe("https://idml.paged.media/");
-    expect(String(opened[2][0])).toMatch(/\/issues\/new$/);
+    // Report an issue… opens a report the user writes and reviews first;
+    // nothing leaves the editor until the user opens the issue form from
+    // it (editor ADR 1218, amended for chapter 33).
+    await invoke(page, "paged.help.reportIssue");
+    const report = page.locator("[data-help-report]");
+    await expect(report).toBeVisible();
+    expect(await opened()).toHaveLength(2);
+    await report.locator("[data-help-report-summary]").fill("A menu row");
+    await report.locator("[data-help-report-open]").click();
+    await expect(report).toHaveCount(0);
+    const all = await opened();
+    expect(all.map((a) => a[1])).toEqual(["_blank", "_blank", "_blank"]);
+    expect(all[0][0]).toBe("https://docs.paged.media/");
+    expect(all[1][0]).toBe("https://idml.paged.media/");
+    const form = new URL(String(all[2][0]));
+    expect(form.pathname).toMatch(/\/issues\/new$/);
+    expect(form.searchParams.get("title")).toBe("A menu row");
   });
 
   test("the Help topics open their pages; Help: Keyboard shortcuts shows the panel (ADR 1218)", async ({

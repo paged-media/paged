@@ -44,6 +44,10 @@
 // addresses the just-minted path through the `$created` sentinel
 // (protocol v34/v36). A mouse (no real pressure) keeps the plain stroke.
 //
+// A held Space suspends a stroke without losing it (Direct Layout 09.35):
+// the handler declares `suspendsLosslessly`, so the Hand pans mid-stroke
+// and the stroke goes on when Space is let go.
+//
 // OPTIONS (double-click the slot; settings `paged.tool.pencil.<key>`):
 // fidelity (px), smoothing, close distance (px). The popover shows an
 // unset number as its `min`, so activating the tool seeds each unset
@@ -53,7 +57,6 @@ import type {
   CanvasPointerEvent,
   GestureHandler,
   PagedEditor,
-  ToolOptionField,
 } from "@paged-media/shell";
 
 import { strokeWidthFromPressure } from "@paged-media/vector-geometry";
@@ -66,51 +69,18 @@ import {
   pxToPt,
   type PageDrag,
 } from "./shared";
+import {
+  PENCIL_TOOL_ID,
+  PENCIL_OPTION_FIELDS,
+  PENCIL_DEFAULTS,
+} from "../tool-options";
 
-/** The settings namespace of the Pencil's options. */
-export const PENCIL_TOOL_ID = "paged.tool.pencil";
-
-/** The Pencil's options as the rail's popover shows them, with the
- *  defaults the handler uses while a value is unset. */
-export const PENCIL_OPTION_FIELDS: ToolOptionField[] = [
-  {
-    kind: "number",
-    key: "fidelity",
-    label: "Fidelity",
-    min: 0.5,
-    max: 20,
-    step: 0.5,
-    unit: "px",
-  },
-  {
-    // The default first: an unset select shows its first option.
-    kind: "select",
-    key: "smoothing",
-    label: "Smoothing",
-    options: [
-      { value: "smooth", label: "Smooth curves" },
-      { value: "corners", label: "Corner points" },
-    ],
-  },
-  {
-    kind: "number",
-    key: "closeDistance",
-    label: "Close within",
-    min: 0,
-    max: 50,
-    step: 1,
-    unit: "px",
-  },
-];
-
-/** ~1.5 px of screen-space simplification keeps the gesture's intent
- *  while shedding the pointer-event noise the curve fitter would
- *  otherwise chase; lifting within 8 px of the start closes the path. */
-export const PENCIL_DEFAULTS = {
-  fidelity: 1.5,
-  smoothing: "smooth",
-  closeDistance: 8,
-} as const;
+// The tool's id, options and defaults: read before this handler loads.
+export {
+  PENCIL_TOOL_ID,
+  PENCIL_OPTION_FIELDS,
+  PENCIL_DEFAULTS,
+} from "../tool-options";
 
 /** Pen width ramp (pt): pressure 0 → hairline, pressure 1 → bold. The
  *  engine lerps this profile across the committed centreline's arc
@@ -274,6 +244,12 @@ export function createPencilHandler(): GestureHandler {
       if (reason === "suspend") return;
       cancel();
     },
+    // Direct Layout 09.35 (D-09, editor ADR 1201) — a stroke is its samples
+    // and the options read at its press, all kept here: Space mid-stroke
+    // gives the Hand at once, and its release hands the same stroke back,
+    // to go on from the point it stopped at (the Hand keeps that point
+    // under the pointer). Released while panning, it commits there.
+    suspendsLosslessly: () => true,
     onPointerDown(e: CanvasPointerEvent) {
       if (!paged) return;
       drag = beginPageDrag(e);

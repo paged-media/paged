@@ -45,6 +45,7 @@ import {
   parseImageAddress,
   layerAddress,
 } from "../object-model/image-objects";
+import { ADJUST_ROWS } from "../object-model/adjust";
 import { hueSatRangeLabel } from "../words";
 
 export const PROPERTIES_PANEL_ID = `${PLUGIN_ID}.panel.properties`;
@@ -64,6 +65,21 @@ export const BIND = {
   hasMask: "image.properties.hasMask",
   isAdjustment: "image.properties.isAdjustment",
   isSmart: "image.properties.isSmart",
+  /** Direct Layout 25.02: the identity header (the layer's name, its kind
+   *  and mask) and whether a layer is picked at all. */
+  headerTitle: "image.properties.header.title",
+  headerDetail: "image.properties.header.detail",
+  hasLayer: "image.properties.hasLayer",
+} as const;
+
+/** Direct Layout 25.02: an adjustment section's published gates — it holds
+ *  values off their defaults (`changed`), it is the layer's own adjustment
+ *  (`active`), and the line beside its title (the layer's name, on the
+ *  active section only). */
+export const SECTION_BIND = {
+  changed: (id: string) => `image.properties.changed.${id}`,
+  active: (id: string) => `image.properties.active.${id}`,
+  detail: (id: string) => `image.properties.detail.${id}`,
 } as const;
 
 /** One declared field: a schema row of `kind`, shown in section `group`. */
@@ -304,7 +320,24 @@ const L = defineMessages("image.properties", {
   lockTransparency: "Lock transparent pixels",
   lockPosition: "Lock position",
   lockAll: "Lock all",
+  viewChanged: "Changed",
+  viewAll: "All properties",
+  findProperty: "Find a layer property",
+  pixelLayer: "Pixel layer",
+  adjustmentLayer: "Adjustment layer",
+  smartObjectLayer: "Smart object",
+  fillLayer: "Fill layer",
+  maskAttached: "mask attached",
+  kindAndMask: "{kind} · {mask}",
 });
+
+/** The header's kind line, a message key per layer kind. */
+const KIND_LINE: Readonly<Record<string, string>> = {
+  pixels: L.pixelLayer,
+  adjustment: L.adjustmentLayer,
+  smart: L.smartObjectLayer,
+  fill: L.fillLayer,
+};
 
 /** The section titles of the field groups (the group names stay the ids). */
 const GROUP_TITLES: Readonly<Record<string, string>> = {
@@ -435,19 +468,37 @@ const layerList: PanelSchemaRow = {
   },
 };
 
-/** The adjustment sections, in panel order. */
-const ADJUSTMENT_GROUPS = [
-  "Tone",
-  "Hue/saturation",
-  "Hue/saturation ranges",
-  "Color balance",
-  "Black & white",
-  "Channel mixer",
-  "Levels per channel",
-  "Photo filter",
-  "Curves",
-  "Filters",
-] as const;
+/** The adjustment sections, in panel order: a stable id, the field groups
+ *  each shows (the master hue/saturation and its six ranges are one
+ *  section, Direct Layout 25.02), and the adjustment kinds whose layer it
+ *  is the ACTIVE section of. */
+export const ADJUSTMENT_SECTIONS: ReadonlyArray<{
+  id: string;
+  groups: readonly string[];
+  kinds: readonly string[];
+}> = [
+  {
+    id: "tone",
+    groups: ["Tone"],
+    kinds: ["exposure", "brightnessContrast", "levels", "vibrance"],
+  },
+  {
+    id: "hueSaturation",
+    groups: ["Hue/saturation", "Hue/saturation ranges"],
+    kinds: ["hueSaturation"],
+  },
+  { id: "colorBalance", groups: ["Color balance"], kinds: ["colorBalance"] },
+  { id: "blackWhite", groups: ["Black & white"], kinds: ["blackWhite"] },
+  { id: "channelMixer", groups: ["Channel mixer"], kinds: ["channelMixer"] },
+  { id: "levelsPerChannel", groups: ["Levels per channel"], kinds: [] },
+  { id: "photoFilter", groups: ["Photo filter"], kinds: ["photoFilter"] },
+  { id: "curves", groups: ["Curves"], kinds: ["curves"] },
+  {
+    id: "filters",
+    groups: ["Filters"],
+    kinds: ["invert", "posterize", "threshold"],
+  },
+];
 
 /**
  * The panel's schema, in the editor's language at the time it is called
@@ -466,6 +517,19 @@ export function imagePropertiesPanel(): PanelSchema {
     title: t(L.title),
     icon: "panel-properties",
     defaultDock: "right",
+    // Direct Layout 25.02: who every row below edits, kept in view.
+    header: {
+      title: { bind: BIND.headerTitle },
+      detail: { bind: BIND.headerDetail },
+      visible: { bind: BIND.hasLayer },
+    },
+    // The layer's own adjustment first, then the changed ones; a Changed
+    // view and a searchable All properties view.
+    arrange: {
+      changedFirst: true,
+      views: { changed: t(L.viewChanged), all: t(L.viewAll) },
+      search: { placeholder: t(L.findProperty) },
+    },
     sections: [
       {
         title: title("Layers"),
@@ -486,17 +550,74 @@ export function imagePropertiesPanel(): PanelSchema {
         visible: { bind: BIND.isSmart },
         rows: rowsOf(SMART, "Smart object", { bind: BIND.smartObject }),
       },
-      ...ADJUSTMENT_GROUPS.map((group) => ({
-        title: title(group),
+      ...ADJUSTMENT_SECTIONS.map(({ id, groups }) => ({
+        id: `adjustment.${id}`,
+        title: title(groups[0]!),
+        detail: { bind: SECTION_BIND.detail(id) },
         collapsible: true,
         visible: { bind: BIND.isAdjustment },
-        rows: rowsOf(ADJUSTMENT, group, { bind: BIND.adjustment }),
+        changed: { bind: SECTION_BIND.changed(id) },
+        active: { bind: SECTION_BIND.active(id) },
+        rows: groups.flatMap((group) =>
+          rowsOf(ADJUSTMENT, group, { bind: BIND.adjustment }),
+        ),
       })),
     ],
   };
 }
 
-/** Keep the layer list and the picked layer's derived addresses live. */
+/** Each adjustment path's default, from the generated wire schema. */
+const ADJUST_DEFAULTS: ReadonlyMap<string, number | boolean | null> = new Map(
+  ADJUST_ROWS.map((r) => [r.path, r.default]),
+);
+
+/** The value differs from its default (a float slot within rounding). */
+function offDefault(path: string, v: { kind: string; value?: unknown }) {
+  if (v.kind !== "value" || !ADJUST_DEFAULTS.has(path)) return false;
+  const d = ADJUST_DEFAULTS.get(path);
+  if (d === null) return v.value !== null && v.value !== undefined;
+  if (typeof d === "number")
+    return typeof v.value === "number" && Math.abs(v.value - d) > 1e-6;
+  return v.value !== d;
+}
+
+/** Direct Layout 25.02: which adjustment sections hold values off their
+ *  defaults, and which is the layer's own: its kind's section; for a
+ *  stored chain, which names no kind, the one active before while it is
+ *  still changed (an edit elsewhere does not move it), else the first
+ *  changed one. */
+export function adjustmentSections(
+  values: Readonly<Record<string, { kind: string; value?: unknown }>>,
+  adjustmentKind: string | null,
+  before: string | null = null,
+): { changed: ReadonlySet<string>; active: string | null } {
+  const changed = new Set<string>();
+  for (const { id, groups } of ADJUSTMENT_SECTIONS)
+    if (
+      groups.some((g) =>
+        pathsOf(g).some((p) => values[p] && offDefault(p, values[p])),
+      )
+    )
+      changed.add(id);
+  const own = ADJUSTMENT_SECTIONS.find((s) =>
+    s.kinds.includes(adjustmentKind ?? ""),
+  );
+  const kept = before !== null && changed.has(before) ? before : null;
+  const active =
+    own?.id ??
+    kept ??
+    ADJUSTMENT_SECTIONS.find((s) => changed.has(s.id))?.id ??
+    null;
+  return { changed, active };
+}
+
+/** Keep the layer list and the picked layer's derived addresses live.
+ *
+ *  Direct Layout 25.02: a layer change ENDS what the panel edits on the
+ *  layer before. The moment the pick moves, the previous layer's mask,
+ *  adjustment and smart-object addresses are withdrawn (their rows have
+ *  no target, so nothing typed for one layer lands on another), and the
+ *  new layer's are published once they are read. */
 export function publishPropertyLists(host: BundleHost): Disposable {
   const list = publishObjectList(host, {
     rows: BIND.layers,
@@ -505,28 +626,68 @@ export function publishPropertyLists(host: BundleHost): Disposable {
     secondaryPath: "kind",
   });
   let generation = 0;
+  /** The layer the derived bindings belong to, and its active section. */
+  let shown: string | null = null;
+  let activeBefore: string | null = null;
+  const read = async (address: string, path: string): Promise<unknown> => {
+    const v = await host.objects.get(address, path).catch(() => null);
+    return v?.kind === "value" ? v.value : null;
+  };
+  const publishSections = (
+    sections: { changed: ReadonlySet<string>; active: string | null },
+    name: string,
+  ) => {
+    for (const { id } of ADJUSTMENT_SECTIONS) {
+      host.bindings.publish(SECTION_BIND.changed(id), sections.changed.has(id));
+      host.bindings.publish(SECTION_BIND.active(id), sections.active === id);
+      if (sections.active === id)
+        host.bindings.publish(SECTION_BIND.detail(id), name);
+      else host.bindings.delete(SECTION_BIND.detail(id));
+    }
+  };
+  const NONE = { changed: new Set<string>(), active: null };
+  const withdraw = () => {
+    for (const b of [BIND.mask, BIND.adjustment, BIND.smartObject])
+      host.bindings.delete(b);
+    host.bindings.publish(BIND.hasMask, false);
+    host.bindings.publish(BIND.isAdjustment, false);
+    host.bindings.publish(BIND.isSmart, false);
+    host.bindings.publish(BIND.hasLayer, false);
+    host.bindings.delete(BIND.headerTitle);
+    host.bindings.delete(BIND.headerDetail);
+    publishSections(NONE, "");
+  };
   const derive = async () => {
     const mine = ++generation;
     const chosen = host.bindings.get(BIND.layer);
     const a = typeof chosen === "string" ? parseImageAddress(chosen) : null;
-    let kind: unknown = null;
-    let hasMask: unknown = false;
-    if (a && a.kind === "layer" && a.layerId !== null) {
-      const [k, m] = await Promise.all([
-        host.objects.get(chosen as string, "kind").catch(() => null),
-        host.objects.get(chosen as string, "hasMask").catch(() => null),
-      ]);
-      kind = k?.kind === "value" ? k.value : null;
-      hasMask = m?.kind === "value" ? m.value === true : false;
+    const layer =
+      a && a.kind === "layer" && a.layerId !== null ? (chosen as string) : null;
+    if (layer !== shown) {
+      shown = layer;
+      activeBefore = null;
+      withdraw();
     }
+    if (!layer || !a || a.layerId === null) return;
+    const [kind, hasMask, name, adjustmentKind] = await Promise.all([
+      read(layer, "kind"),
+      read(layer, "hasMask"),
+      read(layer, "name"),
+      read(layer, "adjustmentKind"),
+    ]);
+    const adjustment = layerAddress("adjustment", a.frameId, a.layerId);
+    const values =
+      kind === "adjustment"
+        ? await host.objects.getAll(adjustment).catch(() => ({}))
+        : {};
     if (mine !== generation) return;
     const at = (
       k: "mask" | "adjustment" | "smartObject",
       on: boolean,
       bind: string,
     ) => {
-      if (on && a && a.layerId !== null)
-        host.bindings.publish(bind, layerAddress(k, a.frameId, a.layerId));
+      if (on)
+        host.bindings.publish(bind, layerAddress(k, a.frameId, a.layerId!));
       else host.bindings.delete(bind);
     };
     at("mask", hasMask === true, BIND.mask);
@@ -535,6 +696,27 @@ export function publishPropertyLists(host: BundleHost): Disposable {
     host.bindings.publish(BIND.hasMask, hasMask === true);
     host.bindings.publish(BIND.isAdjustment, kind === "adjustment");
     host.bindings.publish(BIND.isSmart, kind === "smart");
+    const label = typeof name === "string" ? name : "";
+    const kindLine =
+      typeof kind === "string" && KIND_LINE[kind] ? t(KIND_LINE[kind]) : "";
+    host.bindings.publish(BIND.headerTitle, label);
+    host.bindings.publish(
+      BIND.headerDetail,
+      hasMask === true && kindLine
+        ? t(L.kindAndMask, { kind: kindLine, mask: t(L.maskAttached) })
+        : kindLine,
+    );
+    host.bindings.publish(BIND.hasLayer, true);
+    const sections =
+      kind === "adjustment"
+        ? adjustmentSections(
+            values,
+            typeof adjustmentKind === "string" ? adjustmentKind : null,
+            activeBefore,
+          )
+        : NONE;
+    activeBefore = sections.active;
+    publishSections(sections, label);
   };
   const subs = [
     host.bindings.onDidChange((name) => {

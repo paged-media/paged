@@ -241,4 +241,17 @@ describe("paged.draw — updateLinkedRecipes", () => {
       ),
     ).toEqual([]);
   });
+
+  it("openRecipeOptions selects the repeat's source, read off the links its make wrote", async () => {
+    covers("command:media.paged.draw.command.openRecipeOptions");
+    const open = commandHandler(h.host, `${C}.openRecipeOptions`)!;
+    await h.host.selection.set([]);
+    const sources = (await open(undefined, {
+      recipe: "plugin:media.paged.draw/repeat/rep-1",
+    })) as ElementId[];
+    expect(sources.map((e) => e.id)).toEqual([INNER.id]);
+    expect(h.host.selection.get().map((e) => e.id)).toEqual([INNER.id]);
+    // A payload that names no recipe is reported, not thrown.
+    expect(await open(undefined, { recipe: "polygon:uouter" })).toEqual([]);
+  });
 });

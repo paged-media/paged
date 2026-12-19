@@ -53,6 +53,7 @@ fn link(m: &mut CanvasModel) -> String {
         end: 5,
         url: "https://paged.media".into(),
         page: None,
+        anchor: None,
     })
     .expect("insert");
     m.hyperlinks().last().expect("the link").self_id.clone()
@@ -120,6 +121,7 @@ fn an_edited_link_goes_somewhere_new_and_undoes() {
         name: Some("Docs".into()),
         url: Some("https://docs.paged.media".into()),
         page: None,
+        anchor: None,
     })
     .expect("edit url");
     let h = find(&m, &id).unwrap();
@@ -138,6 +140,7 @@ fn an_edited_link_goes_somewhere_new_and_undoes() {
         name: None,
         url: None,
         page: Some(PageId(page.clone())),
+        anchor: None,
     })
     .expect("edit page");
     let h = find(&m, &id).unwrap();
@@ -167,6 +170,7 @@ fn an_edited_link_goes_somewhere_new_and_undoes() {
             name: None,
             url: None,
             page: Some(PageId("no-such-page".into())),
+            anchor: None,
         })
         .is_err(),
         "a page the document lacks is refused"
@@ -185,6 +189,7 @@ fn links_edited_and_deleted_after_a_reload_save_as_idml() {
         end: 14,
         url: "https://example.com".into(),
         page: None,
+        anchor: None,
     })
     .expect("second link");
     let gone = m.hyperlinks().last().unwrap().self_id.clone();
@@ -196,6 +201,7 @@ fn links_edited_and_deleted_after_a_reload_save_as_idml() {
         name: Some("Docs".into()),
         url: Some("https://docs.paged.media".into()),
         page: None,
+        anchor: None,
     })
     .expect("edit");
     m.apply_mutation(&Mutation::DeleteHyperlink {

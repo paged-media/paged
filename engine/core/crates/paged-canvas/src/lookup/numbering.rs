@@ -39,7 +39,9 @@ pub struct ParagraphNumbering {
     pub list: Option<String>,
     /// The list level, 1 to 9.
     pub level: u32,
-    /// The bullet or number the composer sets, `None` for none.
+    /// The bullet or number the composer sets, `None` for none. A list
+    /// that continues across stories counts on from the stories before
+    /// this one, as the page prints it.
     pub label: Option<String>,
 }
 
@@ -53,7 +55,7 @@ impl CanvasModel {
         let Some(story) = self.scene.stories.iter().find(|s| s.self_id == story_id) else {
             return Vec::new();
         };
-        let labels = paged_renderer::pipeline::story_list_labels(&self.scene, &story.story);
+        let labels = paged_renderer::pipeline::printed_list_labels(&self.scene, story_id);
         let (start, end) = (start.unwrap_or(0), end.unwrap_or(u32::MAX));
         let mut at = 0u32;
         let mut out = Vec::new();

@@ -21,7 +21,9 @@
 //! text — what the Conditional Text, Swatches and Text Variables panels
 //! show beside each entry.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+
+use paged_renderer::pipeline::{BuiltPage, LineLayout};
 
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
@@ -103,6 +105,22 @@ pub struct TextFieldOccurrence {
     /// The page the occurrence is set on; `None` when it is overset or
     /// its story has no frame.
     pub page_id: Option<String>,
+    /// Every page the occurrence prints on, with the text it prints there
+    /// (engine ADR 1394): one on a master prints on each page that shows
+    /// the master, and a variable that reads its page (a running header,
+    /// a page count) prints its own text on each. Empty when it prints
+    /// nowhere.
+    pub printed: Vec<PrintedField>,
+}
+
+/// Where a text field prints and what (engine ADR 1394).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintedField {
+    pub page_id: String,
+    /// The text the build set for the field on this page.
+    pub value: String,
 }
 
 /// Every paragraph of `paragraphs`, then those of their tables' cells.
@@ -261,6 +279,14 @@ impl CanvasModel {
     pub(crate) fn text_fields(&self, story_id: Option<&str>) -> Vec<TextFieldOccurrence> {
         let dm = &self.scene.designmap;
         let pages = self.built.paragraph_pages();
+        // Each body line the build set, by story and paragraph, with its page.
+        let mut lines: HashMap<(&str, u32), Vec<(usize, &LineLayout)>> = HashMap::new();
+        for (i, page) in self.built.pages.iter().enumerate() {
+            for line in page.story_layout.iter().filter(|l| l.cell.is_none()) {
+                let key = (line.story_id.as_str(), line.paragraph_idx);
+                lines.entry(key).or_default().push((i, line));
+            }
+        }
         let mut out = Vec::new();
         for s in &self.scene.stories {
             if story_id.is_some_and(|id| id != s.self_id) {
@@ -268,8 +294,11 @@ impl CanvasModel {
             }
             let mut cursor = 0u32;
             for (pi, p) in s.story.paragraphs.iter().enumerate() {
+                let mut byte = 0u32;
                 for r in &p.runs {
                     let length = r.text.chars().count() as u32;
+                    let bytes = byte..byte + r.text.len() as u32;
+                    byte = bytes.end;
                     let found = if let Some(v) = &r.text_variable {
                         let name = dm
                             .text_variables
@@ -308,6 +337,12 @@ impl CanvasModel {
                             name,
                             value: r.text.clone(),
                             page_id,
+                            printed: printed(
+                                lines.get(&(s.self_id.as_str(), pi as u32)),
+                                bytes,
+                                &r.text,
+                                &self.built.pages,
+                            ),
                         });
                     }
                     cursor += length;
@@ -316,4 +351,32 @@ impl CanvasModel {
         }
         out
     }
+}
+
+/// The pages a field whose run holds `bytes` of its paragraph prints on,
+/// from the paragraph's `lines`, with the text set there: the build's own
+/// for the field, else the run's stored text.
+fn printed(
+    lines: Option<&Vec<(usize, &LineLayout)>>,
+    bytes: std::ops::Range<u32>,
+    stored: &str,
+    pages: &[BuiltPage],
+) -> Vec<PrintedField> {
+    let mut out: Vec<PrintedField> = Vec::new();
+    for (i, line) in lines.into_iter().flatten() {
+        let set = line
+            .fields
+            .iter()
+            .find(|(at, _)| *at == bytes.start || bytes.contains(at));
+        let value = match set {
+            Some((_, text)) => text.to_string(),
+            None if line.byte_range.contains(&bytes.start) => stored.to_string(),
+            None => continue,
+        };
+        let page_id = pages[*i].id.as_str().to_string();
+        if !out.iter().any(|p| p.page_id == page_id) {
+            out.push(PrintedField { page_id, value });
+        }
+    }
+    out
 }

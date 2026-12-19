@@ -23,25 +23,57 @@
 // The panel keeps every DIRTY draft here, keyed by the frame's source key,
 // and a remounted editor starts from it (still shown as unsaved). In memory
 // only: a draft is not the document — "Save to document" is.
+//
+// Each draft keeps the saved source it was begun from (its base): the
+// frame can change under a draft (the Properties panel writes its overflow
+// or a CSS variable), and a save reconciles the draft against what the
+// frame holds then (draft-reconcile.ts, Direct Layout 27.02).
 
 import type { WebFrameSource } from "../../../web-model/src";
 
 export interface DraftStore {
   /** The kept unsaved draft for a frame, if any. */
   get(key: string): WebFrameSource | undefined;
+  /** The saved source the frame's draft was begun from, if it has one. */
+  base(key: string): WebFrameSource | undefined;
   /** Record the editor's current draft: kept while it differs from the
-   *  persisted source, dropped once it equals it (saved, or edited back). */
+   *  persisted source, dropped once it equals it (saved, or edited back).
+   *  The persisted source a draft first differs from is its base. */
   track(key: string, draft: WebFrameSource, persisted: WebFrameSource): void;
+  /** Called when a frame's draft is kept, changed or dropped. */
+  subscribe(listener: (key: string) => void): () => void;
+}
+
+function same(a: WebFrameSource, b: WebFrameSource): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 export function createDraftStore(): DraftStore {
-  const drafts = new Map<string, WebFrameSource>();
+  const drafts = new Map<
+    string,
+    { draft: WebFrameSource; base: WebFrameSource }
+  >();
+  const listeners = new Set<(key: string) => void>();
+  const changed = (key: string) => {
+    for (const l of [...listeners]) l(key);
+  };
   return {
-    get: (key) => drafts.get(key),
+    get: (key) => drafts.get(key)?.draft,
+    base: (key) => drafts.get(key)?.base,
     track(key, draft, persisted) {
-      if (JSON.stringify(draft) === JSON.stringify(persisted))
+      const kept = drafts.get(key);
+      if (same(draft, persisted)) {
+        if (!kept) return;
         drafts.delete(key);
-      else drafts.set(key, draft);
+      } else {
+        if (kept && same(kept.draft, draft)) return;
+        drafts.set(key, { draft, base: kept?.base ?? persisted });
+      }
+      changed(key);
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   };
 }
@@ -59,9 +91,6 @@ interface History {
   at: number;
   lastAt: number;
 }
-
-const same = (a: WebFrameSource, b: WebFrameSource) =>
-  JSON.stringify(a) === JSON.stringify(b);
 
 /** The panel's drafts plus their undo history, shared by the panel and the
  *  web frame's edit context: while the context is active the host routes

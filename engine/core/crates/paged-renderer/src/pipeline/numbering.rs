@@ -122,38 +122,91 @@ impl ListLevels {
     }
 }
 
-/// [`list_prefix`] with the story's multi-level counts: a paragraph's
-/// `NumberingLevel` above 1 numbers on its own level, and the expression's
-/// `^1` … `^9` print each level's number.
 /// The list label each paragraph of `story` carries (ADR 169): its
 /// marker text as the emitter numbers the story's paragraphs in order
 /// (`1.⇥` for InDesign's default `^#.^t`), `None` for a paragraph in no
 /// list or with no text. A list continued from another story is counted
-/// within this story alone.
+/// within this story alone; [`printed_list_labels`] carries it on.
 pub fn story_list_labels(
     document: &paged_scene::Document,
     story: &paged_model::Story,
 ) -> Vec<Option<String>> {
+    labels_with_ledger(document, story, None)
+}
+
+/// The list labels of the story `story_id` as the build prints them
+/// (engine ADR 1394): [`story_list_labels`], except that a list which
+/// continues across stories (W1.22) goes on from where the placed stories
+/// before this one, in document order, left it, as the build's ledger
+/// counts. Empty for a story the document lacks.
+pub fn printed_list_labels(
+    document: &paged_scene::Document,
+    story_id: &str,
+) -> Vec<Option<String>> {
+    let across = document
+        .styles
+        .numbering_lists
+        .values()
+        .any(|d| d.continue_across_stories == Some(true));
+    let mut ledger = std::collections::HashMap::new();
+    for parsed in &document.stories {
+        if parsed.self_id == story_id {
+            return labels_with_ledger(document, &parsed.story, across.then_some(&mut ledger));
+        }
+        // The build counts a story it lays out: one in a frame.
+        if across && !document.frame_chain(&parsed.self_id).is_empty() {
+            labels_with_ledger(document, &parsed.story, Some(&mut ledger));
+        }
+    }
+    Vec::new()
+}
+
+/// The labels of `story`'s paragraphs; with a ledger, a list continued
+/// across stories is seeded from it and writes its count back, as the
+/// emitter does.
+fn labels_with_ledger(
+    document: &paged_scene::Document,
+    story: &paged_model::Story,
+    mut ledger: Option<&mut std::collections::HashMap<String, u32>>,
+) -> Vec<Option<String>> {
     let mut counter = 0u32;
     let mut prev_was_numbered = false;
     let mut levels = ListLevels::default();
-    story
-        .paragraphs
-        .iter()
-        .map(|p| {
-            let attrs = document.resolved_paragraph_attrs(p);
-            let label = list_prefix_with_levels(
-                &attrs,
-                &mut counter,
-                &mut prev_was_numbered,
-                None,
-                &mut levels,
-            );
-            label.filter(|_| !p.runs.is_empty())
-        })
-        .collect()
+    let mut out = Vec::with_capacity(story.paragraphs.len());
+    for p in &story.paragraphs {
+        let attrs = document.resolved_paragraph_attrs(p);
+        let across = attrs.applied_numbering_list.as_deref().filter(|id| {
+            document
+                .styles
+                .numbering_lists
+                .get(*id)
+                .and_then(|d| d.continue_across_stories)
+                .unwrap_or(false)
+        });
+        let seed = across
+            .zip(ledger.as_deref())
+            .map(|(id, l)| l.get(id).copied().unwrap_or(0));
+        let label = list_prefix_with_levels(
+            &attrs,
+            &mut counter,
+            &mut prev_was_numbered,
+            seed,
+            &mut levels,
+        )
+        .filter(|_| !p.runs.is_empty());
+        let numbered =
+            label.is_some() && attrs.bullets_list_type.as_deref() == Some("NumberedList");
+        if let (Some(id), Some(l), true) = (across, ledger.as_deref_mut(), numbered) {
+            l.insert(id.to_string(), counter);
+        }
+        out.push(label);
+    }
+    out
 }
 
+/// [`list_prefix`] with the story's multi-level counts: a paragraph's
+/// `NumberingLevel` above 1 numbers on its own level, and the expression's
+/// `^1` … `^9` print each level's number.
 pub(super) fn list_prefix_with_levels(
     p: &paged_scene::ResolvedParagraphAttrs,
     counter: &mut u32,

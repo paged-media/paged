@@ -25,8 +25,12 @@
 //     through the one exit resolver (ADR 1214);
 //   · on the ACTIVE frame change → EMPHASIZE the context's panels
 //     (cockpit `openPanel` raises each — UNLESS the panel on screen is
-//     one this context SERVES, see below) and FOCUS the first restricted
-//     tool ("anchor tools focused" — the tool-set swap, v1 depth);
+//     one this context SERVES, see below); the context starts in
+//     INSPECTION (extensions ADR 1116): none of its tools is armed unless
+//     it declares `entryMode: "tool"` or the entry asked for one by name;
+//   · the place the context was entered from (selection, exact camera,
+//     what the docks showed) is kept, and put back on the way out (editor
+//     ADR 1256, state/context-entry-state.ts);
 //   · selection moved outside the context's scope → LEAVE ALL (a marquee
 //     elsewhere leaves no context stuck — mirrors the path-edit
 //     auto-exit); another document → the stack is cleared.
@@ -64,6 +68,16 @@ import { useOptionalCanvasClient } from "./canvas-client-context";
 import { useOptionalDocument } from "./document-context";
 import { ContextExitPrompt } from "../chrome/ContextExitPrompt";
 import { descendOf } from "./frame-content";
+import { useOptionalCamera } from "./camera-context";
+import {
+  entryToRestore,
+  restoresTabs,
+  restoresView,
+  sameCamera,
+  sameSelection,
+  type ContextEntryState,
+} from "./context-entry-state";
+import type { EditContextExit, EditContextFrame } from "./edit-context-store";
 
 const MODIFIER_KEYS = new Set([
   "Shift",
@@ -88,7 +102,10 @@ export function EditContextController() {
     checkScope,
     isActiveDirty,
     exitAll,
+    stack,
+    lastExit,
   } = useEditContextStack();
+  const camera = useOptionalCamera();
   const { elementSelection, setElementSelection, setElementGeometry } =
     useSelection();
   const client = useOptionalCanvasClient();
@@ -96,7 +113,8 @@ export function EditContextController() {
   // Editor ADR 301 — a header or footer edited in place inside this
   // context: Escape leaves the header (the caret leaves its story), not
   // the context.
-  const subContexts = useOptionalRegistries()?.subContexts ?? null;
+  const registries = useOptionalRegistries();
+  const subContexts = registries?.subContexts ?? null;
   // ADR 023 follow-up — held in a ref because the enter effect below is
   // keyed on the frame identity and must NOT re-run because the registry
   // emitted (entering a context emits, by construction).
@@ -267,6 +285,15 @@ export function EditContextController() {
     ? `${active.type}:${JSON.stringify(active.scopeRoot)}`
     : null;
   const lastEnteredRef = useRef<string | null>(null);
+  /** Each entered frame's place it was entered from, by frame id (editor
+   *  ADR 1256). */
+  const entryStatesRef = useRef(new Map<string, ContextEntryState>());
+  /** The live selection, for the entry snapshot (the entry effect is keyed
+   *  on the frame, not the selection). */
+  const selectionRef = useRef(elementSelection);
+  useLayoutEffect(() => {
+    selectionRef.current = elementSelection;
+  });
   /** The tool in hand as this entry began — see the leave-by-tool rule. */
   const toolAtEntryRef = useRef<string | null>(null);
   /** The live tool, readable from the entry effect without making that
@@ -292,6 +319,15 @@ export function EditContextController() {
     }
     if (enteredKey === lastEnteredRef.current) return;
     lastEnteredRef.current = enteredKey;
+    // Editor ADR 1256 — the place this context was entered from, before it
+    // opens anything: put back when the user goes back out.
+    if (!entryStatesRef.current.has(active.id)) {
+      entryStatesRef.current.set(active.id, {
+        selection: selectionRef.current,
+        camera: camera?.peekCamera() ?? null,
+        tabs: cockpitActions.tabSnapshot?.() ?? null,
+      });
+    }
     // Panel emphasis — raise each declared panel (cockpit owns
     // placement; openPanel is a no-op when the cockpit isn't mounted).
     //
@@ -323,18 +359,30 @@ export function EditContextController() {
           .filter((p) => p.contextType === active.type)
           .map((p) => p.provides),
       );
-    for (const panelId of active.panelIds) {
+    // The context's own panels, and the panels that declare they serve its
+    // type (`PanelContribution.contexts`, extensions ADR 1116), opened in
+    // ascending priority, so the one with the highest is raised last and
+    // shows. Where the user already has a panel it is shown there (one tab
+    // per panel); otherwise it joins as a temporary tab, closed again on the
+    // way out unless the user pins it.
+    for (const panelId of contextPanels(
+      active,
+      registries?.panels.list() ?? [],
+    )) {
       // Still OPENED either way — the context's own surface reaches the
       // tab strip and is one click away; only the raise is withheld.
       cockpitActions.openPanel?.(panelId, { activate: !serving });
     }
-    // Tool-set swap (v1 depth): focus the first restricted tool. Full
-    // rail graying-out of non-context tools is the documented residual;
-    // focusing the primary anchor tool is the user-visible swap.
-    // Focus the context's primary tool. A declared-empty list has no
-    // primary and must not fall back to the host's — the context said
-    // no tool applies.
-    const primary = active.toolIds?.[0];
+    // Inspect first (extensions ADR 1116, Direct Layout 09.37 and 09.47):
+    // entering arms none of the context's tools, so the first click
+    // inspects (selects a path, the image) and changes nothing. A context
+    // declaring `entryMode: "tool"` arms its first tool (a Word story's
+    // Type tool), and an entry that asked for a tool by name ("paint on
+    // this image") arms that one. A declared-empty list has no primary and
+    // must not fall back to the host's — the context said no tool applies.
+    const primary =
+      active.entryTool ??
+      (active.entryMode === "tool" ? active.toolIds?.[0] : undefined);
     if (primary && tool) {
       tool.setBaseTool(primary as ToolId);
       // Latched only when a swap was actually REQUESTED. With no tool
@@ -350,7 +398,7 @@ export function EditContextController() {
     // would exit itself the instant it opened, since every tool is
     // outside an empty set including the one the user already held.
     toolAtEntryRef.current = primary ?? activeToolRef.current ?? null;
-  }, [active, cockpitActions, enteredKey, scope, tool]);
+  }, [active, camera, cockpitActions, enteredKey, registries, scope, tool]);
 
   // ADR 024 — LEAVING BY TOOL, derived rather than wired per entry point.
   //
@@ -367,8 +415,9 @@ export function EditContextController() {
   // them, plus the ones that do not exist yet — a plugin command, a
   // script. The rail's own commit becomes redundant and stays harmless.
   //
-  // Ordering: the enter effect above sets the tool to `toolIds[0]`,
-  // which is in the set by construction, so entry can never trip this.
+  // Ordering: the enter effect above arms the context's tool, when it arms
+  // one, which is in the set by construction, and otherwise keeps the tool
+  // in hand as the entry's (inspection), so entry can never trip this.
   // The `enteredKey` guard is shared for the same reason it exists
   // there — a re-entry on the same element must not be suppressed.
   //
@@ -458,6 +507,52 @@ export function EditContextController() {
     lastToolIdsRef.current = null;
   }, [active, tool]);
 
+  // Editor ADR 1256 — PUT THE PLACE BACK on the way out. The frames that
+  // left are the ones the stack no longer holds; the place to return to is
+  // the outermost one's entry (leaving two levels at once returns to the
+  // layout, leaving the inner one returns into the outer). The docks go
+  // back on every way out but a document's going; the camera and the
+  // selection only when the user went back (Escape, the breadcrumb, the
+  // module's own exit), never when they went elsewhere.
+  const lastStackRef = useRef<readonly EditContextFrame[]>(stack);
+  const putBack = useEffectEvent(
+    (left: readonly EditContextFrame[], exit: EditContextExit | null) => {
+      const saved = entryToRestore(left, entryStatesRef.current);
+      for (const frame of left) entryStatesRef.current.delete(frame.id);
+      if (!saved || !exit) return;
+      if (restoresTabs(exit.cause) && saved.tabs)
+        cockpitActions.restoreTabs?.(saved.tabs);
+      if (!restoresView(exit.cause)) return;
+      if (
+        camera &&
+        saved.camera &&
+        !sameCamera(camera.peekCamera(), saved.camera)
+      )
+        camera.setCamera(saved.camera);
+      if (
+        client &&
+        saved.selection.length > 0 &&
+        !sameSelection(selectionRef.current, saved.selection)
+      ) {
+        void client
+          .setElementSelection([...saved.selection], "replace")
+          .then(async (ids) => {
+            setElementSelection(ids);
+            setElementGeometry(await client.elementGeometry(ids));
+          })
+          .catch(() => {});
+      }
+    },
+  );
+  useEffect(() => {
+    const before = lastStackRef.current;
+    lastStackRef.current = stack;
+    if (before === stack) return;
+    const kept = new Set(stack.map((f) => f.id));
+    const left = before.filter((f) => !kept.has(f.id)).reverse();
+    if (left.length > 0) putBack(left, lastExit);
+  }, [stack, lastExit]);
+
   // Auto-exit when the selection moves outside the context's scope (the
   // user selected something else — a marquee elsewhere, a click on
   // another frame). Mirrors usePathEditMode's auto-exit. In scope is the
@@ -504,4 +599,26 @@ export function EditContextController() {
   }, [docId, exitAll]);
 
   return <ContextExitPrompt />;
+}
+
+/** The panels entering `frame` opens, in ascending priority (the last one
+ *  opened is raised last and shows): its own `panelIds`, and the
+ *  registered panels whose `contexts` name its type (extensions ADR 1116).
+ *  Equal priorities keep their order: declared first. */
+export function contextPanels(
+  frame: Pick<EditContextFrame, "type" | "panelIds">,
+  panels: readonly {
+    id: string;
+    contexts?: readonly string[];
+    priority?: number;
+  }[],
+): string[] {
+  const byId = new Map(panels.map((p) => [p.id, p]));
+  const ids = [...frame.panelIds];
+  for (const p of panels)
+    if (p.contexts?.includes(frame.type) && !ids.includes(p.id)) ids.push(p.id);
+  return ids
+    .map((id, order) => ({ id, order, rank: byId.get(id)?.priority ?? 0 }))
+    .sort((a, b) => a.rank - b.rank || a.order - b.order)
+    .map((p) => p.id);
 }

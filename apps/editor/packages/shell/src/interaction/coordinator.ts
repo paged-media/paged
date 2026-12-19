@@ -75,6 +75,10 @@ export interface SessionSpec {
   /** Does the sequence change the document (a move, a draw)? A
    *  spring-loaded tool waits while one is active (D-09). */
   mutating?: boolean;
+  /** D-09 — the handler driving this document-changing sequence declares
+   *  that it suspends losslessly (`GestureHandler.suspendsLosslessly`): a
+   *  held Space gives the Hand at once instead of waiting for it. */
+  suspendable?: boolean;
   /** The first phase (default `pressed`). */
   phase?: "pressed" | "pending-hit";
   /** A mode, not a press (a loaded text cursor, an armed placement): it
@@ -98,6 +102,8 @@ export interface InteractionSession {
   readonly pointerId: number | undefined;
   readonly pointerType: string | undefined;
   readonly mutating: boolean;
+  /** D-09 — its handler suspends losslessly (`SessionSpec.suspendable`). */
+  readonly suspendable: boolean;
   readonly transient: boolean;
   /** The epochs when the session began. */
   readonly epochs: EpochSnapshot;
@@ -303,6 +309,7 @@ export function createInteractionCoordinator(
         pointerId: spec.pointerId,
         pointerType: spec.pointerType,
         mutating: spec.mutating ?? false,
+        suspendable: spec.suspendable ?? false,
         transient: spec.transient ?? false,
         epochs: epochs.now(),
         controller,

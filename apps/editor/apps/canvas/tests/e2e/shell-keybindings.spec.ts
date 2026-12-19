@@ -166,6 +166,20 @@ const HOST_KEYS = [
   "ctrl+alt+[→paged.edit.selectBelow",
   "cmd+alt+]→paged.edit.selectAbove",
   "ctrl+alt+]→paged.edit.selectAbove",
+  // Direct Layout 15.01 — Insert page after the page in view, Layout ▸ Add
+  // page's command.
+  "cmd+alt+p→paged.insert.newPage",
+  "ctrl+alt+p→paged.insert.newPage",
+] as const;
+
+/** The cell range's Shift+arrows (Direct Layout 09.22): guarded on table
+ *  cells selected as cells, where they outrank the object nudge on the same
+ *  keys, so they are quiet in the one-context test below. */
+const CELL_RANGE_KEYS = [
+  "shift+arrowleft→paged.table.extendLeft",
+  "shift+arrowright→paged.table.extendRight",
+  "shift+arrowup→paged.table.extendUp",
+  "shift+arrowdown→paged.table.extendDown",
 ] as const;
 
 /** The text-format chords (`TEXT_FORMAT_KEYBINDINGS`): guarded on a text
@@ -304,7 +318,7 @@ test.describe("host keybindings", () => {
   }) => {
     await openShell(page, { doc: true });
     expect((await hostSignatures(page)).sort()).toEqual(
-      [...HOST_KEYS, ...TEXT_KEYS].sort(),
+      [...HOST_KEYS, ...TEXT_KEYS, ...CELL_RANGE_KEYS].sort(),
     );
   });
 
@@ -406,6 +420,8 @@ test.describe("host keybindings", () => {
       "keybinding:ctrl+alt+[→paged.edit.selectBelow",
       "keybinding:cmd+alt+]→paged.edit.selectAbove",
       "keybinding:ctrl+alt+]→paged.edit.selectAbove",
+      "keybinding:cmd+alt+p→paged.insert.newPage",
+      "keybinding:ctrl+alt+p→paged.insert.newPage",
     );
     await openShell(page, { doc: true });
     // One context every binding applies in: a document, a frame selected,

@@ -44,11 +44,13 @@
 //      harness, an older editor) every option reads as its default, which
 //      is the tool exactly as it shipped.
 //
-//   2. NO DEFAULT ON A FIELD. `ToolOptionField` carries `min`/`max`/`step`
-//      and no `default`, and the popover shows an UNSET number as its
-//      `min` (an unset select as its first option, an unset toggle as
-//      off). A 6 pt nib would be displayed as 0.5 pt until first edited.
-//      Two things keep the display honest: `seed` writes each still-unset
+//   2. A FIELD'S DEFAULT. Until extensions ADR 348 amendment 7 a
+//      `ToolOptionField` carried no `default`, and the popover showed an
+//      UNSET number as its `min` (an unset select as its first option, an
+//      unset toggle as off): a 6 pt nib read 0.5 pt until first edited.
+//      Every declared field now carries its default, which the host shows
+//      while the option is unset. For a host from before that, two things
+//      still keep the display honest: `seed` writes each still-unset
 //      default into the host's store when the tool activates (the popover
 //      is reached by double-clicking the tool's own slot, i.e. after it
 //      activated), and every `select` here lists its default FIRST, so
@@ -140,6 +142,34 @@ export function toolSettingsDoorOf(paged: unknown): ToolSettingsDoor | null {
   return door as ToolSettingsDoor;
 }
 
+/** The store each editor's draw tools last activated against, per bundle
+ *  host (one per editor): what the draw bar writes a preset into while a
+ *  tool is in hand (Direct Layout 09.40). Only the probe above names the
+ *  undeclared member; this keeps what it found. */
+const doors = new WeakMap<object, ToolSettingsDoor>();
+const doorListeners = new WeakMap<object, Set<() => void>>();
+
+/** Keep the store a tool of `host` activated against. */
+export function rememberToolSettings(host: object, paged: unknown): void {
+  const door = toolSettingsDoorOf(paged);
+  if (!door || doors.get(host) === door) return;
+  doors.set(host, door);
+  for (const l of [...(doorListeners.get(host) ?? [])]) l();
+}
+
+/** The store `host`'s tools last activated against, or null. */
+export function toolSettingsFor(host: object): ToolSettingsDoor | null {
+  return doors.get(host) ?? null;
+}
+
+/** Hear the store arrive (a tool's first activation). */
+export function onToolSettings(host: object, listener: () => void): () => void {
+  let set = doorListeners.get(host);
+  if (!set) doorListeners.set(host, (set = new Set()));
+  set.add(listener);
+  return () => void set.delete(listener);
+}
+
 export interface NumberOption {
   kind: "number";
   key: string;
@@ -164,8 +194,8 @@ export interface SelectOption<V extends string = string> {
 
 export type OptionDef = NumberOption | SelectOption;
 
-/** One tool's options: the contract's spec, plus the defaults and the
- *  ranges the contract has no room for. */
+/** One tool's options: the contract's spec, its labels as message keys
+ *  and every field's range and default required. */
 export interface ToolOptionsDef {
   toolId: string;
   fields: readonly OptionDef[];
@@ -197,8 +227,9 @@ export function defineToolOptions<D extends ToolOptionsDef>(def: D): D {
   return def;
 }
 
-/** The `ToolContribution.options` value: the definition with everything
- *  the contract does not model (`default`) stripped. */
+/** The `ToolContribution.options` value: the definition, its labels read
+ *  in the locale, each field with its default (extensions ADR 348,
+ *  amendment 7). */
 export function toolOptionsSpecOf(def: ToolOptionsDef): ToolOptionsSpec {
   return {
     toolId: def.toolId,
@@ -212,6 +243,7 @@ export function toolOptionsSpecOf(def: ToolOptionsDef): ToolOptionsSpec {
           max: f.max,
           ...(f.step !== undefined ? { step: f.step } : {}),
           ...(f.unit !== undefined ? { unit: t(f.unit) } : {}),
+          default: f.default,
         };
       }
       return {
@@ -219,6 +251,7 @@ export function toolOptionsSpecOf(def: ToolOptionsDef): ToolOptionsSpec {
         key: f.key,
         label: t(f.label),
         options: f.options.map((o) => ({ value: o.value, label: t(o.label) })),
+        default: f.default,
       };
     }),
   };
@@ -480,6 +513,13 @@ export const RESHAPE_OPTIONS = defineToolOptions({
 // Illustrator's (100 × 100, 0°, 50 %, detail 2, simplify 50, twirl 40°,
 // complexity 1, wrinkle 0 % / 100 %). A switch is a select whose DEFAULT
 // is first (gap 2 above), so "on" leads where the default is on.
+//
+// THE ORDER is the bar's (Direct Layout 09.45): width, height, angle and
+// intensity hold slots 1–4 on all seven tools, the tool's OWN parameters
+// follow from slot 5 (the twirl rate, the complexity, the wrinkle's
+// horizontal and vertical), and the shared settings the bar keeps behind
+// Detail… (pressure, detail, simplify) come last. Switching tools keeps
+// every value: each tool's options are its own in the host's store.
 
 const onOff = (key: string, label: string, on: boolean): SelectOption => ({
   kind: "select",
@@ -497,6 +537,7 @@ const onOff = (key: string, label: string, on: boolean): SelectOption => ({
   default: on ? "on" : "off",
 });
 
+/** The four slots every distortion tool holds in the same place. */
 const brushFields = (): OptionDef[] => [
   {
     kind: "number",
@@ -538,6 +579,11 @@ const brushFields = (): OptionDef[] => [
     unit: "%",
     default: 50,
   },
+];
+
+/** The settings every distortion tool shares after its own parameters
+ *  (the bar's Detail…). */
+const brushSettings = (): OptionDef[] => [
   onOff("usePressure", M.usePressure, false),
   {
     kind: "number",
@@ -578,8 +624,11 @@ const affectFields = (): OptionDef[] => [
 const liquifyTool = (kind: string, extra: OptionDef[] = []) =>
   defineToolOptions({
     toolId: `media.paged.draw.tool.${kind}`,
-    fields: [...brushFields(), ...extra],
+    fields: [...brushFields(), ...extra, ...brushSettings()],
   });
+
+/** The slot (1-based) a distortion tool's own first parameter holds. */
+export const DISTORTION_OWN_SLOT = 5;
 
 export const WARP_OPTIONS = liquifyTool("warp");
 export const TWIRL_OPTIONS = liquifyTool("twirl", [

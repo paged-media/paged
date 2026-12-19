@@ -62,7 +62,11 @@ import { WidthMachine, type WidthSnapshot } from "@paged-media/vector-tools";
 
 import { outlineStrokeVariableMutationFor } from "./brush";
 import { outlineParamsOf, supportsPathOps } from "../commands/path-ops";
-import { WIDTH_OPTIONS, createToolOptionsReader } from "../tool-options";
+import {
+  WIDTH_OPTIONS,
+  createToolOptionsReader,
+  rememberToolSettings,
+} from "../tool-options";
 import {
   readStroke,
   stackMutationFor,
@@ -404,6 +408,7 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
       // Per-drag state allocates on pointer-down; this only binds the
       // options reader to the host's store.
       options.attach(paged);
+      rememberToolSettings(host, paged);
     },
     onDeactivate(reason) {
       if (reason === "suspend") return;

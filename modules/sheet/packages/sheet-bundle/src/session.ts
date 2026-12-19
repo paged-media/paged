@@ -137,6 +137,7 @@ import {
   readWorkbookPart,
   writeFilterViewsPart,
   writeWorkbookPart,
+  type DatasetLink,
 } from "./workbook-part";
 import {
   availableStyleIds,
@@ -164,7 +165,8 @@ import {
   type SnapshotBase,
   type SnapshotReview,
 } from "./snapshot-review";
-import { isReadOnlySource } from "./source-relationship";
+import { isReadOnlySource, storedLink } from "./source-relationship";
+import { openEditOf, type EditMode, type OpenEdit } from "./cell-edit";
 import {
   createRefreshSteps,
   STEP_WAIT_MS,
@@ -302,69 +304,6 @@ const BASIC_PARAGRAPH_STYLES = [
   "ParagraphStyle/$ID/NormalParagraphStyle",
   "ParagraphStyle/$ID/[No paragraph style]",
 ];
-
-/** A style property entry's text (an unset entry reads as "" or null). */
-function styleEntryText(v: unknown): string | null {
-  const raw =
-    v && typeof v === "object" && "value" in v
-      ? (v as { value: unknown }).value
-      : null;
-  return raw === null || raw === undefined || raw === "" ? null : String(raw);
-}
-
-/** A style property entry's number, or null. */
-function styleEntryNum(v: unknown): number | null {
-  const t = styleEntryText(v);
-  const n = t === null ? NaN : Number(t);
-  return Number.isFinite(n) ? n : null;
-}
-
-/** The regions (one bounding box per sheet) covering `cells`. */
-export function regionsOf(
-  cells: readonly { sheet: number; row: number; col: number }[],
-): CellRegion[] {
-  const bySheet = new Map<number, CellRegion>();
-  for (const { sheet, row, col } of cells) {
-    const r = bySheet.get(sheet);
-    if (!r) {
-      bySheet.set(sheet, {
-        sheet,
-        firstRow: row,
-        firstCol: col,
-        lastRow: row,
-        lastCol: col,
-      });
-      continue;
-    }
-    r.firstRow = Math.min(r.firstRow, row);
-    r.firstCol = Math.min(r.firstCol, col);
-    r.lastRow = Math.max(r.lastRow, row);
-    r.lastCol = Math.max(r.lastCol, col);
-  }
-  return [...bySheet.values()];
-}
-
-/** Run `cb` at the next animation frame — or, with no
- *  `requestAnimationFrame` (a worker, the headless host), after the
- *  current microtask turn. A hidden tab never fires rAF, so a timeout
- *  races it: the work still lands, just not frame-aligned. */
-function nextFrame(cb: () => void): void {
-  const raf = (
-    globalThis as { requestAnimationFrame?: (f: () => void) => unknown }
-  ).requestAnimationFrame;
-  if (typeof raf !== "function") {
-    queueMicrotask(cb);
-    return;
-  }
-  let ran = false;
-  const once = () => {
-    if (ran) return;
-    ran = true;
-    cb();
-  };
-  raf(once);
-  setTimeout(once, 100);
-}
 
 /** A tiny synchronous event emitter (one channel: "did the session
  *  state change"). Avoids dragging a dependency for a single signal. */
@@ -564,15 +503,12 @@ export interface WorkbookSession extends DataToolsApi {
   /** Status-bar statistics of the selection (Sum, Average, Count), or null
    *  without a selection or an engine that cannot say. */
   selectionStats(): RangeStats | null;
-  cellEditState(): {
-    row: number;
-    col: number;
-    text: string;
-    mode: "enter" | "edit";
-  } | null;
+  cellEditState(): (OpenEdit & { mode: EditMode }) | null;
   /** Open an edit on the active cell: with `text` it replaces the value
-   *  (typing), with `null` it starts from the cell's input (F2). */
-  beginCellEdit(text: string | null, mode: "enter" | "edit"): boolean;
+   *  (typing), with `null` it starts from the cell's input (F2). The Grid
+   *  panel's draft skips the protection read (`"atWrite"`): the write
+   *  decides. */
+  beginCellEdit(text: string | null, mode: EditMode, ask?: "atWrite"): boolean;
   /** Replace the open edit's text (a text field owns the caret); opens an
    *  `"enter"` edit on the active cell when none is open. */
   setCellEditText(text: string): boolean;
@@ -1096,8 +1032,9 @@ export interface WorkbookSession extends DataToolsApi {
    *  drag). */
   extendSelection(row: number, col: number): void;
   /** A key on the grid (in-frame or the panel): navigation, editing,
-   *  clipboard, fill, clear, find, undo. Whether the grid took it. */
-  handleGridKey(e: KeyLike): boolean;
+   *  clipboard, fill, clear, find, undo. Whether the grid took it. With
+   *  `keep`, an open edit is not entered by a move (the panel asks). */
+  handleGridKey(e: KeyLike, keep?: "keepEdit"): boolean;
   /** K-1 pointer in FRAME-CONTENT coordinates: a press selects (shift
    *  extends) or grabs the fill handle; a move drags; a release ends the
    *  gesture (a fill-handle release fills). Whether the grid took it. */
@@ -1181,6 +1118,7 @@ export {
   cellToString,
   columnLabel,
   combinePaste,
+  regionsOf,
   selectionRangeA1,
   tsvToRows,
   usedRangeA1,
@@ -1189,7 +1127,11 @@ export {
 import {
   cellToString,
   combinePaste,
+  nextFrame,
+  regionsOf,
   selectionRangeA1,
+  styleEntryNum,
+  styleEntryText,
   tsvToRows,
   usedRangeA1,
   type PasteOptions,
@@ -1451,7 +1393,7 @@ export function createWorkbookSession(
   // overlay): the cell being typed into + its in-progress text. The grid
   // re-renders with this text overlaid until commit (→ engine.setCell) or
   // cancel. `null` ⇒ not editing (the context is not "dirty").
-  let cellEdit: { row: number; col: number; text: string } | null = null;
+  let cellEdit: OpenEdit | null = null;
   // Wave 5 — how the open edit began: typing ("enter": arrows commit and
   // move, Excel's Enter mode) or F2 ("edit": arrows belong to the editor).
   let cellEditMode: "enter" | "edit" = "enter";
@@ -2149,7 +2091,7 @@ export function createWorkbookSession(
     if (!cellEdit) {
       const at = activeOf();
       if (!at || !data.mayEdit(at.row, at.col)) return false;
-      cellEdit = { row: at.row, col: at.col, text: ch };
+      cellEdit = openEditOf(state.activeSheet, at, ch);
       cellEditMode = "enter";
     } else {
       cellEdit = { ...cellEdit, text: cellEdit.text + ch };
@@ -2165,11 +2107,7 @@ export function createWorkbookSession(
     if (!cellEdit) {
       const at = activeOf();
       if (!at) return false;
-      cellEdit = {
-        row: at.row,
-        col: at.col,
-        text: cellDisplay(at.row, at.col),
-      };
+      cellEdit = openEditOf(state.activeSheet, at, cellDisplay(at.row, at.col));
       cellEditMode = "edit";
     }
     cellEdit = { ...cellEdit, text: cellEdit.text.slice(0, -1) };
@@ -2195,7 +2133,7 @@ export function createWorkbookSession(
     } catch {
       text = cellDisplay(at.row, at.col);
     }
-    cellEdit = { row: at.row, col: at.col, text };
+    cellEdit = openEditOf(state.activeSheet, at, text);
     cellEditMode = "edit";
     emitter.emit({ kind: "edit" });
     void submitInFrameGrid();
@@ -2206,10 +2144,10 @@ export function createWorkbookSession(
    *  Whether an edit was committed. */
   function commitEdit(): boolean {
     if (!cellEdit) return false;
-    const { row, col, text } = cellEdit;
+    // Written to its own cell, on its own sheet (31.02).
+    const { sheet, row, col, text } = cellEdit;
     cellEdit = null;
-    const sheet = state.activeSheet;
-    if (state.engine && sheet !== null) {
+    if (state.engine) {
       // Sheet ADR 517 — protection and validation decide; a held-back
       // entry waits on its alert (Retry / Yes / OK reopen or apply it).
       if (!data.enterTyped(sheet, row, col, fromDisplay(row, col, text))) {
@@ -2911,9 +2849,10 @@ export function createWorkbookSession(
     if (!base) return false;
     // K-1 — overlay the in-progress cell-edit text on its cell (the engine
     // scene still shows the COMMITTED value; the buffer is uncommitted).
-    const edited = cellEdit
-      ? withCellText(base, cellEdit.row, cellEdit.col, cellEdit.text)
-      : base;
+    const edited =
+      cellEdit?.sheet === state.activeSheet
+        ? withCellText(base, cellEdit.row, cellEdit.col, cellEdit.text)
+        : base;
     // Wave 5 — a fill-handle drag shows its target (a copy: the engine
     // window is memoised).
     const scene = fillPreview ? { ...edited, fillPreview } : edited;
@@ -3090,6 +3029,82 @@ export function createWorkbookSession(
     });
   }
 
+  /** Follow the linked dataset: a live link re-pulls a newer revision, a
+   *  snapshot is only marked stale (no auto-refetch, §1.1). */
+  function watchDataset(providerId: string): void {
+    dataSourceSub?.dispose();
+    dataSourceSub =
+      host.dataProviders?.onDidChange(providerId, (revision) => {
+        const ds = state.dataSource;
+        if (ds?.providerId !== providerId || revision === ds.revision) return;
+        if (ds.live) return void repullDataset(providerId);
+        state.dataSource = { ...ds, stale: true };
+        host.log.info(
+          `dataset "${providerId}" updated (revision ${revision}) — review the update to take it (no auto-refetch, §1.1)`,
+        );
+        emitter.emit();
+      }) ?? null;
+  }
+
+  /** Follow the linked data table: another writer's change re-pulls it. */
+  function watchTable(engine: SheetEngine): void {
+    dataSourceSub?.dispose();
+    dataSourceSub = host.data.onDidChange((change) => {
+      const link = linkedTable;
+      if (!link || change.table !== link.table) return;
+      if (link.written.delete(change.revision)) return; // our own write
+      if (state.engine !== engine) return;
+      void pullTable(link.table, engine).then((ok) => {
+        if (!ok || state.dataSource?.providerId !== link.table) return;
+        state.dataSource = { ...state.dataSource, revision: change.revision };
+        markEdited();
+        const row = Math.max((seededExtent?.rows ?? 1) - 1, 0);
+        const col = Math.max((seededExtent?.cols ?? 1) - 1, 0);
+        emitter.emit({
+          kind: "cells",
+          regions: regionsOf([
+            { sheet: 0, row: 0, col: 0 },
+            { sheet: 0, row, col },
+          ]),
+        });
+      });
+    });
+  }
+
+  /** Sheet ADR 535 — a restored workbook takes back the source relationship
+   *  stored with it: the link, a snapshot's comparison base and the watch.
+   *  A dataset that moved on while the document was closed marks a snapshot
+   *  stale (reviewed against the stored base) and re-pulls a live link; a
+   *  table of the document's data keeps whether it takes writes. */
+  function relink(link: DatasetLink, engine: SheetEngine): void {
+    seededExtent = link.extent ?? null;
+    snapshotBase = link.base ?? null;
+    const { providerId, revision, live } = link;
+    if (link.kind === "table") {
+      const writable = link.writable !== false;
+      const fields = link.fields ?? [];
+      linkedTable = { table: providerId, fields, writable, written: new Set() };
+      if (host.supports("data@1")) watchTable(engine);
+      state.dataSource = {
+        providerId,
+        revision,
+        stale: false,
+        live,
+        kind: "table",
+        writable,
+      };
+    } else {
+      const now = host.dataProviders
+        ?.discover()
+        .find((d) => d.id === providerId)?.revision;
+      const moved = now !== undefined && now !== revision;
+      watchDataset(providerId);
+      state.dataSource = { providerId, revision, stale: !live && moved, live };
+      if (live && moved) void repullDataset(providerId);
+    }
+    emitter.emit();
+  }
+
   /** Write one cell through the engine, tolerating a throw (an out-of-range
    *  or malformed input never aborts the whole seed — it logs + skips). */
   function writeCell(
@@ -3207,9 +3222,10 @@ export function createWorkbookSession(
     bytes: Uint8Array,
     name: string,
     chartSlots: readonly number[] | null = null,
+    link: DatasetLink | null = null,
   ): Promise<void> {
     try {
-      await writeWorkbookPart(host, bytes, name, chartSlots);
+      await writeWorkbookPart(host, bytes, name, chartSlots, link);
     } catch (err) {
       host.log.warn("workbook container-part persist failed", err);
     }
@@ -3246,12 +3262,15 @@ export function createWorkbookSession(
     bytes: Uint8Array,
     name: string,
     chartSlots: readonly number[] | null = null,
+    link: DatasetLink | null = null,
   ): Promise<void> {
     // A detached workbook is its owner's to keep (`saveXlsx`).
     if (detached) return persistChain;
     const epoch = docEpoch;
     persistChain = persistChain.then(() =>
-      epoch === docEpoch ? writeWorkbook(bytes, name, chartSlots) : undefined,
+      epoch === docEpoch
+        ? writeWorkbook(bytes, name, chartSlots, link)
+        : undefined,
     );
     return persistChain;
   }
@@ -3336,6 +3355,8 @@ export function createWorkbookSession(
       bytes,
       state.fileName ?? "workbook.xlsx",
       chartSlots,
+      // Sheet ADR 535 — the source relationship rides with the bytes.
+      storedLink(state.dataSource, snapshotBase, seededExtent, linkedTable),
     );
     if (views && (views.length > 0 || hadFilterViews)) {
       const epoch = docEpoch;
@@ -4511,6 +4532,7 @@ export function createWorkbookSession(
         fromPart.chartSlots,
       );
       if (ok) {
+        if (fromPart.link && state.engine) relink(fromPart.link, state.engine);
         // The named filter views saved beside the workbook (ADR 517).
         const views = await readFilterViewsPart(host);
         if (views.length > 0 && state.engine?.setFilterViews) {
@@ -4712,7 +4734,7 @@ export function createWorkbookSession(
     enter: journaledEnterCell,
     reopenEdit: (row, col, text) => {
       applyModel(collapsed({ row, col }));
-      cellEdit = { row, col, text };
+      cellEdit = openEditOf(state.activeSheet, { row, col }, text);
       cellEditMode = "edit";
       emitter.emit({ kind: "edit" });
       void submitInFrameGrid();
@@ -4995,15 +5017,15 @@ export function createWorkbookSession(
       return cellEdit ? { ...cellEdit, mode: cellEditMode } : null;
     },
 
-    beginCellEdit(text, mode) {
+    beginCellEdit(text, mode, ask) {
       if (text === null) {
         const ok = openEdit();
         if (ok) cellEditMode = mode;
         return ok;
       }
       const at = activeOf();
-      if (!at || !data.mayEdit(at.row, at.col)) return false;
-      cellEdit = { row: at.row, col: at.col, text };
+      if (!at || (!ask && !data.mayEdit(at.row, at.col))) return false;
+      cellEdit = openEditOf(state.activeSheet, at, text);
       cellEditMode = mode;
       emitter.emit({ kind: "edit" });
       void submitInFrameGrid();
@@ -6363,22 +6385,7 @@ export function createWorkbookSession(
       };
 
       // Replace the prior dataset subscription with one for this provider.
-      dataSourceSub?.dispose();
-      dataSourceSub = host.dataProviders.onDidChange(providerId, (revision) => {
-        if (state.dataSource?.providerId !== providerId) return;
-        if (revision === state.dataSource.revision) return;
-        if (state.dataSource.live) {
-          // Live (the object-model wave): re-pull now.
-          void repullDataset(providerId);
-          return;
-        }
-        state.dataSource = { ...state.dataSource, stale: true };
-        host.log.info(
-          `dataset "${providerId}" updated (revision ${revision}) — ` +
-            "re-source to refresh (no auto-refetch, §1.1)",
-        );
-        emitter.emit();
-      });
+      watchDataset(providerId);
 
       // The seeded workbook is document content: persist it like an edit.
       markEdited();
@@ -6455,30 +6462,7 @@ export function createWorkbookSession(
         kind: "table",
         writable: info.writable,
       };
-      dataSourceSub?.dispose();
-      dataSourceSub = host.data.onDidChange((change) => {
-        const link = linkedTable;
-        if (!link || change.table !== link.table) return;
-        if (link.written.delete(change.revision)) return; // our own write
-        if (state.engine !== engine) return;
-        void pullTable(link.table, engine).then((ok) => {
-          if (!ok || state.dataSource?.providerId !== link.table) return;
-          state.dataSource = { ...state.dataSource, revision: change.revision };
-          markEdited();
-          emitter.emit({
-            kind: "cells",
-            regions: [
-              {
-                sheet: 0,
-                firstRow: 0,
-                firstCol: 0,
-                lastRow: Math.max((seededExtent?.rows ?? 1) - 1, 0),
-                lastCol: Math.max((seededExtent?.cols ?? 1) - 1, 0),
-              },
-            ],
-          });
-        });
-      });
+      watchTable(engine);
       markEdited();
       emitter.emit();
       return true;
@@ -6665,9 +6649,7 @@ export function createWorkbookSession(
       const ds = state.dataSource;
       const engine = state.engine;
       if (!ds || ds.live !== false || !snapshotBase || !engine) return null;
-      const input = (r: number, c: number) =>
-        engine.getCellInput(0, r, c) ?? "";
-      return reviewSnapshot(host, ds, snapshotBase, input);
+      return reviewSnapshot(host, ds, snapshotBase, engine);
     },
 
     async applySnapshotUpdate() {
@@ -7305,8 +7287,9 @@ export function createWorkbookSession(
       applyModel(m ? extendTo(m, { row, col }) : collapsed({ row, col }));
     },
 
-    handleGridKey(e) {
-      return runGridAction(gridKeyAction(e, cellEdit ? cellEditMode : null));
+    handleGridKey(e, keep) {
+      const mode = cellEdit && !keep ? cellEditMode : null;
+      return runGridAction(gridKeyAction(e, mode));
     },
 
     pointerDownInFrame(contentX, contentY, mods) {

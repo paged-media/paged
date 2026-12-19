@@ -107,18 +107,74 @@ pub struct AppliedRecord {
     /// wire mutation or gesture); `None` reads as the default of `kind`
     /// ([`crate::undo_label::for_logged`]).
     pub label: Option<crate::undo_label::UndoLabel>,
+    /// Engine ADR 1394 — when the step was last written (milliseconds
+    /// since the Unix epoch, the host's clock), stamped as it is logged;
+    /// a step undone and redone keeps it. `None` until it is logged.
+    pub at_ms: Option<f64>,
 }
 
 /// Engine ADR 1030 — one named step of the undo timeline.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct UndoLogEntry {
     /// The step's `applied_seq` — what `UndoTo` / `RedoTo` name.
     pub applied_seq: u64,
     pub label: crate::undo_label::UndoLabel,
+    /// Engine ADR 1394 — the story the step edited, the page its text or
+    /// item is on now, a snippet of the text it typed, deleted or
+    /// formatted, and when it was written.
+    pub story_id: Option<String>,
+    pub page_id: Option<String>,
+    pub snippet: Option<String>,
+    pub at_ms: Option<f64>,
+}
+
+/// The wall clock, in milliseconds since the Unix epoch: the host's on
+/// wasm, the system's natively.
+#[cfg(target_arch = "wasm32")]
+pub(super) fn now_ms() -> f64 {
+    js_sys::Date::now()
+}
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn now_ms() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
+}
+
+/// The latest of the times `records` were written at.
+fn latest(records: &[AppliedRecord]) -> Option<f64> {
+    records.iter().filter_map(|r| r.at_ms).reduce(f64::max)
+}
+
+/// What a step says about itself in the history (engine ADR 1394).
+#[derive(Default)]
+struct StepFacts {
+    story_id: Option<String>,
+    /// The story and the paragraph the step's text stands in, for its page.
+    paragraph: Option<(String, usize)>,
+    /// An item the step changed, for its page when it has no text.
+    item: Option<crate::element_selection::ElementId>,
+    snippet: Option<String>,
+}
+
+/// At most this many characters of a step's text, whitespace collapsed.
+const SNIPPET_CHARS: usize = 40;
+
+fn snippet_of(text: &str) -> Option<String> {
+    let collapsed: Vec<&str> = text.split_whitespace().collect();
+    let joined = collapsed.join(" ");
+    if joined.is_empty() {
+        return None;
+    }
+    let mut out: String = joined.chars().take(SNIPPET_CHARS).collect();
+    if joined.chars().count() > SNIPPET_CHARS {
+        out.push('…');
+    }
+    Some(out)
 }
 
 /// Engine ADR 1030 — the named undo timeline ([`CanvasModel::undo_log`]).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct UndoLog {
     /// Oldest first; the last entry is the step an undo reverts.
     pub undo: Vec<UndoLogEntry>,
@@ -291,6 +347,7 @@ impl CanvasModel {
             applied_seq,
             kind: LoggedMutation::Frame(applied.clone()),
             label: None,
+            at_ms: None,
         });
         self.redo_log.clear();
         Ok(FrameMutationOutcome {
@@ -462,6 +519,7 @@ impl CanvasModel {
             applied_seq: redone_seq,
             kind: new_kind,
             label: rec.label,
+            at_ms: rec.at_ms,
         });
         // Engine ADR 1004 — history moved: the replayed entry is not one a
         // follow-up write may join.
@@ -516,11 +574,13 @@ impl CanvasModel {
             1 => log.append(run),
             _ => {
                 let applied_seq = run.last().map_or(mark, |r| r.applied_seq);
+                let at_ms = latest(run);
                 let children = run.drain(..).map(|r| r.kind).collect();
                 log.push(AppliedRecord {
                     applied_seq,
                     kind: LoggedMutation::Composite(children),
                     label: Some(crate::undo_label::for_script()),
+                    at_ms,
                 });
             }
         };
@@ -593,6 +653,7 @@ impl CanvasModel {
                 }
             }
         }
+        let at_ms = latest(&records);
         let mut children = Vec::new();
         for rec in records {
             match rec.kind {
@@ -609,6 +670,7 @@ impl CanvasModel {
             applied_seq,
             kind,
             label,
+            at_ms,
         });
         self.redo_log.clear();
         self.amend_anchor = Some(applied_seq);
@@ -762,12 +824,34 @@ impl CanvasModel {
     /// the newest `limit` redo steps in the order redo replays them (the
     /// first is the next redo).
     pub fn undo_log(&self, limit: usize) -> UndoLog {
-        let entry = |r: &AppliedRecord| UndoLogEntry {
-            applied_seq: r.applied_seq,
-            label: r
-                .label
-                .clone()
-                .unwrap_or_else(|| crate::undo_label::for_logged(&r.kind)),
+        let paragraph_pages = std::cell::OnceCell::new();
+        let entry = |r: &AppliedRecord| {
+            let facts = self.step_facts(&r.kind);
+            let page_id = match (&facts.paragraph, &facts.item) {
+                (Some((story, pi)), _) => paragraph_pages
+                    .get_or_init(|| self.built.paragraph_pages())
+                    .get(story.as_str())
+                    .and_then(|m| {
+                        // The paragraph's page, else the nearest laid-out
+                        // one before it (an empty paragraph sets no line).
+                        (0..=*pi).rev().find_map(|i| m.get(&i).copied())
+                    })
+                    .and_then(|i| self.built.pages.get(i))
+                    .map(|p| p.id.as_str().to_string()),
+                (None, Some(item)) => self.item_page_id(item),
+                (None, None) => None,
+            };
+            UndoLogEntry {
+                applied_seq: r.applied_seq,
+                label: r
+                    .label
+                    .clone()
+                    .unwrap_or_else(|| crate::undo_label::for_logged(&r.kind)),
+                story_id: facts.story_id,
+                page_id,
+                snippet: facts.snippet,
+                at_ms: r.at_ms,
+            }
         };
         let start = self.applied_log.len().saturating_sub(limit);
         UndoLog {
@@ -927,6 +1011,7 @@ impl CanvasModel {
             applied_seq,
             kind,
             label: Some(label),
+            at_ms: None,
         });
         // A restore is not a step a follow-up write may join.
         self.amend_anchor = None;
@@ -950,7 +1035,179 @@ impl CanvasModel {
     /// `pop`s (shrinks) the log — and the redo stack is a transient of
     /// in-session undo, bounded by the same cap, so it needs no
     /// separate cap.
-    pub(super) fn push_applied(&mut self, rec: AppliedRecord) {
+    /// Engine ADR 1394 — the story, place and text a logged step names:
+    /// a text edit's story, paragraph and the characters it typed or
+    /// deleted; a range write's story and the characters it formatted; an
+    /// item edit's item (a text frame's story too). A batch says what its
+    /// first child that says anything says.
+    fn step_facts(&self, kind: &LoggedMutation) -> StepFacts {
+        match kind {
+            LoggedMutation::Text { op, inverse } => {
+                let story = story_id_of_text_op(op).to_string();
+                let (offset, cell, text) = match (op, inverse) {
+                    (
+                        crate::mutate::TextOp::InsertText {
+                            offset, cell, text, ..
+                        },
+                        _,
+                    ) => (*offset, cell.is_some(), text.as_str()),
+                    (
+                        crate::mutate::TextOp::DeleteRange { start, cell, .. },
+                        crate::mutate::TextOp::InsertText { text, .. },
+                    ) => (*start, cell.is_some(), text.as_str()),
+                    (crate::mutate::TextOp::DeleteRange { start, cell, .. }, _) => {
+                        (*start, cell.is_some(), "")
+                    }
+                };
+                let paragraph = self
+                    .scene
+                    .stories
+                    .iter()
+                    .find(|s| s.self_id == story)
+                    .map(|s| {
+                        // A cell's text: its table's paragraph is not known
+                        // here; the story's first is the place.
+                        let paras = &s.story.paragraphs;
+                        if cell || paras.is_empty() {
+                            0
+                        } else {
+                            crate::mutate::locate_para_local(paras, offset)
+                                .0
+                                .min(paras.len() - 1)
+                        }
+                    });
+                StepFacts {
+                    paragraph: paragraph.map(|pi| (story.clone(), pi)),
+                    story_id: Some(story),
+                    item: None,
+                    snippet: snippet_of(text),
+                }
+            }
+            LoggedMutation::Frame(applied) => {
+                self.operation_facts(&applied.op, &applied.invalidation)
+            }
+            LoggedMutation::Composite(children) => {
+                let mut out = StepFacts::default();
+                for child in children {
+                    let f = self.step_facts(child);
+                    if out.story_id.is_none() && out.item.is_none() {
+                        out.story_id = f.story_id;
+                        out.paragraph = f.paragraph;
+                        out.item = f.item;
+                    }
+                    if out.snippet.is_none() {
+                        out.snippet = f.snippet;
+                    }
+                }
+                out
+            }
+            LoggedMutation::Reverted(inner) => self.step_facts(inner),
+            LoggedMutation::Defaults { .. } | LoggedMutation::AppState { .. } => {
+                StepFacts::default()
+            }
+        }
+    }
+
+    /// [`Self::step_facts`] of one `paged_mutate` operation.
+    fn operation_facts(
+        &self,
+        op: &paged_mutate::Operation,
+        invalidation: &paged_mutate::InvalidationHint,
+    ) -> StepFacts {
+        use crate::element_selection::ElementId;
+        use paged_mutate::{NodeId, Operation};
+        match op {
+            Operation::SetProperty {
+                node:
+                    NodeId::StoryRange {
+                        story_id,
+                        start,
+                        end,
+                        cell,
+                        ..
+                    },
+                ..
+            } if cell.is_none() => {
+                let story = self.scene.stories.iter().find(|s| &s.self_id == story_id);
+                let (paragraph, text) = story
+                    .map(|s| {
+                        let mut at = 0u32;
+                        let mut pi_at = 0usize;
+                        let mut text = String::new();
+                        for (pi, p) in s.story.paragraphs.iter().enumerate() {
+                            for r in &p.runs {
+                                for c in r.text.chars() {
+                                    if at == *start {
+                                        pi_at = pi;
+                                    }
+                                    if at >= *start && at < *end {
+                                        text.push(c);
+                                    }
+                                    at += 1;
+                                }
+                            }
+                            if at <= *start {
+                                pi_at = pi;
+                            }
+                            text.push(' ');
+                        }
+                        (pi_at, text)
+                    })
+                    .unwrap_or_default();
+                return StepFacts {
+                    story_id: Some(story_id.clone()),
+                    paragraph: story.map(|_| (story_id.clone(), paragraph)),
+                    item: None,
+                    snippet: snippet_of(&text),
+                };
+            }
+            Operation::Batch { ops } => {
+                let mut out = StepFacts::default();
+                for child in ops {
+                    let f = self.operation_facts(child, invalidation);
+                    if out.story_id.is_none() && out.item.is_none() {
+                        out.story_id = f.story_id;
+                        out.paragraph = f.paragraph;
+                        out.item = f.item;
+                    }
+                    if out.snippet.is_none() {
+                        out.snippet = f.snippet;
+                    }
+                }
+                if out.story_id.is_some() || out.item.is_some() {
+                    return out;
+                }
+            }
+            _ => {}
+        }
+        // Otherwise the items the step invalidated: a text frame's story
+        // reflowed, or an item moved or repainted.
+        let item = invalidation
+            .text_reflow
+            .iter()
+            .chain(&invalidation.frame_geometry)
+            .chain(&invalidation.frame_style)
+            .find_map(|node| match node {
+                NodeId::TextFrame(id) => Some(ElementId::TextFrame(id.clone())),
+                NodeId::Rectangle(id) => Some(ElementId::Rectangle(id.clone())),
+                NodeId::Oval(id) => Some(ElementId::Oval(id.clone())),
+                NodeId::Polygon(id) => Some(ElementId::Polygon(id.clone())),
+                NodeId::GraphicLine(id) => Some(ElementId::GraphicLine(id.clone())),
+                NodeId::Group(id) => Some(ElementId::Group(id.clone())),
+                _ => None,
+            });
+        StepFacts {
+            story_id: item.as_ref().and_then(|i| self.frame_story_id(i)),
+            paragraph: None,
+            item,
+            snippet: None,
+        }
+    }
+
+    pub(super) fn push_applied(&mut self, mut rec: AppliedRecord) {
+        // Engine ADR 1394 — a step is stamped as it is logged; a redo
+        // pushes the step back with the time it was written.
+        rec.at_ms.get_or_insert_with(now_ms);
         // Engine ADR 1004 — a forward push is the entry a follow-up write
         // may join; `redo` clears this again after its own push.
         self.amend_anchor = Some(rec.applied_seq);

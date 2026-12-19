@@ -203,6 +203,13 @@ const PALETTE = {
   "media.paged.slide.command.resetSlide": "Presentations/Reset slide",
 } as const;
 
+/** The property panels' commands and their titles (Direct Layout 28.03,
+ *  28.06, `src/panel-bindings.ts`): offered only in a deck. */
+const PANEL_COMMANDS = {
+  "media.paged.slide.command.moveSlideTo": "Move slide to position",
+  "media.paged.slide.command.showFonts": "Show the deck's fonts",
+} as const;
+
 /** The slide show's commands (slide ADR 716, `src/show/contribute.ts`):
  *  their titles and their menu entries. Offered only in a deck. */
 const SHOW = {
@@ -369,6 +376,9 @@ const DECLARED = {
     ...Object.keys(PALETTE),
     // Esc's command, which puts the Format Painter down: no menu entry.
     "media.paged.slide.command.formatPainterOff",
+    // The property panels' two commands (Direct Layout 28.03, 28.06): the
+    // Slide panel's Move to position, the Deck panel's fonts. No menu entry.
+    ...Object.keys(PANEL_COMMANDS),
     ...Object.keys(SHOW),
     ...Object.keys(OUTPUT),
     ...Object.keys(ANIM),
@@ -411,7 +421,8 @@ const PANEL_FIELDS: Record<(typeof SCHEMA_PANELS)[number], string[]> = {
     "advanceOnClick",
     "advanceAfter",
   ],
-  [PLACEHOLDER_PANEL]: ["type", "index", "content"],
+  // The text first, its type and index under Details (Direct Layout 28.05).
+  [PLACEHOLDER_PANEL]: ["content", "type", "index"],
   [DECK_PANEL]: ["name", "slideWidth", "slideHeight", "slideCount", "fonts"],
 };
 
@@ -972,9 +983,26 @@ test.describe("plugin surface · paged.slide", () => {
       ).toEqual([]);
     }
 
-    // …and fill once the title placeholder of slide 1 is selected.
+    // …and fill once the title placeholder of slide 1 is selected, as a
+    // click selects it: through the engine, whose answer tells the bundles
+    // (their selection door), so the panels' sections follow it.
     const frame = await firstPlaceholderFrame(page);
-    await designer.selectElement(frame.kind, frame.id);
+    await page.evaluate(async (f) => {
+      const c = (
+        globalThis as unknown as {
+          __canvas: {
+            client: {
+              setElementSelection(
+                ids: unknown[],
+                mode: string,
+              ): Promise<unknown[]>;
+            };
+            setElementSelection(ids: unknown[]): void;
+          };
+        }
+      ).__canvas;
+      c.setElementSelection(await c.client.setElementSelection([f], "replace"));
+    }, frame);
     for (const id of [
       SLIDE_PANEL,
       TRANSITION_PANEL,
@@ -1321,7 +1349,7 @@ test.describe("plugin surface · paged.slide", () => {
 
   // ── 7. AUDIT — is any of this REACHABLE? ─────────────────────────
 
-  test("Design ▸ Themes applies a gallery theme and a variant, one undo step each @feat:plugin-slide.import-native @feat:plugin-slide.object-model @level:happy", async ({
+  test("Design ▸ Themes previews a gallery theme and a variant, and applies each in one undo step @feat:plugin-slide.import-native @feat:plugin-slide.object-model @level:happy", async ({
     page,
   }) => {
     const designer = await bootBlank(page);
@@ -1357,7 +1385,14 @@ test.describe("plugin surface · paged.slide", () => {
       "aria-pressed",
       "true",
     );
+    // A card previews its theme from a copy; Apply to all slides writes it
+    // (Direct Layout 28.12): until then the deck keeps its own.
     await panel.locator('[data-design-theme="paper"]').click();
+    await expect(panel.locator('[data-design-preview="Paper"]')).toBeVisible({
+      timeout: 15_000,
+    });
+    expect((await themes()).current).toBe("Office");
+    await panel.locator("[data-design-apply]").click();
     await expect(panel.locator("[data-design-current]")).toContainText(
       "Paper",
       {
@@ -1365,6 +1400,10 @@ test.describe("plugin surface · paged.slide", () => {
       },
     );
     await panel.locator('[data-design-variant="1"]').click();
+    await expect(panel.locator("[data-design-preview]")).toBeVisible({
+      timeout: 15_000,
+    });
+    await panel.locator("[data-design-apply]").click();
     await expect(panel.locator("[data-design-current]")).toContainText("Dark", {
       timeout: 15_000,
     });
@@ -1491,6 +1530,7 @@ test.describe("plugin surface · paged.slide", () => {
       "media.paged.slide.command.browseThemes": "Browse for Themes…",
       "media.paged.slide.command.slideMaster": "Slide master",
       "media.paged.slide.command.resetSlide": "Reset slide",
+      ...PANEL_COMMANDS,
       ...Object.fromEntries(
         Object.entries(SHOW).map(([id, [title]]) => [id, title]),
       ),
@@ -1503,10 +1543,10 @@ test.describe("plugin surface · paged.slide", () => {
     });
     for (const x of blank.commands)
       expect(x.category, `${x.id} category`).toBe("Slide");
-    // A menu entry onto each.
-    expect(
-      Object.fromEntries(blank.verbItems.map((m) => [m.command, m.path])),
-    ).toEqual({
+    // A menu entry onto each, but the deck's two File rows: a deck adds
+    // them (Direct Layout 08.01), and a publication has no presentation to
+    // export, so they are absent here, not greyed.
+    const menuEntries: Record<string, string> = {
       ...PALETTE,
       ...Object.fromEntries(
         Object.entries(SHOW).map(([id, [, path]]) => [id, path]),
@@ -1517,7 +1557,20 @@ test.describe("plugin surface · paged.slide", () => {
       ...Object.fromEntries(
         Object.entries(ANIM).map(([id, [, path]]) => [id, path]),
       ),
-    });
+    };
+    const deckFileRows = [
+      "media.paged.slide.command.export",
+      "media.paged.slide.command.saveAsTemplate",
+    ];
+    const entriesOf = (items: { command: string; path: string }[]) =>
+      Object.fromEntries(items.map((m) => [m.command, m.path]));
+    expect(entriesOf(blank.verbItems)).toEqual(
+      Object.fromEntries(
+        Object.entries(menuEntries).filter(
+          ([id]) => !deckFileRows.includes(id),
+        ),
+      ),
+    );
     // Outside a deck only Open is offered.
     expect(
       blank.commands.filter((x) => x.applies).map((x) => x.id),
@@ -1609,6 +1662,12 @@ test.describe("plugin surface · paged.slide", () => {
     // Animation pane: Preview waits for a slide with animations (the first
     // has none), the painter for a selected shape.
     await openDeck(page, designer);
+    // The deck's File rows are on the menu now, beside every other entry.
+    await expect
+      .poll(async () => entriesOf((await reach()).verbItems), {
+        timeout: 15_000,
+      })
+      .toEqual(menuEntries);
     await expect
       .poll(
         async () =>
@@ -1623,6 +1682,8 @@ test.describe("plugin surface · paged.slide", () => {
           ...Object.keys(PALETTE),
           ...Object.keys(SHOW),
           ...Object.keys(OUTPUT),
+          // The property panels' commands, a deck's (28.03, 28.06).
+          ...Object.keys(PANEL_COMMANDS),
           "media.paged.slide.command.animationPane",
         ]
           .filter(

@@ -62,6 +62,7 @@ export type {
   DeactivateReason,
   // Panels — expert-leaf React components in v0.
   PanelContribution,
+  PanelHome,
   PanelProps,
   PanelApi,
   // Overlays.
@@ -74,6 +75,8 @@ export type {
   FrameSurfaceRegistry,
   // Commands + keybindings.
   CommandContribution,
+  CommandApplicability,
+  CommandApplicabilityState,
   KeybindingContribution,
   // Control bar + status bar (extensions ADR 348).
   ControlBarGroupContribution,
@@ -138,6 +141,7 @@ export type {
   ToolPreviewShape,
   ToolPreviewPolyline,
   ToolPreviewPath,
+  ToolPreviewFill,
   ToolPreviewText,
   ToolPreviewHandle,
   // Extensions ADR 1103 — the host Selection tools' handle router.

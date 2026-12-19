@@ -214,3 +214,18 @@ record selection that preview, validation and merge share need the query result 
 (`QueryResultRef {query, revision, keys[]}`, Direct Layout R06) from data-js, and overrides that
 survive a reordering of the source rows need the engine's record keys. The six steps in the wide
 control bar (the Data mode's toolbar) wait for that sequence too.
+
+## Amendment (2026-12-18): the way back to the overview (Direct Layout 30.02)
+
+An Open row action of the Data overview passes its object's address with the step command
+(Import data, Edit query, Define binding, Apply data set). The step it opens names that object at
+the top of the workspace (`panels/overview-return.tsx`); for a binding it says what it reads ("Reads
+unit_price from in_stock") and the frame it is placed in with its page, and **Show frame** goes to
+that page and selects the frame, so the binding inspector shows the mapping. **Back to overview**
+selects the row again and opens the overview with the focus on it (`openPanel(id, { focus })`,
+extensions ADR 348 amendment 4): the dock kept the overview's search and scroll, and the focus
+lands on the row the user left even when the search shows another binding of the same field. The
+overview's five lists each have a search ("Find a binding").
+
+The step a menu row or the palette opens shows no way back: only an overview row passes an
+address. Claim: `DL-30.02` in `apps/canvas/test/data/overview-return.dom.test.tsx`.

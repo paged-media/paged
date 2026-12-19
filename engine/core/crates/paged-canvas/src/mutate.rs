@@ -1255,19 +1255,19 @@ fn drop_seeded_paragraph(paragraphs: &mut Vec<paged_model::Paragraph>) {
 /// Convert a stream-local offset to (paragraph_idx, byte-within-paragraph).
 /// `AtParagraphBreak` resolves to the START of the next paragraph
 /// (which matches the offset's logical position past the break).
-fn locate_para_local(paragraphs: &[paged_model::Paragraph], offset: u32) -> (usize, usize) {
-    match locate(paragraphs, offset) {
+pub(crate) fn locate_para_local(paras: &[paged_model::Paragraph], offset: u32) -> (usize, usize) {
+    match locate(paras, offset) {
         Locate::InRun {
             paragraph_idx,
             run_idx,
             byte_in_run,
         } => {
-            let para = &paragraphs[paragraph_idx];
+            let para = &paras[paragraph_idx];
             let head: usize = para.runs[..run_idx].iter().map(|r| r.text.len()).sum();
             (paragraph_idx, head + byte_in_run)
         }
         Locate::EndOfStory { paragraph_idx } => {
-            let para = &paragraphs[paragraph_idx];
+            let para = &paras[paragraph_idx];
             let total: usize = para.runs.iter().map(|r| r.text.len()).sum();
             (paragraph_idx, total)
         }

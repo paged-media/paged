@@ -36,9 +36,10 @@
 //   • Data     — raises the Field-mapping dock (real focus); the
 //                source/generate pills are HONEST seams (no data-
 //                publishing engine yet).
-//   • Review   — raises the Comments dock (real focus); approve /
-//                request-changes / compare are HONEST seams (no
-//                collaboration backend yet).
+//   • Review   — raises the Comments dock (real focus). The review
+//                task itself is the Review workspace's bar (Direct
+//                Layout 09.62); no approval is offered while the editor
+//                has nowhere to store a decision.
 //   • Export   — drives the REAL PDF dialog plus the live Page-images
 //                and IDML outputs (selects the target + raises the
 //                Export Center; the run actions live there, W2.6). The
@@ -121,9 +122,6 @@ const M = defineMessages("app.cockpitToolbars", {
     "Data workspace — connect, choose records, bind, preview, validate, publish",
   dataWorkspace: "Data workspace",
   comments: "Comments",
-  approve: "Approve",
-  requestChanges: "Request changes",
-  compareVersions: "Compare versions",
   exportPdfTitle: "Export a print PDF (PDF/X-4)",
   exportPdf: "Export PDF…",
   pageImages: "Page images",
@@ -613,7 +611,7 @@ export function DataToolbar(_props: ModeToolbarProps) {
   );
 }
 
-// ── Review — REAL comments raise + honest approvals ────────────
+// ── Review — REAL comments raise ───────────────────────────────
 
 export function ReviewToolbar(_props: ModeToolbarProps) {
   const strings = useStrings();
@@ -630,10 +628,6 @@ export function ReviewToolbar(_props: ModeToolbarProps) {
       >
         {strings.t(M.comments)}
       </Chip>
-      <Sep />
-      <Soon icon="ui-check">{strings.t(M.approve)}</Soon>
-      <Soon icon="ui-return">{strings.t(M.requestChanges)}</Soon>
-      <Soon icon="ui-history">{strings.t(M.compareVersions)}</Soon>
     </>
   );
 }

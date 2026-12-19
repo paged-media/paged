@@ -553,3 +553,10 @@ destination rule of the amendment above: with nothing selected, D, swap and a pi
 until "New object default" is chosen, and that choice ends at the next selection. Tests:
 `apps/canvas/test/states/standing-no-target.dom.test.tsx` (`DL-S-no-target`) and
 `packages/shell/test/commands/fill-stroke-commands.dom.test.tsx`.
+
+## Amendment 2026-12-18 — homes instead of host ids, see ADR 1256
+
+A bundle places a panel by naming the role of its home (`PanelContribution.home`: pages,
+structure, styles, properties, paint, output) and the contexts it serves (`contexts`,
+`priority`), never a host panel's id (extensions ADR 1116). The host maps the role to a group of
+its own arrangement. A module section inside a host panel still waits for this ADR's panel slots.

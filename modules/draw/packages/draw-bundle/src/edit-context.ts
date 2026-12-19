@@ -57,8 +57,9 @@ export const vectorGraphicEditContext: EditContextContribution = {
   // falls through to this kind matcher.)
   matches: (candidate) =>
     candidate.kind !== undefined && PATH_KINDS.has(candidate.kind),
-  // The anchor-editing tool-set the context focuses (Add is first → the
-  // host focuses it on enter).
+  // The anchor-editing tool-set of the context. Entering arms none of
+  // them (extensions ADR 1116, inspect first): the first click selects a
+  // path and adds no point; the user picks Add, Delete or Convert.
   toolIds: [...DRAW_TOOL_IDS],
   // The panel the cockpit raises on enter, and the one the host's
   // Properties panel shows inline for draw-owned artwork: the selected

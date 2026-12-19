@@ -1269,10 +1269,10 @@
     },
     {
       "name": "paged.insertHyperlink",
-      "params": "(storyId, start, end, url, pageId?)",
+      "params": "(storyId, start, end, url, pageId?, anchorId?)",
       "returns": "bool",
       "kind": "author",
-      "summary": "Make a character range a clickable link. Read the result with paged.collection(\"hyperlinks\") — paged.links() is the placed-asset list, not this."
+      "summary": "Make a character range a clickable link: to url, to page pageId, or to the text anchor anchorId (a HyperlinkTextDestination id; the anchor stays when the link goes). Read the result with paged.collection(\"hyperlinks\") — paged.links() is the placed-asset list, not this."
     },
     {
       "name": "paged.deleteHyperlink",
@@ -1283,10 +1283,10 @@
     },
     {
       "name": "paged.editHyperlink",
-      "params": "(hyperlinkId, { name?, url?, pageId? })",
+      "params": "(hyperlinkId, { name?, url?, pageId?, anchor? })",
       "returns": "bool",
       "kind": "author",
-      "summary": "Rename a hyperlink or send it to a new URL or page (pageId wins); an empty name clears it."
+      "summary": "Rename a hyperlink or send it to a new URL, page or text anchor (anchor wins, then pageId); an empty name clears it."
     },
     {
       "name": "paged.updateTableOfContents",
@@ -2007,7 +2007,7 @@
       "params": "(query)",
       "returns": "LookupAnswer JSON | null",
       "kind": "read",
-      "summary": "Ask one of the direct editor's lookups; query.kind names it, the answer ({ kind, answer }) says which. glyphCoverage { family, style?, text }: the characters the face sets in has no glyph for (missing), whether a face answered and whether it is a substitute. numbering { storyId, start?, end? }: per paragraph the range touches its list type, NumberingList, level and the label the composer sets. table { tableId, storyId? }: rows, columns, header, footer and body rows, the table style, and per cell its span, cell style, the region cell style the table style gives it and the properties set on the cell itself. conditionUsage: per condition its runs, characters and stories. swatchUsage: per swatch and gradient its references from page items, text, styles and gradient stops. textFields { storyId? }: the text variables, Word fields and placeholders in the text, each with its field address, value and page. A read: the document is untouched."
+      "summary": "Ask one of the direct editor's lookups; query.kind names it, the answer ({ kind, answer }) says which. glyphCoverage { family, style?, text }: the characters the face sets in has no glyph for (missing), whether a face answered and whether it is a substitute. numbering { storyId, start?, end? }: per paragraph the range touches its list type, NumberingList, level and the label the page prints (a list continued across stories counts on from the stories before). table { tableId, storyId? }: rows, columns, header, footer and body rows, the table style, and per cell its span, cell style, the region cell style the table style gives it and the properties set on the cell itself, the paragraph and character styles its text holds as style: addresses, and its plain text. conditionUsage: per condition its runs, characters and stories. swatchUsage: per swatch and gradient its references from page items, text, styles and gradient stops. textFields { storyId? }: the text variables, Word fields and placeholders in the text, each with its field address, stored value and page, and printed: every page it prints on with the text it prints there (a master's running header, page by page). crossReferences { storyId? }: per cross-reference its source (story, start, end, page), format, destination (its story, page id and page name), the text it says now, outOfDate (Update would write other words) and unresolved. wrapContour { itemId }: a page item's text wrap in force (mode, side, offsets, invert) and the outline it keeps text out of in page coordinates (a box's corners or a contour's paths, with the reach past them). exportTags: each paragraph style's PDF tag and each character style's tags by export type, with an EPUB class. A read: the document is untouched."
     },
     {
       "name": "paged.pageDeleteConsequences",
@@ -2015,6 +2015,76 @@
       "returns": "PageDeleteConsequences JSON | null",
       "kind": "read",
       "summary": "What deleting the pages (a page id or an array of them) takes with it: the pages left, the text frames and placed pictures (by address and name) on them, each threaded story it interrupts (frames removed and left, the 1-based page the story continues on, null when no frame of it stays, and the text where it resumes), and the bookmarks and hyperlink destinations on the pages. Ids that name no page are ignored. A read: nothing is deleted."
+    },
+    {
+      "name": "paged.replaceFont",
+      "params": "({family, style?, withFamily, withStyle?})",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Replace Font: every use of family (of its face style only, when given) is set in withFamily (and withStyle, when given; else each use keeps its style). The paragraph and character styles that hold the face change, then the runs whose face is still the old one take the new one as their own. One undo step (Mutation::ReplaceFont); false when nothing asks for the face."
+    },
+    {
+      "name": "paged.setBookmarkDestination",
+      "params": "(bookmarkId, {page?, destination?})",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Re-aim a bookmark: at page `page` (through a page destination of its own) or at the destination `destination`; its name, place and the bookmarks under it stay, so a bookmark whose destination is missing is repaired with its children. One undo step (Mutation::SetBookmarkDestination)."
+    },
+    {
+      "name": "paged.createArticle",
+      "params": "(name, {members?, index?})",
+      "returns": "string | null",
+      "kind": "write",
+      "summary": "New Article: `name`, the page items `members` in reading order, at `index` among the articles (the end when absent). Returns the minted id; null when a member is no page item (Mutation::CreateArticle)."
+    },
+    {
+      "name": "paged.renameArticle",
+      "params": "(articleId, name)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Rename an article (Mutation::RenameArticle)."
+    },
+    {
+      "name": "paged.deleteArticle",
+      "params": "(articleId)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Delete an article; its members stay on their pages (Mutation::DeleteArticle)."
+    },
+    {
+      "name": "paged.addArticleMember",
+      "params": "(articleId, itemId, index?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Add a page item to an article's reading order at `index` (the end when absent); false when it is already a member (Mutation::AddArticleMember)."
+    },
+    {
+      "name": "paged.removeArticleMember",
+      "params": "(articleId, itemId)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Take a page item out of an article (Mutation::RemoveArticleMember)."
+    },
+    {
+      "name": "paged.moveArticleMember",
+      "params": "(articleId, itemId, index)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Move an article member to `index` in the reading order, clamped (Mutation::MoveArticleMember)."
+    },
+    {
+      "name": "paged.anchorFrame",
+      "params": "(frameId, storyId, offset, {position?, xOffset?, yOffset?, paragraph?})",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Anchor an existing frame (a text or graphic frame on a page) in a story at a char offset: it leaves the page and becomes an anchored object with its id, look, picture or story. position \"inline\" (default) makes it a character of its line; \"custom\" places it from the anchor by xOffset, yOffset pt. Refused for a threaded text frame, a group's member or a text frame in its own story (Mutation::AnchorFrame)."
+    },
+    {
+      "name": "paged.setStyleExportTag",
+      "params": "(styleId, exportType, {tag?, class?})",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Export Tagging: a style's tag for exportType PDF or EPUB (EPUB and HTML), with an EPUB/HTML class; neither removes the mapping. A paragraph style takes its PDF tag only; a character style both. Read with paged.lookup({kind: \"exportTags\"}) (Mutation::SetStyleExportTag)."
     },
     {
       "name": "paged.documentLinks",
@@ -2745,7 +2815,17 @@
     "deleteTable",
     "setContentControlValue",
     "toggleContentControl",
-    "chooseContentControlItem"
+    "chooseContentControlItem",
+    "replaceFont",
+    "setBookmarkDestination",
+    "createArticle",
+    "renameArticle",
+    "deleteArticle",
+    "addArticleMember",
+    "removeArticleMember",
+    "moveArticleMember",
+    "anchorFrame",
+    "setStyleExportTag"
   ],
   "elements": [
     {
@@ -14636,6 +14716,94 @@
           "kind": "attr"
         }
       ]
+    },
+    {
+      "addressKind": "style",
+      "appliesTo": [
+        "cell"
+      ],
+      "path": "cellInsetTop",
+      "type": {
+        "kind": "length",
+        "unit": "pt"
+      },
+      "wire": "length",
+      "nullable": true,
+      "range": {
+        "min": 0.0
+      },
+      "access": "readWrite",
+      "virtual": {
+        "op": "setStyleProperty",
+        "field": "value"
+      },
+      "bindable": true
+    },
+    {
+      "addressKind": "style",
+      "appliesTo": [
+        "cell"
+      ],
+      "path": "cellInsetLeft",
+      "type": {
+        "kind": "length",
+        "unit": "pt"
+      },
+      "wire": "length",
+      "nullable": true,
+      "range": {
+        "min": 0.0
+      },
+      "access": "readWrite",
+      "virtual": {
+        "op": "setStyleProperty",
+        "field": "value"
+      },
+      "bindable": true
+    },
+    {
+      "addressKind": "style",
+      "appliesTo": [
+        "cell"
+      ],
+      "path": "cellInsetBottom",
+      "type": {
+        "kind": "length",
+        "unit": "pt"
+      },
+      "wire": "length",
+      "nullable": true,
+      "range": {
+        "min": 0.0
+      },
+      "access": "readWrite",
+      "virtual": {
+        "op": "setStyleProperty",
+        "field": "value"
+      },
+      "bindable": true
+    },
+    {
+      "addressKind": "style",
+      "appliesTo": [
+        "cell"
+      ],
+      "path": "cellInsetRight",
+      "type": {
+        "kind": "length",
+        "unit": "pt"
+      },
+      "wire": "length",
+      "nullable": true,
+      "range": {
+        "min": 0.0
+      },
+      "access": "readWrite",
+      "virtual": {
+        "op": "setStyleProperty",
+        "field": "value"
+      },
+      "bindable": true
     },
     {
       "addressKind": "style",
@@ -29117,6 +29285,90 @@
             "kind": "attr"
           }
         ]
+      },
+      {
+        "addressKind": "style",
+        "appliesTo": [
+          "cell"
+        ],
+        "path": "cellInsetTop",
+        "type": {
+          "kind": "length"
+        },
+        "nullable": true,
+        "range": {
+          "min": 0.0
+        },
+        "access": "readWrite",
+        "virtual": {
+          "op": "setStyleProperty",
+          "field": "value"
+        },
+        "bindable": true,
+        "wire": "length"
+      },
+      {
+        "addressKind": "style",
+        "appliesTo": [
+          "cell"
+        ],
+        "path": "cellInsetLeft",
+        "type": {
+          "kind": "length"
+        },
+        "nullable": true,
+        "range": {
+          "min": 0.0
+        },
+        "access": "readWrite",
+        "virtual": {
+          "op": "setStyleProperty",
+          "field": "value"
+        },
+        "bindable": true,
+        "wire": "length"
+      },
+      {
+        "addressKind": "style",
+        "appliesTo": [
+          "cell"
+        ],
+        "path": "cellInsetBottom",
+        "type": {
+          "kind": "length"
+        },
+        "nullable": true,
+        "range": {
+          "min": 0.0
+        },
+        "access": "readWrite",
+        "virtual": {
+          "op": "setStyleProperty",
+          "field": "value"
+        },
+        "bindable": true,
+        "wire": "length"
+      },
+      {
+        "addressKind": "style",
+        "appliesTo": [
+          "cell"
+        ],
+        "path": "cellInsetRight",
+        "type": {
+          "kind": "length"
+        },
+        "nullable": true,
+        "range": {
+          "min": 0.0
+        },
+        "access": "readWrite",
+        "virtual": {
+          "op": "setStyleProperty",
+          "field": "value"
+        },
+        "bindable": true,
+        "wire": "length"
       },
       {
         "addressKind": "style",

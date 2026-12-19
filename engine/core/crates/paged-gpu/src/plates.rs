@@ -558,7 +558,7 @@ impl<'a> Rewriter<'a> {
                         self.out.commands.push(DisplayCommand::StrokePath {
                             path_id: *path_id,
                             paint: p,
-                            stroke: stroke.clone(),
+                            stroke: *stroke,
                             transform: *transform,
                         });
                     }
@@ -573,7 +573,7 @@ impl<'a> Rewriter<'a> {
                         self.out.commands.push(DisplayCommand::StrokePath {
                             path_id: *path_id,
                             paint: p,
-                            stroke: stroke.clone(),
+                            stroke: *stroke,
                             transform: *transform,
                         });
                     }
@@ -770,7 +770,7 @@ impl<'a> Rewriter<'a> {
                     // A colour adjustment or noise would move the greys
                     // off their tints: only a blur reaches the plates.
                     let effect = match effect {
-                        LayerEffect::GaussianBlur { .. } => effect.clone(),
+                        LayerEffect::GaussianBlur { .. } => *effect,
                         _ => LayerEffect::None,
                     };
                     self.out.commands.push(DisplayCommand::PushLayer {

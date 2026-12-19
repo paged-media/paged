@@ -21,8 +21,13 @@
 // started on: selecting another cell does not throw it away and does not
 // write it, it asks (apply to that cell, discard, or go back to it). A
 // refused write keeps the draft where it was.
+//
+// The draft is the session's one open cell edit (`../cell-edit.ts`): the
+// control bar's formula field, the frame surface's and the cell editor over
+// the frame type into the same text. The panel keeps only where it shows
+// it (in the cell or in its bar).
 
-import type { CSSProperties, ReactElement } from "react";
+import { useState, type CSSProperties, type ReactElement } from "react";
 import { font, radius, space } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
@@ -37,6 +42,64 @@ export interface CellDraft {
   value: string;
   /** Typed in the cell editor (shown over the cell) or in the bar. */
   inCell: boolean;
+}
+
+/** The session's verbs over its one open cell edit. */
+export interface DraftSession {
+  cellEditState(): {
+    sheet: number;
+    row: number;
+    col: number;
+    text: string;
+  } | null;
+  beginCellEdit(
+    text: string | null,
+    mode: "enter" | "edit",
+    ask?: "atWrite",
+  ): boolean;
+  setCellEditText(text: string): boolean;
+  cancelCellEdit(): void;
+}
+
+/** The panel's view of the session's open edit: the draft (null without
+ *  one) and the one way to change it. A new draft opens on the active
+ *  cell; a changed one keeps its cell; null drops it (nothing written).
+ *  `view` is the session as a render value (react-live), read during
+ *  render; `session` takes the writes. */
+export function useSharedDraft(
+  view: Pick<DraftSession, "cellEditState">,
+  session: DraftSession,
+): [CellDraft | null, (next: CellDraft | null) => void] {
+  const open = view.cellEditState();
+  const at = open ? `${open.sheet}:${open.row}:${open.col}` : null;
+  // Where the panel shows the draft: in the cell, for the edit it opened
+  // there (an edit begun elsewhere shows in the panel's bar).
+  const [inCellAt, setInCellAt] = useState<string | null>(null);
+  const draft: CellDraft | null = open
+    ? {
+        sheet: open.sheet,
+        row: open.row,
+        col: open.col,
+        value: open.text,
+        inCell: inCellAt !== null && inCellAt === at,
+      }
+    : null;
+  const setDraft = (next: CellDraft | null) => {
+    if (!next) {
+      setInCellAt(null);
+      if (open) session.cancelCellEdit();
+      return;
+    }
+    // Opened as the panel's draft always was, without the protection
+    // read: its write (`editCell`) decides.
+    if (!open) session.beginCellEdit(next.value, "enter", "atWrite");
+    else if (open.text !== next.value) session.setCellEditText(next.value);
+    const now = session.cellEditState();
+    setInCellAt(
+      next.inCell && now ? `${now.sheet}:${now.row}:${now.col}` : null,
+    );
+  };
+  return [draft, setDraft];
 }
 
 /** "D2". */

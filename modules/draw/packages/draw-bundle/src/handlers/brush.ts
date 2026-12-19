@@ -66,6 +66,7 @@ import {
   type BrushSnapshot,
 } from "@paged-media/vector-tools";
 
+import { brushInk } from "../bar/brush-state";
 import { insertPathMutationFor } from "./insert-path";
 import { createStrokePreview } from "./stroke-preview";
 import {
@@ -73,6 +74,7 @@ import {
   ERASER_OPTIONS,
   PAINTBRUSH_OPTIONS,
   createToolOptionsReader,
+  rememberToolSettings,
   type ToolOptionsReader,
 } from "../tool-options";
 import {
@@ -236,7 +238,10 @@ interface SweepStyle {
 /** ONE `document.meta` read per lift. */
 async function readSweepStyle(host: BundleHost): Promise<SweepStyle> {
   const meta = await host.document.meta();
-  const fill = meta.defaultFillColor ?? FALLBACK_FILL_REF;
+  // Direct Layout 09.40 — the bar's Ink, when one is chosen; else the
+  // new objects' fill.
+  const fill =
+    brushInk(host).get() ?? meta.defaultFillColor ?? FALLBACK_FILL_REF;
   return {
     fill,
     paint: {
@@ -653,8 +658,9 @@ function createSweepHandler(
     onActivate(paged) {
       // Per-stroke state allocates on pointer-down, and the options are
       // read there too, LIVE — this only binds the reader to the host's
-      // store.
+      // store (and lets the bar's preset chooser write into it).
       options.attach(paged);
+      rememberToolSettings(host, paged);
     },
     onDeactivate(reason) {
       if (reason === "suspend") return;

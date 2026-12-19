@@ -146,7 +146,12 @@ test.describe("doc: Story view and Story Map", () => {
       "data-story-map-frame",
       UXI_C.first.id.id,
     );
-    await expect(chips.nth(1)).toHaveText("p. 1");
+    // A frame is named by its order, its place in the thread and its
+    // page's printed folio (Direct Layout 26.06); the fixture's page is
+    // named by its id.
+    await expect(chips.nth(1)).toHaveText(
+      `Frame 2 · Last frame · p. ${UXI_C.pageId}`,
+    );
     await expect(row).not.toHaveAttribute("data-overset", "true");
 
     // Somewhere else first, so the jump to the frame's page moves.

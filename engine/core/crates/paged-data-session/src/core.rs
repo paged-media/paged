@@ -73,6 +73,9 @@ mod merge;
 mod reads;
 pub use reads::record_set_json;
 
+pub mod snapshot;
+pub use snapshot::{QueryResultRef, RefStatus, RefView};
+
 /// A session-level failure (resolution or a malformed boundary value).
 #[derive(Debug, Clone, PartialEq, Error)]
 pub enum SessionError {
@@ -515,6 +518,9 @@ pub struct DataSession {
     /// The repeat layouts, in the order made, and the catalogues (`core/layouts.rs`).
     layouts: Vec<layouts::RepeatLayout>,
     catalogue: layouts::Catalogue,
+    /// Each query's result revision and as-written view (`core/snapshot.rs`,
+    /// data ADR 572).
+    revisions: HashMap<QueryId, snapshot::Revision>,
 }
 
 impl DataSession {
@@ -542,6 +548,7 @@ impl DataSession {
             overrides: Vec::new(),
             layouts: Vec::new(),
             catalogue: Default::default(),
+            revisions: HashMap::new(),
         }
     }
 
@@ -572,38 +579,6 @@ impl DataSession {
     /// The store's source tables.
     pub fn store_tables(&mut self) -> Result<Vec<String>, data_store::StoreError> {
         self.store()?.tables()
-    }
-
-    /// Run `sql` in the store and deliver its rows as `query`'s result, like
-    /// [`ingest_result`](Self::ingest_result): no rows cross a boundary, and
-    /// a result equal to the one delivered before changes nothing. Returns
-    /// the row count.
-    pub fn store_ingest(
-        &mut self,
-        query: QueryId,
-        sql: &str,
-    ) -> Result<usize, data_store::StoreError> {
-        let records = self.store()?.query(sql)?;
-        let rows = records.row_count;
-        self.ingest_result(query, records);
-        Ok(rows)
-    }
-
-    /// Run `sql` over the CSV `sources` as written (every column text, the way
-    /// Data Merge reads a CSV) and deliver the rows as `query`'s result.
-    /// `None` when no source is kept as written.
-    pub fn store_ingest_as_written(
-        &mut self,
-        query: QueryId,
-        sql: &str,
-        sources: &[String],
-    ) -> Result<Option<usize>, data_store::StoreError> {
-        let Some(records) = self.store()?.query_as_written(sql, sources)? else {
-            return Ok(None);
-        };
-        let rows = records.row_count;
-        self.ingest_result(query, records);
-        Ok(Some(rows))
     }
 
     /// Run every query of the session in the store, as the bundle's refresh
@@ -1025,7 +1000,8 @@ impl DataSession {
     pub fn ingest_result(&mut self, query: QueryId, records: RecordSet) {
         // A RecordSet ingest replaces whatever the column door last delivered.
         self.column_hashes.remove(&query);
-        self.engine.set_result(query, records);
+        self.engine.set_result(query.clone(), records);
+        self.note_delivery(&query, None, None);
     }
 
     /// Start a typed-column ingest of `rows` rows (the column door — see [`crate::columns`]). Push
@@ -1065,6 +1041,7 @@ impl DataSession {
         }
         let records = pending.into_record_set()?;
         self.engine.set_result(query.clone(), records);
+        self.note_delivery(&query, None, None);
         self.column_hashes.insert(query, hash);
         Ok(IngestOutcome::Changed)
     }

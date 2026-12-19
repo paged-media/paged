@@ -638,6 +638,16 @@ fn shape(s: &Shape, space: &Space, ctx: &Ctx) -> Option<Item> {
             // the layout (slide ADR 712) that every slide hides, as its own
             // placeholder overrides it or it has none.
             let prompt = sp.nv.placeholder.is_some() && ctx.level != Level::Slide;
+            // On a slide an empty picture placeholder is the slot a picture
+            // goes into: kept, drawn as nothing (PowerPoint shows it only
+            // while editing), so it can be selected and named as the
+            // layout's picture placeholder.
+            let slot = ctx.level == Level::Slide
+                && sp
+                    .nv
+                    .placeholder
+                    .as_ref()
+                    .is_some_and(|p| canonical(p.kind.as_deref()) == "pic");
             let chain = chain(sp, ctx);
             let x = chain.iter().find_map(|s| s.props.xfrm.clone())?;
             let slide_geom::place::Placed { map: t, w, h } = space.place(&x);
@@ -671,7 +681,8 @@ fn shape(s: &Shape, space: &Space, ctx: &Ctx) -> Option<Item> {
             if let Some(t) = &mut text {
                 t.turn = turn;
             }
-            if matches!(fill, Paint::None) && stroke.is_none() && text.is_none() && !prompt {
+            if matches!(fill, Paint::None) && stroke.is_none() && text.is_none() && !prompt && !slot
+            {
                 return None;
             }
             // The engine has no per-colour alpha, so a translucent colour
@@ -805,6 +816,13 @@ fn shape(s: &Shape, space: &Space, ctx: &Ctx) -> Option<Item> {
                 effects: effects(&p.props, p.style.as_ref(), ctx),
                 meta: ItemMeta {
                     shape_id: p.nv.id,
+                    // A filled picture placeholder stays the layout's
+                    // placeholder: replacing its picture keeps the slot.
+                    placeholder: p
+                        .nv
+                        .placeholder
+                        .as_ref()
+                        .map(|p| (canonical(p.kind.as_deref()).to_string(), p.idx)),
                     link: p.nv.hyperlink.clone(),
                     ..Default::default()
                 },

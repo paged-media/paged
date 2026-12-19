@@ -136,6 +136,8 @@ export async function bundleOnFake(
     toolSettings?: ToolSettingsBackend;
     /** The bundle's key-value store (a shared one outlives a session). */
     storage?: ReturnType<typeof mapBacking>;
+    /** The host applies drafts (extensions ADR 1116). */
+    drafts?: boolean;
     /** The shared ML backend (`createMlRegistry`): the bundle's `host.ml`. */
     ml?: MlBackend;
   } = {},
@@ -163,6 +165,7 @@ export async function bundleOnFake(
     shell,
     ...(options.toolSettings ? { toolSettings: options.toolSettings } : {}),
     ...(options.ml ? { ml: options.ml } : {}),
+    ...(options.drafts ? { editContextDraft: true } : {}),
     onEditContextRegistered: (c: EditContextContribution) => {
       contexts.push(c);
       return { dispose() {} };

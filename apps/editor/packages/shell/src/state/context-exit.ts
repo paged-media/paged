@@ -37,7 +37,7 @@
 // The table (rows: the reason; columns: the context's state and policy):
 //
 //                     clean          dirty, commit-  dirty, ask   dirty,
-//                                    if-safe                      discard-allowed
+//                                    if-safe, draft               discard-allowed
 //   escape            commit*/cancel ask             ask          cancel
 //   click-outside     commit         commit          ask          commit
 //   breadcrumb        commit         commit          ask          commit
@@ -46,10 +46,18 @@
 //   profile-change    commit         commit          ask          commit
 //   document-switch   pop            ask             ask          cancel
 //
-//   * Escape commits a clean context whose policy is commit-if-safe (the
-//     module keeps what is done, as paged.slide's chart sheet and
-//     paged.image do), and cancels it otherwise (there is nothing to
+//   * Escape commits a clean context whose policy is commit-if-safe or
+//     draft (the module keeps what is done, as paged.slide's chart sheet
+//     and paged.image do), and cancels it otherwise (there is nothing to
 //     revert, and the module's onCancel is how it closes its session).
+//
+// A DRAFT context (extensions ADR 1116, Direct Layout C3) resolves as
+// commit-if-safe does, with two differences the store carries out: its
+// commit is an APPLY the module answers (`onApply`: ok, or not and why),
+// and the context is left only once the answer is ok; a failed apply keeps
+// it, draft and all. Its question offers Apply to document, Save a copy
+// (where the module can), Discard and Keep editing, and lists the
+// module's unfinished adjustments (`pendingWork`).
 //
 // Nothing is ever discarded without either an explicit cancel or the
 // module's own declaration that discarding is allowed. A dirty context on
@@ -58,7 +66,10 @@
 // 1207); the escape row applies to a dirty context that has no sub-edit of
 // its own.
 
-import type { EditContextExitPolicy } from "@paged-media/plugin-api";
+import type {
+  EditContextExitPolicy,
+  EditContextPendingWork,
+} from "@paged-media/plugin-api";
 
 import { scoped, type EditorScope } from "./editor-scope";
 
@@ -79,8 +90,9 @@ export type ContextExitPolicy = EditContextExitPolicy;
 /** What leaving does. */
 export type ContextExitResolution = "commit" | "cancel" | "ask" | "pop";
 
-/** The answer of the resolve prompt: Commit, Discard, or Cancel (stay). */
-export type ContextExitAnswer = "commit" | "discard" | "cancel";
+/** The answer of the resolve prompt: Commit (a draft's Apply to document),
+ *  Save a copy (a draft's), Discard, or Cancel (stay: Keep editing). */
+export type ContextExitAnswer = "commit" | "copy" | "discard" | "cancel";
 
 /** A context that declares no policy: the host's behaviour before the
  *  field existed (Escape cancels, every other exit commits). */
@@ -102,7 +114,9 @@ export function resolveContextExit(
   if (!dirty) {
     if (reason === "document-switch") return "pop";
     if (reason === "escape")
-      return policy === "commit-if-safe" ? "commit" : "cancel";
+      return policy === "commit-if-safe" || policy === "draft"
+        ? "commit"
+        : "cancel";
     return "commit";
   }
   if (reason === "escape" || reason === "document-switch")
@@ -110,11 +124,20 @@ export function resolveContextExit(
   return policy === "ask" ? "ask" : "commit";
 }
 
-/** What the prompt's answer makes of an `ask`. Null: the user stays. */
+/** Is `policy` the draft policy (extensions ADR 1116)? */
+export function isDraftPolicy(
+  policy: ContextExitPolicy | null | undefined,
+): boolean {
+  return policy === "draft";
+}
+
+/** What the prompt's answer makes of an `ask`. Null: the user stays. A
+ *  copy is saved first and then leaves as a cancel does (the store's). */
 export function resolutionOfAnswer(
   answer: ContextExitAnswer,
-): "commit" | "cancel" | null {
+): "commit" | "copy" | "cancel" | null {
   if (answer === "commit") return "commit";
+  if (answer === "copy") return "copy";
   if (answer === "discard") return "cancel";
   return null;
 }
@@ -136,10 +159,17 @@ export interface ContextExitRequest {
    *  words (`host.shell.exitEditContext`'s `pending`): the prompt says it
    *  in place of its own sentence. */
   detail?: string;
-  /** The answers offered, Cancel always among them; absent: all three. A
-   *  module's own way out offers that way and Cancel (the Direct Layout
-   *  brief's 08.12: Back to frame commits, and Cancel keeps everything). */
+  /** The answers offered, Cancel always among them; absent: Commit,
+   *  Discard and Cancel. A module's own way out offers that way and Cancel
+   *  (the Direct Layout brief's 08.12: Back to frame commits, and Cancel
+   *  keeps everything); a draft adds Save a copy where the module can. */
   answers?: readonly ContextExitAnswer[];
+  /** The context holds a draft (extensions ADR 1116): the question reads
+   *  Apply to document, Save a copy, Discard and Keep editing. */
+  draft?: boolean;
+  /** The context's unfinished adjustments, as its module lists them
+   *  (`pendingWork`): the question names each and counts them. */
+  pending?: readonly EditContextPendingWork[];
 }
 
 /** A question waiting for its answer, as the prompt renders it. */
@@ -224,6 +254,8 @@ export function askContextExit(
       reason: request.reason,
       ...(request.detail !== undefined ? { detail: request.detail } : {}),
       ...(request.answers !== undefined ? { answers: request.answers } : {}),
+      ...(request.draft ? { draft: true } : {}),
+      ...(request.pending !== undefined ? { pending: request.pending } : {}),
       answer(answer) {
         const idx = s.queue.findIndex((p) => p.id === id);
         if (idx === -1) return; // already settled

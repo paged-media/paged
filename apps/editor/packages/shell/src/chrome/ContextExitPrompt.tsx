@@ -24,6 +24,12 @@
 // backdrop and Cancel keep the context: the safe answer is the one an
 // unacknowledged prompt gets. Renders the queue `state/context-exit.ts`
 // fills; while it is mounted the question is asked here.
+//
+// A DRAFT (extensions ADR 1116; Direct Layout 13.13) is asked in its own
+// words: Apply to document (the default), Save a copy where the module
+// can, Discard with the count of what goes, and Keep editing, which keeps
+// the context exactly as it is (its crop, its zoom). The module's
+// unfinished adjustments are listed above the answers.
 
 import { useEffect, useSyncExternalStore } from "react";
 import { useStrings } from "@paged-media/strings";
@@ -67,6 +73,8 @@ function ContextExitQuestion({ pending }: { pending: PendingContextExit }) {
   // A module's own way out (Back to frame) names what happens to the work
   // itself, and asks whether to leave rather than whether to keep.
   const own = pending.detail !== undefined;
+  const draft = pending.draft === true;
+  const work = pending.pending ?? [];
   return (
     <Dialog
       open
@@ -111,11 +119,42 @@ function ContextExitQuestion({ pending }: { pending: PendingContextExit }) {
               : strings.t(
                   pending.reason === "document-switch"
                     ? CONTEXT_EXIT.bodyDocument
-                    : CONTEXT_EXIT.body,
+                    : draft
+                      ? CONTEXT_EXIT.bodyDraft
+                      : CONTEXT_EXIT.body,
                   params,
                 )}
           </DialogDescription>
         </DialogHeader>
+        {work.length > 0 ? (
+          <section
+            data-testid="context-exit-pending"
+            aria-label={strings.t(CONTEXT_EXIT.pendingHeading)}
+          >
+            <h3 className="pg-ui-xs" style={pendingHeadingStyle}>
+              {strings.t(CONTEXT_EXIT.pendingHeading)}
+            </h3>
+            <ul style={pendingListStyle}>
+              {work.map((item, i) => (
+                <li
+                  key={`${item.label}:${i}`}
+                  data-context-exit-work={item.label}
+                  style={pendingRowStyle}
+                >
+                  <span>{item.label}</span>
+                  {item.value !== undefined ? (
+                    <span style={pendingValueStyle}>{item.value}</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {draft ? (
+          <p className="pg-ui-xs" style={noteStyle}>
+            {strings.t(CONTEXT_EXIT.applyNote)}
+          </p>
+        ) : null}
         <DialogFooter className="gap-2 sm:justify-between">
           {offers("discard") ? (
             <Button
@@ -124,7 +163,9 @@ function ContextExitQuestion({ pending }: { pending: PendingContextExit }) {
               data-testid="context-exit-discard"
               onClick={() => pending.answer("discard")}
             >
-              {strings.t(CONTEXT_EXIT.discard)}
+              {draft && work.length > 0
+                ? strings.t(CONTEXT_EXIT.discardCount, { count: work.length })
+                : strings.t(CONTEXT_EXIT.discard)}
             </Button>
           ) : (
             <span />
@@ -136,15 +177,27 @@ function ContextExitQuestion({ pending }: { pending: PendingContextExit }) {
               data-testid="context-exit-cancel"
               onClick={() => pending.answer("cancel")}
             >
-              {strings.t(CONTEXT_EXIT.cancel)}
+              {strings.t(
+                draft ? CONTEXT_EXIT.keepEditing : CONTEXT_EXIT.cancel,
+              )}
             </Button>
+            {draft && pending.answers?.includes("copy") ? (
+              <Button
+                type="button"
+                variant="outline"
+                data-testid="context-exit-copy"
+                onClick={() => pending.answer("copy")}
+              >
+                {strings.t(CONTEXT_EXIT.saveCopy)}
+              </Button>
+            ) : null}
             {offers("commit") && (
               <Button
                 type="button"
                 data-testid="context-exit-commit"
                 onClick={() => pending.answer("commit")}
               >
-                {strings.t(CONTEXT_EXIT.commit)}
+                {strings.t(draft ? CONTEXT_EXIT.apply : CONTEXT_EXIT.commit)}
               </Button>
             )}
           </div>
@@ -153,3 +206,35 @@ function ContextExitQuestion({ pending }: { pending: PendingContextExit }) {
     </Dialog>
   );
 }
+
+const pendingHeadingStyle: React.CSSProperties = {
+  margin: "0 0 4px",
+  fontWeight: 600,
+  color: "var(--pg-muted-fg)",
+};
+
+const pendingListStyle: React.CSSProperties = {
+  listStyle: "none",
+  margin: 0,
+  padding: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+};
+
+const pendingRowStyle: React.CSSProperties = {
+  display: "flex",
+  justifyContent: "space-between",
+  gap: 8,
+  fontSize: 12,
+};
+
+const pendingValueStyle: React.CSSProperties = {
+  fontVariantNumeric: "tabular-nums",
+  color: "var(--pg-muted-fg)",
+};
+
+const noteStyle: React.CSSProperties = {
+  margin: 0,
+  color: "var(--pg-muted-fg)",
+};

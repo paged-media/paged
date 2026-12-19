@@ -31,7 +31,11 @@ import {
   type ReactElement,
 } from "react";
 import type { BundleHost, DataIssue, ElementId } from "@paged-media/plugin-api";
-import { space, status as statusColor } from "@paged-media/panel-kit";
+import {
+  FieldSelect,
+  space,
+  status as statusColor,
+} from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { REVIEW_LIST as M } from "../messages";
@@ -100,7 +104,9 @@ async function pagesOf(host: BundleHost): Promise<Map<string, string>> {
     page: string | null,
   ): void => {
     for (const n of nodes) {
-      const here = n.kind === "page" ? n.label : page;
+      // The scene tree names a page "Page" (SceneTreeNode.kind), as merge.ts
+      // and relower.ts read it.
+      const here = n.kind === "Page" ? n.label : page;
       if (here !== null && n.id && typeof n.id.id === "string")
         out.set(`${n.id.kind}:${n.id.id}`, here);
       walk(n.children ?? [], here);
@@ -248,7 +254,7 @@ export function ReviewList({
         <strong title={t(M.titleHint)}>{t(M.title)}</strong>
         <label style={row}>
           {t(M.groupBy)}
-          <select
+          <FieldSelect
             data-data-review-group
             value={position.group}
             onChange={(e) =>
@@ -259,7 +265,7 @@ export function ReviewList({
             <option value="record">{t(M.byRecord)}</option>
             <option value="field">{t(M.byField)}</option>
             <option value="page">{t(M.byPage)}</option>
-          </select>
+          </FieldSelect>
         </label>
         <button
           type="button"

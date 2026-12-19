@@ -23,7 +23,7 @@
 
 import { useState, type ReactElement } from "react";
 
-import { color, space } from "@paged-media/panel-kit";
+import { color, FieldSelect, space } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { REPEAT as M } from "../messages";
@@ -88,7 +88,7 @@ export function RepeatPictures({
             <li key={f.id}>
               <label>
                 {t(M.pictureIn, { frame: f.name || f.id })}{" "}
-                <select
+                <FieldSelect
                   data-data-repeat-picture={f.id}
                   value={fields[f.id] ?? ""}
                   onChange={(e) => {
@@ -104,7 +104,7 @@ export function RepeatPictures({
                       {name}
                     </option>
                   ))}
-                </select>
+                </FieldSelect>
               </label>
             </li>
           ))}

@@ -59,8 +59,9 @@ describe("paged.draw object model — the manifest block", () => {
     const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
     const untyped = new Set<string>(manifest.contributes.commands);
     for (const t of TWINS) expect(untyped.has(t.id), t.id).toBe(true);
-    // The ten Path Options "…" commands raise a panel and mutate nothing:
-    // the ONLY untyped remainder.
+    // The Path Options "…" commands raise a panel and mutate nothing: the
+    // ONLY untyped remainder (Draw settings' "Open in …" is typed, as a new
+    // raiser must be: the untyped baseline does not grow).
     const rest = [...untyped].filter((id) => !TWINS.some((t) => t.id === id));
     expect(rest.sort()).toEqual(
       [

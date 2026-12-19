@@ -320,6 +320,10 @@ pub fn required(op: &Operation) -> Vec<Requirement> {
         | O::EditNumberingList { .. }
         | O::DeleteNumberingList { .. }
         | O::SetStyleProperty { .. }
+        // A font replace writes styles and the text set in them alike
+        // (engine ADR 1394).
+        | O::ReplaceFont { .. }
+        | O::SetStyleExportTag { .. }
         | O::SetStyleBasedOn { .. }
         | O::SetTocStyle { .. }
         | O::CreateTextVariable { .. }
@@ -437,6 +441,10 @@ pub fn required(op: &Operation) -> Vec<Requirement> {
         O::InsertAnchoredFrame { story_id, .. } => {
             vec![story(P::TextEdit, story_id), doc(P::DocumentAddItem)]
         }
+        // Engine ADR 1394 — the page item leaves its spread for the story.
+        O::AnchorFrame { node, story_id, .. } => {
+            vec![story(P::TextEdit, story_id), item(P::ItemDelete, node)]
+        }
         O::EditNote { .. } | O::DeleteNote { .. } | O::DeleteEndnote { .. } => {
             vec![doc(P::TextEdit)]
         }
@@ -466,6 +474,14 @@ pub fn required(op: &Operation) -> Vec<Requirement> {
         | O::RenameBookmark { .. }
         | O::MoveBookmark { .. }
         | O::RestoreBookmarks { .. }
+        | O::SetBookmarkDestination { .. }
+        | O::CreateArticle { .. }
+        | O::RenameArticle { .. }
+        | O::DeleteArticle { .. }
+        | O::AddArticleMember { .. }
+        | O::RemoveArticleMember { .. }
+        | O::MoveArticleMember { .. }
+        | O::RestoreArticles { .. }
         | O::DeleteHyperlink { .. }
         | O::InsertItemHyperlink { .. }
         | O::EditHyperlink { .. }

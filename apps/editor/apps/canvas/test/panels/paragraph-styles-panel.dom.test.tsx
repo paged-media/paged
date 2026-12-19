@@ -129,3 +129,36 @@ describe("paged.paragraph-styles: findings", () => {
     expect(appliedItem(h)).toBe("ParagraphStyle/$ID/[No paragraph style]");
   });
 });
+
+describe("paged.paragraph-styles: redefine from the selection", () => {
+  // DL-13.15 reads the selected words' own values in story characters. A
+  // content offset counts UTF-8 bytes, so past "ö" (one character, two
+  // bytes) it is one more than the character it stands at.
+  test("DL-13.15 — Redefine reads the selected words by their characters, past a non-ASCII letter", async () => {
+    covers("panel:paged.paragraph-styles");
+    const h = await mount();
+    const storyId = h.scene.storyId;
+    // "Hello world" becomes "Hellö world".
+    await h.mutate({
+      op: "deleteRange",
+      args: { storyId, start: 4, end: 5 },
+    } as never);
+    await h.mutate({
+      op: "insertText",
+      args: { storyId, offset: 4, text: "ö" },
+    } as never);
+    // "world": content 7–12, story characters 6–11.
+    await h.selectText(storyId, 7, 12);
+    const from = h.mark();
+    await h.click(applyAction(h, "redefine"));
+    const read = h
+      .sent("requestProvenance", from)
+      .flatMap((m) =>
+        (m as { payload: { items: { address: string }[] } }).payload.items.map(
+          (i) => i.address,
+        ),
+      );
+    expect(read).toContain(`storyRange:${storyId}@6..11`);
+    expect(read).not.toContain(`storyRange:${storyId}@7..12`);
+  });
+});

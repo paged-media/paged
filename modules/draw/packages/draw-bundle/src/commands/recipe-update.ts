@@ -86,19 +86,25 @@ import {
 import { applyUpdateRepeat, readRepeatLibrary, repeatSourceOf } from "./repeat";
 import { registerCommand } from "../command-registry";
 import { linkIndex } from "../link-index";
-import { addressOf } from "../object-model/shared";
+import { addressOf, localIdOf } from "../object-model/shared";
 import { defineMessages } from "@paged-media/strings";
 
 /** The command title, a message key `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.recipeUpdate", {
   command: "Update the recipes built from the selection",
+  open: "Open a recipe in its options panel",
 });
 
 export const UPDATE_LINKED_RECIPES_COMMAND_ID =
   "media.paged.draw.command.updateLinkedRecipes";
 export const RECIPE_UPDATE_COMMAND_CATEGORY = "Object";
+/** Direct Layout 24.01: "Open in Repeat options" (and its four twins) on
+ *  Draw settings' saved definitions. */
+export const OPEN_RECIPE_OPTIONS_COMMAND_ID =
+  "media.paged.draw.command.openRecipeOptions";
 export const RECIPE_UPDATE_COMMAND_IDS = [
   UPDATE_LINKED_RECIPES_COMMAND_ID,
+  OPEN_RECIPE_OPTIONS_COMMAND_ID,
 ] as const;
 
 /** The five generator recipes, by their object-model kind. */
@@ -185,6 +191,65 @@ export async function allRecipes(host: BundleHost): Promise<RecipeRef[]> {
   ];
 }
 
+/** Each generator's options panel (the panels' own ids, held to them by
+ *  a spec), which resolves its recipe from the selection. */
+export const RECIPE_OPTIONS_PANELS: Readonly<Record<RecipeKind, string>> = {
+  pattern: "media.paged.draw.panel.pattern",
+  repeat: "media.paged.draw.panel.repeat",
+  blend: "media.paged.draw.panel.blend",
+  objectsOnPath: "media.paged.draw.panel.objectsOnPath",
+  livePaint: "media.paged.draw.panel.livePaint",
+};
+
+/** The recipe an object-model address names; null when it names none. */
+export function recipeOfAddress(address: unknown): RecipeRef | null {
+  if (typeof address !== "string") return null;
+  for (const kind of RECIPE_KINDS) {
+    const id = localIdOf(address, kind);
+    if (id !== null) return { kind, id };
+  }
+  return null;
+}
+
+/** The elements a recipe is built FROM, in paint order. */
+export async function recipeSources(
+  host: BundleHost,
+  recipe: RecipeRef,
+): Promise<ElementId[]> {
+  const { linked } = await linkIndex(host).snapshot();
+  return linked
+    .filter((e) =>
+      recipesSourcedBy(e.envelope).some(
+        (r) => r.kind === recipe.kind && r.id === recipe.id,
+      ),
+    )
+    .map((e) => e.id);
+}
+
+/** Select a recipe's source artwork and open its options panel: the panel
+ *  resolves its recipe from that selection, so it opens on the same
+ *  definition with the settings saved so far (Direct Layout 24.01).
+ *  Answers the sources selected. */
+export async function applyOpenRecipeOptions(
+  host: BundleHost,
+  payload: unknown,
+): Promise<ElementId[]> {
+  const recipe = recipeOfAddress(
+    payload && typeof payload === "object"
+      ? (payload as { recipe?: unknown }).recipe
+      : null,
+  );
+  if (!recipe)
+    failed(
+      "the payload names no pattern, repeat, blend, objects on a path or live paint",
+    );
+  const sources = await recipeSources(host, recipe!);
+  if (sources.length > 0) await host.selection.set(sources);
+  if (host.supports("shell.openPanel@1"))
+    host.shell.openPanel(RECIPE_OPTIONS_PANELS[recipe!.kind]);
+  return sources;
+}
+
 /** Run one recipe's own update. Answers whether it rebuilt anything. */
 export async function updateRecipe(
   host: BundleHost,
@@ -246,7 +311,7 @@ export async function applyUpdateLinkedRecipes(
 }
 
 export function contributeRecipeUpdateCommands(host: BundleHost): Disposable {
-  return registerCommand(host, {
+  const update = registerCommand(host, {
     id: UPDATE_LINKED_RECIPES_COMMAND_ID,
     title: M.command,
     category: RECIPE_UPDATE_COMMAND_CATEGORY,
@@ -260,4 +325,23 @@ export function contributeRecipeUpdateCommands(host: BundleHost): Disposable {
       }
     },
   });
+  const open = registerCommand(host, {
+    id: OPEN_RECIPE_OPTIONS_COMMAND_ID,
+    title: M.open,
+    category: RECIPE_UPDATE_COMMAND_CATEGORY,
+    handler: async (_paged, payload) => {
+      try {
+        return await applyOpenRecipeOptions(host, payload);
+      } catch (e) {
+        host.log.info(`${OPEN_RECIPE_OPTIONS_COMMAND_ID}: ${String(e)}`);
+        return [];
+      }
+    },
+  });
+  return {
+    dispose() {
+      open.dispose();
+      update.dispose();
+    },
+  };
 }

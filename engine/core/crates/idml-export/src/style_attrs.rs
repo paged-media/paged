@@ -551,6 +551,10 @@ pub(crate) fn cell_style_attrs(s: &CellStyleDef) -> Vec<(&'static str, String)> 
                 s.minimum_first_baseline_offset,
             ),
             ("RotationAngle", s.rotation_angle),
+            ("TextTopInset", s.text_top_inset),
+            ("TextLeftInset", s.text_left_inset),
+            ("TextBottomInset", s.text_bottom_inset),
+            ("TextRightInset", s.text_right_inset),
         ],
     );
     for edge in cell_style_edges(s) {
@@ -625,6 +629,10 @@ pub(crate) fn cell_style_attr_patch(key: &[u8], raw: &[u8], s: &CellStyleDef) ->
             Some(preserving_f32_patch(text, s.minimum_first_baseline_offset))
         }
         b"RotationAngle" => Some(preserving_f32_patch(text, s.rotation_angle)),
+        b"TextTopInset" => Some(preserving_f32_patch(text, s.text_top_inset)),
+        b"TextLeftInset" => Some(preserving_f32_patch(text, s.text_left_inset)),
+        b"TextBottomInset" => Some(preserving_f32_patch(text, s.text_bottom_inset)),
+        b"TextRightInset" => Some(preserving_f32_patch(text, s.text_right_inset)),
         _ => cell_style_edges(s).into_iter().find_map(|edge| {
             if key == edge.color.0.as_bytes() {
                 Some(swatch_patch(text, edge.color.1))

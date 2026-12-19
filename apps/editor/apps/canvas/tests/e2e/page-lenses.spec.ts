@@ -51,6 +51,9 @@ interface CanvasGlobal {
 const lens = (page: Page, id: string) =>
   page.locator(`[data-page-lens="${id}"]`);
 const row = (page: Page, id: string) => page.locator(`[data-lens-row="${id}"]`);
+/** A page item's row in the Layers lens (the Layers tree). */
+const item = (page: Page, id: { kind: string; id: string }) =>
+  page.locator(`[data-object-row="${id.kind}:${id.id}"]`);
 const camera = (page: Page) =>
   page.evaluate(() =>
     (globalThis as unknown as CanvasGlobal).__canvas.client.camera.read(),
@@ -63,7 +66,7 @@ async function zoomTo(page: Page, percent: string) {
 }
 
 test.describe("page lenses", () => {
-  test("Layers, Structure and Issues find an object, navigate with a way back and select it; the search narrows every lens @feat:editor-shell.panels.pages-navigator @level:happy", async ({
+  test("Layers, Structure and Issues find an object and select it, Issues navigates with a way back; the search narrows every lens @feat:editor-shell.panels.pages-navigator @level:happy", async ({
     page,
   }) => {
     covers("panel:paged.document-map");
@@ -87,44 +90,52 @@ test.describe("page lenses", () => {
     await expect(lens(page, "data")).toHaveCount(0);
 
     await expectHistoryUnchanged(page, async () => {
-      // Layers: every page item under its layer; the search narrows.
+      // Layers: every page item under its layer, in the Layers tree (Direct
+      // Layout 15.04: the lens is the Layers panel's own view, its rows
+      // named by kind and words, no raw ids); the search narrows it by
+      // those words, and a row selects its item, as in the panel.
       await lens(page, "layers").click();
-      await expect(row(page, `object:rectangle:${A.free.id.id}`)).toBeVisible();
-      await page.locator("[data-document-map-search]").fill(A.free.id.id);
-      await expect(row(page, `object:rectangle:${A.back.id.id}`)).toHaveCount(
-        0,
-      );
-      await zoomTo(page, "300");
-      const before = await camera(page);
-      const leftThere = (await selectionSnapshot(page)).elements;
-      await row(page, `object:rectangle:${A.free.id.id}`).click();
+      await expect(item(page, A.free.id)).toBeVisible();
+      await page.locator("[data-document-map-search]").fill("Overset text");
+      await expect(item(page, A.note.id)).toBeVisible();
+      await expect(item(page, A.free.id)).toHaveCount(0);
+      await expect(item(page, A.back.id)).toHaveCount(0);
+      await page.locator("[data-document-map-search]").fill("");
+      await item(page, A.free.id).click();
       await expect
         .poll(async () => (await selectionSnapshot(page)).elements)
         .toEqual([A.free.id]);
+
+      // Structure: the overset story, by its last frame, once the row
+      // names it (its overset words and last frame read in).
+      await lens(page, "structure").click();
+      const story = row(page, `story:${A.note.storyId}`);
+      await expect(story).toContainText("words overset");
+      await expect(story).toContainText("Last frame");
+      await story.click();
+      await expect
+        .poll(async () => (await selectionSnapshot(page)).elements)
+        .toEqual([A.note.id]);
+
+      // Issues: page 1 has the overset story; a click selects its frame
+      // and shows its page, a navigation with a way back.
+      await selectElements(page, []);
+      await lens(page, "issues").click();
+      const issue = row(page, "page:0");
+      await expect(issue).toContainText("1 overset story");
+      await zoomTo(page, "300");
+      const before = await camera(page);
+      const leftThere = (await selectionSnapshot(page)).elements;
+      await issue.click();
+      await expect
+        .poll(async () => (await selectionSnapshot(page)).elements)
+        .toEqual([A.note.id]);
       await expect(back).toBeEnabled();
       // Back returns to the place left, with its selection (a place is a
       // location: editor ADR 1211, amended 2026-12-17).
       await back.click();
       await expect.poll(() => camera(page)).toEqual(before);
       expect((await selectionSnapshot(page)).elements).toEqual(leftThere);
-      await page.locator("[data-document-map-search]").fill("");
-
-      // Structure: the story, by its frame.
-      await lens(page, "structure").click();
-      await row(page, `story:${A.note.storyId}`).click();
-      await expect
-        .poll(async () => (await selectionSnapshot(page)).elements)
-        .toEqual([A.note.id]);
-
-      // Issues: page 1 has the overset story; a click selects its frame.
-      await selectElements(page, []);
-      await lens(page, "issues").click();
-      const issue = row(page, "page:0");
-      await expect(issue).toContainText("1 overset story");
-      await issue.click();
-      await expect
-        .poll(async () => (await selectionSnapshot(page)).elements)
-        .toEqual([A.note.id]);
     });
     expect(await modelSnapshot(page)).toBe(model);
   });

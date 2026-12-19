@@ -17,8 +17,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// All tools (editor ADR 1255; Direct Layout 07.07 and 10.06): every family
-// the rail offers, by sub-section, to pick a tool from or pin its slot;
+// All tools (editor ADR 1255; Direct Layout 07.07, 10.06 and 10.10): every
+// family the rail offers, by sub-section, to pick a tool from, pin its slot
+// or pin the tool alone (one liquify brush, say);
 // the rail's layout (one column or Expanded), its pins and their order,
 // what a family opens with; and the tools this build lists but cannot
 // run, inert. Loaded when first opened: the rail draws without it.
@@ -30,18 +31,24 @@ import { KitSelect } from "@paged-media/ui";
 import { Icon } from "../../icons";
 import type { ToolContribution } from "../../registries/tool";
 import { TOOL_RAIL } from "../messages";
-import type {
-  FamilyCard,
-  RailLayout,
-  RailOpensWith,
-  RailPrefs,
+import {
+  pinSlotOf,
+  toolPin,
+  type RailLayout,
+  type RailOpensWith,
+  type RailPrefs,
 } from "./arrangement";
+import { railInventory } from "./family-card";
 import { formatShortcut, type SlotModel } from "./model";
 import { SlotGlyph } from "./ToolSlot";
 
 export interface AllToolsProps {
-  families: readonly FamilyCard[];
-  planned: readonly ToolContribution[];
+  /** Every slot of the rail, drawn or not, in rail order: its families
+   *  are the inventory. */
+  allSlots: readonly SlotModel[];
+  /** Every registered tool, the planned ones too. */
+  tools: readonly ToolContribution[];
+  usable: (tool: ToolContribution) => boolean;
   /** The slots the user can pin, in rail order. */
   slots: readonly SlotModel[];
   faceOf: (slot: SlotModel) => ToolContribution;
@@ -61,8 +68,9 @@ const matches = (tool: ToolContribution, query: string) =>
   (tool.shortcut ?? "").toLowerCase() === query;
 
 export default function AllTools({
-  families,
-  planned,
+  allSlots,
+  tools,
+  usable,
   slots,
   faceOf,
   prefs,
@@ -76,6 +84,7 @@ export default function AllTools({
 }: AllToolsProps) {
   const strings = useStrings();
   const t = strings.t;
+  const { families, planned } = railInventory(allSlots, tools, usable);
   // A draft until Save pins: the rail does not move while the user works.
   const [layout, setLayout] = useState<RailLayout>(
     prefs.layout ?? defaultLayout,
@@ -85,12 +94,15 @@ export default function AllTools({
   );
   const [pins, setPins] = useState<string[]>(() =>
     prefs.pins
-      ? prefs.pins.filter((g) => slots.some((s) => s.group === g))
+      ? prefs.pins.filter((g) => pinSlotOf(g, slots) !== undefined)
       : slots.map((s) => s.group),
   );
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
-  const slotOf = (group: string) => slots.find((s) => s.group === group);
+  const slotOf = (group: string) => pinSlotOf(group, slots);
+  /** A tool shares its slot with others: it can be pinned alone. */
+  const shares = (tool: ToolContribution) =>
+    (slots.find((s) => s.group === tool.group)?.members.length ?? 0) > 1;
   const togglePin = (group: string) =>
     setPins((p) =>
       p.includes(group) ? p.filter((g) => g !== group) : [...p, group],
@@ -246,6 +258,8 @@ export default function AllTools({
                 )}
                 {section.tools.map((tool) => {
                   const pinned = pins.includes(tool.group);
+                  const alone = toolPin(tool.id);
+                  const pinnedAlone = pins.includes(alone);
                   return (
                     <div key={tool.id} style={pinRowStyle}>
                       <button
@@ -276,6 +290,23 @@ export default function AllTools({
                       >
                         <Icon name="ui-pin" size={14} />
                       </button>
+                      {shares(tool) && (
+                        <button
+                          type="button"
+                          aria-pressed={pinnedAlone}
+                          aria-label={t(
+                            pinnedAlone
+                              ? TOOL_RAIL.unpinAlone
+                              : TOOL_RAIL.pinAlone,
+                            { tool: tool.title },
+                          )}
+                          data-all-tools-pin-tool={tool.id}
+                          onClick={() => togglePin(alone)}
+                          style={pinnedAlone ? pinOnStyle : ghostStyle}
+                        >
+                          <Icon name="ui-pin" size={12} />
+                        </button>
+                      )}
                     </div>
                   );
                 })}

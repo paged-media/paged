@@ -144,7 +144,13 @@ export type * from "./model.generated.js";
 
 export type { BlendModeInfo } from "./blend-modes.js";
 export type { BundleHandle, PagedBundle } from "./bundle.js";
-export type { ExitEditContextOptions } from "./context-exit.js";
+export type {
+  EditContextCommitResult,
+  EditContextEntryMode,
+  EditContextPendingWork,
+  EnterEditContextOptions,
+  ExitEditContextOptions,
+} from "./context-exit.js";
 
 export type {
   BundleHost,
@@ -214,6 +220,8 @@ export type {
   FrameChainLink,
   // B-22 (protocol v57) — the planar-region read door's result shapes.
   PlanarFace,
+  // Engine ADR 1395 — a gap an open input leaves in the arrangement.
+  PlanarGap,
   PlanarRegionsResult,
   StoryContent,
   ParagraphContent,
@@ -238,6 +246,7 @@ export type {
   TransformBoxSurface,
   ShellSurface,
   OpenPanelOptions,
+  PanelFocus,
   FilePickerOptions,
   PickedFile,
   // K-10 — the save-file door's payload (the inverse of PickedFile).
@@ -478,21 +487,25 @@ export type {
   ValueSource,
 } from "./wire.js";
 // `host.document.lookup` and `pageDeleteConsequences`' queries and answers
-// (engine ADR 1390).
+// (engine ADRs 1390, 1394).
 export type {
   BrokenThread,
   ConditionUse,
+  CrossReferenceResult,
   GlyphCoverage,
   LookupAnswer,
   LookupQuery,
   PageDeleteConsequences,
   ParagraphNumbering,
   PictureOnPage,
+  PrintedField,
+  StyleExportTag,
   SwatchUse,
   TableCellFacts,
   TableFacts,
   TextFieldKind,
   TextFieldOccurrence,
+  WrapContour,
 } from "./wire.js";
 // `host.document.inkAt` and the plate view's settings (engine ADR 1391).
 export type { DocumentPlateReads } from "./plates.js";

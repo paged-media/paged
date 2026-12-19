@@ -45,7 +45,14 @@ import type {
   DataTableInfo,
   ProviderRecordSet,
 } from "@paged-media/plugin-api";
-import { color, font, radius, space, status } from "@paged-media/panel-kit";
+import {
+  color,
+  FieldSelect,
+  font,
+  radius,
+  space,
+  status,
+} from "@paged-media/panel-kit";
 import {
   DATA_FIELD_DRAG_TYPE,
   DATA_RECORD_DRAG_TYPE,
@@ -59,6 +66,7 @@ import {
 } from "@paged-media/shell";
 import type { ElementId } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { DataIssuesLine } from "./data-issues";
 import {
@@ -94,6 +102,7 @@ import {
 } from "./data-record-status";
 import { DataPipeline, offersPipeline, PipelineToggle } from "./data-pipeline";
 import { SaveView, ViewOf } from "./data-view";
+import { useRecordReveal, type RecordReveal } from "./record-reveal";
 import {
   AssetColumnEditor,
   AssetColumnMarker,
@@ -390,12 +399,15 @@ function Grid({
   table,
   statuses,
   onOpen,
+  revealed,
 }: {
   service: DataService;
   table: DataTableInfo;
   statuses: readonly DataBindingStatus[];
   /** Show another table's tab (a saved view, a view's base). */
   onOpen: (name: string) => void;
+  /** The record a generated page's Reveal record asked for (23.02). */
+  revealed: RecordKey | null;
 }) {
   const { t } = useStrings();
   const revision = useDataRevision();
@@ -548,7 +560,7 @@ function Grid({
   // Direct Layout 22.06: over a keyed query the chosen record is held by
   // its key, so a filter, a sort or a refresh in another order keeps it,
   // and the table says when the key is gone.
-  const [selected, setSelected] = useState<RecordKey | null>(null);
+  const [selected, setSelected] = useState<RecordKey | null>(revealed);
   const keyed = keyFields.length > 0 && selected !== null;
   const place = useRecordPlace(
     service,
@@ -720,7 +732,7 @@ function Grid({
           style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}
         >
           {t(M.groupBy)}
-          <select
+          <FieldSelect
             data-data-group=""
             style={control}
             value={group}
@@ -732,7 +744,7 @@ function Grid({
                 {f.name}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </label>
         <button
           type="button"
@@ -832,19 +844,19 @@ function Grid({
           }}
         >
           {fields.map((f) => (
-            <label key={f.name} style={{ ...small, display: "flex", gap: 4 }}>
-              <input
-                type="checkbox"
-                checked={!hidden.has(f.name)}
-                onChange={() => {
-                  const next = new Set(hidden);
-                  if (next.has(f.name)) next.delete(f.name);
-                  else next.add(f.name);
-                  setHidden(next);
-                }}
-              />
+            <KitCheckbox
+              key={f.name}
+              checked={!hidden.has(f.name)}
+              onChange={() => {
+                const next = new Set(hidden);
+                if (next.has(f.name)) next.delete(f.name);
+                else next.add(f.name);
+                setHidden(next);
+              }}
+              labelProps={{ style: { ...small, display: "flex", gap: 4 } }}
+            >
               {f.name}
-            </label>
+            </KitCheckbox>
           ))}
         </div>
       )}
@@ -861,7 +873,7 @@ function Grid({
             style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}
           >
             {t(M.matchBefore)}
-            <select
+            <FieldSelect
               data-data-match=""
               style={control}
               value={match}
@@ -869,7 +881,7 @@ function Grid({
             >
               <option value="all">{t(M.matchAll)}</option>
               <option value="any">{t(M.matchAny)}</option>
-            </select>
+            </FieldSelect>
             {t(M.matchAfter)}
           </span>
           {filters.map((f, i) => {
@@ -883,7 +895,7 @@ function Grid({
                 data-data-filter={i}
                 style={{ display: "flex", gap: 4 }}
               >
-                <select
+                <FieldSelect
                   style={control}
                   value={f.field}
                   onChange={(e) => set({ field: e.target.value })}
@@ -893,8 +905,8 @@ function Grid({
                       {x.name}
                     </option>
                   ))}
-                </select>
-                <select
+                </FieldSelect>
+                <FieldSelect
                   style={control}
                   value={f.op}
                   onChange={(e) => set({ op: e.target.value as FilterOp })}
@@ -904,7 +916,7 @@ function Grid({
                       {t(M[o.key])}
                     </option>
                   ))}
-                </select>
+                </FieldSelect>
                 {f.op !== "blank" && f.op !== "notBlank" && (
                   <input
                     style={{ ...control, width: 90 }}
@@ -1299,6 +1311,16 @@ export function DataPanel() {
   const [updating, setUpdating] = useState(false);
   const [active, setActive] = useState("");
   const [pipeline, setPipeline] = useState(false);
+  // Direct Layout 23.02: a record asked for by key shows on its query's tab.
+  const reveal = useRecordReveal();
+  const [revealed, setRevealed] = useState<RecordReveal | null>(null);
+  if (reveal.pending && reveal.pending !== revealed) {
+    setRevealed(reveal.pending);
+    setActive(reveal.pending.table);
+  }
+  useEffect(() => {
+    if (revealed) reveal.store.take(revealed);
+  }, [reveal.store, revealed]);
 
   useEffect(() => {
     if (!service) return;
@@ -1401,11 +1423,12 @@ export function DataPanel() {
       {service && <DataIssuesLine service={service} />}
       {service && (
         <Grid
-          key={table.name}
+          key={`${table.name}#${revealed?.table === table.name ? revealed.seq : 0}`}
           service={service}
           table={table}
           statuses={statuses}
           onOpen={setActive}
+          revealed={revealed?.table === table.name ? revealed.key : null}
         />
       )}
     </div>

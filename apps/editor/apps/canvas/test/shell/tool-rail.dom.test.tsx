@@ -27,6 +27,7 @@ import type { ShellRegistries } from "@paged-media/shell";
 import { ToolRail } from "@paged-media/shell/rail";
 import { BUILT_IN_TOOLS } from "@paged-media/tools";
 import { useSyncExternalStore } from "react";
+import { fireEvent } from "@testing-library/react";
 import { createValueStore } from "@paged-media/shell";
 
 import { mountPanel, unmountAll, type PanelHarness } from "../panels/harness";
@@ -239,5 +240,38 @@ describe("DL-10.06 — Core · Planned tools: out of the working rail, listed in
     await h.click(q(`[data-all-tools-tool="${IMAGE_NOTE.id}"]`)!);
     expect(h.paged.tool.toolState.base).toBe(IMAGE_NOTE.id);
     expect(q(`[data-tool-rail] [data-tool="${IMAGE_NOTE.id}"]`)).not.toBeNull();
+  });
+});
+
+describe("Escape closes what the pointer opened (editor ADR 1207)", () => {
+  // A pointer opens a flyout or All tools without moving the focus
+  // (ADR 234), so the press lands on the button that opened it, outside
+  // the popover's own key handler.
+  test("a flyout opened with a right-click closes on Escape, and so does All tools opened with a click", async () => {
+    const h = await mount();
+    let opener: Element | null = null;
+    for (const slot of all("[data-tool-rail] [data-tool-slot]")) {
+      await h.act(() => {
+        fireEvent.contextMenu(slot);
+      });
+      await h.settle();
+      if (q("[data-tool-flyout]")) {
+        opener = slot;
+        break;
+      }
+    }
+    expect(opener).not.toBeNull();
+    await h.act(() => {
+      fireEvent.keyDown(opener!, { key: "Escape" });
+    });
+    await h.settle();
+    expect(q("[data-tool-flyout]")).toBeNull();
+
+    await openAllTools(h);
+    await h.act(() => {
+      fireEvent.keyDown(q("[data-all-tools-open]")!, { key: "Escape" });
+    });
+    await h.settle();
+    expect(q("[data-all-tools]")).toBeNull();
   });
 });

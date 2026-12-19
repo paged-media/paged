@@ -36,9 +36,9 @@ import type {
 import {
   contributePanel,
   contributeSchemaPanel,
-  contributeTool as sdkContributeTool,
 } from "@paged-media/plugin-sdk";
 import { withCanvasCapture } from "./canvas-capture";
+import { contributeTool as placeTool, IMAGE_TOOL_IDS } from "./tool-families";
 import {
   imagePropertiesPanel,
   PROPERTIES_PANEL_ID,
@@ -47,7 +47,8 @@ import {
 import { placeLayersAsFrames } from "./place-layers";
 import { contributeMenu } from "./menu";
 import { defineMessages, defineTranslations, t } from "@paged-media/strings";
-import { makeEditKindGroup } from "./panels/edit-kind-group";
+import { contributeTargetGroup } from "./panels/edit-kind-group";
+import { contributeImageBar } from "./bar";
 
 import de from "../locales/de.json" with { type: "json" };
 
@@ -60,12 +61,7 @@ import { contributeMasking } from "./masking-contrib";
 import { contributeMl } from "./ml-contrib";
 import { contributeMode } from "./mode-contrib";
 import { BG, type BlurKind } from "./filters-blur-gallery";
-import {
-  contributeVectors,
-  PATH_SELECT_TOOL_ID,
-  PEN_TOOL_ID,
-  RECT_SHAPE_TOOL_ID,
-} from "./vector-contrib";
+import { contributeVectors } from "./vector-contrib";
 import { bindToolSettings, toolOptionFields } from "./tool-options";
 import { makeImagePanel } from "./panels/image-panel";
 import { setHostColorPicker } from "./panels/sections/color-input";
@@ -100,7 +96,7 @@ import {
   BRUSH_SETTINGS_PANEL_ID,
   makeBrushSettingsPanel,
 } from "./panels/brush-settings-panel";
-import { contextHistory } from "./context-history";
+import { rasterImageContext } from "./raster-context";
 import {
   BRUSH_PRESETS_PANEL_ID,
   makeBrushPresetsPanel,
@@ -112,11 +108,7 @@ import { makeLayersBindingProvider } from "./binding-provider/layers-provider";
 import { makeTextBindingProvider } from "./binding-provider/text-provider";
 import { makeColorBindingProvider } from "./binding-provider/color-provider";
 import { makeWorkspaceBindingProvider } from "./workspace";
-import {
-  contributeImageTool,
-  contributeWorkspace,
-  WORKSPACE_TOOL_IDS,
-} from "./workspace-contrib";
+import { contributeImageTool, contributeWorkspace } from "./workspace-contrib";
 import {
   layerOfLink,
   makeLinksBindingProvider,
@@ -415,8 +407,8 @@ export function activate(host: BundleHost): BundleHandle {
   const session = createImageSession(host);
   // Every image tool offers a press to the dialog that draws on the
   // canvas first (the Blur Gallery's pins, Curves' targeted adjustment).
-  const contributeTool: typeof sdkContributeTool = (h, spec) =>
-    sdkContributeTool(
+  const contributeTool: typeof placeTool = (h, spec) =>
+    placeTool(
       h,
       spec.gesture
         ? {
@@ -593,8 +585,6 @@ export function activate(host: BundleHost): BundleHandle {
     id: CROP_TOOL_ID,
     title: t(TOOL.crop),
     icon: "tool-crop",
-    group: CROP_TOOL_ID,
-    section: "transform",
     // shift+x — yields "c" to the built-in Scissors tool (InDesign-canonical);
     // INV-REG-1 (editor registry-invariants) keeps tool shortcuts unique.
     shortcut: "shift+x",
@@ -603,48 +593,41 @@ export function activate(host: BundleHost): BundleHandle {
 
   // MOVE (raster) — drag the selected pixels (Alt: copy) or, with no
   // selection, the active layer; arrows nudge 1 px, Shift+arrow 10. It
-  // shares the crop tool's rail slot and takes no shortcut of its own:
-  // "v" is the host Selection tool, which moves the FRAME.
+  // takes no shortcut of its own: "v" is the host Selection tool, which
+  // moves the FRAME. Its slot and family: tool-families.ts, as for every
+  // image tool.
   contributeImageTool(host, session, {
     id: MOVE_TOOL_ID,
     title: t(TOOL.movePixels),
     icon: "tool-select",
-    group: CROP_TOOL_ID,
-    section: "transform",
     gesture: () => makeMoveGesture(host, session),
   });
 
   // PAINT BUCKET — floods by colour (wand tolerance / contiguity) with
-  // the foreground. Shares the brush slot; no shortcut ("g" is taken).
+  // the foreground. No shortcut ("g" is taken).
   contributeImageTool(host, session, {
     id: BUCKET_TOOL_ID,
     ...optionsFor(BUCKET_TOOL_ID),
     title: t(TOOL.paintBucket),
     icon: "tool-gradient",
-    group: BRUSH_TOOL_ID,
-    section: "drawType",
     gesture: () => makeBucketGesture(host, session),
   });
 
-  // GRADIENT — drag to set the line; foreground → background. Shares the
-  // brush slot with the bucket (Photoshop pairs them).
+  // GRADIENT — drag to set the line; foreground → background. Beside the
+  // bucket under Fill a region (Photoshop pairs them).
   contributeImageTool(host, session, {
     id: GRADIENT_TOOL_ID,
     ...optionsFor(GRADIENT_TOOL_ID),
     title: t(TOOL.gradient),
     icon: "tool-gradient",
-    group: BRUSH_TOOL_ID,
-    section: "drawType",
     gesture: () => makeGradientGesture(host, session),
   });
 
-  // RED EYE — drag a box around the eye; shares the healing brush's slot.
+  // RED EYE — drag a box around the eye.
   contributeImageTool(host, session, {
     id: RED_EYE_TOOL_ID,
     title: t(TOOL.redEye),
     icon: "tool-heal",
-    group: HEAL_TOOL_ID,
-    section: "drawType",
     gesture: () => makeRedEyeGesture(host, session),
   });
 
@@ -658,9 +641,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(COLOR_SAMPLER_TOOL_ID),
     title: t(TOOL.colorSampler),
     icon: "tool-eyedropper",
-    // In the host Eyedropper's flyout (Photoshop's pairing).
-    group: "eyedropper",
-    section: "modNav",
     gesture: () => makeColorSamplerGesture(host, session),
   });
 
@@ -668,15 +648,13 @@ export function activate(host: BundleHost): BundleHandle {
   // host draws the transform box and does the gesture math
   // (`host.transformBox`, extensions ADR 339); the tool only hosts it and
   // the session resamples once on commit (`geom.warp_projective`). It
-  // shares the crop slot and takes no shortcut: Image ▸ Transform pixels ▸ Free transform
+  // takes no shortcut: Image ▸ Transform pixels ▸ Free transform
   // opens it from any tool. Enter applies, Esc cancels, a press outside
   // the box applies.
   contributeTool(host, {
     id: TRANSFORM_TOOL_ID,
     title: t(TOOL.freeTransform),
     icon: "tool-freeTransform",
-    group: CROP_TOOL_ID,
-    section: "transform",
     // Cmd is the box's distort / shear modifier, not Direct Selection.
     cmdIsModifier: true,
     gesture: () => makeTransformGesture(host, session, TRANSFORM_TOOL_ID),
@@ -746,15 +724,13 @@ export function activate(host: BundleHost): BundleHandle {
       },
     });
   }
-  // WP5.6 — the PERSPECTIVE CROP tool, in the crop flyout without a key
+  // WP5.6 — the PERSPECTIVE CROP tool, beside Crop without a key
   // (Photoshop's), and its Apply (Enter does the same in the tool).
   const perspectiveCrop = createPerspectiveCropMachine();
   contributeImageTool(host, session, {
     id: PERSPECTIVE_CROP_TOOL_ID,
     title: t(TOOL.perspectiveCrop),
     icon: "tool-crop",
-    group: CROP_TOOL_ID,
-    section: "transform",
     gesture: () => makePerspectiveCropGesture(host, session, perspectiveCrop),
   });
   command({
@@ -795,8 +771,6 @@ export function activate(host: BundleHost): BundleHandle {
     id: MARQUEE_RECT_TOOL_ID,
     title: t(TOOL.marqueeRectangle),
     icon: "tool-marquee-rect",
-    group: MARQUEE_RECT_TOOL_ID,
-    section: "selection",
     shortcut: "y",
     gesture: () => makeSelectionGesture(host, session, "rect"),
   });
@@ -804,8 +778,6 @@ export function activate(host: BundleHost): BundleHandle {
     id: MARQUEE_ELLIPSE_TOOL_ID,
     title: t(TOOL.marqueeEllipse),
     icon: "tool-marquee-ellipse",
-    group: MARQUEE_ELLIPSE_TOOL_ID,
-    section: "selection",
     shortcut: "shift+y",
     gesture: () => makeSelectionGesture(host, session, "ellipse"),
   });
@@ -813,8 +785,6 @@ export function activate(host: BundleHost): BundleHandle {
     id: LASSO_TOOL_ID,
     title: t(TOOL.lasso),
     icon: "tool-lasso",
-    group: LASSO_TOOL_ID,
-    section: "selection",
     shortcut: "shift+l",
     gesture: () => makeSelectionGesture(host, session, "lasso"),
   });
@@ -827,7 +797,7 @@ export function activate(host: BundleHost): BundleHandle {
   // double-click from timing needs a threshold constant that is wrong
   // for somebody.
   //
-  // No shortcut of its own: it shares the lasso's `shift+l` slot, and
+  // No shortcut of its own: the lasso already holds `shift+l`, and
   // stealing another global register for a variant of a tool that is
   // already there would be exactly the land-grab the shortcut note in
   // paged.draw's CLAUDE.md warns about.
@@ -835,8 +805,6 @@ export function activate(host: BundleHost): BundleHandle {
     id: POLY_LASSO_TOOL_ID,
     title: t(TOOL.polygonalLasso),
     icon: "tool-lasso",
-    group: LASSO_TOOL_ID,
-    section: "selection",
     gesture: () => makeSelectionGesture(host, session, "polygon"),
   });
   // Magic wand: click-select by color distance. Its tool options carry
@@ -847,8 +815,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(MAGIC_WAND_TOOL_ID),
     title: t(TOOL.magicWand),
     icon: "tool-magic-wand",
-    group: MAGIC_WAND_TOOL_ID,
-    section: "selection",
     shortcut: "shift+w",
     gesture: () => makeSelectionGesture(host, session, "wand"),
   });
@@ -865,8 +831,6 @@ export function activate(host: BundleHost): BundleHandle {
     id: QUICK_SELECT_TOOL_ID,
     title: t(TOOL.quickSelection),
     icon: "tool-magic-wand",
-    group: MAGIC_WAND_TOOL_ID,
-    section: "selection",
     gesture: () => makeSelectionGesture(host, session, "quick"),
   });
 
@@ -894,8 +858,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(BRUSH_TOOL_ID),
     title: t(TOOL.brushRaster),
     icon: "tool-paintbrush",
-    group: BRUSH_TOOL_ID,
-    section: "drawType",
     shortcut: "q",
     cursor: PAINT_CURSOR,
     gesture: () => makeBrushGesture(host, session, "brush"),
@@ -905,8 +867,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(PENCIL_TOOL_ID),
     title: t(TOOL.pencilRaster),
     icon: "tool-pencil",
-    group: PENCIL_TOOL_ID,
-    section: "drawType",
     shortcut: "shift+f",
     cursor: PAINT_CURSOR,
     gesture: () => makeBrushGesture(host, session, "pencil"),
@@ -916,8 +876,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(ERASER_TOOL_ID),
     title: t(TOOL.eraserRaster),
     icon: "tool-erase",
-    group: ERASER_TOOL_ID,
-    section: "drawType",
     shortcut: "shift+e",
     cursor: PAINT_CURSOR,
     gesture: () => makeBrushGesture(host, session, "eraser"),
@@ -943,8 +901,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(CLONE_TOOL_ID),
     title: t(TOOL.cloneStamp),
     icon: "tool-clone",
-    group: CLONE_TOOL_ID,
-    section: "drawType",
     shortcut: "shift+t",
     cursor: PAINT_CURSOR,
     gesture: () => makeBrushGesture(host, session, "clone"),
@@ -954,8 +910,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(HEAL_TOOL_ID),
     title: t(TOOL.healingBrush),
     icon: "tool-heal",
-    group: HEAL_TOOL_ID,
-    section: "drawType",
     shortcut: "j",
     cursor: PAINT_CURSOR,
     gesture: () => makeBrushGesture(host, session, "heal"),
@@ -965,8 +919,8 @@ export function activate(host: BundleHost): BundleHandle {
   //
   // FILTER STROKES: the same gesture, tip, spacing, pressure and
   // selection masking as the brush, but the dabs deposit no paint — their
-  // coverage masks `adjust.dodge_burn` on the layer. They share the clone
-  // stamp's rail slot (the retouching slot) and take no shortcut.
+  // coverage masks `adjust.dodge_burn` on the layer. They are Tone and
+  // detail, with their own glyphs (tool-glyphs.ts), and take no shortcut.
   for (const [id, title, tool] of [
     [DODGE_TOOL_ID, TOOL.dodge, "dodge"],
     [BURN_TOOL_ID, TOOL.burn, "burn"],
@@ -980,8 +934,6 @@ export function activate(host: BundleHost): BundleHandle {
       id,
       title: t(title),
       icon: "tool-clone",
-      group: CLONE_TOOL_ID,
-      section: "drawType",
       cursor: PAINT_CURSOR,
       gesture: () => makeBrushGesture(host, session, tool),
     });
@@ -989,10 +941,10 @@ export function activate(host: BundleHost): BundleHandle {
 
   // ── THE BRUSH ENGINE's tools (WP5.7) ──
   //
-  // They join existing flyouts WITHOUT shortcuts (the single-letter and
+  // They join their families WITHOUT shortcuts (the single-letter and
   // shift registers are full — INV-REG-1): smudge beside blur/sharpen,
   // the mixer brush and colour replacement beside the brush, the two
-  // history brushes in a slot of their own, the background and magic
+  // history brushes under Restore from history, the background and magic
   // erasers beside the eraser. All but the magic eraser are strokes of
   // the same gesture; Brush Settings shapes every one of them.
   contributeImageTool(host, session, {
@@ -1000,8 +952,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(SMUDGE_TOOL_ID),
     title: t(TOOL.smudge),
     icon: "tool-clone",
-    group: CLONE_TOOL_ID,
-    section: "drawType",
     cursor: PAINT_CURSOR,
     gesture: () => makeBrushGesture(host, session, "smudge"),
   });
@@ -1010,8 +960,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(MIXER_TOOL_ID),
     title: t(TOOL.mixerBrush),
     icon: "tool-paintbrush",
-    group: BRUSH_TOOL_ID,
-    section: "drawType",
     cursor: PAINT_CURSOR,
     gesture: () => makeBrushGesture(host, session, "mixer"),
   });
@@ -1020,8 +968,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(COLOR_REPLACE_TOOL_ID),
     title: t(TOOL.colorReplacement),
     icon: "tool-paintbrush",
-    group: BRUSH_TOOL_ID,
-    section: "drawType",
     cursor: PAINT_CURSOR,
     gesture: () => makeBrushGesture(host, session, "color-replace"),
   });
@@ -1030,8 +976,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(HISTORY_TOOL_ID),
     title: t(TOOL.historyBrush),
     icon: "tool-paintbrush",
-    group: HISTORY_TOOL_ID,
-    section: "drawType",
     cursor: PAINT_CURSOR,
     gesture: () => makeBrushGesture(host, session, "history"),
   });
@@ -1040,8 +984,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(ART_HISTORY_TOOL_ID),
     title: t(TOOL.artHistoryBrush),
     icon: "tool-paintbrush",
-    group: HISTORY_TOOL_ID,
-    section: "drawType",
     cursor: PAINT_CURSOR,
     gesture: () => makeBrushGesture(host, session, "art-history"),
   });
@@ -1050,8 +992,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(BG_ERASER_TOOL_ID),
     title: t(TOOL.backgroundEraser),
     icon: "tool-erase",
-    group: ERASER_TOOL_ID,
-    section: "drawType",
     cursor: PAINT_CURSOR,
     gesture: () => makeBrushGesture(host, session, "background-eraser"),
   });
@@ -1060,12 +1000,10 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(MAGIC_ERASER_TOOL_ID),
     title: t(TOOL.magicEraser),
     icon: "tool-erase",
-    group: ERASER_TOOL_ID,
-    section: "drawType",
     gesture: () => makeMagicEraserGesture(host, session),
   });
 
-  // SPOT HEALING BRUSH — shares the healing brush's slot; no anchor, no
+  // SPOT HEALING BRUSH — beside the healing brush; no anchor, no
   // shortcut. The heal lands on release (the engine searches for the
   // source then).
   contributeImageTool(host, session, {
@@ -1073,25 +1011,21 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(SPOT_HEAL_TOOL_ID),
     title: t(TOOL.spotHealingBrush),
     icon: "tool-heal",
-    group: HEAL_TOOL_ID,
-    section: "drawType",
     cursor: PAINT_CURSOR,
     gesture: () => makeBrushGesture(host, session, "spot-heal"),
   });
 
   // PATCH — drag the selection onto the area to copy from; it is replaced
-  // and healed on release. Shares the healing brush's slot; no shortcut.
+  // and healed on release. No shortcut.
   contributeImageTool(host, session, {
     id: PATCH_TOOL_ID,
     title: t(TOOL.patch),
     icon: "tool-heal",
-    group: HEAL_TOOL_ID,
-    section: "drawType",
     gesture: () => makePatchGesture(host, session),
   });
 
-  // ── WP5.8 retouching tools — all in the healing slot, no shortcuts
-  // (the register is full; Photoshop keeps them in this flyout too) ──
+  // ── WP5.8 retouching tools — Content-aware repair, no shortcuts
+  // (the register is full; Photoshop keeps them with the healing brush) ──
   //
   // CONTENT-AWARE MOVE: drag the selection where the object should go;
   // the hole it leaves is filled and the moved pixels blend in.
@@ -1100,8 +1034,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(CA_MOVE_TOOL_ID),
     title: t(TOOL.contentAwareMove),
     icon: "tool-heal",
-    group: HEAL_TOOL_ID,
-    section: "drawType",
     gesture: () => makeContentAwareMoveGesture(host, session),
   });
   // REMOVE: paint over an object; it is filled from its surroundings on
@@ -1111,8 +1043,6 @@ export function activate(host: BundleHost): BundleHandle {
     ...optionsFor(REMOVE_TOOL_ID),
     title: t(TOOL.remove),
     icon: "tool-heal",
-    group: HEAL_TOOL_ID,
-    section: "drawType",
     cursor: PAINT_CURSOR,
     gesture: () => makeRemoveGesture(host, session),
   });
@@ -1122,8 +1052,6 @@ export function activate(host: BundleHost): BundleHandle {
     id: CAF_SAMPLING_TOOL_ID,
     title: t(TOOL.samplingBrush),
     icon: "tool-heal",
-    group: HEAL_TOOL_ID,
-    section: "drawType",
     cursor: PAINT_CURSOR,
     gesture: () => makeCafSamplingGesture(host, session),
   });
@@ -1989,8 +1917,6 @@ export function activate(host: BundleHost): BundleHandle {
     id: TYPE_TOOL_ID,
     title: t(TOOL.typeRaster),
     icon: "tool-type",
-    group: TYPE_TOOL_ID,
-    section: "drawType",
     shortcut: "shift+z",
     // Tracked here because the CONTRACT HAS NO DOOR for it: a bundle
     // can contribute a tool but cannot ask the host which tool is
@@ -2224,159 +2150,40 @@ export function activate(host: BundleHost): BundleHandle {
       })
     : null;
 
-  host.contribute.editContext({
-    // Extensions ADR 1110 — the image's own Transform, Version and Export
-    // (editor ADR 1242's verbs): Free Transform, a snapshot, Export As.
+  // The context that edits a placed picture's pixels, as a draft
+  // (raster-context.ts; extensions ADR 1116). No tool is armed on entry.
+  const raster = rasterImageContext({
+    host,
+    session,
+    label: t(CMD.contextLabel),
     verbs: {
       transform: "media.paged.image.command.freeTransform",
       version: "media.paged.image.command.newSnapshot",
       export: "media.paged.image.command.exportAs",
     },
-    // The Edit menu reads "Undo <step>".
-    undoLabel: () => session.state().history?.undoLabel ?? null,
-    redoLabel: () => session.state().history?.redoLabel ?? null,
-    // Editor ADR 285 — the host's History panel lists the image's own
-    // journal while the context is active (pixel steps, which the
-    // document's timeline does not see), and a click walks it.
-    historySteps: () => contextHistory(session),
-    onDidChangeHistory: (listener: () => void) => {
-      const sub = session.onDidChange(listener);
-      return () => sub.dispose();
-    },
-    type: "rasterImage",
-    entry: "doubleClick",
-    // Extensions ADR 1106 — the breadcrumb's name (F-45); leaving hands
-    // the pixels to the document whichever way (onExit commits), so the
-    // host never asks; and this is the context that edits a placed image's
-    // pixels: the host offers it as a picture frame's explicit "Edit
-    // image" level (D-05).
-    label: t(CMD.contextLabel),
-    exitPolicy: "commit-if-safe",
-    editsPlacedImages: true,
-    // Claimed by OUR OWN METADATA, never by kind. The candidate is a
-    // pure snapshot (id / kind / groupChain / this plugin's envelope)
-    // and cannot be asked "does this rectangle hold placed raster
-    // bytes?" — so matching on kind would claim every rectangle in
-    // the document and steal a gesture that belongs to the host. The
-    // marker is written at ingest (session `stampOwnership`).
-    matches: (c) => c.metadata !== null,
-    // THE SURFACE FOLLOWS THE CONTEXT. Inside a raster frame the
-    // editing surface should be the RASTER one — its tools, its
-    // panel, and (through the binding providers below) its layers.
-    // A context that changes what you are editing without changing
-    // what you are editing it WITH is only half a context.
-    //
-    // This is not a trap: the rail treats a non-context tool as an
-    // EXIT rather than a dead end (ToolRail commits the context, then
-    // activates), so picking the host's pointer walks you back out.
-    // Order matters — `toolIds[0]` is the tool the shell focuses on
-    // entry, and brush is the one a user who just double-clicked an
-    // image almost always wants.
-    toolIds: [
-      BRUSH_TOOL_ID,
-      PENCIL_TOOL_ID,
-      ERASER_TOOL_ID,
-      CLONE_TOOL_ID,
-      HEAL_TOOL_ID,
-      TYPE_TOOL_ID,
-      MARQUEE_RECT_TOOL_ID,
-      MARQUEE_ELLIPSE_TOOL_ID,
-      LASSO_TOOL_ID,
-      MAGIC_WAND_TOOL_ID,
-      CROP_TOOL_ID,
-      TRANSFORM_TOOL_ID,
-      MOVE_TOOL_ID,
-      BUCKET_TOOL_ID,
-      GRADIENT_TOOL_ID,
-      RED_EYE_TOOL_ID,
-      COLOR_SAMPLER_TOOL_ID,
-      DODGE_TOOL_ID,
-      BURN_TOOL_ID,
-      SPONGE_TOOL_ID,
-      BLUR_TOOL_ID,
-      SHARPEN_TOOL_ID,
-      SPOT_HEAL_TOOL_ID,
-      PATCH_TOOL_ID,
-      SMUDGE_TOOL_ID,
-      MIXER_TOOL_ID,
-      COLOR_REPLACE_TOOL_ID,
-      HISTORY_TOOL_ID,
-      ART_HISTORY_TOOL_ID,
-      BG_ERASER_TOOL_ID,
-      MAGIC_ERASER_TOOL_ID,
-      CA_MOVE_TOOL_ID,
-      REMOVE_TOOL_ID,
-      CAF_SAMPLING_TOOL_ID,
-      PEN_TOOL_ID,
-      PATH_SELECT_TOOL_ID,
-      RECT_SHAPE_TOOL_ID,
-      ...WORKSPACE_TOOL_IDS,
-    ],
-    // The context's OWN panel. Deliberately NOT the host panels it
-    // serves (Layers, Character) — naming those here would put host
-    // panel IDs in plugin code, the exact coupling ADR-023 removed
-    // from the value lane, and the host already infers "serves" from
-    // `provides` to decide whether to withhold a raise.
+    // Every tool of the image's families (Direct Layout 10.13–10.21): a
+    // tool picked from a family card, by its key or by name keeps the
+    // image open.
+    toolIds: [...IMAGE_TOOL_IDS],
     panelIds: [PANEL_ID],
-    onEnter: (ctx) => {
-      host.log.debug("rasterImage context entered");
+    entered: (id) => {
       workspaceSub.setContextActive(true);
-      // D-05 (editor ADR 1215) — the host's "Edit image" enters this
-      // context on any frame holding a picture, also one this session has
-      // not taken in (no marker of ours yet): take it in now, as Adjust
-      // image does. The host selected the frame before entering.
-      const source = session.sourceElement() as { id?: unknown } | null;
-      const entered = ctx.id as unknown as { id?: unknown };
-      if (source?.id !== entered.id) void session.ingestSelection();
-      taskBar.setEnteredFrame(elementIdOf(ctx.id));
+      taskBar.setEnteredFrame(elementIdOf(id));
     },
-    onExit: () => {
-      host.log.debug("rasterImage context exited");
-      // The selection's task bar is the context's: it goes with it, and
-      // focus in its prompt goes back to the canvas (image ADR 486).
+    left: () => {
+      // The task bar goes with the context (image ADR 486); an open
+      // transform box does not outlive it.
       taskBar.setEnteredFrame(null);
-      // An open transform box does not outlive the context.
       host.transformBox.active()?.cancel();
       workspaceSub.setContextActive(false);
-      // Leaving the image hands its edits to the document.
-      if (session.state().uncommitted) void session.commitToDocument();
-    },
-    onCommit: () => {
-      if (session.state().uncommitted) void session.commitToDocument();
-    },
-    // HOST UNDO (ADR 012, the in-context tier). While the context is
-    // active, Cmd+Z / Shift+Cmd+Z and Edit ▸ Undo/Redo step the image's
-    // OWN journal instead of the document's — the document has not
-    // changed, the pixels have. The host does NOT fall through to the
-    // document's undo mid-session (ADR 012: the boundary is entering
-    // and leaving the context), so `onCanUndo` answering false greys
-    // Undo out rather than reaching the document; leaving the image
-    // (which commits it) is what hands undo back. The step itself is
-    // async (a recomposite); the hook only has to say it took it.
-    onCanUndo: () => session.state().history?.canUndo ?? false,
-    onCanRedo: () => session.state().history?.canRedo ?? false,
-    onUndo: () => {
-      if (!session.state().history?.canUndo) return false;
-      void session.undo();
-      return true;
-    },
-    onRedo: () => {
-      if (!session.state().history?.canRedo) return false;
-      void session.redo();
-      return true;
     },
   });
+  host.contribute.editContext(raster.contribution);
 
   // Image ADR 487 — what the next edit changes, beside the tool in hand
   // in the context toolbar: pixels, the mask, or a non-destructive layer.
-  const editKindGroup = host.supports("contribute.controlBarGroup@1")
-    ? host.contribute.controlBarGroup({
-        id: "media.paged.image.controlBar.editKind",
-        scope: { editContext: "rasterImage" },
-        order: 10,
-        render: makeEditKindGroup(session),
-      })
-    : null;
+  const editKindGroup = contributeTargetGroup(host, session);
+  const imageBar = contributeImageBar(host, session, PANEL_ID, perspectiveCrop);
 
   // ADR-023 phase D — the two providers that make the HOST panels
   // show RASTER content while this context is active.
@@ -2484,6 +2291,7 @@ export function activate(host: BundleHost): BundleHandle {
     dispose() {
       actionsSub?.dispose();
       editKindGroup?.dispose();
+      imageBar?.dispose();
       // Providers first, then the subscription that feeds them, then
       // the session they read. Reverse registration order: a handle
       // disposed after its session would be a live provider over a
@@ -2493,6 +2301,7 @@ export function activate(host: BundleHost): BundleHandle {
       objectModel.objects.dispose();
       providerInvalidate?.dispose();
       willSave?.dispose();
+      raster.subscription.dispose();
       toolSettingsSub?.dispose();
       retouchSettingsSub?.dispose();
       menuSub.dispose();

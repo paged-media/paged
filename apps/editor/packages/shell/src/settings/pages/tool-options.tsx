@@ -31,7 +31,7 @@ import { useState, useSyncExternalStore } from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { KitSelect } from "@paged-media/ui";
 
-import { ToolOptionsFields } from "../../chrome/ToolOptionsPopover";
+import { ToolOptionsFields } from "../../chrome/tool-option-control";
 import type { ToolContribution } from "../../registries/tool";
 import { useRegistries } from "../../state/registries-context";
 import { useRegistryView } from "../../state/live";

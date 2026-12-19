@@ -93,4 +93,6 @@ export const CONTROL_BAR = defineMessages("shell.controlBar", {
   ctxLoaded: "Placing",
   ctxThread: "Threading",
   ctxTool: "Tool",
+  ctxMode: "{mode} workspace",
+  customizeFor: "Customize the bar for",
 });

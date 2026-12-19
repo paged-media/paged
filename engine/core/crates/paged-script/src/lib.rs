@@ -92,9 +92,11 @@ mod data;
 pub use data::{with_data, ScriptData};
 mod host_bridge;
 pub use host_bridge::MAX_HOST_ROUNDS;
+mod hyperlinks;
 mod item_ops;
 mod labels;
 mod text_ops;
+use hyperlinks::{paged_delete_hyperlink, paged_edit_hyperlink, paged_insert_hyperlink};
 use text_ops::{paged_delete_range, paged_find, paged_find_replace, paged_insert_text};
 mod console;
 mod path_ops;
@@ -956,7 +958,7 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
         .function(
             guarded(paged_insert_hyperlink),
             js_string!("insertHyperlink"),
-            5,
+            6,
         )
         .function(
             guarded(paged_delete_hyperlink),
@@ -3059,76 +3061,6 @@ fn paged_insert_anchored_frame(
         kind: None,
         layout: None,
         cell: None,
-    }))
-}
-
-/// `paged.insertHyperlink(storyId, start, end, url, pageId?)` — make a
-/// character range a clickable link (`Mutation::InsertHyperlink`); with
-/// `pageId` it goes to that page (v70) and `url` may be empty. The read side is
-/// `paged.collection("hyperlinks")` — NOT `paged.links()`, which is the
-/// placed-asset link list and stays empty here.
-fn paged_insert_hyperlink(
-    _this: &JsValue,
-    args: &[JsValue],
-    ctx: &mut Context,
-) -> JsResult<JsValue> {
-    let story_id = args
-        .get_or_undefined(0)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let start = args.get_or_undefined(1).to_number(ctx)? as u32;
-    let end = args.get_or_undefined(2).to_number(ctx)? as u32;
-    let url = args
-        .get_or_undefined(3)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let page = opt_string(args.get_or_undefined(4), ctx).map(PageId);
-    Ok(apply_bool(&Mutation::InsertHyperlink {
-        story_id,
-        start,
-        end,
-        url,
-        page,
-    }))
-}
-
-/// `paged.deleteHyperlink(hyperlinkId)` — delete a hyperlink of any origin
-/// by its `Hyperlink` id (`Mutation::DeleteHyperlink`, ADR 164): its text
-/// stops linking. Ids come from `paged.collection("hyperlinks")`.
-fn paged_delete_hyperlink(
-    _this: &JsValue,
-    args: &[JsValue],
-    ctx: &mut Context,
-) -> JsResult<JsValue> {
-    let hyperlink_id = args
-        .get_or_undefined(0)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    Ok(apply_bool(&Mutation::DeleteHyperlink { hyperlink_id }))
-}
-
-/// `paged.editHyperlink(hyperlinkId, { name?, url?, pageId? })` — rename a
-/// hyperlink or send it somewhere new (`Mutation::EditHyperlink`, ADR 164);
-/// `pageId` wins over `url`, and an empty `name` clears the name.
-fn paged_edit_hyperlink(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let hyperlink_id = args
-        .get_or_undefined(0)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let (mut name, mut url, mut page) = (None, None, None);
-    if let Some(o) = args.get_or_undefined(1).as_object() {
-        let raw = o.get(js_string!("name"), ctx)?;
-        if !raw.is_undefined() && !raw.is_null() {
-            name = Some(raw.to_string(ctx)?.to_std_string_escaped());
-        }
-        url = prop_string(&o, "url", ctx);
-        page = prop_string(&o, "pageId", ctx).map(PageId);
-    }
-    Ok(apply_bool(&Mutation::EditHyperlink {
-        hyperlink_id,
-        name,
-        url,
-        page,
     }))
 }
 

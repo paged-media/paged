@@ -38,7 +38,8 @@
       "media.paged.web.command.threadWebFlow",
       "media.paged.web.command.unthreadWebFlow",
       "media.paged.web.command.threadWebFlowNamed",
-      "media.paged.web.command.bakeWebFrame"
+      "media.paged.web.command.bakeWebFrame",
+      "media.paged.web.command.openWebSource"
     ],
     "editContexts": [
       {
@@ -634,6 +635,24 @@
                 "of": {
                   "kind": "text"
                 }
+              }
+            }
+          }
+        },
+        {
+          "id": "media.paged.web.command.openWebSource",
+          "title": "Open web source",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "tab": {
+                "kind": "enum",
+                "members": ["code", "inputs", "layout", "check"],
+                "optional": true
+              },
+              "review": {
+                "kind": "bool",
+                "optional": true
               }
             }
           }

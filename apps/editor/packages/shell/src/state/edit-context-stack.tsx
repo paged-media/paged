@@ -61,6 +61,8 @@ import {
 
 import type { ElementId } from "@paged-media/client";
 
+import type { EditContextPendingWork } from "@paged-media/plugin-api";
+
 import type { EditContextContribution } from "../registries/edit-context";
 import { useOptionalCanvasClient } from "./canvas-client-context";
 import {
@@ -74,17 +76,23 @@ import {
   editScopeOf,
   scopeQueryOf,
   type ContextLeave,
+  type EditContextExit,
   type EditContextFrame,
   type EditContextStore,
+  type EnterOptions,
   type EnterPoint,
 } from "./edit-context-store";
 import { useEditorScope } from "./editor-scope";
+import { reportDraftFailure } from "./context-entry-state";
 import { setContextResolver } from "./replace-guard";
 
 export type {
   ContextLeave,
+  EditContextExit,
   EditContextFrame,
+  EnterOptions,
   EnterPoint,
+  ExitCause,
 } from "./edit-context-store";
 
 export interface EditContextStackValue {
@@ -98,13 +106,20 @@ export interface EditContextStackValue {
   activeContribution: EditContextContribution | null;
   /** Breadcrumb trail (root→top) — the same as `stack`, named for the UI. */
   breadcrumb: readonly EditContextFrame[];
+  /** The frame whose draft is being applied or copied (extensions ADR
+   *  1116), or null. */
+  applying: string | null;
+  /** The last exit, with the frames it left and why, or null. */
+  lastExit: EditContextExit | null;
   /** Push a context onto the stack (double-click / programmatic enter).
    *  Re-entering the same type+element on top is a no-op. Returns the
-   *  pushed frame, or the existing one when it was a no-op. */
+   *  pushed frame, or the existing one when it was a no-op. `options.tool`
+   *  arms that tool instead of the inspect-first start. */
   enter(
     contribution: EditContextContribution,
     on: ElementId,
     at?: EnterPoint,
+    options?: EnterOptions,
   ): EditContextFrame;
   /** Leave the TOP frame for `reason` through the one exit resolver
    *  (editor ADR 1214, D-04). */
@@ -126,6 +141,8 @@ export interface EditContextStackValue {
   isActiveDirty(): boolean;
   /** Does `frame` hold unsaved edits? */
   isDirty(frame: EditContextFrame): boolean;
+  /** `frame`'s unfinished adjustments, as its module lists them. */
+  pendingWork(frame: EditContextFrame): readonly EditContextPendingWork[];
   /** Clear the entire stack. With `{ commit: true }` each frame's
    *  `onCommit` runs before its `onExit`, top to root; without it only
    *  `onExit` runs (the document is gone). */
@@ -147,6 +164,8 @@ function valueOf(store: EditContextStore): EditContextStackValue {
     active: snap.active,
     activeContribution: snap.activeContribution,
     breadcrumb: snap.stack,
+    applying: snap.applying,
+    lastExit: snap.lastExit,
     enter: store.enter,
     leave: store.leave,
     leaveAll: store.leaveAll,
@@ -156,6 +175,7 @@ function valueOf(store: EditContextStore): EditContextStackValue {
     cancel: store.cancel,
     isActiveDirty: store.isActiveDirty,
     isDirty: store.isDirty,
+    pendingWork: store.pendingWork,
     exitAll: store.exitAll,
     isInScope: store.isInScope,
     checkScope: store.checkScope,
@@ -169,6 +189,7 @@ export function EditContextStackProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     store.configure({
       ask: (request) => askContextExit(scope, request),
+      failed: (failure) => reportDraftFailure(scope, failure),
       scopeQuery: scopeQueryOf(client),
       editScope: editScopeOf(client),
     });
@@ -185,7 +206,12 @@ export function EditContextStackProvider({ children }: PropsWithChildren) {
     store.getSnapshot,
   );
   const [value, setValue] = useState(() => valueOf(store));
-  if (value.stack !== snapshot.stack) setValue(valueOf(store));
+  if (
+    value.stack !== snapshot.stack ||
+    value.applying !== snapshot.applying ||
+    value.lastExit !== snapshot.lastExit
+  )
+    setValue(valueOf(store));
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

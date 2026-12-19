@@ -65,7 +65,14 @@ import { PropertyDraftRow } from "./property-draft-row";
 import { RepeatSection } from "./repeat-section";
 import { TemplateFieldsSection } from "./template-fields-section";
 import { useSessionSnapshot } from "./use-session";
-import { color, font, space, status } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  color,
+  FieldSelect,
+  font,
+  space,
+  status,
+} from "@paged-media/panel-kit";
 import { t as tActive, useStrings } from "@paged-media/strings";
 import { BINDINGS as M, WORKFLOW } from "../messages";
 import {
@@ -178,9 +185,6 @@ const SYMBOLOGY_OPTIONS: { value: BarcodeSymbology; label: string }[] = [
   { value: "qr", label: M.symbologyQr },
 ];
 
-/** F-46: the checkboxes take the editor's accent, not the OS's. */
-const kitCheckbox: CSSProperties = { accentColor: "var(--pg-primary)" };
-
 /** The outlier finder reads at most this many records per field. */
 const OUTLIER_CAP = 500;
 
@@ -282,6 +286,118 @@ export interface BindingsPanelProps extends Partial<PanelProps> {
   step?: WorkflowStepId;
   go?(step: WorkflowStepId): void;
   onFacts?(facts: WorkflowFacts): void;
+}
+
+/** Data ADR 566 — every bound field of query `q` over its records (at most
+ *  OUTLIER_CAP) as the fields show them; a query that has not run runs
+ *  first. Reading writes nothing. Outside the component: its loops and
+ *  conditionals stay out of the panel's promise chain (editor ADR 229). */
+async function scanFieldValues(
+  host: BundleHost,
+  session: DataSourceSession,
+  q: string,
+): Promise<FieldValues[]> {
+  let total = (await session.recordCount(q)) ?? 0;
+  if (total === 0) {
+    await session.refreshData();
+    total = (await session.recordCount(q)) ?? 0;
+  }
+  const n = Math.min(total, OUTLIER_CAP);
+  const fields: FieldValues[] = [];
+  for (const b of session.boundFields().filter((f) => f.query === q)) {
+    const values: (string | null)[] = [];
+    for (let i = 0; i < n; i++) {
+      const r = await session.evaluateAt(q, b.expr, i);
+      values.push(r.error ? null : r.display);
+    }
+    const image = b.kind === "image";
+    // A picture on another origin is read only where the user
+    // consented to it, as the asset pipeline reads it.
+    const pictures = image
+      ? await Promise.all(
+          values.map((v) =>
+            v
+              ? measureImageRatio(v, {
+                  admits: (o) => consentedOrigins(host).includes(o),
+                })
+              : null,
+          ),
+        )
+      : [];
+    fields.push({
+      bindingId: b.id,
+      label: b.expr,
+      kind: image ? "image" : "text",
+      values,
+      ...(image
+        ? {
+            ratios: pictures.map((p) => p?.ratio ?? null),
+            missing: pictures.map((p) => p?.missing ?? null),
+          }
+        : {}),
+    });
+  }
+  return fields;
+}
+
+/** The records among `outliers`' candidates whose values leave a story
+ *  overset that is not overset now; null when one could not be tried. */
+async function overflowingRecords(
+  session: DataSourceSession,
+  outliers: readonly Outlier[],
+): Promise<number[] | null> {
+  const over: number[] = [];
+  for (const record of overflowCandidates(outliers)) {
+    const stories = await session.newlyOversetAt(record);
+    if (stories === null) return null;
+    if (stories.length > 0) over.push(record);
+  }
+  return over;
+}
+
+/** The text caret, where the host has one to give. */
+function textCaretOf(
+  host: BundleHost,
+): { storyId: string; offset: number } | null {
+  try {
+    return host.supports("text.caret@1") ? (host.text?.caret() ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The paragraph the caret is in and its story's end, in characters: with
+ *  "one paragraph per record", record 0 is that paragraph, record 1 the
+ *  next, and so on. The caret is a content offset (run bytes and one per
+ *  paragraph break: `TextCaret`); the story range counts characters (core:
+ *  a paragraph break is not a character). Without a story read, the first
+ *  paragraph, and the range ends at the caret. */
+async function caretStoryPlace(
+  host: BundleHost,
+  caret: { storyId: string; offset: number },
+): Promise<{ caretParagraph: number; end: number }> {
+  const unread = { caretParagraph: 0, end: caret.offset };
+  try {
+    const story = await host.document.storyContent(caret.storyId);
+    if (!story) return unread;
+    const texts = paragraphTexts(story);
+    const utf8 = new TextEncoder();
+    let from = 0;
+    const caretParagraph = Math.max(
+      0,
+      texts.findIndex((t) => {
+        const to = from + utf8.encode(t).length;
+        from = to + 1;
+        return caret.offset <= to;
+      }),
+    );
+    return {
+      caretParagraph,
+      end: contentToChar(texts, Number.MAX_SAFE_INTEGER),
+    };
+  } catch {
+    return unread;
+  }
 }
 
 export function makeBindingsPanel(
@@ -589,53 +705,15 @@ export function makeBindingsPanel(
         return;
       }
       setScanning(true);
-      try {
-        let total = (await session.recordCount(q)) ?? 0;
-        if (total === 0) {
-          await session.refreshData();
-          total = (await session.recordCount(q)) ?? 0;
-        }
-        const n = Math.min(total, OUTLIER_CAP);
-        const fields: FieldValues[] = [];
-        for (const b of session.boundFields().filter((f) => f.query === q)) {
-          const values: (string | null)[] = [];
-          for (let i = 0; i < n; i++) {
-            const r = await session.evaluateAt(q, b.expr, i);
-            values.push(r.error ? null : r.display);
-          }
-          const image = b.kind === "image";
-          // A picture on another origin is read only where the user
-          // consented to it, as the asset pipeline reads it.
-          const pictures = image
-            ? await Promise.all(
-                values.map((v) =>
-                  v
-                    ? measureImageRatio(v, {
-                        admits: (o) => consentedOrigins(host).includes(o),
-                      })
-                    : null,
-                ),
-              )
-            : [];
-          fields.push({
-            bindingId: b.id,
-            label: b.expr,
-            kind: image ? "image" : "text",
-            values,
-            ...(image
-              ? {
-                  ratios: pictures.map((p) => p?.ratio ?? null),
-                  missing: pictures.map((p) => p?.missing ?? null),
-                }
-              : {}),
-          });
-        }
-        setScanned(fields);
-        setOutliers(findOutliers(fields));
-      } finally {
-        setScanning(false);
-        refresh();
-      }
+      return scanFieldValues(host, session, q)
+        .then((fields) => {
+          setScanned(fields);
+          setOutliers(findOutliers(fields));
+        })
+        .finally(() => {
+          setScanning(false);
+          refresh();
+        });
     }
 
     /** Render the records with the longest values one by one and note the
@@ -648,21 +726,15 @@ export function makeBindingsPanel(
       if (!q || !outliers) return;
       setChecking(true);
       setUnchecked(false);
-      try {
-        const over: number[] = [];
-        for (const record of overflowCandidates(outliers)) {
-          const stories = await session.newlyOversetAt(record);
-          if (stories === null) {
-            setUnchecked(true);
-            return;
-          }
-          if (stories.length > 0) over.push(record);
-        }
-        setOutliers(findOutliers(scanned, over));
-      } finally {
-        setChecking(false);
-        refresh();
-      }
+      return overflowingRecords(session, outliers)
+        .then((over) => {
+          if (over === null) setUnchecked(true);
+          else setOutliers(findOutliers(scanned, over));
+        })
+        .finally(() => {
+          setChecking(false);
+          refresh();
+        });
     }
 
     /** Where a rule applies, from what the user has selected: a table cell
@@ -683,41 +755,9 @@ export function makeBindingsPanel(
           headerRows: 1,
         };
       }
-      let caret: { storyId: string; offset: number } | null = null;
-      try {
-        caret = host.supports("text.caret@1")
-          ? (host.text?.caret() ?? null)
-          : null;
-      } catch {
-        caret = null;
-      }
+      const caret = textCaretOf(host);
       if (!caret) return null;
-      let end = caret.offset;
-      // The paragraph the caret is in: with "one paragraph per record", record
-      // 0 is that paragraph, record 1 the next, and so on. The caret is a
-      // content offset (run bytes and one per paragraph break: `TextCaret`);
-      // the story range counts characters (core: a paragraph break is not a
-      // character).
-      let caretParagraph = 0;
-      try {
-        const story = await host.document.storyContent(caret.storyId);
-        if (story) {
-          const texts = paragraphTexts(story);
-          const utf8 = new TextEncoder();
-          let from = 0;
-          caretParagraph = Math.max(
-            0,
-            texts.findIndex((t) => {
-              const to = from + utf8.encode(t).length;
-              from = to + 1;
-              return caret!.offset <= to;
-            }),
-          );
-          end = contentToChar(texts, Number.MAX_SAFE_INTEGER);
-        }
-      } catch {
-        // no story read: the range ends at the caret
-      }
+      const { caretParagraph, end } = await caretStoryPlace(host, caret);
       if (ruleScope === "paragraphs") {
         return {
           kind: "storyParagraphs",
@@ -989,7 +1029,7 @@ export function makeBindingsPanel(
               data-data-bind-query
             >
               {t(M.recordsFrom)}{" "}
-              <select
+              <FieldSelect
                 data-data-bind-query-pick
                 value={picked()?.value ?? ""}
                 title={picked()?.title ?? ""}
@@ -1008,12 +1048,12 @@ export function makeBindingsPanel(
                     {o.label}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
             </label>
             {shows("bind") && (
               <>
                 <div style={row} data-data-bind-author>
-                  <select
+                  <FieldSelect
                     data-data-bind-kind
                     value={bindKind}
                     onChange={(e) => setBindKind(e.target.value as BindKind)}
@@ -1023,7 +1063,7 @@ export function makeBindingsPanel(
                         {t(o.label)}
                       </option>
                     ))}
-                  </select>
+                  </FieldSelect>
                   <input
                     data-data-bind-field
                     type="text"
@@ -1035,20 +1075,17 @@ export function makeBindingsPanel(
                     style={{ flex: "1 1 120px", minWidth: 0 }}
                   />
                   {bindKind === "visibility" && (
-                    <label style={note}>
-                      <input
-                        data-data-bind-invert
-                        type="checkbox"
-                        style={kitCheckbox}
-                        checked={invert}
-                        onChange={(e) => setInvert(e.target.checked)}
-                      />{" "}
-                      {t(M.hideWhenTrue)}
-                    </label>
+                    <Checkbox
+                      label={t(M.hideWhenTrue)}
+                      checked={invert}
+                      onChange={setInvert}
+                      labelProps={{ style: note }}
+                      inputProps={{ "data-data-bind-invert": true }}
+                    />
                   )}
                   {bindKind === "rule" && (
                     <>
-                      <select
+                      <FieldSelect
                         data-data-bind-rule-action
                         value={ruleAction}
                         onChange={(e) => {
@@ -1062,9 +1099,9 @@ export function makeBindingsPanel(
                             {t(o.label)}
                           </option>
                         ))}
-                      </select>
+                      </FieldSelect>
                       {ruleStyles.length > 0 ? (
-                        <select
+                        <FieldSelect
                           data-data-bind-rule-style
                           value={ruleStyle}
                           onChange={(e) => setRuleStyle(e.target.value)}
@@ -1075,7 +1112,7 @@ export function makeBindingsPanel(
                               {st.name}
                             </option>
                           ))}
-                        </select>
+                        </FieldSelect>
                       ) : (
                         <input
                           data-data-bind-rule-style
@@ -1098,7 +1135,7 @@ export function makeBindingsPanel(
                         {t(M.styles)}
                       </button>
                       {ruleAction !== "tableStyle" && (
-                        <select
+                        <FieldSelect
                           data-data-bind-rule-scope
                           value={ruleScope}
                           onChange={(e) =>
@@ -1112,7 +1149,7 @@ export function makeBindingsPanel(
                           <option value="paragraphs">
                             {t(M.scopeParagraphs)}
                           </option>
-                        </select>
+                        </FieldSelect>
                       )}
                       <button
                         type="button"
@@ -1139,7 +1176,7 @@ export function makeBindingsPanel(
                   {bindKind === "image" && (
                     <label style={note}>
                       {t(M.fit)}{" "}
-                      <select
+                      <FieldSelect
                         value={fit}
                         onChange={(e) => setFit(e.target.value as IdmlFit)}
                       >
@@ -1148,13 +1185,13 @@ export function makeBindingsPanel(
                             {t(o.label)}
                           </option>
                         ))}
-                      </select>
+                      </FieldSelect>
                     </label>
                   )}
                   {bindKind === "barcode" && (
                     <label style={note}>
                       {t(M.symbology)}{" "}
-                      <select
+                      <FieldSelect
                         value={symbology}
                         onChange={(e) =>
                           setSymbology(e.target.value as BarcodeSymbology)
@@ -1165,7 +1202,7 @@ export function makeBindingsPanel(
                             {t(o.label)}
                           </option>
                         ))}
-                      </select>
+                      </FieldSelect>
                     </label>
                   )}
                   <button
@@ -1218,7 +1255,7 @@ export function makeBindingsPanel(
               <>
                 <div style={row} data-data-merge>
                   <strong title={t(M.mergeTitle)}>{t(M.dataMerge)}</strong>
-                  <select
+                  <FieldSelect
                     data-data-merge-mode
                     value={mergeMode}
                     onChange={(e) =>
@@ -1227,10 +1264,10 @@ export function makeBindingsPanel(
                   >
                     <option value="single">{t(M.mergeSingle)}</option>
                     <option value="multiple">{t(M.mergeMultiple)}</option>
-                  </select>
+                  </FieldSelect>
                   {mergeMode === "multiple" && (
                     <>
-                      <select
+                      <FieldSelect
                         data-data-merge-arrange
                         value={mergeArrange}
                         onChange={(e) =>
@@ -1239,7 +1276,7 @@ export function makeBindingsPanel(
                       >
                         <option value="rows">{t(M.rowsFirst)}</option>
                         <option value="columns">{t(M.columnsFirst)}</option>
-                      </select>
+                      </FieldSelect>
                       <label>
                         {t(M.rowSpacing)}{" "}
                         <host.widgets.NumericField
@@ -1262,41 +1299,29 @@ export function makeBindingsPanel(
                       </label>
                     </>
                   )}
-                  <label>
-                    <input
-                      type="checkbox"
-                      style={kitCheckbox}
-                      checked={mergeBlank}
-                      onChange={(e) => setMergeBlank(e.target.checked)}
-                    />{" "}
-                    {t(M.removeBlankLines)}
-                  </label>
-                  <label title={t(M.keepTemplateTitle)}>
-                    <input
-                      type="checkbox"
-                      style={kitCheckbox}
-                      checked={mergeKeep}
-                      onChange={(e) => setMergeKeep(e.target.checked)}
-                    />{" "}
-                    {t(M.keepTemplate)}
-                  </label>
-                  <label
-                    title={
-                      hasDocumentsDoors(host)
+                  <Checkbox
+                    label={t(M.removeBlankLines)}
+                    checked={mergeBlank}
+                    onChange={setMergeBlank}
+                  />
+                  <Checkbox
+                    label={t(M.keepTemplate)}
+                    checked={mergeKeep}
+                    onChange={setMergeKeep}
+                    labelProps={{ title: t(M.keepTemplateTitle) }}
+                  />
+                  <Checkbox
+                    label={t(M.intoNewDocument)}
+                    disabled={!hasDocumentsDoors(host)}
+                    checked={mergeNewDoc}
+                    onChange={setMergeNewDoc}
+                    labelProps={{
+                      title: hasDocumentsDoors(host)
                         ? t(M.newDocumentTitle)
-                        : t(M.noNewDocumentDoor)
-                    }
-                  >
-                    <input
-                      type="checkbox"
-                      style={kitCheckbox}
-                      data-data-merge-new-doc
-                      disabled={!hasDocumentsDoors(host)}
-                      checked={mergeNewDoc}
-                      onChange={(e) => setMergeNewDoc(e.target.checked)}
-                    />{" "}
-                    {t(M.intoNewDocument)}
-                  </label>
+                        : t(M.noNewDocumentDoor),
+                    }}
+                    inputProps={{ "data-data-merge-new-doc": true }}
+                  />
                   <button
                     type="button"
                     data-data-merge-run
@@ -1423,35 +1448,39 @@ export function makeBindingsPanel(
                     }}
                   >
                     {mappings.map((m) => (
-                      <label
+                      <Checkbox
                         key={m.column}
-                        style={note}
-                        title={m.mappable ? m.expr : t(M.manualExprTitle)}
-                      >
-                        <input
-                          type="checkbox"
-                          style={kitCheckbox}
-                          disabled={!m.mappable}
-                          checked={chosen.has(m.column)}
-                          onChange={(e) => {
-                            setChosen((prev) => {
-                              const nextSet = new Set(prev);
-                              if (e.target.checked) nextSet.add(m.column);
-                              else nextSet.delete(m.column);
-                              return nextSet;
-                            });
-                          }}
-                        />{" "}
-                        {m.header}{" "}
-                        <span style={{ opacity: 0.6 }}>({m.fieldType})</span> →{" "}
-                        {m.mappable ? (
-                          <code>{m.expr}</code>
-                        ) : (
-                          <span style={{ color: status.warn }}>
-                            {t(M.manualExpr)}
-                          </span>
-                        )}
-                      </label>
+                        label={
+                          <>
+                            {m.header}{" "}
+                            <span style={{ opacity: 0.6 }}>
+                              ({m.fieldType})
+                            </span>{" "}
+                            →{" "}
+                            {m.mappable ? (
+                              <code>{m.expr}</code>
+                            ) : (
+                              <span style={{ color: status.warn }}>
+                                {t(M.manualExpr)}
+                              </span>
+                            )}
+                          </>
+                        }
+                        disabled={!m.mappable}
+                        checked={chosen.has(m.column)}
+                        onChange={(on) => {
+                          setChosen((prev) => {
+                            const nextSet = new Set(prev);
+                            if (on) nextSet.add(m.column);
+                            else nextSet.delete(m.column);
+                            return nextSet;
+                          });
+                        }}
+                        labelProps={{
+                          style: note,
+                          title: m.mappable ? m.expr : t(M.manualExprTitle),
+                        }}
+                      />
                     ))}
                   </div>
                 )}
@@ -1531,7 +1560,7 @@ export function makeBindingsPanel(
                 </strong>
                 <label style={note}>
                   {t(M.rowsMatchedBy)}{" "}
-                  <select
+                  <FieldSelect
                     data-row-diff-key
                     value={d.key.length === 1 ? d.key[0] : ""}
                     onChange={(e) => {
@@ -1546,7 +1575,7 @@ export function makeBindingsPanel(
                         {c}
                       </option>
                     ))}
-                  </select>
+                  </FieldSelect>
                 </label>
                 {!d.baseline &&
                   d.updated.map((u) => (

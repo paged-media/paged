@@ -273,9 +273,12 @@ describe.skipIf(!RUN_BUDGETS)(
     // The six data panels folded into the workspace (editor ADR 1245): −6 —
     // contribute.panel for sources, bindings, dataset preview, query, record
     // templates and record flow pagination.
+    // The Data layout's bar (Direct Layout 09.65, 09.66): +9 —
+    // supports("contribute.control@1"), contribute.controlGroup twice and
+    // contribute.control six times; it reads the session only on a change.
     const W7: Measured = onLabelled(
       {
-        hostCalls: 38,
+        hostCalls: 47,
         hostReads: 2,
         mutates: 0,
         mutationOps: 0,
@@ -289,7 +292,7 @@ describe.skipIf(!RUN_BUDGETS)(
         fingerprints: 0,
         storeQueries: 0,
       },
-      { hostCalls: 37, hostReads: 4 },
+      { hostCalls: 46, hostReads: 4 },
     );
     it("W7 activates without booting either engine [data.perf.gates]", async () => {
       h = await openRealHost();

@@ -96,3 +96,12 @@ The breadcrumb showed contexts but not the groups a double-click had entered.
   the context, as it did while only the root was in scope.
 - `profile-change` has no caller yet: profiles are chosen when the editor mounts. A runtime
   switch calls `leaveAll("profile-change")` first (UXI-PLG-008).
+
+## Amendment 2026-12-18 — the draft policy, see ADR 1256
+
+A fourth policy, `draft` (extensions ADR 1116), resolves as commit-if-safe does; its commit is
+the module's apply, awaited with the frame still on the stack, and the frame leaves only when the
+apply answers ok. A failed apply keeps the frame and reports once. Its question offers Apply to
+document, Save a copy (where the module can), Discard and Keep editing, and lists the module's
+unfinished adjustments. Each departure is recorded with its cause (`lastExit`), which is how the
+controller decides what to put back (ADR 1256).

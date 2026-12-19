@@ -109,8 +109,9 @@ export interface CommandRegistry extends Api.CommandRegistry {
    */
   observe(observer: CommandObserver): Disposable;
   /** Called after a command is registered or unregistered, as the other
-   *  registries do: a component that lists commands during render reads
-   *  them through `useRegistryView` (state/live.ts, ADR 229). */
+   *  registries do, and when a command says its applicability changed
+   *  (`onDidChangeApplicability`): a component that lists commands during
+   *  render reads them through `useRegistryView` (state/live.ts, ADR 229). */
   onChange(handler: () => void): Disposable;
   /** Whether the editor offers this command at all: the feature gate
    *  (docs/composable-editor.md §6). A command it does not offer is
@@ -120,8 +121,11 @@ export interface CommandRegistry extends Api.CommandRegistry {
    *  not offered read `absent`; then the command's `applicability`; then
    *  its `when` (false: `disabled`, "Does not apply here"). `invoke` runs
    *  only what reads `here`; menus grey the rest with the reason, the
-   *  palette lists them with it. */
-  applicability?(id: string): CommandApplicability;
+   *  palette lists them with it. A surface asking while it renders passes
+   *  the editor it renders with (`usePaged()`): the registry's own editor
+   *  is the one of the last commit, what `invoke` runs against. Absent or
+   *  null, the registry's own. */
+  applicability?(id: string, editor?: unknown): CommandApplicability;
   /** The editor a command invoked NOW would run against: the live one,
    *  not a value captured at some earlier render. A flow that changes the
    *  document and then goes on (File ▸ Open of a picture with nothing
@@ -168,6 +172,8 @@ export function createCommandRegistry(
   // the menus and the palette alike.
   const applicabilityOf = (
     cmd: CommandContribution | undefined,
+    // The editor to ask about; absent, the registry's own.
+    editorOf: () => unknown = getEditor,
   ): CommandApplicability => {
     if (!cmd)
       return { state: "absent", reason: t(APPLICABILITY.unknownCommand) };
@@ -176,7 +182,7 @@ export function createCommandRegistry(
     if (cmd.applicability) {
       let verdict: CommandApplicability;
       try {
-        verdict = cmd.applicability(getEditor());
+        verdict = cmd.applicability(editorOf());
       } catch {
         // An applicability check that throws cannot say the command applies:
         // it is disabled here, not run.
@@ -184,7 +190,7 @@ export function createCommandRegistry(
       }
       if (verdict.state !== "here") return verdict;
     }
-    if (!isEnabled(cmd.when, getEditor))
+    if (!isEnabled(cmd.when, editorOf))
       return { state: "disabled", reason: t(APPLICABILITY.notHere) };
     return { state: "here" };
   };
@@ -201,6 +207,15 @@ export function createCommandRegistry(
     }
   };
 
+  // A command's answer that changes after the fact (extensions ADR 348,
+  // amendment 5): each registered command's subscription, by id.
+  const answerSubs = new Map<string, { dispose(): void }>();
+  const remove = (id: string) => {
+    answerSubs.get(id)?.dispose();
+    answerSubs.delete(id);
+    if (byId.delete(id)) changed();
+  };
+
   return {
     register(contribution) {
       if (byId.has(contribution.id)) {
@@ -209,19 +224,26 @@ export function createCommandRegistry(
         );
       }
       byId.set(contribution.id, contribution);
+      const sub = contribution.onDidChangeApplicability?.(() => {
+        if (byId.get(contribution.id) === contribution) changed();
+      });
+      if (sub) answerSubs.set(contribution.id, sub);
       changed();
       return {
         dispose() {
-          if (byId.delete(contribution.id)) changed();
+          remove(contribution.id);
         },
       };
     },
     unregister(id) {
-      if (byId.delete(id)) changed();
+      remove(id);
     },
     offered,
-    applicability(id) {
-      return applicabilityOf(byId.get(id));
+    applicability(id, editor) {
+      return applicabilityOf(
+        byId.get(id),
+        editor === undefined || editor === null ? getEditor : () => editor,
+      );
     },
     async invoke(id, payload) {
       const cmd = byId.get(id);

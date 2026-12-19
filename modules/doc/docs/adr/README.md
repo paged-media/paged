@@ -14,7 +14,7 @@ on 2026-10-02 from the code as it stood, for decisions made earlier; their statu
 |---|---|---|
 | [600](600-docx-lowered-onto-native-model.md) | DOCX is lowered onto the engine's native text and style model; there is no Word layout engine | Accepted, recorded retroactively 2026-10-02; amended 2026-10-24 (ADR 617) |
 | [601](601-own-package-container.md) | The package container is the plugin's own; the OOXML library is used for typed reads only | Accepted, recorded retroactively 2026-10-02 |
-| [602](602-save-back-is-a-byte-splice.md) | Save-back is a byte-level splice into the original file, never a regeneration | Accepted, recorded retroactively 2026-10-02; amended 2026-10-24 (W0, ADR 610) |
+| [602](602-save-back-is-a-byte-splice.md) | Save-back is a byte-level splice into the original file, never a regeneration | Accepted, recorded retroactively 2026-10-02; amended 2026-10-24 (W0, ADR 610) and 2026-12-18 (Direct Layout 26.01: the export line, headings across sections) |
 | [603](603-two-entry-points.md) | Two entry points: Open opens the file as the document, Insert places it in a frame | Accepted, recorded retroactively 2026-10-02; amended 2026-10-19 (ADR 606) |
 | [604](604-word-is-the-oracle.md) | Microsoft Word is the test oracle | Accepted, recorded retroactively 2026-10-02 |
 | [605](605-object-model-and-merge-fields.md) | A placed Word document is an object model; merge fields bind through it | Accepted 2026-10-06 |
@@ -25,7 +25,7 @@ on 2026-10-02 from the code as it stood, for decisions made earlier; their statu
 | [610](610-save-back-across-sessions-and-new-parts.md) | Save-back across sessions and new parts (amends 602): reopen-then-splice, paragraph styles, styles.xml | Accepted 2026-10-24 |
 | [611](611-headers-footers-and-notes-placed.md) | Headers, footers and notes placed: section masters named by the grow rule, notes at their references, in-place header/footer editing | Accepted 2026-10-28 |
 | [612](612-fields-and-toc.md) | Fields and tables of contents: Word fields as engine fields, bookmarks as text anchors, Word's TOC entries live, F9 / Shift+F9 and the References panel | Accepted 2026-10-28 |
-| [613](613-tracked-changes-and-comments.md) | Tracked changes and comments: Word's revisions as engine changes, comment threads over runs, review markup saved back as Word's (paragraphs written whole, the comment parts made when missing) | Accepted 2026-10-29; extended 2026-11-01 (622, engine 1055) |
+| [613](613-tracked-changes-and-comments.md) | Tracked changes and comments: Word's revisions as engine changes, comment threads over runs, review markup saved back as Word's (paragraphs written whole, the comment parts made when missing) | Accepted 2026-10-29; extended 2026-11-01 (622, engine 1055); amended 2026-12-18 (26.04; the control bar's Review, Save and Return, 09.60–09.61) |
 | [616](616-files.md) | Files: templates as new documents, macros carried, RTF and OpenDocument read onto docx-core, .doc refused, "Save as .docx" | Accepted 2026-10-25 |
 | [617](617-pagination-policy.md) | Pagination policy: Word's rules, the engine's first-fit composer | Accepted 2026-10-24, amended 2026-10-25 |
 | [618](618-picture-looks-through-the-shared-drawingml-mapper.md) | Pictures' DrawingML looks (fill, outline, alpha, effects) read and lowered through the shared reader and mapper; carried in the IR, reported until anchored frames hold them (amends 606) | Accepted 2026-10-28 |

@@ -30,13 +30,26 @@
 // fixed-height bar (`ContextTrail`), so entering a context moves nothing.
 // Where a profile shows no context toolbar the trail floats over the top
 // of the work area (`EditContextBreadcrumb`), taking no row of its own.
+//
+// Direct Layout 07.08 and 09.47 (editor ADR 1256): inside a context the
+// trail offers Return to layout, which leaves every level through the
+// breadcrumb's exit and puts the layout back as it was, and it says what
+// leaving does with the context's work (state/context-exit-hint.ts).
 
 import { useEffect, useSyncExternalStore } from "react";
 import { useStrings } from "@paged-media/strings";
 
 import type { ElementId } from "@paged-media/client";
 
-import { useEditContextStack } from "../state/edit-context-stack";
+import {
+  useEditContextStack,
+  type EditContextStackValue,
+} from "../state/edit-context-stack";
+import {
+  exitHintOf,
+  useContextWorkVersion,
+  type ExitHint,
+} from "../state/context-exit-hint";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { useSelection } from "../state/selection-context";
 import {
@@ -86,7 +99,9 @@ interface Level {
 /** The trail itself: the entered groups, then the entered contexts. */
 export function ContextTrail({ floating = false }: { floating?: boolean }) {
   const strings = useStrings();
-  const { breadcrumb, leaveTo, leave } = useEditContextStack();
+  const stack = useEditContextStack();
+  const { breadcrumb, leaveTo, leave } = stack;
+  const workVersion = useContextWorkVersion(stack.activeContribution);
   const {
     activeGroupPath,
     setActiveGroup,
@@ -154,6 +169,7 @@ export function ContextTrail({ floating = false }: { floating?: boolean }) {
     if (breadcrumb.length > 0) leave("escape");
     else void toGroup(activeGroupPath.length - 1);
   };
+  const hint = hintNow(stack, workVersion);
 
   return (
     <nav
@@ -197,6 +213,27 @@ export function ContextTrail({ floating = false }: { floating?: boolean }) {
           </span>
         );
       })}
+      {hint ? (
+        <span
+          className="pg-ui-xs"
+          role="status"
+          data-edit-context-exit-hint={hint.kind}
+          style={hintStyle}
+        >
+          {hintText(strings, hint)}
+        </span>
+      ) : null}
+      {breadcrumb.length > 0 ? (
+        <button
+          type="button"
+          data-edit-context-return
+          onClick={() => void leaveTo(0, "breadcrumb")}
+          title={strings.t(EDIT_CONTEXT.returnToLayoutTitle)}
+          style={exitStyle}
+        >
+          {strings.t(EDIT_CONTEXT.returnToLayout)}
+        </button>
+      ) : null}
       <button
         type="button"
         data-edit-context-exit
@@ -209,6 +246,52 @@ export function ContextTrail({ floating = false }: { floating?: boolean }) {
     </nav>
   );
 }
+
+/** What leaving the active context does with its work, read now; null
+ *  with no context. `version` moves when the context's work changes, so a
+ *  compiled caller reads it again then. */
+function hintNow(
+  stack: EditContextStackValue,
+  version: number,
+): ExitHint | null {
+  void version;
+  const frame = stack.active;
+  if (!frame) return null;
+  const dirty = stack.isDirty(frame);
+  // A context whose work is a draft always says where its work goes; any
+  // other says it only while it holds unfinished work.
+  if (!dirty && frame.exitPolicy !== "draft" && stack.applying !== frame.id)
+    return null;
+  return exitHintOf({
+    dirty,
+    policy: frame.exitPolicy,
+    pendingCount: stack.pendingWork(frame).length,
+    applying: stack.applying === frame.id,
+  });
+}
+
+function hintText(
+  strings: ReturnType<typeof useStrings>,
+  hint: ExitHint,
+): string {
+  switch (hint.kind) {
+    case "clean":
+      return strings.t(EDIT_CONTEXT.exitClean);
+    case "asks":
+      return strings.t(EDIT_CONTEXT.exitAsks);
+    case "applying":
+      return strings.t(EDIT_CONTEXT.applying);
+    case "applies":
+      return hint.count > 0
+        ? strings.t(EDIT_CONTEXT.exitApplies, { count: hint.count })
+        : strings.t(EDIT_CONTEXT.exitAppliesSome);
+  }
+}
+
+const hintStyle: React.CSSProperties = {
+  marginLeft: space[2],
+  color: "var(--pg-muted-fg)",
+};
 
 const floatWrapStyle: React.CSSProperties = {
   position: "relative",

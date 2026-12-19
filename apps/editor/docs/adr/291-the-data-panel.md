@@ -302,3 +302,20 @@ set counts the query's records without the grid's filter; while a filter is on, 
 that it changes the table only and all of them will publish.
 
 - Tests: `apps/canvas/test/panels/records-table.dom.test.tsx` (`DL-22.06`).
+
+## Amendment 2026-12-18: a generated page reveals its record by key
+
+Direct Layout 23.02 (Generated pages, `paged.data-grid`, development only), see
+[ADR 1248](1248-direct-layout-decisions.md). The data merge labels every frame it makes with
+the record it shows (engine ADR 1350, data ADRs 567 and 572): the query, the record's key, the
+revision of the result it read, and the row the record stood at. Generated pages reads those
+labels for a page (`panels/data/generated-provenance.ts`); its Reveal record asks the Records
+table, through one pending ask per editor (`panels/data/record-reveal.ts`), for the record by
+its key, typed as the query's key fields are, and opens it. The Records table, open or opened by
+the ask, shows the query's tab with that record selected (held by its key, as above), wherever
+the rows now stand. A label without a key names no record: the page says Unknown source and
+Reveal record is off; the row a label also records is never used to find one. Clear provenance
+removes the page's merge labels in one undo step.
+
+- Tests: `apps/canvas/test/panels/generated-pages.dom.test.tsx` (`DL-23.02`),
+  `apps/canvas/test/unit/panels/generated-provenance.test.ts`.

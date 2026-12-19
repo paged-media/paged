@@ -23,9 +23,10 @@
 // the record templates. Preview variants: the record navigator and the data
 // sets. Validate: the refresh review, the outliers, the change report.
 // Publish: Data Merge, Repeat with data, the batch plan, the record flow's
-// pagination. The Bindings and Dataset panels stay mounted across the steps,
-// so a step change keeps what they hold (the record shown, the outliers
-// found, the rows read); the others are a step's alone.
+// pagination. The Bindings, Dataset and Query panels stay mounted across the
+// steps, so a step change keeps what they hold (the record shown, the
+// outliers found, the rows read, a filter being set up); the others are a
+// step's alone.
 
 import {
   useId,
@@ -54,6 +55,7 @@ import { WorkflowSteps } from "./data-workflow";
 import { compactSteps, StepSelector } from "./step-selector";
 import { makeDatasetPanel } from "./dataset-panel";
 import { OutputScope } from "./output-scope";
+import { OverviewReturn } from "./overview-return";
 import { makePaginationPanel } from "./pagination-panel";
 import { makeQueryPanel } from "./query-panel";
 import { makeSourcesPanel } from "./sources-panel";
@@ -132,6 +134,9 @@ export function makeWorkspacePanel(
             onGo={setStep}
           />
         )}
+        {request.from !== undefined && (
+          <OverviewReturn host={host} session={session} from={request.from} />
+        )}
         <div
           role={narrow ? "group" : "tabpanel"}
           id={body}
@@ -139,12 +144,12 @@ export function makeWorkspacePanel(
           style={wrap}
         >
           {step === "connect" && <Sources />}
-          {step === "records" && (
-            <>
-              <OutputScope session={session} />
-              <Query />
-            </>
-          )}
+          {step === "records" && <OutputScope session={session} />}
+          {/* Mounted across the steps, so a filter being set up survives a
+              visit to another step (Direct Layout 30.01). */}
+          <div hidden={step !== "records"} data-data-step-body="records">
+            <Query />
+          </div>
           {step === "bind" && (
             <>
               <BindingInspector host={host} session={session} />

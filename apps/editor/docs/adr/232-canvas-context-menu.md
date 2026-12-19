@@ -51,7 +51,9 @@ track MN-3). The rows stay commands (§1).
   it opens THAT page's menu (`pagePointAt` names the page) and the selection stays as it was;
   outside every page it opens the pasteboard's.
 - **§3 as amended.** Shift+F10 builds the menu for the selection's target: for text or a cell it
-  opens below the start of the range (or at the caret), so the menu leaves the text in view;
+  opens below the start of the range (or at the caret), so the menu leaves the text in view
+  (anchored to the line: a menu taller than the room below scrolls there, and with too little
+  room for a few rows it opens above the line, never over it; `context-menu-placement.ts`);
   otherwise at the selection's centre; with nothing selected, the page in view's menu at the
   view's centre. Every opening builds its own rows, and one a newer opening overtook shows
   nothing.
@@ -65,5 +67,6 @@ track MN-3). The rows stay commands (§1).
   (`entryApplicability`): greyed, it says why (`data-why`) and runs nothing. A row whose command
   is not registered is left out, never shown dead.
 
-Tests: `apps/canvas/test/unit/commands/context-menus.test.ts` and the release check RC3 under
+Tests: `apps/canvas/test/unit/commands/context-menus.test.ts`,
+`packages/shell/test/chrome/context-menu-placement.test.ts` and the release check RC3 under
 `apps/canvas/tests/e2e/direct-layout/menus/`.

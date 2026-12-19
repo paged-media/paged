@@ -756,6 +756,24 @@ fn lookup() {
     fx.run(&["read", "lookup", "doc.paged", r#"{"kind":"swatchUsage"}"#])
         .code(0)
         .golden("paged read lookup", "swatch-usage");
+    // Engine ADR 1394 — a frame's text wrap (none set) and the
+    // cross-references (none made).
+    fx.run(&[
+        "read",
+        "lookup",
+        "doc.paged",
+        r#"{"kind":"wrapContour","itemId":"textFrame:u1"}"#,
+    ])
+    .code(0)
+    .golden("paged read lookup", "wrap-contour");
+    fx.run(&[
+        "read",
+        "lookup",
+        "doc.paged",
+        r#"{"kind":"crossReferences"}"#,
+    ])
+    .code(0)
+    .golden("paged read lookup", "cross-references");
 }
 
 #[test]

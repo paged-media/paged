@@ -64,6 +64,7 @@ const scene: GridScene = {
 function fakeSession(shown: GridScene = scene) {
   const calls: Array<[string, ...unknown[]]> = [];
   let edit: {
+    sheet: number;
     row: number;
     col: number;
     text: string;
@@ -120,7 +121,7 @@ function fakeSession(shown: GridScene = scene) {
     cellEditState: () => edit,
     beginCellEdit: (text, mode) => {
       calls.push(["begin", text, mode]);
-      edit = { row: 0, col: 0, text: text ?? "=SUM(A1)", mode };
+      edit = { sheet: 0, row: 0, col: 0, text: text ?? "=SUM(A1)", mode };
       changed();
       return true;
     },

@@ -43,6 +43,7 @@ import type {
   NumericFieldProps,
   WidgetSurface,
 } from "@paged-media/plugin-api";
+import { Checkbox, FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
 import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
 
 import {
@@ -69,6 +70,8 @@ import { AccessibleGrid, accessibleGridOf } from "./accessible-grid";
 import { boundaryNear, cellRect, rangeRect, trackAt } from "./grid-geometry";
 import { DataCards } from "./data-cards";
 import { EditCellsStrip } from "./edit-cells-strip";
+import { formulaShown } from "./formula-shown";
+import { onExpandRequest } from "../bar/expand-request";
 import { SURFACE } from "../messages";
 import { useStrings } from "@paged-media/strings";
 import { usePictureImages } from "./picture-images";
@@ -389,7 +392,7 @@ function FullScreenSheet({
         >
           −
         </button>
-        <select
+        <FieldSelect
           data-testid="sheet-zoom"
           aria-label="Zoom"
           value={String(zoom)}
@@ -404,7 +407,7 @@ function FullScreenSheet({
               {Math.round(z * 100)} %
             </option>
           ))}
-        </select>
+        </FieldSelect>
         <button
           type="button"
           aria-label="Zoom in"
@@ -1609,7 +1612,7 @@ function SheetFrameSurfaceView({
           heightPt={props.heightPt}
         />
       ) : null}
-      <textarea
+      <FieldTextarea
         ref={editorRef}
         data-testid="sheet-cell-editor"
         aria-label={edit ? `Cell ${a1OfCell(edit.row, edit.col)}` : "Cell"}
@@ -1962,6 +1965,12 @@ function SheetBarView({
     if (el && document.activeElement !== el && el.value !== view.input)
       el.value = view.input;
   }, [view.input]);
+  // The control bar's Expand grid (Direct Layout 09.63) asks for this ⤢.
+  const present = props.requestPresentation;
+  useEffect(
+    () => onExpandRequest(session, () => present("fullscreen")),
+    [session, present],
+  );
 
   const bar: CSSProperties = {
     display: "flex",
@@ -2141,7 +2150,7 @@ function SheetBarView({
             Count {view.stats.count}
           </span>
         ) : null}
-        <select
+        <FieldSelect
           data-testid="sheet-bar-sheet"
           aria-label="Sheet"
           value={view.sheetId ?? ""}
@@ -2157,7 +2166,7 @@ function SheetBarView({
               {sh.name}
             </option>
           ))}
-        </select>
+        </FieldSelect>
         {view.lock !== null ? (
           <button
             type="button"
@@ -2221,18 +2230,6 @@ function SheetBarView({
       ) : null}
     </div>
   );
-}
-
-/** The bar's formula: the cell's input, or nothing for a hidden formula on
- *  a protected sheet (sheet ADR 517). */
-function formulaShown(
-  session: FrameSurfaceSession,
-  row: number,
-  col: number,
-): string {
-  const p = session.cellProtectionAt(row, col);
-  if (p?.sheetProtected && p.formulaHidden) return "";
-  return session.cellInputAt(row, col);
 }
 
 /** The header text of the column the filter menu is open on. */
@@ -2309,7 +2306,7 @@ function DocumentStylePickers({
   };
   return (
     <span style={{ position: "relative", display: "inline-flex", gap: 4 }}>
-      <select
+      <FieldSelect
         data-testid="sheet-bar-style"
         aria-label="Paragraph style"
         title="Paragraph style (document)"
@@ -2326,7 +2323,7 @@ function DocumentStylePickers({
             {p.name}
           </option>
         ))}
-      </select>
+      </FieldSelect>
       <button
         type="button"
         data-testid="sheet-bar-fill"
@@ -2512,22 +2509,16 @@ function PasteSpecialCard({
         ))}
       </div>
       <div style={group}>
-        <label>
-          <input
-            type="checkbox"
-            checked={skipBlanks}
-            onChange={(e) => setSkipBlanks(e.currentTarget.checked)}
-          />{" "}
-          Skip blanks
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={transpose}
-            onChange={(e) => setTranspose(e.currentTarget.checked)}
-          />{" "}
-          Transpose
-        </label>
+        <Checkbox
+          label="Skip blanks"
+          checked={skipBlanks}
+          onChange={setSkipBlanks}
+        />
+        <Checkbox
+          label="Transpose"
+          checked={transpose}
+          onChange={setTranspose}
+        />
       </div>
       <div style={{ ...group, justifyContent: "flex-end" }}>
         <button type="button" style={button} onClick={cancel}>

@@ -30,6 +30,7 @@ import type {
 
 import {
   BAR_CONTEXT,
+  modeContext,
   resolveBarContexts,
   toolContext,
   type BarContextInput,
@@ -118,6 +119,46 @@ describe("resolveBarContexts", () => {
     );
     expect(image.primary).toBe("paged.image.edit");
     expect(image.contexts).toContain(BAR_CONTEXT.object);
+  });
+
+  test("a workflow mode other than Design comes last, never first, and only over a document", () => {
+    expect(
+      resolveBarContexts(state({ mode: "design", elements: 1 })).contexts,
+    ).toEqual([BAR_CONTEXT.object]);
+    const content = resolveBarContexts(state({ mode: "content", text: true }));
+    expect(content.contexts).toEqual([
+      BAR_CONTEXT.text,
+      modeContext("content"),
+    ]);
+    expect(content.primary).toBe(BAR_CONTEXT.text);
+    expect(resolveBarContexts(state({ mode: "review" })).contexts).toEqual([
+      BAR_CONTEXT.document,
+      "paged.layout.mode:review",
+    ]);
+    expect(
+      resolveBarContexts(state({ mode: "data", documentOpen: false })).contexts,
+    ).toEqual([BAR_CONTEXT.empty]);
+    // The workspace's context is named beside the primary, for its own
+    // arrangement; Design names none.
+    expect(content.mode).toBe(modeContext("content"));
+    expect(resolveBarContexts(state({ mode: "design" })).mode).toBeNull();
+  });
+
+  test("inside a context with a strip through the older door, a caret adds no text context: the strip is the text bar", () => {
+    const word = resolveBarContexts(
+      state({ editContext: "doc.word", text: true, moduleStrip: true }),
+    );
+    expect(word.contexts).toEqual(["doc.word"]);
+    expect(word.selectionCount).toBe(0);
+    // A context without one keeps the host's text bar.
+    expect(
+      resolveBarContexts(state({ editContext: "slide.deck", text: true }))
+        .contexts,
+    ).toEqual(["slide.deck", BAR_CONTEXT.text]);
+    // Outside an edit context the strip flag means nothing.
+    expect(
+      resolveBarContexts(state({ text: true, moduleStrip: true })).contexts,
+    ).toEqual([BAR_CONTEXT.text]);
   });
 });
 
@@ -211,6 +252,69 @@ describe("barGroupViews", () => {
     expect(
       barGroupViews(offer({ prefs: { pins: ["gone"] } })).map((v) => v.id),
     ).toEqual(["transform", "angle"]);
+  });
+
+  test("the workspace's groups and pins keep their own order, within the places the host's order gives them", () => {
+    const MODE = modeContext("content");
+    const both = offer({
+      contexts: [BAR_CONTEXT.object, MODE],
+      controls: [
+        control("x", "transform"),
+        control("rotation", "angle"),
+        control("story", "story", [MODE]),
+        control("find", "find", [MODE]),
+        control("styles", "styles", [MODE]),
+      ],
+      groups: [
+        group("story", 1, { contexts: [MODE] }),
+        group("transform", 10),
+        group("angle", 20),
+        group("find", 30, { contexts: [MODE] }),
+        group("styles", 40, { contexts: [MODE] }),
+      ],
+    });
+    const host = barGroupViews(both);
+    expect(host.map((v) => v.id)).toEqual([
+      "story",
+      "transform",
+      "angle",
+      "find",
+      "styles",
+    ]);
+    // Nothing kept in the workspace's arrangement until one is offered.
+    expect(host.every((v) => v.keptIn === undefined)).toBe(true);
+    const arranged = barGroupViews({
+      ...both,
+      prefs: { pins: [], order: ["angle", "transform"] },
+      secondary: {
+        context: MODE,
+        prefs: { pins: ["rotation"], order: ["styles", "find", "story"] },
+      },
+    });
+    // The workspace's three take its order in their own places; the
+    // object's two take the primary's in theirs; the workspace's pin of a
+    // control that does not apply in it stays off.
+    expect(arranged.map((v) => v.id)).toEqual([
+      "styles",
+      "angle",
+      "transform",
+      "find",
+      "story",
+    ]);
+    expect(arranged.filter((v) => v.keptIn === MODE).map((v) => v.id)).toEqual([
+      "styles",
+      "find",
+      "story",
+    ]);
+    // A pin of the workspace's own control is an entry kept in it.
+    const pinned = barGroupViews({
+      ...both,
+      controls: [...both.controls, control("count", "find", [MODE])],
+      secondary: { context: MODE, prefs: { pins: ["count"] } },
+    });
+    const pin = pinned.find((v) => v.id === pinEntryId("count"))!;
+    expect(pin.keptIn).toBe(MODE);
+    expect(pin.pinned).toBe(true);
   });
 
   test("a legacy controlBarGroup is one custom control in a group of its own", () => {

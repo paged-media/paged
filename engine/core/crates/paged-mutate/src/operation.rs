@@ -45,6 +45,7 @@ mod property_path;
 mod property_path_methods;
 mod review;
 mod style;
+mod support;
 mod table;
 mod text;
 mod theme;
@@ -60,61 +61,12 @@ pub use path::*;
 pub use property_path::*;
 pub use review::*;
 pub use style::*;
+pub use support::*;
 pub use table::*;
 pub use text::*;
 pub use theme::*;
 pub use transform::*;
 pub use value::*;
-
-/// Serde helper for `Option<Option<T>>` "tri-state" fields: a present
-/// field (including `null`) deserialises to `Some(inner)`; an absent
-/// field deserialises to `None`. Plain `#[serde(default)]` collapses a
-/// `null` into the outer `None`, which would lose the "set to None"
-/// signal `EditSection` relies on. Used with `default` so an omitted
-/// key still yields the outer `None`.
-mod double_option {
-    use serde::{Deserialize, Deserializer};
-
-    pub fn deserialize<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
-    where
-        T: Deserialize<'de>,
-        D: Deserializer<'de>,
-    {
-        // The field is present (serde only calls this when the key
-        // exists), so wrap the inner `Option<T>` in `Some`.
-        Deserialize::deserialize(deserializer).map(Some)
-    }
-}
-
-/// W3.A1 — opaque JSON blob capturing a removed table row/column's
-/// content for the `DeleteTable{Row,Column}` inverse. Carried on
-/// `InsertTable{Row,Column} { restore }` so undo re-inserts the line
-/// losslessly (within the v1 field set — see `TableCellSpec`).
-///
-/// A `String` rather than a typed wire struct because the parse-side
-/// `TableRow` / `TableColumn` / `TableCell` are `Serialize`-only (no
-/// `Deserialize` / `Tsify`); serialising the apply layer's own
-/// `Deserialize`-able mirror to a string keeps the Op wire-shaped — the
-/// `restore_spread_json` precedent on `InsertPage`. `None` on a forward
-/// delete; the apply layer fills it on the inverse.
-pub type TableLineRestoreJson = String;
-
-// `Operation`'s Tsify names two types it cannot declare: the alias above
-// (Tsify declares no aliases) and `paged_model::FlowGrowRule` (paged-model
-// has no Tsify). Both are declared here so the wire declarations are closed.
-#[wasm_bindgen::prelude::wasm_bindgen(typescript_custom_section)]
-const TS_OPERATION_REFS: &'static str = r#"
-export type TableLineRestoreJson = string;
-
-export interface FlowGrowRule {
-    max_pages?: number | null;
-    copy_frame_options?: boolean;
-    master?: string | null;
-    first_master?: string | null;
-    even_master?: string | null;
-    section_start?: "newPage" | "oddPage" | "evenPage";
-}
-"#;
 
 /// The canonical mutation primitive. A closed set, extended only with
 /// deliberation. Collection mutations (swatches, styles) operate on the
@@ -1283,6 +1235,9 @@ pub enum Operation {
         /// v70 — a link to this page (its `Self` id) rather than `url`.
         #[serde(default)]
         page: Option<String>,
+        /// Engine ADR 1394 — a text anchor's `Self` (wins over `page` and
+        /// `url`): the link goes to it and makes no destination of its own.
+        anchor: Option<String>,
     },
     /// v0.71.13 — insert a footnote (ADR 163): its reference at contiguous
     /// story char `offset` (a reference marker character) and the note,
@@ -1621,6 +1576,83 @@ pub enum Operation {
     RestoreBookmarks {
         state: String,
     },
+    /// Engine ADR 1394 — re-aim a bookmark at `destination` or at `page`
+    /// (through a page destination `dest_id`). Inverse: `RestoreBookmarks`.
+    SetBookmarkDestination {
+        bookmark_id: String,
+        destination: Option<String>,
+        page: Option<String>,
+        dest_id: String,
+    },
+    /// Engine ADR 1394 — the article edits (`apply/article.rs`): a new
+    /// article with its page items `members` in reading order at `index`
+    /// (the end when `None`), a rename, a delete (the members stay), a
+    /// member added at `index`, removed, or moved (clamped). Inverse of
+    /// each: `RestoreArticles`, the articles as captured (`state`, JSON).
+    CreateArticle {
+        article_id: String,
+        name: String,
+        #[serde(default)]
+        members: Vec<String>,
+        index: Option<u32>,
+    },
+    RenameArticle {
+        article_id: String,
+        name: String,
+    },
+    DeleteArticle {
+        article_id: String,
+    },
+    AddArticleMember {
+        article_id: String,
+        item: String,
+        index: Option<u32>,
+    },
+    RemoveArticleMember {
+        article_id: String,
+        item: String,
+    },
+    MoveArticleMember {
+        article_id: String,
+        item: String,
+        index: u32,
+    },
+    RestoreArticles {
+        state: String,
+    },
+    /// Engine ADR 1394 — anchor a text or graphic frame of a spread in a
+    /// story at char `offset`, keeping its id, look and picture or story:
+    /// inline, or `custom` (placed by the offsets, pt). Inverse: the ops
+    /// that put it back.
+    AnchorFrame {
+        node: NodeId,
+        story_id: String,
+        offset: u32,
+        paragraph: Option<u32>,
+        #[serde(default)]
+        custom: bool,
+        #[serde(default)]
+        x_offset: f32,
+        #[serde(default)]
+        y_offset: f32,
+    },
+    /// Engine ADR 1394 — a style's export tag and class for `PDF` or
+    /// `EPUB`; neither removes it. Inverse: the same op with the old.
+    SetStyleExportTag {
+        style_id: String,
+        export_type: String,
+        tag: Option<String>,
+        class: Option<String>,
+    },
+    /// Engine ADR 1394 — Replace Font: the styles holding `family`
+    /// (`style`) and the runs still set in it take `with_family`
+    /// (`with_style`, else each keeps its style). Inverse: a batch.
+    ReplaceFont {
+        family: String,
+        style: Option<String>,
+        with_family: String,
+        with_style: Option<String>,
+    },
     /// v53 — inverse-only companion to `InsertHyperlink`: clear the
     /// `hyperlink_source == source_id` tag from every run of `story_id` and
     /// drop the `Hyperlink`/`HyperlinkDestination` addressed by
@@ -1674,6 +1706,8 @@ pub enum Operation {
         #[serde(default)]
         page: Option<String>,
         dest_id: String,
+        /// Engine ADR 1394 — send the link to this text anchor.
+        anchor: Option<String>,
     },
     /// v0.71.13 — inverse-only: put a hyperlink back as captured (`state`, JSON):
     /// the record where it stood, its destinations as they were, and its
@@ -2231,45 +2265,4 @@ pub enum Operation {
         row_span: u32,
         column_span: u32,
     },
-}
-
-/// Hint to downstream caches about what the apply touched. Lists
-/// instead of a single enum so a Batch aggregates by union without
-/// losing per-node detail. Consumers (renderer, glyph cache, layout
-/// cache) decide which lists to honour. Stays advisory — nothing in
-/// `paged-mutate` invalidates anything itself.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct InvalidationHint {
-    pub frame_geometry: Vec<NodeId>,
-    pub frame_style: Vec<NodeId>,
-    pub text_reflow: Vec<NodeId>,
-    /// Set when the tree shape changed (any Insert/Remove/Move).
-    pub structural: bool,
-}
-
-impl InvalidationHint {
-    pub fn merge(&mut self, other: InvalidationHint) {
-        self.frame_geometry.extend(other.frame_geometry);
-        self.frame_style.extend(other.frame_style);
-        self.text_reflow.extend(other.text_reflow);
-        self.structural |= other.structural;
-    }
-}
-
-/// Result of a successful `apply`. Holds the original op, the
-/// pre-computed inverse op (ready to push onto an undo stack), and
-/// the invalidation hint.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-pub struct AppliedOperation {
-    pub op: Operation,
-    pub inverse: Operation,
-    pub invalidation: InvalidationHint,
-}
-
-/// Serde default for a switch that is on unless a payload says otherwise.
-pub(crate) fn default_true() -> bool {
-    true
 }

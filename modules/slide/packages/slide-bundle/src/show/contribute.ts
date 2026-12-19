@@ -124,7 +124,14 @@ export interface ShowOptions {
   loop?: boolean;
   /** Play this custom show's slides, in its order (slide ADR 720). */
   customShow?: string;
+  /** A transition preview (Direct Layout 09.67): the show starts on the
+   *  slide before this page's, moves into it after a beat, and on exit
+   *  the editor is back on this page, wherever the show ended. */
+  previewOf?: string;
 }
+
+/** How long the slide before shows in a transition preview. */
+export const PREVIEW_BEAT_MS = 400;
 
 /** A custom show's slides as the show plays them: the deck's slides by
  *  page, in the show's order (a page that is gone is left out). */
@@ -345,6 +352,9 @@ export function contributeShow(
   run(id: string): Promise<boolean>;
   /** Play a custom show from its first slide. */
   playCustomShow(name: string): Promise<boolean>;
+  /** Preview the transition into the active slide, from the slide before
+   *  it (Direct Layout 09.67); false on the first slide. */
+  previewTransition(): Promise<boolean>;
 } {
   const handles: Disposable[] = [];
   const ids = new Set<string>();
@@ -411,7 +421,19 @@ export function contributeShow(
             audience: ctx.role === "console" && ctx.target === "secondary",
           })
         : mountShow(el, ctx.window, ctl, surface);
+    // A transition preview moves into the previewed slide after a beat.
+    const into = opts.previewOf
+      ? slides.findIndex((s) => s.pageId === opts.previewOf)
+      : -1;
+    const beat =
+      into >= 0
+        ? ctx.window.setTimeout(
+            () => ctl.dispatch({ type: "goto", index: into }),
+            PREVIEW_BEAT_MS,
+          )
+        : null;
     return () => {
+      if (beat !== null) ctx.window.clearTimeout(beat);
       const s = ctl.state();
       const endedOn = s.slides[s.index]?.pageId ?? null;
       const timings = ctl.rehearsed();
@@ -419,9 +441,11 @@ export function contributeShow(
       ctl.dispose();
       frames.dispose();
       scenes.dispose();
-      // Back in the editor on the slide the show ended on.
-      if (endedOn && host.supports("viewport.pages@1"))
-        void host.viewport.goToPage(endedOn);
+      // Back in the editor on the slide the show ended on; after a
+      // transition preview, on the slide it previewed.
+      const back = opts.previewOf ?? endedOn;
+      if (back && host.supports("viewport.pages@1"))
+        void host.viewport.goToPage(back);
       if (ctl.rehearse && timings.size > 0) {
         const m = timingsMutation(store.list(), timings);
         if (m)
@@ -578,6 +602,11 @@ export function contributeShow(
     typedCommands: showTypedCommands(run),
     run,
     playCustomShow: (name) => start({ customShow: name }, "screen"),
+    async previewTransition() {
+      const a = store.activeSlide();
+      if (!a || a.number < 2) return false;
+      return start({ from: a.number - 2, previewOf: a.pageId }, "screen");
+    },
     dispose() {
       for (const h of handles.splice(0).reverse()) h.dispose();
       ids.clear();

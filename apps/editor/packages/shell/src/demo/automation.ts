@@ -47,6 +47,11 @@ export interface CanvasHandleLike {
     /** The worker's selection; answers the ids it applied. */
     setElementSelection?(ids: unknown[], mode: string): Promise<unknown[]>;
     elementGeometry?(ids: unknown[]): Promise<unknown[]>;
+    /** Engine ADR 1390 — the direct editor's lookups and a page removal's
+     *  consequences (the reads `editor.lookup` and
+     *  `editor.pageDeleteConsequences` answer). */
+    lookup?(query: never): Promise<unknown>;
+    pageDeleteConsequences?(pageIds: string[]): Promise<unknown>;
   };
   registries: {
     commands: {
@@ -98,6 +103,12 @@ export interface EditorAutomationApi extends ObjectAutomationApi {
    * prefer paged.run(...) once the engine ships paged.insertFrame/etc.
    */
   mutate(op: unknown): Promise<unknown>;
+  /** Engine ADR 1390 — ask one of the direct editor's lookups
+   *  (`query.kind` names it): the answer `paged.lookup` and
+   *  `host.document.lookup` give. */
+  lookup(query: { kind: string } & Record<string, unknown>): Promise<unknown>;
+  /** Engine ADR 1390 — what deleting the pages would take with it. */
+  pageDeleteConsequences(pageIds: string[]): Promise<unknown>;
 }
 
 export interface DemoNarrationApi {
@@ -230,6 +241,22 @@ export function buildAutomation(
       }
     },
     mutate: (op) => live().client.mutate(op),
+    // Engine ADR 1390 — the reads the panels ask, the same doors every
+    // other surface has.
+    lookup: (query) => {
+      const c = live().client;
+      if (!c.lookup)
+        return Promise.reject(new Error("editor.lookup: no engine client"));
+      return c.lookup(query as never);
+    },
+    pageDeleteConsequences: (pageIds) => {
+      const c = live().client;
+      if (!c.pageDeleteConsequences)
+        return Promise.reject(
+          new Error("editor.pageDeleteConsequences: no engine client"),
+        );
+      return c.pageDeleteConsequences(pageIds);
+    },
     // ADR 323 — get/set/query/batch/schema over `host.objects`.
     ...buildObjectAutomation(() => live().objects),
   };

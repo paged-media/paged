@@ -31,6 +31,12 @@ export function coversDoor(
   switch (door) {
     case "boa.named":
       switch (op) {
+        case "addArticleMember":
+          covers("script:paged.addArticleMember");
+          return;
+        case "anchorFrame":
+          covers("script:paged.anchorFrame");
+          return;
         case "applyMasterToPage":
           covers("script:paged.applyMasterToPage");
           return;
@@ -57,6 +63,9 @@ export function coversDoor(
           return;
         case "convertNoteToText":
           covers("script:paged.convertNoteToText");
+          return;
+        case "createArticle":
+          covers("script:paged.createArticle");
           return;
         case "createBookmark":
           covers("script:paged.createBookmark");
@@ -96,6 +105,9 @@ export function coversDoor(
           return;
         case "createTextVariable":
           covers("script:paged.createTextVariable");
+          return;
+        case "deleteArticle":
+          covers("script:paged.deleteArticle");
           return;
         case "deleteBookmark":
           covers("script:paged.deleteBookmark");
@@ -292,6 +304,9 @@ export function coversDoor(
         case "linkFrames":
           covers("script:paged.linkFrames");
           return;
+        case "moveArticleMember":
+          covers("script:paged.moveArticleMember");
+          return;
         case "moveBookmark":
           covers("script:paged.moveBookmark");
           return;
@@ -367,11 +382,17 @@ export function coversDoor(
         case "relinkImage":
           covers("script:paged.relinkImage");
           return;
+        case "removeArticleMember":
+          covers("script:paged.removeArticleMember");
+          return;
         case "removeFooterRow":
           covers("script:paged.removeFooterRow");
           return;
         case "removeHeaderRow":
           covers("script:paged.removeHeaderRow");
+          return;
+        case "renameArticle":
+          covers("script:paged.renameArticle");
           return;
         case "renameBookmark":
           covers("script:paged.renameBookmark");
@@ -397,6 +418,9 @@ export function coversDoor(
         case "reorderElement":
           covers("script:paged.reorderElement");
           return;
+        case "replaceFont":
+          covers("script:paged.replaceFont");
+          return;
         case "resizeFrame":
           covers("script:paged.resizeFrame");
           return;
@@ -405,6 +429,9 @@ export function coversDoor(
           return;
         case "set":
           covers("script:paged.set");
+          return;
+        case "setBookmarkDestination":
+          covers("script:paged.setBookmarkDestination");
           return;
         case "setCellSpan":
           covers("script:paged.setCellSpan");
@@ -444,6 +471,9 @@ export function coversDoor(
           return;
         case "setRowHeight":
           covers("script:paged.setRowHeight");
+          return;
+        case "setStyleExportTag":
+          covers("script:paged.setStyleExportTag");
           return;
         case "setStyleProperty":
           covers("script:paged.setStyleProperty");
@@ -701,6 +731,12 @@ export function coversRead(door: string, fn: string): void {
       switch (fn) {
         case "paged.get":
           covers("script:editor.get");
+          return;
+        case "paged.lookup":
+          covers("script:editor.lookup");
+          return;
+        case "paged.pageDeleteConsequences":
+          covers("script:editor.pageDeleteConsequences");
           return;
         case "paged.query":
           covers("script:editor.query");

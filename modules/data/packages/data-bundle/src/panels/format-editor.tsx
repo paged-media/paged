@@ -23,7 +23,7 @@
 
 import { useState, type CSSProperties, type ReactElement } from "react";
 import type { BundleHost } from "@paged-media/plugin-api";
-import { font, space } from "@paged-media/panel-kit";
+import { FieldSelect, font, space } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { BINDINGS as M } from "../messages";
@@ -114,7 +114,7 @@ export function FormatEditor({
 
   return (
     <div data-data-format-editor style={{ ...row, marginTop: 4 }}>
-      <select
+      <FieldSelect
         data-data-format-kind
         value={draft.kind}
         onChange={(e) => {
@@ -129,7 +129,7 @@ export function FormatEditor({
             {t(k.label)}
           </option>
         ))}
-      </select>
+      </FieldSelect>
       {(draft.kind === "number" ||
         draft.kind === "currency" ||
         draft.kind === "percent") && (
@@ -177,7 +177,7 @@ export function FormatEditor({
           }}
         />
       )}
-      <select
+      <FieldSelect
         data-data-format-locale
         value={draft.locale}
         title={t(M.localeTitle)}
@@ -193,7 +193,7 @@ export function FormatEditor({
             {l.tag} — {l.currency} · {l.date}
           </option>
         ))}
-      </select>
+      </FieldSelect>
       <button
         type="button"
         data-data-format-apply

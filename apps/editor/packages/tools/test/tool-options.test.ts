@@ -44,6 +44,16 @@ import {
   STAR_OPTION_DEFAULT_INSET,
 } from "../src/handlers/polygon-tool";
 import { createSmoothHandler } from "../src/handlers/smooth-tool";
+import {
+  createGradientFeatherHandler,
+  FEATHER_DEFAULTS,
+  GRADIENT_FEATHER_TOOL_ID,
+} from "../src/handlers/gradient-feather-tool";
+import {
+  ARTBOARD_OPTION_DEFAULTS,
+  ARTBOARD_TOOL_ID,
+  createArtboardHandler,
+} from "../src/handlers/artboard-tool";
 import { harness, leaves, previews } from "./support";
 
 const PATH = { kind: "polygon", id: "path-1" } as ElementId;
@@ -116,11 +126,14 @@ const radii = (anchors: Array<{ anchor: number[] }>) =>
 describe("the host tool options", () => {
   it("are exactly the options this file covers", () => {
     expect(DECLARED.map((d) => `${d.toolId}.${d.field.key}`).sort()).toEqual([
+      "paged.tool.artboard.snap",
       "paged.tool.eyedropper.applyTo",
       "paged.tool.eyedropper.effects",
       "paged.tool.eyedropper.mode",
       "paged.tool.eyedropper.opacity",
       "paged.tool.eyedropper.sampleSize",
+      "paged.tool.gradientFeather.endOpacity",
+      "paged.tool.gradientFeather.startOpacity",
       "paged.tool.gradientSwatch.mode",
       "paged.tool.gradientSwatch.spread",
       "paged.tool.pencil.closeDistance",
@@ -142,7 +155,7 @@ describe("the host tool options", () => {
           "effects",
         ].includes(d.field.key)
           ? "select"
-          : d.field.key === "star"
+          : d.field.key === "star" || d.field.key === "snap"
             ? "toggle"
             : "number",
       );
@@ -486,5 +499,142 @@ describe("the Pencil seeds its unset defaults on activate", () => {
       smoothing: "smooth",
       closeDistance: 8,
     });
+  });
+});
+
+/** The two ends of the opacity ramp one Gradient Feather drag writes with
+ *  these settings. */
+async function featherRamp(
+  settings: Record<string, unknown> | undefined,
+  after?: Record<string, number>,
+): Promise<[number, number]> {
+  const { fake, g } = harness({
+    selection: [PATH],
+    toolSettings: settings
+      ? { [GRADIENT_FEATHER_TOOL_ID]: settings as Record<string, number> }
+      : undefined,
+  });
+  await g.tool(createGradientFeatherHandler);
+  for (const [k, v] of Object.entries(after ?? {}))
+    fake.setToolSetting(GRADIENT_FEATHER_TOOL_ID, k, v);
+  await g.drag({ from: [100, 100], to: [300, 100] }).settle();
+  const spec = (
+    leaves(fake)[0]!.args as {
+      value: { value: { stops: Array<{ alphaPct: number }> } };
+    }
+  ).value.value;
+  return [spec.stops[0]!.alphaPct, spec.stops[1]!.alphaPct];
+}
+
+describe("settings paged.tool.gradientFeather.startOpacity and endOpacity", () => {
+  const declared = (key: string) =>
+    DECLARED.find(
+      (d) => d.toolId === GRADIENT_FEATHER_TOOL_ID && d.field.key === key,
+    )!.field;
+
+  it("default: opaque to transparent, the classic feather", async () => {
+    covers(
+      "setting:paged.tool.gradientFeather.startOpacity",
+      "setting:paged.tool.gradientFeather.endOpacity",
+    );
+    expect(FEATHER_DEFAULTS).toEqual({ startOpacity: 100, endOpacity: 0 });
+    expect(await featherRamp(undefined)).toEqual([100, 0]);
+    expect(
+      await featherRamp({ ...TOOL_OPTION_DEFAULTS[GRADIENT_FEATHER_TOOL_ID] }),
+    ).toEqual([100, 0]);
+  });
+
+  it("the values are the ramp's ends; the declared 0…100 % is the clamp; a non-number falls back", async () => {
+    covers(
+      "setting:paged.tool.gradientFeather.startOpacity",
+      "setting:paged.tool.gradientFeather.endOpacity",
+    );
+    for (const key of ["startOpacity", "endOpacity"]) {
+      expect(declared(key).min).toBe(0);
+      expect(declared(key).max).toBe(100);
+    }
+    expect(await featherRamp({ startOpacity: 80, endOpacity: 20 })).toEqual([
+      80, 20,
+    ]);
+    expect(await featherRamp({ startOpacity: 140, endOpacity: -5 })).toEqual([
+      100, 0,
+    ]);
+    expect(await featherRamp({ startOpacity: "80", endOpacity: null })).toEqual(
+      [100, 0],
+    );
+  });
+
+  it("a value set while the tool is in hand is the one the next drag uses", async () => {
+    covers("setting:paged.tool.gradientFeather.endOpacity");
+    expect(await featherRamp(undefined, { endOpacity: 35 })).toEqual([100, 35]);
+  });
+});
+
+describe("setting paged.tool.artboard.snap", () => {
+  /** Where a board dropped with its left edge at 640 lands: 4 pt from the
+   *  first board's right edge plus the default 24 pt gap. `later` is
+   *  written after the tool was taken up. */
+  async function dropAt640(
+    settings: Record<string, unknown> | undefined,
+    later?: Record<string, unknown>,
+  ): Promise<unknown> {
+    const { fake, g } = harness({
+      pages: [
+        { id: "page-1", origin: [0, 0], size: [612, 792] },
+        { id: "page-2", origin: [700, 0], size: [400, 300] },
+      ],
+      collections: {
+        pages: [
+          {
+            selfId: "page-1",
+            sizePt: [612, 792],
+            canvasOriginPt: [0, 0],
+            canvasPlaced: false,
+          },
+          {
+            selfId: "page-2",
+            sizePt: [400, 300],
+            canvasOriginPt: [700, 0],
+            canvasPlaced: true,
+          },
+        ],
+      },
+      toolSettings: settings
+        ? { [ARTBOARD_TOOL_ID]: settings as Record<string, boolean> }
+        : undefined,
+    });
+    await g.tool(createArtboardHandler).settle();
+    if (later) {
+      const store = (
+        fake.shell as unknown as {
+          toolSettings: { set(id: string, key: string, v: unknown): void };
+        }
+      ).toolSettings;
+      for (const [k, v] of Object.entries(later))
+        store.set(ARTBOARD_TOOL_ID, k, v);
+    }
+    await g.drag({ from: [800, 100], to: [740, 100] }).settle();
+    return (fake.mutations()[0] as { args: { originPt: unknown } }).args
+      .originPt;
+  }
+
+  it("default: on, a board dropped near another lands on the gap beside it", async () => {
+    covers("setting:paged.tool.artboard.snap");
+    expect(ARTBOARD_OPTION_DEFAULTS).toEqual({ snap: true });
+    expect(await dropAt640(undefined)).toEqual([636, 0]);
+    expect(
+      await dropAt640({ ...TOOL_OPTION_DEFAULTS[ARTBOARD_TOOL_ID] }),
+    ).toEqual([636, 0]);
+  });
+
+  it("off: the board lands where it was dropped; anything but false is on", async () => {
+    covers("setting:paged.tool.artboard.snap");
+    expect(await dropAt640({ snap: false })).toEqual([640, 0]);
+    expect(await dropAt640({ snap: "no" })).toEqual([636, 0]);
+  });
+
+  it("a value set while the tool is in hand is the one the next drag uses", async () => {
+    covers("setting:paged.tool.artboard.snap");
+    expect(await dropAt640(undefined, { snap: false })).toEqual([640, 0]);
   });
 });

@@ -974,3 +974,31 @@
 //   - `StorySummary.excerpt`, `frames` and `pages`; `FindHit.pageId`, `frameId` and
 //     `skip`.
 //   Added under the same protocol number as the package plan (both land in v92).
+// v92, with them — the Direct Layout panels' edits and reads (engine ADR 1394; EN-2b):
+//   - Mutations `replaceFont`, `setBookmarkDestination`, `createArticle`,
+//     `renameArticle`, `deleteArticle`, `addArticleMember`, `removeArticleMember`,
+//     `moveArticleMember`, `anchorFrame` and `setStyleExportTag`; `insertHyperlink` and
+//     `editHyperlink` take `anchor` (a text anchor).
+//   - Lookups `wrapContour`, `crossReferences` and `exportTags`; a table cell's
+//     `paragraphStyles`, `characterStyles` and `text`; a text field's `printed` (page by
+//     page); `numbering` labels as printed, a list continued across stories counted on.
+//   - `FontFaceResolution.pages` and `firstUse`; `UndoLogEntryWire.storyId`, `pageId`,
+//     `snippet` and `at`.
+//   - A cell style's `cellInsetTop` … `cellInsetRight` are settable style paths.
+//   Additive, under the same protocol number.
+// v93, with it — several documents in one worker (engine ADR 1396; editor ADR 1250; Direct
+//   Layout EN-MD):
+//   - `doc` on `MainToWorker` and `WorkerToMain`: the document a message addresses, a
+//     reply or notice is about; absent addresses the active document, so a host that holds
+//     one document sends what it always sent.
+//   - `LoadDocument.open` and `NewBlankDocument.open` (`replace`, `add`); the binary load
+//     takes `doc` and `open` too.
+//   - `CloseDocument { doc }` answers `DocumentClosed { doc, active }`, `ActivateDocument
+//     { doc }` answers `DocumentActivated`, `RequestDocuments` answers `Documents { docs,
+//     active }`.
+//   - `RegisterFont` and `ClearFontRegistry` with `doc` address that document's own faces;
+//     without it the session's, in every open document (`FontRegistered.documents`,
+//     `FontRegistryCleared.documents`). `SetSessionPolicy` and `SetViewSettings` with `doc`
+//     set that document's.
+//   - `WorkerError::UnknownDocument` answers a message for a document that is not open.
+//   New message kinds an older worker cannot answer: they ride v93.

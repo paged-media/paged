@@ -54,6 +54,15 @@ export {
 
 export type { PackageContents, PackageReport } from "./client-impl/api";
 
+// Several documents in one editor (editor ADR 1250).
+export {
+  DocumentClient,
+  documentClientOf,
+  listDocuments,
+  openBlankDocument,
+  openDocument,
+} from "./document-client";
+
 // Wire-format types — re-exports of the tsify-generated types from
 // `crates/paged-canvas/src/channel.rs`. See `./protocol.ts`.
 export * from "./protocol";

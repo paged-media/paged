@@ -111,7 +111,7 @@ describe.skipIf(!blitzPresent)(
       return out;
     }
 
-    it("registers three kinds and the nine commands typed", async () => {
+    it("registers three kinds and the ten commands typed", async () => {
       const kinds = (await h.objects.kinds())
         .filter((k) => k.owner === "media.paged.web")
         .map((k) => k.kind);
@@ -123,8 +123,9 @@ describe.skipIf(!blitzPresent)(
       const commands = (await h.objects.commands())
         .filter((c) => c.owner === "media.paged.web")
         .map((c) => c.id);
-      expect(commands).toHaveLength(9);
+      expect(commands).toHaveLength(10);
       expect(commands).toContain(INSERT);
+      expect(commands).toContain("media.paged.web.command.openWebSource");
     });
 
     it("insert (typed) → query → get; the frame renders", async () => {

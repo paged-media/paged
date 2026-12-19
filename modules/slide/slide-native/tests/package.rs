@@ -358,3 +358,35 @@ fn masters_and_layouts_are_two_levels_and_slides_override_placeholders() {
         }
     }
 }
+
+/// Slide ADR 712, amendment of 2026-12-18: slide 8's empty picture
+/// placeholder (Picture with Caption) is an empty graphic frame — no fill,
+/// no stroke, no picture — labelled as the layout's picture placeholder,
+/// so it can be selected and a picture placed into it.
+#[test]
+fn an_empty_picture_placeholder_is_an_empty_graphic_frame() {
+    let (_, written) = build("placeholders");
+    let doc = &open(&written.paged).document;
+    let slide = &doc.spreads[7].spread;
+    let slots: Vec<_> = slide
+        .rectangles
+        .iter()
+        .filter(|r| {
+            let id = r.self_id.as_deref().unwrap_or("");
+            slide.labels.get(id).is_some_and(|l| {
+                l.iter().any(|(_, v)| {
+                    let j: serde_json::Value = serde_json::from_str(v).unwrap_or_default();
+                    j["data"]["placeholder"] == serde_json::json!({ "type": "pic", "idx": 1 })
+                })
+            })
+        })
+        .collect();
+    assert_eq!(slots.len(), 1, "{:?}", slide.labels);
+    let slot = slots[0];
+    assert!(!slot.has_image_element);
+    assert_eq!(slot.image_link, None);
+    assert!(slot
+        .fill_color
+        .as_deref()
+        .is_some_and(|c| c.ends_with("None")));
+}

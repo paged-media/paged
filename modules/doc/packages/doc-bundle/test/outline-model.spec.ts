@@ -21,10 +21,12 @@ import { describe, expect, it } from "bun:test";
 
 import {
   createDocStore,
+  exportLimits,
   outlineEntries,
   sortedDiagnostics,
   summarize,
   headingOccurrence,
+  headingRangeIn,
   paragraphRange,
 } from "../src/panels/outline-model.js";
 
@@ -168,6 +170,16 @@ describe("sortedDiagnostics", () => {
   });
 });
 
+describe("exportLimits", () => {
+  it("counts what export keeps from the original: drawn approximately, not shown", () => {
+    expect(exportLimits(doc())).toEqual({ approximated: 1, omitted: 1 });
+    expect(exportLimits(doc({ diagnostics: [] }))).toEqual({
+      approximated: 0,
+      omitted: 0,
+    });
+  });
+});
+
 describe("createDocStore", () => {
   it("notifies subscribers on set and supports unsubscribe", () => {
     const store = createDocStore();
@@ -220,6 +232,29 @@ describe("heading navigation", () => {
     // "Notes\n"(6) + "a\n"(2) = 8, two leading spaces → 10..15
     expect(paragraphRange(paras, "Notes", 1)).toEqual({ start: 10, end: 15 });
     expect(paragraphRange(paras, "Notes", 2)).toBeNull();
+  });
+
+  it("finds a repeated heading in a later section's story, counting the earlier sections' occurrences", () => {
+    const stories = [
+      { storyId: "s1", paragraphs: [para("Fold tests"), para("Score it.")] },
+      { storyId: "s2", paragraphs: [para("Material studies")] },
+      {
+        storyId: "s3",
+        paragraphs: [para("Notes"), para(" Fold tests"), para("Crease it.")],
+      },
+    ];
+    expect(headingRangeIn(stories, "Fold tests", 0)).toEqual({
+      storyId: "s1",
+      start: 0,
+      end: 10,
+    });
+    // "Notes\n" (6), one leading space → 7..17 in the third story.
+    expect(headingRangeIn(stories, "Fold tests", 1)).toEqual({
+      storyId: "s3",
+      start: 7,
+      end: 17,
+    });
+    expect(headingRangeIn(stories, "Fold tests", 2)).toBeNull();
   });
 
   it("joins runs and answers null for a heading that is gone", () => {

@@ -153,6 +153,19 @@ const LAYER_SETUP: Mut = {
   args: { position: 0, name: "Parity layer" },
 };
 const layerId = (pre: ModelDump) => itemId(pre, "layers");
+const ARTICLE_SETUP: Mut = {
+  op: "createArticle",
+  args: { name: "Lead", members: [P.frame, P.textFrame] },
+};
+/** A run that asks for a face no font answers (engine ADR 1394). */
+const MISSING_FONT: Mut = {
+  op: "set",
+  args: {
+    address: `storyRange:${P.story}@0..5`,
+    path: "characterFontFamily",
+    value: { type: "text", value: "Nowhere Grotesk" },
+  },
+};
 
 export const PARITY_CASES: readonly ParityCase[] = [
   // ------------------------------------------------------------- text
@@ -398,6 +411,60 @@ export const PARITY_CASES: readonly ParityCase[] = [
     ],
     args: (pre) => ({ bookmarkId: itemId(pre, "bookmarks", -1), index: 0 }),
     boa: (a) => `paged.moveBookmark(${q(a.bookmarkId)}, null, ${a.index})`,
+  },
+  // Engine ADR 1394 — a bookmark re-aimed; articles.
+  {
+    op: "setBookmarkDestination",
+    setup: [{ op: "createBookmark", args: { name: "Intro", page: P.page } }],
+    args: (pre) => ({ bookmarkId: itemId(pre, "bookmarks"), page: P.page2 }),
+    boa: (a) =>
+      `paged.setBookmarkDestination(${q(a.bookmarkId)}, { page: ${q(a.page)} })`,
+  },
+  {
+    op: "createArticle",
+    args: { name: "Lead", members: [A("rectangle", P.frame), P.textFrame] },
+    boa: (a) =>
+      `paged.createArticle(${q(a.name)}, { members: ${q(a.members)} })`,
+  },
+  {
+    op: "renameArticle",
+    setup: [ARTICLE_SETUP],
+    args: (pre) => ({ articleId: itemId(pre, "articles"), name: "Feature" }),
+    boa: (a) => `paged.renameArticle(${q(a.articleId)}, ${q(a.name)})`,
+  },
+  {
+    op: "deleteArticle",
+    setup: [ARTICLE_SETUP],
+    args: (pre) => ({ articleId: itemId(pre, "articles") }),
+    boa: (a) => `paged.deleteArticle(${q(a.articleId)})`,
+  },
+  {
+    op: "addArticleMember",
+    setup: [ARTICLE_SETUP],
+    args: (pre) => ({
+      articleId: itemId(pre, "articles"),
+      item: P.apart,
+      index: 0,
+    }),
+    boa: (a) =>
+      `paged.addArticleMember(${q(a.articleId)}, ${q(a.item)}, ${a.index})`,
+  },
+  {
+    op: "removeArticleMember",
+    setup: [ARTICLE_SETUP],
+    args: (pre) => ({ articleId: itemId(pre, "articles"), item: P.frame }),
+    boa: (a) => `paged.removeArticleMember(${q(a.articleId)}, ${q(a.item)})`,
+  },
+  {
+    op: "moveArticleMember",
+    setup: [ARTICLE_SETUP],
+    args: (pre) => ({
+      articleId: itemId(pre, "articles"),
+      item: P.textFrame,
+      index: 0,
+    }),
+    boa: (a) =>
+      `paged.moveArticleMember(${q(a.articleId)}, ${q(a.item)}, ${a.index})`,
   },
   // ----------------------------------------------------------- frames
   {
@@ -1228,6 +1295,45 @@ export const PARITY_CASES: readonly ParityCase[] = [
       value: { type: "bounds", value: [80, 80, 160, 240] },
     },
     boa: (a) => `paged.set(${q(a.address)}, ${q(a.path)}, [80, 80, 160, 240])`,
+  },
+  {
+    // Engine ADR 1394 — Replace Font, the face asked for everywhere.
+    op: "replaceFont",
+    setup: [MISSING_FONT],
+    args: { family: "Nowhere Grotesk", withFamily: "Inter" },
+    boa: (a) =>
+      `paged.replaceFont({ family: ${q(a.family)}, withFamily: ${q(a.withFamily)} })`,
+  },
+  {
+    // Engine ADR 1394 — a style's export tag.
+    op: "setStyleExportTag",
+    setup: [
+      {
+        op: "createCharacterStyle",
+        args: { selfId: "CharacterStyle/Parity", name: "Parity" },
+      },
+    ],
+    args: {
+      styleId: "CharacterStyle/Parity",
+      exportType: "EPUB",
+      tag: "em",
+      class: "stress",
+    },
+    boa: (a) =>
+      `paged.setStyleExportTag(${q(a.styleId)}, ${q(a.exportType)}, { tag: ${q(a.tag)}, class: ${q(a.class)} })`,
+  },
+  {
+    // Engine ADR 1394 — an existing frame anchored in a story.
+    op: "anchorFrame",
+    args: {
+      frameId: A("rectangle", P.apart),
+      storyId: P.story,
+      offset: 5,
+      position: "custom",
+      xOffset: 12,
+    },
+    boa: (a) =>
+      `paged.anchorFrame(${q(a.frameId)}, ${q(a.storyId)}, ${a.offset}, { position: ${q(a.position)}, xOffset: ${a.xOffset} })`,
   },
   {
     // Engine ADR 1389 — the object's own value off, its styles' back.

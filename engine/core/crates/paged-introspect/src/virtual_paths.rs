@@ -953,6 +953,10 @@ pub fn style_paths(family: &str) -> &'static [P] {
             P::CellLeftEdgeStrokeWeight,
             P::CellRightEdgeStrokeColor,
             P::CellRightEdgeStrokeWeight,
+            P::CellInsetTop,
+            P::CellInsetLeft,
+            P::CellInsetBottom,
+            P::CellInsetRight,
         ],
         "table" => &[
             P::TableStyleHeaderRegionCellStyle,

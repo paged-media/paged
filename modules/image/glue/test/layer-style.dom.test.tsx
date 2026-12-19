@@ -7,6 +7,7 @@
 
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import { typeNumber } from "./number-field";
 
 import { PLAIN_LAYER_PARITY, type LayerInfo } from "../src/engine";
 import {
@@ -189,7 +190,8 @@ describe("the Layer Style dialog [image.layers.styles]", () => {
       expect(
         d.view.container.querySelector(`[data-image-style-pane="${pane}"]`),
       ).not.toBeNull();
-      fireEvent.change(d.q(sel), { target: { value } });
+      if (sel.includes("data-image-style-number")) typeNumber(d.q(sel), value);
+      else fireEvent.change(d.q(sel), { target: { value } });
       expect(read(last(d.onStyle)!)).toEqual(want);
       cleanup();
     }
@@ -198,9 +200,7 @@ describe("the Layer Style dialog [image.layers.styles]", () => {
   it("with Use Global Light the angle edits the document's light", () => {
     const s = setEffectEnabled(emptyStyle(), "dropShadow", true);
     const d = dialog(s, "dropShadow");
-    fireEvent.change(d.q('[data-image-style-number="dropShadow.angle"]'), {
-      target: { value: "45" },
-    });
+    typeNumber(d.q('[data-image-style-number="dropShadow.angle"]'), "45");
     expect(d.onGlobalLight.mock.calls.at(-1)).toEqual([45, 30]);
     expect(d.onStyle).not.toHaveBeenCalled();
   });
@@ -240,11 +240,11 @@ describe("the Global Light and Scale Effects dialogs [image.layers.styles]", () 
         onClose={() => {}}
       />,
     );
-    fireEvent.change(
+    typeNumber(
       g.container.querySelector(
         '[data-image-style-number="globalLight.angle"]',
-      )!,
-      { target: { value: "90" } },
+      ),
+      "90",
     );
     fireEvent.click(
       g.container.querySelector("[data-image-global-light-apply]")!,
@@ -259,11 +259,11 @@ describe("the Global Light and Scale Effects dialogs [image.layers.styles]", () 
         onClose={() => {}}
       />,
     );
-    fireEvent.change(
+    typeNumber(
       sc.container.querySelector(
         '[data-image-style-number="scaleEffects.percent"]',
-      )!,
-      { target: { value: "50" } },
+      ),
+      "50",
     );
     fireEvent.click(
       sc.container.querySelector("[data-image-scale-effects-apply]")!,

@@ -157,6 +157,7 @@ import {
   type SelectionStats,
   type StrokeTool,
 } from "./engine";
+import { lockReason } from "./layer-locks";
 import {
   imageToPage,
   pageToImage,
@@ -2197,7 +2198,6 @@ const L = defineMessages("image.layerOps", {
   fillAdded: "Fill layer “{name}” added.",
   done: "{what} done.",
   noGroup: "The active layer is not in a group.",
-  positionLocked: "Layer “{name}” has its position locked.",
   noPatternForFill: "No pattern defined — use Define pattern first.",
   compApplied: "Layer comp “{name}” applied.",
 });
@@ -2856,14 +2856,11 @@ export function createImageSession(host: BundleHost): ImageSession {
   const activeLayerName = (): string =>
     state.layers.layers[state.layers.active]?.name ?? "";
 
-  /** The Move tool's refusal on a position-locked layer. */
-  const positionLocked = (): boolean => {
-    const row = state.layers.layers[state.layers.active];
-    if (row && (row.locks.position || row.locks.all)) {
-      setStatus(t(L.positionLocked, { name: row.name }));
-      return true;
-    }
-    return false;
+  /** A tool's refusal on a locked layer: the reason said, true. */
+  const refuseLocked = (edit: "position" | "pixels"): boolean => {
+    const why = lockReason(state.layers, edit);
+    if (why) setStatus(why);
+    return why !== null;
   };
 
   /** Undo/redo one journaled PIXEL edit. An empty label means the
@@ -6362,7 +6359,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     },
 
     async moveSelection(dx, dy, vacate = VacateMode.Transparent) {
-      if (positionLocked()) return false;
+      if (refuseLocked("position")) return false;
       return this.applyEffect(E.moveSelection, (h) =>
         engine!.applyMoveSelection(h, dx, dy, vacate),
       );
@@ -6459,7 +6456,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       );
     },
     async offsetLayer(dx, dy, edge = EdgePolicy.Transparent) {
-      if (positionLocked()) return false;
+      if (refuseLocked("position")) return false;
       // A LINKED layer moves with its links, as one step (an exact
       // whole-pixel move engine-side).
       const row = state.layers.layers[state.layers.active];
@@ -7107,13 +7104,13 @@ export function createImageSession(host: BundleHost): ImageSession {
     },
 
     setBrushParams(p) {
+      const was = JSON.stringify(state.brush);
       state.brush = { ...state.brush, ...p };
       // The brush paints the FOREGROUND: one colour, two names for it.
       if (p.color) state.colors = { ...state.colors, fg: [...p.color] };
-      // Editing any parameter means the brush is no longer the preset.
-      // Keeping the row highlighted would claim a provenance the stroke
-      // does not have.
+      // A moved setting means the brush is no longer the preset applied.
       state.brushPreset = null;
+      if (JSON.stringify(state.brush) !== was) state.brushPresetActive = null;
       emit();
     },
 
@@ -7381,6 +7378,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         setStatus(t(S.nothingToPaintOnIngestA));
         return false;
       }
+      if (refuseLocked("pixels")) return false;
       if (!state.gpu) {
         setStatus(t(S.webgpuUnavailablePaintingIsGpuOnly));
         return false;

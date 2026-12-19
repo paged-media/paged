@@ -26,6 +26,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { menus } from "./drivers";
 import { openCanvas } from "./fidelity/canvas-driver";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -123,7 +124,18 @@ test.describe("Top navigation", () => {
   }) => {
     await page.locator('[data-menu-trigger="Plugins"]').click();
     const menu = page.getByRole("menu").first();
-    for (const name of ["Data", "Draw", "Image", "Sheet", "Web"]) {
+    // Each module's directory names what it makes (Direct Layout 08.08): a
+    // deck module's is Presentations, a workbook module's Spreadsheets.
+    for (const name of [
+      "Data",
+      "Documents",
+      "Draw",
+      "Image",
+      "PDF",
+      "Presentations",
+      "Spreadsheets",
+      "Web",
+    ]) {
       await expect(menu.locator(`[data-menu-submenu="${name}"]`)).toBeVisible();
     }
     // Plugins ▸ Draw holds draw's command submenus AND its panels.
@@ -154,14 +166,12 @@ test.describe("Top navigation", () => {
     await expect(items.nth(1)).toHaveText(/^Redo/);
     await page.keyboard.press("Escape");
 
-    // Object ▸ Path is a submenu, not "Path: insert point…" rows.
-    await page.locator('[data-menu-trigger="Object"]').click();
-    await page.locator('[data-menu-submenu="Path"]').click();
+    // Object ▸ Paths ▸ Path is a submenu, not "Path: insert point…" rows
+    // (editor ADR 1218, chapter 33: the path verbs gather under Paths).
     await expect(
-      page.getByRole("menuitem", { name: /^Outline stroke/ }),
+      await menus.reveal(page, ["Object", "Paths", "Path", "Outline stroke…"]),
     ).toBeVisible();
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
+    await menus.close(page);
 
     // Draw's 73 items collapse into submenus (Draw ▸ Pathfinder ▸ Unite).
     await selectKinds(page, ["rectangle"]);
@@ -178,20 +188,19 @@ test.describe("Top navigation", () => {
   test("Insert gathers every insert verb, the core's and the plugins' @feat:editor-shell.menus @level:happy", async ({
     page,
   }) => {
-    await page.locator('[data-menu-trigger="Insert"]').click();
-    const menu = page.getByRole("menu").first();
-    for (const name of [
-      "Text frame",
-      "Rectangle",
-      "Table",
-      "Spreadsheet…",
-      "Hyperlink…",
+    // The frames and shapes at the top, the rest in their kinds (editor
+    // ADR 1218, chapter 33): a module's Spreadsheet… among the documents
+    // and embeds, the core's Hyperlink… among the links.
+    for (const path of [
+      ["Insert", "Text frame"],
+      ["Insert", "Rectangle"],
+      ["Insert", "Table…"],
+      ["Insert", "Documents and embeds", "Spreadsheet…"],
+      ["Insert", "Links and references", "Hyperlink…"],
     ]) {
-      await expect(
-        menu.getByRole("menuitem", { name, exact: true }),
-      ).toBeVisible();
+      await expect(await menus.reveal(page, path)).toBeVisible();
     }
-    await page.keyboard.press("Escape");
+    await menus.close(page);
     // …and they left Object.
     await page.locator('[data-menu-trigger="Object"]').click();
     await expect(

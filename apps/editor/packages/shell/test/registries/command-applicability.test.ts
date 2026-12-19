@@ -180,4 +180,72 @@ describe("UXI-CMD-002 — a command's applicability and its reason @uxi:UXI-PNL-
       reason: "Select an object first.",
     });
   });
+
+  test("a surface asking while it renders is answered about the editor it renders with", () => {
+    // The registry's own editor is the last commit's (none yet here: it
+    // throws, as before the editor mounts); a menu or the palette passes
+    // the handle it renders with, and its entry hands it on.
+    const r = createCommandRegistry(() => {
+      throw new Error("PagedEditor accessed before mount");
+    });
+    r.register({
+      id: "t.group",
+      title: "Group",
+      when: whenNeeds("selection"),
+      applicability: commandNeeds("selection"),
+      handler: () => {},
+    });
+    const selected = { ...docOpen, selection: { elementSelection: [{}] } };
+    expect(r.applicability!("t.group", selected)).toEqual({ state: "here" });
+    expect(entryApplicability(undefined, "t.group", r, () => selected)).toEqual(
+      { state: "here" },
+    );
+    // Without one (or with null), the registry's own: not mounted, so the
+    // command does not apply.
+    expect(r.applicability!("t.group").state).toBe("disabled");
+    expect(r.applicability!("t.group", null).state).toBe("disabled");
+  });
+
+  test("an answer that lands late is announced: the views ask again, until the command goes", () => {
+    // Extensions ADR 348, amendment 5: a bundle reads its answer from the
+    // document after the selection changes, then says it changed.
+    const r = createCommandRegistry(() => docOpen);
+    let verdict: { state: "here" | "disabled"; reason?: string } = {
+      state: "here",
+    };
+    const tell = new Set<() => void>();
+    let views = 0;
+    r.onChange(() => views++);
+    const handle = r.register({
+      id: "t.late",
+      title: "Late",
+      applicability: () => verdict,
+      onDidChangeApplicability: (listener) => {
+        tell.add(listener);
+        return { dispose: () => void tell.delete(listener) };
+      },
+      handler: () => {},
+    });
+    expect(r.applicability!("t.late").state).toBe("here");
+    const afterRegister = views;
+    verdict = { state: "disabled", reason: "Not a placed PDF." };
+    for (const l of tell) l();
+    expect(views).toBe(afterRegister + 1);
+    expect(r.applicability!("t.late")).toEqual(verdict);
+
+    // Gone: its subscription goes with it.
+    handle.dispose();
+    expect(tell.size).toBe(0);
+    r.register({
+      id: "t.late2",
+      title: "Late",
+      onDidChangeApplicability: (listener) => {
+        tell.add(listener);
+        return { dispose: () => void tell.delete(listener) };
+      },
+      handler: () => {},
+    });
+    r.unregister("t.late2");
+    expect(tell.size).toBe(0);
+  });
 });

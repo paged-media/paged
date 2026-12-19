@@ -359,6 +359,7 @@ fn insert_hyperlink_tags_range_registers_resources_and_undo_removes_them() {
             dest_id: "HyperlinkURLDestination/u9".to_string(),
             hyperlink_id: "Hyperlink/u9".to_string(),
             page: None,
+            anchor: None,
         })
         .unwrap();
 
@@ -436,6 +437,7 @@ fn link_u9(project: &mut Project) {
             dest_id: "HyperlinkURLDestination/u9".to_string(),
             hyperlink_id: "Hyperlink/u9".to_string(),
             page: None,
+            anchor: None,
         })
         .unwrap();
 }
@@ -533,6 +535,7 @@ fn edit_hyperlink_rewrites_its_own_destination_or_moves_off_a_shared_one() {
         url: Some(url.to_string()),
         page: None,
         dest_id: "HyperlinkURLDestination/n".to_string(),
+        anchor: None,
     };
     let applied = project.apply(edit("https://docs.paged.media")).unwrap();
     {

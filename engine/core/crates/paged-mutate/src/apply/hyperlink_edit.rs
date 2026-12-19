@@ -242,6 +242,7 @@ pub(super) fn apply_edit_hyperlink(
     url: Option<&str>,
     page: Option<&str>,
     dest_id: &str,
+    anchor: Option<&str>,
 ) -> Result<AppliedOperation, OperationError> {
     let link = doc
         .designmap
@@ -262,11 +263,20 @@ pub(super) fn apply_edit_hyperlink(
             return Err(OperationError::NodeNotFound(NodeId::Page(pid.to_string())));
         }
     }
-    let new_kind = match (page, url) {
-        (Some(pid), _) => Some(HyperlinkDestinationKind::Page(pid.to_string())),
-        (None, Some(u)) => Some(HyperlinkDestinationKind::Url(u.to_string())),
-        (None, None) => None,
+    // Engine ADR 1394 — a text anchor wins: the link goes to it, as it is
+    // (registered first when it is a story's anchor no link went to yet).
+    let mirror = match anchor {
+        Some(a) => super::hyperlink::text_anchor_destination(doc, a)?,
+        None => None,
     };
+    let new_kind = match (anchor, page, url) {
+        (Some(a), _, _) => Some(HyperlinkDestinationKind::TextAnchor(a.to_string())),
+        (None, Some(pid), _) => Some(HyperlinkDestinationKind::Page(pid.to_string())),
+        (None, None, Some(u)) => Some(HyperlinkDestinationKind::Url(u.to_string())),
+        (None, None, None) => None,
+    };
+    // The destination the link moves to: the anchor itself, or a new one.
+    let dest_id = anchor.unwrap_or(dest_id);
 
     // Where the new destination goes: the link's own (same kind, not
     // shared) in place, or a fresh one under `dest_id`.
@@ -275,6 +285,7 @@ pub(super) fn apply_edit_hyperlink(
         .as_deref()
         .and_then(|d| destination_entry(doc, d));
     let in_place = match (&new_kind, &current) {
+        (Some(_), Some((_, cur))) if anchor.is_some() => cur.self_id == dest_id,
         (Some(kind), Some((_, cur))) => {
             std::mem::discriminant(kind) == std::mem::discriminant(&cur.kind)
                 && !matches!(cur.kind, HyperlinkDestinationKind::TextAnchor(_))
@@ -288,8 +299,8 @@ pub(super) fn apply_edit_hyperlink(
             if let Some((_, cur)) = &current {
                 dest_ids.push(cur.self_id.clone());
             }
-        } else {
-            if destination_entry(doc, dest_id).is_some() {
+        } else if anchor.is_none() || mirror.is_some() {
+            if anchor.is_none() && destination_entry(doc, dest_id).is_some() {
                 return Err(OperationError::DuplicateNodeId {
                     id: dest_id.to_string(),
                 });
@@ -315,7 +326,9 @@ pub(super) fn apply_edit_hyperlink(
     let before = capture(doc, hyperlink_id, None, &dest_ids);
 
     if let Some(kind) = new_kind {
-        if in_place {
+        if in_place && anchor.is_some() {
+            // Already at the anchor: nothing moves.
+        } else if in_place {
             let cur_id = current.map(|(_, c)| c.self_id).unwrap_or_default();
             if let Some(d) = doc
                 .designmap
@@ -326,12 +339,16 @@ pub(super) fn apply_edit_hyperlink(
                 d.kind = kind;
             }
         } else {
-            doc.designmap
-                .hyperlink_destinations
-                .push(HyperlinkDestination {
-                    self_id: dest_id.to_string(),
-                    kind,
-                });
+            if anchor.is_none() {
+                doc.designmap
+                    .hyperlink_destinations
+                    .push(HyperlinkDestination {
+                        self_id: dest_id.to_string(),
+                        kind,
+                    });
+            } else if let Some(m) = mirror {
+                doc.designmap.hyperlink_destinations.push(m);
+            }
             if let Some(h) = doc
                 .designmap
                 .hyperlinks
@@ -365,6 +382,7 @@ pub(super) fn apply_edit_hyperlink(
             url: url.map(str::to_string),
             page: page.map(str::to_string),
             dest_id: dest_id.to_string(),
+            anchor: anchor.map(str::to_string),
         },
         inverse: Operation::RestoreHyperlink {
             state: serde_json::to_string(&before).unwrap_or_default(),

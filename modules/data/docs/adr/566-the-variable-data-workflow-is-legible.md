@@ -156,3 +156,30 @@ check's module is `src/candidates.ts` (it was `src/overflow.ts` in the amendment
 the tabs of one panel, the data workspace, each showing the parts of the data panels that do it
 (the scrubber under Preview variants, the outlier finder under Validate). The docked Bindings
 panel keeps its steps as buttons; in the workspace a step is a tab and changes what it shows.
+
+## Amendment (2026-12-18): the Data layout's control bar
+
+With the editor's control bar (editor ADR 1254), the Data layout's context
+(`paged.layout.mode:data`) has the module's controls (`src/bar/`, ids
+`media.paged.data.bar.<group>[.<control>]`, behind `contribute.control@1`). Which set shows follows
+the session, registered and disposed as it gains or loses its sources:
+
+- **No source** (Direct Layout 09.65). **Connect data…** opens a chooser that says, before
+  anything is read, where each kind of source is kept and what it may reach: a file is copied into
+  the document, a web address is read only once its origin is allowed. Cancel or Escape closes it
+  and gives the focus back to Connect data; a cancelled file picker does the same. Nothing is
+  created until a file is chosen. **File…** opens the picker straight away, **Datasets** the
+  workspace's Choose records, **Field mapping** its Bind fields. **This document** says where
+  sources and mappings are kept; **n of 6** is the step the session's state stands at (the six
+  steps above, read from the session's counts: no record count is invented) and opens it.
+- **A source** (09.66): the source the output query reads, the query (its records of the
+  source's in its title), **Record n of N** with ‹ ›, **Preview**, the record's **Issue**,
+  **Next issue** and **Template**. Browsing is the scrubber's read (ADR 569): a record is tried on
+  a copy (`newlyOversetAt`) and, while Preview is on, the page in view is drawn with it
+  (`pictureAt`); nothing is written. Next issue goes to the next record that leaves text overset;
+  the issue selects the frame it does not fit; Template drops the preview.
+
+`test/dl-bar.dom.test.tsx` holds both to the real stack: a cancelled chooser leaves no source,
+query, binding, page or write and the focus on Connect data; the longest of 24 selected records is
+found, its overflow selected and the template restored with the same 24 records, no page and no
+applied write.

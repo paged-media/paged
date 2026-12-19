@@ -28,6 +28,7 @@
 
 import type { DataRowEdit, ProviderRecordSet } from "@paged-media/plugin-api";
 import type { DataEngineLike } from "../engine";
+import type { QueryResultRef } from "../result-ref";
 import type { ImportFormat } from "./import";
 
 export const STORE_MISSING =
@@ -86,6 +87,14 @@ export interface QueryHandle {
   tables(): Awaitable<string[]>;
   /** Run `sql` and deliver its rows as `query`'s result; the row count. */
   ingest(query: string, sql: string): Awaitable<number>;
+  /** Data ADR 572: run `sql` as `query`'s result and, over the CSV
+   *  `sources` as written, the same records as written: one snapshot, its
+   *  reference. Absent on an engine built before it. */
+  snapshot?(
+    query: string,
+    sql: string,
+    sources: readonly string[],
+  ): Awaitable<QueryResultRef>;
   /** Run `sql` over the CSV `sources` as written and deliver the rows as
    *  `query`'s result; the row count, or null when no source is kept as
    *  written. */
@@ -141,6 +150,15 @@ export function storeHandle(e: DataEngineLike): QueryHandle | null {
     ingest(query, sql) {
       return e.store_ingest!(query, sql);
     },
+    ...(typeof e.snapshot_query === "function"
+      ? {
+          snapshot(query: string, sql: string, sources: readonly string[]) {
+            return e.snapshot_query!(query, sql, [
+              ...sources,
+            ]) as QueryResultRef;
+          },
+        }
+      : {}),
     ingestAsWritten(query, sql, sources) {
       return e.store_ingest_as_written!(query, sql, [...sources]) ?? null;
     },

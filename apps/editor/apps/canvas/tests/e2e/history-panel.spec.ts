@@ -116,8 +116,13 @@ test.describe("E2E History panel @feat:editor-shell.panels.history", () => {
     await expect(steps.nth(0)).toHaveText("Insert text frame");
     await expect(steps.nth(2)).toHaveAttribute("data-history-state", "current");
 
-    // The first step: the document as it was after step 1.
+    // The first step: the document as it was after step 1. A click
+    // chooses the step and says what a return undoes; Return here makes
+    // the round trip (Direct Layout 22.07, ADR 285 amended 2026-12-18).
     await steps.nth(0).click();
+    await expect(panel.locator("[data-history-confirm]")).toBeVisible();
+    expect(await undoLen(page)).toBe(3);
+    await panel.locator('[data-cockpit-action="history-return"]').click();
     await expect(steps.nth(0)).toHaveAttribute("data-history-state", "current");
     await expect(steps.nth(2)).toHaveAttribute("data-history-state", "undone");
     expect(await undoLen(page)).toBe(1);
@@ -125,6 +130,7 @@ test.describe("E2E History panel @feat:editor-shell.panels.history", () => {
 
     // The last (undone) step: redo up to it.
     await steps.nth(2).click();
+    await panel.locator('[data-cockpit-action="history-return"]').click();
     await expect(steps.nth(2)).toHaveAttribute("data-history-state", "current");
     expect(await undoLen(page)).toBe(3);
     expect(await textFrames(page)).toBe(3);

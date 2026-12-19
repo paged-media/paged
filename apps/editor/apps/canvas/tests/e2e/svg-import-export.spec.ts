@@ -80,14 +80,14 @@ const invoke = (page: Page, id: string) =>
   );
 
 test.describe("SVG through the engine", () => {
-  test("File ▸ Import ▸ SVG… brings in a gradient and a clip as one undo step @feat:editor-shell.import-svg-pdf-vectors @level:happy", async ({
+  test("File ▸ Import artwork ▸ SVG… brings in a gradient and a clip as one undo step @feat:editor-shell.import-svg-pdf-vectors @level:happy", async ({
     page,
   }) => {
     covers("menu:File/Import artwork/SVG…", "command:paged.file.importSvg");
     await openShell(page, { doc: true });
     const before = await counts(page);
     const chooser = page.waitForEvent("filechooser");
-    await clickMenuRow(page, "File/Import/SVG…");
+    await clickMenuRow(page, "File/Import artwork/SVG…");
     const fc = await chooser;
     expect((await fc.element().getAttribute("accept")) ?? "").toContain(".svg");
     await fc.setFiles({
@@ -108,7 +108,7 @@ test.describe("SVG through the engine", () => {
       .toBe(before.items);
   });
 
-  test("File ▸ Export ▸ SVG writes the page and the selection @feat:editor-shell.import-svg-pdf-vectors @level:happy", async ({
+  test("File ▸ Other formats ▸ SVG writes the page and the selection @feat:editor-shell.import-svg-pdf-vectors @level:happy", async ({
     page,
   }) => {
     covers(
@@ -119,7 +119,7 @@ test.describe("SVG through the engine", () => {
     );
     await openShell(page, { doc: true });
     const chooser = page.waitForEvent("filechooser");
-    await clickMenuRow(page, "File/Import/SVG…");
+    await clickMenuRow(page, "File/Import artwork/SVG…");
     await (
       await chooser
     ).setFiles({
@@ -143,12 +143,12 @@ test.describe("SVG through the engine", () => {
         text: Buffer.concat(chunks).toString("utf8"),
       };
     };
-    const pageSvg = await readDownload("File/Export/SVG (page)…");
+    const pageSvg = await readDownload("File/Other formats/SVG page…");
     expect(pageSvg.name).toMatch(/\.svg$/);
     expect(pageSvg.text).toContain("<linearGradient");
     expect(pageSvg.text).toContain("<clipPath");
     // The import selected what it made: the selection exports alone.
-    const selection = await readDownload("File/Export/SVG (selection)…");
+    const selection = await readDownload("File/Other formats/SVG selection…");
     expect(selection.name).toMatch(/-selection\.svg$/);
     expect(selection.text).toContain("<linearGradient");
     expect(selection.text).not.toEqual(pageSvg.text);

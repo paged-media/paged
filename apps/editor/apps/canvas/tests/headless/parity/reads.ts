@@ -165,17 +165,26 @@ export const READ_CASES: readonly ReadCase[] = [
   })),
   // Engine ADR 1390 — the direct editor's lookups and a page removal's
   // consequences.
-  ...(["conditionUsage", "swatchUsage", "textFields"] as const).map(
-    (kind): ReadCase => ({
-      fn: "paged.lookup",
-      variant: kind,
-      wire: (ask) =>
-        payload(ask, { kind: "requestLookup", payload: { kind } }, "lookup"),
-      boa: `paged.lookup(${JSON.stringify({ kind })})`,
-      plugin: (host) => host.document.lookup({ kind } as never),
-      cli: ["read", "lookup", "{doc}", JSON.stringify({ kind })],
-    }),
-  ),
+  // Engine ADR 1394 — the Direct Layout panels' lookups.
+  ...(
+    [
+      { kind: "conditionUsage" },
+      { kind: "swatchUsage" },
+      { kind: "textFields" },
+      { kind: "crossReferences" },
+      { kind: "exportTags" },
+      { kind: "wrapContour", itemId: `rectangle:${P.frame}` },
+    ] as const
+  ).map((query): ReadCase => ({
+    fn: "paged.lookup",
+    variant: query.kind,
+    wire: (ask) =>
+      payload(ask, { kind: "requestLookup", payload: query }, "lookup"),
+    boa: `paged.lookup(${JSON.stringify(query)})`,
+    plugin: (host) => host.document.lookup(query as never),
+    automation: (ed) => ed.automation.editor.lookup(query),
+    cli: ["read", "lookup", "{doc}", JSON.stringify(query)],
+  })),
   {
     fn: "paged.pageDeleteConsequences",
     wire: (ask) =>
@@ -189,6 +198,7 @@ export const READ_CASES: readonly ReadCase[] = [
       ),
     boa: `paged.pageDeleteConsequences(${JSON.stringify([P.page])})`,
     plugin: (host) => host.document.pageDeleteConsequences([P.page]),
+    automation: (ed) => ed.automation.editor.pageDeleteConsequences([P.page]),
     cli: ["read", "page-delete-consequences", "{doc}", P.page],
   },
   {

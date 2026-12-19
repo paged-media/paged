@@ -129,18 +129,20 @@ const EXPORTERS = [
 ] as const;
 const EDIT_CONTEXT = "rasterImage";
 
-/** The six the coverage gate reported as never named — four rail slots of
- *  their own plus two flyout members. */
+/** The six the coverage gate reported as never named. Since Direct Layout
+ *  10.13 they are one family, Image · Selections, in one rail slot whose
+ *  face is the Rectangular marquee; the other five are its flyout members
+ *  (image glue `tool-families.ts`). */
 const SELECTION_TOOLS = [
   { id: "media.paged.image.tool.marqueeRect", key: "y", ownSlot: true },
   {
     id: "media.paged.image.tool.marqueeEllipse",
     key: "shift+y",
-    ownSlot: true,
+    ownSlot: false,
   },
-  { id: "media.paged.image.tool.lasso", key: "shift+l", ownSlot: true },
+  { id: "media.paged.image.tool.lasso", key: "shift+l", ownSlot: false },
   { id: "media.paged.image.tool.polygonal-lasso", key: null, ownSlot: false },
-  { id: "media.paged.image.tool.magicWand", key: "shift+w", ownSlot: true },
+  { id: "media.paged.image.tool.magicWand", key: "shift+w", ownSlot: false },
   { id: "media.paged.image.tool.quickSelect", key: null, ownSlot: false },
 ] as const;
 
@@ -180,6 +182,8 @@ interface RegistryGlobal {
           | {
               type: string;
               entry?: string;
+              entryMode?: string;
+              exitPolicy?: string;
               toolIds?: string[];
               panelIds?: string[];
               matches?: (c: unknown) => boolean;
@@ -295,6 +299,8 @@ test.describe("plugin surface · paged.image", () => {
         ? {
             type: ec.type,
             entry: ec.entry,
+            entryMode: ec.entryMode ?? null,
+            exitPolicy: ec.exitPolicy,
             toolIds: ec.toolIds,
             panelIds: ec.panelIds,
           }
@@ -305,11 +311,12 @@ test.describe("plugin surface · paged.image", () => {
       `the ${EDIT_CONTEXT} edit context is registered`,
     ).not.toBeNull();
     expect(ctx?.entry, "entered by double-click").toBe("doubleClick");
-    // The context restricts the rail to its own tools — brush first,
-    // because that is what a designer who just double-clicked an image
-    // almost always wants. Order is load-bearing (`toolIds[0]` is focused
-    // on entry), so assert the head, not just membership.
-    expect(ctx?.toolIds?.[0]).toBe("media.paged.image.tool.brush");
+    // The context restricts the rail to its own tools, and entering arms
+    // none of them (extensions ADR 1116, inspect first): no entry mode is
+    // declared, and the edits are a draft the host applies on the way out.
+    expect(ctx?.toolIds).toContain("media.paged.image.tool.brush");
+    expect(ctx?.entryMode, "inspect first: no tool armed on entry").toBeNull();
+    expect(ctx?.exitPolicy).toBe("draft");
     expect(ctx?.panelIds, "the context names its own panel").toEqual([PANEL]);
   });
 
@@ -355,9 +362,9 @@ test.describe("plugin surface · paged.image", () => {
       ).toHaveCount(1, { timeout: 10_000 });
     }
 
-    // The two flyout members share a slot with their group's default, so
-    // their id must NOT also appear as a second slot — that would mean the
-    // rail grew a slot per tool and the grouping never took.
+    // The flyout members share a slot with their family's face, so their
+    // id must NOT also appear as a second slot — that would mean the rail
+    // grew a slot per tool and the grouping never took.
     for (const tool of SELECTION_TOOLS.filter((t) => !t.ownSlot)) {
       await expect(
         page.locator(`[data-tool-slot="${tool.id}"]`),

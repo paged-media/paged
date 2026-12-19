@@ -1271,6 +1271,7 @@ fn dummy_record(seq: u64) -> AppliedRecord {
     AppliedRecord {
         applied_seq: seq,
         label: None,
+        at_ms: None,
         kind: LoggedMutation::Text {
             op: crate::mutate::TextOp::InsertText {
                 story_id: String::new(),

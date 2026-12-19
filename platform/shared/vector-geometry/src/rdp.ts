@@ -37,6 +37,19 @@ export function segmentDistance(p: Vec2, a: Vec2, b: Vec2): number {
   return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
 }
 
+/** Distance from `p` to the LINE through a and b, not the segment: the
+ *  measure of the engine's own decimation (paged-geom's `perp_distance`,
+ *  which `simplifyPath` runs before it refits), so a preview of that op
+ *  keeps exactly the points it keeps. A and b at one point: the distance
+ *  to it. */
+export function lineDistance(p: Vec2, a: Vec2, b: Vec2): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-6) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+  return Math.abs(dx * (a[1] - p[1]) - (a[0] - p[0]) * dy) / len;
+}
+
 /** Simplify `points` to the subset whose removal would deviate the
  *  polyline by more than `tolerance` (same units as the points). */
 export function simplifyRdp(
@@ -53,11 +66,14 @@ export function simplifyRdp(
  * RDP simplification returning the KEPT INDICES into `points` (ascending).
  * The index form lets a caller carry per-sample side data (the pencil's
  * pressure lane, B-08) through the simplification losslessly — the kept
- * points map 1:1 onto the fitted anchors downstream.
+ * points map 1:1 onto the fitted anchors downstream. `distance` measures a
+ * point's deviation from its chord: the segment by default, `lineDistance`
+ * for the engine's decimation.
  */
 export function simplifyRdpIndices(
   points: ReadonlyArray<Vec2>,
   tolerance: number,
+  distance: (p: Vec2, a: Vec2, b: Vec2) => number = segmentDistance,
 ): number[] {
   if (points.length <= 2) return points.map((_, i) => i);
   const keep = new Array<boolean>(points.length).fill(false);
@@ -68,7 +84,7 @@ export function simplifyRdpIndices(
     let maxDist = 0;
     let index = -1;
     for (let i = first + 1; i < last; i++) {
-      const d = segmentDistance(points[i], points[first], points[last]);
+      const d = distance(points[i], points[first], points[last]);
       if (d > maxDist) {
         maxDist = d;
         index = i;

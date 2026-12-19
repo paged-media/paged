@@ -50,6 +50,7 @@ use serde_json::Value;
 
 mod console;
 mod controls;
+mod direct_layout;
 mod document;
 mod effects;
 mod frames;
@@ -75,6 +76,7 @@ mod xml;
 const ROW_SOURCES: &[&str] = &[
     include_str!("console.rs"),
     include_str!("controls.rs"),
+    include_str!("direct_layout.rs"),
     include_str!("document.rs"),
     include_str!("effects.rs"),
     include_str!("frames.rs"),

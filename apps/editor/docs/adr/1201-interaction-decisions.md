@@ -47,7 +47,7 @@ today and from accepted records:
 | D-06 | Frozen or live transform reference | Live modifiers over the gesture's initial geometry snapshot, recomputed on every update, never accumulated | No: confirms INV-5 of `reference/gestures.md` | — | `UXI-T11` |
 | D-07 | Key object for align | An explicit reference (selection, key object, margins, page, spread); the key object is shown, and every align route honours it | No: confirms the Align panel's key object (`packages/shell/src/state/align-scope.ts`) | — | `UXI-SEL-018`, in the align tests (the spec has no `UXI-T` for it) |
 | D-08 | Locked objects | Selectable for inspection, not editable until unlocked, shown as locked | No: as ADR 251, decision 2 (the locked indication is new) | — | `UXI-T13`, `UXI-T69` |
-| D-09 | Space during a mutating drag | The Hand waits until the drag settles, unless the tool's handler declares a lossless suspension | Yes: the spring-load deactivates the tool mid-drag | — | `UXI-OWN-011` in the adapter tests, `UXI-T10` |
+| D-09 | Space during a mutating drag | The Hand waits until the drag settles, unless the tool's handler declares a lossless suspension | Yes: the spring-load deactivates the tool mid-drag | — | `UXI-OWN-011` in the adapter tests, `UXI-T10`; the Pencil declares the suspension (`suspendsLosslessly`, amendment 2026-12-18): `DL-09.35` in `apps/canvas/test/tools/temporary-pan.dom.test.tsx` |
 | D-10 | A remote save fails after a local one | "Saved locally · Not synced", with Retry | New: the save state is dirty or saved | — | `UXI-T67` |
 | D-11 | Focus after in-context changes | The last meaningful control, else the canvas | No: extends ADR 234, decision 3, to the palette, menus and in-context mutations; fixes issue #32 | — | `UXI-T23`, `UXI-T24`, `UXI-T34` |
 | D-12 | Zoom range and actual size | One range, 5 % to 4,000 %. 100 % stays a camera scale of 1 (a point is a CSS px, an inch 72 CSS px), as in InDesign. Actual size is a separate, labelled view that shows an inch as 96 CSS px (about 133 %); a calibrated physical size is a further labelled option | No: the percentages keep their meaning; Actual size and the calibrated view are added | 246 | `UXI-T47`, `UXI-T48` |
@@ -160,3 +160,39 @@ View, the zoom menu, the command palette and Settings ▸ View scale.
 - **Tests.** The menu snapshot (`apps/canvas/test/shell/menu-tree.snapshot.txt`); the Playwright specs
   that name the rows (`tests/e2e/shell-menu-matrix.spec.ts`, `tests/e2e/uxi-navigation.spec.ts`,
   `tests/menu.spec.ts`).
+
+## Amendment 2026-12-18 (D-09: a lossless suspension, the Pencil's)
+
+The Direct Layout brief's 09.35 (Temporary pan) holds Space in the middle of a Pencil stroke, pans,
+and lets go: the Pencil and its preset come back with the same unfinished stroke. D-09's exception
+is built for it.
+
+- **Who declares.** A shell gesture handler answers `suspendsLosslessly()` (shell-side, as `busy`
+  is; not a contract member): its drag keeps everything it has built through
+  `onDeactivate("suspend")`. The canvas asks when a press begins and records the answer on the
+  press's session (`SessionSpec.suspendable`). The Pencil declares it; the Rectangle, the other
+  shape tools, the transforms and the Pen do not, and for them the Hand still waits until the drag
+  settles (`UXI-T10`). Only the Hand is taken at once; the Zoom (Cmd+Space) and Direct Selection
+  (Cmd) still wait.
+- **What the Hand does mid-drag.** The spring-load pushes the Hand at once; the gesture spine
+  suspends the Pencil (the same instance, no new activation) and the press's session stays open,
+  the same session. The rest of the drag pans the view from the point the Pencil last heard, so
+  that document point stays under the pointer; the Pencil hears none of those moves and the
+  document does not change. The cursor and the modifier hints are the Hand's (the closed hand while
+  it pans); the selection is not touched.
+- **Release.** Space let go with the button still down: the spine hands back the same handler,
+  its stroke and the options it read at the press, and the stroke goes on from where it stopped:
+  one path, one undo step. The button let go while the Hand pans: the press's release still goes
+  to the Pencil (the spine sends a press's release and its cancel to the handler that took the
+  press, in hand or suspended), which commits the stroke as drawn, ending at the point it stopped,
+  and the held Space keeps the Hand until it is let go. Escape, a lost pointer or a blur meanwhile
+  cancel the stroke with nothing written; a permanent tool switch drops the suspended handler.
+- **Code.** `packages/shell/src/tools/gesture-handler.ts` (`suspendsLosslessly`),
+  `tools/gesture-spine.ts` (the press's owner, `cancelPress`), `tools/use-spring-loaded-tools.ts`,
+  `interaction/coordinator.ts` (`suspendable`); `apps/canvas/src/ui/ViewportCanvas.tsx` (the
+  suspended drag's pan), `ui/useGestureSpine.ts`, `ui/viewport-canvas/`;
+  `packages/tools/src/handlers/pencil-tool.ts`.
+- **Tests.** `apps/canvas/test/tools/temporary-pan.dom.test.tsx` (`DL-09.35`: the pan mid-stroke
+  and the one path with the points from both sides of it, a release under the Hand, Escape; and a
+  Rectangle drag that still waits); `packages/shell/test/interaction/lossless-suspension.test.ts`
+  (the spine's routing of a suspended press).

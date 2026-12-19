@@ -25,6 +25,7 @@
 use super::*;
 
 mod batch;
+mod direct_layout;
 mod document;
 mod effects;
 mod frames;
@@ -230,6 +231,19 @@ impl CanvasModel {
             | Mutation::InsertFooterRow { .. }
             | Mutation::RemoveFooterRow { .. }
             | Mutation::SetCellSpan { .. } => self.translate_tables(mutation, mint_offset),
+            // Engine ADR 1394 — the Direct Layout panels' edits.
+            Mutation::ReplaceFont { .. }
+            | Mutation::SetBookmarkDestination { .. }
+            | Mutation::CreateArticle { .. }
+            | Mutation::RenameArticle { .. }
+            | Mutation::DeleteArticle { .. }
+            | Mutation::AddArticleMember { .. }
+            | Mutation::RemoveArticleMember { .. }
+            | Mutation::MoveArticleMember { .. }
+            | Mutation::AnchorFrame { .. }
+            | Mutation::SetStyleExportTag { .. } => {
+                self.translate_direct_layout(mutation, mint_offset)
+            }
             _ => None,
         }
     }

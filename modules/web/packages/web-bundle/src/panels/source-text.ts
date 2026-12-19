@@ -18,6 +18,8 @@
 
 import { defineMessages } from "@paged-media/strings";
 
+import type { OverflowPolicy } from "../../../web-model/src";
+
 /** The words of the source panel (`@paged-media/strings`). */
 export const SOURCE_TEXT = defineMessages("web.source", {
   title: "Web source",
@@ -143,4 +145,35 @@ export const SOURCE_TEXT = defineMessages("web.source", {
   overset: "overset",
   fits: "fits",
   deferred: "deferred: {list}",
+  // A stale draft reconciled before it is saved (Direct Layout 27.02).
+  reviewOverflow:
+    "The source draft uses a different overflow setting. Review it before saving.",
+  reviewMedia:
+    "The source draft uses a different media setting. Review it before saving.",
+  reviewChanged:
+    "The frame changed since this draft began, and so did the draft. Choose which version to keep before saving.",
+  reviewHtml: "HTML",
+  reviewCss: "CSS",
+  reviewFlow: "Flow",
+  reviewViewportWidth: "Viewport width",
+  reviewDraftValue: "Draft · {value}",
+  reviewFrameValue: "Frame · {value}",
+  reviewDraftVersion: "The draft’s version",
+  reviewFrameVersion: "The frame’s version",
+  reviewCancel: "Cancel",
+  reviewChoose: "Choose a version of each to save.",
 });
+
+/** The overflow policies' names and what each does. */
+export const OVERFLOW_LABEL: Record<OverflowPolicy, string> = {
+  clip: SOURCE_TEXT.overflowClip,
+  shrink: SOURCE_TEXT.overflowShrink,
+  grow: SOURCE_TEXT.overflowGrow,
+  thread: SOURCE_TEXT.overflowThread,
+};
+export const OVERFLOW_NOTE: Record<OverflowPolicy, string> = {
+  clip: SOURCE_TEXT.overflowClipNote,
+  shrink: SOURCE_TEXT.overflowShrinkNote,
+  grow: SOURCE_TEXT.overflowGrowNote,
+  thread: SOURCE_TEXT.overflowThreadNote,
+};

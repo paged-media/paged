@@ -163,6 +163,8 @@ function recorded(
   opened: string[],
   writes: Write[],
   picks: PickedFile[][],
+  /** The page in view, where the harness has no camera to say it. */
+  activePage?: string,
 ) {
   const shell = new Proxy(host.shell, {
     get(o, p, r) {
@@ -267,6 +269,11 @@ function recorded(
       if (p === "document") return document;
       if (p === "objects") return objects;
       if (p === "model") return model;
+      if (p === "viewport" && activePage)
+        return new Proxy(o.viewport, {
+          get: (v, k, rv) =>
+            k === "activePage" ? () => activePage : Reflect.get(v, k, rv),
+        });
       if (p === "supports")
         return (f: string) =>
           f === "shell.openPanel@1" ||
@@ -353,7 +360,14 @@ export async function unitEnv(
 
 /** The headless environment: the harness over the real canvas engine with
  *  the minimal document loaded. */
-export async function headlessEnv(): Promise<DataEnv & { h: HeadlessHost }> {
+export async function headlessEnv(
+  options: {
+    /** The face the engine sets text in, so it can measure overset. */
+    defaultFont?: Uint8Array;
+    /** The page in view (the harness has no camera). */
+    activePage?: string;
+  } = {},
+): Promise<DataEnv & { h: HeadlessHost }> {
   const mod = await loadDataModule();
   const logs: string[] = [];
   const opened: string[] = [];
@@ -363,13 +377,14 @@ export async function headlessEnv(): Promise<DataEnv & { h: HeadlessHost }> {
     console: consoleInto(logs),
     storage: mapBacking(),
     resolveFrom: ENGINE_ANCHOR ?? undefined,
+    ...(options.defaultFont ? { defaultFont: options.defaultFont } : {}),
   });
   await h.load(minimalIdml());
   let captured: BundleHost | null = null;
   const bundle = h.loadBundle({
     ...mod.dataBundle,
     activate: (bh: BundleHost) => {
-      captured = recorded(bh, opened, writes, picks);
+      captured = recorded(bh, opened, writes, picks, options.activePage);
       return mod.dataBundle.activate(captured);
     },
   } as typeof mod.dataBundle);

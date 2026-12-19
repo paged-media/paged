@@ -19,18 +19,24 @@
 
 // The rail's arrangement (chrome/rail/arrangement.ts, editor ADR 1255): the
 // stored preference, the slots a pinned or short rail draws, a slot's face
-// and a family's card.
+// and a family's card (chrome/rail/family-card.ts).
 
 import { describe, expect, test } from "bun:test";
 
 import {
   arrangeRail,
-  familyCardOf,
   familyNamer,
+  familyToolsOf,
+  pinnedToolOf,
+  pinSlotOf,
   railFaceOf,
-  railInventory,
   railPrefsOf,
+  toolPin,
 } from "../../../src/chrome/rail/arrangement";
+import {
+  familyCardOf,
+  railInventory,
+} from "../../../src/chrome/rail/family-card";
 import type { SlotModel } from "../../../src/chrome/rail/model";
 import type { ToolContribution } from "../../../src/registries/tool";
 
@@ -99,6 +105,53 @@ describe("arrangeRail", () => {
       groups(arrangeRail({ slots, active: "shape", capacity: 2 })),
     ).toEqual(["select", "shape"]);
   });
+
+  test("a tool pinned alone is a slot of its own beside its family's, stands for its family when in hand, and a short rail keeps it (Direct Layout 10.10)", () => {
+    const liquify = slot(
+      tool("warp", "liquify", { isGroupDefault: true }),
+      tool("twirl", "liquify"),
+      tool("wrinkle", "liquify"),
+    );
+    const rail = [...slots, liquify];
+    expect(pinnedToolOf(toolPin("twirl"))).toBe("twirl");
+    expect(pinnedToolOf("liquify")).toBeNull();
+    const alone = pinSlotOf(toolPin("twirl"), rail)!;
+    expect(alone.group).toBe(toolPin("twirl"));
+    expect(alone.members.map((m) => m.id)).toEqual(["twirl"]);
+    expect(alone.defaultTool.id).toBe("twirl");
+    expect(pinSlotOf(toolPin("gone"), rail)).toBeUndefined();
+
+    // Twirl in hand: its own pin stands for the family, no temporary slot.
+    const pinned = arrangeRail({
+      slots: rail,
+      pins: ["select", toolPin("twirl")],
+      active: "liquify",
+      activeTool: "twirl",
+    });
+    expect(groups(pinned)).toEqual(["select", toolPin("twirl")]);
+    expect(pinned.temporary).toBeNull();
+    // Wrinkle in hand: the family's slot joins for now.
+    const other = arrangeRail({
+      slots: rail,
+      pins: ["select", toolPin("twirl")],
+      active: "liquify",
+      activeTool: "wrinkle",
+    });
+    expect(groups(other)).toEqual(["select", toolPin("twirl"), "liquify"]);
+    expect(other.temporary).toBe("liquify");
+    // A short rail keeps Selection and the tool in hand's own pin.
+    expect(
+      groups(
+        arrangeRail({
+          slots: rail,
+          pins: ["type", "frame", toolPin("twirl"), "select"],
+          active: "liquify",
+          activeTool: "twirl",
+          capacity: 2,
+        }),
+      ),
+    ).toEqual([toolPin("twirl"), "select"]);
+  });
 });
 
 describe("railFaceOf", () => {
@@ -166,6 +219,16 @@ describe("familyCardOf", () => {
     ]);
     expect(card.hint).toBe("The pivot stays visible.");
     expect(card.count).toBe(3);
+    // What the rail reads as it draws (a slot with more than one has a
+    // flyout): the card's tools, not yet arranged.
+    const listed = familyToolsOf(cut, scissors, tools, familyOf, all);
+    expect(listed.family).toBe(card.family);
+    expect(listed.members.map((t) => t.id)).toEqual([
+      "rotate",
+      "reshape",
+      "scissors",
+    ]);
+    expect(listed.others).toEqual([knife]);
   });
 
   test("the inventory lists each family once and the planned tools apart", () => {

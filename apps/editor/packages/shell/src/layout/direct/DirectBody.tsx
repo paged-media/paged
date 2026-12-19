@@ -55,6 +55,8 @@ import { useChromeRegions } from "../../state/chrome-regions";
 import { useCompactLayout } from "../../state/compact";
 import { useOptionalEditContextStack } from "../../state/edit-context-stack";
 import { useEditorScope } from "../../state/editor-scope";
+import { useRegistryView } from "../../state/live";
+import { useRegistries } from "../../state/registries-context";
 import { useOptionalPaged } from "../../state/paged-editor";
 import type { ShellBodyProps } from "../shell-body";
 import { ShellNotices, ShellServices } from "../ShellServices";
@@ -75,11 +77,22 @@ import { useWorkspaceChooserRows } from "./workspace-chooser-menu";
 
 /** The bar region (editor ADR 1254): the Direct Layout control bar. While
  *  a module's edit context is entered the context toolbar keeps the
- *  region: its segment holds the tool in hand and its options, which have
- *  not moved onto the bar yet. */
+ *  region, its segment holding the tool in hand and its options, unless
+ *  the module contributes controls for that context (its bar, Direct
+ *  Layout 09.60–09.70): then the control bar draws them, with the
+ *  module's older groups through the adapter, and the trail floats over
+ *  the work area. */
 function DirectBar({ paged }: { paged: unknown }) {
   const entered = useOptionalEditContextStack()?.active ?? null;
-  return entered ? <ContextToolbar paged={paged} /> : <ControlBar />;
+  const controls = useRegistryView(useRegistries().controls);
+  const contributed =
+    entered !== null &&
+    controls.list().some((c) => c.contexts.includes(entered.type));
+  return entered && !contributed ? (
+    <ContextToolbar paged={paged} />
+  ) : (
+    <ControlBar />
+  );
 }
 
 export function DirectBody({

@@ -31,7 +31,11 @@ import {
   type CompileResult,
   type RuleOp,
 } from "@paged-media/helpers";
-import { space, status as statusColor } from "@paged-media/panel-kit";
+import {
+  FieldSelect,
+  space,
+  status as statusColor,
+} from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { INSPECTOR as M } from "../messages";
@@ -121,7 +125,7 @@ export function BindForm({
     onChange: (v: string) => void,
     label: string,
   ) => (
-    <select
+    <FieldSelect
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
@@ -131,7 +135,7 @@ export function BindForm({
           {f}
         </option>
       ))}
-    </select>
+    </FieldSelect>
   );
   return (
     <div style={col} data-data-bind-form={mode}>
@@ -170,7 +174,7 @@ export function BindForm({
                 (v) => setRule(i, { field: v }),
                 t(M.field),
               )}
-              <select
+              <FieldSelect
                 aria-label={t(M.op)}
                 value={r.op}
                 onChange={(e) => setRule(i, { op: e.target.value as RuleOp })}
@@ -184,7 +188,7 @@ export function BindForm({
                         : op}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
               {r.op !== "blank" && (
                 <input
                   aria-label={t(M.ruleValue)}

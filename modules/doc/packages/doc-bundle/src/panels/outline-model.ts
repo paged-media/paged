@@ -148,6 +148,24 @@ export function sortedDiagnostics(ir: LoweredDoc): Diagnostic[] {
   );
 }
 
+/** What Word export keeps from the original instead of writing it from
+ *  the canvas (Direct Layout 26.01): the import's notes on what is drawn
+ *  approximately here and what is not shown here. Save-back splices only
+ *  the edited text, runs, cells and styles into the kept file (doc ADR
+ *  602), so neither is written from its stand-in. */
+export function exportLimits(ir: LoweredDoc): {
+  approximated: number;
+  omitted: number;
+} {
+  let approximated = 0;
+  let omitted = 0;
+  for (const d of ir.diagnostics) {
+    if (d.severity === "approximated") approximated += 1;
+    else if (d.severity === "dropped") omitted += 1;
+  }
+  return { approximated, omitted };
+}
+
 // ── A minimal document store (activate writes, the panel subscribes) ──
 
 export interface DocPanelDoc {
@@ -223,6 +241,35 @@ export function paragraphRange(
       seen += 1;
     }
     offset += t.length + 1;
+  }
+  return null;
+}
+
+/** The `occurrence`-th paragraph whose text is `text` across a document's
+ *  stories in reading order (a standalone document has one story per Word
+ *  section, and the outline counts its headings across all of them): the
+ *  story that holds it and its range there. Null when none does. */
+export function headingRangeIn(
+  stories: ReadonlyArray<{
+    storyId: string;
+    paragraphs: ReadonlyArray<{ runs: ReadonlyArray<{ text: string }> }>;
+  }>,
+  text: string,
+  occurrence = 0,
+): { storyId: string; start: number; end: number } | null {
+  const want = text.trim();
+  let before = 0;
+  for (const story of stories) {
+    const range = paragraphRange(story.paragraphs, want, occurrence - before);
+    if (range) return { storyId: story.storyId, ...range };
+    for (const p of story.paragraphs)
+      if (
+        p.runs
+          .map((r) => r.text)
+          .join("")
+          .trim() === want
+      )
+        before += 1;
   }
   return null;
 }

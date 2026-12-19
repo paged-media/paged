@@ -35,7 +35,7 @@
 // it starts at the identity and a test zooms with `g.zoom(scale)`.
 
 import { act, cleanup, render } from "@testing-library/react";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, type ComponentType } from "react";
 
 import {
   CanvasClient,
@@ -46,6 +46,7 @@ import {
 } from "@paged-media/client";
 import {
   PagedShell,
+  preloadToolGestures,
   useCamera,
   useDocument,
   usePaged,
@@ -182,14 +183,21 @@ export interface MountCanvasOptions {
   profile?: ResolvedProfile;
   /** The editor's own stores (its settings storage, say). */
   scope?: EditorScope;
+  /** More of the app's canvas integration, mounted inside the shell: a
+   *  test of typing mounts the text entry (`useTextEditing`) here. */
+  integration?: ComponentType;
 }
 
 export async function mountCanvas(
   idml: Uint8Array,
   options: MountCanvasOptions = {},
 ): Promise<MountedCanvas> {
-  const { profile, scope } = options;
+  const { profile, scope, integration: More } = options;
   stubDom();
+  // The tools' handlers load on demand (Direct Layout BUD-2); a test drives
+  // them in hand. A press made before one has loaded is the unit tests'
+  // (shell lazy-gesture, tools lazy-handlers).
+  await preloadToolGestures(BUILT_IN_TOOLS);
   const engines = await headlessEngineModule();
   const worker = createEngineWorker(engines.create(), {
     gestureReader: (buffer) => new GestureBuffer(buffer),
@@ -224,6 +232,7 @@ export async function mountCanvas(
         {...(scope ? { scope } : {})}
       >
         <Integration handle={handle} onBridge={(b) => (bridge = b)} />
+        {More ? <More /> : null}
       </PagedShell>,
     );
   });

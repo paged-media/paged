@@ -37,6 +37,7 @@ import {
   ChoiceRow,
   FieldInput,
   FieldSelect,
+  MenuButton,
   space,
 } from "@paged-media/panel-kit";
 
@@ -143,7 +144,6 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [menu, setMenu] = useState<string | null>(null);
   const [format, setFormat] = useState<"abr" | "json">("json");
   const last = p.presets.length - 1;
   const needle = query.trim().toLowerCase();
@@ -165,7 +165,6 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
   const onRowKey = (id: string) => (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "F2" && e.target === e.currentTarget) {
       e.preventDefault();
-      setMenu(null);
       setRenaming(id);
     }
   };
@@ -264,90 +263,41 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
                     {t(M.active)}
                   </span>
                 ) : null}
-                <button
-                  type="button"
-                  aria-label={t(M.more, { name: preset.name })}
-                  aria-haspopup="menu"
-                  aria-expanded={menu === preset.id}
-                  data-brush-preset-more={preset.id}
-                  onClick={() =>
-                    setMenu((open) => (open === preset.id ? null : preset.id))
-                  }
+                <MenuButton
+                  label={t(M.more, { name: preset.name })}
+                  triggerData={{ "data-brush-preset-more": preset.id }}
+                  menuData={{ "data-brush-preset-menu": preset.id }}
+                  items={[
+                    {
+                      id: "rename",
+                      label: t(M.renameItem),
+                      data: { "data-brush-preset-rename": preset.id },
+                      onSelect: () => setRenaming(preset.id),
+                    },
+                    {
+                      id: "up",
+                      label: t(M.moveUp),
+                      disabled: i === 0,
+                      data: { "data-brush-preset-up": preset.id },
+                      onSelect: () => p.onMove(i, i - 1),
+                    },
+                    {
+                      id: "down",
+                      label: t(M.moveDown),
+                      disabled: i === last,
+                      data: { "data-brush-preset-down": preset.id },
+                      onSelect: () => p.onMove(i, i + 1),
+                    },
+                    {
+                      id: "delete",
+                      label: t(M.delete),
+                      data: { "data-brush-preset-delete": preset.id },
+                      onSelect: () => p.onDelete(preset.id),
+                    },
+                  ]}
                 >
                   ⋯
-                </button>
-                {menu === preset.id ? (
-                  <div
-                    role="menu"
-                    aria-label={t(M.more, { name: preset.name })}
-                    data-brush-preset-menu={preset.id}
-                    style={{
-                      position: "absolute",
-                      right: 0,
-                      top: "100%",
-                      zIndex: 1,
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 2,
-                      padding: space[1],
-                      background: "var(--pg-panel, #fff)",
-                      border: "1px solid var(--pg-border, #e3e3e3)",
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") {
-                        e.stopPropagation();
-                        setMenu(null);
-                      }
-                    }}
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      data-brush-preset-rename={preset.id}
-                      onClick={() => {
-                        setMenu(null);
-                        setRenaming(preset.id);
-                      }}
-                    >
-                      {t(M.renameItem)}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={i === 0}
-                      data-brush-preset-up={preset.id}
-                      onClick={() => {
-                        setMenu(null);
-                        p.onMove(i, i - 1);
-                      }}
-                    >
-                      {t(M.moveUp)}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={i === last}
-                      data-brush-preset-down={preset.id}
-                      onClick={() => {
-                        setMenu(null);
-                        p.onMove(i, i + 1);
-                      }}
-                    >
-                      {t(M.moveDown)}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      data-brush-preset-delete={preset.id}
-                      onClick={() => {
-                        setMenu(null);
-                        p.onDelete(preset.id);
-                      }}
-                    >
-                      {t(M.delete)}
-                    </button>
-                  </div>
-                ) : null}
+                </MenuButton>
               </ChoiceRow>
             );
           })}

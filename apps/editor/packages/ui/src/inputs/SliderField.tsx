@@ -25,10 +25,15 @@
 // once too and moves the thumb. Escape during a drag puts the stored value
 // back and commits nothing.
 
+import { Slider } from "@paged-media/panel-kit";
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
 import { NumericField, type NumericCommitMeta } from "./NumericField";
+
+/** The slider alone is panel-kit's: one thumb for the editor and the
+ *  modules. */
+export { Slider, type SliderProps } from "@paged-media/panel-kit";
 
 export interface SliderFieldProps {
   /** The property's name: the slider's and the number's ("Shadow
@@ -155,26 +160,20 @@ export function SliderField(props: SliderFieldProps) {
       {...props.dataAttributes}
       style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}
     >
-      <input
-        type="range"
-        data-slider-thumb=""
+      <Slider
         aria-label={label}
-        aria-valuetext={shown === null ? undefined : text(shown)}
+        valueText={shown === null ? undefined : text(shown)}
         min={min}
         max={max}
         step={step}
         disabled={disabled}
         value={shown ?? min}
-        onChange={(e) => move(Number(e.target.value))}
+        onChange={move}
         onPointerUp={release}
         onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
         onBlur={release}
-        style={{
-          flex: "1 1 auto",
-          minWidth: 60,
-          accentColor: "var(--pg-primary)",
-        }}
+        style={{ flex: "1 1 auto", minWidth: 60 }}
       />
       <NumericField
         value={shown}

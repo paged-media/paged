@@ -45,7 +45,14 @@ import type {
   QueryPreview,
   VariableSummary,
 } from "../session";
-import { color, font, space, status } from "@paged-media/panel-kit";
+import {
+  color,
+  FieldSelect,
+  FieldTextarea,
+  font,
+  space,
+  status,
+} from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 import { DATASET as M } from "../messages";
 import type { WorkflowStepId } from "../workflow";
@@ -354,7 +361,7 @@ export function makeDatasetPanel(
         {shows("records") && (
           <label style={row}>
             {t(M.locale)}{" "}
-            <select
+            <FieldSelect
               value={locale}
               onChange={(e) => {
                 const next = e.target.value;
@@ -374,7 +381,7 @@ export function makeDatasetPanel(
                   </option>
                 ))
               )}
-            </select>
+            </FieldSelect>
           </label>
         )}
 
@@ -409,7 +416,7 @@ export function makeDatasetPanel(
             {shows("records", "preview", "publish") && (
               <label style={row}>
                 {t(M.query)}{" "}
-                <select
+                <FieldSelect
                   value={selected}
                   onChange={(e) => {
                     setQuery(e.target.value);
@@ -423,7 +430,7 @@ export function makeDatasetPanel(
                       {q}
                     </option>
                   ))}
-                </select>
+                </FieldSelect>
               </label>
             )}
 
@@ -541,7 +548,7 @@ export function makeDatasetPanel(
                   >
                     {t(M.perGroup)}
                   </button>
-                  <select
+                  <FieldSelect
                     aria-label={t(M.groupBy)}
                     data-data-batch-group=""
                     value={group}
@@ -553,7 +560,7 @@ export function makeDatasetPanel(
                         {f}
                       </option>
                     ))}
-                  </select>
+                  </FieldSelect>
                   <button
                     type="button"
                     onClick={() => void showPlan("oneCatalog")}
@@ -692,7 +699,7 @@ export function makeDatasetPanel(
                   {dataSets.length > 0 && (
                     <div style={row}>
                       {t(M.dataSet)}{" "}
-                      <select
+                      <FieldSelect
                         value={activeSet}
                         onChange={(e) => void switchTo(e.target.value)}
                       >
@@ -702,7 +709,7 @@ export function makeDatasetPanel(
                             {d}
                           </option>
                         ))}
-                      </select>
+                      </FieldSelect>
                       <span style={note}>
                         {t(M.setsNote, { count: dataSets.length })}
                       </span>
@@ -714,7 +721,7 @@ export function makeDatasetPanel(
                       is shell.saveFile — K-10, built upstream in plugin-sdk
                       main but not in any published contract yet. */}
                       <span style={note}>{t(M.cannotSave)}</span>
-                      <textarea
+                      <FieldTextarea
                         readOnly
                         value={exportedXml}
                         rows={8}

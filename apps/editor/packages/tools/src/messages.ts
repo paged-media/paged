@@ -126,4 +126,14 @@ export const PEN_TOOL = defineMessages("tools.pen", {
   // What the modifiers do with the Pen (its `modifierHints`, IC10).
   constrain: "Constrain to 45°",
   noSnap: "Ignore snapping",
+  // The bar's readouts while a path is drawn (Direct Layout 09.39).
+  pagePath: "Page path",
+  pointsOf: "{count, plural, one {# point} other {# points}}",
+  enter: "Enter",
+  firstPoint: "First point",
+  escape: "Escape",
+  finishOpen: "Finish open",
+  discard: "Discard",
+  closePath: "Close path",
+  cancel: "Cancel",
 });

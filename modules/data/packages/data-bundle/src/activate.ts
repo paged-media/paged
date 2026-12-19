@@ -43,11 +43,13 @@ import { runMergeCommand } from "./merge-command";
 import type { RepeatOptions } from "./repeat";
 import { makeWorkspacePanel } from "./panels/workspace-panel";
 import { stepRequests, WORKSPACE_PANEL_ID } from "./workspace";
+import { contributeDataBar } from "./bar/data-bar";
 import type { WorkflowStepId } from "./workflow";
 import { contributeObjectModel } from "./object-model";
 import {
   dataObjectsPanel,
   OBJECTS_PANEL_ID,
+  overviewSelection,
   publishObjectLists,
 } from "./panels/objects-panel";
 
@@ -106,10 +108,18 @@ export function activate(host: BundleHost): BundleHandle {
   // its step; the six panel ids are gone (an editor reads a saved layout's
   // or a profile's old id as the workspace, feature-ids' deprecations).
   const steps = stepRequests();
-  const showStep = (step: WorkflowStepId): void => {
-    steps.request(step);
+  const showStep = (step: WorkflowStepId, from?: string): void => {
+    steps.request(step, from);
     host.shell.openPanel(WORKSPACE_PANEL_ID);
   };
+  // Direct Layout 30.02 — a Data overview row's action passes its object's
+  // address: the step it opens shows that object and leads back to it.
+  const fromOverview = (payload: unknown): string | undefined =>
+    typeof payload === "string" && overviewSelection(payload) !== null
+      ? payload
+      : undefined;
+  // Direct Layout 09.65, 09.66 — the Data layout's bar.
+  const disposeBar = contributeDataBar(host, session, showStep);
   contributePanel(host, {
     id: WORKSPACE_PANEL_ID,
     title: t(M.workspacePanel),
@@ -157,13 +167,13 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.data.command.importData",
     title: t(M.importData),
     category: "Data",
-    handler: () => showStep("connect"),
+    handler: (_paged, payload) => showStep("connect", fromOverview(payload)),
   });
   host.contribute.command({
     id: "media.paged.data.command.defineBinding",
     title: t(M.defineBinding),
     category: "Data",
-    handler: () => showStep("bind"),
+    handler: (_paged, payload) => showStep("bind", fromOverview(payload)),
   });
   host.contribute.command({
     id: "media.paged.data.command.resolveBindings",
@@ -255,9 +265,9 @@ export function activate(host: BundleHost): BundleHandle {
     handler: (_paged, payload) => {
       const p = (payload ?? {}) as { name?: string };
       if (!p.name) {
-        // No set named (the menu row, the palette): picking one is the
-        // user's choice, made in the data sets of Preview variants.
-        showStep("preview");
+        // No set named (the menu row, the palette, an overview row): picking
+        // one is the user's choice, made in the data sets of Preview variants.
+        showStep("preview", fromOverview(payload));
         return { applied: 0, skipped: {} };
       }
       return session.applyDataSet(p.name);
@@ -269,7 +279,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.data.command.editQuery",
     title: t(M.editQuery),
     category: "Data",
-    handler: () => showStep("records"),
+    handler: (_paged, payload) => showStep("records", fromOverview(payload)),
   });
 
   // ADR 024 — the dataBinding edit context.
@@ -371,6 +381,7 @@ export function activate(host: BundleHost): BundleHandle {
   return {
     dispose() {
       documentOpenedSub.dispose();
+      disposeBar();
       sessions.delete(host);
       session.dispose();
       menuSub.dispose();

@@ -22,10 +22,11 @@
 // protocol v28's list-authoring text paths
 // (`paragraphListType` / `paragraphBulletCharacter` /
 // `paragraphNumberingFormat`, all `Value::Text`). The list-definition
-// rows (List / Level / Restart / Position) stay honest seams, so the
-// panel keeps its Partial badge (the Glyphs precedent). The op-level
-// round-trip is e2e/bullets-ops.spec.ts; this proves the live
-// controls render and the list-type segment commits.
+// rows (List / Level / Restart / Position) were honest seams until
+// Direct Layout PN-2h read them from the engine's numbering (ADR 207,
+// amended 2026-12-18): no seam is left, so no Partial badge. The
+// op-level round-trip is e2e/bullets-ops.spec.ts; this proves the live
+// controls render.
 
 import { test, expect } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
@@ -39,19 +40,23 @@ const REPO_ROOT = pathResolve(__dirname, "..", "..", "..");
 const FIXTURE = `${REPO_ROOT}/corpus/idml/generated/text.idml`;
 const NUMBERING_FIXTURE = `${REPO_ROOT}/corpus/idml/generated/numbering.idml`;
 
-test.describe("W2.4 — Bullets & Numbering panel (partial-live)", () => {
+test.describe("W2.4 — Bullets & Numbering panel (live)", () => {
   test.beforeEach(async ({ page }) => {
     await openCanvas(page);
     await loadIdml(page, FIXTURE);
     await openPanel(page, "paged.bullets-numbering");
   });
 
-  test("AC-BN-1 — panel mounts with the Partial badge and live controls @feat:editor-shell.panels.bullets-numbering @level:smoke", async ({
+  test("AC-BN-1 — panel mounts live, with no Partial badge, and its controls @feat:editor-shell.panels.bullets-numbering @level:smoke", async ({
     page,
   }) => {
     const root = page.locator('[data-bullets-panel="ready"]');
     await expect(root).toBeVisible();
-    await expect(root.locator('[data-panel-status="partial"]')).toBeVisible();
+    // Direct Layout PN-2h (ADR 207, amended 2026-12-18): the list rows read
+    // the engine's numbering, so no seam is left and the Partial badge is
+    // gone with them.
+    await expect(root.locator("[data-panel-status]")).toHaveCount(0);
+    await expect(root.locator("[data-seam]")).toHaveCount(0);
     // The current list above the proposed assignment (a draft: Numbers,
     // Bullets or None), then the named lists.
     await expect(root.locator("[data-current-list]")).toBeVisible();

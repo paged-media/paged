@@ -26,14 +26,18 @@ import type { WorkflowStepId } from "./workflow";
 export const WORKSPACE_PANEL_ID = "media.paged.data.panel.workspace";
 
 /** The step asked for last, and a number that grows with every request (the
- *  same step asked for twice is two requests: the second brings it back). */
+ *  same step asked for twice is two requests: the second brings it back).
+ *  `from`: the Data overview row whose action asked (its object's address),
+ *  so the step can show that object and lead back to its row (Direct
+ *  Layout 30.02). */
 export interface StepRequest {
   readonly step: WorkflowStepId | null;
   readonly seq: number;
+  readonly from?: string;
 }
 
 export interface StepRequests {
-  request(step: WorkflowStepId): void;
+  request(step: WorkflowStepId, from?: string): void;
   read(): StepRequest;
   subscribe(listener: () => void): () => void;
 }
@@ -42,8 +46,12 @@ export function stepRequests(): StepRequests {
   let current: StepRequest = { step: null, seq: 0 };
   const listeners = new Set<() => void>();
   return {
-    request(step) {
-      current = { step, seq: current.seq + 1 };
+    request(step, from) {
+      current = {
+        step,
+        seq: current.seq + 1,
+        ...(from !== undefined ? { from } : {}),
+      };
       for (const l of [...listeners]) l();
     },
     read: () => current,

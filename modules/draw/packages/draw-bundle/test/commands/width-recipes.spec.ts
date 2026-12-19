@@ -124,3 +124,29 @@ describe("paged.draw commands, no engine — updateLinkedRecipes", () => {
     expect(r.logs.some((l) => l.includes("nothing selected"))).toBe(true);
   });
 });
+
+describe("paged.draw commands, no engine — openRecipeOptions", () => {
+  it("selects the recipe's source and raises its options panel; a payload naming no recipe changes nothing", async () => {
+    covers("command:media.paged.draw.command.openRecipeOptions");
+    const elements = doc();
+    elements[0]!.meta = {
+      v: 1,
+      data: { repeatSource: { repeat: "rep-9", index: 0 } },
+    } as never;
+    const r = unitRig(elements, { selection: [POLY], shell: true });
+    await r.run(`${C}.openRecipeOptions`, {
+      recipe: "plugin:media.paged.draw/repeat/rep-9",
+    });
+    expect(r.opened).toEqual(["media.paged.draw.panel.repeat"]);
+    expect(r.host.selection.get().map((e) => e.id)).toEqual([RECT.id]);
+    expect(r.sent()).toEqual([]);
+
+    r.reset();
+    await r.run(`${C}.openRecipeOptions`, { recipe: "rectangle:urect" });
+    expect(r.opened).toEqual([]);
+    expect(r.sent()).toEqual([]);
+    expect(r.logs.some((l) => l.includes("the payload names no pattern"))).toBe(
+      true,
+    );
+  });
+});

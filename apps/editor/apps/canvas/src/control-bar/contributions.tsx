@@ -63,6 +63,7 @@ import {
 } from "../cockpit/control-bar";
 import { PAGED_VIEW_GO_TO_PAGE } from "../commands/app/ids";
 import { objectContextContributions } from "./contexts";
+import { modeContributions } from "./modes";
 import { openingContribution } from "./opening";
 import { textContextContributions } from "./text";
 import { TEXT_CONTEXTS } from "./text/kit";
@@ -243,10 +244,11 @@ export function registerHostControls(registries: {
   const objects = objectContextContributions();
   const text = textContextContributions();
   const opening = openingContribution();
+  const modes = modeContributions();
   const disposables = [
     ...groups().map((g) => registries.controlGroups.register(g)),
     ...controls().map((c) => registries.controls.register(c)),
-    ...[opening, objects, text].flatMap((part) => [
+    ...[opening, objects, text, modes].flatMap((part) => [
       ...part.groups.map((g) => registries.controlGroups.register(g)),
       ...part.controls.map((c) => registries.controls.register(c)),
     ]),

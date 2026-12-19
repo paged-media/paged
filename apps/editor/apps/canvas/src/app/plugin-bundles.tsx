@@ -84,6 +84,7 @@ import {
 } from "@paged-media/shell";
 import { placeDropped } from "../document/data-drop";
 import { cockpitActionsOf } from "@paged-media/shell";
+import { requestListFocus } from "@paged-media/shell/state/list-focus";
 import { referenceTypedCommands } from "@paged-media/helpers";
 import { referenceDoorOf } from "../commands/reference-commands";
 import { appCatalogRegistry } from "../panels/catalog-registry";
@@ -302,8 +303,10 @@ export function PluginBundles() {
       panelTarget: (panelId, target) => {
         if (panelId === STYLE_OPTIONS_PANEL) targetStyleOptions(scope, target);
       },
-      enterEditContext: (type, elementId) =>
-        enterContextRef.current(type, elementId),
+      // Extensions ADR 348 amendment 4: the list row the focus returns to.
+      panelFocus: (panelId, focus) => requestListFocus(scope, panelId, focus),
+      enterEditContext: (type, elementId, options) =>
+        enterContextRef.current(type, elementId, options),
       exitEditContext: (type, opts) =>
         exitEditContextAsked(scope, () => liveExitStack(), type, opts),
       widgets: {

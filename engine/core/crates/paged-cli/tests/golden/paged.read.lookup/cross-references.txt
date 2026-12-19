@@ -1,0 +1,12 @@
+$ paged read lookup doc.paged '{"kind":"crossReferences"}'
+--- exit: 0
+--- stdout
+{
+  "kind": "lookup",
+  "payload": {
+    "answer": [],
+    "kind": "crossReferences"
+  }
+}
+--- stderr
+(empty)

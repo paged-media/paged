@@ -69,7 +69,7 @@ and each one names the plugins that follow it and those that do not.
 | [345](345-presentations-and-module-views.md) | Presentations and module views: a bundle's surface on the screen, a second window, in place of the canvas | Accepted 2026-10-25; amended 2026-10-30 (the media door, C6) |
 | [346](346-page-layers.md) | A page as layers: the background and each item alone, at one scale | Accepted 2026-10-25; amended 2026-10-28 (paragraph layers) |
 | [347](347-the-lowering-kit-translates-a-look.md) | The lowering kit translates a look, once: `nativeFxOps`, gradient swatches, the one label escape | Accepted 2026-10-29 |
-| [348](348-editing-doors.md) | The editing doors: control-bar groups, scoped keys, status items, the text selection | Accepted 2026-10-24 (amendment 2, 2026-12-17: controls, groups that yield, tool option conditions, phase hints) |
+| [348](348-editing-doors.md) | The editing doors: control-bar groups, scoped keys, status items, the text selection | Accepted 2026-10-24 (amendment 2, 2026-12-17: controls, groups that yield, tool option conditions, phase hints; amendment 4, 2026-12-18: a panel's focus on return; amendment 8, 2026-12-19: an applicability that learns its answer late) |
 | [349](349-review-and-structure-doors.md) | The structure doors: headers, footers and notes edited in place (C6); amendment 1: the markup margin band (C5) and `text.contentRange` | Accepted 2026-10-28, amended 2026-10-29 |
 | [1100](1100-the-ml-doors.md) | The ML doors: seven typed capabilities, two tiers, nothing off the machine | Accepted 2026-10-24 |
 | [1101](1101-the-comments-door.md) | The comments door: `host.comments` over the document door, and `contribute.commentAnchor` | Accepted 2026-11-01 |
@@ -87,6 +87,7 @@ and each one names the plugins that follow it and those that do not.
 | [1113](1113-a-data-record-is-placed-by-its-key.md) | `data@1` names a record by its key: `DataTableInfo.key`, `placeRecord` by number or `{ key }`; a key no record or several hold is refused (PM-0023) | Accepted 2026-12-13; amended 2026-12-13 (`saveView`, `DataView`) |
 | [1114](1114-a-plug-in-asks-for-a-sign-off.md) | A plug-in asks for a sign-off and a person gives it (`host.publication.signOff`, `capabilities.publication.signOff`, `publication.signOff@1`) (PM-0023) | Accepted 2026-12-16 |
 | [1115](1115-a-story-range-names-its-paragraph-and-its-cell.md) | A story range names a caret's paragraph (`#<paragraph>`) and a table cell (`@<table>/<row>,<col>`); pre-71 `content` and an action script's text selection count story characters | Accepted 2026-12-18 |
+| [1116](1116-an-edit-context-holds-a-draft.md) | An edit context holds a draft (`exitPolicy: "draft"`, `onApply`, `onSaveCopy`, `pendingWork`; `editContext.draft@1`), starts in inspection (`entryMode`, `enterEditContext(…, { tool })`; `editContext.entryMode@1`), and a panel names the contexts it serves and its home (`contexts`, `home`, `priority`, `minWidth`) | Accepted 2026-12-18 |
 
 Decisions made in other repositories that this repository's code rests on are listed in
 [`../README.md`](../README.md).

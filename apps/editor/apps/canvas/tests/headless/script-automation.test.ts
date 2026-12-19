@@ -83,6 +83,8 @@ const AUTOMATION_FUNCTIONS = {
     "set",
     "batch",
     "schema",
+    "lookup",
+    "pageDeleteConsequences",
   ],
   demo: ["showInfo", "pause", "step", "highlight", "wait"],
 } as const;
@@ -413,6 +415,45 @@ describe("editor.*", () => {
     expect(rows.find((r) => r.path === "frameBounds")?.type).toMatchObject({
       kind: "bounds",
     });
+  });
+
+  test("editor.lookup answers a lookup as the client does, and follows a write", async () => {
+    covers("script:editor.lookup");
+    const e = await open();
+    const { editor } = e.automation;
+    const answer = (await editor.lookup({ kind: "swatchUsage" })) as {
+      kind: string;
+      answer: { swatchId: string; items: number }[];
+    };
+    expect(answer.kind).toBe("swatchUsage");
+    expect(answer).toEqual(await e.client.lookup({ kind: "swatchUsage" }));
+    expect(answer.answer.length).toBeGreaterThan(0);
+    // A live read: a frame's fill moves the count the next answer gives.
+    const used = (a: typeof answer, id: string) =>
+      a.answer.find((u) => u.swatchId === id)?.items ?? 0;
+    const black = "Color/Black";
+    const before = used(answer, black);
+    await editor.set(FRAME, "frameFillColor", black);
+    await e.idle();
+    const after = (await editor.lookup({
+      kind: "swatchUsage",
+    })) as typeof answer;
+    expect(used(after, black)).toBeGreaterThan(before);
+  });
+
+  test("editor.pageDeleteConsequences says what deleting pages takes with it, deleting nothing", async () => {
+    covers("script:editor.pageDeleteConsequences");
+    const e = await open();
+    const before = await e.dump();
+    const answer = (await e.automation.editor.pageDeleteConsequences([
+      T.secondPageId,
+    ])) as { pagesLeft: number };
+    expect(answer).toEqual(
+      await e.client.pageDeleteConsequences([T.secondPageId]),
+    );
+    expect(answer.pagesLeft).toBe(1);
+    expect(e.automation.editor.pageIds()).toEqual([T.pageId, T.secondPageId]);
+    expect(dumpDiff(before, await e.dump())).toEqual([]);
   });
 
   test("editor.get/set/query/batch/schema without an object registry throw `unavailable`", async () => {

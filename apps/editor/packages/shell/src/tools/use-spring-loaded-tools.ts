@@ -52,7 +52,12 @@ import { useInteractionCoordinator } from "../interaction/coordinator";
 // while a document-changing drag holds the pointer (a move, a resize, a
 // drawing tool's drag — the interaction coordinator's mutating session),
 // the override waits until the drag settles: the drag keeps its tool, and
-// the held key takes effect then (or never, if it is let go first).
+// the held key takes effect then (or never, if it is let go first). The
+// one exception is the Hand over a drag whose handler declares a lossless
+// suspension (the session is `suspendable`: the Pencil): Space gives the
+// Hand at once, the drag pans the view while it is held, and its release
+// hands the same unfinished drag back to the tool (Direct Layout 09.35).
+// The Zoom and Direct Selection still wait.
 
 export function useSpringLoadedTools(): void {
   const keys = useEditorKeys();
@@ -102,7 +107,11 @@ export function useSpringLoadedTools(): void {
           ? ZOOM_TOOL_ID
           : DIRECT_SELECT_TOOL_ID;
       }
-      if (interactions.mutatingActive()) {
+      const held = interactions.current();
+      if (
+        held?.mutating === true &&
+        !(id === HAND_TOOL_ID && held.suspendable)
+      ) {
         // D-09 — the drag keeps its tool; the override comes when it settles.
         deferredByKey.current.set(key, id);
         interactions.deferred("spring-load", "canvas-camera");

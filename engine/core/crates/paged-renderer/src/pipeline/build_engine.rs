@@ -2772,7 +2772,7 @@ pub(super) fn build_document_inner(
             .self_id
             .as_deref()
             .map(|id| (id.to_string(), *page_idx));
-        let master_prints_context = story_prints_page_context(&parsed.story);
+        let master_prints_context = links::story_prints_page_context(&parsed.story);
         if let (Some(ref key), Some(rc), false) = (
             &cache_key,
             master_text_emit_cache,
@@ -3255,7 +3255,7 @@ pub(super) fn build_document_inner(
             };
             // A story that prints page numbers or variables depends on
             // the page numbering too, which its frames do not capture.
-            let prints_context = story_prints_page_context(&parsed.story);
+            let prints_context = links::story_prints_page_context(&parsed.story);
             let signature = if prints_context {
                 signature.rotate_left(17) ^ numbering_key
             } else {
@@ -3513,7 +3513,7 @@ pub(super) fn build_document_inner(
             && cross_story_numbering.is_none()
             && span_starts.is_empty()
             && column_arena.is_empty()
-            && !story_prints_page_context(&parsed.story)
+            && !links::story_prints_page_context(&parsed.story)
             && resume::eligible(
                 &parsed.story,
                 &chain_for_post,
@@ -7080,11 +7080,10 @@ fn emit_paragraph_lines(
                         x_pt,
                         advance_pt: 0.0,
                     }],
-                    marker: Vec::new(),
-                    // A blank line is composed of nothing: no measure was
-                    // filled, no ratio taken.
-                    composition: Default::default(),
                     turn: super::text_frame::line_turn(frame, (ox, oy)),
+                    // A blank line is composed of nothing: no measure was
+                    // filled, no ratio taken; it has no marker or field.
+                    ..Default::default()
                 });
             }
         }
@@ -9421,6 +9420,13 @@ fn emit_paragraph_lines(
                     grid_shift_64.map(|d| d as f32 / paged_text::shape::ADVANCE_PRECISION),
                 ),
                 turn: super::text_frame::line_turn(frame, (ox, oy)),
+                fields: links::line_fields(
+                    &paragraph.runs,
+                    &variable_resolved,
+                    seg.byte_base,
+                    model_byte(line.byte_range.start as u32)
+                        ..model_byte(line.byte_range.end as u32),
+                ),
             });
         }
         // The notes whose reference stands on this line go to its frame; all
@@ -10180,22 +10186,6 @@ fn emit_paragraph_lines(
             total_stats,
         );
     }
-}
-
-/// True when the story's text depends on the page numbering: a page
-/// marker or a text variable anywhere in it (table cells included).
-fn story_prints_page_context(story: &paged_model::Story) -> bool {
-    fn paragraphs_print(paragraphs: &[paged_model::Paragraph]) -> bool {
-        paragraphs.iter().any(|p| {
-            p.runs
-                .iter()
-                .any(|r| r.reads_layout() || r.text.chars().any(paged_model::is_page_marker))
-                || p.table
-                    .as_ref()
-                    .is_some_and(|t| t.cells.iter().any(|c| paragraphs_print(&c.paragraphs)))
-        })
-    }
-    paragraphs_print(&story.paragraphs)
 }
 
 /// The paint order of a master spread's items: `frames_in_order` with

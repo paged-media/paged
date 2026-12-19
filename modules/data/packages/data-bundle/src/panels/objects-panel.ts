@@ -94,6 +94,8 @@ const SECTIONS: ReadonlyArray<{
   secondaryPath?: string;
   at: { command: string; step: string };
   empty: string;
+  /** The list's search placeholder (a message key). */
+  find: string;
 }> = [
   {
     kind: "source",
@@ -103,6 +105,7 @@ const SECTIONS: ReadonlyArray<{
     secondaryPath: "type",
     at: STEP.sources,
     empty: M.sourcesEmpty,
+    find: M.findSource,
   },
   {
     kind: "query",
@@ -112,6 +115,7 @@ const SECTIONS: ReadonlyArray<{
     secondaryPath: "shape",
     at: STEP.query,
     empty: M.queriesEmpty,
+    find: M.findQuery,
   },
   {
     kind: "binding",
@@ -121,6 +125,7 @@ const SECTIONS: ReadonlyArray<{
     secondaryPath: "kind",
     at: STEP.bindings,
     empty: M.bindingsEmpty,
+    find: M.findBinding,
   },
   {
     kind: "dataSet",
@@ -129,6 +134,7 @@ const SECTIONS: ReadonlyArray<{
     select: BIND.dataSet,
     at: STEP.dataset,
     empty: M.dataSetsEmpty,
+    find: M.findDataSet,
   },
   {
     kind: "variable",
@@ -138,8 +144,16 @@ const SECTIONS: ReadonlyArray<{
     secondaryPath: "trait",
     at: STEP.dataset,
     empty: M.variablesEmpty,
+    find: M.findVariable,
   },
 ];
+
+/** The overview's selection binding for the list an object is a row of
+ *  (by its address's kind); null for an address of no overview list. */
+export function overviewSelection(address: string): string | null {
+  const s = SECTIONS.find((x) => address.startsWith(`${qualified(x.kind)}/`));
+  return s?.select ?? null;
+}
 
 /** Published per list once it has been read: true when it has rows. Its
  *  empty line shows on the NEGATION, so an unpublished flag (before the
@@ -153,6 +167,7 @@ const list = (
   rows: string,
   select: string,
   at: { command: string; step: string },
+  find: string,
 ) => ({
   widget: "paged.list",
   list: {
@@ -160,6 +175,10 @@ const list = (
     labelField: "name",
     secondaryField: "secondary",
     selectionBinding: select,
+    // Direct Layout 30.02 — a filtered list the way back restores: the
+    // dock keeps the search, and Back to overview returns the focus to the
+    // row (`openPanel(id, { focus })`, extensions ADR 348 amendment 4).
+    search: { placeholder: t(find) },
     actions: [
       {
         label: t(M.openAt, { step: t(at.step) }),
@@ -201,7 +220,7 @@ export const dataObjectsPanel = (): PanelSchema => ({
         // The list shows once it has rows; until then the sentence above
         // says what "No entries" would, and where to start.
         {
-          ...list(s.rows, s.select, s.at),
+          ...list(s.rows, s.select, s.at, s.find),
           visible: { bind: hasRowsBinding(s.rows) },
         },
         ...propertyRows(qualified(s.kind), paths(s.kind), { bind: s.select }),

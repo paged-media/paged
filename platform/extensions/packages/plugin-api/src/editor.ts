@@ -282,6 +282,10 @@ export interface ToolOptionFieldBase {
   preset?: readonly ToolOptionPreset[];
 }
 
+/** Each kind's `default` is the value the tool reads while the store
+ *  holds none: the popover and the bar show it until one is set
+ *  (extensions ADR 348, amendment 7). Absent: a number shows its minimum
+ *  (0 without one), a toggle off, a select its first option. */
 export type ToolOptionField =
   | (ToolOptionFieldBase & {
       kind: "number";
@@ -289,11 +293,13 @@ export type ToolOptionField =
       max?: number;
       step?: number;
       unit?: string;
+      default?: number;
     })
-  | (ToolOptionFieldBase & { kind: "toggle" })
+  | (ToolOptionFieldBase & { kind: "toggle"; default?: boolean })
   | (ToolOptionFieldBase & {
       kind: "select";
       options: Array<{ value: string; label: string }>;
+      default?: string;
     });
 
 export interface ToolOptionsSpec {
@@ -306,6 +312,16 @@ export interface ToolContribution {
   id: ToolId;
   title: string;
   icon: string;
+  /**
+   * Extensions ADR 348, amendment 5 (Direct Layout MC) — the tool's own
+   * glyph, from the bundle's icon set: the inner markup of a 24×24
+   * viewBox, line strokes in currentColor, no script, foreignObject or
+   * event handlers (the host sanitizes it, as `PanelContribution.iconSvg`).
+   * The rail, its family cards and All tools draw it in place of `icon`,
+   * which stays the host glyph other surfaces (the palette) show, so a
+   * module's tools need no glyph in the host's first load.
+   */
+  iconSvg?: string;
   /** Single-key shortcut (`"p"`, `"shift+c"`). Wire it through the
    *  SDK's `contributeTool` so the activation command + guard exist. */
   shortcut?: string;
@@ -403,7 +419,34 @@ export interface PanelContribution {
    *  command, so the command palette and the panel picker find the panel
    *  by them. Additive: older editors ignore it. */
   aliases?: readonly string[];
+  /** Extensions ADR 1116 (Direct Layout C3) — the edit-context types this
+   *  panel serves. Entering one opens it, shown where the user already has
+   *  it (a pinned tab is revealed, never duplicated), else as a temporary
+   *  tab in its {@link home}; leaving closes a temporary tab the user did
+   *  not pin. Absent ⇒ no context opens it. */
+  contexts?: readonly string[];
+  /** Extensions ADR 1116 — where the panel lives when the host opens it:
+   *  a place the HOST owns and arranges (ADR 023/024), named by its role,
+   *  never by a host panel or group id. Absent ⇒ `defaultDock` decides. */
+  home?: PanelHome;
+  /** Extensions ADR 1116 — among the panels a context opens at once, the
+   *  one with the highest priority is shown; the others open behind it.
+   *  Absent ⇒ 0. */
+  priority?: number;
+  /** Extensions ADR 1116 — the narrowest width the panel is usable at, in
+   *  CSS px. A host that sizes its docks widens the dock that shows the
+   *  panel to it where the window has room; it never narrows a dock for
+   *  it. Absent ⇒ any width. */
+  minWidth?: number;
 }
+
+/** Extensions ADR 1116 — the host-owned homes of a panel
+ *  ({@link PanelContribution.home}): `pages` (pages and masters),
+ *  `structure` (layers and stories), `styles` (styles and libraries),
+ *  `properties` (the selection's own settings), `paint` (swatches, colour
+ *  and stroke) and `output` (checks, links and data). */
+export type PanelHome =
+  "pages" | "structure" | "styles" | "properties" | "paint" | "output";
 
 // ------------------------------------------------------------- overlays
 
@@ -501,6 +544,41 @@ export interface CommandContribution {
   icon?: string;
   handler: (paged: unknown, payload?: unknown) => unknown | Promise<unknown>;
   when?: VisibilityPredicate;
+  /**
+   * Extensions ADR 348, amendment 5 (Direct Layout 08.11) — whether the
+   * command applies now and, when not, why, in the user's words: the menus
+   * keep the row and grey it with the reason, the palette lists it with
+   * the reason, and an invocation that does not apply runs nothing. Asked
+   * with the editor handle, as `when` is, whenever a menu or the palette
+   * draws the command: answer synchronously from what the bundle already
+   * knows (its own record of the selection). Absent: the command applies
+   * whenever its `when` holds.
+   */
+  applicability?: (state: unknown) => CommandApplicability;
+  /**
+   * Extensions ADR 348, amendment 8 — for an {@link applicability} that
+   * learns its answer after the selection changes (what a frame's placed
+   * file is, read from the document): the bundle calls the listener when
+   * the answer changed, and the menus and the palette ask again. A menu
+   * whose rows all stopped applying leaves the bar. Absent: the answer
+   * changes only with what the host redraws on anyway (the selection, the
+   * edit context, the document).
+   */
+  onDidChangeApplicability?: (listener: () => void) => Disposable;
+}
+
+/** Where a command stands (extensions ADR 348, amendment 5): `here` it
+ *  applies; `elsewhere` it applies, but not in the context the user is in;
+ *  `disabled` nothing it could act on is there; `absent` it does not exist
+ *  in this build or profile. */
+export type CommandApplicabilityState =
+  "here" | "elsewhere" | "absent" | "disabled";
+
+/** A command's {@link CommandContribution.applicability}: its state and,
+ *  when it is not `here`, the reason the host shows. */
+export interface CommandApplicability {
+  state: CommandApplicabilityState;
+  reason?: string;
 }
 
 export interface KeybindingContribution {
@@ -1336,7 +1414,30 @@ export interface ToolPreviewPath {
   close?: boolean;
   /** Dashed stroke instead of the default solid (preview vocabulary). */
   dashed?: boolean;
+  /** Paint inside the closed contour (extensions ADR 348, amendment 6):
+   *  what a click would act on, shown before it. Ignored on an open
+   *  contour. Absent: an outline only. */
+  fill?: ToolPreviewFill;
+  /** Where each further contour starts in `anchors` (amendment 6): a face
+   *  with a hole is one path of several closed contours, filled even-odd.
+   *  Absent: one contour. */
+  subpathStarts?: readonly number[];
 }
+
+/**
+ * Extensions ADR 348, amendment 6 (Direct Layout 10.09) — the paint a
+ * closed preview contour is filled with:
+ *   - `"region"`: the region a click acts on (the face under the
+ *     pointer), the overlay's highlight tint;
+ *   - `"merge"`: what the gesture joins into one shape;
+ *   - `"remove"`: what the gesture deletes;
+ *   - `#rrggbb`: the paint the click applies, as sRGB.
+ * A host draws the tokens in its own overlay colours, translucent, and a
+ * paint at partial opacity so the artwork under it stays readable; a
+ * value it cannot read is drawn as `"region"`. Probe
+ * `supports("overlay.fill@1")`.
+ */
+export type ToolPreviewFill = "region" | "merge" | "remove" | `#${string}`;
 
 /**
  * A text tool-preview (the overlay TEXT primitive). Closes the RFI

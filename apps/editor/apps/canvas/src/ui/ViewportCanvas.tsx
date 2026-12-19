@@ -114,6 +114,8 @@ import type {
   PointerRecord,
   PressState,
   Pt,
+  ToolDrag,
+  ToolGestureProp,
   ViewportCanvasProps,
 } from "./viewport-canvas/types";
 import { usePressSessions } from "./viewport-canvas/usePressSessions";
@@ -129,6 +131,22 @@ export type {
 } from "./viewport-canvas/types";
 
 const CLICK_DRAG_THRESHOLD_PX = 4;
+
+/** A tool drag begun by `e`, its press taken by `dispatch`. */
+function newToolDrag(
+  e: React.PointerEvent<HTMLDivElement>,
+  dispatch: ToolGestureProp | null,
+  last: ToolDrag["last"],
+): ToolDrag {
+  return {
+    startPointer: [e.clientX, e.clientY],
+    maxDelta: 0,
+    dispatch,
+    last,
+    lastClient: [e.clientX, e.clientY],
+    pan: null,
+  };
+}
 
 /** One wheel "line" (DOM_DELTA_LINE) in CSS pixels — Firefox's mouse
  *  wheel reports lines; the others report pixels. */
@@ -588,15 +606,20 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       // Phase 2 — a handler-bearing tool (Rectangle, …): the legacy
       // select/text/pan path is skipped.
       e.currentTarget.setPointerCapture(e.pointerId);
-      const toolId = props.toolGesture.toolId;
+      const dispatch = props.toolGesture;
+      const toolId = dispatch.toolId;
       const record = openSession(e, "tool", {
         owner: toolId ? ownerOfTool(toolId) : "canvas-draw",
         kind: "tool",
         ...(toolId ? { toolId } : {}),
         mutating: true,
+        // D-09 — a handler whose drag suspends losslessly (the Pencil) lets
+        // a held Space give the Hand at once.
+        ...(dispatch.suspendsLosslessly?.() ? { suspendable: true } : {}),
       });
-      record.tool = { startPointer: [e.clientX, e.clientY], maxDelta: 0 };
-      props.toolGesture.onDown(buildToolPointer(e, 0));
+      const down = buildToolPointer(e, 0);
+      record.tool = newToolDrag(e, dispatch, down);
+      dispatch.onDown(down);
       return;
     }
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -873,7 +896,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       },
     );
     if (route.kind === "type") {
-      record.tool = { startPointer: [e.clientX, e.clientY], maxDelta: 0 };
+      record.tool = newToolDrag(e, props.toolGesture ?? null, null);
     }
     record.path = pathEditing;
     const drag: DragState = {
@@ -1150,6 +1173,45 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     cursors.set("hover", null);
   };
 
+  // D-09 (editor ADR 1201) — a tool drag whose handler declared a lossless
+  // suspension (the Pencil) is not the effective tool's while a held Space
+  // gives the Hand: its handler is suspended, the drag pans the view, and
+  // the handler hears none of it until Space is let go (Direct Layout
+  // 09.35).
+  const suspendedDrag = (drag: ToolDrag): boolean =>
+    drag.dispatch !== null &&
+    props.toolGesture?.toolId !== drag.dispatch.toolId;
+  // The pan starts from where the handler last heard the pointer, under the
+  // camera it heard it with: that document point stays under the pointer,
+  // and the drag goes on from it when the tool is back. The closed hand
+  // shows while it pans.
+  const panSuspended = (
+    held: PointerRecord,
+    drag: ToolDrag,
+    e: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    if (!drag.pan) {
+      drag.pan = { startCam: props.camera, startPointer: drag.lastClient };
+      showSessionCursor(held, "grabbing");
+    }
+    drag.lastClient = [e.clientX, e.clientY];
+    const { startCam, startPointer } = drag.pan;
+    props.onCameraChange({
+      scale: startCam.scale,
+      tx: startCam.tx + e.clientX - startPointer[0],
+      ty: startCam.ty + e.clientY - startPointer[1],
+    });
+  };
+  // Space was let go: the tool has its drag back, and the cursor its own.
+  const resumeSuspended = (held: PointerRecord, drag: ToolDrag) => {
+    drag.pan = null;
+    const id = held.session?.id;
+    if (id !== undefined && sessionCursorRef.current === id) {
+      sessionCursorRef.current = null;
+      cursors.set("session", null);
+    }
+  };
+
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     publishPointer(e);
     if (pinchMove(e)) return;
@@ -1161,12 +1223,20 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       dispatchContentPointer(e, "move");
       return;
     }
-    // Phase 2 — route to the active tool handler while it owns the drag.
+    // Phase 2 — route to the tool handler that took the press.
     const toolDrag = held?.tool ?? null;
-    if (toolDrag && props.toolGesture) {
+    if (held && toolDrag?.dispatch) {
       growDelta(toolDrag, e.clientX, e.clientY);
       if (toolDrag.maxDelta > CLICK_DRAG_THRESHOLD_PX) sessionTo("previewing");
-      props.toolGesture.onMove(buildToolPointer(e, toolDrag.maxDelta));
+      if (suspendedDrag(toolDrag)) {
+        if (props.forcePan) panSuspended(held, toolDrag, e);
+        return;
+      }
+      if (toolDrag.pan) resumeSuspended(held, toolDrag);
+      const pointer = buildToolPointer(e, toolDrag.maxDelta);
+      toolDrag.last = pointer;
+      toolDrag.lastClient = [e.clientX, e.clientY];
+      toolDrag.dispatch.onMove(pointer);
       return;
     }
     // ADR 1103 — a bundle's handle drag.
@@ -1386,13 +1456,20 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       closeSession("commit");
       return;
     }
-    // Phase 2 — commit the active tool handler's gesture.
+    // Phase 2 — commit the gesture of the tool handler that took the press.
     const toolDrag = held?.tool ?? null;
-    if (held && toolDrag && props.toolGesture) {
+    if (held && toolDrag?.dispatch) {
       held.tool = null;
       const wasClick = toolDrag.maxDelta <= CLICK_DRAG_THRESHOLD_PX;
       const legacyAlso = Boolean(props.legacyKeyForTool);
-      props.toolGesture.onUp(buildToolPointer(e, toolDrag.maxDelta));
+      // D-09 — let go while the Hand holds the drag: the drag ends where
+      // its handler last heard the pointer (the pan kept that point under
+      // it), so the release adds nothing the handler did not draw.
+      toolDrag.dispatch.onUp(
+        suspendedDrag(toolDrag) && toolDrag.last
+          ? { ...toolDrag.last, maxDelta: toolDrag.maxDelta }
+          : buildToolPointer(e, toolDrag.maxDelta),
+      );
       // A dual tool's CLICK belongs to the legacy path (caret, click
       // run, word/line granularity). Its handler has just been told
       // the pointer went up, so it has cancelled itself, and the drag
@@ -1783,6 +1860,18 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       },
     });
   }, [arbiter]);
+
+  // D-09 — Space let go over a suspended drag: the tool has it back now,
+  // not at the next move, and the closed hand goes with the Hand.
+  const toolInHand = props.toolGesture?.toolId;
+  const resumeIfBack = useEffectEvent(() => {
+    const held = pointerRef.current;
+    const drag = held?.tool;
+    if (held && drag?.pan && !suspendedDrag(drag)) resumeSuspended(held, drag);
+  });
+  useEffect(() => {
+    resumeIfBack();
+  }, [toolInHand]);
 
   // IC9 — the cursor contract: the controller writes the host's cursor;
   // the tool's cursor is its bottom layer (a new tool drops the old one's

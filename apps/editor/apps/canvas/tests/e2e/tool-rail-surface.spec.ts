@@ -212,18 +212,34 @@ test.describe("tool rail — the six live tools no spec had named", () => {
     test(`AC-RAIL-${tool.slot} — ${tool.title} has a rail slot and its shortcut activates it @feat:editor-shell.tool-rail @level:happy`, async ({
       page,
     }) => {
-      // The slot renders. A tool that fell out of the registry has none,
-      // which is the failure this catches first.
+      // The slot renders, or a short rail lists it under All tools (the
+      // rail keeps the slots that fit, editor ADR 1255). A tool that fell
+      // out of the registry has neither, which is the failure this
+      // catches first.
       const slot = page.locator(`[data-tool-slot="${tool.slot}"]`);
-      await expect(slot).toBeVisible();
+      await expect(page.locator('[data-tool-rail="ready"]')).toBeVisible();
+      if (!(await slot.isVisible())) {
+        // Its button opens All tools and closes it again.
+        const allTools = page.locator("[data-all-tools-open]");
+        await allTools.click();
+        await expect(
+          page.locator(`[data-all-tools] [data-all-tools-tool="${tool.id}"]`),
+          `${tool.title} is listed under All tools`,
+        ).toBeVisible();
+        await allTools.click();
+        await expect(page.locator("[data-all-tools]")).toHaveCount(0);
+        await page.locator("body").focus();
+      }
 
       // The shortcut reaches it. Tool keys are guarded by
       // `contentSelectionInactive`, so this asserts the un-guarded path:
-      // no caret, no text selection.
+      // no caret, no text selection. The tool in hand always has its
+      // slot on the rail.
       await page.keyboard.press(tool.shift ? `Shift+${tool.key}` : tool.key);
       await expect
         .poll(() => activeSlot(page), { timeout: 5_000 })
         .toBe(tool.slot);
+      await expect(slot).toBeVisible();
     });
   }
 

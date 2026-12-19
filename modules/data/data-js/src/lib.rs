@@ -688,6 +688,67 @@ mod wasm {
             to_js(records)
         }
 
+        /// Data ADR 572 — run `sql` as `query`'s result and, over the CSV
+        /// `sources` as written, the same records' as-written view: one
+        /// snapshot. Answers its reference, `QueryResultRef`
+        /// (`{query, revision, keys, keyFields, asWritten, asWrittenNote?}`).
+        pub fn snapshot_query(
+            &mut self,
+            query: &str,
+            sql: &str,
+            sources: Vec<String>,
+        ) -> Result<JsValue, JsValue> {
+            let r = self
+                .session
+                .snapshot_query(QueryId::from(query), sql, &sources)
+                .map_err(|e| store_error(&e))?;
+            to_js_json(&r)
+        }
+
+        /// The reference to `query`'s current result (data ADR 572), or
+        /// `undefined` before an ingest.
+        pub fn result_ref(&self, query: &str) -> Result<JsValue, JsValue> {
+            match self.session.result_ref(&QueryId::from(query)) {
+                Some(r) => to_js_json(&r),
+                None => Ok(JsValue::UNDEFINED),
+            }
+        }
+
+        /// Whether a reference still names the records it was taken of:
+        /// `{status: "current"}`, `{status: "stale", revision}` or
+        /// `{status: "gone"}`.
+        pub fn ref_status(&self, r: JsValue) -> Result<JsValue, JsValue> {
+            let r: crate::core::QueryResultRef = from_js(r)?;
+            to_js_json(&self.session.ref_status(&r))
+        }
+
+        /// The records a reference names, in its keys' order: `view` is
+        /// `"typed"` or `"asWritten"`. Throws why for a stale reference.
+        pub fn ref_records(&self, r: JsValue, view: JsValue) -> Result<JsValue, JsValue> {
+            let r: crate::core::QueryResultRef = from_js(r)?;
+            let view: crate::core::RefView = from_js(view)?;
+            let records = self.session.ref_records(&r, view).map_err(map_err)?;
+            to_js(&records)
+        }
+
+        /// The records a merge of a reference takes (its as-written view
+        /// where the snapshot has one), for `doc.dataMerge({ records })`.
+        /// Throws why for a stale reference.
+        pub fn merge_records_of(&self, r: JsValue) -> Result<JsValue, JsValue> {
+            let r: crate::core::QueryResultRef = from_js(r)?;
+            let records = self.session.merge_records_of(&r).map_err(map_err)?;
+            to_js(&records)
+        }
+
+        /// Plan a batch over the records a reference names (`plan_batch`).
+        /// Throws why for a stale reference.
+        pub fn plan_batch_of(&self, r: JsValue, mode: JsValue) -> Result<JsValue, JsValue> {
+            let r: crate::core::QueryResultRef = from_js(r)?;
+            let mode = from_js(mode)?;
+            let plan = self.session.plan_batch_of(&r, mode).map_err(map_err)?;
+            to_js(&plan)
+        }
+
         /// ADR 560 — plan a catalogue of `query`'s records through a
         /// template's fields (`CatalogueSpec` → `CataloguePlan`): per record
         /// (or group), the value each field takes, or why it takes none. With

@@ -36,6 +36,7 @@ import type {
   PanelProps,
   WidgetSurface,
 } from "@paged-media/plugin-api";
+import { FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
 import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { t as tActive, useStrings } from "@paged-media/strings";
@@ -184,7 +185,7 @@ function CrossReference({ actions }: { actions: ReferencesActions }) {
   return (
     <section style={box} data-ref-section="crossReference">
       <div style={head}>{t(WORD.crossReference)}</div>
-      <select
+      <FieldSelect
         aria-label={t(WORD.crossReference)}
         value={pick}
         onChange={(e) => setPick(Number(e.target.value))}
@@ -195,9 +196,9 @@ function CrossReference({ actions }: { actions: ReferencesActions }) {
             {x.label}
           </option>
         ))}
-      </select>
+      </FieldSelect>
       <div style={row}>
-        <select
+        <FieldSelect
           aria-label={t(WORD.refInsertAs)}
           value={referTo}
           onChange={(e) => setReferTo(e.target.value as typeof referTo)}
@@ -206,7 +207,7 @@ function CrossReference({ actions }: { actions: ReferencesActions }) {
           <option value="text">{t(WORD.refAsText)}</option>
           <option value="pageNumber">{t(WORD.refAsPage)}</option>
           <option value="aboveBelow">{t(WORD.refAsAboveBelow)}</option>
-        </select>
+        </FieldSelect>
         <button
           type="button"
           disabled={!chosen}
@@ -338,7 +339,7 @@ function Notes({
             }`
           : t(WORD.refNoPin)}
       </div>
-      <textarea
+      <FieldTextarea
         aria-label={t(WORD.refNoteText)}
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -479,7 +480,7 @@ function PageSetupSection({
     <section style={box} data-ref-section="pageSetup">
       <div style={head}>{t(WORD.pageSetup)}</div>
       <div style={row}>
-        <select
+        <FieldSelect
           aria-label={t(WORD.refPageSize)}
           value={
             SIZES.find(
@@ -505,7 +506,7 @@ function PageSetupSection({
               {s.name}
             </option>
           ))}
-        </select>
+        </FieldSelect>
         <button
           type="button"
           onClick={() =>

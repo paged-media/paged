@@ -45,19 +45,10 @@
 
 import { expect, test } from "@playwright/test";
 
+import { rail } from "../drivers";
 import { openCanvas } from "../fidelity/canvas-driver";
 import { elementPageRectPt } from "./harness/fixtures";
-import {
-  activateTool,
-  loadViaReactPath,
-  screenPoint,
-} from "./harness/viewport";
-
-/** The rail keys slots by GROUP (`data-tool-slot={slot.group}`), not by
- *  tool id — and this group holds two tools, the host's and
- *  paged.draw's. The host one is `isGroupDefault`, so activating the
- *  slot picks it. */
-const TOOL_SLOT = "eyedropper";
+import { loadViaReactPath, screenPoint } from "./harness/viewport";
 /** A colour nothing else on the page carries, so a mis-mapped sample
  *  cannot accidentally match it. */
 const PAINT = { r: 0, g: 128, b: 64 };
@@ -155,7 +146,9 @@ test.describe("E2E host eyedropper (C-32 — composited-pixel sampling)", () => 
     const cy = (b!.top + b!.bottom) / 2;
 
     const before = (await swatches(page)).length;
-    await activateTool(page, TOOL_SLOT);
+    // The rail's Eyedropper: its slot, or All tools when a short rail
+    // leaves the slot out (editor ADR 1255).
+    await rail.select(page, "Eyedropper");
     const p = await screenPoint(page, cx, cy);
     await page.mouse.click(p.x, p.y);
     await page.waitForTimeout(1500);
