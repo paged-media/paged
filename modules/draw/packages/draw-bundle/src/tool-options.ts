@@ -240,6 +240,7 @@ export function toolOptionsSpecOf(def: ToolOptionsDef): ToolOptionsSpec {
           max: f.max,
           ...(f.step !== undefined ? { step: f.step } : {}),
           ...(f.unit !== undefined ? { unit: t(f.unit) } : {}),
+          default: f.default,
         };
       }
       return {
@@ -247,6 +248,7 @@ export function toolOptionsSpecOf(def: ToolOptionsDef): ToolOptionsSpec {
         key: f.key,
         label: t(f.label),
         options: f.options.map((o) => ({ value: o.value, label: t(o.label) })),
+        default: f.default,
       };
     }),
   };

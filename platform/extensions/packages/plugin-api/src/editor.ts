@@ -282,6 +282,10 @@ export interface ToolOptionFieldBase {
   preset?: readonly ToolOptionPreset[];
 }
 
+/** Each kind's `default` is the value the tool reads while the store
+ *  holds none: the popover and the bar show it until one is set
+ *  (extensions ADR 348, amendment 7). Absent: a number shows its minimum
+ *  (0 without one), a toggle off, a select its first option. */
 export type ToolOptionField =
   | (ToolOptionFieldBase & {
       kind: "number";
@@ -289,11 +293,13 @@ export type ToolOptionField =
       max?: number;
       step?: number;
       unit?: string;
+      default?: number;
     })
-  | (ToolOptionFieldBase & { kind: "toggle" })
+  | (ToolOptionFieldBase & { kind: "toggle"; default?: boolean })
   | (ToolOptionFieldBase & {
       kind: "select";
       options: Array<{ value: string; label: string }>;
+      default?: string;
     });
 
 export interface ToolOptionsSpec {
