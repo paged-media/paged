@@ -84,6 +84,9 @@ export interface DropIntentInput {
   readonly target: DropTarget;
   /** The open document must be saved before it is replaced. */
   readonly needsSave: boolean;
+  /** A document opens beside the one on screen (editor ADR 1250), which
+   *  stays open with its changes. Absent: it takes its place. */
+  readonly beside?: boolean;
   readonly role: "author" | "editor" | "filler" | "viewer";
   /** The importer that claims a file, if any (by name, else by type). */
   readonly importer: (file: DropFile) => { readonly title: string } | null;
@@ -224,7 +227,7 @@ export function resolveDropIntent(input: DropIntentInput): DropIntent {
 
   if (isDocumentFile(file)) {
     if (!opens) return closed();
-    if (!open)
+    if (!open || input.beside)
       return {
         intent: "open",
         label: named ? t(DROP.open, { name }) : t(DROP.openUnnamed),
