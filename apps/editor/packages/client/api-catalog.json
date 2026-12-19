@@ -2269,6 +2269,12 @@
           "summary": null
         },
         {
+          "name": "DeclaredFont",
+          "kind": "type",
+          "signature": "DeclaredFont",
+          "summary": null
+        },
+        {
           "name": "GlyphCoverage",
           "kind": "type",
           "signature": "GlyphCoverage",

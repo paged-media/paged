@@ -951,6 +951,28 @@ const TEXT_PROBES: Probe[] = [
     },
   },
   {
+    op: "releaseAnchoredFrame",
+    build: async ({ page, fx }) => {
+      if (!fx.firstStory) return null;
+      const frameId = (
+        await newFrames(page, fx.pages[0].pageId, [[10, 10, 40, 40]])
+      )?.[0]?.id;
+      if (!frameId) return null;
+      const anchored = await tryMutate(page, {
+        op: "anchorFrame",
+        args: {
+          frameId,
+          storyId: fx.firstStory.selfId,
+          offset: 0,
+          position: "custom",
+        },
+      });
+      return anchored.ok
+        ? { op: "releaseAnchoredFrame", args: { frameId } }
+        : null;
+    },
+  },
+  {
     op: "setStyleExportTag",
     build: async ({ page }) => {
       const styleId = await newStyle(page, "Character");

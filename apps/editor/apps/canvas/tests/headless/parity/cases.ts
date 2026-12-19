@@ -49,6 +49,10 @@ export interface ParityCase {
   /** The wire args; a function reads ids the setup minted off the
    *  precondition's dump. */
   args: Args | ((pre: ModelDump) => Args);
+  /** The op reads where its text was set (Release stands an object where
+   *  its line drew it): every surface sets the text in the editor's face,
+   *  which the suite otherwise leaves out. */
+  fonts?: true;
   /** The Boa named-function call (an expression; its value is logged). */
   boa?: (args: Args) => string;
   /** The Boa function `boa` calls, when it is not named as the op
@@ -1371,6 +1375,25 @@ export const PARITY_CASES: readonly ParityCase[] = [
     },
     boa: (a) =>
       `paged.anchorFrame(${q(a.frameId)}, ${q(a.storyId)}, ${a.offset}, { position: ${q(a.position)}, xOffset: ${a.xOffset} })`,
+  },
+  {
+    // Engine ADR 1500 — an anchored frame released onto its spread.
+    op: "releaseAnchoredFrame",
+    setup: [
+      {
+        op: "anchorFrame",
+        args: {
+          frameId: A("rectangle", P.apart),
+          storyId: P.story,
+          offset: 5,
+          position: "custom",
+          xOffset: 12,
+        },
+      },
+    ],
+    args: { frameId: A("rectangle", P.apart) },
+    fonts: true,
+    boa: (a) => `paged.releaseAnchoredFrame(${q(a.frameId)})`,
   },
   {
     // Engine ADR 1389 — the object's own value off, its styles' back.
