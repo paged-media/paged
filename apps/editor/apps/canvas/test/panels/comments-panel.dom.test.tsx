@@ -251,13 +251,17 @@ describe("Comments panel", () => {
       },
     } as never);
     const pages = async () =>
-      (await h.client.collection("pages")) as Array<{ selfId: string }>;
+      (await h.client.collection("pages")) as Array<{
+        selfId: string;
+        name: string;
+      }>;
     while ((await pages()).length < 8)
       await h.mutate({
         op: "insertPage",
         args: { afterPageId: (await pages()).at(-1)!.selfId, masterId: null },
       } as never);
-    const page8 = (await pages())[7]!.selfId;
+    // The eighth page, and its folio (the scene's sections number it).
+    const { selfId: page8, name: folio8 } = (await pages())[7]!;
     await h.settle();
     const card = () => q(h.root, '[data-thread="c1"]');
     expect(card().querySelector("[data-thread-where]")!.textContent).toBe(
@@ -280,7 +284,7 @@ describe("Comments panel", () => {
     await h.settle();
     expect(h.root.querySelectorAll('[data-thread="c1"]')).toHaveLength(1);
     expect(card().querySelector("[data-thread-page]")!.textContent).toBe(
-      " · page 8",
+      ` · page ${folio8}`,
     );
     // Opening it: the thread is the focused one, and it names the same
     // words where they now stand.
