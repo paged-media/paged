@@ -39,6 +39,7 @@ import type {
   WorkbookRange,
 } from "@paged-media/plugin-api";
 
+import { documentStays, hostHere } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
 import { makeChartDataSurface } from "./chart-data-surface.js";
@@ -108,6 +109,12 @@ export class ChartEditing {
   private origin: ChartOrigin = "embedded";
   private open_: WorkbookEditSession | null = null;
   private problem_: ChartEditProblem | null = null;
+  /** The commit still writing: the next session takes the chart book after
+   *  it, and the host waits for it before another document is shown. */
+  private committing: Promise<number> | null = null;
+  /** Counts the sessions begun and ended, so one that opens late (the user
+   *  has left, or is in another document) is known. */
+  private turn = 0;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly host: BundleHost) {}
@@ -133,11 +140,15 @@ export class ChartEditing {
 
   /** Re-read the chart frames on the pages (after a document change). */
   async refresh(): Promise<void> {
-    try {
-      this.frames = await chartFrames(this.host);
-    } catch {
-      this.frames = [];
-    }
+    const stays = documentStays(this.host);
+    const frames = await chartFrames(this.host).catch((): ChartFrame[] => []);
+    if (stays()) this.frames = frames;
+  }
+
+  /** Another document is on screen: its frames are not read yet, and the
+   *  last one's can carry the same ids. */
+  forget(): void {
+    this.frames = [];
   }
 
   /** The chart frame an element is, or is inside of. */
@@ -154,12 +165,18 @@ export class ChartEditing {
 
   // ── a session ───────────────────────────────────────────────────────
 
-  private async engine(): Promise<LiveCharts | null> {
+  private async engine(mine: number): Promise<LiveCharts | null> {
     const source = await this.host.parts.read(SOURCE_PART);
     if (!source) return null;
     if (this.live && this.liveFor === source) return this.live;
+    const live = await liveCharts(source);
+    if (mine !== this.turn) {
+      // A newer session may already work with a chart book of its own.
+      live?.free();
+      return null;
+    }
     this.live?.free();
-    this.live = await liveCharts(source);
+    this.live = live;
     this.liveFor = source;
     return this.live;
   }
@@ -176,11 +193,16 @@ export class ChartEditing {
    *  workbook editor. */
   async open(part: string): Promise<boolean> {
     this.close();
-    const live = await this.engine();
+    const mine = this.turn;
+    await this.settled();
+    if (mine !== this.turn) return false;
+    const live = await this.engine(mine);
+    if (mine !== this.turn) return false;
     if (!live) return this.fail("failed");
     const index = await readIndex(this.host);
     const entry = index?.charts[part];
     const stored = entry ? await this.host.parts.read(entry.workbook) : null;
+    if (mine !== this.turn) return false;
     const origin = entry?.origin ?? "embedded";
     let sheets: GridSheet[];
     let xlsx: Uint8Array;
@@ -200,7 +222,12 @@ export class ChartEditing {
         ranges: rangesOf(sheets),
       });
     } catch (e) {
+      if (mine !== this.turn) return false;
       return this.fail("failed", `${part}: ${String(e)}`);
+    }
+    if (mine !== this.turn) {
+      session.close();
+      return false;
     }
     this.part = part;
     this.origin = origin;
@@ -212,7 +239,23 @@ export class ChartEditing {
   /** Keep the session's edits and redraw the chart. Answers the number of
    *  frames redrawn (none when nothing changed: the document and the
    *  chart's parts stay as they were). */
-  async commit(): Promise<number> {
+  commit(): Promise<number> {
+    const writing = this.write().finally(() => {
+      if (this.committing === writing) this.committing = null;
+    });
+    this.committing = writing;
+    return writing;
+  }
+
+  /** Resolves when no commit is writing any more, however it ended. */
+  async settled(): Promise<void> {
+    await this.committing?.catch(() => undefined);
+  }
+
+  private async write(): Promise<number> {
+    // The workbook and the redraw are the document's the chart was edited
+    // in, whichever is on screen before they are written.
+    const here = hostHere(this.host);
     const part = this.part;
     const live = this.live;
     const session = this.open_;
@@ -223,16 +266,16 @@ export class ChartEditing {
     // The chart book reads the edited workbook (recalculated in the slide
     // wasm) before the chart is drawn from it.
     live.open(part, bytes, origin);
-    const index = (await readIndex(this.host)) ?? { v: 1 as const, charts: {} };
+    const index = (await readIndex(here)) ?? { v: 1 as const, charts: {} };
     const entry = index.charts[part] ?? {
       workbook: workbookPart(part),
       origin,
       edited: false,
     };
-    await this.host.parts.write(entry.workbook, bytes);
+    await here.parts.write(entry.workbook, bytes);
     index.charts[part] = { ...entry, edited: true };
-    await writeIndex(this.host, index);
-    const n = await redrawChart(this.host, live, part);
+    await writeIndex(here, index);
+    const n = await redrawChart(here, live, part);
     await this.refresh();
     return n;
   }
@@ -243,6 +286,7 @@ export class ChartEditing {
   }
 
   private close() {
+    this.turn++;
     this.open_?.close();
     this.open_ = null;
     this.part = null;
@@ -270,7 +314,15 @@ export function contributeCharts(
   const out: Array<() => void> = [];
   const refresh = () => void editing.refresh();
   out.push(host.document.onDidChange(refresh).dispose);
-  out.push(host.document.onDidOpen(refresh).dispose);
+  out.push(
+    host.document.onDidOpen(() => {
+      editing.forget();
+      refresh();
+    }).dispose,
+  );
+  // Leaving the chart commits, and the host does not wait for what a commit
+  // goes on to write: it does here, before another document is shown.
+  out.push(host.document.onWillSave(() => editing.settled()).dispose);
   refresh();
   out.push(
     host.contribute.editContext({

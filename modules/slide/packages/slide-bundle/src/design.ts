@@ -39,7 +39,7 @@ import type {
   TypedCommandContribution,
   ValueType,
 } from "@paged-media/plugin-api";
-import { base64ToBytes, encodeEnvelope } from "@paged-media/helpers";
+import { base64ToBytes, encodeEnvelope, hostHere } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
 import type { GalleryTheme, SlideEngine, ThemeIr } from "./engine.js";
@@ -465,9 +465,9 @@ export class DesignStore implements Disposable {
     };
   }
 
-  private async label(): Promise<Label | null> {
+  private async label(of = this.host): Promise<Label | null> {
     try {
-      return parseLabel<Label>(await this.host.document.getDocumentMetadata());
+      return parseLabel<Label>(await of.document.getDocumentMetadata());
     } catch {
       return null;
     }
@@ -524,9 +524,14 @@ export class DesignStore implements Disposable {
 
   /** Apply gallery theme `themeId` (its variant `variant`, by name or
    *  index), in one undo step. Whether it was applied. */
-  async apply(themeId: string, variant?: string | number): Promise<boolean> {
-    const label = await this.label();
-    return this.applyTheme(await this.resolve(themeId, variant, label), label);
+  async apply(
+    themeId: string,
+    variant?: string | number,
+    here = hostHere(this.host),
+  ): Promise<boolean> {
+    const label = await this.label(here);
+    const theme = await this.resolve(themeId, variant, label);
+    return this.applyTheme(theme, label, here);
   }
 
   /** Gallery theme `themeId`, or its variant `variant` (by name or index). */
@@ -560,13 +565,14 @@ export class DesignStore implements Disposable {
   private async themeBatch(
     theme: ThemeIr,
     label?: Label | null,
+    of = this.host,
   ): Promise<MutationInput | null> {
-    const l = label === undefined ? await this.label() : label;
-    const lists = await readDocLists(this.host);
+    const l = label === undefined ? await this.label(of) : label;
+    const lists = await readDocLists(of);
     if (!lists) return null;
     let current: EngineTheme | null = null;
     try {
-      const rows = await this.host.document.collection<EngineTheme>("theme");
+      const rows = await of.document.collection<EngineTheme>("theme");
       current = rows[0] ?? null;
     } catch {
       current = null;
@@ -596,10 +602,14 @@ export class DesignStore implements Disposable {
   }
 
   /** Apply `theme` itself, in one undo step. */
-  async applyTheme(theme: ThemeIr, label?: Label | null): Promise<boolean> {
-    const mutation = await this.themeBatch(theme, label);
+  async applyTheme(
+    theme: ThemeIr,
+    label?: Label | null,
+    here = hostHere(this.host),
+  ): Promise<boolean> {
+    const mutation = await this.themeBatch(theme, label, here);
     if (!mutation) return false;
-    const out = await this.host.document.mutate(mutation);
+    const out = await here.document.mutate(mutation);
     if (!out.applied)
       this.host.log.warn(
         `paged.slide applyTheme: the engine refused (${JSON.stringify(out.error)})`,
@@ -610,23 +620,27 @@ export class DesignStore implements Disposable {
 
   /** Remap the missing reference `from` to the document resource `to`. */
   async remap(from: string, to: string): Promise<boolean> {
-    const op = remapOp(await this.label(), from, to);
+    const here = hostHere(this.host);
+    const op = remapOp(await this.label(here), from, to);
     if (!op) return false;
-    const out = await this.host.document.mutate(op);
+    const out = await here.document.mutate(op);
     await this.refresh();
     return out.applied;
   }
 
   /** Read the themes of a file and add them to the gallery; the first is
    *  applied. Whether one was. */
-  async browse(bytes: Uint8Array): Promise<boolean> {
+  async browse(
+    bytes: Uint8Array,
+    here = hostHere(this.host),
+  ): Promise<boolean> {
     const themes = (await this.engine()).readThemes(bytes);
     if (themes.length === 0) return false;
     const base = this.browsed.length;
     this.browsed.push(
       ...themes.map((g, i) => ({ ...g, id: `file:${base + i + 1}` })),
     );
-    return this.apply(this.browsed[base]!.id);
+    return this.apply(this.browsed[base]!.id, undefined, here);
   }
 
   dispose(): void {
@@ -664,12 +678,15 @@ export async function pickTheme(
 ): Promise<boolean | null> {
   if (!host.supports("shell.pickFile@1"))
     throw new Error("unavailable: this host has no file picker");
+  // The deck on screen when the theme was asked for, whichever is when the
+  // file is chosen.
+  const here = hostHere(host);
   const [file] = await host.shell.pickFile({
     accept: [...THEME_ACCEPT],
     multiple: false,
   });
   if (!file) return null;
-  return store.browse(file.bytes);
+  return store.browse(file.bytes, here);
 }
 
 /** The Design typed commands. */

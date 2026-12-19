@@ -28,6 +28,7 @@
 // without a file leaves the query and the target as they were and gives
 // the focus back to the icon the cursor was on.
 
+import { documentStays, hostHere } from "@paged-media/helpers";
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { useStrings } from "@paged-media/strings";
@@ -97,13 +98,16 @@ export function makeIconsPanel(
     const insert = async (name: string) => {
       const bytes = iconBytes(name);
       if (!bytes) return;
-      const id = await insertPicture(host, await engine(), {
+      const here = hostHere(host);
+      const stays = documentStays(host);
+      const center = await placeAt();
+      const id = await insertPicture(here, await engine(), {
         bytes,
         pageId: slide.pageId,
         pageSize: [w, h],
-        center: await placeAt(),
+        center,
       });
-      if (!id) return;
+      if (!id || !stays()) return;
       setSaid(t(ICONS_MSG.inserted, { name }));
       await host.selection.set([id]);
     };

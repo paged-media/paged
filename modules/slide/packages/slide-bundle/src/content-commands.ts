@@ -31,7 +31,7 @@ import type {
   TypedCommandContribution,
   ValueType,
 } from "@paged-media/plugin-api";
-import { base64ToBytes } from "@paged-media/helpers";
+import { base64ToBytes, documentStays, hostHere } from "@paged-media/helpers";
 import {
   fromElementId,
   parseAddress,
@@ -225,7 +225,8 @@ async function pageSize(
   return page.sizePt ?? [960, 540];
 }
 
-/** Insert `bytes` on the slide `slide` (default: the active one). */
+/** Insert `bytes` on the slide `slide` (default: the active one) of the
+ *  document `host` is kept on. */
 async function placePicture(
   host: BundleHost,
   deps: ContentDeps,
@@ -265,16 +266,20 @@ export async function pickAndPlace(
 ): Promise<string | null> {
   if (!host.supports("shell.pickFile@1"))
     throw new Error("unavailable: this host has no file picker");
+  // The slide the user was on when they asked: another document may be on
+  // screen by the time a file is chosen.
+  const here = hostHere(host);
+  const slide = deps.activePage() ?? undefined;
   const [file] = await host.shell.pickFile({
     accept: [...(icon ? ICON_ACCEPT : PICTURE_ACCEPT)],
     multiple: false,
   });
   if (!file) return null; // cancelled
   return placePicture(
-    host,
+    here,
     deps,
     file.bytes,
-    at ? { x: at[0], y: at[1] } : {},
+    { slide, ...(at ? { x: at[0], y: at[1] } : {}) },
     icon,
   );
 }
@@ -322,12 +327,14 @@ async function pickAndPlaceMedia(
 ): Promise<string | null> {
   if (!host.supports("shell.pickFile@1"))
     throw new Error("unavailable: this host has no file picker");
+  const here = hostHere(host);
+  const slide = deps.activePage() ?? undefined;
   const [file] = await host.shell.pickFile({
     accept: [...(kind === "video" ? VIDEO_ACCEPT : AUDIO_ACCEPT)],
     multiple: false,
   });
   if (!file) return null; // cancelled
-  return placeMedia(host, deps, file.bytes, file.name, {});
+  return placeMedia(here, deps, file.bytes, file.name, { slide });
 }
 
 /** The typed commands of slide W4's content verbs. */
@@ -346,7 +353,7 @@ export function contentTypedCommands(
   };
   const picture = (icon: boolean) => async (a: PictureArgs) => {
     const address = a.data
-      ? await placePicture(host, deps, base64ToBytes(a.data), a, icon)
+      ? await placePicture(hostHere(host), deps, base64ToBytes(a.data), a, icon)
       : await pickAndPlace(host, deps, icon);
     if (!address) throw new Error("cancelled: no file was chosen");
     return { picture: address };
@@ -355,7 +362,7 @@ export function contentTypedCommands(
   const medium = (kind: "video" | "audio") => async (a: MediaArgs) => {
     const address = a.data
       ? await placeMedia(
-          host,
+          hostHere(host),
           deps,
           base64ToBytes(a.data),
           a.name ?? (kind === "video" ? "video.mp4" : "audio.m4a"),
@@ -365,9 +372,9 @@ export function contentTypedCommands(
     if (!address) throw new Error("cancelled: no file was chosen");
     return { media: address };
   };
-  const diagram = async (ref: string) => {
+  const diagram = async (ref: string, here = host) => {
     const id = elementOf(ref);
-    const art = id ? await smartArtAt(host, id) : null;
+    const art = id ? await smartArtAt(here, id) : null;
     if (!art) throw new Error(`unknownAddress: ${ref} is no SmartArt diagram`);
     return art;
   };
@@ -406,7 +413,7 @@ export function contentTypedCommands(
       formatArgs,
       appliedResult,
       async (a: { element?: string }) => {
-        const copied = await copyFormat(host, elementOf(a.element));
+        const copied = await copyFormat(hostHere(host), elementOf(a.element));
         if (copied) clipboard.copied = copied;
         return { applied: copied !== null };
       },
@@ -422,7 +429,7 @@ export function contentTypedCommands(
         const target = elementOf(a.element);
         return {
           applied: await pasteFormat(
-            host,
+            hostHere(host),
             clipboard.copied,
             target ? [target] : undefined,
           ),
@@ -451,14 +458,15 @@ export function contentTypedCommands(
       setSmartArtTextArgs,
       appliedResult,
       async (a: { diagram: string; point: string; text: string }) => {
-        const art = await diagram(a.diagram);
+        const here = hostHere(host);
+        const art = await diagram(a.diagram, here);
         const pt = art.points.find((p) => p.id === a.point);
         if (!pt) throw new Error(`unknownAddress: no point ${a.point}`);
         if (!pt.shown)
           throw new Error(
             "failed: no shape of the diagram shows this point (there is no SmartArt layout engine)",
           );
-        return { applied: await setPointText(host, art, a.point, a.text) };
+        return { applied: await setPointText(here, art, a.point, a.text) };
       },
     ),
   ];
@@ -531,7 +539,7 @@ export function contributeContentCommands(
     t(CONTENT.copyFormat),
     () => gates.deckOpen() && hasSelection(),
     async () => {
-      const copied = await copyFormat(host);
+      const copied = await copyFormat(hostHere(host));
       if (copied) clipboard.copied = copied;
       else host.log.info("paged.slide copyFormat: nothing is selected");
     },
@@ -541,13 +549,17 @@ export function contributeContentCommands(
     t(CONTENT.pasteFormat),
     () => gates.deckOpen() && clipboard.copied !== null && hasSelection(),
     async () => {
-      if (clipboard.copied) await pasteFormat(host, clipboard.copied);
+      if (clipboard.copied) await pasteFormat(hostHere(host), clipboard.copied);
     },
   );
   // The Format Painter (ADR 723): armed by the command, the next shape
   // clicked takes the formatting; the command twice in quick succession
   // (PowerPoint's double-click on the brush) keeps it on until Esc.
   const painter = new PainterMode();
+  // An armed painter paints the document it was armed in: another one puts
+  // it down, whose own selection may be heard before it is.
+  let armedHere: () => boolean = () => true;
+  handles.push(host.document.onDidOpen(() => painter.off()));
   // The copy is read asynchronously; a click that comes before it is done
   // waits for it.
   let arming: Promise<void> = Promise.resolve();
@@ -570,8 +582,11 @@ export function contributeContentCommands(
         return;
       }
       const source = host.selection.get()[0];
+      const stays = documentStays(host);
       const arm = (async () => {
-        const copied = await copyFormat(host, source);
+        const copied = await copyFormat(hostHere(host), source);
+        if (!stays()) return;
+        armedHere = stays;
         const mode = painter.invoke(
           copied,
           source ? String(source.id) : null,
@@ -599,14 +614,16 @@ export function contributeContentCommands(
   if (typeof host.selection?.onDidChange === "function")
     handles.push(
       host.selection.onDidChange((sel) => {
+        const here = hostHere(host);
         void arming
           .then(() => {
+            if (!armedHere()) painter.off();
             const go = painter.take(sel.map((e) => String(e.id)));
             if (!go) return;
             const targets = sel.filter((e) =>
               go.targets.includes(String(e.id)),
             );
-            return pasteFormat(host, go.copied, targets);
+            return pasteFormat(here, go.copied, targets);
           })
           .catch((err: unknown) =>
             host.log.warn(`paged.slide formatPainter: ${String(err)}`),

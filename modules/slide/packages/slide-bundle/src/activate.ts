@@ -43,6 +43,7 @@
 // context (editor ADR 307), so PowerPoint's Normal-view keys (Cmd/Ctrl+M,
 // Cmd/Ctrl+D, PageUp/PageDown) apply in it and nowhere else.
 
+import { documentStays, hostHere } from "@paged-media/helpers";
 import type {
   BundleHandle,
   BundleHost,
@@ -82,6 +83,7 @@ import {
   contributeSlidePanelCommands,
   publishSlidePanelBindings,
 } from "./panel-bindings.js";
+import { NotesDrafts } from "./panels/notes-drafts.js";
 import { makeNotesPanel } from "./panels/notes-panel.js";
 import { makeSlidesPanel } from "./panels/slides-panel.js";
 import { SlidesStore } from "./slides-model.js";
@@ -217,7 +219,7 @@ export async function keepSource(
     new TextEncoder().encode(JSON.stringify(byPart)),
   );
   // Each slide's comments, by the page it opened as.
-  await comments?.replace(fileFromReport(report.slides));
+  await comments?.replace(fileFromReport(report.slides), host);
   // Each chart's workbook (ADR 715).
   await keepCharts(host, report.charts, workbooks);
 }
@@ -229,9 +231,11 @@ export async function keepSource(
  * still holds them. Does nothing for a document that is not a deck.
  */
 export async function reloadEmbeddedFonts(host: BundleHost): Promise<void> {
+  const here = hostHere(host);
+  const stays = documentStays(host);
   let source: Uint8Array | null;
   try {
-    source = await host.parts.read(SOURCE_PART);
+    source = await here.parts.read(SOURCE_PART);
   } catch {
     return; // no document open
   }
@@ -239,7 +243,8 @@ export async function reloadEmbeddedFonts(host: BundleHost): Promise<void> {
   const engine = await slideEngine();
   const { faces, diagnostics, data } = engine.embeddedFonts(source);
   if (faces.length === 0) return;
-  const refused = await giveDocumentEmbeddedFonts(host, faces, data);
+  const refused = await giveDocumentEmbeddedFonts(here, faces, data);
+  if (!stays()) return;
   host.diagnostics.set(FONT_DIAGNOSTICS, [
     ...slideLossDiagnostics(diagnostics),
     ...refused,
@@ -301,19 +306,24 @@ export function activate(host: BundleHost): BundleHandle {
     );
     importing = true;
     let fontDiagnostics: Diagnostic[] = [];
+    let stays = () => true;
     try {
       await open(paged, docName);
+      // What the deck brings goes into its own document, wherever the user
+      // goes while it is read.
+      const here = hostHere(host);
+      stays = documentStays(host);
       // The faces once the deck's document is open: a face belongs to the
       // document open when it is given and is dropped when that document
       // closes (plugin-sdk ADR 330), so one given before the open would go
       // with the document the deck replaces. Before the source is kept, so
       // the fingerprints are read from the deck as it is drawn.
       fontDiagnostics = await giveDocumentEmbeddedFonts(
-        host,
+        here,
         report.embeddedFonts,
         fonts,
       );
-      await keepSource(host, bytes, report, comments, workbooks);
+      await keepSource(here, bytes, report, comments, workbooks);
     } finally {
       importing = false;
     }
@@ -334,7 +344,7 @@ export function activate(host: BundleHost): BundleHandle {
       ...reportDiagnostics(report),
       ...fontDiagnostics,
     ];
-    host.diagnostics.set(IMPORT_DIAGNOSTICS, diagnostics);
+    if (stays()) host.diagnostics.set(IMPORT_DIAGNOSTICS, diagnostics);
     host.log.info(
       `paged.slide: opened ${name}: ${report.slides.length} slide(s), ` +
         `${report.diagnostics.length} diagnostic(s)`,
@@ -350,16 +360,17 @@ export function activate(host: BundleHost): BundleHandle {
     w?: number;
     h?: number;
   }) {
-    const id = await insertShape(host, await slideEngine(), args);
+    const here = hostHere(host);
+    const id = await insertShape(here, await slideEngine(), args);
     return id
       ? { address: fromElementId(id) }
       : { refused: `the preset ${args.prst} could not be inserted` };
   }
 
   /** The import report the deck kept (its own timings), or null. */
-  async function readReport(): Promise<ImportReport | null> {
+  async function readReport(from = host): Promise<ImportReport | null> {
     try {
-      const bytes = await host.parts.read(REPORT_PART);
+      const bytes = await from.parts.read(REPORT_PART);
       return bytes
         ? readImportReport(JSON.parse(new TextDecoder().decode(bytes)))
         : null;
@@ -466,7 +477,12 @@ export function activate(host: BundleHost): BundleHandle {
       ),
     );
   };
-  disposers.push(host.document.onDidOpen(reload).dispose);
+  disposers.push(
+    // A deck come back to has its fonts still.
+    host.document.onDidOpen((e) => {
+      if (!e.returning) reload();
+    }).dispose,
+  );
   reload();
 
   disposers.push(
@@ -483,10 +499,10 @@ export function activate(host: BundleHost): BundleHandle {
 
   // The deck's own name (the document label's `deck.name`): an opened deck
   // document can have no name, since the native open door carries none.
-  async function deckName(): Promise<string> {
+  async function deckName(of = host): Promise<string> {
     try {
       const label = parseLabel<DeckLabel>(
-        await host.document.getDocumentMetadata(),
+        await of.document.getDocumentMetadata(),
       );
       return (label?.deck?.name ?? "").replace(/[\\/:*?"<>|]/g, "").trim();
     } catch {
@@ -498,7 +514,13 @@ export function activate(host: BundleHost): BundleHandle {
   // the document's slides (order, duplicates, deletions, hidden, notes) and
   // what is on them (ADR 704, ADR 711).
   async function exportDeck(format: "pptx" | "potx" = "pptx") {
-    const original = await host.parts.read(SOURCE_PART);
+    // One deck from its first read to its last, whichever is on screen by
+    // then. The container is serialized for the document on screen, so it is
+    // asked for before anything is awaited.
+    const here = hostHere(host);
+    const stays = documentStays(host);
+    const serialized = documentBytes(host);
+    const original = await here.parts.read(SOURCE_PART);
     if (!original) {
       host.diagnostics.set(EXPORT_DIAGNOSTICS, [
         {
@@ -508,34 +530,34 @@ export function activate(host: BundleHost): BundleHandle {
       ]);
       return null;
     }
-    const printsBytes = await host.parts.read(FINGERPRINTS_PART);
+    const printsBytes = await here.parts.read(FINGERPRINTS_PART);
     const prints = printsBytes
       ? (JSON.parse(new TextDecoder().decode(printsBytes)) as Record<
           string,
           string
         >)
       : {};
-    await comments?.ready();
-    const plan = await exportPlan(host, prints, comments?.current() ?? null);
-    const document = await documentBytes(host);
+    const plan = await exportPlan(here, prints, await comments.of(here));
+    const document = await serialized;
     const engine = await slideEngine();
     const deck = {
-      ...(await deckPlan(host, format)),
-      charts: await chartPlans(host),
+      ...(await deckPlan(here, format)),
+      charts: await chartPlans(here),
     };
     let out = engine.exportPptx(original, plan, document, deck);
     // Pictures PowerPoint cannot hold as they are (an SVG's fallback, a
     // WebP, …): the host renders them, and the deck is written again.
     if (out.rastersNeeded.length > 0) {
-      const rasters = await renderRasters(host, out.rastersNeeded);
+      const rasters = await renderRasters(here, out.rastersNeeded);
       if (Object.keys(rasters).length > 0)
         out = engine.exportPptx(original, plan, document, { ...deck, rasters });
     }
-    host.diagnostics.set(EXPORT_DIAGNOSTICS, exportDiagnostics(out));
-    const meta = await host.document.meta();
+    if (stays())
+      host.diagnostics.set(EXPORT_DIAGNOSTICS, exportDiagnostics(out));
+    const meta = await here.document.meta();
     const name =
       (meta as { documentName?: string }).documentName?.trim() ||
-      (await deckName()) ||
+      (await deckName(here)) ||
       "presentation";
     return {
       bytes: out.bytes,
@@ -576,9 +598,11 @@ export function activate(host: BundleHost): BundleHandle {
     engine: slideEngine,
     exportTemplate: () => exportDeck("potx"),
     readReport,
-    deckName: async () => {
-      const meta = (await host.document.meta()) as { documentName?: string };
-      return meta.documentName?.trim() || (await deckName()) || "presentation";
+    deckName: async (of) => {
+      const meta = (await of.document.meta()) as { documentName?: string };
+      return (
+        meta.documentName?.trim() || (await deckName(of)) || "presentation"
+      );
     },
     playCustomShow: () => playCustom,
   });
@@ -586,8 +610,8 @@ export function activate(host: BundleHost): BundleHandle {
   // The deck's document context (editor ADR 307): a deck is slide content
   // on every page, so its Normal-view keys apply wherever the user is in
   // it. The context is registered for that alone (no frame is entered by
-  // double-click); the host drops it when the document is replaced, and
-  // the store says again whether the new one is a deck.
+  // double-click); the host drops it when the document is replaced and
+  // keeps it for one left open, and the store says again what each one is.
   let deckContext = false;
   if (store && host.supports("shell.documentContext@1")) {
     const s = store;
@@ -602,8 +626,12 @@ export function activate(host: BundleHost): BundleHandle {
       }).dispose,
     );
     deckContext = true;
-    let held = false;
+    /** What was said of the document on screen; null: nothing yet. */
+    let held: boolean | null = false;
     const sync = () => {
+      // Until the document's slides are read, the store answers for the
+      // one before it.
+      if (s.list().length === 0) return;
       const want = s.isDeck();
       if (want === held) return;
       held = want;
@@ -611,7 +639,7 @@ export function activate(host: BundleHost): BundleHandle {
     };
     disposers.push(
       host.document.onDidOpen(() => {
-        held = false; // the host dropped it with the old document
+        held = null;
       }).dispose,
     );
     disposers.push(s.subscribe(sync));
@@ -624,12 +652,18 @@ export function activate(host: BundleHost): BundleHandle {
   // Live presets and connectors are the engine's (engine ADR 1096): it
   // refits a resized preset, routes a glued connector and draws the adjust
   // handles. A document saved with the earlier labels (ADR 717) is lifted
-  // onto the engine's fields once, when it opens.
+  // onto the engine's fields once, when it opens: the lift is an undo step,
+  // and one the user took back is not made again when they come back to the
+  // document.
   const lift = () =>
     void liftOldLabels(host, slideEngine).catch((err: unknown) =>
       host.log.warn(`paged.slide preset labels: ${String(err)}`),
     );
-  disposers.push(host.document.onDidOpen(lift).dispose);
+  disposers.push(
+    host.document.onDidOpen((e) => {
+      if (!e.returning) lift();
+    }).dispose,
+  );
   lift();
 
   const commands = contributeSlideCommands(host, {
@@ -669,8 +703,8 @@ export function activate(host: BundleHost): BundleHandle {
         store,
         engine: slideEngine,
         readReport,
-        customShowPages: async (name) => {
-          const shows = (await output?.shows.list()) ?? [];
+        customShowPages: async (name, of) => {
+          const shows = (await output?.shows.list(of)) ?? [];
           return shows.find((c) => c.name === name)?.pages ?? null;
         },
       },
@@ -766,6 +800,12 @@ export function activate(host: BundleHost): BundleHandle {
 
   if (store) {
     const s = store;
+    // What is typed in the Speaker notes is the document's before it is
+    // saved, and before another document is shown.
+    const notes = new NotesDrafts(host, s);
+    disposers.push(host.document.onWillSave(() => notes.flush()).dispose, () =>
+      notes.dispose(),
+    );
     // In the panel rail only while a deck is open: in any other document
     // the Slides and Notes launchers would sit beside the host's panels
     // with nothing to show. The rail reads `rail` at registration, so a
@@ -853,7 +893,7 @@ export function activate(host: BundleHost): BundleHandle {
           title: t(NOTES.title),
           // Its title before Direct Layout 28.02: search still finds it so.
           aliases: ["Notes"],
-          component: makeNotesPanel(host, s),
+          component: makeNotesPanel(host, s, notes),
           defaultDock: "bottom",
           rail,
           // A slide with lines of notes under it.

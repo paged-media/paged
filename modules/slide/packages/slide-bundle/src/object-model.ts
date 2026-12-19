@@ -68,7 +68,7 @@ import type {
   ValueType,
 } from "@paged-media/plugin-api";
 import { formatAddress, parseAddress } from "@paged-media/plugin-sdk";
-import { encodeEnvelope, labelKey } from "@paged-media/helpers";
+import { documentStays, encodeEnvelope, labelKey } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
 import {
@@ -1072,6 +1072,16 @@ export function contributeSlideObjectModel(
 
   // ------------------------------------------------------------ commands
 
+  /** Call at a command's start and again before it writes: it refuses when
+   *  another document has come on screen while it read the deck. */
+  const sameDocument = () => {
+    const stays = documentStays(host);
+    return () => {
+      if (!stays())
+        throw new Error("failed: another document is on screen now");
+    };
+  };
+
   const newSlide: TypedCommandContribution<
     { after?: string; layout?: string },
     { slide: Address }
@@ -1081,6 +1091,7 @@ export function contributeSlideObjectModel(
     args: newSlideArgs as ValueType,
     result: newSlideResult as ValueType,
     async handler(_ctx, args) {
+      const unchanged = sameDocument();
       const deck = await loadDeck();
       if (!deck) throw new Error("failed: this document is not a slide deck");
       const before = new Set(deck.pages.map((p) => p.id));
@@ -1105,6 +1116,7 @@ export function contributeSlideObjectModel(
       const layout = master
         ? (await layouts(host)).find((l) => l.masterId === master)
         : undefined;
+      unchanged();
       if (layout) {
         const made = await newSlideFromLayout(host, layout, afterId);
         if (!made)
@@ -1156,7 +1168,9 @@ export function contributeSlideObjectModel(
     args: duplicateSlideArgs as ValueType,
     result: duplicateSlideResult as ValueType,
     async handler(_ctx, args) {
+      const unchanged = sameDocument();
       const deck = await loadDeck();
+      unchanged();
       if (!deck) throw new Error("failed: this document is not a slide deck");
       const source = slidePageId(args.slide);
       if (!deck.pages.some((p) => p.id === source))
@@ -1209,7 +1223,9 @@ export function contributeSlideObjectModel(
   };
   /** The page a `slide` argument names, else the active slide's. */
   const slideOf = async (ref: string | undefined): Promise<string> => {
+    const unchanged = sameDocument();
     const deck = await loadDeck();
+    unchanged();
     if (!deck) throw new Error("failed: this document is not a slide deck");
     const id = ref ? slidePageId(ref) : (options.activePage?.() ?? null);
     if (!id) throw new Error("unknownAddress: no slide is active; name one");
@@ -1337,6 +1353,7 @@ export function contributeSlideObjectModel(
     async handler(_ctx, args) {
       if (!options.insertShape)
         throw new Error("failed: this host cannot insert shapes");
+      const unchanged = sameDocument();
       const pageId = slidePageId(args.slide);
       const page = (
         await host.document.collection<{
@@ -1344,6 +1361,7 @@ export function contributeSlideObjectModel(
           sizePt?: [number, number];
         }>("pages")
       ).find((p) => p.selfId === pageId);
+      unchanged();
       if (!page) throw new Error(`unknownAddress: no slide ${args.slide}`);
       const [pw, ph] = page.sizePt ?? [960, 540];
       const out = await options.insertShape({

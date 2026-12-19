@@ -24,7 +24,7 @@
 // the shows that played it; a duplicated slide is in none.
 
 import type { BundleHost, MutationInput } from "@paged-media/plugin-api";
-import { encodeEnvelope } from "@paged-media/helpers";
+import { encodeEnvelope, hostHere } from "@paged-media/helpers";
 
 import {
   LABEL_KEY,
@@ -116,29 +116,35 @@ export function showsMutation(
   } as MutationInput;
 }
 
-/** Read and edit the open deck's custom shows. */
+async function deckLabel(
+  host: BundleHost,
+): Promise<Record<string, unknown> | null> {
+  try {
+    return parseLabel<Record<string, unknown>>(
+      await host.document.getDocumentMetadata(),
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** Read and edit the custom shows of the open deck, or of the deck `here` is
+ *  kept on. The label is read and written back whole: both in one deck. */
 export class CustomShows {
   constructor(private readonly host: BundleHost) {}
 
-  private async label(): Promise<Record<string, unknown> | null> {
-    try {
-      return parseLabel<Record<string, unknown>>(
-        await this.host.document.getDocumentMetadata(),
-      );
-    } catch {
-      return null;
-    }
-  }
-
   /** The deck's shows, as the label holds them. */
-  async list(): Promise<CustomShow[]> {
-    return showsOfLabel(await this.label());
+  async list(here = this.host): Promise<CustomShow[]> {
+    return showsOfLabel(await deckLabel(here));
   }
 
   /** Replace every show (one undo step). Answers whether it was applied. */
-  async write(shows: readonly CustomShow[]): Promise<boolean> {
-    const out = await this.host.document.mutate(
-      showsMutation(await this.label(), shows),
+  async write(
+    shows: readonly CustomShow[],
+    here = hostHere(this.host),
+  ): Promise<boolean> {
+    const out = await here.document.mutate(
+      showsMutation(await deckLabel(here), shows),
     );
     return out.applied;
   }
@@ -148,8 +154,9 @@ export class CustomShows {
   async set(
     name: string,
     pages: readonly string[],
+    here = hostHere(this.host),
   ): Promise<CustomShow | null> {
-    const shows = await this.list();
+    const shows = await this.list(here);
     const at = shows.findIndex((s) => s.name === name);
     const show: CustomShow = {
       id: at >= 0 ? shows[at]!.id : nextShowId(shows),
@@ -158,21 +165,23 @@ export class CustomShows {
     };
     if (at >= 0) shows[at] = show;
     else shows.push(show);
-    return (await this.write(shows)) ? show : null;
+    return (await this.write(shows, here)) ? show : null;
   }
 
   async rename(from: string, to: string): Promise<boolean> {
-    const shows = await this.list();
+    const here = hostHere(this.host);
+    const shows = await this.list(here);
     const s = shows.find((x) => x.name === from);
     if (!s || shows.some((x) => x.name === to && x !== s)) return false;
     s.name = to;
-    return this.write(shows);
+    return this.write(shows, here);
   }
 
   async remove(name: string): Promise<boolean> {
-    const shows = await this.list();
+    const here = hostHere(this.host);
+    const shows = await this.list(here);
     const rest = shows.filter((s) => s.name !== name);
     if (rest.length === shows.length) return false;
-    return this.write(rest);
+    return this.write(rest, here);
   }
 }

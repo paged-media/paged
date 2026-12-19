@@ -22,6 +22,7 @@
 // Pure parts (state parsing, the mutations) are plain functions; the store
 // only talks to the host doors, so a test drives it with a fake host.
 
+import { documentStays, hostHere } from "@paged-media/helpers";
 import type { BundleHost, MutationInput } from "@paged-media/plugin-api";
 
 import type { Timing } from "./anim/model.js";
@@ -222,6 +223,31 @@ export async function readSlides(host: BundleHost): Promise<Slide[] | null> {
   }));
 }
 
+/** The deck on screen now, held by work that goes on after a wait: what it
+ *  reads and writes then is this deck's, whichever is on screen. */
+export interface DeckHere {
+  /** The host kept on the deck. */
+  readonly host: BundleHost;
+  /** Whether it is still the deck on screen. */
+  stays(): boolean;
+  /** Its slides as the document holds them by then. */
+  slides(): Promise<readonly Slide[]>;
+}
+
+export function deckHere(
+  host: BundleHost,
+  store: Pick<SlidesStore, "list">,
+): DeckHere {
+  const here = hostHere(host);
+  const stays = documentStays(host);
+  return {
+    host: here,
+    stays,
+    slides: async () =>
+      stays() ? store.list() : ((await readSlides(here)) ?? []),
+  };
+}
+
 /** Thumbnail width in device pixels. */
 export const THUMB_WIDTH = 320;
 
@@ -253,9 +279,13 @@ export class SlidesStore {
         this.invalidate(e.pageIds);
         void this.refresh();
       }).dispose,
-      // Another document: nothing of the old one applies.
+      // Another document: nothing of the old one applies. Its slides' state
+      // is written back whole, and the new one's slides can carry the same
+      // page ids, so none is listed until the new one's are read.
       host.document.onDidOpen(() => {
         this.invalidate(null);
+        this.pending.clear();
+        this.slides = [];
         this.active = host.viewport.activePage();
         void this.refresh();
       }).dispose,
@@ -300,7 +330,9 @@ export class SlidesStore {
           }
         })
         .catch(() => {})
-        .finally(() => this.pending.delete(pageId));
+        .finally(() => {
+          if (this.pending.get(pageId) === job) this.pending.delete(pageId);
+        });
       this.pending.set(pageId, job);
     }
     return null;
@@ -312,12 +344,14 @@ export class SlidesStore {
   }
 
   async refresh(): Promise<void> {
+    const stays = documentStays(this.host);
     let pages: readonly PageSummary[];
     try {
       pages = await this.host.document.collection<PageSummary>("pages");
     } catch {
       pages = [];
     }
+    if (!stays()) return;
     this.deck = pages.some((p) =>
       p.pluginMetadata?.some((m) => m.key === SLIDE_KEY),
     );
@@ -391,10 +425,11 @@ export async function layouts(
  * the new page's id, or null when the host refused.
  */
 export async function newSlide(
-  host: BundleHost,
+  on: BundleHost,
   layout: Layout,
   afterPageId: string | null,
 ): Promise<string | null> {
+  const host = hostHere(on);
   const m = (await readMasters(host)).find(
     (x) => x.masterId === layout.masterId,
   );
