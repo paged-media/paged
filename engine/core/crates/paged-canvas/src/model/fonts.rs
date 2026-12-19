@@ -172,6 +172,50 @@ impl CanvasModel {
         }
     }
 
+    /// Engine ADR 1396 — make one scope's registry `entries`, whole, and
+    /// re-lay out what that moves: a document keeps its own faces when the
+    /// session's are cleared, and the session's when its own are. Returns
+    /// what [`Self::register_font`] does; nothing (and no rebuild) when the
+    /// registry already is `entries`.
+    pub fn replace_font_registry_scoped(
+        &mut self,
+        entries: Vec<FontEntry>,
+        scope: crate::channel::FontScope,
+    ) -> Result<Vec<String>, crate::channel::LoadError> {
+        let held = match scope {
+            crate::channel::FontScope::Document => &self.font_registry,
+            crate::channel::FontScope::SceneLayer => &self.scene_font_registry,
+        };
+        let same = held.len() == entries.len()
+            && held
+                .iter()
+                .zip(&entries)
+                .all(|(a, b)| a.family == b.family && a.style == b.style && a.bytes == b.bytes);
+        if same {
+            return Ok(Vec::new());
+        }
+        let families: std::collections::BTreeSet<String> = held
+            .iter()
+            .chain(&entries)
+            .map(|e| e.family.clone())
+            .collect();
+        let frames = self.scene_layer_frames_naming(|family| families.contains(family));
+        match scope {
+            crate::channel::FontScope::Document => {
+                self.font_registry = entries;
+                self.relayout_for_registry_change(frames)
+            }
+            crate::channel::FontScope::SceneLayer => {
+                self.scene_font_registry = entries;
+                self.scene_font_resolver = match self.scene_font_registry.is_empty() {
+                    true => None,
+                    false => build_font_resolver(&self.scene_font_registry, None, None),
+                };
+                self.rebuild_scene_frames(frames)
+            }
+        }
+    }
+
     /// Rebuild for a scene-face change: only scene layers re-resolve, so
     /// no story is touched; the frames' pages are not a story's, so every
     /// page is reported (as for a scene re-resolve in

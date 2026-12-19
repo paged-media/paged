@@ -54,6 +54,10 @@ mod stories;
 pub use stories::{OversetAt, OversetCellAt, StorySummary};
 mod guides;
 pub use guides::GuideSummary;
+mod documents;
+pub use documents::{DocumentEntry, DocumentRelayout, OpenMode};
+mod host_objects;
+pub use host_objects::{HostObjectAnswer, HostObjectCall, HostObjectError};
 mod planar;
 pub use planar::{PlanarFaceWire, PlanarGapWire, PlanarRegionsResult};
 
@@ -73,11 +77,13 @@ const TS_ENVELOPES: &'static str = r#"
 export type MainToWorker = MainToWorkerKind & {
   seq: number;
   protocol: ProtocolVersion;
+  doc?: string;
 };
 
 export type WorkerToMain = WorkerToMainKind & {
   seq: number | null;
   protocol: ProtocolVersion;
+  doc?: string;
 };
 "#;
 
@@ -115,75 +121,6 @@ pub struct ScriptBudgetWire {
     /// Milliseconds; `0` disables the wall clock.
     #[serde(default)]
     pub wall_clock_ms: Option<u64>,
-}
-
-/// v71 — one call a suspended script makes on the host's object
-/// registry (ADR 323 `host.objects`). Addresses, selectors and op values
-/// are the registry's own spelling; core never interprets a `plugin:`
-/// address.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum HostObjectCall {
-    /// `objects.get(address, path)`. Answer: the `ObjectValue`.
-    Get { address: String, path: String },
-    /// `objects.batch(ops)` — `ObjectOp[]` (`{ op: "set", address, path,
-    /// value }`, `create`, `delete`), committed as ONE undo step. Answer:
-    /// the `ObjectWriteResult`; a refusal is the answer's `error` (with
-    /// the failing op's `index`).
-    Batch {
-        #[tsify(type = "unknown[]")]
-        ops: Vec<serde_json::Value>,
-    },
-    /// `objects.query(selector)`. Answer: `string[]`.
-    Query { selector: String },
-    /// `objects.schema(addressOrKind)`. Answer: `PropertySchema[]`.
-    Schema { target: String },
-    /// `objects.invoke(id, args)` — a typed command (`core.<op>` or a
-    /// plugin's), run by the host's registry as ONE batch. Answer: the
-    /// command's result (`{ created, undoSteps }` for a core command).
-    /// Additive within v71.
-    Invoke {
-        id: String,
-        #[serde(default)]
-        #[tsify(type = "unknown")]
-        args: serde_json::Value,
-    },
-    /// `objects.commands(owner?)` — the typed commands the host offers
-    /// (core's first), optionally of one owner (`"core"`, a plugin id).
-    /// Answer: `CommandInfo[]`. Additive within v71.
-    Commands {
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        owner: Option<String>,
-    },
-}
-
-/// v71 — the host's answer to one `HostObjectCall`: `value` on success,
-/// `error` when the registry refused (the script sees an exception
-/// carrying `code`).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct HostObjectAnswer {
-    #[serde(default)]
-    #[tsify(optional, type = "unknown")]
-    pub value: serde_json::Value,
-    #[serde(default)]
-    pub error: Option<HostObjectError>,
-}
-
-/// v71 — a refused host-object call: the registry's `ObjectErrorCode`
-/// (`unknownAddress`, `unknownPath`, `invalidValue`, `readOnly`,
-/// `denied`, `unmapped`, `failed`, …), its reason, and for a batch the
-/// index of the op that failed.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct HostObjectError {
-    pub code: String,
-    pub reason: String,
-    #[serde(default)]
-    pub index: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Tsify)]
@@ -394,6 +331,9 @@ impl From<paged_renderer::ResourceTilesNeeded> for ResourceTilesNeededWire {
 pub struct MainToWorker {
     pub seq: u64,
     pub protocol: ProtocolVersion,
+    /// v93 (engine ADR 1396) — the open document addressed; absent: the active one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
     #[serde(flatten)]
     pub kind: MainToWorkerKind,
 }
@@ -456,6 +396,10 @@ pub enum MainToWorkerKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[tsify(optional)]
         first_pages: Option<Vec<u32>>,
+        /// v93 (engine ADR 1396) — `add` opens it beside the open documents.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        open: Option<OpenMode>,
     },
     /// Replace the active document with a freshly-minted EMPTY one: a
     /// single page sized `width_pt` × `height_pt` (points), seeded with
@@ -483,6 +427,10 @@ pub enum MainToWorkerKind {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         #[tsify(optional)]
         facing_pages: bool,
+        /// v93 (engine ADR 1396) — `add` opens it beside the open documents.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        open: Option<OpenMode>,
     },
     /// Register a named font with the worker's family resolver. Persists
     /// across loads so a fidelity test can preload Poppins/Roboto/etc
@@ -1494,6 +1442,13 @@ pub enum MainToWorkerKind {
     /// v92 (engine ADR 1390) — what deleting `pageIds` takes with it.
     /// Reply: `PageDeleteConsequences`.
     RequestPageDeleteConsequences { page_ids: Vec<String> },
+    /// v93 (engine ADR 1396) — close `doc`: its model, history, sessions, scenes
+    /// and pictures go. Reply: `DocumentClosed`.
+    CloseDocument { doc: String },
+    /// v93 — the document doc-less messages and the screen address. Reply: `DocumentActivated`.
+    ActivateDocument { doc: String },
+    /// v93 — the open documents. Reply: `Documents`.
+    RequestDocuments,
 }
 
 /// Which runtime budget a script exhausted (B-09 / W-08). The typed
@@ -1618,6 +1573,9 @@ pub struct WorkerToMain {
     #[serde(default)]
     pub seq: Option<u64>,
     pub protocol: ProtocolVersion,
+    /// v93 (engine ADR 1396) — the document the message is about; absent for the session's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
     #[serde(flatten)]
     pub kind: WorkerToMainKind,
 }
@@ -1951,6 +1909,10 @@ pub enum WorkerToMainKind {
         /// Additive; an older worker omits it (the default stack).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         page_origins_pt: Option<Vec<(f32, f32)>>,
+        /// v93 (engine ADR 1396) — a session face: what each open document re-laid out.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[tsify(optional)]
+        documents: Vec<DocumentRelayout>,
     },
     /// `ClearFontRegistry` reply. v65 — the same page report as
     /// `FontRegistered`, for the stories that lost a face.
@@ -1967,6 +1929,10 @@ pub enum WorkerToMainKind {
         /// Additive; an older worker omits it (the default stack).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         page_origins_pt: Option<Vec<(f32, f32)>>,
+        /// v93 (engine ADR 1396) — as on `FontRegistered`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[tsify(optional)]
+        documents: Vec<DocumentRelayout>,
     },
     /// Concept 2 — `RegisterColorProfile` reply.
     ColorProfileRegistered { name: String },
@@ -2596,6 +2562,15 @@ pub enum WorkerToMainKind {
     },
     /// v92 (engine ADR 1392) — `RequestPackagePlan` reply.
     PackagePlan(Box<crate::package_plan::PackagePlan>),
+    /// v93 (engine ADR 1396) — `CloseDocument` reply, with the active document after it.
+    DocumentClosed { doc: String, active: Option<String> },
+    /// v93 — `ActivateDocument` reply.
+    DocumentActivated { doc: String },
+    /// v93 — `RequestDocuments` reply: the open documents in the order they opened.
+    Documents {
+        docs: Vec<DocumentEntry>,
+        active: Option<String>,
+    },
 }
 
 impl From<crate::hit::HitTestResult> for HitResult {
@@ -4678,6 +4653,9 @@ pub enum WorkerError {
     /// field). A new member of an existing payload: additive.
     #[error("a number in {field:?} is not finite (NaN or infinity): nothing was applied")]
     NonFinite { field: String },
+    /// v93 (engine ADR 1396) — `doc` names no open document (closed, replaced or never opened).
+    #[error("document {doc} is not open")]
+    UnknownDocument { doc: String },
 }
 
 #[cfg(test)]

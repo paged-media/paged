@@ -375,6 +375,7 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
                 font,
                 pages: None,
                 facing_pages: false,
+                open: None,
             })?;
             let handle = expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h,
                 "new blank document")?;

@@ -104,6 +104,13 @@ const GROUPS = [
     summary:
       "ADR 025 — the local record of what happened, with redaction rules, a code registry and an exportable bundle.",
   },
+  {
+    key: "documents",
+    file: "src/document-client.ts",
+    title: "Several documents",
+    summary:
+      "Editor ADR 1250, engine ADR 1396 — a DocumentClient per open document over the editor's one CanvasClient and worker: it names its document on every request and hears only that document's replies and notices.",
+  },
 ];
 
 /**
@@ -126,6 +133,12 @@ const SHELL_ENVELOPES = [
     envelope: "loadDocumentBinary",
     kind: "loadDocument",
     why: "a multi-MB IDML pays ~8x through Array.from -> JSON.stringify -> serde_json, and above ~80 MB it trips a Vec::with_capacity overflow on wasm32; the shell transfers the ArrayBuffer instead and the worker sends loadDocument",
+  },
+  {
+    envelope: "direct",
+    op: "registerFont",
+    kind: "registerFont",
+    why: "a face's bytes peak at about 30 times their size as a JSON number array; the shell transfers them on the binary door, and the engine's registerFontDirect registers them as registerFont does (editor ADR 1250, decision 5)",
   },
 ];
 
@@ -318,12 +331,12 @@ function exportOrigins(indexSrc) {
 function wireKinds(src) {
   const kinds = new Set();
   for (const m of src.matchAll(
-    /\b(?:this|client|core)\.(?:send|post)\(\s*\{\s*kind:\s*"([a-z][A-Za-z0-9]*)"/g,
+    /\b(?:this|client|core|root)\.(?:send|post)\(\s*\{\s*kind:\s*"([a-z][A-Za-z0-9]*)"/g,
   )) {
     kinds.add(m[1]);
   }
-  for (const { envelope, kind } of SHELL_ENVELOPES) {
-    if (!src.includes(`kind: "${envelope}"`)) {
+  for (const { envelope, op, kind } of SHELL_ENVELOPES) {
+    if (!src.includes(op ? `op: "${op}"` : `kind: "${envelope}"`)) {
       die(
         `SHELL_ENVELOPES maps ${envelope} -> ${kind}, but no such envelope is posted any more — delete the entry or fix it`,
       );
@@ -357,7 +370,10 @@ const implSrc = readdirSync(resolve(PKG_DIR, "src/client-impl"))
   .sort()
   .map((name) => read(`src/client-impl/${name}`))
   .join("\n");
-const kinds = wireKinds(`${clientSrc}\n${implSrc}`);
+// A document's client (src/document-client.ts) names the documents' kinds.
+const kinds = wireKinds(
+  `${clientSrc}\n${implSrc}\n${read("src/document-client.ts")}`,
+);
 const origins = exportOrigins(indexSrc);
 const barrelExports = exportedNames(indexSrc);
 

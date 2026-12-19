@@ -407,6 +407,7 @@ fn the_bridge_messages_have_their_wire_shape() {
     let req = WorkerToMain {
         seq: Some(2),
         protocol: paged_canvas::channel::PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::RequestHostObjects {
             session: 3,
             calls: vec![

@@ -330,6 +330,23 @@ hyperlink destinations on the pages. Both are reads. `StorySummary` carries
 `excerpt`, `frames` and `pages`; a find hit its `pageId`, `frameId` and
 `skip` (why a change would pass it by).
 
+## Several documents (protocol 93)
+
+One editor, one worker, several documents (editor ADR 1250, engine ADR 1396).
+`openDocument(client, bytes, options)` and `openBlankDocument(client, …)`
+open a document beside the open ones and answer its `DocumentClient`: a
+`CanvasClient` with the same methods that names its document on every
+request and hears only its own document's replies and notices (and the
+session's). `documentClientOf(client, docId)` wraps a document already open
+(the one the editor's own client loaded), `listDocuments(client)` answers
+what the engine holds and which document is active. A document's client
+`activate()`s its document (the one the screen, the gesture buffer and the
+raw methods act on) and `close()`s it without saving: its requests in flight
+reject, and late answers are dropped. Faces, colour profiles and the view,
+snap, role and history settings are the session's and reach every document;
+`registerDocumentFont` gives a face to one document alone. Faces travel as
+bytes on the binary door.
+
 ## The catalog
 
 `api-catalog.json`, shipped in this package, is the machine-readable

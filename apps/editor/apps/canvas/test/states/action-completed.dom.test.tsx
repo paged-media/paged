@@ -104,6 +104,25 @@ async function deleteItem(h: AnyH, id: string) {
   ].find((b) => b.textContent?.startsWith("Delete"))!;
 }
 
+/** The row the focus is on, or null when the focus is not on the panel's
+ *  tree: the tree is the panel's one tab stop and names its current row
+ *  (`aria-activedescendant`). The row is null when the tree names one that
+ *  is not there. */
+function focusedRow(h: AnyH): string | null {
+  const at = document.activeElement;
+  if (!at || at !== h.root.querySelector("[data-layer-tree]")) return null;
+  const row = document.getElementById(
+    at.getAttribute("aria-activedescendant") ?? "",
+  );
+  return (
+    row?.getAttribute("data-layer-tree-row") ??
+    row
+      ?.querySelector("[data-layer-tree-row]")
+      ?.getAttribute("data-layer-tree-row") ??
+    null
+  );
+}
+
 describe("Completed", () => {
   test("DL-S-completed — deleting layer Artwork says what went and how many, keeps the focus in the panel and offers Undo; Undo restores it in one step and returns the focus; after a later edit Undo is withdrawn", async () => {
     covers("panel:paged.layers", "command:paged.layers.remove");
@@ -134,14 +153,15 @@ describe("Completed", () => {
     );
     const polite = q("[data-feedback-announcer='polite']")!;
     expect(polite.querySelectorAll("p").length).toBe(1);
-    // The row went with the focus on it: the focus is on the panel's
-    // next control, not lost to the page.
-    expect(document.activeElement).toBe(q("[data-action='add-layer']"));
+    // The focus stays on the panel's tree, on a row that is there.
+    const landed = focusedRow(h);
+    expect(landed).not.toBeNull();
+    expect(landed).not.toBe(`layer:${id}`);
     expect(await layers(h)).toEqual([]);
     expect((await h.client.undoLog()).undoLen).toBe(undoBefore + 1);
 
     // Undo, from the toast: one step back; the toast closes and the focus
-    // goes back where it came from.
+    // goes back to the tree, on the layer that returned.
     const undo = toast.querySelector<HTMLButtonElement>(
       "[data-feedback-undo]",
     )!;
@@ -152,7 +172,7 @@ describe("Completed", () => {
     expect(await layers(h)).toEqual(["Artwork"]);
     expect((await h.client.undoLog()).undoLen).toBe(undoBefore);
     expect(q("[data-feedback-toast]")).toBeNull();
-    expect(document.activeElement).toBe(q("[data-action='add-layer']"));
+    expect(focusedRow(h)).toBe(`layer:${id}`);
 
     // Again; then another edit: Undo would take that one back, so it
     // is withdrawn and the result stays.
