@@ -20,7 +20,13 @@ import { describe, expect, it } from "bun:test";
 
 import type { BundleHost } from "@paged-media/plugin-sdk/api";
 
-import { documentStays, hostHere, perDocument } from "../src/index.ts";
+import {
+  DocumentLeft,
+  documentStays,
+  holdDocument,
+  hostHere,
+  perDocument,
+} from "../src/index.ts";
 
 /** A host that holds the documents `open`, or one that holds one only. */
 function host(several = true) {
@@ -108,5 +114,69 @@ describe("several open documents under one bundle", () => {
     expect(state.current).not.toBe(first);
     expect(stays()).toBe(false);
     expect(h.listening()).toBe(1);
+  });
+});
+
+describe("a session that holds one document at a time", () => {
+  const follow = (
+    held: ReturnType<typeof holdDocument>,
+    log: string[],
+    returning = false,
+  ) =>
+    held.follow(
+      returning ? { returning: true } : undefined,
+      () => {
+        log.push(`leave ${held.host.document.activeId()}`);
+        return null;
+      },
+      async () => void log.push("adopt"),
+    );
+
+  it("stays in its document until its work has ended, then takes up the next one", async () => {
+    const h = host();
+    const held = holdDocument(h.host);
+    const log: string[] = [];
+    let end!: () => void;
+    const work = held.run(new Promise<void>((r) => (end = r)));
+    const fetching = held.whileHere(new Promise<void>(() => {}));
+    h.show("b");
+    const followed = follow(held, log);
+    expect(held.left()).toBe(true);
+    // A wait on the network does not hold the switch up.
+    expect(await fetching.catch((e: unknown) => e)).toBeInstanceOf(
+      DocumentLeft,
+    );
+    expect(log).toEqual([]);
+    const next = held.enter(async () => void log.push("work in b"));
+    end();
+    await work;
+    await followed;
+    await next;
+    expect(held.left()).toBe(false);
+    expect(log.slice(-2)).toEqual(["adopt", "work in b"]);
+  });
+
+  it("keeps a value for each open document and ends that of a closed one", async () => {
+    const h = host();
+    const held = holdDocument(h.host);
+    const ended: number[] = [];
+    let made = 0;
+    const own = held.own(
+      () => ++made,
+      (n) => ended.push(n),
+    );
+    expect(own.current).toBe(1);
+    h.show("b");
+    await follow(held, []);
+    expect(own.current).toBe(2);
+    h.show("a");
+    await follow(held, [], true);
+    expect(own.current).toBe(1);
+    h.close("b");
+    h.show("c");
+    await follow(held, []);
+    expect(ended).toEqual([2]);
+    held.dispose();
+    expect(ended).toEqual([2, 1]);
   });
 });
