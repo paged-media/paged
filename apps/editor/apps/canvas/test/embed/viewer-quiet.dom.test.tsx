@@ -117,6 +117,10 @@ describe("a viewer is canvas-only and quiet", () => {
       root.querySelector(`[data-modifier-hints="${SELECT_TOOL_ID}"]`),
     ).not.toBeNull();
     expect(root.querySelector(WELLS)).not.toBeNull();
-    expect(root.querySelector(THUMBNAILS)).not.toBeNull();
+    // The way through the pages: the cockpit's strip, or the Direct Layout
+    // document row (this mount has no panels, so no Pages group).
+    expect(
+      root.querySelector(`${THUMBNAILS}, [data-dl-region="document-row"]`),
+    ).not.toBeNull();
   });
 });

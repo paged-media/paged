@@ -132,7 +132,7 @@ const CHROME = {
 
 describe("chrome regions", () => {
   test("without a profile every region is there", async () => {
-    const shell = await mount();
+    const shell = await mount(undefined, "legacy");
     for (const [name, selector] of Object.entries(CHROME)) {
       expect({ name, present: shell.has(selector) }).toEqual({
         name,
@@ -143,7 +143,7 @@ describe("chrome regions", () => {
   });
 
   test("the full profile is the same editor", async () => {
-    const shell = await mount({});
+    const shell = await mount({}, "legacy");
     for (const [name, selector] of Object.entries(CHROME)) {
       expect({ name, present: shell.has(selector) }).toEqual({
         name,
