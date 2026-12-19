@@ -111,7 +111,9 @@ test("Info: the cursor, the selection and the colour under the cursor @feat:edit
     T.frame.at[0] + slack,
   );
   expect(pt(await infoValue(page, "Cursor Y"))).toBeCloseTo(T.frame.at[1], 0);
-  expect(await infoValue(page, "Cursor page")).toBe("Page 1");
+  // Under pointer names where the pointer is: a page, or the pasteboard
+  // (Direct Layout 22.08).
+  expect(await infoValue(page, "Location")).toBe("Page 1");
   // The colour is sampled from the page the engine drew: a blank spot of
   // the page reads paper white, in hex, RGB and Lab.
   const blank = await screenPoint(page, 560, 760);
@@ -219,7 +221,7 @@ test("Isolation: entering a group or an edit context veils everything else; leav
   await expect(veil).toHaveCount(0);
 });
 
-test("Layers: a row selects its item, Locate opens the tree to the selection, a drag reorders as one undo step @feat:editor-shell.isolation-layers @feat:editor-shell.panels.layers @level:happy", async ({
+test("Layers: a row selects its item, the tree reveals the canvas selection, a drag reorders as one undo step @feat:editor-shell.isolation-layers @feat:editor-shell.panels.layers @level:happy", async ({
   page,
 }) => {
   covers("panel:paged.layers");
@@ -232,12 +234,12 @@ test("Layers: a row selects its item, Locate opens the tree to the selection, a 
   await row(T.frame.id).click();
   await expect.poll(() => selectedIds(page)).toEqual([T.frame.id.id]);
   await expect(row(T.frame.id)).toHaveAttribute("data-selected", "");
-  // Locate: a group member selected on the canvas side is revealed.
+  // The tree follows the canvas selection: a group member selected on
+  // the canvas side opens its group and is revealed, selected (Direct
+  // Layout 15.06/22.13: Layers is the one tree of layers and objects).
   await selectElements(page, [T.group.childB]);
-  await expect(row(T.group.childB)).toHaveCount(0);
-  await host.locator('[data-action="locate-object"]').click();
   await expect(row(T.group.childB)).toBeVisible();
-  await expect(row(T.group.childB)).toHaveAttribute("data-located", "");
+  await expect(row(T.group.childB)).toHaveAttribute("data-selected", "");
   // Drag the frame onto the rotated frame: it takes that slot.
   const before = await topLevelOrder(page);
   const frameKey = `${T.frame.id.kind}:${T.frame.id.id}`;
