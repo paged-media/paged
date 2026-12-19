@@ -870,6 +870,7 @@ export {
 export {
   attachReplacePromptSurface,
   confirmDiscard,
+  confirmClose,
   confirmReplace,
   isReplaceDeclined,
   replaceConfirmText,

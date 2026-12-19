@@ -3,7 +3,7 @@
   "package": "@paged-media/client",
   "protocol": 93,
   "counts": {
-    "clientMembers": 132,
+    "clientMembers": 131,
     "wireKinds": 85,
     "exports": 114
   },
@@ -424,12 +424,6 @@
           "kind": "property",
           "signature": "get editsSinceOpen(): number",
           "summary": "The open document's revision as the editor counts it: the replies that may have changed it since it was opened (see {@link markSaved} for what counts)."
-        },
-        {
-          "name": "CanvasClient.unsavedEdits",
-          "kind": "property",
-          "signature": "get unsavedEdits(): number",
-          "summary": "Edits since the last save, or since the document was opened when it was never saved (the replace question names them, 13.14)."
         },
         {
           "name": "CanvasClient.documentRevision",
