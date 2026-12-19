@@ -3,6 +3,7 @@
 // setParams, so they preview live and edit a bound adjustment layer.
 
 import { defineMessages, t } from "@paged-media/strings";
+import { Checkbox, FieldSelect, Slider } from "@paged-media/panel-kit";
 
 import { HUE_SAT_RANGES, type HueSatParams } from "../../engine";
 import { hueSatRangeLabel } from "../../words";
@@ -21,15 +22,14 @@ const slider = (
 ) => (
   <div style={row} key={id}>
     <label htmlFor={id}>{label}</label>
-    <input
+    <Slider
       id={id}
-      type="range"
       min={min}
       max={max}
       step={1}
       value={value}
       disabled={disabled}
-      onChange={(e) => onChange(Number(e.target.value))}
+      onChange={onChange}
     />
     <span style={mono}>
       {value}
@@ -89,7 +89,7 @@ export function HueSatSection({
       <div style={sectionTitle}>{t(M.title)}</div>
       <div style={row}>
         <label htmlFor="pg-image-hs-range">{t(M.range)}</label>
-        <select
+        <FieldSelect
           id="pg-image-hs-range"
           data-image-hs-range
           value={range}
@@ -102,7 +102,7 @@ export function HueSatSection({
               {hueSatRangeLabel(name)}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       {slider(
         t(M.hue),
@@ -134,13 +134,15 @@ export function HueSatSection({
       )}
       <div style={row}>
         <label htmlFor="pg-image-hs-colorize">{t(M.colorize)}</label>
-        <input
-          id="pg-image-hs-colorize"
-          type="checkbox"
-          data-image-hs-colorize
+        <Checkbox
+          label={null}
           checked={hueSat.colorize.on}
           disabled={disabled}
-          onChange={(e) => setColorize({ on: e.target.checked })}
+          onChange={(next) => setColorize({ on: next })}
+          inputProps={{
+            id: "pg-image-hs-colorize",
+            "data-image-hs-colorize": true,
+          }}
         />
       </div>
       {hueSat.colorize.on &&

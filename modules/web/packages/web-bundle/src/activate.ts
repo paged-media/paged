@@ -175,20 +175,21 @@ export function activate(host: BundleHost): BundleHandle {
   });
   // Open Web source, at a tab (payload `{ tab }`: code, inputs, layout or
   // check), reviewing the selected frame's draft with `{ review: true }`.
+  const openSource = (payload: unknown): void => {
+    const p = (payload ?? {}) as { tab?: unknown; review?: unknown };
+    const tab = SOURCE_TABS.find((x) => x === p.tab) ?? "code";
+    requests.request(tab, p.review === true);
+    try {
+      host.shell.openPanel(PANEL_ID);
+    } catch {
+      // a headless host has no panels; the request waits for one
+    }
+  };
   host.contribute.command({
     id: "media.paged.web.command.openWebSource",
     title: t(M.openWebSource),
     category: "Web",
-    handler: (_paged, payload) => {
-      const p = (payload ?? {}) as { tab?: unknown; review?: unknown };
-      const tab = SOURCE_TABS.find((x) => x === p.tab) ?? "code";
-      requests.request(tab, p.review === true);
-      try {
-        host.shell.openPanel(PANEL_ID);
-      } catch {
-        // a headless host has no panels; the request waits for one
-      }
-    },
+    handler: (_paged, payload) => openSource(payload),
   });
   // W3.2 — register the webFrame OBJECT TYPE + its source EDIT CONTEXT
   // (closes W-03): a webFrame is a rectangle with attached source
@@ -228,7 +229,7 @@ export function activate(host: BundleHost): BundleHandle {
   // ADR 323 — the object model: web frames, bound template values and CSS
   // variables addressable from scripts, the CLI, bindings and schema-driven
   // fields through `host.objects`, plus the seven commands typed. Headless.
-  const objectModel = contributeObjectModel(host);
+  const objectModel = contributeObjectModel(host, { openSource });
   // ADR 323 — the object properties as host-rendered PropertyFields (a
   // schema panel of property rows; needs the object model + bindings).
   const propertiesPanel = webPropertiesPanel();

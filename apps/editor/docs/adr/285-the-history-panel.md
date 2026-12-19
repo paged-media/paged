@@ -75,3 +75,28 @@ engine's depth ("History depth: 10,000 steps") and "Change in Settings…", whic
 on that row. Grouping typing by story waits for undo entries that carry their story and page.
 
 Evidence: `apps/canvas/test/panels/history-panel.dom.test.tsx`.
+
+## Amendment 2026-12-18: grouped steps, chosen before they are returned to
+
+Amended 2026-12-18 by Direct Layout track PN-3 (the brief's 22.07), see
+[ADR 1248](1248-direct-layout-decisions.md). The undo entries now carry their story, page, text
+and time (engine ADR 1394), and the timeline uses them:
+
+- Each step names what it changed: the quoted text, the story and the page
+  ("“A sheet folded once holds its crease.” · Feature story · p. 6"), under a day heading
+  ("Today", "Yesterday", a date).
+- Consecutive typing or deleting in one story, two minutes apart at most, is one burst row
+  ("Type “folded once, then again”", "4 edits"). It opens into its single steps, each a state
+  to return to.
+- A click chooses a step and does not move the document. It shows the step's page, marks the
+  later steps a return undoes (or the undone steps it redoes) and says how many. "Return here"
+  makes the one round trip (`undoTo` / `redoTo`); "Cancel" leaves the document as it was.
+- "Find an edit or page" narrows the steps by their words, story and page.
+- The panel has three tabs: Document, Image (the active edit context's own steps, chosen
+  while that context is open) and Snapshots. Snapshots says where they are kept: this session,
+  or this session and the local library.
+
+The row model is `apps/canvas/src/panels/review/history-rows.ts`. The step names moved to
+`history-steps.ts`, so the Edit menu no longer loads the panel module.
+
+Evidence: `apps/canvas/test/panels/history-panel.dom.test.tsx` ("DL-22.07 — …").

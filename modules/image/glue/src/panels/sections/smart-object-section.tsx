@@ -11,9 +11,10 @@ import type { ImageSession } from "../../session";
 import type { SmartInfo, TransformFields } from "../../smart-engine";
 import { IDENTITY_FIELDS } from "../../smart-engine";
 import { defineMessages, t } from "@paged-media/strings";
-import { color, font, space } from "@paged-media/panel-kit";
+import { Checkbox, color, Slider, space } from "@paged-media/panel-kit";
 
 import { mono, note, row, sectionTitle } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.smartObject", {
   title: "Smart object",
@@ -80,7 +81,6 @@ const box = {
   padding: space[2],
   margin: `${space[2]} 0`,
 } as const;
-const numberStyle = { width: 64, font: `11px ${font.mono}` } as const;
 
 function sourceText(info: SmartInfo): string {
   if (info.vector) return t(M.vectorSource);
@@ -205,15 +205,14 @@ export function SmartObjectSection({
       ) : null}
       <div style={row}>
         <label htmlFor="pg-image-smart-scale">{t(M.scale)}</label>
-        <input
+        <Slider
           id="pg-image-smart-scale"
-          type="range"
           min={0.1}
           max={2}
           step={0.05}
           value={scale}
           disabled={!isSmart}
-          onChange={(e) => onScale(Number(e.target.value))}
+          onChange={onScale}
         />
         <span style={mono}>{Math.round(scale * 100)}%</span>
         <button
@@ -237,50 +236,45 @@ export function SmartObjectSection({
       {info ? (
         <div data-image-smart-filters>
           <div style={row}>
-            <label>
-              <input
-                type="checkbox"
-                data-image-smart-filters-on
-                checked={filters?.enabled ?? true}
-                disabled={disabled || !filters}
-                onChange={(e) =>
-                  void smart().setFiltersEnabled(active, e.target.checked)
-                }
-              />
-              {t(M.filters)}
-            </label>
+            <Checkbox
+              label={t(M.filters)}
+              checked={filters?.enabled ?? true}
+              disabled={disabled || !filters}
+              onChange={(on) => void smart().setFiltersEnabled(active, on)}
+              inputProps={{ "data-image-smart-filters-on": true }}
+            />
           </div>
           {(filters?.filters ?? []).map((f, i) => (
             <div style={row} key={`${i}-${f.id}`} data-image-smart-filter={i}>
-              <input
-                type="checkbox"
-                aria-label={f.name}
-                data-image-smart-filter-toggle={i}
+              <Checkbox
+                label={null}
                 checked={f.enabled}
                 disabled={disabled}
-                onChange={(e) =>
+                onChange={(on) =>
                   void smart().setFilter(active, i, {
-                    enabled: e.target.checked,
+                    enabled: on,
                   })
                 }
+                inputProps={{
+                  "aria-label": f.name,
+                  "data-image-smart-filter-toggle": i,
+                }}
               />
               <span>{f.name}</span>
               {f.known ? null : <span style={mono}>{t(M.unknown)}</span>}
-              <input
-                type="number"
-                aria-label={t(M.opacity)}
-                data-image-smart-filter-opacity={i}
+              <NumberField
                 min={0}
                 max={100}
                 step={1}
-                style={numberStyle}
                 value={Math.round(f.opacity * 100)}
                 disabled={disabled}
-                onChange={(e) =>
+                onChange={(v) =>
                   void smart().setFilter(active, i, {
-                    opacity: Number(e.target.value) / 100,
+                    opacity: v / 100,
                   })
                 }
+                ariaLabel={t(M.opacity)}
+                hook={{ "data-image-smart-filter-opacity": i }}
               />
               <button
                 type="button"
@@ -312,18 +306,13 @@ export function SmartObjectSection({
           ))}
           {filters ? (
             <div style={row} data-image-smart-filter-mask>
-              <label>
-                <input
-                  type="checkbox"
-                  data-image-smart-mask-on
-                  checked={filters.maskEnabled}
-                  disabled={disabled}
-                  onChange={(e) =>
-                    void smart().setFilterMaskEnabled(active, e.target.checked)
-                  }
-                />
-                {t(M.mask)}
-              </label>
+              <Checkbox
+                label={t(M.mask)}
+                checked={filters.maskEnabled}
+                disabled={disabled}
+                onChange={(on) => void smart().setFilterMaskEnabled(active, on)}
+                inputProps={{ "data-image-smart-mask-on": true }}
+              />
               <button
                 type="button"
                 data-image-smart-mask-selection
@@ -376,15 +365,13 @@ export function SmartTransformDialog({
   const [f, setF] = useState<TransformFields>({ ...IDENTITY_FIELDS });
   const field = (k: keyof TransformFields, label: string) => (
     <div style={row} key={k}>
-      <label htmlFor={`pg-image-smart-tx-${k}`}>{t(label)}</label>
-      <input
-        id={`pg-image-smart-tx-${k}`}
-        type="number"
+      <span>{t(label)}</span>
+      <NumberField
         step={k.startsWith("scale") ? 1 : 0.1}
-        style={numberStyle}
-        data-image-smart-tx={k}
         value={f[k]}
-        onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })}
+        ariaLabel={t(label)}
+        onChange={(v) => setF({ ...f, [k]: v })}
+        hook={{ "data-image-smart-tx": k }}
       />
     </div>
   );

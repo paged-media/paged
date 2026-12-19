@@ -25,6 +25,7 @@ import type {
 
 import { imageToPage, pageToImage, type FitTransform } from "./frame-fit";
 import type { ImageSession } from "./session";
+import { clipSlice, nextSliceName, sliceLabel } from "./workspace";
 
 /** Grab radius around a mark or a note, screen px. */
 const HIT_PX = 6;
@@ -262,10 +263,26 @@ export function makeSliceGesture(
     const y1 = Math.round(Math.max(a[1], b[1]));
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   };
+  /** The slice a release at `to` makes: its bounds on the canvas and the
+   *  name it will carry (Direct Layout 10.21: both before it lands). */
+  const pending = (to: [number, number]) => {
+    const src = session.state().source;
+    if (!from || !src) return null;
+    const r = rectOf(from, to);
+    if (r.w < 1 || r.h < 1) return null;
+    const clipped = clipSlice(r, src.width, src.height);
+    if (!clipped) return null;
+    return {
+      rect: clipped,
+      name: nextSliceName(session.workspace().state().info.slices),
+    };
+  };
+  const clear = () => host.overlay.setToolPreviews(null);
   return {
     onActivate: () => tool.activate(),
     onDeactivate: () => {
       from = null;
+      clear();
       tool.deactivate();
     },
     onPointerDown(e) {
@@ -294,30 +311,44 @@ export function makeSliceGesture(
       if (!from || !fit) return;
       const to = tool.point(e, true);
       if (!to) return;
-      const r = rectOf(from, to);
+      const next = pending(to);
+      if (!next) {
+        clear();
+        return;
+      }
+      const { rect: r, name } = next;
       const a = imageToPage(fit, [r.x, r.y]);
       const b = imageToPage(fit, [r.x + r.w, r.y + r.h]);
-      host.overlay.setToolPreview({
-        pageId: fit.pageId,
-        points: [a, [b[0], a[1]], b, [a[0], b[1]]],
-        close: true,
-      });
+      // The output area and, above it, the name it will be saved under
+      // and its bounds in image px: what the slice is before it is made.
+      host.overlay.setToolPreviews([
+        {
+          pageId: fit.pageId,
+          points: [a, [b[0], a[1]], b, [a[0], b[1]]],
+          close: true,
+        },
+        {
+          kind: "text",
+          pageId: fit.pageId,
+          x: a[0],
+          y: a[1] - 4,
+          text: sliceLabel(name, r),
+          background: true,
+        },
+      ]);
     },
     onPointerUp(e) {
-      const start = from;
-      from = null;
-      host.overlay.setToolPreview(null);
-      if (!start) return;
       const to = tool.point(e, true);
-      if (!to) return;
-      const r = rectOf(start, to);
-      if (r.w < 1 || r.h < 1) return;
-      session.workspace().addSlice(r);
+      const next = to ? pending(to) : null;
+      from = null;
+      clear();
+      if (!next) return;
+      session.workspace().addSlice(next.rect, next.name);
     },
     onKey(e) {
       if (e.key !== "Escape" || !from) return;
       from = null;
-      host.overlay.setToolPreview(null);
+      clear();
       e.preventDefault();
     },
   };

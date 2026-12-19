@@ -34,7 +34,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { bar } from "../drivers";
+import { bar, rail } from "../drivers";
 import { Designer } from "../journey/driver/designer";
 
 async function debug(
@@ -152,7 +152,9 @@ test.describe("ED-11 — raster context chrome", () => {
     page,
   }) => {
     await enterRasterContext(page);
-    await page.locator('[data-tool-slot="zoom"]').click();
+    // Zoom from the rail: its slot, or All tools when a short rail leaves
+    // it out (editor ADR 1255).
+    await rail.select(page, "Zoom");
     await expect
       .poll(async () => (await debug(page)).tool)
       .toBe("paged.tool.zoom");
@@ -180,10 +182,21 @@ test.describe("ED-11 — raster context chrome", () => {
     page,
   }) => {
     await enterRasterContext(page);
-    const inside = (await debug(page)).tool;
-    expect(inside, "entry arms the context's first tool").toMatch(
-      /^media\.paged\.image\./,
+    // Inspect first (editor ADR 1256): entering arms nothing, the tool in
+    // hand stays. A tool of the context, picked in the rail, is the one
+    // Escape puts down.
+    expect((await debug(page)).tool, "entry keeps the tool in hand").toBe(
+      "paged.tool.select",
     );
+    await page
+      .locator('[data-tool-slot^="media.paged.image."]')
+      .first()
+      .click();
+    await expect
+      .poll(async () => (await debug(page)).tool)
+      .toMatch(/^media\.paged\.image\./);
+    expect((await debug(page)).context).toBe("rasterImage");
+    await page.locator("body").focus();
     await page.keyboard.press("Escape");
     await expect.poll(async () => (await debug(page)).context).toBe(null);
     await expect

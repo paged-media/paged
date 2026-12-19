@@ -89,6 +89,9 @@ interface PageGeometry {
 }
 
 interface TileKey {
+  /** Editor ADR 1250 — the document the tile is of: two open copies of
+   *  one template have the same page ids. */
+  doc: string;
   pageId: PageId;
   widthPx: number;
 }
@@ -159,9 +162,9 @@ export class WorkerRenderer {
   private readonly gpuActive: boolean;
   private readonly onPresentFailed: (() => void) | undefined;
 
-  /** Tiles in cache; key = `${pageId}:${widthPx}`. */
+  /** Tiles in cache, of every open document; key = {@link tileKey}. */
   private readonly tiles = new Map<string, CachedTile>();
-  /** Set of `${pageId}:${widthPx}` requests currently being awaited. */
+  /** Set of {@link tileKey}s currently being awaited. */
   private readonly pendingTiles = new Set<string>();
   private readonly tileBudgetBytes: number;
   /** The draw count, the clock of the tiles' LRU. */
@@ -180,6 +183,8 @@ export class WorkerRenderer {
   private readonly failedTiles = new Set<string>();
 
   private dpr = 1;
+  /** Editor ADR 1250 — the document drawn: the engine's active one. */
+  private doc = "";
   /** Page layout in document space. Recomputed when the document changes. */
   private pages: PageGeometry[] = [];
 
@@ -238,6 +243,25 @@ export class WorkerRenderer {
    * `LoadDocument` succeeds (worker.ts wires this).
    */
   refreshLayout(): void {
+    this.readLayout();
+    // New document → previous tiles are stale. Clear them.
+    this.dropTiles(this.doc, []);
+  }
+
+  /**
+   * Editor ADR 1250 — draw document `doc` (the engine's active one) from
+   * now on. The other documents keep their tiles: switching back finds
+   * them, unless a change of that document dropped them meanwhile
+   * ({@link markDirty} with its id).
+   */
+  setDocument(doc: string): void {
+    if (doc === this.doc) return;
+    this.doc = doc;
+    this.readLayout();
+  }
+
+  /** Re-read where each page of the drawn document sits. */
+  private readLayout(): void {
     const count = this.wasm.pageCount();
     const sizes: Array<[number, number]> = [];
     const origins: Array<[number, number]> = [];
@@ -255,14 +279,9 @@ export class WorkerRenderer {
     // and the pages stack.
     const rects = layoutPages(sizes, origins);
     this.pages = ids.map((pageId, i) => ({ pageId, rect: rects[i], index: i }));
-    // New document → previous tiles are stale. Clear them.
-    for (const t of this.tiles.values()) t.bitmap.close();
-    this.tiles.clear();
-    this.pendingTiles.clear();
     this.dirty = true;
     this.layoutAt = performance.now();
     this.painted = false;
-    this.failedTiles.clear();
   }
 
   /** The decoded bytes the tile cache holds now. */
@@ -306,7 +325,7 @@ export class WorkerRenderer {
   setViewMode(mode: string): void {
     if (mode === this.viewMode) return;
     this.viewMode = mode;
-    this.markDirty([]);
+    this.dropAllTiles();
   }
 
   /**
@@ -332,7 +351,7 @@ export class WorkerRenderer {
     this.viewMode = mode;
     this.proof = proof;
     this.plates = plates;
-    this.markDirty([]);
+    this.dropAllTiles();
   }
 
   /** The tile width for `page`: the fixed snapshot width, or the page's
@@ -353,24 +372,48 @@ export class WorkerRenderer {
    * snapshots; on the GPU path the worker already cleared its
    * scene_cache so presentFrame rebuilds.
    */
-  markDirty(pageIds: ReadonlyArray<PageId> = []): void {
-    this.dirty = true;
-    if (pageIds.length === 0) {
-      this.failedTiles.clear();
-      for (const t of this.tiles.values()) t.bitmap.close();
-      this.tiles.clear();
-      return;
-    }
-    // Every width of the page goes (Pixel Preview's 72 ppi tile too).
-    const prefixes = pageIds.map((pageId) => `${pageId}:`);
+  markDirty(pageIds: ReadonlyArray<PageId> = [], doc = this.doc): void {
+    if (doc === this.doc) this.dirty = true;
+    this.dropTiles(doc, pageIds);
+  }
+
+  /** Drop document `doc`'s tiles of `pageIds`, every width (Pixel
+   *  Preview's 72 ppi tile too); all of its tiles when `pageIds` is empty. */
+  private dropTiles(doc: string, pageIds: ReadonlyArray<PageId>): void {
+    const prefixes =
+      pageIds.length === 0
+        ? [docPrefix(doc)]
+        : pageIds.map((pageId) => pagePrefix(doc, pageId));
+    const hit = (key: string) => prefixes.some((p) => key.startsWith(p));
     for (const key of [...this.failedTiles]) {
-      if (prefixes.some((p) => key.startsWith(p))) this.failedTiles.delete(key);
+      if (hit(key)) this.failedTiles.delete(key);
+    }
+    for (const key of [...this.pendingTiles]) {
+      if (hit(key)) this.pendingTiles.delete(key);
     }
     for (const [key, cached] of [...this.tiles]) {
-      if (!prefixes.some((p) => key.startsWith(p))) continue;
+      if (!hit(key)) continue;
       cached.bitmap.close();
       this.tiles.delete(key);
     }
+  }
+
+  /** Drop the tiles of every document but `open` (the others closed). */
+  retainDocuments(open: readonly string[]): void {
+    const keep = open.map(docPrefix);
+    for (const [key, cached] of [...this.tiles]) {
+      if (keep.some((p) => key.startsWith(p))) continue;
+      cached.bitmap.close();
+      this.tiles.delete(key);
+    }
+  }
+
+  /** Every tile of every document goes (the view changed). */
+  private dropAllTiles(): void {
+    this.dirty = true;
+    this.failedTiles.clear();
+    for (const t of this.tiles.values()) t.bitmap.close();
+    this.tiles.clear();
   }
 
   start(): void {
@@ -507,7 +550,11 @@ export class WorkerRenderer {
     };
     const centre = this.visibleCentre;
     const waiting = (p: PageGeometry) => {
-      const key = tileKey({ pageId: p.pageId, widthPx: this.tileWidthFor(p) });
+      const key = tileKey({
+        doc: this.doc,
+        pageId: p.pageId,
+        widthPx: this.tileWidthFor(p),
+      });
       return this.pendingTiles.has(key) || this.failedTiles.has(key);
     };
     const next =
@@ -591,6 +638,7 @@ export class WorkerRenderer {
     return nearest(
       around.filter((p) => {
         const key = tileKey({
+          doc: this.doc,
           pageId: p.pageId,
           widthPx: this.tileWidthFor(p),
         });
@@ -610,7 +658,7 @@ export class WorkerRenderer {
   private evictOverBudget(visible: readonly PageGeometry[]): void {
     let bytes = this.tileBytes();
     if (bytes <= this.tileBudgetBytes) return;
-    const keep = new Set(visible.map((p) => `${p.pageId}:`));
+    const keep = new Set(visible.map((p) => pagePrefix(this.doc, p.pageId)));
     const oldest = [...this.tiles.entries()]
       .filter(([key]) => ![...keep].some((k) => key.startsWith(k)))
       .sort((a, b) => a[1].usedAt - b[1].usedAt);
@@ -657,7 +705,9 @@ export class WorkerRenderer {
    *  so a miss here asks for nothing. */
   private bestTileFor(page: PageGeometry): CachedTile | undefined {
     const widthPx = this.tileWidthFor(page);
-    const cached = this.tiles.get(tileKey({ pageId: page.pageId, widthPx }));
+    const cached = this.tiles.get(
+      tileKey({ doc: this.doc, pageId: page.pageId, widthPx }),
+    );
     if (cached) cached.usedAt = this.tickNo;
     return cached;
   }
@@ -668,7 +718,7 @@ export class WorkerRenderer {
    * Deduplicates concurrent requests for the same key.
    */
   private async loadTile(pageId: PageId, widthPx: number): Promise<void> {
-    const key = tileKey({ pageId, widthPx });
+    const key = tileKey({ doc: this.doc, pageId, widthPx });
     if (this.pendingTiles.has(key) || this.tiles.has(key)) return;
     this.pendingTiles.add(key);
     try {
@@ -687,6 +737,11 @@ export class WorkerRenderer {
       // returns a transferable handle.
       const blob = new Blob([new Uint8Array(bytes)], { type: "image/png" });
       const bitmap = await createImageBitmap(blob);
+      if (!this.pendingTiles.has(key)) {
+        // Its page or document changed during the decode: stale.
+        bitmap.close();
+        return;
+      }
       this.tiles.set(key, {
         bitmap,
         widthPx: bitmap.width,
@@ -754,7 +809,17 @@ function nearest(
 }
 
 function tileKey(k: TileKey): string {
-  return `${k.pageId}:${k.widthPx}`;
+  return `${pagePrefix(k.doc, k.pageId)}${k.widthPx}`;
+}
+
+/** The start of every key of document `doc`'s tiles. */
+function docPrefix(doc: string): string {
+  return `${doc}\n`;
+}
+
+/** The start of every key of `pageId`'s tiles in document `doc`. */
+function pagePrefix(doc: string, pageId: PageId): string {
+  return `${docPrefix(doc)}${pageId}:`;
 }
 
 function intersects(a: PageRect, b: PageRect): boolean {

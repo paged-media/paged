@@ -30,7 +30,14 @@ import type {
 } from "../session";
 import { DiagnosticsList } from "./diagnostics";
 import { useSessionSnapshot } from "./use-session";
-import { color, font, space, status } from "@paged-media/panel-kit";
+import {
+  color,
+  FieldSelect,
+  FieldTextarea,
+  font,
+  space,
+  status,
+} from "@paged-media/panel-kit";
 import { t as tActive, useStrings } from "@paged-media/strings";
 import { QUERY as M } from "../messages";
 
@@ -254,7 +261,7 @@ export function makeQueryPanel(
         <div style={row}>
           <label>
             {t(M.source)}{" "}
-            <select
+            <FieldSelect
               data-data-query-source
               value={chosen}
               onChange={(e) => void onPickSource(e.target.value)}
@@ -267,7 +274,7 @@ export function makeQueryPanel(
                   {s}
                 </option>
               ))}
-            </select>
+            </FieldSelect>
           </label>
           <button
             type="button"
@@ -292,7 +299,7 @@ export function makeQueryPanel(
           <legend>{t(M.builders)}</legend>
           {filters.map((f, i) => (
             <div key={`f${i}`} style={row} data-data-query-filter={i}>
-              <select
+              <FieldSelect
                 value={f.column}
                 onChange={(e) =>
                   setFilters(setAt(filters, i, { column: e.target.value }))
@@ -303,8 +310,8 @@ export function makeQueryPanel(
                     {n}
                   </option>
                 ))}
-              </select>
-              <select
+              </FieldSelect>
+              <FieldSelect
                 value={f.op}
                 onChange={(e) =>
                   setFilters(
@@ -317,7 +324,7 @@ export function makeQueryPanel(
                     {OP_LABEL[op] ? t(OP_LABEL[op]!) : op}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
               {f.op === "is empty" || f.op === "is not empty" ? null : (
                 <input
                   value={f.value ?? ""}
@@ -338,7 +345,7 @@ export function makeQueryPanel(
           {sort.map((s, i) => (
             <div key={`s${i}`} style={row} data-data-query-sort={i}>
               {t(M.sortBy)}
-              <select
+              <FieldSelect
                 value={s.column}
                 onChange={(e) =>
                   setSort(setAt(sort, i, { column: e.target.value }))
@@ -349,8 +356,8 @@ export function makeQueryPanel(
                     {n}
                   </option>
                 ))}
-              </select>
-              <select
+              </FieldSelect>
+              <FieldSelect
                 value={s.dir}
                 onChange={(e) =>
                   setSort(
@@ -360,7 +367,7 @@ export function makeQueryPanel(
               >
                 <option value="asc">{t(M.ascending)}</option>
                 <option value="desc">{t(M.descending)}</option>
-              </select>
+              </FieldSelect>
               <button
                 type="button"
                 onClick={() => setSort(sort.filter((_, j) => j !== i))}
@@ -374,7 +381,7 @@ export function makeQueryPanel(
               {t(M.groupBy)} <span style={mono}>{groupBy.join(", ")}</span>
               {aggregates.map((a, i) => (
                 <span key={`a${i}`} style={row}>
-                  <select
+                  <FieldSelect
                     value={a.fn}
                     onChange={(e) =>
                       setAggregates(
@@ -389,8 +396,8 @@ export function makeQueryPanel(
                         {fn}
                       </option>
                     ))}
-                  </select>
-                  <select
+                  </FieldSelect>
+                  <FieldSelect
                     value={a.column ?? ""}
                     onChange={(e) =>
                       setAggregates(
@@ -406,7 +413,7 @@ export function makeQueryPanel(
                         {n}
                       </option>
                     ))}
-                  </select>
+                  </FieldSelect>
                 </span>
               ))}
               <button
@@ -439,6 +446,15 @@ export function makeQueryPanel(
             >
               {t(M.addFilter)}
             </button>
+            {filters.length > 0 ? (
+              <button
+                type="button"
+                data-data-query-reset-filter
+                onClick={() => setFilters([])}
+              >
+                {t(M.resetFilter)}
+              </button>
+            ) : null}
             <button
               type="button"
               data-data-query-add-sort
@@ -447,7 +463,7 @@ export function makeQueryPanel(
             >
               {t(M.addSort)}
             </button>
-            <select
+            <FieldSelect
               data-data-query-group-by
               value=""
               disabled={!first}
@@ -463,7 +479,7 @@ export function makeQueryPanel(
                   {n}
                 </option>
               ))}
-            </select>
+            </FieldSelect>
             <button
               type="button"
               data-data-query-build
@@ -479,7 +495,7 @@ export function makeQueryPanel(
         {/* ── the SQL field ──────────────────────────────────────────────── */}
         <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           SQL
-          <textarea
+          <FieldTextarea
             data-data-query-sql
             rows={6}
             spellCheck={false}

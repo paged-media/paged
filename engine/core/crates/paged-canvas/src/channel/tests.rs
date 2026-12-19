@@ -25,11 +25,13 @@ fn main_to_worker_envelope_roundtrips_through_json() {
     let msg = MainToWorker {
         seq: 7,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::LoadDocument {
             bytes: ByteBuf::from(vec![1, 2, 3]),
             font: None,
             cmyk_icc_profile: None,
             first_pages: None,
+            open: None,
         },
     };
     let json = serde_json::to_string(&msg).unwrap();
@@ -111,6 +113,7 @@ fn request_snapshot_payload_uses_camel_case() {
     let msg = MainToWorker {
         seq: 1,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::RequestSnapshot {
             page_id: PageId("p1".into()),
             target_width_px: 256,
@@ -174,6 +177,7 @@ fn v50_pixel_layer_messages_round_trip() {
     let env = MainToWorker {
         seq: 7,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::SubmitPixelLayer {
             element_id: "Rectangle/u1".into(),
             layer: layer.clone(),
@@ -200,6 +204,7 @@ fn v50_pixel_layer_messages_round_trip() {
     let env = MainToWorker {
         seq: 8,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::ClearPixelLayer {
             element_id: "Rectangle/u1".into(),
         },
@@ -229,6 +234,7 @@ fn v50_replace_image_bytes_mutation_round_trips() {
     let env = MainToWorker {
         seq: 9,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::Mutate(m),
     };
     let json = serde_json::to_string(&env).unwrap();
@@ -340,6 +346,7 @@ fn w05_mutations_round_trip_through_the_mutate_envelope() {
         let env = MainToWorker {
             seq: 1,
             protocol: PROTOCOL_VERSION,
+            doc: None,
             kind: MainToWorkerKind::Mutate(m),
         };
         let json = serde_json::to_string(&env).unwrap();
@@ -417,6 +424,7 @@ fn word_structure_mutations_round_trip_through_the_mutate_envelope() {
         let env = MainToWorker {
             seq: 1,
             protocol: PROTOCOL_VERSION,
+            doc: None,
             kind: MainToWorkerKind::Mutate(m.clone()),
         };
         let json = serde_json::to_string(&env).unwrap();
@@ -455,6 +463,7 @@ fn w12_move_frame_round_trips_through_the_mutate_envelope() {
     let env = MainToWorker {
         seq: 1,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::Mutate(m),
     };
     let json = serde_json::to_string(&env).unwrap();
@@ -661,6 +670,7 @@ fn v58_idml_exported_lost_field_is_backward_compatible() {
     let msg = WorkerToMain {
         seq: Some(1),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::IdmlExported {
             idml_bytes: ByteBuf::from(vec![80, 75]),
             lost: vec![paged_model::report::LossEntry::new(
@@ -814,6 +824,7 @@ fn v38_frame_chain_request_and_reply_round_trip() {
     let env = MainToWorker {
         seq: 3,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::RequestFrameChain {
             story_id: "story1".into(),
         },
@@ -833,6 +844,7 @@ fn v38_frame_chain_request_and_reply_round_trip() {
     let reply = WorkerToMain {
         seq: Some(3),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::FrameChainResult {
             links: vec![
                 FrameChainLink {
@@ -874,6 +886,7 @@ fn v38_measure_text_request_and_reply_round_trip() {
     let env = MainToWorker {
         seq: 4,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::RequestMeasureText {
             family: "Inter".into(),
             style: Some("Bold".into()),
@@ -896,6 +909,7 @@ fn v38_measure_text_request_and_reply_round_trip() {
     let reply = WorkerToMain {
         seq: Some(4),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::MeasureTextResult {
             advance: 14.5,
             ascender: 9.6,
@@ -929,6 +943,7 @@ fn v38_frame_reflow_notification_round_trips() {
     let reply = WorkerToMain {
         seq: None,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::FrameReflow {
             frame_id: "tf1".into(),
             content_box: [100.0, 100.0, 500.0, 400.0],
@@ -961,6 +976,7 @@ fn w123_request_paragraph_bounds_round_trips() {
     let env = MainToWorker {
         seq: 9,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::RequestParagraphBounds {
             story_id: "story1".into(),
             offset: 7,
@@ -995,6 +1011,7 @@ fn w123_paragraph_bounds_result_round_trips() {
     let env = WorkerToMain {
         seq: Some(9),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::ParagraphBoundsResult {
             bounds: Some(crate::geometry::ParagraphBounds { start: 6, end: 10 }),
         },
@@ -1016,6 +1033,7 @@ fn w123_paragraph_bounds_result_round_trips() {
     let none = WorkerToMain {
         seq: Some(9),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::ParagraphBoundsResult { bounds: None },
     };
     let json = serde_json::to_string(&none).unwrap();
@@ -1134,6 +1152,7 @@ fn w3a1_table_mutations_round_trip_through_the_mutate_envelope() {
         let env = MainToWorker {
             seq: 1,
             protocol: PROTOCOL_VERSION,
+            doc: None,
             kind: MainToWorkerKind::Mutate(m),
         };
         let json = serde_json::to_string(&env).unwrap();
@@ -1163,6 +1182,7 @@ fn s03_insert_table_round_trips_through_the_mutate_envelope() {
     let env = MainToWorker {
         seq: 1,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::Mutate(m),
     };
     let json = serde_json::to_string(&env).unwrap();
@@ -1280,6 +1300,7 @@ fn worker_to_main_unsolicited_pages_dirty_roundtrips() {
     let msg = WorkerToMain {
         seq: None,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::PagesDirty {
             page_ids: vec![PageId("p1".into()), PageId("p2".into())],
         },
@@ -1303,6 +1324,7 @@ fn c6_claim_image_resource_roundtrips_with_camelcase_tag() {
     let msg = MainToWorker {
         seq: 11,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::ClaimImageResource {
             image_id: "x-paged-image:f1".into(),
             levels: 3,
@@ -1337,6 +1359,7 @@ fn c6_submit_resource_tiles_roundtrips() {
     let msg = MainToWorker {
         seq: 12,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::SubmitResourceTiles {
             image_id: "x-paged-image:f1".into(),
             level: 1,
@@ -1377,6 +1400,7 @@ fn c6_resource_tiles_needed_and_ack_roundtrip() {
     let ack = WorkerToMain {
         seq: Some(11),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::ResourceClaimApplied {
             image_id: "x-paged-image:f1".into(),
             applied: true,
@@ -1405,6 +1429,7 @@ fn c6_resource_tiles_needed_and_ack_roundtrip() {
     let unsolicited = WorkerToMain {
         seq: None,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::ResourceTilesNeeded(ResourceTilesNeededWire {
             image_id: "x-paged-image:f1".into(),
             level: 2,
@@ -1453,6 +1478,7 @@ fn paged_part_messages_round_trip_through_json() {
     let msg = MainToWorker {
         seq: 51,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::WritePagedPart {
             path: "paged/media.paged.sheet/o1/spec.json".into(),
             bytes: ByteBuf::from(vec![1u8, 2, 3]),
@@ -1497,6 +1523,7 @@ fn paged_part_messages_round_trip_through_json() {
     let reply = WorkerToMain {
         seq: Some(51),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::PagedExported {
             bytes: ByteBuf::from(vec![9u8, 8, 7]),
         },
@@ -1514,6 +1541,7 @@ fn paged_part_messages_round_trip_through_json() {
     let list = WorkerToMain {
         seq: Some(1),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::PagedPartList {
             paths: vec!["paged/x/1/spec.json".into()],
         },
@@ -1530,6 +1558,7 @@ fn caret_nav_request_round_trips_through_json() {
     let msg = MainToWorker {
         seq: 9,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::RequestCaretNav {
             story_id: "u10".into(),
             offset: 5,
@@ -1561,6 +1590,7 @@ fn caret_nav_and_line_bounds_replies_round_trip() {
     let r = WorkerToMain {
         seq: Some(1),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::CaretNavResult { offset: Some(12) },
     };
     let json = serde_json::to_string(&r).unwrap();
@@ -1573,6 +1603,7 @@ fn caret_nav_and_line_bounds_replies_round_trip() {
     let r = WorkerToMain {
         seq: Some(1),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::LineBoundsResult {
             bounds: Some(crate::geometry::LineBounds {
                 line_start: 3,
@@ -1598,6 +1629,7 @@ fn word_bounds_request_round_trips_through_json() {
     let msg = MainToWorker {
         seq: 13,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::RequestWordBounds {
             story_id: "u10".into(),
             offset: 7,
@@ -1627,6 +1659,7 @@ fn word_bounds_reply_round_trips_through_json() {
     let r = WorkerToMain {
         seq: Some(13),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::WordBoundsResult {
             bounds: Some(crate::geometry::WordBounds { start: 4, end: 9 }),
         },
@@ -1646,6 +1679,7 @@ fn word_bounds_reply_round_trips_through_json() {
     let none = WorkerToMain {
         seq: Some(13),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::WordBoundsResult { bounds: None },
     };
     let back: WorkerToMain = serde_json::from_str(&serde_json::to_string(&none).unwrap()).unwrap();
@@ -1667,6 +1701,7 @@ fn idml_export_message_kinds_round_trip_through_json() {
     let req = MainToWorker {
         seq: 11,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::ExportIdml { link_base: None },
     };
     let json = serde_json::to_string(&req).unwrap();
@@ -1685,6 +1720,7 @@ fn idml_export_message_kinds_round_trip_through_json() {
     let ok = WorkerToMain {
         seq: Some(11),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::IdmlExported {
             idml_bytes: ByteBuf::from(vec![80, 75, 3, 4]), // "PK\x03\x04"
             // v58 (C-28) — a clean document loses nothing.
@@ -1720,6 +1756,7 @@ fn idml_export_message_kinds_round_trip_through_json() {
     let err = WorkerToMain {
         seq: Some(11),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::ExportIdmlFailed {
             error: "no document loaded".into(),
         },
@@ -1759,6 +1796,7 @@ fn idml_export_link_base_and_links_are_additive() {
     let req = MainToWorker {
         seq: 2,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: MainToWorkerKind::ExportIdml {
             link_base: Some("/Users/me/Book/Links".into()),
         },
@@ -1793,6 +1831,7 @@ fn idml_export_link_base_and_links_are_additive() {
     let ok = WorkerToMain {
         seq: Some(2),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::IdmlExported {
             idml_bytes: ByteBuf::from(vec![80, 75]),
             lost: Vec::new(),
@@ -1830,6 +1869,7 @@ fn script_result_budget_kind_round_trips() {
     let env = WorkerToMain {
         seq: Some(7),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::ScriptResult {
             output: vec!["[log] hi".into()],
             error: Some("runtime budget exceeded: …".into()),
@@ -1873,6 +1913,7 @@ fn script_result_omits_budget_kind_and_decodes_legacy() {
     let env = WorkerToMain {
         seq: Some(7),
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::ScriptResult {
             output: vec![],
             error: None,

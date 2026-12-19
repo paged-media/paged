@@ -99,8 +99,11 @@ test.describe("paged.image ADR 487 — one tool set, what an edit changes, the p
   }) => {
     const designer = await enterImage(page);
     await designer.openPanel(ADJ_PANEL);
+    // A layer row's badge (the panel's header badge says "Editing: …").
     await expect(
-      page.locator('[data-image-layer-kind="pixels"]').first(),
+      page
+        .locator('[data-image-layer-row] [data-image-layer-kind="pixels"]')
+        .first(),
     ).toHaveText("Pixels");
     const model = await modelSnapshot(page);
     const history = await historyDepth(page);
@@ -112,6 +115,11 @@ test.describe("paged.image ADR 487 — one tool set, what an edit changes, the p
     );
     const canvas = section.locator("[data-pixel-view-canvas]");
     await expect(canvas).toHaveAttribute("data-pixel-center", "48,48");
+    // Entering the image arms no tool (inspect first, editor ADR 1256);
+    // the image's tools read the pointer, so one is taken in hand.
+    const imageTool = page.locator('[data-tool-slot^="media.paged.image."]');
+    await imageTool.first().click();
+    await expect(imageTool.first()).toHaveAttribute("data-active", "true");
     // The pointer over the image's top-left quarter: the view follows.
     const p = await screenPoint(
       page,

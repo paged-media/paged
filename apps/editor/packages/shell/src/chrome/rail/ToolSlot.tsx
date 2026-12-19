@@ -20,8 +20,9 @@
 // One slot of the tool rail (chrome/rail/ToolRail.tsx): its group's face
 // tool, the long-press / context-menu flyout of the group's members, and
 // the double-click tool-options popover. The flyout's items
-// (SlotFlyout.tsx) and the options' fields load on demand, fetched when
-// the pointer or the focus first comes to a slot.
+// (SlotFlyout.tsx), the options' fields and the face tool's gesture handler
+// load on demand, fetched when the pointer or the focus first comes to a
+// slot.
 
 import {
   lazy,
@@ -36,6 +37,7 @@ import { createPortal } from "react-dom";
 import { useStrings } from "@paged-media/strings";
 import { applicabilityOf, applicabilityStyle } from "../applicability";
 import { Icon, hasIcon } from "../../icons";
+import { PluginGlyph } from "../../icons/plugin-glyph";
 import {
   loadToolOptionFields,
   ToolOptionsPopover,
@@ -43,11 +45,13 @@ import {
 import { useRovingFocus } from "../../focus/roving-focus";
 import { focusCanvasViewport } from "../../focus/canvas-surface";
 import type { ToolContribution, ToolGroupId } from "../../registries/tool";
+import { preloadToolGesture } from "../../tools/lazy-gesture";
 import { TOOL_RAIL } from "../messages";
 import { useEditorRoot, usePortalContainer } from "../../state/editor-root";
+import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import { familyToolsOf, type RailFamilies } from "./arrangement";
 import { isPlanned, tooltipFor, type SlotModel } from "./model";
-import { popoverAnchor, type RailAnchor } from "./RailTooltip";
+import { flyoutPlacement, popoverAnchor, type RailAnchor } from "./RailTooltip";
 import {
   slotStyle,
   plannedStyle,
@@ -108,6 +112,7 @@ export function ToolSlot({
   const [flyoutPos, setFlyoutPos] = useState<{
     left: number;
     top: number;
+    place: ReturnType<typeof flyoutPlacement>;
   } | null>(null);
   // Double-click tool-options popover (T8), same portal treatment.
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -146,10 +151,13 @@ export function ToolSlot({
       : slot.members.length) > 1;
   const isActive = activeGroup === slot.group;
 
-  // The pointer or the focus on the slot fetches what opening it shows.
+  // The pointer or the focus on the slot fetches what opening it shows,
+  // and the face tool's handler, which loads on demand (lazy-gesture.ts):
+  // a click arms it with its code already there.
   const prefetch = () => {
     if (hasFlyout) void loadFlyoutItems();
     if (face.options) void loadToolOptionFields();
+    void preloadToolGesture(face);
   };
 
   const clearTimer = () => {
@@ -159,9 +167,33 @@ export function ToolSlot({
     }
   };
 
+  // Escape closes the open flyout wherever the focus is: a pointer opens it
+  // without taking focus (ADR 234), so the flyout's own key handler would
+  // never hear the press, and the arbiter's built-in layer only defers.
+  // Focus goes back to the tool when the flyout had it.
+  useEscapeHandler({
+    id: `paged.toolRail.flyout.${slot.group}`,
+    tier: "menu",
+    enabled: flyoutOpen,
+    isActive: () => true,
+    resolve: () => {
+      const hadFocus =
+        flyoutByKeyboard.current ||
+        (flyoutRef.current?.contains(document.activeElement) ?? false);
+      setFlyoutOpen(false);
+      if (hadFocus) buttonRef.current?.focus();
+    },
+  });
+
   const openFlyout = () => {
     const rect = popoverAnchor(containerRef.current);
-    if (rect) setFlyoutPos({ left: rect.left, top: rect.top });
+    const box = containerRef.current?.getBoundingClientRect();
+    if (rect && box)
+      setFlyoutPos({
+        left: rect.left,
+        top: rect.top,
+        place: flyoutPlacement(box, window.innerHeight),
+      });
     onUnhint?.();
     setFlyoutOpen(true);
   };
@@ -347,7 +379,12 @@ export function ToolSlot({
                 detach?.();
               };
             }}
-            style={{ ...flyoutStyle, left: flyoutPos.left, top: flyoutPos.top }}
+            style={{
+              ...flyoutStyle,
+              ...flyoutPos.place,
+              left: flyoutPos.left,
+              overflowY: "auto",
+            }}
             role="menu"
             aria-label={
               listed
@@ -439,8 +476,10 @@ export function ToolSlot({
   );
 }
 
-/** Icon if the glyph exists, else the shortcut letter as a fallback. */
+/** The module's own glyph (`iconSvg`, sanitized), else the host's icon,
+ *  else the shortcut letter as a fallback. */
 export function SlotGlyph({ tool }: { tool: ToolContribution }) {
+  if (tool.iconSvg) return <PluginGlyph svg={tool.iconSvg} size={18} />;
   if (hasIcon(tool.icon)) return <Icon name={tool.icon} size={18} />;
   const letter = tool.shortcut
     ? tool.shortcut

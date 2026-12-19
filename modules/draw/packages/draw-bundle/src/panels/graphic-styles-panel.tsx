@@ -88,6 +88,7 @@ import {
 import { usePanelReload } from "./use-panel-reload";
 import {
   About,
+  Checkbox,
   color,
   ConfirmButton,
   FieldInput,
@@ -677,19 +678,21 @@ export function makeGraphicStylesPanel(host: BundleHost): {
                 data-draw-graphic-style-row={style.id}
                 data-draw-graphic-style-linked-count={linked}
               >
-                <input
-                  type="checkbox"
-                  title={s.t(M.pick)}
-                  aria-label={s.t(M.pick)}
-                  data-draw-graphic-style-pick={style.id}
+                <Checkbox
+                  label={null}
                   checked={picked.includes(style.id)}
-                  onChange={(e) =>
+                  onChange={(on) =>
                     setPicked(
-                      e.currentTarget.checked
+                      on
                         ? [...picked, style.id]
                         : picked.filter((x) => x !== style.id),
                     )
                   }
+                  inputProps={{
+                    title: s.t(M.pick),
+                    "aria-label": s.t(M.pick),
+                    "data-draw-graphic-style-pick": style.id,
+                  }}
                 />
                 <span
                   style={nameStyle}

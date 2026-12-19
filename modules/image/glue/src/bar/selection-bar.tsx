@@ -22,6 +22,9 @@
 //     every selection tool; a held modifier still wins for one gesture.
 //   · The Polygonal Lasso's Points and Close path (its Enter).
 //   · Edge: Refine… opens Select and Mask.
+//   · Object selection: whether a local model can segment, and when none
+//     can, how to enable one; Quick selection beside it selects by hand
+//     (Direct Layout 10.13).
 //   · Move: what moves (the selected pixels, or the layer by name) and
 //     the offset in image px, live while dragging; typing an offset moves
 //     by it, one image undo step, the page frame untouched.
@@ -33,8 +36,11 @@ import type {
 } from "@paged-media/plugin-api";
 import { BarButton, BarReadout, BarSegments } from "@paged-media/panel-kit";
 import { t } from "@paged-media/strings";
+import { useSyncExternalStore } from "react";
 
 import type { SelectionMode } from "../engine";
+import { OBJECT_MODEL, objectModelReady } from "../ml-contrib";
+import { segmentModelMissing } from "../ml-features";
 import { movePixels } from "../move-tool";
 import type { ImageSession } from "../session";
 import { activeLayer, follow, toolContext, useFollowed, useValue } from "./kit";
@@ -112,6 +118,33 @@ function ClosePath({ session }: { session: ImageSession }) {
   );
 }
 
+/** The tool Object selection's guidance offers instead (it selects by
+ *  hand); the host's own activation command arms it. */
+const MANUAL_TOOL = "media.paged.image.tool.quickSelect";
+
+/** Whether a local model can segment, followed as the host's ML registry
+ *  changes; while none can, how to enable one. */
+function ObjectModel({ host }: { host: BundleHost }) {
+  const ready = useSyncExternalStore(
+    (listener) => {
+      const sub = host.ml.onDidChange(listener);
+      return () => sub.dispose();
+    },
+    () => objectModelReady(host),
+    () => objectModelReady(host),
+  );
+  return (
+    <BarReadout
+      id="image.objectModel"
+      text={
+        ready
+          ? t(OBJECT_MODEL.ready)
+          : segmentModelMissing(t(IMG_BAR.objectSelection))
+      }
+    />
+  );
+}
+
 /** What the Move tool moves: the selected pixels, else the active layer. */
 export function moveTarget(session: ImageSession): string {
   const sel = session.state().selection;
@@ -157,6 +190,7 @@ export function selectionBar(
 ): { groups: ControlGroupContribution[]; controls: ControlContribution[] } {
   const selection = SELECTION_TOOLS.map(toolContext);
   const polygon = [toolContext("polygonal-lasso")];
+  const object = [toolContext("objectSelection")];
   const move = [toolContext("move")];
   const target = follow(session, () => moveTarget(session));
   const MoveTarget = () => (
@@ -230,6 +264,27 @@ export function selectionBar(
             }}
           />
         ),
+      },
+      {
+        id: id("objectModel"),
+        label: t(OBJECT_MODEL.model),
+        contexts: object,
+        group: GROUP,
+        type: "custom",
+        minWidth: 160,
+        priority: 92,
+        render: () => <ObjectModel host={host} />,
+      },
+      {
+        // Drawn by the host: a button that arms Quick selection.
+        id: id("objectManual"),
+        label: t(OBJECT_MODEL.manual),
+        contexts: object,
+        group: GROUP,
+        type: "action",
+        command: `paged.tool.activate.${MANUAL_TOOL}`,
+        minWidth: 96,
+        priority: 90,
       },
       {
         id: id("move.target"),

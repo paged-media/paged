@@ -68,6 +68,7 @@ import {
   DEFAULT_FONT_FAMILY,
   ObjectFieldFrame,
   canvasFocusTarget,
+  frameTextRange,
   useCanvasClient,
   useCollection,
   useContentSelection,
@@ -420,20 +421,7 @@ function FrameTextActions(props: { frame: ElementId }) {
   )?.storyId;
   const go = async (whole: boolean) => {
     if (!story) return;
-    const [report, chain] = await Promise.all([
-      client.lineEvidence({ story }).catch(() => null),
-      client.frameChain(story).catch(() => []),
-    ]);
-    const lines = report?.lines ?? [];
-    const own = lines.filter((l) => l.frameId === frameId);
-    const end = lines.reduce((n, l) => Math.max(n, l.caretEnd), 0);
-    const first = chain[0]?.frameId === frameId || chain.length === 0;
-    const start = own.length
-      ? Math.min(...own.map((l) => l.caretStart))
-      : first
-        ? 0
-        : end;
-    const last = own.length ? Math.max(...own.map((l) => l.caretEnd)) : start;
+    const { start, last } = await frameTextRange(client, story, frameId);
     setContentSelection({ storyId: story, start, end: whole ? last : start });
     focusText(root);
   };

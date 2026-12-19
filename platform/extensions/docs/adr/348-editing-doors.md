@@ -171,3 +171,64 @@ search that shows several matching rows the user cannot tell which one they left
   2026-12-18 "the way back to the overview"). Claim: `DL-30.02` in the editor's
   `test/data/overview-return.dom.test.tsx`; the host's behaviour in
   `test/panels/list-focus.dom.test.tsx`.
+
+## Amendment 5 (2026-12-18): a tool's own glyph, why a command does not apply (Direct Layout MC)
+
+The module tool families (editor ADR 1255, amendment of 2026-12-18) and the Draw menu study (08.11)
+found two things the contract did not say (plugin-sdk and plugin-api 0.74.3-canary.174,
+API_VERSION 0.2.618).
+
+- **`ToolContribution.iconSvg?`**: the tool's glyph from the bundle's own icon set, the inner markup
+  of a 24×24 line glyph in currentColor, sanitized by the host as `PanelContribution.iconSvg` is
+  (K-8). The rail, its family cards and All tools draw it in place of `icon`, which stays the host
+  glyph other surfaces show. Image's tone and detail tools carry theirs (Dodge, Burn, Sponge, Blur,
+  Sharpen and Smudge each a face of its own), so the host's first load holds none of them.
+- **`CommandContribution.applicability?: (state) => CommandApplicability`**: whether a command
+  applies now and, when it does not, why, in the user's words (`{ state: "here" | "elsewhere" |
+  "absent" | "disabled", reason? }`, the host's applicability vocabulary of editor ADR 1218). A
+  menu keeps the row and greys it with the reason, the palette lists it with the reason, and an
+  invocation that does not apply runs nothing. It is asked with the editor handle whenever a menu or
+  the palette draws the command, so a bundle answers synchronously from what it already knows: the
+  selection (`host.selection.get()`, kinds included). A command whose payload names its own target
+  (an element id) declares none: the selection does not decide for it.
+
+## Amendment 6 (2026-12-19): a preview path's fill (Direct Layout 10.09)
+
+Draw's Regions and cuts (editor ADR 1255, amendment of 2026-12-19) show the region a click acts on
+before the click, and the tool preview had no paint (plugin-sdk and plugin-api 0.74.3-canary.176,
+API_VERSION 0.2.620).
+
+- **`ToolPreviewPath.fill?: ToolPreviewFill`** fills a closed preview path: `"region"` (the face a
+  click acts on), `"merge"` (what the gesture joins into one shape), `"remove"` (what it deletes) or
+  the paint the click applies as `#rrggbb` sRGB. The host draws the tokens in its own overlay
+  colours (the preview teal, the guide violet, the target red) and a paint as itself, all
+  translucent; a value it cannot read is drawn as the region. Ignored on an open path.
+- **`ToolPreviewPath.subpathStarts?`**: where each further contour starts in `anchors`, so a face
+  with a hole is one path, filled even-odd.
+- `supports("overlay.fill@1")` is static, like `overlay.text@1`: a field on the same channel, drawn
+  by the renderer of the same host release. The Live Paint Bucket previews the paint of its swatch
+  (`document.swatchDisplay`), the Live Paint Selection the region, the Shape Builder's drag the faces
+  it merges or removes.
+
+## Amendment 7 (2026-12-19): a tool option's default (Direct Layout 10.10)
+
+A tool reads its own default for an option the store holds no value for, and the host could not
+know it: an unset number showed its minimum (Wrinkle's intensity read 1 % while the brush used
+50 %) until the bundle wrote its defaults into the store when the tool first activated (paged.draw's
+`seed`), so a popover or a bar shown before that disagreed with the tool. Each kind of `ToolOptionField` may now carry `default` (a number, a boolean or
+one of the select's values); the host's popover and bar show it while the option is unset, and
+`contribute.tool` refuses a select whose default it does not offer. A host without the field shows
+what it showed before, so no flag is needed (same release as amendment 6).
+
+## Amendment 8 (2026-12-19): an applicability that learns its answer late
+
+Convert placed PDF to vectors (08.11) learns whether a selected frame holds a placed PDF from the
+document, after the selection changed; until the read lands its row is offered. Nothing told the
+host when the answer landed, so the menu bar kept the PDF menu for any selected rectangle
+(plugin-sdk and plugin-api 0.74.3-canary.177, API_VERSION 0.2.621).
+
+- **`CommandContribution.onDidChangeApplicability?: (listener) => Disposable`**: the bundle calls
+  the listener when its answer changed; the host's menus and palette ask again, and a module menu
+  whose rows all stopped applying leaves the bar. The host subscribes while the command is
+  registered. A command whose answer follows only the selection, the edit context or the document
+  needs none: the host redraws on those.

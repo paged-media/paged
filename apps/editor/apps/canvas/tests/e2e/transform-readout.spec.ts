@@ -24,7 +24,9 @@
 // had moved, and on a rotated frame they described a box that is not on
 // the page anywhere. They now read the bounds through the item transform
 // — the footprint the selection chrome draws — and a typed X / Y moves
-// the selection by the difference through the nudge's own write. Every
+// the selection by the difference through the nudge's own write. On a
+// turned item X / Y read the reference point on its own turned box (editor
+// ADR 1254), which the footprint of an unturned one equals. Every
 // test below checks the READ against the engine's geometry and the WRITE
 // against the READ, so the two cannot drift apart unnoticed.
 //
@@ -211,6 +213,16 @@ function footprint(g: Geometry): {
   };
 }
 
+/** Where the default reference point (top left) is on a turned, unmirrored
+ *  item: its inner box's top-left corner through the item transform (the
+ *  point the user sees at the top left of the turned box, editor ADR
+ *  1254). Computed here, independently of the editor's readout. */
+function turnedTopLeft(g: Geometry): { x: number; y: number } {
+  const [top, left] = g.bounds;
+  const [a, b, c, d, tx, ty] = g.transform ?? [1, 0, 0, 1, 0, 0];
+  return { x: a * left + c * top + tx, y: b * left + d * top + ty };
+}
+
 /** A metric field's number, whatever unit text rides with it. */
 async function shown(page: Page, selector: string): Promise<number | null> {
   const raw = await page.locator(selector).inputValue();
@@ -319,7 +331,7 @@ test.describe("E2E Transform X / Y and Bounds — where the object is", () => {
       .toBe(110);
   });
 
-  test("AC-XY-3 — a ROTATED frame: X / Y read its footprint, and a typed X lands its footprint there with the rotation kept @feat:editor-shell.panels.object-transform @feat:editor-tools.rotate @feat:editor-tools.move.translate @level:edge", async ({
+  test("AC-XY-3 — a ROTATED frame: X / Y read the reference point on its turned box, and a typed X lands that point there with the rotation kept @feat:editor-shell.panels.object-transform @feat:editor-tools.rotate @feat:editor-tools.move.translate @level:edge", async ({
     page,
   }) => {
     const rect = await made(page, {
@@ -339,17 +351,20 @@ test.describe("E2E Transform X / Y and Bounds — where the object is", () => {
     await invoke(page, NUDGE_RIGHT_LARGE);
     await openPanel(page, "paged.object-transform");
 
+    // The reference point (top left by default) sits on the item's own
+    // turned box (editor ADR 1254): the turned inner corner, neither the
+    // inner box's [200, 200] corner nor the footprint's.
     const before = await geometry(page, rect);
-    const box = footprint(before);
-    // The footprint, not the inner box's [200, 200] corner.
-    await expect.poll(() => shown(page, X)).toBeCloseTo(box.left, 1);
-    await expect.poll(() => shown(page, Y)).toBeCloseTo(box.top, 1);
-    expect(box.left).not.toBeCloseTo(200, 0);
+    const at = turnedTopLeft(before);
+    await expect.poll(() => shown(page, X)).toBeCloseTo(at.x, 1);
+    await expect.poll(() => shown(page, Y)).toBeCloseTo(at.y, 1);
+    expect(at.x).not.toBeCloseTo(200, 0);
+    expect(at.x).not.toBeCloseTo(footprint(before).left, 0);
 
-    const target = Math.round(box.left) + 25;
+    const target = Math.round(at.x) + 25;
     await type(page, X, target);
     await expect
-      .poll(async () => footprint(await geometry(page, rect)).left, {
+      .poll(async () => turnedTopLeft(await geometry(page, rect)).x, {
         timeout: 10_000,
       })
       .toBeCloseTo(target, 1);
@@ -357,22 +372,18 @@ test.describe("E2E Transform X / Y and Bounds — where the object is", () => {
     // Rigid: the rotation, the inner box and Y are all where they were.
     expect(after.bounds).toEqual(before.bounds);
     expect(after.transform!.slice(0, 4)).toEqual(before.transform!.slice(0, 4));
-    expect(footprint(after).top).toBeCloseTo(box.top, 3);
+    expect(turnedTopLeft(after).y).toBeCloseTo(at.y, 3);
+    expect(footprint(after).top).toBeCloseTo(footprint(before).top, 3);
 
-    // The Object section cannot resize a rotated frame (a frameBounds
-    // write moves it along its own axes), so W / H are a read-only
-    // readout; X still reads the footprint.
+    // Properties ▸ Object reads the same point; W reads the size in the
+    // frame's own axes, which a rotated frame keeps.
     await openPanel(page, "paged.properties");
-    await expect(page.locator(BOUNDS)).toHaveAttribute(
-      "data-page-bounds",
-      "readout",
-    );
-    await expect(
-      page.locator(`${BOUNDS} input[aria-label="width"]`),
-    ).toBeDisabled();
     await expect
       .poll(() => shown(page, `${BOUNDS} input[aria-label="x"]`))
       .toBeCloseTo(target, 1);
+    await expect
+      .poll(() => shown(page, `${BOUNDS} input[aria-label="width"]`))
+      .toBeCloseTo(200, 1);
   });
 
   test("AC-XY-4 — a line and a pen path move to a typed Y; a group to a typed X @feat:editor-shell.panels.object-transform @feat:frames-paths.line.insert @feat:frames-paths.path.insert @feat:frames-paths.groups @level:edge", async ({

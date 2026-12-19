@@ -1,9 +1,9 @@
 # ADR 1250 — Several open documents share one worker and one engine instance
 
 - **Status:** Accepted 2026-12-17. Decided by the spike MD-0 of
-  [`direct-layout-plan.md`](../direct-layout-plan.md); not implemented. MD-1 builds the editor
-  half and EN-3 (protocol 93) the engine half. Until they land, the editor holds one document as
-  ADR 219 describes.
+  [`direct-layout-plan.md`](../direct-layout-plan.md). The engine and client half (decisions 1, 2,
+  3 and 5) is implemented (amendment 1, 2026-12-18; engine ADR 1396, protocol 93); MD-1 builds
+  the editor half. Until it lands, the editor holds one document as ADR 219 describes.
 - **Scope:** how the editor holds several open documents (ADR 1248, DL-D2): the render worker
   (`apps/canvas/src/worker/`), the client (`packages/client`), the engine's wasm worker
   (`engine/core/crates/paged-canvas-wasm`, `WorkerCore`), the shell's per-editor state
@@ -331,3 +331,66 @@ The rest stays the editor's:
   This is also the shape MD-1 can use if EN-3 is late: one engine object per document in one
   instance, routed by the worker. It cannot share faces or the GPU presenter, so it is not the
   target.
+
+## Amendment 1 (2026-12-18): the engine and the client hold several documents
+
+Decisions 1, 2, 3 and 5 are implemented on the engine and its client, as
+[engine ADR 1396](../../../../engine/core/docs/adr/1396-several-documents-in-one-worker.md)
+records, under protocol 93 and the messages of the table above. Decision 7's `PasteElements.from`
+is not part of it.
+
+- **The engine.** `WorkerCore` holds a document table: each document's model and history, its
+  export and script sessions, its own faces and a cache key. A message without `doc` addresses
+  the active document; the raw methods, the presenter and the gesture buffer act on it. The GPU
+  scenes are keyed by document, page and view; the decoded pictures by the document that decoded
+  them, and a close or a replacing load evicts that document's alone. A session face reaches every
+  open document and its reply lists each one's re-laid-out pages (`documents`); a face given with
+  `doc` is that document's.
+- **The render worker** follows the engine's active document (`activeDocument()`): the CPU tiles
+  are keyed by document, a change of a document not on screen drops its tiles, the composition of
+  a progressive load goes on for each provisional document (the active one first), and every
+  binary door, the binary load included, carries the request's `doc`. The test kit's engine
+  worker and the panels' test worker do the same.
+- **The client.** `DocumentClient` (`packages/client/src/document-client.ts`) is a
+  `CanvasClient` over the editor's one client: `openDocument(client, bytes, options)` and
+  `openBlankDocument(…)` open a document beside the others, `documentClientOf(client, docId)`
+  wraps an open one (the one the editor's own client opened), `listDocuments(client)` answers
+  what the engine holds and which is active. A document's client names its document on every
+  request but the session's (faces without `doc`, colour profiles, history depth, snap and view
+  settings, role); `activate()` and `close()` act on it, `docId` and `closed` describe it.
+  - What the editor's clients share is one `EditorShared`: the worker, the sequence, the tables
+    of requests awaiting a reply (and who sent each), the fatal state and its listeners, the
+    host-object answerer, the data bridge, the session's face ledger, the colour profile names
+    and the default face providers. Everything else of the client's core is per document: the
+    open document's id and revision, the load in flight, the edit count and save point, the undo
+    group, the history holds, the live gestures, the typing hold, the selection mirror, the page
+    hint, the scope cache, the composition and the subscribers.
+  - A reply goes to the client that sent the request and to every client of the document it
+    names; a message about no document goes to all of them. Until a document's client is made,
+    the editor's own client hears everything and names no document, as before. From then on it
+    names the document it opened and hears that one's messages and the session's.
+  - `close()` rejects the document's requests still in flight and drops their answers when they
+    come (decision 3). A document closed elsewhere closes its client the same way.
+  - `registerDocumentFont` sends the face with `doc`, and the engine keeps it for that document:
+    the client no longer empties the registry and registers the session's faces again before a
+    replacing load. Faces go on the binary door (`registerFontDirect`), session faces too.
+- **Measured** (engine ADR 1396, one run, the documents and the two face sets above, faces on
+  the binary door): small + large + large shown take 216.9 MB with the default faces and 240.3
+  MB with the corpus faces (21 faces), against this ADR's 437 and 564 MB; closing a large
+  document and opening another grows memory by 13.7 MB once, then not at all. The release wasm
+  is 52.3 MB, at most 0.85 MB more than this ADR's measure, inside the 3.9 MB of headroom.
+- **What MD-1 builds on it.** A `DocumentSession` holds its `DocumentClient`; the stores keyed by
+  the engine client today take the session's `DocumentClient` unchanged. Switching documents is
+  `activate()` and the camera written for that document. The shell subscribes per
+  `DocumentClient` (its replies and notices only); `subscribe` on the editor's client keeps the
+  session's messages (warnings, fatal state, `attachReady`, the journal). Opening is
+  `openDocument`/`openBlankDocument`, closing `close()` after the save question; `listDocuments`
+  restores the tabs after a restart. A document's client's `dispose()` closes its document; the
+  editor's `dispose()` ends the worker for all of them. The first document the editor's client
+  opened is wrapped with `documentClientOf`.
+- **Pinned.** The second half of `apps/canvas/tests/headless/multi-document.test.ts` runs one
+  engine with several documents: both edited, undo isolated whichever is active, one's export
+  never reads the other, a late answer for a closed document dropped, and two copies of one
+  template, with the same ids, kept apart. `paged-canvas-wasm`'s `tests/it/documents.rs` pins
+  the table itself.
+

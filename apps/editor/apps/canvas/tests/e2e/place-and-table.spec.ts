@@ -266,7 +266,8 @@ test.describe("File ▸ Place… (film defects ED-6, IMG-2)", () => {
           .getByRole("menubar")
           .getByRole("menuitem", { name: "File", exact: true })
           .click();
-        const place = page.getByRole("menuitem", { name: /^Place…/ });
+        // File ▸ Place image… (its row was File ▸ Place…, MN-3).
+        const place = page.getByRole("menuitem", { name: /^Place image…/ });
         await expect(place).toBeVisible();
         const chooser = page
           .waitForEvent("filechooser", { timeout: 5000 })

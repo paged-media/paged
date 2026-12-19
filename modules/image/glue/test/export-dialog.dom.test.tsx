@@ -6,6 +6,7 @@
 
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import { typeNumber } from "./number-field";
 
 import type { ExportOptions } from "../src/engine";
 import { exportSpec } from "../src/engine";
@@ -71,7 +72,7 @@ describe("[image.codec.core-codecs] Export As dialog", () => {
     fireEvent.change(h.q("[data-export-quality]")!, {
       target: { value: "55" },
     });
-    fireEvent.change(h.q("[data-export-scale]")!, { target: { value: "50" } });
+    typeNumber(h.q("[data-export-scale]"), "50");
     expect(h.q("[data-export-size]")!.textContent).toBe("200 × 100 px");
     fireEvent.click(h.q("[data-export-keep-metadata]")!);
     fireEvent.click(h.q("[data-export-embed-profile]")!);

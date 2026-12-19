@@ -159,9 +159,10 @@ test.describe("F1 — the host end of contribute.menu()", () => {
       };
       return {
         group: check("Object/Group"),
-        sendToBack: check("Object/Send to back"),
+        // Where the menus of chapter 33 put them (editor ADR 1218, amended).
+        sendToBack: check("Object/Arrange/Send to back"),
         addPage: check("Layout/Add page"),
-        insertText: check("Object/Insert text frame"),
+        insertText: check("Insert/Text frame"),
       };
     });
 

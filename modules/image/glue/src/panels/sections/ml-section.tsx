@@ -24,6 +24,7 @@
 // message, nothing here names or fetches one.
 
 import { useState } from "react";
+import { Checkbox, FieldSelect } from "@paged-media/panel-kit";
 
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -31,6 +32,7 @@ import { referenceCandidates } from "../../binding-provider/links-provider";
 import { MAX_REFERENCES, type MlUiState } from "../../ml-features";
 import type { ImageSession } from "../../session";
 import { mono, note, row, sectionTitle } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.mlPanel", {
   title: "Generate and neural filters",
@@ -118,26 +120,25 @@ function References({
       {links.map((l) => {
         const on = ml.references.includes(l.id);
         return (
-          <label key={l.id} style={row}>
-            <input
-              type="checkbox"
-              data-image-ml-reference={l.id}
-              checked={on}
-              disabled={
-                disabled || (!on && ml.references.length >= MAX_REFERENCES)
-              }
-              onChange={(e) =>
-                session
-                  .ml()
-                  .setReferences(
-                    e.target.checked
-                      ? [...ml.references, l.id]
-                      : ml.references.filter((x) => x !== l.id),
-                  )
-              }
-            />{" "}
-            <span style={mono}>{l.uri}</span>
-          </label>
+          <Checkbox
+            key={l.id}
+            label={<span style={mono}>{l.uri}</span>}
+            checked={on}
+            disabled={
+              disabled || (!on && ml.references.length >= MAX_REFERENCES)
+            }
+            onChange={(next) =>
+              session
+                .ml()
+                .setReferences(
+                  next
+                    ? [...ml.references, l.id]
+                    : ml.references.filter((x) => x !== l.id),
+                )
+            }
+            labelProps={{ style: row }}
+            inputProps={{ "data-image-ml-reference": l.id }}
+          />
         );
       })}
     </div>
@@ -181,31 +182,28 @@ export function MlSection({
         />
       </div>
       <div style={row}>
-        <label htmlFor="pg-image-ml-seed">{t(M.seed)}</label>
-        <input
-          id="pg-image-ml-seed"
-          type="number"
+        <span>{t(M.seed)}</span>
+        <NumberField
           value={seed}
           min={-1}
-          onChange={(e) => setSeed(Number(e.target.value))}
+          onChange={setSeed}
+          ariaLabel={t(M.seed)}
         />
-        <label htmlFor="pg-image-ml-steps">{t(M.steps)}</label>
-        <input
-          id="pg-image-ml-steps"
-          type="number"
+        <span>{t(M.steps)}</span>
+        <NumberField
           value={steps}
           min={1}
           max={100}
-          onChange={(e) => setSteps(Number(e.target.value))}
+          onChange={setSteps}
+          ariaLabel={t(M.steps)}
         />
-        <label htmlFor="pg-image-ml-variations">{t(M.variations)}</label>
-        <input
-          id="pg-image-ml-variations"
-          type="number"
+        <span>{t(M.variations)}</span>
+        <NumberField
           value={variations}
           min={1}
           max={8}
-          onChange={(e) => setVariations(Number(e.target.value))}
+          onChange={setVariations}
+          ariaLabel={t(M.variations)}
         />
       </div>
       <div style={row}>
@@ -267,18 +265,17 @@ export function MlSection({
         </div>
       )}
       <div style={row}>
-        <label htmlFor="pg-image-ml-grow">{t(M.expandTo)}</label>
-        <input
-          id="pg-image-ml-grow"
-          type="number"
+        <span>{t(M.expandTo)}</span>
+        <NumberField
           value={grow}
           min={101}
           max={400}
-          onChange={(e) => setGrow(Number(e.target.value))}
+          onChange={setGrow}
+          ariaLabel={t(M.expandTo)}
         />
         <span style={mono}>%</span>
         <label htmlFor="pg-image-ml-ax">{t(M.anchor)}</label>
-        <select
+        <FieldSelect
           id="pg-image-ml-ax"
           value={ax}
           onChange={(e) => setAx(Number(e.target.value))}
@@ -288,8 +285,8 @@ export function MlSection({
               {label}
             </option>
           ))}
-        </select>
-        <select
+        </FieldSelect>
+        <FieldSelect
           aria-label={t(M.anchor)}
           value={ay}
           onChange={(e) => setAy(Number(e.target.value))}
@@ -299,7 +296,7 @@ export function MlSection({
               {label}
             </option>
           ))}
-        </select>
+        </FieldSelect>
         <button
           type="button"
           data-image-ml="expand"

@@ -6,6 +6,7 @@
 
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import { typeNumber } from "./number-field";
 
 import {
   NewGuideDialog,
@@ -167,9 +168,7 @@ describe("New Guide…", () => {
     );
     const q = (s: string) => view.container.querySelector<HTMLElement>(s)!;
     fireEvent.click(q('[data-image-guide-dir="horizontal"]'));
-    fireEvent.change(q("[data-image-guide-position]"), {
-      target: { value: "1.5" },
-    });
+    typeNumber(q("[data-image-guide-position]"), "1.5");
     fireEvent.click(q("[data-image-guide-add]"));
     expect(onAdd).toHaveBeenCalledWith("horizontal", 450);
     fireEvent.click(q("[data-dialog-cancel]"));

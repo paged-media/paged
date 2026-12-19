@@ -38,7 +38,7 @@ import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { rail } from "./drivers";
-import { labelled } from "./drivers/scope";
+import { labelled, menuItemName } from "./drivers/scope";
 import { openCanvas, loadIdml } from "./fidelity/canvas-driver";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -64,9 +64,6 @@ async function flyoutOf(page: Page, face: string) {
   await expect(flyout).toBeVisible();
   return flyout;
 }
-
-/** A flyout item for tool `name` (its label, then its key or a note). */
-const item = (name: string) => new RegExp(`^${name}(?:\\W|$)`, "u");
 
 test.describe("Concept 1 — tool rail", () => {
   test.beforeEach(async ({ page }) => {
@@ -167,28 +164,26 @@ test.describe("Concept 1 — tool rail", () => {
   test("AC-RAIL-5 — flyout reveals hidden tools and promotes the pick @feat:editor-shell.tool-rail @level:happy", async ({
     page,
   }) => {
-    // Right-click opens the Pen flyout (long-press is the other path).
-    const flyout = await flyoutOf(page, "Pen");
-    // The "pen" slot's members: the built-in Pen (group default) plus
-    // the three anchor-editing tools the paged.draw BUNDLE contributes
-    // into the same slot (namespaced `media.paged.draw.tool.*` since the
-    // D-series refactor moved them out of the inline catalog).
+    // Right-click opens a slot's flyout (long-press is the other path):
+    // paged.draw's Anchors and paths, a family of its own since Direct
+    // Layout 10.08 (draw-bundle `tool-families.ts`), Add Anchor its face.
+    const flyout = await flyoutOf(page, "Add Anchor Point");
     for (const name of [
-      "Pen",
       "Add Anchor Point",
       "Delete Anchor Point",
       "Convert Direction Point",
+      "Curvature",
     ]) {
       await expect(
-        flyout.getByRole("menuitem", { name: item(name) }),
+        flyout.getByRole("menuitem", { name: menuItemName(name) }),
       ).toBeVisible();
     }
-    // Pick Add Anchor → it becomes the slot face and the active tool.
-    await flyout.getByRole("menuitem", { name: item("Add Anchor Point") }).click();
-    await expect(rail.tool(page, "Add Anchor Point")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    // Pick Delete Anchor → it becomes the slot face and the active tool.
+    await flyout
+      .getByRole("menuitem", { name: menuItemName("Delete Anchor Point") })
+      .click();
+    await expect.poll(() => rail.active(page)).toBe("Delete Anchor Point");
+    await expect(rail.tool(page, "Add Anchor Point")).toHaveCount(0);
   });
 
   test("AC-RAIL-6 — Alt+click cycles the slot through its group @feat:editor-shell.tool-rail @level:gesture", async ({
@@ -285,7 +280,9 @@ test.describe("Concept 1 — tool rail", () => {
     await page.setViewportSize({ width: 1280, height: 1800 });
     await expect.poll(() => rail.hidden(page)).toBe(0);
     await expect(rail.slots(page).first()).toBeVisible();
-    await expect(rail.slots(page).and(page.locator("[aria-disabled]"))).toHaveCount(0);
+    await expect(
+      rail.slots(page).and(page.locator("[aria-disabled]")),
+    ).toHaveCount(0);
     await expect(rail.tool(page, "Gap")).toHaveCount(0);
 
     // All tools still names it, under "Unavailable in this build": the

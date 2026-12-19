@@ -35,6 +35,7 @@ export {
   Checkbox,
   CHECKBOX,
   type CheckboxDifference,
+  type CheckboxLabelProps,
   type CheckboxProps,
 } from "./checkbox";
 export {
@@ -113,6 +114,7 @@ export {
   useContainerWidth,
   type FieldGridProps,
 } from "./field-grid";
+export { Slider, type SliderProps } from "./slider";
 export {
   DraftTextarea,
   type DraftCommitResult,

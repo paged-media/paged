@@ -32,6 +32,7 @@
 //   paged.layout.cellRange table cells selected as cells, one or a range
 //                          (09.22): their appearance, not their text
 //   paged.layout.loaded    a story or picture held for placing (09.15)
+//   paged.layout.thread    a story's out-port loaded to thread on (09.15)
 //   paged.layout.tool:<id> a tool in hand other than the selection tools
 //
 // After `object` come its qualifiers, never first (the object bar's pins
@@ -43,6 +44,11 @@
 //   paged.layout.nested    an item inside an entered group (09.10)
 //   paged.layout.picture   one frame showing a picture (09.23)
 //   paged.layout.textFrame one text frame, as an object (09.27)
+//   paged.layout.overset   one text frame whose story runs past it (09.14)
+//
+// Other qualifiers follow the context they qualify the same way (CB-2b):
+//
+//   paged.layout.caret     after text: a caret, no range (09.16)
 //
 // Last comes the workspace's task, a workflow mode other than Design, also
 // never first: the selection's bar keeps its pins and order in every
@@ -74,7 +80,9 @@ import {
 } from "../../state/pending-placement";
 import { useOptionalSelection } from "../../state/selection-context";
 import { useOptionalTableSelection } from "../../state/table-selection-context";
+import { useOptionalThreading } from "../../state/threading-context";
 import { useOptionalTool } from "../../state/tool-context";
+import { useFrameFlow } from "./frame-flow";
 import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
 import { useOptionalWorkflowMode } from "../../state/workflow-mode-context";
@@ -96,6 +104,9 @@ export const BAR_CONTEXT = {
   nested: "paged.layout.nested",
   picture: "paged.layout.picture",
   textFrame: "paged.layout.textFrame",
+  overset: "paged.layout.overset",
+  caret: "paged.layout.caret",
+  thread: "paged.layout.thread",
 } as const;
 
 /** The object bar's qualifiers, in the order they follow `object`. */
@@ -147,6 +158,12 @@ export interface BarContextInput {
   picture?: boolean;
   /** One text frame. */
   textFrame?: boolean;
+  /** The one text frame's story runs past it. */
+  overset?: boolean;
+  /** The text selection is a caret (no range). */
+  caret?: boolean;
+  /** A story's out-port is loaded to thread on. */
+  thread?: boolean;
   /** The workflow mode (the workspace's task); Design adds no context. */
   mode?: string | null;
   /** The edit context has a strip through the older group door (ADR 298):
@@ -174,20 +191,28 @@ export function resolveBarContexts(input: BarContextInput): BarContexts {
   if (input.editContext) out.push(input.editContext);
   if (input.loading) out.push(BAR_CONTEXT.opening);
   else if (!input.documentOpen) out.push(BAR_CONTEXT.empty);
-  else {
+  else if (input.thread) {
+    // A loaded thread is the bar's whole business; Pages stays, so the
+    // user can go to the page the story continues on (09.15).
+    out.push(BAR_CONTEXT.thread, BAR_CONTEXT.document);
+  } else {
     if (input.loaded) out.push(BAR_CONTEXT.loaded);
     // Cells selected as cells show their appearance in place of the
     // character controls (09.22); a caret in a cell is the text's (09.21).
     if (input.cell)
       out.push(input.text ? BAR_CONTEXT.cell : BAR_CONTEXT.cellRange);
     // Inside a context whose module brought its own strip (Word's Home
-    // group, 09.60), the strip is the one text bar there.
-    if (input.text && !(input.editContext && input.moduleStrip))
+    // group, 09.60), the strip is the one text bar there: no text
+    // context, so no caret's (Next text) either.
+    if (input.text && !(input.editContext && input.moduleStrip)) {
       out.push(BAR_CONTEXT.text);
+      if (input.caret) out.push(BAR_CONTEXT.caret);
+    }
     if (!input.text && !input.cell && input.elements > 0) {
       if (input.lockedElements === input.elements) out.push(BAR_CONTEXT.locked);
       out.push(BAR_CONTEXT.object);
       for (const q of OBJECT_QUALIFIERS) if (input[q]) out.push(BAR_CONTEXT[q]);
+      if (input.textFrame && input.overset) out.push(BAR_CONTEXT.overset);
     }
     if (input.tool && !SELECTION_TOOLS.has(input.tool))
       out.push(toolContext(input.tool));
@@ -311,11 +336,20 @@ export function useBarContexts(): BarContexts {
   const loaded = usePlacementArmed();
   const locked = useLockedCount();
   const qualifiers = useObjectQualifiers();
+  const threading = useOptionalThreading();
+  const ids = selection?.elementSelection ?? [];
+  const flow = useFrameFlow(
+    qualifiers.textFrame && ids.length === 1 ? ids[0]! : null,
+  );
+  const sel = content?.contentSelection ?? null;
   const mode = useOptionalWorkflowMode()?.mode ?? null;
   const editContext = activeScopeContext(paged);
   const strips = useRegistryView(useRegistries().controlBarGroups);
   return resolveBarContexts({
     ...qualifiers,
+    overset: flow?.overset === true,
+    caret: !!sel && sel.start === sel.end,
+    thread: !!threading?.loaded,
     mode,
     documentOpen: !!doc?.handle,
     loading: !!doc?.loading,

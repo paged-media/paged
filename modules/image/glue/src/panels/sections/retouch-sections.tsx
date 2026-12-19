@@ -24,6 +24,7 @@
 // Every component here is PURE over the state it is handed.
 
 import { defineMessages, t } from "@paged-media/strings";
+import { Checkbox, FieldSelect, Slider } from "@paged-media/panel-kit";
 
 import type {
   CafWorkspace,
@@ -46,6 +47,7 @@ import {
   type SpotType,
 } from "../../retouch-engine";
 import { mono, note, panelTitle, row, sectionTitle } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.caf", {
   title: "Content-Aware Fill",
@@ -176,26 +178,22 @@ export function ContentAwareFillWorkspace({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-caf-show">{t(M.showSampling)}</label>
-        <input
-          id="pg-image-caf-show"
-          type="checkbox"
-          data-image-caf-show
+        <Checkbox
+          label={null}
           checked={caf.showSampling}
-          onChange={(e) => onChange({ showSampling: e.target.checked })}
+          onChange={(on) => onChange({ showSampling: on })}
+          inputProps={{ id: "pg-image-caf-show", "data-image-caf-show": true }}
         />
       </div>
       <div style={row}>
         <label htmlFor="pg-image-caf-opacity">{t(M.opacity)}</label>
-        <input
+        <Slider
           id="pg-image-caf-opacity"
-          type="range"
           min={0}
           max={100}
           data-image-caf-opacity
           value={Math.round(caf.overlayOpacity * 100)}
-          onChange={(e) =>
-            onChange({ overlayOpacity: Number(e.target.value) / 100 })
-          }
+          onChange={(v) => onChange({ overlayOpacity: v / 100 })}
         />
       </div>
       <div style={note} data-image-caf-sampled>
@@ -204,19 +202,21 @@ export function ContentAwareFillWorkspace({
       <div style={note}>{t(M.brushNote)}</div>
       <div style={row}>
         <label htmlFor="pg-image-caf-all">{t(M.sampleAll)}</label>
-        <input
-          id="pg-image-caf-all"
-          type="checkbox"
-          data-image-caf-sample-all
+        <Checkbox
+          label={null}
           checked={caf.sampleAll}
-          onChange={(e) => onChange({ sampleAll: e.target.checked })}
+          onChange={(on) => onChange({ sampleAll: on })}
+          inputProps={{
+            id: "pg-image-caf-all",
+            "data-image-caf-sample-all": true,
+          }}
         />
       </div>
 
       <div style={sectionTitle}>{t(M.fillSettings)}</div>
       <div style={row}>
         <label htmlFor="pg-image-caf-colour">{t(M.colourAdaptation)}</label>
-        <select
+        <FieldSelect
           id="pg-image-caf-colour"
           data-image-caf-colour
           value={caf.fill.colour}
@@ -229,11 +229,11 @@ export function ContentAwareFillWorkspace({
               {t(COLOUR_LABEL[v])}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <label htmlFor="pg-image-caf-rotation">{t(M.rotationAdaptation)}</label>
-        <select
+        <FieldSelect
           id="pg-image-caf-rotation"
           data-image-caf-rotation
           value={caf.fill.rotation}
@@ -248,31 +248,35 @@ export function ContentAwareFillWorkspace({
               {t(ROTATION_LABEL[v])}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <label htmlFor="pg-image-caf-scale">{t(M.scale)}</label>
-        <input
-          id="pg-image-caf-scale"
-          type="checkbox"
-          data-image-caf-scale
+        <Checkbox
+          label={null}
           checked={caf.fill.scale}
-          onChange={(e) => onChange({ fill: { scale: e.target.checked } })}
+          onChange={(on) => onChange({ fill: { scale: on } })}
+          inputProps={{
+            id: "pg-image-caf-scale",
+            "data-image-caf-scale": true,
+          }}
         />
       </div>
       <div style={row}>
         <label htmlFor="pg-image-caf-mirror">{t(M.mirror)}</label>
-        <input
-          id="pg-image-caf-mirror"
-          type="checkbox"
-          data-image-caf-mirror
+        <Checkbox
+          label={null}
           checked={caf.fill.mirror}
-          onChange={(e) => onChange({ fill: { mirror: e.target.checked } })}
+          onChange={(on) => onChange({ fill: { mirror: on } })}
+          inputProps={{
+            id: "pg-image-caf-mirror",
+            "data-image-caf-mirror": true,
+          }}
         />
       </div>
       <div style={row}>
         <label htmlFor="pg-image-caf-output">{t(M.output)}</label>
-        <select
+        <FieldSelect
           id="pg-image-caf-output"
           data-image-caf-output
           value={caf.output}
@@ -283,7 +287,7 @@ export function ContentAwareFillWorkspace({
               {t(OUTPUT_LABEL[v])}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
 
       <div style={sectionTitle}>{t(M.preview)}</div>
@@ -393,7 +397,7 @@ export function RetouchOptionsSection({
       <div style={sectionTitle}>{t(MV.title)}</div>
       <div style={row}>
         <label htmlFor="pg-image-cam-mode">{t(MV.mode)}</label>
-        <select
+        <FieldSelect
           id="pg-image-cam-mode"
           data-image-cam-mode
           value={move.mode}
@@ -403,50 +407,52 @@ export function RetouchOptionsSection({
         >
           <option value="move">{t(MV.move)}</option>
           <option value="extend">{t(MV.extend)}</option>
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
-        <label htmlFor="pg-image-cam-structure">{t(MV.structure)}</label>
-        <input
-          id="pg-image-cam-structure"
-          type="number"
+        <span>{t(MV.structure)}</span>
+        <NumberField
           min={1}
           max={7}
-          data-image-cam-structure
           value={move.structure}
-          onChange={(e) => onMove({ structure: Number(e.target.value) })}
+          onChange={(v) => onMove({ structure: v })}
+          ariaLabel={t(MV.structure)}
+          hook={{ "data-image-cam-structure": true }}
         />
       </div>
       <div style={row}>
-        <label htmlFor="pg-image-cam-colour">{t(MV.colour)}</label>
-        <input
-          id="pg-image-cam-colour"
-          type="number"
+        <span>{t(MV.colour)}</span>
+        <NumberField
           min={0}
           max={10}
-          data-image-cam-colour
           value={move.colour}
-          onChange={(e) => onMove({ colour: Number(e.target.value) })}
+          onChange={(v) => onMove({ colour: v })}
+          ariaLabel={t(MV.colour)}
+          hook={{ "data-image-cam-colour": true }}
         />
       </div>
       <div style={row}>
         <label htmlFor="pg-image-cam-tod">{t(MV.transformOnDrop)}</label>
-        <input
-          id="pg-image-cam-tod"
-          type="checkbox"
-          data-image-cam-transform-on-drop
+        <Checkbox
+          label={null}
           checked={move.transformOnDrop}
-          onChange={(e) => onMove({ transformOnDrop: e.target.checked })}
+          onChange={(on) => onMove({ transformOnDrop: on })}
+          inputProps={{
+            id: "pg-image-cam-tod",
+            "data-image-cam-transform-on-drop": true,
+          }}
         />
       </div>
       <div style={row}>
         <label htmlFor="pg-image-cam-all">{t(MV.sampleAll)}</label>
-        <input
-          id="pg-image-cam-all"
-          type="checkbox"
-          data-image-cam-sample-all
+        <Checkbox
+          label={null}
           checked={move.sampleAll}
-          onChange={(e) => onMove({ sampleAll: e.target.checked })}
+          onChange={(on) => onMove({ sampleAll: on })}
+          inputProps={{
+            id: "pg-image-cam-all",
+            "data-image-cam-sample-all": true,
+          }}
         />
       </div>
       {pending ? (
@@ -455,27 +461,25 @@ export function RetouchOptionsSection({
             {t(MV.pending, { dx: pending.dx, dy: pending.dy })}
           </div>
           <div style={row}>
-            <label htmlFor="pg-image-cam-scale">{t(MV.scale)}</label>
-            <input
-              id="pg-image-cam-scale"
-              type="number"
+            <span>{t(MV.scale)}</span>
+            <NumberField
               min={5}
               max={2000}
-              data-image-cam-scale
               value={pending.scale}
-              onChange={(e) => onTransform({ scale: Number(e.target.value) })}
+              onChange={(v) => onTransform({ scale: v })}
+              ariaLabel={t(MV.scale)}
+              hook={{ "data-image-cam-scale": true }}
             />
           </div>
           <div style={row}>
-            <label htmlFor="pg-image-cam-angle">{t(MV.angle)}</label>
-            <input
-              id="pg-image-cam-angle"
-              type="number"
+            <span>{t(MV.angle)}</span>
+            <NumberField
               min={-180}
               max={180}
-              data-image-cam-angle
               value={pending.angle}
-              onChange={(e) => onTransform({ angle: Number(e.target.value) })}
+              onChange={(v) => onTransform({ angle: v })}
+              ariaLabel={t(MV.angle)}
+              hook={{ "data-image-cam-angle": true }}
             />
           </div>
           <div style={row}>
@@ -503,21 +507,20 @@ export function RetouchOptionsSection({
       <div style={sectionTitle}>{t(HL.title)}</div>
       <div style={row}>
         <label htmlFor="pg-image-heal-diffusion">{t(HL.diffusion)}</label>
-        <input
+        <Slider
           id="pg-image-heal-diffusion"
-          type="range"
           min={1}
           max={7}
           step={1}
           data-image-heal-diffusion
           value={heal.diffusion}
-          onChange={(e) => onHeal({ diffusion: Number(e.target.value) })}
+          onChange={(v) => onHeal({ diffusion: v })}
         />
         <span style={mono}>{heal.diffusion}</span>
       </div>
       <div style={row}>
         <label htmlFor="pg-image-heal-spot">{t(HL.spotType)}</label>
-        <select
+        <FieldSelect
           id="pg-image-heal-spot"
           data-image-heal-spot
           value={heal.spotType}
@@ -528,11 +531,11 @@ export function RetouchOptionsSection({
               {t(SPOT_LABEL[v])}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <label htmlFor="pg-image-heal-sample">{t(HL.sample)}</label>
-        <select
+        <FieldSelect
           id="pg-image-heal-sample"
           data-image-heal-sample
           value={heal.sample}
@@ -543,7 +546,7 @@ export function RetouchOptionsSection({
               {t(SAMPLE_LABEL[v])}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={note}>{t(HL.note)}</div>
     </div>

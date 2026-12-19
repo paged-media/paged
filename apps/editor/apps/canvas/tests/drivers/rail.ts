@@ -21,13 +21,22 @@
 // a toggle button named for the tool, its shortcut in parentheses
 // ("Selection (V)"), pressed while it is the tool in hand. A tool that
 // shares a slot with others sits in the slot's flyout, a `menu` the slot
-// opens on a secondary click (or Shift+F10); choosing it there puts it in
+// opens on Shift+F10 (or a secondary click); choosing it there puts it in
 // the slot. A window too short for every slot leaves the rest to All tools,
-// the button at the rail's end, whose name counts them (editor ADR 1255).
+// the `dialog` the rail's last button opens and whose count the button's
+// name carries (editor ADR 1255); a tool chosen there shows in a slot of
+// its own while it is in hand.
 
 import { expect, type Locator } from "@playwright/test";
 
-import { accessibleName, all, labelled, scopeOf, type Target } from "./scope";
+import {
+  accessibleName,
+  all,
+  labelled,
+  menuItemName,
+  scopeOf,
+  type Target,
+} from "./scope";
 
 /** The tool rail. */
 export function toolbar(target: Target): Locator {
@@ -84,14 +93,20 @@ export async function active(target: Target): Promise<string | null> {
   return (await accessibleName(pressed.first())).replace(/\s*\(.*\)$/, "");
 }
 
-/** Take tool `name` in hand: its button, or its slot's flyout. */
+/** Take tool `name` in hand: its button, its slot's flyout, or All
+ *  tools. */
 export async function select(target: Target, name: string): Promise<void> {
   const scope = scopeOf(target);
   const shown = tool(scope, name);
   if ((await shown.count()) === 1) {
     await shown.click();
-  } else if (!(await fromFlyout(scope, name))) {
-    throw new Error(`no tool "${name}" on the rail or in its flyouts`);
+  } else if (
+    !(await fromFlyout(scope, name)) &&
+    !(await fromAllTools(scope, name))
+  ) {
+    throw new Error(
+      `no tool "${name}" on the rail, in its flyouts or in All tools`,
+    );
   }
   await expect(
     toolbar(scope).getByRole("button", { name: labelled(name), pressed: true }),
@@ -99,13 +114,17 @@ export async function select(target: Target, name: string): Promise<void> {
   ).toBeVisible();
 }
 
-/** Open each slot's flyout in turn until one lists `name`; choose it. */
+/** Open each slot's flyout in turn until one lists `name`; choose it.
+ *  The flyout opens from the keyboard (Shift+F10 on the focused slot),
+ *  which moves focus into it, so Escape closes one that does not list
+ *  the tool. */
 async function fromFlyout(target: Target, name: string): Promise<boolean> {
   const { page } = scopeOf(target);
   const menus = page.getByRole("menu");
   for (const slot of await all(toolbar(target).getByRole("button"))) {
     const before = await menus.count();
-    await slot.click({ button: "right" });
+    await slot.focus();
+    await page.keyboard.press("Shift+F10");
     const opened = await expect
       .poll(() => menus.count(), { timeout: 1_000 })
       .toBeGreaterThan(before)
@@ -113,6 +132,11 @@ async function fromFlyout(target: Target, name: string): Promise<boolean> {
       .catch(() => false);
     if (!opened) continue;
     const flyout = menus.nth((await menus.count()) - 1);
+    // Its items load with it; the first takes focus when they are in.
+    await expect(flyout.getByRole("menuitem").first()).toBeVisible();
+    await expect
+      .poll(() => flyout.evaluate((el) => el.contains(document.activeElement)))
+      .toBe(true);
     const item = flyout.getByRole("menuitem", { name: labelled(name) });
     if ((await item.count()) === 1) {
       await item.click();
@@ -122,4 +146,22 @@ async function fromFlyout(target: Target, name: string): Promise<boolean> {
     await expect(menus).toHaveCount(before);
   }
   return false;
+}
+
+/** Open All tools and choose `name` there; closed again when it is not
+ *  listed. A tool's row is named by its title and its key. */
+async function fromAllTools(target: Target, name: string): Promise<boolean> {
+  const scope = scopeOf(target);
+  if ((await allTools(scope).count()) !== 1) return false;
+  const dialog = await openAllTools(scope);
+  const item = dialog.getByRole("button", { name: menuItemName(name) });
+  if ((await item.count()) !== 1) {
+    // The button that opened it closes it.
+    await allTools(scope).click();
+    await expect(dialog).toHaveCount(0);
+    return false;
+  }
+  await item.click();
+  await expect(dialog).toHaveCount(0);
+  return true;
 }

@@ -48,6 +48,11 @@ import {
   type SheetWasmEngineW2,
 } from "./engine-w2";
 import {
+  wrapSnapshot,
+  type SheetEngineSnapshot,
+  type SheetWasmEngineSnapshot,
+} from "./engine-snapshot";
+import {
   wrapDocStyles,
   type SheetEngineDocStyles,
   type SheetWasmEngineDocStyles,
@@ -399,7 +404,11 @@ export interface FunctionInfo {
 /** The stable engine contract the bundle codes against. Every method is
  *  a forward to the wasm surface; the facade only renames + shapes. */
 export interface SheetEngine
-  extends SheetEngineW2, SheetEngineFiles, SheetEngineDocStyles {
+  extends
+    SheetEngineW2,
+    SheetEngineFiles,
+    SheetEngineDocStyles,
+    SheetEngineSnapshot {
   /** Parse XLSX bytes into the in-memory model (preservation-first; the
    *  bytes round-trip on save — spec §10). */
   loadXlsx(bytes: Uint8Array): void;
@@ -1273,7 +1282,11 @@ export interface WorkbookTheme {
 }
 
 export interface SheetWasmEngine
-  extends SheetWasmEngineW2, SheetWasmEngineFiles, SheetWasmEngineDocStyles {
+  extends
+    SheetWasmEngineW2,
+    SheetWasmEngineFiles,
+    SheetWasmEngineDocStyles,
+    SheetWasmEngineSnapshot {
   load_xlsx(bytes: Uint8Array): void;
   save_xlsx(): Uint8Array;
   set_shape_preset?(
@@ -1875,6 +1888,8 @@ export function wrapEngine(
     ...wrapFiles(need as Parameters<typeof wrapFiles>[0], tick),
     // Sheet ADR 524 — the document-style mapping (src/engine-docstyles.ts).
     ...wrapDocStyles(need as Parameters<typeof wrapDocStyles>[0]),
+    // Sheet ADR 535 — dataset snapshots (src/engine-snapshot.ts).
+    ...wrapSnapshot(need as Parameters<typeof wrapSnapshot>[0]),
   };
   return guardTraps(facade);
 }

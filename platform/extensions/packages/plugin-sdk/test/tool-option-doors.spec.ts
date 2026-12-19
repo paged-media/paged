@@ -114,6 +114,28 @@ describe("toolOptionsProblem", () => {
     ).toMatch(/no value/);
   });
 
+  it("accepts a default of each kind, and refuses a select's default it does not offer (ADR 348, amendment 7)", () => {
+    const shape = (value: string) =>
+      spec([
+        { kind: "number", key: "size", label: "Size", min: 1, default: 50 },
+        { kind: "toggle", key: "star", label: "Star", default: true },
+        {
+          kind: "select",
+          key: "shape",
+          label: "Shape",
+          options: [
+            { value: "rect", label: "Rectangle" },
+            { value: "oval", label: "Oval" },
+          ],
+          default: value,
+        },
+      ]);
+    expect(toolOptionsProblem(shape("oval"))).toBeNull();
+    expect(toolOptionsProblem(shape("star"))).toMatch(
+      /defaults to "star", which it does not offer/,
+    );
+  });
+
   it("refuses a preset that writes an unknown key or a readout, and presets on a readout", () => {
     expect(
       toolOptionsProblem(

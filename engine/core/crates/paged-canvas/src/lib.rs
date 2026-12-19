@@ -173,6 +173,20 @@ pub fn clear_decoded_images() {
     paged_gpu::image_store::clear();
 }
 
+/// Engine ADR 1396 — tag the pictures decoded from now on with document
+/// `key` (the one the worker addresses), so its close evicts them alone.
+#[cfg(feature = "cpu")]
+pub fn set_decoded_image_owner(key: u32) {
+    paged_gpu::image_store::set_owner(key);
+}
+
+/// Engine ADR 1396 — drop the pictures document `key` decoded (it was
+/// closed or replaced); the other open documents keep theirs.
+#[cfg(feature = "cpu")]
+pub fn evict_decoded_images_of(key: u32) {
+    paged_gpu::image_store::evict_owner(key);
+}
+
 /// Engine ADR 1311 — the decoded-picture store's budget, in bytes.
 #[cfg(feature = "cpu")]
 pub fn set_decoded_image_budget(bytes: usize) {

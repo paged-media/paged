@@ -300,6 +300,7 @@ impl DocSession {
             font,
             cmyk_icc_profile: explicit_bytes.map(Into::into),
             first_pages: None,
+            open: None,
         })?;
         let handle = expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h,
             format!("load {name}"))?;

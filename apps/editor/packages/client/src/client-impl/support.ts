@@ -141,14 +141,13 @@ export function sceneImageApplied(
   return { pageIds: p.pageIds ?? [] };
 }
 
-/** A face in the engine's DOCUMENT font registry, as this client sent it.
- *  `owner` is the document it was given for ({@link
- *  CanvasClient.registerDocumentFont}); `null` is a face for the session. */
+/** A session face in the engine's DOCUMENT font registry, as a client
+ *  sent it (a document's own faces are the engine's to keep: engine ADR
+ *  1396, {@link CanvasClient.registerDocumentFont}). */
 export interface RegistryFace {
   family: string;
   style: string | null;
   bytes: Uint8Array;
-  owner: string | null;
 }
 
 /** A reply's byte field as a `Uint8Array`. The wire types it `number[]`

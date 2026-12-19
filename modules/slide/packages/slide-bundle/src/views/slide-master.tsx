@@ -33,7 +33,7 @@ import type {
 import { useStrings } from "@paged-media/strings";
 import * as React from "react";
 
-import { color } from "@paged-media/panel-kit";
+import { Checkbox, color, FieldSelect } from "@paged-media/panel-kit";
 
 import {
   deleteLayoutMutation,
@@ -184,7 +184,7 @@ export function makeSlideMaster(
           <span style={{ width: 12 }} />
           <label style={{ fontSize: 12 }}>
             {t(MASTERS.insertPlaceholder)}{" "}
-            <select
+            <FieldSelect
               data-master="placeholder-type"
               value={phType}
               onChange={(e) => setPhType(e.target.value)}
@@ -194,7 +194,7 @@ export function makeSlideMaster(
                   {t(MASTERS[PH_LABEL[k]!])}
                 </option>
               ))}
-            </select>
+            </FieldSelect>
           </label>
           <button
             type="button"
@@ -204,17 +204,13 @@ export function makeSlideMaster(
           >
             {t(MASTERS.insertPlaceholder)}
           </button>
-          <label style={{ fontSize: 12 }}>
-            <input
-              type="checkbox"
-              data-master="preserve"
-              checked={current.preserve}
-              onChange={(e) =>
-                mutate(preserveMutation(current, e.target.checked))
-              }
-            />{" "}
-            {t(MASTERS.preserve)}
-          </label>
+          <Checkbox
+            label={t(MASTERS.preserve)}
+            checked={current.preserve}
+            onChange={(on) => mutate(preserveMutation(current, on))}
+            labelProps={{ style: { fontSize: 12 } }}
+            inputProps={{ "data-master": "preserve" }}
+          />
           <button
             type="button"
             data-master="delete"
@@ -371,7 +367,7 @@ export function makeSlideMaster(
                 </label>
                 <label>
                   {t(MASTERS.textStyle)}{" "}
-                  <select
+                  <FieldSelect
                     data-master="style-font"
                     value={fontStyle}
                     onChange={(e) => setFontStyle(e.target.value)}
@@ -382,7 +378,7 @@ export function makeSlideMaster(
                         {s}
                       </option>
                     ))}
-                  </select>
+                  </FieldSelect>
                 </label>
                 <button
                   type="button"

@@ -560,9 +560,23 @@ export {
   type LivePaintFaceBinding,
 } from "./commands/live-paint";
 export {
+  livePaintFaceOutline,
   livePaintFillOutline,
+  livePaintGapMarks,
   livePaintRegenerateLoss,
 } from "./commands/live-paint-preview";
+// Draw ADR 371 — a group's regions as its panel lists them, and the gaps
+// that open them (engine ADR 1395).
+export {
+  livePaintOpenedFills,
+  livePaintRegionShown,
+  livePaintRegionsOf,
+  readLivePaintRegions,
+  LIVE_PAINT_REGION_FILTERS,
+  type LivePaintRegion,
+  type LivePaintRegionFilter,
+  type LivePaintRegionList,
+} from "./commands/live-paint-regions";
 // LIVE PAINT v0 — the two gesture tools (one handler factory, two
 // commits) and the module-level bucket swatch the panel drives.
 export {

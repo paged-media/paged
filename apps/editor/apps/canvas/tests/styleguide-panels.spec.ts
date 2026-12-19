@@ -25,7 +25,8 @@
 // shares:
 //   - token discipline: no inline style hardcodes a hex / rgb() colour
 //     on a colour-bearing property (swatch / ink CONTENT chips are the
-//     documented exception and are excluded);
+//     documented exception and are excluded); a theme token with the
+//     kit's one fallback (`var(--pg-fg, #171717)`, ADR 233) is a token;
 //   - typography: panel text resolves IBM Plex Sans / Mono;
 //   - kit presence: the kit's semantic classes / components the panel
 //     composition declares are rendered (pg-label / pg-value rows for
@@ -128,7 +129,23 @@ async function scanPanel(page: Page, id: string): Promise<PanelScan> {
           const prop = (propRaw ?? "").trim().toLowerCase();
           const value = rest.join(":");
           if (!COLOUR_PROPS.includes(prop)) continue;
-          if (HEX.test(value) || RGB.test(value) || NAMED.test(`:${value}`)) {
+          // A token the theme defines is a token, with or without the
+          // kit's ONE fallback (`var(--pg-fg, #171717)`, editor ADR 233
+          // §5: the light theme's value, shown only where a host defines
+          // no token). A `var()` of a name the theme lacks stays in the
+          // value, so its literal fallback is still a violation.
+          const literal = value.replace(
+            /var\(\s*(--[\w-]+)\s*(?:,(?:[^()]|\([^()]*\))*)?\)/g,
+            (whole, name: string) =>
+              getComputedStyle(e).getPropertyValue(name).trim() !== ""
+                ? ""
+                : whole,
+          );
+          if (
+            HEX.test(literal) ||
+            RGB.test(literal) ||
+            NAMED.test(`:${literal}`)
+          ) {
             literalColours.push(`${e.tagName}[${prop}]: ${value.trim()}`);
           }
         }
@@ -178,7 +195,13 @@ test.describe("Styleguide — panel archetypes", () => {
     }) => {
       await openPanel(page, arch.panel);
       // Let the panel's composition render (binding hooks settle).
-      await expect(panels.contentById(page, arch.panel).first()).toBeVisible();
+      const content = panels.contentById(page, arch.panel).first();
+      await expect(content).toBeVisible();
+      // A stub panel loads on demand (its chunk off the first paint): the
+      // honest stub is on screen before the scan reads it.
+      if (arch.expectComingSoon) {
+        await expect(content.locator("[data-coming-soon]")).toBeVisible();
+      }
       await page.waitForTimeout(120);
       const scan = await scanPanel(page, arch.panel);
 

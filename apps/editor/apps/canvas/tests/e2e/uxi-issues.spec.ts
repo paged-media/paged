@@ -128,13 +128,14 @@ test.describe("UXI-T55 — issues where they are", () => {
       "data-issue-count",
       /[1-9]/,
     );
-    // Markers on the page, on the frame: View ▸ Show issue markers (the
-    // switch in Publication health follows it).
+    // Markers on the page, on the frame: View ▸ Editing aids ▸ Show issue
+    // markers (Direct Layout MN-3; the switch in Publication health follows
+    // it).
     covers(
       "menu:View/Editing aids/Show issue markers",
       "command:paged.view.toggleIssueMarkers",
     );
-    await clickMenuRow(page, "View/Show issue markers");
+    await clickMenuRow(page, "View/Editing aids/Show issue markers");
     await expect(page.locator("[data-issue-markers-toggle]")).toBeChecked();
     await expect(
       page.locator(`[data-issue-marker="item:textFrame:${UXI_A.note.id.id}"]`),

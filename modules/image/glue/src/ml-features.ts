@@ -55,7 +55,14 @@ const S = defineMessages("image.ml", {
     "No landmarks model is available: install one in Settings to use the " +
     "face sliders. Nothing is downloaded from here.",
   noFaces: "The model found no face with usable landmarks in this image.",
+  noSegmentModel:
+    "{what} needs a local image model. Install one in Settings ▸ Models; until then, select by hand with Quick selection or the Lasso.",
 });
+
+/** What a selection by a model says while no local model can segment
+ *  (Direct Layout 10.13): how to enable it, and what selects by hand. */
+export const segmentModelMissing = (what: string = OBJECT): string =>
+  t(S.noSegmentModel, { what });
 
 const SUBJECT = "Select Subject";
 const SKY = "Select Sky";
@@ -329,6 +336,11 @@ export function makeMlFeatures(d: MlFeatureDeps) {
   ): Promise<boolean> => {
     const src = sees();
     if (!src) return false;
+    if (!d.host.supports("ml.segment@1")) {
+      // Nothing to ask: how to enable it, and the selection unchanged.
+      d.setStatus(segmentModelMissing(what));
+      return false;
+    }
     d.setStatus(t(S.busy));
     try {
       const res = await d.host.ml.segment({

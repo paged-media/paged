@@ -62,6 +62,7 @@ import {
   type MenuRow,
 } from "./harness/shell-surface";
 import { REPO_ROOT } from "./harness/fixtures";
+import { menus } from "../drivers";
 
 const HOST_MENU = [
   "Help/Documentation",
@@ -268,6 +269,8 @@ const HOST_MENU = [
   "File/Save a copy…",
   "File/Print…",
   "File/Package for handoff…",
+  // Direct Layout 18.05 — the document's own settings in one dialog.
+  "File/Publication setup…",
   "Layout/Margins and columns",
   "Layout/Ruler guides",
   "Layout/Create guides…",
@@ -646,6 +649,7 @@ test.describe("the host menu bar", () => {
         "menu:File/Save a copy…",
         "menu:File/Print…",
         "menu:File/Package for handoff…",
+        "menu:File/Publication setup…",
         "menu:Layout/Margins and columns",
         "menu:Layout/Ruler guides",
         "menu:Layout/Create guides…",
@@ -913,6 +917,7 @@ test.describe("the host menu bar", () => {
       "menu:File/Save a copy…",
       "menu:File/Print…",
       "menu:File/Package for handoff…",
+      "menu:File/Publication setup…",
       "menu:Layout/Margins and columns",
       "menu:Layout/Ruler guides",
       "menu:Layout/Create guides…",
@@ -1117,6 +1122,7 @@ test.describe("the host menu bar", () => {
         "menu:File/Save a copy…",
         "menu:File/Print…",
         "menu:File/Package for handoff…",
+        "menu:File/Publication setup…",
         "menu:Layout/Margins and columns",
         "menu:Layout/Ruler guides",
         "menu:Layout/Create guides…",
@@ -1181,8 +1187,10 @@ test.describe("the host menu bar", () => {
         ...new Set(rows.map((r) => r.command)),
       ]);
       const done = new Set<string>();
-      // Two contexts between them enable every row that can enable (the
-      // matrix shows a caret enables nothing new).
+      // These contexts between them enable every row that can enable: a
+      // frame, nothing, and a caret for the verbs aimed at text (editor ADR
+      // 1218's target-typed commands: Type ▸ Clear local overrides, Insert ▸
+      // Links and references ▸ New index entry…).
       for (const setup of [
         () => select(page, [SHELL.frame]),
         () => select(page, []),
@@ -1204,6 +1212,10 @@ test.describe("the host menu bar", () => {
             nav?.record(at(500), at(1000));
             nav?.back(at(1000));
           }),
+        async () => {
+          await select(page, [SHELL.text]);
+          await setCaret(page);
+        },
       ]) {
         await setup();
         for (const row of hostRows(await liveMenu(page)).filter(inUnit)) {
@@ -1271,11 +1283,18 @@ test.describe("the host menu bar", () => {
       "menu:View/Grids and snapping/Snap to points",
     );
     await openShell(page, { doc: true });
-    await page.locator('[data-menu-trigger="View"]').click();
-    // Snap to points is ON by default.
-    await expect(
-      page.getByRole("menuitemcheckbox", { name: /Snap to points/ }),
-    ).toHaveAttribute("aria-checked", "true", { timeout: 2_000 });
+    // Snap to points is ON by default; it lives in View ▸ Grids and
+    // snapping since the menus of chapter 33 (editor ADR 1218, amended).
+    const snap = await menus.reveal(page, [
+      "View",
+      "Grids and snapping",
+      "Snap to points",
+    ]);
+    await expect(snap).toHaveAttribute("role", "menuitemcheckbox");
+    await expect(snap).toHaveAttribute("aria-checked", "true", {
+      timeout: 2_000,
+    });
+    await menus.close(page);
   });
 
   test("View/Editing aids/Data bindings toggles the binding badges and is remembered", async ({

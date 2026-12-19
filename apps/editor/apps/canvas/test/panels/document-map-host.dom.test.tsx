@@ -28,6 +28,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { CanvasClient } from "@paged-media/client";
 import { covers, storedZip } from "@paged-media/test-kit";
 
 import { DocumentMapPanel } from "../../src/panels/pages/document-map-panel";
@@ -404,5 +405,41 @@ describe("Document map: one host for its views (Direct Layout 15.04)", () => {
     );
     expect(h.root.querySelector("[data-story-detail]")).toBeNull();
     expect(h.root.querySelector("[data-stories-panel]")).not.toBeNull();
+  });
+
+  // The stories' facts (overset words, last frame) read every story's
+  // text and flow, and come in after the rows: a click before they have
+  // still selects the story's last frame, asked of its frame chain.
+  test("an overset story revealed before its facts are read still has its last frame selected", async () => {
+    covers("panel:paged.document-map");
+    const proto = CanvasClient.prototype as unknown as {
+      elementGeometry: (...args: unknown[]) => Promise<unknown>;
+    };
+    const geometry = proto.elementGeometry;
+    // The facts' geometry read never answers: the facts never come in.
+    proto.elementGeometry = () => new Promise(() => {});
+    try {
+      const h = await mountIssue();
+      await until(
+        h,
+        () => lensRow(h, `story:${OVERSET}`) !== null,
+        "the overset story",
+      );
+      expect(lensRow(h, `story:${OVERSET}`)!.textContent).not.toContain(
+        "Last frame",
+      );
+      await h.click(lensRow(h, `story:${OVERSET}`)!);
+      await until(
+        h,
+        () =>
+          h.paged.selection.elementSelection.some(
+            (e) => (e as { id?: string }).id === "bf2",
+          ),
+        "its last frame selected",
+      );
+      expect(documentMapLens(h.scope)).toBe("stories");
+    } finally {
+      proto.elementGeometry = geometry;
+    }
   });
 });

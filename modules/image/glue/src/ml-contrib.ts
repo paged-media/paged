@@ -28,12 +28,13 @@ import type {
   Disposable,
   GestureHandler,
 } from "@paged-media/plugin-api";
-import { contributeTool } from "@paged-media/plugin-sdk";
+import { contributeTool } from "./tool-families";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { pageToImage, imageToPage, resolveFrameFit } from "./frame-fit";
 import type { FitTransform } from "./frame-fit";
 import type { ImageSession } from "./session";
+import { selectionCombine } from "./bar/state";
 import { dashedPath } from "./selection-tool";
 import { modeFromModifiers } from "./selection-machine";
 
@@ -68,6 +69,19 @@ const TOOL = defineMessages("image.tool", {
   objectSelection: "Object selection",
 });
 
+/** The Object selection bar's words while it says whether a local model
+ *  can segment (Direct Layout 10.13); the missing model's guidance is
+ *  the ML controller's (`segmentModelMissing`). */
+export const OBJECT_MODEL = defineMessages("image.objectModel", {
+  ready: "Local image model ready",
+  model: "Model",
+  manual: "Quick selection",
+});
+
+/** Whether a local model can segment now (the host's ML registry). */
+export const objectModelReady = (host: BundleHost): boolean =>
+  host.supports("ml.segment@1");
+
 /** A drag shorter than this many image pixels is a click (a point). */
 const CLICK_RADIUS = 3;
 
@@ -77,7 +91,11 @@ export function makeObjectSelectionGesture(
 ): GestureHandler {
   let fit: FitTransform | null = null;
   let start: [number, number] | null = null;
-  let mode = modeFromModifiers({ shift: false, alt: false });
+  // No modifier: the bar's Combine choice, as every selection tool.
+  let mode = modeFromModifiers(
+    { shift: false, alt: false },
+    selectionCombine(session).get(),
+  );
 
   const box = (a: [number, number], b: [number, number]) => ({
     x: Math.min(a[0], b[0]),
@@ -122,7 +140,7 @@ export function makeObjectSelectionGesture(
     onPointerDown(e: CanvasPointerEvent) {
       if (!fit || !e.pagePoint) return;
       start = pageToImage(fit, e.pagePoint);
-      mode = modeFromModifiers(e.modifiers);
+      mode = modeFromModifiers(e.modifiers, selectionCombine(session).get());
     },
     onPointerMove(e: CanvasPointerEvent) {
       if (!fit || !start || !e.pagePoint) return;
@@ -299,8 +317,6 @@ export function contributeMl(
       id: OBJECT_SELECTION_TOOL_ID,
       title: t(TOOL.objectSelection),
       icon: "tool-magic-wand",
-      group: "media.paged.image.tool.magicWand",
-      section: "selection",
       gesture: () => makeObjectSelectionGesture(host, session),
     }),
   );

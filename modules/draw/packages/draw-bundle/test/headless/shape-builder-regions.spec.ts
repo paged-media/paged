@@ -289,6 +289,43 @@ describe("Shape Builder on a cross-shaped overlap — the regions it does not cr
     ]);
   });
 
+  it("before the release the faces are filled with what it will do: a hover the face under the pointer, a drag the faces it merges, an Alt-drag the faces it removes (Direct Layout 10.09)", async () => {
+    await h.host.selection.set([H, V]);
+    const handler = createShapeBuilderHandler(h.host);
+    handler.onActivate(undefined as never);
+    await new Promise((r) => setTimeout(r, 40));
+    const shown = () =>
+      h.lastToolPreviews() ?? [h.lastToolPreview()].filter((x) => x !== null);
+    const fills = () =>
+      shown().map(
+        (s) => (s as { fill?: string; points?: unknown }).fill ?? "line",
+      );
+    const settle = async (what: string, want: readonly string[]) =>
+      until(async () => fills().join() === want.join(), what);
+
+    // A hover: the left arm alone, in the region tint.
+    handler.onPointerMove(pointer(LEFT));
+    await settle("the hovered face", ["region"]);
+    // A drag from the left arm into the centre: both faces it crossed are
+    // filled as merged, under the gesture's line.
+    handler.onPointerDown(pointer([150, 385]));
+    await new Promise((r) => setTimeout(r, 60));
+    for (let x = 152; x <= 220; x += 2)
+      handler.onPointerMove(pointer([x, 385]));
+    await settle("the merged faces", ["merge", "merge", "line"]);
+    // Escape drops it: nothing is written, nothing is filled.
+    handler.onKey!({ key: "Escape" } as KeyboardEvent);
+    await new Promise((r) => setTimeout(r, 30));
+    // An Alt-drag over the same arm: removed.
+    handler.onPointerDown(pointer([110, 385], true));
+    await new Promise((r) => setTimeout(r, 60));
+    for (let x = 112; x <= 170; x += 2)
+      handler.onPointerMove(pointer([x, 385], true));
+    await settle("the removed face", ["remove", "line"]);
+    handler.onKey!({ key: "Escape" } as KeyboardEvent);
+    handler.onDeactivate("switch");
+  });
+
   it("an Alt-drag over the left arm deletes that arm and nothing else", async () => {
     await build(h, [H, V], [110, 385], [180, 385], true);
     expect(await elementsAt(h, LEFT), "the left arm is gone").toHaveLength(0);

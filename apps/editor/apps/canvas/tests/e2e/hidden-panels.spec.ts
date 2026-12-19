@@ -82,17 +82,42 @@ test.describe("hidden panels stay mounted (ADR 240)", () => {
   }) => {
     await openShell(page, { doc: true });
     await openPanel(page, "paged.keyboard-shortcuts");
-    const scroller = panels.contentById(page, "paged.keyboard-shortcuts");
-    await expect(scroller).toBeVisible();
+    const shortcuts = panels.tab(page, "Keyboard shortcuts");
+    const tabpanel = page.getByRole("tabpanel", {
+      name: "Keyboard shortcuts",
+      exact: true,
+    });
+    await expect(tabpanel).toBeVisible();
+    // The element that scrolls: the tab panel, or the panel's own list
+    // inside it (the shortcuts panel scrolls its list under a fixed
+    // header).
+    await expect
+      .poll(() =>
+        tabpanel.evaluate((root) => {
+          for (const el of [root, ...root.querySelectorAll("*")]) {
+            const { overflowY } = getComputedStyle(el);
+            if (
+              (overflowY === "auto" || overflowY === "scroll") &&
+              el.scrollHeight > el.clientHeight + 400
+            ) {
+              el.setAttribute("data-test-scroller", "");
+              return true;
+            }
+          }
+          return false;
+        }),
+      )
+      .toBe(true);
+    const scroller = page.locator("[data-test-scroller]");
     const scrolled = await scroller.evaluate((el) => {
       el.scrollTop = 400;
       return el.scrollTop;
     });
     expect(scrolled).toBeGreaterThan(0);
-    await panels.tabById(page, "paged.properties").click();
-    await expect(scroller).toBeHidden();
-    await panels.tabById(page, "paged.keyboard-shortcuts").click();
-    await expect(scroller).toBeVisible();
+    await panels.tab(page, "Properties").click();
+    await expect(tabpanel).toBeHidden();
+    await shortcuts.click();
+    await expect(tabpanel).toBeVisible();
     await expect
       .poll(() => scroller.evaluate((el) => el.scrollTop))
       .toBe(scrolled);

@@ -79,6 +79,25 @@ async function sceneIds(h: AnyH): Promise<string[]> {
   return out;
 }
 
+/** The row the focus is on, or null when the focus is not on the panel's
+ *  tree: the tree is the panel's one tab stop and names its current row
+ *  (`aria-activedescendant`). The row is null when the tree names one that
+ *  is not there. */
+function focusedRow(h: AnyH): string | null {
+  const at = document.activeElement;
+  if (!at || at !== h.root.querySelector("[data-layer-tree]")) return null;
+  const row = document.getElementById(
+    at.getAttribute("aria-activedescendant") ?? "",
+  );
+  return (
+    row?.getAttribute("data-layer-tree-row") ??
+    row
+      ?.querySelector("[data-layer-tree-row]")
+      ?.getAttribute("data-layer-tree-row") ??
+    null
+  );
+}
+
 /** Settle until `probe` holds (an answer that takes a round trip). */
 async function until(h: AnyH, probe: () => boolean) {
   for (let i = 0; i < 100 && !probe(); i++) await h.settle();
@@ -136,11 +155,11 @@ describe("Destructive: a collection panel", () => {
     expect((await layers(h)).map((l) => l.selfId)).toContain(id);
     expect(await sceneIds(h)).toContain(addr(h.scene.rect));
 
-    // Recover: Cancel closes it and returns the focus to the control that
-    // asked (the row's menu, its Delete item gone with it).
+    // Recover: Cancel closes it and returns the focus to what asked: the
+    // tree, on the layer's row (its menu is gone with its Delete item).
     await h.click(ask()!.querySelector("[data-confirm-cancel]")!);
     expect(ask()).toBeNull();
-    expect(document.activeElement).toBe(rowMenu(h, id));
+    expect(focusedRow(h)).toBe(`layer:${id}`);
     expect(
       h
         .mutations(from)

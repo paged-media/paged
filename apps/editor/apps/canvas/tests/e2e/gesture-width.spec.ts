@@ -33,6 +33,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { rail } from "../drivers";
 import { openCanvas } from "../fidelity/canvas-driver";
 import {
   activateTool,
@@ -162,7 +163,9 @@ test("WD-01 — a Width-tool drag on the selected path's stroke gives it a live 
   }, drawn!);
   expect(anchorPt, "the drawn path exposes anchors on the wire").not.toBeNull();
 
-  await activateTool(page, "width");
+  // Width is one of the vector brushes (its slot's flyout), or in All
+  // tools when a short rail leaves the slot out (editor ADR 1255).
+  await rail.select(page, "Width");
   const at = await screenPoint(page, anchorPt!.x, anchorPt!.y);
   const out = await screenPoint(page, anchorPt!.x, anchorPt!.y - 40);
   await dragMouse(page, at, out);

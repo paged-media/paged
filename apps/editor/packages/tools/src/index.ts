@@ -27,6 +27,15 @@
 // (`@paged-media/tools` on npm once the org + token exist).
 
 // The German of the tools' own words (plan E10).
+//
+// Direct Layout BUD-2 — package.json lists the modules that do work when
+// they load (this barrel, the translations and the message tables they
+// register); every other module is side-effect free. The gesture handlers
+// load when their tool is armed (built-in-tools.ts), so this barrel names
+// none of them: a re-export from a barrel that loads with the page makes
+// the bundler count the module as loaded with it, and put it in a chunk the
+// first load fetches. Tests and hosts that drive a handler by hand import
+// it from `@paged-media/tools/handlers`.
 import "./translations";
 
 export { BUILT_IN_TOOLS } from "./built-in-tools";
@@ -45,20 +54,6 @@ export {
   type GraphicPaint,
   type MutateReply,
 } from "./handlers/shared";
-export { createEllipseHandler } from "./handlers/ellipse-tool";
-export {
-  createGradientFeatherHandler,
-  GRADIENT_FEATHER_TOOL_ID,
-} from "./handlers/gradient-feather-tool";
-// Direct Layout 09.32 — the Gradient tool's bar reads the selection's ramp.
-export {
-  createGradientSwatchHandler,
-  fillRampOf,
-  GRADIENT_SWATCH_TOOL_ID,
-  type RampStop,
-} from "./handlers/gradient-tool";
-export { createLineHandler } from "./handlers/line-tool";
-export { createPageHandler, PAGE_TOOL_ID } from "./handlers/page-tool";
 // Direct Layout 09.04 — the page the Page tool acts on, and the writes it
 // shares with the host's bar controls.
 export {
@@ -75,10 +70,6 @@ export {
 } from "./pages/page-tool-state";
 // Engine ADR 1011 — artboards: the tool, the shared selection and the
 // geometry the Artboards panel and export per artboard use.
-export {
-  ARTBOARD_TOOL_ID,
-  createArtboardHandler,
-} from "./handlers/artboard-tool";
 export {
   artboardSelectionOf,
   type ArtboardSelection,
@@ -99,9 +90,6 @@ export {
   type Artboard,
   type PageSummaryLike,
 } from "./artboards/model";
-export { createPencilHandler } from "./handlers/pencil-tool";
-export { createPenHandler } from "./handlers/pen-tool";
-export { penCursor, type PenState } from "./handlers/pen-states";
 // Direct path editing — the session the canvas mounts while path-edit
 // mode is on (the shim over paged.draw's Direct Selection machine).
 export {
@@ -117,12 +105,8 @@ export {
   type EngineSnapQuery,
   type EngineSnapResult,
 } from "./handlers/snapper";
-export {
-  createPolygonHandler,
-  livePolygonInsert,
-  polygonOptionsOf,
-  POLYGON_OPTION_DEFAULTS,
-} from "./handlers/polygon-tool";
+// The Polygon Frame bar's words (09.30): the sides and inset a drag makes.
+export { polygonOptionsOf } from "./handlers/polygon-options";
 // Direct Layout 09.29 / 10.03 — the frame tools' shared options and what
 // the next drag of a frame or shape tool makes (the control bar's words).
 export {
@@ -142,19 +126,24 @@ export {
   type NextDrag,
 } from "./handlers/next-drag";
 export { TOOL_OPTION_DEFAULTS } from "./tool-option-defaults";
+// Direct Layout BUD-2 — the tools' ids, options and defaults: data the rail
+// and the bars read before any handler has loaded.
+export {
+  ARTBOARD_TOOL_ID,
+  GRADIENT_FEATHER_TOOL_ID,
+  GRADIENT_SWATCH_TOOL_ID,
+  PAGE_TOOL_ID,
+  POLYGON_OPTION_DEFAULTS,
+} from "./tool-options";
 // Engine ADR 1047 / editor ADR 310 — the live-shape geometry the
 // on-canvas widgets, the Transform panel's Shape section and the Polygon
 // tool share (the editor's twin of `paged_model::live_shape`).
 export * from "./live-shapes/geometry";
-export { createRectangleHandler } from "./handlers/rectangle-tool";
-export { createScissorsHandler } from "./handlers/scissors-tool";
-export { createShearHandler } from "./handlers/shear-tool";
 export {
   BOX_MODES,
   FREE_TRANSFORM_TOOL_ID,
   REFERENCE_KEYS,
   REFERENCE_UV,
-  createFreeTransformHandler,
   liveDistortBatchFor,
   stackEntriesOf,
   type DistortTarget,
@@ -167,7 +156,7 @@ export {
   type FreeTransformBox,
   type ShearClient,
   type ReferenceKey,
-} from "./handlers/free-transform-tool";
+} from "./handlers/free-transform-box";
 export {
   previewTransform,
   transformArmOf,
@@ -175,10 +164,3 @@ export {
   type TransformArmClient,
   type TransformPreview,
 } from "./handlers/free-transform-numeric";
-export { createSmoothHandler } from "./handlers/smooth-tool";
-export {
-  createRotateHandler,
-  createScaleHandler,
-  createTransformGestureHandler,
-  type TransformGestureKind,
-} from "./handlers/transform-tools";

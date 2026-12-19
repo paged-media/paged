@@ -390,7 +390,7 @@
       "source": "modules/draw/packages/draw-bundle/src/activate.ts",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`modules/draw/packages/draw-bundle/src/menu.ts`, `activate.ts`",
       "delta": "Most submenus exist. Add Distort and warp and Perspective, receiving the Object and View rows. Create outlines goes into Path. Trace image… is the label, with Re-trace kept as its own command. Edit frame path route is missing."
     },
@@ -507,7 +507,7 @@
       "source": "apps/editor/packages/shell/src/cockpit/canvas-frame/LoadingStatus.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`shell/cockpit/canvas-frame/LoadingStatus.tsx`",
       "delta": "Stage words exist on canvas and header. Missing: bar segment, font-alert count, Cancel, dropping late progress (load-generation token)."
     },
@@ -649,7 +649,7 @@
       "source": "apps/editor/apps/canvas/src/panels/properties-panel.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx ObjectControls",
       "delta": "FrameLevelControl.tsx skips text frames. Add Frame/Text level, Edit text, Columns, thread state."
     },
@@ -662,7 +662,7 @@
       "source": "apps/editor/apps/canvas/src/panels/properties-panel.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "engine-gap",
+      "status": "done",
       "observed": "`ThreadingController.tsx`",
       "delta": "Overset is known per frame, but `FlowFacts` gives characters, not lines. Add Show text and Continue story."
     },
@@ -675,7 +675,7 @@
       "source": "apps/editor/packages/shell/src/cockpit/canvas-frame/ThreadingController.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "ThreadingController",
       "delta": "The loaded cursor exists but has no bar. Add From/Remaining/Destination eligibility/Link here/Esc."
     },
@@ -688,7 +688,7 @@
       "source": "apps/editor/apps/canvas/src/ui/useTextEditing.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`ui/useTextEditing.ts:781`",
       "delta": "`heldTypingStyle` applies the style, but the bar does not show it. Add a Next text field separate from Paragraph."
     },
@@ -701,7 +701,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:693",
       "delta": "Missing target chip, Face, Ink, Local badge with reset, baseline bracket, per-group ↗. Clearing one property is an engine gap."
     },
@@ -714,7 +714,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx PropertySelect/NumField",
       "delta": "Mixed and Auto exist, and a single-path set leaves other runs alone. Add an \"unresolved\" state."
     },
@@ -727,7 +727,7 @@
       "source": "apps/editor/apps/canvas/src/panels/fonts-panel.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "delta": "none MISSING `FontSummary.missing` exists, but the select shows a missing family silently. The fallback face name is not on the wire."
     },
     {
@@ -751,7 +751,7 @@
       "source": "apps/editor/apps/canvas/src/panels/table-panel.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx TextControls",
       "delta": "Works in cells. Held style is skipped in cells (`sel.cell`). Add Cell text level, cell name, \"Select cell\"."
     },
@@ -1451,7 +1451,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ContextToolbar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "ContextToolbar.tsx",
       "delta": "No measurement, collapse or More popover."
     },
@@ -1581,7 +1581,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "paintbrush/blob/eraser in pen group, width own",
       "delta": "Separate from anchors. Per-tool settings are shared with `cockpit/control-bar.tsx` (verify nib fields)."
     },
@@ -1594,7 +1594,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "shapeBuilder, livePaint×2 own; shaper/join/pathEraser in pencil; knife in scissors",
       "delta": "Regroup. Add face and merge previews."
     },
@@ -1607,7 +1607,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "liquify group, 7 tools, `LIQUIFY_OPTIONS` per tool",
       "delta": "Glyphs are reused (tool-rotate/scale…). Only whole-group tear-off exists, no per-brush pin. Verify Escape discard."
     },
@@ -1620,7 +1620,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "repeat; flare in shape; puppet/envelope in transform; perspective{2}",
       "delta": "Regroup. Add \"what to select\" guidance."
     },
@@ -1633,7 +1633,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "symbolism{7 + nineSlice}",
       "delta": "Keyboard open and Escape focus return: done. No viewport fit at 800×600. Add instance-vs-definition copy."
     },
@@ -1646,7 +1646,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "marquee×2, lasso{3}, magicWand{wand, quick, object, refineEdge}",
       "delta": "Add them to `toolIds`. Add a visible Replace/Add/Subtract/Intersect control (modifier-only today, `selection-machine.ts:506`). Add missing-model guidance."
     },
@@ -1659,7 +1659,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "crop{crop, move, transform, perspectiveCrop, slice}",
       "delta": "Promote Move pixels. Add perspectiveCrop to `toolIds`. Add output-size header. Move Slice to 10.21."
     },
@@ -1698,7 +1698,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "heal{7}, clone{clone + toning + smudge}",
       "delta": "J precedence: done. Move Clone stamp into Repair and toning out of the clone group."
     },
@@ -1711,7 +1711,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "dodge/burn/sponge/blur/sharpen/smudge inside clone group, all `icon:\"tool-clone\"`",
       "delta": "Own family, distinct glyphs, \"Detail\" sub-section."
     },
@@ -1724,7 +1724,7 @@
       "source": "modules/image/glue/src/vector-contrib.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "pen{pen, freeformPen}, pathSelect{pathSelect, directSelect}, path ops (`vector-contrib.ts:106`)",
       "delta": "freeformPen and directSelect are missing from `toolIds`. Show work-path name and current op."
     },
@@ -1750,7 +1750,7 @@
       "source": "modules/image/glue/src/workspace-contrib.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "sampler/ruler/count/note in host eyedropper, slice in crop",
       "delta": "Own family with an \"Image output\" sub-section. Slice name/bounds preview."
     },
@@ -3448,7 +3448,7 @@
       "reg": "paged.fonts",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`fonts-panel.tsx`",
       "delta": "A failed read must offer Retry, not \"No fonts in use\". Separate declared, resolved and substituted fonts (`FontSummary` lacks the resolved face). Replace is a placeholder with no engine op: offer only real remedies."
     },
@@ -3490,7 +3490,7 @@
       "reg": "paged.numbering-list-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`object-options-panels.tsx:808`",
       "delta": "Move under Bullets and numbering as Named lists. Preview the next number at a story break (engine; unverified). Continuation across documents only inside a book."
     },
@@ -3588,7 +3588,7 @@
       "reg": "paged.text-variables",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`object-options-panels.tsx:545`",
       "delta": "The shared `useQuery` returns `[]` when the read fails (lines 150-178), so failure looks like an empty collection: needs an error state and Retry. Separate the definition from occurrences. Resolved value per page (engine)."
     },
@@ -4120,7 +4120,7 @@
       "reg": "paged.cross-references",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "cross-references-panel.tsx",
       "delta": "Inserts exist. Split \"Mark destination here\" from a searchable \"Refer to…\". Keep the insertion point."
     },
@@ -4386,7 +4386,7 @@
       "reg": "paged.history",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "history-panel.tsx",
       "delta": "Group typing by story. Undo entries have no story or page (engine `channel.rs:1128`). Move the depth setting out."
     },
@@ -4596,7 +4596,7 @@
       "reg": "paged.data-source",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "delta": "`data-source`, `data-grid`, `schema-list-demo`, `schema-tree-demo` and `repl` are reachable through the palette, `openPanel` and saved layouts; `devOnly` only hides them from Window. Gate them by profile at registration and label them."
     },
     {
@@ -4609,7 +4609,7 @@
       "reg": "paged.data-grid",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "delta": "`data-source`, `data-grid`, `schema-list-demo`, `schema-tree-demo` and `repl` are reachable through the palette, `openPanel` and saved layouts; `devOnly` only hides them from Window. Gate them by profile at registration and label them."
     },
     {
@@ -4699,7 +4699,7 @@
       "source": "modules/draw/packages/draw-bundle/src/panels/live-paint-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "engine-gap",
+      "status": "done",
       "observed": "live-paint-panel.tsx",
       "delta": "Rows read \"Area n\". Add highlight on hover and focus (W-20 overlay layer), an Empty filter, a lost-fill count and the label Remove fill. \"Show edge\" needs gap detection and edge ids, which do not exist."
     },
@@ -5167,7 +5167,7 @@
       "source": "modules/data/packages/data-bundle/src/panels/workspace-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "workspace-panel.tsx, data-workflow.tsx",
       "delta": "Six tabs wrap in a narrow dock → compact stepper. Put the wide sequence in `DataToolbar`. Preview and merge disagree (C)."
     },
@@ -5219,7 +5219,7 @@
       "source": "modules/sheet/packages/sheet-bundle/src/panels/datasets-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "datasets-panel.tsx",
       "delta": "Show write behaviour per source. Use the provider `revision` (data-providers.ts L62) to compare before updating a local copy."
     },
@@ -5288,7 +5288,7 @@
       "chapter": "06",
       "track": "MC",
       "phase": "E",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-R07",

@@ -28,6 +28,7 @@ import { test, expect } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { menuItemName } from "./drivers/scope";
 import { openCanvas, loadIdml } from "./fidelity/canvas-driver";
 import { Designer } from "./journey/driver/designer";
 import { selectElements } from "./e2e/harness/ui";
@@ -81,8 +82,9 @@ test.describe("Phase 4 — menu via commands", () => {
     await expect(
       page.getByRole("menuitem", { name: "Zoom out" }),
     ).toBeVisible();
+    // The label, then its key column (⌘1 / Ctrl+1).
     await expect(
-      page.getByRole("menuitem", { name: "100%", exact: true }),
+      page.getByRole("menuitem", { name: menuItemName("100%") }),
     ).toBeVisible();
     await expect(
       page.getByRole("menuitem", { name: "Fit document" }),
