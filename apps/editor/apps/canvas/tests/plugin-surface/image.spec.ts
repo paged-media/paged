@@ -826,6 +826,15 @@ test.describe("plugin surface · paged.image", () => {
       for (const root of JSON.parse(r.output[0] ?? "[]")) visit(root);
       return out.at(-1) ?? "";
     });
+    // Outputs offers a picture's formats only once a picture is open in the
+    // image engine (Direct Layout 21.03).
+    const png = page.locator(
+      '[data-plugin-export="media.paged.image.exporter.png"]',
+    );
+    await designer.openPanel("paged.outputs");
+    await expect(page.locator("[data-plugin-exports]")).toBeVisible();
+    await expect(png).toHaveCount(0);
+    await designer.openPanel(PANEL);
     await designer.selectElement("rectangle", placed);
     await designer.runCommand("media.paged.image.command.adjustSelected");
     await expect
@@ -848,6 +857,12 @@ test.describe("plugin surface · paged.image", () => {
       .poll(() => status(page), { timeout: 10_000 })
       .toMatch(/Exported .*\.tif/);
     await expect(dialog).toHaveCount(0);
+
+    await designer.openPanel("paged.outputs");
+    await expect(png).toBeVisible();
+    const written = page.waitForEvent("download", { timeout: 30_000 });
+    await png.click();
+    expect((await written).suggestedFilename()).toMatch(/\.png$/);
   });
 
   test("with a WebGPU device the GPU-only generators come alive @feat:image.editor.paint @feat:editor-shell.plugin-bundles @level:gesture", async ({
