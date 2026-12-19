@@ -61,6 +61,7 @@ export function contributeConvertMenu(host: BundleHost): Disposable {
       title: t(M.title),
       category: "Object",
       applicability: () => eligible.applicability(),
+      onDidChangeApplicability: (listener) => eligible.onDidChange(listener),
       handler: async () => {
         try {
           const r = await convertPlacedToVectors(host, {});
