@@ -41,6 +41,7 @@
 // 251). Each step still reverses exactly what it inserted.
 
 import type { CanvasClient, Mutation } from "@paged-media/client";
+import { reportMutationsAs } from "@paged-media/shell";
 
 type InsertText = Extract<Mutation, { op: "insertText" }>;
 type Reply = Awaited<ReturnType<CanvasClient["mutate"]>>;
@@ -180,5 +181,7 @@ export function createTypingCoalescer(client: CanvasClient): TypingCoalescer {
     },
   });
 
+  // A refused key is said like any other refused write.
+  reportMutationsAs(proxy, client);
   return { client: proxy, flush, folded: () => folded };
 }
