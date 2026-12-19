@@ -213,8 +213,9 @@ API_VERSION 0.2.627).
 ## Amendment 7 (2026-12-19): a tool option's default (Direct Layout 10.10)
 
 A tool reads its own default for an option the store holds no value for, and the host could not
-know it: the popover showed a number's minimum instead (Wrinkle's intensity read 1 % while the
-brush used 50 %). Each kind of `ToolOptionField` may now carry `default` (a number, a boolean or
+know it: an unset number showed its minimum (Wrinkle's intensity read 1 % while the brush used
+50 %) until the bundle wrote its defaults into the store when the tool first activated (paged.draw's
+`seed`), so a popover or a bar shown before that disagreed with the tool. Each kind of `ToolOptionField` may now carry `default` (a number, a boolean or
 one of the select's values); the host's popover and bar show it while the option is unset, and
 `contribute.tool` refuses a select whose default it does not offer. A host without the field shows
 what it showed before, so no flag is needed (same release as amendment 6).
