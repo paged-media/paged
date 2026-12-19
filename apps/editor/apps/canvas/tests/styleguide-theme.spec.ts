@@ -101,10 +101,10 @@ test.describe("Styleguide — theme", () => {
       ).not.toBe(dark[name]);
     }
 
-    // Known design-system anchors (theme.css): the rail neutral flips
-    // zinc-900→zinc-100; the snap overlay flips to the lifted teal.
-    expect(dark["--chrome-rail-bg"]).toBe("#1f1f23");
-    expect(light["--chrome-rail-bg"]).toBe("#f4f4f5");
+    // Known design-system anchors (theme.css): the rail has the
+    // frame's tone (`--pg-frame`); the snap overlay flips to the lifted teal.
+    expect(dark["--chrome-rail-bg"]).toBe("#242529");
+    expect(light["--chrome-rail-bg"]).toBe("#fafbfc");
     expect(dark["--overlay-snap"]).toBe("#14b8a6");
     expect(light["--overlay-snap"]).toBe("#0f766e");
 

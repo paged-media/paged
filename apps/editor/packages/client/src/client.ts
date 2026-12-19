@@ -1980,11 +1980,8 @@ export class CanvasClient {
     });
   }
 
-  /**
-   * The pasteboard: the tone drawn around the pages, `#rrggbb` (the
-   * editor's `--canvas-surround`). Screen only: no page, snapshot or
-   * export has it.
-   */
+  /** The pasteboard's tone, `#rrggbb` (the editor's `--canvas-surround`):
+   *  on the screen only, in no page, snapshot or export. */
   setPasteboard(color: string): void {
     this.core.worker.postMessage({ kind: "setPasteboard", color });
   }

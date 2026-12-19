@@ -897,7 +897,7 @@
           "name": "CanvasClient.setPasteboard",
           "kind": "method",
           "signature": "setPasteboard(color: string): void",
-          "summary": "The pasteboard: the tone drawn around the pages, `#rrggbb` (the editor's `--canvas-surround`)."
+          "summary": "The pasteboard's tone, `#rrggbb` (the editor's `--canvas-surround`): on the screen only, in no page, snapshot or export."
         },
         {
           "name": "CanvasClient.dispose",
