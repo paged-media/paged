@@ -161,7 +161,6 @@ import {
 } from "./sections/preset-manager";
 import type { PresetEntry, PresetKind } from "../preset-library";
 import {
-  actionBar,
   kicker,
   mono,
   note,
@@ -172,6 +171,7 @@ import {
 } from "./sections/styles";
 import { ImageWidgets, NumberField } from "./sections/number-field";
 import { LayerKindBadge } from "./sections/edit-kind-badge";
+import { CommitBar } from "./sections/commit-bar";
 import { PixelViewSection } from "./sections/pixel-view";
 
 interface SliderSpec {
@@ -2326,7 +2326,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
           {/* THE COMMIT BAR — sticky, so Apply, Reset and the status line
             (where every refusal is written) stay in view while the
             sections below scroll. */}
-          <div style={actionBar} data-image-action-bar>
+          <CommitBar>
             <div
               style={{
                 display: "flex",
@@ -2419,7 +2419,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
               zoom={zoom}
             />
             <ImageTaskChooser {...tasks.chooser} />
-          </div>
+          </CommitBar>
 
           {s.source ? (
             <div style={row}>

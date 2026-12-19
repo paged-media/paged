@@ -77,6 +77,7 @@ import { Icon } from "../../icons";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
+import { SelectionShown } from "../../state/selection-context";
 import { groupMinHeight } from "./allocator";
 import { DEFAULT_DOCK_WIDTH, type DockSide } from "./composition";
 import { useDirectLayout } from "./direct-layout-state";
@@ -344,6 +345,11 @@ function PanelGroup({
         minHeight: collapsed ? undefined : groupMinHeight(),
       }}
     >
+      {/* The tabs name the panels to the eye; a heading list names the one
+          on show (ADR 259). */}
+      {active !== null && (
+        <h2 className="sr-only">{panels.get(active)?.title}</h2>
+      )}
       {(!stripHidden || collapsed) && (
         <GroupHeader
           group={group}
@@ -369,9 +375,11 @@ function PanelGroup({
               data-dl-content=""
               style={panelStyle}
             >
-              <LockedPanel panelId={id}>
-                <PanelHost id={id} />
-              </LockedPanel>
+              <SelectionShown shown={id === active && !collapsed}>
+                <LockedPanel panelId={id}>
+                  <PanelHost id={id} />
+                </LockedPanel>
+              </SelectionShown>
             </div>
           </Activity>
         ))}
@@ -693,7 +701,10 @@ const dockStyle: CSSProperties = {
   padding: "var(--density-dock-gutter)",
   minHeight: 0,
   background: "var(--pg-dock-bed)",
-  overflow: "hidden",
+  // Groups kept open (or all of them, where the workspace does not adapt)
+  // can need more height than a short window has: the dock scrolls then.
+  overflowX: "hidden",
+  overflowY: "auto",
 };
 
 const groupStyle: CSSProperties = {
@@ -704,7 +715,9 @@ const groupStyle: CSSProperties = {
   border: "1px solid var(--pg-group-perimeter)",
   borderRadius: "var(--density-panel-radius)",
   boxShadow: "var(--shadow-contact)",
-  overflow: "hidden",
+  // Clipped, never scrolled: bringing a control into view scrolls the
+  // panel's own content, not the group's tabs out of sight.
+  overflow: "clip",
 };
 
 const headerStyle: CSSProperties = {
@@ -789,6 +802,8 @@ const contentStyle: CSSProperties = {
 };
 
 const panelStyle: CSSProperties = {
+  // What a panel places absolutely scrolls with it.
+  position: "relative",
   flex: 1,
   minHeight: 0,
   overflow: "auto",
