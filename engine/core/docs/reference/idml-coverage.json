@@ -19,13 +19,13 @@
     "rows": 1720,
     "elements": 144,
     "attributes": 772,
-    "imported": 1490,
+    "imported": 1491,
     "exported": 1232,
-    "importedAndExported": 1002,
+    "importedAndExported": 1003,
     "importOnly": 488,
-    "exportOnly": 230,
+    "exportOnly": 229,
     "propertiesChild": 61,
-    "importerReadSites": 1116,
+    "importerReadSites": 1117,
     "exporterWriteSites": 1217,
     "unresolved": 0,
     "partRows": 4150,
@@ -34,14 +34,14 @@
   },
   "metrics": {
     "weightedImport": {
-      "covered": 136134,
+      "covered": 136400,
       "total": 633952,
-      "value": 0.214739
+      "value": 0.215158
     },
     "impactImport": {
-      "covered": 26926,
+      "covered": 27192,
       "total": 54667,
-      "value": 0.492546
+      "value": 0.497412
     },
     "weightedExport": {
       "covered": 99788,
@@ -340,7 +340,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2104
+        "line": 2115
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -365,7 +365,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2100
+        "line": 2111
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -390,7 +390,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2098
+        "line": 2109
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -415,7 +415,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2096
+        "line": 2107
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -905,7 +905,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1781
+        "line": 1792
       },
       "exportSource": {
         "file": "crates/idml-export/src/effects.rs",
@@ -931,7 +931,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1784
+        "line": 1795
       },
       "exportSource": {
         "file": "crates/idml-export/src/effects.rs",
@@ -1277,7 +1277,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1139
+        "line": 1144
       },
       "exportSource": null
     },
@@ -1296,7 +1296,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1149
+        "line": 1154
       },
       "exportSource": null
     },
@@ -6463,7 +6463,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2303
+        "line": 2314
       },
       "exportSource": null
     },
@@ -6482,7 +6482,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2295
+        "line": 2306
       },
       "exportSource": null
     },
@@ -6501,7 +6501,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2299
+        "line": 2310
       },
       "exportSource": null
     },
@@ -6520,7 +6520,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2296
+        "line": 2307
       },
       "exportSource": null
     },
@@ -6539,7 +6539,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2304
+        "line": 2315
       },
       "exportSource": null
     },
@@ -6558,7 +6558,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2305
+        "line": 2316
       },
       "exportSource": null
     },
@@ -7323,7 +7323,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2000
+        "line": 2011
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_wrap.rs",
@@ -7349,7 +7349,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2003
+        "line": 2014
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_wrap.rs",
@@ -9169,7 +9169,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2197
+        "line": 2208
       },
       "exportSource": {
         "file": "crates/idml-export/src/images.rs",
@@ -9191,7 +9191,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2170
+        "line": 2181
       },
       "exportSource": null
     },
@@ -9210,7 +9210,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2170
+        "line": 2181
       },
       "exportSource": null
     },
@@ -9490,7 +9490,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1302
+        "line": 1313
       },
       "exportSource": null
     },
@@ -9719,7 +9719,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1269
+        "line": 1280
       },
       "exportSource": null
     },
@@ -9955,7 +9955,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1294
+        "line": 1305
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -10055,7 +10055,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1280
+        "line": 1291
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -10127,7 +10127,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1293
+        "line": 1304
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -11707,7 +11707,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1814
+        "line": 1825
       },
       "exportSource": {
         "file": "crates/idml-export/src/inline_objects.rs",
@@ -12451,7 +12451,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2422
+        "line": 2433
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -12476,7 +12476,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2423
+        "line": 2434
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -12589,7 +12589,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2401
+        "line": 2412
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -12858,7 +12858,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2424
+        "line": 2435
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -13717,7 +13717,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1139
+        "line": 1144
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -13786,7 +13786,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1149
+        "line": 1154
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -13952,11 +13952,11 @@
       ],
       "source": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 160
+        "line": 195
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 160
+        "line": 195
       }
     },
     {
@@ -13974,11 +13974,11 @@
       ],
       "source": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 168
+        "line": 203
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 168
+        "line": 203
       }
     },
     {
@@ -13996,11 +13996,11 @@
       ],
       "source": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 169
+        "line": 204
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 169
+        "line": 204
       }
     },
     {
@@ -14018,11 +14018,11 @@
       ],
       "source": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 165
+        "line": 200
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 165
+        "line": 200
       }
     },
     {
@@ -14043,11 +14043,11 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1171
+        "line": 1176
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 109
+        "line": 129
       }
     },
     {
@@ -14068,11 +14068,11 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1186
+        "line": 1196
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 114
+        "line": 134
       }
     },
     {
@@ -14093,11 +14093,11 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1170
+        "line": 1175
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 108
+        "line": 128
       }
     },
     {
@@ -14115,11 +14115,11 @@
       ],
       "source": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 157
+        "line": 192
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 157
+        "line": 192
       }
     },
     {
@@ -14140,11 +14140,11 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1178
+        "line": 1183
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 110
+        "line": 130
       }
     },
     {
@@ -14152,21 +14152,24 @@
       "attribute": "Self",
       "kind": "attr",
       "importerField": null,
-      "coarseType": null,
-      "imported": false,
+      "coarseType": "string",
+      "imported": true,
       "exported": true,
-      "importParts": [],
+      "importParts": [
+        "MasterSpreads",
+        "Spreads"
+      ],
       "exportParts": [
         "MasterSpreads",
         "Spreads"
       ],
       "source": {
-        "file": "crates/idml-export/src/guides.rs",
-        "line": 156
+        "file": "crates/idml-import/src/spread.rs",
+        "line": 1189
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 156
+        "line": 191
       }
     },
     {
@@ -14184,11 +14187,11 @@
       ],
       "source": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 161
+        "line": 196
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 161
+        "line": 196
       }
     },
     {
@@ -15009,7 +15012,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3088
+        "line": 3105
       },
       "exportSource": null
     },
@@ -15028,7 +15031,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3089
+        "line": 3106
       },
       "exportSource": null
     },
@@ -15050,7 +15053,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3091
+        "line": 3108
       },
       "exportSource": {
         "file": "crates/idml-export/src/images.rs",
@@ -15145,7 +15148,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3087
+        "line": 3104
       },
       "exportSource": {
         "file": "crates/idml-export/src/images.rs",
@@ -15190,7 +15193,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2197
+        "line": 2208
       },
       "exportSource": {
         "file": "crates/idml-export/src/images.rs",
@@ -15212,7 +15215,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2170
+        "line": 2181
       },
       "exportSource": null
     },
@@ -15231,7 +15234,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2170
+        "line": 2181
       },
       "exportSource": null
     },
@@ -16649,7 +16652,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2116
+        "line": 2127
       },
       "exportSource": null
     },
@@ -16926,7 +16929,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2197
+        "line": 2208
       },
       "exportSource": null
     },
@@ -17192,7 +17195,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1241
+        "line": 1252
       },
       "exportSource": null
     },
@@ -17211,7 +17214,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1244
+        "line": 1255
       },
       "exportSource": null
     },
@@ -17230,7 +17233,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1247
+        "line": 1258
       },
       "exportSource": null
     },
@@ -17249,7 +17252,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1242
+        "line": 1253
       },
       "exportSource": null
     },
@@ -17268,7 +17271,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1243
+        "line": 1254
       },
       "exportSource": null
     },
@@ -17287,7 +17290,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1240
+        "line": 1251
       },
       "exportSource": null
     },
@@ -17329,7 +17332,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1104
+        "line": 1109
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -17352,7 +17355,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/lib.rs",
-        "line": 483
+        "line": 484
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -17418,7 +17421,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1102
+        "line": 1107
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -17442,7 +17445,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1106
+        "line": 1111
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -17800,7 +17803,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1139
+        "line": 1144
       },
       "exportSource": null
     },
@@ -17819,7 +17822,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1149
+        "line": 1154
       },
       "exportSource": null
     },
@@ -19217,7 +19220,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1496
+        "line": 1507
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -19352,7 +19355,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1474
+        "line": 1485
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -19768,7 +19771,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1494
+        "line": 1505
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -20026,7 +20029,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2197
+        "line": 2208
       },
       "exportSource": {
         "file": "crates/idml-export/src/images.rs",
@@ -20048,7 +20051,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2170
+        "line": 2181
       },
       "exportSource": null
     },
@@ -20067,7 +20070,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2170
+        "line": 2181
       },
       "exportSource": null
     },
@@ -20089,7 +20092,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2269
+        "line": 2280
       },
       "exportSource": {
         "file": "crates/idml-export/src/pdf_attribute.rs",
@@ -20114,7 +20117,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2268
+        "line": 2279
       },
       "exportSource": {
         "file": "crates/idml-export/src/pdf_attribute.rs",
@@ -20139,7 +20142,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1203
+        "line": 1214
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -20164,7 +20167,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1198
+        "line": 1208
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -20189,7 +20192,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1204
+        "line": 1215
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -20214,7 +20217,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1206
+        "line": 1217
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -20239,7 +20242,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1211
+        "line": 1222
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -20264,7 +20267,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1208
+        "line": 1219
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -20289,7 +20292,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1193
+        "line": 1203
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -20311,7 +20314,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1221
+        "line": 1232
       },
       "exportSource": null
     },
@@ -28206,7 +28209,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1899
+        "line": 1910
       },
       "exportSource": {
         "file": "crates/idml-export/src/inline_objects.rs",
@@ -28232,7 +28235,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1901
+        "line": 1912
       },
       "exportSource": {
         "file": "crates/idml-export/src/inline_objects.rs",
@@ -28258,7 +28261,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1904
+        "line": 1915
       },
       "exportSource": {
         "file": "crates/idml-export/src/inline_objects.rs",
@@ -28472,7 +28475,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2519
+        "line": 2530
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -28497,7 +28500,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2524
+        "line": 2535
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -28610,7 +28613,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2500
+        "line": 2511
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -28879,7 +28882,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2525
+        "line": 2536
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -29117,7 +29120,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2516
+        "line": 2527
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -29708,7 +29711,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1373
+        "line": 1384
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -31115,7 +31118,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1104
+        "line": 1109
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -31160,7 +31163,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1102
+        "line": 1107
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -31184,7 +31187,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1106
+        "line": 1111
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -31206,7 +31209,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1089
+        "line": 1094
       },
       "exportSource": null
     },
@@ -35297,7 +35300,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1302
+        "line": 1313
       },
       "exportSource": null
     },
@@ -35640,7 +35643,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1269
+        "line": 1280
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -35914,7 +35917,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1294
+        "line": 1305
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -36059,7 +36062,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1280
+        "line": 1291
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -36132,7 +36135,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1293
+        "line": 1304
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -36392,7 +36395,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2050
+        "line": 2061
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -36418,7 +36421,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2044
+        "line": 2055
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -36440,7 +36443,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3167
+        "line": 3184
       },
       "exportSource": null
     },
@@ -36459,7 +36462,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3168
+        "line": 3185
       },
       "exportSource": null
     },
@@ -36478,7 +36481,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3169
+        "line": 3186
       },
       "exportSource": null
     },
@@ -36497,7 +36500,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3165
+        "line": 3182
       },
       "exportSource": null
     },
@@ -36516,7 +36519,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3155
+        "line": 3172
       },
       "exportSource": null
     },
@@ -36535,7 +36538,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3163
+        "line": 3180
       },
       "exportSource": null
     },
@@ -36554,7 +36557,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3164
+        "line": 3181
       },
       "exportSource": null
     },
@@ -36573,7 +36576,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3162
+        "line": 3179
       },
       "exportSource": null
     },
@@ -36592,7 +36595,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3161
+        "line": 3178
       },
       "exportSource": null
     },
@@ -36611,7 +36614,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3166
+        "line": 3183
       },
       "exportSource": null
     },
@@ -36634,7 +36637,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2024
+        "line": 2035
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_frame_prefs.rs",
@@ -36656,7 +36659,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3146
+        "line": 3163
       },
       "exportSource": null
     },
@@ -36675,7 +36678,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3149
+        "line": 3166
       },
       "exportSource": null
     },
@@ -36694,7 +36697,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3148
+        "line": 3165
       },
       "exportSource": null
     },
@@ -36713,7 +36716,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 3147
+        "line": 3164
       },
       "exportSource": null
     },
@@ -36735,7 +36738,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2015
+        "line": 2026
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_frame_prefs.rs",
@@ -36758,7 +36761,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2040
+        "line": 2051
       },
       "exportSource": null
     },
@@ -36799,7 +36802,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2030
+        "line": 2041
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_frame_prefs.rs",
@@ -36824,7 +36827,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2061
+        "line": 2072
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -36849,7 +36852,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2056
+        "line": 2067
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -36875,7 +36878,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2072
+        "line": 2083
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_frame_prefs.rs",
@@ -36901,7 +36904,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2077
+        "line": 2088
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_frame_prefs.rs",
@@ -36926,7 +36929,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2066
+        "line": 2077
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -36951,7 +36954,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2082
+        "line": 2093
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_frame_prefs.rs",
@@ -36977,7 +36980,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2018
+        "line": 2029
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_frame_prefs.rs",
@@ -37002,7 +37005,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2374
+        "line": 2385
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -37027,7 +37030,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2372
+        "line": 2383
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -37052,7 +37055,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2359
+        "line": 2370
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -37077,7 +37080,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2364
+        "line": 2375
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -37102,7 +37105,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2371
+        "line": 2382
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -37124,7 +37127,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2370
+        "line": 2381
       },
       "exportSource": null
     },
@@ -37146,7 +37149,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2362
+        "line": 2373
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -37171,7 +37174,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2373
+        "line": 2384
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -37196,7 +37199,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 2369
+        "line": 2380
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -37526,7 +37529,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1983
+        "line": 1994
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_wrap.rs",
@@ -37552,7 +37555,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1980
+        "line": 1991
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_wrap.rs",
@@ -37578,7 +37581,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1986
+        "line": 1997
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_wrap.rs",
@@ -37604,7 +37607,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1979
+        "line": 1990
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_wrap.rs",
@@ -37630,7 +37633,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1951
+        "line": 1962
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_wrap.rs",
@@ -37656,7 +37659,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1944
+        "line": 1955
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_wrap.rs",
@@ -37679,7 +37682,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1945
+        "line": 1956
       },
       "exportSource": null
     },
@@ -37702,7 +37705,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1940
+        "line": 1951
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_wrap.rs",
@@ -37728,7 +37731,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1947
+        "line": 1958
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_wrap.rs",
@@ -43068,8 +43071,8 @@
     {"part":"Spreads","element":"Guide","attribute":"OverriddenPageItemProps","kind":"attr","docCount":63,"nonModalDocs":0,"imported":false,"exported":true,"readElsewhere":false},
     {"part":"MasterSpreads","element":"Guide","attribute":"PageIndex","kind":"attr","docCount":202,"nonModalDocs":200,"imported":true,"exported":true,"readElsewhere":false},
     {"part":"Spreads","element":"Guide","attribute":"PageIndex","kind":"attr","docCount":64,"nonModalDocs":55,"imported":true,"exported":true,"readElsewhere":false},
-    {"part":"MasterSpreads","element":"Guide","attribute":"Self","kind":"attr","docCount":202,"nonModalDocs":202,"imported":false,"exported":true,"readElsewhere":false},
-    {"part":"Spreads","element":"Guide","attribute":"Self","kind":"attr","docCount":64,"nonModalDocs":64,"imported":false,"exported":true,"readElsewhere":false},
+    {"part":"MasterSpreads","element":"Guide","attribute":"Self","kind":"attr","docCount":202,"nonModalDocs":202,"imported":true,"exported":true,"readElsewhere":false},
+    {"part":"Spreads","element":"Guide","attribute":"Self","kind":"attr","docCount":64,"nonModalDocs":64,"imported":true,"exported":true,"readElsewhere":false},
     {"part":"MasterSpreads","element":"Guide","attribute":"ViewThreshold","kind":"attr","docCount":202,"nonModalDocs":0,"imported":false,"exported":true,"readElsewhere":false},
     {"part":"Spreads","element":"Guide","attribute":"ViewThreshold","kind":"attr","docCount":63,"nonModalDocs":0,"imported":false,"exported":true,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"GuidePreference","attribute":"GuidesInBack","kind":"attr","docCount":271,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
