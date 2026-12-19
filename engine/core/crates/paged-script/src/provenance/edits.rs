@@ -280,6 +280,46 @@ pub(crate) fn apply_field_remedy(
 }
 
 /// The edits' table, defined by [`super::install`].
+/// `paged.removePicture(frame)` → `true` when the graphic frame `frame` (an
+/// address or id) no longer holds its picture: its link, bytes, image
+/// element and the picture's transform gone, the frame kept, one undo step
+/// (engine ADR 1397). `false` for a frame that shows no picture.
+pub(crate) fn remove_picture(
+    _: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    Ok(crate::apply_bool(&Mutation::RemovePicture {
+        element_id: string_arg(args, 0, ctx)?,
+    }))
+}
+
+/// `paged.setHiddenTextView(show?)` → `true`: the session shows hidden text
+/// (`true`), hides it (`false`) or follows the document's preference (no
+/// argument), whatever the document says; the layout honours it. View
+/// state: nothing to undo, nothing saved (engine ADR 1397).
+pub(crate) fn set_hidden_text_view(
+    _: &JsValue,
+    args: &[JsValue],
+    _: &mut Context,
+) -> JsResult<JsValue> {
+    let show = args.get_or_undefined(0).as_boolean();
+    Ok(crate::apply_bool(&Mutation::SetHiddenTextView { show }))
+}
+
+/// `paged.duplicateSpread(spread)` → `true` when the whole spread `spread`
+/// (its id or one of its pages') has a copy right after it, every page of
+/// it, one undo step (engine ADR 1397).
+pub(crate) fn duplicate_spread(
+    _: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    Ok(crate::apply_bool(&Mutation::DuplicateSpread {
+        spread: string_arg(args, 0, ctx)?,
+    }))
+}
+
 pub(super) fn functions(
     on_document: fn(Native) -> boa_engine::NativeFunction,
 ) -> Vec<(&'static str, boa_engine::NativeFunction, usize)> {
@@ -294,6 +334,10 @@ pub(super) fn functions(
         ("moveArticleMember", on_document(move_article_member), 3),
         ("anchorFrame", on_document(anchor_frame), 4),
         ("setStyleExportTag", on_document(set_style_export_tag), 3),
+        // Engine ADR 1397.
+        ("removePicture", on_document(remove_picture), 1),
+        ("setHiddenTextView", on_document(set_hidden_text_view), 1),
+        ("duplicateSpread", on_document(duplicate_spread), 1),
         ("applyFieldRemedy", on_document(apply_field_remedy), 3),
     ]
 }

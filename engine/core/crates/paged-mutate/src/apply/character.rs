@@ -267,6 +267,7 @@ pub(super) fn apply_character_property_in(
             | PropertyPath::CharacterUnderlineType
             | PropertyPath::CharacterUnderlineColor
             | PropertyPath::CharacterDoubleStrikethrough
+            | PropertyPath::CharacterFillTint
     );
     let invalidation = match doc.frame_for(story_id) {
         Some(frame) => {

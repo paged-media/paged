@@ -423,8 +423,13 @@ pub(crate) fn paged_fit_frame(
     let Some(id) = parse_element_id(&address) else {
         return Err(refuse(format!("{address}: not a page item")));
     };
-    let mutation = with_model(|m| m.fit_frame_mutation(&id, &mode)).map_err(refuse)?;
-    Ok(apply_bool(&mutation))
+    // Refused in words before it is sent; the fit itself is the wire's
+    // `fitFrame` (engine ADR 1397), as every door sends it.
+    with_model(|m| m.fit_frame_mutation(&id, &mode)).map_err(refuse)?;
+    Ok(apply_bool(&Mutation::FitFrame {
+        element_id: address,
+        fit: mode,
+    }))
 }
 
 /// `paged.moveFrame(frameId, [a,b,c,d,tx,ty])` — set a frame's affine

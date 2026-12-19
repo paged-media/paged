@@ -23,13 +23,10 @@
 // dash or a blank; its lock says it is the master's; and no door opens
 // master editing: not the inspector's button, not a command (the one gate
 // the shortcuts, the context menu and the palette ask, `commands.offered`;
-// states-forbidden.dom.test.tsx proves each door asks it).
-//
-// Not the study's claim: its acceptance has the resolution of that
-// picture readable, and the engine reports no resolution for a master's
-// picture (`links()` in paged-canvas model/resources.rs walks the page
-// spreads only, so `explain().link.effectivePpi` and `colorspace` are
-// null for an item of `scene.master_spreads`).
+// states-forbidden.dom.test.tsx proves each door asks it). The engine
+// reads a master's pictures as it reads the pages' (engine ADR 1397: the
+// links over the masters, the effective resolution worked out from the
+// placed size), so the picture's resolution stays readable here.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import type { Mutation } from "@paged-media/client";
@@ -132,7 +129,7 @@ const lock = (h: H) =>
   h.root.querySelector("[data-source-facts] [data-source-lock]");
 
 describe("Read-only and unavailable (Direct Layout 11.22)", () => {
-  test("a master's picture in an embed that withholds the masters: its facts are text or Unavailable, the lock names the master and stays, and no button or command opens master editing", async () => {
+  test("DL-11.22 — a master's picture in an embed that withholds the masters: its size and resolution stay readable text, the lock names the master and stays, and no button or command opens master editing", async () => {
     covers("panel:paged.properties");
     // The editor that offers the masters: the route is there.
     const offeredOpen: string[] = [];
@@ -161,7 +158,15 @@ describe("Read-only and unavailable (Direct Layout 11.22)", () => {
       );
       expect(shown?.textContent).not.toMatch(/^(|—|-)$/);
     }
-    expect(fact(h, "effective")).toMatch(/^\d+ ppi$|^Unavailable$/);
+    // The resolution is readable: the engine works it out for a master's
+    // picture as for a page's.
+    expect(fact(h, "size")).toBe("24 × 36 px");
+    expect(fact(h, "effective")).toMatch(/^\d+ ppi$/);
+    expect(
+      facts
+        .querySelector('[data-source-fact="effective"] [data-readout-state]')
+        ?.getAttribute("data-readout-state"),
+    ).toBe("value");
     // The lock reason: the master's, by name, with the lock's mark.
     expect(lock(h)?.getAttribute("data-source-lock")).toBe("master");
     expect(lock(h)?.textContent).toBe(

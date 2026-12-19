@@ -930,13 +930,13 @@ impl WorkerCore {
                 let bounds = model.paragraph_bounds(&story_id, cell.as_ref(), offset);
                 WorkerToMainKind::ParagraphBoundsResult { bounds }
             }
-            MainToWorkerKind::RequestStoryContent { story_id } => {
+            MainToWorkerKind::RequestStoryContent { story_id, cell } => {
                 let Some(model) = self.model.as_ref() else {
                     reply!(WorkerToMainKind::MutationFailed {
                         error: WorkerError::NoDocument,
                     });
                 };
-                let content = model.story_content(&story_id);
+                let content = model.story_content_in(&story_id, cell.as_ref());
                 WorkerToMainKind::StoryContentResult { content }
             }
             MainToWorkerKind::ExportElements { element_ids } => {

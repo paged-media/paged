@@ -24,7 +24,8 @@
 // or its spread with "Fit spread on navigation". Previous view goes back
 // through the editor's location trail, to the exact zoom and position.
 // A warning badge counts a page's missing links and selects those frames.
-// Object counts are on demand.
+// Object counts are on demand. Each row's Duplicate spread copies the whole
+// spread (11.12, duplicate-spread.tsx).
 
 import { useState } from "react";
 
@@ -37,6 +38,7 @@ import {
 } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
 
+import { DuplicateSpreadButton } from "./duplicate-spread";
 import { useHighlightedMaster } from "./master-highlight";
 import { M } from "./messages";
 import { useMissingLinkHosts } from "./missing-links";
@@ -97,17 +99,20 @@ export function SpreadsView({ state }: { state: PagesModuleState }) {
           padding: "6px 4px",
         }}
       >
-        <button
-          type="button"
-          data-spread-title={spread.id}
-          aria-label={strings.t(M.fitSpreadOf, { range: spread.folios })}
-          onClick={() => fitWhole(spread)}
-          style={s.rowTitle}
-        >
-          <span className="pg-value">{spread.folios}</span>
-          {" · "}
-          {arrangement(spread)}
-        </button>
+        <div style={{ display: "flex", alignItems: "flex-start" }}>
+          <button
+            type="button"
+            data-spread-title={spread.id}
+            aria-label={strings.t(M.fitSpreadOf, { range: spread.folios })}
+            onClick={() => fitWhole(spread)}
+            style={s.rowTitle}
+          >
+            <span className="pg-value">{spread.folios}</span>
+            {" · "}
+            {arrangement(spread)}
+          </button>
+          <DuplicateSpreadButton spread={spread} order={state.order} />
+        </div>
         <div
           style={{
             display: "flex",

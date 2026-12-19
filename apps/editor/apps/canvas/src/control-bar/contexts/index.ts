@@ -32,6 +32,7 @@ import { pageToolsContribution } from "./page-tools";
 import { pictureContribution } from "./picture";
 import { placingContribution } from "./placing";
 import { selectionContribution } from "./selection";
+import { textFrameContribution } from "./text-frame";
 import { typeToolContribution } from "./type-tool";
 import type { BarContribution } from "./types";
 
@@ -42,6 +43,7 @@ export function objectContextContributions(): BarContribution {
     groupContribution(),
     lockedContribution(),
     pictureContribution(),
+    textFrameContribution(),
     freeTransformContribution(),
     defaultsContribution(),
     placingContribution(),

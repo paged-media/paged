@@ -44,6 +44,8 @@ impl CanvasModel {
                 font_family,
                 font_style,
                 point_size,
+                leading,
+                text_column_count,
             } => {
                 let defaults = paged_mutate::text_defaults::TextDefaults {
                     paragraph_style: paragraph_style.clone().filter(|s| !s.is_empty()),
@@ -51,6 +53,9 @@ impl CanvasModel {
                     font_family: font_family.clone().filter(|s| !s.is_empty()),
                     font_style: font_style.clone().filter(|s| !s.is_empty()),
                     point_size: *point_size,
+                    leading: *leading,
+                    // One column is no default of its own.
+                    text_column_count: text_column_count.filter(|n| *n > 1),
                 };
                 Some(Operation::SetDocumentMetadata {
                     key: paged_mutate::text_defaults::TEXT_DEFAULTS_KEY.to_string(),

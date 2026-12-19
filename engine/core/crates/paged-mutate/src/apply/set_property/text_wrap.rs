@@ -39,7 +39,8 @@ pub(super) fn apply(
             | NodeId::Rectangle(_)
             | NodeId::Oval(_)
             | NodeId::Polygon(_)
-            | NodeId::GraphicLine(_),
+            | NodeId::GraphicLine(_)
+            | NodeId::Group(_),
             PropertyPath::FrameTextWrapMode,
         ) => {
             let new_val = expect_text(path, value)?;
@@ -88,7 +89,8 @@ pub(super) fn apply(
             | NodeId::Rectangle(_)
             | NodeId::Oval(_)
             | NodeId::Polygon(_)
-            | NodeId::GraphicLine(_),
+            | NodeId::GraphicLine(_)
+            | NodeId::Group(_),
             PropertyPath::FrameTextWrapOffsets,
         ) => {
             let new_offsets = expect_bounds(path, value)?;
@@ -131,7 +133,8 @@ pub(super) fn apply(
             | NodeId::Rectangle(_)
             | NodeId::Oval(_)
             | NodeId::Polygon(_)
-            | NodeId::GraphicLine(_),
+            | NodeId::GraphicLine(_)
+            | NodeId::Group(_),
             PropertyPath::FrameTextWrapContourType,
         ) => {
             let new_val = expect_text(path, value)?;
@@ -179,7 +182,8 @@ pub(super) fn apply(
             | NodeId::Rectangle(_)
             | NodeId::Oval(_)
             | NodeId::Polygon(_)
-            | NodeId::GraphicLine(_),
+            | NodeId::GraphicLine(_)
+            | NodeId::Group(_),
             PropertyPath::FrameTextWrapContourIncludeInside,
         ) => {
             let new_val = expect_bool(path, value)?;
@@ -216,7 +220,8 @@ pub(super) fn apply(
             | NodeId::Rectangle(_)
             | NodeId::Oval(_)
             | NodeId::Polygon(_)
-            | NodeId::GraphicLine(_),
+            | NodeId::GraphicLine(_)
+            | NodeId::Group(_),
             PropertyPath::TextWrapInvert,
         ) => {
             let new_val = expect_bool(path, value)?;

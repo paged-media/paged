@@ -26,10 +26,11 @@
 // without one, the cell the caret stands in, else the table selection
 // (`TargetCommandDeps.tableCell`). Every write is one undo step.
 //
-// NOT BUILT. Select row, Select column and Select table: neither the engine
-// nor the editor has a selection of several cells (the table selection is
-// one cell, the engine's element selection has no cell range), so the
-// brief's Select › submenu offers only the cell.
+// SELECT. Select cell selects the cell, not its text. Select row, Select
+// column and Select table make the cell selection a range (Direct Layout
+// 09.22): from the row's first cell to its last, the column's top to its
+// bottom, or the table's first cell to its last, by the table's size
+// (`tableRowCount`, `tableColumnCount`). Nothing is written.
 
 import type { CommandContribution, PagedEditor } from "@paged-media/shell";
 import type { CanvasClient, Mutation } from "@paged-media/client";
@@ -164,6 +165,39 @@ async function readNumber(
   }
 }
 
+/** What Select row, Select column and Select table select. */
+export type TablePart = "row" | "column" | "table";
+
+/** The cell range Select row, column or table makes of `cell`: its anchor
+ *  (the first cell) and its far corner, by the table's size; null when the
+ *  size cannot be read. */
+export async function tablePartRange(
+  client: Pick<CanvasClient, "send">,
+  cell: TableCellTarget,
+  part: TablePart,
+): Promise<{
+  anchor: TableCellTarget;
+  focus: { row: number; col: number };
+} | null> {
+  const address = formatAddress({ kind: "table", id: cell.tableId });
+  const [rows, cols] = await Promise.all([
+    readNumber(client, address, "tableRowCount"),
+    readNumber(client, address, "tableColumnCount"),
+  ]);
+  if (rows === null || cols === null || rows < 1 || cols < 1) return null;
+  const lastRow = Math.round(rows) - 1;
+  const lastCol = Math.round(cols) - 1;
+  const top = part === "row" ? cell.row : 0;
+  const left = part === "column" ? cell.col : 0;
+  return {
+    anchor: { ...cell, row: top, col: left },
+    focus: {
+      row: part === "row" ? cell.row : lastRow,
+      col: part === "column" ? cell.col : lastCol,
+    },
+  };
+}
+
 /** Every column of the cell's table at their mean width: one undo step.
  *  The refusal in words, or null. */
 export async function distributeColumns(
@@ -288,6 +322,9 @@ export const TABLE_COMMAND_IDS = {
   fitRowToContent: "paged.table.fitRowToContent",
   distributeColumns: "paged.table.distributeColumns",
   selectCell: "paged.table.selectCell",
+  selectRow: "paged.table.selectRow",
+  selectColumn: "paged.table.selectColumn",
+  selectTable: "paged.table.selectTable",
   applyCellStyle: "paged.table.applyCellStyle",
 } as const;
 
@@ -441,6 +478,26 @@ export function buildTableCommands(
         deps.selectTableCell?.(cell);
       },
     },
+    ...(
+      [
+        [TABLE_COMMAND_IDS.selectRow, M.selectRow, "row"],
+        [TABLE_COMMAND_IDS.selectColumn, M.selectColumn, "column"],
+        [TABLE_COMMAND_IDS.selectTable, M.selectTable, "table"],
+      ] as const
+    ).map(([id, title, part]) => ({
+      id,
+      title: t(title),
+      category: "Table",
+      applicability: applies,
+      handler: write(async (paged, cell) => {
+        const range = await tablePartRange(paged.client, cell, part);
+        if (!range) return t(M.noTableSize);
+        // Cells, not their text: the caret leaves, the range is selected.
+        paged.contentSelection.setContentSelection(null);
+        deps.selectTableCell?.(range.anchor, range.focus);
+        return null;
+      }),
+    })),
     {
       id: TABLE_COMMAND_IDS.applyCellStyle,
       title: t(M.applyCellStyle),

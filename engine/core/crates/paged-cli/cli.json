@@ -4758,6 +4758,20 @@
               "valueNames": [
                 "STORY_ID"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "A table cell of the story to read instead, as JSON `{\"tableId\":\"…\",\"row\":0,\"col\":0}` (engine ADR 1397)",
+              "long": "cell",
+              "name": "cell",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "CELL"
+              ]
             }
           ],
           "longAbout": null,
@@ -10983,7 +10997,10 @@
             "moveArticleMember",
             "anchorFrame",
             "setStyleExportTag",
-            "applyFieldRemedy"
+            "removePicture",
+            "fitFrame",
+            "setHiddenTextView",
+            "duplicateSpread"
           ],
           "repeatable": false,
           "required": true,
@@ -24609,5 +24626,5 @@
       ]
     }
   ],
-  "protocol": 92
+  "protocol": 93
 }

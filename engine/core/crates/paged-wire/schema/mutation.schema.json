@@ -1833,6 +1833,25 @@
                   ],
                   "format": "float",
                   "default": null
+                },
+                "leading": {
+                  "description": "v93 (engine ADR 1397) — the leading in pt; `None` is Auto.",
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "format": "float",
+                  "default": null
+                },
+                "textColumnCount": {
+                  "description": "v93 (engine ADR 1397) — the text columns a new text frame has.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "uint32",
+                  "minimum": 0,
+                  "default": null
                 }
               }
             }
@@ -7702,6 +7721,111 @@
           ]
         },
         {
+          "description": "v93 (engine ADR 1397) — Remove picture: the graphic frame\n`element_id` (a rectangle, oval or polygon, or a picture anchored in\nthe text) keeps its box, path, fitting and wrap and loses its\npicture: the link, the embedded bytes, the image element, the\npicture's transform and the link's recorded metadata. Undoable in\none step; refused for a frame with no picture.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "removePicture"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "elementId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "elementId"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1397) — fit the graphic frame `element_id` by `fit`\n(`Proportionally`, `FillProportionally`, `ContentToFrame`,\n`CenterContent`, `ContentAwareFit`, or `FrameToContent`, the frame\nmade its picture's box), against the document as it stands when it\napplies: in a batch after a place, it fits the picture just placed.\nUndoable in one step (with the batch it joins).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "fitFrame"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "elementId": {
+                  "type": "string"
+                },
+                "fit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "elementId",
+                "fit"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1397) — the session's view of hidden text: `true`\nshows it, `false` hides it, absent follows the document's\npreference. View state like `setProofSetup`: never saved, no undo\nstep, the layout rebuilt.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setHiddenTextView"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "show": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ],
+                  "default": null
+                }
+              }
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1397) — duplicate the spread `spread` (its `Self`\nid, or the id of one of its pages) whole, its pages and what sits on\nthem, right after it; each text frame's story is copied as\n`duplicatePage` copies a page's. Undoable in one step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "duplicateSpread"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "spread": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "spread"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
           "description": "v93 (engine ADR 1399) — put a remedy the template's author approves\nin force on `frame_id`, a target of the text field `field` (its own\nframe or a further target), or with no `remedy` take the one in\nforce there away. A `lines` remedy lets the value take up to that\nmany lines there: the frame grows in height, the type keeps its\nsize. Refused for a remedy the field does not approve. A filler may:\nit is filling the field. Undoable in one step.",
           "type": "object",
           "properties": {
@@ -10201,6 +10325,11 @@
           "description": "The turn of a graphic frame's placed picture (rectangle, oval,\npolygon), degrees, as [`Self::FrameRotationAngle`] is the frame's:\nread as [`Self::ImageContentTransform`] decomposes. A write turns\nthe picture about the centre of the frame's box, the RotateContent\ngesture's pivot, so its scale, its mirroring and the point under\nthat centre stay; the frame does not move, and the inverse restores\nthe matrix exactly. `Value::Length(None)` reads on a frame whose\npicture has no transform of its own (it fills the frame); a write\nthere is refused.",
           "type": "string",
           "const": "imageContentRotationAngle"
+        },
+        {
+          "description": "A run's fill tint (`FillTint`), percent 0–100: `Value::Length`,\n`Length(None)` clears the run's own value (its style's, else the\nswatch at full strength). On a `StoryRange`. Paint-only.",
+          "type": "string",
+          "const": "characterFillTint"
         }
       ]
     },

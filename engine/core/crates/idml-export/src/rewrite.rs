@@ -9314,13 +9314,8 @@ mod tests {
         idml_import::Group {
             self_id: Some(self_id.to_string()),
             members,
-            transparency: Default::default(),
             item_transform,
-            corner_radius: None,
-            corner_option: None,
-            corners: Default::default(),
-            clip: false,
-            effect_stack: Vec::new(),
+            ..Default::default()
         }
     }
 

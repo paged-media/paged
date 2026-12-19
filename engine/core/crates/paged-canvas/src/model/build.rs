@@ -151,6 +151,7 @@ impl CanvasModel {
                 // Engine ADR 1306 — the view may leave nonprinting items
                 // off the screen, as the export leaves them out of print.
                 omit_nonprinting: self.view_settings.hide_nonprinting,
+                show_hidden_text: self.view_settings.show_hidden_text,
                 ..base
             },
             // Concept 3 — the export-time ONE-SHOT build: glyph side-channel

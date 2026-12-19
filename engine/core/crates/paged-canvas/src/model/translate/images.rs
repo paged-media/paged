@@ -24,7 +24,7 @@ impl CanvasModel {
     /// The frame a picture is placed in. A picture anchored in the text
     /// (ADR 208) is a Rectangle the page-item lookup does not reach, named
     /// by its bare id or its `kind:id` address as every frame argument is.
-    fn picture_frame(&self, element_id: &str) -> Option<paged_mutate::NodeId> {
+    pub(in crate::model) fn picture_frame(&self, element_id: &str) -> Option<paged_mutate::NodeId> {
         self.resolve_frame_node_id(element_id).or_else(|| {
             let address = element_id
                 .contains(':')

@@ -264,6 +264,10 @@ mutation_vocabulary! {
     MoveArticleMember,
     AnchorFrame,
     SetStyleExportTag,
+    RemovePicture,
+    FitFrame,
+    SetHiddenTextView,
+    DuplicateSpread,
     ApplyFieldRemedy,
 }
 

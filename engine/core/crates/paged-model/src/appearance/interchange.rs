@@ -429,6 +429,7 @@ fn bake_one(spread: &mut Spread, me: FrameRef, taken: &mut std::collections::Has
         corners: Default::default(),
         clip: false,
         effect_stack: Vec::new(),
+        text_wrap: None,
     };
     spread.groups.push(group);
     let g = FrameRef::Group(spread.groups.len() - 1);

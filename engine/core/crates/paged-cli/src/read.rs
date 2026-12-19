@@ -93,6 +93,10 @@ pub enum ReadCommand {
         on: ReadTarget,
         /// Story `Self` id.
         story_id: String,
+        /// A table cell of the story to read instead, as JSON
+        /// `{"tableId":"…","row":0,"col":0}` (engine ADR 1397).
+        #[arg(long)]
+        cell: Option<String>,
     },
     /// Every settable property of one style definition, in the shapes
     /// `SetStyleProperty` takes.
@@ -481,11 +485,17 @@ pub fn run(what: &ReadCommand) -> Result<()> {
             )?;
             emit(&reply, compact)
         }
-        ReadCommand::StoryContent { story_id, .. } => {
+        ReadCommand::StoryContent { story_id, cell, .. } => {
+            let cell = cell
+                .as_deref()
+                .map(serde_json::from_str)
+                .transpose()
+                .map_err(|e| anyhow!("--cell: {e}"))?;
             let reply = paged_host::reads::read(
                 &mut session,
                 MainToWorkerKind::RequestStoryContent {
                     story_id: story_id.clone(),
+                    cell,
                 },
             )?;
             emit(&reply, compact)

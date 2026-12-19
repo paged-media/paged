@@ -196,6 +196,9 @@ export function coversDoor(
         case "duplicatePage":
           covers("script:paged.duplicatePage");
           return;
+        case "duplicateSpread":
+          covers("script:paged.duplicateSpread");
+          return;
         case "editColorGroup":
           covers("script:paged.editColorGroup");
           return;
@@ -216,6 +219,9 @@ export function coversDoor(
           return;
         case "editSwatch":
           covers("script:paged.editSwatch");
+          return;
+        case "fitFrame":
+          covers("script:paged.fitFrame");
           return;
         case "generateIndex":
           covers("script:paged.generateIndex");
@@ -394,6 +400,9 @@ export function coversDoor(
         case "removeHeaderRow":
           covers("script:paged.removeHeaderRow");
           return;
+        case "removePicture":
+          covers("script:paged.removePicture");
+          return;
         case "renameArticle":
           covers("script:paged.renameArticle");
           return;
@@ -459,6 +468,9 @@ export function coversDoor(
           return;
         case "setFlowGrowRule":
           covers("script:paged.setFlowGrowRule");
+          return;
+        case "setHiddenTextView":
+          covers("script:paged.setHiddenTextView");
           return;
         case "setInkSetting":
           covers("script:paged.setInkSetting");

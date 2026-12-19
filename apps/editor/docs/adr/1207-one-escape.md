@@ -1,6 +1,7 @@
 # ADR 1207 — One Escape: an arbiter resolves each press once, in the specification's order
 
-- **Status:** Accepted 2026-11-13. Amended 2026-12-18: composing keys (see the last amendment).
+- **Status:** Accepted 2026-11-13. Amended 2026-12-18: composing keys; a tooltip open on a focused
+  button (see the amendments).
 - **Scope:** `packages/shell/src/interaction/escape-arbiter.ts` (the arbiter, `useEscapeHandler`,
   `escapeArbiterOf`, `isEscapeKey`), its handlers in `state/edit-context-controller.tsx`,
   `state/pending-placement.ts`, `cockpit/canvas-frame/ThreadingController.tsx`,
@@ -129,3 +130,14 @@ commands wait"). `listenForEditorKeys` and `useEditorKeys` (`state/editor-root.t
 pass a key an input method is composing (`isComposingKey`); a listener that must hear it asks
 with `{ hearComposition: true }`. The arbiter does, and still lets the composition have its
 Escape. Tests: `apps/canvas/test/states/field-composition-keys.dom.test.tsx`.
+
+## Amendment (2026-12-18): Escape dismisses a tooltip, and nothing else
+
+Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(the brief's 11.12: "Escape dismisses the tooltip without changing the document"). A tooltip that
+a focused or hovered control shows (Pages → Spreads' Duplicate spread,
+`apps/canvas/src/panels/pages/module/duplicate-spread.tsx`) is an open layer: while it shows it
+answers Escape in the `menu` tier with a handler of its own, which hides it and handles the
+press. That press reaches no later tier: the selection, an entered group and the document stay
+as they were, and the focus stays on the control. The next Escape goes on down the tiers as
+before. Tests: `apps/canvas/test/panels/pages-module.dom.test.tsx` (`DL-11.12`).

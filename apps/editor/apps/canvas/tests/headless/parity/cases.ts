@@ -157,6 +157,15 @@ const LAYER_SETUP: Mut = {
   args: { position: 0, name: "Parity layer" },
 };
 const layerId = (pre: ModelDump) => itemId(pre, "layers");
+/** A 24 × 36 px picture placed in the apart frame (a data URI, so its
+ *  size is known on every surface). */
+const PICTURE_SETUP: Mut = {
+  op: "placeImage",
+  args: {
+    elementId: P.apart,
+    uri: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAkCAIAAAAcrW15AAAAJklEQVR42mM4oaFBFcQwatCoQaMGjRo0atCoQaMGjRo0atBIMQgAxJ+xLn2WyvAAAAAASUVORK5CYII=",
+  },
+};
 const ARTICLE_SETUP: Mut = {
   op: "createArticle",
   args: { name: "Lead", members: [P.frame, P.textFrame] },
@@ -567,6 +576,22 @@ export const PARITY_CASES: readonly ParityCase[] = [
     args: { elementId: P.apart, uri: "file:///parity/relinked.png" },
     boa: (a) => `paged.relinkImage(${q(a.elementId)}, ${q(a.uri)})`,
   },
+  // Engine ADR 1397 — a frame emptied of its picture and kept; a fit as a
+  // mutation of its own (the picture's size is known: a data URI).
+  {
+    op: "removePicture",
+    setup: [PICTURE_SETUP],
+    args: { elementId: P.apart },
+    boa: (a) =>
+      `paged.removePicture(${q(A("rectangle", String(a.elementId)))})`,
+  },
+  {
+    op: "fitFrame",
+    setup: [PICTURE_SETUP],
+    args: { elementId: P.apart, fit: "Proportionally" },
+    boa: (a) =>
+      `paged.fitFrame(${q(A("rectangle", String(a.elementId)))}, ${q(a.fit)})`,
+  },
   {
     op: "duplicateElements",
     args: { elementIds: [E("rectangle", P.frame)], offset: [10, 10] },
@@ -843,6 +868,12 @@ export const PARITY_CASES: readonly ParityCase[] = [
     boa: (a) => `paged.duplicatePage(${q(a.page)})`,
   },
   {
+    // Engine ADR 1397 — a whole spread copied after itself.
+    op: "duplicateSpread",
+    args: { spread: P.spread },
+    boa: (a) => `paged.duplicateSpread(${q(a.spread)})`,
+  },
+  {
     op: "resizePage",
     args: { pageId: P.page2, bounds: [0, 0, 600, 400] },
     boa: (a) => `paged.resizePage(${q(a.pageId)}, ${q(a.bounds)})`,
@@ -1116,6 +1147,12 @@ export const PARITY_CASES: readonly ParityCase[] = [
     args: { profileName: null, simulatePaperWhite: true, intent: null },
     boa: (a) =>
       `paged.setProofSetup({ simulatePaperWhite: ${a.simulatePaperWhite} })`,
+  },
+  {
+    // Engine ADR 1397 — the session's view of hidden text.
+    op: "setHiddenTextView",
+    args: { show: true },
+    boa: (a) => `paged.setHiddenTextView(${String(a.show)})`,
   },
   // ----------------------------------------------------------- styles
   ...(["Paragraph", "Character", "Object", "Cell", "Table"] as const).flatMap(
