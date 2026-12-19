@@ -43,8 +43,8 @@ import {
   CompositionRenderer,
   ObjectFieldFrame,
   useObjectBinding,
+  useOriginName,
 } from "@paged-media/shell";
-import { useOriginName } from "@paged-media/shell/control-bar";
 import { SmartDialMicro } from "@paged-media/ui";
 import type { Value } from "@paged-media/client";
 
