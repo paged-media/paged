@@ -5877,7 +5877,7 @@ export interface GuideSummary {
      */
     pageIndex: number;
     /**
-     * v92 (engine ADR 1398) — the guide is locked (`setGuideLocked`): a
+     * v93 (engine ADR 1398) — the guide is locked (`setGuideLocked`): a
      * `moveGuide` on it is refused.
      */
     locked?: boolean;
