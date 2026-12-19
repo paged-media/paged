@@ -7617,7 +7617,7 @@
           ]
         },
         {
-          "description": "v92 (engine ADR 1394) — anchor the existing frame `frame_id` (a text\nor graphic frame on a page) in story `story_id` at char `offset`\n(the `InsertAnchoredFrame` address space; `paragraph` says which\nparagraph an offset at a break stands in): it leaves the page and\nbecomes an anchored object, keeping its id, look, picture or story.\n`position` `\"custom\"` places it from the anchor by (`x_offset`,\n`y_offset`) pt; `\"inline\"` (the default) makes it a character of\nits line. Refused for a threaded text frame, a group's member and a\ntext frame in its own story. Undoable in one step.",
+          "description": "v92 (engine ADR 1394) — anchor the existing frame `frame_id` (a text\nor graphic frame on a page) in story `story_id` at char `offset`\n(the `InsertAnchoredFrame` address space; `paragraph` says which\nparagraph an offset at a break stands in): it leaves the page and\nbecomes an anchored object, keeping its id, look, picture or story.\n`position` `\"custom\"` places it from the anchor by (`x_offset`,\n`y_offset`) pt, InDesign's X and Y Offset (engine ADR 1500: X runs\naway from a left-aligned reference); `\"inline\"` (the default) makes\nit a character of its line. Refused for a threaded text frame, a group's member and a\ntext frame in its own story. Undoable in one step.",
           "type": "object",
           "properties": {
             "op": {
@@ -7669,6 +7669,31 @@
                 "frameId",
                 "storyId",
                 "offset"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "Engine ADR 1500 — Release: the anchored object `frame_id` (a\ntext or graphic frame anchored in a story) leaves its text for the\nspread it is drawn on, where it stands as it was drawn; it keeps its\nid, look, picture or story, and its marker is gone. Refused for an\nobject that is not on a page (its text is overset) and for an\nanchored group. Undoable in one step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "releaseAnchoredFrame"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "frameId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "frameId"
               ]
             }
           },
@@ -8734,6 +8759,11 @@
           "description": "W2.5 — `<ContourOption IncludeInsideEdges=\"…\">`. `Value::Bool`.\n`true` lets text flow into a contour's interior holes. Same\n`Option<TextWrap>` handling as `FrameTextWrapContourType`.\n`None`→default undo note like `CharacterUnderline` (the field is\n`Option<bool>`; undo of a write whose prior was `None` restores\n`Some(false)`).",
           "type": "string",
           "const": "frameTextWrapContourIncludeInside"
+        },
+        {
+          "description": "Engine ADR 1501 — `<TextWrapPreference TextWrapSide=\"…\">`, the side\nof the obstacle text stands on. `Value::Text` carrying the IDML\ntoken (`\"BothSides\"`, `\"LeftSide\"`, `\"RightSide\"`,\n`\"SideTowardsSpine\"`, `\"SideAwayFromSpine\"`, `\"LargestArea\"`); the\nempty string clears it (both sides). Same `Option<TextWrap>`\nhandling as `FrameTextWrapContourType`.",
+          "type": "string",
+          "const": "frameTextWrapSide"
         },
         {
           "description": "SDK Phase 5 (v1 sweep) — paragraph alignment / justification.\nWire value is `Value::Text` carrying the IDML attribute string\n(`\"LeftAlign\"`, `\"CenterAlign\"`, `\"RightAlign\"`,\n`\"LeftJustified\"`, `\"CenterJustified\"`, `\"RightJustified\"`,\n`\"FullyJustified\"`, `\"ToBindingSide\"`, `\"AwayFromBindingSide\"`)\n— the same shape `Justification::as_idml()` round-trips\nthrough. Addressed against a `NodeId::StoryRange`; the apply\narm rounds the range to whole paragraphs (paragraphs are\natomic in IDML). Unknown strings raise `InvalidValue`.",

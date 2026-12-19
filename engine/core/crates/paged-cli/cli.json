@@ -771,6 +771,20 @@
         },
         {
           "defaults": [],
+          "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+          "long": "articles-reading-order",
+          "name": "articles_reading_order",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "ARTICLES_READING_ORDER"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them",
           "long": "comments",
           "name": "comments",
@@ -1593,6 +1607,20 @@
         },
         {
           "defaults": [],
+          "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+          "long": "articles-reading-order",
+          "name": "articles_reading_order",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "ARTICLES_READING_ORDER"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them",
           "long": "comments",
           "name": "comments",
@@ -2369,6 +2397,20 @@
           "takesValues": false,
           "valueNames": [
             "TAGGED"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+          "long": "articles-reading-order",
+          "name": "articles_reading_order",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "ARTICLES_READING_ORDER"
           ]
         },
         {
@@ -3283,6 +3325,20 @@
           "takesValues": false,
           "valueNames": [
             "TAGGED"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+          "long": "articles-reading-order",
+          "name": "articles_reading_order",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "ARTICLES_READING_ORDER"
           ]
         },
         {
@@ -9426,6 +9482,20 @@
         },
         {
           "defaults": [],
+          "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+          "long": "articles-reading-order",
+          "name": "articles_reading_order",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "ARTICLES_READING_ORDER"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them",
           "long": "comments",
           "name": "comments",
@@ -10132,6 +10202,20 @@
           "takesValues": false,
           "valueNames": [
             "TAGGED"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+          "long": "articles-reading-order",
+          "name": "articles_reading_order",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "ARTICLES_READING_ORDER"
           ]
         },
         {
@@ -10996,6 +11080,7 @@
             "removeArticleMember",
             "moveArticleMember",
             "anchorFrame",
+            "releaseAnchoredFrame",
             "setStyleExportTag",
             "removePicture",
             "fitFrame",
@@ -11220,6 +11305,20 @@
           "takesValues": false,
           "valueNames": [
             "TAGGED"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+          "long": "articles-reading-order",
+          "name": "articles_reading_order",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "ARTICLES_READING_ORDER"
           ]
         },
         {
@@ -12134,6 +12233,20 @@
               "takesValues": false,
               "valueNames": [
                 "TAGGED"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+              "long": "articles-reading-order",
+              "name": "articles_reading_order",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "ARTICLES_READING_ORDER"
               ]
             },
             {
@@ -13106,6 +13219,20 @@
               "takesValues": false,
               "valueNames": [
                 "TAGGED"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+              "long": "articles-reading-order",
+              "name": "articles_reading_order",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "ARTICLES_READING_ORDER"
               ]
             },
             {
@@ -14220,6 +14347,20 @@
             },
             {
               "defaults": [],
+              "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+              "long": "articles-reading-order",
+              "name": "articles_reading_order",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "ARTICLES_READING_ORDER"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them",
               "long": "comments",
               "name": "comments",
@@ -15126,6 +15267,20 @@
             },
             {
               "defaults": [],
+              "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+              "long": "articles-reading-order",
+              "name": "articles_reading_order",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "ARTICLES_READING_ORDER"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them",
               "long": "comments",
               "name": "comments",
@@ -15930,6 +16085,20 @@
               "takesValues": false,
               "valueNames": [
                 "TAGGED"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+              "long": "articles-reading-order",
+              "name": "articles_reading_order",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "ARTICLES_READING_ORDER"
               ]
             },
             {
@@ -16794,6 +16963,20 @@
               "takesValues": false,
               "valueNames": [
                 "TAGGED"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+              "long": "articles-reading-order",
+              "name": "articles_reading_order",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "ARTICLES_READING_ORDER"
               ]
             },
             {
@@ -19262,6 +19445,20 @@
             },
             {
               "defaults": [],
+              "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+              "long": "articles-reading-order",
+              "name": "articles_reading_order",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "ARTICLES_READING_ORDER"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them",
               "long": "comments",
               "name": "comments",
@@ -20304,6 +20501,20 @@
             },
             {
               "defaults": [],
+              "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+              "long": "articles-reading-order",
+              "name": "articles_reading_order",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "ARTICLES_READING_ORDER"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them",
               "long": "comments",
               "name": "comments",
@@ -20982,6 +21193,20 @@
               "takesValues": false,
               "valueNames": [
                 "TAGGED"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+              "long": "articles-reading-order",
+              "name": "articles_reading_order",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "ARTICLES_READING_ORDER"
               ]
             },
             {
@@ -21914,6 +22139,20 @@
             },
             {
               "defaults": [],
+              "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+              "long": "articles-reading-order",
+              "name": "articles_reading_order",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "ARTICLES_READING_ORDER"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them",
               "long": "comments",
               "name": "comments",
@@ -22606,6 +22845,20 @@
               "takesValues": false,
               "valueNames": [
                 "TAGGED"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "With --tagged, the structure follows the document's articles, as InDesign's \"Use for Reading Order in Tagged PDF\" writes it",
+              "long": "articles-reading-order",
+              "name": "articles_reading_order",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "ARTICLES_READING_ORDER"
               ]
             },
             {
