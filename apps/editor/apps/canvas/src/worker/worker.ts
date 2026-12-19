@@ -65,7 +65,7 @@ import {
   GESTURE_SAB_OFFSETS,
 } from "@paged-media/client";
 import { createDataBridgeCaller } from "@paged-media/client";
-import { WorkerRenderer, type RendererWasm } from "./render";
+import { WorkerRenderer, type PageInfo, type RendererWasm } from "./render";
 // Decision-B package boundary: the engine wasm now ships in the
 // published `@paged-media/canvas-wasm` package. The wasm-bindgen
 // `--target web` loader's `default()` would, with no argument, fetch
@@ -1535,11 +1535,8 @@ async function attachRenderer(
 
   const wasmShim: RendererWasm = {
     pageCount: () => worker!.pageCount(),
-    pageInfo: (index) => {
-      const arr = worker!.pageInfo(index) as unknown as
-        [string, number, number, number?, number?] | undefined;
-      return arr;
-    },
+    pageInfo: (index) =>
+      worker!.pageInfo(index) as unknown as PageInfo | undefined,
     renderTilePng: (pageId, widthPx) => worker!.renderTilePng(pageId, widthPx),
     screenExtent: (pageId) => worker!.screenExtent?.(pageId),
     pageComposed: (index) => worker!.pageComposed?.(index) ?? true,

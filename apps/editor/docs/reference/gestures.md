@@ -299,7 +299,7 @@ view's rotation, and a rotation shows its angle (`tests/e2e/uxi-geometry.spec.ts
 | TH-02 | Click out-port → drag new frame                      | Frame created and threaded in one Operation                                                                                       |
 | TH-03 | Out-port click → Esc                                 | Loaded-cursor state cleared, no mutation                                                                                          |
 | TH-04 | Threading cycle prevention (A→B→A)                   | Rejected with defined error                                                                                                       |
-| GD-01 | Drag guide from ruler                                | Guide created on release inside page; aborted if released over ruler                                                              |
+| GD-01 | Drag guide from ruler                                | Guide created on release inside page, on the nearest place the ruler names; aborted if released over ruler                        |
 | GD-02 | Drag existing guide back to ruler                    | Guide deleted (one Operation)                                                                                                     |
 | GD-03 | Guide drag with Esc                                  | Original position restored                                                                                                        |
 | PZ-01 | Spacebar-pan during another tool                     | Pan is a non-mutating gesture; document hash unchanged; viewport transform updated                                                |
@@ -443,25 +443,25 @@ These are the non-negotiables. Each is encoded as a reusable assertion helper us
 
 The full gesture inventory with the dimensions each must be tested against. ✓ = dedicated tests required; numbers refer to section IDs above.
 
-| Gesture                       | Constraints (Shift/Alt/Cmd) | Mid-gesture keys                                     | Snapping                       | Esc/abort           | Undo       | Visual   | E2E        |
-| ----------------------------- | --------------------------- | ---------------------------------------------------- | ------------------------------ | ------------------- | ---------- | -------- | ---------- |
-| Move/drag frame               | ✓ TR-01                     | live-drag delay GC-02                                | ✓ SNAP-*                       | ✓                   | ✓          | VR-02/03 | E2E-01     |
-| Duplicate-drag (Alt)          | ✓ axis w/ Shift             | Alt evaluated at **release** vs. begin — assert spec | ✓                              | ✓ (clone discarded) | ✓          | —        | E2E-01 var |
-| Resize (8 handles)            | ✓ TR-02/03/04               | —                                                    | equal-dim SNAP-04              | ✓                   | ✓          | VR-01    | E2E-01     |
-| Rotate                        | ✓ TR-05                     | —                                                    | angle snap                     | ✓                   | ✓          | VR-04    | E2E-01     |
-| Shear                         | TR-07                       | —                                                    | —                              | ✓                   | ✓          | —        | smoke      |
-| Content scale (direct select) | ✓                           | —                                                    | —                              | ✓                   | ✓          | —        | smoke      |
-| Shape/frame creation          | ✓ DR-02/03                  | space DR-04, arrows DR-05/06/07                      | grid/guides                    | ✓                   | ✓          | VR-05    | E2E-02     |
-| Pen tool                      | Alt DR-09                   | Esc DR-11                                            | anchor snap                    | ✓                   | ✓ per-path | VR-06    | E2E-03     |
-| Direct path edit              | ✓ handle symmetry           | —                                                    | ✓                              | ✓                   | ✓          | VR-06    | smoke      |
-| Marquee select                | Shift add SEL-03            | —                                                    | —                              | ✓                   | n/a*       | VR-07    | E2E-04     |
-| Click-through drill           | Cmd HT-05                   | —                                                    | —                              | n/a                 | n/a        | —        | smoke      |
-| Text drag select              | granularity SEL-05          | —                                                    | —                              | ✓                   | n/a*       | —        | smoke      |
-| Drag-and-drop text            | —                           | Esc returns text                                     | —                              | ✓                   | ✓          | —        | smoke      |
-| Text threading                | —                           | Esc TH-03                                            | —                              | ✓                   | ✓          | VR-08    | E2E-05     |
-| Guide drag                    | —                           | Esc GD-03                                            | snaps to ruler ticks? per spec | ✓                   | ✓          | VR-09    | E2E-06     |
-| Pan (space/hand)              | —                           | —                                                    | —                              | n/a (non-mutating)  | n/a        | —        | E2E-08     |
-| Zoom drag / pinch             | —                           | —                                                    | —                              | n/a                 | n/a        | VR-10    | E2E-08/10  |
+| Gesture                       | Constraints (Shift/Alt/Cmd) | Mid-gesture keys                                     | Snapping           | Esc/abort           | Undo       | Visual   | E2E        |
+| ----------------------------- | --------------------------- | ---------------------------------------------------- | ------------------ | ------------------- | ---------- | -------- | ---------- |
+| Move/drag frame               | ✓ TR-01                     | live-drag delay GC-02                                | ✓ SNAP-*           | ✓                   | ✓          | VR-02/03 | E2E-01     |
+| Duplicate-drag (Alt)          | ✓ axis w/ Shift             | Alt evaluated at **release** vs. begin — assert spec | ✓                  | ✓ (clone discarded) | ✓          | —        | E2E-01 var |
+| Resize (8 handles)            | ✓ TR-02/03/04               | —                                                    | equal-dim SNAP-04  | ✓                   | ✓          | VR-01    | E2E-01     |
+| Rotate                        | ✓ TR-05                     | —                                                    | angle snap         | ✓                   | ✓          | VR-04    | E2E-01     |
+| Shear                         | TR-07                       | —                                                    | —                  | ✓                   | ✓          | —        | smoke      |
+| Content scale (direct select) | ✓                           | —                                                    | —                  | ✓                   | ✓          | —        | smoke      |
+| Shape/frame creation          | ✓ DR-02/03                  | space DR-04, arrows DR-05/06/07                      | grid/guides        | ✓                   | ✓          | VR-05    | E2E-02     |
+| Pen tool                      | Alt DR-09                   | Esc DR-11                                            | anchor snap        | ✓                   | ✓ per-path | VR-06    | E2E-03     |
+| Direct path edit              | ✓ handle symmetry           | —                                                    | ✓                  | ✓                   | ✓          | VR-06    | smoke      |
+| Marquee select                | Shift add SEL-03            | —                                                    | —                  | ✓                   | n/a*       | VR-07    | E2E-04     |
+| Click-through drill           | Cmd HT-05                   | —                                                    | —                  | n/a                 | n/a        | —        | smoke      |
+| Text drag select              | granularity SEL-05          | —                                                    | —                  | ✓                   | n/a*       | —        | smoke      |
+| Drag-and-drop text            | —                           | Esc returns text                                     | —                  | ✓                   | ✓          | —        | smoke      |
+| Text threading                | —                           | Esc TH-03                                            | —                  | ✓                   | ✓          | VR-08    | E2E-05     |
+| Guide drag                    | —                           | Esc GD-03                                            | snaps to the ruler | ✓                   | ✓          | VR-09    | E2E-06     |
+| Pan (space/hand)              | —                           | —                                                    | —                  | n/a (non-mutating)  | n/a        | —        | E2E-08     |
+| Zoom drag / pinch             | —                           | —                                                    | —                  | n/a                 | n/a        | VR-10    | E2E-08/10  |
 
 \* If selection is non-undoable (InDesign behavior), assert that explicitly — tests should fail if someone accidentally makes selection emit Operations.
 

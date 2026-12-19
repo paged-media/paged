@@ -185,8 +185,13 @@ export function createFreeTransformHandler(): GestureHandler {
       const pages = await paged.client.collection<{
         selfId: string;
         sizePt: [number, number];
+        canvasOriginPt?: [number, number] | null;
       }>("pages");
-      const rects = layoutPageRects(pages.map((p) => p.sizePt));
+      // Engine ADR 1011 — each page at its place on the canvas.
+      const rects = layoutPageRects(
+        pages.map((p) => p.sizePt),
+        pages.flatMap((p) => (p.canvasOriginPt ? [p.canvasOriginPt] : [])),
+      );
       pageRects = new Map(pages.map((p, i) => [p.selfId, rects[i]!]));
     } catch {
       /* no pages yet */

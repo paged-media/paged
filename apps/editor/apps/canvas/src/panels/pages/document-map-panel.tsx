@@ -71,6 +71,7 @@ import {
   Icon,
   StatusPill,
   groupSpreads,
+  pagesRect,
   revealing,
   useDeclaredPageNoun,
   useSelection,
@@ -446,18 +447,15 @@ export function DocumentMapPanel(_props: PanelProps) {
   }, [entries, query, pageByIndex]);
 
   const jumpToIndices = (pageIndices: number[]) => {
-    // `layoutPages` stacks ALL pages vertically (spreads are not
-    // side-by-side), so fitting the union rect of a multi-page spread
-    // lands the camera on the inter-page GAP. Fit the spread's FIRST
-    // page instead; a spread-aware `layoutPages` (pages of one spread
-    // side by side) is the structural fix (follow-up).
-    const first = pageIndices.map((i) => rects[i]).find((r) => r != null);
-    if (!first) return;
+    // A page, or a spread whole: its pages sit side by side (engine ADR
+    // 1011, amendment 2).
+    const target = pagesRect(rects, pageIndices);
+    if (!target) return;
     animateCamera(
       fitCamera(
         viewportSize[0],
         viewportSize[1],
-        first,
+        target,
         40,
         camera.rotation ?? 0,
       ),

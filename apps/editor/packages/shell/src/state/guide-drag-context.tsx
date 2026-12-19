@@ -67,20 +67,20 @@ export type GuideOrientation = "horizontal" | "vertical";
 /**
  * A guide in the optimistic mirror. `id` is the engine's positional
  * address — `Guide/<spreadId>/<index>` — the same string moveGuide /
- * deleteGuide expect. `position` is the spread-local coordinate on
+ * deleteGuide expect. `position` is the page-local coordinate on
  * the perpendicular axis (x for vertical, y for horizontal), in pt,
  * matching the engine's `position` argument. `pageId` is the page
- * the guide visually belongs to (the overlay draws it across that
- * page's rect); kept alongside `spreadId` so a single-page-per-spread
- * document — the common case — renders without a spread→page map.
+ * the guide is on (the overlay draws it across that page's rect).
  */
 export interface OptimisticGuide {
   id: string;
   spreadId: string;
   orientation: GuideOrientation;
   pageId: PageId;
-  /** Spread-local coordinate on the perpendicular axis, pt. */
+  /** Page-local coordinate on the perpendicular axis, pt. */
   position: number;
+  /** The guide is locked (`setGuideLocked`): a move is refused. */
+  locked?: boolean;
 }
 
 /**

@@ -26,12 +26,13 @@ import { describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import {
   currentPageIndex,
+  pagesRect,
   zoomCameraTo,
   ZOOM_MAX_SCALE,
 } from "@paged-media/shell";
 
 import { pageStep, selectionRect, spreadRect } from "../../src/ui/fit-views";
-import { layoutPages } from "../../src/ui/layout";
+import { layoutPages, openingView } from "../../src/ui/layout";
 
 // Four Letter pages stacked with the layout's 24 pt gap.
 const rects = layoutPages([
@@ -70,6 +71,29 @@ describe("the fit views", () => {
     // A single-page spread, or one the worker did not name, is the page.
     expect(spreadRect(rects, spreads, 0)).toEqual(rects[0]!);
     expect(spreadRect(rects, [null, null, null, null], 2)).toEqual(rects[2]!);
+  });
+
+  test("facing pages are framed as the sheet they make", () => {
+    // Page 1 right of the spine, 2 and 3 side by side under it.
+    const origins: [number, number][] = [
+      [0, 0],
+      [-612, 816],
+      [0, 816],
+    ];
+    const facing = layoutPages(
+      origins.map(() => [612, 792] as const),
+      origins,
+    );
+    const pair = { x: -612, y: 816, w: 1224, h: 792 };
+    expect(spreadRect(facing, ["s1", "s2", "s2"], 2)).toEqual(pair);
+    expect(pagesRect(facing, [1, 2])).toEqual(pair);
+    // A jump to one page fits that page; one that is gone, nothing.
+    expect(pagesRect(facing, [2])).toEqual(facing[2]!);
+    expect(pagesRect(facing, [7])).toBeNull();
+    // It opens on the first spread: the cover alone, or the first pair.
+    expect(openingView(facing)).toEqual(facing[0]!);
+    expect(openingView(facing.slice(1))).toEqual(pair);
+    expect(openingView([])).toEqual({ x: 0, y: 0, w: 0, h: 0 });
   });
 
   test("Fit selection boxes the items where their pages are", () => {

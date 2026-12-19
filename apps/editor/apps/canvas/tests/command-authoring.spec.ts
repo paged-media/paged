@@ -424,7 +424,7 @@ test.describe("U7 — paged.insert.* command authoring", () => {
     // AND it is NOT centred — the click decided the position.
     //
     // Only a coarse check here on purpose: page-local bounds are
-    // relative to the page's origin in the `layoutPages` stack, which is
+    // relative to the page's origin on the canvas (`layoutPages`), which is
     // NOT the document origin, so comparing `left` against a camera-
     // inverted click needs the page rect and gets fragile. The exact
     // pointer tracking is asserted origin-independently in the

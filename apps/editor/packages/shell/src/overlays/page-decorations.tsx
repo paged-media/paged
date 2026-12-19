@@ -22,11 +22,19 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import type { PageId } from "@paged-media/client";
 import { defineMessages, t } from "@paged-media/strings";
 
+import { useCollection } from "../catalog/use-collection";
+import {
+  boxAround,
+  pageNeighbours,
+  spreadOnCanvas,
+} from "../cockpit/canvas-frame/page-layout";
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import { useDocument } from "../state/document-context";
 import { getViewToggle, subscribeViewToggles } from "../state/view-toggles";
 import { useEditorScope } from "../state/editor-scope";
 import { capitalise, useDeclaredPageNoun } from "../state/page-noun";
+import { zoomTier } from "../state/semantic-zoom";
+import { proofBox, type PageBleed } from "./proof-surface";
 
 const M = defineMessages("shell.pageDecorations", {
   caption: "Page {n}",
@@ -48,15 +56,17 @@ interface CaptionRect {
 /**
  * Where page `i`'s caption goes (editor ADR "Page lenses and semantic
  * zoom", UX audit F-57): under the page while `CAPTION_ROOM_PX` of
- * pasteboard is free below it at `scale`, else beside its top-left corner,
- * outside the page, so it never lies on the next page's content (the
- * stacked pages' 24 pt gap is 2 px at 10 %).
+ * pasteboard is free below it at `scale`, else beside its top corner,
+ * outside the page, so it never lies on another page's content (the 24 pt
+ * between two spreads are 2 px at 10 %): its left side, or its right one
+ * when a facing page touches the left. A page between two others has no
+ * side of its own, and no caption there.
  */
 export function captionPlace(
   rects: ReadonlyArray<CaptionRect>,
   i: number,
   scale: number,
-): "below" | "side" {
+): "below" | "side" | "right" | null {
   const r = rects[i];
   if (!r) return "below";
   const bottom = r.y + r.h;
@@ -66,7 +76,46 @@ export function captionPlace(
     const overlapsX = q.x < r.x + r.w && q.x + q.w > r.x;
     if (overlapsX && q.y >= bottom) room = Math.min(room, q.y - bottom);
   });
-  return room * scale >= CAPTION_ROOM_PX ? "below" : "side";
+  if (room * scale >= CAPTION_ROOM_PX) return "below";
+  const beside = pageNeighbours(rects, i);
+  if (!beside.left) return "side";
+  return beside.right ? null : "right";
+}
+
+/** The arm of a bleed corner, CSS px. */
+const BLEED_CORNER_PX = 14;
+
+/**
+ * The corners of each spread's bleed, as one path: how far artwork has to
+ * run past the trim. The pages of a spread that touch share one outline; a
+ * spread whose pages have no bleed has none.
+ */
+export function bleedCorners(
+  rects: ReadonlyArray<CaptionRect>,
+  bleeds: ReadonlyArray<PageBleed | undefined>,
+  scale: number,
+): string {
+  const arm = BLEED_CORNER_PX / scale;
+  const out: string[] = [];
+  for (let i = 0; i < rects.length;) {
+    const pages = spreadOnCanvas(rects, i);
+    const trim = boxAround(pages.map((p) => rects[p]!))!;
+    const box = boxAround(
+      pages.map((p) =>
+        proofBox(rects[p]!, bleeds[p], true, pageNeighbours(rects, p)),
+      ),
+    )!;
+    i += pages.length;
+    if (box.w - trim.w < 0.01 && box.h - trim.h < 0.01) continue;
+    const [x1, y1] = [box.x + box.w, box.y + box.h];
+    out.push(
+      `M ${box.x} ${box.y + arm} V ${box.y} h ${arm}`,
+      `M ${x1 - arm} ${box.y} H ${x1} v ${arm}`,
+      `M ${x1} ${y1 - arm} V ${y1} h ${-arm}`,
+      `M ${box.x + arm} ${y1} H ${box.x} v ${-arm}`,
+    );
+  }
+  return out.join(" ");
 }
 
 /**
@@ -76,7 +125,8 @@ export function captionPlace(
  * from the registry's `pageRects` map; anchor badges come from the
  * resolution table on DocumentContext, and only when View ▸ Show
  * heading anchors asks for them — they are a diagnostic of the
- * resolver, not chrome every document with a heading should wear.
+ * resolver, not chrome every document with a heading should wear. With
+ * them the corners of each spread's bleed, except in an overview.
  */
 function PageDecorationsRender(props: OverlayProps) {
   const { resolution } = useDocument();
@@ -90,13 +140,41 @@ function PageDecorationsRender(props: OverlayProps) {
   // in a proof (state/editing-aids.ts).
   const inv = 1 / props.camera.scale;
   const out: ReactNode[] = [];
+  const pages = useCollection<PageBleed>("pages");
 
   const rects = [...props.pageRects.values()];
+  if (pages && zoomTier(props.camera.scale) !== "overview") {
+    const byId = new Map(pages.map((p) => [p.selfId, p]));
+    const bleeds = [...props.pageRects.keys()].map((id) => byId.get(`${id}`));
+    const d = bleedCorners(rects, bleeds, props.camera.scale);
+    if (d) {
+      out.push(
+        <path
+          key="bleed"
+          data-bleed-corners=""
+          d={d}
+          fill="none"
+          style={{ stroke: "var(--pg-muted-fg)" }}
+          strokeWidth={1}
+          vectorEffect="non-scaling-stroke"
+          pointerEvents="none"
+        />,
+      );
+    }
+  }
   let i = 0;
   for (const [pageId, r] of props.pageRects) {
     const place = captionPlace(rects, i, props.camera.scale);
+    if (!place) {
+      i += 1;
+      continue;
+    }
     const below = place === "below";
-    const x = below ? r.x + r.w / 2 : r.x - 8 * inv;
+    const { x, anchor } = {
+      below: { x: r.x + r.w / 2, anchor: "middle" as const },
+      side: { x: r.x - 8 * inv, anchor: "end" as const },
+      right: { x: r.x + r.w + 8 * inv, anchor: "start" as const },
+    }[place];
     const y = below ? r.y + r.h + 14 * inv : r.y + 11 * inv;
     out.push(
       <g
@@ -106,7 +184,7 @@ function PageDecorationsRender(props: OverlayProps) {
         transform={`translate(${x}, ${y}) scale(${inv})`}
       >
         <text
-          textAnchor={below ? "middle" : "end"}
+          textAnchor={anchor}
           fontSize={11}
           fontFamily="var(--font-sans)"
           fill="var(--canvas-surround-fg)"

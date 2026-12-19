@@ -31,17 +31,9 @@
 //
 // InDesign's chords, its View menu's names.
 
-import type { PageRect } from "./layout";
+import { boxAround } from "@paged-media/shell/page-layout";
 
-/** The box around `rects`, or null for none. */
-function union(rects: ReadonlyArray<PageRect>): PageRect | null {
-  if (rects.length === 0) return null;
-  const left = Math.min(...rects.map((r) => r.x));
-  const top = Math.min(...rects.map((r) => r.y));
-  const right = Math.max(...rects.map((r) => r.x + r.w));
-  const bottom = Math.max(...rects.map((r) => r.y + r.h));
-  return { x: left, y: top, w: right - left, h: bottom - top };
-}
+import type { PageRect } from "./layout";
 
 /** The pages of the spread page `index` belongs to, boxed. `spreadIds`
  *  is parallel to `rects` (a page's `spreadId`); a page whose spread is
@@ -55,7 +47,7 @@ export function spreadRect(
   if (!page) return null;
   const spread = spreadIds[index];
   if (!spread) return page;
-  return union(rects.filter((_, i) => spreadIds[i] === spread));
+  return boxAround(rects.filter((_, i) => spreadIds[i] === spread));
 }
 
 /** One selected item as `elementGeometry` reports it: page-local
@@ -105,7 +97,7 @@ export function selectionRect(
       h: Math.max(...ys) - minY,
     });
   }
-  return union(boxes);
+  return boxAround(boxes);
 }
 
 /** Where a page key goes from page `current` of `count`: null when it

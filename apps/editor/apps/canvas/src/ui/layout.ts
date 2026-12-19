@@ -19,80 +19,41 @@
 
 // Document-space page layout helpers.
 //
-// Every page sits at its place on the canvas (engine ADR 1011: an
-// artboard's position, `DocumentHandle.pageOriginsPt`); a page nobody
-// placed sits in the default vertical stack, `gapPt` under the one
-// before. All coordinates are in points (pt), the IDML unit. The camera
+// Every page sits at its place on the canvas (engine ADR 1011,
+// `DocumentHandle.pageOriginsPt`): where somebody put it (an artboard),
+// else beside the pages of its spread, the spreads in one column. All coordinates are in points (pt), the IDML unit. The camera
 // transform maps these to viewport (CSS) pixels.
 
 import type { Camera } from "@paged-media/client";
-// Deep import: the worker reads this module, and the shell barrel pulls in React.
+// Deep imports: the worker reads this module, and the shell barrel pulls in React.
+import {
+  boxAround,
+  layoutPageRects,
+  spreadRectOnCanvas,
+  type ShellPageRect,
+} from "@paged-media/shell/page-layout";
 import { clampScale } from "@paged-media/shell/state/zoom-range";
 
-export interface PageRect {
-  /** Top-left x in document space (pt). */
-  x: number;
-  /** Top-left y in document space (pt). */
-  y: number;
-  /** Width in document space (pt). */
-  w: number;
-  /** Height in document space (pt). */
-  h: number;
-}
-
-/** The default gap between stacked pages, pt (`CANVAS_PAGE_GAP_PT`). */
-export const PAGE_GAP_PT = 24;
-
-/**
- * One rect per page, in the same order as `pageSizesPt`. With
- * `pageOriginsPt` (the engine's canvas origins, one per page) each page
- * sits at its origin; without them — an older worker, a test — the
- * pages stack vertically at x = 0 with `gapPt` between them, the layout
- * the engine's default slots reproduce exactly.
- */
-export function layoutPages(
-  pageSizesPt: ReadonlyArray<readonly [number, number]>,
-  pageOriginsPt?: ReadonlyArray<readonly [number, number]> | null,
-  gapPt = PAGE_GAP_PT,
-): PageRect[] {
-  const out: PageRect[] = [];
-  const placed =
-    pageOriginsPt != null && pageOriginsPt.length === pageSizesPt.length;
-  let y = 0;
-  pageSizesPt.forEach(([w, h], i) => {
-    const at = placed ? pageOriginsPt[i] : null;
-    out.push(at ? { x: at[0], y: at[1], w, h } : { x: 0, y, w, h });
-    y += h + gapPt;
-  });
-  return out;
-}
+// The layout itself is the shell's, whose rulers and overlays read it too.
+export { layoutPageRects as layoutPages };
+export type PageRect = ShellPageRect;
 
 /**
  * Total bounding box of all pages in document space. Used by
  * fit-to-document and to constrain pan bounds.
  */
 export function documentBounds(rects: ReadonlyArray<PageRect>): PageRect {
-  if (rects.length === 0) return { x: 0, y: 0, w: 0, h: 0 };
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const r of rects) {
-    if (r.x < minX) minX = r.x;
-    if (r.y < minY) minY = r.y;
-    if (r.x + r.w > maxX) maxX = r.x + r.w;
-    if (r.y + r.h > maxY) maxY = r.y + r.h;
-  }
-  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+  return boxAround(rects) ?? { x: 0, y: 0, w: 0, h: 0 };
 }
 
 /**
- * What a document opens on: its first page (UX audit F-32 — the view Home
- * gives, with the page indicator on 1), not the whole document, which on
- * a long document is a strip of slivers at a few percent.
+ * What a document opens on: its first spread (UX audit F-32, with the page
+ * indicator on 1; page 1 alone in a document with facing pages), not the
+ * whole document, which on a long document is a strip of slivers at a few
+ * percent.
  */
 export function openingView(rects: ReadonlyArray<PageRect>): PageRect {
-  return rects[0] ?? { x: 0, y: 0, w: 0, h: 0 };
+  return spreadRectOnCanvas(rects, 0) ?? { x: 0, y: 0, w: 0, h: 0 };
 }
 
 /**

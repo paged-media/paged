@@ -66,3 +66,9 @@ for itself would have to re-derive the page geometry, the camera and the text's 
   test as functions; balloons beside the page level with their anchors, pushed down, leader in
   the item's colour, following a mutation, re-read on the bundle's change, the current balloon,
   nothing for another context).
+
+## Amendment 2026-12-19 — beside the spread
+
+Where pages touch (engine ADR 1011, amendment 2) the band stands beside the spread: a left page's
+balloons on its left, a right page's on its right, those of a page between two others with the right
+one's, in one column so none overlap.

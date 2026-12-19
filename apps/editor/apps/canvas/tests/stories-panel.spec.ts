@@ -264,7 +264,7 @@ test.describe("U6 — story row selects + reveals its first frame", () => {
       })
       .toBe(true);
 
-    // Its doc-space rect (page rect from the vertical-stack layout math +
+    // Its doc-space rect (the page at its place on the canvas +
     // the frame's bounds through its transform, as the reveal and the
     // selection chrome place it) sits fully inside the canvas viewport.
     const placement = await page.evaluate(async (frameId) => {
@@ -273,7 +273,7 @@ test.describe("U6 — story row selects + reveals its first frame", () => {
           __canvas: {
             handle: {
               pageIds: string[];
-              pageSizesPt: [number, number][];
+              pageOriginsPt: [number, number][];
             };
             client: {
               camera: {
@@ -299,11 +299,7 @@ test.describe("U6 — story row selects + reveals its first frame", () => {
       if (!g || !g.pageId) return "no-geometry";
       const pageIndex = c.handle.pageIds.indexOf(g.pageId);
       if (pageIndex < 0) return "no-page";
-      // Mirror layoutPages: vertical stack, 24pt gap.
-      let y = 0;
-      for (let i = 0; i < pageIndex; i++) {
-        y += c.handle.pageSizesPt[i][1] + 24;
-      }
+      const [x, y] = c.handle.pageOriginsPt[pageIndex];
       const [top, left, bottom, right] = g.bounds;
       const [a, b, cc, d, tx, ty] = g.itemTransform ?? [1, 0, 0, 1, 0, 0];
       const xs: number[] = [];
@@ -318,7 +314,7 @@ test.describe("U6 — story row selects + reveals its first frame", () => {
         ys.push(b * px + d * py + ty);
       }
       const r = {
-        x: Math.min(...xs),
+        x: x + Math.min(...xs),
         y: y + Math.min(...ys),
         w: Math.max(Math.max(...xs) - Math.min(...xs), 1),
         h: Math.max(Math.max(...ys) - Math.min(...ys), 1),

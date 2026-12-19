@@ -67,9 +67,6 @@ async function readCamera(
   });
 }
 
-/** Mirror of `layoutPages`' vertical-stack gap (ui/layout.ts). */
-const LAYOUT_GAP_PT = 24;
-
 interface Rect {
   x: number;
   y: number;
@@ -77,24 +74,41 @@ interface Rect {
   h: number;
 }
 
-/** Recompute the doc-space page rects the app's camera-fit math uses:
- *  pages stacked vertically with the fixed layout gap. */
+/** The doc-space page rects the app's camera-fit math uses: each page at
+ *  its place on the canvas (engine ADR 1011). */
 async function pageRects(page: Page): Promise<Rect[]> {
-  const sizes = await page.evaluate(
-    () =>
-      (
-        globalThis as unknown as {
-          __canvas: { handle: { pageSizesPt: [number, number][] } };
-        }
-      ).__canvas.handle.pageSizesPt,
-  );
-  const rects: Rect[] = [];
-  let y = 0;
-  for (const [w, h] of sizes) {
-    rects.push({ x: 0, y, w, h });
-    y += h + LAYOUT_GAP_PT;
-  }
-  return rects;
+  const { sizes, origins } = await page.evaluate(() => {
+    const { handle } = (
+      globalThis as unknown as {
+        __canvas: {
+          handle: {
+            pageSizesPt: [number, number][];
+            pageOriginsPt: [number, number][];
+          };
+        };
+      }
+    ).__canvas;
+    return { sizes: handle.pageSizesPt, origins: handle.pageOriginsPt };
+  });
+  expect(origins.length).toBe(sizes.length);
+  return sizes.map(([w, h], i) => ({
+    x: origins[i][0],
+    y: origins[i][1],
+    w,
+    h,
+  }));
+}
+
+/** The box around `rects`. */
+function around(rects: Rect[]): Rect {
+  const x = Math.min(...rects.map((r) => r.x));
+  const y = Math.min(...rects.map((r) => r.y));
+  return {
+    x,
+    y,
+    w: Math.max(...rects.map((r) => r.x + r.w)) - x,
+    h: Math.max(...rects.map((r) => r.y + r.h)) - y,
+  };
 }
 
 /** The canvas viewport's CSS-pixel size (the space the camera maps
@@ -153,8 +167,8 @@ test.describe("Pages navigator panel", () => {
 
     // Primary action: clicking the LAST page's tile fit-navigates.
     // U4 — assert the landed camera actually SHOWS the target page:
-    // the page rect (recomputed from pageSizesPt + the layout gap,
-    // the same math the panel uses) is fully inside the viewport and
+    // the page rect (its size at its place on the canvas, the same
+    // math the panel uses) is fully inside the viewport and
     // fills it — not merely "camera changed". Poll: the jump is an
     // animated tween.
     const before = await readCamera(page);
@@ -171,13 +185,12 @@ test.describe("Pages navigator panel", () => {
       .toBe(true);
   });
 
-  test("AC-PAGESNAV-2 — clicking a thumbnail-rail spread lands the camera on the spread's first page @feat:editor-shell.panels.pages-navigator @level:happy", async ({
+  test("AC-PAGESNAV-2 — clicking a thumbnail-rail spread lands the camera on the whole spread @feat:editor-shell.panels.pages-navigator @level:happy", async ({
     page,
   }) => {
     // U4 — the bottom filmstrip (ThumbnailRail) navigates by SPREAD.
-    // Pages stack vertically in doc space, so the navigator must land
-    // on the spread's FIRST page (fitting the spread UNION centred the
-    // camera on the inter-page gap). Spread membership mirrors
+    // The pages of a spread sit side by side, so the navigator frames
+    // every page of it. Spread membership mirrors
     // `groupSpreads`: consume page indices in document order,
     // `pageCount` per spread row of the `spreads` collection.
     await openCanvas(page);
@@ -189,7 +202,7 @@ test.describe("Pages navigator panel", () => {
     await expect.poll(() => spreadButtons.count()).toBeGreaterThan(0);
     const count = await spreadButtons.count();
 
-    // First page index of the LAST spread, via the wire's spread rows
+    // The pages of the LAST spread, via the wire's spread rows
     // (same consumption order as the rail's groupSpreads).
     const spreadPageCounts = await page.evaluate(async () => {
       const c = (
@@ -206,18 +219,18 @@ test.describe("Pages navigator panel", () => {
       );
     });
     const rects = await pageRects(page);
-    let firstIndexOfLast = 0;
+    let last = rects.slice(0, 1);
     if (spreadPageCounts.length > 0 && spreadPageCounts.length === count) {
       let cursor = 0;
       for (let i = 0; i < spreadPageCounts.length - 1; i++) {
         cursor += spreadPageCounts[i];
       }
-      firstIndexOfLast = Math.min(cursor, rects.length - 1);
+      last = rects.slice(Math.min(cursor, rects.length - 1));
     } else {
       // Fallback grouping (one page per rail entry).
-      firstIndexOfLast = Math.min(count - 1, rects.length - 1);
+      last = [rects[Math.min(count - 1, rects.length - 1)]];
     }
-    const target = rects[firstIndexOfLast];
+    const target = around(last);
 
     await spreadButtons.last().click();
     await expect

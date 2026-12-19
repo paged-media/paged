@@ -28,7 +28,10 @@
 // the bleed and the pasteboard artwork the page paints, on a transparent
 // ground, the rect the GPU lane clips to (engine ADR 1306). Composition is
 // the paper over the trim, then `ctx.drawImage` of the tile at its extent,
-// then the page edge (not in a proof). Per spec AC-V-7 no rendering
+// then the page edge (not in a proof). Two pages of a spread that touch
+// (engine ADR 1011, amendment 2) meet on a whole device pixel: the first
+// one's paper and artwork run on under the second, whose tile is cut
+// there, and no edge is drawn between them. Per spec AC-V-7 no rendering
 // happens on the main thread; the main thread only writes the camera
 // SAB and posts attach/resize messages.
 //
@@ -41,6 +44,24 @@ import type { PageId } from "@paged-media/client";
 import { workerJournal } from "./journal";
 
 /**
+ * `[id, widthPt, heightPt, xPt?, yPt?, leftFrom?, leftTo?, rightFrom?,
+ * rightTo?]`: the page's top-left on the canvas (v77, engine ADR 1011),
+ * then the stretch of its left and of its right edge that the next page of
+ * its spread touches, page-local pt (both 0: none).
+ */
+export type PageInfo = [
+  string,
+  number,
+  number,
+  number?,
+  number?,
+  number?,
+  number?,
+  number?,
+  number?,
+];
+
+/**
  * Wasm-side bindings the renderer needs. Subset of the
  * `CanvasWorker` wasm-bindgen surface from `crates/paged-canvas-wasm`.
  * Declared as an interface so this module doesn't depend on the
@@ -49,11 +70,7 @@ import { workerJournal } from "./journal";
  */
 export interface RendererWasm {
   pageCount(): number;
-  /** `[id, widthPt, heightPt, xPt?, yPt?]` — the last two (v77, engine
-   *  ADR 1011) are the page's top-left on the canvas. */
-  pageInfo(
-    index: number,
-  ): [string, number, number, number?, number?] | undefined;
+  pageInfo(index: number): PageInfo | undefined;
   renderTilePng(pageId: string, targetWidthPx: number): Uint8Array | undefined;
   /** v81 (engine ADR 1306) — the rect a page's tile covers, page-local pt
    *  `[x, y, w, h]`; an older engine has none, and its tile is the trim. */
@@ -86,6 +103,28 @@ interface PageGeometry {
   rect: PageRect; // doc-space (pt)
   /** Index in the model's page vector, for staleness invalidation. */
   index: number;
+  /** Where its sides touch another page of its spread. */
+  left: PageJoin | null;
+  right: PageJoin | null;
+}
+
+/** The stretch of a page's side that the page beside it touches. */
+interface PageJoin {
+  /** Page-local pt, from the page's top. */
+  from: number;
+  to: number;
+  /** This page is drawn after the one it touches, over it. */
+  over: boolean;
+}
+
+function joinOf(
+  from: number | undefined,
+  to: number | undefined,
+  over: boolean,
+): PageJoin | null {
+  return from !== undefined && to !== undefined && to > from
+    ? { from, to, over }
+    : null;
 }
 
 interface TileKey {
@@ -102,9 +141,11 @@ interface CachedTile {
   heightPx: number;
   /** The tick it was last drawn in: the LRU order of eviction. */
   usedAt: number;
-  /** Where the tile goes, page-local pt `[x, y, w, h]` (the trim when the
-   *  engine does not say). */
-  extent: readonly [number, number, number, number] | null;
+  /** Its top-left, page-local pt (the trim's when the engine does not say). */
+  at: readonly [number, number];
+  /** Its pixels across the trim: its scale. The engine rounds a tile up to
+   *  whole pixels, so its size in points is its pixels over this. */
+  trimPx: number;
 }
 
 interface RendererOptions {
@@ -200,6 +241,10 @@ export class WorkerRenderer {
   /** v92 (engine ADR 1391) — the separations plates shown, as a key. */
   private plates = "null";
 
+  /** The draw's document-to-device mapping along x, and whether the view
+   *  is level (not turned). */
+  private toDevicePx = { k: 1, tx: 0, level: true };
+
   private lastCameraGeneration = -1n;
   /** Set when something changed and the next tick must redraw even if camera is steady. */
   private dirty = true;
@@ -268,11 +313,11 @@ export class WorkerRenderer {
     const count = this.wasm.pageCount();
     const sizes: Array<[number, number]> = [];
     const origins: Array<[number, number]> = [];
-    const ids: PageId[] = [];
+    const infos: PageInfo[] = [];
     for (let i = 0; i < count; i++) {
       const info = this.wasm.pageInfo(i);
       if (!info) continue;
-      ids.push(info[0]);
+      infos.push(info);
       sizes.push([info[1], info[2]]);
       if (info[3] !== undefined && info[4] !== undefined) {
         origins.push([info[3], info[4]]);
@@ -281,7 +326,21 @@ export class WorkerRenderer {
     // Each page at its place on the canvas; an older engine reports none
     // and the pages stack.
     const rects = layoutPages(sizes, origins);
-    this.pages = ids.map((pageId, i) => ({ pageId, rect: rects[i], index: i }));
+    this.pages = infos.map((info, i) => {
+      const rect = rects[i];
+      // The pages of a spread follow each other: one touches the page
+      // before it on the side that page lies on.
+      const before = rects[i - 1];
+      const afterOnLeft = before !== undefined && before.x < rect.x;
+      const afterOnRight = before !== undefined && before.x > rect.x;
+      return {
+        pageId: info[0],
+        rect,
+        index: i,
+        left: joinOf(info[5], info[6], afterOnLeft),
+        right: joinOf(info[7], info[8], afterOnRight),
+      };
+    });
     this.dirty = true;
     this.layoutAt = performance.now();
     this.painted = false;
@@ -523,6 +582,7 @@ export class WorkerRenderer {
     const c = Math.cos(r) * k;
     const sn = Math.sin(r) * k;
     ctx.setTransform(c, sn, -sn, c, camera.tx * this.dpr, camera.ty * this.dpr);
+    this.toDevicePx = { k, tx: camera.tx * this.dpr, level: r === 0 };
     // Pixel Preview's 72 ppi tiles are enlarged as blocks.
     ctx.imageSmoothingEnabled = this.viewMode !== "pixelPreview";
 
@@ -616,10 +676,44 @@ export class WorkerRenderer {
   private drawUncomposed(page: PageGeometry): void {
     const ctx = this.ctx;
     if (!ctx) return;
-    const r = page.rect;
     ctx.lineWidth = 1 / (this.dpr || 1);
     ctx.strokeStyle = "#9ca3af";
-    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    this.strokeEdge(page);
+  }
+
+  /** The outline of `page`, left out where another page touches it. */
+  private strokeEdge(page: PageGeometry): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const { x, y, w, h } = page.rect;
+    const { left, right } = page;
+    if (!left && !right) {
+      ctx.strokeRect(x, y, w, h);
+      return;
+    }
+    ctx.beginPath();
+    const line = (x0: number, y0: number, x1: number, y1: number) => {
+      if (x0 === x1 && y1 - y0 < 1e-3) return;
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+    };
+    line(x, y, x + w, y);
+    line(x, y + h, x + w, y + h);
+    for (const [at, join] of [
+      [x, left],
+      [x + w, right],
+    ] as const) {
+      line(at, y, at, y + (join ? join.from : h));
+      if (join) line(at, y + join.to, at, y + h);
+    }
+    ctx.stroke();
+  }
+
+  /** `x` (document pt) moved to the nearest whole device pixel, where two
+   *  pages meet without an antialiased seam; as it is in a turned view. */
+  private onPixel(x: number): number {
+    const { k, tx, level } = this.toDevicePx;
+    return level && k > 0 ? (Math.round(x * k + tx) - tx) / k : x;
   }
 
   /** The first page that shows after a layout: journaled once (the
@@ -693,22 +787,56 @@ export class WorkerRenderer {
     // unless the screen is a proof. The browser device-pixel-rounds 1px
     // strokes so they stay visible at any camera scale.
     ctx.fillStyle = "#ffffff";
-    ctx.fillRect(r.x, r.y, r.w, r.h);
+    // A page over its neighbour starts where they meet; one under it runs a
+    // device pixel on, so no background shows through the meeting edge.
+    const { left, right } = page;
+    const x0 = left?.over ? this.onPixel(r.x) : r.x;
+    const x1 = right?.over ? this.onPixel(r.x + r.w) : r.x + r.w;
+    ctx.fillRect(x0, r.y, x1 - x0, r.h);
+    const on = 1 / (this.toDevicePx.k || 1);
+    for (const [join, from, to] of [
+      [left, this.onPixel(r.x) - on, r.x + r.w / 2],
+      [right, r.x + r.w / 2, this.onPixel(r.x + r.w) + on],
+    ] as const) {
+      if (join && !join.over)
+        ctx.fillRect(from, r.y + join.from, to - from, join.to - join.from);
+    }
 
     // Bind a tile to this page. Sub-phase A only has one tile size
     // (snapshot). Sub-phase B introduces mid-res; this method is
     // where the tier decision lives.
     const tile = this.bestTileFor(page);
     if (tile) {
-      const [ex, ey, ew, eh] = tile.extent ?? [0, 0, r.w, r.h];
-      ctx.drawImage(tile.bitmap, r.x + ex, r.y + ey, ew, eh);
+      const [ex, ey] = tile.at;
+      const perPt = tile.trimPx / r.w;
+      const ew = tile.widthPx / perPt;
+      const eh = tile.heightPx / perPt;
+      if (!left?.over && !right?.over) {
+        ctx.drawImage(tile.bitmap, r.x + ex, r.y + ey, ew, eh);
+      } else {
+        // Cut where it meets the page under it: that page draws its own
+        // part of what crosses the spine.
+        const from = left?.over ? Math.max(x0, r.x + ex) : r.x + ex;
+        const to = right?.over ? Math.min(x1, r.x + ex + ew) : r.x + ex + ew;
+        ctx.drawImage(
+          tile.bitmap,
+          (from - r.x - ex) * perPt,
+          0,
+          (to - from) * perPt,
+          tile.heightPx,
+          from,
+          r.y + ey,
+          to - from,
+          eh,
+        );
+      }
     }
 
     // Border drawn last so it sits on top of the tile.
     if (!this.proof) {
       ctx.lineWidth = 1 / (this.dpr || 1);
       ctx.strokeStyle = "#cccccc";
-      ctx.strokeRect(r.x, r.y, r.w, r.h);
+      this.strokeEdge(page);
     }
     return tile !== undefined;
   }
@@ -745,8 +873,8 @@ export class WorkerRenderer {
       }
       // Read in the same turn as the tile, so both describe one build.
       const e = this.wasm.screenExtent?.(pageId);
-      const extent =
-        e && e.length >= 4 ? ([e[0], e[1], e[2], e[3]] as const) : null;
+      const at =
+        e && e.length >= 2 ? ([e[0], e[1]] as const) : ([0, 0] as const);
       // ImageBitmap is the fastest decode path in workers — the
       // browser does the PNG decode + GPU upload in parallel and
       // returns a transferable handle.
@@ -763,7 +891,8 @@ export class WorkerRenderer {
         widthPx: bitmap.width,
         heightPx: bitmap.height,
         usedAt: this.tickNo,
-        extent,
+        at,
+        trimPx: widthPx,
       });
       this.evictOverBudget(this.visibleNow);
       this.dirty = true;

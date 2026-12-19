@@ -188,14 +188,13 @@ export async function goTo(page: Page, n: number): Promise<void> {
   throw new Error(`could not reach page ${n}`);
 }
 
-/** Screen point of a point on page n (pages stack 24 pt apart). */
+/** Screen point of a point on page n (at the page's place on the canvas). */
 export async function pagePt(page: Page, n: number, x: number, y: number) {
   return canvas(
     page,
     (c, a) => {
-      const sizes: [number, number][] = c.handle.pageSizesPt;
-      let top = 0;
-      for (let j = 0; j < a.n - 1; j++) top += sizes[j][1] + 24;
+      const origins: [number, number][] = c.handle.pageOriginsPt;
+      const [left, top] = origins[a.n - 1];
       let best: Element | null = null;
       let area = 0;
       for (const cv of Array.from(document.querySelectorAll("canvas"))) {
@@ -210,7 +209,7 @@ export async function pagePt(page: Page, n: number, x: number, y: number) {
       ).getBoundingClientRect();
       const cam = c.client.camera.read();
       return {
-        x: wrap.left + a.x * cam.scale + cam.tx,
+        x: wrap.left + (left + a.x) * cam.scale + cam.tx,
         y: wrap.top + (top + a.y) * cam.scale + cam.ty,
       };
     },

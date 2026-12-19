@@ -22,8 +22,9 @@
 // The engine gives an item to the page its centre sits on and answers its
 // geometry in that page's space. An item whose centre is on the
 // pasteboard belongs to no page: it answers in its SPREAD's space, with
-// the spread's id (C-23). The canvas lays pages out one under another, so
-// spread space has no place on it until it is tied to a page. Engine
+// the spread's id (C-23). A spread's own space says nothing of where the
+// canvas puts its pages (engine ADR 1011: a page may be placed anywhere),
+// so it has no place there until it is tied to a page. Engine
 // 0.71.13 says where every page sits on its page summary (`pageOrigin`,
 // `spreadId`); before it, only `pageOrigin` on a page-owned item's
 // geometry did. These helpers collect those origins, ask for them when a
