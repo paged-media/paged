@@ -58,6 +58,10 @@ import { useRegistryView } from "../state/live";
 import { entryApplicability } from "../registries/types";
 import { nativeKey, prettyKey } from "./menu/accelerators";
 import { WhyNote, whyIdOf } from "./menu/why";
+import {
+  contextMenuPlacement,
+  type ContextMenuAt,
+} from "./context-menu-placement";
 import { CONTEXT_MENU } from "./messages";
 import { useStrings } from "@paged-media/strings";
 
@@ -83,20 +87,23 @@ const CONTEXT_MENU_SURFACE = "canvasContextMenu";
 
 /** Where the menu is open (client space), per editor; null: closed. */
 const MENU_AT = scoped("canvasContextMenu", () =>
-  createValueStore<{ x: number; y: number } | null>(null),
+  createValueStore<ContextMenuAt | null>(null),
 );
 
-/** Open `scope`'s context menu at a client-space point. */
+/** Open `scope`'s context menu at a client-space point. `lineTop`: it is
+ *  opened under a line of text whose foot is `y` (Shift+F10 in text), so
+ *  it opens below the line and never over it (`context-menu-placement.ts`). */
 export function openCanvasContextMenu(
   scope: EditorScope,
   x: number,
   y: number,
+  lineTop?: number,
 ): void {
   // Where focus is now is where it goes back to (ADR 1206); a menu moved to
   // a new point keeps the opener it was opened from.
   if (scope.get(MENU_AT).get() === null)
     focusReturnOf(scope).open(CONTEXT_MENU_SURFACE);
-  scope.get(MENU_AT).set({ x, y });
+  scope.get(MENU_AT).set(lineTop === undefined ? { x, y } : { x, y, lineTop });
 }
 
 /** Close it (no-op when closed). */
@@ -283,6 +290,7 @@ export function CanvasContextMenu({
   );
   const groupOf = (item: Item<Row>) =>
     "submenu" in item ? item.group : item.row.group;
+  const place = contextMenuPlacement(point, window.innerHeight);
   return (
     <DropdownMenu
       open
@@ -297,9 +305,9 @@ export function CanvasContextMenu({
           style={{
             position: "fixed",
             left: point.x,
-            top: point.y,
+            top: place.top,
             width: 0,
-            height: 0,
+            height: place.height,
           }}
         />
       </DropdownMenuTrigger>
@@ -310,6 +318,12 @@ export function CanvasContextMenu({
         aria-label={strings.t(CONTEXT_MENU.label)}
         data-testid="canvas-context-menu"
         className="min-w-[13rem]"
+        // Held below its line, the menu scrolls rather than flip over it.
+        style={
+          place.maxHeight === undefined
+            ? undefined
+            : { maxHeight: place.maxHeight }
+        }
         // ADR 1206 — focus goes back to where it was as the menu opened
         // (the canvas, the caret), not to the hidden anchor Radix picks.
         onCloseAutoFocus={(e) => {
