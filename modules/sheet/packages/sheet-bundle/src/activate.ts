@@ -156,18 +156,21 @@ export function activate(host: BundleHost): BundleHandle {
   // session and headless: no DOM, no edit context. A restore, a document
   // open and a document undo/redo all end in `reconcile`, which loads the
   // workbook version the document's label names.
-  const objectModel = contributeObjectModel(host, session);
+  // Its documents' doors are the session's: on the document whose workbook it
+  // holds.
+  const here = session.objectBridge().host;
+  const objectModel = contributeObjectModel(here, session);
   // Extensions ADR 1102 — the grid and engine edit the workbooks other
   // bundles keep (a chart's data in paged.slide), each in a detached session.
   const workbookEditorDisposers = contributeWorkbookEditor(host);
   // Plan G3/G4: the template field kinds and the layout commands, through
   // the object model's write door.
   const templateFields = contributeSheetTemplateFields(
-    host,
+    here,
     session,
     objectModel,
   );
-  const layoutCommands = contributeLayoutCommands(host, session, objectModel);
+  const layoutCommands = contributeLayoutCommands(here, session, objectModel);
   void session.restore().then(() => objectModel.reconcile());
   // The workbook belongs to the DOCUMENT, and activation runs at app boot —
   // before any document is open. Every later open (File ▸ Open, File ▸ New,
@@ -175,7 +178,7 @@ export function activate(host: BundleHost): BundleHandle {
   // container part. Every host reports each open through
   // `document.onDidOpen`.
   const documentOpenedSub = host.document.onDidOpen(
-    () => void session.documentOpened().then(() => objectModel.reconcile()),
+    (opened) => void session.documentOpened(opened),
   );
 
   contributePanel(host, {

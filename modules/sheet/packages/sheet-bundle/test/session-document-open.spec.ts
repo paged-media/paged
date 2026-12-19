@@ -43,11 +43,13 @@ import type {
   EditContextContribution,
   ElementId,
   ExporterContribution,
+  ImporterContribution,
   SceneLayer,
   WorkerToMain,
 } from "@paged-media/plugin-api";
 import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
 
+import { makeBinding } from "../../sheet-host-model/src";
 import { activate } from "../src/activate";
 import { bootEngine } from "../src/engine";
 
@@ -87,7 +89,7 @@ async function workbookWith(marker: string): Promise<Uint8Array> {
  *  own container parts; the per-browser blob is shared by all of them. When
  *  `broadcasts`, every open is announced through `document.onDidOpen`. */
 
-function fakeEditor(opts: { broadcasts?: boolean } = {}) {
+function fakeEditor(opts: { broadcasts?: boolean; bound?: boolean } = {}) {
   const opened = new Set<(e: DocumentOpenedEvent) => void>();
   const docs = new Map<string, Map<string, Uint8Array>>();
   let current = new Map<string, Uint8Array>(); // no document yet
@@ -95,6 +97,7 @@ function fakeEditor(opts: { broadcasts?: boolean } = {}) {
   const kv = new Map<string, unknown>();
   const listeners = new Set<(m: WorkerToMain) => void>();
   const exporters: ExporterContribution[] = [];
+  const importers: ImporterContribution[] = [];
   const editContexts: EditContextContribution[] = [];
   const submits: SceneLayer[] = [];
   const supported = new Set([
@@ -141,6 +144,11 @@ function fakeEditor(opts: { broadcasts?: boolean } = {}) {
       elementGeometry: async (ids: ElementId[]) => [
         { id: ids[0]!, bounds: [0, 0, 200, 400] },
       ],
+      // `bound`: every document has a frame that shows a sheet's range.
+      tree: async () =>
+        (opts.bound ? [{ id: { kind: "textFrame", id: "f1" } }] : []) as never,
+      getMetadata: async () =>
+        (opts.bound ? makeBinding("Sheet1", "A1:B2", 1) : null) as never,
       onDidChange: () => ({ dispose() {} }),
       onDidOpen(l: (e: DocumentOpenedEvent) => void) {
         opened.add(l);
@@ -152,7 +160,10 @@ function fakeEditor(opts: { broadcasts?: boolean } = {}) {
       menu: () => ({ dispose() {} }),
       panel: () => ({ dispose() {} }),
       command: () => ({ dispose() {} }),
-      importer: () => ({ dispose() {} }),
+      importer(c: ImporterContribution) {
+        importers.push(c);
+        return { dispose() {} };
+      },
       exporter(c: ExporterContribution) {
         exporters.push(c);
         return { dispose() {} };
@@ -208,6 +219,10 @@ function fakeEditor(opts: { broadcasts?: boolean } = {}) {
       return r ? (r as { bytes: Uint8Array }).bytes : null;
     },
     sheetContext: () => editContexts.find((c) => c.type === "sheet")!,
+    importXlsx: (name: string, bytes: Uint8Array) =>
+      importers
+        .find((i) => i.id === "media.paged.sheet.importer.xlsx")!
+        .import({ name, bytes, mimeType: "" }),
   };
 }
 
@@ -283,6 +298,27 @@ describe.skipIf(!built)(
       await waitFor(async () =>
         expect(await a10(await ed.exported())).toBe("from A"),
       );
+      handle.dispose();
+    });
+
+    it("a document whose frames show a sheet, and which has no workbook, takes no other document's", async () => {
+      const ed = fakeEditor({ broadcasts: true, bound: true });
+      // The cache as a browser kept it from before documents had parts.
+      ed.blobs.set("workbook", await workbookWith("from before"));
+      const handle = activate(ed.host);
+      const shown = async (v: string | null) =>
+        waitFor(async () => expect(await a10(await ed.exported())).toBe(v));
+      // No document holds that workbook: one that shows it may be its own.
+      ed.open("Old");
+      await shown("from before");
+      expect(ed.parts("Old")!.has("workbook.xlsx")).toBe(true);
+
+      await ed.importXlsx("a.xlsx", await workbookWith("from A"));
+      expect(await a10(ed.blobs.get("workbook")!)).toBe("from A");
+      ed.open("B");
+      await new Promise((r) => setTimeout(r, 100)); // B is looked at
+      expect(await ed.exported()).toBeNull();
+      expect(ed.parts("B")!.has("workbook.xlsx")).toBe(false);
       handle.dispose();
     });
 
