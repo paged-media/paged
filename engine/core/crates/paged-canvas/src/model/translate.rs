@@ -241,6 +241,7 @@ impl CanvasModel {
             | Mutation::RemoveArticleMember { .. }
             | Mutation::MoveArticleMember { .. }
             | Mutation::AnchorFrame { .. }
+            | Mutation::ReleaseAnchoredFrame { .. }
             | Mutation::SetStyleExportTag { .. } => {
                 self.translate_direct_layout(mutation, mint_offset)
             }

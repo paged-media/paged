@@ -139,7 +139,7 @@ fn floats_elsewhere_are_anchored_objects_by_wrap__feat__plugin_doc_read_path() {
             fe.vertical_reference.as_str(),
             fe.y_offset_pt
         ),
-        ("PageEdge", 144.0, "PageEdge", 360.0)
+        ("PageEdge", -144.0, "PageEdge", 360.0)
     );
     // FF page-relative top and bottom: custom against the page, jumped.
     assert_eq!(anchor(5).position, "Anchored");

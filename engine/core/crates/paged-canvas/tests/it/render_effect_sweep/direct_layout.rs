@@ -18,7 +18,8 @@
 
 //! The Direct Layout panels' edits (engine ADR 1394) in the sweep: an
 //! article, a bookmark's destination and an export tag print nothing; a
-//! font replaced and a frame anchored in the text move what is drawn.
+//! font replaced, a frame anchored in the text and one released from it
+//! (engine ADR 1500) move what is drawn.
 
 use super::*;
 
@@ -146,6 +147,28 @@ pub(super) fn direct_layout_cases(c: &mut Vec<Case>) {
             x_offset: 0.0,
             y_offset: 0.0,
         }
+    }));
+    // An inline object takes room in its line: released, the line closes up
+    // and the object stands on the page.
+    c.push(paints("ReleaseAnchoredFrame", "text", |m| {
+        let (story_id, _) = biggest_story(m);
+        let out = m
+            .apply_mutation(&Mutation::InsertAnchoredFrame {
+                paragraph: None,
+                story_id,
+                offset: 0,
+                width: 60.0,
+                height: 60.0,
+                image_uri: None,
+                kind: None,
+                layout: None,
+                cell: None,
+            })
+            .expect("an inline object");
+        let Some(ElementId::Rectangle(frame_id)) = out.created_id else {
+            panic!("the inline object's id, got {:?}", out.created_id);
+        };
+        Mutation::ReleaseAnchoredFrame { frame_id }
     }));
     c.push(inert(
         "SetStyleExportTag",

@@ -197,8 +197,8 @@ pub(crate) fn move_article_member(
 /// `paged.anchorFrame(frameId, storyId, offset, { position?, xOffset?,
 /// yOffset?, paragraph? })` → `true` when the frame (a text or graphic
 /// frame on a page) is now an anchored object of the story at `offset`:
-/// inline, or `position: "custom"` placed from the anchor by the offsets
-/// (engine ADR 1394).
+/// inline, or `position: "custom"` placed from the anchor by the offsets,
+/// InDesign's X Offset and Y Offset (engine ADRs 1394, 1500).
 pub(crate) fn anchor_frame(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     #[derive(Default, serde::Deserialize)]
     #[serde(default, rename_all = "camelCase")]
@@ -248,6 +248,20 @@ pub(crate) fn set_style_export_tag(
         export_type,
         tag: spec.tag,
         class: spec.class,
+    }))
+}
+
+/// `paged.releaseAnchoredFrame(frameId)` → `true` when the anchored object
+/// (a text or graphic frame on a page) now stands on its spread where it
+/// was drawn and its marker is gone (engine ADR 1500).
+pub(crate) fn release_anchored(
+    _: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    let frame_id = string_arg(args, 0, ctx)?;
+    Ok(crate::apply_bool(&Mutation::ReleaseAnchoredFrame {
+        frame_id,
     }))
 }
 
@@ -305,6 +319,7 @@ pub(super) fn functions(
         ("removeArticleMember", on_document(remove_article_member), 2),
         ("moveArticleMember", on_document(move_article_member), 3),
         ("anchorFrame", on_document(anchor_frame), 4),
+        ("releaseAnchoredFrame", on_document(release_anchored), 1),
         ("setStyleExportTag", on_document(set_style_export_tag), 3),
         // Engine ADR 1397.
         ("removePicture", on_document(remove_picture), 1),

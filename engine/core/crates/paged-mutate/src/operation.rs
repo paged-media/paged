@@ -24,13 +24,6 @@
 //! Every Operation is `Serialize`/`Deserialize` so the same value can
 //! cross the WASM/JS boundary, persist into an operation log, or
 //! travel over a wire for future collaboration without changing shape.
-//!
-//! Note on `Value`: this is the *wire-format payload of a `SetProperty`
-//! Op*, not the scene-graph `Value<T>` literal-or-binding scaffold in
-//! [`paged_scene::Value`]. The two compose — a SetProperty whose value
-//! is a `Computed { ... }` binding will encode that intent here and
-//! the scene-graph property cell will lift it into its `Value<T>`
-//! variant at apply time. For Stage 1 only literal values exist.
 
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
@@ -1622,8 +1615,8 @@ pub enum Operation {
     },
     /// Engine ADR 1394 — anchor a text or graphic frame of a spread in a
     /// story at char `offset`, keeping its id, look and picture or story:
-    /// inline, or `custom` (placed by the offsets, pt). Inverse: the ops
-    /// that put it back.
+    /// inline, or `custom` (placed by InDesign's X and Y Offset, pt; engine
+    /// ADR 1500). Inverse: the ops that put it back.
     AnchorFrame {
         node: NodeId,
         story_id: String,
@@ -1635,6 +1628,12 @@ pub enum Operation {
         x_offset: f32,
         #[serde(default)]
         y_offset: f32,
+    },
+    /// Engine ADR 1500 — Release: anchored frame `self_id` onto a spread,
+    /// `at` its id and the box's top-left there (`None`: not laid out).
+    ReleaseAnchoredFrame {
+        self_id: String,
+        at: Option<(String, [f32; 2])>,
     },
     /// Engine ADR 1394 — a style's export tag and class for `PDF` or
     /// `EPUB`; neither removes it. Inverse: the same op with the old.

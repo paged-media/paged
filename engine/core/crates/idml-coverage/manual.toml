@@ -766,6 +766,13 @@ file = "crates/idml-import/src/graphic.rs"
 name = "parse_graphic"
 parts = ["Resources/Graphic"]
 
+# Engine ADR 1500 — the fonts a document declares, read from the kept
+# package by the `declaredFonts` lookup.
+[[part_entry]]
+file = "crates/idml-import/src/fonts_xml.rs"
+name = "parse_fonts_part"
+parts = ["Resources/Fonts"]
+
 # D-02 — XML/Tags.xml, and the element trees of XML/BackingStory.xml and
 # of each story.
 [[part_entry]]

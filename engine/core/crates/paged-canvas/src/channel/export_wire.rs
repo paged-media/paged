@@ -166,6 +166,13 @@ pub struct ExportPdfWireOptions {
     /// by default, as in InDesign's print presets.
     #[serde(default)]
     pub tagged: bool,
+    /// Engine ADR 1500 — InDesign's "Use for Reading Order in Tagged PDF":
+    /// a tagged PDF's structure follows the document's articles, each an
+    /// Article holding its members in order (a text frame's story, a
+    /// graphic as a Figure), then the stories no article holds. Off: the
+    /// stories in document order. Read only with `tagged`.
+    #[serde(default)]
+    pub articles_reading_order: bool,
 }
 
 /// One file an IDML export's image links point at — the wire form of

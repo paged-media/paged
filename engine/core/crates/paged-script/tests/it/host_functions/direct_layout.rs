@@ -17,8 +17,9 @@
  */
 
 //! The Direct Layout panels' edits (engine ADR 1394): Replace Font, a
-//! bookmark re-aimed, articles, a frame anchored, a style's export tag;
-//! and engine ADR 1397's hidden-text view and spread copy.
+//! bookmark re-aimed, articles, a frame anchored and released (engine ADR
+//! 1500), a style's export tag; and engine ADR 1397's hidden-text view and
+//! spread copy.
 
 use super::*;
 
@@ -234,6 +235,36 @@ fn anchor_frame() {
     writes(
         &mut m,
         &format!("paged.anchorFrame({frame:?}, {sid:?}, 5, {{ position: 'custom', xOffset: 12 }})"),
+        "true",
+    );
+}
+
+#[test]
+fn release_anchored_frame() {
+    covers!("script:paged.releaseAnchoredFrame");
+    // Released where it was drawn: the text needs a face to be set in.
+    let (mut m, pid, _, sid) = with_set_story("Hello world");
+    let frame = ok(
+        &mut m,
+        &format!("paged.insertFrame({pid:?}, [500, 72, 560, 200])"),
+    );
+    refuses(
+        &mut m,
+        &format!("paged.releaseAnchoredFrame({frame:?})"),
+        "false",
+    );
+    refuses(
+        &mut m,
+        "paged.releaseAnchoredFrame('no-such-frame')",
+        "false",
+    );
+    ok(
+        &mut m,
+        &format!("paged.anchorFrame({frame:?}, {sid:?}, 5, {{ position: 'custom', xOffset: 12 }})"),
+    );
+    writes(
+        &mut m,
+        &format!("paged.releaseAnchoredFrame({frame:?})"),
         "true",
     );
 }

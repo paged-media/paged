@@ -343,6 +343,11 @@ pub struct ExportOptions {
     /// The document's language for `/Lang` (a BCP 47 tag such as
     /// `en-US`), when known.
     pub lang: Option<String>,
+    /// Engine ADR 1500 — InDesign's "Use for Reading Order in Tagged PDF":
+    /// the structure follows these articles, each an `Article` holding its
+    /// members in order, then the stories no article holds. `None`: one
+    /// `Article` of every story in document order.
+    pub articles: Option<Vec<PdfArticle>>,
     /// The review comments to write as annotations (engine ADR 1055): one
     /// Text annotation per thread with a reply annotation per reply and a
     /// review-state annotation for a resolved thread, as Acrobat writes
@@ -439,6 +444,25 @@ pub struct PdfReply {
     pub kept: Option<String>,
 }
 
+/// Engine ADR 1500 — an article of a tagged PDF's reading order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PdfArticle {
+    /// The article's name, its element's `/T`.
+    pub name: String,
+    pub members: Vec<PdfArticleMember>,
+}
+
+/// Engine ADR 1500 — one member of a [`PdfArticle`], in reading order.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PdfArticleMember {
+    /// A text story, by its place in the document's stories (the
+    /// structure key's `story`). A story an earlier member placed is not
+    /// placed again.
+    Story(u32),
+    /// A graphic: a `Figure` element, with its name as `/Alt`.
+    Figure { alt: Option<String> },
+}
+
 /// One PDF bookmark: an outline item going to a page, as InDesign 20.0.1
 /// exports a document's bookmarks (`pdf-outlines.py`): its title, nested
 /// under the nearest earlier item one level up, its destination the page
@@ -472,6 +496,7 @@ impl Default for ExportOptions {
             bookmarks: Vec::new(),
             tagged: false,
             lang: None,
+            articles: None,
             comments: Vec::new(),
             flattener: None,
             pdf_version: None,
