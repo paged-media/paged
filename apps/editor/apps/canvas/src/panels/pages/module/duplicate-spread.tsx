@@ -14,6 +14,8 @@
  * FOR A PARTICULAR PURPOSE. See the licenses for details.
  *
  *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
 
 // Duplicate spread (Direct Layout 11.12; engine ADR 1397): an icon button
 // on a spread's row in Pages → Spreads that copies the whole spread, every

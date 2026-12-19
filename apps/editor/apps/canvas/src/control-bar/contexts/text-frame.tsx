@@ -14,6 +14,7 @@
  *
  *  @copyright  Copyright (c) And The Next GmbH
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
 
 // The control bar for a text frame selected as an object (09.27; editor
 // ADR 1254, as amended): which paint a colour change acts on, said before

@@ -14,6 +14,7 @@
  *
  *  @copyright  Copyright (c) And The Next GmbH
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
 
 // Direct Layout 09.27 — the fill target on the bar, over the real engine:
 // a text frame selected as an object names the paint a colour change acts
