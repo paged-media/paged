@@ -104,19 +104,24 @@ test.describe("W2.12 — Anchored Object panel", () => {
     await expect(root.locator('[data-anchored-select="position"]')).toHaveValue(
       "InlinePosition",
     );
-    // SpineRelative="true" → the spine-relative toggle is on.
-    await expect(
-      root.locator('[data-anchored-toggle="spine-relative"]'),
-    ).toHaveAttribute("aria-checked", "true");
     // LockPosition="false" → the lock toggle is off.
     await expect(
       root.locator('[data-anchored-toggle="lock-position"]'),
     ).toHaveAttribute("aria-checked", "false");
-    // In inline mode the custom-position controls are disabled
-    // (honest — they only apply in Custom/Anchored mode).
+    // Each mode shows only the controls it uses (Direct Layout 18.02, ADR
+    // 207 amended 2026-12-18): inline says what it does and offers its
+    // baseline offset; the custom position's references, offsets and
+    // spine (the fixture's SpineRelative="true" is kept, not shown here)
+    // are not on screen.
+    await expect(root.locator("[data-anchored-mode-note]")).toBeVisible();
+    await expect(root.locator('[data-anchored-num="y-offset"]')).toBeVisible();
+    for (const custom of ["v-reference", "h-reference", "anchor-point"]) {
+      await expect(
+        root.locator(`[data-anchored-select="${custom}"]`),
+      ).toHaveCount(0);
+    }
     await expect(
-      root.locator('[data-anchored-select="v-reference"]'),
-    ).toBeDisabled();
-    await expect(root.locator("[data-anchored-custom-hint]")).toBeVisible();
+      root.locator('[data-anchored-toggle="spine-relative"]'),
+    ).toHaveCount(0);
   });
 });
