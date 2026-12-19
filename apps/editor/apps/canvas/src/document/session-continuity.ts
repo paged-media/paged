@@ -40,6 +40,8 @@ import {
   libraryVersion,
   openFile,
   openLibraryDocument,
+  sessionOfFileHandle,
+  sessionOfLibraryDocument,
   parseStored,
   recoveryOffers,
   pendWriteBackHandle,
@@ -274,7 +276,11 @@ export async function reopenLastDocument(paged: PagedEditor): Promise<boolean> {
 /** One row of File ▸ Open recent. A file's `access` says whether the
  *  browser still lets the editor read it (`expired`: it must be selected
  *  again, Locate file; Direct Layout 13.02). */
-export type RecentDocument =
+export type RecentDocument = {
+  /** The tab it is open in (its session's key; editor ADR 1250), null when
+   *  it is not open. */
+  tab: string | null;
+} & (
   | {
       kind: "library";
       id: string;
@@ -289,7 +295,8 @@ export type RecentDocument =
       at: number;
       file: RecentFile;
       access: "granted" | "expired";
-    };
+    }
+);
 
 /** The library's documents and the files opened lately, newest first. */
 export async function recentDocuments(
@@ -307,6 +314,14 @@ export async function recentDocuments(
   const access = await Promise.all(
     files.map((f) => canRead(f.handle as unknown as ReadableHandle)),
   );
+  const tabs = await Promise.all(
+    files.map((f) =>
+      sessionOfFileHandle(
+        scope,
+        f.handle as Parameters<typeof sessionOfFileHandle>[1],
+      ),
+    ),
+  );
   return [
     ...docs
       .filter((d) => d.kind !== "data")
@@ -316,6 +331,7 @@ export async function recentDocuments(
         name: entry.name,
         at: entry.updatedAt,
         entry,
+        tab: sessionOfLibraryDocument(scope, entry.id, null)?.key ?? null,
       })),
     ...files.map((file, i): RecentDocument => ({
       kind: "file",
@@ -324,6 +340,7 @@ export async function recentDocuments(
       at: file.seenAt,
       file,
       access: access[i] ? "granted" : "expired",
+      tab: tabs[i]?.key ?? null,
     })),
   ]
     .sort((a, b) => b.at - a.at)
@@ -348,6 +365,9 @@ export async function openRecent(
   row: RecentDocument,
   sinks: { setStatus: (s: string) => void; pushWarning: (w: string) => void },
 ): Promise<boolean> {
+  // Open already: its tab, whatever the browser says of the file now.
+  const shown = documentSessionsOf(paged.scope);
+  if (row.tab !== null && shown.byKey(row.tab)) return shown.activate(row.tab);
   if (row.kind === "library")
     return openLibraryDocument(paged, row.entry, {
       action: t(M.opening, { name: row.name }),

@@ -63,9 +63,20 @@ export async function sessionOfFile(
   scope: EditorScope,
   file: File,
 ): Promise<DocumentSession | null> {
-  const sessions = documentSessionsOf(scope);
   const source = sourceOfFile(file);
-  if (!sessions.multiple() || source.kind !== "fileHandle") return null;
+  return source.kind === "fileHandle"
+    ? sessionOfFileHandle(scope, source.handle)
+    : null;
+}
+
+/** The open document that was opened from, or saves to, the file of
+ *  `handle`. */
+export async function sessionOfFileHandle(
+  scope: EditorScope,
+  file: IdentifiableFileHandle,
+): Promise<DocumentSession | null> {
+  const sessions = documentSessionsOf(scope);
+  if (!sessions.multiple()) return null;
   for (const session of sessions.snapshot().open) {
     const opened = documentSourceOf(session.scope);
     const handles = [
@@ -73,7 +84,7 @@ export async function sessionOfFile(
       opened.kind === "fileHandle" ? opened.handle : null,
     ];
     for (const handle of handles)
-      if (handle && (await sameFile(handle, source.handle))) return session;
+      if (handle && (await sameFile(handle, file))) return session;
   }
   return null;
 }

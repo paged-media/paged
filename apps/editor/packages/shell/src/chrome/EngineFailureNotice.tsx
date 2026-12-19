@@ -38,18 +38,22 @@
 // for a support request.
 
 import { useState, useSyncExternalStore } from "react";
-import { useStrings } from "@paged-media/strings";
+import type { SaveState } from "@paged-media/repository";
+import { useStrings, type Strings } from "@paged-media/strings";
 
 import { Button } from "../components/ui/button";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { editorOwnsPage, editorRootOf } from "../state/editor-root";
+import { useDocumentNames } from "../state/documents/names";
+import { useDocumentSessions } from "../state/documents/sessions";
 import {
   scoped,
   useEditorScope,
+  useOwnEditorScope,
   type EditorScope,
 } from "../state/editor-scope";
-import { recoveryPoint } from "../state/recovery";
-import { useSaveState } from "../state/save-status";
+import { recoveryPoint, type RecoveryPointView } from "../state/recovery";
+import { saveStateOf } from "../state/save-status";
 import { ENGINE_FAILURE } from "./messages";
 
 const RESTART = scoped("engineRestart", () => ({
@@ -106,66 +110,30 @@ export function EngineFailureNotice() {
     () => engineRecovery(scope)?.kind ?? "none",
     () => "none" as const,
   );
+  // Every open document stopped with the engine (editor ADR 1250): each
+  // has a copy and a save of its own.
+  const editor = useOwnEditorScope();
+  const names = useDocumentNames(editor);
+  const { open } = useDocumentSessions(editor);
   const points = recoveryPoint(scope);
-  const point = useSyncExternalStore(
-    points.subscribe,
-    points.current,
-    points.current,
-  );
-  const saved = useSaveState().saved;
+  const confirmed =
+    typeof useSyncExternalStore(
+      points.subscribe,
+      points.current,
+      points.current,
+    ) === "object";
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   if (!failure) return null;
   const recovery =
     kind === "none" ? null : { kind, run: () => engineRecovery(scope)?.run() };
-  const time = (at: number) =>
-    new Date(at).toLocaleTimeString(strings.locale, {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-  const pointText =
-    point === "not-kept"
-      ? strings.t(ENGINE_FAILURE.notKept)
-      : point === "none"
-        ? strings.t(ENGINE_FAILURE.noPoint)
-        : point.revision === null
-          ? strings.t(ENGINE_FAILURE.point, {
-              time: time(point.at),
-              changes: strings.t(ENGINE_FAILURE.changes, {
-                count: point.edits,
-              }),
-            })
-          : strings.t(ENGINE_FAILURE.pointRevision, {
-              time: time(point.at),
-              revision: point.revision,
-              changes: strings.t(ENGINE_FAILURE.changes, {
-                count: point.edits,
-              }),
-            });
-  const savedText = (() => {
-    if (!saved) return strings.t(ENGINE_FAILURE.notSaved);
-    const where = saved.where
-      .map((w) =>
-        w.kind === "host"
-          ? strings.t(ENGINE_FAILURE.whereHost)
-          : w.kind === "library"
-            ? strings.t(ENGINE_FAILURE.whereLibrary)
-            : w.kind === "download"
-              ? strings.t(ENGINE_FAILURE.whereDownload, { name: w.name })
-              : w.kind === "file"
-                ? w.name
-                : w.repo,
-      )
-      .join(", ");
-    return saved.revision === null
-      ? strings.t(ENGINE_FAILURE.saved, { where, time: time(saved.at) })
-      : strings.t(ENGINE_FAILURE.savedRevision, {
-          where,
-          time: time(saved.at),
-          revision: saved.revision,
-        });
-  })();
-  const confirmed = typeof point === "object";
+  const documents =
+    open.length > 1
+      ? open.map((d) => ({
+          key: d.key,
+          scope: d.scope,
+          name: names.get(d.key) ?? null,
+        }))
+      : [{ key: "", scope, name: null }];
   const copyReport = () => {
     const report = [
       strings.t(ENGINE_FAILURE.reportTitle),
@@ -173,8 +141,15 @@ export function EngineFailureNotice() {
         time: new Date().toISOString(),
       }),
       strings.t(ENGINE_FAILURE.reportError, { message: failure.message }),
-      strings.t(ENGINE_FAILURE.reportRecovery, { point: pointText }),
-      strings.t(ENGINE_FAILURE.reportSaved, { saved: savedText }),
+      ...documents.flatMap((d) => [
+        ...(d.name === null ? [] : [d.name]),
+        strings.t(ENGINE_FAILURE.reportRecovery, {
+          point: pointText(recoveryPoint(d.scope).current(), strings),
+        }),
+        strings.t(ENGINE_FAILURE.reportSaved, {
+          saved: savedText(saveStateOf(d.scope).get().saved, strings),
+        }),
+      ]),
       strings.t(ENGINE_FAILURE.reportAgent, {
         agent: typeof navigator === "undefined" ? "" : navigator.userAgent,
       }),
@@ -207,11 +182,9 @@ export function EngineFailureNotice() {
                 ? ENGINE_FAILURE.bodyHost
                 : ENGINE_FAILURE.bodyHostNoCopy,
         )}{" "}
-        <span data-engine-recovery-point={confirmed ? "confirmed" : point}>
-          {pointText}
-        </span>
-        {" · "}
-        <span data-engine-saved={saved ? "saved" : "none"}>{savedText}</span>
+        {documents.map((d) => (
+          <DocumentCopies key={d.key} scope={d.scope} name={d.name} />
+        ))}
       </span>
       <Button
         size="sm"
@@ -242,6 +215,96 @@ export function EngineFailureNotice() {
         </Button>
       )}
     </div>
+  );
+}
+
+const timeText = (at: number, strings: Strings) =>
+  new Date(at).toLocaleTimeString(strings.locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+
+/** The last recovery copy of a document, or that there is none. */
+function pointText(
+  point: ReturnType<RecoveryPointView["current"]>,
+  strings: Strings,
+): string {
+  if (point === "not-kept") return strings.t(ENGINE_FAILURE.notKept);
+  if (point === "none") return strings.t(ENGINE_FAILURE.noPoint);
+  const time = timeText(point.at, strings);
+  const changes = strings.t(ENGINE_FAILURE.changes, { count: point.edits });
+  return point.revision === null
+    ? strings.t(ENGINE_FAILURE.point, { time, changes })
+    : strings.t(ENGINE_FAILURE.pointRevision, {
+        time,
+        revision: point.revision,
+        changes,
+      });
+}
+
+/** Where and when a document was saved last in this session. */
+function savedText(saved: SaveState["saved"], strings: Strings): string {
+  if (!saved) return strings.t(ENGINE_FAILURE.notSaved);
+  const where = saved.where
+    .map((w) =>
+      w.kind === "host"
+        ? strings.t(ENGINE_FAILURE.whereHost)
+        : w.kind === "library"
+          ? strings.t(ENGINE_FAILURE.whereLibrary)
+          : w.kind === "download"
+            ? strings.t(ENGINE_FAILURE.whereDownload, { name: w.name })
+            : w.kind === "file"
+              ? w.name
+              : w.repo,
+    )
+    .join(", ");
+  const time = timeText(saved.at, strings);
+  return saved.revision === null
+    ? strings.t(ENGINE_FAILURE.saved, { where, time })
+    : strings.t(ENGINE_FAILURE.savedRevision, {
+        where,
+        time,
+        revision: saved.revision,
+      });
+}
+
+/** What is kept of one document: its last recovery copy and its last save,
+ *  after its name where several are open. */
+function DocumentCopies({
+  scope,
+  name,
+}: {
+  scope: EditorScope;
+  name: string | null;
+}) {
+  const strings = useStrings();
+  const points = recoveryPoint(scope);
+  const point = useSyncExternalStore(
+    points.subscribe,
+    points.current,
+    points.current,
+  );
+  const saves = saveStateOf(scope);
+  const { saved } = useSyncExternalStore(saves.subscribe, saves.get, saves.get);
+  return (
+    <span
+      data-engine-document={name ?? undefined}
+      style={name === null ? undefined : { display: "block" }}
+    >
+      {name !== null && <strong>{name}: </strong>}
+      <span
+        data-engine-recovery-point={
+          typeof point === "object" ? "confirmed" : point
+        }
+      >
+        {pointText(point, strings)}
+      </span>
+      {" · "}
+      <span data-engine-saved={saved ? "saved" : "none"}>
+        {savedText(saved, strings)}
+      </span>
+    </span>
   );
 }
 
