@@ -50,6 +50,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
 import { PNG } from "pngjs";
 
+import { menus } from "../drivers";
 import { openCanvas, openPanel } from "../fidelity/canvas-driver";
 import { pagePng } from "./harness/gesture";
 import { clickMenuRow } from "./harness/shell-surface";
@@ -605,6 +606,11 @@ test.describe("E2E paged.object — the structural command layer", () => {
         // specs cover them.
         "paged.object.transformSelection",
         "paged.object.addConstraint",
+        // The target-typed verbs the menus and the context menus name
+        // (editor ADR 1218, amended for chapter 33): Edit frame path and
+        // Explain selection.
+        "paged.object.editFramePath",
+        "paged.object.explainSelection",
       ].sort(),
     );
     // ONE category, and it is the editor's — not a plugin namespace.
@@ -613,27 +619,28 @@ test.describe("E2E paged.object — the structural command layer", () => {
     ]);
     expect(registered.menus.sort()).toEqual(
       [
-        "Object/Bring to front",
-        "Object/Bring forward",
-        "Object/Send backward",
-        "Object/Send to back",
+        // Where the menus of chapter 33 put them (editor ADR 1218, amended).
+        "Object/Arrange/Bring to front",
+        "Object/Arrange/Bring forward",
+        "Object/Arrange/Send backward",
+        "Object/Arrange/Send to back",
         "Object/Group",
         "Object/Ungroup",
-        "Object/Select parent group",
-        "Object/Nudge left",
-        "Object/Nudge right",
-        "Object/Nudge up",
-        "Object/Nudge down",
+        "Object/Select/Select parent group",
+        "Object/Transform/Nudge left",
+        "Object/Transform/Nudge right",
+        "Object/Transform/Nudge up",
+        "Object/Transform/Nudge down",
         "Object/Delete",
-        "Object/Clipping mask/Make",
-        "Object/Clipping mask/Release",
-        "Object/Clipping mask/Edit contents",
+        "Object/Masks/Clipping mask/Make",
+        "Object/Masks/Clipping mask/Release",
+        "Object/Masks/Clipping mask/Edit contents",
         "Object/Lock",
         "Object/Unlock all on spread",
         "Object/Hide",
         "Object/Show all on spread",
         "Object/Transform/Transform each…",
-        "Object/Add constraint…",
+        "Object/Constraints/Add constraint…",
       ].sort(),
     );
     // Both platform variants, plus the shifted-glyph alternates the
@@ -1924,9 +1931,6 @@ test.describe("E2E paged.object — the keys belong to whoever is being edited",
     await expect(
       menu.locator('[data-menu-accelerator="paged.object.delete"]'),
     ).toHaveText("⌫");
-    await expect(
-      menu.locator('[data-menu-accelerator="paged.object.nudgeLeft"]'),
-    ).toHaveText("←");
     await expect(menu.getByRole("menuitem", { name: /^Delete/ })).toBeEnabled();
 
     // Walking the open menu is the menu's business.
@@ -1934,26 +1938,35 @@ test.describe("E2E paged.object — the keys belong to whoever is being edited",
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowUp");
     expect(await geometry(page, [r])).toEqual([start]);
+    await menus.close(page);
+
+    // The nudges are Object ▸ Transform's since the menus of chapter 33
+    // (editor ADR 1218, amended), keys and all.
+    const nudgeLeft = await menus.reveal(page, [
+      "Object",
+      "Transform",
+      "Nudge left",
+    ]);
+    await expect(
+      nudgeLeft.locator('[data-menu-accelerator="paged.object.nudgeLeft"]'),
+    ).toHaveText("←");
+    await menus.close(page);
 
     // Choosing the row runs the verb.
-    await menu.getByRole("menuitem", { name: /^Nudge right/ }).click();
+    await menus.run(page, ["Object", "Transform", "Nudge right"]);
     await expect
       .poll(async () => (await geometry(page, [r]))[0]?.transform ?? null)
       .toEqual([1, 0, 0, 1, 1, 0]);
-    await expect(menu).toBeHidden();
+    await expect(menu).toHaveCount(0);
 
     // With a caret in text the rows grey: the verb is aimed at the
     // object, and the user is not looking at the object.
     const { storyId } = await insertTextFrameWith(page, "x");
     await setCaret(page, { storyId, start: 0, end: 0 });
-    await page.locator('[data-menu-trigger="Object"]').click();
-    await expect(menu).toBeVisible();
-    await expect(
-      menu.getByRole("menuitem", { name: /^Delete/ }),
-    ).toBeDisabled();
-    await expect(
-      menu.getByRole("menuitem", { name: /^Nudge left/ }),
-    ).toBeDisabled();
+    expect(await menus.isEnabled(page, ["Object", "Delete"])).toBe(false);
+    expect(
+      await menus.isEnabled(page, ["Object", "Transform", "Nudge left"]),
+    ).toBe(false);
   });
 
   test("AC-OBJ-27 — in path-edit mode Backspace is the anchor's key, not the frame's @feat:editor-tools.path.direct-edit @feat:frames-paths.frame.delete @feat:editor-shell.keyboard-shortcuts @level:edge", async ({
@@ -2136,7 +2149,7 @@ test.describe("E2E paged.object — clipping masks against the real engine", () 
     return group!;
   }
 
-  test("AC-OBJ-32 — Object ▸ Clipping mask ▸ Make, from three objects, really clips as ONE clip group; ONE undo restores the page @feat:frames-paths.clip-groups @feat:frames-paths.path-clipping @feat:editor-shell.menus @feat:round-tripping.undo-redo @level:happy", async ({
+  test("AC-OBJ-32 — Object ▸ Masks ▸ Clipping mask ▸ Make, from three objects, really clips as ONE clip group; ONE undo restores the page @feat:frames-paths.clip-groups @feat:frames-paths.path-clipping @feat:editor-shell.menus @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
     covers("menu:Object/Masks/Clipping mask/Make");
@@ -2145,7 +2158,7 @@ test.describe("E2E paged.object — clipping masks against the real engine", () 
     expect(probe(before)).toEqual(UNCLIPPED);
 
     await select(page, [b, k, a]);
-    await clickMenuRow(page, "Object/Clipping mask/Make");
+    await clickMenuRow(page, "Object/Masks/Clipping mask/Make");
 
     // What was painted outside the ellipse is gone; what is inside it is
     // still there, B still above A; the ellipse paints nothing.
@@ -2170,7 +2183,7 @@ test.describe("E2E paged.object — clipping masks against the real engine", () 
       .toBe(0);
   });
 
-  test("AC-OBJ-33 — Object ▸ Clipping mask ▸ Release dissolves the clip group: everything back in place and in order; one undo re-clips @feat:frames-paths.clip-groups @feat:layers.z-ordering @feat:round-tripping.undo-redo @level:happy", async ({
+  test("AC-OBJ-33 — Object ▸ Masks ▸ Clipping mask ▸ Release dissolves the clip group: everything back in place and in order; one undo re-clips @feat:frames-paths.clip-groups @feat:layers.z-ordering @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
     covers("menu:Object/Masks/Clipping mask/Release");
@@ -2186,7 +2199,7 @@ test.describe("E2E paged.object — clipping masks against the real engine", () 
 
     // From the clipping path itself: it stands for its clip group.
     await select(page, [k]);
-    await clickMenuRow(page, "Object/Clipping mask/Release");
+    await clickMenuRow(page, "Object/Masks/Clipping mask/Release");
     await expect
       .poll(async () => diffPngPixels(before, await pageShot(page)).changed)
       .toBe(0);
@@ -2327,7 +2340,7 @@ test.describe("E2E paged.object — clipping masks against the real engine", () 
       .toContain([guest, host].map(key).join(","));
   });
 
-  test("AC-OBJ-37 — Object ▸ Clipping mask ▸ Edit contents selects what the mask clips, not its path; it writes nothing @feat:frames-paths.clip-groups @feat:editor-shell.menus @level:happy", async ({
+  test("AC-OBJ-37 — Object ▸ Masks ▸ Clipping mask ▸ Edit contents selects what the mask clips, not its path; it writes nothing @feat:frames-paths.clip-groups @feat:editor-shell.menus @level:happy", async ({
     page,
   }) => {
     covers("menu:Object/Masks/Clipping mask/Edit contents");
@@ -2336,7 +2349,7 @@ test.describe("E2E paged.object — clipping masks against the real engine", () 
     await invokeCommand(page, MAKE_CLIP);
     await expect.poll(async () => probe(await pageShot(page))).toEqual(CLIPPED);
     const shape = await structure(page);
-    await clickMenuRow(page, "Object/Clipping mask/Edit contents");
+    await clickMenuRow(page, "Object/Masks/Clipping mask/Edit contents");
     await expect
       .poll(async () => (await selection(page)).map(key).sort())
       .toEqual([a, b].map(key).sort());
