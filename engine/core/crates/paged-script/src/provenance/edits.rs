@@ -251,6 +251,34 @@ pub(crate) fn set_style_export_tag(
     }))
 }
 
+/// `paged.applyFieldRemedy(field, frameId, remedy?)` → `true` when the
+/// remedy the field's author approves (`{ kind: "lines", lines }`) is in
+/// force on the field's target `frameId`; no `remedy` takes the one there
+/// away (engine ADR 1396).
+pub(crate) fn apply_field_remedy(
+    _: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    let field = string_arg(args, 0, ctx)?;
+    let frame_id = string_arg(args, 1, ctx)?;
+    let remedy = match args.get(2) {
+        None => None,
+        Some(v) if v.is_null_or_undefined() => None,
+        Some(v) => Some(
+            crate::from_js::<paged_mutate::OverflowRemedy>(v, ctx).ok_or_else(|| {
+                boa_engine::JsNativeError::typ()
+                    .with_message("applyFieldRemedy: remedy is {kind: \"lines\", lines}")
+            })?,
+        ),
+    };
+    Ok(crate::apply_bool(&Mutation::ApplyFieldRemedy {
+        field,
+        frame_id,
+        remedy,
+    }))
+}
+
 /// The edits' table, defined by [`super::install`].
 pub(super) fn functions(
     on_document: fn(Native) -> boa_engine::NativeFunction,
@@ -266,5 +294,6 @@ pub(super) fn functions(
         ("moveArticleMember", on_document(move_article_member), 3),
         ("anchorFrame", on_document(anchor_frame), 4),
         ("setStyleExportTag", on_document(set_style_export_tag), 3),
+        ("applyFieldRemedy", on_document(apply_field_remedy), 3),
     ]
 }

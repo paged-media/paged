@@ -24,8 +24,8 @@
 // by the menu bar, the context menu, a shortcut, command search, a pinned
 // item, a bar pin, a script's or plugin's invoke, a drop and the embedding
 // API. Each door is checked before the denial (it shows or runs) and after
-// (it does not). The engine has no export permission yet (Direct Layout
-// EN-3): these are the editor's refusals.
+// (it does not). The engine refuses a withheld export as well (engine ADR
+// 1396; `test/panels/em1-template.dom.test.tsx`).
 
 import { act, cleanup, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";

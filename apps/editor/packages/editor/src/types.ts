@@ -234,8 +234,9 @@ export interface HostSettings {
  *  the menus, the context menu, shortcuts, command search, pinned items,
  *  drops, scripts and the API (`exportPdf` refuses with `notPermitted`).
  *  Only false changes anything; a name the editor does not know is
- *  ignored and reported as a `diagnostic`. The engine does not refuse an
- *  export itself yet: the refusal is the editor's. */
+ *  ignored and reported as a `diagnostic`. A withheld export is refused
+ *  by the engine as well (engine ADR 1396), so a script or a plugin
+ *  inside the editor cannot export either; saving is not an export. */
 export interface EditorPermissions {
   /** Export or download the document (PDF, IDML, SVG, assets). */
   readonly export?: boolean;

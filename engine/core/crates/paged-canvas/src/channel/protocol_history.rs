@@ -986,3 +986,13 @@
 //     `snippet` and `at`.
 //   - A cell style's `cellInsetTop` … `cellInsetRight` are settable style paths.
 //   Additive, under the same protocol number.
+// v93 — a template field in several places (engine ADR 1396; Direct Layout EM-1), riding
+// the v93 bump:
+//   - Mutation `applyFieldRemedy { field, frameId, remedy? }`: an approved remedy put in
+//     force on one of a field's targets, or taken away.
+//   - `TemplateFieldSummary.targets` (each target's fit, lines, remedy, zoom, resolution,
+//     frame, transform and pixel size) and `fits`; `FieldDef.targets` and `place`;
+//     `Constraints.remedies` and `zoom`.
+//   - `Permission` `document.export`: a session that withholds it is refused
+//     `exportPdfBegin`, `exportIdml` and `exportSvg`.
+//   Additive.

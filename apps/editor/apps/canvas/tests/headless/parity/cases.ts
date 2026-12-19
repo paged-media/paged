@@ -57,6 +57,10 @@ export interface ParityCase {
   /** An editor command that performs the same edit from a selection
    *  (`paged.object.group`), with the selection it needs. */
   command?: { id: string; select: Array<{ kind: string; id: string }> };
+  /** The session's role for the setup and every door (the editor's when
+   *  absent): `author` for a case whose setup writes a template policy,
+   *  which only the template's author may (engine ADR 1000). */
+  role?: "author";
 }
 
 const E = (kind: string, id: string) => ({ kind, id });
@@ -1321,6 +1325,51 @@ export const PARITY_CASES: readonly ParityCase[] = [
     },
     boa: (a) =>
       `paged.setStyleExportTag(${q(a.styleId)}, ${q(a.exportType)}, { tag: ${q(a.tag)}, class: ${q(a.class)} })`,
+  },
+  {
+    // Engine ADR 1396 — an approved remedy put in force on a field's
+    // further target: the second text frame, named, takes the field's
+    // value, and the author approved two lines.
+    op: "applyFieldRemedy",
+    role: "author",
+    setup: [
+      {
+        op: "setElementProperty",
+        args: {
+          elementId: E("textFrame", P.textFrame2),
+          path: "itemName",
+          value: { type: "text", value: "Parity back" },
+        },
+      },
+      {
+        op: "setPluginMetadata",
+        args: {
+          elementId: E("textFrame", P.textFrame),
+          key: "x-paged:template",
+          value: JSON.stringify({
+            v: 1,
+            data: {
+              field: {
+                name: "parityName",
+                kind: "text",
+                constraints: {
+                  maxLines: 1,
+                  remedies: [{ kind: "lines", lines: 2 }],
+                },
+                targets: [{ item: "Parity back", place: "Back" }],
+              },
+            },
+          }),
+        },
+      },
+    ],
+    args: {
+      field: "parityName",
+      frameId: P.textFrame2,
+      remedy: { kind: "lines", lines: 2 },
+    },
+    boa: (a) =>
+      `paged.applyFieldRemedy(${q(a.field)}, ${q(a.frameId)}, ${q(a.remedy)})`,
   },
   {
     // Engine ADR 1394 — an existing frame anchored in a story.

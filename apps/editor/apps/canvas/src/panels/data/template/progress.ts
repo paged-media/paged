@@ -25,6 +25,8 @@
 
 import type { TemplateFieldSummary } from "@paged-media/client";
 
+import { fieldFits } from "./fit";
+
 /** A field holds a value: text that is not blank, a placed picture, any
  *  value of another kind. */
 export function fieldFilled(row: TemplateFieldSummary): boolean {
@@ -46,7 +48,8 @@ export interface FormProgress {
   filled: number;
   /** Required fields still empty, in the form's order. */
   requiredMissing: string[];
-  /** Fields whose text does not fit its frame. */
+  /** Fields whose value does not fit one of the places it goes to (engine
+   *  ADR 1396: every target is checked on its own). */
   overset: string[];
   /** The field to fill next: the first required one still empty, else the
    *  first empty one; null when every field holds a value. */
@@ -62,7 +65,7 @@ export function formProgress(
   const requiredMissing = empty
     .filter((r) => r.field.required === true)
     .map((r) => r.field.name);
-  const overset = rows.filter((r) => r.overset).map((r) => r.field.name);
+  const overset = rows.filter((r) => !fieldFits(r)).map((r) => r.field.name);
   const required = rows.filter((r) => r.field.required === true);
   const counted = required.length > 0 ? required : rows;
   return {

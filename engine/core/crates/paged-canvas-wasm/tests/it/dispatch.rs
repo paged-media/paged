@@ -3168,6 +3168,65 @@ fn edit_replies_carry_the_document_and_a_rising_revision() {
     assert!(script["payload"]["revision"].as_u64().unwrap() > r2);
 }
 
+/// Engine ADR 1396 — a host withholds `document.export`: the worker
+/// refuses the PDF, IDML and SVG exports with the session's reason, and
+/// saving the document stays open.
+#[test]
+fn a_session_without_document_export_is_refused_every_export_but_save() {
+    let mut core = loaded_core();
+    let reply = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 1, "protocol": protocol(), "kind": "setSessionPolicy",
+            "payload": { "policy": { "role": "filler", "overrides": [["document.export", "deny"]] } }
+        }),
+    );
+    assert_eq!(reply["kind"], "sessionPolicyApplied", "{reply}");
+    let pdf = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 2, "protocol": protocol(), "kind": "exportPdfBegin",
+            "payload": { "options": {} }
+        }),
+    );
+    assert_eq!(pdf["kind"], "exportPdfFailed", "{pdf}");
+    assert!(pdf["payload"]["error"]
+        .as_str()
+        .unwrap()
+        .contains("document.export"));
+    let idml = roundtrip(
+        &mut core,
+        &serde_json::json!({ "seq": 3, "protocol": protocol(), "kind": "exportIdml", "payload": {} }),
+    );
+    assert_eq!(idml["kind"], "exportIdmlFailed", "{idml}");
+    let svg = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 4, "protocol": protocol(), "kind": "exportSvg",
+            "payload": { "pageId": "p1" }
+        }),
+    );
+    assert_eq!(svg["kind"], "exportSvgFailed", "{svg}");
+    let saved = roundtrip(
+        &mut core,
+        &serde_json::json!({ "seq": 5, "protocol": protocol(), "kind": "exportPaged", "payload": {} }),
+    );
+    assert_ne!(saved["kind"], "exportPagedFailed", "{saved}");
+    // The default filler may export.
+    roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 6, "protocol": protocol(), "kind": "setSessionPolicy",
+            "payload": { "policy": { "role": "filler" } }
+        }),
+    );
+    let idml = roundtrip(
+        &mut core,
+        &serde_json::json!({ "seq": 7, "protocol": protocol(), "kind": "exportIdml", "payload": {} }),
+    );
+    assert_eq!(idml["kind"], "idmlExported", "{}", idml["kind"]);
+}
+
 #[test]
 fn a_pdf_export_holds_for_the_revision_it_began_at_and_echoes_its_job() {
     let mut core = loaded_core();

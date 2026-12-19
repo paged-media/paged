@@ -28,12 +28,13 @@
 // ignored with a diagnostic: an unrecognized permission cannot enlarge the
 // editor.
 //
-// What the editor does not enforce: the engine has no export permission
-// yet (paged-template's `Permission` names edits, not outputs), so a
-// script that calls the engine's export directly is not refused there.
-// That is engine work (Direct Layout EN-3); until then the denial is the
-// editor's, and says so.
+// Export is the engine's too (engine ADR 1396, amendment of 2026-12-18 to
+// editor ADR 1253): `export: false` also withholds the template permission
+// `document.export` from the session, so a script, a plugin or the CLI
+// that asks the engine for a PDF, an IDML or an SVG directly is refused
+// there. Saving the document and copying from it are not exports.
 
+import type { Override, Permission } from "@paged-media/client";
 import type { FeatureId } from "@paged-media/shell";
 
 import { diagnostic, type Diagnostic } from "./diagnostics";
@@ -80,6 +81,33 @@ export type PermissionName = keyof typeof PERMISSIONS;
 export type EditorPermissions = {
   readonly [K in PermissionName]?: boolean;
 };
+
+/** What each permission withholds in the engine: the session overrides
+ *  (`SessionPolicy.overrides`) a permission set to false adds. */
+const ENGINE: { readonly [K in PermissionName]?: Permission } = {
+  export: "document.export",
+};
+
+/** The session overrides a host's permissions make: `deny` for each
+ *  permission the engine enforces and the host set to false. */
+export function permissionOverrides(
+  permissions: unknown,
+): [Permission, Override][] {
+  if (
+    typeof permissions !== "object" ||
+    permissions === null ||
+    Array.isArray(permissions)
+  )
+    return [];
+  const out: [Permission, Override][] = [];
+  for (const [name, value] of Object.entries(permissions)) {
+    const engine = Object.hasOwn(ENGINE, name)
+      ? ENGINE[name as PermissionName]
+      : undefined;
+    if (engine && value === false) out.push([engine, "deny"]);
+  }
+  return out;
+}
 
 /** The command the embedding API's `exportPdf` asks about. */
 export const EXPORT_PDF_COMMAND = "paged.file.exportPdf";

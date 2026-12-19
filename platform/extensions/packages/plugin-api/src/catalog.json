@@ -2087,6 +2087,13 @@
       "summary": "Export Tagging: a style's tag for exportType PDF or EPUB (EPUB and HTML), with an EPUB/HTML class; neither removes the mapping. A paragraph style takes its PDF tag only; a character style both. Read with paged.lookup({kind: \"exportTags\"}) (Mutation::SetStyleExportTag)."
     },
     {
+      "name": "paged.applyFieldRemedy",
+      "params": "(field, frameId, remedy?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Put a remedy the template field's author approves in force on one of its targets: remedy {kind: \"lines\", lines} lets the value take up to that many lines in frameId (the frame grows in height, the type keeps its size). No remedy takes the one there away. Refused for a remedy the field does not approve; a filler may, it is filling the field. Each target's fit reads in paged.templateFields() (Mutation::ApplyFieldRemedy)."
+    },
+    {
       "name": "paged.documentLinks",
       "params": "(handle?)",
       "returns": "[{id, name, uri, path, status, size, modified, format, drawn}]",
@@ -2825,7 +2832,8 @@
     "removeArticleMember",
     "moveArticleMember",
     "anchorFrame",
-    "setStyleExportTag"
+    "setStyleExportTag",
+    "applyFieldRemedy"
   ],
   "elements": [
     {

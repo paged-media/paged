@@ -205,9 +205,10 @@ fn the_script_surface_reaches_210_of_211() {
     // v81 relinkImage (engine ADR 1308); v82 setFacingPages (engine ADR
     // 1312); v91 clearProperty and setTextDefaults (engine ADR 1389); v92
     // replaceFont, setBookmarkDestination, the six article edits,
-    // anchorFrame and setStyleExportTag (engine ADR 1394).
-    assert_eq!(ops_the_bridge_names().len(), 210);
-    assert_eq!(paged_wire::MUTATION_NAMES.len(), 211);
+    // anchorFrame and setStyleExportTag (engine ADR 1394); applyFieldRemedy
+    // (engine ADR 1396).
+    assert_eq!(ops_the_bridge_names().len(), 211);
+    assert_eq!(paged_wire::MUTATION_NAMES.len(), 212);
 }
 
 /// The names the bridge actually installs, read out of `install_bridge`

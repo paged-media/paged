@@ -332,6 +332,12 @@ pub fn required(op: &Operation) -> Vec<Requirement> {
         // (engine ADR 1002).
         | O::CreateXmlTag { .. }
         | O::DeleteXmlTag { .. } => vec![doc(P::DocumentStyles)],
+        // Engine ADR 1396 — a remedy the author approved is part of filling
+        // the field on that target: its text's permission, not the frame's
+        // (the op itself refuses a remedy the author does not approve).
+        O::ApplyFieldRemedy { frame_id, .. } => {
+            vec![req(P::TextEdit, Target::Item(frame_id.clone()))]
+        }
         // Tagging is how a template's fields are marked: the author's.
         O::TagItem { .. } | O::UntagItem { .. } | O::TagRange { .. } | O::UntagRange { .. } => {
             vec![doc(P::TemplateAuthor)]

@@ -264,6 +264,7 @@ mutation_vocabulary! {
     MoveArticleMember,
     AnchorFrame,
     SetStyleExportTag,
+    ApplyFieldRemedy,
 }
 
 #[cfg(feature = "mutations")]

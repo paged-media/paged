@@ -32,6 +32,11 @@ use crate::permission::{PermSet, Permission};
 /// The label key, on the document and on items.
 pub const TEMPLATE_KEY: &str = "x-paged:template";
 
+/// The label key on a field's target that records the remedy in force
+/// there (engine ADR 1396): written by `applyFieldRemedy`, a filler's
+/// choice, not the author's policy.
+pub const REMEDY_KEY: &str = "x-paged:template-remedy";
+
 /// The envelope version this crate writes and reads.
 const ENVELOPE_VERSION: u64 = 1;
 
@@ -101,6 +106,67 @@ pub enum OverflowRule {
     AllowAndFlag,
 }
 
+/// A remedy the author approves for a text field whose value does not fit
+/// one of its targets (engine ADR 1396). Nothing applies one unasked: the
+/// filler chooses it for the target that does not fit, and the value stays
+/// whole.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum OverflowRemedy {
+    /// The value may take up to `lines` lines in the target: its frame
+    /// grows in height to hold them, and the type keeps its size.
+    Lines { lines: u32 },
+}
+
+impl OverflowRemedy {
+    /// The lines a target may take with this remedy in force.
+    pub fn lines(self) -> u32 {
+        match self {
+            OverflowRemedy::Lines { lines } => lines,
+        }
+    }
+}
+
+/// How far a filler may zoom a picture field's picture inside its frame
+/// (engine ADR 1396): its scale against the scale at which it fills the
+/// frame, in percent (100: the picture just covers the frame).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct ZoomBounds {
+    pub min: f32,
+    pub max: f32,
+}
+
+impl ZoomBounds {
+    /// Whether `zoom` (percent) lies within the bounds, to a hundredth of
+    /// a percent.
+    pub fn holds(self, zoom: f32) -> bool {
+        zoom >= self.min - 0.01 && zoom <= self.max + 0.01
+    }
+}
+
+/// A further item a field's value goes to (engine ADR 1396): the same
+/// value, with its own fit check.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct FieldTarget {
+    /// The item, by its IDML `Name` (as an alternates member is named).
+    pub item: String,
+    /// The author's name for where it is (`Back`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
+}
+
 /// Which breaks a text field's value may hold (engine ADR 1017). Each
 /// takes the ones before it: a field that takes paragraph breaks takes
 /// line breaks too.
@@ -162,6 +228,13 @@ pub struct Constraints {
     /// The breaks a text field's value may hold; absent, any.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub breaks: Option<TextBreaks>,
+    /// The remedies the author approves for a text field's value that does
+    /// not fit a target (engine ADR 1396), in the order to offer them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub remedies: Vec<OverflowRemedy>,
+    /// A picture field's zoom bounds (engine ADR 1396); absent, any zoom.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<ZoomBounds>,
 }
 
 /// A module field's own part of its definition. The engine lists the field
@@ -213,9 +286,28 @@ pub struct FieldDef {
     /// hidden.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<String>,
+    /// The further items the value goes to (engine ADR 1396): a text,
+    /// picture or visibility field set in several places, each checked on
+    /// its own. The field's own item is its first target.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub targets: Vec<FieldTarget>,
+    /// The author's name for where the field's own item is (`Front`), when
+    /// it has further targets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
 }
 
 impl FieldDef {
+    /// Whether a field of this kind can go to further targets: one whose
+    /// value is the item's own (a text frame's story, a frame's picture,
+    /// an item's visibility).
+    pub fn takes_targets(&self) -> bool {
+        matches!(
+            self.kind,
+            TemplateFieldKind::Text | TemplateFieldKind::Image | TemplateFieldKind::Visibility
+        )
+    }
+
     /// The permissions this field grants on its item: its kind's, and for
     /// a module field the ones its module declares.
     pub fn grants(&self) -> PermSet {
@@ -309,6 +401,32 @@ pub(crate) fn read_envelope<T: for<'de> Deserialize<'de>>(raw: &str) -> Result<T
 /// Writes a policy as a label value.
 pub fn write_envelope<T: Serialize>(policy: &T) -> String {
     serde_json::json!({ "v": ENVELOPE_VERSION, "data": policy }).to_string()
+}
+
+/// What a target's remedy label records (engine ADR 1396): the remedy in
+/// force, and the frame's auto-sizing before it, which taking the remedy
+/// away puts back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemedyRecord {
+    pub field: String,
+    pub remedy: OverflowRemedy,
+    /// The frame's `AutoSizingType` before the remedy, as IDML spells it;
+    /// absent, none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_sizing: Option<String>,
+}
+
+impl RemedyRecord {
+    /// The label value that stores this record.
+    pub fn to_label(&self) -> String {
+        write_envelope(self)
+    }
+
+    /// The record a remedy label holds, when it can be read.
+    pub fn from_label(raw: &str) -> Option<RemedyRecord> {
+        read_envelope(raw).ok()
+    }
 }
 
 impl DocumentPolicy {

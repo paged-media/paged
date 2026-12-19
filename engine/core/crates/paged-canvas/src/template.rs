@@ -42,6 +42,9 @@ use crate::channel::Mutation;
 use crate::element_selection::ElementId;
 use crate::model::CanvasModel;
 
+mod targets;
+pub use targets::FieldTargetSummary;
+
 /// A value for one field.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
@@ -226,6 +229,16 @@ pub struct TemplateFieldSummary {
     /// An alternates field's members, in its order (engine ADR 1017).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<AlternateMember>,
+    /// Engine ADR 1396 — where the value goes: the field's own item, then
+    /// its further targets, each with its own fit. Empty for a field whose
+    /// value is not an item's own (a variable, a run, alternates, a
+    /// module's part).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub targets: Vec<FieldTargetSummary>,
+    /// Engine ADR 1396 — the value fits every target: no story overflows
+    /// and none sets more lines than it may, and a picture's zoom is
+    /// within its bounds.
+    pub fits: bool,
 }
 
 fn element_of(node: &paged_mutate::NodeId) -> Option<ElementId> {
@@ -490,14 +503,29 @@ impl CanvasModel {
                     | TemplateFieldKind::Data
                     | TemplateFieldKind::Module => None,
                 };
+                let item_field = index
+                    .item(target_id)
+                    .is_some_and(|p| p.field.as_ref() == Some(field));
+                let targets = if item_field {
+                    self.field_targets(target_id, field, &overset)
+                } else {
+                    Vec::new()
+                };
+                let own_overset = story_id.as_ref().is_some_and(|s| overset.contains(s));
                 TemplateFieldSummary {
-                    overset: story_id.as_ref().is_some_and(|s| overset.contains(s)),
+                    overset: own_overset || targets.iter().any(|t| t.overset),
+                    fits: if targets.is_empty() {
+                        !own_overset
+                    } else {
+                        targets.iter().all(|t| t.fits)
+                    },
                     field: field.clone(),
                     target_id: target_id.to_string(),
                     element_id,
                     story_id,
                     value,
                     members,
+                    targets,
                 }
             })
             .collect();
@@ -616,43 +644,53 @@ impl CanvasModel {
                         problem("the field does not allow this character style");
                         continue;
                     }
-                    let Some(story) = row.story_id.clone() else {
+                    // Engine ADR 1396 — the value goes to every target, each
+                    // story written the same way.
+                    let stories: Vec<Option<String>> = if row.targets.is_empty() {
+                        vec![row.story_id.clone()]
+                    } else {
+                        row.targets.iter().map(|t| t.story_id.clone()).collect()
+                    };
+                    if stories.iter().any(Option::is_none) {
                         problem("the field's frame holds no story");
                         continue;
-                    };
-                    // `InsertText` and `DeleteRange` count UTF-8 bytes and
-                    // one `\n` per paragraph break.
-                    let old = content_len(self.story_paragraphs(&story));
-                    let new = crate::mutate::normalized_len(&flat.text);
-                    // Insert first, then delete the old text after it: the
-                    // new text takes the style of the text it replaces.
-                    if new > 0 {
-                        ops.push(Mutation::InsertText {
-                            story_id: story.clone(),
-                            offset: 0,
-                            text: flat.text.clone(),
-                            cell: None,
-                        });
                     }
-                    if old > 0 {
-                        ops.push(Mutation::DeleteRange {
-                            story_id: story.clone(),
-                            start: new,
-                            end: new + old,
-                            cell: None,
-                        });
-                    }
-                    for (start, end, style) in styles {
-                        if end > start {
-                            ops.push(Mutation::ApplyStyle {
+                    for story in stories.into_iter().flatten() {
+                        // `InsertText` and `DeleteRange` count UTF-8 bytes
+                        // and one `\n` per paragraph break.
+                        let old = content_len(self.story_paragraphs(&story));
+                        let new = crate::mutate::normalized_len(&flat.text);
+                        // Insert first, then delete the old text after it:
+                        // the new text takes the style of the text it
+                        // replaces.
+                        if new > 0 {
+                            ops.push(Mutation::InsertText {
                                 story_id: story.clone(),
-                                start,
-                                end,
-                                style,
-                                scope: paged_mutate::operation::StyleScope::Character,
+                                offset: 0,
+                                text: flat.text.clone(),
                                 cell: None,
-                                paragraph: None,
                             });
+                        }
+                        if old > 0 {
+                            ops.push(Mutation::DeleteRange {
+                                story_id: story.clone(),
+                                start: new,
+                                end: new + old,
+                                cell: None,
+                            });
+                        }
+                        for (start, end, style) in &styles {
+                            if end > start {
+                                ops.push(Mutation::ApplyStyle {
+                                    story_id: story.clone(),
+                                    start: *start,
+                                    end: *end,
+                                    style: style.clone(),
+                                    scope: paged_mutate::operation::StyleScope::Character,
+                                    cell: None,
+                                    paragraph: None,
+                                });
+                            }
                         }
                     }
                 }
@@ -661,22 +699,38 @@ impl CanvasModel {
                         problem("required");
                         continue;
                     }
-                    ops.push(Mutation::PlaceImage {
-                        element_id: row.target_id.clone(),
-                        uri: uri.clone(),
-                        fit: c.fit.clone(),
-                    });
+                    // Engine ADR 1396 — the picture goes to every target.
+                    let items: Vec<String> = if row.targets.is_empty() {
+                        vec![row.target_id.clone()]
+                    } else {
+                        row.targets.iter().map(|t| t.item_id.clone()).collect()
+                    };
+                    for element_id in items {
+                        ops.push(Mutation::PlaceImage {
+                            element_id,
+                            uri: uri.clone(),
+                            fit: c.fit.clone(),
+                        });
+                    }
                 }
                 (TemplateFieldKind::Visibility, FieldValue::Visible { visible }) => {
-                    let Some(element_id) = row.element_id.clone() else {
+                    // Engine ADR 1396 — every target is shown or hidden.
+                    let elements: Vec<Option<ElementId>> = if row.targets.is_empty() {
+                        vec![row.element_id.clone()]
+                    } else {
+                        row.targets.iter().map(|t| t.element_id.clone()).collect()
+                    };
+                    if elements.iter().any(Option::is_none) {
                         problem("the field's item is not in the document");
                         continue;
-                    };
-                    ops.push(Mutation::SetElementProperty {
-                        element_id,
-                        path: paged_mutate::PropertyPath::ElementVisible,
-                        value: paged_mutate::Value::Bool(*visible),
-                    });
+                    }
+                    for element_id in elements.into_iter().flatten() {
+                        ops.push(Mutation::SetElementProperty {
+                            element_id,
+                            path: paged_mutate::PropertyPath::ElementVisible,
+                            value: paged_mutate::Value::Bool(*visible),
+                        });
+                    }
                 }
                 (TemplateFieldKind::TextRun, FieldValue::Text { text }) => {
                     if row.field.required && text.trim().is_empty() {

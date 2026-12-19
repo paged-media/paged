@@ -27,6 +27,8 @@
 import type {
   CanvasClient,
   ExportPdfWireOptions,
+  Override,
+  Permission,
   Role,
   TemplateFieldProblem,
   TemplateFieldSummary,
@@ -599,8 +601,8 @@ export async function createEditor(
     save: () => client.exportPaged(),
     async exportPdf(options = {}) {
       // The one permission check (editor ADR 1253): the API asks what
-      // File ▸ Export asks. The engine does not refuse an export yet
-      // (Direct Layout EN-3); this is the editor's refusal.
+      // File ▸ Export asks; the engine refuses it too, for the session's
+      // `document.export` override (engine ADR 1396).
       assertPermitted(registries.commands, EXPORT_PDF_COMMAND, "exportPdf");
       const r = await client.exportPdf(options);
       return r.bytes;
@@ -623,7 +625,10 @@ export async function createEditor(
     },
     async setRole(role) {
       mounted.instance.role.set(role);
-      await client.setSessionPolicy({ role, overrides: [] });
+      await client.setSessionPolicy({
+        role,
+        overrides: [...mounted.instance.overrides],
+      });
     },
     features: aliasedFeatures(registries.features, aliases),
     on(listener) {
@@ -702,6 +707,7 @@ export async function createEditor(
           client,
           SEEDS[config.seed].prelude,
           mounted.instance.role.get(),
+          mounted.instance.overrides,
         );
       await jobs.adopt(jobId ?? mint("job"), config.product, config.values);
     }
@@ -786,6 +792,7 @@ export async function seedDocument(
   client: Pick<CanvasClient, "setSessionPolicy" | "executeScript">,
   prelude: string,
   role: Role,
+  overrides: readonly [Permission, Override][] = [],
 ): Promise<void> {
   await handle.newDocument(SEED_PAGE_PT[0], SEED_PAGE_PT[1]);
   if (!prelude) return;
@@ -795,7 +802,8 @@ export async function seedDocument(
   try {
     failure = (await client.executeScript(prelude)).error;
   } finally {
-    if (lift) await client.setSessionPolicy({ role, overrides: [] });
+    if (lift)
+      await client.setSessionPolicy({ role, overrides: [...overrides] });
   }
   if (failure) throw new Error(`createEditor: the seed failed: ${failure}`);
 }

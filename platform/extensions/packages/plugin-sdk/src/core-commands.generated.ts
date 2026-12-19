@@ -222,4 +222,5 @@ export const CORE_WIRE_OPS: Readonly<Record<string, CoreWireOpRow>> = {
   "moveArticleMember": { args: {"kind":"struct","fields":{"articleId":{"kind":"text"},"item":{"kind":"text"},"index":{"kind":"number"}}}, nullFill: [] },
   "anchorFrame": { args: {"kind":"struct","fields":{"frameId":{"kind":"ref","to":"frame"},"storyId":{"kind":"ref","to":"story"},"offset":{"kind":"number"},"paragraph":{"kind":"number","optional":true},"position":{"kind":"text","optional":true},"xOffset":{"kind":"number","optional":true},"yOffset":{"kind":"number","optional":true}}}, nullFill: [] },
   "setStyleExportTag": { args: {"kind":"struct","fields":{"styleId":{"kind":"ref","to":"style"},"exportType":{"kind":"text"},"tag":{"kind":"text","optional":true},"class":{"kind":"text","optional":true}}}, nullFill: [] },
+  "applyFieldRemedy": { args: {"kind":"struct","fields":{"field":{"kind":"text"},"frameId":{"kind":"ref","to":"frame"},"remedy":{"kind":"struct","fields":{},"open":true,"shape":"OverflowRemedy","optional":true}}}, nullFill: [] },
 };

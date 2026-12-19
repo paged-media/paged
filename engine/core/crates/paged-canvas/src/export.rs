@@ -99,6 +99,10 @@ impl CanvasExportSession {
         model: &CanvasModel,
         wire: &ExportPdfWireOptions,
     ) -> Result<(Self, usize), String> {
+        // Engine ADR 1396 — a session that may not export is refused here.
+        if let Some(refusal) = model.export_refusal() {
+            return Err(refusal);
+        }
         let mut options = wire_to_options(wire)?;
 
         // One-shot build: glyph side-channel ON, splice caches OFF

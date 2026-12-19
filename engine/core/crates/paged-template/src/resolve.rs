@@ -49,6 +49,10 @@ pub struct PolicyIndex {
     /// the field's name (engine ADR 1017): showing or hiding them is
     /// filling the field.
     members: HashMap<String, String>,
+    /// The further targets of item fields (engine ADR 1396), by `Self`,
+    /// and the `Self` of the item that holds the field: filling the field
+    /// writes them too.
+    targets: HashMap<String, String>,
 }
 
 impl PolicyIndex {
@@ -97,12 +101,32 @@ impl PolicyIndex {
                 }
             }
         }
+        let mut targets = HashMap::new();
+        let mut holders: Vec<(&String, &FieldDef)> = items
+            .iter()
+            .filter_map(|(id, p)| p.field.as_ref().map(|f| (id, f)))
+            .filter(|(_, f)| f.takes_targets() && !f.targets.is_empty())
+            .collect();
+        holders.sort_by(|a, b| a.0.cmp(b.0));
+        for (holder, field) in holders {
+            for (_, id) in field_targets(doc, field) {
+                match id {
+                    Some(id)
+                        if &id != holder && items.get(&id).is_none_or(|p| p.field.is_none()) =>
+                    {
+                        targets.entry(id).or_insert_with(|| holder.clone());
+                    }
+                    _ => {}
+                }
+            }
+        }
         (
             PolicyIndex {
                 document,
                 items,
                 run_grants,
                 members,
+                targets,
             },
             problems,
         )
@@ -148,6 +172,24 @@ impl PolicyIndex {
     pub fn is_field_item(&self, self_id: &str) -> bool {
         self.items.get(self_id).is_some_and(|p| p.field.is_some())
             || self.members.contains_key(self_id)
+            || self.targets.contains_key(self_id)
+    }
+
+    /// The field whose further target the item `self_id` is (engine ADR
+    /// 1396), with the `Self` of the item that holds it.
+    pub fn target_of(&self, self_id: &str) -> Option<(&str, &FieldDef)> {
+        let holder = self.targets.get(self_id)?;
+        let field = self.items.get(holder)?.field.as_ref()?;
+        Some((holder.as_str(), field))
+    }
+
+    /// The item field the item `self_id` takes part in as a target: its
+    /// own, or the one it is a further target of (engine ADR 1396).
+    pub fn field_at(&self, self_id: &str) -> Option<&FieldDef> {
+        self.items
+            .get(self_id)
+            .and_then(|p| p.field.as_ref())
+            .or_else(|| self.target_of(self_id).map(|(_, f)| f))
     }
 
     /// The alternates field the item `self_id` is a member of.
@@ -155,11 +197,10 @@ impl PolicyIndex {
         self.members.get(self_id).map(String::as_str)
     }
 
-    /// The text field on the item `self_id`, if it is one.
+    /// The text field on the item `self_id`, if it is one or one of its
+    /// further targets (engine ADR 1396).
     pub fn text_field(&self, self_id: &str) -> Option<&FieldDef> {
-        self.items
-            .get(self_id)
-            .and_then(|p| p.field.as_ref())
+        self.field_at(self_id)
             .filter(|f| f.kind == crate::policy::TemplateFieldKind::Text)
     }
 
@@ -193,6 +234,11 @@ impl PolicyIndex {
         }
         if self_id.is_some_and(|id| self.members.contains_key(id)) {
             set = set.union(crate::policy::TemplateFieldKind::Alternates.grants());
+        }
+        // Engine ADR 1396: a further target is granted what its field
+        // grants, since filling the field writes it.
+        if let Some((_, field)) = self_id.and_then(|id| self.target_of(id)) {
+            set = set.union(field.grants());
         }
         if let Some(policy) = self_id.and_then(|id| self.items.get(id)) {
             set = set
@@ -255,20 +301,34 @@ pub fn alternate_members(doc: &Document, field: &FieldDef) -> Vec<(String, Optio
     field
         .members
         .iter()
-        .map(|name| {
-            let id = doc.spreads.iter().find_map(|s| {
-                let names = &s.spread.item_names;
-                let mut ids: Vec<&String> = names
-                    .iter()
-                    .filter(|(_, n)| *n == name)
-                    .map(|(id, _)| id)
-                    .collect();
-                ids.sort();
-                ids.first().map(|id| (*id).clone())
-            });
-            (name.clone(), id)
-        })
+        .map(|name| (name.clone(), item_named(doc, name)))
         .collect()
+}
+
+/// The further targets of a field (engine ADR 1396), in its order: each
+/// name and the `Self` of the document item that carries it, found as an
+/// alternates member is.
+pub fn field_targets(doc: &Document, field: &FieldDef) -> Vec<(String, Option<String>)> {
+    field
+        .targets
+        .iter()
+        .map(|t| (t.item.clone(), item_named(doc, &t.item)))
+        .collect()
+}
+
+/// The `Self` of the document item named `name` (the first, in spread
+/// order and then by id, when several are); parent pages are not searched.
+fn item_named(doc: &Document, name: &str) -> Option<String> {
+    doc.spreads.iter().find_map(|s| {
+        let names = &s.spread.item_names;
+        let mut ids: Vec<&String> = names
+            .iter()
+            .filter(|(_, n)| *n == name)
+            .map(|(id, _)| id)
+            .collect();
+        ids.sort();
+        ids.first().map(|id| (*id).clone())
+    })
 }
 
 /// The character style `wanted` names (by id or name), as its
@@ -347,6 +407,8 @@ mod tests {
             constraints: Default::default(),
             module: None,
             members: vec![],
+            targets: vec![],
+            place: None,
         }
     }
 
@@ -375,6 +437,7 @@ mod tests {
             items,
             run_grants: HashMap::new(),
             members: HashMap::new(),
+            targets: HashMap::new(),
         }
     }
 
@@ -400,7 +463,10 @@ mod tests {
             "deny takes away what the field granted"
         );
         let scenery = ix.effective(&s, Some("logo"));
-        assert_eq!(scenery, PermSet::of([P::DocumentMetadata]));
+        assert_eq!(
+            scenery,
+            PermSet::of([P::DocumentMetadata, P::DocumentExport])
+        );
     }
 
     #[test]
@@ -431,7 +497,8 @@ mod tests {
         assert!(editor.has(P::ItemMove) && !editor.has(P::TemplateAuthor));
         assert_eq!(
             ix.effective(&session(Role::Viewer), Some("headline")),
-            PermSet::NONE
+            PermSet::of([P::DocumentExport]),
+            "a viewer changes nothing, and may export what it sees"
         );
         let allowed = SessionPolicy {
             role: Role::Editor,
@@ -473,6 +540,7 @@ mod tests {
             items,
             run_grants: HashMap::new(),
             members: HashMap::new(),
+            targets: HashMap::new(),
         };
         let set = ix.effective(&session(Role::Filler), Some("sheet"));
         assert!(set.has(P::Select) && set.has(P::DocumentMetadata) && set.has(P::TextEdit));
@@ -484,5 +552,71 @@ mod tests {
         let module = p.field.unwrap().module.unwrap();
         assert_eq!(module.kind, "media.paged.sheet.cell");
         assert_eq!(module.def["ref"], "Prices!B4");
+    }
+
+    #[test]
+    fn a_further_target_is_granted_its_fields_permissions() {
+        let mut ix = index();
+        ix.targets.insert("back".into(), "headline".into());
+        let s = session(Role::Filler);
+        let back = ix.effective(&s, Some("back"));
+        assert!(back.has(P::TextEdit) && back.has(P::Select));
+        assert!(!back.has(P::ItemMove));
+        assert!(ix.is_field_item("back"));
+        assert_eq!(
+            ix.text_field("back").map(|f| f.name.as_str()),
+            Some("headline")
+        );
+        assert_eq!(ix.target_of("back").map(|(h, _)| h), Some("headline"));
+        assert!(ix.target_of("headline").is_none());
+    }
+
+    #[test]
+    fn export_is_a_document_permission_a_host_can_withhold() {
+        let ix = index();
+        for role in [Role::Author, Role::Editor, Role::Filler, Role::Viewer] {
+            assert!(session(role).may_export(&ix), "{role:?} exports by default");
+            let denied = SessionPolicy {
+                role,
+                overrides: vec![(P::DocumentExport, Override::Deny)],
+            };
+            assert!(!denied.may_export(&ix), "{role:?}: the host's deny holds");
+        }
+        assert!(P::DocumentExport.is_document_wide());
+        assert_eq!(P::DocumentExport.name(), "document.export");
+    }
+
+    #[test]
+    fn remedies_zoom_and_targets_round_trip() {
+        use crate::policy::{FieldTarget, OverflowRemedy, RemedyRecord, ZoomBounds};
+        let mut f = field("name", TemplateFieldKind::Text);
+        f.targets = vec![FieldTarget {
+            item: "Name back".into(),
+            place: Some("Back".into()),
+        }];
+        f.place = Some("Front".into());
+        f.constraints.remedies = vec![OverflowRemedy::Lines { lines: 2 }];
+        f.constraints.zoom = Some(ZoomBounds {
+            min: 100.0,
+            max: 300.0,
+        });
+        let p = ItemPolicy {
+            field: Some(f),
+            ..Default::default()
+        };
+        let label = p.to_label();
+        assert!(label.contains(r#""remedies":[{"kind":"lines","lines":2}]"#));
+        assert!(label.contains(r#""targets":[{"item":"Name back","place":"Back"}]"#));
+        let back: ItemPolicy = read_envelope(&label).unwrap();
+        assert_eq!(back, p);
+        let zoom = back.field.unwrap().constraints.zoom.unwrap();
+        assert!(zoom.holds(100.0) && zoom.holds(300.0) && !zoom.holds(99.0));
+        let record = RemedyRecord {
+            field: "name".into(),
+            remedy: OverflowRemedy::Lines { lines: 2 },
+            auto_sizing: None,
+        };
+        assert_eq!(RemedyRecord::from_label(&record.to_label()), Some(record));
+        assert_eq!(RemedyRecord::from_label("nope"), None);
     }
 }

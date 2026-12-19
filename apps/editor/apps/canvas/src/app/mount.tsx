@@ -73,6 +73,7 @@ import {
 import { PRESETS } from "../profiles/presets";
 import {
   permissionDenials,
+  permissionOverrides,
   type EditorPermissions,
 } from "../embed/permissions";
 import { CanvasAppRoot } from "./root";
@@ -192,6 +193,7 @@ export function createEditorInstance(
     surfaces,
     actions: options.actions ?? {},
     denials: permissionDenials(options.permissions).denials,
+    overrides: permissionOverrides(options.permissions),
     problems,
     onClient: options.onClient,
     onShell: options.onShell,

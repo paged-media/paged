@@ -141,6 +141,11 @@
 // the bookmark ops on the `navigation` fixture (its cross-reference
 // source and its two bookmarks). None has an editor UI of its own yet.
 
+// 2026-12-18: engine ADR 1396. applyFieldRemedy puts a remedy the
+// template's author approved in force on one of a field's targets; its
+// probe makes the `text` fixture's first frame a field that approves two
+// lines, then applies them to it.
+
 // 2026-12-18: protocol 92 (engine ADR 1394). AC-E2E-CAPS-COVER named ten
 // new Mutation ops: replaceFont, setBookmarkDestination, the six article
 // ops, anchorFrame and setStyleExportTag. Each got a real-args probe: the
@@ -879,6 +884,11 @@ export const CAPABILITIES: Capability[] = [
     op: "setStyleExportTag",
     status: "supported",
     note: "proto 92, ADR 1394; {styleId, exportType: PDF|EPUB, tag?, class?}; probed on a scratch character style",
+  },
+  {
+    op: "applyFieldRemedy",
+    status: "supported",
+    note: "engine ADR 1396; {field, frameId, remedy?}; probed on the text fixture's first frame made a field that approves two lines",
   },
 ];
 

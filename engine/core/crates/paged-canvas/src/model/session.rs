@@ -60,6 +60,19 @@ impl CanvasModel {
         &self.session_policy
     }
 
+    /// Engine ADR 1396 — why this session may not export the document (a
+    /// PDF, an IDML package, an SVG), when it may not: the host withholds
+    /// `document.export` with a session override. `None`: it may.
+    pub fn export_refusal(&self) -> Option<String> {
+        let (index, _) = paged_template::PolicyIndex::build(&self.scene);
+        (!self.session_policy.may_export(&index)).then(|| {
+            format!(
+                "not permitted: {} (this session may not export the document)",
+                paged_template::Permission::DocumentExport.name()
+            )
+        })
+    }
+
     /// v75 — replace the session's role and overrides. Session state: not
     /// saved, not undoable.
     pub fn set_session_policy(&mut self, policy: paged_template::SessionPolicy) {

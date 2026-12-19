@@ -10982,7 +10982,8 @@
             "removeArticleMember",
             "moveArticleMember",
             "anchorFrame",
-            "setStyleExportTag"
+            "setStyleExportTag",
+            "applyFieldRemedy"
           ],
           "repeatable": false,
           "required": true,

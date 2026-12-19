@@ -37,6 +37,9 @@ export function coversDoor(
         case "anchorFrame":
           covers("script:paged.anchorFrame");
           return;
+        case "applyFieldRemedy":
+          covers("script:paged.applyFieldRemedy");
+          return;
         case "applyMasterToPage":
           covers("script:paged.applyMasterToPage");
           return;

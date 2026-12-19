@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
 use crate::policy::{read_envelope, ItemPolicy, TemplateFieldKind, TEMPLATE_KEY};
-use crate::resolve::{alternate_members, PolicyIndex};
+use crate::resolve::{alternate_members, field_targets, PolicyIndex};
 
 /// How much a finding matters: an error makes the template unfit to hand
 /// to a filler; a warning is worth a look.
@@ -51,7 +51,9 @@ pub struct TemplateFinding {
     /// `imageNotReplaceable`, `textHasNoStory`, `requiredHidden`,
     /// `fieldOnParentPage`, `linkMissing`, `styleUnknown`,
     /// `stylesOnNonText`, `alternatesTooFew`, `alternateMissing`,
-    /// `alternateNotOne`.
+    /// `alternateNotOne`; engine ADR 1396: `targetsOnKind`,
+    /// `targetMissing`, `targetIsField`, `targetKind`, `remediesOnNonText`,
+    /// `remedyLines`, `zoomOnNonImage`, `zoomBounds`.
     pub code: String,
     pub severity: FindingSeverity,
     /// The field's name, when the finding is about one.
@@ -321,6 +323,106 @@ pub fn preflight(doc: &Document) -> Vec<TemplateFinding> {
                     "“{name}” shows {shown} of its alternates; it shows exactly one once filled."
                 ),
             ));
+        }
+    }
+
+    // Engine ADR 1396: further targets, remedies and zoom bounds.
+    for (target, field) in index.fields() {
+        let name = field.name.trim();
+        if !field.targets.is_empty() && !field.takes_targets() {
+            out.push(finding(
+                "targetsOnKind",
+                Error,
+                Some(name),
+                Some(target),
+                format!("“{name}” names further targets, but only a text, picture or visibility field goes to several items."),
+            ));
+        }
+        if field.takes_targets() {
+            for (item, id) in field_targets(doc, field) {
+                let Some(id) = id else {
+                    out.push(finding(
+                        "targetMissing",
+                        Error,
+                        Some(name),
+                        None,
+                        format!("“{name}” goes to “{item}”, but no item on a document page has that name."),
+                    ));
+                    continue;
+                };
+                if index.item(&id).is_some_and(|p| p.field.is_some()) {
+                    out.push(finding(
+                        "targetIsField",
+                        Error,
+                        Some(name),
+                        Some(&id),
+                        format!("“{name}” goes to “{item}”, which is a field of its own."),
+                    ));
+                    continue;
+                }
+                let kind = facts.get(&id).map(|f| f.kind);
+                let fits = match field.kind {
+                    TemplateFieldKind::Text => kind == Some("textFrame"),
+                    TemplateFieldKind::Image => {
+                        matches!(kind, Some("rectangle" | "oval" | "polygon"))
+                    }
+                    _ => true,
+                };
+                if !fits {
+                    out.push(finding(
+                        "targetKind",
+                        Error,
+                        Some(name),
+                        Some(&id),
+                        format!(
+                            "“{name}” goes to “{item}”, a {}, which cannot show its value.",
+                            kind.unwrap_or("item")
+                        ),
+                    ));
+                }
+            }
+        }
+        let c = &field.constraints;
+        if !c.remedies.is_empty() && field.kind != TemplateFieldKind::Text {
+            out.push(finding(
+                "remediesOnNonText",
+                Warning,
+                Some(name),
+                Some(target),
+                format!("“{name}” approves remedies for text that does not fit, but it is no text field."),
+            ));
+        }
+        if c.remedies.iter().any(|r| r.lines() == 0) {
+            out.push(finding(
+                "remedyLines",
+                Error,
+                Some(name),
+                Some(target),
+                format!("“{name}” approves a remedy of no lines."),
+            ));
+        }
+        if let Some(zoom) = c.zoom {
+            if field.kind != TemplateFieldKind::Image {
+                out.push(finding(
+                    "zoomOnNonImage",
+                    Warning,
+                    Some(name),
+                    Some(target),
+                    format!("“{name}” sets zoom bounds, but it is no picture field."),
+                ));
+            }
+            if !(zoom.min > 0.0 && zoom.min <= zoom.max) {
+                out.push(finding(
+                    "zoomBounds",
+                    Error,
+                    Some(name),
+                    Some(target),
+                    format!(
+                        "“{name}” zooms from {} % to {} %, which no picture can.",
+                        zoom.min, zoom.max
+                    ),
+                ));
+            }
         }
     }
 
