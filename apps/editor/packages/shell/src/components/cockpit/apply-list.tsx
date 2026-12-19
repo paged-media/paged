@@ -58,6 +58,7 @@ export function ApplyList({
   glyph,
   next,
   collection,
+  label,
   onApply,
   testId,
 }: {
@@ -74,6 +75,8 @@ export function ApplyList({
   /** Source collection name — stamped as `data-collection` on the list
    *  (the stable spec hook). */
   collection?: string;
+  /** What the list is, for a reader that stops at it. */
+  label?: string;
   /** Absent: nothing is selected that takes a style. */
   onApply?: (selfId: string) => void;
   testId?: string;
@@ -109,6 +112,11 @@ export function ApplyList({
     <div
       ref={list}
       className="pg-style-list"
+      // Without a row to press the list itself takes the focus, so that the
+      // keyboard still scrolls it.
+      {...(onApply || items.length === 0
+        ? {}
+        : { role: "group", "aria-label": label, tabIndex: 0 })}
       data-apply-list={testId}
       data-collection={collection}
     >

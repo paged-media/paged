@@ -98,3 +98,21 @@ test("a list that gets lower shows it again; one the user scrolled stays", () =>
   expect(l.box.scrollTop).toBe(ROW);
   l.done();
 });
+
+test("with nothing to apply to, the list itself takes the focus, to be scrolled", () => {
+  const off = render(
+    <ApplyList appliedId="" items={items} glyph="¶" label="Paragraph" />,
+  );
+  expect(off.getByRole("group", { name: "Paragraph" }).tabIndex).toBe(0);
+  off.unmount();
+  const on = render(
+    <ApplyList
+      appliedId="a"
+      items={items}
+      glyph="¶"
+      label="Paragraph"
+      onApply={() => {}}
+    />,
+  );
+  expect(on.queryByRole("group", { name: "Paragraph" })).toBeNull();
+});

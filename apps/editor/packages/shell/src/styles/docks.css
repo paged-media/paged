@@ -577,7 +577,7 @@
 
 /* ── a tree in a dock (panel-kit's VirtualTree, look "dock") ─────── */
 
-.pg-tree:focus-visible {
+.pg-tree[aria-activedescendant]:focus-visible {
   outline: none;
 }
 .pg-tree-row {
@@ -770,6 +770,10 @@
 }
 .pg-style-list {
   padding-block-end: 6px;
+}
+.pg-style-list:focus-visible {
+  outline: 2px solid var(--pg-focus);
+  outline-offset: -2px;
 }
 .pg-style-mixed {
   padding: 4px var(--density-pad, 12px) 6px;
