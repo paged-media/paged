@@ -1137,6 +1137,7 @@
   "draw.bar.noPaint": "Keine Füllung",
   "draw.bar.noRepeat": "Eine Wiederholung auswählen",
   "draw.bar.noSegmentAfter": "Der letzte Anker eines offenen Pfads beginnt kein Segment.",
+  "draw.bar.notRepeat": "Keine Wiederholung. Die Quelle oder eine Kopie einer Wiederholung auswählen oder eine über Zeichnen ▸ Wiederholung erstellen",
   "draw.bar.paint": "Farbe",
   "draw.bar.point": "Punkt",
   "draw.bar.position": "Position",
