@@ -5,7 +5,7 @@
   "counts": {
     "clientMembers": 132,
     "wireKinds": 85,
-    "exports": 111
+    "exports": 114
   },
   "wireKinds": [
     "activateDocument",
@@ -3072,6 +3072,18 @@
       "summary": "Editor ADR 1250, engine ADR 1396 — a DocumentClient per open document over the editor's one CanvasClient and worker: it names its document on every request and hears only that document's replies and notices.",
       "members": [
         {
+          "name": "activateDocument",
+          "kind": "value",
+          "signature": "activateDocument",
+          "summary": null
+        },
+        {
+          "name": "closeDocument",
+          "kind": "value",
+          "signature": "closeDocument",
+          "summary": null
+        },
+        {
           "name": "DocumentClient",
           "kind": "type",
           "signature": "DocumentClient",
@@ -3087,6 +3099,12 @@
           "name": "listDocuments",
           "kind": "value",
           "signature": "listDocuments",
+          "summary": null
+        },
+        {
+          "name": "newDocumentClient",
+          "kind": "value",
+          "signature": "newDocumentClient",
           "summary": null
         },
         {

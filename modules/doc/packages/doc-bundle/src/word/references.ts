@@ -21,9 +21,11 @@
 // one batch on the caret's section page and its frame — generated pages
 // take the page's size, margins and frame options from it (ADR 026).
 
+import { documentStays } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 import { charToContent, paragraphTexts } from "@paged-media/plugin-sdk";
 
+import { documentHere } from "../document-here.js";
 import type {
   NoteEntry,
   PageSetup,
@@ -146,12 +148,14 @@ export function referencesActions(
         last: own[own.length - 1]!.folio,
       };
     },
-    insertBookmark: (name) => ok(insertBookmark(host, name)),
-    insertField: (code) => ok(insertWordField(host, code)),
-    insertIndexEntry: (topic) => ok(insertIndexEntry(host, topic)),
-    insertNote: (endnote, text) => ok(insertNote(host, endnote, text)),
+    insertBookmark: (name) => ok(insertBookmark(documentHere(host), name)),
+    insertField: (code) => ok(insertWordField(documentHere(host), code)),
+    insertIndexEntry: (topic) =>
+      ok(insertIndexEntry(documentHere(host), topic)),
+    insertNote: (endnote, text) =>
+      ok(insertNote(documentHere(host), endnote, text)),
     insertCrossReference: (target, referTo) =>
-      ok(insertCrossReference(host, target, referTo)),
+      ok(insertCrossReference(documentHere(host), target, referTo)),
     async targets() {
       const out: ReferenceTarget[] = [];
       const bookmarks: ReferenceTarget[] = [];
@@ -203,7 +207,9 @@ export function referencesActions(
     },
     async applyPageSetup(s: PageSetup) {
       const sel = host.text?.selection();
+      const stays = documentStays(host);
       const stories = await docStories();
+      if (!stays()) return false;
       const k = Math.max(0, sel ? stories.indexOf(sel.storyId) : 0);
       return (
         await host.document.mutate({

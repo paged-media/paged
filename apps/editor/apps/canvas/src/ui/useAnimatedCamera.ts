@@ -52,7 +52,7 @@
 //   record the first one's target) becomes the editor's Back entry.
 //   `useAnimatedCamera`, the panels' jump, records by default.
 
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { Camera } from "@paged-media/client";
 import { useCamera, type Arrival } from "@paged-media/shell";
 
@@ -104,117 +104,109 @@ export function useCameraTween(
   // The in-flight tween's target and the resize anchors' shift when it
   // began; null when none runs.
   const goalRef = useRef<Goal | null>(null);
-  // Track the latest `setCamera` + the context's readers via refs so the
-  // animation callback always reads fresh values without
-  // re-subscribing. Written after each commit (a layout effect, so before
-  // any input that could start a tween); a ref written during render
-  // keeps the hook uncompiled (ADR 229). Not an effect event: the tween
-  // starts from event handlers.
-  const setCameraRef = useRef(setCamera);
-  const peekRef = useRef(peekCamera);
-  const revisionRef = useRef(cameraRevision);
-  const shiftRef = useRef(anchorShift);
-  const navigationRef = useRef(navigation);
-  useLayoutEffect(() => {
-    setCameraRef.current = setCamera;
-    peekRef.current = peekCamera;
-    revisionRef.current = cameraRevision;
-    shiftRef.current = anchorShift;
-    navigationRef.current = navigation;
-  });
 
-  // Cancel any in-flight tween on unmount.
+  // A tween belongs to the document it was started for (editor ADR 1250):
+  // the camera's doors are that document's for as long as it is on screen.
+  // When another document takes the screen, or the component goes, the
+  // tween stops; a document left mid-way is left where it was heading.
   useEffect(() => {
     return () => {
+      const goal = goalRef.current;
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+      goalRef.current = null;
+      const target = goalOf(goal, anchorShift());
+      if (target && goal?.own === cameraRevision()) setCamera(target);
+    };
+  }, [setCamera, cameraRevision, anchorShift]);
+
+  // eslint-disable-next-line no-restricted-syntax -- a hook's result, which callers may compare (ADR 229)
+  const animateTo = useCallback(
+    (target: Camera, opts: AnimateOptions = {}) => {
+      const duration = prefersReducedMotion()
+        ? 0
+        : (opts.durationMs ?? DEFAULT_DURATION_MS);
+      // Where the camera was heading: the place an explicit navigation
+      // leaves (a jump pressed during the last one's tween leaves its target).
+      if (opts.record)
+        navigation.record(
+          goalOf(goalRef.current, anchorShift()) ?? peekCamera(),
+          target,
+          opts.arrival,
+        );
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
       goalRef.current = null;
-    };
-  }, []);
-
-  // eslint-disable-next-line no-restricted-syntax -- a hook's result, which callers may compare (ADR 229)
-  const animateTo = useCallback((target: Camera, opts: AnimateOptions = {}) => {
-    const duration = prefersReducedMotion()
-      ? 0
-      : (opts.durationMs ?? DEFAULT_DURATION_MS);
-    // Where the camera was heading: the place an explicit navigation
-    // leaves (a jump pressed during the last one's tween leaves its target).
-    if (opts.record)
-      navigationRef.current.record(
-        goalOf(goalRef.current, shiftRef.current()) ?? peekRef.current(),
-        target,
-        opts.arrival,
-      );
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-    goalRef.current = null;
-    // The camera as last written: a frame React has not rendered yet
-    // included.
-    const start = peekRef.current();
-    // No-op if already at target (within float tolerance).
-    if (
-      nearly(start.scale, target.scale) &&
-      nearly(start.tx, target.tx) &&
-      nearly(start.ty, target.ty) &&
-      nearly(start.rotation ?? 0, target.rotation ?? start.rotation ?? 0)
-    ) {
-      return;
-    }
-    // Trivial duration → snap.
-    if (duration <= 16) {
-      setCameraRef.current(target);
-      return;
-    }
-    // The resize anchors before the tween began; one since then moved the
-    // view, and the path moves with it.
-    const [sx0, sy0] = shiftRef.current();
-    goalRef.current = { target, shift: [sx0, sy0] };
-    const t0 = performance.now();
-    // The write count after this tween's own last write: anything else
-    // means someone else took the camera (UXI-CAM-004).
-    let own = revisionRef.current();
-    const step = (now: number) => {
-      if (revisionRef.current() !== own) {
-        rafRef.current = null;
-        goalRef.current = null;
+      // The camera as last written: a frame React has not rendered yet
+      // included.
+      const start = peekCamera();
+      // No-op if already at target (within float tolerance).
+      if (
+        nearly(start.scale, target.scale) &&
+        nearly(start.tx, target.tx) &&
+        nearly(start.ty, target.ty) &&
+        nearly(start.rotation ?? 0, target.rotation ?? start.rotation ?? 0)
+      ) {
         return;
       }
-      const [sx, sy] = shiftRef.current();
-      const dx = sx - sx0;
-      const dy = sy - sy0;
-      const t = Math.min(1, (now - t0) / duration);
-      const eased = easeOutCubic(t);
-      setCameraRef.current({
-        scale: lerp(start.scale, target.scale, eased),
-        tx: lerp(start.tx, target.tx, eased) + dx,
-        ty: lerp(start.ty, target.ty, eased) + dy,
-        // v77 — Rotate View turns with the tween; a target without a
-        // rotation keeps the view's.
-        rotation: lerp(
-          start.rotation ?? 0,
-          target.rotation ?? start.rotation ?? 0,
-          eased,
-        ),
-      });
-      own = revisionRef.current();
-      if (t < 1) {
-        rafRef.current = requestAnimationFrame(step);
-      } else {
-        rafRef.current = null;
-        goalRef.current = null;
+      // Trivial duration → snap.
+      if (duration <= 16) {
+        setCamera(target);
+        return;
       }
-    };
-    rafRef.current = requestAnimationFrame(step);
-  }, []);
+      // The resize anchors before the tween began; one since then moved the
+      // view, and the path moves with it.
+      const [sx0, sy0] = anchorShift();
+      const t0 = performance.now();
+      // The write count after this tween's own last write: anything else
+      // means someone else took the camera (UXI-CAM-004).
+      const goal: Goal = {
+        target,
+        shift: [sx0, sy0],
+        own: cameraRevision(),
+      };
+      goalRef.current = goal;
+      const step = (now: number) => {
+        if (cameraRevision() !== goal.own) {
+          rafRef.current = null;
+          goalRef.current = null;
+          return;
+        }
+        const [sx, sy] = anchorShift();
+        const dx = sx - sx0;
+        const dy = sy - sy0;
+        const t = Math.min(1, (now - t0) / duration);
+        const eased = easeOutCubic(t);
+        setCamera({
+          scale: lerp(start.scale, target.scale, eased),
+          tx: lerp(start.tx, target.tx, eased) + dx,
+          ty: lerp(start.ty, target.ty, eased) + dy,
+          // v77 — Rotate View turns with the tween; a target without a
+          // rotation keeps the view's.
+          rotation: lerp(
+            start.rotation ?? 0,
+            target.rotation ?? start.rotation ?? 0,
+            eased,
+          ),
+        });
+        goal.own = cameraRevision();
+        if (t < 1) {
+          rafRef.current = requestAnimationFrame(step);
+        } else {
+          rafRef.current = null;
+          goalRef.current = null;
+        }
+      };
+      rafRef.current = requestAnimationFrame(step);
+    },
+    [setCamera, peekCamera, cameraRevision, anchorShift, navigation],
+  );
   // eslint-disable-next-line no-restricted-syntax -- a hook's result, which callers may compare (ADR 229)
   const destination = useCallback(
-    (): Camera =>
-      goalOf(goalRef.current, shiftRef.current()) ?? peekRef.current(),
-    [],
+    (): Camera => goalOf(goalRef.current, anchorShift()) ?? peekCamera(),
+    [anchorShift, peekCamera],
   );
 
   return { animateTo, destination };
@@ -223,6 +215,8 @@ export function useCameraTween(
 interface Goal {
   target: Camera;
   shift: readonly [number, number];
+  /** The camera's write count after the tween's own last write. */
+  own: number;
 }
 
 /** Where a tween is going now: its target moved by the resize anchors

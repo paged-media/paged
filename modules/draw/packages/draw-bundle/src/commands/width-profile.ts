@@ -46,6 +46,7 @@ import { supportsPathOps } from "./path-ops";
 import { outlineStrokeVariableMutationFor } from "../handlers/brush";
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 /** The command title, a message key `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.widthProfile", {
@@ -101,6 +102,7 @@ export async function applyWidthProfile(
   host: BundleHost,
   payload: unknown,
 ): Promise<{ outlined: number }> {
+  host = hostHere(host);
   const widths = widthProfileOf(payload);
   const paths = host.selection.get().filter(supportsPathOps);
   if (paths.length === 0) failed("select an open path");

@@ -66,6 +66,7 @@ import {
 import { batchMutationFor } from "../commands/batch-handles";
 import { ellipseShape, polyShape, squareShape } from "./preview-shapes";
 import { serial } from "./serial";
+import { hostHere, isOnScreen } from "../open-document";
 
 const PICK_PX = 7;
 const NODE_PX = 3.5;
@@ -177,6 +178,9 @@ export function createEnvelopeMeshHandler(
   hooks: { onCommit?: (applied: boolean) => void } = {},
 ): GestureHandler {
   const queue = serial(host, "envelope mesh");
+  /** The document of the last press: the queue may still be at work on it
+   *  when the tool is put away. */
+  let here = host;
   let sessions: MeshSession[] = [];
   let drag: {
     session: number;
@@ -219,16 +223,17 @@ export function createEnvelopeMeshHandler(
           }
         }
     }
-    host.overlay.setToolPreviews(shapes.length > 0 ? shapes : null);
+    if (isOnScreen(here))
+      host.overlay.setToolPreviews(shapes.length > 0 ? shapes : null);
   };
 
   const refresh = async () => {
-    sessions = await readMeshSessions(host);
+    sessions = await readMeshSessions(here);
     draw();
   };
 
   const write = async (s: MeshSession) => {
-    const out = await host.document.mutate(batchMutationFor([meshWrite(s)]), {
+    const out = await here.document.mutate(batchMutationFor([meshWrite(s)]), {
       label: "Edit envelope mesh",
     });
     if (!out.applied)
@@ -241,6 +246,7 @@ export function createEnvelopeMeshHandler(
 
   return {
     onActivate(_paged) {
+      here = hostHere(host);
       queue.run(refresh);
     },
     onDeactivate(reason) {
@@ -248,11 +254,12 @@ export function createEnvelopeMeshHandler(
       queue.run(() => {
         sessions = [];
         drag = null;
-        host.overlay.setToolPreviews(null);
+        if (isOnScreen(here)) host.overlay.setToolPreviews(null);
       });
     },
     onPointerDown(e) {
       if (e.button !== 0 || !e.pagePoint) return;
+      here = hostHere(host);
       const point = e.pagePoint;
       const page = e.pageId;
       const alt = e.modifiers.alt;

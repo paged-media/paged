@@ -210,6 +210,24 @@ describe("the sheet edits a table of the document's data [sheet.data.edit-table]
     ).toBe(true);
   });
 
+  it("a table that cannot be read leaves the workbook that is open", async () => {
+    const { host, fake } = setup();
+    const session = createWorkbookSession(host);
+    await session.sourceFromDataTable("products");
+    const open = session.state().engine!;
+    const disposed = vi.spyOn(open, "dispose");
+    fake.records = async () => {
+      throw new Error("not now");
+    };
+    expect(await session.sourceFromDataTable("view")).toBe(false);
+    expect(session.state().engine).toBe(open);
+    expect(disposed).not.toHaveBeenCalled();
+    // Its cells are still written back to its own table.
+    session.editCell(0, 2, 1, "13.5");
+    await flush();
+    expect(fake.rows("products")[1]).toEqual({ sku: "B-2", price: "13.5" });
+  });
+
   it("a derived table opens read only, and no data service is refused honestly", async () => {
     const { host, fake } = setup();
     const session = createWorkbookSession(host);

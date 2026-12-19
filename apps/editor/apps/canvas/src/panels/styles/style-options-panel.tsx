@@ -55,7 +55,7 @@ import {
   PropertyField,
   cockpitActionsOf,
   createValueStore,
-  scoped,
+  documentScoped,
   useEditorScope,
   type EditorScope,
   displayName,
@@ -551,7 +551,7 @@ export const STYLE_SECTIONS: Readonly<
 
 /** The style the panel edits, per editor — shared so a style panel can
  *  open the options on ITS applied style. */
-const TARGET = scoped("styleOptionsTarget", () =>
+const TARGET = documentScoped("styleOptionsTarget", () =>
   createValueStore<{ family: StyleFamily; selfId: string | null }>({
     family: "paragraph",
     selfId: null,

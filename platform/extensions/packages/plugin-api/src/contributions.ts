@@ -59,6 +59,7 @@ export type {
   CanvasPointerEvent,
   OverlayContext,
   OverlayPrimitive,
+  ActivateReason,
   DeactivateReason,
   // Panels — expert-leaf React components in v0.
   PanelContribution,

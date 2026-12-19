@@ -87,6 +87,7 @@ import { batchMutationFor } from "./batch-handles";
 import { paintOrderLeaves, orderTopToBottom } from "./pathfinder-region";
 import { readDistortTargets } from "./distort-shared";
 import { readEditablePath, tableOfRead } from "./path-rewrite";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.envelope", {
   makeWithWarp: "Envelope distort: Make with warp",
@@ -415,6 +416,7 @@ export async function makeWithWarp(
   host: BundleHost,
   warp: Partial<StackEntry> = {},
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = "Make envelope with warp";
   const targets = await selectedTargets(host, label);
   const entry = { ...DEFAULT_WARP, ...warp, kind: "warp", enabled: true };
@@ -437,6 +439,7 @@ export async function makeWithMesh(
   rows: number = DEFAULT_MESH.rows,
   columns: number = DEFAULT_MESH.columns,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = "Make envelope with mesh";
   const targets = await selectedTargets(host, label);
   const r = cells(rows, DEFAULT_MESH.rows);
@@ -498,6 +501,7 @@ async function topOutline(
 export async function makeWithTopObject(
   host: BundleHost,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = "Make envelope with top object";
   const selection = host.selection.get();
   if (selection.length < 2)
@@ -563,6 +567,7 @@ export async function makeWithTopObject(
 
 /** Expand the envelope of every selected item that has one. */
 export async function expandEnvelope(host: BundleHost): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = "Expand envelope";
   const targets = (
     await readEnvelopeTargets(host, host.selection.get())
@@ -582,6 +587,7 @@ export async function expandEnvelope(host: BundleHost): Promise<ElementId[]> {
 /** Expand Appearance: every selected item (or group) with a vector
  *  effect keeps its effected outline for good. */
 export async function expandAppearance(host: BundleHost): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = "Expand appearance";
   const ids: ElementId[] = [];
   for (const id of host.selection.get()) {
@@ -670,12 +676,13 @@ export function contributeEnvelopeCommands(host: BundleHost): Disposable {
       handler: (paged, payload) =>
         quietFromMenu(payload, async () => {
           const label = "Edit envelope contents";
+          const here = hostHere(host);
           const targets = (
-            await readEnvelopeTargets(host, host.selection.get())
+            await readEnvelopeTargets(here, here.selection.get())
           ).filter((t) => envelopeIndexOf(t.entries) >= 0);
           if (targets.length === 0)
             refuse(host, label, "the selection has no envelope");
-          await host.selection.set(targets.map((t) => t.id));
+          await here.selection.set(targets.map((t) => t.id));
           const switched = await runDoor(
             host,
             paged,

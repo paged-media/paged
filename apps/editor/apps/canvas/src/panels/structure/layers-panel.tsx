@@ -87,7 +87,7 @@ import {
   useEditorScope,
   useRegistries,
   useSelection,
-  scoped,
+  documentScoped,
 } from "@paged-media/shell";
 
 import type { ElementId, LayerSummary, Mutation } from "@paged-media/client";
@@ -224,7 +224,7 @@ interface LayersViewHandlers {
  * once. The layer commands are registered while any is mounted and act
  * through the last used, so a delete that asks asks where it was chosen.
  */
-const LAYERS_VIEWS = scoped("layersViews", () => ({
+const LAYERS_VIEWS = documentScoped("layersViews", () => ({
   views: [] as LayersViewHandlers[],
   registered: null as Array<{ dispose(): void }> | null,
 }));

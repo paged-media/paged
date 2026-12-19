@@ -92,6 +92,7 @@ import {
 } from "./appearance";
 import { stampDrawMetadata } from "./draw-metadata";
 import { batchMutationFor } from "./batch-handles";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.recolor", {
   recolor:
@@ -713,6 +714,7 @@ export async function applyRecolorArtwork(
   host: BundleHost,
   payload?: unknown,
 ): Promise<RecolorOutcome> {
+  host = hostHere(host);
   const label = RECOLOR_ARTWORK_COMMAND_ID;
   const none: RecolorOutcome = {
     applied: false,

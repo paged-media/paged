@@ -64,6 +64,9 @@ export function usePageGoTo({
       const settled = () => {
         const h = currentPageHandle();
         return h &&
+          // Another document on screen may have the same pages (two copies
+          // of one template).
+          h.docId === client.openDocument &&
           h.pageIds.length === order.length &&
           h.pageIds.every((id, i) => id === order[i])
           ? h

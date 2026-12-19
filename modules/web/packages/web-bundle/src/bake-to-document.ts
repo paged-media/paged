@@ -61,6 +61,7 @@ import { engineDocument } from "./engine-document";
 import { prepareEngineInputs, resourceDiagnostics } from "./engine-inputs";
 import { encodePng } from "./png";
 import { loadWebEngine, type WebEngine } from "./engine-loader";
+import { hostHere } from "./open-document";
 import { publishRenderReport } from "./render-report";
 import { resolveFlowChain } from "./render-flow-command";
 import { describeRefusal, loadWebSource } from "./source-part";
@@ -139,10 +140,11 @@ export async function bakeWebFrameToDocument(
   const target = asFrameTarget(id);
   if (!target) return fail(t(M.selectOne));
 
-  const source = await loadWebSource(host, id);
+  const here = hostHere(host);
+  const source = await loadWebSource(here, id);
   if (!source) return fail(t(M.notWebFrame));
 
-  const [geo] = await host.document.elementGeometry([id]);
+  const [geo] = await here.document.elementGeometry([id]);
   if (!geo?.bounds || !geo.pageId) {
     return fail(t(M.noGeometry));
   }
@@ -157,7 +159,7 @@ export async function bakeWebFrameToDocument(
   }
 
   const { html } = engineDocument(source);
-  await prepareEngineInputs(host, engine, html);
+  await prepareEngineInputs(here, engine, html);
   const layer = engine.render(
     html,
     Math.round(frameWidthPt * PX_PER_PT),
@@ -173,13 +175,13 @@ export async function bakeWebFrameToDocument(
   const effects = engine.takeEffects?.()[0];
   const plan = sceneLayerToBakePlan(layer, advances, effects);
   // The faces the text names, in the document before the runs are measured.
-  const faces = await provideDocumentFaces(host, engine, textFamilies([plan]));
-  const placed = await placePlan(host, plan, pageId, top, left);
-  const applied = await applyBake(host, [placed]);
+  const faces = await provideDocumentFaces(here, engine, textFamilies([plan]));
+  const placed = await placePlan(here, plan, pageId, top, left);
+  const applied = await applyBake(here, [placed]);
   if ("refused" in applied) return fail(applied.refused);
   // The faces go with the document, so its text keeps them when it reopens.
   const kept =
-    applied.created > 0 ? await keepDocumentFaces(host, faces.given) : [];
+    applied.created > 0 ? await keepDocumentFaces(here, faces.given) : [];
 
   return {
     baked: applied.created > 0,
@@ -338,12 +340,13 @@ export async function bakeSelectedWebFrame(host: BundleHost): Promise<void> {
   }
   // A persisted flow on the first frame (or a ≥2-frame selection) bakes the
   // whole flow, frame by frame; a lone web frame bakes just itself.
-  const chain = await resolveFlowChain(host, selection);
+  const here = hostHere(host);
+  const chain = await resolveFlowChain(here, selection);
   const outcome =
     chain && chain.length >= 2
-      ? await bakeWebFlowToDocument(host, chain)
-      : await bakeWebFrameToDocument(host, selection[0]);
-  publishRenderReport({
+      ? await bakeWebFlowToDocument(here, chain)
+      : await bakeWebFrameToDocument(here, selection[0]);
+  publishRenderReport(here, {
     op: "bake",
     rendered: outcome.baked,
     submitted: outcome.createdCount,
@@ -386,11 +389,12 @@ export async function bakeWebFlowToDocument(
 
   if (chain.length < 2) return fail(t(M.selectChain));
 
+  const here = hostHere(host);
   const engine = engineIn ?? (await loadWebEngine(host));
   if (!engine) return fail(t(M.engineNotLoaded));
 
   // Render the flow → one layer per chain frame (no ephemeral submit).
-  const flow = await bakeWebFlow(host, chain, engine, { submit: false });
+  const flow = await bakeWebFlow(here, chain, engine, { submit: false });
   if (!flow.rendered)
     return fail(flow.diagnostics[0]?.message ?? t(M.noLayers));
   // The shaped advance of every text item, and the CSS effect groups (ADR
@@ -399,7 +403,7 @@ export async function bakeWebFlowToDocument(
   const effects = engine.takeEffects?.() ?? [];
 
   // Each frame's page origin, chain order.
-  const geos = await host.document.elementGeometry(chain);
+  const geos = await here.document.elementGeometry(chain);
 
   const deferred: Record<string, number> = {};
   const plans: {
@@ -425,19 +429,19 @@ export async function bakeWebFlowToDocument(
   }
   // The faces the text names, in the document before the runs are measured.
   const faces = await provideDocumentFaces(
-    host,
+    here,
     engine,
     textFamilies(plans.map((p) => p.plan)),
   );
   const placed: PlacedBakePlan[] = [];
   for (const p of plans)
-    placed.push(await placePlan(host, p.plan, p.pageId, p.top, p.left));
+    placed.push(await placePlan(here, p.plan, p.pageId, p.top, p.left));
 
   // The whole flow — every frame's content — as ONE batch: one undo step.
-  const applied = await applyBake(host, placed);
+  const applied = await applyBake(here, placed);
   if ("refused" in applied) return fail(applied.refused);
   const { created, swatchCount } = applied;
-  const kept = created > 0 ? await keepDocumentFaces(host, faces.given) : [];
+  const kept = created > 0 ? await keepDocumentFaces(here, faces.given) : [];
 
   return {
     baked: created > 0,

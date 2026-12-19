@@ -78,6 +78,7 @@ import {
 } from "../commands/live-paint";
 import { createRegionCache, type RegionCache } from "./planar-regions";
 import { faceShape } from "./preview-shapes";
+import { hostHere } from "../open-document";
 
 /** What a finished gesture does. */
 export type LivePaintToolMode = "fill" | "select";
@@ -232,7 +233,8 @@ export function createLivePaintHandler(
   /** Select the materialised fills of the faces the gesture collected. */
   const commitSelect = async (faces: readonly string[]): Promise<void> => {
     if (!group || faces.length === 0) return;
-    const links = await livePaintLinks(host, group.id);
+    const here = hostHere(host);
+    const links = await livePaintLinks(here, group.id);
     const chosen = links.fills.filter((f) => faces.includes(f.ref.face));
     const missing = faces.filter(
       (face) => !links.fills.some((f) => f.ref.face === face),
@@ -243,7 +245,7 @@ export function createLivePaintHandler(
           "element is selected — the faces stay marked until the next pick",
       );
     }
-    await host.selection.set(chosen.map((f) => f.id));
+    await here.selection.set(chosen.map((f) => f.id));
     // The faces picked stay marked while the tool is in hand (Direct
     // Layout 10.09), painted or not: an unpainted face is no element, so
     // this mark is the only sign it was picked.

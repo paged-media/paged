@@ -79,6 +79,15 @@ export interface RecordsState {
   used?: QueryResultRef;
 }
 
+/** What the session remembers of one document's records. */
+export interface RecordsInUse {
+  used: QueryResultRef | null;
+  /** The SQL each query's current snapshot ran: a query redefined since
+   *  (the command line's batch redefines one query per unit) is run again
+   *  before a write takes its records. */
+  ranSql: Map<string, string>;
+}
+
 /** The session's methods over references (optional for a session double). */
 export interface RecordsMethods {
   /** The reference to a query's current result (default: the output
@@ -106,6 +115,8 @@ export interface RecordsDeps {
   outputQuery(): string | null;
   emit(): void;
   warn(message: string): void;
+  /** Where the records in use are kept: with their document. */
+  memory?(): RecordsInUse;
 }
 
 const errText = (err: unknown) =>
@@ -125,11 +136,8 @@ export function mergeLabelOf(ref: QueryResultRef | null): {
 
 /** The references and the records in use of one session. */
 export function recordRefs(deps: RecordsDeps) {
-  let used: QueryResultRef | null = null;
-  /** The SQL each query's current snapshot ran: a query redefined since
-   *  (the command line's batch redefines one query per unit) is run again
-   *  before a write takes its records. */
-  const ranSql = new Map<string, string>();
+  const own: RecordsInUse = { used: null, ranSql: new Map() };
+  const memory = () => deps.memory?.() ?? own;
 
   async function engineWithRefs(): Promise<DataEngineLike | null> {
     try {
@@ -155,12 +163,13 @@ export function recordRefs(deps: RecordsDeps) {
     },
     refStatus: statusOf,
     async chooseRecords(query?: string): Promise<QueryResultRef | null> {
-      used = await methods.resultRef(query);
+      const ref = await methods.resultRef(query);
+      memory().used = ref;
       deps.emit();
-      return used;
+      return ref;
     },
     usedRecords(): QueryResultRef | null {
-      return used;
+      return memory().used;
     },
     async requireCurrent(ref: QueryResultRef): Promise<void> {
       const now = await statusOf(ref);
@@ -200,6 +209,7 @@ export function recordRefs(deps: RecordsDeps) {
    *  its snapshot (or it has none here). */
   async function freshRef(query: string): Promise<QueryResultRef | null> {
     const sql = deps.sqlOf(query);
+    const { ranSql } = memory();
     if (sql !== null && ranSql.get(query) !== sql && (await engineWithRefs())) {
       const d = await deps.ensureStore();
       if (d.snapshot) {
@@ -215,6 +225,7 @@ export function recordRefs(deps: RecordsDeps) {
     query: string,
     given?: QueryResultRef,
   ): Promise<QueryResultRef | null> {
+    const { used } = memory();
     const held = given ?? (used?.query === query ? used : null);
     // A reference taken now is current, of the query as it is defined now;
     // one held is checked.
@@ -227,6 +238,7 @@ export function recordRefs(deps: RecordsDeps) {
     methods,
     asWritten,
     state(): RecordsState {
+      const { used } = memory();
       return used ? { used } : {};
     },
     /** Run a query as one snapshot where the engine takes them, else the
@@ -234,7 +246,7 @@ export function recordRefs(deps: RecordsDeps) {
     async ingest(d: QueryHandle, query: string, sql: string): Promise<number> {
       if (!d.snapshot) return d.ingest(query, sql);
       const ref = await d.snapshot(query, sql, deps.csvSources());
-      ranSql.set(query, sql);
+      memory().ranSql.set(query, sql);
       if (ref.asWrittenNote)
         deps.warn(`query "${query}": ${ref.asWrittenNote}`);
       return ref.keys.length;

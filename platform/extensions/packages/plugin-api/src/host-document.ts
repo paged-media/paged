@@ -48,9 +48,12 @@ import type {
   StyleProperties,
 } from "./wire.js";
 import type {
+  ActiveDocumentSurface,
+  DocumentOpenedEvent,
+} from "./open-documents.js";
+import type {
   Disposable,
   DocumentChangeEvent,
-  DocumentOpenedEvent,
   DocumentPlaceholder,
   FrameChainLink,
   MutateOptions,
@@ -72,7 +75,8 @@ import type {
 import type { MutationInput } from "./mutations.js";
 import type { DocumentPlateReads } from "./plates.js";
 
-export interface DocumentSurface extends DocumentPlateReads {
+export interface DocumentSurface
+  extends DocumentPlateReads, ActiveDocumentSurface {
   /** The single write door. Accepts `MutationInput` — the vendored
    *  `Mutation` union PLUS the protocol-ahead ops the vendored wire
    *  hasn't absorbed yet (see mutations.ts). Widening an accepted
@@ -390,13 +394,16 @@ export interface DocumentSurface extends DocumentPlateReads {
   onDidChange(listener: (e: DocumentChangeEvent) => void): Disposable;
   /**
    * W-22 — a document became the active one: opened from a file, created
-   * with File ▸ New, or loaded by a plugin through `host.nativeDocument`.
-   * Fires AFTER the engine holds the new document, so the listener can
-   * read it (parts, metadata, collections) straight away.
+   * with File ▸ New, loaded by a plugin through `host.nativeDocument`, or,
+   * where the host holds several open, switched to (`returning` when it was
+   * active before). Fires AFTER the engine holds the document and the doors
+   * address it, so the listener can read it (parts, metadata, collections)
+   * straight away.
    *
    * A bundle that keeps per-document state (a render cache, a parts
-   * index) resets it here. Before this door the only way to hear it was
-   * the raw client `documentLoaded` message through `host.editor`.
+   * index) resets it here, or keys it by `activeId()`. What it still has to
+   * write into the document being left it writes in `onWillSave`, which the
+   * host calls and awaits first.
    *
    * Gated on `capabilities.document.read`, like `onDidChange`. Probe
    * `supports("document.onDidOpen@1")`. A document already open when the
@@ -404,10 +411,11 @@ export interface DocumentSurface extends DocumentPlateReads {
    */
   onDidOpen(listener: (e: DocumentOpenedEvent) => void): Disposable;
   /**
-   * Called before the host serialises the document to a file; the save
+   * Called before the host serialises the document to a file, and before
+   * it shows another open document in its place; the save, or the switch,
    * WAITS for the returned promise, so a bundle can commit pending state
    * (write parts, bake pixels) first. An error is logged and does not
-   * stop the save. Probe `supports("document.onWillSave@1")`: without a
+   * stop it. Probe `supports("document.onWillSave@1")`: without a
    * host backend the listener is held but never called.
    */
   onWillSave(listener: (e: WillSaveEvent) => void | Promise<void>): Disposable;

@@ -54,7 +54,6 @@ import {
   createContext,
   useContext,
   useEffect,
-  useState,
   useSyncExternalStore,
   type PropsWithChildren,
 } from "react";
@@ -82,7 +81,12 @@ import {
   type EnterOptions,
   type EnterPoint,
 } from "./edit-context-store";
-import { useEditorScope } from "./editor-scope";
+import { useDocumentScope } from "./document-state";
+import {
+  createValueStore,
+  documentScoped,
+  type ValueStore,
+} from "./editor-scope";
 import { reportDraftFailure } from "./context-entry-state";
 import { setContextResolver } from "./replace-guard";
 
@@ -182,10 +186,45 @@ function valueOf(store: EditContextStore): EditContextStackValue {
   };
 }
 
+/** Each open document's contexts (editor ADR 1250, row 23). The document on
+ *  screen is the only one with a context entered: a module's session
+ *  addresses the active document, so a switch leaves the contexts first,
+ *  and asks where the module asks (amendment 2). */
+interface DocumentContexts {
+  readonly store: EditContextStore;
+  readonly value: ValueStore<EditContextStackValue>;
+}
+
+const CONTEXTS = documentScoped("editContexts", (scope): DocumentContexts => {
+  const store = createEditContextStore();
+  // A document that closes or is replaced resolves its contexts before the
+  // question (D-04, UXI-T43): Cancel in either keeps everything as it was.
+  setContextResolver(scope, {
+    resolve: () => store.resolveForDocumentSwitch(),
+    dirty: () =>
+      store.getSnapshot().stack.some((frame) => store.isDirty(frame)),
+    open: () => store.getSnapshot().active !== null,
+    leave: () => store.leaveAll("document-switch"),
+    clear: () => store.exitAll(),
+  });
+  const value = createValueStore(valueOf(store));
+  store.subscribe(() => {
+    const snapshot = store.getSnapshot();
+    const held = value.get();
+    if (
+      held.stack !== snapshot.stack ||
+      held.applying !== snapshot.applying ||
+      held.lastExit !== snapshot.lastExit
+    )
+      value.set(valueOf(store));
+  });
+  return { store, value };
+});
+
 export function EditContextStackProvider({ children }: PropsWithChildren) {
-  const scope = useEditorScope();
+  const scope = useDocumentScope();
   const client = useOptionalCanvasClient();
-  const [store] = useState(createEditContextStore);
+  const { store, value: held } = scope.get(CONTEXTS);
   useEffect(() => {
     store.configure({
       ask: (request) => askContextExit(scope, request),
@@ -194,24 +233,7 @@ export function EditContextStackProvider({ children }: PropsWithChildren) {
       editScope: editScopeOf(client),
     });
   }, [store, scope, client]);
-  // A document switch resolves the contexts before the replace question
-  // (D-04, UXI-T43): Cancel in either keeps everything as it was.
-  useEffect(
-    () => setContextResolver(scope, () => store.resolveForDocumentSwitch()),
-    [store, scope],
-  );
-  const snapshot = useSyncExternalStore(
-    store.subscribe,
-    store.getSnapshot,
-    store.getSnapshot,
-  );
-  const [value, setValue] = useState(() => valueOf(store));
-  if (
-    value.stack !== snapshot.stack ||
-    value.applying !== snapshot.applying ||
-    value.lastExit !== snapshot.lastExit
-  )
-    setValue(valueOf(store));
+  const value = useSyncExternalStore(held.subscribe, held.get, held.get);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

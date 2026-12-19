@@ -50,6 +50,7 @@ import {
 } from "../../src";
 import { F1_MULTI_SHAPE } from "../fixtures/corpus";
 import { openHost } from "./host";
+import { oneDocument } from "../one-document";
 
 const built = existsSync(
   join(
@@ -83,7 +84,7 @@ function logging(host: BundleHost): { host: BundleHost; warnings: string[] } {
       return typeof v === "function" ? v.bind(target) : v;
     },
   });
-  return { host: wrapped, warnings };
+  return { host: oneDocument(wrapped), warnings };
 }
 
 /** A synthetic DXF: two lines on layer "Walls" (red by index), a circle

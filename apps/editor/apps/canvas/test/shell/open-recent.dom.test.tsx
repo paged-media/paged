@@ -209,4 +209,60 @@ describe("Direct Layout 13.02: Open recent", () => {
       "Feature opener.paged was not located. The open document has not changed.",
     );
   });
+
+  test("with several documents open, a row says which are, and Show brings up its tab without reading the file again", async () => {
+    const handles: ReturnType<typeof countingHandle>[] = [];
+    const identity = {
+      recentFiles: async () =>
+        handles.map((handle, i) => ({
+          key: `f:${i}`,
+          name: handle.name,
+          handle,
+          seenAt: Date.now() - i,
+        })),
+    } as unknown as DocumentIdentity;
+    const instance = { services: { documentIdentity: identity } } as never;
+    const s = await mountFileShell({
+      several: true,
+      children: (
+        <EditorInstanceProvider instance={instance}>
+          <OpenRecentDialog />
+        </EditorInstanceProvider>
+      ),
+    });
+    const other = countingHandle("Other.paged", new Uint8Array([0x50, 0x4b]));
+    handles.push(s.a, s.b, other);
+    await s.open(s.a);
+    await s.open(s.b);
+    const loaded = s.declared.length;
+    // The browser would ask about A again: it is open all the same.
+    s.a.permission = "prompt";
+
+    await act(async () => openRecentDialog(s.scope));
+    await until(
+      () => q('[data-open-recent-row="f:2"]') !== null,
+      "the recent documents are listed",
+    );
+    const detail = (key: string) =>
+      q(`[data-open-recent-row="${key}"] [data-open-recent-detail]`)!
+        .textContent;
+    expect(detail("f:0")).toBe("File · Open now");
+    expect(detail("f:1")).toBe("File · Open now");
+    expect(detail("f:2")).toMatch(/^File · Opened at /);
+
+    await act(async () => {
+      fireEvent.click(q('[data-open-recent-row="f:0"]')!);
+    });
+    const primary = q<HTMLButtonElement>("[data-open-recent-primary]")!;
+    expect(primary.textContent).toBe("Show");
+    await act(async () => {
+      fireEvent.click(primary);
+    });
+    await settle();
+    expect(isOpenRecentDialogOpen(s.scope)).toBe(false);
+    expect(await s.pageCount()).toBe(1);
+    expect(s.destination()).toBe(s.a);
+    expect(s.declared).toHaveLength(loaded);
+    expect(s.a.asked).toBe(0);
+  });
 });

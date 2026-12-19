@@ -43,6 +43,7 @@ import {
   planAnchorDelete,
   type AnchorEditPlan,
 } from "@paged-media/vector-tools";
+import { hostHere } from "../open-document";
 
 /** Screen-space pick radius around anchors / segments. */
 const PICK_TOLERANCE_PX = 6;
@@ -132,21 +133,22 @@ export function createAnchorEditHandler(
 ): GestureHandler {
   const act = async (e: CanvasPointerEvent) => {
     if (!e.pageId || !e.pagePoint) return;
+    const here = hostHere(host);
     // Resolve the target: hit-test first, single selection fallback
     // (a precise click on a hairline path isn't required).
     let target: ElementId | null = null;
     try {
-      const hit = await host.document.hitTest(e.pageId, e.pagePoint, "any");
+      const hit = await here.document.hitTest(e.pageId, e.pagePoint, "any");
       target = hit?.element ?? null;
     } catch {
       /* fall through to the selection */
     }
     if (!target) {
-      const selection = host.selection.get();
+      const selection = here.selection.get();
       if (selection.length === 1) target = selection[0];
     }
     if (!target || !supportsPathEdit(target)) return;
-    const result = await host.document.pathAnchors(target).catch(() => null);
+    const result = await here.document.pathAnchors(target).catch(() => null);
     if (!result || result.pageId !== e.pageId) return;
     // Page-local → path-local (inverse itemTransform); pick tolerance
     // scaled so it stays screen-constant in transformed local space.
@@ -162,7 +164,7 @@ export function createAnchorEditHandler(
           ? planAnchorDelete(result, local, tolerance)
           : planAnchorConvert(result, local, tolerance);
     if (!plan) return;
-    const outcome = await host.document.mutate(mutationFor(plan, target));
+    const outcome = await here.document.mutate(mutationFor(plan, target));
     if (!outcome.applied) {
       // eslint-disable-next-line no-console
       console.warn(

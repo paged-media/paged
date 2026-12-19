@@ -378,6 +378,10 @@ function severityOf(s: string): ExportDiagnostic["severity"] {
   return s === "error" || s === "warning" ? s : "info";
 }
 
+// An export takes its time, and another document may be on screen when it is
+// done. Its name and its page count are asked for together with it, so they
+// are those of the document that was exported.
+
 /** The document's name for an output file, from the engine's meta. */
 async function baseName(host: BundleHost): Promise<string> {
   try {
@@ -402,6 +406,7 @@ export async function exportPdf(
   const options = pdfWireOptions(args);
   if (!host.supports("documents.exportPdf@1"))
     throw new Error(`failed: ${t(M.hostCannotExportPdf)}`);
+  const name = baseName(host);
   const done = await host.documents.exportPdf(options).catch((err: unknown) => {
     throw new Error(
       `failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -426,7 +431,7 @@ export async function exportPdf(
   ];
   return {
     bytes: done.bytes,
-    fileName: `${await baseName(host)}.pdf`,
+    fileName: `${await name}.pdf`,
     mimeType: "application/pdf",
     pageCount: done.pageCount,
     diagnostics,
@@ -481,21 +486,24 @@ export async function exportIdmlWithLosses(
   host: BundleHost,
   linkBase?: string,
 ): Promise<{ result: ExportResult; lost: LossEntry[] }> {
-  const reply = await host.editor.client.send({
-    kind: "exportIdml",
-    payload: {
-      linkBase: linkBase === undefined || linkBase === "" ? null : linkBase,
-    },
-  });
+  const [reply, name, pages] = await Promise.all([
+    host.editor.client.send({
+      kind: "exportIdml",
+      payload: {
+        linkBase: linkBase === undefined || linkBase === "" ? null : linkBase,
+      },
+    }),
+    baseName(host),
+    host.document.collection("pages"),
+  ]);
   if (reply.kind === "exportIdmlFailed")
     throw new Error(`failed: ${reply.payload.error}`);
   if (reply.kind !== "idmlExported")
     throw new Error(`failed: unexpected reply ${reply.kind}`);
-  const pages = await host.document.collection("pages");
   const lost = reply.payload.lost ?? [];
   const result: ExportResult = {
     bytes: Uint8Array.from(reply.payload.idmlBytes),
-    fileName: `${await baseName(host)}.idml`,
+    fileName: `${name}.idml`,
     mimeType: "application/vnd.adobe.indesign-idml-package",
     pageCount: pages.length,
     diagnostics: lost.map((loss) => {
@@ -515,23 +523,27 @@ export async function exportIdmlWithLosses(
 
 /** Export the active document as a `.paged` container. */
 async function exportPagedResult(host: BundleHost): Promise<ExportResult> {
-  const bytes = host.supports("documents.exportPaged@1")
-    ? await host.documents.exportPaged()
-    : await (async () => {
-        const reply = await host.editor.client.send({
-          kind: "exportPaged",
-          payload: {},
-        });
-        if (reply.kind === "pagedPartFailed")
-          throw new Error(`failed: ${reply.payload.error}`);
-        if (reply.kind !== "pagedExported")
-          throw new Error(`failed: unexpected reply ${reply.kind}`);
-        return Uint8Array.from(reply.payload.bytes);
-      })();
-  const pages = await host.document.collection("pages");
+  const write = async (): Promise<Uint8Array> => {
+    if (host.supports("documents.exportPaged@1"))
+      return host.documents.exportPaged();
+    const reply = await host.editor.client.send({
+      kind: "exportPaged",
+      payload: {},
+    });
+    if (reply.kind === "pagedPartFailed")
+      throw new Error(`failed: ${reply.payload.error}`);
+    if (reply.kind !== "pagedExported")
+      throw new Error(`failed: unexpected reply ${reply.kind}`);
+    return Uint8Array.from(reply.payload.bytes);
+  };
+  const [bytes, name, pages] = await Promise.all([
+    write(),
+    baseName(host),
+    host.document.collection("pages"),
+  ]);
   return {
     bytes,
-    fileName: `${await baseName(host)}.paged`,
+    fileName: `${name}.paged`,
     mimeType: "application/zip",
     pageCount: pages.length,
     diagnostics: [],

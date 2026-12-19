@@ -50,13 +50,19 @@ import type { CanvasClient } from "@paged-media/client";
 import { t } from "@paged-media/strings";
 
 import { loadDocumentFile } from "./document-loader";
-import { scoped, type EditorScope } from "./editor-scope";
+import { confirmOpen, openDocumentIn } from "./documents/open-target";
+import { documentIdOf } from "./documents/sessions";
+import {
+  documentScoped,
+  documentScopeOf,
+  scoped,
+  type EditorScope,
+} from "./editor-scope";
 import { currentLibraryDocument } from "./library-document";
 import { RECOVERY } from "./messages";
 import { operationFeedbackOf } from "./operation-feedback";
 import { getOpenFileHandle } from "./open-file-handle";
 import type { PagedEditor } from "./paged-editor";
-import { confirmReplace } from "./replace-guard";
 import {
   declareNextOrigin,
   documentNeedsSave,
@@ -66,17 +72,42 @@ import {
 /** What the app hands over when it begins this editor's session. */
 export interface RecoveryAttachment {
   journal: RecoveryJournal;
+  /** The session of the first document that keeps a copy; each further
+   *  open document begins one of its own (editor ADR 1250). */
   session: RecoverySession;
-  /** The open document's identity (editor ADR 264). */
-  identify(): { key: string; stable: boolean };
+  /** The identity of the open document `docId` (editor ADR 264). */
+  identify(docId: string | null): { key: string; stable: boolean };
   /** Checkpoints of sessions that ended without a clean close, newest
    *  first, each claimed for this editor (`release` gives it back). */
   offers: { checkpoint: RecoveryCheckpoint; release(): void }[];
 }
 
-interface RecoveryState {
+/** What the editor keeps for all its documents: the journal and what
+ *  earlier sessions left. */
+interface JournalState {
   attachment: RecoveryAttachment | null;
+  /** The attachment's session is still nobody's. */
+  spare: boolean;
+  /** The sessions of the open documents. */
+  readonly sessions: Set<RecoverySession>;
   offers: { checkpoint: RecoveryCheckpoint; release(): void }[];
+  readonly listeners: Set<() => void>;
+}
+
+const JOURNAL = scoped("recoveryJournal", (): JournalState => ({
+  attachment: null,
+  spare: false,
+  sessions: new Set(),
+  offers: [],
+  listeners: new Set(),
+}));
+
+/** One open document's copies (editor ADR 1250, row 33). */
+interface RecoveryState {
+  /** Its journal session, under a lock of its own: one document's crash
+   *  copy never waits for, or goes with, another's. Begun with its first
+   *  copy. */
+  session: Promise<RecoverySession> | null;
   /** The edit mark the newest checkpoint holds, so an unchanged document
    *  is not written again. */
   checkpointMark: number | null;
@@ -95,43 +126,19 @@ interface RecoveryState {
   readonly listeners: Set<() => void>;
 }
 
-const STATE = scoped("recovery", (): RecoveryState => ({
-  attachment: null,
-  offers: [],
-  checkpointMark: null,
-  baseMark: 0,
-  writing: null,
-  checkpointFailed: false,
-  point: null,
-  generation: 0,
-  listeners: new Set(),
-}));
-
-function changed(st: RecoveryState): void {
-  for (const l of [...st.listeners]) l();
-}
-
-/** The app began this editor's session (and found `offers`). Returns the
- *  clean close: the session's checkpoints go and its lock is let go.
- *
- *  From here the journal follows the save state, synchronously (a React
- *  effect would run too late for a restore, which keeps its copy right
- *  after it opens): another document opening purges the checkpoints of the
- *  one it replaced (that one was saved, or the user chose not to save it),
- *  and a save that left the document clean purges them too (the work is in
- *  the library, the file or a download). */
-export function attachRecovery(
-  scope: EditorScope,
-  attachment: RecoveryAttachment,
-): RecoveryClose {
-  const st = scope.get(STATE);
-  st.attachment = attachment;
-  st.offers = [...attachment.offers];
-  changed(st);
+/**
+ * A document's copies follow its save state, synchronously (a React effect
+ * would run too late for a restore, which keeps its copy right after it
+ * opens): another document opening in its place purges the checkpoints of
+ * the one it replaced (that one was saved, or the user chose not to save
+ * it), and a save that left the document clean purges them too (the work is
+ * in the library, the file or a download).
+ */
+const STATE = documentScoped("recovery", (scope): RecoveryState => {
   const store = saveStateOf(scope);
   let openedAt = store.get().document?.openedAt ?? null;
   let savedAt = store.get().saved?.at ?? null;
-  const off = store.subscribe(() => {
+  store.subscribe(() => {
     const now = store.get();
     const opened = now.document?.openedAt ?? null;
     const saved = now.saved?.at ?? null;
@@ -146,18 +153,97 @@ export function attachRecovery(
       if (saved !== null && !now.dirty) void purgeCheckpoints(scope);
     }
   });
+  return {
+    session: null,
+    checkpointMark: null,
+    baseMark: 0,
+    writing: null,
+    checkpointFailed: false,
+    point: null,
+    generation: 0,
+    listeners: new Set(),
+  };
+});
+
+function changed(st: { readonly listeners: ReadonlySet<() => void> }): void {
+  for (const l of [...st.listeners]) l();
+}
+
+/** The journal session `st`'s document writes to, begun when it first
+ *  does. */
+function sessionFor(
+  journal: JournalState,
+  attachment: RecoveryAttachment,
+  st: RecoveryState,
+): Promise<RecoverySession> {
+  if (st.session) return st.session;
+  if (journal.spare) {
+    journal.spare = false;
+    st.session = Promise.resolve(attachment.session);
+    return st.session;
+  }
+  const begun = attachment.journal.begin().then((session) => {
+    journal.sessions.add(session);
+    return session;
+  });
+  st.session = begun;
+  begun.catch(() => {
+    if (st.session === begun) st.session = null;
+  });
+  return begun;
+}
+
+/** `scope`'s document closed: its session ends with it, and its copies
+ *  go. */
+export async function endDocumentRecovery(scope: EditorScope): Promise<void> {
+  const journal = scope.get(JOURNAL);
+  const st = scope.get(STATE);
+  const held = st.session;
+  st.session = null;
+  st.generation += 1;
+  st.point = null;
+  changed(st);
+  if (!held) return;
+  await held
+    .then((session) => {
+      journal.sessions.delete(session);
+      return session.end();
+    })
+    .catch((err: unknown) => {
+      console.warn("recovery: could not end a document's session:", err);
+    });
+}
+
+/** The app began this editor's session (and found `offers`). Returns the
+ *  clean close: every open document's checkpoints go and their locks are
+ *  let go. From here each open document keeps its own copies. */
+export function attachRecovery(
+  scope: EditorScope,
+  attachment: RecoveryAttachment,
+): RecoveryClose {
+  const journal = scope.get(JOURNAL);
+  journal.attachment = attachment;
+  journal.spare = true;
+  journal.sessions.add(attachment.session);
+  journal.offers = [...attachment.offers];
+  // The document open now follows its save state from here.
+  scope.get(STATE);
+  changed(journal);
   return async (options = {}) => {
-    off();
-    if (st.attachment !== attachment) return;
-    for (const o of st.offers) o.release();
-    st.offers = [];
-    st.attachment = null;
-    st.point = null;
-    changed(st);
+    if (journal.attachment !== attachment) return;
+    for (const o of journal.offers) o.release();
+    journal.offers = [];
+    journal.attachment = null;
+    const sessions = [...journal.sessions];
+    journal.sessions.clear();
+    changed(journal);
     // An editor whose engine stopped keeps its copies for the next start
     // (Direct Layout 13.25): its unsaved work was never saved.
-    if (options.keep) await attachment.session.leave();
-    else await attachment.session.end();
+    await Promise.all(
+      sessions.map((session) =>
+        options.keep ? session.leave() : session.end(),
+      ),
+    );
   };
 }
 
@@ -177,7 +263,7 @@ export type RecoveryClose = (options?: { keep?: boolean }) => Promise<void>;
 
 /** Is a journal kept for this editor? */
 export function recoveryAttached(scope: EditorScope): boolean {
-  return scope.get(STATE).attachment !== null;
+  return scope.get(JOURNAL).attachment !== null;
 }
 
 /** A recovery copy of the open document the journal confirmed: when it
@@ -200,15 +286,19 @@ export interface RecoveryPointView {
 }
 
 export function recoveryPoint(scope: EditorScope): RecoveryPointView {
+  const journal = scope.get(JOURNAL);
   const st = scope.get(STATE);
   return {
     subscribe(listener) {
+      journal.listeners.add(listener);
       st.listeners.add(listener);
       return () => {
+        journal.listeners.delete(listener);
         st.listeners.delete(listener);
       };
     },
-    current: () => (st.attachment === null ? "not-kept" : (st.point ?? "none")),
+    current: () =>
+      journal.attachment === null ? "not-kept" : (st.point ?? "none"),
   };
 }
 
@@ -216,10 +306,12 @@ export function recoveryPoint(scope: EditorScope): RecoveryPointView {
 export interface RecoveryOffers {
   subscribe(listener: () => void): () => void;
   current(): RecoveryCheckpoint | null;
+  /** All of them, the one asked about first. */
+  list(): readonly RecoveryCheckpoint[];
 }
 
 export function recoveryOffers(scope: EditorScope): RecoveryOffers {
-  const st = scope.get(STATE);
+  const st = scope.get(JOURNAL);
   return {
     subscribe(listener) {
       st.listeners.add(listener);
@@ -228,6 +320,7 @@ export function recoveryOffers(scope: EditorScope): RecoveryOffers {
       };
     },
     current: () => st.offers[0]?.checkpoint ?? null,
+    list: () => st.offers.map((o) => o.checkpoint),
   };
 }
 
@@ -240,7 +333,7 @@ function describeOpenDocument(
   const state = saveStateOf(scope).get();
   const library = currentLibraryDocument(scope);
   const file = getOpenFileHandle(scope);
-  const identity = attachment.identify();
+  const identity = attachment.identify(documentIdOf(scope));
   return {
     key: identity.key,
     stable: identity.stable,
@@ -268,7 +361,7 @@ export function resetEditBase(scope: EditorScope, mark: number): void {
  * that cannot be written leaves the work as unsaved as it was.
  */
 export async function writeCheckpoint(
-  scope: EditorScope,
+  at: EditorScope,
   client: Pick<CanvasClient, "exportPaged" | "editMark" | "documentMeta"> & {
     readonly editsSinceOpen?: number;
   },
@@ -279,8 +372,10 @@ export async function writeCheckpoint(
     force?: boolean;
   },
 ): Promise<RecoveryCheckpoint | null> {
+  const scope = documentScopeOf(at);
+  const journal = scope.get(JOURNAL);
   const st = scope.get(STATE);
-  const attachment = st.attachment;
+  const attachment = journal.attachment;
   if (!attachment) return null;
   if (!documentNeedsSave(scope)) return null;
   const mark = client.editMark;
@@ -292,7 +387,9 @@ export async function writeCheckpoint(
   const run = (async () => {
     const bytes = await client.exportPaged();
     if (st.generation !== generation || !documentNeedsSave(scope)) return null;
-    const checkpoint = await attachment.session.write({
+    const session = await sessionFor(journal, attachment, st);
+    if (st.generation !== generation) return null;
+    const checkpoint = await session.write({
       document: describeOpenDocument(scope, attachment, input.name),
       bytes,
       reason: input.reason,
@@ -353,19 +450,21 @@ function reportCheckpointFailure(
 
 /** The work is saved, or the document closed on purpose: its checkpoints
  *  go. */
-export async function purgeCheckpoints(scope: EditorScope): Promise<void> {
+export async function purgeCheckpoints(at: EditorScope): Promise<void> {
+  const scope = documentScopeOf(at);
   const st = scope.get(STATE);
-  const attachment = st.attachment;
-  if (!attachment) return;
+  if (!scope.get(JOURNAL).attachment) return;
   st.checkpointMark = null;
   st.point = null;
   changed(st);
   st.generation += 1;
   // Queued in the session at once: a checkpoint written after this call
   // lands after the purge, never under it.
-  await attachment.session.purge().catch((err: unknown) => {
-    console.warn("recovery: could not clear the checkpoints:", err);
-  });
+  await st.session
+    ?.then((session) => session.purge())
+    .catch((err: unknown) => {
+      console.warn("recovery: could not clear the checkpoints:", err);
+    });
   saveStateOf(scope).dispatch({ type: "checkpoint", at: null });
 }
 
@@ -397,7 +496,7 @@ function untilOpened(
   });
 }
 
-function takeOffer(st: RecoveryState, checkpoint: RecoveryCheckpoint) {
+function takeOffer(st: JournalState, checkpoint: RecoveryCheckpoint) {
   const i = st.offers.findIndex(
     (o) => o.checkpoint.session === checkpoint.session,
   );
@@ -413,7 +512,7 @@ export function postponeCheckpoint(
   scope: EditorScope,
   checkpoint: RecoveryCheckpoint,
 ): void {
-  takeOffer(scope.get(STATE), checkpoint)?.release();
+  takeOffer(scope.get(JOURNAL), checkpoint)?.release();
 }
 
 /** Discard the recovered copy: it is gone from the journal. The source is
@@ -422,7 +521,7 @@ export async function discardCheckpoint(
   scope: EditorScope,
   checkpoint: RecoveryCheckpoint,
 ): Promise<void> {
-  const st = scope.get(STATE);
+  const st = scope.get(JOURNAL);
   const offer = takeOffer(st, checkpoint);
   await st.attachment?.journal.discard(checkpoint.session);
   offer?.release();
@@ -473,13 +572,11 @@ export async function restoreCheckpoint(
   checkpoint: RecoveryCheckpoint,
   sinks: { setStatus: (s: string) => void; pushWarning: (w: string) => void },
 ): Promise<boolean> {
-  const scope = editor.scope;
-  const st = scope.get(STATE);
-  const attachment = st.attachment;
+  const attachment = editor.scope.get(JOURNAL).attachment;
   if (!attachment) return false;
   const name = t(RECOVERY.recoveredName, { name: checkpoint.document.name });
   if (
-    !(await confirmReplace(scope, editor.client, {
+    !(await confirmOpen(editor.scope, editor.client, {
       action: t(RECOVERY.restoring, { name: checkpoint.document.name }),
       documentName: name,
     }))
@@ -497,35 +594,20 @@ export async function restoreCheckpoint(
     name: checkpoint.document.name,
     checkpointAt: checkpoint.at,
   };
-  // Never write back to the file the source came from: the copy carries no
-  // handle, so the loader leaves it none once it lands (R01, ADR 1248).
-  declareNextOrigin(scope, origin);
-  const before = editor.client.openDocument;
-  await loadDocumentFile(
-    editor.client,
-    new File([bytes.slice()], `${name}.paged`, {
-      type: "application/x-paged+zip",
-    }),
-    {
-      setHandle: editor.document.setHandle,
-      setSourceName: editor.document.setSourceName,
-      setLoading: editor.document.setLoading,
-      setStatus: sinks.setStatus,
-      setSnapshotsReady: editor.document.setSnapshotsReady,
-      addSnapshot: (pageId, url) => {
-        editor.document.setSnapshots((prev) => {
-          const next = new Map(prev);
-          next.set(pageId, url);
-          return next;
-        });
-      },
-      resetForNewDocument: editor.document.resetForNewDocument,
-      pushWarning: sinks.pushWarning,
-      remember: false,
-      scope,
-    },
-  );
-  if (editor.client.openDocument === before) {
+  const opened = await openDocumentIn(editor, (target) => {
+    // Never write back to the file the source came from: the copy carries no
+    // handle, so the loader leaves it none once it lands (R01, ADR 1248).
+    declareNextOrigin(target.scope, origin);
+    return loadDocumentFile(
+      target.client,
+      new File([bytes.slice()], `${name}.paged`, {
+        type: "application/x-paged+zip",
+      }),
+      target.callbacks(sinks, { remember: false }),
+    );
+  });
+  const { scope, client } = opened;
+  if (!opened.landed) {
     // The copy did not open: it stays in the journal for the next start.
     declareNextOrigin(scope, null);
     postponeCheckpoint(scope, checkpoint);
@@ -535,8 +617,8 @@ export async function restoreCheckpoint(
     return false;
   }
   await untilOpened(scope, checkpoint.at);
-  const meta = await editor.client.documentMeta().catch(() => null);
-  await keepRestoredCopy(scope, editor.client, checkpoint, {
+  const meta = await client.documentMeta().catch(() => null);
+  await keepRestoredCopy(scope, client, checkpoint, {
     name,
     pages: meta?.pageCount ?? checkpoint.pages,
   });

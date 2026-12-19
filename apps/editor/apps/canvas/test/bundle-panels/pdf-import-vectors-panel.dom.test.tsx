@@ -81,6 +81,7 @@ function fakeHost(options: { picker: boolean }): FakeHost {
         { selfId: "p1", name: "1", index: 0, sizePt: [612, 792] },
       ],
       onDidChange: () => ({ dispose() {} }),
+      onDidOpen: () => ({ dispose() {} }),
     },
     contribute: {
       panel: sub("panel"),

@@ -41,7 +41,7 @@ import {
   TEXT_CODEC,
   useSelection,
   createValueStore,
-  scoped,
+  documentScoped,
   type EditorScope,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -77,7 +77,7 @@ import {
  *  per thread, for the editor's life. Inspecting another thread, the
  *  Review inspector's Compare section or another panel and coming back
  *  finds it where it was; sending it or emptying the field forgets it. */
-const REPLY_DRAFTS = scoped("commentReplyDrafts", () =>
+const REPLY_DRAFTS = documentScoped("commentReplyDrafts", () =>
   createValueStore<ReadonlyMap<string, string>>(new Map()),
 );
 

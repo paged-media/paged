@@ -357,7 +357,14 @@ export class MotionPathModel implements Disposable {
     private readonly engine: () => Promise<SlideEngine>,
     private readonly authoring: AnimationAuthoring,
     private readonly slideSize: (pageId: string) => [number, number] | null,
-  ) {}
+  ) {
+    // Another document: the path, and a drag of it, are the last one's.
+    this.opened = host.document.onDidOpen(() => {
+      this.dragging = false;
+      void this.show(null, null);
+    });
+  }
+  private readonly opened: Disposable;
 
   snapshot = (): MotionPathState => this.state;
 
@@ -490,12 +497,13 @@ export class MotionPathModel implements Disposable {
     this.dragging = false;
     const { pageId, index } = this.state;
     if (!pageId || index === null) return false;
+    const deck = this.authoring.here();
     const path = (await this.engine()).pathWrite(segs);
-    const out = await this.authoring.edit(pageId, {
-      kind: "path",
-      index,
-      path,
-    });
+    const out = await this.authoring.edit(
+      pageId,
+      { kind: "path", index, path },
+      deck,
+    );
     if (!out.ok) this.host.log.warn(`paged.slide motion path: ${out.reason}`);
     return out.ok;
   }
@@ -529,6 +537,7 @@ export class MotionPathModel implements Disposable {
   }
 
   dispose() {
+    this.opened.dispose();
     this.listeners.clear();
   }
 }

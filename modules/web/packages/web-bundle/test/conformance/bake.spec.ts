@@ -30,7 +30,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it, beforeAll, afterAll } from "bun:test";
 
-import type { ElementId } from "@paged-media/plugin-api";
+import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 import { DEFAULT_SOURCE, type WebFrameSource } from "@paged-media/web-model";
 
@@ -83,6 +83,47 @@ const SOURCE: WebFrameSource = {
 async function storyCount(h: HeadlessHost): Promise<number> {
   return (await h.host.document.collection<{ selfId: string }>("stories"))
     .length;
+}
+
+/** `host` with every document mutation shown to `seen`, the ones through the
+ *  host kept on the open document (`forDocument`) included. */
+function watched(
+  host: BundleHost,
+  seen: (m: { args: unknown }, reply: unknown) => void,
+): BundleHost {
+  const over = new WeakMap<object, BundleHost>();
+  const watch = (h: BundleHost): BundleHost => {
+    const known = over.get(h);
+    if (known) return known;
+    const document = new Proxy(h.document, {
+      get(d, key) {
+        const v = Reflect.get(d, key) as unknown;
+        if (key === "mutate")
+          return async (m: { args: unknown }) => {
+            const reply = await d.mutate(m as never);
+            seen(m, reply);
+            return reply;
+          };
+        return typeof v === "function"
+          ? (v as (...a: unknown[]) => unknown).bind(d)
+          : v;
+      },
+    });
+    const proxy = new Proxy(h, {
+      get(t, key) {
+        if (key === "document") return document;
+        if (key === "forDocument")
+          return (id: string) => {
+            const held = t.forDocument(id);
+            return held && watch(held);
+          };
+        return Reflect.get(t, key) as unknown;
+      },
+    });
+    over.set(h, proxy);
+    return proxy;
+  };
+  return watch(host);
 }
 
 describe.skipIf(!artifactPresent)(
@@ -238,26 +279,7 @@ describe.skipIf(!artifactPresent)(
         op: string;
         args: { ops: { op: string; args: Record<string, unknown> }[] };
       }[] = [];
-      const doc = h.host.document;
-      const spied = new Proxy(h.host, {
-        get(t, k) {
-          if (k !== "document") return Reflect.get(t, k);
-          return new Proxy(doc, {
-            get(d, kk) {
-              const v = Reflect.get(d, kk) as unknown;
-              if (kk === "mutate") {
-                return (m: never) => {
-                  sent.push(m);
-                  return doc.mutate(m);
-                };
-              }
-              return typeof v === "function"
-                ? (v as (...a: unknown[]) => unknown).bind(d)
-                : v;
-            },
-          });
-        },
-      });
+      const spied = watched(h.host, (m) => sent.push(m as never));
       const { host, work } = countingHost(spied);
       const outcome = await bakeWebFrameToDocument(host, rich, engine);
       await settle();
@@ -348,26 +370,7 @@ describe.skipIf(!artifactPresent)(
           };
         }[];
       }[] = [];
-      const doc = h.host.document;
-      const spied = new Proxy(h.host, {
-        get(t, k) {
-          if (k !== "document") return Reflect.get(t, k);
-          return new Proxy(doc, {
-            get(d, kk) {
-              const v = Reflect.get(d, kk) as unknown;
-              if (kk === "mutate") {
-                return (m: { args: never }) => {
-                  sent.push(m.args);
-                  return doc.mutate(m as never);
-                };
-              }
-              return typeof v === "function"
-                ? (v as (...a: unknown[]) => unknown).bind(d)
-                : v;
-            },
-          });
-        },
-      });
+      const spied = watched(h.host, (m) => sent.push(m.args as never));
       const outcome = await bakeWebFrameToDocument(spied, boxes, engine);
       await settle();
       // The engine accepted the whole batch: shadows on a polygon included.
@@ -409,27 +412,9 @@ describe.skipIf(!artifactPresent)(
         applied: boolean;
         minted?: { handle: string | null }[];
       }[] = [];
-      const doc = h.host.document;
-      const spied = new Proxy(h.host, {
-        get(t, k) {
-          if (k !== "document") return Reflect.get(t, k);
-          return new Proxy(doc, {
-            get(d, kk) {
-              const v = Reflect.get(d, kk) as unknown;
-              if (kk === "mutate") {
-                return async (m: { args: { ops: never } }) => {
-                  sent.push(m.args);
-                  const r = await doc.mutate(m as never);
-                  replies.push(r as never);
-                  return r;
-                };
-              }
-              return typeof v === "function"
-                ? (v as (...a: unknown[]) => unknown).bind(d)
-                : v;
-            },
-          });
-        },
+      const spied = watched(h.host, (m, reply) => {
+        sent.push(m.args as never);
+        replies.push(reply as never);
       });
       const outcome = await bakeWebFrameToDocument(spied, shapes, engine);
       await settle();

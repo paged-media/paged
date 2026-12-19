@@ -42,7 +42,7 @@ import { useSyncExternalStore } from "react";
 import type { ShellObjectOp } from "../catalog/object-model-types";
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   useScoped,
   type EditorScope,
 } from "./editor-scope";
@@ -214,7 +214,7 @@ export function openStyleEditReview<View>(
 
 // The editor's open review: the Styles panel's review and the bar's shared
 // style preview (09.20) show the same one.
-const ACTIVE = scoped("styleEditReview", () =>
+const ACTIVE = documentScoped("styleEditReview", () =>
   createValueStore<StyleEditReview | null>(null),
 );
 

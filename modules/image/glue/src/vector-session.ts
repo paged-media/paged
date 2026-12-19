@@ -97,6 +97,8 @@ export interface VectorDeps {
 
 export interface VectorController {
   state(): VectorUiState;
+  /** The image closed with its document, and the target on it. */
+  forget(): void;
   setMode(mode: ShapeMode): void;
   setOp(op: number): void;
   setShapeOptions(patch: Partial<ShapeOptions>): void;
@@ -322,6 +324,9 @@ export function createVectorController(deps: VectorDeps): VectorController {
 
   return {
     state: () => ui,
+    forget() {
+      ui.target = null;
+    },
     setMode(mode) {
       ui.mode = mode;
       deps.emit();
@@ -348,7 +353,8 @@ export function createVectorController(deps: VectorDeps): VectorController {
 
     async addShape(g, mode = ui.mode) {
       const e = engineOr();
-      if (!e) return false;
+      const src = deps.source();
+      if (!e || !src) return false;
       if (mode === "shape") {
         if (!deps.gpu()) {
           deps.setStatus(t(VM.gpuOnly, { what: "A shape layer" }));
@@ -361,6 +367,7 @@ export function createVectorController(deps: VectorDeps): VectorController {
         let index: number;
         try {
           index = await e.addShapeLayer("", rgb, g);
+          if (deps.source()?.handle !== src.handle) return false;
         } catch (err) {
           return fail("Shape layer", err);
         }

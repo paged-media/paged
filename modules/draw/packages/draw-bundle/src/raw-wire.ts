@@ -41,6 +41,8 @@
 
 import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 
+import { isOnScreen } from "./open-document";
+
 /** The request kinds this bundle sends raw — the facade gaps, named. */
 export type RawRequest =
   | { kind: "requestGradientDetail"; payload: { gradientId: string } }
@@ -73,7 +75,9 @@ export async function rawRead(
   host: BundleHost,
   request: RawRequest,
 ): Promise<unknown> {
-  if (!hasRawWire(host)) return null;
+  // The hatch is the editor's: it asks the document on screen, also for a
+  // host kept on another one, which has to do without.
+  if (!hasRawWire(host) || !isOnScreen(host)) return null;
   try {
     // An error reply is turned into null by the reply-kind check below.
     const reply = (await host.editor.client.send(request)) as {

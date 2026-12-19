@@ -194,6 +194,48 @@ describe.skipIf(!blitzPresent)(
       expect(layerText(rec.layers.get(idOf(id)))).not.toContain("Zap");
     });
 
+    it("leaving the frame writes the typed text", async () => {
+      const id = await enter("<p>Hello</p>");
+      await click(1, 8);
+      type("Oh ");
+      // The host leaves the context in one go.
+      ctx.onCommit?.();
+      ctx.onExit?.({ type: "webFrame", id });
+      await session().settled();
+      expect((await loadWebSource(host, id))!.html).toBe("<p>Oh Hello</p>");
+      await autoRendererFor(host)!.idle();
+      expect(layerText(rec.layers.get(idOf(id)))).toContain("Oh");
+      await host.document.undo();
+      expect((await loadWebSource(host, id))!.html).toBe("<p>Hello</p>");
+    });
+
+    it("leaving the frame while the typing is cancelled shows the source again", async () => {
+      const id = await enter("<p>Keep me</p>");
+      await click(1, 8);
+      type("Zap ");
+      await session().idle();
+      expect(layerText(rec.layers.get(idOf(id)))).toContain("Zap");
+      ctx.onCancel?.();
+      ctx.onExit?.({ type: "webFrame", id });
+      await session().settled();
+      expect(layerText(rec.layers.get(idOf(id)))).not.toContain("Zap");
+      expect((await loadWebSource(host, id))!.html).toBe("<p>Keep me</p>");
+    });
+
+    it("coming back at once edits the text just typed, not the one before it", async () => {
+      const id = await enter("<p>Hello</p>");
+      await click(1, 8);
+      type("A");
+      ctx.onCommit?.();
+      ctx.onExit?.({ type: "webFrame", id });
+      ctx.onEnter?.({ type: "webFrame", id });
+      await click(1, 8);
+      expect(session().state().text).toBe("AHello");
+      type("B");
+      expect(await session().commit()).toBe(true);
+      expect((await loadWebSource(host, id))!.html).toBe("<p>BAHello</p>");
+    });
+
     it("Cmd+Z inside an open edit steps the keystrokes, not the document", async () => {
       await enter("<p>Abc</p>");
       await click(1, 8);

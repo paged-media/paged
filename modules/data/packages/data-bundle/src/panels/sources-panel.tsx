@@ -36,6 +36,7 @@ import {
   type CSSProperties,
   type ReactElement,
 } from "react";
+import { documentStays } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 
 import { IMPORT_ACCEPT } from "../query/import";
@@ -167,16 +168,20 @@ export function makeSourcesPanel(
     // ONLY as the fallback for hosts without the door (the SDK test
     // harness), so the bundle's own tests keep driving the import.
     async function onPick(): Promise<void> {
+      // The file is for the document it was picked in.
+      const stays = documentStays(host);
       const picked = await host.shell.pickFile({ accept: [...IMPORT_ACCEPT] });
       const file = picked[0];
-      if (!file) return;
+      if (!file || !stays()) return;
       await importBytes(file.name, file.bytes);
     }
 
     async function onFile(event: ChangeEvent<HTMLInputElement>): Promise<void> {
       const file = event.target.files?.[0];
       if (!file) return;
-      await importBytes(file.name, new Uint8Array(await file.arrayBuffer()));
+      const stays = documentStays(host);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (stays()) await importBytes(file.name, bytes);
     }
 
     const fileOf = new Map(snapshot.files.map((f) => [f.source, f]));

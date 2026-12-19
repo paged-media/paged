@@ -79,6 +79,7 @@ import {
 import { RecipeAutoUpdateToggle } from "./recipe-auto-update-toggle";
 import { NumberRow, PanelIntro, tokenLabel } from "./panel-parts";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.patternPanel", {
   summary:
@@ -217,6 +218,7 @@ async function savePattern(
   after: AfterSaving,
   dimPreviewOnly: boolean,
 ): Promise<string | null> {
+  host = hostHere(host);
   const params = {
     patternId: field,
     ...draft,

@@ -67,7 +67,6 @@ import {
   BindingProviderProvider,
   CameraProvider,
   InteractionProvider,
-  CanvasClientProvider,
   CockpitStateProvider,
   ContentSelectionProvider,
   DocumentProvider,
@@ -107,7 +106,7 @@ import {
   type ChromeRegions,
   createEditorScope,
   EditorDocumentUnitProvider,
-  EditorScopeProvider,
+  DocumentSessionsProvider,
   type EditorScope,
   SessionPolicyProvider,
   StoryRangeProvider,
@@ -419,77 +418,75 @@ export function ShellProviders({
   role?: Role;
 }>): ReactNode {
   return (
-    <EditorScopeProvider scope={scope}>
+    <DocumentSessionsProvider scope={scope} client={client} multiple={false}>
       <EditorDocumentUnitProvider>
-        <CanvasClientProvider client={client}>
-          <ChromeRegionsProvider
-            value={chrome ?? chromeRegionsOf(undefined, undefined)}
+        <ChromeRegionsProvider
+          value={chrome ?? chromeRegionsOf(undefined, undefined)}
+        >
+          <SessionPolicyProvider
+            policy={{ role: role ?? "editor", overrides: [] }}
           >
-            <SessionPolicyProvider
-              policy={{ role: role ?? "editor", overrides: [] }}
-            >
-              <ThemeProvider>
-                <InteractionProvider>
-                  <CameraProvider>
-                    <DocumentProvider>
-                      <ToolProvider>
-                        <WorkflowModeProvider>
-                          <ScreenModeProvider>
-                            <ToolSettingsProvider>
-                              <FormattingAffectsProvider>
-                                <SelectionProvider>
-                                  <ContentSelectionProvider>
-                                    <StoryRangeProvider resolver={storyRanges}>
-                                      <OverlaySignalsProvider>
-                                        <GuideDragProvider>
-                                          <ThreadingProvider>
-                                            <TableSelectionProvider>
-                                              <InstrumentationProvider>
-                                                <EditContextStackProvider>
-                                                  <BindingProviderProvider
+            <ThemeProvider>
+              <InteractionProvider>
+                <CameraProvider>
+                  <DocumentProvider>
+                    <ToolProvider>
+                      <WorkflowModeProvider>
+                        <ScreenModeProvider>
+                          <ToolSettingsProvider>
+                            <FormattingAffectsProvider>
+                              <SelectionProvider>
+                                <ContentSelectionProvider>
+                                  <StoryRangeProvider resolver={storyRanges}>
+                                    <OverlaySignalsProvider>
+                                      <GuideDragProvider>
+                                        <ThreadingProvider>
+                                          <TableSelectionProvider>
+                                            <InstrumentationProvider>
+                                              <EditContextStackProvider>
+                                                <BindingProviderProvider
+                                                  host={
+                                                    (bindingProviders ??
+                                                      createBindingProviderRegistry()) as never
+                                                  }
+                                                >
+                                                  <ObjectModelProvider
                                                     host={
-                                                      (bindingProviders ??
-                                                        createBindingProviderRegistry()) as never
+                                                      editorObjectsOf(scope)
+                                                        .model
                                                     }
                                                   >
-                                                    <ObjectModelProvider
-                                                      host={
-                                                        editorObjectsOf(scope)
-                                                          .model
-                                                      }
-                                                    >
-                                                      <PagedEditorProvider>
-                                                        <ActionsProvider>
-                                                          <CockpitStateProvider>
-                                                            {children}
-                                                          </CockpitStateProvider>
-                                                        </ActionsProvider>
-                                                      </PagedEditorProvider>
-                                                    </ObjectModelProvider>
-                                                  </BindingProviderProvider>
-                                                </EditContextStackProvider>
-                                              </InstrumentationProvider>
-                                            </TableSelectionProvider>
-                                          </ThreadingProvider>
-                                        </GuideDragProvider>
-                                      </OverlaySignalsProvider>
-                                    </StoryRangeProvider>
-                                  </ContentSelectionProvider>
-                                </SelectionProvider>
-                              </FormattingAffectsProvider>
-                            </ToolSettingsProvider>
-                          </ScreenModeProvider>
-                        </WorkflowModeProvider>
-                      </ToolProvider>
-                    </DocumentProvider>
-                  </CameraProvider>
-                </InteractionProvider>
-              </ThemeProvider>
-            </SessionPolicyProvider>
-          </ChromeRegionsProvider>
-        </CanvasClientProvider>
+                                                    <PagedEditorProvider>
+                                                      <ActionsProvider>
+                                                        <CockpitStateProvider>
+                                                          {children}
+                                                        </CockpitStateProvider>
+                                                      </ActionsProvider>
+                                                    </PagedEditorProvider>
+                                                  </ObjectModelProvider>
+                                                </BindingProviderProvider>
+                                              </EditContextStackProvider>
+                                            </InstrumentationProvider>
+                                          </TableSelectionProvider>
+                                        </ThreadingProvider>
+                                      </GuideDragProvider>
+                                    </OverlaySignalsProvider>
+                                  </StoryRangeProvider>
+                                </ContentSelectionProvider>
+                              </SelectionProvider>
+                            </FormattingAffectsProvider>
+                          </ToolSettingsProvider>
+                        </ScreenModeProvider>
+                      </WorkflowModeProvider>
+                    </ToolProvider>
+                  </DocumentProvider>
+                </CameraProvider>
+              </InteractionProvider>
+            </ThemeProvider>
+          </SessionPolicyProvider>
+        </ChromeRegionsProvider>
       </EditorDocumentUnitProvider>
-    </EditorScopeProvider>
+    </DocumentSessionsProvider>
   );
 }
 

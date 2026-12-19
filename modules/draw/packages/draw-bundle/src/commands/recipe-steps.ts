@@ -25,31 +25,47 @@
 // step here; the automatic update takes that recipe's new fingerprint
 // from the step and rebuilds only the OTHER recipes the step touched.
 //
-// Keyed by the step's `appliedSeq`; an entry is consumed by the change
-// that carries its number, and every entry at or below a handled number
-// is dropped (a step can never be reported again). No imports, so every
-// command can note a step without a cycle through the update.
+// Keyed by the document and the step's `appliedSeq` in it (each document
+// counts its own steps); an entry is consumed by the change that carries its
+// number, and every entry at or below a handled number is dropped (a step
+// can never be reported again). What stands for the document is its part
+// store: the one object every view of a host kept on it shares
+// (`open-document.ts`). No imports but types, so every command can note a
+// step without a cycle through the update.
 
-/** `appliedSeq` → the recipes (`kind/id`) their own command rebuilt in it. */
-const rebuiltInStep = new Map<number, Set<string>>();
+import type { BundleHost } from "@paged-media/plugin-api";
 
-/** A recipe's own command rebuilt it in the undo step `appliedSeq` names. */
+type OfDocument = Pick<BundleHost, "parts">;
+
+/** Per document: `appliedSeq` → the recipes (`kind/id`) their own command
+ *  rebuilt in it. */
+const rebuiltInStep = new WeakMap<object, Map<number, Set<string>>>();
+
+/** A recipe's own command rebuilt it in the undo step `appliedSeq` names,
+ *  of the document `host` is kept on. */
 export function noteRecipeRebuilt(
+  host: OfDocument,
   kind: string,
   id: string,
   appliedSeq: number | undefined,
 ): void {
   if (typeof appliedSeq !== "number") return;
-  let keys = rebuiltInStep.get(appliedSeq);
-  if (!keys) rebuiltInStep.set(appliedSeq, (keys = new Set()));
+  let steps = rebuiltInStep.get(host.parts);
+  if (!steps) rebuiltInStep.set(host.parts, (steps = new Map()));
+  let keys = steps.get(appliedSeq);
+  if (!keys) steps.set(appliedSeq, (keys = new Set()));
   keys.add(`${kind}/${id}`);
 }
 
 /** The recipes noted for `appliedSeq` (consumed), and every older note
  *  dropped. */
-export function takeRecipesRebuiltIn(appliedSeq: number): Set<string> {
-  const out = rebuiltInStep.get(appliedSeq) ?? new Set<string>();
-  for (const seq of [...rebuiltInStep.keys()])
-    if (seq <= appliedSeq) rebuiltInStep.delete(seq);
+export function takeRecipesRebuiltIn(
+  host: OfDocument,
+  appliedSeq: number,
+): Set<string> {
+  const steps = rebuiltInStep.get(host.parts);
+  const out = steps?.get(appliedSeq) ?? new Set<string>();
+  for (const seq of [...(steps?.keys() ?? [])])
+    if (seq <= appliedSeq) steps!.delete(seq);
   return out;
 }

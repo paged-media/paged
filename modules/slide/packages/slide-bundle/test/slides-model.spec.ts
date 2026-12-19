@@ -262,6 +262,8 @@ describe("a new slide from a layout", () => {
       const doc = host.document;
       const counted: BundleHost = {
         ...host,
+        // Its own writes are counted, not those of a host kept on it.
+        forDocument: () => null,
         document: {
           ...doc,
           mutate: async (m) => {

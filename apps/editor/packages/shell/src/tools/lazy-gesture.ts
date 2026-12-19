@@ -135,7 +135,7 @@ function standIn(loading: Promise<GestureFactory>): GestureHandler {
     else calls?.push(call);
   };
   const handler: GestureHandler = {
-    onActivate: (paged) => forward((h) => h.onActivate(paged)),
+    onActivate: (paged, reason) => forward((h) => h.onActivate(paged, reason)),
     onDeactivate: (reason) => {
       if (!real && !acted && reason === "switch") {
         calls = null;

@@ -38,7 +38,8 @@
 // After a load succeeds the loader tells the sink (the app's identity store)
 // which engine `docId` came from which source.
 
-import { scoped, type EditorScope } from "./editor-scope";
+import { documentIdOf } from "./documents/sessions";
+import { documentScoped, scoped, type EditorScope } from "./editor-scope";
 
 /** The parts of a `FileSystemFileHandle` the identity needs. */
 export interface IdentifiableFileHandle {
@@ -62,11 +63,12 @@ export type DocumentSource =
 export interface DocumentSourceSink {
   /** The document the engine loaded as `docId` came from `source`. */
   declare(docId: string, source: DocumentSource): void;
-  /** The open document was written to `handle`; the file now reads as
-   *  `lastModified` / `size`. */
+  /** The open document `docId` (absent: the one on screen) was written to
+   *  `handle`; the file now reads as `lastModified` / `size`. */
   written(
     handle: IdentifiableFileHandle,
     file: { lastModified: number; size: number },
+    docId?: string | null,
   ): void;
 }
 
@@ -77,6 +79,16 @@ const sources = new WeakMap<File, DocumentSource>();
 const SINK = scoped("documentSourceSink", () => ({
   current: null as DocumentSourceSink | null,
 }));
+
+/** Where each open document came from (editor ADR 1250, row 29). */
+const OPENED_FROM = documentScoped("documentOpenedFrom", () => ({
+  source: { kind: "transient" } as DocumentSource,
+}));
+
+/** Where `scope`'s document came from; transient when nothing said so. */
+export function documentSourceOf(scope: EditorScope): DocumentSource {
+  return scope.get(OPENED_FROM).source;
+}
 
 /** Mark `file` as read from `handle` (the open picker). Returns `file`. */
 export function attachFileSource(
@@ -111,6 +123,7 @@ export function declareDocumentSource(
   docId: string,
   source: DocumentSource,
 ): void {
+  scope.get(OPENED_FROM).source = source;
   try {
     scope.get(SINK).current?.declare(docId, source);
   } catch (err) {
@@ -125,7 +138,7 @@ export function noteFileWritten(
   file: { lastModified: number; size: number },
 ): void {
   try {
-    scope.get(SINK).current?.written(handle, file);
+    scope.get(SINK).current?.written(handle, file, documentIdOf(scope));
   } catch (err) {
     console.warn("document identity: could not record the save:", err);
   }

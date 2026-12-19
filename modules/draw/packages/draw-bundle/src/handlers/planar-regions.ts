@@ -83,6 +83,7 @@ import type { RegionFace } from "@paged-media/vector-tools";
 
 import { BIND_PATHFINDER_STATUS } from "../commands/pathfinder-region";
 import { pageOriginOf, SPREAD_ORIGIN, type PageOrigin } from "../page-origin";
+import { hostHere, publishOnScreen } from "../open-document";
 
 /** The engine's input cap (`paged_mutate::planar::MAX_PLANAR_INPUTS`,
  *  engine ADR 1019). Mirrored here ONLY so a caller can say "1000" before
@@ -152,7 +153,7 @@ export function reportPlanarRefusal(
       ? "this editor version cannot find the regions between paths"
       : "the engine refused the region query (no reason given)");
   host.log.warn(`${label}: ${reason}`);
-  host.bindings.publish(BIND_PATHFINDER_STATUS, reason);
+  publishOnScreen(host, BIND_PATHFINDER_STATUS, reason);
   return reason;
 }
 
@@ -345,15 +346,16 @@ export function createRegionCache(
     const next = planarInputKey(ids);
     if (key === next || enumerating || pointQueryOnly) return;
     enumerating = true;
+    const here = hostHere(host);
     void (async () => {
       try {
         // The frontmost input's transform maps raw ↔ page space (module
         // header). Read it with the arrangement so both land together.
         const front = await frontmostRead(ids[0]);
-        const result = await readPlanarRegions(host, ids);
+        const result = await readPlanarRegions(here, ids);
         if (!result) return;
         if (!result.found) {
-          reportPlanarRefusal(host, hooks.label, result);
+          reportPlanarRefusal(here, hooks.label, result);
           // A face-cap refusal still leaves the POINT query answerable
           // (it has no face cap) — degrade to that rather than to
           // nothing, and say what it costs.
@@ -388,13 +390,14 @@ export function createRegionCache(
     ids: readonly ElementId[],
     point: readonly [number, number],
   ): Promise<{ face: string | null } | undefined> => {
+    const here = hostHere(host);
     const m = (await frontmostTransform(ids[0])) ?? transform;
     const local = inverseApplyAffine(m ?? null, point[0], point[1]);
     if (!local) return undefined;
-    const result = await readPlanarRegions(host, ids, [local[0], local[1]]);
+    const result = await readPlanarRegions(here, ids, [local[0], local[1]]);
     if (!result) return undefined;
     if (!result.found) {
-      reportPlanarRefusal(host, hooks.label, result);
+      reportPlanarRefusal(here, hooks.label, result);
       return undefined;
     }
     if (pointQueryOnly && !warnedPointOnly) {

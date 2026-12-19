@@ -133,6 +133,7 @@ import {
   runThrough,
   type LaneName,
 } from "./one-batch";
+import { oneDocument } from "../one-document";
 
 const poly = (id: string): ElementId => ({ kind: "polygon", id }) as ElementId;
 
@@ -1642,14 +1643,16 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
 
       /** `host`, with everything it logs kept. */
       const recording = (host: BundleHost, sink: string[]): BundleHost =>
-        new Proxy(host, {
-          get(target, prop, receiver) {
-            const keep = (m: string) => void sink.push(m);
-            return prop === "log"
-              ? { ...target.log, debug: keep, info: keep, warn: keep }
-              : (Reflect.get(target, prop, receiver) as unknown);
-          },
-        });
+        oneDocument(
+          new Proxy(host, {
+            get(target, prop, receiver) {
+              const keep = (m: string) => void sink.push(m);
+              return prop === "log"
+                ? { ...target.log, debug: keep, info: keep, warn: keep }
+                : (Reflect.get(target, prop, receiver) as unknown);
+            },
+          }),
+        );
 
       it("a refused one-batch build says so, in the engine's sentence, and takes the stepwise lane", async () => {
         const logged: string[] = [];

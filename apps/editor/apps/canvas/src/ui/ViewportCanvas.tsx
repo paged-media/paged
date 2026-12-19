@@ -47,6 +47,7 @@ import {
   useOverlaySignals,
   useSelection,
   setDebugHandle,
+  takeFirstFit,
   useEditorScope,
   type MarqueeRectPageLocal,
   type SelectionState,
@@ -327,15 +328,15 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   // does. Keyed on the page-id signature, every inserted or deleted page
   // re-fitted to the whole document: a fifty-record Data Merge left the
   // view at 3%. Adding or removing pages keeps the user's view.
-  const lastFitDocRef = useRef<string | null>(null);
+  // Once per document: one shown again keeps the view it was left in
+  // (editor ADR 1250).
   useEffect(() => {
-    if (props.docId === lastFitDocRef.current) return;
     if (!wrapperRef.current || rects.length === 0) return;
     const { width, height } = wrapperRef.current.getBoundingClientRect();
     if (width < 10 || height < 10) return;
+    if (!takeFirstFit(scope, props.docId)) return;
     props.onCameraChange(fitCamera(width, height, openingView(rects)));
-    lastFitDocRef.current = props.docId;
-  }, [rects, props]);
+  }, [scope, rects, props]);
 
   // Resolve a DOM pointer event to the document-coordinate
   // CanvasPointerEvent a GestureHandler expects.

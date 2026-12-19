@@ -113,6 +113,7 @@ import type {
 } from "./workbooks.js";
 
 import type { DocumentSurface } from "./host-document.js";
+import type { DocumentsDoor } from "./open-documents.js";
 import type { ControlBarDoors } from "./host-control-bar.js";
 import type { OpenPanelOptions } from "./host-shell.js";
 import type { PluginManifest, WasmArtifact } from "./manifest.js";
@@ -969,6 +970,10 @@ export interface MutateWithBytesOptions {
 export interface WillSaveEvent {
   /** The container being written. */
   format: "paged";
+  /** The host is about to show another open document: commit what belongs
+   *  to this one, but nothing is written to a file. A clean document stays
+   *  clean where nothing was pending. */
+  switching?: true;
 }
 
 /**
@@ -1026,18 +1031,6 @@ export interface DocumentChangeEvent {
    *  history: a listener that rebuilds on edits leaves those alone, since
    *  the undo or redo already restored what the rebuild had written. */
   appliedSeq?: number;
-}
-
-/** W-22 — what `document.onDidOpen` reports: the new document's page
- *  structure, a clonable snapshot of the engine's load reply. */
-export interface DocumentOpenedEvent {
-  /** The engine's id for the loaded document. */
-  docId: string;
-  pageCount: number;
-  /** Page ids in document order. */
-  pageIds: PageId[];
-  /** Per-page `[width, height]` in points, the same order as `pageIds`. */
-  pageSizesPt: [number, number][];
 }
 
 /** One link in a text-frame thread (protocol v38, C-2/S-05). `next` is
@@ -1182,6 +1175,7 @@ export interface SvgExportResult {
 }
 
 export type { DocumentSurface } from "./host-document.js";
+export type { DocumentOpenedEvent } from "./open-documents.js";
 export type { ControlBarDoors } from "./host-control-bar.js";
 
 /**
@@ -1228,6 +1222,8 @@ export interface SelectionSurface {
   /** Select as a click does: the host's selection AND the selection box
    *  drawn around it follow. Resolves the ids the engine applied. */
   set(ids: ElementId[], mode?: SelectionMode): Promise<ElementId[]>;
+  /** Hear each change of the selection, also the one another document
+   *  brings as it comes on screen (extensions ADR 1117). */
   onDidChange(listener: (ids: ElementId[]) => void): Disposable;
 }
 
@@ -3076,7 +3072,7 @@ export interface StringsSurface {
   t(key: string, params?: MessageParams): string;
 }
 
-export interface BundleHost extends ModelDoor, PublicationDoor {
+export interface BundleHost extends ModelDoor, PublicationDoor, DocumentsDoor {
   /** The bundle's own manifest (read-only). */
   readonly manifest: PluginManifest;
   readonly log: PluginLogger;

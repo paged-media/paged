@@ -4413,6 +4413,8 @@
   "app.openRecentDialog.browse": "Durchsuchen …",
   "app.openRecentDialog.openLibrary": "Kopie aus der Bibliothek öffnen",
   "app.openRecentDialog.openFile": "Datei öffnen",
+  "app.openRecentDialog.openNow": "Jetzt geöffnet",
+  "app.openRecentDialog.show": "Anzeigen",
   "app.openRecentDialog.locate": "Datei suchen …",
   "app.openRecentDialog.locateCancelled": "{name} wurde nicht gefunden. Das geöffnete Dokument ist unverändert.",
   "app.sessionContinuity.reopening": "{name} wird wieder geöffnet",

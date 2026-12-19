@@ -128,6 +128,7 @@ function fakeHost(opts: {
           : { kind: "missing" },
     },
     document: {
+      onDidOpen: () => ({ dispose() {} }),
       collection: async (name: string) =>
         name === "trackedChanges"
           ? CHANGES

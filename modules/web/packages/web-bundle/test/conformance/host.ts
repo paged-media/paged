@@ -45,3 +45,17 @@ export const openHost = (
     storage: mapBacking(),
     ...extra,
   });
+
+/** Open `bytes` beside the document on screen, which comes back on screen:
+ *  the other one waits behind, its id the answer. `h.documents.show(id)`
+ *  puts either in front. The same bytes twice are two copies, whose element
+ *  ids are the same. */
+export async function openBehind(
+  h: HeadlessHost,
+  bytes: Uint8Array,
+): Promise<string> {
+  const front = h.documents.activeId()!;
+  const behind = await h.documents.openBeside(bytes);
+  await h.documents.show(front);
+  return behind;
+}

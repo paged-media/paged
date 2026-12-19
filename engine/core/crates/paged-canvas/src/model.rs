@@ -62,6 +62,7 @@ mod resources;
 mod scene_geometry;
 mod scene_layers;
 mod session;
+mod snippet_parts;
 pub use object_rows::ITEM_LABEL_KEY;
 mod structure;
 pub mod text_units;

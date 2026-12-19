@@ -43,12 +43,14 @@
 // back from those parts (ADR 414) — with no engine and no re-bake, and also
 // when the web frame and its source are gone.
 
+import { perDocument } from "@paged-media/helpers";
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 import type { WebDiagnostic } from "../../web-model/src";
 
 import { onDocumentOpened } from "./document-opened";
 import { heldFaces } from "./engine-inputs";
 import type { WebEngine } from "./engine-loader";
+import { hostHere, onScreen } from "./open-document";
 import {
   keepFace,
   keptFaceFamily,
@@ -216,14 +218,18 @@ export async function giveBackDocumentFaces(
  *  under {@link FACE_DIAG_KEY}. */
 export function startDocumentFaces(host: BundleHost): Disposable {
   let pass: Promise<void> = Promise.resolve();
-  let reported = false;
+  const reported = perDocument(host, () => ({ problems: false }));
   const run = () => {
+    const here = hostHere(host);
+    const before = reported.current;
     pass = pass
       .then(async () => {
-        const problems = await giveBackDocumentFaces(host);
-        if (problems.length > 0 || reported)
+        const problems = await giveBackDocumentFaces(here);
+        // The problems are the screen's; left, they wait for the return.
+        if (!onScreen(here)) return;
+        if (problems.length > 0 || before.problems)
           host.diagnostics.set(FACE_DIAG_KEY, problems);
-        reported = problems.length > 0;
+        before.problems = problems.length > 0;
       })
       .catch((err: unknown) => {
         host.log.warn(`faces of the opened document: ${String(err)}`);
@@ -231,5 +237,10 @@ export function startDocumentFaces(host: BundleHost): Disposable {
   };
   const off = onDocumentOpened(host, run);
   run();
-  return { dispose: off };
+  return {
+    dispose() {
+      off();
+      reported.dispose();
+    },
+  };
 }

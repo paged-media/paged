@@ -51,6 +51,7 @@ import type {
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import { countingHost, type WorkLog } from "../perf/counting-host";
+import { oneDocument } from "../one-document";
 
 /** A view of `host` with `document.mutate` replaced. */
 function withMutate(
@@ -69,13 +70,15 @@ function withMutate(
       return (mutation: MutationInput) => mutate(mutation, real);
     },
   });
-  return new Proxy(host, {
-    get(target, prop, receiver) {
-      return prop === "document"
-        ? document
-        : (Reflect.get(target, prop, receiver) as unknown);
-    },
-  });
+  return oneDocument(
+    new Proxy(host, {
+      get(target, prop, receiver) {
+        return prop === "document"
+          ? document
+          : (Reflect.get(target, prop, receiver) as unknown);
+      },
+    }),
+  );
 }
 
 const carriesBind = (mutation: MutationInput): boolean =>

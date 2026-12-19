@@ -28,6 +28,7 @@ import { font, radius, space } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 import type { WebDiagnostic } from "../../../web-model/src";
 
+import { hostHere } from "../open-document";
 import {
   publicationResultOf,
   subscribePublicationResults,
@@ -79,14 +80,14 @@ export function SourceCheck({
   // React Compiler, ADR 229).
   const report = useSyncExternalStore(
     subscribeRenderReport,
-    lastRenderReport,
-    lastRenderReport,
+    () => lastRenderReport(hostHere(host)),
+    () => lastRenderReport(hostHere(host)),
   );
   // What the canvas drew of the saved version (publication-result.ts).
   const result = useSyncExternalStore(
     (l) => subscribePublicationResults(host, l),
-    () => publicationResultOf(host, frameId),
-    () => publicationResultOf(host, frameId),
+    () => publicationResultOf(hostHere(host), frameId),
+    () => publicationResultOf(hostHere(host), frameId),
   );
   const viewportWidth = frameSize?.width;
   return (

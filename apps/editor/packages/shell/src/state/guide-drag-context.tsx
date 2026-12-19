@@ -56,6 +56,12 @@ import {
 
 import type { PageId } from "@paged-media/client";
 
+import {
+  documentState,
+  useDocumentScope,
+  useDocumentState,
+} from "./document-state";
+
 export type GuideOrientation = "horizontal" | "vertical";
 
 /**
@@ -141,8 +147,12 @@ interface GuideDragContextValue {
 
 const Context = createContext<GuideDragContextValue | null>(null);
 
+/** Each open document's guides (editor ADR 1250). */
+const GUIDES = documentState<OptimisticGuide[]>("guides", () => []);
+
 export function GuideDragProvider({ children }: PropsWithChildren) {
-  const [guides, setGuides] = useState<OptimisticGuide[]>([]);
+  const scope = useDocumentScope();
+  const [guides, setGuides] = useDocumentState(scope, GUIDES);
   const [drag, setDrag] = useState<GuideDragState | null>(null);
   // Mirror the live drag in a ref so the controller's window
   // listeners (registered once per drag) read the freshest state
@@ -151,6 +161,15 @@ export function GuideDragProvider({ children }: PropsWithChildren) {
   useLayoutEffect(() => {
     dragRef.current = drag;
   });
+  // A drag is of the document on screen: another one taking the screen
+  // ends it, nothing written.
+  useLayoutEffect(
+    () => () => {
+      dragRef.current = null;
+      setDrag(null);
+    },
+    [scope],
+  );
 
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const beginCreate = useCallback(
@@ -220,7 +239,7 @@ export function GuideDragProvider({ children }: PropsWithChildren) {
       updateDrag,
       clearDrag,
     }),
-    [guides, drag, beginCreate, beginMove, updateDrag, clearDrag],
+    [guides, setGuides, drag, beginCreate, beginMove, updateDrag, clearDrag],
   );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;

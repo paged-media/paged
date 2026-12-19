@@ -839,6 +839,8 @@ export {
   PAGED_FILE_NEW,
   PAGED_FILE_OPEN_IDML,
 } from "./state/commands/file-commands";
+// Editor ADR 1250 — the documents an editor holds open.
+export * from "./state/documents/public";
 // File ▸ Open's picker (Open recent's Locate file, Direct Layout 13.02).
 export { pickDocumentFile } from "./shell/registration/pick-document-file";
 // Editor ADR 1220 — File ▸ New document…: the dialog, its presets and the
@@ -1130,12 +1132,6 @@ export {
   setPendingImportSource,
   takePendingImportSource,
 } from "./state/import-source";
-export {
-  notifyImported,
-  onImported,
-  withImportHooksSuppressed,
-  type ImportedFile,
-} from "./state/import-hooks";
 
 // ── Shell root ─────────────────────────────────────────────────
 export { PagedShell, type PagedShellProps } from "./PagedShell";

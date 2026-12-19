@@ -49,6 +49,7 @@ import {
 } from "./distort-shared";
 import { resolveTargetPage } from "../target-page";
 import { bootWarpKernel } from "../warp-kernel";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.liquify", {
   stroke: "Liquify along a path",
@@ -72,6 +73,7 @@ export async function applyLiquifyStroke(
   options: LiquifyToolOptions,
   path: readonly Pt[],
 ): Promise<LiquifyResult> {
+  host = hostHere(host);
   if (path.length === 0 || targets.length === 0)
     return { changed: 0, applied: false };
   const machine = new LiquifyMachine({
@@ -132,6 +134,7 @@ export async function runLiquifyStroke(
   host: BundleHost,
   payload: unknown,
 ): Promise<{ changed: number }> {
+  host = hostHere(host);
   const p = payloadOf(payload);
   const options = liquifyOptionsFrom(p);
   const path = pointsOf(p.path);

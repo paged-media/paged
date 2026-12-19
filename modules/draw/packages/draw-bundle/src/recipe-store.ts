@@ -75,6 +75,7 @@ import type {
 import { asciiJson, fnv1a32Utf16, labelKey } from "@paged-media/helpers";
 
 import manifest from "../manifest.json";
+import { hostHere } from "./open-document";
 
 /** The host doors the store needs. `document` is optional so a spec's
  *  parts-only fake keeps the legacy lane. */
@@ -83,7 +84,7 @@ export type RecipeHost = Pick<BundleHost, "parts" | "supports" | "log"> & {
   document?: Partial<
     Pick<
       BundleHost["document"],
-      "getDocumentMetadata" | "setDocumentMetadata" | "onDidChange"
+      "getDocumentMetadata" | "setDocumentMetadata" | "onDidChange" | "activeId"
     >
   >;
 };
@@ -162,28 +163,32 @@ interface LegacyRead {
 
 /** The `_base` each fixed-name part carried when this host last read or
  *  wrote it — so the COMMAND lane's write (which always follows its own
- *  read of the library) costs no second part read to learn it. Keyed by
- *  host like the link index; a stale entry can only drop a stamp, which
+ *  read of the library) costs no second part read to learn it. One map
+ *  per document (`basesOf`); a stale entry can only drop a stamp, which
  *  makes the part read as current (the command lane's own semantics). */
 const lastBase = new WeakMap<object, Map<string, string | null>>();
-const rememberBase = (
-  host: object,
-  legacyPart: string,
-  base: string | null,
-): void => {
-  let m = lastBase.get(host);
-  if (!m) lastBase.set(host, (m = new Map()));
-  m.set(legacyPart, base);
-};
+
+/** What is remembered for the document `host` addresses NOW: taken before
+ *  a read is awaited. The host kept on a document stands for it, whichever
+ *  host of it asks; a host with one document stands for itself. */
+function basesOf(host: RecipeHost): Map<string, string | null> {
+  const key: object = host.document?.activeId
+    ? hostHere(host as BundleHost)
+    : host;
+  let m = lastBase.get(key);
+  if (!m) lastBase.set(key, (m = new Map()));
+  return m;
+}
 
 /** Read the fixed-name part and split off its `_base` stamp. */
 async function readLegacy(
   host: RecipeHost,
   legacyPart: string,
 ): Promise<LegacyRead> {
+  const bases = basesOf(host);
   const raw = await host.parts.read(legacyPart);
   const out = splitLegacy(raw);
-  rememberBase(host, legacyPart, out.base);
+  bases.set(legacyPart, out.base);
   return out;
 }
 
@@ -313,7 +318,8 @@ export async function writeRecipeBytes(
   bytes: Uint8Array,
 ): Promise<void> {
   let base: string | null = null;
-  const known = lastBase.get(host)?.get(legacyPart);
+  const bases = basesOf(host);
+  const known = bases.get(legacyPart);
   const stamped =
     known !== undefined ? known : (await readLegacy(host, legacyPart)).base;
   if (stamped !== null) {
@@ -323,7 +329,7 @@ export async function writeRecipeBytes(
     base = entry?.h ?? null;
   }
   await host.parts.write(legacyPart, stampBase(bytes, base));
-  rememberBase(host, legacyPart, base);
+  bases.set(legacyPart, base);
 }
 
 // ------------------------------------------- the object-model lane
@@ -389,7 +395,7 @@ export async function planRecipeWrites(
     parts.push({ path: legacyPart, bytes: stampBase(bytes, next.h) });
     // The stamp lands only if the registry commits; forget the cached
     // one so the command lane re-reads the part (never trusts a guess).
-    lastBase.get(host)?.delete(legacyPart);
+    basesOf(host).delete(legacyPart);
   }
   const recipes = (envelope!.data as { recipes: unknown }).recipes;
   return {

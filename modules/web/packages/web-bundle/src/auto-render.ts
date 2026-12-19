@@ -39,10 +39,16 @@
 //     its handles — and a script run), debounced, so a save, an undo/redo of
 //     one, a resize, a thread/unthread or a delete shows on the canvas.
 //
+// Several documents may be open. What a pass found and drew is kept for each,
+// and so are its layers, so a document come back to renders only what is new.
+// A pass belongs to the document it began in and stops when that one is
+// left; what it had still to do is owed to the return.
+//
 // grow (overflow.ts) resizes a frame; it is allowed only when a pass was
 // caused by an edit (not an undo/redo, not an open) and the frame's source
 // or width changed since it last grew — so undoing a grow sticks.
 
+import { perDocument } from "@paged-media/helpers";
 import type {
   BundleHost,
   ElementId,
@@ -68,6 +74,7 @@ import { resolveBindings, watchProviders } from "./bindings";
 import { onDocumentOpened } from "./document-opened";
 import { retainSceneFaces } from "./engine-inputs";
 import { loadWebEngine, type WebEngine } from "./engine-loader";
+import { hostHere } from "./open-document";
 import {
   forgetPublicationResult,
   recordPublicationResult,
@@ -167,6 +174,21 @@ export async function discoverWebFrames(
   return { items, found };
 }
 
+/** What the passes over one document have found and drawn. */
+interface Rendered {
+  /** Per source frame: the key of its last render, the frames that got a
+   *  layer from it, and the (label|width) it last grew for. */
+  key: Map<string, string>;
+  layers: Map<string, string[]>;
+  grew: Map<string, string>;
+  /** The labels of the web frames the last pass found. */
+  labels: Map<string, string>;
+  /** Parsed sources by label text (a label names one source exactly). */
+  sources: Map<string, WebFrameSource | null>;
+  /** Why a pass is due and has not run, or was cut short. */
+  due: ReconcileReason | null;
+}
+
 export function startAutoRender(
   host: BundleHost,
   opts: AutoRenderOptions = {},
@@ -174,17 +196,20 @@ export function startAutoRender(
   const debounceMs = opts.debounceMs ?? DEFAULT_DEBOUNCE_MS;
   const engineOf = opts.engine ?? (() => loadWebEngine(host));
 
-  // Per source frame: the key of its last render, the frames that got a
-  // layer from it, and the (label|width) it last grew for.
-  let renderedKey = new Map<string, string>();
-  let layerFrames = new Map<string, string[]>();
-  let grewFor = new Map<string, string>();
-  let lastLabels = new Map<string, string>();
-  // Parsed sources by label text (a label names one source exactly).
-  let sources = new Map<string, WebFrameSource | null>();
+  const docs = perDocument(host, (): Rendered => {
+    // A document not seen before holds no layer of this bundle.
+    framesWithLayers(host).clear();
+    return {
+      key: new Map(),
+      layers: new Map(),
+      grew: new Map(),
+      labels: new Map(),
+      sources: new Map(),
+      due: null,
+    };
+  });
 
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let pendingReason: ReconcileReason | null = null;
   let running: Promise<void> | null = null;
   let disposed = false;
 
@@ -198,18 +223,19 @@ export function startAutoRender(
     return "change";
   };
 
-  async function sourceFor(f: Found): Promise<WebFrameSource | null> {
-    if (sources.has(f.label)) return sources.get(f.label) ?? null;
-    const src = await loadWebSource(host, f.id);
-    sources.set(f.label, src);
-    return src;
-  }
-
-  async function pass(reason: ReconcileReason): Promise<void> {
-    const surface = persistentSceneSurface(host);
-    if (!surface) return; // no scene channel: nothing can show
-    const { found } = await discoverWebFrames(host);
-    lastLabels = new Map(
+  /** One pass over `doc`, the document `here` is kept on. False when it was
+   *  left before the end. */
+  async function pass(
+    here: BundleHost,
+    doc: Rendered,
+    reason: ReconcileReason,
+  ): Promise<boolean> {
+    const left = () => docs.current !== doc;
+    const surface = persistentSceneSurface(here);
+    if (!surface) return true; // no scene channel: nothing can show
+    const { found } = await discoverWebFrames(here);
+    if (left()) return false;
+    doc.labels = new Map(
       found.map((f) => [(f.id as { id: string }).id, f.label]),
     );
     const engine = await engineOf();
@@ -219,16 +245,19 @@ export function startAutoRender(
       [];
     const wanted = new Map<string, ElementId>();
     for (const f of found) {
-      const source = await sourceFor(f);
+      if (!doc.sources.has(f.label))
+        doc.sources.set(f.label, await loadWebSource(here, f.id));
+      const source = doc.sources.get(f.label) ?? null;
       const target = asFrameTarget(f.id);
       if (!source || !target) continue;
       const frames = flowGroups(source, target).flatMap((g) => g.frames);
       plans.push({ f, source, frames });
       for (const fr of frames) wanted.set(fr.id, fr as unknown as ElementId);
     }
+    if (left()) return false;
     const geos =
       wanted.size > 0
-        ? await host.document.elementGeometry([...wanted.values()])
+        ? await here.document.elementGeometry([...wanted.values()])
         : [];
     const size = new Map<string, string>();
     for (const g of geos) {
@@ -241,6 +270,7 @@ export function startAutoRender(
     const keep = new Set<string>();
     const live = new Set<string>();
     for (const { f, source, frames } of plans) {
+      if (left()) return false;
       const sid = (f.id as { id: string }).id;
       live.add(sid);
       const present = frames.filter((fr) => size.has(fr.id));
@@ -248,22 +278,23 @@ export function startAutoRender(
       // a bound value changes: the document's name or value map, the page
       // the frame is on, a data provider's revision.
       const bound = referencesBoundData(source)
-        ? (await resolveBindings(host, f.id, source)).key
+        ? (await resolveBindings(here, f.id, source)).key
         : "";
       const key =
         f.label +
         "|" +
         present.map((fr) => `${fr.id}:${size.get(fr.id)}`).join(",") +
         (bound ? `|${bound}` : "");
-      if (engine && renderedKey.get(sid) !== key) {
+      if (engine && doc.key.get(sid) !== key) {
         const threaded = (source.flow?.recipients.length ?? 0) > 0;
         if (threaded) {
-          const out = await bakeWebFlows(host, f.id, engine);
+          const out = await bakeWebFlows(here, f.id, engine);
           const got = present
             .filter((_, i) => out.layers[i] != null)
             .map((fr) => fr.id);
-          layerFrames.set(sid, got);
-          recordPublicationResult(host, sid, {
+          if (out.submittedCount < got.length && left()) return false;
+          doc.layers.set(sid, got);
+          recordPublicationResult(here, sid, {
             rendered: out.rendered,
             frames: out.submittedCount,
             overset: out.overset,
@@ -273,12 +304,18 @@ export function startAutoRender(
         } else {
           const width = size.get(sid)?.split("x")[0] ?? "";
           const growKey = `${f.label}|${width}`;
-          const allowGrow = reason === "change" && grewFor.get(sid) !== growKey;
-          grewFor.set(sid, growKey);
-          const out = await bakeWebFrame(host, f.id, engine, { allowGrow });
-          layerFrames.set(sid, out.submitted ? [sid] : []);
+          const grew = doc.grew.get(sid);
+          const allowGrow = reason === "change" && grew !== growKey;
+          doc.grew.set(sid, growKey);
+          const out = await bakeWebFrame(here, f.id, engine, { allowGrow });
+          if (!out.submitted && left()) {
+            // Not drawn: the return draws it, and may still grow it.
+            doc.grew.set(sid, grew ?? "");
+            return false;
+          }
+          doc.layers.set(sid, out.submitted ? [sid] : []);
           // What the Check tab offers after a save (Direct Layout 27.01).
-          recordPublicationResult(host, sid, {
+          recordPublicationResult(here, sid, {
             rendered: out.rendered,
             frames: out.submitted ? 1 : 0,
             overset: out.overset,
@@ -288,36 +325,50 @@ export function startAutoRender(
         }
         // A grow resizes the frame: its key is recomputed on the pass the
         // resize triggers.
-        renderedKey.set(sid, key);
+        doc.key.set(sid, key);
       }
-      for (const id of layerFrames.get(sid) ?? []) keep.add(id);
+      for (const id of doc.layers.get(sid) ?? []) keep.add(id);
     }
+    if (left()) return false;
 
     // Forget sources that are gone, then clear every layer nobody keeps.
-    for (const sid of [...renderedKey.keys()]) {
+    for (const sid of [...doc.key.keys()]) {
       if (!live.has(sid)) {
-        renderedKey.delete(sid);
-        layerFrames.delete(sid);
-        grewFor.delete(sid);
-        forgetPublicationResult(host, sid);
+        doc.key.delete(sid);
+        doc.layers.delete(sid);
+        doc.grew.delete(sid);
+        forgetPublicationResult(here, sid);
       }
     }
     if (engine) {
-      for (const id of [...framesWithLayers(host)]) {
-        if (!keep.has(id)) await surface.clear(id);
+      for (const id of [...framesWithLayers(here)]) {
+        if (keep.has(id)) continue;
+        if (left()) return false;
+        await surface.clear(id);
       }
       // `@font-face` faces no live source used at its last render go back.
-      await retainSceneFaces(host, live);
+      await retainSceneFaces(here, live);
     }
-    if (sources.size > 256) sources = new Map();
+    if (doc.sources.size > 256) doc.sources.clear();
     providers.refresh();
+    return true;
   }
 
   function run(reason: ReconcileReason): Promise<void> {
+    const here = hostHere(host);
+    const doc = docs.current;
     const prev = running ?? Promise.resolve();
     const next = prev
-      .then(() => (disposed ? undefined : pass(reason)))
+      .then(async () => {
+        if (disposed) return;
+        const done = docs.current === doc && (await pass(here, doc, reason));
+        if (!done) doc.due = merge(doc.due, reason);
+      })
       .catch((err: unknown) => {
+        if (docs.current !== doc) {
+          doc.due = merge(doc.due, reason); // left, or closed, meanwhile
+          return;
+        }
         host.log.warn(
           `auto render: ${err instanceof Error ? err.message : String(err)}`,
         );
@@ -331,12 +382,14 @@ export function startAutoRender(
 
   function schedule(reason: ReconcileReason, delay = debounceMs): void {
     if (disposed) return;
-    pendingReason = merge(pendingReason, reason);
+    const doc = docs.current;
+    doc.due = merge(doc.due, reason);
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = null;
-      const r = pendingReason ?? "change";
-      pendingReason = null;
+      if (docs.current !== doc) return; // left: it stays due there
+      const r = doc.due ?? "change";
+      doc.due = null;
       void run(r);
     }, delay);
   }
@@ -353,16 +406,11 @@ export function startAutoRender(
     );
   });
 
-  // A newly opened document: its layers start empty and its sources are new.
-  const offLoaded = onDocumentOpened(host, () => {
-    renderedKey = new Map();
-    layerFrames = new Map();
-    grewFor = new Map();
-    lastLabels = new Map();
-    sources = new Map();
-    framesWithLayers(host).clear();
-    schedule("open", 0);
-  });
+  // Another document is on screen. One opened now has nothing drawn yet; one
+  // come back to gets a pass over what it is owed, and draws what changed.
+  const offLoaded = onDocumentOpened(host, () =>
+    schedule(docs.current.due ?? "open", 0),
+  );
 
   schedule("open", 0);
 
@@ -381,13 +429,14 @@ export function startAutoRender(
         return;
       }
     },
-    labels: () => lastLabels,
+    labels: () => docs.current.labels,
     dispose() {
       disposed = true;
       if (timer) clearTimeout(timer);
       docSub.dispose();
       providers.dispose();
       offLoaded();
+      docs.dispose();
       renderers.delete(host);
     },
   };

@@ -42,7 +42,8 @@ import { docxPresent, openDoc, requireDocx, storyTexts } from "./harness";
 
 requireDocx("doc object model count budget");
 
-/** Count every call on the host's `document` and `parts` doors. */
+/** Count every call on the host's `document` and `parts` doors, and on those
+ *  it keeps on one document (`forDocument`). `activeId` reads no document. */
 function counting(host: BundleHost): {
   host: BundleHost;
   calls: Record<string, number>;
@@ -52,7 +53,7 @@ function counting(host: BundleHost): {
     new Proxy(target, {
       get(t, key, receiver) {
         const v = Reflect.get(t, key, receiver) as unknown;
-        if (typeof v !== "function") return v;
+        if (typeof v !== "function" || key === "activeId") return v;
         return (...args: unknown[]) => {
           const name = `${prefix}.${String(key)}`;
           calls[name] = (calls[name] ?? 0) + 1;
@@ -60,14 +61,20 @@ function counting(host: BundleHost): {
         };
       },
     });
-  const proxied = new Proxy(host, {
-    get(t, key, receiver) {
-      if (key === "document") return wrap(t.document, "document");
-      if (key === "parts") return wrap(t.parts, "parts");
-      return Reflect.get(t, key, receiver) as unknown;
-    },
-  });
-  return { host: proxied, calls };
+  const doors = (of: BundleHost): BundleHost =>
+    new Proxy(of, {
+      get(t, key, receiver) {
+        if (key === "document") return wrap(t.document, "document");
+        if (key === "parts") return wrap(t.parts, "parts");
+        if (key === "forDocument")
+          return (id: string) => {
+            const kept = t.forDocument(id);
+            return kept && doors(kept);
+          };
+        return Reflect.get(t, key, receiver) as unknown;
+      },
+    });
+  return { host: doors(host), calls };
 }
 
 describe.skipIf(!docxPresent)(

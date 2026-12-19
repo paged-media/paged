@@ -130,6 +130,9 @@ export interface MaskingController {
   engine(): ImageEngine | null;
   /** Re-read the channels and paths (after an undo, an ingest). */
   refresh(): void;
+  /** The image closed with its document: its views and workspaces go.
+   *  Emits nothing. */
+  forget(): void;
   setView(view: DisplayView): Promise<boolean>;
 
   openColorRange(): boolean;
@@ -218,6 +221,10 @@ export function createMaskingController(deps: MaskingDeps): MaskingController {
     load: null,
   };
   let matting: MattingProvider | null = null;
+
+  /** Is the image a piece of work began on still the open one? */
+  const isOpen = (src: { handle: number }): boolean =>
+    deps.source()?.handle === src.handle;
 
   /** Run `f` against the engine and the bound image; a refusal becomes
    *  the status line, named. */
@@ -309,6 +316,7 @@ export function createMaskingController(deps: MaskingDeps): MaskingController {
     }
     try {
       cr.preview = await e.colorRangePreview(cr.opts, src.width, src.height);
+      if (!isOpen(src)) return false;
     } catch (err) {
       deps.setStatus(
         t(MK.failed, { what: t(MK.colorRange), error: errText(err) }),
@@ -337,6 +345,8 @@ export function createMaskingController(deps: MaskingDeps): MaskingController {
           src.height,
           e.samTrimap(),
         );
+        // The model took its time: another image may be open by now.
+        if (!isOpen(src)) return false;
         e.samSetMatte(alpha);
       }
       r.alpha = e.samPreview();
@@ -373,6 +383,17 @@ export function createMaskingController(deps: MaskingDeps): MaskingController {
     refresh() {
       refresh();
       deps.emit();
+    },
+    forget() {
+      const e = deps.engine();
+      if (ui.refine) e?.samCancel();
+      if (ui.view.kind !== "composite") e?.viewSet({ kind: "composite" });
+      ui.info = EMPTY;
+      ui.view = { kind: "composite" };
+      ui.colorRange = null;
+      ui.focusArea = null;
+      ui.refine = null;
+      ui.load = null;
     },
     setView: (view) => applyView(view),
 
@@ -453,6 +474,7 @@ export function createMaskingController(deps: MaskingDeps): MaskingController {
       }
       try {
         await e.selectColorRange(cr.opts, src.width, src.height, mode);
+        if (!isOpen(src)) return false;
       } catch (err) {
         deps.setStatus(
           t(MK.failed, { what: t(MK.colorRange), error: errText(err) }),

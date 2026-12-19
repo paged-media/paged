@@ -20,8 +20,12 @@
 // the canvas drew its saved source (Direct Layout 27.01): whether the
 // content fits its frame, and which faces the host drew in its default font.
 // The auto renderer records it after every render it runs; the source panel's
-// Check tab reads it for the frame it edits. One map per host, a plain
-// subscribe/notify pair.
+// Check tab reads it for the frame it edits. One map per open document
+// (`host` is the one a result is for, open-document.ts): a document come
+// back to is not drawn again, so it keeps its results. A plain
+// subscribe/notify pair, one per editor.
+
+import { editorHost } from "./open-document";
 
 /** The publication result of one source (a frame, or a thread's first). */
 export interface PublicationResult {
@@ -41,7 +45,6 @@ export interface PublicationResult {
 }
 
 interface Slot {
-  results: Map<string, PublicationResult>;
   listeners: Set<() => void>;
   seq: number;
 }
@@ -49,12 +52,21 @@ interface Slot {
 const slots = new WeakMap<object, Slot>();
 
 function slotOf(host: object): Slot {
-  let slot = slots.get(host);
+  const editor = editorHost(host);
+  let slot = slots.get(editor);
   if (!slot) {
-    slot = { results: new Map(), listeners: new Set(), seq: 0 };
-    slots.set(host, slot);
+    slot = { listeners: new Set(), seq: 0 };
+    slots.set(editor, slot);
   }
   return slot;
+}
+
+const results = new WeakMap<object, Map<string, PublicationResult>>();
+
+function resultsOf(host: object): Map<string, PublicationResult> {
+  let mine = results.get(host);
+  if (!mine) results.set(host, (mine = new Map()));
+  return mine;
 }
 
 function notify(slot: Slot): void {
@@ -68,14 +80,13 @@ export function recordPublicationResult(
   result: Omit<PublicationResult, "seq">,
 ): void {
   const slot = slotOf(host);
-  slot.results.set(sourceId, { ...result, seq: ++slot.seq });
+  resultsOf(host).set(sourceId, { ...result, seq: ++slot.seq });
   notify(slot);
 }
 
 /** Forget a source that is gone. */
 export function forgetPublicationResult(host: object, sourceId: string): void {
-  const slot = slotOf(host);
-  if (slot.results.delete(sourceId)) notify(slot);
+  if (resultsOf(host).delete(sourceId)) notify(slotOf(host));
 }
 
 /** The last publication result of `sourceId`, or null before its first
@@ -84,7 +95,7 @@ export function publicationResultOf(
   host: object,
   sourceId: string,
 ): PublicationResult | null {
-  return slotOf(host).results.get(sourceId) ?? null;
+  return resultsOf(host).get(sourceId) ?? null;
 }
 
 export function subscribePublicationResults(

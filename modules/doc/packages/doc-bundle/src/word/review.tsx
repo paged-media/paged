@@ -33,12 +33,14 @@ import type {
   PanelProps,
   StatusItemProps,
 } from "@paged-media/plugin-api";
+import { documentStays } from "@paged-media/helpers";
 import { Checkbox, FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
 import { paragraphTexts, wordAroundCaret } from "@paged-media/plugin-sdk";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { t, useStrings } from "@paged-media/strings";
 import * as React from "react";
 
+import { documentHere } from "../document-here.js";
 import { REVIEW } from "../messages.js";
 import { contributeReviewBar } from "./review-bar.js";
 import {
@@ -178,6 +180,20 @@ export function nextCommentId(threads: readonly ReviewThread[]): string {
   return String(max + 1);
 }
 
+/** The document a review command began on, kept for what it writes after a
+ *  read. */
+interface On {
+  host: BundleHost;
+  stays(): boolean;
+}
+
+/** What a command answers when another document came on screen while it
+ *  read the one it was for. */
+const LEFT: ReviewResult = {
+  applied: false,
+  error: "another document is on screen now",
+};
+
 const setDoc = (path: string, value: unknown) => ({
   op: "set",
   args: { address: "doc", path, value },
@@ -185,17 +201,28 @@ const setDoc = (path: string, value: unknown) => ({
 
 /** The review commands over `host` and `store`. */
 export function reviewCommands(
-  host: BundleHost,
+  screen: BundleHost,
   store: ReviewStore,
   deps: ReviewDeps,
 ) {
   const now = deps.now ?? (() => new Date().toISOString());
   const reviewer = () => store.get().author ?? t(REVIEW.defaultAuthor);
-  const caret = () => host.text?.selection?.() ?? null;
-  const reveal = (storyId: string, range: { start: number; end: number }) =>
+  const caret = () => screen.text?.selection?.() ?? null;
+  const reveal = (
+    storyId: string,
+    range: { start: number; end: number },
+    host = screen,
+  ) =>
     host.supports("viewport.revealText@1")
       ? host.viewport.revealText({ storyId, ...range }, { select: true })
       : Promise.resolve(false);
+  /** Read the changes and comments again for a command that goes on with
+   *  them; false when another document came on screen since it began: the
+   *  list is its own then, and the two can share their ids. */
+  const reread = async (on: On) => {
+    await store.refresh();
+    return on.stays();
+  };
   const place = () => {
     const sel = caret();
     return sel ? { storyId: sel.storyId, offset: sel.end } : null;
@@ -207,7 +234,11 @@ export function reviewCommands(
     if (id) return changes.find((c) => c.key === id || c.id === id) ?? null;
     return changeAt(changes, caret()) ?? null;
   };
-  const resolveOne = async (accept: boolean, id?: string) => {
+  const resolveOne = async (
+    on: On,
+    accept: boolean,
+    id?: string,
+  ): Promise<ReviewResult> => {
     const c = target(id);
     if (!c) return { applied: false, error: "no change here" };
     // ADR 184 deletions (InDesign's) have no id: they resolve by place.
@@ -217,31 +248,36 @@ export function reviewCommands(
           op: accept ? "acceptTrackedChange" : "rejectTrackedChange",
           args: { storyId: c.storyId, offset: c.start },
         };
-    const out = await mutate(host, m);
+    const out = await mutate(on.host, m);
     if (out.applied) {
       // Word moves on to the next change after resolving one.
-      await store.refresh();
+      if (!(await reread(on))) return out;
       const next = stepTo(
         store.get().changes,
         await deps.docStories(),
         place(),
         1,
       );
-      if (next) await reveal(next.storyId, next.anchor);
+      if (next) await reveal(next.storyId, next.anchor, on.host);
     }
     return out;
   };
-  const step = async (what: "change" | "comment", dir: 1 | -1) => {
-    await store.refresh();
+  const step = async (
+    on: On,
+    what: "change" | "comment",
+    dir: 1 | -1,
+  ): Promise<ReviewResult> => {
+    if (!(await reread(on))) return LEFT;
     const s = store.get();
     const items: ReadonlyArray<ReviewChange | ReviewThread> =
       what === "change" ? s.changes : s.threads;
     const hit = stepTo(items, await deps.docStories(), place(), dir);
     if (!hit) return { applied: false, error: `no ${what}` };
-    await reveal(hit.storyId, hit.anchor);
+    await reveal(hit.storyId, hit.anchor, on.host);
     return { applied: true, id: "key" in hit ? hit.key : hit.id };
   };
-  const newComment = async (text: string) => {
+  const newComment = async (on: On, text: string): Promise<ReviewResult> => {
+    const { host } = on;
     const sel = caret();
     if (!sel) return { applied: false, error: t(REVIEW.noTextForComment) };
     const content = await host.document.storyContent(sel.storyId);
@@ -259,7 +295,7 @@ export function reviewCommands(
       return { applied: false, error: t(REVIEW.noTextForComment) };
     // The engine answers no id for a comment (a reply's `createdId` names
     // elements): the comment gets the next free numeric id, Word's form.
-    await store.refresh();
+    if (!(await reread(on))) return LEFT;
     const author = reviewer();
     const id = nextCommentId(store.get().threads);
     const out = await mutate(host, {
@@ -278,7 +314,7 @@ export function reviewCommands(
       },
     });
     if (out.applied) {
-      if (text === "") store.setEditing(id);
+      if (text === "" && on.stays()) store.setEditing(id);
       await store.refresh();
       return { applied: true, id };
     }
@@ -289,6 +325,8 @@ export function reviewCommands(
     name: ReviewCommandName,
     args: ReviewArgs = {},
   ): Promise<ReviewResult> {
+    const on: On = { host: documentHere(screen), stays: documentStays(screen) };
+    const { host } = on;
     const view = MARKUP_COMMAND[name];
     if (view) {
       const out = await mutate(
@@ -300,14 +338,14 @@ export function reviewCommands(
     }
     switch (name) {
       case "toggleTrackChanges": {
-        await store.refresh();
-        const on = !store.get().tracking;
+        if (!(await reread(on))) return LEFT;
+        const track = !store.get().tracking;
         const ops = [
-          setDoc("documentTrackChanges", { type: "bool", value: on }),
+          setDoc("documentTrackChanges", { type: "bool", value: track }),
         ];
         // Track Changes needs a reviewer: Word's user name, here the one
         // the panel set, else a placeholder the user can rename.
-        if (on && !store.get().author)
+        if (track && !store.get().author)
           ops.push(
             setDoc("documentTrackChangesAuthor", {
               type: "text",
@@ -322,11 +360,11 @@ export function reviewCommands(
         return out;
       }
       case "newComment":
-        return newComment(args.text ?? "");
+        return newComment(on, args.text ?? "");
       case "acceptChange":
-        return resolveOne(true, args.id);
+        return resolveOne(on, true, args.id);
       case "rejectChange":
-        return resolveOne(false, args.id);
+        return resolveOne(on, false, args.id);
       case "acceptAll":
       case "rejectAll": {
         const out = await mutate(host, {
@@ -337,20 +375,20 @@ export function reviewCommands(
         return out;
       }
       case "nextChange":
-        return step("change", 1);
+        return step(on, "change", 1);
       case "previousChange":
-        return step("change", -1);
+        return step(on, "change", -1);
       case "nextComment":
-        return step("comment", 1);
+        return step(on, "comment", 1);
       case "previousComment":
-        return step("comment", -1);
+        return step(on, "comment", -1);
       case "replyComment": {
         if (!args.id || !args.text)
           return {
             applied: false,
             error: "a reply needs its comment and text",
           };
-        await store.refresh();
+        if (!(await reread(on))) return LEFT;
         const author = reviewer();
         const out = await mutate(host, {
           op: "replyComment",
@@ -394,23 +432,24 @@ export function reviewCommands(
 
   /** Write a comment's text (the balloon a new comment opens). */
   const editComment = async (id: string, text: string) => {
-    const out = await mutate(host, {
+    const stays = documentStays(screen);
+    const out = await mutate(screen, {
       op: "editComment",
       args: { commentId: id, text, date: now() },
     });
-    store.setEditing(null);
+    if (stays()) store.setEditing(null);
     await store.refresh();
     return out;
   };
   const setAuthor = async (author: string) => {
     const out = await mutate(
-      host,
+      screen,
       setDoc("documentTrackChangesAuthor", { type: "text", value: author }),
     );
     await store.refresh();
     return out;
   };
-  return { run, editComment, setAuthor, reveal };
+  return { host: screen, run, editComment, setAuthor, reveal };
 }
 
 function threadAtCaret(
@@ -1188,7 +1227,13 @@ export function contributeReview(
     }, 150);
   };
   disposers.push(host.document.onDidChange(refreshSoon).dispose);
-  disposers.push(host.document.onDidOpen(refreshSoon).dispose);
+  disposers.push(
+    host.document.onDidOpen(() => {
+      store.forget();
+      filters.set("");
+      refreshSoon();
+    }).dispose,
+  );
   const byId = new Map(
     (Object.keys(REVIEW_COMMAND) as ReviewCommandName[]).map((n) => [
       REVIEW_COMMAND[n] as string,
