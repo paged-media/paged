@@ -177,15 +177,16 @@ describe("copy in one open document, paste in another", () => {
         kind: "writePagedPart",
         payload: { path, bytes, caller },
       });
-      await client.mutate({
+      const labelled = await client.mutate({
         op: "setPluginMetadata",
         args: {
           elementId: frame,
           key: `x-paged:${caller}`,
-          value: '{"session":"frames/cover.session.json"}',
+          value: '{"v":1,"data":{"session":"frames/cover.session.json"}}',
           caller,
         },
       });
+      expect(labelled.kind).toBe("mutationApplied");
       s.probe.select([frame]);
     });
     await settle();
