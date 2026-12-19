@@ -163,6 +163,47 @@ describe("copy in one open document, paste in another", () => {
     expect(await texts(s.live().client)).toContain("From one to the other");
   });
 
+  test("what a module keeps of a frame in the container comes along (engine ADR 1502)", async () => {
+    const s = await mountFileShell({ several: true, children: <Clipboard /> });
+    await s.open(s.b);
+    await s.open(s.a);
+    const path = "paged/media.paged.image/frames/cover.session.json";
+    const bytes = [...new TextEncoder().encode('{"layers":3}')];
+    const caller = "media.paged.image";
+    await act(async () => {
+      const { client } = s.live();
+      const frame = await frameWithText(s, "A picture");
+      await client.send({
+        kind: "writePagedPart",
+        payload: { path, bytes, caller },
+      });
+      await client.mutate({
+        op: "setPluginMetadata",
+        args: {
+          elementId: frame,
+          key: `x-paged:${caller}`,
+          value: '{"session":"frames/cover.session.json"}',
+          caller,
+        },
+      });
+      s.probe.select([frame]);
+    });
+    await settle();
+    await run(s, PAGED_EDIT_COPY);
+    await show("B");
+    const read = async () => {
+      const reply = await s.live().client.send({
+        kind: "readPagedPart",
+        payload: { path },
+      });
+      if (reply.kind !== "pagedPartRead") throw new Error(reply.kind);
+      return reply.payload.found ? reply.payload.bytes : null;
+    };
+    expect(await read()).toBeNull();
+    await run(s, PAGED_EDIT_PASTE);
+    expect(await read()).toEqual(bytes);
+  });
+
   test("a copy outlives the document it was made in", async () => {
     const s = await mountFileShell({ several: true, children: <Clipboard /> });
     await s.open(s.b);

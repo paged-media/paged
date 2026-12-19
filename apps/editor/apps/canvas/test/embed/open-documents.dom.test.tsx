@@ -238,6 +238,45 @@ describe("the job's document", () => {
     expect(await valueOf(c.jobDocument)).toContain("Grace");
   });
 
+  test("DL-R07 across documents: a proof that ends behind the customer's own file is the job's; one its own edit overtook is nobody's", async () => {
+    const c = await customer();
+    await c.load("cards", "Ada");
+    const job = c.documents.list()[0]!.id;
+    const own = await c.open(c.a);
+    const show = async (id: string) => {
+      await act(async () => void (await c.documents.activate(id)));
+      await settle();
+    };
+    const edit = async (value: string) => {
+      const { client } = c.jobDocument;
+      const reply = await client.setTemplateFields([
+        { name: "name", value: { kind: "text", text: value } },
+      ]);
+      expect(reply.ok).toBe(true);
+    };
+
+    // Begun over the job, and the customer is in their file when it ends.
+    await show(job);
+    const late = c.session.checkProof();
+    const switched = show(own);
+    const proof = await late;
+    await switched;
+    expect(proof.ok).toBe(true);
+    await c.s.edit();
+    const { proofId } = proof as { proofId: string };
+    expect(c.session.review().proofId).toBe(proofId);
+
+    // The job's own edit overtakes the next one, whoever is on screen.
+    const overtaken = c.session.checkProof();
+    await act(() => edit("Grace"));
+    expect(await overtaken).toEqual({ ok: false, reason: "stale" });
+    expect(c.session.review().proofId).toBeNull();
+    expect(c.documents.active().key).toBe(own);
+    const [mine] = c.documents.list().filter((d) => d.id === own);
+    expect(await c.documents.active().client.templateFields()).toEqual([]);
+    expect(mine!.active).toBe(true);
+  });
+
   test("a job whose document the customer closed opens as a new one", async () => {
     const c = await customer();
     await c.load("cards", "Ada");

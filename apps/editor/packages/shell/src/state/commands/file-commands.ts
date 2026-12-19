@@ -741,7 +741,7 @@ export async function confirmLeave(
  * it is about; Cancel keeps it, on screen. Resolves true when it closed.
  */
 export async function closeDocumentTab(
-  editor: PagedEditor,
+  editor: Pick<PagedEditor, "scope">,
   key: string,
 ): Promise<boolean> {
   const sessions = documentSessionsOf(editor.scope);

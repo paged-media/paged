@@ -31,6 +31,7 @@ import {
   documentSessionsOf,
   getOpenFileHandle,
   openDocumentIn,
+  type PagedEditor,
 } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
@@ -118,7 +119,7 @@ describe("several documents: what a switch keeps apart", () => {
     expect(await undoLength()).toBe(2);
   });
 
-  test("saving one document writes its own file and never the other's (R01)", async () => {
+  test("DL-R01 across documents: saving one writes its own file and never the other's", async () => {
     const s = await both();
     expect(s.destination()).toBe(s.b);
     await s.edit();
@@ -261,7 +262,8 @@ describe("several documents: closing", () => {
     let cancel!: () => void;
     const cancelled = new Promise<void>((r) => (cancel = r));
     const bytes = await bytesOf(s.b);
-    const opening = openDocumentIn(s.live(), async ({ client, callbacks }) => {
+    const editor = s.live() as unknown as PagedEditor;
+    const opening = openDocumentIn(editor, async ({ client, callbacks }) => {
       const cb = callbacks({ setStatus: () => {}, pushWarning: () => {} });
       // Its first pages are there: it is shown while the rest composes.
       cb.setHandle(await client.loadDocument(bytes));
