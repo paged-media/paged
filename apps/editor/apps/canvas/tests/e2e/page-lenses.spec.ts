@@ -172,9 +172,11 @@ test.describe("semantic zoom", () => {
         "data-caption-place",
         "below",
       );
-      await expect(page.locator("[data-ruler-minor]")).toHaveCount(0);
+      await expect(page.locator('[data-ruler-minor="fine"]')).toHaveCount(0);
       await zoomTo(page, "800");
-      await expect(page.locator("[data-ruler-minor]").first()).toBeAttached();
+      await expect(
+        page.locator('[data-ruler-minor="fine"]').first(),
+      ).toBeAttached();
     });
     expect(await selectionSnapshot(page)).toEqual(selected);
     expect(

@@ -23,8 +23,13 @@
     },
     "--canvas-surround": {
       "group": "surfaces & interaction",
-      "light": "#9a9a9e",
-      "dark": "#0e0e10"
+      "light": "#d9d9db",
+      "dark": "#454649"
+    },
+    "--canvas-surround-fg": {
+      "group": "surfaces & interaction",
+      "light": "#4a525d",
+      "dark": "#d3d7de"
     },
     "--card": {
       "group": "shadcn variable bridge",
@@ -119,10 +124,10 @@
     },
     "--chrome-rail-bg": {
       "group": "chrome neutrals — tool rail / menu bar / panel chrome",
-      "light": "#f4f4f5",
-      "dark": "#1f1f23",
+      "light": "#fafbfc",
+      "dark": "#242529",
       "highContrast": {
-        "light": "#f4f4f5",
+        "light": "#fafbfc",
         "dark": "#141417"
       }
     },
@@ -708,6 +713,11 @@
         "dark": "#c2d3ff"
       }
     },
+    "--pg-frame": {
+      "group": "Direct Layout roles",
+      "light": "#fafbfc",
+      "dark": "#242529"
+    },
     "--pg-group-perimeter": {
       "group": "Direct Layout roles",
       "light": "#c4c8ce",
@@ -1073,6 +1083,11 @@
       "group": "status signals",
       "light": "var(--status-review)",
       "dark": "var(--status-review)"
+    },
+    "--target": {
+      "group": "density",
+      "light": "28px",
+      "dark": "28px"
     },
     "--tracking-wide": {
       "group": "type",

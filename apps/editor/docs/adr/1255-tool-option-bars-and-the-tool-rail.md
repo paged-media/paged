@@ -302,3 +302,16 @@ context that declares tools (`toolIds`), a short rail now keeps Selection and th
 then Direct Selection and the slots whose face is one of the context's tools, then the others in
 their order. A pinned rail stays the user's. Evidence: `packages/shell/test/chrome/rail/arrangement.test.ts`
 and `apps/canvas/tests/e2e/edit-context-chrome.spec.ts` on both shells.
+
+## Amendment 2026-12-19: the foot of the rail is the two wells and Settings (the brief's §03)
+
+On Direct Layout the foot holds the fill and the stroke well, overlapping as the brief draws them,
+and the gear that opens Settings, which stays at the bottom however short the window is. The wells
+keep 28 px targets where they overlap. The swap in their corner is 16 px: `X` does the same, and the
+picker that a well opens has it at full size beside the default colors, None, the last color and
+gradient, what the colors affect, and the switch to the defaults of new objects. A "T" on the fill
+well says the colors affect the text.
+
+Screen mode and soft proof are no longer in the rail. Proof ▾ of the document row has them, says by
+its color when the mode is not Normal, and the Zoom tool's bar has them as before. The cockpit's
+rail keeps its foot until the flip.

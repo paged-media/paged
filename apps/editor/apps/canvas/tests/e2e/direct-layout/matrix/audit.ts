@@ -172,12 +172,14 @@ function auditIn(
     const target = /^(bar|document-row|shelf|tool-rail)$/.test(place(el))
       ? chrome
       : 24;
+    // A press anywhere in the label around a field lands in the field.
+    const press = el.closest("label")?.getBoundingClientRect() ?? r;
     if (
       !el.closest("[data-dl-content]") &&
       el.closest("[data-dl-region]") &&
       // A separator is grabbed along its length.
       el.getAttribute("role") !== "separator" &&
-      (r.width < target - 0.5 || r.height < target - 0.5)
+      (press.width < target - 0.5 || press.height < target - 0.5)
     )
       out.small.push(line(el));
   }

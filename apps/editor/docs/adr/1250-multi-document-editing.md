@@ -502,3 +502,10 @@ before. What the build adds or does otherwise:
   engine's count of live bytes. Three large documents take about 240 MB of the 4 GB.
 - **The worker's restart when no document is open.** The client and its worker live as long as the
   editor. The memory is reused by the next open.
+
+## Amendment 3 (2026-12-19): the tab on screen is part of the page's frame
+
+The shown document's tab has the panels' background and no underline, up to 260 px, with the sign of
+a page before its name, and a "+" after the last tab opens New document. Beside tabs the breadcrumb
+does not repeat the name, and in a row of 1100 px or less it goes as a whole (this replaces the
+720 px of amendment 2): its page and section are on the shelf and in the Pages panel.
