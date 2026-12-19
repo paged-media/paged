@@ -200,7 +200,7 @@ test.describe("Effects, Transparency and Appearance (editor ADR 309)", () => {
     ).toBeVisible();
     await clickEntry(
       page,
-      "Object/Effects/Appearance…",
+      "Object/Appearance/Appearance…",
       "paged.panel.show.paged.appearance",
     );
     await expect(page.locator('[data-appearance-panel="ready"]')).toBeVisible();

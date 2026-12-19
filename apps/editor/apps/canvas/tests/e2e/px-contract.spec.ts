@@ -135,8 +135,12 @@ test.describe("PX8 — the living publication contract", () => {
     await expect(page.locator('[data-checkpoint-kind="approved"]')).toHaveCount(
       1,
     );
+    // The approved version is a named milestone, read as it was written
+    // (Document ▸ Versions, the brief's 15.08).
     await expect(
-      page.locator("[data-library-version]").filter({ hasText: "spring-2027" }),
+      page.locator(
+        '[data-library-version][data-library-milestone="spring 2027"]',
+      ),
     ).toHaveCount(1);
     // An edit after the approval: the approval is for an earlier state.
     await page.evaluate(async (storyId) => {

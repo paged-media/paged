@@ -323,6 +323,36 @@ describe("Pathfinder panel: findings", () => {
     expect(status(h)).not.toContain("Mutation::");
     expect(status(h)).toBe("Intersect is not available for these objects yet.");
   });
+
+  // The operand list (names and fills, front to back) is read back
+  // asynchronously, one object at a time: with many objects it lags the
+  // selection. A click must act on the selection itself, or it acts on
+  // the earlier selection's objects, or on none (a silent no-op where the
+  // engine would have refused with its reason).
+  test("a verb clicked before the operand list caught up acts on the selection, not on the earlier one", async () => {
+    covers("panel:paged.pathfinder");
+    const h = await mount();
+    await h.select([h.scene.rect, h.scene.oval]);
+    // The read-back stalls from here on: the list keeps the earlier pair.
+    const client = h.client as unknown as {
+      elementProperties: (id: ElementId) => Promise<unknown>;
+    };
+    const read = client.elementProperties;
+    client.elementProperties = () => new Promise(() => {});
+    try {
+      await h.select([h.scene.back, h.scene.front]);
+      const from = h.mark();
+      await h.click(verbButton(h, "pathfinderDivide"));
+      expect(h.mutations(from)).toEqual([
+        {
+          op: "pathfinderDivide",
+          args: { elementIds: [h.scene.front, h.scene.back] },
+        },
+      ] as never);
+    } finally {
+      client.elementProperties = read;
+    }
+  });
 });
 
 describe("Pathfinder panel: Combine (Direct Layout 18.19)", () => {

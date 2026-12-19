@@ -456,7 +456,7 @@ test.describe("UXI navigation — D. camera", () => {
     expect(start.pageIds.length).toBe(20);
   });
 
-  test("UXI-T48 — Standard size and Print size are named views beside 100 %, which keeps its meaning; Go back and Go forward are in Layout @feat:editor-tools.nav.zoom @level:edge", async ({
+  test("UXI-T48 — Standard size and Print size are named views beside 100 %, which keeps its meaning; Back to previous view and Forward to next view are in Layout @feat:editor-tools.nav.zoom @level:edge", async ({
     page,
   }) => {
     covers(
@@ -522,7 +522,7 @@ test.describe("UXI navigation — D. camera", () => {
       await expect
         .poll(async () => (await view(page)).cam.scale)
         .toBeCloseTo(120 / 72, 5);
-      await clickMenuRow(page, "View/Calibrate screen size…");
+      await clickMenuRow(page, "View/Physical size/Calibrate screen…");
       await expect(dialog).toBeVisible();
       await page.locator("[data-calibration-forget]").click();
       await expect(dialog).toBeHidden();
@@ -532,9 +532,9 @@ test.describe("UXI navigation — D. camera", () => {
       const before = await settled(page);
       await run(page, "paged.view.nextPage");
       const after = await settled(page);
-      await clickMenuRow(page, "Layout/Go back");
+      await clickMenuRow(page, "Layout/Back to previous view");
       expect((await settled(page)).cam).toEqual(before.cam);
-      await clickMenuRow(page, "Layout/Go forward");
+      await clickMenuRow(page, "Layout/Forward to next view");
       expect((await settled(page)).cam).toEqual(after.cam);
     });
     expect(await modelSnapshot(page)).toBe(model);
