@@ -39,7 +39,6 @@ import {
 } from "@paged-media/client";
 import {
   PICK_PREVIEW,
-  PagedShell,
   createEditorScope,
   memoryStorage,
   setEditorStorage,
@@ -68,6 +67,7 @@ import { buildTargetCommands } from "../../src/commands/target-commands";
 import { layoutPages } from "../../src/ui/layout";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 import { newestStory } from "../panels/fixtures";
+import { TestShell } from "../support/test-shell";
 
 const MODES: ModeContribution[] = [
   {
@@ -213,15 +213,13 @@ async function mount(pages = 1, embedded = false) {
   if (host) document.body.append(host);
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
         {...(own ? { scope: own, ownsPage: false, guardUnload: false } : {})}
         panels={[
           { id: "test.left", title: "Left", component: () => <p>left</p> },
         ]}
         modes={MODES}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
       >
         <Register
           handle={handle}
@@ -231,7 +229,7 @@ async function mount(pages = 1, embedded = false) {
           }}
         />
         <CanvasContextMenuHost />
-      </PagedShell>,
+      </TestShell>,
       host ? { container: host } : undefined,
     );
   });

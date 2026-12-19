@@ -29,6 +29,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
+import { docks } from "../drivers";
 import { selectedIds } from "./harness/gesture-kit";
 import { dumpElement, dumpStory } from "./harness/model-dump";
 import {
@@ -122,15 +123,17 @@ const PRIMARY = process.platform === "darwin" ? "Meta" : "Control";
 /** A field of the inspector's kind: a text input in the right dock (the
  *  key-ownership rules go by the element, not by which panel holds it). */
 async function inspectorField(page: Page) {
-  await page.evaluate(() => {
-    const dock =
-      document.querySelector("[data-right-dock]") ??
-      document.querySelector("[data-paged-editor]")!;
+  const dock = docks.onSide(page, "right");
+  const host =
+    (await dock.count()) > 0
+      ? dock.first()
+      : page.locator("[data-paged-editor]").first();
+  await host.evaluate((el) => {
     const input = document.createElement("input");
     input.type = "text";
     input.setAttribute("data-test-inspector-field", "");
     input.setAttribute("aria-label", "Name");
-    dock.prepend(input);
+    el.prepend(input);
   });
   return page.locator("[data-test-inspector-field]");
 }

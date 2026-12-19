@@ -20,18 +20,25 @@
 // Concept 1 — tool rail acceptance (replaces the retired dock
 // Tools-panel spec; the rail is the only tool surface, AC-9).
 //
-// Covers: registry-driven slots (AC-1/2), click + single-key
-// activation (AC-3), the contentSelection==null text-suppression
-// guard (AC-4), spring-loaded Space → momentary Hand (AC-5), flyout
-// reveal + promote (AC-2), Alt+click group cycling, the screen-mode
-// selector (AC-8, view state only), the fill/stroke cluster mount
-// (AC-7 surface), Tab / Shift+Tab chrome hide, and the honest-stub
-// contract for `status: "planned"` tools (AC-RAIL-11).
+// Covers: registry-driven slots and All tools for what a short window
+// leaves off the rail (AC-1/2, ADR 1255 item 7), click + single-key
+// activation (AC-3), the contentSelection==null text-suppression guard
+// (AC-4), spring-loaded Space → momentary Hand (AC-5), flyout reveal +
+// promote (AC-2), Alt+click group cycling, the screen-mode selector
+// (AC-8, view state only), the fill/stroke cluster mount (AC-7 surface),
+// Tab / Shift+Tab chrome hide, and planned tools kept off the rail and
+// listed in All tools as unavailable (AC-RAIL-11, ADR 207 amended
+// 2026-12-18, ADR 1255 item 10).
+//
+// Both shells mount the same rail, so the spec finds it through the rail
+// driver (the `toolbar` "Tools", a tool by its name) and runs on both.
 
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { rail } from "./drivers";
+import { labelled, menuItemName } from "./drivers/scope";
 import { openCanvas, loadIdml } from "./fidelity/canvas-driver";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -39,49 +46,84 @@ const __dirname = dirname(__filename);
 const REPO_ROOT = pathResolve(__dirname, "..", "..", "..");
 const FIXTURE = `${REPO_ROOT}/corpus/idml/generated/geometry-groups.idml`;
 
+/** The rail's foot: fill and stroke, proof and the screen mode. */
+const foot = (page: Page) =>
+  page.getByRole("toolbar", { name: "Fill, stroke and view", exact: true });
+
+/** The screen-mode selector, named for the mode in use. */
+const screenMode = (page: Page, mode: string) =>
+  foot(page).getByRole("button", {
+    name: `Screen mode: ${mode}`,
+    exact: true,
+  });
+
+/** The flyout a secondary click on tool `face`'s slot opens. */
+async function flyoutOf(page: Page, face: string) {
+  await rail.tool(page, face).click({ button: "right" });
+  const flyout = page.getByRole("menu").last();
+  await expect(flyout).toBeVisible();
+  return flyout;
+}
+
 test.describe("Concept 1 — tool rail", () => {
   test.beforeEach(async ({ page }) => {
     await openCanvas(page);
     await loadIdml(page, FIXTURE);
   });
 
-  test("AC-RAIL-1 — rail mounts with registry-driven slots @feat:editor-shell.tool-rail @level:smoke", async ({
+  test("AC-RAIL-1 — rail mounts with registry-driven slots; a short window leaves the rest to All tools @feat:editor-shell.tool-rail @level:smoke", async ({
     page,
   }) => {
-    await expect(page.locator('[data-tool-rail="ready"]')).toBeVisible();
-    // One slot per flyout group; spot-check the four sections.
-    for (const group of [
-      "select",
-      "type",
-      "pen",
-      "shape",
-      "transform",
-      "hand",
+    // A window tall enough for every slot: one slot per flyout group;
+    // spot-check the families by the tool each shows first.
+    await page.setViewportSize({ width: 1280, height: 1800 });
+    await expect(rail.toolbar(page)).toBeVisible();
+    for (const face of [
+      "Selection",
+      "Type",
+      "Pen",
+      "Rectangle",
+      "Free Transform",
+      "Hand",
     ]) {
-      await expect(page.locator(`[data-tool-slot="${group}"]`)).toBeVisible();
+      await expect(rail.tool(page, face)).toBeVisible();
     }
+    await expect.poll(() => rail.hidden(page)).toBe(0);
+    const every = await rail.slots(page).count();
     // Selection is the default active tool.
-    await expect(
-      page.locator('[data-tool-slot="select"][data-active="true"]'),
-    ).toBeVisible();
+    expect(await rail.active(page)).toBe("Selection");
+
+    // At 720 px the rail keeps Selection, the tool in hand and All tools,
+    // fills the rest in order, and All tools counts what it cannot show
+    // (ADR 1255 item 7).
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect.poll(() => rail.hidden(page)).toBeGreaterThan(0);
+    const shown = await rail.slots(page).count();
+    expect(shown + (await rail.hidden(page))).toBe(every);
+    await expect(rail.tool(page, "Selection")).toBeVisible();
+    // All tools opens from the rail's foot and stays in the window: its
+    // last row of buttons is within reach.
+    const dialog = await rail.openAllTools(page);
+    for (const name of ["Close", "Reset rail", "Save pins"]) {
+      await expect(
+        dialog.getByRole("button", { name, exact: true }),
+      ).toBeInViewport({ ratio: 1 });
+    }
   });
 
   test("AC-RAIL-2 — click and single-key shortcut set the tool @feat:editor-shell.tool-rail @feat:editor-shell.keyboard-shortcuts @level:gesture", async ({
     page,
   }) => {
     // Click the Type slot.
-    await page.locator('[data-tool-slot="type"]').click();
-    await expect(
-      page.locator('[data-tool-slot="type"][data-active="true"]'),
-    ).toBeVisible();
+    await rail.tool(page, "Type").click();
+    await expect.poll(() => rail.active(page)).toBe("Type");
     // Press M → Rectangle (the `shape` slot).
     await page.keyboard.press("m");
-    await expect(
-      page.locator('[data-tool-slot="shape"][data-active="true"]'),
-    ).toBeVisible();
-    await expect(
-      page.locator('[data-tool-slot="type"][data-active="false"]'),
-    ).toBeVisible();
+    await expect.poll(() => rail.active(page)).toBe("Rectangle");
+    await expect(rail.tool(page, "Type")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 
   test("AC-RAIL-3 — tool shortcuts are inert while a text caret is active @feat:editor-shell.tool-rail @level:gesture", async ({
@@ -102,9 +144,7 @@ test.describe("Concept 1 — tool rail", () => {
     });
     await page.keyboard.press("m");
     // Still Selection — the shortcut was suppressed.
-    await expect(
-      page.locator('[data-tool-slot="select"][data-active="true"]'),
-    ).toBeVisible();
+    await expect.poll(() => rail.active(page)).toBe("Selection");
     // Clear the caret → the same key now switches tools.
     await page.evaluate(() => {
       (
@@ -114,26 +154,18 @@ test.describe("Concept 1 — tool rail", () => {
       ).__canvas.setContentSelection(null);
     });
     await page.keyboard.press("m");
-    await expect(
-      page.locator('[data-tool-slot="shape"][data-active="true"]'),
-    ).toBeVisible();
+    await expect.poll(() => rail.active(page)).toBe("Rectangle");
   });
 
   test("AC-RAIL-4 — holding Space spring-loads a momentary Hand @feat:editor-shell.tool-rail @feat:editor-tools.nav.pan @level:happy", async ({
     page,
   }) => {
-    await expect(
-      page.locator('[data-tool-slot="select"][data-active="true"]'),
-    ).toBeVisible();
+    await expect.poll(() => rail.active(page)).toBe("Selection");
     await page.keyboard.down(" ");
-    await expect(
-      page.locator('[data-tool-slot="hand"][data-active="true"]'),
-    ).toBeVisible();
+    await expect.poll(() => rail.active(page)).toBe("Hand");
     await page.keyboard.up(" ");
     // Reverts to the base tool on release.
-    await expect(
-      page.locator('[data-tool-slot="select"][data-active="true"]'),
-    ).toBeVisible();
+    await expect.poll(() => rail.active(page)).toBe("Selection");
   });
 
   test("AC-RAIL-5 — flyout reveals hidden tools and promotes the pick @feat:editor-shell.tool-rail @level:happy", async ({
@@ -142,74 +174,67 @@ test.describe("Concept 1 — tool rail", () => {
     // Right-click opens a slot's flyout (long-press is the other path):
     // paged.draw's Anchors and paths, a family of its own since Direct
     // Layout 10.08 (draw-bundle `tool-families.ts`), Add Anchor its face.
-    const slot = "anchors";
-    await page.locator(`[data-tool-slot="${slot}"]`).click({ button: "right" });
-    const flyout = page.locator(`[data-tool-flyout="${slot}"]`);
-    await expect(flyout).toBeVisible();
-    const deleteAnchor = "media.paged.draw.tool.deleteAnchor";
-    for (const id of [
-      "media.paged.draw.tool.addAnchor",
-      deleteAnchor,
-      "media.paged.draw.tool.convertAnchor",
-      "media.paged.draw.tool.curvature",
+    const flyout = await flyoutOf(page, "Add Anchor Point");
+    for (const name of [
+      "Add Anchor Point",
+      "Delete Anchor Point",
+      "Convert Direction Point",
+      "Curvature",
     ]) {
-      await expect(flyout.locator(`[data-tool="${id}"]`)).toBeVisible();
+      await expect(
+        flyout.getByRole("menuitem", { name: menuItemName(name) }),
+      ).toBeVisible();
     }
     // Pick Delete Anchor → it becomes the slot face and the active tool.
-    await flyout.locator(`[data-tool="${deleteAnchor}"]`).click();
-    await expect(
-      page.locator(
-        `[data-tool-slot="${slot}"][data-tool="${deleteAnchor}"][data-active="true"]`,
-      ),
-    ).toBeVisible();
+    await flyout
+      .getByRole("menuitem", { name: menuItemName("Delete Anchor Point") })
+      .click();
+    await expect.poll(() => rail.active(page)).toBe("Delete Anchor Point");
+    await expect(rail.tool(page, "Add Anchor Point")).toHaveCount(0);
   });
 
   test("AC-RAIL-6 — Alt+click cycles the slot through its group @feat:editor-shell.tool-rail @level:gesture", async ({
     page,
   }) => {
-    const shape = page.locator('[data-tool-slot="shape"]');
-    await shape.click(); // Rectangle (group default)
-    await expect(
-      page.locator(
-        '[data-tool-slot="shape"][data-tool="paged.tool.rectangle"]',
-      ),
-    ).toBeVisible();
-    await shape.click({ modifiers: ["Alt"] }); // → Ellipse
-    await expect(
-      page.locator('[data-tool-slot="shape"][data-tool="paged.tool.ellipse"]'),
-    ).toBeVisible();
-    await shape.click({ modifiers: ["Alt"] }); // → Polygon
-    await expect(
-      page.locator('[data-tool-slot="shape"][data-tool="paged.tool.polygon"]'),
-    ).toBeVisible();
+    await rail.tool(page, "Rectangle").click(); // Rectangle (group default)
+    await expect.poll(() => rail.active(page)).toBe("Rectangle");
+    await rail.tool(page, "Rectangle").click({ modifiers: ["Alt"] }); // → Ellipse
+    await expect(rail.tool(page, "Ellipse")).toBeVisible();
+    await rail.tool(page, "Ellipse").click({ modifiers: ["Alt"] }); // → Polygon
+    await expect(rail.tool(page, "Polygon")).toBeVisible();
   });
 
   test("AC-RAIL-7 — screen-mode selector is view state only @feat:editor-shell.tool-rail @level:happy", async ({
     page,
   }) => {
-    await expect(page.locator('[data-screen-mode="normal"]')).toBeVisible();
-    await page.locator('[data-screen-mode="normal"]').click();
-    await page.locator('[data-screen-mode-option="preview"]').click();
-    await expect(page.locator('[data-screen-mode="preview"]')).toBeVisible();
+    // The `preview` mode is called "Proof view".
+    await expect(screenMode(page, "Normal")).toBeVisible();
+    await screenMode(page, "Normal").click();
+    await page
+      .getByRole("menuitemradio", { name: "Proof view", exact: true })
+      .click();
+    await expect(screenMode(page, "Proof view")).toBeVisible();
     // W toggles back to Normal (text-suppressed like tool shortcuts).
     await page.keyboard.press("w");
-    await expect(page.locator('[data-screen-mode="normal"]')).toBeVisible();
+    await expect(screenMode(page, "Normal")).toBeVisible();
   });
 
   test("AC-RAIL-8 — fill/stroke cluster mounts at the rail foot @feat:editor-shell.tool-rail @level:smoke", async ({
     page,
   }) => {
+    await expect(foot(page)).toBeVisible();
     await expect(
-      page.locator('[data-fill-stroke-cluster="ready"]'),
+      foot(page).getByRole("button", { name: /^Fill — / }),
     ).toBeVisible();
-    await expect(page.locator('[data-well="fill"]')).toBeVisible();
-    await expect(page.locator('[data-well="stroke"]')).toBeVisible();
+    await expect(
+      foot(page).getByRole("button", { name: /^Stroke — / }),
+    ).toBeVisible();
   });
 
   test('AC-RAIL-9 — with "Tab hides panels (InDesign)" on, Tab hides the chrome and Tab restores it @feat:editor-shell.tool-rail @level:happy', async ({
     page,
   }) => {
-    await expect(page.locator('[data-tool-rail="ready"]')).toBeVisible();
+    await expect(rail.toolbar(page)).toBeVisible();
     // Tab hides the chrome on the canvas the user clicked into only with the
     // opt-in preference on (ADR 234, amended by ADR 1201 D-03): a
     // pointerdown on the viewport surface, as a click in it delivers.
@@ -230,51 +255,67 @@ test.describe("Concept 1 — tool rail", () => {
         ),
     );
     await page.keyboard.press("Tab");
-    await expect(page.locator('[data-tool-rail="ready"]')).toBeHidden();
+    await expect(rail.toolbar(page)).toBeHidden();
     await page.keyboard.press("Tab");
-    await expect(page.locator('[data-tool-rail="ready"]')).toBeVisible();
+    await expect(rail.toolbar(page)).toBeVisible();
   });
 
   test("AC-RAIL-10 — tear-off opens a floating palette for the group @feat:editor-shell.tool-rail @level:happy", async ({
     page,
   }) => {
-    await page.locator('[data-tool-slot="shape"]').click({ button: "right" });
-    await page.locator('[data-tool-tearoff="shape"]').click();
-    const palette = page.locator('[data-tool-palette="shape"]');
+    const flyout = await flyoutOf(page, "Rectangle");
+    await flyout.getByRole("menuitem", { name: /Tear off$/ }).click();
+    const palette = page.getByRole("toolbar", {
+      name: "Rectangle tools",
+      exact: true,
+    });
     await expect(palette).toBeVisible();
     // Picking from the palette activates the tool.
-    await palette.locator('[data-tool="paged.tool.ellipse"]').click();
-    await expect(
-      page.locator('[data-tool-slot="shape"][data-tool="paged.tool.ellipse"]'),
-    ).toBeVisible();
-    await palette.locator("[data-tool-palette-close]").click();
+    await palette.getByRole("button", { name: labelled("Ellipse") }).click();
+    await expect(rail.tool(page, "Ellipse")).toBeVisible();
+    await palette
+      .getByRole("button", { name: "Close palette", exact: true })
+      .click();
     await expect(palette).toBeHidden();
   });
 
-  test("AC-RAIL-11 — planned tools are visible stubs, never silent no-ops @feat:editor-shell.tool-rail @level:happy", async ({
+  test("AC-RAIL-11 — planned tools stay off the rail; All tools lists them as unavailable, inert @feat:editor-shell.tool-rail @level:happy", async ({
     page,
   }) => {
-    // The rail still SHOWS the not-yet-built tools (the toolbox reads
-    // complete and the eventual home of each is visible) …
-    const gap = page.locator('[data-tool-slot="gap"]');
-    await expect(gap).toBeVisible();
-    // … but marks them as stubs rather than accepting a click and then
-    // doing nothing, which reads to the user as a bug in their input.
-    await expect(gap).toHaveAttribute("data-tool-status", "planned");
-    await expect(gap).toHaveAttribute("aria-disabled", "true");
-    await expect(gap).toHaveAttribute("aria-label", /coming soon/i);
-
-    // Clicking one does NOT become the active tool. `force` because
-    // `aria-disabled` already makes Playwright's actionability check
-    // refuse the click — which is itself the point: the affordance
-    // reads as disabled to automation and assistive tech. A real
-    // pointer still reaches the React handler, so force the click and
-    // assert the handler declines it.
-    await gap.click({ force: true });
-    await expect(gap).toHaveAttribute("data-active", "false");
+    // No slot shows a planned tool (ADR 207, amended 2026-12-18; ADR 1255
+    // item 10): a rail button that does nothing reads as a bug in the
+    // user's input. Every slot the rail shows takes a click.
+    await page.setViewportSize({ width: 1280, height: 1800 });
+    await expect.poll(() => rail.hidden(page)).toBe(0);
+    await expect(rail.slots(page).first()).toBeVisible();
     await expect(
-      page.locator('[data-tool-slot="select"][data-active="true"]'),
-    ).toBeVisible();
+      rail.slots(page).and(page.locator("[aria-disabled]")),
+    ).toHaveCount(0);
+    await expect(rail.tool(page, "Gap")).toHaveCount(0);
+
+    // All tools still names it, under "Unavailable in this build": the
+    // toolbox reads complete and the eventual home of each is visible.
+    const dialog = await rail.openAllTools(page);
+    const unavailable = dialog.getByRole("region", {
+      name: "Unavailable in this build",
+      exact: true,
+    });
+    await expect(unavailable).toBeVisible();
+    const gap = unavailable
+      .locator('[aria-disabled="true"]')
+      .filter({ hasText: /^Gap$/ });
+    // Inert: disabled, not a button, and no shortcut (a planned tool's key
+    // is reserved, not bound).
+    await expect(gap).toHaveCount(1);
+    await expect(gap).toHaveText("Gap");
+    await expect(unavailable.getByRole("button")).toHaveCount(0);
+    // `force`: aria-disabled already makes Playwright refuse the click,
+    // which is the point; a real pointer still reaches the row.
+    await gap.click({ force: true });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => rail.active(page)).toBe("Selection");
 
     // A planned tool contributes no activation command either — a
     // command-palette entry that does nothing is the same lie.
@@ -296,10 +337,7 @@ test.describe("Concept 1 — tool rail", () => {
     // The transform slot faces its group default, Free Transform (editor
     // ADR 295), now that it is wired: a planned member would have yielded
     // the face to a working sibling.
-    await expect(page.locator('[data-tool-slot="transform"]')).toHaveAttribute(
-      "data-tool",
-      "paged.tool.freeTransform",
-    );
+    await expect(rail.tool(page, "Free Transform")).toBeVisible();
   });
 
   test("AC-RAIL-12 — the frame slot draws (its three tools are wired) @feat:editor-shell.tool-rail @feat:editor-tools.draw.rectangle @level:happy", async ({
@@ -308,13 +346,8 @@ test.describe("Concept 1 — tool rail", () => {
     // Rectangle Frame is the slot's group default and carries a real
     // gesture — the rail's `f` promise. Alt+click cycles to the other
     // two, which are wired to the Ellipse / Polygon handlers.
-    const frame = page.locator('[data-tool-slot="frame"]');
-    await frame.click();
-    await expect(
-      page.locator(
-        '[data-tool-slot="frame"][data-tool="paged.tool.rectangleFrame"][data-active="true"]',
-      ),
-    ).toBeVisible();
+    await rail.tool(page, "Rectangle Frame").click();
+    await expect.poll(() => rail.active(page)).toBe("Rectangle Frame");
     const hasGesture = (id: string) =>
       page.evaluate(
         (toolId) =>
@@ -336,11 +369,7 @@ test.describe("Concept 1 — tool rail", () => {
     expect(await hasGesture("paged.tool.rectangleFrame")).toBe(true);
     expect(await hasGesture("paged.tool.ellipseFrame")).toBe(true);
     expect(await hasGesture("paged.tool.polygonFrame")).toBe(true);
-    await frame.click({ modifiers: ["Alt"] });
-    await expect(
-      page.locator(
-        '[data-tool-slot="frame"][data-tool="paged.tool.ellipseFrame"]',
-      ),
-    ).toBeVisible();
+    await rail.tool(page, "Rectangle Frame").click({ modifiers: ["Alt"] });
+    await expect(rail.tool(page, "Ellipse Frame")).toBeVisible();
   });
 });

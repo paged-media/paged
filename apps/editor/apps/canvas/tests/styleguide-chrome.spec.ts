@@ -28,21 +28,25 @@
 // colours (the literal paint a colour chip shows) are the one exception
 // and live in panels, not chrome.
 //
-// This archetype representative covers the five always-present chrome
+// This archetype representative covers the always-present chrome
 // surfaces and asserts: (1) each is mounted, (2) no inline colour is a
 // literal hex/rgb, (3) chrome text renders IBM Plex, (4) the kit's
-// semantic type classes (pg-*) are present on the frame.
+// semantic type classes (pg-*) are present on the frame. The surfaces are
+// found by role and name (tests/drivers), so the same checks hold the
+// Direct Layout shell's frame; the cockpit's panel rail is its own.
 
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 
+import { bar, cockpit, docks, legacyOnly, rail, workspace } from "./drivers";
 import { openCanvas } from "./fidelity/canvas-driver";
 
-const CHROME_SURFACES = [
-  "[data-tool-rail]",
-  "[data-panel-rail]",
-  "[data-context-toolbar]",
-  "[data-mode-switcher]",
-];
+/** The surfaces both shells always show: the tool rail, the control bar
+ *  and the workspace chooser (the cockpit's mode switcher). */
+const chromeSurfaces = (page: Page): Record<string, Locator> => ({
+  "tool rail": rail.toolbar(page),
+  "control bar": bar.region(page),
+  "workspace chooser": workspace.chooser(page),
+});
 
 // Colour-bearing CSS properties an inline style might hardcode.
 const COLOUR_PROPS = [
@@ -74,14 +78,10 @@ const CONTENT_MARKERS = [
 /** Scan a root's descendants for an inline style that hardcodes a
  *  literal hex / rgb() / named colour on a colour-bearing property.
  *  Returns offending `selector → style` strings. */
-async function scanLiteralColours(
-  page: Page,
-  rootSel: string,
-): Promise<string[]> {
-  return page.evaluate(
-    ({ rootSel, COLOUR_PROPS, CONTENT_MARKERS }) => {
-      const root = document.querySelector(rootSel);
-      if (!root) return [`MISSING ${rootSel}`];
+async function scanLiteralColours(surface: Locator): Promise<string[]> {
+  if ((await surface.count()) === 0) return ["MISSING"];
+  return surface.first().evaluate(
+    (root, { COLOUR_PROPS, CONTENT_MARKERS }) => {
       const HEX = /#[0-9a-fA-F]{3,8}\b/;
       const RGB = /\brgba?\(\s*\d/;
       const NAMED =
@@ -106,8 +106,21 @@ async function scanLiteralColours(
       }
       return out;
     },
-    { rootSel, COLOUR_PROPS, CONTENT_MARKERS },
+    { COLOUR_PROPS, CONTENT_MARKERS },
   );
+}
+
+/** The font families every element of `surface` resolves. */
+async function fontFamilies(surface: Locator): Promise<string[]> {
+  if ((await surface.count()) === 0) return [];
+  return surface.first().evaluate((root) => {
+    const families = new Set<string>();
+    for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+      const ff = getComputedStyle(el).fontFamily;
+      if (ff) families.add(ff);
+    }
+    return Array.from(families);
+  });
 }
 
 test.describe("Styleguide — cockpit chrome", () => {
@@ -118,40 +131,47 @@ test.describe("Styleguide — cockpit chrome", () => {
   test("all five chrome surfaces are mounted @feat:editor-shell.cockpit-modes @feat:editor-shell.context-toolbars @feat:editor-shell.panel-rail @feat:editor-shell.theme @feat:editor-shell.tool-rail @level:happy", async ({
     page,
   }) => {
-    for (const sel of CHROME_SURFACES) {
-      await expect(page.locator(sel).first()).toBeVisible();
+    for (const [name, surface] of Object.entries(chromeSurfaces(page))) {
+      await expect(surface.first(), name).toBeVisible();
     }
+    await legacyOnly(test, "the panel rail", async () => {
+      await expect(cockpit.panelRail(page)).toBeVisible();
+    });
     // The right dock exists too (its tab strip only shows with >1 tab,
     // but the container is always present).
-    await expect(page.locator("[data-right-dock]").first()).toBeAttached();
+    await expect(docks.onSide(page, "right").first()).toBeAttached();
   });
 
   test("no chrome surface hardcodes an inline colour (var() tokens only) @feat:editor-shell.cockpit-modes @feat:editor-shell.context-toolbars @feat:editor-shell.panel-rail @feat:editor-shell.theme @feat:editor-shell.tool-rail @level:happy", async ({
     page,
   }) => {
     const offenders: string[] = [];
-    for (const sel of CHROME_SURFACES) {
-      const found = await scanLiteralColours(page, sel);
-      for (const f of found) offenders.push(`${sel} → ${f}`);
+    for (const [name, surface] of Object.entries(chromeSurfaces(page))) {
+      for (const f of await scanLiteralColours(surface)) {
+        offenders.push(`${name} → ${f}`);
+      }
     }
+    await legacyOnly(test, "the panel rail", async () => {
+      for (const f of await scanLiteralColours(cockpit.panelRail(page))) {
+        offenders.push(`panel rail → ${f}`);
+      }
+    });
     expect(offenders, "\n" + offenders.join("\n")).toEqual([]);
   });
 
   test("chrome text renders IBM Plex Sans @feat:editor-shell.cockpit-modes @feat:editor-shell.context-toolbars @feat:editor-shell.panel-rail @feat:editor-shell.theme @feat:editor-shell.tool-rail @level:happy", async ({
     page,
   }) => {
-    const fonts = await page.evaluate((surfaces) => {
-      const families = new Set<string>();
-      for (const sel of surfaces) {
-        const root = document.querySelector(sel);
-        if (!root) continue;
-        for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
-          const ff = getComputedStyle(el as Element).fontFamily;
-          if (ff) families.add(ff);
-        }
+    const families = new Set<string>();
+    for (const surface of Object.values(chromeSurfaces(page))) {
+      for (const ff of await fontFamilies(surface)) families.add(ff);
+    }
+    await legacyOnly(test, "the panel rail", async () => {
+      for (const ff of await fontFamilies(cockpit.panelRail(page))) {
+        families.add(ff);
       }
-      return Array.from(families);
-    }, CHROME_SURFACES);
+    });
+    const fonts = Array.from(families);
     // Every resolved family on the chrome is one of the brand faces
     // (IBM Plex Sans for UI, IBM Plex Mono for tabular values).
     expect(fonts.length).toBeGreaterThan(0);

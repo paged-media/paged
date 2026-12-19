@@ -70,10 +70,12 @@
 //                  closed / behind another tab".
 //
 // The panel contains no `if (pluginId === …)` and neither does the
-// platform seam it reads through; `data-list-provider` is a DOM hook and
+// platform seam it reads through; `data-layers-source` is a DOM hook and
 // a diagnostic, and this spec is the only thing that reads it.
 
 import { expect, test, type Page } from "@playwright/test";
+
+import { panels } from "../drivers";
 import { fitFirstPage } from "../fidelity/canvas-driver";
 
 import { openCanvas, openPanel } from "../fidelity/canvas-driver";
@@ -87,10 +89,17 @@ interface ElementRef {
   id: string;
 }
 
-/** The panel's list element — the one that carries the answering
- *  authority. */
+/** The Layers panel's body, on either shell; `data-layers-source` on it is
+ *  the answering authority. */
+function layers(page: Page) {
+  return panels.contentById(page, PANEL_ID).locator('[data-layers="ready"]');
+}
+
+/** Its one tree: the layers (or the provider's rows) and the page items
+ *  under them (Direct Layout 15.06). A layer's row carries
+ *  `data-list-row`, an item's does not. */
 function list(page: Page) {
-  return page.locator(`[data-schema-panel="${PANEL_ID}"] [data-list]`);
+  return layers(page).getByRole("tree", { name: "Layers and objects" });
 }
 
 /** Row ids in RENDER order (top of the panel first). */
@@ -270,7 +279,7 @@ async function enterVectorGraphic(page: Page): Promise<void> {
       "[data-edit-context-breadcrumb] [data-edit-context-crumb='vectorGraphic']",
     ),
   ).toBeVisible({ timeout: 5_000 });
-  await expect(page.locator(`[data-schema-panel="${PANEL_ID}"]`)).toBeVisible();
+  await expect(layers(page)).toBeVisible();
 }
 
 test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () => {
@@ -303,9 +312,7 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
       })
       .toBeGreaterThanOrEqual(2);
     await openPanel(page, PANEL_ID);
-    await expect(
-      page.locator(`[data-schema-panel="${PANEL_ID}"]`),
-    ).toBeVisible();
+    await expect(layers(page)).toBeVisible();
   });
 
   test("AC-RETARGET-1/2/3 — the SAME panel is answered by core, then by paged.draw, then by core again", async ({
@@ -334,7 +341,7 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
     expect(layersPanels).toEqual([PANEL_ID]);
 
     // --- core answers -------------------------------------------------
-    await expect(list(page)).toHaveAttribute("data-list-provider", "core");
+    await expect(layers(page)).toHaveAttribute("data-layers-source", "core");
     const coreRows = await renderedRowIds(page);
     const layerIds = await engineLayerIds(page);
     expect(layerIds.length).toBeGreaterThanOrEqual(2);
@@ -343,8 +350,8 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
 
     // --- paged.draw answers -------------------------------------------
     await enterVectorGraphic(page);
-    await expect(list(page)).toHaveAttribute(
-      "data-list-provider",
+    await expect(layers(page)).toHaveAttribute(
+      "data-layers-source",
       DRAW_PLUGIN,
       { timeout: 5_000 },
     );
@@ -373,7 +380,7 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
 
     // --- core answers again -------------------------------------------
     await page.keyboard.press("Escape");
-    await expect(list(page)).toHaveAttribute("data-list-provider", "core", {
+    await expect(layers(page)).toHaveAttribute("data-layers-source", "core", {
       timeout: 5_000,
     });
     expect(await renderedRowIds(page)).toEqual(coreRows);
@@ -391,22 +398,22 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
     // was the retired Vector stroke panel, merged into the host's Stroke).
     const CONTEXT_TAB = `${DRAW_PLUGIN}.panel.properties`;
     await expect(
-      page.locator(`[data-dock-tab="${PANEL_ID}"][data-active]`),
+      panels.tabById(page, PANEL_ID, { selected: true }),
     ).toBeVisible();
 
     await enterVectorGraphic(page);
 
     // The context's own panel DID open — the emphasis is not discarded,
     // only the RAISE is withheld. It is one click away in the tab strip.
-    await expect(page.locator(`[data-dock-tab="${CONTEXT_TAB}"]`)).toBeVisible({
+    await expect(panels.tabById(page, CONTEXT_TAB)).toBeVisible({
       timeout: 5_000,
     });
     // …and Layers is still the panel on screen, retargeted in place.
     await expect(
-      page.locator(`[data-dock-tab="${PANEL_ID}"][data-active]`),
+      panels.tabById(page, PANEL_ID, { selected: true }),
     ).toBeVisible();
-    await expect(list(page)).toHaveAttribute(
-      "data-list-provider",
+    await expect(layers(page)).toHaveAttribute(
+      "data-layers-source",
       DRAW_PLUGIN,
       { timeout: 5_000 },
     );
@@ -417,12 +424,12 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
     // `character*` paths; draw declares `layers` + `layerVisible` /
     // `layerLocked`), the same enter raises Draw settings exactly as before.
     await page.keyboard.press("Escape");
-    await expect(list(page)).toHaveAttribute("data-list-provider", "core", {
+    await expect(layers(page)).toHaveAttribute("data-layers-source", "core", {
       timeout: 5_000,
     });
     await openPanel(page, "paged.character");
     await expect(
-      page.locator('[data-dock-tab="paged.character"][data-active]'),
+      panels.tabById(page, "paged.character", { selected: true }),
     ).toBeVisible();
     const path = await firstOfKind(page, "rectangle");
     const at = await elementScreenCenter(page, path!);
@@ -433,7 +440,7 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
       ),
     ).toBeVisible({ timeout: 5_000 });
     await expect(
-      page.locator(`[data-dock-tab="${CONTEXT_TAB}"][data-active]`),
+      panels.tabById(page, CONTEXT_TAB, { selected: true }),
     ).toBeVisible({ timeout: 5_000 });
   });
 
@@ -449,8 +456,8 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
     // was the retired Vector stroke panel, merged into the host's Stroke).
     const CONTEXT_TAB = `${DRAW_PLUGIN}.panel.properties`;
     await enterVectorGraphic(page);
-    await expect(list(page)).toHaveAttribute(
-      "data-list-provider",
+    await expect(layers(page)).toHaveAttribute(
+      "data-layers-source",
       DRAW_PLUGIN,
       { timeout: 5_000 },
     );
@@ -459,16 +466,12 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
     // Take Layers off screen entirely (the tab stays; the panel stays
     // mounted, hidden, with its effects unmounted — ADR 240), then bring it
     // back.
-    await page.locator(`[data-dock-tab="${CONTEXT_TAB}"]`).click();
-    await expect(
-      page.locator(`[data-schema-panel="${PANEL_ID}"]`),
-    ).toBeHidden();
-    await page.locator(`[data-dock-tab="${PANEL_ID}"]`).click();
-    await expect(
-      page.locator(`[data-schema-panel="${PANEL_ID}"]`),
-    ).toBeVisible();
-    await expect(list(page)).toHaveAttribute(
-      "data-list-provider",
+    await panels.tabById(page, CONTEXT_TAB).click();
+    await expect(layers(page)).toBeHidden();
+    await panels.tabById(page, PANEL_ID).click();
+    await expect(layers(page)).toBeVisible();
+    await expect(layers(page)).toHaveAttribute(
+      "data-layers-source",
       DRAW_PLUGIN,
       { timeout: 5_000 },
     );
@@ -490,8 +493,8 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
     // property in core, so the honest answer is a blank control, not a
     // layer op carrying an element id. `absent`, not fall-through.
     await enterVectorGraphic(page);
-    await expect(list(page)).toHaveAttribute(
-      "data-list-provider",
+    await expect(layers(page)).toHaveAttribute(
+      "data-layers-source",
       DRAW_PLUGIN,
       { timeout: 5_000 },
     );
@@ -545,8 +548,8 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
     page,
   }) => {
     await enterVectorGraphic(page);
-    await expect(list(page)).toHaveAttribute(
-      "data-list-provider",
+    await expect(layers(page)).toHaveAttribute(
+      "data-layers-source",
       DRAW_PLUGIN,
       { timeout: 5_000 },
     );

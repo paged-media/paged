@@ -312,9 +312,7 @@ test("stills · slide", async ({ page }) => {
   await expect
     .poll(async () => (await designer.handle()).pageCount, { timeout: 20_000 })
     .toBe(6);
-  await page
-    .locator('[data-panel-rail-item="media.paged.slide.panel.slides"]')
-    .click();
+  await showPanel(page, "media.paged.slide.panel.slides");
   const thumbs = page.locator('[data-slides-panel="ready"] [data-slide]');
   await expect(thumbs).toHaveCount(6, { timeout: 10_000 });
   await expect(thumbs.locator("img")).toHaveCount(6, { timeout: 30_000 });

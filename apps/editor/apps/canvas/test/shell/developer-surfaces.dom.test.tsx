@@ -42,7 +42,6 @@ import {
   setChromeStorageScope,
   setEditorStorage,
   type EditorProfile,
-  PagedShell,
   useRegistries,
   type ModeContribution,
   type ShellRegistries,
@@ -56,6 +55,7 @@ import { registeredSurfaces } from "../../src/app/registered-surfaces";
 import { profileAllowsDevelopmentPanels } from "../../src/panels/development-panels";
 import { PRESETS } from "../../src/profiles/presets";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const REPL = "paged.repl";
 const SHOW_REPL = `paged.panel.show.${REPL}`;
@@ -108,23 +108,20 @@ async function mountEditor(profile: EditorProfile, storage: StorageAdapter) {
   await client.newBlankDocument(612, 792);
   let registries: ShellRegistries | null = null;
   const view = render(
-    <PagedShell
+    <TestShell
       client={client}
       scope={instance.scope}
-      ownsPage={false}
-      guardUnload={false}
+      embedded
       panels={[...instance.surfaces.panels]}
       tools={BUILT_IN_TOOLS}
       modes={MODES}
-      initialMode="design"
-      canvasComponent={() => <div data-test-canvas />}
     >
       <Capture
         onReady={(r) => {
           registries = r;
         }}
       />
-    </PagedShell>,
+    </TestShell>,
   );
   await settle();
   const r = registries as ShellRegistries | null;

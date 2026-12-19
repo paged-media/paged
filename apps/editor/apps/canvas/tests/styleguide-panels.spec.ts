@@ -43,10 +43,11 @@
 // Each representative's pass certifies its archetype; the test-map routes
 // this file's result onto every panel cell in those families.
 
-import { test, expect, type Locator } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
-import { docks } from "./drivers";
-import { openCanvas, openPanel } from "./fidelity/canvas-driver";
+import { panels } from "./drivers";
+import { openPanel } from "./fidelity/canvas-driver";
+import { Designer } from "./journey/driver/designer";
 
 const COLOUR_PROPS = [
   "color",
@@ -96,11 +97,15 @@ interface PanelScan {
   comingSoon: boolean;
 }
 
-async function scanActivePanel(dock: Locator): Promise<PanelScan> {
-  return dock.evaluate(
+/** Scan the docked content of the panel registered as `id` (on either
+ *  shell: tests/drivers/panels.ts). */
+async function scanPanel(page: Page, id: string): Promise<PanelScan> {
+  const content = panels.contentById(page, id);
+  if ((await content.count()) === 0) {
+    return { found: false } as unknown as PanelScan;
+  }
+  return content.first().evaluate(
     (dock, { COLOUR_PROPS, CONTENT_MARKERS }) => {
-      // The active panel renders below the (optional) tab strip; scan the
-      // whole dock content.
       const HEX = /#[0-9a-fA-F]{3,8}\b/;
       const RGB = /\brgba?\(\s*\d/;
       const NAMED =
@@ -170,7 +175,9 @@ interface Archetype {
 const ARCHETYPES: Archetype[] = [
   { name: "field", panel: "paged.character", expectPgClasses: true },
   { name: "list", panel: "paged.layers" },
-  { name: "collection", panel: "paged.swatches", expectPgClasses: true },
+  // panel-kit's browser sets its type inline, so no pg-* class (the scan of
+  // the whole dock found the hidden Properties panel's).
+  { name: "collection", panel: "paged.swatches" },
   { name: "color", panel: "paged.color", expectPgClasses: true },
   { name: "metric", panel: "paged.info", expectPgClasses: true },
   {
@@ -182,7 +189,11 @@ const ARCHETYPES: Archetype[] = [
 
 test.describe("Styleguide — panel archetypes", () => {
   test.beforeEach(async ({ page }) => {
-    await openCanvas(page);
+    // With a document: without one Info and Swatches show a line saying
+    // so, and the scan would certify that line instead of the panel.
+    const designer = new Designer(page);
+    await designer.open();
+    await designer.newDocument();
   });
 
   for (const arch of ARCHETYPES) {
@@ -190,17 +201,20 @@ test.describe("Styleguide — panel archetypes", () => {
       page,
     }) => {
       await openPanel(page, arch.panel);
-      // Let the panel's composition render (binding hooks settle). The
-      // panels' dock, by its landmark (the dock driver).
-      const dock = docks.dock(page, "Panels");
-      await expect(dock).toBeVisible();
+      // Let the panel's composition render (binding hooks settle).
+      const content = panels.contentById(page, arch.panel).first();
+      await expect(content).toBeVisible();
       // A stub panel loads on demand (its chunk off the first paint): the
       // honest stub is on screen before the scan reads it.
       if (arch.expectComingSoon) {
-        await expect(dock.locator("[data-coming-soon]")).toBeVisible();
+        await expect(content.locator("[data-coming-soon]")).toBeVisible();
+      }
+      // So does a panel that reads the document first (Info).
+      if (arch.expectPgClasses) {
+        await expect(content.locator('[class*="pg-"]').first()).toBeVisible();
       }
       await page.waitForTimeout(120);
-      const scan = await scanActivePanel(dock);
+      const scan = await scanPanel(page, arch.panel);
 
       expect(scan.found, `${arch.panel} rendered nothing`).toBe(true);
 

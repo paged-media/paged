@@ -23,12 +23,17 @@
 // region the profile removes renders nothing and reserves no space; a
 // profile that keeps only the canvas leaves the document alone on screen.
 
-import { act, cleanup, render } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  queryAllByRole,
+  render,
+  type ByRoleMatcher,
+} from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { CanvasClient } from "@paged-media/client";
 import {
-  PagedShell,
   resolveProfile,
   type EditorProfile,
   type ModeContribution,
@@ -36,6 +41,7 @@ import {
 import { BUILT_IN_TOOLS } from "@paged-media/tools";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const LEFT = "test.left";
 const RIGHT = "test.right";
@@ -69,7 +75,7 @@ async function mount(profile?: EditorProfile) {
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
         panels={[
           { id: LEFT, title: "Left", component: () => <p data-test-left /> },
@@ -77,9 +83,7 @@ async function mount(profile?: EditorProfile) {
         ]}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        initialMode="design"
         panelRail={[{ panelId: RIGHT, icon: "panel-layers", title: "Right" }]}
-        canvasComponent={() => <div data-test-canvas />}
         regions={resolved?.regions}
         canvasFurniture={resolved?.canvas}
         compactLayout={resolved?.compact ?? null}
@@ -94,25 +98,37 @@ async function mount(profile?: EditorProfile) {
   const root = view.container;
   return {
     root,
-    has: (selector: string) => root.querySelector(selector) !== null,
+    /** Whether `part` is mounted: a selector, or a role and its name. */
+    has: (part: Part) =>
+      typeof part === "string"
+        ? root.querySelector(part) !== null
+        : queryAllByRole(root, part.role, { name: part.name, hidden: true })
+            .length > 0,
   };
 }
 
+/** A chrome part: a selector, or a role and an accessible name. */
+type Part = string | { role: ByRoleMatcher; name: string };
+
+// The cockpit's regions, by role and name where they have one. The mode
+// switcher and the panel rail are the cockpit's own (legacy cockpit only,
+// CL-3 deletes them with it); the Direct Layout body's regions and their
+// aliases are tested in direct-layout.dom.test.tsx.
 const CHROME = {
   header: "header",
   menubar: '[role="menubar"]',
   trigger: "[data-command-trigger]",
-  contextToolbar: "[data-context-toolbar]",
+  contextToolbar: { role: "group", name: "Control bar" },
   toolRail: "[data-tool-rail]",
-  panelRail: "[data-panel-rail]",
-  modeSwitcher: "[data-mode-switcher]",
+  panelRail: { role: "toolbar", name: "Panels" },
+  modeSwitcher: { role: "toolbar", name: "Workflow mode" },
   titleBar: "[data-doc-title-bar]",
   hRuler: "[data-h-ruler]",
   vRuler: "[data-v-ruler]",
   thumbnails: "[data-thumbnail-rail]",
-  left: '[aria-label="Left panels"]',
-  right: '[aria-label="Panels"]',
-} as const;
+  left: { role: "complementary", name: "Left panels" },
+  right: { role: "complementary", name: "Panels" },
+} satisfies Record<string, Part>;
 
 describe("chrome regions", () => {
   test("without a profile every region is there", async () => {
