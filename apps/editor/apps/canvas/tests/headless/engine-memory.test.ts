@@ -91,7 +91,9 @@ describe("engine memory across document loads", () => {
       const post = worker.postMessage.bind(worker);
       let registered = 0;
       worker.postMessage = (m: unknown, t?: unknown) => {
-        if ((m as { msg?: { kind?: string } })?.msg?.kind === "registerFont")
+        const sent = m as { msg?: { kind?: string }; op?: string };
+        // A face goes on the binary door (editor ADR 1250, decision 5).
+        if (sent?.msg?.kind === "registerFont" || sent?.op === "registerFont")
           registered++;
         post(m, t as never);
       };

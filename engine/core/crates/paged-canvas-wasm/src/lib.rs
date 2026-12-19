@@ -42,8 +42,8 @@ pub mod script_data;
 mod wasm {
     use crate::dispatch::{CacheEffect, WorkerCore};
     use paged_canvas::{
-        snap::SnapLine, CanvasOptions, LoadError, PageId, ProtocolVersion, WorkerToMain,
-        WorkerToMainKind, PROTOCOL_VERSION,
+        snap::SnapLine, LoadError, PageId, ProtocolVersion, WorkerToMain, WorkerToMainKind,
+        PROTOCOL_VERSION,
     };
     use serde::Serialize;
     use wasm_bindgen::prelude::*;
@@ -195,6 +195,49 @@ mod wasm {
             PROTOCOL_VERSION.0
         }
 
+        /// v93 (engine ADR 1396) — the active document's id: the one the raw
+        /// methods below, the presenter and the gesture buffer act on;
+        /// `undefined` when none is.
+        #[wasm_bindgen(js_name = activeDocument)]
+        pub fn active_document(&self) -> Option<String> {
+            self.core.active_document().map(str::to_string)
+        }
+
+        /// v93 (editor ADR 1250, decision 5) — `RegisterFont` with the face
+        /// as bytes, without the JSON envelope's peak (about 30 times the
+        /// face's size). `scope` is `"document"` (absent) or `"sceneLayer"`;
+        /// `doc` makes it that document's own face, absent a session face.
+        /// Returns the `fontRegistered` envelope as JSON.
+        #[wasm_bindgen(js_name = registerFontDirect)]
+        pub fn register_font_direct(
+            &mut self,
+            seq: u32,
+            family: String,
+            style: Option<String>,
+            bytes: Vec<u8>,
+            scope: Option<String>,
+            doc: Option<String>,
+        ) -> String {
+            let scope = match scope.as_deref() {
+                Some("sceneLayer") => paged_canvas::channel::FontScope::SceneLayer,
+                _ => paged_canvas::channel::FontScope::Document,
+            };
+            let msg = paged_canvas::MainToWorker {
+                seq: seq as u64,
+                protocol: PROTOCOL_VERSION,
+                doc,
+                kind: paged_canvas::MainToWorkerKind::RegisterFont {
+                    family,
+                    style,
+                    bytes: bytes.into(),
+                    scope,
+                },
+            };
+            let (reply, effect) = self.core.dispatch(msg, &now_ms);
+            self.apply_cache_effect(effect);
+            serde_json::to_string(&reply).unwrap_or_default()
+        }
+
         /// Worker-internal tile rendering. Bypasses the JSON
         /// `RequestSnapshot` round-trip — for the render loop that
         /// fires every frame, the JSON serialize/parse cost of a
@@ -273,6 +316,11 @@ mod wasm {
         /// otherwise. v84 (engine ADR 1314) — `firstPages` (page indices)
         /// loads progressively: those pages composed first, the document
         /// answered provisional, the rest composed by `composeNext`.
+        ///
+        /// v93 (engine ADR 1396) — `doc` names the document a replacing load
+        /// replaces (absent: the active one); `open: "add"` opens it beside
+        /// the open documents.
+        #[allow(clippy::too_many_arguments)]
         #[wasm_bindgen(js_name = loadDocumentDirect)]
         pub fn load_document_direct(
             &mut self,
@@ -281,52 +329,22 @@ mod wasm {
             font: Option<Vec<u8>>,
             cmyk_icc_profile: Option<Vec<u8>>,
             first_pages: Option<Vec<u32>>,
+            doc: Option<String>,
+            open: Option<String>,
         ) -> String {
-            let opts = CanvasOptions {
-                fonts: font.map(|b| vec![b]).unwrap_or_default(),
-                font_registry: self.core.font_registry.clone(),
-                scene_font_registry: self.core.scene_font_registry.clone(),
-                cmyk_icc_profile,
-                color_profiles: self.core.color_profiles.clone(),
-                asset_source: self.core.asset_source.clone(),
+            let open = match open.as_deref() {
+                Some("add") => paged_canvas::channel::OpenMode::Add,
+                _ => paged_canvas::channel::OpenMode::Replace,
             };
-            let doc_id = format!("doc-{}", seq);
-            // u64 because `WorkerToMain.seq` is u64 to match the
-            // JSON-channel envelope's existing sequence width.
-            let seq_u64 = seq as u64;
-            let loaded = match first_pages {
-                Some(first) => {
-                    let first: Vec<usize> = first.iter().map(|&i| i as usize).collect();
-                    paged_canvas::CanvasModel::load_progressive(doc_id, bytes, opts, &first)
-                }
-                None => paged_canvas::CanvasModel::load(doc_id, bytes, opts),
-            };
-            let reply = match loaded {
-                Ok(mut model) => {
-                    if let Some(depth) = self.core.history_depth {
-                        model.set_history_depth(depth);
-                    }
-                    let handle = model.handle();
-                    self.core.model = Some(model);
-                    // Engine ADR 1311 — the replaced document's decoded
-                    // pictures go with it.
-                    paged_canvas::clear_decoded_images();
-                    #[cfg(feature = "gpu")]
-                    {
-                        self.scene_cache.clear();
-                    }
-                    WorkerToMain {
-                        seq: Some(seq_u64),
-                        protocol: PROTOCOL_VERSION,
-                        kind: WorkerToMainKind::DocumentLoaded(handle),
-                    }
-                }
-                Err(e) => WorkerToMain {
-                    seq: Some(seq_u64),
-                    protocol: PROTOCOL_VERSION,
-                    kind: WorkerToMainKind::LoadFailed { error: e },
-                },
-            };
+            let (reply, effect) = self.core.load_document_bytes(
+                seq as u64,
+                bytes,
+                (font, cmyk_icc_profile),
+                first_pages.as_deref(),
+                doc.as_deref(),
+                open,
+            );
+            self.apply_cache_effect(effect);
             serde_json::to_string(&reply).unwrap_or_default()
         }
 
@@ -351,16 +369,19 @@ mod wasm {
             y: f32,
             w: f32,
             h: f32,
+            doc: Option<String>,
         ) -> String {
-            let (reply, effect) = self.core.submit_scene_image(
-                seq as u64,
-                element_id,
-                caller,
-                rgba,
-                width,
-                height,
-                (x, y, w, h),
-            );
+            let (reply, effect) = self.core.door(seq as u64, doc.as_deref(), |core| {
+                core.submit_scene_image(
+                    seq as u64,
+                    element_id,
+                    caller,
+                    rgba,
+                    width,
+                    height,
+                    (x, y, w, h),
+                )
+            });
             self.apply_cache_effect(effect);
             serde_json::to_string(&reply).unwrap_or_default()
         }
@@ -378,10 +399,11 @@ mod wasm {
             caller: Option<String>,
             rects: &[u32],
             rgba: &[u8],
+            doc: Option<String>,
         ) -> String {
-            let (reply, effect) = self
-                .core
-                .submit_scene_image_tiles(seq as u64, element_id, caller, rects, rgba);
+            let (reply, effect) = self.core.door(seq as u64, doc.as_deref(), |core| {
+                core.submit_scene_image_tiles(seq as u64, element_id, caller, rects, rgba)
+            });
             self.apply_cache_effect(effect);
             serde_json::to_string(&reply).unwrap_or_default()
         }
@@ -395,10 +417,11 @@ mod wasm {
             path: String,
             caller: Option<String>,
             bytes: Vec<u8>,
+            doc: Option<String>,
         ) -> String {
-            let (reply, effect) = self
-                .core
-                .write_paged_part_bytes(seq as u64, path, caller, bytes, &now_ms);
+            let (reply, effect) = self.core.door(seq as u64, doc.as_deref(), |core| {
+                core.write_paged_part_bytes(seq as u64, path, caller, bytes, &now_ms)
+            });
             self.apply_cache_effect(effect);
             serde_json::to_string(&reply).unwrap_or_default()
         }
@@ -406,8 +429,15 @@ mod wasm {
         /// v66 — a `.paged` part's bytes as a `Uint8Array`, or `undefined`
         /// when the part is absent or no document is loaded.
         #[wasm_bindgen(js_name = readPagedPartDirect)]
-        pub fn read_paged_part_direct(&self, path: &str) -> Option<Vec<u8>> {
-            self.core.read_paged_part_bytes(path)
+        pub fn read_paged_part_direct(
+            &mut self,
+            path: &str,
+            doc: Option<String>,
+        ) -> Option<Vec<u8>> {
+            self.core
+                .with_document(doc.as_deref(), |core| core.read_paged_part_bytes(path))
+                .ok()
+                .flatten()
         }
 
         /// `handleMessage` for a reply that carries a file: an export
@@ -434,8 +464,16 @@ mod wasm {
         /// with `encoded` a `Uint8Array`, or `undefined` when there is none
         /// (the cases `placedAssetBytes` answers `found: false`).
         #[wasm_bindgen(js_name = placedAssetBytesDirect)]
-        pub fn placed_asset_bytes_direct(&self, element_id: &str) -> Option<js_sys::Object> {
-            let (uri, width, height, bytes) = self.core.placed_asset_bytes(element_id)?;
+        pub fn placed_asset_bytes_direct(
+            &mut self,
+            element_id: &str,
+            doc: Option<String>,
+        ) -> Option<js_sys::Object> {
+            let (uri, width, height, bytes) = self
+                .core
+                .with_document(doc.as_deref(), |core| core.placed_asset_bytes(element_id))
+                .ok()
+                .flatten()?;
             let out = js_sys::Object::new();
             let set = |k: &str, v: JsValue| {
                 let _ = js_sys::Reflect::set(&out, &JsValue::from_str(k), &v);
@@ -481,10 +519,11 @@ mod wasm {
             seq: u32,
             mutation_json: &str,
             bytes: Vec<u8>,
+            doc: Option<String>,
         ) -> String {
-            let (reply, effect) =
-                self.core
-                    .mutate_with_bytes(seq as u64, mutation_json, bytes, &now_ms);
+            let (reply, effect) = self.core.door(seq as u64, doc.as_deref(), |core| {
+                core.mutate_with_bytes(seq as u64, mutation_json, bytes, &now_ms)
+            });
             self.apply_cache_effect(effect);
             serde_json::to_string(&reply).unwrap_or_default()
         }
@@ -500,14 +539,17 @@ mod wasm {
             applied_seq: f64,
             mutation_json: &str,
             bytes: Vec<u8>,
+            doc: Option<String>,
         ) -> String {
-            let (reply, effect) = self.core.amend_with_bytes(
-                seq as u64,
-                applied_seq as u64,
-                mutation_json,
-                bytes,
-                &now_ms,
-            );
+            let (reply, effect) = self.core.door(seq as u64, doc.as_deref(), |core| {
+                core.amend_with_bytes(
+                    seq as u64,
+                    applied_seq as u64,
+                    mutation_json,
+                    bytes,
+                    &now_ms,
+                )
+            });
             self.apply_cache_effect(effect);
             serde_json::to_string(&reply).unwrap_or_default()
         }
@@ -694,6 +736,8 @@ mod wasm {
             let Some(model) = self.core.model.as_ref() else {
                 return Ok(false);
             };
+            // Engine ADR 1396 — the active document's scenes.
+            let doc = self.core.active_key().unwrap_or_default();
             let mode = model.view_settings().mode;
             // A proof draws the pages without their edge (engine ADR 1306).
             let border = !model.view_settings().proof;
@@ -757,9 +801,9 @@ mod wasm {
                         Some(key) => SceneView::plates(key, pictures, k),
                         None => SceneView::for_page(mode, overprints, pictures, k),
                     };
-                    if self.scene_cache.get((idx, view)).is_none() {
+                    if self.scene_cache.get((doc, idx, view)).is_none() {
                         let scene = build_view_scene(model, built_page, view, border);
-                        self.scene_cache.insert((idx, view), scene);
+                        self.scene_cache.insert((doc, idx, view), scene);
                     }
                     visible.push((idx, view, x_pt, y_pt));
                 }
@@ -775,7 +819,7 @@ mod wasm {
             let pixel = mode.pixel_preview();
             let mut pages: Vec<(&paged_gpu::VelloScene, [f32; 6])> = Vec::new();
             for &(idx, view, x, y) in &visible {
-                if let Some(scene) = self.scene_cache.entries.get(&(idx, view)) {
+                if let Some(scene) = self.scene_cache.entries.get(&(doc, idx, view)) {
                     let placement = if pixel {
                         [1.0, 0.0, 0.0, 1.0, x, y]
                     } else {
@@ -955,7 +999,9 @@ mod wasm {
             match model.update_gesture_with_scale(handle, (dx, dy), modifiers, scale) {
                 Ok(result) => {
                     #[cfg(feature = "gpu")]
-                    self.scene_cache.clear();
+                    if let Some(key) = self.core.active_key() {
+                        self.scene_cache.clear_document(key);
+                    }
                     let outcome = GestureRawOutcome {
                         page_ids: result.page_ids,
                         snap_lines: result.snap_lines,
@@ -1051,23 +1097,38 @@ mod wasm {
         /// build there is no cache, so this compiles to a no-op (the
         /// effect is computed but ignored — identical to the old shell,
         /// where every `scene_cache` touch was `#[cfg(feature = "gpu")]`).
+        ///
+        /// Engine ADR 1396 — by document: the addressed document's effect
+        /// and those of the documents the message touched besides.
         #[cfg(feature = "gpu")]
         fn apply_cache_effect(&mut self, effect: CacheEffect) {
-            match effect {
-                CacheEffect::None => {}
-                CacheEffect::ClearAll => self.scene_cache.clear(),
-                CacheEffect::InvalidatePages(pages) => self.scene_cache.invalidate_pages(&pages),
+            for (doc, effect) in self.core.scene_effects(effect) {
+                match effect {
+                    CacheEffect::None => {}
+                    CacheEffect::ClearAll => self.scene_cache.clear_document(doc),
+                    CacheEffect::InvalidatePages(pages) => {
+                        self.scene_cache.invalidate_pages(doc, &pages)
+                    }
+                }
             }
         }
 
         #[cfg(not(feature = "gpu"))]
-        fn apply_cache_effect(&mut self, _effect: CacheEffect) {}
+        fn apply_cache_effect(&mut self, effect: CacheEffect) {
+            // No scene cache; the queued effects are dropped.
+            let _ = self.core.scene_effects(effect);
+        }
 
         /// The synchronous half of `renderSnapshotGpu`. `None` hands the
         /// request to the CPU path.
         #[cfg(feature = "gpu")]
         fn submit_snapshot(&self, message_json: &str) -> Option<SnapshotJob> {
             let msg: paged_canvas::MainToWorker = serde_json::from_str(message_json).ok()?;
+            // Engine ADR 1396 — the screen's device draws the active
+            // document; another one's snapshot goes the CPU path, routed.
+            if msg.doc.is_some() && msg.doc.as_deref() != self.core.active_document() {
+                return None;
+            }
             // Extensions ADR 338 — `only`, `clip`, `rgba` and a transparent
             // ground are drawn on the CPU rasterizer (the reply then
             // carries straight alpha and the region exactly).
@@ -1282,6 +1343,7 @@ mod wasm {
         serde_json::to_string(&WorkerToMain {
             seq: Some(seq),
             protocol: PROTOCOL_VERSION,
+            doc: None,
             kind,
         })
         .ok()

@@ -131,6 +131,7 @@ impl WorkerCore {
             MainToWorker {
                 seq,
                 protocol: PROTOCOL_VERSION,
+                doc: None,
                 kind: MainToWorkerKind::WritePagedPart {
                     path,
                     bytes: bytes.into(),
@@ -229,6 +230,7 @@ impl WorkerCore {
             MainToWorker {
                 seq,
                 protocol: PROTOCOL_VERSION,
+                doc: None,
                 kind,
             },
             clock,

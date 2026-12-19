@@ -143,3 +143,26 @@ fn the_store_keeps_to_its_budget_dropping_the_oldest_draw_first() {
     assert!(s.uncached >= 1);
     image_store::set_budget(image_store::DEFAULT_BUDGET_BYTES);
 }
+
+#[test]
+fn a_document_closed_takes_its_decodes_and_leaves_the_others() {
+    // Engine ADR 1396 — documents share the store; each decode is its own.
+    image_store::clear();
+    image_store::set_owner(1);
+    let a = page(lazy(jpeg(64, 64), 64, 64), 64.0);
+    let _ = draw(&a, 64.0, 72.0);
+    image_store::set_owner(2);
+    let b = page(lazy(jpeg(32, 32), 32, 32), 32.0);
+    let _ = draw(&b, 32.0, 72.0);
+    assert_eq!(image_store::stats().entries, 2);
+    image_store::evict_owner(1);
+    let s = image_store::stats();
+    assert_eq!(s.entries, 1);
+    assert_eq!(s.bytes, 32 * 32 * 4, "the second document's decode stays");
+    // It is still served from the store; the first is decoded again.
+    let _ = draw(&b, 32.0, 72.0);
+    assert_eq!(image_store::stats().decodes, s.decodes);
+    let _ = draw(&a, 64.0, 72.0);
+    assert_eq!(image_store::stats().decodes, s.decodes + 1);
+    image_store::set_owner(0);
+}

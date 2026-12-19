@@ -52,18 +52,107 @@ import {
 } from "./support";
 import { UndoGroupState } from "./undo-group";
 
+/** Messages about the session rather than one document (editor ADR 1250,
+ *  decisions 1 and 5): a document's client sends them without `doc`, and
+ *  every open document hears their replies. */
+const SESSION_KINDS: ReadonlySet<string> = new Set([
+  "hello",
+  "registerFont",
+  "clearFontRegistry",
+  "registerColorProfile",
+  "setHistoryDepth",
+  "setSnapSettings",
+  "setViewSettings",
+  "setSessionPolicy",
+  "requestDocuments",
+  "closeDocument",
+  "activateDocument",
+  "decodeImage",
+]);
+
+/** What an editor's clients share (editor ADR 1250, decision 4): the one
+ *  worker, the sequence and the tables of requests awaiting a reply, the
+ *  fatal state, the bridges, the session's faces and profiles, and the
+ *  open documents' clients ({@link DocumentClient}). A `CanvasClient`'s
+ *  constructor makes one; each document's client shares it. */
+export class EditorShared {
+  worker!: Worker;
+  /** The editor's own client's core. */
+  root!: ClientCore;
+  nextSeq = 1;
+  readonly pending = new Map<number, PendingReply>();
+  /** Who sent each request awaiting a reply: it hears the reply whatever
+   *  document it names. */
+  readonly requester = new Map<number, ClientCore>();
+  /** The cores of the documents' clients, beside the editor's own. */
+  readonly documents = new Set<ClientCore>();
+  /** Set once a document's client was made: from then on the editor's own
+   *  client names its document too. */
+  several = false;
+  /** `colorProfileNames` — every profile the worker confirmed. */
+  readonly colorProfiles: string[] = [];
+  defaultFontProvider?: () => Promise<Uint8Array | undefined>;
+  defaultFontFaces?: () => Promise<readonly DefaultFontFace[]>;
+  fatal: Error | null = null;
+  readonly fatalListeners = new Set<(error: Error) => void>();
+  hostObjects: HostObjectsAnswerer | null = null;
+  dataBridge: DataBridgeHost | null = null;
+  /** The engine's session font registry as the clients filled it. */
+  readonly fontRegistry: RegistryFace[] = [];
+  readonly loadDocPending = new Map<
+    number,
+    { resolve: (h: DocumentHandle) => void; reject: (e: Error) => void }
+  >();
+  readonly bytesPending = new Map<
+    number,
+    { resolve: (v: unknown) => void; reject: (e: Error) => void }
+  >();
+  nextBackendInfoSeq = 1;
+  readonly backendInfoPending = new Map<
+    number,
+    (info: SnapshotBackendInfo | null) => void
+  >();
+  nextJournalSeq = 1;
+  readonly journalPending = new Map<
+    number,
+    (drain: JournalDrain | null) => void
+  >();
+  nextVelloSeq = 1;
+  readonly velloPending = new Map<number, (bytes: Uint8Array | null) => void>();
+}
+
 /** The state behind a `CanvasClient` and the plumbing that moves its
  *  messages: the worker, the tables of requests awaiting a reply, the
- *  subscribers, and the bookkeeping the methods share. */
+ *  subscribers, and the bookkeeping the methods share. A document's client
+ *  ({@link DocumentClient}) has a core of its own over the editor's
+ *  {@link EditorShared}. */
 export class ClientCore {
-  readonly worker: Worker;
+  /** What this core shares with the editor's other clients. */
+  shared!: EditorShared;
+  /** A document's client: it names its document on every request, and
+   *  hears only that document's replies and notices. */
+  document = false;
+  /** Set once this document's client closed its document: its requests
+   *  were rejected with it, and later ones reject at once. */
+  closed: Error | null = null;
+  get worker(): Worker {
+    return this.shared.worker;
+  }
   /** The selection last posted (`setSelection`); `documentStats` posts it
    *  again. A new document starts with none. */
   lastSelection: ContentSelection | null = null;
-  /** `colorProfileNames` — every profile the worker confirmed. */
-  readonly colorProfiles: string[] = [];
-  nextSeq = 1;
-  readonly pending = new Map<number, PendingReply>();
+  get colorProfiles(): string[] {
+    return this.shared.colorProfiles;
+  }
+  get nextSeq(): number {
+    return this.shared.nextSeq;
+  }
+  set nextSeq(seq: number) {
+    this.shared.nextSeq = seq;
+  }
+  get pending(): Map<number, PendingReply> {
+    return this.shared.pending;
+  }
   readonly listeners = new Set<(msg: WorkerToMain) => void>();
   /** C-6 — the tile-fill subscribers (see {@link onResourceTilesNeeded}).
    *  Kept apart from {@link listeners} because the engine delivers the
@@ -72,19 +161,38 @@ export class ClientCore {
     (need: ResourceTilesNeededWire) => void
   >();
   /** See {@link CanvasClientOptions.defaultFontProvider}. */
-  readonly defaultFontProvider?: () => Promise<Uint8Array | undefined>;
+  get defaultFontProvider() {
+    return this.shared.defaultFontProvider;
+  }
   /** See {@link CanvasClientOptions.defaultFontFaces}. */
-  readonly defaultFontFaces?: () => Promise<readonly DefaultFontFace[]>;
+  get defaultFontFaces() {
+    return this.shared.defaultFontFaces;
+  }
   /** See {@link setActivePage}. Host-supplied, never engine-derived. */
   activePageHint: string | null = null;
   /** Set once the worker can no longer answer (boot failed, protocol or SAB
    *  layout mismatch, worker error, disposed). Every pending request was
    *  rejected with it, and every later request rejects with it at once. */
-  fatal: Error | null = null;
+  get fatal(): Error | null {
+    return this.shared.fatal;
+  }
+  set fatal(err: Error | null) {
+    this.shared.fatal = err;
+  }
   /** ADR 323 — answers a suspended script's `plugin:` calls. */
-  hostObjects: HostObjectsAnswerer | null = null;
+  get hostObjects(): HostObjectsAnswerer | null {
+    return this.shared.hostObjects;
+  }
+  set hostObjects(answer: HostObjectsAnswerer | null) {
+    this.shared.hostObjects = answer;
+  }
   /** Engine ADR 1014, amendment 2 — answers a script's `paged.data.*`. */
-  dataBridge: DataBridgeHost | null = null;
+  get dataBridge(): DataBridgeHost | null {
+    return this.shared.dataBridge;
+  }
+  set dataBridge(bridge: DataBridgeHost | null) {
+    this.shared.dataBridge = bridge;
+  }
   /** See {@link markSaved}: replies that may have changed the document,
    *  counted, and the count at the last save (`null`: never saved since
    *  the load). */
@@ -94,13 +202,16 @@ export class ClientCore {
   openedAtEdit = 0;
   readonly savedListeners = new Set<() => void>();
   /** See {@link onFatal}. */
-  readonly fatalListeners = new Set<(error: Error) => void>();
-  /** The engine's document font registry as this client filled it, in
-   *  order. The engine keeps ONE such registry, seeds every later load from
-   *  it and can only empty it whole, so this is what lets a load drop the
-   *  open document's faces and keep the session's (see
-   *  {@link registerDocumentFont}). */
-  readonly fontRegistry: RegistryFace[] = [];
+  get fatalListeners(): Set<(error: Error) => void> {
+    return this.shared.fatalListeners;
+  }
+  /** The engine's session font registry (its faces of document scope) as
+   *  the editor's clients filled it, in order: a face asked for again is
+   *  not sent twice. A document's own faces are the engine's to keep
+   *  (engine ADR 1396; {@link registerDocumentFont}). */
+  get fontRegistry(): RegistryFace[] {
+    return this.shared.fontRegistry;
+  }
   /** The open document's id (the last `documentLoaded`), or null. */
   openDocId: string | null = null;
   /** v91 (engine ADR 1389) — the open document's revision as the engine
@@ -134,14 +245,25 @@ export class ClientCore {
     /** The client this state belongs to: its public methods are called
      *  through it, as they were when this state lived in the class. */
     readonly client: CanvasClient,
-    options: CanvasClientOptions,
+    /** The editor's options, or the shared state of the editor whose
+     *  document this core's client is. */
+    options: CanvasClientOptions | EditorShared,
   ) {
-    this.defaultFontProvider = options.defaultFontProvider;
-    this.defaultFontFaces = options.defaultFontFaces;
+    if (options instanceof EditorShared) {
+      this.shared = options;
+      this.document = true;
+      options.documents.add(this);
+      options.several = true;
+      return;
+    }
+    this.shared = new EditorShared();
+    this.shared.root = this;
+    this.shared.defaultFontProvider = options.defaultFontProvider;
+    this.shared.defaultFontFaces = options.defaultFontFaces;
     if (options.workerFactory) {
-      this.worker = options.workerFactory();
+      this.shared.worker = options.workerFactory();
     } else if (options.workerUrl) {
-      this.worker = new Worker(options.workerUrl, { type: "module" });
+      this.shared.worker = new Worker(options.workerUrl, { type: "module" });
     } else {
       throw new Error(
         "CanvasClient: provide workerFactory (preferred, Vite `?worker`) or workerUrl.",
@@ -152,23 +274,60 @@ export class ClientCore {
     this.worker.addEventListener("messageerror", this.onMessageError);
   }
 
+  /**
+   * The document a request of `kind` names (editor ADR 1250, decision 2):
+   * a document's client names its own; the editor's client names the one
+   * it opened once a document's client was made, and none before (the
+   * active one). A session message names none.
+   */
+  address(kind: string): string | undefined {
+    if (SESSION_KINDS.has(kind) || this.openDocId === null) return undefined;
+    return this.document || this.shared.several ? this.openDocId : undefined;
+  }
+
+  /** A document's client with no document yet opens one beside the open
+   *  ones; any other load replaces the document it names. */
+  get opensBeside(): boolean {
+    return this.document && this.openDocId === null;
+  }
+
+  /** Why a request cannot be sent now, if it cannot. */
+  refused(): Error | null {
+    return this.fatal ?? this.closed;
+  }
+
+  /** Record `seq` as this core's request. */
+  claim(seq: number): void {
+    this.shared.requester?.set(seq, this);
+  }
+
   /** Post one message on the JSON channel. Synchronous up to the post, so
    *  messages reach the worker in call order (and it answers in order). */
   post(
     kind: MainToWorkerKind,
-    options: { typing?: boolean } = {},
+    options: { typing?: boolean; doc?: string } = {},
   ): Promise<WorkerToMain> {
-    if (this.fatal) return Promise.reject(this.fatal);
+    const refused = this.refused();
+    if (refused) return Promise.reject(refused);
     const seq = this.nextSeq++;
     if (options.typing) this.typingSeqs.add(seq);
-    const envelope: MainToWorker = {
+    const doc = options.doc ?? this.address(kind.kind);
+    // A document's client with no document yet opens one beside the others.
+    const sent =
+      (kind.kind === "loadDocument" || kind.kind === "newBlankDocument") &&
+      this.opensBeside
+        ? { ...kind, payload: { ...kind.payload, open: "add" as const } }
+        : kind;
+    const envelope = {
       seq,
       protocol: PROTOCOL_VERSION,
-      ...kind,
-    };
+      ...(doc ? { doc } : {}),
+      ...sent,
+    } as MainToWorker;
     const promise = new Promise<WorkerToMain>((resolve, reject) => {
       this.pending.set(seq, { resolve, reject });
     });
+    this.claim(seq);
     this.worker.postMessage({ kind: "channel", msg: envelope });
     const gate = this.replyGate;
     return gate ? promise.then((reply) => gate(kind.kind, reply)) : promise;
@@ -281,10 +440,9 @@ export class ClientCore {
     for (const wake of waiters) wake();
   }
 
-  readonly loadDocPending = new Map<
-    number,
-    { resolve: (h: DocumentHandle) => void; reject: (e: Error) => void }
-  >();
+  get loadDocPending(): EditorShared["loadDocPending"] {
+    return this.shared.loadDocPending;
+  }
 
   /** Register the default family's other faces (see
    *  {@link CanvasClientOptions.defaultFontFaces}). Never fails the load
@@ -343,9 +501,15 @@ export class ClientCore {
       case "pagedPartDeleted":
         this.editCount += 1;
         return;
+      case "documentClosed":
       case "loadCancelled":
-        // v91 (engine ADR 1389) — the composing document was closed.
-        if (msg.payload.cancelled && msg.payload.docId === this.openDocId) {
+        // v91 (engine ADR 1389) — the composing document was closed; v93
+        // (engine ADR 1396) — or any document, by its close.
+        if (
+          msg.kind === "documentClosed"
+            ? msg.payload.doc === this.openDocId
+            : msg.payload.cancelled && msg.payload.docId === this.openDocId
+        ) {
           this.openDocId = null;
           this.revision = null;
           this.lastSelection = null;
@@ -381,12 +545,15 @@ export class ClientCore {
     msg: Record<string, unknown> & { op: string },
     transfer: Transferable[],
   ): Promise<WorkerToMain> {
-    if (this.fatal) return Promise.reject(this.fatal);
+    const refused = this.refused();
+    if (refused) return Promise.reject(refused);
     const seq = this.nextSeq++;
     const promise = new Promise<WorkerToMain>((resolve, reject) => {
       this.pending.set(seq, { resolve, reject });
     });
-    this.worker.postMessage({ kind: "direct", seq, ...msg }, transfer);
+    this.claim(seq);
+    const doc = "doc" in msg ? msg["doc"] : (this.address(msg.op) ?? null);
+    this.worker.postMessage({ kind: "direct", seq, ...msg, doc }, transfer);
     return promise;
   }
 
@@ -394,7 +561,8 @@ export class ClientCore {
   postDirectBytes<T>(
     msg: Record<string, unknown> & { op: string },
   ): Promise<T> {
-    if (this.fatal) return Promise.reject(this.fatal);
+    const refused = this.refused();
+    if (refused) return Promise.reject(refused);
     const seq = this.nextSeq++;
     const promise = new Promise<T>((resolve, reject) => {
       this.bytesPending.set(seq, {
@@ -402,14 +570,15 @@ export class ClientCore {
         reject,
       });
     });
-    this.worker.postMessage({ kind: "direct", seq, ...msg });
+    this.claim(seq);
+    const doc = this.address(msg.op) ?? null;
+    this.worker.postMessage({ kind: "direct", seq, ...msg, doc });
     return promise;
   }
 
-  readonly bytesPending = new Map<
-    number,
-    { resolve: (v: unknown) => void; reject: (e: Error) => void }
-  >();
+  get bytesPending(): EditorShared["bytesPending"] {
+    return this.shared.bytesPending;
+  }
 
   /** Hand one ack's miss list to the tile-fill subscribers. A listener
    *  that throws must not strand the rest of the fill (or the ack's
@@ -437,17 +606,13 @@ export class ClientCore {
   ): RegistryFace | null {
     const held = this.fontRegistry.some(
       (f) =>
-        f.owner === null &&
-        f.family === family &&
-        f.style === style &&
-        sameBytes(f.bytes, bytes),
+        f.family === family && f.style === style && sameBytes(f.bytes, bytes),
     );
     if (held) return null;
     const face: RegistryFace = {
       family,
       style,
       bytes: bytes.slice(),
-      owner: null,
     };
     this.fontRegistry.push(face);
     return face;
@@ -479,54 +644,21 @@ export class ClientCore {
     return null;
   }
 
-  /** Register a recorded face again (posted, not awaited). */
-  repostFace(face: RegistryFace): void {
-    this.fontRegistry.push(face);
-    this.post({
-      kind: "registerFont",
-      payload: {
-        family: face.family,
-        style: face.style,
-        bytes: Array.from(face.bytes),
-        scope: "document",
-      },
-    }).then(
-      (reply) => {
-        if (reply.kind !== "fontRegistered") this.forgetFace(face);
-      },
-      () => this.forgetFace(face),
-    );
-  }
-
   /**
    * Every load that replaces the open document goes through here. The
-   * open document's faces are dropped BEFORE the load is posted: the
-   * registry is emptied and the session's faces registered again, and the
-   * worker answers in order, so the next document never lays out with
-   * them. Each of those changes re-lays out the outgoing document's text
-   * that names the families, and the worker repaints the pages the replies
-   * name. A load that fails leaves the document open, so its faces come
-   * back.
+   * engine drops the open document's own faces with it (engine ADR 1396):
+   * the next document lays out with the session's faces only. A load that
+   * fails leaves the document open, faces and all.
    */
   async replacingDocument<T>(
     start: () => Promise<T>,
     loaded: (result: T) => boolean,
   ): Promise<T> {
-    const dropped = this.fontRegistry.filter((f) => f.owner !== null);
-    if (dropped.length > 0) {
-      const keep = this.fontRegistry.filter((f) => f.owner === null);
-      this.fontRegistry.length = 0;
-      this.post({ kind: "clearFontRegistry", payload: null }).catch(
-        () => undefined,
-      );
-      for (const face of keep) this.repostFace(face);
-    }
     const pending = start();
     this.loading = pending;
     try {
       const result = await pending;
-      if (!loaded(result)) for (const face of dropped) this.repostFace(face);
-      else {
+      if (loaded(result)) {
         // The engine's gesture went with the document it held.
         this.liveGestures.clear();
         this.noteGestureSettled();
@@ -534,31 +666,46 @@ export class ClientCore {
         this.settleComposition();
       }
       return result;
-    } catch (err) {
-      for (const face of dropped) this.repostFace(face);
-      throw err;
     } finally {
       if (this.loading === pending) this.loading = null;
     }
   }
 
-  nextBackendInfoSeq = 1;
-  readonly backendInfoPending = new Map<
-    number,
-    (info: SnapshotBackendInfo | null) => void
-  >();
+  get nextBackendInfoSeq(): number {
+    return this.shared.nextBackendInfoSeq;
+  }
+  set nextBackendInfoSeq(seq: number) {
+    this.shared.nextBackendInfoSeq = seq;
+  }
+  get backendInfoPending(): EditorShared["backendInfoPending"] {
+    return this.shared.backendInfoPending;
+  }
+  get nextJournalSeq(): number {
+    return this.shared.nextJournalSeq;
+  }
+  set nextJournalSeq(seq: number) {
+    this.shared.nextJournalSeq = seq;
+  }
+  get journalPending(): EditorShared["journalPending"] {
+    return this.shared.journalPending;
+  }
+  get nextVelloSeq(): number {
+    return this.shared.nextVelloSeq;
+  }
+  set nextVelloSeq(seq: number) {
+    this.shared.nextVelloSeq = seq;
+  }
+  get velloPending(): EditorShared["velloPending"] {
+    return this.shared.velloPending;
+  }
 
-  nextJournalSeq = 1;
-  readonly journalPending = new Map<
-    number,
-    (drain: JournalDrain | null) => void
-  >();
-
-  nextVelloSeq = 1;
-  readonly velloPending = new Map<number, (bytes: Uint8Array | null) => void>();
-
-  /** `CanvasClient.dispose`. */
+  /** `CanvasClient.dispose`. A document's client lets its document go
+   *  ({@link forget}); the editor's ends the worker. */
   dispose(): void {
+    if (this.document) {
+      this.forget(new Error("DocumentClient disposed"));
+      return;
+    }
     this.worker.removeEventListener("message", this.onMessage);
     this.worker.removeEventListener("error", this.onWorkerError);
     this.worker.removeEventListener("messageerror", this.onMessageError);
@@ -583,6 +730,7 @@ export class ClientCore {
     this.bytesPending.clear();
     for (const p of byteReads) p.reject(err);
     this.pending.clear();
+    this.shared.requester?.clear();
     this.loadDocPending.clear();
     this.journalPending.clear();
     this.velloPending.clear();
@@ -675,6 +823,8 @@ export class ClientCore {
     if (raw && raw.kind === "loadDocumentBinaryReply") {
       const r = event.data as { seq: number; replyJson: string };
       const pending = this.loadDocPending.get(r.seq);
+      const requester = this.shared.requester.get(r.seq);
+      this.shared.requester.delete(r.seq);
       if (!pending) return;
       this.loadDocPending.delete(r.seq);
       try {
@@ -699,9 +849,7 @@ export class ClientCore {
       // the worker side; main-thread listeners that want to know
       // can subscribe).
       try {
-        const parsed = JSON.parse(r.replyJson) as WorkerToMain;
-        this.trackEdits(parsed);
-        this.emit(parsed);
+        this.route(JSON.parse(r.replyJson) as WorkerToMain, requester);
       } catch {
         // already handled
       }
@@ -716,6 +864,7 @@ export class ClientCore {
         asset?: unknown;
       };
       const p = this.bytesPending.get(r.seq);
+      this.shared.requester.delete(r.seq);
       if (p) {
         this.bytesPending.delete(r.seq);
         p.resolve("asset" in r ? (r.asset ?? null) : (r.bytes ?? null));
@@ -761,18 +910,13 @@ export class ClientCore {
       return;
     }
     const msg = event.data as WorkerToMain;
-    // v91 (engine ADR 1389) — a composition step of a document no longer
-    // open (a load cancelled or replaced, its step late) is dropped.
-    if (
-      msg.kind === "compositionProgress" &&
-      msg.payload.docId &&
-      msg.payload.docId !== this.openDocId
-    )
-      return;
     // Settle callers a lifecycle warning strands; the warning still fans
     // out below (the shell journals it).
     if (msg.kind === "warning") this.settleFromWarning(msg);
+    let requester: ClientCore | undefined;
     if (msg.seq !== null) {
+      requester = this.shared.requester.get(msg.seq);
+      this.shared.requester.delete(msg.seq);
       // Resolve the matching `send(...)` promise first so the
       // request-reply path stays the lowest-latency one.
       const p = this.pending.get(msg.seq);
@@ -781,6 +925,38 @@ export class ClientCore {
         p.resolve(msg);
       }
     }
+    this.route(msg, requester);
+  };
+
+  /**
+   * Editor ADR 1250, decision 2 — hand `msg` to the clients that hear it:
+   * the one that asked, and every client of the document it names (all of
+   * them when it names none: a session message). Until a document's client
+   * is made the editor's hears everything, as it always has.
+   */
+  route(msg: WorkerToMain, requester: ClientCore | undefined): void {
+    const doc = msg.doc ?? null;
+    const alone = !this.shared.several;
+    for (const core of [this, ...(this.shared.documents ?? [])]) {
+      if (core === requester || doc === null || core.openDocId === doc)
+        core.hear(msg);
+      else if (core === this && alone) core.hear(msg);
+    }
+  }
+
+  /** What one client does with a message it hears. */
+  hear(heard: WorkerToMain): void {
+    const msg = ownRelayout(heard, this.openDocId);
+    // v91 (engine ADR 1389) — a composition step of a document no longer
+    // open (a load cancelled or replaced, its step late) is dropped.
+    if (
+      msg.kind === "compositionProgress" &&
+      msg.payload.docId &&
+      msg.payload.docId !== this.openDocId
+    )
+      return;
+    const closes =
+      msg.kind === "documentClosed" && msg.payload.doc === this.openDocId;
     this.trackEdits(msg);
     if (msg.kind === "compositionProgress" && msg.payload.done) {
       this.settleComposition(msg.payload);
@@ -803,7 +979,65 @@ export class ClientCore {
     // `client.mutate(...)` caller awaits the promise). Without this
     // broadcast, only the awaiter sees the reply.
     this.emit(msg);
-  };
+    // Its document closed elsewhere: this document's client is done.
+    if (closes && this.document) this.forget(documentClosed(msg.payload.doc));
+  }
+
+  /** This document's client is done (its document closed): its requests
+   *  in flight are rejected with `err`, and nothing reaches it again, a
+   *  late answer included (editor ADR 1250, decision 3). */
+  forget(err: Error): void {
+    if (this.closed) return;
+    this.closed = err;
+    this.releaseTyping();
+    this.shared.documents.delete(this);
+    for (const [seq, core] of this.shared.requester) {
+      if (core !== this) continue;
+      this.shared.requester.delete(seq);
+      const p =
+        this.pending.get(seq) ??
+        this.bytesPending.get(seq) ??
+        this.loadDocPending.get(seq);
+      this.pending.delete(seq);
+      this.bytesPending.delete(seq);
+      this.loadDocPending.delete(seq);
+      p?.reject(err);
+    }
+    this.liveGestures.clear();
+    this.noteGestureSettled();
+    this.settleComposition(null);
+    this.openDocId = null;
+    this.revision = null;
+  }
+}
+
+/** The error a closed document's requests reject with. */
+export function documentClosed(doc: string | null): Error {
+  return new Error(`document ${doc ?? "(none)"} was closed`);
+}
+
+/**
+ * A session face's reply re-lays out every open document, and names each
+ * one's pages in `documents` (engine ADR 1396). A document's client hears
+ * its own pages there, or none; the top-level fields are the active
+ * document's.
+ */
+function ownRelayout(msg: WorkerToMain, docId: string | null): WorkerToMain {
+  if (msg.kind !== "fontRegistered" && msg.kind !== "fontRegistryCleared")
+    return msg;
+  const documents = msg.payload.documents ?? [];
+  if (msg.doc || docId === null || documents.length === 0) return msg;
+  const mine = documents.find((d) => d.docId === docId);
+  return {
+    ...msg,
+    payload: {
+      ...msg.payload,
+      pageIds: mine?.pageIds ?? [],
+      pageStructureChanged: mine?.pageStructureChanged ?? false,
+      pageSizesPt: mine?.pageSizesPt ?? null,
+      pageOriginsPt: mine?.pageOriginsPt ?? null,
+    },
+  } as WorkerToMain;
 }
 
 /** The state of a client made from `CanvasClient.prototype` without its
@@ -811,7 +1045,11 @@ export class ClientCore {
  *  field unset, as that object's own fields were while the state lived on
  *  it, so what such a client could do it still can. */
 export function detachedCore(client: CanvasClient): ClientCore {
-  const core = Object.create(ClientCore.prototype) as { client: CanvasClient };
+  const core = Object.create(ClientCore.prototype) as {
+    client: CanvasClient;
+    shared: EditorShared;
+  };
   core.client = client;
+  core.shared = Object.create(EditorShared.prototype) as EditorShared;
   return core as ClientCore;
 }

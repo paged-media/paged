@@ -4,10 +4,11 @@
   "protocol": 93,
   "counts": {
     "clientMembers": 132,
-    "wireKinds": 82,
-    "exports": 106
+    "wireKinds": 85,
+    "exports": 111
   },
   "wireKinds": [
+    "activateDocument",
     "amendMutation",
     "beginGesture",
     "beginGestureAt",
@@ -16,6 +17,7 @@
     "claimImageResource",
     "clearFontRegistry",
     "clearSceneLayer",
+    "closeDocument",
     "commitGesture",
     "deletePagedPart",
     "endCoalesce",
@@ -47,6 +49,7 @@
     "requestColorPreview",
     "requestDerivedTemplateFields",
     "requestDocumentMeta",
+    "requestDocuments",
     "requestElementGeometry",
     "requestElementProperties",
     "requestExplain",
@@ -96,6 +99,12 @@
       "envelope": "loadDocumentBinary",
       "kind": "loadDocument",
       "why": "a multi-MB IDML pays ~8x through Array.from -> JSON.stringify -> serde_json, and above ~80 MB it trips a Vec::with_capacity overflow on wasm32; the shell transfers the ArrayBuffer instead and the worker sends loadDocument"
+    },
+    "registerFont": {
+      "envelope": "direct",
+      "op": "registerFont",
+      "kind": "registerFont",
+      "why": "a face's bytes peak at about 30 times their size as a JSON number array; the shell transfers them on the binary door, and the engine's registerFontDirect registers them as registerFont does (editor ADR 1250, decision 5)"
     }
   },
   "groups": [
@@ -1120,6 +1129,12 @@
           "summary": null
         },
         {
+          "name": "DocumentEntry",
+          "kind": "type",
+          "signature": "DocumentEntry",
+          "summary": null
+        },
+        {
           "name": "DocumentHandle",
           "kind": "type",
           "signature": "DocumentHandle",
@@ -1129,6 +1144,18 @@
           "name": "DocumentMeta",
           "kind": "type",
           "signature": "DocumentMeta",
+          "summary": null
+        },
+        {
+          "name": "DocumentRelayout",
+          "kind": "type",
+          "signature": "DocumentRelayout",
+          "summary": null
+        },
+        {
+          "name": "OpenMode",
+          "kind": "type",
+          "signature": "OpenMode",
           "summary": null
         },
         {
@@ -3035,6 +3062,43 @@
           "name": "JournalBundle",
           "kind": "type",
           "signature": "JournalBundle",
+          "summary": null
+        }
+      ]
+    },
+    {
+      "key": "documents",
+      "title": "Several documents",
+      "summary": "Editor ADR 1250, engine ADR 1396 — a DocumentClient per open document over the editor's one CanvasClient and worker: it names its document on every request and hears only that document's replies and notices.",
+      "members": [
+        {
+          "name": "DocumentClient",
+          "kind": "type",
+          "signature": "DocumentClient",
+          "summary": null
+        },
+        {
+          "name": "documentClientOf",
+          "kind": "value",
+          "signature": "documentClientOf",
+          "summary": null
+        },
+        {
+          "name": "listDocuments",
+          "kind": "value",
+          "signature": "listDocuments",
+          "summary": null
+        },
+        {
+          "name": "openBlankDocument",
+          "kind": "value",
+          "signature": "openBlankDocument",
+          "summary": null
+        },
+        {
+          "name": "openDocument",
+          "kind": "value",
+          "signature": "openDocument",
           "summary": null
         }
       ]

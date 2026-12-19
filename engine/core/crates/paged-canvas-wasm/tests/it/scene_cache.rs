@@ -30,19 +30,19 @@ fn each_view_has_its_own_scene_of_a_page__feat__the_renderer_view_modes() {
     let preview = SceneView::for_page(ViewMode::Preview, false, false, 2.0);
     let outline = SceneView::for_page(ViewMode::Outline, false, false, 2.0);
     assert_ne!(preview, outline);
-    cache.insert((0, preview), "preview");
+    cache.insert((1, 0, preview), "preview");
     assert!(
-        cache.get((0, outline)).is_none(),
+        cache.get((1, 0, outline)).is_none(),
         "Outline must not reuse Preview"
     );
-    cache.insert((0, outline), "outline");
-    assert_eq!(cache.get((0, preview)), Some(&"preview"));
-    assert_eq!(cache.get((0, outline)), Some(&"outline"));
+    cache.insert((1, 0, outline), "outline");
+    assert_eq!(cache.get((1, 0, preview)), Some(&"preview"));
+    assert_eq!(cache.get((1, 0, outline)), Some(&"outline"));
     // An edit of page 0 drops both; page 1 keeps its scene.
-    cache.insert((1, preview), "other page");
-    cache.invalidate_pages(&[0]);
-    assert!(!cache.contains((0, preview)) && !cache.contains((0, outline)));
-    assert!(cache.contains((1, preview)));
+    cache.insert((1, 1, preview), "other page");
+    cache.invalidate_pages(1, &[0]);
+    assert!(!cache.contains((1, 0, preview)) && !cache.contains((1, 0, outline)));
+    assert!(cache.contains((1, 1, preview)));
 }
 
 #[test]
@@ -94,13 +94,13 @@ fn the_bucket_matches_the_rasterizers_and_the_budget_evicts_lru() {
         );
     }
     let mut cache: SceneCache<u32> = SceneCache::new(2);
-    cache.insert((0, SceneView::Knockout), 0);
-    cache.insert((1, SceneView::Knockout), 1);
-    cache.get((0, SceneView::Knockout));
-    cache.insert((2, SceneView::Knockout), 2);
-    assert!(cache.contains((0, SceneView::Knockout)));
+    cache.insert((1, 0, SceneView::Knockout), 0);
+    cache.insert((1, 1, SceneView::Knockout), 1);
+    cache.get((1, 0, SceneView::Knockout));
+    cache.insert((1, 2, SceneView::Knockout), 2);
+    assert!(cache.contains((1, 0, SceneView::Knockout)));
     assert!(
-        !cache.contains((1, SceneView::Knockout)),
+        !cache.contains((1, 1, SceneView::Knockout)),
         "least recent goes"
     );
     cache.set_max_entries(1);
@@ -143,4 +143,26 @@ fn a_plate_view_is_its_own_scene_keyed_by_its_plates__feat__editor_shell_panels_
     let pictures = SceneView::plates(1, true, 3.0);
     assert_eq!(pictures.scale(), Some(picture_octave(3.0)));
     assert_ne!(pictures, SceneView::plates(1, true, 9.0));
+}
+
+#[test]
+fn documents_share_the_cache_and_keep_their_scenes_apart() {
+    // Engine ADR 1396 — two open copies of one template have the same
+    // pages; each document's scenes are its own.
+    let view = SceneView::Knockout;
+    let mut cache: SceneCache<&str> = SceneCache::new(8);
+    cache.insert((1, 0, view), "first copy");
+    cache.insert((2, 0, view), "second copy");
+    assert_eq!(cache.get((1, 0, view)), Some(&"first copy"));
+    assert_eq!(cache.get((2, 0, view)), Some(&"second copy"));
+    cache.invalidate_pages(1, &[0]);
+    assert!(!cache.contains((1, 0, view)));
+    assert!(
+        cache.contains((2, 0, view)),
+        "the other document keeps page 0"
+    );
+    cache.insert((1, 1, view), "page 1");
+    cache.clear_document(2);
+    assert!(!cache.contains((2, 0, view)));
+    assert!(cache.contains((1, 1, view)));
 }

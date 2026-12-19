@@ -40,6 +40,23 @@ export interface EngineCanvasWorker {
     bytes: Uint8Array,
     font?: Uint8Array | null,
     cmykIccProfile?: Uint8Array | null,
+    firstPages?: Uint32Array | null,
+    /** v93 (engine ADR 1396) — the document a replacing load replaces. */
+    doc?: string | null,
+    /** v93 — `"add"` opens it beside the open documents. */
+    open?: string | null,
+  ): string;
+  /** v93 (engine ADR 1396) — the active document's id. */
+  activeDocument?(): string | undefined;
+  /** v93 (editor ADR 1250, decision 5) — a face as bytes; `doc` makes it
+   *  that document's own. */
+  registerFontDirect?(
+    seq: number,
+    family: string,
+    style: string | undefined,
+    bytes: Uint8Array,
+    scope: string | undefined,
+    doc: string | undefined,
   ): string;
   runResolveJson(): string | undefined;
   measureText?(
@@ -66,6 +83,7 @@ export interface EngineCanvasWorker {
     y: number,
     w: number,
     h: number,
+    doc?: string,
   ): string;
   submitSceneImageTilesDirect?(
     seq: number,
@@ -73,16 +91,19 @@ export interface EngineCanvasWorker {
     caller: string | undefined,
     rects: Uint32Array,
     rgba: Uint8Array,
+    doc?: string,
   ): string;
   writePagedPartDirect?(
     seq: number,
     path: string,
     caller: string | undefined,
     bytes: Uint8Array,
+    doc?: string,
   ): string;
-  readPagedPartDirect?(path: string): Uint8Array | undefined;
+  readPagedPartDirect?(path: string, doc?: string): Uint8Array | undefined;
   placedAssetBytesDirect?(
     elementId: string,
+    doc?: string,
   ):
     | { uri: string; width: number; height: number; encoded: Uint8Array }
     | undefined;
@@ -90,12 +111,14 @@ export interface EngineCanvasWorker {
     seq: number,
     mutationJson: string,
     bytes: Uint8Array,
+    doc?: string,
   ): string;
   amendWithBytesDirect?(
     seq: number,
     appliedSeq: number,
     mutationJson: string,
     bytes: Uint8Array,
+    doc?: string,
   ): string;
   free(): void;
 }

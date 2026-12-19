@@ -27,6 +27,7 @@ fn send(core: &mut WorkerCore, kind: MainToWorkerKind) {
     let msg = MainToWorker {
         seq: 1,
         protocol: PROTOCOL_VERSION,
+        doc: None,
         kind,
     };
     let _ = core.dispatch(msg, &|| 0.0);

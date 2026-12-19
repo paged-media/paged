@@ -28,6 +28,11 @@
 //! a page that overprints is a CPU raster made at one scale. So the key is
 //! `(page, SceneView)`, switching views never serves a stale scene, and
 //! switching back finds the earlier one still cached.
+//!
+//! The documents a worker holds share one cache (editor ADR 1250, engine
+//! ADR 1396), so the key leads with the document's key: two open copies of
+//! one template have the same pages, and a replaced document's key is
+//! never reused.
 
 use std::collections::{HashMap, VecDeque};
 
@@ -108,11 +113,15 @@ pub fn picture_octave(px_per_pt: f32) -> f32 {
     s.log2().ceil().exp2()
 }
 
-/// LRU cache of page scenes. Keys are `(page index, view)`; eviction drops
-/// the least recently used entry once there are more than `max_entries`.
+/// A cached scene's key: the document's key, the page index, the view.
+pub type SceneKey = (u32, usize, SceneView);
+
+/// LRU cache of page scenes. Keys are [`SceneKey`]s; eviction drops the
+/// least recently used entry, of whichever document, once there are more
+/// than `max_entries`.
 pub struct SceneCache<V> {
-    pub entries: HashMap<(usize, SceneView), V>,
-    order: VecDeque<(usize, SceneView)>,
+    pub entries: HashMap<SceneKey, V>,
+    order: VecDeque<SceneKey>,
     pub max_entries: usize,
 }
 
@@ -130,23 +139,31 @@ impl<V> SceneCache<V> {
         self.order.clear();
     }
 
-    /// Drop every view's scene of `pages`; other pages keep theirs.
-    pub fn invalidate_pages(&mut self, pages: &[usize]) {
+    /// Drop every scene of document `doc`; the other documents keep theirs.
+    pub fn clear_document(&mut self, doc: u32) {
+        self.entries.retain(|(d, _, _), _| *d != doc);
+        self.order.retain(|(d, _, _)| *d != doc);
+    }
+
+    /// Drop every view's scene of document `doc`'s `pages`; other pages and
+    /// documents keep theirs.
+    pub fn invalidate_pages(&mut self, doc: u32, pages: &[usize]) {
         if pages.is_empty() {
             return;
         }
-        self.entries.retain(|(p, _), _| !pages.contains(p));
-        self.order.retain(|(p, _)| !pages.contains(p));
+        let gone = |(d, p, _): &SceneKey| *d == doc && pages.contains(p);
+        self.entries.retain(|k, _| !gone(k));
+        self.order.retain(|k| !gone(k));
     }
 
-    fn touch(&mut self, key: (usize, SceneView)) {
+    fn touch(&mut self, key: SceneKey) {
         if let Some(pos) = self.order.iter().position(|k| *k == key) {
             self.order.remove(pos);
         }
         self.order.push_front(key);
     }
 
-    pub fn get(&mut self, key: (usize, SceneView)) -> Option<&V> {
+    pub fn get(&mut self, key: SceneKey) -> Option<&V> {
         if self.entries.contains_key(&key) {
             self.touch(key);
             self.entries.get(&key)
@@ -155,11 +172,11 @@ impl<V> SceneCache<V> {
         }
     }
 
-    pub fn contains(&self, key: (usize, SceneView)) -> bool {
+    pub fn contains(&self, key: SceneKey) -> bool {
         self.entries.contains_key(&key)
     }
 
-    pub fn insert(&mut self, key: (usize, SceneView), value: V) {
+    pub fn insert(&mut self, key: SceneKey, value: V) {
         self.entries.insert(key, value);
         self.touch(key);
         self.trim();
