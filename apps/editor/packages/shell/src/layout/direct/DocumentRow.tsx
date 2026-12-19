@@ -28,7 +28,7 @@
 // · The save status is the editor's one SaveStatus (editor ADR 1203).
 // · Undo and Redo run the document's history (`paged.editor.undo`,
 //   `.redo`), never the workspace's (Window ▸ Undo workspace change).
-// · Proof ▾ lists the View menu's screen modes (its "modes" group: Proof
+// · Proof ▾ lists the View menu's screen modes (its "proof" group: Proof
 //   view, Outline, Overprint and Pixel Preview), checked as the menu
 //   checks them.
 // · The document tabs' slot is empty until several documents open in one
@@ -64,6 +64,7 @@ import { useCurrentPage } from "../../state/use-current-page";
 import { useViewedSpread } from "../../state/viewed-spread";
 import { useWorkspaceAllocation } from "./allocation";
 import { DL } from "./messages";
+import { proofRows } from "./proof-rows";
 
 export const DOCUMENT_UNDO = "paged.editor.undo";
 export const DOCUMENT_REDO = "paged.editor.redo";
@@ -235,18 +236,11 @@ function ProofChooser() {
   const registries = useRegistries();
   const menus = useRegistryView(registries.menus);
   const commands = useRegistryView(registries.commands);
-  const items = menus
-    .list()
-    .filter(
-      (m) =>
-        m.group === "modes" &&
-        m.path.startsWith("View/") &&
-        m.path.split("/").length === 2 &&
-        m.command !== undefined &&
-        commands.get(m.command) !== undefined &&
-        commands.offered?.(m.command) !== false,
-    )
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const items = proofRows(menus.list()).filter(
+    (m) =>
+      commands.get(m.command!) !== undefined &&
+      commands.offered?.(m.command!) !== false,
+  );
   if (items.length === 0) return null;
   return (
     <DropdownMenu>
@@ -288,7 +282,7 @@ function ProofItems({
           checked={isChecked(m.checked, paged)}
           onSelect={() => void commands.invoke(m.command!)}
         >
-          {menuLabel(strings, m.path.slice("View/".length))}
+          {menuLabel(strings, m.path.slice(m.path.lastIndexOf("/") + 1))}
         </DropdownMenuCheckboxItem>
       ))}
     </>

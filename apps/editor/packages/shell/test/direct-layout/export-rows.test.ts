@@ -17,23 +17,37 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The header's Export ▾ (layout/direct/export-rows.ts) over the menus'
-// own placement tables: a row that moves within the File menu stays in it.
+// The header's Export ▾ (layout/direct/export-rows.ts) and the document
+// row's Proof ▾ (proof-rows.ts) over the menus' own placement tables: a
+// row that moves within its menu stays in the button.
 
 import { describe, expect, test } from "bun:test";
 
 import { menuPlacements } from "../../src/chrome/menu/placement";
 import { exportRows } from "../../src/layout/direct/export-rows";
+import { proofRows } from "../../src/layout/direct/proof-rows";
+
+/** Every placed menu row, as the registry lists it. */
+const placed = () =>
+  menuPlacements().map((p) => ({
+    command: p.command,
+    group: p.group,
+    order: p.order,
+    path: `${p.path}/${p.label}`,
+  }));
+
+test("Proof ▾ lists the View menu's screen modes, in its order, wherever the menu puts them", () => {
+  expect(proofRows(placed()).map((m) => m.command)).toEqual([
+    "paged.view.toggleScreenPreview",
+    "paged.view.outline",
+    "paged.view.overprintPreview",
+    "paged.view.pixelPreview",
+  ]);
+});
 
 describe("Export ▾", () => {
   test("lists the File menu's other exports, in its order, wherever the menu puts them", () => {
-    const rows = menuPlacements().map((p) => ({
-      command: p.command,
-      group: p.group,
-      order: p.order,
-      path: `${p.path}/${p.label}`,
-    }));
-    expect(exportRows(rows).map((m) => m.command)).toEqual([
+    expect(exportRows(placed()).map((m) => m.command)).toEqual([
       "paged.file.saveAsIdml",
       "paged.file.exportSvgPage",
       "paged.file.exportSvgSelection",
