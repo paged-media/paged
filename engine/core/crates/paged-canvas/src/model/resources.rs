@@ -1118,7 +1118,7 @@ fn data_uri_pixel_size(link: &str) -> Option<(u32, u32)> {
     if !link.starts_with("data:") {
         return None;
     }
-    let bytes = crate::virtual_set::decode_asset(link).ok()?;
+    let bytes = super::virtual_set::decode_asset(link).ok()?;
     paged_raster::probe(&bytes)
         .ok()
         .map(|i| (i.width, i.height))
