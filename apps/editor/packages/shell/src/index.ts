@@ -1159,6 +1159,13 @@ export {
   WORKSPACE_REDO_COMMAND,
   WORKSPACE_UNDO_COMMAND,
 } from "./layout/direct/direct-layout-state";
+// What a panel puts in its group's "⋯", and a menu of the same entries
+// behind a button of its own.
+export {
+  PanelMenu,
+  PanelMenuButton,
+  type PanelMenuItem,
+} from "./layout/panel-menu";
 export {
   allocateWorkspace,
   groupMinHeight,

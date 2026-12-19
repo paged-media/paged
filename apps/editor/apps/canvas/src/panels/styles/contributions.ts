@@ -70,6 +70,10 @@ export const STYLES_PANELS = {
     get title() {
       return t(M.paragraphStyles);
     },
+    // Its kind switch shows the character and object styles too.
+    get tabTitle() {
+      return t(M.stylesTab);
+    },
     component: ParagraphStylesPanel,
     defaultDock: "right",
     defaultGroup: "styles",

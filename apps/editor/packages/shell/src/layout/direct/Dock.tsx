@@ -20,9 +20,11 @@
 // A Direct Layout dock (brief ch07, 07.01): a column of panel groups on
 // the dock bed. A group is a panel on the bed's gutter colour with the
 // contact shadow on its perimeter; its header (GroupHeader) is the tab
-// strip of the panels it holds, with the collapse chevron, "+" (add a
-// panel to the group), the pin (keep the shown panel open) and "⋯" (Move
-// panel…, Close). The shown panel renders through the panel registry
+// strip of the panels it holds, then "+" (add a panel to the group) and
+// "⋯" (the shown panel's own commands, Move panel…, Collapse, Close). The
+// pin (keep the shown panel open) shows while it holds; it and the collapse
+// chevron otherwise come with the pointer or the focus. A group that is a
+// labelled row begins with its chevron. The shown panel renders through the panel registry
 // (PanelHost), so a group shows what the cockpit's docks show; a tab whose
 // panel is not registered (a plugin that did not load, a panel this
 // editor's features leave out) is not drawn, and stays in the stored
@@ -78,8 +80,13 @@ import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
 import { SelectionShown } from "../../state/selection-context";
+import {
+  PanelMenuEntries,
+  PanelMenuHost,
+  type PanelMenuItem,
+} from "../panel-menu";
 import { groupMinHeight } from "./allocator";
-import { DEFAULT_DOCK_WIDTH, type DockSide } from "./composition";
+import { DEFAULT_DOCK_WIDTH, groupShare, type DockSide } from "./composition";
 import { useDirectLayout } from "./direct-layout-state";
 import { useDocking } from "./DockDrag";
 import {
@@ -328,6 +335,9 @@ function PanelGroup({
   const tabDomId = (id: string) => `${ids}-tab-${id}`;
   const panelDomId = (id: string) => `${ids}-panel-${id}`;
   const height = groupHeight({ ...group, active });
+  // The shown panel's own entries of "⋯" (panel-kit's PanelMenu), read when
+  // the menu opens.
+  const [menus] = useState(() => new PanelMenus());
   return (
     <section
       // A group only another workspace has is no place in this one.
@@ -340,7 +350,7 @@ function PanelGroup({
         flex: collapsed
           ? "0 0 auto"
           : height === null
-            ? "1 1 0"
+            ? `${groupShare(group.id)} 1 0`
             : `0 1 ${height}px`,
         minHeight: collapsed ? undefined : groupMinHeight(),
       }}
@@ -358,6 +368,7 @@ function PanelGroup({
           collapsed={collapsed}
           tabDomId={tabDomId}
           panelDomId={panelDomId}
+          menus={menus}
         />
       )}
       <div style={{ ...contentStyle, display: collapsed ? "none" : "flex" }}>
@@ -376,9 +387,11 @@ function PanelGroup({
               style={panelStyle}
             >
               <SelectionShown shown={id === active && !collapsed}>
-                <LockedPanel panelId={id}>
-                  <PanelHost id={id} />
-                </LockedPanel>
+                <PanelMenuHost value={stripHidden ? null : menus.of(id)}>
+                  <LockedPanel panelId={id}>
+                    <PanelHost id={id} />
+                  </LockedPanel>
+                </PanelMenuHost>
               </SelectionShown>
             </div>
           </Activity>
@@ -386,6 +399,34 @@ function PanelGroup({
       </div>
     </section>
   );
+}
+
+/** What each panel of a group puts in the group's "⋯" while it shows. */
+class PanelMenus {
+  private readonly read = new Map<string, () => readonly PanelMenuItem[]>();
+  private readonly hosts = new Map<
+    string,
+    (read: () => readonly PanelMenuItem[]) => () => void
+  >();
+
+  /** Where panel `id` offers its entries (one function per panel). */
+  of(id: string): (read: () => readonly PanelMenuItem[]) => () => void {
+    let host = this.hosts.get(id);
+    if (!host) {
+      host = (read) => {
+        this.read.set(id, read);
+        return () => {
+          if (this.read.get(id) === read) this.read.delete(id);
+        };
+      };
+      this.hosts.set(id, host);
+    }
+    return host;
+  }
+
+  items(id: string | null): readonly PanelMenuItem[] {
+    return (id === null ? undefined : this.read.get(id)?.()) ?? [];
+  }
 }
 
 /** The separator between two open groups: it resizes the upper one. */
@@ -492,6 +533,7 @@ export function GroupHeader({
   collapsed = false,
   tabDomId,
   panelDomId,
+  menus,
 }: {
   group: LayoutGroup;
   /** The tabs drawn (registered and offered), in order. */
@@ -501,6 +543,8 @@ export function GroupHeader({
   collapsed?: boolean;
   tabDomId: (id: string) => string;
   panelDomId: (id: string) => string;
+  /** The panels' own entries of "⋯". */
+  menus?: PanelMenus;
 }) {
   const strings = useStrings();
   const layout = useDirectLayout();
@@ -509,8 +553,10 @@ export function GroupHeader({
   const scope = useEditorScope();
   const [stripEl, setStripEl] = useState<HTMLDivElement | null>(null);
   const title = (id: string) => panels.get(id)?.title ?? id;
+  const tabName = (id: string) => panels.get(id)?.tabTitle ?? title(id);
   const activeTab = group.tabs.find((t) => t.id === active);
   const pinned = activeTab?.pinned === true;
+  const [items, setItems] = useState<readonly PanelMenuItem[]>([]);
 
   // A change of the arrangement asks for the focus on a tab (the one shown
   // after a close, the one added or moved): it lands on that tab in this
@@ -559,36 +605,42 @@ export function GroupHeader({
       d.groups.some((g) => g.id === group.id),
     )?.[0] as DockSide | undefined) ?? "right";
 
+  const collapseLabel = strings.t(
+    collapsed ? DL.expandGroup : DL.collapseGroup,
+    { panel: groupName },
+  );
+  const collapse = (
+    <button
+      type="button"
+      data-dl-collapse-group={group.id}
+      aria-expanded={!collapsed}
+      aria-label={collapseLabel}
+      title={collapseLabel}
+      onClick={() => layout.setClosed(group.id, !collapsed)}
+      className="pg-dock-tool"
+      data-quiet={collapsed ? undefined : ""}
+    >
+      <Icon
+        name={collapsed ? "ui-chevron-right" : "ui-chevron-down"}
+        size={14}
+      />
+    </button>
+  );
+
   return (
     <div data-dl-group-header style={headerStyle}>
-      <button
-        type="button"
-        data-dl-collapse-group={group.id}
-        aria-expanded={!collapsed}
-        aria-label={strings.t(collapsed ? DL.expandGroup : DL.collapseGroup, {
-          panel: groupName,
-        })}
-        title={strings.t(collapsed ? DL.expandGroup : DL.collapseGroup, {
-          panel: groupName,
-        })}
-        onClick={() => layout.setClosed(group.id, !collapsed)}
-        style={{ ...iconButtonStyle, flexShrink: 0 }}
-      >
-        <Icon
-          name={collapsed ? "ui-chevron-right" : "ui-chevron-down"}
-          size={12}
-        />
-      </button>
+      {/* A labelled row opens from its start; an open group's tabs begin at
+          the panel's inset, and its chevron waits with the tools. */}
+      {collapsed && <span style={rowChevronStyle}>{collapse}</span>}
       <div
         ref={setStripEl}
         role="tablist"
         aria-label={strings.t(DL.groupTabs)}
         onKeyDown={onKeyDown}
-        style={stripStyle}
+        style={collapsed ? rowStripStyle : stripStyle}
       >
         {tabs.map((id) => {
           const on = id === active;
-          const moving = docking?.dragging === id;
           return (
             <button
               key={id}
@@ -601,33 +653,25 @@ export function GroupHeader({
               data-dl-tab={id}
               data-dl-id={id}
               data-active={on || undefined}
-              data-dl-moving={moving || undefined}
+              data-dl-moving={docking?.dragging === id || undefined}
               title={title(id)}
               onPointerDown={(e) => docking?.press(e, id)}
               onClick={() => {
                 if (docking?.consumeClick()) return;
                 show(id);
               }}
-              style={tabStyle(on, moving)}
+              className="pg-dock-tab"
             >
-              <span style={tabLabelStyle}>{title(id)}</span>
-              <LockGlyph panelId={id} />
+              <span className="pg-dock-tab-label">
+                <span className="pg-dock-tab-name">{tabName(id)}</span>
+                <LockGlyph panelId={id} />
+              </span>
             </button>
           );
         })}
       </div>
       <div style={toolsStyle}>
-        <button
-          type="button"
-          data-dl-add-panel
-          aria-haspopup="dialog"
-          aria-label={strings.t(DL.addPanel)}
-          title={strings.t(DL.addPanel)}
-          onClick={() => openPanelPicker(scope, group.id)}
-          style={iconButtonStyle}
-        >
-          <Icon name="ui-plus" size={14} />
-        </button>
+        {!collapsed && collapse}
         {active !== null && (
           <button
             type="button"
@@ -636,33 +680,56 @@ export function GroupHeader({
             aria-label={strings.t(DL.keepOpen)}
             title={strings.t(DL.keepOpen)}
             onClick={() => layout.togglePin(active)}
-            style={{
-              ...iconButtonStyle,
-              color: pinned
-                ? "var(--pg-text-primary)"
-                : "var(--pg-text-secondary)",
-            }}
+            className="pg-dock-tool"
+            data-quiet={pinned ? undefined : ""}
           >
-            <Icon name="ui-pin" size={14} />
+            <Icon name="ui-pin" size={16} />
           </button>
         )}
+        <button
+          type="button"
+          data-dl-add-panel
+          aria-haspopup="dialog"
+          aria-label={strings.t(DL.addPanel)}
+          title={strings.t(DL.addPanel)}
+          onClick={() => openPanelPicker(scope, group.id)}
+          className="pg-dock-tool"
+        >
+          <Icon name="ui-plus" size={16} />
+        </button>
         {active !== null && (
-          <DropdownMenu>
+          <DropdownMenu
+            onOpenChange={(open) => {
+              if (open) setItems(collapsed ? [] : (menus?.items(active) ?? []));
+            }}
+          >
             <DropdownMenuTrigger
               data-dl-group-more
               aria-label={strings.t(DL.moreActions, { panel: title(active) })}
               title={strings.t(DL.moreActions, { panel: title(active) })}
-              style={iconButtonStyle}
+              className="pg-dock-tool"
             >
-              <Icon name="ui-dots" size={14} />
+              <Icon name="ui-dots" size={16} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={4}>
+              {items.length > 0 && (
+                <>
+                  <PanelMenuEntries items={items} />
+                  <DropdownMenuSeparator />
+                </>
+              )}
               <LockMenuItems panelId={active} />
               <DropdownMenuItem
                 data-dl-move={active}
                 onSelect={() => layout.requestMove(active)}
               >
                 {strings.t(DL.movePanel, { panel: title(active) })}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                data-dl-collapse={group.id}
+                onSelect={() => layout.setClosed(group.id, !collapsed)}
+              >
+                {collapseLabel}
               </DropdownMenuItem>
               <DropdownMenuItem
                 data-dl-hide-dock={dockSide}
@@ -734,49 +801,25 @@ const stripStyle: CSSProperties = {
   alignItems: "stretch",
   flex: 1,
   minWidth: 0,
+  // The first tab's words stand at the panel's inset (a tab pads by 10 px).
+  paddingInlineStart: "calc(var(--density-pad, 12px) - 10px)",
   overflowX: "auto",
   scrollbarWidth: "none",
 };
 
-function tabStyle(on: boolean, moving = false): CSSProperties {
-  return {
-    position: "relative",
-    display: "inline-flex",
-    alignItems: "center",
-    minWidth: 0,
-    maxWidth: on ? "none" : 140,
-    flexShrink: on ? 0 : 1,
-    padding: "0 10px",
-    border: "none",
-    // The active tab: its words in the primary text role over a 2 px
-    // underline; no bevel, no fill.
-    // The moving tab alone carries the floating shadow (07.02).
-    boxShadow: moving
-      ? "var(--shadow-floating)"
-      : on
-        ? "inset 0 -2px 0 var(--pg-text-primary)"
-        : "none",
-    background: moving ? "var(--pg-panel)" : "transparent",
-    color: on ? "var(--pg-text-primary)" : "var(--pg-text-secondary)",
-    fontFamily: "var(--font-sans)",
-    fontSize: 12.5,
-    fontWeight: on ? 600 : 400,
-    cursor: "pointer",
-    touchAction: "none",
-  };
-}
+const rowStripStyle: CSSProperties = { ...stripStyle, paddingInlineStart: 0 };
 
-const tabLabelStyle: CSSProperties = {
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
+const rowChevronStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  paddingInlineStart: 6,
+  marginInlineEnd: -6,
 };
 
 const toolsStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
-  gap: 2,
-  padding: "0 4px",
+  paddingInline: "2px 6px",
   flexShrink: 0,
 };
 
@@ -808,6 +851,11 @@ const panelStyle: CSSProperties = {
   minHeight: 0,
   overflow: "auto",
   color: "var(--pg-text-primary)",
+  // The one base size of a dock's panels (the brief, §04): what a panel
+  // does not size is this, never the page's 16 px.
+  fontFamily: "var(--font-sans)",
+  fontSize: "var(--dock-text, 14px)",
+  lineHeight: 18 / 14,
 };
 
 const transientStyle: CSSProperties = {

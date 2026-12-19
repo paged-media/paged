@@ -32,15 +32,23 @@ export type DockSide = "left" | "right";
 export interface DefaultGroup {
   readonly id: string;
   readonly tabs: readonly string[];
+  /** Its share of the dock's height while nobody sized it (1: even). The
+   *  shares are the reference workspace's (§03): the pages and the styles
+   *  get the height their rows need, the swatches what their grid does. */
+  readonly share: number;
 }
 
 /** The brief's left dock: [Pages, Masters] over [Layers, Stories]. */
 export const LEFT_GROUPS: readonly DefaultGroup[] = [
   // Pages: the Pages module (panels/pages/module, DL-15.01, 18.18, 18.21);
   // Masters: its masters with their usage and definition (DL-18.12, 18.13).
-  { id: "left.pages", tabs: ["paged.pages", "paged.master-pages"] },
+  {
+    id: "left.pages",
+    tabs: ["paged.pages", "paged.master-pages"],
+    share: 1.25,
+  },
   // Layers (DL-15.06), Stories (DL-15.02).
-  { id: "left.layers", tabs: ["paged.layers", "paged.stories"] },
+  { id: "left.layers", tabs: ["paged.layers", "paged.stories"], share: 1 },
 ];
 
 /** The brief's right dock: [Styles, Library], [Paragraph, Text wrap] and
@@ -48,13 +56,22 @@ export const LEFT_GROUPS: readonly DefaultGroup[] = [
 export const RIGHT_GROUPS: readonly DefaultGroup[] = [
   // Styles: the paragraph styles (DL-16.05); Library: the local library
   // of versions and documents (DL-15.08).
-  { id: "right.styles", tabs: ["paged.paragraph-styles", "paged.library"] },
+  {
+    id: "right.styles",
+    tabs: ["paged.paragraph-styles", "paged.library"],
+    share: 1.75,
+  },
   // Paragraph (DL-17.11), Text wrap (DL-18.23).
-  { id: "right.paragraph", tabs: ["paged.paragraph", "paged.text-wrap"] },
+  {
+    id: "right.paragraph",
+    tabs: ["paged.paragraph", "paged.text-wrap"],
+    share: 1.35,
+  },
   // Swatches (DL-19.10), Color (DL-19.01), Stroke (DL-18.22).
   {
     id: "right.swatches",
     tabs: ["paged.swatches", "paged.color", "paged.stroke"],
+    share: 1,
   },
 ];
 
@@ -65,6 +82,15 @@ export const DEFAULT_GROUPS: Readonly<
   left: LEFT_GROUPS,
   right: RIGHT_GROUPS,
 };
+
+const SHARES: ReadonlyMap<string, number> = new Map(
+  [...LEFT_GROUPS, ...RIGHT_GROUPS].map((g) => [g.id, g.share]),
+);
+
+/** A group's share of its dock's height while nobody sized it. */
+export function groupShare(id: string): number {
+  return SHARES.get(id) ?? 1;
+}
 
 /** The columns a workspace keeps a width of: the docks, and the form of a
  *  fill profile (editor ADR 294), which holds no groups. */

@@ -37,6 +37,7 @@
 
 @import "./theme.css";
 @import "./view-transitions.css";
+@import "./docks.css";
 
 /* IBM Plex Sans's fallback: Arial (or its metric twin Liberation Sans)
  * scaled to Plex Sans's average Latin width and given its vertical

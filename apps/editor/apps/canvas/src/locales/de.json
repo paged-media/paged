@@ -6420,5 +6420,7 @@
   "app.gradientToolBar.edit": "Farbregler …",
   "app.gradientToolBar.editTitle": "Die Farbregler des Verlaufs bearbeiten; jedes Objekt, das ihn verwendet, folgt",
   "app.gradientToolBar.needsGradient": "Füllen Sie die Auswahl zuerst mit einem Verlaufsfeld",
-  "app.gradientToolBar.needsSelection": "Wählen Sie ein Objekt mit einer Verlaufsfläche aus"
+  "app.gradientToolBar.needsSelection": "Wählen Sie ein Objekt mit einer Verlaufsfläche aus",
+  "app.builtInPanels.stylesTab": "Formate",
+  "app.builtInPanels.mastersTab": "Musterseiten"
 }

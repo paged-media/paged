@@ -1,0 +1,388 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+/* The docks of the Direct Layout workspace and what their panels share
+ * (editor ADR 1251, amendment of 2026-12-19): the brief's geometry (§04)
+ * once, so a panel names a part (a section header, a footer, a row) and
+ * never guesses its sizes. Text is 14 / 18 px, a secondary label 13 px; a
+ * target is --target (28 px, 44 where the pointer is coarse); the inset is
+ * 12 px. Colours are theme roles only. */
+
+[data-paged-editor] {
+  /* A dock's text and its secondary text; the interface's text size
+     (state/text-size.ts) raises both with the rows. */
+  --dock-text: 14px;
+  --dock-line: 18px;
+  --dock-text-2: 13px;
+  /* A switch's track and the raised thumb on it. */
+  --dock-track: color-mix(in srgb, var(--pg-text-secondary) 12%, #ffffff);
+  --dock-thumb: var(--pg-panel);
+  /* The ground of what belongs to the selection alone. */
+  --dock-local: color-mix(
+    in srgb,
+    var(--pg-selected-ref) 40%,
+    var(--pg-panel-header)
+  );
+}
+[data-paged-editor].dark {
+  --dock-track: var(--pg-field);
+  --dock-thumb: color-mix(in srgb, var(--pg-text-primary) 20%, var(--pg-field));
+  --dock-local: color-mix(
+    in srgb,
+    var(--pg-selected-ref) 24%,
+    var(--pg-panel-header)
+  );
+}
+[data-paged-editor][data-text-size="14"] {
+  --dock-text: 15px;
+  --dock-line: 20px;
+  --dock-text-2: 14px;
+}
+[data-paged-editor][data-text-size="15"] {
+  --dock-text: 16px;
+  --dock-line: 21px;
+  --dock-text-2: 15px;
+}
+
+/* ── the group's tab strip ───────────────────────────────────────── */
+
+.pg-dock-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 140px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--pg-text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--dock-text);
+  font-weight: 400;
+  line-height: var(--dock-line);
+  cursor: pointer;
+  touch-action: none;
+}
+.pg-dock-tab:hover {
+  color: var(--pg-text-primary);
+}
+/* The shown panel's tab: its words in the primary role over a 2 px
+   underline as wide as they are. */
+.pg-dock-tab[aria-selected="true"] {
+  flex-shrink: 0;
+  max-width: none;
+  color: var(--pg-text-primary);
+  font-weight: 600;
+}
+.pg-dock-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.pg-dock-tab[aria-selected="true"] .pg-dock-tab-label {
+  box-shadow: inset 0 -2px 0 var(--pg-text-primary);
+}
+.pg-dock-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The moving tab alone carries the floating shadow (07.02). */
+.pg-dock-tab[data-dl-moving] {
+  background: var(--pg-panel);
+  box-shadow: var(--shadow-floating);
+}
+
+/* A tool of the strip that is not always needed (the pin of a group that
+   is not pinned, the collapse chevron) takes its place while the pointer
+   or the focus is in the strip, and leaves it to the tabs otherwise. It
+   stays in the tab order: focusing it is what shows it. */
+.pg-dock-tool[data-quiet] {
+  width: 0;
+  opacity: 0;
+  overflow: hidden;
+}
+[data-dl-group-header]:hover .pg-dock-tool[data-quiet],
+[data-dl-group-header]:focus-within .pg-dock-tool[data-quiet] {
+  width: 24px;
+  opacity: 1;
+}
+@media (hover: none) {
+  .pg-dock-tool[data-quiet] {
+    width: var(--target, 28px);
+    opacity: 1;
+  }
+}
+
+/* ── buttons that show a glyph ───────────────────────────────────── */
+
+.pg-dock-tool,
+.pg-icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--target, 28px);
+  height: var(--target, 28px);
+  padding: 0;
+  border: none;
+  border-radius: var(--density-field-radius, 4px);
+  background: transparent;
+  color: var(--pg-text-secondary);
+  cursor: pointer;
+}
+.pg-dock-tool {
+  width: 25px;
+}
+:is(.pg-dock-tool, .pg-icon-button):hover:not(
+    :disabled,
+    [aria-disabled="true"]
+  ),
+:is(.pg-dock-tool, .pg-icon-button)[data-state="open"] {
+  background: var(--hover);
+  color: var(--pg-text-primary);
+}
+.pg-dock-tool[aria-pressed="true"] {
+  color: var(--pg-text-primary);
+}
+.pg-icon-button[aria-pressed="true"],
+.pg-icon-button[aria-selected="true"] {
+  color: var(--pg-link);
+}
+.pg-icon-button:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .pg-dock-tool {
+    width: var(--target, 44px);
+  }
+}
+
+/* ── a panel: what stays put round what scrolls ──────────────────── */
+
+.pg-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  color: var(--pg-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--dock-text);
+  line-height: var(--dock-line);
+}
+.pg-panel-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+/* The row at a panel's foot: what the list shows at its start, what acts
+   on it at its end. */
+.pg-panel-foot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  min-height: 37px;
+  padding-inline: 6px;
+  border-top: 1px solid var(--pg-group-perimeter);
+  background: var(--pg-panel-header);
+}
+.pg-panel-foot-end {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+/* A heading of part of a panel: its disclosure, its words, and at its end
+   what belongs to it. */
+.pg-panel-section {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding-inline: var(--density-pad, 12px) 8px;
+}
+.pg-panel-heading {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--dock-text);
+  font-weight: 600;
+  line-height: var(--dock-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-panel-note {
+  color: var(--pg-text-secondary);
+  font-size: var(--dock-text-2);
+  line-height: 17px;
+}
+
+/* ── words that act ──────────────────────────────────────────────── */
+
+.pg-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--target, 28px);
+  min-width: 0;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--density-field-radius, 4px);
+  background: transparent;
+  color: var(--pg-text-primary);
+  font: inherit;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pg-text-button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.pg-text-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pg-link-button {
+  color: var(--pg-link);
+  font-size: var(--dock-text-2);
+  font-weight: 500;
+}
+.pg-outline-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: max(var(--density-control-h, 32px), var(--target, 28px));
+  padding: 0 12px;
+  border: 1px solid var(--pg-field-outline);
+  border-radius: var(--density-field-radius, 4px);
+  background: transparent;
+  color: var(--pg-text-primary);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pg-outline-button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.pg-outline-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ── a switch between a few views of one thing ───────────────────── */
+
+.pg-switch {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--pg-group-perimeter);
+  border-radius: calc(var(--density-field-radius, 4px) + 1px);
+  background: var(--dock-track);
+}
+.pg-switch > button {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: max(26px, calc(var(--target, 28px) - 2px));
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--density-field-radius, 4px);
+  background: transparent;
+  color: var(--pg-text-secondary);
+  font: inherit;
+  font-size: var(--dock-text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pg-switch > button:hover {
+  color: var(--pg-text-primary);
+}
+.pg-switch > button:is([aria-selected="true"], [aria-pressed="true"]) {
+  background: var(--dock-thumb);
+  box-shadow: none;
+  color: var(--pg-text-primary);
+  font-weight: 600;
+}
+
+/* ── one row of a list ───────────────────────────────────────────── */
+
+.pg-panel-row {
+  border-radius: var(--density-field-radius, 4px);
+}
+.pg-panel-row:hover {
+  background: var(--hover);
+}
+.pg-panel-row:is(
+  [data-applied="true"],
+  [data-viewed="true"],
+  [aria-selected="true"]
+) {
+  background: var(--pg-selected-ref);
+  color: var(--pg-selected-ref-fg);
+}
+
+/* ── a field the panel draws: its name over it ───────────────────── */
+
+.pg-field-name {
+  overflow: hidden;
+  color: var(--pg-text-secondary);
+  font-size: var(--dock-text-2);
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-panel-search {
+  box-sizing: border-box;
+  width: 100%;
+  height: max(var(--density-control-h, 32px), var(--target, 28px));
+  padding: 0 8px;
+  border: 1px solid var(--pg-field-outline);
+  border-radius: var(--density-field-radius, 4px);
+  background: var(--pg-field);
+  color: var(--pg-text-primary);
+  font: inherit;
+}
+.pg-panel-search::placeholder {
+  color: var(--pg-text-secondary);
+}
+
+@media (forced-colors: active) {
+  .pg-switch > button:is([aria-selected="true"], [aria-pressed="true"]),
+  .pg-panel-row:is(
+    [data-applied="true"],
+    [data-viewed="true"],
+    [aria-selected="true"]
+  ) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

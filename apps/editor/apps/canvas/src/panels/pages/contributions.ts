@@ -90,6 +90,9 @@ export const PAGES_PANELS = {
     get title() {
       return t(M.masterPages);
     },
+    get tabTitle() {
+      return t(M.mastersTab);
+    },
     component: MastersPanel,
     defaultDock: "left",
     defaultGroup: "structure",

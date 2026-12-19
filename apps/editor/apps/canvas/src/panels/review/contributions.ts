@@ -160,6 +160,9 @@ export const REVIEW_PANELS = {
     get aliases() {
       return [...new Set(["Library", t(M.libraryFormer)])];
     },
+    get tabTitle() {
+      return t(M.libraryFormer);
+    },
     component: LibraryPanel,
     defaultDock: "right",
   },

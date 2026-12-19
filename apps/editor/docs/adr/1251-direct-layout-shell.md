@@ -199,3 +199,26 @@ panels. A workspace that was never changed now opens with the panels its mode na
 Evidence: `packages/shell/test/direct-layout/layout-model.test.ts` ("what a workflow mode's
 workspace opens with"), `apps/canvas/test/shell/direct-layout-mode-docks.dom.test.tsx` and
 `apps/canvas/tests/workflow-mode.spec.ts` on both shells.
+
+## Amendment (2026-12-19): the docks in the brief's geometry
+
+The docks had the right panels and the wrong hierarchy: every control stood in the first view, and a
+panel without a size of its own drew at the page's 16 px. The brief's reference workspace (§03, §04)
+decides what shows first.
+
+- **One base.** A dock's panel body sets the type once: 14 / 18 px (`--dock-text`, `--dock-line`),
+  a secondary label 13 px (`--dock-text-2`), raised with the interface's text size. The parts panels
+  share (a section heading, a footer, a switch, a row, a field's name, a button that shows a glyph)
+  are classes of `packages/shell/src/styles/docks.css`; a panel names the part and gives no size.
+- **The group's header.** Tabs are 14 px and begin at the panel's 12 px inset; the shown one is
+  primary text over a 2 px underline as wide as its words. "+" and "⋯" always show. The pin shows
+  while it holds; otherwise it and the collapse chevron come with the pointer or the focus, stay in
+  the tab order, and show always without hover. "⋯" has Collapse too. A group that is a labelled row
+  begins with its chevron.
+- **A tab may be shorter than its panel's title** (`PanelContribution.tabTitle`): Styles, Masters,
+  Library. The tooltip, the menus and the messages keep the title.
+- **A panel's own menu.** What a panel keeps out of its first view goes into its group's "⋯", above
+  the group's own entries (`PanelMenu`, `packages/shell/src/layout/panel-menu.tsx`). Where no group
+  hosts it (the cockpit, a drawer), the panel draws the same menu behind a "⋯" of its own.
+- **Shares.** While nobody sized a group, the dock's height is shared as in the reference
+  (`DefaultGroup.share`), not evenly.
