@@ -1608,10 +1608,7 @@ export {
   type ApplyStyleItem,
   type ApplyStyleGroup,
 } from "./components/cockpit/apply-list";
-export {
-  ReferencePointGrid,
-  useOriginName,
-} from "./components/cockpit/reference-point-grid";
+export { ReferencePointGrid } from "./components/cockpit/reference-point-grid";
 export {
   registerBuiltInCatalogEntries,
   PAGED_INPUT_LENGTH,

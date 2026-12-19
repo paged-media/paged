@@ -40,9 +40,9 @@ import {
   mutateReported,
   useCanvasClient,
   useObjectBinding,
-  useOriginName,
   useSelection,
 } from "@paged-media/shell";
+import { useOriginName } from "@paged-media/shell/control-bar";
 import type {
   CanvasClient,
   ElementGeometryItem,
