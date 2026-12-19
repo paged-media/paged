@@ -2886,6 +2886,8 @@
   "app.pluginColorPicker.colour": "Farbe",
   "app.pluginDocuments.opening": "{name} öffnen",
   "app.pluginDocuments.untitled": "Unbenanntes Dokument",
+  "app.pluginFailure.action": "{name} laden",
+  "app.pluginFailure.reason": "seine Bedienfelder, Werkzeuge und Dateitypen fehlen, bis die Seite neu geladen wird",
   "app.pluginLoadGuard.failedToActivate": "{id} konnte nicht aktiviert werden: {error}",
   "app.pluginNativeDocument.importedDocument": "Importiertes Dokument",
   "app.pluginNativeDocument.opening": "{name} öffnen",
