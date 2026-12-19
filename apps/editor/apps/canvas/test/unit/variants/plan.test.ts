@@ -23,11 +23,15 @@
 
 import { describe, expect, test } from "bun:test";
 
+import type { StateFacts } from "../../../src/compare/diff";
 import {
+  localDecisions,
+  pickShared,
   planSharedChanges,
+  stillAsReviewed,
   styleOps,
   type SharedFacts,
-} from "../../../src/variants/variants";
+} from "../../../src/variants/shared-changes";
 
 type Entry = { path: string; value: { type: "number"; value: number } };
 
@@ -113,8 +117,9 @@ describe("apply to variants", () => {
         entries: [
           { path: "characterFontSize", value: { type: "number", value: 28 } },
         ],
+        was: { characterFontSize: { type: "number", value: 24 } },
       },
-    ]);
+    ] as never);
     expect(plan.pictures).toEqual([
       {
         frame: "hero",
@@ -123,7 +128,6 @@ describe("apply to variants", () => {
         to: "file:///hero-2.jpg",
       },
     ]);
-    expect(plan.kept).toEqual(["Body", "side"]);
     expect(styleOps(plan)).toEqual([
       {
         op: "setStyleProperty",
@@ -139,5 +143,83 @@ describe("apply to variants", () => {
     const caught = planSharedChanges(base, main, main);
     expect(caught.styles).toEqual([]);
     expect(caught.pictures).toEqual([]);
+  });
+
+  test("the chosen ones alone, and only while the variant is as it was reviewed", () => {
+    const base = facts(
+      { "ParagraphStyle/A": { size: 1 }, "ParagraphStyle/B": { size: 1 } },
+      { hero: "file:///1.jpg" },
+    );
+    const main = facts(
+      { "ParagraphStyle/A": { size: 2 }, "ParagraphStyle/B": { size: 2 } },
+      { hero: "file:///2.jpg" },
+    );
+    const plan = planSharedChanges(base, main, base);
+    const one = pickShared(plan, new Set(["ParagraphStyle/A"]));
+    expect(one.styles.map((s) => s.name)).toEqual(["A"]);
+    expect(one.pictures).toEqual([]);
+    const edited = facts(
+      { "ParagraphStyle/A": { size: 1 }, "ParagraphStyle/B": { size: 9 } },
+      { hero: "file:///1.jpg" },
+    );
+    expect(stillAsReviewed(plan, base)).toBe(true);
+    expect(stillAsReviewed(plan, edited)).toBe(false);
+    expect(stillAsReviewed(one, edited)).toBe(true);
+  });
+
+  test("what the variant decided itself: its crop, its picture, its style properties, its frames and words", () => {
+    const styles = (size: number, leading: number) =>
+      facts({ "ParagraphStyle/Title": { size, leading } });
+    const state = (
+      boxes: Record<string, string>,
+      links: Record<string, string>,
+      crops: Record<string, string>,
+      text = "One",
+    ): StateFacts => ({
+      items: new Map(
+        Object.entries(boxes).map(([id, box]) => [
+          id,
+          { kind: "rectangle", page: "p1", box },
+        ]),
+      ),
+      links: new Map(Object.entries(links)),
+      crops: new Map(Object.entries(crops)),
+      stories: new Map([["s1", { text, format: "" }]]),
+      styles: new Map(),
+    });
+    const base = {
+      shared: styles(24, 28),
+      state: state(
+        { hero: "0,0,10,10", side: "0,0,10,10", box: "0,0,10,10" },
+        { hero: "file:///1.jpg", side: "file:///a.jpg" },
+        { hero: "1,0,0,1,0,0", side: "1,0,0,1,0,0" },
+      ),
+    };
+    // Main took the title to 28; the variant has that, and a leading of
+    // its own.
+    const main = { ...base, shared: styles(28, 28) };
+    const variant = {
+      shared: styles(28, 30),
+      state: state(
+        { hero: "0,0,10,10", side: "0,0,10,10", box: "5,0,10,10" },
+        { hero: "file:///1.jpg", side: "file:///c.jpg" },
+        { hero: "2,0,0,2,-5,0", side: "1,0,0,1,0,0" },
+        "Two",
+      ),
+    };
+    expect(localDecisions(base, main, variant)).toEqual([
+      { kind: "crop", frame: "hero", picture: "file:///1.jpg" },
+      { kind: "picture", frame: "side", picture: "file:///c.jpg" },
+      {
+        kind: "style",
+        styleId: "ParagraphStyle/Title",
+        collection: "paragraph",
+        name: "Title",
+        paths: ["leading"],
+      },
+      { kind: "frames", count: 1 },
+      { kind: "text", count: 1 },
+    ]);
+    expect(localDecisions(base, main, base)).toEqual([]);
   });
 });

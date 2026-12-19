@@ -29,14 +29,7 @@
 // kept. Distinct from undo: a variant is a layout kept side by side, not a
 // step back.
 
-import type {
-  CanvasClient,
-  ElementId,
-  LinkSummary,
-  Mutation,
-  PropertyEntry,
-  WorkerToMain,
-} from "@paged-media/client";
+import type { CanvasClient, Mutation, WorkerToMain } from "@paged-media/client";
 import type { DocumentEntry, VariantEntry } from "@paged-media/repository";
 import {
   currentLibraryDocument,
@@ -44,17 +37,33 @@ import {
   getLibrary,
   operationFeedbackOf,
   openLibraryDocument,
+  saveDoorsOf,
+  saveStateOf,
+  sessionOfLibraryDocument,
+  type EditorScope,
   type PagedEditor,
 } from "@paged-media/shell";
+import { refusalText } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { keepBefore } from "../checkpoints/checkpoints";
 import { openSideDocument } from "../compare/side-engine";
-import { hostElement } from "../issues/publication-issues";
+import { layoutFacts, readLayoutFacts } from "./layouts";
+import {
+  isEmptyPlan,
+  localDecisions,
+  planSharedChanges,
+  readSharedFacts,
+  stillAsReviewed,
+  styleOps,
+  type LocalDecision,
+  type SharedPlan,
+} from "./shared-changes";
 
 const M = defineMessages("app.variants", {
   notInLibrary:
     "Save the document first: variants are kept with its versions in the library.",
+  notSaved: "the library did not take it",
   create: "make the variant {name}",
   created: "Variant {name} made from this layout. Open it to work on it.",
   open: "Opening {name}",
@@ -65,7 +74,10 @@ const M = defineMessages("app.variants", {
     "{name} is the main layout now. What was open is kept as the checkpoint {before}.",
   apply: "apply shared changes to {name}",
   applied:
-    "{count, plural, one {Shared changes applied to # variant.} other {Shared changes applied to # variants.}}",
+    "{count, plural, one {# shared change} other {# shared changes}} applied to {name}, as a new version of it.",
+  appliedOpen:
+    "{count, plural, one {# shared change} other {# shared changes}} applied to {name}. Undo takes the step back; Save keeps it.",
+  moved: "{name} was changed since the review. Review its changes again.",
   noEngine: "a second engine is not available here",
   appliedMessage: "Apply shared changes from main",
 });
@@ -164,132 +176,30 @@ export function openLayout(paged: PagedEditor): string | null {
   return currentLibraryRef(paged.scope);
 }
 
+/** Keep the open document in this browser's library under `name` (its
+ *  first version) and branch the layout into the variant `variantName`
+ *  (Direct Layout 18.10): the library is where later saves go. Null when
+ *  the library did not take it, which is said. */
+export async function saveAndCreateVariant(
+  paged: PagedEditor,
+  name: string,
+  variantName: string,
+): Promise<VariantEntry | null> {
+  const doors = saveDoorsOf(paged.scope);
+  if (!currentLibraryDocument(paged.scope)) await doors?.toLibrary(name);
+  if (currentLibraryDocument(paged.scope))
+    return createVariant(paged, variantName);
+  operationFeedbackOf(paged.scope).report({
+    action: t(M.create, { name: variantName }),
+    outcome: "blocked",
+    reason: t(M.notSaved),
+    document: "unchanged",
+    source: "paged.variants",
+  });
+  return null;
+}
+
 // ── shared changes ──────────────────────────────────────────────────────
-
-/** One style as an engine reports it. */
-export interface StyleFacts {
-  collection: "paragraph" | "character";
-  name: string;
-  /** Its properties, by path, as JSON (for comparison). */
-  entries: Map<string, string>;
-  /** Its properties as the engine wrote them (for applying). */
-  raw: PropertyEntry[];
-}
-
-/** What shared changes are read from: styles and placed pictures. */
-export interface SharedFacts {
-  styles: Map<string, StyleFacts>;
-  /** Placed pictures by their frame: the link, and the frame's id. */
-  links: Map<string, { uri: string; element: ElementId | null }>;
-}
-
-/** Read `client`'s styles and pictures. Reads only. */
-export async function readSharedFacts(
-  client: Pick<CanvasClient, "collection" | "send">,
-): Promise<SharedFacts> {
-  const facts: SharedFacts = { styles: new Map(), links: new Map() };
-  for (const [name, collection] of [
-    ["paragraphStyles", "paragraph"],
-    ["characterStyles", "character"],
-  ] as const) {
-    for (const s of await client.collection<{ selfId: string; name: string }>(
-      name,
-    )) {
-      const reply: WorkerToMain = await client.send({
-        kind: "requestStyleProperties",
-        payload: { collection, styleId: s.selfId },
-      });
-      if (reply.kind !== "styleProperties" || !reply.payload.result) continue;
-      const raw = reply.payload.result.entries;
-      facts.styles.set(s.selfId, {
-        collection,
-        name: s.name,
-        entries: new Map(raw.map((e) => [e.path, JSON.stringify(e.value)])),
-        raw,
-      });
-    }
-  }
-  for (const l of await client.collection<LinkSummary>("links"))
-    facts.links.set(l.hostSelfId, { uri: l.uri, element: hostElement(l) });
-  return facts;
-}
-
-/** What "apply to variants" will do to one variant. */
-export interface SharedPlan {
-  /** Styles main changed since the variant was made, and the variant did
-   *  not: their changed properties, main's values. */
-  styles: Array<{
-    styleId: string;
-    name: string;
-    collection: "paragraph" | "character";
-    entries: PropertyEntry[];
-  }>;
-  /** Pictures main replaced since, the variant did not. */
-  pictures: Array<{
-    frame: string;
-    element: ElementId;
-    from: string;
-    to: string;
-  }>;
-  /** What the variant changed itself, kept as its own (style names and
-   *  frames). */
-  kept: string[];
-}
-
-/** The plan for a variant from three readings: main when the variant was
- *  made (`base`), main now, the variant now. PURE. */
-export function planSharedChanges(
-  base: SharedFacts,
-  main: SharedFacts,
-  variant: SharedFacts,
-): SharedPlan {
-  const plan: SharedPlan = { styles: [], pictures: [], kept: [] };
-  for (const [id, now] of main.styles) {
-    const was = base.styles.get(id);
-    const theirs = variant.styles.get(id);
-    if (!was || !theirs) continue;
-    const changed: PropertyEntry[] = [];
-    let overridden = false;
-    for (const entry of now.raw) {
-      const value = now.entries.get(entry.path);
-      if (value === was.entries.get(entry.path)) continue;
-      // Main changed it. The variant kept the base's: take main's.
-      if (theirs.entries.get(entry.path) === was.entries.get(entry.path))
-        changed.push(entry);
-      else if (theirs.entries.get(entry.path) !== value) overridden = true;
-    }
-    if (changed.length)
-      plan.styles.push({
-        styleId: id,
-        name: now.name,
-        collection: now.collection,
-        entries: changed,
-      });
-    if (overridden) plan.kept.push(now.name);
-  }
-  for (const [frame, now] of main.links) {
-    const was = base.links.get(frame);
-    const theirs = variant.links.get(frame);
-    if (!was || !theirs || now.uri === was.uri) continue;
-    if (theirs.uri === was.uri && theirs.element)
-      plan.pictures.push({
-        frame,
-        element: theirs.element,
-        from: was.uri,
-        to: now.uri,
-      });
-    else if (theirs.uri !== now.uri) plan.kept.push(frame);
-  }
-  plan.styles.sort((a, b) => a.name.localeCompare(b.name));
-  plan.pictures.sort((a, b) => a.frame.localeCompare(b.frame));
-  plan.kept.sort();
-  return plan;
-}
-
-/** Nothing to apply. */
-export function isEmptyPlan(p: SharedPlan): boolean {
-  return p.styles.length === 0 && p.pictures.length === 0;
-}
 
 /** Read `target` of the library document in a second engine. */
 async function withSide<T>(
@@ -310,112 +220,193 @@ async function withSide<T>(
   }
 }
 
-/** The plan of every variant: main's saved version against each variant's
- *  base and head. Reads only. */
-export async function planAllVariants(
+/** The document open in this editor that is the layout `ref` (null: main)
+ *  of the library document `docId`: the one on screen or another tab's. */
+function openDocumentOf(
   paged: PagedEditor,
-): Promise<Array<{ variant: VariantEntry; plan: SharedPlan }>> {
-  const { library, doc } = libraryDoc(paged);
-  const variants = (await library.variants(doc.id)).filter((v) => v.head);
-  if (variants.length === 0) return [];
-  const main = await withSide(paged, "main", readSharedFacts);
-  const bases = new Map<string, SharedFacts>();
-  const out: Array<{ variant: VariantEntry; plan: SharedPlan }> = [];
-  for (const variant of variants) {
-    const base =
-      bases.get(variant.base) ??
-      (await withSide(paged, variant.base, readSharedFacts));
-    bases.set(variant.base, base);
-    const theirs = await withSide(paged, variant.head!, readSharedFacts);
-    out.push({ variant, plan: planSharedChanges(base, main, theirs) });
-  }
-  return out;
+  docId: string,
+  ref: string | null,
+): { client: CanvasClient; scope: EditorScope } | null {
+  if (
+    currentLibraryDocument(paged.scope)?.id === docId &&
+    currentLibraryRef(paged.scope) === ref
+  )
+    return { client: paged.client, scope: paged.scope };
+  return sessionOfLibraryDocument(paged.scope, docId, ref);
 }
 
-/** The mutation of a plan's style changes (one batch). */
-export function styleOps(plan: SharedPlan): Mutation[] {
-  return plan.styles.flatMap((s) =>
-    s.entries
-      .filter((e) => e.value != null)
-      .map(
-        (e) =>
-          ({
-            op: "setStyleProperty",
-            args: {
-              collection: s.collection,
-              styleId: s.styleId,
-              path: e.path,
-              value: e.value!,
-            },
-          }) as Mutation,
+/** What main changed since a variant was made, against what the variant
+ *  decided itself. */
+export interface SharedReview {
+  variant: VariantEntry;
+  plan: SharedPlan;
+  local: LocalDecision[];
+  /** Main is open with edits its saved version does not hold: they are
+   *  not in the plan. */
+  mainUnsaved: boolean;
+  /** The variant is open: the changes go into the open document. */
+  variantOpen: boolean;
+}
+
+/** Read what `variant` could take from main's saved version `main`: three
+ *  states, each in a second engine, except the variant's own when it is
+ *  open (its edits are then as they are on screen). Reads only. */
+export async function reviewSharedChanges(
+  paged: PagedEditor,
+  variant: VariantEntry,
+  main: string,
+): Promise<SharedReview> {
+  const { doc } = libraryDoc(paged);
+  const { scope } = paged;
+  const open = openDocumentOf(paged, doc.id, variant.ref);
+  const base = await layoutFacts(scope, doc.id, variant.base);
+  const now = await layoutFacts(scope, doc.id, main);
+  const theirs = open
+    ? await readLayoutFacts(open.client)
+    : await layoutFacts(scope, doc.id, variant.head ?? variant.base);
+  if (!base || !now || !theirs) throw new Error(t(M.noEngine));
+  const openMain = openDocumentOf(paged, doc.id, null);
+  return {
+    variant,
+    plan: planSharedChanges(base.shared, now.shared, theirs.shared),
+    local: localDecisions(base, now, theirs),
+    mainUnsaved: openMain !== null && saveStateOf(openMain.scope).get().dirty,
+    variantOpen: open !== null,
+  };
+}
+
+/** The bytes of the pictures a plan replaces, from main's saved version. */
+async function pictureBytes(
+  paged: PagedEditor,
+  plan: SharedPlan,
+): Promise<Map<string, Uint8Array>> {
+  const bytes = new Map<string, Uint8Array>();
+  if (plan.pictures.length === 0) return bytes;
+  await withSide(paged, "main", async (main) => {
+    for (const p of plan.pictures) {
+      const reply: WorkerToMain = await main.send({
+        kind: "requestPlacedAssetBytes",
+        payload: { elementId: p.frame },
+      });
+      if (reply.kind === "placedAssetBytes" && reply.payload.found)
+        bytes.set(p.frame, Uint8Array.from(reply.payload.encoded));
+    }
+  });
+  return bytes;
+}
+
+/** Write a plan into the document `client` holds. Throws with the
+ *  engine's words when it refuses a change. */
+async function writePlan(
+  client: CanvasClient,
+  plan: SharedPlan,
+  bytes: ReadonlyMap<string, Uint8Array>,
+): Promise<void> {
+  const took = (reply: WorkerToMain) => {
+    if (reply.kind === "mutationFailed")
+      throw new Error(refusalText(reply.payload.error));
+  };
+  const ops = styleOps(plan);
+  if (ops.length)
+    took(
+      await client.mutate(
+        ops.length === 1 ? ops[0]! : { op: "batch", args: { ops } },
       ),
-  );
+    );
+  for (const p of plan.pictures) {
+    const elementId = String(p.element.id);
+    const picture = bytes.get(p.frame);
+    took(
+      picture
+        ? await client.mutateWithBytes(
+            { op: "relinkImage", args: { elementId, uri: p.to, bytes: [] } },
+            picture,
+          )
+        : await client.mutate({
+            op: "relinkImage",
+            args: { elementId, uri: p.to },
+          } as Mutation),
+    );
+  }
 }
 
-/** Apply each plan to its variant: the variant is opened in a second
- *  engine, changed there, and saved as a new version of the variant. The
- *  open document is not touched. Resolves to how many variants changed. */
+/** Write a plan into an open document as one undo step; a refusal takes
+ *  back what was written. */
+async function writeOneStep(
+  client: CanvasClient,
+  plan: SharedPlan,
+  bytes: ReadonlyMap<string, Uint8Array>,
+): Promise<void> {
+  client.beginUndoGroup();
+  const refused = await writePlan(client, plan, bytes).then(
+    () => null,
+    (err: unknown) => err,
+  );
+  const group = await client.endUndoGroup();
+  if (refused === null) return;
+  if (group) await client.undo();
+  throw refused;
+}
+
+/** Apply a plan to its variant. A variant that is open takes it as one
+ *  undo step of its document; else it is opened in a second engine,
+ *  changed there and saved as a new version of it, and no open document is
+ *  touched. Resolves true once applied; a refusal is said and changes
+ *  nothing. */
 export async function applySharedChanges(
   paged: PagedEditor,
-  plans: ReadonlyArray<{ variant: VariantEntry; plan: SharedPlan }>,
-): Promise<number> {
-  const { library, doc } = libraryDoc(paged);
-  // The pictures' bytes come from main's saved version.
-  const wanted = plans.flatMap((p) => p.plan.pictures);
-  const bytes = new Map<string, Uint8Array>();
-  if (wanted.length)
-    await withSide(paged, "main", async (main) => {
-      for (const p of wanted) {
-        if (bytes.has(p.frame)) continue;
-        const reply: WorkerToMain = await main.send({
-          kind: "requestPlacedAssetBytes",
-          payload: { elementId: p.frame },
-        });
-        if (reply.kind === "placedAssetBytes" && reply.payload.found)
-          bytes.set(p.frame, Uint8Array.from(reply.payload.encoded));
-      }
-    });
-  let changed = 0;
-  for (const { variant, plan } of plans) {
-    if (isEmptyPlan(plan) || !variant.head) continue;
-    const next = await withSide(paged, variant.head, async (side) => {
-      const ops = styleOps(plan);
-      if (ops.length)
-        await side.mutate(
-          ops.length === 1 ? ops[0]! : { op: "batch", args: { ops } },
-        );
-      for (const p of plan.pictures) {
-        const picture = bytes.get(p.frame);
-        if (picture)
-          await side.mutateWithBytes(
-            {
-              op: "relinkImage",
-              args: { elementId: String(p.element.id), uri: p.to, bytes: [] },
-            },
-            picture,
-          );
-        else
-          await side.mutate({
-            op: "relinkImage",
-            args: { elementId: String(p.element.id), uri: p.to },
-          });
-      }
-      return side.exportPaged();
-    });
-    const saved = await library.save(
-      doc.id,
-      next,
-      t(M.appliedMessage),
-      variant.ref,
-    );
-    if (saved.changed) changed++;
-  }
-  operationFeedbackOf(paged.scope).report({
-    action: t(M.apply, { name: plans.map((p) => p.variant.name).join(", ") }),
-    outcome: "success",
-    title: t(M.applied, { count: changed }),
+  variant: VariantEntry,
+  plan: SharedPlan,
+): Promise<boolean> {
+  if (isEmptyPlan(plan)) return false;
+  const feedback = operationFeedbackOf(paged.scope);
+  const { name } = variant;
+  const count = plan.styles.length + plan.pictures.length;
+  const told = {
+    action: t(M.apply, { name }),
     key: "paged.variants|apply",
     source: "paged.variants",
+  };
+  try {
+    const title = (await carryOver(paged, variant, plan))
+      ? t(M.appliedOpen, { name, count })
+      : t(M.applied, { name, count });
+    feedback.report({ ...told, outcome: "success", title });
+    return true;
+  } catch (err) {
+    feedback.report({
+      ...told,
+      outcome: "blocked",
+      reason: err instanceof Error ? err.message : String(err),
+      document: "unchanged",
+    });
+    return false;
+  }
+}
+
+/** Resolves true when the variant was open and took the plan there. */
+async function carryOver(
+  paged: PagedEditor,
+  variant: VariantEntry,
+  plan: SharedPlan,
+): Promise<boolean> {
+  const { library, doc } = libraryDoc(paged);
+  const bytes = await pictureBytes(paged, plan);
+  const open = openDocumentOf(paged, doc.id, variant.ref);
+  // What the review read is what is changed: not an edit made since.
+  if (open) {
+    if (!stillAsReviewed(plan, await readSharedFacts(open.client)))
+      throw new Error(t(M.moved, { name: variant.name }));
+    await writeOneStep(open.client, plan, bytes);
+    return true;
+  }
+  const head = (await library.refs(doc.id))[variant.ref] ?? null;
+  if (head !== variant.head || head === null)
+    throw new Error(t(M.moved, { name: variant.name }));
+  const next = await withSide(paged, head, async (side) => {
+    await writePlan(side, plan, bytes);
+    return side.exportPaged();
   });
-  return changed;
+  await library.save(doc.id, next, t(M.appliedMessage), variant.ref);
+  return false;
 }

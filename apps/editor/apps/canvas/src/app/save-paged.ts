@@ -182,7 +182,7 @@ const detailOf = (err: unknown): string | null =>
  *  the library, or a named download. */
 type Chosen =
   | { kind: "file"; handle: WritableFileHandle; commit: boolean }
-  | { kind: "library" }
+  | { kind: "library"; name?: string }
   | { kind: "download"; name: string };
 
 /** Ask where the bytes go: the Save a working copy dialog when one is
@@ -386,6 +386,15 @@ export async function savePagedCopy(asked: SavePagedContext): Promise<void> {
   );
 }
 
+/** The first save of a document into this browser's library, as `name`
+ *  (Direct Layout 18.10): the library is its destination from then on. */
+export async function savePagedToLibrary(
+  asked: SavePagedContext,
+  name: string,
+): Promise<void> {
+  await runReported(ofItsDocument(asked), { kind: "library", name });
+}
+
 async function runReported(
   ctx: SavePagedContext,
   chosen: Chosen | null,
@@ -488,7 +497,8 @@ async function runSave(
   // file still gets written.
   let inLibrary = false;
   try {
-    if (await commitSave(scope, bytes.slice(), baseName)) {
+    const as = (chosen?.kind === "library" && chosen.name) || baseName;
+    if (await commitSave(scope, bytes.slice(), as)) {
       inLibrary = true;
       report.dispatch({ type: "stored", destination: { kind: "library" } });
     }

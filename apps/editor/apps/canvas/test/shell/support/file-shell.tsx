@@ -50,6 +50,7 @@ import {
 import {
   savePagedCopy,
   savePagedFile,
+  savePagedToLibrary,
   type SaveMode,
   type SavePagedContext,
 } from "../../../src/app/save-paged";
@@ -299,6 +300,7 @@ export async function mountFileShell(
       retry: () => savePagedFile(context("retry")),
       overwrite: () => savePagedFile(context("overwrite")),
       saveCopy: () => savePagedCopy(context()),
+      toLibrary: (name) => savePagedToLibrary(context(), name),
     }),
   );
 

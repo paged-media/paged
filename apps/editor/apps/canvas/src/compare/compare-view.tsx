@@ -75,6 +75,7 @@ const M = defineMessages("app.compareDialog", {
   moved: "moved",
   reshaped: "resized or reshaped",
   restyled: "restyled",
+  recropped: "picture moved or cropped in its frame",
   storyText: "Story {id}: text changed",
   storyFormat: "Story {id}: formatting changed",
   storyAdded: "Story {id}: added",
@@ -383,7 +384,9 @@ function Changes({ diff }: { diff: DocumentDiff }) {
           ? strings.t(M.moved)
           : c === "reshaped"
             ? strings.t(M.reshaped)
-            : strings.t(M.restyled);
+            : c === "recropped"
+              ? strings.t(M.recropped)
+              : strings.t(M.restyled);
   const text = diff.stories.filter((s) => s.change !== "formatting");
   const formatting = diff.stories.filter((s) => s.change === "formatting");
   return (
@@ -404,7 +407,7 @@ function Changes({ diff }: { diff: DocumentDiff }) {
           {diff.items.length > 0 && (
             <Group title={strings.t(M.frames)} kind="frames">
               {diff.items.map((i) => (
-                <li key={i.id} data-compare-change={i.change}>
+                <li key={`${i.id}-${i.change}`} data-compare-change={i.change}>
                   {i.kind} {i.id}: {change(i.change)}
                 </li>
               ))}

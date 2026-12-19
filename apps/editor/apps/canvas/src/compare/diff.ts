@@ -28,7 +28,8 @@
 //     or a second engine holding the other state): page items by id with
 //     their boxes (added, removed, moved, resized or reshaped) and how they
 //     are painted (restyled); the pictures they place (a link that points
-//     elsewhere is a content substitution); each story's text and its
+//     elsewhere is a content substitution, another place or scale inside
+//     the frame a new crop); each story's text and its
 //     formatting (paragraph styles and the runs' type: a typography
 //     difference); the paragraph and character style definitions.
 //
@@ -139,7 +140,7 @@ export function pixelDiff(
 }
 
 export type ItemChange =
-  "added" | "removed" | "moved" | "reshaped" | "restyled";
+  "added" | "removed" | "moved" | "reshaped" | "restyled" | "recropped";
 
 /** One page item that differs. */
 export interface ItemDiff {
@@ -179,6 +180,9 @@ export interface StateFacts {
   >;
   /** Picture links by the frame that holds them. */
   links: Map<string, string>;
+  /** How each picture sits in its frame: its placement, to the ten
+   *  thousandth. */
+  crops: Map<string, string>;
   /** Stories by id: their text and their formatting's signature. */
   stories: Map<string, { text: string; format: string }>;
   /** Style definitions by "family: name". */
@@ -200,6 +204,7 @@ const LOOK_PATHS = new Set([
 export const LOOK_LIMIT = 400;
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
+const r4 = (n: number) => Math.round(n * 10_000) / 10_000;
 
 function pageItems(nodes: readonly SceneTreeNode[], out: ElementId[]): void {
   for (const n of nodes) {
@@ -223,6 +228,7 @@ export async function readStateFacts(
   const facts: StateFacts = {
     items: new Map(),
     links: new Map(),
+    crops: new Map(),
     stories: new Map(),
     styles: new Map(),
   };
@@ -265,8 +271,11 @@ export async function readStateFacts(
           .sort((x, y) => String(x[0]).localeCompare(String(y[0]))),
       );
     }
-  for (const l of await client.collection<LinkSummary>("links"))
+  for (const l of await client.collection<LinkSummary>("links")) {
     facts.links.set(l.hostSelfId, l.uri);
+    if (l.imageTransform)
+      facts.crops.set(l.hostSelfId, l.imageTransform.map(r4).join(","));
+  }
   for (const s of await client.collection<StorySummary>("stories")) {
     const reply: WorkerToMain = await client.send({
       kind: "requestStoryContent",
@@ -353,6 +362,16 @@ export function diffStates(
     const to = after.links.get(frame);
     if (to !== undefined && to !== from)
       out.substitutions.push({ frame, from, to });
+    // Another crop of the same picture. A substituted picture is placed
+    // anew, and a resized frame may refit its own: neither is a crop.
+    const item = after.items.get(frame);
+    if (
+      to === from &&
+      item &&
+      before.crops.get(frame) !== after.crops.get(frame) &&
+      !out.items.some((d) => d.id === frame && d.change === "reshaped")
+    )
+      out.items.push({ id: frame, kind: item.kind, change: "recropped" });
   }
   for (const [story, x] of before.stories) {
     const y = after.stories.get(story);
