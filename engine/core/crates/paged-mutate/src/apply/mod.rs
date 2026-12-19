@@ -1586,6 +1586,7 @@ mod duplicate_nodes;
 pub(crate) mod effect_stack;
 mod expand_appearance;
 pub use duplicate_nodes::{duplicate_demand, duplicate_roots, DuplicateDemand};
+pub use duplicate_page::{clone_page_ids, spread_copy};
 mod snippet;
 mod symbol;
 pub use snippet::{

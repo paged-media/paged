@@ -60,9 +60,11 @@ use tsify_next::Tsify;
 
 mod address;
 mod find;
+mod selection;
 mod virtual_target;
 mod vocabulary;
 pub use find::{FindHit, FindMode, FindSkip, FindSpec};
+pub use selection::{ElementSelection, SelectionMode};
 pub use vocabulary::wire_tag_of;
 #[cfg(feature = "mutations")]
 pub use vocabulary::MUTATION_NAMES;
@@ -238,104 +240,6 @@ impl ElementId {
             ElementId::StoryRange { .. } => "StoryRange",
             ElementId::Table { .. } => "Table",
             ElementId::TableCell { .. } => "TableCell",
-        }
-    }
-}
-
-/// How a `SetElementSelection` request combines with the current set.
-/// Mirrors the canonical macOS / industry convention:
-/// - `Replace` — plain click; selection becomes the request.
-/// - `Add` — Shift-click; union (already-selected ids stay).
-/// - `Toggle` — Cmd/Ctrl-click; ids already in the set are removed,
-///   ids not in the set are added.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub enum SelectionMode {
-    Replace,
-    Add,
-    Toggle,
-}
-
-/// The application-state set of selected elements. Order is preserved
-/// in selection order so the UI can render "primary" selection chrome
-/// (e.g., the last-selected item) differently if it wants.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ElementSelection {
-    pub ids: Vec<ElementId>,
-}
-
-impl ElementSelection {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.ids.is_empty()
-    }
-
-    pub fn len(&self) -> usize {
-        self.ids.len()
-    }
-
-    pub fn contains(&self, id: &ElementId) -> bool {
-        self.ids.iter().any(|i| i == id)
-    }
-
-    pub fn clear(&mut self) {
-        self.ids.clear();
-    }
-
-    /// Replace the entire selection with `ids`. Duplicates in the
-    /// input are kept in first-occurrence order.
-    pub fn set(&mut self, ids: Vec<ElementId>) {
-        let mut out: Vec<ElementId> = Vec::with_capacity(ids.len());
-        for id in ids {
-            if !out.contains(&id) {
-                out.push(id);
-            }
-        }
-        self.ids = out;
-    }
-
-    /// Add `id` if not already present.
-    pub fn add(&mut self, id: ElementId) {
-        if !self.contains(&id) {
-            self.ids.push(id);
-        }
-    }
-
-    /// Add `id` if absent, remove it if present.
-    pub fn toggle(&mut self, id: ElementId) {
-        if let Some(pos) = self.ids.iter().position(|i| i == &id) {
-            self.ids.remove(pos);
-        } else {
-            self.ids.push(id);
-        }
-    }
-
-    /// Remove `id` if present; no-op otherwise.
-    pub fn remove(&mut self, id: &ElementId) {
-        if let Some(pos) = self.ids.iter().position(|i| i == id) {
-            self.ids.remove(pos);
-        }
-    }
-
-    /// Apply a `SelectionMode` against the current set with the given
-    /// request ids.
-    pub fn apply_mode(&mut self, ids: &[ElementId], mode: SelectionMode) {
-        match mode {
-            SelectionMode::Replace => self.set(ids.to_vec()),
-            SelectionMode::Add => {
-                for id in ids {
-                    self.add(id.clone());
-                }
-            }
-            SelectionMode::Toggle => {
-                for id in ids {
-                    self.toggle(id.clone());
-                }
-            }
         }
     }
 }
@@ -1143,6 +1047,12 @@ pub enum Mutation {
         font_style: Option<String>,
         #[serde(default)]
         point_size: Option<f32>,
+        /// v93 (engine ADR 1397) — the leading in pt; `None` is Auto.
+        #[serde(default)]
+        leading: Option<f32>,
+        /// v93 (engine ADR 1397) — the text columns a new text frame has.
+        #[serde(default)]
+        text_column_count: Option<u32>,
     },
     /// Concept 2 — replace the document's colour-management
     /// settings. WHOLE-STATE semantics like `SetDocumentDefaults`
@@ -2834,5 +2744,39 @@ pub enum Mutation {
         tag: Option<String>,
         #[serde(default)]
         class: Option<String>,
+    },
+    /// v93 (engine ADR 1397) — Remove picture: the graphic frame
+    /// `element_id` (a rectangle, oval or polygon, or a picture anchored in
+    /// the text) keeps its box, path, fitting and wrap and loses its
+    /// picture: the link, the embedded bytes, the image element, the
+    /// picture's transform and the link's recorded metadata. Undoable in
+    /// one step; refused for a frame with no picture.
+    RemovePicture {
+        element_id: String,
+    },
+    /// v93 (engine ADR 1397) — fit the graphic frame `element_id` by `fit`
+    /// (`Proportionally`, `FillProportionally`, `ContentToFrame`,
+    /// `CenterContent`, `ContentAwareFit`, or `FrameToContent`, the frame
+    /// made its picture's box), against the document as it stands when it
+    /// applies: in a batch after a place, it fits the picture just placed.
+    /// Undoable in one step (with the batch it joins).
+    FitFrame {
+        element_id: String,
+        fit: String,
+    },
+    /// v93 (engine ADR 1397) — the session's view of hidden text: `true`
+    /// shows it, `false` hides it, absent follows the document's
+    /// preference. View state like `setProofSetup`: never saved, no undo
+    /// step, the layout rebuilt.
+    SetHiddenTextView {
+        #[serde(default)]
+        show: Option<bool>,
+    },
+    /// v93 (engine ADR 1397) — duplicate the spread `spread` (its `Self`
+    /// id, or the id of one of its pages) whole, its pages and what sits on
+    /// them, right after it; each text frame's story is copied as
+    /// `duplicatePage` copies a page's. Undoable in one step.
+    DuplicateSpread {
+        spread: String,
     },
 }

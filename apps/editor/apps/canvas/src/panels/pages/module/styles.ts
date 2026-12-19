@@ -346,3 +346,33 @@ export const note: CSSProperties = {
 };
 
 export const empty: CSSProperties = { padding: 12, color: color.mutedFg };
+
+/** The anchor a button's tooltip hangs from (Duplicate spread, 11.12). */
+export const tipAnchor: CSSProperties = {
+  position: "relative",
+  display: "inline-flex",
+  flexDirection: "column",
+  alignItems: "flex-end",
+};
+
+/** A tooltip under its button: a head and the description. A steady hit
+ *  area: it floats, so the row does not move as it shows. */
+export const tip: CSSProperties = {
+  position: "absolute",
+  top: "100%",
+  right: 0,
+  zIndex: 2,
+  width: 220,
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+  padding: "6px 8px",
+  border: `1px solid ${color.border}`,
+  borderRadius: radius.sm,
+  background: color.bg,
+  color: color.fg,
+  font: `400 11px/1.4 ${font.sans}`,
+  pointerEvents: "none",
+};
+
+export const tipHead: CSSProperties = { fontWeight: 600 };

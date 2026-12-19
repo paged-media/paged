@@ -196,10 +196,10 @@ export function OutputReadinessPanel(_props: PanelProps) {
         (l) => l.effectivePpi != null && l.effectivePpi < LOW_RES_PPI,
       ).length
     : null;
-  // A placement the document records no effective PPI for (one made in
-  // the editor, a synthetic IDML) has an UNKNOWN resolution. Counting
-  // only the known-low ones read "ok" for a document whose every image
-  // was unmeasured. Missing links are the links check's finding, and a
+  // A picture whose pixels the engine does not know (a file only the host
+  // resolves; the rest it measures, engine ADR 1397) has an UNKNOWN
+  // resolution. Counting only the known-low ones read "ok" for a document
+  // whose every image was unmeasured. Missing links are the links check's finding, and a
   // vector placement has no pixels to count.
   const unknownLinks = links
     ? links.filter(

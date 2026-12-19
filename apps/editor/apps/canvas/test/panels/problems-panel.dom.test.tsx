@@ -350,8 +350,10 @@ describe("Problems panel", () => {
     const preflight = () =>
       h.root.querySelector<HTMLElement>("[data-activity-preflight]")!;
     await h.settle();
+    // The overset story, and the 40 × 20 picture at 200 pt wide, low
+    // resolution (its resolution is worked out, engine ADR 1397).
     expect(preflight().textContent).toBe(
-      "Preflight: 1 publication issue, 1 overset story",
+      "Preflight: 2 publication issues, 1 overset story",
     );
 
     // Fit image on the locked layer: refused, said, nothing changed.
@@ -371,7 +373,7 @@ describe("Problems panel", () => {
     await h.click(h.root.querySelector<HTMLElement>("[data-problem-dismiss]")!);
     expect(rows(h)).toEqual([]);
     expect(preflight().textContent).toBe(
-      "Preflight: 1 publication issue, 1 overset story",
+      "Preflight: 2 publication issues, 1 overset story",
     );
     // Refused again, then the lock is removed: Retry appears while the
     // frame still exists, and runs the fit on it.

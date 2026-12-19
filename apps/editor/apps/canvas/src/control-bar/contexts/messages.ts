@@ -248,6 +248,18 @@ export const OB = defineMessages("app.objectBar", {
   cellMergeFirst: "Merge, show the first cell's",
   cellMergeAction: "Merge {name}",
   cancel: "Cancel",
+  // 09.27 — a text frame: which paint a colour change acts on.
+  fillTarget: "Fill target",
+  applyTo: "Apply to",
+  applyToTitle: "The paint a colour change and Swap act on; J switches it",
+  textFill: "Text fill",
+  frameFill: "Frame fill",
+  frameStroke: "Frame stroke",
+  switchTarget: "J · {target}",
+  switchTitle: "Apply to {target} instead (J)",
+  swap: "Swap",
+  swapTitle: "Swap the frame's fill and stroke",
+  swapNeedsFrame: "Text has no stroke here: apply to the frame fill first (J)",
 });
 
 // The host controls' words the contexts keep (their German is the bar's
