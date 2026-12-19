@@ -41,6 +41,10 @@ export interface FocusReturn {
   /** `surface` opens: remember `opener` (default: the focused element)
    *  as where focus goes back to. Call before focus moves in. */
   open(surface: string, opener?: Element | null): void;
+  /** An entry of a menu was chosen (`entry`, still in its menu): until
+   *  focus moves again, a surface that opens was opened by the menu's
+   *  button, even where the menu is already gone. */
+  chosen(entry: Element): void;
   /** `surface` closed: give focus back (to its opener, else the canvas,
    *  else the editor's root). Returns the element that took focus, or
    *  null when nothing could. A surface never opened is a no-op. */
@@ -90,8 +94,29 @@ export function canvasFocusTarget(
   return canTakeFocus(viewport) ? viewport : null;
 }
 
+/** What opened a surface that an entry of a menu asked for: the button the
+ *  menu hangs on (Radix names it in the content's `aria-labelledby`), for
+ *  the entry leaves the document with its menu. A menu of the menu bar is no
+ *  place to return to: the canvas is. */
+function openerBehindMenus(el: Element | null): Element | null {
+  let at = el;
+  for (
+    let menu = at?.closest('[role="menu"][aria-labelledby]');
+    menu;
+    menu = at?.closest('[role="menu"][aria-labelledby]')
+  ) {
+    const button = menu.ownerDocument.getElementById(
+      menu.getAttribute("aria-labelledby")!,
+    );
+    if (!button || button.closest('[role="menubar"]')) return el;
+    at = button;
+  }
+  return at;
+}
+
 function createFocusReturn(scope: EditorScope): FocusReturn {
   const openers = new Map<string, Element | null>();
+  let menuButton: Element | null = null;
   const focusOn = (el: HTMLElement): Element | null => {
     el.focus({ preventScroll: true });
     return el.ownerDocument.activeElement === el ? el : null;
@@ -104,7 +129,18 @@ function createFocusReturn(scope: EditorScope): FocusReturn {
           : typeof document === "undefined"
             ? null
             : document.activeElement;
-      openers.set(surface, at);
+      const nowhere = at === null || at === at.ownerDocument.body;
+      openers.set(
+        surface,
+        nowhere && menuButton?.isConnected ? menuButton : openerBehindMenus(at),
+      );
+    },
+    chosen(entry) {
+      menuButton = openerBehindMenus(entry);
+      const forget = () => {
+        menuButton = null;
+      };
+      entry.ownerDocument.addEventListener("focusin", forget, { once: true });
     },
     close(surface) {
       if (!openers.has(surface)) return null;

@@ -1611,7 +1611,6 @@ export {
 export {
   ApplyList,
   type ApplyStyleItem,
-  type ApplyStyleGroup,
 } from "./components/cockpit/apply-list";
 export { ReferencePointGrid } from "./components/cockpit/reference-point-grid";
 export {

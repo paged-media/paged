@@ -46,6 +46,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
+import { useFocusReturn } from "../focus/focus-return";
 import { Icon } from "../icons";
 
 export interface PanelMenuItem {
@@ -160,6 +161,12 @@ export function PanelMenuEntries({
 }
 
 function PanelMenuEntry({ item }: { item: PanelMenuItem }) {
+  const focusReturn = useFocusReturn();
+  // A dialog the entry opens gives the focus back to the menu's button.
+  const choose = (event: Event) => {
+    if (event.target instanceof Element) focusReturn.chosen(event.target);
+    item.onSelect();
+  };
   const off = item.unavailable != null && item.unavailable !== "";
   const body = (
     <span style={bodyStyle}>
@@ -176,11 +183,7 @@ function PanelMenuEntry({ item }: { item: PanelMenuItem }) {
         </DropdownMenuLabel>
       )}
       {item.checked === undefined ? (
-        <DropdownMenuItem
-          disabled={off}
-          onSelect={item.onSelect}
-          {...item.data}
-        >
+        <DropdownMenuItem disabled={off} onSelect={choose} {...item.data}>
           {body}
         </DropdownMenuItem>
       ) : (
@@ -188,7 +191,7 @@ function PanelMenuEntry({ item }: { item: PanelMenuItem }) {
           role={item.radio ? "menuitemradio" : "menuitemcheckbox"}
           checked={item.checked}
           disabled={off}
-          onSelect={item.onSelect}
+          onSelect={choose}
           {...item.data}
         >
           {body}

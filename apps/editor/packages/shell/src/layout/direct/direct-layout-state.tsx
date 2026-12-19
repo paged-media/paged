@@ -94,6 +94,7 @@ import {
   locate,
   modeWorkspace,
   renameNamedWorkspace,
+  replaceTab,
   resetArrangement,
   saveNamedWorkspace,
   selectedWorkspace,
@@ -567,6 +568,14 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
     if (options?.focus)
       setFocusRequest((r) => ({ tabId: id, n: (r?.n ?? 0) + 1 }));
   };
+  /** `to` where `from` is (a family of panels is one browser); no workspace
+   *  step, as showing another tab is none. */
+  const replace = (from: string, to: string) => {
+    if (!registries.panels.get(to)) return;
+    if (!locate(workspace, from)) return openPanel(to);
+    setLastShown(to);
+    change((ws) => replaceTab(ws, from, to), null);
+  };
   /** Show a panel and give its tab the keyboard focus (the All panels
    *  picker: reopening an open panel focuses its tab, DL-07.01). */
   const reveal = (id: string) => openPanel(id, { focus: true });
@@ -579,6 +588,7 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   const live = {
     openPanel,
     close,
+    replace,
     tabSnapshot: () => tabSnapshotOf(workspace),
     restoreTabs: (snapshot: TabSnapshot) =>
       change((ws) => restoreTabSnapshot(ws, snapshot), null),
@@ -596,6 +606,7 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
       bindCockpitActions(scope, {
         openPanel: (id, options) => latest.current.openPanel(id, options),
         closeTab: (id) => latest.current.close(id),
+        replaceTab: (from, to) => latest.current.replace(from, to),
         activeTab: () => latest.current.lastShown,
         tabSnapshot: () => latest.current.tabSnapshot(),
         restoreTabs: (snapshot) => latest.current.restoreTabs(snapshot),

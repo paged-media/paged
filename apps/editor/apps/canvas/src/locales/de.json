@@ -841,7 +841,6 @@
   "app.characterPanel.selectFrameText": "Text im Rahmen auswählen",
   "app.characterStylesPanel.clearAction": "das Zeichenformat entfernen",
   "app.characterStylesPanel.clearStyle": "Format entfernen",
-  "app.characterStylesPanel.clearStyleTitle": "Das Zeichenformat von den ausgewählten Zeichen entfernen; ihr Absatzformat und ihre lokalen Werte bleiben",
   "app.characterStylesPanel.newStyle": "Neues Zeichenformat",
   "app.characterStylesPanel.nextText": "Nächster Text",
   "app.characterStylesPanel.nextTextHeld": "Nur Zeichen, die ab dieser Stelle getippt werden, erhalten {style}.",
@@ -2663,7 +2662,6 @@
   "app.paragraphPanel.ruleBelow": "Linie unterhalb",
   "app.paragraphPanel.rules": "Absatzlinien",
   "app.paragraphStylesPanel.newStyle": "Neues Absatzformat",
-  "app.paragraphStylesPanel.uses": "{uses} · {pages, plural, one {# Seite} other {# Seiten}}",
   "app.pathfinderPanel.convertShape": "Form konvertieren",
   "app.pathfinderPanel.corner": "Ecke",
   "app.pathfinderPanel.cornerSample": "Abgerundet · 4 pt",
@@ -6445,5 +6443,16 @@
   "app.layersPanel.deleteNone": "Zuerst eine Ebene oder ein Objekt auswählen",
   "app.layerTree.hiddenByLayer": "Ausgeblendet durch die Ebene {layer}",
   "app.layerTree.lockedByLayer": "Gesperrt durch die Ebene {layer}",
-  "app.layerTree.nothingShown": "Nichts entspricht „{filter}“."
+  "app.layerTree.nothingShown": "Nichts entspricht „{filter}“.",
+  "app.stylesBrowser.tableStyles": "Tabellenformate",
+  "app.stylesBrowser.cellStyles": "Zellenformate",
+  "app.stylesBrowser.unused": "Nicht verwendet",
+  "app.stylesBrowser.showUses": "Eine Seite zeigen, die es verwendet",
+  "app.stylesBrowser.page": "Seite {page}",
+  "app.stylesBrowser.menu": "Optionen für Formate",
+  "app.styleApply.newStyle": "Neues Format",
+  "app.styleApply.redefine": "Format anhand der Auswahl neu definieren…",
+  "app.styleApply.deleteStyle": "Format löschen",
+  "app.styleApply.selectText": "Text auswählen, um ihm ein Format zu geben.",
+  "app.styleApply.selectObject": "Objekt auswählen, um ihm ein Format zu geben."
 }

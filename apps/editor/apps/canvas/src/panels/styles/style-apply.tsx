@@ -17,14 +17,14 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Panel-gallery pass — the shared style-manager surface behind
-// Character / Paragraph / Object Styles. Wraps the shell's `ApplyList`
-// archetype with the live wire: items from the named collection, the
-// applied style from the `applied*Style` binding, apply through the same
-// SetElementProperty arm the old collection-select used, and New / Delete
-// through the collection-mutation ops. Redefine is the family panel's
-// (`onRedefine`; Paragraph Styles redefines from the selection, 13.15);
-// without one ApplyList shows no Redefine.
+// The face the Paragraph, Character and Object style panels share: the
+// family switch, the search, the list (the shell's `ApplyList`), what the
+// family shows over and under it, and the footer. Items come from the named
+// collection, the applied style from the `applied*Style` binding; a row
+// applies through the same write, and New / Delete go through the
+// collection ops. Redefine is the family panel's (`onRedefine`; Paragraph
+// Styles redefines from the selection, 13.15); an action without a handler
+// is left out, never shown disabled (ADR 1248, DL-D6).
 //
 // ADR 323 — the applied style is an object-model field: read/written
 // through `host.objects` (`appliedParagraphStyle` / `…Character…` /
@@ -33,16 +33,18 @@
 // binds the applied style. New / Delete stay collection ops (they make
 // and remove STYLES, not set a property).
 //
-// Direct Layout (the Styles browser, 16.02/16.04/16.05): a search narrows
-// the list ("Find paragraph style"); the applied row carries its local
-// differences ("+") and its use count; a list that could not be read says
-// so with Retry, never as an empty document.
+// Direct Layout (the Styles browser, 16.02/16.04/16.05; ADR 1251): each
+// name is set as its style sets text, with its use count at the end; the
+// applied row carries the "+" of local differences. The search ("Find
+// paragraph style") stands in a tall dock or over a long list, and comes
+// from the panel's menu otherwise; New, Redefine, Delete, the other
+// families and Style Options are in that menu. A list that could not be
+// read says so with Retry, never as an empty document.
 
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import {
   ApplyList,
-  CockpitBtn,
   ObjectFieldFrame,
   matchesQuery,
   normalizeSearch,
@@ -50,19 +52,37 @@ import {
   useCollectionRead,
   useEditorScope,
   type ObjectField,
+  type PanelMenuItem,
 } from "@paged-media/shell";
 import { LoadFailed, offersSearch } from "@paged-media/panel-kit";
 import type { CollectionName, Mutation, Value } from "@paged-media/client";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { PanelSearch } from "../../ui/panel-search";
+import { useStyleLooks, type StyleLook } from "./style-looks";
 import { openStyleOptions, type StyleFamily } from "./style-options-panel";
-import { NoStyleMatch, StyleSearch } from "./styles-browser";
+import {
+  NoStyleMatch,
+  StyleUsesLink,
+  StylesBrowserTabs,
+  findStyleWords,
+  useStyleUses,
+  usesWords,
+} from "./styles-browser";
 
 const M = defineMessages("app.styleApply", {
   styleOptions: "Style Options…",
   readFailed: "The styles could not be read.",
+  newStyle: "New style",
+  redefine: "Redefine style from selection…",
+  deleteStyle: "Delete style",
+  selectText: "Select text to give it a style.",
+  selectObject: "Select an object to give it a style.",
 });
+
+/** Styles past which the search stands over the list in a low dock too. */
+const LONG_LIST = 24;
 
 interface StyleRow {
   selfId: string;
@@ -83,10 +103,9 @@ export interface StyleApplyPanelProps {
    *  the text selection, `appliedObjectStyle` on the page items, …) —
    *  built by the family's panel, which names its path. */
   applied: ObjectField;
-  /** The style family "Style Options…" opens. */
-  family: StyleFamily;
-  /** The panel's row glyph. */
-  itemIcon: string;
+  family: StyleFamily & ("paragraph" | "character" | "object");
+  /** The mark every row begins with. */
+  glyph: ReactNode;
   /** ApplyList's `data-apply-list` hook. */
   testId: string;
   /** createXStyle / deleteXStyle mutation op names. */
@@ -101,14 +120,22 @@ export interface StyleApplyPanelProps {
   /** The selection differs locally from its applied style: the applied
    *  row carries the "+" marker. */
   appliedOverride?: boolean;
-  /** A detail on the applied row (its use count). */
-  appliedDetail?: string;
   /** Instead of applying, `onApply` (the object styles' eligible
    *  targets). */
   onApply?: (selfId: string) => void;
-  /** Redefine the applied style from the selection (13.15); without it
-   *  the list's Redefine stays the disabled seam. */
+  /** Redefine the applied style from the selection (13.15). */
   onRedefine?: (() => void) | null;
+  /** More entries of the panel's menu. */
+  menu?: readonly PanelMenuItem[];
+  /** Over the list, scrolling with it. */
+  notes?: ReactNode;
+  /** Under the list: what belongs to the selection alone. */
+  local?: ReactNode;
+  /** The footer's button; absent: Style Options…, in the menu otherwise. */
+  action?: ReactNode;
+  /** In place of the list while something else is being done (an open
+   *  "Edit style…" review). */
+  instead?: ReactNode;
 }
 
 function unwrapAppliedId(v: Value | null): string {
@@ -128,29 +155,52 @@ function nextOf(
   return row ? row.name : undefined;
 }
 
+/** How a list sets a name: its style's own face, or the interface's with
+ *  the style's slant. */
+const lookOf = (look: StyleLook | undefined): CSSProperties | undefined =>
+  look && {
+    fontFamily: look.face
+      ? `"${look.face}", var(--font-sans)`
+      : "var(--font-sans)",
+    fontSize: look.size,
+    fontStyle: look.italic ? "italic" : undefined,
+    fontWeight: look.weight,
+  };
+
 export function StyleApplyPanel({
   collection,
   applied,
   family,
-  itemIcon,
+  glyph,
   testId,
   createOp,
   deleteOp,
   newName,
   caret,
   appliedOverride = false,
-  appliedDetail,
   onApply,
   onRedefine,
+  menu = [],
+  notes,
+  local,
+  action,
+  instead,
 }: StyleApplyPanelProps) {
   const scope = useEditorScope();
   const strings = useStrings();
   const client = useCanvasClient();
   const appliedId = caret?.held ?? unwrapAppliedId(applied.value);
+  const mixed = !caret?.held && applied.bindingState === "mixed";
   const onCommit = applied.onCommit;
   const read = useCollectionRead<StyleRow>(collection);
   const items = read.items ?? [];
+  const addressOf = (selfId: string) => `style:${family}/${selfId}`;
+  const addresses = items.map((r) => addressOf(r.selfId));
+  const looks = useStyleLooks(family === "object" ? [] : addresses);
+  const marked = appliedId && !mixed ? addressOf(appliedId) : null;
+  const uses = useStyleUses(addresses, marked);
   const [query, setQuery] = useState("");
+  const [finding, setFinding] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const shown =
     normalizeSearch(query) === ""
@@ -172,78 +222,147 @@ export function StyleApplyPanel({
       .mutate({ op: createOp, args: { name: newName } } as Mutation)
       .catch(() => {});
   };
+  const onOptions = () => openStyleOptions(scope, family, appliedId || null);
 
+  const entries: PanelMenuItem[] = [];
+  if (items.length > 0)
+    entries.push({
+      id: "find",
+      label: findStyleWords(strings, family),
+      onSelect: () => setFinding(true),
+      data: { "data-style-find": family },
+    });
+  entries.push({
+    id: "new",
+    label: strings.t(M.newStyle),
+    onSelect: onNew,
+    separator: true,
+    data: { "data-apply-action": "new" },
+  });
+  if (onRedefine)
+    entries.push({
+      id: "redefine",
+      label: strings.t(M.redefine),
+      onSelect: onRedefine,
+      data: { "data-apply-action": "redefine" },
+    });
   // Delete removes the style highlighted in the list (the applied
   // one); without an applied style there is nothing to target.
-  const onDelete = appliedId
-    ? () => {
+  if (appliedId)
+    entries.push({
+      id: "delete",
+      label: strings.t(M.deleteStyle),
+      onSelect: () => {
         void client
           .mutate({ op: deleteOp, args: { styleId: appliedId } } as Mutation)
           .catch(() => {});
-      }
-    : undefined;
+      },
+      data: { "data-apply-action": "delete" },
+    });
+  entries.push(...menu);
+  if (action && items.length > 0)
+    entries.push({
+      id: "options",
+      label: strings.t(M.styleOptions),
+      onSelect: onOptions,
+      data: { "data-cockpit-action": `${testId}-options` },
+    });
 
   return (
-    <ObjectFieldFrame field={applied} data-style-apply={collection}>
-      {offersSearch(items.length, query) && (
-        <StyleSearch
-          family={family}
-          query={query}
-          onQuery={setQuery}
-          inputRef={searchRef}
-        />
+    <>
+      <StylesBrowserTabs family={family} menu={entries} />
+      {instead ? (
+        <div className="pg-panel-scroll">{instead}</div>
+      ) : (
+        <>
+          {offersSearch(items.length, query) && (
+            <PanelSearch
+              label={findStyleWords(strings, family)}
+              value={query}
+              onChange={setQuery}
+              asked={finding}
+              onClose={finding ? () => setFinding(false) : undefined}
+              inputRef={searchRef}
+              className={
+                finding || query !== "" || items.length > LONG_LIST
+                  ? ""
+                  : "pg-tall-only"
+              }
+              data={{ "data-style-search": family }}
+            />
+          )}
+          <ObjectFieldFrame
+            field={applied}
+            className="pg-panel-scroll relative"
+            data-style-apply={collection}
+          >
+            {notes}
+            {read.error !== null && (
+              <LoadFailed
+                message={strings.t(M.readFailed)}
+                detail={read.error}
+                onRetry={read.retry}
+                busy={read.loading}
+                attr="data-style-list-failed"
+              />
+            )}
+            {read.error === null && shown.length === 0 && query !== "" && (
+              <NoStyleMatch
+                query={query}
+                search={searchRef}
+                onClear={() => setQuery("")}
+              />
+            )}
+            <ApplyList
+              appliedId={appliedId}
+              mixed={mixed}
+              items={shown.map((r) => {
+                const use = uses.get(addressOf(r.selfId));
+                return {
+                  selfId: r.selfId,
+                  name: r.name,
+                  override: r.selfId === appliedId && appliedOverride,
+                  look: lookOf(looks.get(addressOf(r.selfId))),
+                  ...(use && {
+                    detail: String(use.uses),
+                    detailWords: usesWords(strings, use),
+                  }),
+                };
+              })}
+              glyph={glyph}
+              next={
+                family === "paragraph" ? nextOf(items, appliedId) : undefined
+              }
+              collection={collection}
+              onApply={apply}
+              testId={testId}
+            />
+          </ObjectFieldFrame>
+          {local}
+          <div className="pg-panel-foot pg-style-foot">
+            {apply ? (
+              <StyleUsesLink use={marked ? uses.get(marked) : undefined} />
+            ) : (
+              <span className="pg-panel-note pg-style-hint">
+                {strings.t(family === "object" ? M.selectObject : M.selectText)}
+              </span>
+            )}
+            <span className="pg-panel-foot-end">
+              {action ?? (
+                <button
+                  type="button"
+                  className="pg-outline-button"
+                  data-cockpit-action={`${testId}-options`}
+                  disabled={items.length === 0}
+                  onClick={onOptions}
+                >
+                  {strings.t(M.styleOptions)}
+                </button>
+              )}
+            </span>
+          </div>
+        </>
       )}
-      {read.error !== null && (
-        <LoadFailed
-          message={strings.t(M.readFailed)}
-          detail={read.error}
-          onRetry={read.retry}
-          busy={read.loading}
-          attr="data-style-list-failed"
-        />
-      )}
-      {read.error === null && shown.length === 0 && query !== "" && (
-        <NoStyleMatch
-          query={query}
-          search={searchRef}
-          onClear={() => setQuery("")}
-        />
-      )}
-      <ApplyList
-        appliedId={appliedId}
-        mixed={!caret?.held && applied.bindingState === "mixed"}
-        groups={[
-          {
-            items: shown.map((r) =>
-              r.selfId === appliedId
-                ? {
-                    ...r,
-                    override: appliedOverride,
-                    ...(appliedDetail ? { detail: appliedDetail } : {}),
-                  }
-                : r,
-            ),
-          },
-        ]}
-        itemIcon={itemIcon}
-        next={family === "paragraph" ? nextOf(items, appliedId) : undefined}
-        collection={collection}
-        onApply={apply}
-        onNew={onNew}
-        onRedefine={onRedefine ?? undefined}
-        onDelete={onDelete}
-        testId={testId}
-      />
-      <div className="px-3.5 py-2">
-        <CockpitBtn
-          sm
-          testId={`${testId}-options`}
-          disabled={items.length === 0}
-          onClick={() => openStyleOptions(scope, family, appliedId || null)}
-        >
-          {strings.t(M.styleOptions)}
-        </CockpitBtn>
-      </div>
-    </ObjectFieldFrame>
+    </>
   );
 }

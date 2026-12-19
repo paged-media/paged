@@ -258,15 +258,12 @@ describe("References family", () => {
       ["Cross-references", "false"],
       ["Hyperlinks", "true"],
     ]);
-    const opened: string[] = [];
-    const closed: string[] = [];
+    const replaced: string[][] = [];
     Object.assign(cockpitActionsOf(h.scope), {
-      openPanel: (id: string) => opened.push(id),
-      closeTab: (id: string) => closed.push(id),
+      replaceTab: (from: string, to: string) => replaced.push([from, to]),
     });
     await h.click(q(h, '[data-family-member="paged.bookmarks"]')!);
-    expect(opened).toEqual(["paged.bookmarks"]);
-    expect(closed).toEqual(["paged.hyperlinks"]);
+    expect(replaced).toEqual([["paged.hyperlinks", "paged.bookmarks"]]);
   });
 });
 

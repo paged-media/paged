@@ -93,6 +93,8 @@ const CockpitStateContext = createContext<CockpitState | null>(null);
 export interface CockpitActions {
   openPanel: ((id: string, options?: { activate?: boolean }) => void) | null;
   closeTab: ((id: string) => void) | null;
+  /** Show the panel `to` where `from` is and close `from`, in one change. */
+  replaceTab: ((from: string, to: string) => void) | null;
   /** The tab currently ON SCREEN (this dock shows only that one; the
    *  other open tabs stay mounted in a hidden Activity, ADR 240), or
    *  null. Read by the edit-context controller to decide whether raising
@@ -112,6 +114,7 @@ export interface CockpitActions {
 const COCKPIT_ACTIONS = scoped("cockpitActions", (): CockpitActions => ({
   openPanel: null,
   closeTab: null,
+  replaceTab: null,
   activeTab: null,
   tabSnapshot: null,
   restoreTabs: null,
@@ -130,6 +133,7 @@ export function bindCockpitActions(
   live: {
     openPanel: NonNullable<CockpitActions["openPanel"]>;
     closeTab: NonNullable<CockpitActions["closeTab"]>;
+    replaceTab: NonNullable<CockpitActions["replaceTab"]>;
     activeTab: NonNullable<CockpitActions["activeTab"]>;
     tabSnapshot?: CockpitActions["tabSnapshot"];
     restoreTabs?: CockpitActions["restoreTabs"];
@@ -144,6 +148,7 @@ export function bindCockpitActions(
   return () => {
     actions.openPanel = null;
     actions.closeTab = null;
+    actions.replaceTab = null;
     actions.activeTab = null;
     actions.tabSnapshot = null;
     actions.restoreTabs = null;
@@ -261,6 +266,19 @@ export function CockpitStateProvider({ children }: PropsWithChildren) {
     [commit, current],
   );
 
+  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable; context consumers compare it (ADR 229)
+  const replaceTab = useCallback(
+    (from: string, to: string) => {
+      if (from === to || !registries.panels.get(to)) return;
+      const open = current.rightTabs.filter((t) => t !== to);
+      const rightTabs = open.includes(from)
+        ? open.map((t) => (t === from ? to : t))
+        : [...open, to];
+      commit({ rightTabs, activeTab: to });
+    },
+    [commit, current, registries.panels],
+  );
+
   // Keep the editor's dispatch pointed at the live actions.
   const activeTab = current.activeTab;
   useEffect(
@@ -268,9 +286,10 @@ export function CockpitStateProvider({ children }: PropsWithChildren) {
       bindCockpitActions(scope, {
         openPanel,
         closeTab,
+        replaceTab,
         activeTab: () => activeTab,
       }),
-    [activeTab, closeTab, openPanel, scope],
+    [activeTab, closeTab, openPanel, replaceTab, scope],
   );
 
   // eslint-disable-next-line no-restricted-syntax -- a context value its consumers compare; its type argument types it (ADR 229)

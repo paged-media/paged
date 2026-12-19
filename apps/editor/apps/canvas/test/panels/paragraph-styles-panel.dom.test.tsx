@@ -28,7 +28,7 @@ import { ParagraphStylesPanel } from "../../src/panels/styles/paragraph-styles-p
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
 import { styleApplySuite } from "./support/style-apply-suite";
-import { applyAction, applyItem, appliedItem } from "./support/styles";
+import { applyItem, appliedItem, chooseStyleAction } from "./support/styles";
 
 afterEach(unmountAll);
 
@@ -108,7 +108,7 @@ describe("paged.paragraph-styles: findings", () => {
     const h = await mount();
     await h.caret(h.scene.storyId, 3);
     await h.click(applyItem(h, h.scene.paragraphStyle));
-    await h.click(applyAction(h, "delete"));
+    await chooseStyleAction(h, "delete");
     expect(
       await h.get(at(h.scene.storyId, 3), "appliedParagraphStyle"),
     ).toEqual({
@@ -122,8 +122,8 @@ describe("paged.paragraph-styles: findings", () => {
     const h = await mount();
     await h.caret(h.scene.storyId, 3);
     await h.click(applyItem(h, h.scene.paragraphStyle));
-    await h.click(applyAction(h, "delete"));
-    await h.click(applyAction(h, "new"));
+    await chooseStyleAction(h, "delete");
+    await chooseStyleAction(h, "new");
     // The new style may take the deleted one's id; the caret's paragraph
     // stays on the root style the delete put it on.
     expect(appliedItem(h)).toBe("ParagraphStyle/$ID/[No paragraph style]");
@@ -150,7 +150,7 @@ describe("paged.paragraph-styles: redefine from the selection", () => {
     // "world": content 7–12, story characters 6–11.
     await h.selectText(storyId, 7, 12);
     const from = h.mark();
-    await h.click(applyAction(h, "redefine"));
+    await chooseStyleAction(h, "redefine");
     const read = h
       .sent("requestProvenance", from)
       .flatMap((m) =>

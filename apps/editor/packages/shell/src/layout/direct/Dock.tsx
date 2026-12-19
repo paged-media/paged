@@ -553,7 +553,13 @@ export function GroupHeader({
   const scope = useEditorScope();
   const [stripEl, setStripEl] = useState<HTMLDivElement | null>(null);
   const title = (id: string) => panels.get(id)?.title ?? id;
-  const tabName = (id: string) => panels.get(id)?.tabTitle ?? title(id);
+  // Two tabs of one name beside each other keep their full names.
+  const tabName = (id: string) => {
+    const short = panels.get(id)?.tabTitle;
+    if (short === undefined) return title(id);
+    const alike = tabs.filter((t) => panels.get(t)?.tabTitle === short);
+    return alike.length > 1 ? title(id) : short;
+  };
   const activeTab = group.tabs.find((t) => t.id === active);
   const pinned = activeTab?.pinned === true;
   const [items, setItems] = useState<readonly PanelMenuItem[]>([]);

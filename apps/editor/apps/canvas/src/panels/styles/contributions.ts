@@ -48,6 +48,9 @@ export const STYLES_PANELS = {
     get title() {
       return t(M.cellStyles);
     },
+    get tabTitle() {
+      return t(M.stylesTab);
+    },
     component: CellStylesPanel,
     defaultDock: "right",
     defaultGroup: "styles",
@@ -56,6 +59,9 @@ export const STYLES_PANELS = {
     id: "paged.table-styles",
     get title() {
       return t(M.tableStyles);
+    },
+    get tabTitle() {
+      return t(M.stylesTab);
     },
     component: TableStylesPanel,
     defaultDock: "right",
@@ -70,7 +76,7 @@ export const STYLES_PANELS = {
     get title() {
       return t(M.paragraphStyles);
     },
-    // Its kind switch shows the character and object styles too.
+    // One browser of every kind of style: its tab says so for each.
     get tabTitle() {
       return t(M.stylesTab);
     },
@@ -88,6 +94,9 @@ export const STYLES_PANELS = {
     get title() {
       return t(M.characterStyles);
     },
+    get tabTitle() {
+      return t(M.stylesTab);
+    },
     component: CharacterStylesPanel,
     defaultDock: "right",
     defaultGroup: "styles",
@@ -100,6 +109,9 @@ export const STYLES_PANELS = {
     id: "paged.object-styles",
     get title() {
       return t(M.objectStyles);
+    },
+    get tabTitle() {
+      return t(M.stylesTab);
     },
     component: ObjectStylesPanel,
     defaultDock: "right",

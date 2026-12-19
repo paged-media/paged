@@ -19,8 +19,7 @@
 
 // SDK Phase 5 / panel-gallery pass — Character Styles panel.
 //
-// The shared style-manager surface (style-apply.tsx → shell ApplyList):
-// style rows apply through the `(StoryRange, AppliedCharacterStyle)` arm;
+// The shared face of the style panels (style-apply.tsx): style rows apply through the `(StoryRange, AppliedCharacterStyle)` arm;
 // New/Delete ride createCharacterStyle / deleteCharacterStyle.
 //
 // Direct Layout, the Styles browser (the brief's 16.02): at a collapsed
@@ -28,7 +27,7 @@
 // typed there (finding PN-152, ADR 236) through the same held state the
 // bar's character style uses (shell `useCharacterStyleProperty`). Over a
 // range it applies to the selected characters, and Clear style takes the
-// character style off them alone. The selection's local character values
+// character style off them alone (in the panel's menu). The selection's local character values
 // stand beside the style's.
 
 import {
@@ -46,7 +45,6 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import { storyRangeAddress } from "../../document/story-range";
 import { LocalDifferences, useLocalDifferences } from "./local-differences";
 import { StyleApplyPanel } from "./style-apply";
-import { StylesBrowserTabs } from "./styles-browser";
 
 const M = defineMessages("app.characterStylesPanel", {
   newStyle: "New character style",
@@ -55,8 +53,6 @@ const M = defineMessages("app.characterStylesPanel", {
     "Characters typed at the caret take the style of the text around them.",
   nextTextHeld: "Only characters typed from this point take {style}.",
   clearStyle: "Clear style",
-  clearStyleTitle:
-    "Take the character style off the selected characters; their paragraph style and local values stay",
   clearAction: "clear the character style",
 });
 
@@ -122,47 +118,44 @@ export function CharacterStylesPanel() {
           )
       : null;
   return (
-    <div className="p-0" data-character-styles-panel="ready">
-      <StylesBrowserTabs family="character" />
-      {atCaret && (
-        <section
-          className="flex flex-col gap-1 border-b border-input px-3 py-2"
-          data-next-text={held ?? ""}
-        >
-          <div className="pg-label">{strings.t(M.nextText)}</div>
-          <div className="text-[11px]" style={{ color: "var(--pg-muted-fg)" }}>
-            {held
-              ? strings.t(M.nextTextHeld, { style: styleWords(held) })
-              : strings.t(M.nextTextNone)}
-          </div>
-        </section>
-      )}
-      {range && <LocalDifferences read={local} />}
+    <div className="pg-panel" data-character-styles-panel="ready">
       <StyleApplyPanel
         collection="characterStyles"
         applied={applied}
         family="character"
-        itemIcon="panel-character-styles"
+        glyph="A"
         testId="character-styles"
         createOp="createCharacterStyle"
         deleteOp="deleteCharacterStyle"
         newName={strings.t(M.newStyle)}
         caret={caret}
         appliedOverride={range && (local.differences?.length ?? 0) > 0}
+        notes={
+          atCaret ? (
+            <section className="pg-style-notes" data-next-text={held ?? ""}>
+              <h3 className="pg-panel-heading">{strings.t(M.nextText)}</h3>
+              <div className="pg-panel-note">
+                {held
+                  ? strings.t(M.nextTextHeld, { style: styleWords(held) })
+                  : strings.t(M.nextTextNone)}
+              </div>
+            </section>
+          ) : null
+        }
+        local={range ? <LocalDifferences read={local} /> : null}
+        menu={
+          clear
+            ? [
+                {
+                  id: "clear",
+                  label: strings.t(M.clearStyle),
+                  onSelect: clear,
+                  data: { "data-cockpit-action": "clear-character-style" },
+                },
+              ]
+            : []
+        }
       />
-      {clear && (
-        <div className="px-3.5 pb-2">
-          <button
-            type="button"
-            data-cockpit-action="clear-character-style"
-            title={strings.t(M.clearStyleTitle)}
-            onClick={clear}
-            className="rounded-[4px] border border-input px-2 py-0.5 text-[12px]"
-          >
-            {strings.t(M.clearStyle)}
-          </button>
-        </div>
-      )}
     </div>
   );
 }

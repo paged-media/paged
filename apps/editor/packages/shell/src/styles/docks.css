@@ -31,7 +31,7 @@
   --dock-line: 18px;
   --dock-text-2: 13px;
   /* A switch's track and the raised thumb on it. */
-  --dock-track: color-mix(in srgb, var(--pg-text-secondary) 12%, #ffffff);
+  --dock-track: color-mix(in srgb, var(--pg-text-secondary) 10%, #ffffff);
   --dock-thumb: var(--pg-panel);
   /* The ground of what belongs to the selection alone. */
   --dock-local: color-mix(
@@ -325,10 +325,10 @@
   display: flex;
   align-items: stretch;
   gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--pg-group-perimeter);
+  padding: 3px;
   border-radius: calc(var(--density-field-radius, 4px) + 1px);
   background: var(--dock-track);
+  font-size: var(--dock-text-2);
 }
 .pg-switch > button {
   display: inline-flex;
@@ -344,7 +344,6 @@
   background: transparent;
   color: var(--pg-text-secondary);
   font: inherit;
-  font-size: var(--dock-text-2);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -353,9 +352,10 @@
 }
 .pg-switch > button:is([aria-selected="true"], [aria-pressed="true"]) {
   background: var(--dock-thumb);
-  box-shadow: none;
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--pg-group-perimeter) 60%, transparent);
   color: var(--pg-text-primary);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* ── one row of a list ───────────────────────────────────────────── */
@@ -402,6 +402,20 @@
   background: var(--pg-field);
   color: var(--pg-text-primary);
   font: inherit;
+}
+.pg-panel-search-box {
+  position: relative;
+  display: block;
+}
+.pg-panel-search-box > svg {
+  position: absolute;
+  inset-block-start: calc(50% - 8px);
+  inset-inline-start: 9px;
+  color: var(--pg-text-secondary);
+  pointer-events: none;
+}
+.pg-panel-search-box > .pg-panel-search {
+  padding-inline-start: 32px;
 }
 .pg-panel-search::placeholder {
   color: var(--pg-text-secondary);
@@ -608,6 +622,200 @@
   }
 }
 
+/* ── styles ──────────────────────────────────────────────────────── */
+
+.pg-style-families {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 11px var(--density-pad, 12px) 7px;
+}
+.pg-style-families > .pg-switch {
+  flex: 1;
+  min-width: 0;
+}
+.pg-style-families > .pg-switch > button {
+  flex: 1 1 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pg-style-list {
+  padding-block-end: 6px;
+}
+.pg-style-mixed {
+  padding: 4px var(--density-pad, 12px) 6px;
+}
+.pg-style-row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: calc(100% - 15px);
+  min-height: max(37px, var(--target, 28px));
+  margin-inline: 7.5px;
+  padding: 3px 10px 3px 11px;
+  border: none;
+  background: transparent;
+  color: var(--pg-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.pg-style-row:disabled {
+  cursor: default;
+}
+.pg-style-row:disabled:hover:not([data-applied="true"]) {
+  background: transparent;
+}
+.pg-style-row[data-applied="true"] {
+  min-height: max(43px, var(--target, 28px));
+}
+.pg-style-glyph {
+  display: inline-flex;
+  flex: 0 0 16px;
+  justify-content: center;
+  margin-inline-end: 8px;
+  color: var(--pg-text-secondary);
+  font-size: 16px;
+  font-weight: 600;
+}
+.pg-style-row[data-applied="true"] > :is(.pg-style-glyph, .pg-style-detail) {
+  color: inherit;
+}
+/* A name in its style's face: as high as its row, never wider. */
+.pg-style-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-style-plus {
+  flex-shrink: 0;
+  margin-inline-start: 5px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.pg-style-detail {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  padding-inline-start: 8px;
+  color: var(--pg-text-secondary);
+  font-size: calc(var(--dock-text-2) - 1px);
+  font-variant-numeric: tabular-nums;
+}
+.pg-style-notes {
+  padding: 2px var(--density-pad, 12px) 8px;
+}
+.pg-style-notes ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pg-style-notes li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pg-style-notes li > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-style-tables {
+  padding: 4px var(--density-pad, 12px) 12px;
+}
+.pg-style-foot {
+  min-height: 51px;
+  padding-inline: var(--density-pad, 12px);
+  background: transparent;
+  font-size: var(--dock-text-2);
+}
+.pg-style-foot .pg-outline-button {
+  min-height: max(30px, var(--target, 28px));
+  padding-inline: 10px;
+}
+.pg-style-uses {
+  flex: 0 1 auto;
+  margin-inline-start: -6px;
+  overflow: hidden;
+}
+.pg-style-hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* What the selection alone has, between the list and the footer: tinted,
+   so a local value is never taken for the style's. */
+.pg-local {
+  flex-shrink: 0;
+  max-height: 45%;
+  padding: 6px var(--density-pad, 12px) 11px;
+  overflow-y: auto;
+  font-size: var(--dock-text-2);
+  border-top: 1px solid var(--pg-group-perimeter);
+  background: var(--dock-local);
+}
+.pg-local + .pg-panel-foot {
+  border-top-color: var(--pg-group-perimeter);
+}
+.pg-local-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--target, 28px);
+}
+.pg-local-head > .pg-panel-heading {
+  flex: 1;
+  font-size: inherit;
+}
+.pg-local-head > .pg-link-button {
+  margin-inline-end: -6px;
+}
+.pg-local-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.pg-local-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--target, 28px);
+}
+.pg-local-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-local-row > .pg-icon-button {
+  margin-inline-end: -6px;
+}
+.pg-local :is([data-style-value], [data-local-value]) {
+  color: var(--pg-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pg-local [data-style-value] > b {
+  margin-inline-start: 4px;
+  color: var(--pg-text-primary);
+  font-weight: 400;
+}
+.pg-local [data-local-value] > b {
+  margin-inline-start: 4px;
+  color: var(--pg-link);
+  font-weight: 600;
+}
+
 /* ── pages ───────────────────────────────────────────────────────── */
 
 .pg-spread-pages {
@@ -735,6 +943,9 @@
 }
 
 @media (forced-colors: active) {
+  .pg-switch {
+    outline: 1px solid ButtonBorder;
+  }
   .pg-switch > button:is([aria-selected="true"], [aria-pressed="true"]),
   .pg-panel-row:is(
     [data-applied="true"],

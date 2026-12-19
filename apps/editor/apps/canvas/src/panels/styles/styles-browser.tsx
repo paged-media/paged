@@ -19,23 +19,33 @@
 
 // The Styles browser (Direct Layout PN-2, the brief's 16.01–16.07): the
 // paragraph, character, object, table and cell style panels are one
-// browser. Each keeps its registration id; the family tabs over each swap
-// the browser to another family in place, a search narrows the list, and
-// the applied style says how many uses it has. Components stay out until
-// the engine has them (16.03).
+// browser. Each keeps its registration id; the switch over each swaps the
+// browser to another family in place. It holds the three the brief names
+// (and the table or cell browser while that is the one shown); the panel's
+// menu has table and cell styles, so no name is ever cut. Components stay
+// out until the engine has them (16.03).
 
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import {
+  Icon,
+  PanelMenu,
+  PanelMenuButton,
   cockpitActionsOf,
+  scoped,
   useActiveStyleReview,
   useCanvasClient,
   useEditorScope,
+  usePaged,
+  type EditorScope,
+  type PanelMenuItem,
 } from "@paged-media/shell";
-import { NoResults, Tab } from "@paged-media/panel-kit";
+import { NoResults, Tab, TabList } from "@paged-media/panel-kit";
 import { onDocumentChange } from "@paged-media/client";
-import { defineMessages, useStrings } from "@paged-media/strings";
+import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
+import { revealPage } from "../../issues/reveal-targets";
+import { pageFolioOf } from "../pages/module/page-folios";
 import type { StyleFamily } from "./style-options-panel";
 
 const M = defineMessages("app.stylesBrowser", {
@@ -45,6 +55,8 @@ const M = defineMessages("app.stylesBrowser", {
   object: "Object",
   table: "Table",
   cell: "Cell",
+  tableStyles: "Table styles",
+  cellStyles: "Cell styles",
   findParagraph: "Find paragraph style",
   findCharacter: "Find character style",
   findObject: "Find object style",
@@ -52,14 +64,20 @@ const M = defineMessages("app.stylesBrowser", {
   findCell: "Find cell style",
   noMatch: "No style matches “{query}”.",
   uses: "{uses, plural, one {# use} other {# uses}} on {pages, plural, one {# page} other {# pages}}",
+  unused: "Not used",
+  showUses: "Show a page that uses it",
+  page: "Page {page}",
+  menu: "Options for styles",
 });
 
-/** The browser's families, in tab order, with the panel each one is. */
+/** The browser's families, in switch order, with the panel each one is. */
 export const STYLE_FAMILIES: ReadonlyArray<{
   family: StyleFamily;
   panel: string;
   title: string;
   find: string;
+  /** Its name in the menu, for a family the switch does not hold. */
+  menu?: string;
 }> = [
   {
     family: "paragraph",
@@ -84,103 +102,95 @@ export const STYLE_FAMILIES: ReadonlyArray<{
     panel: "paged.table-styles",
     title: M.table,
     find: M.findTable,
+    menu: M.tableStyles,
   },
   {
     family: "cell",
     panel: "paged.cell-styles",
     title: M.cell,
     find: M.findCell,
+    menu: M.cellStyles,
   },
 ];
 
-/** The family tabs over a style panel. Choosing another family shows its
- *  panel where this one was: one browser, five registrations. */
-export function StylesBrowserTabs({ family }: { family: StyleFamily }) {
+const familyOf = (family: StyleFamily) =>
+  STYLE_FAMILIES.find((f) => f.family === family)!;
+
+/** The family just asked for: its switch takes the focus the one before it
+ *  had. */
+const askedFamily = scoped("app.stylesFamily", () => ({
+  to: null as StyleFamily | null,
+}));
+
+/** Show another family's panel where this one was: one browser, five
+ *  registrations. */
+function showFamily(scope: EditorScope, from: StyleFamily, to: StyleFamily) {
+  if (from === to) return;
+  scope.get(askedFamily).to = to;
+  cockpitActionsOf(scope).replaceTab?.(
+    familyOf(from).panel,
+    familyOf(to).panel,
+  );
+}
+
+/** The family switch over a style panel, and the panel's menu: `menu`, then
+ *  the families the switch leaves out. */
+export function StylesBrowserTabs({
+  family,
+  menu = [],
+}: {
+  family: StyleFamily;
+  menu?: readonly PanelMenuItem[];
+}) {
   const strings = useStrings();
   const scope = useEditorScope();
-  const own = STYLE_FAMILIES.find((f) => f.family === family)!;
+  const own = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const asked = scope.get(askedFamily);
+    if (asked.to !== family) return;
+    asked.to = null;
+    own.current
+      ?.querySelector<HTMLElement>('[aria-selected="true"]')
+      ?.focus({ preventScroll: true });
+  }, [scope, family]);
+  const others: PanelMenuItem[] = STYLE_FAMILIES.filter(
+    (f) => f.menu && f.family !== family,
+  ).map((f, i) => ({
+    id: `family-${f.family}`,
+    label: strings.t(f.menu!),
+    onSelect: () => showFamily(scope, family, f.family),
+    separator: i === 0 && menu.length > 0,
+    data: { "data-styles-family": f.family },
+  }));
   return (
-    <div
-      role="tablist"
-      aria-label={strings.t(M.families)}
-      data-styles-browser={family}
-      className="flex gap-1 overflow-x-auto px-3 pt-2"
-      style={{ scrollbarWidth: "none" }}
-    >
-      {STYLE_FAMILIES.map((f) => {
-        const selected = f.family === family;
-        return (
-          <Tab
-            key={f.family}
-            selected={selected}
-            data-styles-family={f.family}
-            onClick={() => {
-              if (selected) return;
-              const actions = cockpitActionsOf(scope);
-              actions.openPanel?.(f.panel);
-              actions.closeTab?.(own.panel);
-            }}
-            style={{
-              height: 26,
-              padding: "0 9px",
-              borderRadius: "var(--radius-md)",
-              border: "none",
-              background: selected ? "var(--pg-selected-ref)" : "transparent",
-              color: selected ? "var(--pg-selected-ref-fg)" : "var(--pg-fg)",
-              fontSize: 12,
-              fontWeight: selected ? 600 : 500,
-              whiteSpace: "nowrap",
-              cursor: selected ? "default" : "pointer",
-            }}
-          >
-            {strings.t(f.title)}
-          </Tab>
-        );
-      })}
+    <div ref={own} className="pg-style-families">
+      <TabList
+        label={strings.t(M.families)}
+        data-styles-browser={family}
+        className="pg-switch"
+      >
+        {STYLE_FAMILIES.filter((f) => !f.menu || f.family === family).map(
+          (f) => (
+            <Tab
+              key={f.family}
+              selected={f.family === family}
+              className="pg-switch-tab"
+              data-styles-family={f.family}
+              onClick={() => showFamily(scope, family, f.family)}
+            >
+              {strings.t(f.title)}
+            </Tab>
+          ),
+        )}
+      </TabList>
+      <PanelMenu label={strings.t(M.menu)} items={[...menu, ...others]} />
     </div>
   );
 }
 
-/** The browser's search over its list ("Find paragraph style"). */
-export function StyleSearch({
-  family,
-  query,
-  onQuery,
-  inputRef,
-}: {
-  family: StyleFamily;
-  query: string;
-  onQuery: (query: string) => void;
-  /** The field, for Clear filters to return to. */
-  inputRef?: RefObject<HTMLInputElement | null>;
-}) {
-  const strings = useStrings();
-  const words = strings.t(
-    STYLE_FAMILIES.find((f) => f.family === family)!.find,
-  );
-  return (
-    <div className="px-3 pt-2">
-      <input
-        ref={inputRef}
-        type="search"
-        value={query}
-        placeholder={words}
-        aria-label={words}
-        data-style-search={family}
-        onChange={(e) => onQuery(e.target.value)}
-        onKeyDown={(e) => {
-          // An input method composing owns its keys (Escape too).
-          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-          if (e.key === "Escape" && query !== "") {
-            e.stopPropagation();
-            onQuery("");
-          }
-        }}
-        className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
-      />
-    </div>
-  );
-}
+/** "Find paragraph style", the search over the list. */
+export const findStyleWords = (strings: Strings, family: StyleFamily) =>
+  strings.t(familyOf(family).find);
 
 /** "No style matches …" for a search that hides every row, with Clear
  *  filters back to the whole list. */
@@ -204,61 +214,119 @@ export function NoStyleMatch({
   );
 }
 
-/** How many uses a style has and on how many pages (the engine's style
- *  impact without a change). Asked only while no "Edit style…" review is
- *  open: the engine answers one impact at a time, and the review's comes
- *  first. */
-export function useStyleUses(
-  style: string | null,
-): { uses: number; pages: number } | null {
-  const client = useCanvasClient();
-  const reviewing = useActiveStyleReview() !== null;
-  const [answer, setAnswer] = useState<{
-    style: string;
-    uses: number;
-    pages: number;
-  } | null>(null);
-  const [tick, setTick] = useState(0);
-  useEffect(
-    () => onDocumentChange(client, () => setTick((n) => n + 1)),
-    [client],
-  );
-  useEffect(() => {
-    if (!style || reviewing) return;
-    let cancelled = false;
-    void client
-      .styleImpact({ style })
-      .then((report) => {
-        if (cancelled || !report) return;
-        setAnswer({
-          style,
-          uses: report.uses,
-          pages: report.pages.length,
-        });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [client, style, reviewing, tick]);
-  return answer && answer.style === style
-    ? { uses: answer.uses, pages: answer.pages }
-    : null;
+/** A style's uses and the pages (0-based) they stand on. */
+export interface StyleUses {
+  readonly uses: number;
+  readonly pages: readonly number[];
 }
 
-/** "12 uses on 8 pages" for the applied style. */
-export function StyleUsesLine({ style }: { style: string | null }) {
+/** How long a document rests before the uses of the styles that are not
+ *  applied are counted again. */
+const REST_MS = 700;
+
+/** How many uses each style has and on which pages (the engine's style
+ *  impact without a change). The engine answers one impact at a time, so
+ *  they are asked one by one, the applied style's first; after an edit the
+ *  rest wait until the document rests, and nothing is asked while an "Edit
+ *  style…" review is open: its answers come first. */
+export function useStyleUses(
+  styles: readonly string[],
+  applied: string | null,
+): ReadonlyMap<string, StyleUses> {
+  const client = useCanvasClient();
+  const reviewing = useActiveStyleReview() !== null;
+  const [uses, setUses] = useState<ReadonlyMap<string, StyleUses>>(new Map());
+  const [change, setChange] = useState(0);
+  useEffect(
+    () => onDocumentChange(client, () => setChange((n) => n + 1)),
+    [client],
+  );
+  // What is known, and after which change it was read.
+  const known = useRef<{
+    document: unknown;
+    read: Map<string, StyleUses & { change: number }>;
+  }>({ document: null, read: new Map() });
+  const asked = styles.join("\n");
+  useEffect(() => {
+    if (reviewing) return;
+    let over = false;
+    if (known.current.document !== client.openDocument)
+      known.current = { document: client.openDocument, read: new Map() };
+    const { read } = known.current;
+    const fresh = (style: string) => read.get(style)?.change === change;
+    const ask = async (style: string) => {
+      if (over || fresh(style)) return;
+      const report = await client.styleImpact({ style });
+      if (report?.found)
+        read.set(style, { uses: report.uses, pages: report.pages, change });
+    };
+    const show = () => {
+      if (!over) setUses(new Map(read));
+    };
+    const askAll = async () => {
+      if (applied) {
+        await ask(applied);
+        show();
+      }
+      const rest = asked.split("\n").filter((s) => s !== "" && !fresh(s));
+      if (rest.length === 0) return;
+      if (read.size > 1) await new Promise((r) => setTimeout(r, REST_MS));
+      for (const style of rest) await ask(style);
+      show();
+    };
+    // Without an answer a row shows no count.
+    void askAll().catch(() => {});
+    return () => {
+      over = true;
+    };
+  }, [client, reviewing, asked, applied, change]);
+  return uses;
+}
+
+/** "12 uses on 8 pages", in words. */
+export const usesWords = (strings: Strings, use: StyleUses) =>
+  use.uses === 0
+    ? strings.t(M.unused)
+    : strings.t(M.uses, { uses: use.uses, pages: use.pages.length });
+
+/** "12 uses on 8 pages ↗": the applied style's uses, and the pages they
+ *  stand on to go to. */
+export function StyleUsesLink({ use }: { use: StyleUses | undefined }) {
   const strings = useStrings();
-  const uses = useStyleUses(style);
-  if (!uses) return null;
+  const paged = usePaged();
+  if (!use) return null;
+  const words = usesWords(strings, use);
+  const data = {
+    "data-style-uses": String(use.uses),
+    "data-style-use-pages": String(use.pages.length),
+  } as const;
+  if (use.pages.length === 0)
+    return (
+      <span className="pg-panel-note pg-style-unused" {...data}>
+        {words}
+      </span>
+    );
   return (
-    <div
-      className="px-3 pt-1 text-[11px]"
-      style={{ color: "var(--pg-muted-fg)" }}
-      data-style-uses={uses.uses}
-      data-style-use-pages={uses.pages}
+    <PanelMenuButton
+      label={`${words}: ${strings.t(M.showUses)}`}
+      className="pg-text-button pg-link-button pg-style-uses"
+      align="start"
+      side="top"
+      data={data}
+      items={use.pages.map((index) => {
+        const id = paged.document.handle?.pageIds?.[index];
+        return {
+          id: String(index),
+          label: strings.t(M.page, {
+            page: id ? pageFolioOf(paged, String(id)) : index + 1,
+          }),
+          onSelect: () => void revealPage(paged, index),
+          data: { "data-style-use-page": String(index + 1) },
+        };
+      })}
     >
-      {strings.t(M.uses, { uses: uses.uses, pages: uses.pages })}
-    </div>
+      <span className="pg-foot-menu-words">{words}</span>
+      <Icon name="ui-detail" size={18} />
+    </PanelMenuButton>
   );
 }

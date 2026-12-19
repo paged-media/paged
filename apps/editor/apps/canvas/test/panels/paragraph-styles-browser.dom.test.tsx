@@ -27,8 +27,10 @@ import { covers } from "@paged-media/test-kit";
 import type { FindHit, WorkerToMain } from "@paged-media/client";
 
 import { ParagraphStylesPanel } from "../../src/panels/styles/paragraph-styles-panel";
+import { pageDoorsOf } from "../../src/plugins/plugin-pages";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { withInter } from "./support/checks";
+import { closePanelMenu, panelMenuItem } from "./support/panel-menu";
 import { FEATURE, featureTitleDocument } from "./support/feature-title";
 
 afterEach(() => unmountAll());
@@ -117,7 +119,10 @@ describe("Styles browser: paragraph styles", () => {
     expect(row.getAttribute("data-applied")).toBe("true");
     expect(row.getAttribute("data-override")).toBe("true");
     expect(row.querySelector("[data-apply-detail]")?.textContent).toBe(
-      `${FEATURE.uses} · ${FEATURE.usePages} pages`,
+      String(FEATURE.uses),
+    );
+    expect(h.root.querySelector("[data-style-uses]")?.textContent).toBe(
+      `${FEATURE.uses} uses on ${FEATURE.usePages} pages`,
     );
 
     // Only this headline: the style's leading beside the local one.
@@ -159,6 +164,42 @@ describe("Styles browser: paragraph styles", () => {
     ).toBe("Local 106 pt");
   });
 
+  test("the uses lead to the pages they stand on", async () => {
+    covers("panel:paged.paragraph-styles");
+    const h = await mount();
+    const visited: string[] = [];
+    pageDoorsOf(h.scope).setPageGoTo((pageId) => {
+      visited.push(pageId);
+      return true;
+    });
+    const uses = h.root.querySelector<HTMLElement>("[data-style-uses]")!;
+    await h.act(() => uses.focus());
+    await h.user.keyboard("{Enter}");
+    await h.settle();
+    const pages = [
+      ...document.querySelectorAll<HTMLElement>("[data-style-use-page]"),
+    ];
+    expect(pages).toHaveLength(FEATURE.usePages);
+    const last = pages[pages.length - 1]!;
+    await h.user.click(last);
+    await h.settle();
+    const at = Number(last.getAttribute("data-style-use-page"));
+    expect(visited).toEqual([h.handle!.pageIds[at - 1]]);
+  });
+
+  test("each style counts its uses, the applied one's first", async () => {
+    covers("panel:paged.paragraph-styles");
+    const h = await mount();
+    const asked = h
+      .sent("requestStyleImpact", 0)
+      .map((m) => (m as { payload: { style: string } }).payload.style);
+    expect(asked).toContain(`style:paragraph/${FEATURE.style}`);
+    for (const row of h.root.querySelectorAll("[data-apply-item]"))
+      expect(asked).toContain(
+        `style:paragraph/${row.getAttribute("data-apply-item")}`,
+      );
+  });
+
   test("the family tabs, the search and a style with nothing selected", async () => {
     covers("panel:paged.paragraph-styles");
     const h = await mountPanel(ParagraphStylesPanel, {
@@ -168,7 +209,11 @@ describe("Styles browser: paragraph styles", () => {
     const tabs = [
       ...h.root.querySelectorAll<HTMLElement>("[data-styles-family]"),
     ].map((t) => t.getAttribute("data-styles-family"));
-    expect(tabs).toEqual(["paragraph", "character", "object", "table", "cell"]);
+    expect(tabs).toEqual(["paragraph", "character", "object"]);
+    // The other families are in the panel's menu, never cut off the row.
+    for (const family of ["table", "cell"])
+      await panelMenuItem(h, `[data-styles-family="${family}"]`);
+    await closePanelMenu(h);
     expect(
       h.root
         .querySelector('[data-styles-family="paragraph"]')

@@ -17,12 +17,18 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// A panel's find or filter field, shown when its menu asks for it: it takes
-// the focus, and Escape empties it, then puts it away.
+// A panel's find or filter field. One its menu asks for takes the focus,
+// and Escape empties it, then puts it away.
 
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
-import { isEscapeKey } from "@paged-media/shell";
+import { Icon, isEscapeKey } from "@paged-media/shell";
 
 export function PanelSearch({
   label,
@@ -30,6 +36,9 @@ export function PanelSearch({
   onChange,
   onClose,
   onEnter,
+  asked = true,
+  inputRef,
+  className = "",
   data,
   children,
 }: {
@@ -37,8 +46,14 @@ export function PanelSearch({
   label: string;
   value: string;
   onChange: (value: string) => void;
-  onClose: () => void;
+  onClose?: () => void;
   onEnter?: () => void;
+  /** The menu asked for it (default): it takes the focus. False: it
+   *  stands in the panel. */
+  asked?: boolean;
+  /** The field, for "Clear" to return the focus to. */
+  inputRef?: RefObject<HTMLInputElement | null>;
+  className?: string;
   /** `data-*` hooks of the field. */
   data?: Readonly<Record<`data-${string}`, string>>;
   /** What it found, below it. */
@@ -46,36 +61,43 @@ export function PanelSearch({
 }) {
   // Asked for from a menu: the field takes the focus once the menu has
   // given it back.
-  const field = useRef<HTMLInputElement | null>(null);
+  const own = useRef<HTMLInputElement | null>(null);
+  const field = inputRef ?? own;
   useEffect(() => {
+    if (!asked) return;
     const timer = setTimeout(() => field.current?.focus());
     return () => clearTimeout(timer);
-  }, []);
+  }, [asked, field]);
   const onKeyDown = (e: KeyboardEvent) => {
+    // An input method composing owns its keys (Escape too).
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === "Enter" && onEnter) {
       e.preventDefault();
       onEnter();
     }
-    if (isEscapeKey(e)) {
+    if (isEscapeKey(e) && (value !== "" || onClose)) {
       e.preventDefault();
       e.stopPropagation();
       if (value !== "") onChange("");
-      else onClose();
+      else onClose?.();
     }
   };
   return (
-    <div className="pg-panel-find">
-      <input
-        ref={field}
-        type="search"
-        className="pg-panel-search"
-        {...data}
-        value={value}
-        placeholder={label}
-        aria-label={label}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={onKeyDown}
-      />
+    <div className={`pg-panel-find ${className}`}>
+      <span className="pg-panel-search-box">
+        <Icon name="ui-search" size={16} />
+        <input
+          ref={field}
+          type="search"
+          className="pg-panel-search"
+          {...data}
+          value={value}
+          placeholder={label}
+          aria-label={label}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={onKeyDown}
+        />
+      </span>
       {children}
     </div>
   );

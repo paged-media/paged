@@ -235,8 +235,17 @@ decides what shows first.
   The footer names what the tree lists (all layers, this spread, text, pictures, locked or hidden
   objects), groups the selected objects, makes a layer and deletes. Filter by name and Layer options
   are in the panel's menu; the options open over the footer.
+- **Styles.** One browser of every kind of style: Paragraph, Character and Object are a switch, Table
+  and Cell styles are in the panel's menu, and each kind shows in the tab of the one before it
+  (`replaceTab`: same place, height and pin; `FamilyTabs` use it too). A row is the kind's glyph, the
+  name in the style's own face, weight and slant (its size kept within 14 to 23 px, the interface's
+  face when the font is missing), a "+" where the text differs from it, and its uses; the applied one
+  is tinted. Under the list "Only this selection" says the style's value and the local one, with its
+  reset; the footer goes to the pages the style is used on and edits it. New, Redefine, Delete, Clear
+  and Style Options are in the panel's menu, Find too while the list is short or the dock is low.
 
 Evidence: `apps/canvas/test/shell/direct-layout-dock-header.dom.test.tsx`,
 `apps/canvas/test/panels/pages-*.dom.test.tsx`, `apps/canvas/test/panels/layers-panel.dom.test.tsx`,
+`apps/canvas/test/panels/*-styles-browser.dom.test.tsx`,
 `apps/canvas/tests/batch-minted-pages.spec.ts` and `apps/canvas/tests/e2e/layers-retarget.spec.ts` on
 both shells.

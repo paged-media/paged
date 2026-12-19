@@ -39,6 +39,7 @@ import {
   type TextScene,
 } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
+import { choosePanelMenu } from "./support/panel-menu";
 
 afterEach(() => unmountAll());
 
@@ -178,9 +179,7 @@ describe("Styles browser: character styles", () => {
       value: h.scene.emphasis,
     });
     const mark = h.mark();
-    await h.click(
-      h.root.querySelector('[data-cockpit-action="clear-character-style"]')!,
-    );
+    await choosePanelMenu(h, '[data-cockpit-action="clear-character-style"]');
     expect(h.mutations(mark)).toEqual([
       {
         op: "set",

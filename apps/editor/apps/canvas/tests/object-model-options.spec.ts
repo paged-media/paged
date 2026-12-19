@@ -209,9 +209,11 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
   }) => {
     await loadIdml(page, fixture("styles-cascade"));
     await openPanel(page, "paged.paragraph-styles");
-    await page
-      .locator('[data-cockpit-action="paragraph-styles-options"]')
-      .click();
+    await panels.choose(
+      page,
+      "paged.paragraph-styles",
+      '[data-cockpit-action="paragraph-styles-options"]',
+    );
     const panel = page.locator('[data-style-options-panel="ready"]');
     await expect(panel).toBeVisible();
     await expect(panel).toHaveAttribute("data-style-family", "paragraph");

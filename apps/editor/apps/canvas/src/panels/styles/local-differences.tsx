@@ -29,6 +29,7 @@
 import { useEffect, useState } from "react";
 
 import {
+  Icon,
   clearPropertyMutation,
   mutateReported,
   pathWords,
@@ -163,7 +164,10 @@ export function useLocalDifferences(only?: (path: string) => boolean): {
   };
 }
 
-/** The section: each local value beside the style's, with its reset. */
+/** The block under the list: each local value beside the style's, with its
+ *  reset. One difference is two lines, the heading with its reset and the two
+ *  values; more are a line each. Where nothing differs only a tall dock says
+ *  so. */
 export function LocalDifferences({
   heading,
   read,
@@ -179,70 +183,126 @@ export function LocalDifferences({
   const { address, differences, error } = read;
   if (!address) return null;
   const sections = sectionsIn(strings, STYLE_SECTIONS.paragraph);
-  const label = (path: string) =>
-    labelOfPath(sections, path) ?? pathWords(path);
+  const rows = (differences ?? []).map((d) => {
+    const property = labelOfPath(sections, d.path) ?? pathWords(d.path);
+    return {
+      ...d,
+      property,
+      resetWords: strings.t(M.reset, {
+        property: strings.locale.startsWith("en")
+          ? property.charAt(0).toLowerCase() + property.slice(1)
+          : property,
+      }),
+    };
+  });
+  const reset = (path: string) => {
+    const mutation = clearPropertyMutation([address], path);
+    if (mutation)
+      void mutateReported(client, mutation, {
+        action: strings.t(M.resetAction),
+      });
+  };
+  const title = (
+    <h3 className="pg-panel-heading">{heading ?? strings.t(M.heading)}</h3>
+  );
+  const styleValue = (d: LocalDifference) => (
+    <span data-style-value="">
+      {d.inherited === undefined ? (
+        strings.t(M.noStyleValue)
+      ) : (
+        <Named
+          words={strings.t(M.styleValue, { value: MARK })}
+          value={factValueText(d.inherited, d.unit)}
+        />
+      )}
+    </span>
+  );
+  const localValue = (d: LocalDifference) => (
+    <span data-local-value="">
+      <Named
+        words={strings.t(M.localValue, { value: MARK })}
+        value={factValueText(d.value, d.unit)}
+      />
+    </span>
+  );
+  const only = rows.length === 1 ? rows[0]! : null;
   return (
     <section
-      className="flex flex-col gap-1 border-b border-input px-3 py-2"
+      className={`pg-local ${rows.length > 0 || error ? "" : "pg-tall-only"}`}
       aria-label={heading ?? strings.t(M.heading)}
       data-local-differences={
         error ? "failed" : differences ? String(differences.length) : "reading"
       }
     >
-      <div className="pg-label">{heading ?? strings.t(M.heading)}</div>
+      {only ? (
+        <div data-local-difference={only.path}>
+          <div className="pg-local-head">
+            {title}
+            <button
+              type="button"
+              data-reset-local={only.path}
+              title={strings.t(M.resetTitle)}
+              className="pg-text-button pg-link-button"
+              onClick={() => reset(only.path)}
+            >
+              {only.resetWords}
+            </button>
+          </div>
+          <div className="pg-local-values">
+            {styleValue(only)}
+            {localValue(only)}
+          </div>
+        </div>
+      ) : (
+        <div className="pg-local-head">{title}</div>
+      )}
       {error && (
-        <div className="text-[11px]" data-local-differences-failed="">
+        <div className="pg-panel-note" data-local-differences-failed="">
           {strings.t(M.failed)}
         </div>
       )}
       {differences?.length === 0 && (
-        <div className="text-[11px]" style={{ color: "var(--pg-muted-fg)" }}>
-          {strings.t(M.none)}
-        </div>
+        <div className="pg-panel-note">{strings.t(M.none)}</div>
       )}
-      {differences?.map((d) => {
-        const property = label(d.path);
-        return (
+      {!only &&
+        rows.map((d) => (
           <div
             key={d.path}
-            className="flex items-center gap-2 text-[11.5px]"
+            className="pg-local-row"
             data-local-difference={d.path}
           >
-            <span className="min-w-0 flex-1 truncate">{property}</span>
-            <span
-              className="pg-value"
-              style={{ color: "var(--pg-muted-fg)" }}
-              data-style-value=""
-            >
-              {d.inherited === undefined
-                ? strings.t(M.noStyleValue)
-                : strings.t(M.styleValue, {
-                    value: factValueText(d.inherited, d.unit),
-                  })}
+            <span className="pg-local-name" title={d.property}>
+              {d.property}
             </span>
-            <span className="pg-value" data-local-value="">
-              {strings.t(M.localValue, {
-                value: factValueText(d.value, d.unit),
-              })}
-            </span>
+            {styleValue(d)}
+            {localValue(d)}
             <button
               type="button"
               data-reset-local={d.path}
-              title={strings.t(M.resetTitle)}
-              className="rounded-[4px] border border-input px-1.5 text-[11px]"
-              onClick={() => {
-                const mutation = clearPropertyMutation([address], d.path);
-                if (mutation)
-                  void mutateReported(client, mutation, {
-                    action: strings.t(M.resetAction),
-                  });
-              }}
+              aria-label={d.resetWords}
+              title={`${d.resetWords}: ${strings.t(M.resetTitle)}`}
+              className="pg-icon-button"
+              onClick={() => reset(d.path)}
             >
-              {strings.t(M.reset, { property })}
+              <Icon name="ui-reset" size={16} />
             </button>
           </div>
-        );
-      })}
+        ))}
     </section>
+  );
+}
+
+/** Where a message's value stands. */
+const MARK = "\u0000";
+
+/** "Local 106 pt", its value marked. */
+function Named({ words, value }: { words: string; value: string }) {
+  const [before = "", after = ""] = words.split(MARK);
+  return (
+    <>
+      {before}
+      <b>{value}</b>
+      {after}
+    </>
   );
 }

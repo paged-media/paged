@@ -224,23 +224,20 @@ export function TableStyleApply({
   };
   if (read.error)
     return (
-      <div className="text-[11px]" data-table-apply-failed="">
+      <div className="pg-panel-note" data-table-apply-failed="">
         {strings.t(M.readFailed)}
       </div>
     );
   if (!styleId || tables.length === 0) return null;
   return (
-    <section
-      className="mb-2 flex flex-col gap-1 text-[11px]"
-      data-table-style-apply=""
-    >
+    <section className="mb-2 flex flex-col gap-1" data-table-style-apply="">
       <label className="flex items-center gap-2">
-        <span className="pg-label">{strings.t(M.style)}</span>
+        <span className="pg-panel-heading">{strings.t(M.style)}</span>
         <FieldSelect
           data-table-style-pick=""
           value={styleId}
           onChange={(e) => setStylePick(e.target.value)}
-          className="h-6 flex-1 rounded-[4px] border border-input px-1"
+          className="h-8 min-w-0 flex-1 rounded-[4px] border border-input px-1"
         >
           {styles.map((s) => (
             <option key={s.selfId} value={s.selfId}>
@@ -250,7 +247,7 @@ export function TableStyleApply({
         </FieldSelect>
       </label>
       <div data-table-style-regions="">
-        <div className="pg-label">{strings.t(M.regions)}</div>
+        <div className="pg-panel-heading">{strings.t(M.regions)}</div>
         {REGION_PATHS.map(([region]) => (
           <div
             key={region}
@@ -266,7 +263,7 @@ export function TableStyleApply({
           </div>
         ))}
       </div>
-      <div className="pg-label pt-1">{strings.t(M.tables)}</div>
+      <div className="pg-panel-heading pt-1">{strings.t(M.tables)}</div>
       {tables.map((t, i) => {
         const f = t.facts;
         return (
@@ -337,7 +334,7 @@ export function TableStyleApply({
         data-cockpit-action="table-style-apply"
         disabled={picked.length === 0}
         onClick={apply}
-        className="self-start rounded-[4px] border border-input px-2 py-0.5 disabled:opacity-55"
+        className="pg-outline-button self-start"
       >
         {strings.t(M.apply, { count: picked.length })}
       </button>
