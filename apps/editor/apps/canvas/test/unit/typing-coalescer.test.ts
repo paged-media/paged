@@ -24,6 +24,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { CanvasClient, Mutation } from "@paged-media/client";
+import { setMutationReportSink } from "@paged-media/shell";
 
 import {
   continues,
@@ -179,6 +180,28 @@ describe("the typing coalescer", () => {
       { typing: true },
       { typing: true },
     ]);
+  });
+
+  test("a refused key is reported to this editor, as any other refused write is", async () => {
+    const client = {
+      mutate: () =>
+        Promise.resolve({
+          kind: "mutationFailed",
+          payload: { error: "locked" },
+        }),
+    } as unknown as CanvasClient;
+    const reports: string[] = [];
+    setMutationReportSink(client, (r) => reports.push(r.key ?? ""));
+    const { client: typed } = createTypingCoalescer(client);
+    insertAt(
+      typed,
+      { storyId: "s1", start: 0, end: 0 } as never,
+      "a",
+      () => {},
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    expect(reports).toEqual(["paged.mutation|insertText"]);
+    setMutationReportSink(client, null);
   });
 
   test("an insert that asks for an undo run or a label of its own does not fold", async () => {

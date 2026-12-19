@@ -17,160 +17,149 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Cockpit — the workflow-mode chrome (styleguide D1-D2 + C3): the
-// six-mode switcher, the mode-aware context toolbar, the panel-rail
-// launcher, and persistence of the active mode.
+// The workflow modes as workspaces (styleguide D1-D2 + C3; the Direct
+// Layout brief's 07.04 and chapter 33). A person chooses among the modes
+// (the cockpit's mode switcher, the Direct Layout header's workspace
+// chooser: tests/drivers/workspace.ts), the choice persists, and each
+// workspace keeps its own panel set. The cockpit's mode-aware context
+// toolbar and its panel rail have no Direct Layout counterpart: their
+// tests are marked legacy-only and leave with the cockpit (CL-3).
 
 import { test, expect, type Page } from "@playwright/test";
 
+import {
+  bar,
+  cockpit,
+  docks,
+  failsOnDirect,
+  legacyOnly,
+  panels,
+  workspace,
+} from "./drivers";
 import { openCanvas } from "./fidelity/canvas-driver";
+import { openDataStep } from "./journey/plugins/data-workspace";
 
-// UX audit F-23 — Review is registered but mostly "soon": the bar does not
-// offer it beside the working modes (it shows while it is the active one).
-const MODES = ["design", "content", "prepress", "data", "export"];
+// UX audit F-23 — Review is registered but mostly "soon": the chooser does
+// not offer it beside the working modes (it shows while it is the one in
+// use). Prepress is titled Check since Direct Layout PN-2.
+const WORKSPACES = ["Design", "Content", "Check", "Data layout", "Export"];
 
-test.describe("Cockpit — workflow modes", () => {
-  test("the switcher lists the five working modes, not the placeholder Review; design is default and active @feat:editor-shell.cockpit-modes @level:happy", async ({
+const setMode = (page: Page, mode: string) =>
+  page.evaluate((m) => window.__canvas.setMode(m), mode);
+
+test.describe("Workflow modes — the workspaces", () => {
+  test("the chooser lists the five working modes, not the placeholder Review; Design is in use @feat:editor-shell.cockpit-modes @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
-    await expect(page.locator("[data-mode-switcher]")).toBeVisible();
-    for (const m of MODES) {
-      await expect(page.locator(`[data-mode-option="${m}"]`)).toBeVisible();
-    }
-    await expect(page.locator('[data-mode-option="review"]')).toHaveCount(0);
-    // Still a mode: switching to it shows it, active, on the bar.
-    await page.evaluate(() => window.__canvas.setMode("review"));
-    await expect(page.locator('[data-mode-option="review"]')).toHaveAttribute(
-      "data-active",
-      "true",
-    );
-    await page.evaluate(() => window.__canvas.setMode("design"));
-    await expect(page.locator('[data-mode-option="review"]')).toHaveCount(0);
-    await expect(page.locator('[data-mode-option="design"]')).toHaveAttribute(
-      "data-active",
-      "true",
-    );
-    await expect(page.locator("[data-context-toolbar]")).toHaveAttribute(
-      "data-mode",
-      "design",
-    );
+    expect(await workspace.list(page)).toEqual(WORKSPACES);
+    expect(await workspace.current(page)).toBe("Design");
+    // Still a mode: switching to it shows it, in use, in the chooser.
+    await setMode(page, "review");
+    await expect.poll(() => workspace.current(page)).toBe("Review");
+    expect(await workspace.list(page)).toContain("Review");
+    await setMode(page, "design");
+    await expect.poll(() => workspace.current(page)).toBe("Design");
+    expect(await workspace.list(page)).not.toContain("Review");
   });
 
-  test("clicking a mode activates it; __canvas drives it too @feat:editor-shell.cockpit-modes @level:happy", async ({
+  test("choosing a workspace puts it in use; __canvas drives it too @feat:editor-shell.cockpit-modes @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
-    await page.locator('[data-mode-option="prepress"]').click();
-    await expect(page.locator('[data-mode-option="prepress"]')).toHaveAttribute(
-      "data-active",
-      "true",
-    );
-    await expect(page.locator("[data-context-toolbar]")).toHaveAttribute(
-      "data-mode",
-      "prepress",
-    );
+    await workspace.choose(page, "Check");
     expect(await page.evaluate(() => window.__canvas.mode)).toBe("prepress");
 
-    await page.evaluate(() => window.__canvas.setMode("export"));
-    await expect(page.locator('[data-mode-option="export"]')).toHaveAttribute(
-      "data-active",
-      "true",
-    );
+    await setMode(page, "export");
+    await expect.poll(() => workspace.current(page)).toBe("Export");
   });
 
-  test("the active mode persists across reload @feat:editor-shell.cockpit-modes @level:happy", async ({
+  test("the workspace in use persists across reload @feat:editor-shell.cockpit-modes @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
-    await page.locator('[data-mode-option="data"]').click();
+    await workspace.choose(page, "Data layout");
     await page.reload();
     await openCanvas(page);
-    await expect(page.locator('[data-mode-option="data"]')).toHaveAttribute(
-      "data-active",
-      "true",
-    );
+    expect(await workspace.current(page)).toBe("Data layout");
     // Reset for other tests sharing the storage state.
-    await page.evaluate(() => window.__canvas.setMode("design"));
+    await setMode(page, "design");
+  });
+
+  test("switching workspaces swaps the panel set: Check shows the Output readiness inspector @feat:editor-shell.cockpit-modes @level:happy", async ({
+    page,
+  }) => {
+    failsOnDirect(
+      test,
+      "2026-12-19",
+      "a workflow mode's workspace opens with the docks of the one before; the mode's panel set (cockpit-modes.ts slots) does not seed it",
+    );
+    await openCanvas(page);
+    await workspace.choose(page, "Check");
+    await expect(page.locator("[data-output-readiness-panel]")).toBeVisible();
+    await setMode(page, "design");
+  });
+
+  test("a workspace keeps the panels opened in it across a round trip @feat:editor-shell.cockpit-modes @level:happy", async ({
+    page,
+  }) => {
+    await openCanvas(page);
+    await workspace.choose(page, "Check");
+    // Customise Check: open Object styles; it joins the right dock as the
+    // selected tab.
+    await panels.open(page, "Object styles");
+    await expect(
+      panels.tabById(page, "paged.object-styles", { selected: true }),
+    ).toBeVisible();
+    expect(await docks.sideOf(page, "Object styles")).toBe("right");
+
+    // Leave and come back: the customisation survives (each workspace
+    // keeps its own panels).
+    await workspace.choose(page, "Design");
+    await expect(panels.tabById(page, "paged.swatches")).toBeVisible();
+    await workspace.choose(page, "Check");
+    await expect(panels.tabById(page, "paged.object-styles")).toBeVisible();
+
+    // Reset for other tests.
+    await setMode(page, "design");
+  });
+});
+
+test.describe("Cockpit — the mode-aware context toolbar and the panel rail", () => {
+  legacyOnly(
+    test,
+    "the context toolbar's per-mode segment and the panel rail (Direct Layout: one control bar, panels from the Window menu and the docks)",
+  );
+
+  test("the context toolbar follows the mode @feat:editor-shell.cockpit-modes @level:happy", async ({
+    page,
+  }) => {
+    await openCanvas(page);
+    await expect(bar.region(page)).toHaveAttribute("data-mode", "design");
+    await workspace.choose(page, "Check");
+    await expect(bar.region(page)).toHaveAttribute("data-mode", "prepress");
+    await setMode(page, "design");
   });
 
   test("the panel rail opens a panel as a right-dock tab and closes it @feat:editor-shell.cockpit-modes @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
-    const item = page.locator('[data-panel-rail-item="paged.object-styles"]');
+    const item = cockpit.panelRailItem(page, "Styles");
     await expect(item).toBeVisible();
-    await expect(item).toHaveAttribute("data-active", "false");
+    await expect(item).toHaveAttribute("aria-pressed", "false");
 
     // Click → the panel joins the right dock as the active tab.
     await item.click();
-    await expect(item).toHaveAttribute("data-active", "true");
+    await expect(item).toHaveAttribute("aria-pressed", "true");
     await expect(
-      page.locator('[data-dock-tab="paged.object-styles"]'),
+      panels.tabById(page, "paged.object-styles", { selected: true }),
     ).toBeVisible();
 
     // Click again → the tab closes and the rail un-highlights.
     await item.click();
-    await expect(item).toHaveAttribute("data-active", "false");
-    await expect(
-      page.locator('[data-dock-tab="paged.object-styles"]'),
-    ).toHaveCount(0);
-  });
-});
-
-test.describe("Cockpit — per-mode panel sets + toolbars (D3-D4)", () => {
-  test("switching modes swaps the panel set and a round-trip restores it @feat:editor-shell.cockpit-modes @level:happy", async ({
-    page,
-  }) => {
-    await openCanvas(page);
-    // Design default: swatches docked, ink manager not.
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const c = (
-            globalThis as unknown as {
-              __canvas: { registries: unknown };
-            }
-          ).__canvas;
-          return Boolean(c);
-        }),
-      )
-      .toBe(true);
-
-    // Cockpit slots: each mode mounts its declared left panel +
-    // right dock content directly — assert by the panels' own
-    // ready markers and the dock-tab hooks.
-
-    // Switch to prepress: the Output readiness inspector appears.
-    await page.evaluate(() => window.__canvas.setMode("prepress"));
-    await expect(page.locator("[data-output-readiness-panel]")).toBeVisible();
-
-    // Customise prepress: open the Effects panel via the panel rail —
-    // it joins the right dock as an extra tab.
-    await page.locator('[data-panel-rail-item="paged.object-styles"]').click();
-    await expect(
-      page.locator('[data-panel-rail-item="paged.object-styles"]'),
-    ).toHaveAttribute("data-active", "true");
-    await expect(
-      page.locator('[data-dock-tab="paged.object-styles"]'),
-    ).toBeVisible();
-
-    // Leave and come back: the customisation survives (per-mode
-    // cockpit tab state persists).
-    await page.evaluate(() => window.__canvas.setMode("design"));
-    await expect(
-      page.locator('[data-dock-tab="paged.swatches"]'),
-    ).toBeVisible();
-    await page.evaluate(() => window.__canvas.setMode("prepress"));
-    await expect(
-      page.locator('[data-panel-rail-item="paged.object-styles"]'),
-    ).toHaveAttribute("data-active", "true");
-    await expect(
-      page.locator('[data-dock-tab="paged.object-styles"]'),
-    ).toBeVisible();
-
-    // Reset for other tests.
-    await page.evaluate(() => window.__canvas.setMode("design"));
+    await expect(item).toHaveAttribute("aria-pressed", "false");
+    await expect(panels.tabById(page, "paged.object-styles")).toHaveCount(0);
   });
 
   test("each mode renders its toolbar segment @feat:editor-shell.cockpit-modes @level:happy", async ({
@@ -186,18 +175,18 @@ test.describe("Cockpit — per-mode panel sets + toolbars (D3-D4)", () => {
     ).toBeVisible();
 
     // Export: the real PDF button.
-    await page.evaluate(() => window.__canvas.setMode("export"));
+    await setMode(page, "export");
     await expect(
       page.locator('[data-cockpit-action="export-pdf"]'),
     ).toBeVisible();
 
     // Prepress: the working-profile chip.
-    await page.evaluate(() => window.__canvas.setMode("prepress"));
+    await setMode(page, "prepress");
     await expect(
       page.locator('[data-cockpit-action="output-profile"]'),
     ).toBeVisible();
 
-    await page.evaluate(() => window.__canvas.setMode("design"));
+    await setMode(page, "design");
   });
 });
 
@@ -207,8 +196,10 @@ test.describe("Cockpit — per-mode panel sets + toolbars (D3-D4)", () => {
 // dock tab activating, a toggle pill flipping `data-on`, a pill's
 // honest-disabled state) — no document load required for the chrome.
 test.describe("Cockpit — per-mode REAL context-toolbar pills (W2.8)", () => {
-  const setMode = (page: Page, m: string) =>
-    page.evaluate((mode) => window.__canvas.setMode(mode), m);
+  legacyOnly(
+    test,
+    "the context toolbar's per-mode pills (Direct Layout: the control bar's contexts, editor ADR 1254)",
+  );
 
   test("Design — Preview pill reflects the real screen mode @feat:editor-shell.cockpit-modes @level:happy", async ({
     page,
@@ -273,7 +264,7 @@ test.describe("Cockpit — per-mode REAL context-toolbar pills (W2.8)", () => {
     // effect (the panel joins the right dock as the active tab).
     await character.click();
     await expect(
-      page.locator('[data-dock-tab="paged.character"][data-active]'),
+      panels.tabById(page, "paged.character", { selected: true }),
     ).toBeVisible();
     await setMode(page, "design");
   });
@@ -311,8 +302,9 @@ test.describe("Cockpit — per-mode REAL context-toolbar pills (W2.8)", () => {
     await expect(workspace).toHaveAttribute("data-on", "");
     // With no data source yet it opens at Connect source; Bind fields
     // says what is missing and leads back to it rather than dead controls.
+    // (The dock's width decides whether the steps are tabs or one selector.)
     await expect(page.locator('[data-data-workspace="connect"]')).toBeVisible();
-    await page.getByRole("tab", { name: "Bind fields" }).click();
+    await openDataStep(page, "bind");
     await expect(page.locator("[data-data-bind-empty]")).toBeVisible();
     await page.locator("[data-data-bind-open-sources]").click();
     await expect(page.locator('[data-data-workspace="connect"]')).toBeVisible();
@@ -328,7 +320,7 @@ test.describe("Cockpit — per-mode REAL context-toolbar pills (W2.8)", () => {
     await expect(comments).toBeEnabled();
     await comments.click();
     await expect(
-      page.locator('[data-dock-tab="paged.comments"][data-active]'),
+      panels.tabById(page, "paged.comments", { selected: true }),
     ).toBeVisible();
     await expect(comments).toHaveAttribute("data-on", "");
     await setMode(page, "design");

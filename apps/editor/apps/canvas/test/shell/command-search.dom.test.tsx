@@ -35,7 +35,6 @@ import { useEffect } from "react";
 
 import { CanvasClient } from "@paged-media/client";
 import {
-  PagedShell,
   getViewToggle,
   notifyPalette,
   scopeOf,
@@ -54,6 +53,7 @@ import { withoutDevelopmentPanels } from "../../src/panels/development-panels";
 import { withWindowCategories } from "../../src/panels/window-categories";
 import { registerSearchProviders } from "../../src/search/register";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const TEXT_THREADS = "paged.view.toggleTextThreads";
 const SCRIPT = "paged.panel.show.paged.script-editor";
@@ -111,13 +111,11 @@ async function mountEditor() {
   let paged: unknown = null;
   await act(async () => {
     render(
-      <PagedShell
+      <TestShell
         client={client}
         panels={built.panels}
         tools={BUILT_IN_TOOLS}
         modes={built.modes}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
       >
         <Capture
           onReady={(r, p) => {
@@ -125,7 +123,7 @@ async function mountEditor() {
             paged = p;
           }}
         />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   await settle();

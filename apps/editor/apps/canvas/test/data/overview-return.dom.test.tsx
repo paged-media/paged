@@ -152,7 +152,9 @@ describe.skipIf(!dataBuilt)("the Data overview's way back (DL-30.02)", () => {
     }
 
     const overview = () =>
-      h.root.querySelector<HTMLElement>(`[data-dock-panel="${OVERVIEW}"]`)!;
+      h.root.querySelector<HTMLElement>(
+        `[data-dl-id="${OVERVIEW}"][data-dl-content]`,
+      )!;
     const row = (address: string) =>
       overview().querySelector<HTMLElement>(
         `[data-list-row="${address}"] [data-list-row-select]`,
@@ -196,7 +198,7 @@ describe.skipIf(!dataBuilt)("the Data overview's way back (DL-30.02)", () => {
     );
     expect(h.activeTab()).toBe(WORKSPACE);
     const workspace = h.root.querySelector<HTMLElement>(
-      `[data-dock-panel="${WORKSPACE}"]`,
+      `[data-dl-id="${WORKSPACE}"][data-dl-content]`,
     )!;
     const from = () =>
       workspace.querySelector<HTMLElement>(

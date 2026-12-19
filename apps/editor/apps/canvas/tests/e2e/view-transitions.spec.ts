@@ -24,13 +24,18 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { panels } from "../drivers";
 import { openShell } from "./harness/shell-surface";
 
 /** Click a dock tab and read the view-transition animations the switch
  *  started (a few frames: the transition starts once the commit is ready). */
 async function switchAndCount(page: Page, id: string): Promise<string[]> {
   return page.evaluate(async (tab) => {
-    const el = document.querySelector<HTMLElement>(`[data-dock-tab="${tab}"]`)!;
+    // The panel's tab, by its registration id (both shells' docks write
+    // `data-dl-id`, tests/drivers/panels.ts).
+    const el = document.querySelector<HTMLElement>(
+      `[role="tab"][data-dl-id="${tab}"]`,
+    )!;
     el.click();
     for (let f = 0; f < 20; f++) {
       // Running animations only: React itself starts zero-length ones on
@@ -53,22 +58,18 @@ test.describe("view transitions (ADR 233)", () => {
   }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await openShell(page, { doc: true });
-    await expect(page.locator('[data-dock-tab="paged.layers"]')).toBeVisible();
+    await expect(panels.tabById(page, "paged.layers")).toBeVisible();
     const names = await switchAndCount(page, "paged.layers");
     expect(names.length).toBeGreaterThan(0);
     expect(names.some((n) => n.includes("(root)"))).toBe(false);
-    await expect(
-      page.locator('[data-dock-panel="paged.layers"]'),
-    ).toBeVisible();
+    await expect(panels.contentById(page, "paged.layers")).toBeVisible();
   });
 
   test("under reduced motion the switch does not animate", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openShell(page, { doc: true });
-    await expect(page.locator('[data-dock-tab="paged.layers"]')).toBeVisible();
+    await expect(panels.tabById(page, "paged.layers")).toBeVisible();
     expect(await switchAndCount(page, "paged.layers")).toEqual([]);
-    await expect(
-      page.locator('[data-dock-panel="paged.layers"]'),
-    ).toBeVisible();
+    await expect(panels.contentById(page, "paged.layers")).toBeVisible();
   });
 });

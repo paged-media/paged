@@ -33,7 +33,6 @@ import { CanvasClient } from "@paged-media/client";
 import {
   createEditorScope,
   memoryStorage,
-  PagedShell,
   setEditorStorage,
   useRegistries,
   type ModeContribution,
@@ -43,6 +42,7 @@ import { BUILT_IN_TOOLS } from "@paged-media/tools";
 import { covers } from "@paged-media/test-kit";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const MODES: ModeContribution[] = [
   {
@@ -126,11 +126,10 @@ async function mount(extra: readonly ExtraPanel[] = []) {
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
         scope={scope}
-        ownsPage={false}
-        guardUnload={false}
+        embedded
         panels={[
           ...Object.entries(TITLES).map(([id, title]) => ({
             id,
@@ -154,8 +153,6 @@ async function mount(extra: readonly ExtraPanel[] = []) {
         ]}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
         directLayout={{ preview: true, url: true }}
       >
         <Capture
@@ -163,7 +160,7 @@ async function mount(extra: readonly ExtraPanel[] = []) {
             registries = r;
           }}
         />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   await settle();

@@ -26,11 +26,16 @@
 
 import { test, expect } from "@playwright/test";
 
+import { cockpit, legacyOnly, panels } from "../drivers";
 import { openCanvas } from "../fidelity/canvas-driver";
 
 const PANEL_ID = "test.railDoor.panel";
 
 test.describe("K-8 — panel rail + icon door", () => {
+  // The Direct Layout shell has no panel rail; a rail-opted panel opens
+  // from the Window menu and the docks there, and its glyph is not drawn.
+  legacyOnly(test, "the panel rail and its plugin glyphs");
+
   test("a rail-opted panel appears with its sanitized glyph, toggles its tab, and unregisters cleanly @feat:plugin-platform.panel-rail-door @level:happy", async ({
     page,
   }) => {
@@ -57,7 +62,7 @@ test.describe("K-8 — panel rail + icon door", () => {
     }, PANEL_ID);
 
     // The rail item appears (registry-derived, live — no reload).
-    const item = page.locator(`[data-panel-rail-item="${PANEL_ID}"]`);
+    const item = cockpit.panelRailItem(page, "Door");
     await expect(item).toBeVisible();
 
     // The glyph rendered SANITIZED: the circle survives; script and
@@ -76,10 +81,10 @@ test.describe("K-8 — panel rail + icon door", () => {
 
     // Click → the panel opens as the active dock tab; click again → closes.
     await item.click();
-    await expect(page.locator(`[data-dock-tab="${PANEL_ID}"]`)).toBeVisible();
-    await expect(item).toHaveAttribute("data-active", "true");
+    await expect(panels.tabById(page, PANEL_ID)).toBeVisible();
+    await expect(item).toHaveAttribute("aria-pressed", "true");
     await item.click();
-    await expect(page.locator(`[data-dock-tab="${PANEL_ID}"]`)).toHaveCount(0);
+    await expect(panels.tabById(page, PANEL_ID)).toHaveCount(0);
 
     // Dispose → the rail item drops (the platform-honesty rule).
     await page.evaluate(() => window.__railDoorDispose?.());

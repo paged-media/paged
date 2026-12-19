@@ -74,12 +74,12 @@ test.describe("Direct Layout harness", () => {
     });
 
     await test.step("docks: the panel sits in the right dock's group", async () => {
-      expect(await docks.dockOf(page, "Swatches")).toBe("Panels");
-      expect(await docks.groupOf(page, "Swatches")).toBe("Panels");
-      expect(await docks.tabs(page, "Panels")).toContain("Swatches");
-      expect(await docks.list(page)).toEqual(
-        expect.arrayContaining(["Left panels", "Panels"]),
-      );
+      expect(await docks.sideOf(page, "Swatches")).toBe("right");
+      const group = await docks.groupOf(page, "Swatches");
+      expect(group).not.toBeNull();
+      expect(await docks.tabs(page, group!)).toContain("Swatches");
+      const sides = (await docks.list(page)).map((n) => docks.side(page, n));
+      expect(sides).toEqual(expect.arrayContaining(["left", "right"]));
     });
 
     await test.step("rail: a tool is taken in hand and given back", async () => {
@@ -131,9 +131,7 @@ test.describe("Direct Layout harness", () => {
       await expect(menus.bar(de)).toBeVisible();
       await expect(rail.toolbar(de)).toBeVisible();
       await expect(bar.region(de)).toBeVisible();
-      await expect(
-        page.getByRole("complementary", { name: de.names.leftPanels }),
-      ).toBeVisible();
+      await expect(docks.onSide(de, "left")).toBeVisible();
     });
   });
 });
