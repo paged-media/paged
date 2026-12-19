@@ -648,7 +648,7 @@ impl SurfacePresenter {
                     ),
             );
         }
-        crate::vello_rs::screen_page(width_pt, height_pt, joins, border, extent, &content)
+        crate::vello_page::screen_page(width_pt, height_pt, joins, border, extent, &content)
     }
 
     /// Pixel Preview (editor ADR 287): compose the page scenes at one

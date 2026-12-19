@@ -874,68 +874,7 @@ impl CanvasModel {
             if let Some(scale) = camera_scale.filter(|s| s.is_finite() && *s > 0.0) {
                 session.camera_scale = Some(scale);
             }
-            let session_clone = session.clone();
-            // Build a page_id → (vertical_guides, horizontal_guides)
-            // lookup once per gesture tick. Walks each parsed spread,
-            // bucketing each guide by its `page_index` into the
-            // spread's pages. Plan-2 §8.3.
-            let mut guides_by_page: std::collections::HashMap<String, (Vec<f32>, Vec<f32>)> =
-                std::collections::HashMap::new();
-            for parsed in &self.scene.spreads {
-                for g in &parsed.spread.guides {
-                    let page = g.page_of(&parsed.spread.pages);
-                    let Some(sid) = page.and_then(|p| p.self_id.clone()) else {
-                        continue;
-                    };
-                    let entry = guides_by_page.entry(sid).or_default();
-                    match g.orientation {
-                        paged_model::GuideOrientation::Vertical => entry.0.push(g.location),
-                        paged_model::GuideOrientation::Horizontal => entry.1.push(g.location),
-                    }
-                }
-            }
-            let mut margins_by_page: std::collections::HashMap<
-                &str,
-                &paged_model::MarginPreference,
-            > = std::collections::HashMap::new();
-            let mut spread_of: std::collections::HashMap<&str, usize> =
-                std::collections::HashMap::new();
-            for (i, parsed) in self.scene.spreads.iter().enumerate() {
-                let ids = parsed
-                    .spread
-                    .pages
-                    .iter()
-                    .filter_map(|p| p.self_id.as_deref());
-                spread_of.extend(ids.map(|id| (id, i)));
-                for (pid, m) in &parsed.spread.page_margins {
-                    margins_by_page.insert(pid.as_str(), m);
-                }
-            }
-            let pages = self
-                .built
-                .pages
-                .iter()
-                .map(|p| {
-                    let (vertical_guides, horizontal_guides) = guides_by_page
-                        .get(p.id.as_str())
-                        .cloned()
-                        .unwrap_or_default();
-                    crate::snap::PageInfo {
-                        page_id: p.id.clone(),
-                        width_pt: p.width_pt,
-                        height_pt: p.height_pt,
-                        spread_origin: p.spread_origin,
-                        spread: spread_of.get(p.id.as_str()).map_or(usize::MAX, |i| *i),
-                        vertical_guides,
-                        horizontal_guides,
-                        margins: margins_by_page
-                            .get(p.id.as_str())
-                            .map(|m| crate::snap_point::margin_lines(m, p.width_pt, p.height_pt))
-                            .unwrap_or_default(),
-                    }
-                })
-                .collect::<Vec<_>>();
-            (session_clone, pages)
+            (session.clone(), self.snap_pages())
         };
         // Phase E snap: adjusts the raw pointer delta so the candidate
         // edges land on snap targets within tolerance. The
@@ -2227,8 +2166,8 @@ fn path_edit_snap(
     );
     // The page the point is over now, else the one it started on.
     let moved = (world.0 + delta.0, world.1 + delta.1);
-    let Some(page) = crate::snap::page_at(pages, snap.spread, moved)
-        .or_else(|| crate::snap::page_at(pages, snap.spread, world))
+    let Some(page) = crate::snap_pages::page_at(pages, snap.spread, moved)
+        .or_else(|| crate::snap_pages::page_at(pages, snap.spread, world))
     else {
         return pass;
     };

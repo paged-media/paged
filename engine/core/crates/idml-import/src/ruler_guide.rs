@@ -86,3 +86,83 @@ pub(crate) fn onto_page(guide: &mut RulerGuide, pages: &[Page], index: usize, ou
         guide.location = at;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::spread::parse_spread;
+
+    #[test]
+    fn parses_ruler_guides() {
+        // Mix of vertical + horizontal guides on a 2-page spread.
+        // Both `<Guide>` and self-closing variants accepted.
+        let xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<idPkg:Spread xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging">
+  <Spread Self="spread1">
+    <Page Self="p1" GeometricBounds="0 0 792 612"/>
+    <Guide Self="g1" Orientation="Vertical" Location="120.5" PageIndex="0"/>
+    <Guide Self="g2" Orientation="Horizontal" Location="240" PageIndex="1"/>
+    <Guide Self="g3" Orientation="Bogus" Location="50"/>
+  </Spread>
+</idPkg:Spread>"#;
+        let s = parse_spread(xml.as_bytes()).unwrap();
+        assert_eq!(s.guides.len(), 2, "bogus orientation should be dropped");
+        assert!(matches!(
+            s.guides[0].orientation,
+            GuideOrientation::Vertical
+        ));
+        assert!((s.guides[0].location - 120.5).abs() < 1e-3);
+        assert_eq!(s.guides[0].page_index, 0);
+        assert!(matches!(
+            s.guides[1].orientation,
+            GuideOrientation::Horizontal
+        ));
+        assert!((s.guides[1].location - 240.0).abs() < 1e-3);
+        assert_eq!(s.guides[1].page_index, 1);
+    }
+
+    #[test]
+    fn a_guide_inside_a_page_is_counted_from_that_page() {
+        // InDesign's spelling on a facing spread of 612 pt pages: vertical
+        // guides from the spread's left edge, `PageIndex` from the spine.
+        let guide = |id: &str, o: &str, loc: f32, pi: i32| {
+            format!(r#"<Guide Self="{id}" Orientation="{o}" Location="{loc}" PageIndex="{pi}"/>"#)
+        };
+        let xml = format!(
+            r#"<idPkg:Spread xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging">
+  <Spread Self="s">
+    <Page Self="l" GeometricBounds="0 0 792 612" ItemTransform="1 0 0 1 -612 -396">{}{}</Page>
+    <Page Self="r" GeometricBounds="0 0 792 612" ItemTransform="1 0 0 1 0 -396">{}{}{}{}</Page>
+  </Spread>
+</idPkg:Spread>"#,
+            guide("ua", "Vertical", 100.0, -1),
+            guide("ub", "Horizontal", 240.0, -1),
+            guide("uc", "Vertical", 712.0, 1),
+            guide("ud", "Horizontal", 240.0, 1),
+            // An older Paged counted from the page, 0-based.
+            guide("Guide/s/4", "Vertical", 100.0, 1),
+            guide("Guide/s/5", "Vertical", 900.0, 1),
+        );
+        let s = parse_spread(xml.as_bytes()).unwrap();
+        let got: Vec<(f32, u32)> = s
+            .guides
+            .iter()
+            .map(|g| (g.location, g.page_index))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (100.0, 0),
+                (240.0, 0),
+                (100.0, 1),
+                (240.0, 1),
+                (100.0, 1),
+                (288.0, 1)
+            ]
+        );
+        // And back: what InDesign wrote.
+        assert_eq!(idml_location(&s.guides[2], &s.pages, 1), 712.0);
+        assert_eq!(idml_location(&s.guides[3], &s.pages, 1), 240.0);
+        assert_eq!([0, 1].map(|i| idml_page_index(&s.pages, i)), [-1, 1]);
+    }
+}

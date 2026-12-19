@@ -1007,27 +1007,7 @@ pub(super) fn build_document_inner(
     }
     // Engine ADR 1011 — each page's place on the canvas: its own
     // `canvas_origin`, else its slot beside the pages of its spread.
-    let setup = &document.designmap.document_preference;
-    let canvas = CanvasPlan {
-        binding: paged_model::PageBinding {
-            facing: setup.facing_pages,
-            right_to_left: setup.page_binding.as_deref() == Some("RightToLeft"),
-        },
-        pages: document
-            .spreads
-            .iter()
-            .enumerate()
-            .flat_map(|(spread, parsed)| parsed.spread.pages.iter().map(move |p| (spread, p)))
-            .zip(&pages)
-            .map(|((spread, page), built)| paged_model::CanvasPage {
-                size: (built.width_pt, built.height_pt),
-                origin: page.canvas_origin,
-                spread,
-                on_spread: (page.item_transform.is_some() || built.spread_origin != (0.0, 0.0))
-                    .then_some(built.spread_origin),
-            })
-            .collect(),
-    };
+    let canvas = built_pages::CanvasPlan::of(document, &pages);
     canvas.arrange(&mut pages, paged_model::PageArrangement::default());
     total_stats.pages = pages.len();
     // Surface that one or more page labels were computed rather than

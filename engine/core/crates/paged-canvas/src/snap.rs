@@ -50,6 +50,10 @@ use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
 use crate::gesture::GestureSession;
+use crate::snap_pages::{
+    host_page_for_snapshot, pages_met, pages_met_by_move, snapshot_aabb_in_page,
+    snapshot_aabb_in_spread, union_aabb_in_page,
+};
 
 /// Axis the snap line guides. `X` is a vertical guide (snaps the x
 /// coordinate); `Y` is a horizontal guide (snaps the y coordinate).
@@ -1234,151 +1238,6 @@ fn is_pure_translate_or_identity(m: Option<[f32; 6]>) -> bool {
             (a - 1.0).abs() < 1e-4 && (d - 1.0).abs() < 1e-4 && b.abs() < 1e-4 && c.abs() < 1e-4
         }
     }
-}
-
-fn host_page_for_snapshot(
-    snap: &crate::gesture::NodeSnapshot,
-    pages: &[PageInfo],
-) -> Option<PageInfo> {
-    page_at(pages, snap.spread, centre(&snapshot_aabb_in_spread(snap))).cloned()
-}
-
-/// The centre of a `[top, left, bottom, right]` box.
-fn centre(b: &[f32; 4]) -> (f32, f32) {
-    ((b[1] + b[3]) * 0.5, (b[0] + b[2]) * 0.5)
-}
-
-/// The page of `spread` that holds a point in spread coordinates.
-pub(crate) fn page_at(pages: &[PageInfo], spread: usize, at: (f32, f32)) -> Option<&PageInfo> {
-    pages.iter().find(|p| {
-        p.spread == spread
-            && at.0 >= p.spread_origin.0
-            && at.0 <= p.spread_origin.0 + p.width_pt
-            && at.1 >= p.spread_origin.1
-            && at.1 <= p.spread_origin.1 + p.height_pt
-    })
-}
-
-/// The pages whose lines an item meets with its box at `moved`
-/// (`[top, left, bottom, right]`, spread coordinates): the pages of its
-/// spread it lies on, so one across the spine meets both pages' lines, the
-/// page under its centre first. An item over no page keeps the lines of the
-/// page it started on.
-fn pages_met<'a>(
-    snap: &crate::gesture::NodeSnapshot,
-    moved: [f32; 4],
-    pages: &'a [PageInfo],
-) -> Vec<&'a PageInfo> {
-    let [top, left, bottom, right] = moved;
-    let mut met: Vec<&PageInfo> = pages
-        .iter()
-        .filter(|p| {
-            let (x, y) = p.spread_origin;
-            p.spread == snap.spread
-                && left < x + p.width_pt
-                && right > x
-                && top < y + p.height_pt
-                && bottom > y
-        })
-        .collect();
-    if let Some(home) = page_at(pages, snap.spread, centre(&moved)) {
-        met.sort_by_key(|p| p.page_id != home.page_id);
-    }
-    if met.is_empty() {
-        met.extend(page_at(
-            pages,
-            snap.spread,
-            centre(&snapshot_aabb_in_spread(snap)),
-        ));
-    }
-    met
-}
-
-/// [`pages_met`] by an item moved whole by `(dx, dy)`.
-fn pages_met_by_move<'a>(
-    snap: &crate::gesture::NodeSnapshot,
-    (dx, dy): (f32, f32),
-    pages: &'a [PageInfo],
-) -> Vec<&'a PageInfo> {
-    let [t, l, b, r] = snapshot_aabb_in_spread(snap);
-    pages_met(snap, [t + dy, l + dx, b + dy, r + dx], pages)
-}
-
-#[derive(Debug, Clone, Copy)]
-struct AabbPt {
-    top: f32,
-    left: f32,
-    bottom: f32,
-    right: f32,
-}
-
-/// Phase H — single-member AABB in page-local pt for a known host
-/// page. Per-member companion to `union_aabb_in_page`.
-fn snapshot_aabb_in_page(snap: &crate::gesture::NodeSnapshot, host_page: &PageInfo) -> AabbPt {
-    let [t, l, b, r] = snapshot_aabb_in_spread(snap);
-    AabbPt {
-        top: t - host_page.spread_origin.1,
-        left: l - host_page.spread_origin.0,
-        bottom: b - host_page.spread_origin.1,
-        right: r - host_page.spread_origin.0,
-    }
-}
-
-#[allow(dead_code)]
-fn union_aabb_in_page(
-    snapshots: &[crate::gesture::NodeSnapshot],
-    host_page: &PageInfo,
-) -> Option<AabbPt> {
-    let (mut min_x, mut max_x, mut min_y, mut max_y) = (
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-    );
-    for snap in snapshots {
-        let [t, l, b, r] = snapshot_aabb_in_spread(snap);
-        let l = l - host_page.spread_origin.0;
-        let r = r - host_page.spread_origin.0;
-        let t = t - host_page.spread_origin.1;
-        let b = b - host_page.spread_origin.1;
-        min_x = min_x.min(l);
-        max_x = max_x.max(r);
-        min_y = min_y.min(t);
-        max_y = max_y.max(b);
-    }
-    if !min_x.is_finite() {
-        return None;
-    }
-    Some(AabbPt {
-        top: min_y,
-        left: min_x,
-        bottom: max_y,
-        right: max_x,
-    })
-}
-
-fn snapshot_aabb_in_spread(snap: &crate::gesture::NodeSnapshot) -> [f32; 4] {
-    let b = snap.bounds;
-    let m = snap
-        .item_transform
-        .unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
-    let corners = [
-        paged_geom::affine::apply(&m, b.left, b.top),
-        paged_geom::affine::apply(&m, b.right, b.top),
-        paged_geom::affine::apply(&m, b.right, b.bottom),
-        paged_geom::affine::apply(&m, b.left, b.bottom),
-    ];
-    let mut min_x = f32::INFINITY;
-    let mut max_x = f32::NEG_INFINITY;
-    let mut min_y = f32::INFINITY;
-    let mut max_y = f32::NEG_INFINITY;
-    for (x, y) in corners {
-        min_x = min_x.min(x);
-        max_x = max_x.max(x);
-        min_y = min_y.min(y);
-        max_y = max_y.max(y);
-    }
-    [min_y, min_x, max_y, max_x]
 }
 
 /// One snap target on one axis, page-local pt.

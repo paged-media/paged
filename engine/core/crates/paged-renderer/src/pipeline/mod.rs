@@ -50,6 +50,7 @@ mod baseline_grid;
 pub use baseline_grid::frame_custom_grid;
 mod blend_shadow;
 mod build_engine;
+mod built_pages;
 mod color_paint;
 mod compose_opts;
 mod composition;
@@ -1102,24 +1103,7 @@ pub struct BuiltDocument {
     /// Auto-sizing text frames' fitted inner-coord bounds, where they differ (ADR 1385).
     pub fitted_bounds: HashMap<String, paged_model::Bounds>,
     /// Engine ADR 1011 — what the pages' places on the canvas follow from.
-    pub(crate) canvas: CanvasPlan,
-}
-
-/// The pages as [`paged_model::canvas_layout`] takes them.
-#[derive(Debug, Clone, Default)]
-pub(crate) struct CanvasPlan {
-    pub(crate) pages: Vec<paged_model::CanvasPage>,
-    pub(crate) binding: paged_model::PageBinding,
-}
-
-impl CanvasPlan {
-    pub(crate) fn arrange(&self, pages: &mut [BuiltPage], by: paged_model::PageArrangement) {
-        let slots = paged_model::canvas_layout(&self.pages, self.binding, by);
-        for (page, slot) in pages.iter_mut().zip(slots) {
-            page.canvas_origin = slot.origin;
-            page.joins = slot.joins;
-        }
-    }
+    pub(crate) canvas: built_pages::CanvasPlan,
 }
 
 /// A body story's overset, measured by the pass that dropped it.
@@ -1133,13 +1117,6 @@ pub(crate) struct OversetMeasure {
 }
 
 impl BuiltDocument {
-    /// Engine ADR 1011, amendment 2 — lay the pages out on the canvas in
-    /// another arrangement than a build's own (spreads side by side):
-    /// the viewer's stack. What a page draws does not change.
-    pub fn arrange_pages(&mut self, by: paged_model::PageArrangement) {
-        self.canvas.arrange(&mut self.pages, by);
-    }
-
     /// The story byte offset body paragraph `paragraph_idx` of `story_id`
     /// starts at; a line's `byte_range` counts from there.
     pub fn paragraph_start(&self, story_id: &str, paragraph_idx: u32) -> Option<u32> {
@@ -1147,31 +1124,6 @@ impl BuiltDocument {
             .get(story_id)?
             .get(paragraph_idx as usize)
             .copied()
-    }
-
-    /// Look up a page by stable id. Linear scan — `pages` typically
-    /// fits in cache, and the canvas worker calls this once per
-    /// viewport-visible page per dirty event. If a future profile
-    /// shows this in hot paths, swap to an `IndexMap` keyed by
-    /// `PageId` without changing the public signature.
-    pub fn page(&self, id: &PageId) -> Option<&BuiltPage> {
-        self.pages.iter().find(|p| &p.id == id)
-    }
-
-    /// Convenience for the canvas Tier 4: hand back just the slice
-    /// of render commands for one page. Mirrors the
-    /// `display_list_for_page(page_id)` accessor named in the
-    /// canvas concept (`docs/design/canvas.md` §4.4).
-    pub fn display_list_for_page(&self, id: &PageId) -> Option<&DisplayList> {
-        self.page(id).map(|p| &p.list)
-    }
-
-    /// All page ids in document order. The canvas's page navigator
-    /// and minimap consume this to drive the snapshot atlas. Returns
-    /// an iterator so callers don't pay for the `Vec` allocation when
-    /// they only want a count or a prefix.
-    pub fn page_ids(&self) -> impl Iterator<Item = &PageId> {
-        self.pages.iter().map(|p| &p.id)
     }
 
     /// Where each body paragraph was laid out: per story, paragraph
