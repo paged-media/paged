@@ -191,6 +191,12 @@ the other ids (panels, regions, commands) stay in `deprecated-ids.json` and load
 because a saved layout needs its panel renames before the first render. `feature-ids.mjs` checks
 both files as one list, and files a menu id only in the menu file.
 
+Amended 2026-12-19: the window counts releases a host could install. The protocol, and with it the
+tree's version, can move several times between two releases: 0.91 and 0.92 were never published, so
+an alias kept "from 0.91 to 0.93" would have left in the very release that first carried it. An
+entry's `deprecatedIn` is the next release, and it moves with `removeIn` when the tree passes that
+number unpublished. The entries written for 0.91 and 0.92 are 0.93.0 to 0.95.0.
+
 ## Amendment 3 (2026-10-28): a 72 MiB budget for `dist/`
 
 The budget for `dist/` goes from 64 to 72 MiB. Two features of 2026-10-28 grew the module wasm the
