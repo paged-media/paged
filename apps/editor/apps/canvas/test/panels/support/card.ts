@@ -102,9 +102,14 @@ const label = (field: unknown, allow: readonly string[] = []) =>
       )}"/></Label>`
     : "<Properties>";
 
-/** The card, with `fields` (by frame: front, photo) in its labels. */
+/** The card, with `fields` (by frame: front, photo) in its labels. The
+ *  author allows cropping the photo (14.04) unless `photoAllow` says else. */
 export function cardIdml(
-  fields: { front?: unknown; photo?: unknown } = {},
+  fields: {
+    front?: unknown;
+    photo?: unknown;
+    photoAllow?: readonly string[];
+  } = {},
 ): Uint8Array {
   const c = CARD;
   const bounds = "0 0 792 612";
@@ -126,8 +131,7 @@ export function cardIdml(
     field?: unknown,
   ) =>
     `<Rectangle Self="${self}" Name="${name}" ContentType="GraphicType" ItemTransform="1 0 0 1 0 0">` +
-    // A picture field lets the customer position the picture (14.04).
-    label(field, ["image.crop"]) +
+    label(field, fields.photoAllow ?? ["image.crop"]) +
     box(...b) +
     `</Properties></Rectangle>`;
   const spread =

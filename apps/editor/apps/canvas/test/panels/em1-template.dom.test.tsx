@@ -466,6 +466,25 @@ async function placePhoto(h: H) {
 const photoTarget = async (h: H) => (await row(h, "photo")).targets![0]!;
 
 describe("DL-14.04 — The crop sheet: zoom within the template's bounds, the device's pictures, and a camera asked for once", () => {
+  test("DL-14.04 — a picture the author did not open to cropping can be replaced, and the form offers no crop the engine would refuse", async () => {
+    covers("panel:paged.template.form");
+    const h = await filler({ photo: PHOTO_FIELD, photoAllow: [] });
+    const crop = await placePhoto(h);
+    const target = await photoTarget(h);
+    expect(target.canCrop).toBe(false);
+    await until(h, '[data-field-replace="photo"]');
+    expect(q(h, '[data-field-crop="photo"]')).toBeNull();
+    const refused = await h.mutate({
+      op: "set",
+      args: {
+        address: `rectangle:${CARD.photo.id}`,
+        path: "imageContentTransform",
+        value: { type: "transform", value: crop },
+      },
+    } as never);
+    expect(refused.kind).toBe("mutationFailed");
+  });
+
   test("DL-14.04 — camera declined, a local picture chosen, zoomed and cancelled: the previous crop survives and the camera is not asked for again", async () => {
     covers("panel:paged.template.form");
     const h = await filler({ photo: PHOTO_FIELD });

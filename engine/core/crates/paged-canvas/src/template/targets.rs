@@ -69,6 +69,10 @@ pub struct FieldTargetSummary {
     pub frame_bounds: Option<[f32; 4]>,
     pub transform: Option<[f32; 6]>,
     pub pixels: Option<[u32; 2]>,
+    /// This session may move and scale the picture here (`image.crop`).
+    /// A picture field grants its replacement alone, so the author allows
+    /// cropping on the item; without it a crop is refused.
+    pub can_crop: bool,
 }
 
 impl CanvasModel {
@@ -113,6 +117,7 @@ impl CanvasModel {
         item: &str,
         field: &FieldDef,
         overset: &std::collections::BTreeSet<String>,
+        index: &PolicyIndex,
     ) -> Vec<FieldTargetSummary> {
         if !field.takes_targets() {
             return Vec::new();
@@ -151,6 +156,7 @@ impl CanvasModel {
                     frame_bounds: None,
                     transform: None,
                     pixels: None,
+                    can_crop: false,
                 };
                 match field.kind {
                     TemplateFieldKind::Text => {
@@ -181,6 +187,9 @@ impl CanvasModel {
                         row.pixels = self.picture_pixel_size(&row.item_id).map(|(w, h)| [w, h]);
                         row.zoom = self.picture_zoom(&row.item_id, None);
                         row.ppi = self.picture_ppi(&row.item_id);
+                        row.can_crop = index
+                            .effective(&self.session_policy, Some(&row.item_id))
+                            .has(paged_template::Permission::ImageCrop);
                         row.fits = match (field.constraints.zoom, row.zoom) {
                             (Some(bounds), Some(zoom)) => bounds.holds(zoom),
                             _ => true,

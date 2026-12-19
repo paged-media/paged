@@ -507,7 +507,7 @@ impl CanvasModel {
                     .item(target_id)
                     .is_some_and(|p| p.field.as_ref() == Some(field));
                 let targets = if item_field {
-                    self.field_targets(target_id, field, &overset)
+                    self.field_targets(target_id, field, &overset, &index)
                 } else {
                     Vec::new()
                 };

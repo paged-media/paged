@@ -64,6 +64,9 @@ past what prints well.
    is the scale at which the picture just covers its frame (fill proportionally). In a session
    bound by the template, a write of a picture frame's `imageContentTransform` whose zoom leaves
    the bounds is refused as `image.crop`, with the bounds in the reason. The author is not bound.
+   Bounds do not grant cropping: a picture field grants its replacement alone, the author allows
+   `image.crop` on the item, and the target's `canCrop` says whether this session may, so a form
+   offers no crop that would be refused.
 6. **Every door.** `applyFieldRemedy` is a wire mutation (its undo label "Make the field fit"),
    `paged.applyFieldRemedy(field, frameId, remedy?)` in a script, a `paged invoke` op on the CLI,
    an MCP tool through the catalog, a core command of the plugin SDK and `editor.mutate` in the

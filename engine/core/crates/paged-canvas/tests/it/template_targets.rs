@@ -102,18 +102,23 @@ fn text_frame(
 }
 
 fn policy(m: &mut CanvasModel, id: &ElementId, def: FieldDef) {
+    item_policy(
+        m,
+        id,
+        ItemPolicy {
+            field: Some(def),
+            ..Default::default()
+        },
+    );
+}
+
+fn item_policy(m: &mut CanvasModel, id: &ElementId, policy: ItemPolicy) {
     apply(
         m,
         Mutation::SetPluginMetadata {
             element_id: id.clone(),
             key: TEMPLATE_KEY.into(),
-            value: Some(
-                ItemPolicy {
-                    field: Some(def),
-                    ..Default::default()
-                }
-                .to_label(),
-            ),
+            value: Some(policy.to_label()),
             caller: None,
         },
     );
@@ -345,10 +350,8 @@ fn a_picture_zooms_only_within_the_templates_bounds() {
         .expect("frame")
         .created_id
         .expect("id");
-    policy(
-        &mut m,
-        &photo,
-        FieldDef {
+    let field = |allow: Vec<Permission>| ItemPolicy {
+        field: Some(FieldDef {
             name: "photo".into(),
             kind: TemplateFieldKind::Image,
             label: None,
@@ -367,8 +370,11 @@ fn a_picture_zooms_only_within_the_templates_bounds() {
             members: vec![],
             targets: vec![],
             place: None,
-        },
-    );
+        }),
+        allow,
+        ..Default::default()
+    };
+    item_policy(&mut m, &photo, field(vec![]));
     role(&mut m, Role::Filler);
     let batch = m
         .lower_template_fields(&[TemplateFieldValue {
@@ -396,6 +402,15 @@ fn a_picture_zooms_only_within_the_templates_bounds() {
             value: paged_mutate::Value::Transform(Some(t)),
         }
     };
+    // A picture field grants its replacement alone: cropping is the author's
+    // to allow on the item, and the target says whether it is.
+    assert!(!target.can_crop, "not allowed yet");
+    let err = m.apply_mutation(&scaled(1.5)).expect_err("no grant");
+    assert!(format!("{err:?}").contains("image.crop"), "{err:?}");
+    role(&mut m, Role::Author);
+    item_policy(&mut m, &photo, field(vec![Permission::ImageCrop]));
+    role(&mut m, Role::Filler);
+    assert!(m.template_fields()[0].targets[0].can_crop, "allowed");
     let err = m.apply_mutation(&scaled(2.5)).expect_err("past the bounds");
     assert!(format!("{err:?}").contains("200"), "{err:?}");
     assert!(m.apply_mutation(&scaled(0.5)).is_err(), "below the bounds");

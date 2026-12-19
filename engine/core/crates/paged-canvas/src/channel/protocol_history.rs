@@ -1007,7 +1007,7 @@
 //   - Mutation `applyFieldRemedy { field, frameId, remedy? }`: an approved remedy put in
 //     force on one of a field's targets, or taken away.
 //   - `TemplateFieldSummary.targets` (each target's fit, lines, remedy, zoom, resolution,
-//     frame, transform and pixel size) and `fits`; `FieldDef.targets` and `place`;
+//     frame, transform, pixel size and `canCrop`) and `fits`; `FieldDef.targets` and `place`;
 //     `Constraints.remedies` and `zoom`.
 //   - `Permission` `document.export`: a session that withholds it is refused
 //     `exportPdfBegin`, `exportIdml` and `exportSvg`.

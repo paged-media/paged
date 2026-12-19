@@ -322,9 +322,11 @@ function FieldRow({
     return true;
   };
   // The brief's 14.04: the picture positioned in its frame, on a sheet of
-  // its own; nothing is written until the sheet's Use this crop.
+  // its own; nothing is written until the sheet's Use this crop. Offered
+  // where the author allows cropping: the engine refuses it elsewhere.
   const [cropping, setCropping] = useState(false);
-  const cropTarget = (row.targets ?? []).find((t) => t.frameBounds) ?? null;
+  const cropTarget =
+    (row.targets ?? []).find((t) => t.frameBounds && t.canCrop) ?? null;
 
   const { setElementSelection } = useSelection();
   const registries = useRegistries();
