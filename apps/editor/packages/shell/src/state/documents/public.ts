@@ -48,8 +48,10 @@ export {
   type DocumentSessions,
   type DocumentSessionsSnapshot,
   type DocumentSwitch,
+  type LeaveReason,
 } from "./sessions";
 export { onEachDocument, onShownDocument } from "./follow";
+export { editorOfSession, editorShown } from "./editor-of";
 export { documentNames, documentNameOf, onDocumentNames } from "./names";
 export {
   confirmOpen,

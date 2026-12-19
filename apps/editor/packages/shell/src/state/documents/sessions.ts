@@ -104,6 +104,10 @@ export interface DocumentSessionsSnapshot {
   readonly active: DocumentSession;
 }
 
+/** Why a document leaves the screen: another takes its place, or it goes. */
+export type LeaveReason = "switch" | "close";
+export type LeaveListener = (reason: LeaveReason) => void | Promise<unknown>;
+
 /** Why the document on screen changed. */
 export interface DocumentSwitch {
   readonly from: DocumentSession;
@@ -148,6 +152,11 @@ export interface DocumentSessions {
   drop(key: string): Promise<void>;
   /** Move `key`'s tab to place `index`. */
   move(key: string, index: number): void;
+  /** Before the document on screen leaves it: `listener` finishes what is
+   *  under way there (the tool's path, a plugin's pending parts), with that
+   *  document still the active one. A switch waits for its promise; a
+   *  `close` takes only what it does at once, as the document goes. */
+  onLeave(listener: LeaveListener): () => void;
   /** Hear each switch, after it is made. */
   readonly switched: Emitter<DocumentSwitch>;
   /** Hear each session that begins, and each that went. */
@@ -178,6 +187,12 @@ const SESSIONS = scoped("documentSessions", (editor): Registry => {
   const switched = createEmitter<DocumentSwitch>();
   const began = createEmitter<DocumentSession>();
   const ended = createEmitter<DocumentSession>();
+  const leaving = new Set<LeaveListener>();
+  /** Let who works in the document on screen finish there. One that fails
+   *  has said so itself: it does not keep the user where they are. */
+  const leave = async (reason: LeaveReason): Promise<void> => {
+    await Promise.allSettled([...leaving].map(async (l) => l(reason)));
+  };
 
   const make = (scope: EditorScope, client: CanvasClient): DocumentSession => {
     seq += 1;
@@ -221,6 +236,10 @@ const SESSIONS = scoped("documentSessions", (editor): Registry => {
       // What leaving puts back (the docks' tabs, the tool) is drawn first:
       // it is this document's, not the next one's.
       await new Promise((drawn) => setTimeout(drawn, 0));
+      if (turn !== turns) return false;
+    }
+    if (key !== state.active.key && leaving.size > 0) {
+      await leave("switch");
       if (turn !== turns) return false;
     }
     const next = state.open.find((s) => s.key === key);
@@ -297,6 +316,7 @@ const SESSIONS = scoped("documentSessions", (editor): Registry => {
       if (!session) return;
       const rest = state.open.filter((s) => s !== session);
       contextsOf(session.scope)?.clear();
+      if (session === state.active) void leave("close");
       if (session !== state.active) {
         publish({ ...state, open: rest });
       } else if (rest.length > 0) {
@@ -318,6 +338,12 @@ const SESSIONS = scoped("documentSessions", (editor): Registry => {
       const open = state.open.filter((s) => s !== session);
       open.splice(Math.max(0, Math.min(index, open.length)), 0, session);
       if (open.some((s, i) => s !== state.open[i])) publish({ ...state, open });
+    },
+    onLeave(listener) {
+      leaving.add(listener);
+      return () => {
+        leaving.delete(listener);
+      };
     },
     switched,
     began,

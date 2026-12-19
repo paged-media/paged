@@ -183,6 +183,16 @@ export class GestureSpine {
     for (const s of held.reverse()) s.handler.onDeactivate("switch");
   }
 
+  /** Start the tool in hand over: what it was building ends, and what it
+   *  holds of the document is read again. For a document that leaves the
+   *  screen, and for the one that comes (editor ADR 1250). */
+  renew(): void {
+    const { current, latest } = this;
+    if (!current || !latest) return this.dropSuspended();
+    this.clear("switch");
+    this.setEffectiveTool(current.id, latest, "switch");
+  }
+
   /** Tear down the current handler (e.g. on unmount). */
   clear(reason: DeactivateReason = "switch"): void {
     this.press = null;

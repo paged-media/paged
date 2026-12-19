@@ -40,6 +40,7 @@ import {
   useDocumentScope,
   useDocumentState,
 } from "./document-state";
+import type { EditorScope } from "./editor-scope";
 import { followScriptSelection } from "./script-selection";
 import {
   learnSpreadPages,
@@ -505,6 +506,23 @@ export function SelectionShown(props: { shown: boolean; children: ReactNode }) {
   const ctx = useSelection();
   const value = props.shown ? { ...ctx } : ctx;
   return <Context.Provider value={value}>{props.children}</Context.Provider>;
+}
+
+/** `selection` with the elements selected in the document of `scope` in
+ *  place of the one on screen's: to read and to set from outside React. */
+export function selectionOfDocument(
+  scope: EditorScope,
+  selection: SelectionContextValue,
+): SelectionContextValue {
+  const elements = scope.get(ELEMENTS);
+  const geometry = scope.get(GEOMETRY);
+  return {
+    ...selection,
+    elementSelection: elements.get(),
+    setElementSelection: elements.write,
+    elementGeometry: geometry.get(),
+    setElementGeometry: geometry.write,
+  };
 }
 
 export function useSelection(): SelectionContextValue {

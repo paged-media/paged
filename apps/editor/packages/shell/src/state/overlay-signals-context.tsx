@@ -35,8 +35,9 @@ import {
   documentState,
   useDocumentScope,
   useDocumentState,
+  type StateStore,
 } from "./document-state";
-import { useEditorScope } from "./editor-scope";
+import { useEditorScope, type EditorScope } from "./editor-scope";
 import { useInteractionCoordinator } from "../interaction/coordinator";
 import { debugHandlesEnabled, setDebugHandle } from "./debug-handles";
 
@@ -343,25 +344,8 @@ export function OverlaySignalsProvider({ children }: PropsWithChildren) {
     LAYERS,
   );
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const setOverlayLayer = useCallback(
-    (key: string, shapes: readonly ToolPreviewShape[]) =>
-      setOverlayLayers((prev) => {
-        const i = prev.findIndex((l) => l.key === key);
-        if (i < 0) return [...prev, { key, shapes }];
-        const next = prev.slice();
-        next[i] = { key, shapes };
-        return next;
-      }),
-    [setOverlayLayers],
-  );
-  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const removeOverlayLayer = useCallback(
-    (key: string) =>
-      setOverlayLayers((prev) =>
-        prev.some((l) => l.key === key)
-          ? prev.filter((l) => l.key !== key)
-          : prev,
-      ),
+  const { setOverlayLayer, removeOverlayLayer } = useMemo(
+    () => layerWriters(setOverlayLayers),
     [setOverlayLayers],
   );
 
@@ -428,6 +412,48 @@ export function OverlaySignalsProvider({ children }: PropsWithChildren) {
   }, [scope, value]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+/** What writes a list of retained layers: one's shapes in its place, and
+ *  one taken out. */
+function layerWriters(
+  write: StateStore<readonly OverlayLayerEntry[]>["write"],
+): Pick<OverlaySignalsValue, "setOverlayLayer" | "removeOverlayLayer"> {
+  return {
+    setOverlayLayer: (key, shapes) =>
+      write((prev) => {
+        const i = prev.findIndex((l) => l.key === key);
+        if (i < 0) return [...prev, { key, shapes }];
+        const next = prev.slice();
+        next[i] = { key, shapes };
+        return next;
+      }),
+    removeOverlayLayer: (key) =>
+      write((prev) =>
+        prev.some((l) => l.key === key)
+          ? prev.filter((l) => l.key !== key)
+          : prev,
+      ),
+  };
+}
+
+/** `signals` drawn over the document of `scope` in place of the one on
+ *  screen's: the tool preview and the retained layers. */
+export function overlaySignalsOfDocument(
+  scope: EditorScope,
+  signals: OverlaySignalsValue,
+): OverlaySignalsValue {
+  const preview = scope.get(PREVIEW);
+  const layers = scope.get(LAYERS);
+  return {
+    ...signals,
+    toolPreview: preview.get(),
+    setToolPreview: (value) => preview.write(value),
+    setToolPreviews: (value) =>
+      preview.write(value && value.length > 0 ? value : null),
+    overlayLayers: layers.get(),
+    ...layerWriters(layers.write),
+  };
 }
 
 export function useOverlaySignals(): OverlaySignalsValue {

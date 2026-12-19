@@ -199,7 +199,10 @@ export function CanvasColumn({
               on the canvas does and how to leave. */}
           {!isOverride && <LoadedThreadHint />}
           {moduleView ? (
-            <ModuleViewHost view={moduleView} />
+            // Drawn for the document on screen: another one's starts over.
+            <PerDocument>
+              <ModuleViewHost view={moduleView} />
+            </PerDocument>
           ) : (
             canvasOverride != null && <PanelHost id={canvasOverride} />
           )}

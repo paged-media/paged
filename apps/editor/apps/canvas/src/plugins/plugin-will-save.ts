@@ -31,6 +31,9 @@
 
 export interface WillSaveEvent {
   format: "paged";
+  /** Another open document takes the screen; nothing is written to a file
+   *  (editor ADR 1250). */
+  switching?: true;
 }
 
 type Listener = (e: WillSaveEvent) => Promise<void>;

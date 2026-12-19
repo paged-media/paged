@@ -24,7 +24,9 @@ import {
   documentIdOf,
   documentRecordOf,
   editorOnScreen,
+  editorShown,
   loadDocumentFile,
+  onEachDocument,
   openDocumentIn,
   takePendingImportSource,
   usePaged,
@@ -45,6 +47,7 @@ import { journal, notePluginLoaded } from "../document/journal-sink";
 import { createGuardedLoader } from "../plugins/plugin-load-guard";
 import { answerScriptData } from "../document/script-data";
 import { createBundleActivator } from "../plugins/plugin-bundle-loader";
+import { createOpenDocuments } from "../plugins/plugin-open-documents";
 import {
   createEditorHostOptions,
   hostOptionsForPlugin,
@@ -179,6 +182,9 @@ export function PluginBundles() {
       willSave,
     } = services;
     const problemsSink = problemsOf(scope);
+    // What the bundles' doors address: the document on screen, from the
+    // moment it is (React draws the switch a little later).
+    const shownEditor = () => pagedRef.current && editorShown(pagedRef.current);
     // Shell actions the host APP owns (the cockpit's panel
     // placement) — injected so the SDK's adapter stays a pure
     // function over the editor handle.
@@ -213,7 +219,7 @@ export function PluginBundles() {
     // importer-opened native document actually renders. Mirrors PagedShell's
     // own drop handler; status/warnings go to the plugin's own log, so they no-op.
     const openBytes = async (bytes: Uint8Array, name: string) => {
-      const editor = pagedRef.current;
+      const editor = shownEditor();
       if (!editor) return;
       // U14 — `nativeDocument.open(bytes)` carries no file name, so the
       // backend hands a generic one ("Imported document"); the shell
@@ -245,7 +251,7 @@ export function PluginBundles() {
     };
     const nativeDocument = createEditorNativeDocumentBackend(
       scope,
-      () => pagedRef.current?.client ?? null,
+      () => shownEditor()?.client ?? null,
       openBytes,
     );
     // D-26 — the same File > Open orchestration for a plugin-built document,
@@ -254,9 +260,9 @@ export function PluginBundles() {
     // through setStatus only). It never consumes the parked import name;
     // the name is the one the plugin asked for.
     const detachDocuments = editorDocuments.attach({
-      getClient: () => pagedRef.current?.client ?? null,
+      getClient: () => shownEditor()?.client ?? null,
       openBytes: async (bytes, name) => {
-        const editor = pagedRef.current;
+        const editor = shownEditor();
         if (!editor)
           throw new Error("no engine client to open the document in");
         let failure: string | null = null;
@@ -283,8 +289,20 @@ export function PluginBundles() {
     const documents = editorDocuments.backend;
     // The options every bundle host gets (`./plugin-host-options.ts`, where
     // the BundleHost contract tests build the same object).
+    const openDocuments = createOpenDocuments(
+      scope,
+      () => pagedRef.current,
+      willSave,
+    );
+    objects.followShown(shownEditor);
+    // The object registry's answers are the document's: before a bundle
+    // hears of another one, it reads that one's.
+    openDocuments.backend.onDidChange(() =>
+      objects.registry.core?.invalidate(),
+    );
     const hostOptions = createEditorHostOptions({
-      getEditor: () => pagedRef.current,
+      getEditor: shownEditor,
+      openDocuments: openDocuments.backend,
       panels: cockpitActionsOf(scope),
       panelTarget: (panelId, target) => {
         if (panelId === STYLE_OPTIONS_PANEL) targetStyleOptions(scope, target);
@@ -333,19 +351,29 @@ export function PluginBundles() {
     // document's data from the same shared backend the bundles meet at.
     const dataBackend = hostOptions.shared.data;
     // Engine ADR 1014, amendment 2: a script's `paged.data.*` reads the same
-    // backend, through the worker's blocking bridge. The client is the
-    // shell's, stable for its lifetime.
-    const scriptClient = pagedRef.current?.client ?? null;
+    // backend, through the worker's blocking bridge: each open document's
+    // own, while it is on screen (the backend holds that one's data).
+    const offScriptData = dataBackend
+      ? onEachDocument(scope, ({ client }) => {
+          client.setScriptData((method, args) =>
+            answerScriptData(
+              shownEditor()?.client === client
+                ? (dataBackend.current()?.service ?? null)
+                : null,
+              method,
+              args,
+            ),
+          );
+          return () => client.setScriptData(null);
+        })
+      : null;
     if (dataBackend) {
-      scriptClient?.setScriptData((method, args) =>
-        answerScriptData(dataBackend.current()?.service ?? null, method, args),
-      );
       setDataDoorSource(scope, dataBackend);
       // Editor ADR 291: a field, a table or a record dropped on the document
       // is placed there; a refusal (no frame under it, a line, a design
       // without a <<field>>) reaches Problems.
       setDataDropHandler(scope, (drag, at) => {
-        const paged = pagedRef.current;
+        const paged = shownEditor();
         if (!paged) return;
         void placeDropped(
           paged,
@@ -403,11 +431,11 @@ export function PluginBundles() {
         commands: referenceTypedCommands(
           referenceDoorOf({
             client: {
-              send: (m) => pagedRef.current!.client.send(m),
-              mutate: (m) => pagedRef.current!.client.mutate(m),
+              send: (m) => shownEditor()!.client.send(m),
+              mutate: (m) => shownEditor()!.client.mutate(m),
             },
             getSelection: () =>
-              pagedRef.current?.contentSelection.contentSelection ?? null,
+              shownEditor()?.contentSelection.contentSelection ?? null,
           }),
         ) as never,
       },
@@ -419,11 +447,7 @@ export function PluginBundles() {
     // unit-testable without a browser.
     const loadGuarded = createGuardedLoader({
       load: (bundle: Parameters<typeof loadBundle>[1]) =>
-        loadBundle(
-          () => pagedRef.current,
-          bundle,
-          hostOptionsFor(bundle.manifest.id),
-        ),
+        loadBundle(shownEditor, bundle, hostOptionsFor(bundle.manifest.id)),
       record: (entry) => journal.record(entry),
       notePlugin: notePluginLoaded,
       // A bundle that did not start is missing in every document.
@@ -452,11 +476,7 @@ export function PluginBundles() {
       // bundle gets: the page entry's `__loadTestBundle` (a journey
       // exercises a plugin door end to end without a published plugin).
       loadBundle: (bundle) =>
-        loadBundle(
-          () => pagedRef.current,
-          bundle,
-          hostOptionsFor(bundle.manifest.id),
-        ),
+        loadBundle(shownEditor, bundle, hostOptionsFor(bundle.manifest.id)),
     });
     // Non-blocking: the shell is already mounted and painting. Document
     // loads wait for this (the gated client in CanvasAppRoot).
@@ -468,7 +488,9 @@ export function PluginBundles() {
       release();
       detachDocuments();
       detachIdentity();
-      if (dataBackend) scriptClient?.setScriptData(null);
+      offScriptData?.();
+      openDocuments.dispose();
+      objects.followShown(null);
       setMlService(scope, null);
       mlService?.dispose();
       mlCommands?.dispose();
