@@ -60,6 +60,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import { focusCanvasViewport } from "../../focus/canvas-surface";
 import { Icon } from "../../icons";
 import { closeDocumentTab } from "../../state/commands/file-commands";
@@ -383,11 +384,18 @@ function useTabDrag(
   const [moving, setMoving] = useState(false);
   const dragged = useRef(false);
   const stop = useRef<(() => void) | null>(null);
+  const putBack = useRef<(() => void) | null>(null);
   const latest = useRef({ place, onMove, onMoved });
   useEffect(() => {
     latest.current = { place, onMove, onMoved };
   });
   useEffect(() => () => stop.current?.(), []);
+  useEscapeHandler({
+    id: "paged.documents.tabDrag",
+    tier: "gesture",
+    isActive: () => putBack.current !== null && dragged.current,
+    resolve: () => putBack.current?.(),
+  });
 
   const press = (e: ReactPointerEvent<HTMLButtonElement>) => {
     dragged.current = false;
@@ -421,24 +429,20 @@ function useTabDrag(
       if (dragged.current && latest.current.place !== from)
         latest.current.onMoved();
     };
-    const escape = (k: globalThis.KeyboardEvent) => {
-      if (k.key !== "Escape" || !dragged.current) return;
-      k.preventDefault();
-      k.stopPropagation();
-      stop.current?.();
-      latest.current.onMove(from);
-    };
     stop.current?.();
     window.addEventListener("pointermove", follow);
     window.addEventListener("pointerup", end);
     window.addEventListener("pointercancel", end);
-    window.addEventListener("keydown", escape, true);
+    putBack.current = () => {
+      stop.current?.();
+      latest.current.onMove(from);
+    };
     stop.current = () => {
       window.removeEventListener("pointermove", follow);
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
-      window.removeEventListener("keydown", escape, true);
       stop.current = null;
+      putBack.current = null;
       setMoving(false);
     };
   };

@@ -22,6 +22,7 @@ import type { PagedEditor } from "../state/paged-editor";
 import type { ToolId } from "../registries/tool";
 import type {
   CanvasPointerEvent,
+  ActivateReason,
   DeactivateReason,
   GestureHandler,
 } from "./gesture-handler";
@@ -108,19 +109,25 @@ export class GestureSpine {
     id: ToolId,
     paged: PagedEditor,
     reason: DeactivateReason,
+    why: ActivateReason = "pick",
   ): void {
     this.latest = paged;
     // A permanent switch ends what every suspended handler was building.
     if (reason === "switch") this.dropSuspended();
     if (this.current?.id === id) return;
     try {
-      this.swap(id, paged, reason);
+      this.swap(id, paged, reason, why);
     } finally {
       this.changed();
     }
   }
 
-  private swap(id: ToolId, paged: PagedEditor, reason: DeactivateReason): void {
+  private swap(
+    id: ToolId,
+    paged: PagedEditor,
+    reason: DeactivateReason,
+    why: ActivateReason,
+  ): void {
     if (this.current) {
       this.current.handler.onDeactivate(reason);
       if (reason === "suspend") this.suspended.push(this.current);
@@ -138,7 +145,7 @@ export class GestureSpine {
     }
     const handler = paged.registries.tools.get(id)?.gesture?.();
     if (handler) {
-      handler.onActivate(this.live);
+      handler.onActivate(this.live, why);
       this.current = { id, handler };
       // A handler whose code is still loading (lazy-gesture.ts) names its
       // modifiers once it is there: tell the hint strip.
@@ -190,7 +197,7 @@ export class GestureSpine {
     const { current, latest } = this;
     if (!current || !latest) return this.dropSuspended();
     this.clear("switch");
-    this.setEffectiveTool(current.id, latest, "switch");
+    this.setEffectiveTool(current.id, latest, "switch", "document");
   }
 
   /** Tear down the current handler (e.g. on unmount). */
