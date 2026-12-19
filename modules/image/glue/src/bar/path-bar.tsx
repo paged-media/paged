@@ -20,7 +20,9 @@
 // shape tool in hand the bar names the image as the path's owner — the
 // Destination is an image path (or a shape layer, or the layer's pixels,
 // by the tool's mode), never a page path — then the path and its points,
-// and Convert makes a pixel selection of it.
+// and Convert makes a pixel selection of it. With Path or Direct
+// selection in hand it also reads the path operation a new component
+// joins with (10.19); the drawing tools set it as their own option.
 
 import type {
   ControlContribution,
@@ -46,16 +48,33 @@ export const PATH_TOOLS = [
   "customShape",
 ] as const;
 
+/** The tools that pick paths rather than draw them: no option of theirs
+ *  sets the operation, so the bar reads it. */
+const SELECT_TOOLS = ["pathSelect", "directSelect"] as const;
+
 const GROUP = "media.paged.image.bar.path";
 const id = (k: string) => `media.paged.image.bar.path.${k}`;
 
+/** The path operations by their PSD number (vector-session's `op`). */
+const OPERATIONS = [
+  "opExclude",
+  "opCombine",
+  "opSubtract",
+  "opIntersect",
+] as const;
+
 export interface PathReading {
   destination: "imagePath" | "shapeLayer" | "pixelFill" | "vectorMask";
+  /** The operation a new component joins with. */
+  operation: (typeof OPERATIONS)[number];
   /** The path the tools edit, or null (the Pen starts a work path). */
   path: { id: number; name: string; anchors: number } | null;
   /** The layer whose vector mask is the target. */
   maskLayer: string | null;
 }
+
+const operationOf = (op: number): PathReading["operation"] =>
+  OPERATIONS[op] ?? "opCombine";
 
 export function pathReading(session: ImageSession): PathReading {
   const vectors = session.vectors();
@@ -67,6 +86,7 @@ export function pathReading(session: ImageSession): PathReading {
       .layers.layers.find((l) => l.index === target.layer);
     return {
       destination: "vectorMask",
+      operation: operationOf(vectors.state().op),
       path: null,
       maskLayer: layer?.name ?? null,
     };
@@ -83,6 +103,7 @@ export function pathReading(session: ImageSession): PathReading {
         : mode === "pixels"
           ? "pixelFill"
           : "imagePath",
+    operation: operationOf(vectors.state().op),
     path: chosen
       ? { id: chosen.id, name: chosen.name, anchors: chosen.anchors }
       : null,
@@ -130,6 +151,12 @@ export function pathBar(session: ImageSession): {
       />
     );
   };
+  const Operation = () => {
+    const now = useFollowed(reading);
+    return (
+      <BarReadout id="image.path.operation" text={t(IMG_BAR[now.operation])} />
+    );
+  };
   const Convert = () => {
     const now = useFollowed(reading);
     return (
@@ -147,10 +174,11 @@ export function pathBar(session: ImageSession): {
     minWidth: number,
     priority: number,
     render: ControlContribution["render"],
+    only: readonly string[] = contexts,
   ): ControlContribution => ({
     id: id(k),
     label,
-    contexts,
+    contexts: only,
     group: GROUP,
     type: "custom",
     minWidth,
@@ -173,6 +201,14 @@ export function pathBar(session: ImageSession): {
       )),
       control("name", t(IMG_BAR.path), 80, 80, () => <Path />),
       control("points", t(IMG_BAR.points), 32, 70, () => <Points />),
+      control(
+        "operation",
+        t(IMG_BAR.operation),
+        120,
+        78,
+        () => <Operation />,
+        SELECT_TOOLS.map(toolContext),
+      ),
       control("convert", t(IMG_BAR.convert), 72, 75, () => <Convert />),
     ],
   };

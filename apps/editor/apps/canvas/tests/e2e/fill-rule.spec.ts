@@ -165,8 +165,10 @@ test.describe("the fill rule in the Attributes panel", () => {
 
     await openPanel(page, "paged.attributes");
     await selectElements(page, [donut]);
-    const evenOdd = page.locator('[data-fill-rule="EvenOdd"]');
-    const nonZero = page.locator('[data-fill-rule="NonZero"]');
+    // The Attributes panel's row (Properties shows the same section).
+    const attributes = page.locator('[data-attributes-panel="ready"]');
+    const evenOdd = attributes.locator('[data-fill-rule="EvenOdd"]');
+    const nonZero = attributes.locator('[data-fill-rule="NonZero"]');
     await expect(nonZero).toHaveAttribute("aria-pressed", "true");
     await expect(evenOdd).toBeEnabled();
     expect(await fillRule(page, donut)).toBe("NonZero");

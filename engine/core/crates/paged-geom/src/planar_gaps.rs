@@ -392,6 +392,9 @@ mod tests {
     use super::*;
     use crate::planar::{build_arrangement, build_arrangement_open, face_at_point_open};
 
+    /// One input: its anchors and where each subpath starts.
+    type Contours = (Vec<PathAnchor>, Vec<usize>);
+
     fn corner(x: f32, y: f32) -> PathAnchor {
         PathAnchor {
             anchor: (x, y),
@@ -401,7 +404,7 @@ mod tests {
     }
 
     /// A square drawn top-left, top-right, bottom-right, bottom-left.
-    fn square(left: f32, top: f32, size: f32) -> (Vec<PathAnchor>, Vec<usize>) {
+    fn square(left: f32, top: f32, size: f32) -> Contours {
         let (r, b) = (left + size, top + size);
         (
             vec![
@@ -417,7 +420,7 @@ mod tests {
     /// The same square drawn from its bottom-right corner, so that
     /// flagged open its undrawn closing segment is the RIGHT side
     /// (top-right → bottom-right).
-    fn square_open_right(left: f32, top: f32, size: f32) -> (Vec<PathAnchor>, Vec<usize>) {
+    fn square_open_right(left: f32, top: f32, size: f32) -> Contours {
         let (r, b) = (left + size, top + size);
         (
             vec![
@@ -435,8 +438,8 @@ mod tests {
     /// 30 pt apart in a row so each overlaps the next, and a tenth on its
     /// own — 18 faces, `8#0` the 17th. `open_ninth` redraws the ninth
     /// square from its bottom-right corner and flags it open.
-    fn chain(open_ninth: bool) -> (Vec<(Vec<PathAnchor>, Vec<usize>)>, Vec<Vec<bool>>) {
-        let mut inputs: Vec<(Vec<PathAnchor>, Vec<usize>)> = (0..9)
+    fn chain(open_ninth: bool) -> (Vec<Contours>, Vec<Vec<bool>>) {
+        let mut inputs: Vec<Contours> = (0..9)
             .map(|k| square(40.0 + 30.0 * k as f32, 40.0, 40.0))
             .collect();
         inputs.push(square(40.0, 140.0, 40.0));

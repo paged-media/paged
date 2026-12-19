@@ -22,6 +22,8 @@
 // hand's options follow it (editor ADR 1255); then these:
 //
 //   · selection-bar  09.48 selection tools, 09.49 Move
+//   · pixels-bar     10.14 the Pixels and crop header (layer, selected
+//                    bounds, output size)
 //   · crop-bar       09.50 Perspective Crop
 //   · paint-bar      09.51 preset, 09.52 mask, 09.54 clone, 09.55 retouching
 //   · adjust-bar     09.53 a Curves layer
@@ -43,6 +45,7 @@ import { adjustBar } from "./adjust-bar";
 import { cropBar } from "./crop-bar";
 import { paintBar } from "./paint-bar";
 import { pathBar } from "./path-bar";
+import { pixelsBar } from "./pixels-bar";
 import { selectionBar } from "./selection-bar";
 
 /** Every group and control of the image bar. */
@@ -54,6 +57,7 @@ export function imageBar(
 ): { groups: ControlGroupContribution[]; controls: ControlContribution[] } {
   const parts = [
     selectionBar(host, session, panelId),
+    pixelsBar(session, crop),
     cropBar(session, crop),
     paintBar(host, session),
     adjustBar(host, session),

@@ -170,7 +170,9 @@ export function ToolOptionControl({
 
   let control: ReactNode;
   if (field.kind === "number") {
-    const value = typeof current === "number" ? current : (field.min ?? 0);
+    // Unset, the field shows what the tool reads: its default.
+    const value =
+      typeof current === "number" ? current : (field.default ?? field.min ?? 0);
     control = (
       <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
         <NumberInput
@@ -188,7 +190,8 @@ export function ToolOptionControl({
       </span>
     );
   } else if (field.kind === "toggle") {
-    const value = typeof current === "boolean" ? current : false;
+    const value =
+      typeof current === "boolean" ? current : (field.default ?? false);
     control = row ? (
       <KitCheckbox
         boxAfter
@@ -209,7 +212,9 @@ export function ToolOptionControl({
     );
   } else {
     const value =
-      typeof current === "string" ? current : (field.options[0]?.value ?? "");
+      typeof current === "string"
+        ? current
+        : (field.default ?? field.options[0]?.value ?? "");
     control = (
       <FieldSelect
         aria-label={bare ? field.label : undefined}

@@ -48,6 +48,7 @@ import type { ToolContribution, ToolGroupId } from "../../registries/tool";
 import { preloadToolGesture } from "../../tools/lazy-gesture";
 import { TOOL_RAIL } from "../messages";
 import { useEditorRoot, usePortalContainer } from "../../state/editor-root";
+import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import { familyToolsOf, type RailFamilies } from "./arrangement";
 import { isPlanned, tooltipFor, type SlotModel } from "./model";
 import { flyoutPlacement, popoverAnchor, type RailAnchor } from "./RailTooltip";
@@ -165,6 +166,24 @@ export function ToolSlot({
       longPressRef.current = null;
     }
   };
+
+  // Escape closes the open flyout wherever the focus is: a pointer opens it
+  // without taking focus (ADR 234), so the flyout's own key handler would
+  // never hear the press, and the arbiter's built-in layer only defers.
+  // Focus goes back to the tool when the flyout had it.
+  useEscapeHandler({
+    id: `paged.toolRail.flyout.${slot.group}`,
+    tier: "menu",
+    enabled: flyoutOpen,
+    isActive: () => true,
+    resolve: () => {
+      const hadFocus =
+        flyoutByKeyboard.current ||
+        (flyoutRef.current?.contains(document.activeElement) ?? false);
+      setFlyoutOpen(false);
+      if (hadFocus) buttonRef.current?.focus();
+    },
+  });
 
   const openFlyout = () => {
     const rect = popoverAnchor(containerRef.current);
