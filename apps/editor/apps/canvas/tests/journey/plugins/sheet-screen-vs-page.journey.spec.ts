@@ -172,10 +172,13 @@ test.describe("journey · paged.sheet — the grid shows what the page prints", 
         { timeout: 10_000 },
       )
       .toBe("200%");
-    // Scroll the frame into the middle of the canvas.
+    // Scroll the whole frame into the canvas, below what stands above it.
+    const view = (await page
+      .getByLabel("Document canvas", { exact: true })
+      .boundingBox())!;
     for (let i = 0; i < 4; i++) {
       const b = await elementScreenBox(page, frame);
-      const dy = b.y - 150;
+      const dy = b.y - (view.y + 20);
       const dx = b.x - 420;
       if (Math.abs(dy) < 12 && Math.abs(dx) < 40) break;
       await page.mouse.move(600, 400);

@@ -38,6 +38,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { panels } from "../../drivers";
 import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 
@@ -142,7 +143,10 @@ test.describe("journey · paged.web plugin", () => {
     // default source — the W-04 host CodeEditor widget, whose textarea is
     // the inner `[data-code-input]` (HARD — proves the panel mounted on
     // selection, the plugin-bundles surface).
-    const html = page.locator("[data-web-html] [data-code-input]");
+    // In the panel itself: Properties carries the same editor as the web
+    // frame's section.
+    const panel = panels.contentById(page, PANEL_ID);
+    const html = panel.locator("[data-web-html] [data-code-input]");
     await expect(html).toBeVisible({ timeout: 6_000 });
     await expect(html).toHaveValue(/Web frame/);
 
@@ -164,7 +168,7 @@ test.describe("journey · paged.web plugin", () => {
 
     // Style it through the CSS lane — the second source channel of the
     // envelope — and confirm the editor accepted it (best-effort).
-    const css = page.locator("[data-web-css] [data-code-input]");
+    const css = panel.locator("[data-web-css] [data-code-input]");
     try {
       await expect(css).toBeVisible({ timeout: 6_000 });
       await css.fill("h1 { color: rebeccapurple; }");
@@ -198,12 +202,8 @@ test.describe("journey · paged.web plugin", () => {
     try {
       await expect(html).toBeHidden({ timeout: 6_000 });
       await openPanel(page, PANEL_ID);
-      await expect(
-        page.locator("[data-web-html] [data-code-input]"),
-      ).toHaveValue(snippet, { timeout: 6_000 });
-      await expect(
-        page.locator("[data-web-css] [data-code-input]"),
-      ).toHaveValue(/rebeccapurple/, { timeout: 6_000 });
+      await expect(html).toHaveValue(snippet, { timeout: 6_000 });
+      await expect(css).toHaveValue(/rebeccapurple/, { timeout: 6_000 });
     } catch {
       failures.push(
         "persistence: source did not survive the panel close/reopen round-trip",

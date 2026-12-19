@@ -46,6 +46,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { bar } from "../../drivers";
 import { openCanvas } from "../../fidelity/canvas-driver";
 
 const FIXTURE = pathResolve(
@@ -194,7 +195,9 @@ test.describe("journey · Word inside paged", () => {
     // KEYS — Cmd+B on "Plain" makes a bold run in the engine.
     await select(page, 0, 5);
     await expect(
-      page.locator('[data-control-bar="contributed"] [data-word-home]'),
+      bar
+        .region(page)
+        .getByRole("combobox", { name: "Paragraph style", exact: true }),
     ).toBeVisible({ timeout: 10_000 });
     await page.keyboard.press("Meta+b");
     await expect
@@ -239,7 +242,9 @@ test.describe("journey · Word inside paged", () => {
     // FIND & REPLACE — Cmd+H (Word's key, the host's dialog).
     await select(page, 0, 5);
     await expect(
-      page.locator('[data-control-bar="contributed"] [data-word-home]'),
+      bar
+        .region(page)
+        .getByRole("combobox", { name: "Paragraph style", exact: true }),
     ).toBeVisible({ timeout: 10_000 });
     await page.keyboard.press("Meta+h");
     const dialog = page.locator("[data-find-dialog]");
