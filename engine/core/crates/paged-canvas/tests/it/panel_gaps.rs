@@ -399,6 +399,84 @@ fn an_oval_takes_and_reads_a_fitting_rule() {
     );
 }
 
+/// Direct Layout 18.07 on an oval: a one-time fit sits at the frame's focal
+/// point and makes no rule; with Auto-fit on, a resize refits the picture
+/// there in the same step.
+#[test]
+fn an_auto_fit_oval_refits_at_its_focal_point() {
+    let mut m = model();
+    let out = m
+        .apply_mutation(&mutation(
+            "insertOval",
+            json!({ "pageId": "p1", "bounds": [20.0, 20.0, 120.0, 120.0] }),
+        ))
+        .expect("an oval");
+    let Some(paged_canvas::element_selection::ElementId::Oval(id)) = out.created_id else {
+        panic!("an oval id")
+    };
+    m.apply_mutation(&Mutation::ReplaceImageBytes {
+        element_id: id.clone(),
+        bytes: Some(super::core_gaps::png(40, 20).into()),
+    })
+    .expect("a picture, 40 × 20 px");
+    let oval = format!("oval:{id}");
+    let picture = |m: &CanvasModel| {
+        m.scene()
+            .spreads
+            .iter()
+            .flat_map(|s| &s.spread.ovals)
+            .find(|o| o.self_id.as_deref() == Some(id.as_str()))
+            .and_then(|o| o.image_item_transform)
+            .expect("a fitted picture")
+    };
+    m.apply_mutation(&set(
+        &oval,
+        "frameFittingReferencePoint",
+        json!({ "type": "text", "value": "RightCenterAnchor" }),
+    ))
+    .expect("the focal point");
+    m.apply_mutation(&mutation(
+        "fitFrame",
+        json!({ "elementId": id, "fit": "FillProportionally" }),
+    ))
+    .expect("fit once");
+    // 100 × 100 pt filled: 5 pt a pixel, 200 pt wide, its right edge on the
+    // frame's.
+    let once = picture(&m);
+    assert!((once[0] - 5.0).abs() < 1e-3, "{once:?}");
+    let resize = |m: &mut CanvasModel, right: f32| {
+        m.apply_mutation(&Mutation::ResizeFrame {
+            frame_id: id.clone(),
+            bounds: (20.0, 20.0, 220.0, right),
+        })
+        .expect("resize")
+    };
+    resize(&mut m, 120.0);
+    assert_eq!(picture(&m), once, "no rule: the resize keeps the crop");
+    for (path, value) in [
+        (
+            "frameFittingType",
+            json!({ "type": "text", "value": "FillProportionally" }),
+        ),
+        ("frameAutoFit", json!({ "type": "bool", "value": true })),
+    ] {
+        m.apply_mutation(&set(&oval, path, value)).expect(path);
+    }
+    let steps = m.applied_log_len();
+    resize(&mut m, 220.0);
+    assert_eq!(m.applied_log_len(), steps + 1, "the refit rides the resize");
+    // 200 × 200 pt: 10 pt a pixel, 400 pt wide.
+    let t = picture(&m);
+    assert!((t[0] - 10.0).abs() < 1e-3, "{t:?}");
+    let width = 40.0 * t[0];
+    let right = t[4] + width;
+    let once_right = once[4] + 40.0 * once[0];
+    assert!(
+        (right - once_right - 100.0).abs() < 1e-2,
+        "the right edge of the picture stays on the frame's: {right} and {once_right}"
+    );
+}
+
 // ──────────────────────────────────── 09.43 a framed story onto a path
 
 /// Direct Layout 09.43: a story that flows in a text frame moves onto a

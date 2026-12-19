@@ -138,8 +138,8 @@ impl CanvasModel {
         })
     }
 
-    /// `op`, with the refit of every auto-fit rectangle (`frameAutoFit`)
-    /// whose box it sets: the picture fitted again to the new box by the
+    /// `op`, with the refit of every auto-fit graphic frame (`frameAutoFit`
+    /// of a rectangle, oval or polygon) whose box it sets: the picture fitted again to the new box by the
     /// frame's fitting (`frameFittingType`) at its reference point, in the
     /// same step. A frame with no fitting, or no picture of a known size,
     /// keeps its picture as it is.
@@ -147,7 +147,7 @@ impl CanvasModel {
         let mut fits = Vec::new();
         let mut scan = |op: &Operation| {
             if let Operation::SetProperty {
-                node: node @ NodeId::Rectangle(id),
+                node: node @ (NodeId::Rectangle(id) | NodeId::Oval(id) | NodeId::Polygon(id)),
                 path: PropertyPath::FrameBounds,
                 value: Value::Bounds([top, left, bottom, right]),
             } = op
@@ -182,16 +182,22 @@ impl CanvasModel {
         Operation::Batch { ops }
     }
 
-    /// The picture transform the auto-fit rectangle `id` takes in the box
+    /// The picture transform the auto-fit graphic frame `id` takes in the box
     /// `bounds`; `None` when it does not auto-fit, has no fit, or shows no
     /// picture of a known size.
     fn auto_fit_transform(&self, id: &str, bounds: paged_model::Bounds) -> Option<[f32; 6]> {
         let fitting = self.scene.spreads.iter().find_map(|p| {
-            p.spread
+            let s = &p.spread;
+            let is = |sid: &Option<String>| sid.as_deref() == Some(id);
+            let mut rules = s
                 .rectangles
                 .iter()
-                .find(|f| f.self_id.as_deref() == Some(id))
-                .and_then(|f| f.frame_fitting.clone())
+                .map(|f| (&f.self_id, &f.frame_fitting))
+                .chain(s.ovals.iter().map(|f| (&f.self_id, &f.frame_fitting)))
+                .chain(s.polygons.iter().map(|f| (&f.self_id, &f.frame_fitting)));
+            rules
+                .find(|(sid, _)| is(sid))
+                .and_then(|(_, ff)| ff.clone())
         })?;
         if fitting.auto_fit != Some(true) {
             return None;

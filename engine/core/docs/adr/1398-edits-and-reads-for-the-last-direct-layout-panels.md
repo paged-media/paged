@@ -58,7 +58,8 @@ written on one. Type on a path (09.43) refused a story that flows in a frame.
    `<FrameFittingOption>` is read and written; `frameFittingType`, `frameFittingReferencePoint`
    and `frameAutoFit` set them; `placeImage`'s `fit` applies to them; and the renderer places a
    picture without a transform of its own by the rule (`named_fit`), clipped to the oval's or
-   the polygon's path.
+   the polygon's path. `fitFrame` fits at their reference point, and a resize of one set to
+   auto-fit refits its picture in the same step, as a rectangle's does (ADR 1397).
 8. **A lasting target for a text range.** `setPluginMetadata` takes a `storyRange` element: the
    `x-paged:` label is written on each character of the range (`CharacterRun::labels`, splitting
    runs at the range's ends; inverse the touched paragraphs). The label travels with its words

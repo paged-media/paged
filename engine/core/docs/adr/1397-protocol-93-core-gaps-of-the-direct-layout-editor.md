@@ -102,8 +102,8 @@ reads:
   additive.
 - A group's wrap goes around a box (the union of its members), not a contour. It is not read
   from or written to IDML yet (a group's `TextWrapPreference`); a `.paged` keeps it.
-- An auto-fit refit applies to rectangles; an oval or polygon set to auto-fit keeps its picture
-  when it is resized.
+- An auto-fit refit applies to rectangles; ADR 1398, which gives ovals and polygons a fitting
+  rule, refits them too.
 - `duplicateSpread` refuses a spread whose text holds a table, as `duplicatePage` does.
 - The session's hidden-text view is not saved; reloading a document returns to its
   preference.
