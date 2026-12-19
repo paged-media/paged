@@ -506,8 +506,9 @@ fn paged_inspect_story_range_returns_character_entries() {
     // applied conditions, written and now read too (R1) = 64 entries; + the
     // five character additions and six shading / border paths of engine
     // ADR 1018 = 75; + the paragraph direction and eight script paths of
-    // engine ADR 1051 and the content control of engine ADR 1052 = 85.
-    assert!(entries_line.contains("85"), "got: {entries_line}");
+    // engine ADR 1051 and the content control of engine ADR 1052 = 85; +
+    // the text stroke's colour and weight of engine ADR 1398 = 87.
+    assert!(entries_line.contains("87"), "got: {entries_line}");
     let path_lines: Vec<&String> = result
         .output
         .iter()

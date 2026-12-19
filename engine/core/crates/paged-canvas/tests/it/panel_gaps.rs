@@ -279,8 +279,12 @@ fn a_frame_moved_to_a_page_of_another_spread_takes_its_comment_with_it() {
         g[0].page_id.as_ref().map(|p| p.0.as_str()),
         Some(page.as_str())
     );
-    // `[top, left, …]`: the frame's 48 pt inset plus the step.
-    assert!((g[0].bounds[1] - 58.0).abs() < 0.01 && (g[0].bounds[0] - 68.0).abs() < 0.01);
+    // The transform as given, in the new page's space.
+    let t = g[0].item_transform.expect("a transform");
+    assert!(
+        (t[4] - 10.0).abs() < 0.01 && (t[5] - 20.0).abs() < 0.01,
+        "{t:?}"
+    );
 
     m.undo().expect("one undo");
     assert_eq!(thread(&m).page.as_deref(), Some("p1"));
@@ -322,7 +326,8 @@ fn colour_settings_survive_a_paged_save_and_reopen() {
 #[test]
 fn a_text_stroke_is_the_ranges_alone() {
     let mut m = model();
-    let words = "storyRange:st1@0..10";
+    // "Plain", one run.
+    let words = "storyRange:st1@0..5";
     let fill_before = read(&m, words, "characterFillColor");
     let frame_stroke = read(&m, "textFrame:tf1", "frameStrokeColor");
     m.apply_mutation(&set(

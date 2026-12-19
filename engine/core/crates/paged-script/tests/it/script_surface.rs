@@ -255,7 +255,7 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
     // fonts functions (engine ADRs 1330, 1331), `xml::install` the XML
     // structure's (engine ADRs 1002, 1358) and `labels::install` the
     // labels' (engine ADR 1343) and `provenance::install` the direct
-    // editor's reads and writes (engine ADRs 1389, 1390), each from its own table:
+    // editor's reads and writes (engine ADRs 1389, 1390, 1398), each from its own table:
     // `("name", function, length, …)`.
     let documents = include_str!("../../src/documents.rs");
     let xml = include_str!("../../src/xml.rs");
@@ -263,6 +263,7 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
     let provenance = include_str!("../../src/provenance.rs");
     let lookups = include_str!("../../src/provenance/lookups.rs");
     let edits = include_str!("../../src/provenance/edits.rs");
+    let panel_gaps = include_str!("../../src/provenance/panel_gaps.rs");
     for (docs, anchor) in [
         (documents, "pub(crate) fn install_jobs("),
         (documents, "pub(crate) fn install("),
@@ -271,6 +272,7 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
         (provenance, "pub(crate) fn install("),
         (lookups, "pub(super) fn functions("),
         (edits, "pub(super) fn functions("),
+        (panel_gaps, "pub(super) fn functions("),
     ] {
         let at = docs
             .find(anchor)

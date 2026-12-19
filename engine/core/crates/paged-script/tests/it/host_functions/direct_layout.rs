@@ -17,7 +17,9 @@
  */
 
 //! The Direct Layout panels' edits (engine ADR 1394): Replace Font, a
-//! bookmark re-aimed, articles, a frame anchored, a style's export tag.
+//! bookmark re-aimed, articles, a frame anchored, a style's export tag;
+//! and (engine ADR 1398) an effect on one target, a frame onto a page of
+//! another spread.
 
 use super::*;
 
@@ -270,4 +272,57 @@ fn set_style_export_tag() {
     );
     let tags = json_of(&ok(&mut m, "paged.lookup({ kind: 'exportTags' })"));
     assert!(tags.to_string().contains("stress"), "{tags}");
+}
+
+#[test]
+fn set_target_effect() {
+    covers!("script:paged.setTargetEffect");
+    let mut m = blank();
+    let pid = page_id(&mut m);
+    let frame = ok(
+        &mut m,
+        &format!("paged.insertFrame({pid:?}, [72, 72, 200, 200])"),
+    );
+    refuses(
+        &mut m,
+        &format!("paged.setTargetEffect({frame:?}, 'sideways', 'frameDropShadow', true)"),
+        "false",
+    );
+    refuses(
+        &mut m,
+        &format!("paged.setTargetEffect({frame:?}, 'stroke', 'noSuchPath', true)"),
+        "false",
+    );
+    refuses(
+        &mut m,
+        "paged.setTargetEffect('no-such-item', 'stroke', 'frameDropShadow', true)",
+        "false",
+    );
+    writes(
+        &mut m,
+        &format!("paged.setTargetEffect({frame:?}, 'stroke', 'frameDropShadow', true)"),
+        "true",
+    );
+}
+
+#[test]
+fn move_frame_to_page() {
+    covers!("script:paged.moveFrameToPage");
+    let (mut m, _, frame, _) = with_story("Hello world");
+    let second = ok(&mut m, "paged.insertPage()");
+    refuses(
+        &mut m,
+        &format!("paged.moveFrameToPage({frame:?}, 'no-such-page', [1, 0, 0, 1, 0, 0])"),
+        "false",
+    );
+    refuses(
+        &mut m,
+        &format!("paged.moveFrameToPage({frame:?}, {second:?}, [1, 0, 0])"),
+        "false",
+    );
+    writes(
+        &mut m,
+        &format!("paged.moveFrameToPage({frame:?}, {second:?}, [1, 0, 0, 1, 24, 36])"),
+        "true",
+    );
 }
