@@ -886,6 +886,7 @@ pub(super) struct BodyStoryPageReset {
     story_layout: usize,
     footnotes: usize,
     cell_rects: usize,
+    anchored_boxes: usize,
     stats: PipelineStats,
 }
 
@@ -901,6 +902,7 @@ pub(super) fn snapshot_body_story_reset(pages: &[BuiltPage]) -> Vec<BodyStoryPag
             story_layout: p.story_layout.len(),
             footnotes: p.footnotes.len(),
             cell_rects: p.cell_rects.len(),
+            anchored_boxes: p.anchored_boxes.len(),
             stats: p.stats,
         })
         .collect()
@@ -916,6 +918,7 @@ pub(super) fn rollback_body_story(pages: &mut [BuiltPage], snap: &[BodyStoryPage
         page.story_layout.truncate(s.story_layout);
         page.footnotes.truncate(s.footnotes);
         page.cell_rects.truncate(s.cell_rects);
+        page.anchored_boxes.truncate(s.anchored_boxes);
         // The glyph-run side channel indexes commands ABSOLUTELY, so a
         // rolled-back pass leaves entries pointing past the end of the
         // list — harmless while nothing renumbered commands, a real

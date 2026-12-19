@@ -66,6 +66,7 @@ const DEFAULTS = {
   bookmarks: false,
   headingOutline: false,
   tagged: false,
+  articlesReadingOrder: false,
   comments: false,
 };
 

@@ -132,7 +132,21 @@ pub fn sample(name: &str) -> CanvasModel {
 /// A blank page with one text frame holding `text`. Returns the model, the
 /// page id, the frame's address and the story id.
 pub fn with_story(text: &str) -> (CanvasModel, String, String, String) {
-    let mut m = blank();
+    story_in(blank(), text)
+}
+
+/// [`with_story`] with a face, so its text is set: for a call that reads
+/// where the text put something.
+pub fn with_set_story(text: &str) -> (CanvasModel, String, String, String) {
+    let options = CanvasOptions {
+        fonts: vec![include_bytes!("../../../../../corpus/fonts/Inter.ttf").to_vec()],
+        ..Default::default()
+    };
+    let m = CanvasModel::new_blank("host-fns", 612.0, 792.0, options).expect("new_blank");
+    story_in(m, text)
+}
+
+fn story_in(mut m: CanvasModel, text: &str) -> (CanvasModel, String, String, String) {
     let out = ok(
         &mut m,
         &format!(

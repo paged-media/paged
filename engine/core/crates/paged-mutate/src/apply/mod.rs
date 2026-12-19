@@ -939,6 +939,9 @@ pub(crate) fn apply_inner(
         } => anchor_frame::apply_anchor_frame(
             doc, node, story_id, *offset, *paragraph, *custom, *x_offset, *y_offset,
         ),
+        Operation::ReleaseAnchoredFrame { self_id, at } => {
+            release_anchored::apply_release_anchored_frame(doc, self_id, at.as_ref())
+        }
         Operation::SetStyleExportTag {
             style_id,
             export_type,
@@ -1650,6 +1653,7 @@ mod hyperlink_edit;
 mod insert_node;
 mod layer;
 mod metadata_gate;
+mod release_anchored;
 mod replace_font;
 pub use metadata_gate::{label_gate, ITEM_LABEL_KEY};
 mod layer_ops;

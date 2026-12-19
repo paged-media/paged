@@ -145,6 +145,7 @@ fn w25_element_and_contour_paths_route_through_paged_set() {
             paged.set("textFrame:ua365e1", "frameTextWrapMode", "Contour");
             paged.set("textFrame:ua365e1", "frameTextWrapContourType", "DetectEdges");
             paged.set("textFrame:ua365e1", "frameTextWrapContourIncludeInside", true);
+            paged.set("textFrame:ua365e1", "frameTextWrapSide", "LargestArea");
         "#,
     );
     assert!(result.error.is_none(), "script error: {:?}", result.error);
@@ -182,6 +183,16 @@ fn w25_element_and_contour_paths_route_through_paged_set() {
         })
         .expect("contour type entry");
     assert_eq!(contour, "DetectEdges");
+    let side = props
+        .entries
+        .iter()
+        .find(|e| e.path == paged_mutate::PropertyPath::FrameTextWrapSide)
+        .and_then(|e| match &e.value {
+            Some(paged_mutate::Value::Text(s)) => Some(s.clone()),
+            _ => None,
+        })
+        .expect("side entry");
+    assert_eq!(side, "LargestArea");
 }
 
 #[test]

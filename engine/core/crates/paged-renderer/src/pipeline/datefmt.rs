@@ -232,6 +232,67 @@ fn month_name(month: u8, table: &[&str; 12]) -> String {
     table[idx].to_string()
 }
 
+/// W1.18a — the document's date clock for `CreationDate` /
+/// `ModificationDate` / `OutputDate` text variables.
+///
+/// **Determinism.** Date variables must NEVER read the wall clock —
+/// two renders of the same model on different days would otherwise
+/// differ. Every field is an explicit [`DateParts`] supplied by the
+/// caller (or defaulted to [`DocumentClock::EPOCH`], a documented
+/// constant). `OutputDate` — the moment of *this* render — is the
+/// `output` field, defaulting to `modification` so an un-set clock
+/// still produces a stable, sensible value rather than "today".
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DocumentClock {
+    /// `CreationDateType` — when the document was first authored.
+    pub creation: DateParts,
+    /// `ModificationDateType` — when the document was last edited.
+    pub modification: DateParts,
+    /// `OutputDateType` — the instant of this render/export. Injected
+    /// (never `now()`) so output is reproducible; defaults to
+    /// `modification`.
+    pub output: DateParts,
+}
+
+impl DocumentClock {
+    /// A documented, deterministic fallback when the package carries no
+    /// metadata and the caller supplies no clock: the Unix epoch
+    /// midnight, 1970-01-01 00:00:00. Stable across machines and runs.
+    pub const EPOCH: DateParts = DateParts {
+        year: 1970,
+        month: 1,
+        day: 1,
+        hour: 0,
+        minute: 0,
+        second: 0,
+    };
+
+    /// Build a clock from optional package-derived creation /
+    /// modification dates. `output` defaults to `modification` (the
+    /// task's documented default) so OutputDate is deterministic even
+    /// when the caller doesn't pin a render instant. Absent dates fall
+    /// back to [`Self::EPOCH`].
+    pub fn from_metadata(creation: Option<DateParts>, modification: Option<DateParts>) -> Self {
+        let creation = creation.unwrap_or(Self::EPOCH);
+        let modification = modification.unwrap_or(creation);
+        Self {
+            creation,
+            modification,
+            output: modification,
+        }
+    }
+}
+
+impl Default for DocumentClock {
+    fn default() -> Self {
+        Self {
+            creation: Self::EPOCH,
+            modification: Self::EPOCH,
+            output: Self::EPOCH,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

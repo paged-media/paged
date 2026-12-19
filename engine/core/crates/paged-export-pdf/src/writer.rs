@@ -715,7 +715,6 @@ fn write_structure(
     }
     let root_ref = refs.alloc();
     let document_ref = refs.alloc();
-    let article_ref = refs.alloc();
     // Each story paragraph: its own marks and, when it holds a table, its
     // cell paragraphs' (ADR 182 amended, `tagged-tables-probe`: InDesign
     // sets them as `Table` > `TR` > `TH`/`TD` > `P` under the paragraph).
@@ -746,6 +745,9 @@ fn write_structure(
         entry.1.push(r);
         host_refs.insert((story, paragraph, sub), r);
     }
+    // The articles and what each holds (engine ADR 1500), and the article
+    // each story element sits in.
+    let (articles, parent_of) = plan_articles(input.options.articles.as_deref(), &stories, refs);
     // Write one element's marked content as its children.
     fn write_marks(
         kids: &mut pdf_writer::writers::StructChildren<'_>,
@@ -875,29 +877,47 @@ fn write_structure(
             kids.struct_element(t);
         }
     }
-    for (story_ref, kids) in stories.values() {
+    for (story, (story_ref, kids)) in &stories {
         let mut e = pdf.struct_element(*story_ref);
         e.custom_kind(Name(b"Story"));
-        e.parent(article_ref);
+        e.parent(parent_of[story]);
         let mut c = e.children();
         for k in kids {
             c.struct_element(*k);
         }
     }
-    {
-        let mut e = pdf.struct_element(article_ref);
+    for article in &articles {
+        let mut e = pdf.struct_element(article.reference);
         e.custom_kind(Name(b"Article"));
+        if let Some(name) = &article.name {
+            e.title(pdf_writer::TextStr(name));
+        }
         e.parent(document_ref);
         let mut c = e.children();
-        for (story_ref, _) in stories.values() {
-            c.struct_element(*story_ref);
+        for kid in &article.kids {
+            c.struct_element(kid.reference());
+        }
+    }
+    for article in &articles {
+        for kid in &article.kids {
+            if let ArticleKid::Figure(r, alt) = kid {
+                let mut e = pdf.struct_element(*r);
+                e.kind(StructRole::Figure);
+                e.parent(article.reference);
+                if let Some(alt) = alt {
+                    e.alt(pdf_writer::TextStr(alt));
+                }
+            }
         }
     }
     {
         let mut e = pdf.struct_element(document_ref);
         e.kind(StructRole::Document);
         e.parent(root_ref);
-        e.children().struct_element(article_ref);
+        let mut c = e.children();
+        for article in &articles {
+            c.struct_element(article.reference);
+        }
     }
     // Each page's parent-tree entry: its MCIDs' paragraphs, in MCID order.
     let parent_arrays: Vec<(usize, Ref)> = pages
@@ -934,6 +954,86 @@ fn write_structure(
             .items(pages[page_idx].mcids.iter().map(|k| para_refs[k]));
     }
     root_ref
+}
+
+/// Engine ADR 1500 — one `Article` element of the structure tree.
+struct ArticlePlan {
+    reference: Ref,
+    /// Its `/T`; `None` for the article of the stories no article holds.
+    name: Option<String>,
+    kids: Vec<ArticleKid>,
+}
+
+enum ArticleKid {
+    Story(Ref),
+    Figure(Ref, Option<String>),
+}
+
+impl ArticleKid {
+    fn reference(&self) -> Ref {
+        match self {
+            ArticleKid::Story(r) | ArticleKid::Figure(r, _) => *r,
+        }
+    }
+}
+
+/// The structure's articles (engine ADR 1500): with `articles`, one per
+/// article holding its members in reading order (a story once, at its
+/// first member; a graphic as a `Figure`), then one of the stories no
+/// article holds; without, one of every story in document order, as
+/// InDesign writes it. Also the article each story sits in.
+fn plan_articles(
+    articles: Option<&[crate::PdfArticle]>,
+    stories: &std::collections::BTreeMap<u32, (Ref, Vec<Ref>)>,
+    refs: &mut RefAllocator,
+) -> (Vec<ArticlePlan>, std::collections::BTreeMap<u32, Ref>) {
+    let mut plans = Vec::new();
+    let mut parent_of = std::collections::BTreeMap::new();
+    for article in articles.unwrap_or_default() {
+        let reference = refs.alloc();
+        let mut kids = Vec::new();
+        for member in &article.members {
+            match member {
+                crate::PdfArticleMember::Story(story) => {
+                    if let Some((r, _)) = stories.get(story) {
+                        if !parent_of.contains_key(story) {
+                            parent_of.insert(*story, reference);
+                            kids.push(ArticleKid::Story(*r));
+                        }
+                    }
+                }
+                crate::PdfArticleMember::Figure { alt } => {
+                    kids.push(ArticleKid::Figure(refs.alloc(), alt.clone()));
+                }
+            }
+        }
+        plans.push(ArticlePlan {
+            reference,
+            name: Some(article.name.clone()),
+            kids,
+        });
+    }
+    let rest: Vec<u32> = stories
+        .keys()
+        .filter(|s| !parent_of.contains_key(*s))
+        .copied()
+        .collect();
+    if !rest.is_empty() || plans.is_empty() {
+        let reference = refs.alloc();
+        let kids = rest
+            .iter()
+            .map(|s| {
+                parent_of.insert(*s, reference);
+                ArticleKid::Story(stories[s].0)
+            })
+            .collect();
+        plans.push(ArticlePlan {
+            reference,
+            name: None,
+            kids,
+        });
+    }
+    (plans, parent_of)
 }
 
 /// Write `bookmarks` as the document outline (ADR 171): every item nested
