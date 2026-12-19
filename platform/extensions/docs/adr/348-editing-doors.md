@@ -195,8 +195,8 @@ API_VERSION 0.2.618).
 ## Amendment 6 (2026-12-19): a preview path's fill (Direct Layout 10.09)
 
 Draw's Regions and cuts (editor ADR 1255, amendment of 2026-12-19) show the region a click acts on
-before the click, and the tool preview had no paint (plugin-sdk and plugin-api 0.74.3-canary.183,
-API_VERSION 0.2.627).
+before the click, and the tool preview had no paint (plugin-sdk and plugin-api 0.74.3-canary.176,
+API_VERSION 0.2.620).
 
 - **`ToolPreviewPath.fill?: ToolPreviewFill`** fills a closed preview path: `"region"` (the face a
   click acts on), `"merge"` (what the gesture joins into one shape), `"remove"` (what it deletes) or
