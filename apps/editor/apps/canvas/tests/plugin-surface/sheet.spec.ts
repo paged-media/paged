@@ -70,7 +70,7 @@ import { fileURLToPath } from "node:url";
 
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "../e2e/harness/fixtures";
-import { bar } from "../drivers";
+import { bar, legacyOnly, rail } from "../drivers";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -965,12 +965,25 @@ test.describe("plugin surface · paged.sheet", () => {
     await expect(
       breadcrumb.locator('[data-edit-context-crumb="sheet"]'),
     ).toHaveCount(1);
-    // The context toolbar states where you are…
-    await expect(bar.region(page)).toContainText("Spreadsheet");
+    // The trail says where you are…
     expect(await bar.context(page)).toBe("Spreadsheet");
-    // …and says out loud that the rail is empty ON PURPOSE (a blank rail
-    // reads as a broken app; a sentence does not).
-    await expect(bar.region(page)).toContainText("no canvas tools apply here");
+    // …and the cockpit's bar says it again, and out loud that the rail is
+    // empty ON PURPOSE (a blank rail reads as a broken app; a sentence does
+    // not). Direct Layout's bar carries the sheet's own controls there.
+    await legacyOnly(
+      test,
+      "the context segment names the context and its empty rail",
+      async () => {
+        await expect(bar.region(page)).toContainText("Spreadsheet");
+        await expect(bar.region(page)).toContainText(
+          "no canvas tools apply here",
+        );
+      },
+    );
+    // The whole palette on show: a short window leaves slots to All tools
+    // (editor ADR 1255), and a tool missing there would prove nothing.
+    await page.setViewportSize({ width: 1280, height: 1800 });
+    await expect.poll(() => rail.hidden(page)).toBe(0);
     // Phase F — the rail is a PALETTE, so an inapplicable tool HIDES
     // rather than dimming. `toolIds: []` means nothing authoring applies
     // here, and dimming 60 tools makes the context read as a degraded

@@ -27,6 +27,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
+import { bar, legacyOnly, panels, shell } from "../drivers";
 import { openPanel } from "../fidelity/canvas-driver";
 import { selectElements } from "./harness/gesture-kit";
 import {
@@ -275,19 +276,39 @@ test.describe("UXI FI2/FI3 — Properties as an inspector, the control bar as an
   }) => {
     covers("panel:paged.properties");
     await selectElements(page, [A.back.id]);
-    const more = page.locator('[data-cockpit-action="more-object"]');
-    await more.click();
-    const focused = page.locator(":focus");
-    await expect(focused).toHaveAttribute("inputmode", "decimal");
-    expect(
-      await focused.evaluate(
-        (el) =>
-          el
-            .closest("[data-properties-section]")
-            ?.getAttribute("data-properties-section") ?? null,
-      ),
-    ).toBe("object");
-    await expectHistoryUnchanged(page, () => focused.press("Escape"));
-    await expect(more).toBeFocused();
+    if (shell() === "direct") {
+      // Each group has its own door to the panel that holds the rest
+      // (editor ADR 1254); the keyboard stays on it.
+      const door = await bar.control(
+        page,
+        "button",
+        /^Open Transform in full$/,
+      );
+      await expectHistoryUnchanged(page, () => door.click());
+      await expect(
+        panels.contentById(page, "paged.object-transform"),
+      ).toBeVisible();
+      await expect(door).toBeFocused();
+    }
+    await legacyOnly(
+      test,
+      "one More… for the whole bar, which opens Properties at the matching field",
+      async () => {
+        const more = page.locator('[data-cockpit-action="more-object"]');
+        await more.click();
+        const focused = page.locator(":focus");
+        await expect(focused).toHaveAttribute("inputmode", "decimal");
+        expect(
+          await focused.evaluate(
+            (el) =>
+              el
+                .closest("[data-properties-section]")
+                ?.getAttribute("data-properties-section") ?? null,
+          ),
+        ).toBe("object");
+        await expectHistoryUnchanged(page, () => focused.press("Escape"));
+        await expect(more).toBeFocused();
+      },
+    );
   });
 });

@@ -909,14 +909,6 @@ export class CanvasClient {
     return this.core.editCount - this.core.openedAtEdit;
   }
 
-  /** Edits since the last save, or since the document was opened when it
-   *  was never saved (the replace question names them, 13.14). */
-  get unsavedEdits(): number {
-    return (
-      this.core.editCount - (this.core.savedAtEdit ?? this.core.openedAtEdit)
-    );
-  }
-
   /**
    * v91 (engine ADR 1389) — the open document and its revision as the
    * engine last said them (`documentLoaded`, then each reply of a change:

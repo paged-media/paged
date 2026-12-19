@@ -315,7 +315,7 @@ describe("Direct Layout 13.14: Save before opening?", () => {
       s.probe.setCamera({ scale: 1.5, tx: 40, ty: 60 } as never);
     });
     const camera = s.probe.camera;
-    const edits = s.client.unsavedEdits;
+    const edits = (await s.client.undoLog()).undoLen;
     expect(edits).toBe(7);
     // The file will not take the save.
     s.a.permission = "denied";
@@ -341,7 +341,7 @@ describe("Direct Layout 13.14: Save before opening?", () => {
     // A is still open, as it was.
     expect(await s.pageCount()).toBe(1);
     expect(s.destination()).toBe(s.a);
-    expect(s.client.unsavedEdits).toBe(edits);
+    expect((await s.client.undoLog()).undoLen).toBe(edits);
     expect(await s.dirty()).toBe(true);
     expect(s.probe.selection).toEqual([frame!]);
     expect(s.probe.camera).toEqual(camera);

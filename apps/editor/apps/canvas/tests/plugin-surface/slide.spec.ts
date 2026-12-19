@@ -1208,6 +1208,20 @@ test.describe("plugin surface · paged.slide", () => {
   }) => {
     const designer = await bootBlank(page);
     await openDeck(page, designer);
+    // A deck's pages are slides (extensions ADR 1111, slide ADR 725): the
+    // caption beside each page and the Pages panel say so.
+    await expect(page.locator('[data-page-caption="1"] text')).toHaveText(
+      "Slide 1",
+    );
+    await legacyOnly(test, "the document map's lenses", async () => {
+      await expect(page.locator('[data-page-lens="pages"]')).toHaveText(
+        "Slides",
+      );
+    });
+    await openPanel(page, "paged.pages");
+    await expect(
+      page.getByRole("button", { name: "Slide 1", exact: true }).first(),
+    ).toBeVisible();
     await openPanel(page, SLIDES_PANEL);
     const panel = page.locator('[data-slides-panel="ready"]');
     await expect(panel.locator("[data-slide]")).toHaveCount(10, {
@@ -1217,12 +1231,6 @@ test.describe("plugin surface · paged.slide", () => {
       page.evaluate(() =>
         (globalThis as unknown as CanvasGlobal).__canvas.client.undo(),
       );
-    // A deck's pages are slides (extensions ADR 1111, slide ADR 725): the
-    // caption beside each page and the document map's lens say so.
-    await expect(page.locator('[data-page-caption="1"] text')).toHaveText(
-      "Slide 1",
-    );
-    await expect(page.locator('[data-page-lens="pages"]')).toHaveText("Slides");
     // A slide's actions show on the slide in view (and under the pointer or
     // with the keyboard), not under every thumbnail (slide ADR 725; F-47):
     // go to the slide first, as a user does.

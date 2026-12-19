@@ -25,6 +25,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
+import { shell } from "../drivers";
+import * as documentTabs from "../drivers/document-tabs";
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
 import { screenPoint } from "./harness/viewport";
@@ -233,6 +235,16 @@ test.describe("a drop says what it will do (editor ADR 1205)", () => {
     };
     const at = await screenPoint(page, 300, 400);
     await drag(page, idml, at, false);
+    if (shell() === "direct") {
+      // It opens beside, and the label says nothing of replacing or asking.
+      await expect(label(page)).toHaveAttribute("data-drop-intent", "open");
+      await expect(page.locator("[data-drop-reason]")).toHaveCount(0);
+      await drag(page, idml, at, true);
+      await documentTabs.expectOpenedBeside(page, 2);
+      await documentTabs.showAt(page, 0);
+      await expect.poll(() => facts(page)).toEqual(before);
+      return;
+    }
     await expect(label(page)).toHaveAttribute(
       "data-drop-intent",
       "replace-document",

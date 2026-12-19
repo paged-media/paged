@@ -25,6 +25,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
+import { bar } from "../drivers";
 import { openPanel } from "../fidelity/canvas-driver";
 import { elementPageRectPt } from "./harness/fixtures";
 import { selectElements } from "./harness/gesture-kit";
@@ -137,7 +138,7 @@ test.describe("UXI FI5 — align honours its key object (D-07)", () => {
     await panel.locator("[data-key-object-choice]").selectOption("1");
     const keyBefore = (await elementPageRectPt(page, A.free.id))!;
     const otherBefore = (await elementPageRectPt(page, A.back.id))!;
-    const left = page.locator('[data-cockpit-action="align-left"]');
+    const left = await bar.control(page, "button", /^Align left/);
     await left.hover();
     await expect(
       page.locator('[data-align-reference="keyObject"]'),

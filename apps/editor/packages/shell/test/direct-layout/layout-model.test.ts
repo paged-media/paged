@@ -33,6 +33,7 @@ import {
 } from "../../src/layout/direct/composition";
 import {
   addTab,
+  carryUnrecorded,
   closeTab,
   createWorkspaceHistory,
   defaultLayout,
@@ -40,10 +41,14 @@ import {
   dockWidth,
   locate,
   migrateFromV1,
+  MODE_GROUPS,
+  modeWorkspace,
   moveTab,
   openTab,
+  parkedPanels,
   parseLayout,
   renamePanels,
+  resetArrangement,
   resolveLayout,
   RESTORED_GROUP,
   serializeLayout,
@@ -92,6 +97,98 @@ describe("the default arrangement (brief ch07)", () => {
 
   test("a workspace that was never saved reads as the default", () => {
     expect(workspaceOf(defaultLayout(), "design")).toEqual(defaultWorkspace());
+  });
+});
+
+describe("what a workflow mode's workspace opens with", () => {
+  const CHECK = { left: "paged.check", right: ["paged.output-readiness"] };
+  const opensWith = (name: string) =>
+    modeWorkspace(name === "prepress" ? CHECK : {});
+
+  test("the mode's own panels lead their dock, above the brief's groups", () => {
+    const ws = modeWorkspace(CHECK);
+    expect(tabsOf(ws, "left")).toEqual([
+      [MODE_GROUPS.left, ["paged.check"]],
+      ...tabsOf(defaultWorkspace(), "left"),
+    ]);
+    expect(tabsOf(ws, "right")).toEqual([
+      [MODE_GROUPS.right, ["paged.output-readiness"]],
+      ...tabsOf(defaultWorkspace(), "right"),
+    ]);
+    expect(activeOf(ws, MODE_GROUPS.left)).toBe("paged.check");
+    expect(modeWorkspace({})).toEqual(defaultWorkspace());
+  });
+
+  test("a panel the brief's groups hold is shown there, never twice", () => {
+    const ws = modeWorkspace({
+      left: "paged.stories",
+      right: ["paged.character", "paged.paragraph", "paged.story-inspector"],
+    });
+    expect(tabsOf(ws, "left")).toEqual(tabsOf(defaultWorkspace(), "left"));
+    expect(activeOf(ws, "left.layers")).toBe("paged.stories");
+    expect(tabsOf(ws, "right")).toEqual([
+      [MODE_GROUPS.right, ["paged.character", "paged.story-inspector"]],
+      ...tabsOf(defaultWorkspace(), "right"),
+    ]);
+    expect(activeOf(ws, MODE_GROUPS.right)).toBe("paged.character");
+  });
+
+  test("a change starts from it, Undo returns to it and Reset gives it back", () => {
+    const layout = defaultLayout();
+    const changed = updateWorkspace(
+      layout,
+      "prepress",
+      (ws) => closeTab(ws, "paged.output-readiness"),
+      opensWith,
+    );
+    const ws = workspaceOf(changed, "prepress", opensWith);
+    expect(locate(ws, "paged.output-readiness")).toBeNull();
+    expect(locate(ws, "paged.check")).not.toBeNull();
+    expect(workspaceOf(changed, "design", opensWith)).toEqual(
+      defaultWorkspace(),
+    );
+    const undone = carryUnrecorded(changed, layout, null, opensWith);
+    expect(
+      locate(workspaceOf(undone, "prepress"), "paged.output-readiness"),
+    ).not.toBeNull();
+    expect(resetArrangement(ws, opensWith("prepress"))).toEqual(
+      modeWorkspace(CHECK),
+    );
+  });
+
+  test("a workspace left behind keeps the panels no other shows, by group", () => {
+    const check = modeWorkspace(CHECK);
+    const design = openTab(defaultWorkspace(), "paged.object-styles", "right");
+    const at = locate(design, "paged.object-styles")!.group.id;
+    expect([...parkedPanels(design, [check], "left")]).toEqual([
+      [MODE_GROUPS.left, ["paged.check"]],
+    ]);
+    expect([...parkedPanels(check, [design, design], "right")]).toEqual([
+      [at, ["paged.object-styles"]],
+    ]);
+    expect([...parkedPanels(design, [], "right")]).toEqual([]);
+  });
+
+  test("the cockpit's tabs of a mode migrate beside its left panel", () => {
+    const layout = migrateFromV1(
+      {
+        prepress: {
+          rightTabs: ["paged.object-styles"],
+          activeTab: "paged.object-styles",
+        },
+      },
+      { prepress: { left: 300 }, data: { left: 280 } },
+      (mode) => (mode === "prepress" ? CHECK : { right: ["x.data"] }),
+    )!;
+    const check = workspaceOf(layout, "prepress");
+    expect(locate(check, "paged.check")?.group.id).toBe(MODE_GROUPS.left);
+    // The tabs are the user's: one they closed does not come back.
+    expect(locate(check, "paged.output-readiness")).toBeNull();
+    expect(locate(check, "paged.object-styles")?.group.id).toBe(RESTORED_GROUP);
+    // No stored tabs: the mode's own.
+    expect(locate(workspaceOf(layout, "data"), "x.data")?.group.id).toBe(
+      MODE_GROUPS.right,
+    );
   });
 });
 

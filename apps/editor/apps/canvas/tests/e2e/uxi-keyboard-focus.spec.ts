@@ -148,7 +148,7 @@ test.describe("UXI keyboard and focus (track KF)", () => {
     const seen: Array<{ canvas: boolean; ring: boolean; tools: boolean }> = [];
     // Walk until one stop past the canvas (the chrome grows; a fixed count
     // of presses breaks when a stop is added before the canvas).
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 150; i++) {
       if (seen.length > 1 && seen.at(-2)?.canvas) break;
       await page.keyboard.press("Tab");
       seen.push(
@@ -163,7 +163,9 @@ test.describe("UXI keyboard and focus (track KF)", () => {
       );
     }
     const at = seen.findIndex((s) => s.canvas);
-    expect(at, "Tab reaches the canvas").toBeGreaterThan(0);
+    expect(at, `Tab reaches the canvas (${seen.length} stops)`).toBeGreaterThan(
+      0,
+    );
     expect(seen.some((s) => s.tools)).toBe(true);
     // Left again on the next press: not a trap.
     expect(seen[at + 1]?.canvas).toBe(false);

@@ -350,6 +350,21 @@ describe("barGroupViews", () => {
     );
     expect(views.map((v) => v.id)).toEqual(["paged.image.strip"]);
   });
+
+  test("an adapted group keeps its component while the bar is computed anew", () => {
+    // A new one would mount the group again between a press and its release.
+    const legacy: ControlBarGroupContribution = {
+      id: "paged.doc.home",
+      title: "Home",
+      scope: { editContext: "paged.doc.edit" },
+      render: () => null,
+    };
+    const first = adaptLegacyGroup(legacy).control.render;
+    expect(first).toBeDefined();
+    expect(adaptLegacyGroup({ ...legacy }).control.render).toBe(first!);
+    const other = { ...legacy, render: () => null };
+    expect(adaptLegacyGroup(other).control.render).not.toBe(first!);
+  });
 });
 
 describe("the stored arrangement", () => {

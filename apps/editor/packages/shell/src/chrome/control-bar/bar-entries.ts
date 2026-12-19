@@ -55,13 +55,32 @@ export interface BarGroupView {
 
 const LEGACY_PREFIX = "legacy:";
 
+type Render = NonNullable<ControlContribution["render"]>;
+
+/** The adapted render of each contributed one, made once: the bar's
+ *  entries are computed anew with every change of the selection, and a new
+ *  function there is a new component to React, which would mount the group
+ *  again between a press on its button and the release. */
+const ADAPTED = new WeakMap<ControlBarGroupContribution["render"], Render>();
+
+function adaptedRender(render: ControlBarGroupContribution["render"]): Render {
+  const known = ADAPTED.get(render);
+  if (known) return known;
+  const adapted: Render = (props) =>
+    createElement(render, {
+      editContext: props.context,
+      compact: props.compact,
+    });
+  ADAPTED.set(render, adapted);
+  return adapted;
+}
+
 /** A group contributed through `contribute.controlBarGroup`, as one
  *  custom control in a group of its own (the adapter). */
 export function adaptLegacyGroup(g: ControlBarGroupContribution): {
   group: ControlGroupContribution;
   control: ControlContribution;
 } {
-  const Render = g.render;
   const label = g.title ?? g.id;
   return {
     group: {
@@ -80,11 +99,7 @@ export function adaptLegacyGroup(g: ControlBarGroupContribution): {
       contexts: [g.scope.editContext],
       group: g.id,
       type: "custom",
-      render: (props) =>
-        createElement(Render, {
-          editContext: props.context,
-          compact: props.compact,
-        }),
+      render: adaptedRender(g.render),
     },
   };
 }

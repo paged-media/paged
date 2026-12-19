@@ -26,13 +26,10 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { CanvasClient } from "@paged-media/client";
-import {
-  PagedShell,
-  useWorkflowMode,
-  type ModeContribution,
-} from "@paged-media/shell";
+import { useWorkflowMode, type ModeContribution } from "@paged-media/shell";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell, type ShellBody } from "../support/test-shell";
 
 afterEach(() => {
   cleanup();
@@ -44,7 +41,16 @@ function ActiveMode() {
   return <output data-active-mode={mode} />;
 }
 
-async function mount(modes: ModeContribution[], initialMode?: string) {
+const TWO_MODES: ModeContribution[] = [
+  { id: "fill", title: "Fill", icon: "panel-canvas", order: 10 },
+  { id: "review", title: "Review", icon: "panel-canvas", order: 20 },
+];
+
+async function mount(
+  modes: ModeContribution[],
+  initialMode?: string,
+  shell?: ShellBody,
+) {
   const { worker } = await headlessEngine();
   const engine = new EngineWorker(worker);
   const client = new CanvasClient({
@@ -54,7 +60,7 @@ async function mount(modes: ModeContribution[], initialMode?: string) {
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
         panels={[
           {
@@ -65,10 +71,10 @@ async function mount(modes: ModeContribution[], initialMode?: string) {
         ]}
         modes={modes}
         initialMode={initialMode}
-        canvasComponent={() => <div data-test-canvas />}
+        shell={shell}
       >
         <ActiveMode />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   for (let i = 0; i < 5; i++) {
@@ -124,11 +130,13 @@ describe("open mode ids", () => {
 
   test("a stored mode it has is kept", async () => {
     localStorage.setItem("paged.workflowMode", "review");
-    const shell = await mount([
-      { id: "fill", title: "Fill", icon: "panel-canvas", order: 10 },
-      { id: "review", title: "Review", icon: "panel-canvas", order: 20 },
-    ]);
+    const shell = await mount(TWO_MODES);
     expect(shell.active()).toBe("review");
+  });
+
+  test("the cockpit's title bar names the mode when there are several", async () => {
+    localStorage.setItem("paged.workflowMode", "review");
+    const shell = await mount(TWO_MODES, undefined, "legacy");
     expect(shell.has("[data-doc-title-mode-badge]")).toBe(true);
   });
 });

@@ -359,12 +359,19 @@ function Target({
   context: string;
   frame: FrameLevelsView | null;
 }) {
+  const strings = useStrings();
   const name = useTargetText();
   const cell = useCellLevels();
   const text = useTextLevels();
   const levels = text ?? cell;
   const named = (
-    <span data-bar-target-name="" title={name}>
+    <span
+      // Announced as it changes: what the controls after it edit.
+      role="status"
+      aria-label={strings.t(M.target)}
+      data-bar-target-name=""
+      title={name}
+    >
       {name}
     </span>
   );

@@ -910,6 +910,29 @@ describe("protocol 71 — core creates and deletes are ordinary batch ops", () =
 });
 
 describe("protocol fallback — below 71 the interim table answers", () => {
+  it("asked before an editor is mounted, the seam probes again once it is", async () => {
+    let editor: PagedEditor | null = null;
+    const core = createCoreObjects(() => {
+      if (!editor) throw new Error("no editor yet");
+      return editor;
+    });
+    const reg = createObjectRegistry({ core });
+    const itemName = async () =>
+      (await reg.schema("frame")).some((r) => r.path === "itemName");
+    // The old table answers meanwhile.
+    expect(await core.ready!()).toBe(70);
+    expect(await itemName()).toBe(false);
+    editor = {
+      client: {
+        send: async () => ({ kind: "queryResult", protocol: 71, payload: {} }),
+        subscribe: () => () => {},
+        collection: async () => [],
+      },
+    } as unknown as PagedEditor;
+    expect(await core.ready!()).toBe(71);
+    expect(await itemName()).toBe(true);
+  });
+
   it("feature detection: a probe reply without queryResult means the old seam", async () => {
     const replies: string[] = [];
     const fake = (protocol: number | undefined, kind: string): PagedEditor =>

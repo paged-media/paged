@@ -293,3 +293,12 @@ and in two beside the expanded one. It is taller for it, so it gives way to the 
 the height of all their slots up to seven tenths of the rail, and the foot scrolls in what is
 left. The height the dividers take is that of the clusters drawn, so a short rail shows every
 tool it has room for. Evidence: `apps/canvas/test/shell/tool-rail.dom.test.tsx`.
+
+## Amendment (2026-12-19): a short rail keeps the tools of the context entered
+
+On Direct Layout's one column, a 1280 × 720 window holds about eight slots. Filled in rail order,
+they were the page's tools, so inside an image none of the image's was on the rail. Inside an edit
+context that declares tools (`toolIds`), a short rail now keeps Selection and the tool in hand,
+then Direct Selection and the slots whose face is one of the context's tools, then the others in
+their order. A pinned rail stays the user's. Evidence: `packages/shell/test/chrome/rail/arrangement.test.ts`
+and `apps/canvas/tests/e2e/edit-context-chrome.spec.ts` on both shells.

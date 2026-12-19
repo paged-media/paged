@@ -42,7 +42,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { openCanvas, openPanel } from "../fidelity/canvas-driver";
 import { historyDepth, undoDepth } from "./harness/history";
 import { modelSnapshot } from "./harness/model-dump";
-import { loadViaReactPath, screenPoint } from "./harness/viewport";
+import {
+  activateTool,
+  loadViaReactPath,
+  screenPoint,
+} from "./harness/viewport";
 
 type Ref = { kind: string; id: string };
 type Pt = [number, number];
@@ -117,10 +121,7 @@ async function clickPt(page: Page, p: Pt): Promise<void> {
 }
 
 async function activatePen(page: Page): Promise<void> {
-  await page.locator('[data-tool-slot="pen"]').click();
-  await expect(
-    page.locator('[data-tool-slot="pen"][data-active="true"]'),
-  ).toBeVisible();
+  await activateTool(page, "pen");
 }
 
 async function selected(page: Page): Promise<Ref | null> {
@@ -246,7 +247,7 @@ test.describe("paged.draw ADR 370 — vector editing with feedback", () => {
   }) => {
     const ref = await drawClosedPath(page);
     // Path editing on the drawn path, then one anchor picked.
-    await page.locator('[data-tool-slot="select"]').click();
+    await activateTool(page, "select");
     await page.evaluate(async (id) => {
       const c = (globalThis as unknown as CanvasGlobal).__canvas;
       const ids = await c.client.setElementSelection([id], "replace");

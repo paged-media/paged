@@ -60,6 +60,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { fitFirstPage, openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
+import { activateTool } from "./harness/viewport";
 
 /** Tools under test: rail slot id (the tool's `group`) + shortcut. */
 const TOOLS = [
@@ -248,7 +249,7 @@ test.describe("tool rail — the six live tools no spec had named", () => {
   }) => {
     const before = await countKind(page, "polygon");
 
-    await page.locator('[data-tool-slot="pencil"]').click();
+    await activateTool(page, "pencil");
     await expect
       .poll(() => activeSlot(page), { timeout: 5_000 })
       .toBe("pencil");

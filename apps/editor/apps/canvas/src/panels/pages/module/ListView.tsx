@@ -40,7 +40,6 @@ import {
   useEditorScope,
   useRegistries,
 } from "@paged-media/shell";
-import { useStrings } from "@paged-media/strings";
 import { KitCheckbox } from "@paged-media/ui";
 
 import { PAGED_INSERT_NEW_PAGE } from "../../../commands/insert/ids";
@@ -52,6 +51,7 @@ import {
 } from "../delete-pages-dialog";
 import { useHighlightedMaster } from "./master-highlight";
 import { M } from "./messages";
+import { usePageStrings } from "./page-words";
 import type { MapPage } from "./page-map";
 import { duplicatePage, movePageBy, type VerbOutcome } from "./page-verbs";
 import { SectionForm } from "./SectionForm";
@@ -60,7 +60,7 @@ import * as s from "./styles";
 import type { PagesModuleState } from "./use-pages-module";
 
 export function ListView({ state }: { state: PagesModuleState }) {
-  const strings = useStrings();
+  const strings = usePageStrings();
   const client = useCanvasClient();
   const scope = useEditorScope();
   const { commands } = useRegistries();

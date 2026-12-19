@@ -299,6 +299,12 @@ describe("the Direct Layout body (SH-1)", () => {
     ]);
     expect(shell.has('[data-dl-id="paged.master-pages"]')).toBe(false);
     expect(shell.has('[data-dl-id="paged.library"]')).toBe(false);
+    // A heading list names the panel each group shows (ADR 259), as the
+    // group's own name does.
+    const groups = [...shell.root.querySelectorAll("[data-dl-group]")];
+    expect(
+      groups.map((g) => g.querySelector(":scope > h2")?.textContent),
+    ).toEqual(groups.map((g) => g.getAttribute("aria-label")!));
     // Contents render through the registry and carry the id.
     const content = shell.q('[data-dl-content][data-dl-id="paged.swatches"]');
     expect(

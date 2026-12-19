@@ -32,6 +32,8 @@
 // the cockpit's right dock: switching tabs, collapsing a group or closing
 // the dock hides a panel instead of unmounting it, so its settings and
 // scroll survive (DL-07.01: a reopened tab keeps its width and settings).
+// So do the panels only another workspace shows, once it has been on show:
+// they wait, hidden, in their group (`parkedPanels`).
 //
 // The strip is an ARIA tablist (ADR 259): one tab stop, the arrows, Home
 // and End move to and show a neighbour, Delete closes the tab. A tab is
@@ -84,6 +86,7 @@ import {
   dockCollapseId,
   dockWidth,
   groupHeight,
+  parkedPanels,
   type LayoutGroup,
 } from "./layout-model";
 import { DL } from "./messages";
@@ -261,7 +264,8 @@ function DockColumn({
   groups: readonly LayoutGroup[];
   stripHidden: boolean;
 }) {
-  const { layout, keptOpen } = useDirectLayout();
+  const { layout, keptOpen, workspace, leftBehind } = useDirectLayout();
+  const parked = parkedPanels(workspace, leftBehind, side);
   const isCollapsed = (g: LayoutGroup) =>
     layout.collapsed.includes(g.id) ||
     (layout.autoCollapsed.includes(g.id) && !keptOpen.includes(g.id));
@@ -280,9 +284,23 @@ function DockColumn({
         group={g}
         stripHidden={stripHidden}
         collapsed={collapsed}
+        parked={parked.get(g.id)}
       />,
     );
   });
+  // A group only another workspace has: its panels, hidden.
+  for (const [id, panels] of parked)
+    if (!groups.some((g) => g.id === id))
+      items.push(
+        <PanelGroup
+          key={id}
+          side={side}
+          group={{ id, active: null, tabs: [] }}
+          stripHidden
+          collapsed={false}
+          parked={panels}
+        />,
+      );
   return <>{items}</>;
 }
 
@@ -290,14 +308,18 @@ function PanelGroup({
   group,
   stripHidden,
   collapsed,
+  parked = [],
 }: {
   side: DockSide;
   group: LayoutGroup;
   stripHidden: boolean;
   collapsed: boolean;
+  /** Panels another workspace shows here, kept mounted and hidden. */
+  parked?: readonly string[];
 }) {
   const { shows, panels } = usePanelsShown();
   const tabs = group.tabs.filter((t) => shows(t.id));
+  const mounted = [...tabs.map((t) => t.id), ...parked.filter(shows)];
   const active =
     group.active !== null && tabs.some((t) => t.id === group.active)
       ? group.active
@@ -308,11 +330,13 @@ function PanelGroup({
   const height = groupHeight({ ...group, active });
   return (
     <section
-      data-dl-group={group.id}
+      // A group only another workspace has is no place in this one.
+      data-dl-group={tabs.length > 0 ? group.id : undefined}
       data-dl-collapsed={collapsed || undefined}
       aria-label={panels.get(active ?? "")?.title}
       style={{
         ...groupStyle,
+        ...(tabs.length === 0 ? { display: "none" } : {}),
         flex: collapsed
           ? "0 0 auto"
           : height === null
@@ -321,6 +345,11 @@ function PanelGroup({
         minHeight: collapsed ? undefined : groupMinHeight(),
       }}
     >
+      {/* The tabs name the panels to the eye; a heading list names the one
+          on show (ADR 259). */}
+      {active !== null && (
+        <h2 className="sr-only">{panels.get(active)?.title}</h2>
+      )}
       {(!stripHidden || collapsed) && (
         <GroupHeader
           group={group}
@@ -332,23 +361,23 @@ function PanelGroup({
         />
       )}
       <div style={{ ...contentStyle, display: collapsed ? "none" : "flex" }}>
-        {tabs.map((t) => (
+        {mounted.map((id) => (
           <Activity
-            key={t.id}
-            mode={t.id === active && !collapsed ? "visible" : "hidden"}
-            name={t.id}
+            key={id}
+            mode={id === active && !collapsed ? "visible" : "hidden"}
+            name={id}
           >
             <div
               role={stripHidden ? undefined : "tabpanel"}
-              id={panelDomId(t.id)}
-              aria-labelledby={stripHidden ? undefined : tabDomId(t.id)}
-              data-dl-id={t.id}
+              id={panelDomId(id)}
+              aria-labelledby={stripHidden ? undefined : tabDomId(id)}
+              data-dl-id={id}
               data-dl-content=""
               style={panelStyle}
             >
-              <SelectionShown shown={t.id === active && !collapsed}>
-                <LockedPanel panelId={t.id}>
-                  <PanelHost id={t.id} />
+              <SelectionShown shown={id === active && !collapsed}>
+                <LockedPanel panelId={id}>
+                  <PanelHost id={id} />
                 </LockedPanel>
               </SelectionShown>
             </div>
@@ -672,7 +701,10 @@ const dockStyle: CSSProperties = {
   padding: "var(--density-dock-gutter)",
   minHeight: 0,
   background: "var(--pg-dock-bed)",
-  overflow: "hidden",
+  // Groups kept open (or all of them, where the workspace does not adapt)
+  // can need more height than a short window has: the dock scrolls then.
+  overflowX: "hidden",
+  overflowY: "auto",
 };
 
 const groupStyle: CSSProperties = {
@@ -683,7 +715,9 @@ const groupStyle: CSSProperties = {
   border: "1px solid var(--pg-group-perimeter)",
   borderRadius: "var(--density-panel-radius)",
   boxShadow: "var(--shadow-contact)",
-  overflow: "hidden",
+  // Clipped, never scrolled: bringing a control into view scrolls the
+  // panel's own content, not the group's tabs out of sight.
+  overflow: "clip",
 };
 
 const headerStyle: CSSProperties = {
@@ -768,6 +802,8 @@ const contentStyle: CSSProperties = {
 };
 
 const panelStyle: CSSProperties = {
+  // What a panel places absolutely scrolls with it.
+  position: "relative",
   flex: 1,
   minHeight: 0,
   overflow: "auto",

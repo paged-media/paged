@@ -29,6 +29,7 @@ import { useEffect } from "react";
 
 import { CanvasClient } from "@paged-media/client";
 import {
+  confirmClose,
   setDocumentSaver,
   createEditorScope,
   useRegistries,
@@ -195,6 +196,25 @@ describe("SH-10 (UX audit F-01): a drop on an edited document asks first", () =>
     await settle();
     expect(saves).toBe(1);
     expect((await s.client.documentMeta()).pageCount).toBe(2);
+  });
+
+  test("a close names the document and its steps, and replaces nothing", async () => {
+    const s = await mountShell();
+    await s.edit();
+    await s.edit();
+    // What is no step of the history is not counted as an edit.
+    await s.client.executeScript("1 + 1");
+    let closes: Promise<boolean> | undefined;
+    await act(async () => {
+      closes = confirmClose(s, "Annual");
+    });
+    await settle();
+    const text = s.dialog()?.textContent ?? "";
+    expect(text).toContain("2 edits are unsaved.");
+    expect(text).toContain("Lose 2 edits");
+    expect(text).not.toContain("replaces");
+    await s.click("replace-document-keep");
+    expect(await closes).toBe(false);
   });
 
   test("control: File ▸ New asks through the same prompt", async () => {
