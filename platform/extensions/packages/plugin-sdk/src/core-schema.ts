@@ -266,6 +266,7 @@ export const CORE_PATHS: Record<
     wire: "bool",
     type: { kind: "bool" },
   },
+  frameTextWrapSide: { scope: "frame", wire: "text", type: { kind: "text" } },
   paragraphJustification: {
     scope: "story",
     wire: "text",
