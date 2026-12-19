@@ -22,12 +22,15 @@
 // selection's kinds answer at once; whether the frame's picture is a PDF
 // is the document's to say, so it is read when the selection changes and
 // kept here, and the row reads what was kept. Until the read lands the
-// row is offered, and the command's own check refuses with its reason.
-// The file's header decides, as the converter's own reading does.
+// row is offered, and the command's own check refuses with its reason;
+// when it lands the host is told, so the menus ask again (the PDF menu
+// leaves the bar for a frame without a placed PDF). The file's header
+// decides, as the converter's own reading does.
 
 import type {
   BundleHost,
   CommandApplicability,
+  Disposable,
   ElementId,
 } from "@paged-media/plugin-api";
 import { defineMessages, t } from "@paged-media/strings";
@@ -77,21 +80,30 @@ async function byDocument(
 /** The command's eligibility, kept for the selection the host has now. */
 export function convertEligibility(host: BundleHost): {
   applicability(): CommandApplicability;
+  /** Fires when a read lands: the answer for the selection changed. */
+  onDidChange(listener: () => void): Disposable;
   dispose(): void;
 } {
-  const keyOf = (ids: readonly ElementId[]) => JSON.stringify(ids);
+  const keyOf = (ids: readonly ElementId[]) =>
+    ids.map((id) => `${id.kind}:${String(id.id)}`).join(",");
   let kept: { key: string; verdict: CommandApplicability } | null = null;
-  const read = async () => {
-    const ids = host.selection.get();
-    if (byKind(ids)) return;
+  // The selection the last change named: the change carries it, and the
+  // host's `get()` may not hold it yet while the change is told.
+  let latest = "";
+  const listeners = new Set<() => void>();
+  const read = async (ids: readonly ElementId[]) => {
     const key = keyOf(ids);
+    latest = key;
+    if (byKind(ids)) return;
     const verdict = await byDocument(host, ids[0]!);
-    if (keyOf(host.selection.get()) === key) kept = { key, verdict };
+    if (latest !== key) return;
+    kept = { key, verdict };
+    for (const l of [...listeners]) l();
   };
   // A read that fails keeps nothing: the command's own check decides.
-  const reread = () => void read().catch(() => {});
-  const sub = host.selection.onDidChange(reread);
-  reread();
+  const reread = (ids: readonly ElementId[]) => void read(ids).catch(() => {});
+  const sub = host.selection.onDidChange((ids) => reread(ids));
+  reread(host.selection.get());
   return {
     applicability() {
       const ids = host.selection.get();
@@ -99,6 +111,13 @@ export function convertEligibility(host: BundleHost): {
       if (quick) return quick;
       return kept?.key === keyOf(ids) ? kept.verdict : HERE;
     },
-    dispose: () => sub.dispose(),
+    onDidChange(listener) {
+      listeners.add(listener);
+      return { dispose: () => void listeners.delete(listener) };
+    },
+    dispose: () => {
+      listeners.clear();
+      sub.dispose();
+    },
   };
 }

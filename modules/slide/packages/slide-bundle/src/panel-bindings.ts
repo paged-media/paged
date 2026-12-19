@@ -54,7 +54,10 @@ export const MOVE_SLIDE_TO_COMMAND = "media.paged.slide.command.moveSlideTo";
 export const SHOW_FONTS_COMMAND = "media.paged.slide.command.showFonts";
 
 export const SLIDE_BIND = {
-  /** The selected slide's address. */
+  /** Whether a deck is open: the Deck panel's gate (outside a deck it says
+   *  nothing). */
+  deck: "slide.panel.deck",
+  /** The selected slide's address: the Slide and Transition panels' gate. */
   slide: "slide.panel.slide",
   /** `{ slide }`: the Move command's payload, the position added. */
   move: "slide.panel.move",
@@ -66,6 +69,8 @@ export const SLIDE_BIND = {
   count: "slide.panel.count",
   /** The layouts as `SchemaChoice`s. */
   layouts: "slide.panel.layouts",
+  /** Whether a placeholder is selected: the Placeholder panel's gate. */
+  placeholder: "slide.panel.placeholder",
   /** The selected placeholder: whether it holds text, a picture. */
   placeholderText: "slide.panel.placeholderText",
   placeholderPicture: "slide.panel.placeholderPicture",
@@ -162,6 +167,7 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
     // The deck.
     const [deck] = await query(`${P}/deck`);
     const count = deck ? await get(deck, "slideCount") : null;
+    out.set(SLIDE_BIND.deck, deck !== undefined);
     if (deck) {
       const w = await get(deck, "slideWidth");
       const h = await get(deck, "slideHeight");
@@ -210,6 +216,7 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
         ? await query(`${selection[0]} > ${P}/placeholder`)
         : [];
     const type = ph ? ((await get(ph, "type")) as string | null) : null;
+    out.set(SLIDE_BIND.placeholder, ph !== undefined);
     out.set(SLIDE_BIND.placeholderText, !!ph && TEXT_TYPES.has(type ?? ""));
     out.set(SLIDE_BIND.placeholderPicture, !!ph && type === "pic");
     out.set(SLIDE_BIND.placeholderRole, ph ? roleOf(type) : "");
@@ -269,12 +276,20 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
  *  `{ slide, position }`, refused outside 1 to the slide count, one undo
  *  step) and the deck's fonts in the editor's Fonts panel (the Deck
  *  panel; where the host opens panels). */
-export function contributeSlidePanelCommands(host: BundleHost): Disposable {
+export function contributeSlidePanelCommands(
+  host: BundleHost,
+  // Whether a deck is open, where the bundle can say it synchronously (the
+  // page doors): both commands are the deck's, offered only in one, as
+  // the palette commands are. Without it the handlers decide.
+  deckOpen?: () => boolean,
+): Disposable {
+  const when = deckOpen ? { when: () => deckOpen() } : {};
   const handles: Disposable[] = [
     host.contribute.command({
       id: MOVE_SLIDE_TO_COMMAND,
       title: t(PANEL_TEXT.moveSlideTo),
       category: "Slide",
+      ...when,
       handler: async (_paged, payload) => {
         const p = payload as { slide?: unknown; position?: unknown } | null;
         const slide = typeof p?.slide === "string" ? p.slide : null;
@@ -297,6 +312,7 @@ export function contributeSlidePanelCommands(host: BundleHost): Disposable {
         id: SHOW_FONTS_COMMAND,
         title: t(PANEL_TEXT.showFonts),
         category: "Slide",
+        ...when,
         handler: () => host.shell.openPanel("paged.fonts"),
       }),
     );

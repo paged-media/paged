@@ -85,13 +85,15 @@ test.describe("C1 — the Insert menu reaches plugin content", () => {
     const items = await menuItems(page);
     const paths = items.map((i) => i.path);
 
-    // The five host verbs stay exactly where they were.
+    // The five host verbs are the Insert menu's own since the menus of
+    // chapter 33 (editor ADR 1218, amended); their old Object addresses
+    // are former paths, which search still finds.
     for (const p of [
-      "Object/Insert text frame",
-      "Object/Insert rectangle",
-      "Object/Insert ellipse",
-      "Object/Insert line",
-      "Object/Insert table",
+      "Insert/Text frame",
+      "Insert/Rectangle",
+      "Insert/Ellipse",
+      "Insert/Line",
+      "Insert/Table…",
     ]) {
       expect(paths, `${p} disappeared`).toContain(p);
     }

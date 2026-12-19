@@ -200,14 +200,14 @@ test.describe("Document X-Ray (editor ADR 1237)", () => {
     expect(await modelSnapshot(page)).toBe(model);
   });
 
-  test("View ▸ X-Ray outlines every item by the style that shapes it @feat:editor-shell.panels.inspector @feat:styles.cascade @level:happy", async ({
+  test("View ▸ Diagnostics ▸ X-Ray outlines every item by the style that shapes it @feat:editor-shell.panels.inspector @feat:styles.cascade @level:happy", async ({
     page,
   }) => {
     await openXrayFixture(page);
     const model = await modelSnapshot(page);
     covers("menu:View/Diagnostics/X-Ray", "command:paged.view.toggleXray");
     await expectHistoryUnchanged(page, async () => {
-      await clickMenuRow(page, "View/X-Ray");
+      await clickMenuRow(page, "View/Diagnostics/X-Ray");
       await expect(
         page.locator(`[data-xray-item="${XRAY.text.frame}"]`),
       ).toHaveAttribute("data-xray-key", "Body");
@@ -223,7 +223,7 @@ test.describe("Document X-Ray (editor ADR 1237)", () => {
       await expect(
         page.locator('[data-xray-legend-key="BoxChild"]'),
       ).toHaveCount(1);
-      await clickMenuRow(page, "View/X-Ray");
+      await clickMenuRow(page, "View/Diagnostics/X-Ray");
       await expect(page.locator("[data-xray-overlay]")).toHaveCount(0);
     });
     expect(await modelSnapshot(page)).toBe(model);
@@ -265,7 +265,7 @@ test.describe("The Typography Debugger (editor ADR 1238)", () => {
     await panel.locator('[data-typography-row="0:0"]').click();
     await expect(panel.locator('[data-typography-why="0:0"]')).toBeVisible();
     // On the canvas.
-    await clickMenuRow(page, "View/Typography debugger");
+    await clickMenuRow(page, "View/Diagnostics/Typography debugger");
     await expect(page.locator("[data-typography-line]")).toHaveCount(
       engine.lines.length,
     );
