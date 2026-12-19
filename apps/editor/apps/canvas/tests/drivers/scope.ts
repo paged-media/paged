@@ -39,6 +39,8 @@ export interface ChromeNames {
   menuBar: string;
   /** The tool rail (`toolbar`). */
   tools: string;
+  /** The rail's All tools button and the dialog it opens. */
+  allTools: string;
   /** The right dock (`complementary`) and its tab list. */
   panels: string;
   /** The left dock (`complementary`). */
@@ -55,6 +57,7 @@ export interface ChromeNames {
 const ENGLISH: ChromeNames = {
   menuBar: "Main menu",
   tools: "Tools",
+  allTools: "All tools",
   panels: "Panels",
   leftPanels: "Left panels",
   controlBar: "Control bar",
@@ -68,6 +71,7 @@ const ENGLISH: ChromeNames = {
 const GERMAN: ChromeNames = {
   menuBar: "Hauptmenü",
   tools: "Werkzeuge",
+  allTools: "Alle Werkzeuge",
   panels: "Bedienfelder",
   leftPanels: "Linke Bedienfelder",
   controlBar: "Steuerungsleiste",
