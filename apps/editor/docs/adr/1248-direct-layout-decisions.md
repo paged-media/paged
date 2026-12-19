@@ -59,3 +59,16 @@ and the editor's `CLAUDE.md` ships features without engine support as visible st
 - Each amended record gets a dated note pointing here when its track lands the change.
 - Every rename of a public id (`menu:`, `panel:`, region) is a `deprecated-ids.json` entry.
 - The editor's `CLAUDE.md` design-system section is rewritten when VS lands.
+
+## Amendment 2026-12-19: the frame's tone and the pasteboard
+
+- **The frame.** The header, the rail, the document row, the rulers and the shelf share one tone,
+  the new role `--pg-frame`, between the dock bed and the bar. The theme switch leaves the header:
+  Settings ▸ Appearance and Edit ▸ Settings ▸ Appearance have it.
+- **The pasteboard has a setting of its own** (the brief, §04: its brightness is independent of
+  contrast, density, scale and proof). `paged.pasteboard` is As the interface (the default), Light,
+  Mid grey or Dark. `data-pasteboard` on the editor's root re-points `--canvas-surround`, which a
+  host may set too, and the page captions' `--canvas-surround-fg`. The canvas reads the color there
+  and hands it to the renderer, which draws it on both paths: `WorkerRenderer.setBackground` on the
+  CPU, the engine's `setPasteboard` on the GPU (until now one fixed grey each, and not the same).
+  No page, snapshot, proof or export has it.

@@ -63,7 +63,12 @@ import { barPinsOf as pinDoorOf, pinOffered } from "../../state/bar-pins";
 import type { FeatureId, FeatureStore } from "../../state/features";
 import { CONTROL_BAR as M } from "./messages";
 import { publishWorkspaceBar } from "./bar-allocation";
-import { allocateBar, type BarLayout, type BarMode } from "./bar-layout";
+import {
+  allocateBar,
+  type BarEntry,
+  type BarLayout,
+  type BarMode,
+} from "./bar-layout";
 import {
   applicableControls,
   barEntryOf,
@@ -82,17 +87,41 @@ import {
   useBarPrefs,
 } from "./bar-arrangement";
 import { BarCommandButton, BarPropertyField } from "./BarField";
+import { BarLabelSlot } from "./label-slot";
 import { BarLocalChanges } from "./LocalChanges";
 import { BarGroupSummary } from "./BarSummary";
 import { BarTarget } from "./BarTarget";
-import { FrameLevelControl } from "../FrameLevelControl";
 import { BAR_CONTEXT, LAYOUT_CONTEXT, useBarContexts } from "./contexts";
 import { useToolOptionControls } from "./tool-options";
 import { useViewToolControls } from "./view-tool";
 
-/** The fixed items (target chip, Customize) until measured. */
-const FIXED_DEFAULT = 300;
-const MORE_WIDTH = 88;
+/** The target until it is measured. */
+const START_DEFAULT = 220;
+/** The bar's own padding, More and Customize (control-bar.css). */
+const BAR_PADDING = 24;
+const MORE_WIDTH = 112;
+const CUSTOMIZE_WIDTH = 36;
+/** What "Customize" under its glyph needs beyond the glyph. */
+const CUSTOMIZE_WORD = 44;
+
+/** What the bar's entries took when they were drawn, by entry and form. */
+interface DrawnWidths {
+  for: string;
+  px: Readonly<Record<string, number>>;
+}
+const NOTHING_DRAWN: Readonly<Record<string, number>> = {};
+
+/** An entry with the widths it took in place of its estimates. */
+function asDrawn(e: BarEntry, px: Readonly<Record<string, number>>): BarEntry {
+  const compact = px[`${e.id} compact`] ?? e.compact;
+  const label = px[`${e.id} label`] ?? e.label;
+  return {
+    ...e,
+    full: px[`${e.id} full`] ?? e.full,
+    ...(compact !== undefined ? { compact } : {}),
+    ...(label !== undefined ? { label } : {}),
+  };
+}
 
 // ── the boundary (09.77) ─────────────────────────────────────────────
 
@@ -170,13 +199,13 @@ class ControlBoundary extends Component<
           ) : null}
         </span>
       );
-    // Empty, the control drew nothing: globals.css hides its field, the
-    // label with it.
+    // Empty, the control drew nothing: control-bar.css hides its field,
+    // the label with it.
     return (
       <span
         key={this.state.generation}
         data-bar-control=""
-        style={{ display: "contents" }}
+        className="pg-bar-control"
       >
         {this.props.children}
       </span>
@@ -268,13 +297,13 @@ function BarGroup({
   const detailButton = detail ? (
     <button
       type="button"
+      className="pg-bar-detail"
       data-bar-detail={detail.panel}
       aria-label={strings.t(M.detail, { name: view.label })}
       title={strings.t(M.detail, { name: view.label })}
       onClick={() =>
         void registries.commands.invoke(`paged.panel.show.${detail.panel}`)
       }
-      style={iconButton}
     >
       <Icon name="ui-detail" size={12} />
     </button>
@@ -286,20 +315,22 @@ function BarGroup({
         aria-label={view.label}
         data-bar-entry={view.id}
         data-bar-mode="label"
-        style={groupStyle}
+        className="pg-bar-group"
       >
-        <span style={fieldColumn}>
-          <span style={labelStyle}>{view.label}</span>
+        <span className="pg-bar-field">
+          <span className="pg-bar-label">
+            <span className="pg-bar-label-name">{view.label}</span>
+            {detailButton}
+          </span>
           <button
             type="button"
+            className="pg-bar-button"
             data-bar-label-open={view.id}
             onClick={onOpenLabel}
-            style={labelButton}
           >
             <BarGroupSummary controls={controls} contexts={contexts} />
           </button>
         </span>
-        {detailButton}
       </div>
     );
   return (
@@ -309,11 +340,11 @@ function BarGroup({
       data-bar-entry={view.id}
       data-bar-mode={mode}
       data-bar-pinned={view.pinned ? "" : undefined}
-      style={placement === "more" ? moreGroupStyle : groupStyle}
+      className={placement === "more" ? undefined : "pg-bar-group"}
+      style={placement === "more" ? moreGroupStyle : undefined}
     >
-      {controls.map((c) => (
-        <span key={c.id} data-bar-field={c.id} style={fieldColumn}>
-          <span style={labelStyle}>{c.label}</span>
+      {controls.map((c, i) => (
+        <BarField key={c.id} control={c} detail={i === 0 ? detailButton : null}>
           <ControlBoundary
             id={c.id}
             failedText={strings.t(M.failed)}
@@ -328,10 +359,32 @@ function BarGroup({
               compact={mode === "compact"}
             />
           </ControlBoundary>
-        </span>
+        </BarField>
       ))}
-      {detailButton}
     </div>
+  );
+}
+
+/** One control under its label; the group's ↗ ends its first label. */
+function BarField({
+  control,
+  detail,
+  children,
+}: {
+  control: ControlContribution;
+  detail: ReactNode;
+  children: ReactNode;
+}) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  return (
+    <span data-bar-field={control.id} className="pg-bar-field">
+      <span className="pg-bar-label">
+        <span className="pg-bar-label-name">{control.label}</span>
+        <span ref={setSlot} style={{ display: "contents" }} />
+        {detail}
+      </span>
+      <BarLabelSlot value={slot}>{children}</BarLabelSlot>
+    </span>
   );
 }
 
@@ -789,19 +842,20 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
   useToolOptionControls();
   useViewToolControls();
   const { bar, prefs, views, arrangeable } = useBarOffer();
+  const modeTitle = useModeTitle();
   const [measure] = useState(createLabelMeasure);
   const entries = views.map((v) => barEntryOf(v, measure));
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const fixedRef = useRef<HTMLSpanElement>(null);
-  const [measured, setMeasured] = useState({ width: 0, fixed: FIXED_DEFAULT });
+  const startRef = useRef<HTMLSpanElement>(null);
+  const [measured, setMeasured] = useState({ width: 0, start: START_DEFAULT });
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el) return;
     const read = () => {
       const width = el.clientWidth;
-      const fixed = fixedRef.current?.offsetWidth ?? 0;
-      setMeasured({ width, fixed: fixed > 0 ? fixed : FIXED_DEFAULT });
+      const start = startRef.current?.offsetWidth ?? 0;
+      setMeasured({ width, start: start > 0 ? start : START_DEFAULT });
     };
     read();
     if (typeof ResizeObserver === "undefined") {
@@ -810,6 +864,7 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
     }
     const ro = new ResizeObserver(read);
     ro.observe(el);
+    if (startRef.current) ro.observe(startRef.current);
     return () => ro.disconnect();
   }, []);
 
@@ -827,17 +882,17 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
   const width =
     fixedWidth ??
     (measured.width > 0 ? measured.width : Number.MAX_SAFE_INTEGER);
-  // The entries' widths are estimates (a group's summary is as long as its
-  // values, a coarse pointer's controls are wider). Where the bar as drawn
-  // runs past its edge, what it lacks is taken off the room and it is
-  // allocated again, until it fits or nothing else can give way.
-  const drawnFor = `${width}|${bar.contexts.join(" ")}|${entries.map((e) => e.id).join(" ")}`;
-  const [lacking, setLacking] = useState({ for: "", px: 0 });
-  const lacks = lacking.for === drawnFor ? lacking.px : 0;
+  // What each entry needs is an estimate until it is drawn, then what it
+  // took: a group is as wide as its values (a font's name, a missing
+  // font's notice), and a coarse pointer's controls are wider.
+  const drawnFor = `${bar.contexts.join(" ")}|${entries.map((e) => e.id).join(" ")}`;
+  const [drawn, setDrawn] = useState<DrawnWidths>({ for: "", px: {} });
+  const taken = drawn.for === drawnFor ? drawn.px : NOTHING_DRAWN;
   const allocation = {
-    entries,
-    fixed: measured.fixed + 16 + lacks,
+    entries: entries.map((e) => asDrawn(e, taken)),
+    fixed: measured.start + BAR_PADDING + CUSTOMIZE_WIDTH,
     more: MORE_WIDTH,
+    gap: 0,
     ordered: prefs.order !== undefined,
   };
   // The workspace allocator asks this allocator what goes to More
@@ -853,13 +908,24 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
     previous: held,
   });
 
-  const settled = layout.overflow || layout.frozen;
+  const { frozen } = layout;
   useLayoutEffect(() => {
     const el = rootRef.current;
-    if (!el || settled) return;
+    if (!el || frozen) return;
     const read = () => {
-      const over = el.scrollWidth - el.clientWidth;
-      if (over > 1) setLacking({ for: drawnFor, px: lacks + over });
+      const px: Record<string, number> = {};
+      for (const node of el.querySelectorAll<HTMLElement>(
+        ":scope > [data-bar-entry]",
+      ))
+        if (node.offsetWidth > 0)
+          px[`${node.dataset.barEntry} ${node.dataset.barMode}`] =
+            node.offsetWidth;
+      setDrawn((was) => {
+        const kept = was.for === drawnFor ? was.px : NOTHING_DRAWN;
+        return Object.entries(px).every(([k, w]) => kept[k] === w)
+          ? was
+          : { for: drawnFor, px: { ...kept, ...px } };
+      });
     };
     read();
     if (typeof ResizeObserver === "undefined") return;
@@ -867,7 +933,7 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
     const ro = new ResizeObserver(read);
     for (const child of el.children) ro.observe(child);
     return () => ro.disconnect();
-  }, [drawnFor, lacks, settled, layout.shown.length]);
+  }, [drawnFor, frozen, layout.shown.length]);
 
   // The field being edited moved into More (07.05): open More and give it
   // the focus back there; its draft is the same draft.
@@ -892,10 +958,18 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
   useEffect(() => {
     if (!displaced || activeControl === null) return;
     const target = rootRef.current?.querySelector<HTMLElement>(
-      `[data-more-popover] [data-bar-field="${CSS.escape(activeControl)}"] :is(input, select, button)`,
+      `[data-more-popover] [data-bar-field="${CSS.escape(activeControl)}"] [data-bar-control] :is(input, select, button)`,
     );
     if (target && document.activeElement !== target) target.focus();
   }, [displaced, activeControl]);
+
+  const displacedControls = layout.more.flatMap((m) => {
+    const view = views.find((v) => v.id === m.id);
+    return view?.controls.filter((c) => m.controls.includes(c.id)) ?? [];
+  });
+  // "Customize" under its glyph, where nothing had to leave for it.
+  const roomForWord =
+    layout.more.length === 0 && layout.used + CUSTOMIZE_WORD <= width;
 
   // Pointer down holds the arrangement until it is released anywhere.
   useEffect(() => {
@@ -992,18 +1066,14 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
         e.stopPropagation();
         open(null);
       }}
-      style={barStyle}
+      className="pg-bar"
     >
-      <span ref={fixedRef} style={{ display: "contents" }}>
-        <BarTarget />
-        {/* The local overrides, readable however narrow the bar (09.75). */}
-        <BarLocalChanges
-          controls={views.flatMap((v) => v.controls)}
-          contexts={bar.contexts}
-        />
-        {/* Frame · Content · Edit for a picture frame or content a module
-            owns (editor ADR 1215); a text frame's switch is the chip's. */}
-        <FrameLevelControl />
+      <span ref={startRef} className="pg-bar-start">
+        <BarTarget context={contextName(strings, bar.primary, modeTitle)} />
+        {/* The local overrides whose field is in More, so none goes unseen
+            however narrow the bar (09.75); a field on the bar says it
+            itself. */}
+        <BarLocalChanges controls={displacedControls} contexts={bar.contexts} />
       </span>
       {layout.shown.map((s) => {
         const view = views.find((v) => v.id === s.id)!;
@@ -1021,32 +1091,36 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
           />
         );
       })}
-      <span style={{ flex: 1 }} />
-      {layout.more.length > 0 ? (
+      <span className="pg-bar-end">
+        {layout.more.length > 0 ? (
+          <button
+            type="button"
+            className="pg-bar-button"
+            data-quiet=""
+            data-bar-more=""
+            data-more-count={layout.moreCount}
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+            onClick={() => open(moreOpen ? null : "more")}
+          >
+            {strings.t(M.moreCount, { count: layout.moreCount })}
+            <Icon name="ui-chevron-down" size={13} />
+          </button>
+        ) : null}
         <button
           type="button"
-          data-bar-more=""
-          data-more-count={layout.moreCount}
+          className="pg-bar-customize"
+          data-bar-customize=""
           aria-haspopup="dialog"
-          aria-expanded={moreOpen}
-          onClick={() => open(moreOpen ? null : "more")}
-          style={moreButton}
+          aria-expanded={panel === "customize"}
+          aria-label={strings.t(M.customizeTitle)}
+          title={strings.t(M.customizeTitle)}
+          onClick={() => open(panel === "customize" ? null : "customize")}
         >
-          {strings.t(M.moreCount, { count: layout.moreCount })}
+          <Icon name="ui-sliders" size={16} />
+          {roomForWord ? <span>{strings.t(M.customize)}</span> : null}
         </button>
-      ) : null}
-      <button
-        type="button"
-        data-bar-customize=""
-        aria-haspopup="dialog"
-        aria-expanded={panel === "customize"}
-        aria-label={strings.t(M.customizeTitle)}
-        title={strings.t(M.customizeTitle)}
-        onClick={() => open(panel === "customize" ? null : "customize")}
-        style={iconButton}
-      >
-        <Icon name="ui-sliders" size={14} />
-      </button>
+      </span>
       {moreOpen ? (
         <MorePopover
           layout={layout}
@@ -1071,48 +1145,11 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
 
 // ── styles ────────────────────────────────────────────────────────────
 
-const barStyle: React.CSSProperties = {
-  position: "relative",
-  display: "flex",
-  alignItems: "center",
-  gap: 8,
-  minHeight: "var(--density-bar-h, 76px)",
-  padding: "0 8px",
-  background: "var(--pg-bar)",
-  color: "var(--pg-fg)",
-  overflowX: "clip",
-  fontFamily: "var(--font-sans)",
-};
-
-const groupStyle: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "flex-end",
-  gap: 6,
-  flexShrink: 0,
-  paddingRight: 8,
-  borderRight: "1px solid var(--chrome-divider)",
-};
-
 const moreGroupStyle: React.CSSProperties = {
   display: "flex",
   flexWrap: "wrap",
   alignItems: "flex-end",
   gap: 6,
-};
-
-const fieldColumn: React.CSSProperties = {
-  display: "inline-flex",
-  flexDirection: "column",
-  alignItems: "flex-start",
-  gap: 2,
-};
-
-const labelStyle: React.CSSProperties = {
-  fontSize: 11,
-  fontWeight: 500,
-  lineHeight: "14px",
-  color: "var(--pg-muted-fg)",
-  whiteSpace: "nowrap",
 };
 
 const iconButton: React.CSSProperties = {
@@ -1128,31 +1165,6 @@ const iconButton: React.CSSProperties = {
   justifyContent: "center",
   cursor: "pointer",
   flexShrink: 0,
-};
-
-const moreButton: React.CSSProperties = {
-  height: 26,
-  padding: "0 10px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-md)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontSize: 12,
-  whiteSpace: "nowrap",
-  flexShrink: 0,
-  cursor: "pointer",
-};
-
-const labelButton: React.CSSProperties = {
-  height: 26,
-  padding: "0 8px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "var(--pg-muted)",
-  color: "var(--pg-fg)",
-  fontSize: 12,
-  whiteSpace: "nowrap",
-  cursor: "pointer",
 };
 
 const linkButton: React.CSSProperties = {

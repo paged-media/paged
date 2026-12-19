@@ -330,7 +330,9 @@ describe("DL-09.17 — the text range: target, face, ink, Local with its reset, 
       '[data-local-reset="paged.layout.leading"]',
     )!;
     expect(badge.textContent).toBe("Local");
-    expect(badge.getAttribute("aria-label")).toBe("Reset Leading to 112 pt");
+    expect(badge.getAttribute("aria-label")).toBe(
+      "Local · Reset Leading to 112 pt",
+    );
     // Every group on the bar carries ↗ to its panel.
     for (const id of entries(h)) {
       expect(

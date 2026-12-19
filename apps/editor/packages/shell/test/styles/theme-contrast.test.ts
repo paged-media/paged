@@ -153,6 +153,7 @@ const TEXT: Array<[string, string]> = [
         "--pg-panel",
         "--pg-panel-header",
         "--pg-bar",
+        "--pg-frame",
         "--pg-field",
       ] as const
     ).map((bg): [string, string] => [fg, bg]),
@@ -181,6 +182,7 @@ const GLYPHS: Array<[string, string]> = [
   ["--pg-focus", "--pg-panel"],
   ["--pg-focus", "--pg-panel-header"],
   ["--pg-focus", "--pg-bar"],
+  ["--pg-focus", "--pg-frame"],
   ["--pg-focus", "--pg-field"],
 ];
 /** The boundaries that identify a control — a field's outline, a select, a
@@ -200,6 +202,7 @@ const CONTROLS: Array<[string, string]> = [
   // The Direct Layout bar, shelf, panels and their headers hold the same
   // fields.
   ["--pg-control-border", "--pg-bar"],
+  ["--pg-control-border", "--pg-frame"],
   ["--pg-control-border", "--pg-panel"],
   ["--pg-control-border", "--pg-panel-header"],
   // A Direct Layout field's outline, on the field and around it.
@@ -219,6 +222,7 @@ const BOUNDARIES: Array<[string, string]> = [
   ["--pg-group-perimeter", "--pg-dock-bed"],
   ["--pg-group-perimeter", "--pg-panel"],
   ["--pg-group-perimeter", "--pg-panel-header"],
+  ["--pg-group-perimeter", "--pg-frame"],
 ];
 
 describe("the theme's contrast", () => {

@@ -50,6 +50,16 @@ import { audit, axe, unexpected } from "./audit";
 const { FIELDWORK } = documents;
 const { browserZoom, compose, locale, viewport } = matrix;
 
+// The nine cells of a reference point keep to their grid, and the corner swap
+// of the rail's two wells to its corner: X does the same, and the wells'
+// picker has it at full size.
+const inGrid =
+  /^(bar: (Top|Bottom)?\s?([Ll]eft|[Rr]ight|Center|Top|Bottom) \((10 × 10|14 × 14) |tool-rail: .* \(16 × 16 )/;
+
+/** The targets smaller than they should be, but for the two above. */
+const tooSmall = (found: readonly string[]) =>
+  unexpected(found).filter((line) => !inGrid.test(line));
+
 interface Cell {
   name: string;
   options: matrix.ContextOptions;
@@ -220,9 +230,7 @@ test.describe("Direct Layout: the evaluation matrix", () => {
           .toEqual([]);
         expect.soft(found.nameless, "without a name").toEqual([]);
         expect.soft(found.cut, "cut words").toEqual([]);
-        expect
-          .soft(unexpected(found.small), "smaller than a target")
-          .toEqual([]);
+        expect.soft(tooSmall(found.small), "smaller than a target").toEqual([]);
         // The system chooses the colours there.
         if (!cell.forced)
           expect.soft(found.faint, "boundaries under 3:1").toEqual([]);
@@ -266,10 +274,6 @@ test.describe("Direct Layout: the evaluation matrix", () => {
     });
 });
 
-// The nine cells of a reference point keep to their grid.
-const inGrid =
-  /^bar: (Top|Bottom)?\s?([Ll]eft|[Rr]ight|Center|Top|Bottom) \((8 × 8|14 × 14) /;
-
 test.describe("Direct Layout: the chrome's pointer targets", () => {
   for (const pointer of ["fine", "coarse"] as const)
     for (const size of ["1440x900", "1280x720", "640x400"] as const)
@@ -297,33 +301,17 @@ test.describe("Direct Layout: the chrome's pointer targets", () => {
             .soft(unexpected(found.covered), "under another element")
             .toEqual([]);
           expect
-            .soft(
-              unexpected(found.small).filter((line) => !inGrid.test(line)),
-              "smaller than a target",
-            )
+            .soft(tooSmall(found.small), "smaller than a target")
             .toEqual([]);
 
           // A press in the middle of the last control of the foot reaches
           // it, however short the window (the foot scrolls).
-          const mode = page.locator(
-            '[data-dl-region="tool-rail"] [data-screen-mode]',
+          const gear = page.locator(
+            '[data-dl-region="tool-rail"] [data-rail-settings]',
           );
-          await mode.scrollIntoViewIfNeeded();
-          await mode.click();
-          const row = page.locator('[data-screen-mode-option="normal"]');
-          await expect(row).toBeVisible();
-          expect(
-            await row.evaluate((el) => {
-              const r = el.getBoundingClientRect();
-              return el.contains(
-                document.elementFromPoint(
-                  r.left + r.width / 2,
-                  r.top + r.height / 2,
-                ),
-              );
-            }),
-            "the screen modes open over the canvas, not inside the rail",
-          ).toBe(true);
+          await gear.scrollIntoViewIfNeeded();
+          await gear.click();
+          await expect(page.getByRole("dialog")).toBeVisible();
         });
       });
 });

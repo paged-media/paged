@@ -83,7 +83,12 @@ export function formatZoomPercent(scale: number): string {
 
 export function ZoomControl({
   side = "bottom",
-}: { side?: "top" | "bottom" } = {}) {
+  quiet = false,
+}: {
+  side?: "top" | "bottom";
+  /** Without a box, between its two steps (the Direct Layout shelf). */
+  quiet?: boolean;
+} = {}) {
   const strings = useStrings();
   const { camera, setCamera, viewportSize } = useCamera();
   // Read through a view of the registry (state/live.ts, ADR 229). A
@@ -102,8 +107,23 @@ export function ZoomControl({
     setDraft(null);
   };
 
+  const step = (id: string, label: string, icon: string) =>
+    quiet && commands.get(id) ? (
+      <button
+        type="button"
+        data-zoom-step={id}
+        aria-label={strings.t(label)}
+        title={strings.t(label)}
+        onClick={() => void commands.invoke(id)}
+        style={quietTriggerStyle}
+      >
+        <Icon name={icon} size={14} />
+      </button>
+    ) : null;
+
   return (
-    <div data-zoom-control style={groupStyle}>
+    <div data-zoom-control style={quiet ? quietGroupStyle : groupStyle}>
+      {step("paged.view.zoomOut", ZOOM.zoomOut, "ui-minus")}
       <input
         data-zoom-field
         className="pg-value"
@@ -126,13 +146,14 @@ export function ZoomControl({
             setDraft(null);
           }
         }}
-        style={fieldStyle}
+        style={quiet ? quietFieldStyle : fieldStyle}
       />
+      {step("paged.view.zoomIn", ZOOM.zoomIn, "ui-plus")}
       <DropdownMenu>
         <DropdownMenuTrigger
           data-zoom-menu
           aria-label={strings.t(ZOOM.menu)}
-          style={triggerStyle}
+          style={quiet ? quietTriggerStyle : triggerStyle}
         >
           <Icon name="ui-chevron-down" size={13} />
         </DropdownMenuTrigger>
@@ -217,4 +238,22 @@ const triggerStyle = {
   background: "transparent",
   cursor: "pointer",
   color: "var(--pg-fg)",
+} as const;
+
+const quietGroupStyle = {
+  ...groupStyle,
+  border: "none",
+} as const;
+
+const quietFieldStyle = {
+  ...fieldStyle,
+  width: 46,
+  padding: 0,
+  textAlign: "center",
+  fontWeight: 600,
+} as const;
+
+const quietTriggerStyle = {
+  ...triggerStyle,
+  borderLeft: "none",
 } as const;

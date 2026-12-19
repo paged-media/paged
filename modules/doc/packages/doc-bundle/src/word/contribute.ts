@@ -38,7 +38,7 @@ import {
   type WordCommandName,
   type WordCommandState,
 } from "./commands.js";
-import { makeHomeGroup } from "./home-group.js";
+import { makeHomeGroups } from "./home-group.js";
 import { makePageStatus, makeZoomStatus } from "./status-items.js";
 import { makeControlPanel } from "../panels/control-panel.js";
 import { makeReferencesPanel } from "../panels/references-panel.js";
@@ -268,52 +268,56 @@ export function contributeWord(
       | { type: "colorRef"; value: string },
   ) =>
     void host.text.format([{ path, value }]).then(() => store.refreshFormat());
-  disposers.push(
-    host.contribute.controlBarGroup({
-      id: "media.paged.doc.controlBar.home",
-      title: t(WORD.home),
-      scope: { editContext: WORD_CONTEXT },
-      render: makeHomeGroup(store, {
-        run: (name) => void run(name).then(() => store.refreshFormat()),
-        applyParagraphStyle: (id) =>
-          void host.text
-            .applyStyle("paragraph", id)
-            .then(() => store.refreshFormat()),
-        setFontFamily: (family) =>
-          write("characterFontFamily", { type: "text", value: family }),
-        setFontSize: (size) =>
-          write("characterFontSize", { type: "length", value: size }),
-        setTextColor: (swatch) =>
-          write("characterFillColor", { type: "colorRef", value: swatch }),
-        setHighlight: (swatch) => {
-          if (swatch !== "Swatch/None") state.highlight = swatch;
-          write("characterHighlightColor", {
-            type: "colorRef",
-            value: swatch,
-          });
-        },
-        setShading: (swatch) => {
-          state.shading = swatch;
-          void host.text
-            .format([
-              {
-                path: "paragraphShadingOn",
-                value: { type: "bool", value: true },
-              },
-              {
-                path: "paragraphShadingColor",
-                value: { type: "colorRef", value: swatch },
-              },
-              {
-                path: "paragraphShadingTint",
-                value: { type: "length", value: 100 },
-              },
-            ])
-            .then(() => store.refreshFormat());
-        },
-      }),
-    }).dispose,
-  );
+  const home = makeHomeGroups(store, {
+    run: (name) => void run(name).then(() => store.refreshFormat()),
+    applyParagraphStyle: (id) =>
+      void host.text
+        .applyStyle("paragraph", id)
+        .then(() => store.refreshFormat()),
+    setFontFamily: (family) =>
+      write("characterFontFamily", { type: "text", value: family }),
+    setFontSize: (size) =>
+      write("characterFontSize", { type: "length", value: size }),
+    setTextColor: (swatch) =>
+      write("characterFillColor", { type: "colorRef", value: swatch }),
+    setHighlight: (swatch) => {
+      if (swatch !== "Swatch/None") state.highlight = swatch;
+      write("characterHighlightColor", {
+        type: "colorRef",
+        value: swatch,
+      });
+    },
+    setShading: (swatch) => {
+      state.shading = swatch;
+      void host.text
+        .format([
+          {
+            path: "paragraphShadingOn",
+            value: { type: "bool", value: true },
+          },
+          {
+            path: "paragraphShadingColor",
+            value: { type: "colorRef", value: swatch },
+          },
+          {
+            path: "paragraphShadingTint",
+            value: { type: "length", value: 100 },
+          },
+        ])
+        .then(() => store.refreshFormat());
+    },
+  });
+  for (const [order, { key, title, priority, Group }] of home.entries())
+    disposers.push(
+      host.contribute.controlBarGroup({
+        id: `media.paged.doc.controlBar.${key}`,
+        title,
+        scope: { editContext: WORD_CONTEXT },
+        order: (order + 1) * 10,
+        priority,
+        render: Group,
+      }).dispose,
+    );
 
   const items = [
     { id: "page", align: "start" as const, render: makePageStatus(store) },

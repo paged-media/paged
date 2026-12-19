@@ -35,6 +35,11 @@ import { frameTextRange } from "../../state/frame-text";
 import { useOptionalRegistries } from "../../state/registries-context";
 import { useOptionalSelection } from "../../state/selection-context";
 import { useOptionalTableSelection } from "../../state/table-selection-context";
+import {
+  FrameLevelSwitch,
+  useFrameLevels,
+  type FrameLevelsView,
+} from "../FrameLevelControl";
 import { CONTROL_BAR as M } from "./messages";
 
 type Client = NonNullable<ReturnType<typeof useOptionalCanvasClient>>;
@@ -212,7 +217,7 @@ function useTargetText(): string {
  *  cell, or one cell selected as a cell, through the table's own commands:
  *  up, Select cell (the caret leaves, the cell is selected); down, Edit
  *  cell text (a caret at the start of the cell's text). */
-function CellLevelSwitch() {
+function useCellLevels(): Levels | null {
   const strings = useStrings();
   const registries = useOptionalRegistries();
   const tables = useOptionalTableSelection();
@@ -227,30 +232,31 @@ function CellLevelSwitch() {
   const level = content ? "text" : "cell";
   const run = (id: string) => () =>
     void registries?.commands.invoke(id).catch(() => {});
-  return (
-    <LevelSwitch
-      label={strings.t(M.targetCellLevel)}
-      level={level}
-      levels={[
-        ["cell", strings.t(M.targetCell), run(SELECT_CELL)],
-        ["text", strings.t(M.targetCellText), run(EDIT_CELL_TEXT)],
-      ]}
-    />
-  );
+  return {
+    label: strings.t(M.targetCellLevel),
+    level,
+    levels: [
+      ["cell", strings.t(M.targetCell), run(SELECT_CELL)],
+      ["text", strings.t(M.targetCellText), run(EDIT_CELL_TEXT)],
+    ],
+  };
 }
 
-/** The levels of a target, the current one checked. */
-function LevelSwitch(props: {
+/** The levels of a target: its current one, and each with its way there. */
+interface Levels {
   label: string;
   level: string;
   levels: ReadonlyArray<readonly [string, string, () => void]>;
-}) {
+}
+
+/** The levels of a target, the current one checked. */
+function LevelSwitch(props: Levels) {
   return (
     <span
       role="radiogroup"
       aria-label={props.label}
       data-bar-target-level={props.level}
-      style={segmentsStyle}
+      className="pg-bar-segments"
     >
       {props.levels.map(([l, name, go]) => (
         <button
@@ -260,14 +266,6 @@ function LevelSwitch(props: {
           aria-checked={props.level === l}
           data-target-level={l}
           onClick={go}
-          style={{
-            ...segmentStyle,
-            background:
-              props.level === l ? "var(--selected-bg)" : "transparent",
-            color:
-              props.level === l ? "var(--pg-primary)" : "var(--pg-muted-fg)",
-            fontWeight: props.level === l ? 600 : 400,
-          }}
         >
           {name}
         </button>
@@ -277,7 +275,7 @@ function LevelSwitch(props: {
 }
 
 /** The Frame | Text switch, for one text frame or text inside one. */
-function TextLevelSwitch() {
+function useTextLevels(): Levels | null {
   const strings = useStrings();
   const client = useOptionalCanvasClient();
   const selection = useOptionalSelection();
@@ -328,73 +326,75 @@ function TextLevelSwitch() {
     })();
   };
 
-  return (
-    <LevelSwitch
-      label={strings.t(M.targetLevel)}
-      level={level}
-      levels={[
-        ["frame", strings.t(M.targetFrame), toFrame],
-        ["text", strings.t(M.targetText), toText],
-      ]}
-    />
+  return {
+    label: strings.t(M.targetLevel),
+    level,
+    levels: [
+      ["frame", strings.t(M.targetFrame), toFrame],
+      ["text", strings.t(M.targetText), toText],
+    ],
+  };
+}
+
+/** The target, first on the bar, in the bar's two rows. One that has levels
+ *  is named over them ("Headline · 4 words" over Frame | Text); one that
+ *  has none stands under what kind of target it is ("Objects" over
+ *  "Rectangle"). `context` is that kind, in the bar's words. */
+export function BarTarget({ context }: { context: string }) {
+  return useOptionalCanvasClient() ? (
+    <FrameTarget context={context} />
+  ) : (
+    <Target context={context} frame={null} />
   );
 }
 
-/** The target chip, first on the bar. */
-export function BarTarget() {
+function FrameTarget({ context }: { context: string }) {
+  return <Target context={context} frame={useFrameLevels()} />;
+}
+
+function Target({
+  context,
+  frame,
+}: {
+  context: string;
+  frame: FrameLevelsView | null;
+}) {
   const strings = useStrings();
-  const text = useTargetText();
-  return (
-    <span data-bar-target="" style={chipStyle}>
-      <span
-        // Announced as it changes: what the controls after it edit.
-        role="status"
-        aria-label={strings.t(M.target)}
-        data-bar-target-name=""
-        style={nameStyle}
-        title={text}
-      >
-        {text}
+  const name = useTargetText();
+  const cell = useCellLevels();
+  const text = useTextLevels();
+  const levels = text ?? cell;
+  const named = (
+    <span
+      // Announced as it changes: what the controls after it edit.
+      role="status"
+      aria-label={strings.t(M.target)}
+      data-bar-target-name=""
+      title={name}
+    >
+      {name}
+    </span>
+  );
+  if (!levels && !frame)
+    return (
+      <span data-bar-target="" className="pg-bar-field">
+        <span className="pg-bar-label">
+          <span className="pg-bar-label-name">{context}</span>
+        </span>
+        <span className="pg-bar-control">
+          <span className="pg-bar-target-value">{named}</span>
+        </span>
       </span>
-      <TextLevelSwitch />
-      <CellLevelSwitch />
+    );
+  return (
+    <span data-bar-target="" className="pg-bar-field">
+      <span className="pg-bar-label">
+        <span className="pg-bar-target-name">{named}</span>
+      </span>
+      <span className="pg-bar-control">
+        {levels ? <LevelSwitch {...levels} /> : null}
+        {frame ? <FrameLevelSwitch view={frame} /> : null}
+      </span>
     </span>
   );
 }
-
-const chipStyle: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 8,
-  flexShrink: 0,
-  minWidth: 0,
-  maxWidth: 280,
-  paddingRight: 8,
-  borderRight: "1px solid var(--chrome-divider)",
-};
-
-const nameStyle: React.CSSProperties = {
-  fontSize: 12,
-  fontWeight: 600,
-  color: "var(--pg-fg)",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-};
-
-const segmentsStyle: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  borderRadius: "var(--radius-md)",
-  border: "1px solid var(--chrome-border)",
-};
-
-const segmentStyle: React.CSSProperties = {
-  height: "var(--target, 28px)",
-  minWidth: "var(--target, 28px)",
-  padding: "0 8px",
-  border: "none",
-  borderRadius: "var(--radius-sm)",
-  fontSize: 11.5,
-  cursor: "pointer",
-};

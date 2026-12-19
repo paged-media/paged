@@ -324,6 +324,34 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     return () => ro.disconnect();
   }, [props.client]);
 
+  const { client } = props;
+  // The renderer draws the pasteboard in the tone the stylesheet gives this
+  // element (`--canvas-surround`): the theme's, the user's own (Settings ▸
+  // Pasteboard) or a host's, read again whenever the root's change.
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+    const send = () => {
+      const rgb = getComputedStyle(wrapper)
+        .backgroundColor.match(/\d+(\.\d+)?/g)
+        ?.slice(0, 3)
+        .map((v) => Math.round(Number(v)));
+      if (rgb?.length !== 3) return;
+      client.setPasteboard?.(
+        `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`,
+      );
+    };
+    send();
+    const root = wrapper.closest("[data-paged-editor]");
+    if (!root) return;
+    const observer = new MutationObserver(send);
+    observer.observe(root, {
+      attributes: true,
+      attributeFilter: ["class", "style", "data-pasteboard", "data-contrast"],
+    });
+    return () => observer.disconnect();
+  }, [client]);
+
   // Re-fit the camera when the DOCUMENT changes, not when its page list
   // does. Keyed on the page-id signature, every inserted or deleted page
   // re-fitted to the whole document: a fifty-record Data Merge left the

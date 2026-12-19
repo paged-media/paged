@@ -67,6 +67,9 @@ import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import { focusCanvasViewport } from "../../focus/canvas-surface";
 import { Icon } from "../../icons";
 import { closeDocumentTab } from "../../state/commands/file-commands";
+import { PAGED_FILE_NEW_DIALOG } from "../../state/commands/new-document";
+import { useRegistryView } from "../../state/live";
+import { useRegistries } from "../../state/registries-context";
 import { documentNames, useDocumentNames } from "../../state/documents/names";
 import {
   documentSessionsOf,
@@ -260,9 +263,30 @@ export function DocumentTabs() {
                   if (!(await closeDocumentTab(paged, s.key))) return;
             }}
           />
+          <NewDocument />
         </div>
       )}
     </>
+  );
+}
+
+/** New document…, beside the tabs it will join. */
+function NewDocument() {
+  const commands = useRegistryView(useRegistries().commands);
+  const command = commands.get(PAGED_FILE_NEW_DIALOG);
+  if (!command || commands.offered?.(PAGED_FILE_NEW_DIALOG) === false)
+    return null;
+  return (
+    <button
+      type="button"
+      data-dl-new-document=""
+      aria-label={command.title}
+      title={command.title}
+      onClick={() => void commands.invoke(PAGED_FILE_NEW_DIALOG)}
+      style={listButtonStyle}
+    >
+      <Icon name="ui-plus" size={16} />
+    </button>
   );
 }
 
@@ -373,6 +397,7 @@ function DocumentTab({
         }}
         style={tabButtonStyle}
       >
+        <Icon name="ui-page" size={15} style={{ flexShrink: 0 }} />
         <span style={nameStyle}>
           <span
             style={
@@ -611,7 +636,10 @@ const stripStyle: CSSProperties = {
   display: "flex",
   alignSelf: "stretch",
   minWidth: 0,
-  overflow: "hidden",
+  // With more tabs than fit and nothing condensed, the rest scroll.
+  overflowX: "auto",
+  overflowY: "hidden",
+  scrollbarWidth: "none",
 };
 
 function tabStyle(shown: boolean, moving: boolean): CSSProperties {
@@ -622,19 +650,12 @@ function tabStyle(shown: boolean, moving: boolean): CSSProperties {
     // The cross, and room for the end of a name (the allocator's
     // DOCUMENT_TAB_MIN_PX at Compact density).
     minWidth: "calc(84px + var(--target))",
-    maxWidth: 220,
+    maxWidth: 260,
     // With more tabs than fit and nothing condensed, it stays in sight.
     ...(shown ? { position: "sticky", left: 0, right: 0, zIndex: 1 } : {}),
-    boxShadow: moving
-      ? "var(--shadow-floating)"
-      : shown
-        ? "inset 0 -2px 0 var(--pg-text-primary)"
-        : "none",
-    background: moving
-      ? "var(--pg-panel)"
-      : shown
-        ? "var(--pg-panel-header)"
-        : "transparent",
+    boxShadow: moving ? "var(--shadow-floating)" : "none",
+    borderRight: "1px solid var(--pg-group-perimeter)",
+    background: moving || shown ? "var(--pg-panel)" : "transparent",
     color: shown ? "var(--pg-text-primary)" : "var(--pg-text-secondary)",
     fontWeight: shown ? 600 : 400,
   };
@@ -647,13 +668,13 @@ const tabButtonStyle: CSSProperties = {
   flex: "1 1 auto",
   minWidth: 0,
   height: "100%",
-  padding: "0 4px 0 10px",
+  padding: "0 4px 0 12px",
   border: "none",
   background: "transparent",
   color: "inherit",
   font: "inherit",
   fontFamily: "var(--font-sans)",
-  fontSize: 12.5,
+  fontSize: 13.5,
   cursor: "pointer",
   touchAction: "none",
 };

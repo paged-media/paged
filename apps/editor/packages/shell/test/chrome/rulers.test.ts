@@ -121,6 +121,15 @@ describe('minor ticks (editor ADR "Page lenses and semantic zoom")', () => {
     }
   });
 
+  test("fewer outside the detail tier: a fifth of a step, never a tenth", () => {
+    // A step of 100 at 50 %: fifths are 10 px apart, tenths 5.
+    expect(rulerStep(0.5, 0, 1000)).toBe(100);
+    expect(rulerMinorTicks(0.5, 0, 101, false)).toEqual([
+      10, 20, 30, 40, 60, 70, 80, 90,
+    ]);
+    expect(rulerMinorTicks(0.5, 0, 51)).toHaveLength(9);
+  });
+
   test("none for a ruler of no length or an unmeasured camera", () => {
     expect(rulerMinorTicks(1, 0, 0)).toEqual([]);
     expect(rulerMinorTicks(0, 0, 1000)).toEqual([]);

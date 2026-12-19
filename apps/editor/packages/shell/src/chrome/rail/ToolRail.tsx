@@ -78,6 +78,7 @@ import {
   railToolsStyle,
   railToolbarStyle,
   clusterStyle,
+  footScrollStyle,
   footStyle,
   dividerStyle,
   allToolsStyle,
@@ -133,11 +134,14 @@ const FloatingToolPalette = lazyPart(() =>
 
 export function ToolRail({
   foot,
+  footEnd,
   hostToolIds,
   defaultLayout = "expanded",
   height: fixedHeight,
 }: {
   foot?: ReactNode;
+  /** What stays at the bottom of the foot while the rest of it scrolls. */
+  footEnd?: ReactNode;
   /** The layout while the user has chosen none: Direct Layout's rail is
    *  one column (54 px), the cockpit's two (editor ADR 1255). */
   defaultLayout?: RailLayout;
@@ -521,7 +525,7 @@ export function ToolRail({
       style={{
         ...railStyle,
         ...(layout === "single" ? { width: SINGLE_RAIL_WIDTH } : {}),
-        gridTemplateRows: railRows(pitch, wanted),
+        gridTemplateRows: railRows(pitch, wanted, footEnd != null),
       }}
       aria-label={strings.t(TOOL_RAIL.tools)}
       data-tool-rail="ready"
@@ -645,8 +649,11 @@ export function ToolRail({
           style={footStyle}
           {...footRoving}
         >
-          <div style={dividerStyle} aria-hidden />
-          {foot}
+          <div style={footScrollStyle}>
+            <div style={dividerStyle} aria-hidden />
+            {foot}
+          </div>
+          {footEnd}
         </div>
       )}
 

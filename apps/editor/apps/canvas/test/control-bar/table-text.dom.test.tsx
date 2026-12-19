@@ -132,7 +132,7 @@ function Bar() {
     selected = contentSelection;
     setSelected = setContentSelection;
   });
-  return <ControlBar width={1680} />;
+  return <ControlBar width={2400} />;
 }
 
 async function mount(): Promise<H> {

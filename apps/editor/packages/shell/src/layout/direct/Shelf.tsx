@@ -19,9 +19,10 @@
 
 // The Direct Layout bottom shelf (brief ch03, about 40 px closed):
 //
-//   Preflight · Links · Data · Find results | ‹ page / total › | Fit ▾ zoom · full screen · All panels
+//   Preflight · Links · Data · Find results | ‹ page / total › | Fit ▾ zoom · full screen | All panels
 //
-// Its drawers open upward over the work area, so a long list or a
+// It stands under the canvas and the right dock; All panels under that
+// dock, at its width, with the button that hides and shows it. Its drawers open upward over the work area, so a long list or a
 // comparison does not replace the spread; one is open at a time, Escape
 // or its button closes it. A drawer shows its registered panel through
 // PanelHost; one the editor does not offer has no button. Preflight's
@@ -33,7 +34,13 @@
 // picker with locations is SH-2's.
 
 import { useStrings } from "@paged-media/strings";
-import { useEffect, useId, useState, type CSSProperties } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useState,
+  type CSSProperties,
+} from "react";
 
 import { FOCUS_WORKSPACE_COMMAND } from "../../cockpit/focus-workspace";
 import { PanelHost } from "../../cockpit/PanelHost";
@@ -47,6 +54,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { openPanelPicker } from "../../chrome/PanelPicker";
 import { Icon } from "../../icons";
+import { useChromeRegions } from "../../state/chrome-regions";
 import { useNavigationHistoryState } from "../../state/camera-context";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
@@ -65,6 +73,8 @@ import { useCurrentPage } from "../../state/use-current-page";
 import { useViewedSpread } from "../../state/viewed-spread";
 import { checkStatusOf, STATUS } from "./check-status";
 import { SHELF_DRAWERS, type ShelfDrawerId } from "./composition";
+import { useDirectLayout } from "./direct-layout-state";
+import { dockCollapseId, dockWidth } from "./layout-model";
 import { LocationsButton } from "./LocationsPopover";
 import {
   Popover,
@@ -144,39 +154,61 @@ export function Shelf() {
           </div>
         </section>
       )}
-      <div className="pg-shelf" style={shelfRowStyle}>
-        <div role="group" style={clusterStyle}>
-          {drawers.map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              data-dl-shelf-drawer={d.id}
-              data-dl-id={d.panel}
-              aria-expanded={open === d.id}
-              aria-controls={open === d.id ? drawerDomId : undefined}
-              onClick={() => setOpen(open === d.id ? null : d.id)}
-              title={panels.get(d.panel)?.title}
-              style={shelfButtonStyle(open === d.id)}
-            >
-              <Icon name={DRAWER_ICON[d.id]} size={14} />
-              <span className="pg-shelf-word">
-                {panels.get(d.panel)?.title}
-              </span>
-              {d.id === "preflight" && <PreflightState />}
-            </button>
-          ))}
+      <div style={shelfRowStyle}>
+        <div className="pg-shelf" style={workRowStyle}>
+          <div role="group" style={clusterStyle}>
+            {drawers.map((d, i) => (
+              <Fragment key={d.id}>
+                {i > 0 && <span style={dividerStyle} aria-hidden />}
+                <button
+                  type="button"
+                  data-dl-shelf-drawer={d.id}
+                  data-dl-id={d.panel}
+                  aria-expanded={open === d.id}
+                  aria-controls={open === d.id ? drawerDomId : undefined}
+                  onClick={() => setOpen(open === d.id ? null : d.id)}
+                  title={panels.get(d.panel)?.title}
+                  style={shelfButtonStyle(open === d.id)}
+                >
+                  {d.id === "preflight" ? (
+                    <PreflightMark />
+                  ) : (
+                    <Icon name={DRAWER_ICON[d.id]} size={16} />
+                  )}
+                  <span className="pg-shelf-word">
+                    {panels.get(d.panel)?.title}
+                  </span>
+                  {d.id === "preflight" && <PreflightState />}
+                </button>
+              </Fragment>
+            ))}
+          </div>
+          <span style={{ flex: "1 0 0" }} />
+          <PageNavigator />
+          <LocationsButton />
+          <span style={dividerStyle} aria-hidden />
+          <FitMenu />
+          <OverviewPopover />
+          <span style={dividerStyle} aria-hidden />
+          <ZoomControl side="top" quiet />
+          <FullScreenButton />
         </div>
-        <span style={{ flex: 1 }} />
-        <PageNavigator />
-        <LocationsButton />
-        <span style={dividerStyle} aria-hidden />
-        <FitMenu />
-        <OverviewPopover />
-        <ZoomControl side="top" />
-        <FullScreenButton />
         <AllPanels />
       </div>
     </footer>
+  );
+}
+
+/** Preflight's mark: a tick on green once a check is clear, the shield
+ *  until then. */
+function PreflightMark() {
+  const view = useCheckView("layout");
+  if (checkStatusOf(view, view.result?.at ?? 0).tone !== "clear")
+    return <Icon name="ui-shield" size={16} />;
+  return (
+    <span aria-hidden style={tickStyle}>
+      <Icon name="ui-check" size={12} />
+    </span>
   );
 }
 
@@ -264,31 +296,30 @@ function PreflightState() {
   ]
     .filter((line): line is string => line !== null && line !== "")
     .join(" ");
-  const good = status.tone === "clear";
-  const neutral = status.tone === "unchecked" || status.tone === "stale";
+  const quiet =
+    status.tone === "clear" ||
+    status.tone === "unchecked" ||
+    status.tone === "stale";
   return (
     <span
       data-dl-preflight={status.tone}
       data-dl-check-detail={detail}
       data-dl-check-revision={status.revision ?? undefined}
       title={detail}
-      className="pg-value"
-      style={{
-        padding: "1px 6px",
-        borderRadius: "var(--density-field-radius)",
-        fontSize: 11.5,
-        background: good
-          ? "var(--pg-success-bed)"
-          : neutral
-            ? "transparent"
-            : "var(--pg-warning-bed)",
-        color: good
-          ? "var(--pg-success-fg)"
-          : neutral
-            ? "var(--pg-text-secondary)"
-            : "var(--pg-warning-fg)",
-        border: neutral ? "1px solid var(--pg-field-outline)" : "none",
-      }}
+      // What needs no one's attention is quiet, and the first to go in a
+      // narrow shelf (globals.css).
+      className={`pg-value ${quiet ? "pg-shelf-quiet" : ""}`}
+      style={
+        quiet
+          ? { fontSize: 13, color: "var(--pg-text-secondary)" }
+          : {
+              padding: "1px 6px",
+              borderRadius: "var(--density-field-radius)",
+              fontSize: 12,
+              background: "var(--pg-warning-bed)",
+              color: "var(--pg-warning-fg)",
+            }
+      }
     >
       {text}
       <span style={visuallyHidden}>{` · ${detail}`}</span>
@@ -344,29 +375,33 @@ function PageNavigator() {
         className="pg-value"
         aria-live="polite"
         data-dl-viewed={known ? viewed.pageIds.join(" ") : undefined}
-        style={{
-          minWidth: 56,
-          textAlign: "center",
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 4,
-        }}
+        title={
+          known
+            ? strings.t(DL.pageOf, {
+                current: page.index + 1,
+                total: page.count,
+              })
+            : undefined
+        }
+        style={pagesStyle}
       >
-        {known && (
-          <Icon
-            name="ui-eye"
-            size={12}
-            title={strings.t(PAGE_SELECTION.viewed, {
-              pages: pagesPhrase(viewed.pageIds, order),
-            })}
-          />
+        {known ? (
+          <>
+            <Icon
+              name="ui-eye"
+              size={12}
+              title={strings.t(PAGE_SELECTION.viewed, {
+                pages: pagesPhrase(viewed.pageIds, order),
+              })}
+            />
+            <span>
+              {pageRange(viewed.pageIds, order) || page.index + 1}
+              <span style={totalStyle}> / {page.count}</span>
+            </span>
+          </>
+        ) : (
+          strings.t(DL.noPages)
         )}
-        {known
-          ? strings.t(DL.pageOf, {
-              current: page.index + 1,
-              total: page.count,
-            })
-          : strings.t(DL.noPages)}
       </span>
       {step(
         "paged.view.nextPage",
@@ -493,23 +528,60 @@ function FullScreenButton() {
   );
 }
 
-/** Every panel the editor offers, in the All panels picker (07.01). */
+/** Every panel the editor offers, in the All panels picker (07.01), and the
+ *  right dock's button: the foot of that dock, at its width while it is
+ *  docked. */
 function AllPanels() {
   const strings = useStrings();
   const scope = useEditorScope();
+  const chrome = useChromeRegions();
+  const { workspace, layout, keptOpen, setClosed } = useDirectLayout();
+  const id = dockCollapseId("right");
+  const dock = chrome.has("right");
+  const closed = layout.collapsed.includes(id);
+  const docked =
+    dock &&
+    !closed &&
+    (!layout.autoCollapsed.includes(id) || keptOpen.includes(id));
+  const toggle = strings.t(docked ? DL.hideDock : DL.showDock, {
+    dock: strings.t(DL.rightDock),
+  });
   return (
-    <button
-      type="button"
-      data-dl-all-panels
-      aria-haspopup="dialog"
-      aria-label={strings.t(DL.allPanels)}
-      title={strings.t(DL.allPanels)}
-      onClick={() => openPanelPicker(scope, null)}
-      style={shelfButtonStyle(false)}
+    <div
+      role="group"
+      data-dl-dock-foot={docked ? "docked" : "away"}
+      style={{
+        ...footStyle,
+        ...(docked ? { width: dockWidth(workspace, "right") } : {}),
+      }}
     >
-      <Icon name="ui-grid" size={14} />
-      <span className="pg-shelf-word">{strings.t(DL.allPanels)}</span>
-    </button>
+      <button
+        type="button"
+        data-dl-all-panels
+        aria-haspopup="dialog"
+        title={strings.t(DL.allPanels)}
+        onClick={() => openPanelPicker(scope, null)}
+        style={{ ...shelfButtonStyle(false), fontWeight: 600 }}
+      >
+        <Icon name="ui-dock-right" size={16} />
+        <span>{strings.t(DL.allPanels)}</span>
+      </button>
+      {docked && (
+        <>
+          <span style={{ flex: 1 }} />
+          <button
+            type="button"
+            data-dl-hide-dock="right"
+            aria-label={toggle}
+            title={toggle}
+            onClick={() => setClosed(id, true)}
+            style={iconButtonStyle}
+          >
+            <Icon name="ui-chevrons-right" size={16} />
+          </button>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -519,29 +591,73 @@ const shelfStyle: CSSProperties = {
   position: "relative",
   flexShrink: 0,
   height: "max(40px, calc(var(--target) + 8px))",
-  background: "var(--pg-bar)",
+  background: "var(--pg-frame)",
   color: "var(--pg-text-primary)",
   borderTop: "1px solid var(--pg-group-perimeter)",
-  fontSize: 12.5,
+  fontSize: 13,
 };
 
-// The controls' row, apart from the drawer: the container its narrow
-// arrangement is measured by (globals.css, `.pg-shelf`).
+// The controls' row, apart from the drawer.
 const shelfRowStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "stretch",
+  height: "100%",
+  whiteSpace: "nowrap",
+};
+
+// What stands under the canvas: the container its narrow arrangement is
+// measured by (globals.css, `.pg-shelf`).
+const workRowStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
   display: "flex",
   alignItems: "center",
   gap: 8,
-  height: "100%",
   padding: "0 8px",
-  whiteSpace: "nowrap",
   // Touch-sized controls in a narrow editor: the row scrolls to the last.
   overflowX: "auto",
   overflowY: "hidden",
   scrollbarWidth: "none",
 };
 
+// What stands under the right dock.
+const footStyle: CSSProperties = {
+  flexShrink: 0,
+  boxSizing: "border-box",
+  display: "flex",
+  alignItems: "center",
+  padding: "0 8px",
+  borderInlineStart: "1px solid var(--pg-group-perimeter)",
+};
+
+const tickStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 16,
+  height: 16,
+  borderRadius: "50%",
+  background: "var(--pg-success-fg)",
+  color: "var(--pg-success-bed)",
+};
+
+const pagesStyle: CSSProperties = {
+  minWidth: 56,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 5,
+  fontWeight: 600,
+};
+
+const totalStyle: CSSProperties = {
+  fontWeight: 400,
+  color: "var(--pg-text-secondary)",
+};
+
 const clusterStyle: CSSProperties = {
   display: "inline-flex",
+  flexShrink: 0,
   alignItems: "center",
   gap: 2,
 };
@@ -549,6 +665,7 @@ const clusterStyle: CSSProperties = {
 function shelfButtonStyle(on: boolean): CSSProperties {
   return {
     display: "inline-flex",
+    flexShrink: 0,
     alignItems: "center",
     gap: 6,
     height: 28,
@@ -557,10 +674,10 @@ function shelfButtonStyle(on: boolean): CSSProperties {
     borderRadius: "var(--density-field-radius)",
     boxShadow: on ? "inset 0 -2px 0 var(--pg-text-primary)" : "none",
     background: "transparent",
-    color: on ? "var(--pg-text-primary)" : "var(--pg-text-secondary)",
+    color: "var(--pg-text-primary)",
     fontFamily: "var(--font-sans)",
-    fontSize: 12.5,
-    fontWeight: on ? 600 : 400,
+    fontSize: 13,
+    fontWeight: on ? 600 : 500,
     cursor: "pointer",
   };
 }
@@ -596,6 +713,7 @@ const pickedStyle: CSSProperties = {
 };
 
 const dividerStyle: CSSProperties = {
+  flexShrink: 0,
   width: 1,
   height: 18,
   background: "var(--pg-group-perimeter)",

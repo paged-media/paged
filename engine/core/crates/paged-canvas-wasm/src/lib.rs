@@ -98,6 +98,9 @@ mod wasm {
         /// and is tuneable via `setSceneCacheBudget`.
         #[cfg(feature = "gpu")]
         scene_cache: SceneCache,
+        /// The tone around the pages of a presented frame (`setPasteboard`).
+        #[cfg(feature = "gpu")]
+        pasteboard: paged_compose::Color,
     }
 
     /// The page-scene cache, keyed by page and view (editor ADR 287;
@@ -134,6 +137,8 @@ mod wasm {
                 presenter: GpuSlot::default(),
                 #[cfg(feature = "gpu")]
                 scene_cache: SceneCache::new(DEFAULT_SCENE_CACHE_PAGES),
+                #[cfg(feature = "gpu")]
+                pasteboard: paged_compose::Color::rgba(0.831, 0.851, 0.871, 1.0),
             }
         }
 
@@ -698,6 +703,15 @@ mod wasm {
             }
         }
 
+        /// The pasteboard: what [`Self::present_frame`] clears the surface
+        /// with around the pages, 8-bit sRGB. The host's interface chooses
+        /// it; pages, snapshots and exports never have it.
+        #[cfg(feature = "gpu")]
+        #[wasm_bindgen(js_name = setPasteboard)]
+        pub fn set_pasteboard(&mut self, red: u8, green: u8, blue: u8) {
+            self.pasteboard = paged_compose::Color::from_srgb8(red, green, blue);
+        }
+
         /// Render the visible pages at the current camera into the
         /// bound surface. Camera operates in CSS pixels; the
         /// presenter applies `dpr` internally as we bake it into the
@@ -811,7 +825,7 @@ mod wasm {
 
             // Pass 2: the (scene, transform) list. Every visible page's
             // entry is present after pass 1.
-            let bg = paged_compose::Color::rgba(0.831, 0.851, 0.871, 1.0);
+            let bg = self.pasteboard;
             let compose = |m: [f32; 6], x: f32, y: f32| {
                 let (ex, ey) = apply(m, x, y);
                 [m[0], m[1], m[2], m[3], ex, ey]

@@ -295,7 +295,11 @@ export function OriginControl({ disabled }: { disabled?: boolean }) {
   return (
     <span data-control-field="origin" style={{ display: "inline-flex" }}>
       {/* As large as the bar has room for where the pointer is coarse. */}
-      <SharedReferencePointGrid disabled={disabled} size={touch ? 14 : 8} />
+      <SharedReferencePointGrid
+        disabled={disabled}
+        size={touch ? 14 : 10}
+        bar
+      />
     </span>
   );
 }

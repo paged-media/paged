@@ -47,21 +47,29 @@ const CELL_NAMES = [
   M.bottomRight,
 ] as const;
 
+/** The mark's side in a cell of the control bar's grid, px. */
+const BAR_MARK = 6;
+
 /** Cell indices run row-major: 0 = top-left … 8 = bottom-right. */
 export function ReferencePointGrid({
   value = 0,
   onChange,
   disabled,
   size = 12,
+  bar = false,
 }: {
   value?: number;
   onChange?: (index: number) => void;
   disabled?: boolean;
-  /** A cell's side in px (the bar's grid is smaller than a panel's). */
+  /** A cell's side in px. */
   size?: number;
+  /** The control bar's grid: the cells fill the field, so each is as large
+   *  a target as its height allows, around a mark of 6 px. */
+  bar?: boolean;
 }) {
   const strings = useStrings();
   const inert = disabled || onChange == null;
+  const markInset = bar ? (size - BAR_MARK) / 2 : 0;
   // Arrows move the choice inside the grid (a radio group's keys).
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (inert) return;
@@ -95,11 +103,11 @@ export function ReferencePointGrid({
         display: "inline-grid",
         gridTemplateColumns: `repeat(3, ${size}px)`,
         gridTemplateRows: `repeat(3, ${size}px)`,
-        gap: 2,
-        padding: 5,
-        borderRadius: 6,
-        border: "1px solid var(--pg-border)",
-        background: "var(--pg-bg)",
+        gap: bar ? 0 : 2,
+        padding: bar ? 0 : 5,
+        borderRadius: "var(--density-field-radius, 4px)",
+        border: "1px solid var(--pg-field-outline)",
+        background: "var(--pg-field)",
         opacity: inert ? 0.55 : 1,
       }}
     >
@@ -119,15 +127,27 @@ export function ReferencePointGrid({
             style={{
               width: size,
               height: size,
-              padding: 0,
-              borderRadius: 2,
-              border: on
-                ? "1px solid var(--pg-primary)"
-                : "1px solid var(--chrome-divider)",
-              background: on ? "var(--pg-primary)" : "transparent",
+              padding: markInset,
+              border: "none",
+              background: "transparent",
               cursor: inert ? "default" : "pointer",
             }}
-          />
+          >
+            <span
+              aria-hidden
+              style={{
+                display: "block",
+                boxSizing: "border-box",
+                width: "100%",
+                height: "100%",
+                borderRadius: 2,
+                border: on
+                  ? "1px solid var(--pg-primary)"
+                  : `1px solid var(${bar ? "--pg-text-secondary" : "--chrome-divider"})`,
+                background: on ? "var(--pg-primary)" : "transparent",
+              }}
+            />
+          </button>
         );
       })}
     </div>
@@ -144,9 +164,11 @@ export function useOriginName(): (origin: number) => string {
 export function SharedReferencePointGrid({
   disabled,
   size,
+  bar,
 }: {
   disabled?: boolean;
   size?: number;
+  bar?: boolean;
 }) {
   const reference = useReferencePoint();
   return (
@@ -154,6 +176,7 @@ export function SharedReferencePointGrid({
       value={reference.origin}
       disabled={disabled}
       size={size}
+      bar={bar}
       onChange={(i) => {
         if (isReferenceOrigin(i)) reference.setOrigin(i);
       }}

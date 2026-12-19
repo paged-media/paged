@@ -65,7 +65,22 @@ export function FrameLevelControl() {
   return useOptionalCanvasClient() ? <FrameLevels /> : null;
 }
 
-function FrameLevels() {
+/** The levels of the frame in hand, or null when it has only the one. */
+export interface FrameLevelsView {
+  readonly label: string;
+  readonly current: string;
+  readonly levels: ReadonlyArray<{
+    readonly level: FrameLevel;
+    readonly hint: string;
+    readonly go: () => void;
+  }>;
+  /** A picture frame's original link is named beside them. */
+  readonly pictureOf: ElementId | null;
+}
+
+/** The levels of the selected frame, or of the frame the active context was
+ *  entered on. Needs an engine client. */
+export function useFrameLevels(): FrameLevelsView | null {
   const strings = useStrings();
   const contexts = useEditContextStack();
   const { elementSelection, elementGeometry } = useSelection();
@@ -131,43 +146,52 @@ function FrameLevels() {
             : FRAME_CONTENT.editImageHint,
     );
 
+  return {
+    label: strings.t(FRAME_CONTENT.label),
+    current,
+    levels: levels.map((level, i) => ({
+      level,
+      hint: hintOf(level),
+      go: () => go(level, i),
+    })),
+    pictureOf: geometry?.hasImage === true ? frame : null,
+  };
+}
+
+function FrameLevels() {
+  const view = useFrameLevels();
+  return view ? <FrameLevelSwitch view={view} /> : null;
+}
+
+/** The levels as joined choices, the picture's link after them. */
+export function FrameLevelSwitch({ view }: { view: FrameLevelsView }) {
   return (
     <>
       <div
         role="radiogroup"
-        aria-label={strings.t(FRAME_CONTENT.label)}
+        aria-label={view.label}
         data-frame-levels=""
-        data-frame-level-current={current}
-        style={groupStyle}
+        data-frame-level-current={view.current}
+        className="pg-bar-segments"
       >
-        {levels.map((level, i) => {
-          const on = i === currentIndex;
-          const hint = hintOf(level);
-          return (
-            <button
-              key={level.id}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              aria-description={hint}
-              title={`${level.label} · ${hint}`}
-              data-frame-level={level.id}
-              data-frame-level-hint={hint}
-              data-active={on ? "true" : undefined}
-              onClick={() => go(level, i)}
-              style={{
-                ...segmentStyle,
-                background: on ? "var(--selected-bg)" : "transparent",
-                color: on ? "var(--pg-primary)" : "var(--pg-muted-fg)",
-                fontWeight: on ? 600 : 400,
-              }}
-            >
-              {level.label}
-            </button>
-          );
-        })}
+        {view.levels.map(({ level, hint, go }) => (
+          <button
+            key={level.id}
+            type="button"
+            role="radio"
+            aria-checked={level.id === view.current}
+            aria-description={hint}
+            title={`${level.label} · ${hint}`}
+            data-frame-level={level.id}
+            data-frame-level-hint={hint}
+            data-active={level.id === view.current ? "true" : undefined}
+            onClick={go}
+          >
+            {level.label}
+          </button>
+        ))}
       </div>
-      {geometry?.hasImage === true ? <OriginalLink frame={frame} /> : null}
+      {view.pictureOf ? <OriginalLink frame={view.pictureOf} /> : null}
     </>
   );
 }
@@ -182,7 +206,7 @@ function OriginalLink({ frame }: { frame: ElementId }) {
   const name = fileNameOf(link.uri);
   return (
     <span
-      className="pg-ui-xs"
+      className="pg-bar-note"
       data-frame-link={link.uri}
       title={strings.t(FRAME_CONTENT.originalLink, { name: link.uri })}
       style={linkStyle}
@@ -209,28 +233,4 @@ const linkStyle: React.CSSProperties = {
   maxWidth: 180,
   overflow: "hidden",
   textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-  color: "var(--pg-muted-fg)",
-};
-
-const groupStyle: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  flexShrink: 0,
-  height: 24,
-  padding: 2,
-  gap: 2,
-  borderRadius: "var(--radius-md)",
-  border: "1px solid var(--chrome-border)",
-};
-
-const segmentStyle: React.CSSProperties = {
-  height: 20,
-  padding: "0 8px",
-  border: "none",
-  borderRadius: "var(--radius-sm)",
-  font: "inherit",
-  fontSize: 12,
-  whiteSpace: "nowrap",
-  cursor: "pointer",
 };

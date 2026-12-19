@@ -157,10 +157,10 @@ export function ToolPill(props: {
   onClick?: () => void;
   testId?: string;
 }) {
-  const [hover, setHover] = useState(false);
   return (
     <button
       type="button"
+      className="pg-tool-pill"
       title={props.title}
       disabled={props.disabled}
       // A pill that toggles says whether it is on.
@@ -168,27 +168,6 @@ export function ToolPill(props: {
       data-cockpit-action={props.testId}
       data-on={props.on ? "" : undefined}
       onClick={props.onClick}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        width: 30,
-        height: 30,
-        borderRadius: "var(--radius-md)",
-        border: "none",
-        background: props.on
-          ? "var(--selected-bg)"
-          : hover && !props.disabled
-            ? "var(--hover)"
-            : "transparent",
-        color: props.on ? "var(--pg-primary)" : "var(--chrome-icon)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        cursor: props.disabled ? "default" : "pointer",
-        opacity: props.disabled ? 0.45 : 1,
-        flexShrink: 0,
-        padding: 0,
-      }}
     >
       <Icon name={props.icon} size={17} />
     </button>
@@ -205,50 +184,18 @@ export function Chip(props: {
   onClick?: () => void;
   testId?: string;
 }) {
-  const [hover, setHover] = useState(false);
   return (
     <button
       type="button"
+      className="pg-bar-button"
       disabled={props.disabled}
       title={props.title}
       data-cockpit-action={props.testId}
       data-on={props.on ? "" : undefined}
+      data-primary={props.primary ? "" : undefined}
       onClick={props.onClick}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 6,
-        height: 28,
-        padding: "0 11px",
-        borderRadius: "var(--radius-md)",
-        border: props.primary
-          ? "none"
-          : props.on
-            ? "1px solid var(--pg-primary)"
-            : "1px solid var(--chrome-divider)",
-        background: props.primary
-          ? "var(--pg-primary)"
-          : props.on
-            ? "var(--selected-bg)"
-            : hover && !props.disabled
-              ? "var(--hover)"
-              : "transparent",
-        color: props.primary
-          ? "var(--pg-primary-fg)"
-          : props.on
-            ? "var(--pg-primary)"
-            : "var(--chrome-menu-text)",
-        fontFamily: "var(--font-sans)",
-        fontSize: 12,
-        fontWeight: props.primary ? 600 : 400,
-        cursor: props.disabled ? "default" : "pointer",
-        opacity: props.disabled ? 0.45 : 1,
-        whiteSpace: "nowrap",
-      }}
     >
-      {props.icon ? <Icon name={props.icon} size={14} /> : null}
+      {props.icon ? <Icon name={props.icon} size={16} /> : null}
       {props.children}
     </button>
   );

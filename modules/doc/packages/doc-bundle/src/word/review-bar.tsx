@@ -521,35 +521,35 @@ function capitalize(s: string): string {
 }
 
 const button: CSSProperties = {
-  height: 26,
-  minWidth: 26,
-  padding: "0 8px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "transparent",
-  color: "var(--pg-fg)",
+  height: "var(--bar-control-h, 32px)",
+  minWidth: "var(--bar-control-h, 32px)",
+  padding: "0 10px",
+  border: "1px solid var(--pg-field-outline)",
+  borderRadius: "var(--density-field-radius, 4px)",
+  background: "var(--pg-field)",
+  color: "var(--pg-text-primary)",
   font: "inherit",
-  fontSize: 12,
+  fontSize: 14,
   cursor: "pointer",
   whiteSpace: "nowrap",
 };
 const buttonOn: CSSProperties = {
   background: "var(--pg-selected-ref)",
-  color: "var(--pg-link)",
+  color: "var(--pg-selected-ref-fg)",
 };
 const select: CSSProperties = {
-  height: 26,
+  height: "var(--bar-control-h, 32px)",
   maxWidth: 180,
   padding: "0 4px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "var(--pg-muted)",
-  color: "var(--pg-fg)",
-  fontSize: 12,
+  border: "1px solid var(--pg-field-outline)",
+  borderRadius: "var(--density-field-radius, 4px)",
+  background: "var(--pg-field)",
+  color: "var(--pg-text-primary)",
+  fontSize: 14,
 };
 const readout: CSSProperties = {
-  fontSize: 12,
-  color: "var(--pg-fg)",
+  fontSize: 14,
+  color: "var(--pg-text-primary)",
   whiteSpace: "nowrap",
   fontVariantNumeric: "tabular-nums",
 };

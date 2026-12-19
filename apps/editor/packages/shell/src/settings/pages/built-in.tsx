@@ -81,7 +81,9 @@ import { ViewScalePage } from "./view-scale";
 
 export const PAGE = defineMessages("settings.pages", {
   effectiveTheme: "System is {theme} now",
-  headerSwitch: "The theme switch in the header changes this same preference.",
+  headerSwitch: "Edit ▸ Settings ▸ Appearance changes this same preference.",
+  pasteboardNote:
+    "The tone around the pages. It changes no page, proof or export.",
   sample: "Inspector preview",
   sampleSelected: "Feature title",
   sampleSelectedState: "Selected",
@@ -201,6 +203,7 @@ function BoundRow({ entry }: { entry: DirectoryEntry }) {
 function AppearancePage() {
   const strings = useStrings();
   const [theme, setTheme] = useSetting<string>("paged.theme");
+  const [pasteboard, setPasteboard] = useSetting<string>("paged.pasteboard");
   const effective = useEffectiveTheme();
   const t = strings.t;
   return (
@@ -229,6 +232,20 @@ function AppearancePage() {
             ["dark", t(VALUE.dark)],
           ]}
           onChoose={setTheme}
+        />
+      </SettingRow>
+      <SettingRow id="paged.pasteboard" detail={t(PAGE.pasteboardNote)}>
+        <Choices
+          id="paged.pasteboard"
+          label={labelOf(strings, "paged.pasteboard")}
+          value={pasteboard}
+          options={[
+            ["interface", t(VALUE.asInterface)],
+            ["light", t(VALUE.light)],
+            ["medium", t(VALUE.midGrey)],
+            ["dark", t(VALUE.dark)],
+          ]}
+          onChoose={setPasteboard}
         />
       </SettingRow>
     </>

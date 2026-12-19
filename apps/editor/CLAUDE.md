@@ -181,7 +181,7 @@ normative target and amends it where they differ. In this repo:
   follows `prefers-color-scheme`); a saved Light or Dark is kept
   (`state/theme-context.tsx`, `paged.theme`; ADR 1248 DL-D4).
 - **Direct Layout roles** (ADR 1248 DL-D1, ADR 210 amendment of
-  2026-12-17): `--pg-dock-bed`, `--pg-panel`, `--pg-panel-header`,
+  2026-12-17): `--pg-dock-bed`, `--pg-frame`, `--pg-panel`, `--pg-panel-header`,
   `--pg-bar`, `--pg-text-primary`/`-secondary`, `--pg-field`,
   `--pg-field-outline`, `--pg-group-perimeter`, `--pg-focus`/`--pg-link`,
   `--pg-selected-ref`(`-fg`), `--pg-tool-active`(`-fg`),

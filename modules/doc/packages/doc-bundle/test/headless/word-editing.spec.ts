@@ -98,7 +98,15 @@ describe.skipIf(!docxPresent)(
         type: "wordDocument",
       });
       expect(h.controlBarGroupsContributed().map((g) => g.id)).toEqual([
-        "media.paged.doc.controlBar.home",
+        "media.paged.doc.controlBar.style",
+        "media.paged.doc.controlBar.font",
+        "media.paged.doc.controlBar.emphasis",
+        "media.paged.doc.controlBar.lists",
+        "media.paged.doc.controlBar.paragraph",
+        "media.paged.doc.controlBar.show",
+        "media.paged.doc.controlBar.color",
+        "media.paged.doc.controlBar.character",
+        "media.paged.doc.controlBar.borders",
       ]);
       expect(h.statusItemsContributed().map((s) => s.id)).toEqual([
         "media.paged.doc.status.page",

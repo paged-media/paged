@@ -22,6 +22,16 @@
       "protected": false
     },
     {
+      "id": "paged.pasteboard",
+      "key": "paged.pasteboard",
+      "storage": "localStorage",
+      "scope": "app",
+      "section": "appearance",
+      "label": "Pasteboard",
+      "resetGroup": "appearance",
+      "protected": false
+    },
+    {
       "id": "paged.density",
       "key": "paged.density",
       "storage": "localStorage",

@@ -53,7 +53,7 @@ function From() {
   const threading = useOptionalThreading();
   const page = usePageName(threading?.loaded?.sourcePageId ?? null);
   return (
-    <span data-control-field="thread-from" style={readout}>
+    <span data-control-field="thread-from" className="pg-bar-readout">
       {page ? strings.t(TEXT.fromPage, { page }) : "…"}
     </span>
   );
@@ -71,7 +71,7 @@ function Remaining() {
     <span
       data-control-field="thread-remaining"
       data-remaining-lines={lines ?? undefined}
-      style={readout}
+      className="pg-bar-readout"
     >
       {!flow
         ? "…"
@@ -112,8 +112,8 @@ function Destination() {
       data-control-field="thread-destination"
       data-destination={!d ? "none" : d.eligible ? "eligible" : "ineligible"}
       data-destination-reason={d?.reason ?? undefined}
+      className="pg-bar-readout"
       style={{
-        ...readout,
         color:
           d && !d.eligible
             ? "var(--status-error-fg)"
@@ -136,9 +136,9 @@ function LinkHere() {
       data-control-field="thread-link-here"
       data-link-here={d && !d.eligible ? "refused" : "ready"}
       title={strings.t(TEXT.linkHereTitle)}
+      className="pg-bar-readout"
       style={{
-        ...readout,
-        color: d && !d.eligible ? "var(--pg-muted-fg)" : readout.color,
+        color: d && !d.eligible ? "var(--pg-muted-fg)" : undefined,
       }}
     >
       {strings.t(TEXT.linkHere)}
@@ -156,7 +156,7 @@ function CancelThread() {
       title={strings.t(TEXT.cancelThreadTitle)}
       disabled={!threading?.loaded}
       onClick={() => threading?.clearCursor()}
-      style={button}
+      className="pg-bar-button"
     >
       {strings.t(TEXT.cancelThread)}
     </button>
@@ -197,22 +197,3 @@ export function threadContribution(): TextBarContribution {
     ],
   };
 }
-
-const readout: React.CSSProperties = {
-  fontSize: 12,
-  color: "var(--pg-fg)",
-  whiteSpace: "nowrap",
-  fontVariantNumeric: "tabular-nums",
-};
-
-const button: React.CSSProperties = {
-  height: 26,
-  padding: "0 8px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontSize: 12,
-  whiteSpace: "nowrap",
-  cursor: "pointer",
-};

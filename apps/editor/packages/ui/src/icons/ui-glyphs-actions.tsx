@@ -83,6 +83,13 @@ export const UI_ACTION_GLYPHS: Record<string, ReactNode> = {
       strokeWidth={1.8}
     />
   ),
+  "ui-chevrons-right": (
+    <path
+      d="M6 6.5 L11.5 12 L6 17.5 M12.5 6.5 L18 12 L12.5 17.5"
+      {...LINE}
+      strokeWidth={1.8}
+    />
+  ),
   // Nested: a step under the one above it.
   "ui-nested": (
     <path d="M6 4.5 V11 a3 3 0 0 0 3 3 H19 M15 10 L19 14 L15 18" {...ARROW} />

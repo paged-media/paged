@@ -632,44 +632,49 @@ const row: CSSProperties = {
 const anchor: CSSProperties = { position: "relative", display: "inline-flex" };
 
 const readout: CSSProperties = {
-  fontSize: 12,
-  color: "var(--pg-fg)",
+  fontSize: 14,
+  color: "var(--pg-text-primary)",
   whiteSpace: "nowrap",
   fontVariantNumeric: "tabular-nums",
 };
 
 const muted: CSSProperties = {
-  fontSize: 11,
-  color: "var(--pg-muted-fg)",
+  fontSize: 13,
+  color: "var(--pg-text-secondary)",
 };
 
 const button: CSSProperties = {
-  height: 26,
-  padding: "0 8px",
-  border: "1px solid var(--chrome-divider, var(--pg-border))",
-  borderRadius: "var(--radius-sm, 4px)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontSize: 12,
+  height: "var(--bar-control-h, 32px)",
+  padding: "0 10px",
+  border: "1px solid var(--pg-field-outline)",
+  borderRadius: "var(--density-field-radius, 4px)",
+  background: "var(--pg-field)",
+  color: "var(--pg-text-primary)",
+  fontSize: 14,
   cursor: "pointer",
   whiteSpace: "nowrap",
 };
 
 const primary: CSSProperties = {
   ...button,
-  background: "var(--pg-accent)",
-  borderColor: "var(--pg-accent)",
-  color: "var(--pg-accent-fg, #fff)",
+  background: "var(--pg-primary)",
+  borderColor: "transparent",
+  color: "var(--pg-primary-fg)",
 };
 
 const pressed: CSSProperties = {
   ...button,
-  background: "var(--pg-muted, var(--pg-bg))",
+  background: "var(--pg-selected-ref)",
+  color: "var(--pg-selected-ref-fg)",
 };
 
-const warn: CSSProperties = { ...button, color: "var(--pg-warning, #b45309)" };
+const warn: CSSProperties = { ...button, color: "var(--pg-warning-fg)" };
 
-const iconButton: CSSProperties = { ...button, width: 26, padding: 0 };
+const iconButton: CSSProperties = {
+  ...button,
+  width: "var(--bar-control-h, 32px)",
+  padding: 0,
+};
 
 const option: CSSProperties = {
   ...button,

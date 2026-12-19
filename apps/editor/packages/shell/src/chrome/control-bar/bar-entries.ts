@@ -280,28 +280,34 @@ function ordered(
 
 /** The narrowest useful width of a control without one of its own. */
 const DEFAULT_WIDTH: Record<ControlContribution["type"], number> = {
-  number: 64,
-  length: 72,
-  angle: 64,
-  percent: 64,
-  toggle: 28,
+  number: 88,
+  length: 108,
+  angle: 88,
+  percent: 88,
+  toggle: 40,
   select: 140,
   swatch: 44,
-  action: 28,
+  action: 40,
   readout: 72,
   custom: 160,
 };
 
-const FIELD_GAP = 6;
-const GROUP_PAD = 8;
-const DETAIL = 18;
+/** control-bar.css: between two fields, about a group with its hairline,
+ *  and what the group's ↗ adds to its first label. */
+const FIELD_GAP = 10;
+const GROUP_PAD = 25;
+const DETAIL = 24;
 
-/** A control's width: its own minimum, widened for its label. */
+/** A control's width: its own minimum, widened for its label row. */
 export function controlWidth(
   c: ControlContribution,
   measure: (text: string) => number,
+  labelExtra = 0,
 ): number {
-  return Math.max(c.minWidth ?? DEFAULT_WIDTH[c.type], measure(c.label) + 4);
+  return Math.max(
+    c.minWidth ?? DEFAULT_WIDTH[c.type],
+    measure(c.label) + 4 + labelExtra,
+  );
 }
 
 /** The allocator's entry for a group: its widths in each form. */
@@ -310,10 +316,14 @@ export function barEntryOf(
   measure: (text: string) => number,
 ): BarEntry {
   const across = (cs: readonly ControlContribution[]) =>
-    cs.reduce((n, c) => n + controlWidth(c, measure), 0) +
+    cs.reduce(
+      (n, c, i) =>
+        n +
+        controlWidth(c, measure, i === 0 && view.layout.detail ? DETAIL : 0),
+      0,
+    ) +
     FIELD_GAP * Math.max(0, cs.length - 1) +
-    GROUP_PAD +
-    (view.layout.detail ? DETAIL : 0);
+    GROUP_PAD;
   const hides = view.layout.compact?.hides ?? [];
   const kept = view.controls.filter((c) => !hides.includes(c.id));
   const compactWidth =
@@ -345,19 +355,19 @@ export function barEntryOf(
 }
 
 /** A label's width in the bar's label face: the canvas measures it where
- *  it can, else 6.6 px a character. */
+ *  it can, else 7.2 px a character. */
 export function createLabelMeasure(): (text: string) => number {
   let ctx: CanvasRenderingContext2D | null = null;
   try {
     const canvas =
       typeof document !== "undefined" ? document.createElement("canvas") : null;
     ctx = canvas?.getContext("2d") ?? null;
-    if (ctx) ctx.font = "500 11px system-ui, sans-serif";
+    if (ctx) ctx.font = '400 13px "IBM Plex Sans", sans-serif';
   } catch {
     ctx = null;
   }
   return (text) => {
     const w = ctx?.measureText(text).width;
-    return Math.ceil(typeof w === "number" && w > 0 ? w : text.length * 6.6);
+    return Math.ceil(typeof w === "number" && w > 0 ? w : text.length * 7.2);
   };
 }

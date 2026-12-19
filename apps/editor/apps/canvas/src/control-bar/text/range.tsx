@@ -85,11 +85,7 @@ function OpenTypeFeature({ tag }: { tag: "frac" | "ordn" }) {
       title={feature.example}
       disabled={!commit}
       onClick={() => void commit?.(withFeature(tags, tag, !on))}
-      style={{
-        ...buttonStyle,
-        background: on ? "var(--pg-selected-ref)" : "transparent",
-        color: on ? "var(--pg-link)" : "var(--pg-fg)",
-      }}
+      className="pg-bar-button"
     >
       <span aria-hidden="true" style={{ fontFamily: "var(--font-mono)" }}>
         {tag === "frac" ? "½" : "1ˢᵗ"}
@@ -138,6 +134,7 @@ export function rangeContribution(): TextBarContribution {
       }),
       g("font", t(TEXT.fontGroup), TEXT_CONTEXTS, 20, {
         priority: 80,
+        compact: { minWidth: 290 },
         detail: { panel: "paged.character" },
       }),
       g("sizeLeading", t(TEXT.sizeLeading), TEXT_CONTEXTS, 30, {
@@ -156,7 +153,7 @@ export function rangeContribution(): TextBarContribution {
         detail: { panel: "paged.paragraph" },
       }),
       g("characterStyle", t(PICK.characterStyle), TEXT_CONTEXTS, 60, {
-        priority: 45,
+        priority: 25,
         detail: { panel: "paged.character-styles" },
       }),
       g("textFill", t(TEXT.ink), TEXT_CONTEXTS, 70, {
@@ -251,6 +248,7 @@ export function rangeContribution(): TextBarContribution {
       }),
       c("ligatures", "openType", t(TEXT.ligatures), TEXT_CONTEXTS, {
         type: "toggle",
+        icon: "ui-ligature",
         property: "characterLigatures",
         aliases: ["fi", "fl", "OpenType"],
       }),
@@ -274,14 +272,3 @@ export function rangeContribution(): TextBarContribution {
     ],
   };
 }
-
-const buttonStyle: React.CSSProperties = {
-  height: 26,
-  padding: "0 8px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontSize: 12,
-  cursor: "pointer",
-};
