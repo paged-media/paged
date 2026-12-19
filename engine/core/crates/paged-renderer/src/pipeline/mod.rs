@@ -332,7 +332,7 @@ pub struct PipelineOptions<'a> {
     /// print output does (PDF export). Default `false`: the canvas and
     /// `paged render` show them, as InDesign's normal view does.
     pub omit_nonprinting: bool,
-    /// Engine ADR 1395 — the session's view of hidden text: `Some` shows
+    /// Engine ADR 1397 — the session's view of hidden text: `Some` shows
     /// (`true`) or hides it whatever the document's preference says.
     pub show_hidden_text: Option<bool>,
     /// Synthetic drop shadow applied to every TextFrame and

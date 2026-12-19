@@ -807,7 +807,7 @@ fn host_functions() -> Vec<HostFn> {
            "Anchor an existing frame (a text or graphic frame on a page) in a story at a char offset: it leaves the page and becomes an anchored object with its id, look, picture or story. position \"inline\" (default) makes it a character of its line; \"custom\" places it from the anchor by xOffset, yOffset pt. Refused for a threaded text frame, a group's member or a text frame in its own story (Mutation::AnchorFrame)."),
         f!("paged.setStyleExportTag", "(styleId, exportType, {tag?, class?})", "bool", "write",
            "Export Tagging: a style's tag for exportType PDF or EPUB (EPUB and HTML), with an EPUB/HTML class; neither removes the mapping. A paragraph style takes its PDF tag only; a character style both. Read with paged.lookup({kind: \"exportTags\"}) (Mutation::SetStyleExportTag)."),
-        // --- core gaps of the Direct Layout editor (engine ADR 1395) ---
+        // --- core gaps of the Direct Layout editor (engine ADR 1397) ---
         f!("paged.removePicture", "(frameId)", "bool", "write",
            "Remove a graphic frame's picture and keep the frame: its link, bytes, image element and the picture's transform go, one undo step; false for a frame that shows no picture (Mutation::RemovePicture)."),
         f!("paged.setHiddenTextView", "(show?)", "bool", "write",
@@ -1281,7 +1281,7 @@ property_paths! {
         CharacterLigatures => "characterLigatures" : bool_().default_bool(true).idml(idml![attr(CharacterStyleRange | CharacterStyle, Ligatures)]),
         CharacterOtfFeatures => "characterOtfFeatures" : text(),
         CharacterHighlightColor => "characterHighlightColor" : color(),
-        // Engine ADR 1395 — the text's fill tint, run by run.
+        // Engine ADR 1397 — the text's fill tint, run by run.
         CharacterFillTint => "characterFillTint" : pct().range(0.0, 100.0).idml(idml![attr(CharacterStyleRange, FillTint)]),
         CharacterHidden => "characterHidden" : bool_().default_bool(false),
         CharacterUnderlineType => "characterUnderlineType" : enum_(UNDERLINE_KINDS).default_text("single").idml(idml![attr(CharacterStyleRange | ParagraphStyle | CharacterStyle, UnderlineType)]),

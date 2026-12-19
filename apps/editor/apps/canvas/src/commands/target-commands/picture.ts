@@ -40,7 +40,7 @@
 //   Remove picture          the frame's picture taken away — its link,
 //                           bytes, image element and placement — and the
 //                           frame kept, with its bounds, paint and wrap
-//                           (engine ADR 1395, `removePicture`): one undo
+//                           (engine ADR 1397, `removePicture`): one undo
 //                           step that brings the picture back as it was.
 //                           Delete frame, beside it, takes the frame too.
 

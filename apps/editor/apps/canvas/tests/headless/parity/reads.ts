@@ -146,7 +146,7 @@ export const READ_CASES: readonly ReadCase[] = [
       ["frame", `rectangle:${P.frame}`, "frameBounds"],
       ["swatch", "swatch:Color/Gray", "value"],
       ["page", `page:${P.page}`, "pageBounds"],
-      // Engine ADR 1395 — the session's view of hidden text.
+      // Engine ADR 1397 — the session's view of hidden text.
       ["hiddenText", "doc", "hiddenTextShown"],
     ] as const
   ).map(([variant, address, path]): ReadCase => ({
@@ -176,7 +176,7 @@ export const READ_CASES: readonly ReadCase[] = [
       { kind: "crossReferences" },
       { kind: "exportTags" },
       { kind: "wrapContour", itemId: `rectangle:${P.frame}` },
-      // Engine ADR 1395 — the master items a page shows.
+      // Engine ADR 1397 — the master items a page shows.
       { kind: "masterItems", pageId: P.page },
     ] as const
   ).map((query): ReadCase => ({

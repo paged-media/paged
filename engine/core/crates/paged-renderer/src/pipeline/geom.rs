@@ -240,7 +240,7 @@ pub(super) fn master_levels<'a>(
     out
 }
 
-/// Engine ADR 1395 — one master a body page shows, for a reader outside
+/// Engine ADR 1397 — one master a body page shows, for a reader outside
 /// the build (the `masterItems` lookup): the master's `Self` id, which of
 /// its pages lies under the body page, every master page's bounds in
 /// master-spread coordinates, the master items hidden at this level, and
@@ -310,7 +310,7 @@ pub fn page_masters(document: &Document, spread: usize, local: usize) -> Vec<Pag
 /// background — at least half a page's area — that overlaps the page.
 /// The second arm keeps a spread-spanning background whose centroid lands
 /// across the fold on both pages. One rule for the master overlay and for
-/// what a page reports it shows (engine ADR 1395).
+/// what a page reports it shows (engine ADR 1397).
 pub fn master_item_on_page(
     master_pages: &[paged_model::Bounds],
     target: usize,
@@ -1077,7 +1077,7 @@ pub(super) fn collect_wrap_rects_per_page(
                 styles.item_text_wrap(l.text_wrap, l.applied_object_style.as_deref()),
             );
         }
-        // Engine ADR 1395 — a group's own wrap keeps text out of the
+        // Engine ADR 1397 — a group's own wrap keeps text out of the
         // group's box (its members' union, in spread space); a contour
         // wrap of a group wraps that box too.
         for (gi, g) in parsed.spread.groups.iter().enumerate() {

@@ -1047,10 +1047,10 @@ pub enum Mutation {
         font_style: Option<String>,
         #[serde(default)]
         point_size: Option<f32>,
-        /// v93 (engine ADR 1395) — the leading in pt; `None` is Auto.
+        /// v93 (engine ADR 1397) — the leading in pt; `None` is Auto.
         #[serde(default)]
         leading: Option<f32>,
-        /// v93 (engine ADR 1395) — the text columns a new text frame has.
+        /// v93 (engine ADR 1397) — the text columns a new text frame has.
         #[serde(default)]
         text_column_count: Option<u32>,
     },
@@ -2745,7 +2745,7 @@ pub enum Mutation {
         #[serde(default)]
         class: Option<String>,
     },
-    /// v93 (engine ADR 1395) — Remove picture: the graphic frame
+    /// v93 (engine ADR 1397) — Remove picture: the graphic frame
     /// `element_id` (a rectangle, oval or polygon, or a picture anchored in
     /// the text) keeps its box, path, fitting and wrap and loses its
     /// picture: the link, the embedded bytes, the image element, the
@@ -2754,7 +2754,7 @@ pub enum Mutation {
     RemovePicture {
         element_id: String,
     },
-    /// v93 (engine ADR 1395) — fit the graphic frame `element_id` by `fit`
+    /// v93 (engine ADR 1397) — fit the graphic frame `element_id` by `fit`
     /// (`Proportionally`, `FillProportionally`, `ContentToFrame`,
     /// `CenterContent`, `ContentAwareFit`, or `FrameToContent`, the frame
     /// made its picture's box), against the document as it stands when it
@@ -2764,7 +2764,7 @@ pub enum Mutation {
         element_id: String,
         fit: String,
     },
-    /// v93 (engine ADR 1395) — the session's view of hidden text: `true`
+    /// v93 (engine ADR 1397) — the session's view of hidden text: `true`
     /// shows it, `false` hides it, absent follows the document's
     /// preference. View state like `setProofSetup`: never saved, no undo
     /// step, the layout rebuilt.
@@ -2772,7 +2772,7 @@ pub enum Mutation {
         #[serde(default)]
         show: Option<bool>,
     },
-    /// v93 (engine ADR 1395) — duplicate the spread `spread` (its `Self`
+    /// v93 (engine ADR 1397) — duplicate the spread `spread` (its `Self`
     /// id, or the id of one of its pages) whole, its pages and what sits on
     /// them, right after it; each text frame's story is copied as
     /// `duplicatePage` copies a page's. Undoable in one step.

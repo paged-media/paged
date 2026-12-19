@@ -94,7 +94,7 @@ pub enum ReadCommand {
         /// Story `Self` id.
         story_id: String,
         /// A table cell of the story to read instead, as JSON
-        /// `{"tableId":"…","row":0,"col":0}` (engine ADR 1395).
+        /// `{"tableId":"…","row":0,"col":0}` (engine ADR 1397).
         #[arg(long)]
         cell: Option<String>,
     },

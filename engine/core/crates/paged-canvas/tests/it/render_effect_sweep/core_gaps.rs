@@ -17,7 +17,7 @@
  */
 
 //! The core gaps the Direct Layout editor tracks collected (engine ADR
-//! 1395) in the sweep: a picture removed or fitted, hidden text shown by
+//! 1397) in the sweep: a picture removed or fitted, hidden text shown by
 //! the session's view and a spread copied each change what is drawn.
 
 use super::*;

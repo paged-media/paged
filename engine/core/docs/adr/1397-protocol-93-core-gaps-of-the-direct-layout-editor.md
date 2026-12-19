@@ -1,4 +1,4 @@
-# ADR 1395 — Protocol 93: core gaps of the Direct Layout editor
+# ADR 1397 — Protocol 93: core gaps of the Direct Layout editor
 
 - **Status:** Accepted 2026-12-18.
 - **Scope:** `paged-model` (a group's text wrap, the bounds of a group), `paged-mutate` (a spread

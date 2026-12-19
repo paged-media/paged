@@ -986,7 +986,7 @@
 //     `snippet` and `at`.
 //   - A cell style's `cellInsetTop` … `cellInsetRight` are settable style paths.
 //   Additive, under the same protocol number.
-// v93 — core gaps the Direct Layout editor tracks collected (engine ADR 1395; EN-3a):
+// v93 — core gaps the Direct Layout editor tracks collected (engine ADR 1397; EN-3a):
 //   - Mutations `removePicture` (a graphic frame emptied of its picture, kept), `fitFrame`
 //     (the fit as a mutation of its own, so a batch places and fits in one step),
 //     `setHiddenTextView` (the session's view of hidden text: not undone, never saved) and

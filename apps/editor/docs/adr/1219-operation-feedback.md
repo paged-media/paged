@@ -144,7 +144,7 @@ Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-la
 
 Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
 (EN-3a, the brief's 11.22). The engine now reads a master's pictures as it reads the pages'
-(engine ADR 1395: the Links list over the masters, the effective resolution worked out from the
+(engine ADR 1397: the Links list over the masters, the effective resolution worked out from the
 placed size), so the inspector's source facts of a master's picture are readable values in an
 embed that withholds the masters, beside the lock that names the master; the route to the master
 stays gated on the host as above.

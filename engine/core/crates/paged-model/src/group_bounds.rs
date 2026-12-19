@@ -20,7 +20,7 @@
 //! through its own transform (which composes the group's), a clip group's
 //! its clipping path's (engine ADR 1010). What the inspector reads as a
 //! group's bounds and what a group's own text wrap keeps text out of
-//! (engine ADR 1395).
+//! (engine ADR 1397).
 
 use crate::{Bounds, FrameRef, Spread};
 

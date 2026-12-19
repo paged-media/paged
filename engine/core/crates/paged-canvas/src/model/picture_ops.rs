@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Engine ADR 1395 — the frame and spread edits that lower against the
+//! Engine ADR 1397 — the frame and spread edits that lower against the
 //! scene when they apply: removing a frame's picture, fitting a frame as a
 //! mutation of its own (so a batch places and fits in one undo step), the
 //! refit of an auto-fit frame its resize carries, and the copy of a whole

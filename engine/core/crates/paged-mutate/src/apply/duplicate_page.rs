@@ -408,7 +408,7 @@ fn pasteboard_bottom(doc: &Document) -> f32 {
     max_bottom
 }
 
-/// Engine ADR 1395 — the copy of the whole spread `spread` (its `Self` id,
+/// Engine ADR 1397 — the copy of the whole spread `spread` (its `Self` id,
 /// or the id of one of its pages), as the `DuplicatePage` redo payload
 /// that puts it in place right after the source: every page and item with
 /// a fresh id, each text frame's story copied (threads kept inside the

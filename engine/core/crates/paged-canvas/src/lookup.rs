@@ -108,7 +108,7 @@ pub enum LookupQuery {
     /// paragraph and character style's PDF tag (its own or `None`, the
     /// exporter's default then).
     ExportTags,
-    /// v93 (engine ADR 1395) — the master items document page `page_id`
+    /// v93 (engine ADR 1397) — the master items document page `page_id`
     /// shows: each one's address on its master, its box on the page and
     /// whether the page overrides it.
     MasterItems { page_id: String },

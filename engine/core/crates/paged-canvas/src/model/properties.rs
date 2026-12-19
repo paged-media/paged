@@ -717,7 +717,7 @@ impl CanvasModel {
         let mut leadings: Vec<Option<f32>> = Vec::new();
         let mut trackings: Vec<Option<f32>> = Vec::new();
         let mut fill_colors: Vec<Option<String>> = Vec::new();
-        // Engine ADR 1395 — the text's fill tint.
+        // Engine ADR 1397 — the text's fill tint.
         let mut fill_tints: Vec<Option<f32>> = Vec::new();
         let mut applied_character_styles: Vec<String> = Vec::new();
         // W0.1 — character formatting read-side. One bucket per

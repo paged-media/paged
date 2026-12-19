@@ -156,7 +156,7 @@ pub struct ViewSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[tsify(optional)]
     pub plates: Option<PlateViewSettings>,
-    /// v93 (engine ADR 1395) — the session's view of hidden text: `true`
+    /// v93 (engine ADR 1397) — the session's view of hidden text: `true`
     /// shows it, `false` hides it, whatever the document's preference
     /// (`documentShowHiddenText`) says; the layout honours it. Never saved,
     /// never undone. Absent from a `SetViewSettings` keeps the session's

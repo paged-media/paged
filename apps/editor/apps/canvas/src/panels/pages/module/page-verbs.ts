@@ -105,7 +105,7 @@ export function duplicatePage(
 }
 
 /** A copy of the whole spread `spread` (its id, or one of its pages')
- *  right after it, every page with its frames (engine ADR 1395). One undo
+ *  right after it, every page with its frames (engine ADR 1397). One undo
  *  step. */
 export function duplicateSpread(
   client: CanvasClient,

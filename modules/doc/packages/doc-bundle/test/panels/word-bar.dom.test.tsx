@@ -20,7 +20,7 @@
 // route for edited Word content and writes the .docx through the save-back;
 // Return, in a Word document opened as the whole document, says there is no
 // layout to return to instead of leaving. Show hidden text is the session's
-// view (engine ADR 1395): no undo step and nothing saved, apart from Hide
+// view (engine ADR 1397): no undo step and nothing saved, apart from Hide
 // text, the content edit (doc ADR 613's amendments).
 
 import { afterEach, describe, expect, it } from "bun:test";

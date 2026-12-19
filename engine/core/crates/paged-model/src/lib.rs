@@ -1235,7 +1235,7 @@ pub struct Group {
     /// skipped when empty so documents serialise as before.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effect_stack: Vec<crate::effect_stack::EffectEntry>,
-    /// Engine ADR 1395 — the group's own text wrap: text wraps around the
+    /// Engine ADR 1397 — the group's own text wrap: text wraps around the
     /// group's box, the union of its members' (`None`: none of its own).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_wrap: Option<TextWrap>,

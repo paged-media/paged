@@ -255,7 +255,7 @@ pub(crate) fn set_style_export_tag(
 /// `paged.removePicture(frame)` → `true` when the graphic frame `frame` (an
 /// address or id) no longer holds its picture: its link, bytes, image
 /// element and the picture's transform gone, the frame kept, one undo step
-/// (engine ADR 1395). `false` for a frame that shows no picture.
+/// (engine ADR 1397). `false` for a frame that shows no picture.
 pub(crate) fn remove_picture(
     _: &JsValue,
     args: &[JsValue],
@@ -269,7 +269,7 @@ pub(crate) fn remove_picture(
 /// `paged.setHiddenTextView(show?)` → `true`: the session shows hidden text
 /// (`true`), hides it (`false`) or follows the document's preference (no
 /// argument), whatever the document says; the layout honours it. View
-/// state: nothing to undo, nothing saved (engine ADR 1395).
+/// state: nothing to undo, nothing saved (engine ADR 1397).
 pub(crate) fn set_hidden_text_view(
     _: &JsValue,
     args: &[JsValue],
@@ -281,7 +281,7 @@ pub(crate) fn set_hidden_text_view(
 
 /// `paged.duplicateSpread(spread)` → `true` when the whole spread `spread`
 /// (its id or one of its pages') has a copy right after it, every page of
-/// it, one undo step (engine ADR 1395).
+/// it, one undo step (engine ADR 1397).
 pub(crate) fn duplicate_spread(
     _: &JsValue,
     args: &[JsValue],
@@ -306,7 +306,7 @@ pub(super) fn functions(
         ("moveArticleMember", on_document(move_article_member), 3),
         ("anchorFrame", on_document(anchor_frame), 4),
         ("setStyleExportTag", on_document(set_style_export_tag), 3),
-        // Engine ADR 1395.
+        // Engine ADR 1397.
         ("removePicture", on_document(remove_picture), 1),
         ("setHiddenTextView", on_document(set_hidden_text_view), 1),
         ("duplicateSpread", on_document(duplicate_spread), 1),

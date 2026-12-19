@@ -20,7 +20,7 @@
 // the paints. "Apply to" names the target the fill and stroke cluster's J
 // switches between, the text inside the frame or the frame itself; the
 // text's fill (`frameTextFillColor`, all the text the frame shows, engine
-// ADR 1395), the frame's fill and the frame's stroke each have a chip of
+// ADR 1397), the frame's fill and the frame's stroke each have a chip of
 // their own, so the frame's stroke is never the text's; Swap trades the
 // frame's fill and stroke in one step, never the text's. In raster editing
 // J stays the Healing tool's (the frame tool's key outranks the host's,

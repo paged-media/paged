@@ -55,12 +55,12 @@ pub struct TextDefaults {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[tsify(optional)]
     pub point_size: Option<f32>,
-    /// Engine ADR 1395 — the leading in points; `None` is Auto (the
+    /// Engine ADR 1397 — the leading in points; `None` is Auto (the
     /// styles' leading).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[tsify(optional)]
     pub leading: Option<f32>,
-    /// Engine ADR 1395 — the text columns a new text frame is divided
+    /// Engine ADR 1397 — the text columns a new text frame is divided
     /// into; `None` is one, as IDML's default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[tsify(optional)]

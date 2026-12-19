@@ -47,7 +47,7 @@ impl CanvasModel {
         &mut self,
         mut settings: crate::view::ViewSettings,
     ) -> Result<bool, crate::channel::LoadError> {
-        // Engine ADR 1395 — a host that does not name the hidden-text view
+        // Engine ADR 1397 — a host that does not name the hidden-text view
         // keeps the one a plug-in or a script chose.
         if settings.show_hidden_text.is_none() {
             settings.show_hidden_text = self.view_settings.show_hidden_text;
@@ -60,7 +60,7 @@ impl CanvasModel {
         Ok(rebuild)
     }
 
-    /// Engine ADR 1395 — the session's view of hidden text (`None`: the
+    /// Engine ADR 1397 — the session's view of hidden text (`None`: the
     /// document's preference), the layout rebuilt when it changes.
     pub fn set_hidden_text_view(
         &mut self,
@@ -74,7 +74,7 @@ impl CanvasModel {
         Ok(true)
     }
 
-    /// Engine ADR 1395 — `setHiddenTextView`: the session's view of hidden
+    /// Engine ADR 1397 — `setHiddenTextView`: the session's view of hidden
     /// text, view state as a proof is (never undone, never saved); the
     /// reply names every page and carries nothing to undo.
     pub(super) fn apply_hidden_text_view(

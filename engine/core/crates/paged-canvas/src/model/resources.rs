@@ -56,7 +56,7 @@ impl CanvasModel {
                 }
                 .to_string(),
                 colorspace: meta.and_then(|m| m.space.clone()),
-                // Engine ADR 1395 — the document's record, else the
+                // Engine ADR 1397 — the document's record, else the
                 // resolution at the size the picture is placed, worked out
                 // (a picture placed or replaced in the session has no
                 // record).
@@ -76,7 +76,7 @@ impl CanvasModel {
             Some(uri) => Some((uri.clone(), bytes.is_some())),
             None => bytes.as_ref().map(|_| (format!("inline:{self_id}"), true)),
         };
-        // The document's spreads, then (engine ADR 1395) the masters', in
+        // The document's spreads, then (engine ADR 1397) the masters', in
         // the order of their ids: a master's picture is a placed link too.
         let mut masters: Vec<_> = self.scene.master_spreads.iter().collect();
         masters.sort_by(|a, b| a.0.cmp(b.0));
@@ -186,7 +186,7 @@ impl CanvasModel {
         out
     }
 
-    /// Engine ADR 1395 — the resolution, ppi, the picture of the frame
+    /// Engine ADR 1397 — the resolution, ppi, the picture of the frame
     /// `id` has at the size it is placed: 72 over the points one source
     /// pixel spans through the picture's transform (none: stretched over
     /// `bounds`) and the frame's. `None` when its pixel size is not known.
@@ -240,7 +240,7 @@ impl CanvasModel {
             };
             return self.placed_asset_bytes(&id);
         }
-        // A master's picture too (engine ADR 1395).
+        // A master's picture too (engine ADR 1397).
         let (uri, inline) = self.picture_source(element_id)?;
         let (uri, inline) = (uri.map(str::to_string), inline.map(<[u8]>::to_vec));
         let cache = self.image_decode_cache.borrow();
@@ -285,7 +285,7 @@ impl CanvasModel {
             .borrow()
             .get(link)
             .map(|img| (img.width, img.height));
-        // Engine ADR 1395 — or one the host reads where it is (engine ADR
+        // Engine ADR 1397 — or one the host reads where it is (engine ADR
         // 1330) that has not drawn yet: a batch that places and fits.
         cached.or_else(|| {
             let bytes = self.asset_source.as_ref()?.link(link)?;
@@ -295,7 +295,7 @@ impl CanvasModel {
     }
 
     /// The pixel size [`Self::picture_pixel_size`] knows without reading
-    /// the host: embedded bytes' or a decoded link's (engine ADR 1395, what
+    /// the host: embedded bytes' or a decoded link's (engine ADR 1397, what
     /// the Links list works the effective ppi from).
     fn known_pixel_size(&self, raw: &str) -> Option<(u32, u32)> {
         let (link, bytes) = self.picture_source(raw)?;
@@ -680,7 +680,7 @@ impl CanvasModel {
         self.story_content_in(story_id, None)
     }
 
-    /// [`Self::story_content`], or (engine ADR 1395) with `cell` the content
+    /// [`Self::story_content`], or (engine ADR 1397) with `cell` the content
     /// of that table cell of the story: its own paragraphs, as the story's
     /// read gives them (no anchors or comments of the story).
     pub fn story_content_in(

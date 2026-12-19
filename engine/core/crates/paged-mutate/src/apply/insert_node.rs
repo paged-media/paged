@@ -886,7 +886,7 @@ pub(super) fn apply_insert_node(
         }
         _ => None,
     };
-    // Engine ADR 1395 — a new text frame (its story minted with it) takes
+    // Engine ADR 1397 — a new text frame (its story minted with it) takes
     // the document's text columns.
     let defaults = minted
         .is_some()

@@ -31,7 +31,7 @@ pub(crate) fn content_span(story: &paged_model::Story, range: Option<(u32, u32)>
 }
 
 /// [`content_span`] over `paragraphs` (a story's, or a table cell's: engine
-/// ADR 1395).
+/// ADR 1397).
 pub(crate) fn paragraphs_span(
     paragraphs: &[paged_model::Paragraph],
     range: Option<(u32, u32)>,
@@ -110,7 +110,7 @@ pub(crate) fn story_text(story: &paged_model::Story, range: Option<(u32, u32)>) 
 }
 
 /// [`story_text`] over `paragraphs` (a story's, or a table cell's: engine
-/// ADR 1395).
+/// ADR 1397).
 pub(crate) fn paragraphs_text(
     paragraphs: &[paged_model::Paragraph],
     range: Option<(u32, u32)>,

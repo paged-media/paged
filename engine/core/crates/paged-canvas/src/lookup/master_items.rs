@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Engine ADR 1395 — the master items a document page shows: each one's
+//! Engine ADR 1397 — the master items a document page shows: each one's
 //! address on its master (what an edit on the master names), its box on
 //! the page and whether the page overrides it, so the editor can say an
 //! item is inherited from a master and offer the route to it.

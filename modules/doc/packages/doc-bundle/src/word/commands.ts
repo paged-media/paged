@@ -624,7 +624,7 @@ export async function runWordCommand(
         { path: "paragraphRuleBelow", value: NO_RULE },
       ]);
     case "showHidden": {
-      // A view preference of this session (engine ADR 1395): the layout
+      // A view preference of this session (engine ADR 1397): the layout
       // shows or hides the hidden text, and neither the undo history nor
       // the saved document changes. Hide text is the content edit.
       const now = await showHiddenNow(host);

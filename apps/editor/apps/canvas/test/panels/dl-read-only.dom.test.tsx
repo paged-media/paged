@@ -24,7 +24,7 @@
 // master editing: not the inspector's button, not a command (the one gate
 // the shortcuts, the context menu and the palette ask, `commands.offered`;
 // states-forbidden.dom.test.tsx proves each door asks it). The engine
-// reads a master's pictures as it reads the pages' (engine ADR 1395: the
+// reads a master's pictures as it reads the pages' (engine ADR 1397: the
 // links over the masters, the effective resolution worked out from the
 // placed size), so the picture's resolution stays readable here.
 

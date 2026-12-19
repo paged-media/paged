@@ -132,7 +132,7 @@ impl HideRule<'_> {
 }
 
 /// Whether hidden text can leave anything out of `document`: it does not
-/// show hidden text (the session's view, engine ADR 1395, over the
+/// show hidden text (the session's view, engine ADR 1397, over the
 /// document's preference), and a style or a run says hidden.
 pub(super) fn document_hides_text(
     document: &paged_scene::Document,

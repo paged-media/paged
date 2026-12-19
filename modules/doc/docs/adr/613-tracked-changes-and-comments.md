@@ -182,7 +182,7 @@ Evidence: `test/panels/review-bar.dom.test.tsx` (DL-09.61), `test/panels/word-ba
 
 ## Amendment (2026-12-18, second): Show hidden text is a view preference (Direct Layout 09.60)
 
-The engine now has the session switch the amendment above waited for (engine ADR 1395):
+The engine now has the session switch the amendment above waited for (engine ADR 1397):
 `setHiddenTextView { show }` shows or hides hidden text for this session, the layout honours it
 over the document preference, and it is view state, as the proof setup is: no undo step, nothing
 in the saved model. The object model reads it as `hiddenTextShown` on the `doc` address (the

@@ -35,7 +35,7 @@
 // yet is not offered (ADR 249 as amended). The cell's Select › selects the
 // cell, or its row, column or table as a cell range (09.22). The picture
 // menu ends with Remove picture, which keeps the empty frame, and Delete
-// frame (engine ADR 1395). The verbs every object answers (ADR 1242) stay a group of each
+// frame (engine ADR 1397). The verbs every object answers (ADR 1242) stay a group of each
 // object menu. A module's own rows join through the reserved
 // `Context/<target>/…` menu routes.
 

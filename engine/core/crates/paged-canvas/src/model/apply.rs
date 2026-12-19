@@ -255,7 +255,7 @@ fn changes_page_list(mutation: &Mutation) -> bool {
         // labels/masters but keep the page count, so they don't force a
         // grid rebuild.
         | Mutation::DuplicatePage { .. }
-        // Engine ADR 1395 — a whole spread's copy.
+        // Engine ADR 1397 — a whole spread's copy.
         | Mutation::DuplicateSpread { .. } => true,
         Mutation::Batch { ops } => ops.iter().any(changes_page_list),
         _ => false,
@@ -727,7 +727,7 @@ impl CanvasModel {
                 changed_ids: None,
             });
         }
-        // Engine ADR 1395 — the session's view of hidden text.
+        // Engine ADR 1397 — the session's view of hidden text.
         if let Mutation::SetHiddenTextView { show } = mutation {
             return self.apply_hidden_text_view(*show);
         }
@@ -905,7 +905,7 @@ impl CanvasModel {
                 leader.as_deref(),
                 *tab_position,
             )?),
-            // Engine ADR 1395 — these read the scene as it is when they
+            // Engine ADR 1397 — these read the scene as it is when they
             // apply (a batch's earlier children included).
             Mutation::RemovePicture { element_id } => Some(self.lower_remove_picture(element_id)?),
             Mutation::FitFrame { element_id, fit } => Some(self.lower_fit_frame(element_id, fit)?),

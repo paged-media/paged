@@ -572,7 +572,7 @@ export const PARITY_CASES: readonly ParityCase[] = [
     args: { elementId: P.apart, uri: "file:///parity/relinked.png" },
     boa: (a) => `paged.relinkImage(${q(a.elementId)}, ${q(a.uri)})`,
   },
-  // Engine ADR 1395 — a frame emptied of its picture and kept; a fit as a
+  // Engine ADR 1397 — a frame emptied of its picture and kept; a fit as a
   // mutation of its own (the picture's size is known: a data URI).
   {
     op: "removePicture",
@@ -864,7 +864,7 @@ export const PARITY_CASES: readonly ParityCase[] = [
     boa: (a) => `paged.duplicatePage(${q(a.page)})`,
   },
   {
-    // Engine ADR 1395 — a whole spread copied after itself.
+    // Engine ADR 1397 — a whole spread copied after itself.
     op: "duplicateSpread",
     args: { spread: P.spread },
     boa: (a) => `paged.duplicateSpread(${q(a.spread)})`,
@@ -1145,7 +1145,7 @@ export const PARITY_CASES: readonly ParityCase[] = [
       `paged.setProofSetup({ simulatePaperWhite: ${a.simulatePaperWhite} })`,
   },
   {
-    // Engine ADR 1395 — the session's view of hidden text.
+    // Engine ADR 1397 — the session's view of hidden text.
     op: "setHiddenTextView",
     args: { show: true },
     boa: (a) => `paged.setHiddenTextView(${String(a.show)})`,

@@ -322,7 +322,7 @@ Customize; the strip as the text bar); `packages/shell/test/chrome/control-bar/b
 ## Amendment (2026-12-18): the fill target of a text frame (09.27)
 
 Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
-(EN-3a, on engine ADR 1395). A text frame selected as an object (`paged.layout.textFrame`) brings
+(EN-3a, on engine ADR 1397). A text frame selected as an object (`paged.layout.textFrame`) brings
 the group Fill target (`src/control-bar/contexts/text-frame.tsx`): "Apply to" names the paint a
 colour change acts on, the text inside the frame or the frame (the fill and stroke cluster's J
 state, `useFormattingAffects`); Text fill (`frameTextFillColor`: all the text the frame shows,

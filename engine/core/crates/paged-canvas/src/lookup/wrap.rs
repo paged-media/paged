@@ -158,7 +158,7 @@ impl CanvasModel {
                 &f.subpath_starts,
                 &f.subpath_open
             ));
-            // Engine ADR 1395 — a group wraps text around its box.
+            // Engine ADR 1397 — a group wraps text around its box.
             if let Some(g) = s.groups.iter().find(|g| is(&g.self_id)) {
                 return Some(Obstacle {
                     element: ElementId::Group(id.to_string()),

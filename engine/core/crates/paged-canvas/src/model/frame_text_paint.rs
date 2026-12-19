@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Engine ADR 1395 — a text frame's text paint, as the frame selected as
+//! Engine ADR 1397 — a text frame's text paint, as the frame selected as
 //! an object sets it ("formatting affects text"): `frameTextFillColor` and
 //! `frameTextFillTint` read and write the character fill of the text the
 //! frame shows (its share of the thread, as `frameText` reads it), one

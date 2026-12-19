@@ -408,7 +408,7 @@ impl CanvasModel {
                     intent,
                 })
             }
-            // Engine ADR 1395 — the session's view of hidden text: null
+            // Engine ADR 1397 — the session's view of hidden text: null
             // returns to the document's preference.
             (VirtualTarget::Doc, "setHiddenTextView") => m(Mutation::SetHiddenTextView {
                 show: match v {
@@ -1241,7 +1241,7 @@ impl CanvasModel {
                             ..
                         },
                 } => return read(story_id, Some((*start, *end))),
-                // Engine ADR 1395 — a range in a table cell, its offsets in
+                // Engine ADR 1397 — a range in a table cell, its offsets in
                 // the cell's own text.
                 VirtualTarget::Element {
                     element_id:
@@ -1809,7 +1809,7 @@ impl CanvasModel {
     ) -> Result<Option<Mutation>, String> {
         let (story_id, range, paragraph, cell) = match address {
             VirtualTarget::Story { story_id } => (story_id.as_str(), None, None, None),
-            // Engine ADR 1395 — a range in a table cell too.
+            // Engine ADR 1397 — a range in a table cell too.
             VirtualTarget::Element {
                 element_id:
                     ElementId::StoryRange {

@@ -86,7 +86,7 @@ pub struct LinkSummary {
     /// (engine ADR 1313; UX audit F-43).
     #[serde(default)]
     pub embedded: bool,
-    /// v93 (engine ADR 1395) — the master spread the frame stands on, by
+    /// v93 (engine ADR 1397) — the master spread the frame stands on, by
     /// its `Self` id; absent for a frame on a document spread. A master's
     /// picture draws on every page that applies the master.
     #[serde(default, skip_serializing_if = "Option::is_none")]

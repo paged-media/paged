@@ -23,7 +23,7 @@
 // the group. The four arrow-key nudges are found under Object ▸ Transform
 // with their keys beside them.
 //
-// The study's Text wrap is the group's (engine ADR 1395: a group carries
+// The study's Text wrap is the group's (engine ADR 1397: a group carries
 // its own wrap, which the text around it honours), opened from Object ▸ Text
 // wrap with the group selected: DL-08.04 over the same routes.
 

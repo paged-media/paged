@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Protocol 93 (engine ADR 1395): the core gaps the Direct Layout editor
+//! Protocol 93 (engine ADR 1397): the core gaps the Direct Layout editor
 //! tracks collected — removing a picture, fitting as a mutation, the
 //! auto-fit refit, text defaults' leading and columns, the session's view
 //! of hidden text, a group's text wrap, a table cell's content, a master's

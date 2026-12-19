@@ -116,7 +116,7 @@ picture) is claimed then.
 
 ## Amendment (2026-12-18, third): Remove picture is offered
 
-Amended 2026-12-18: Remove picture (08.14), on the engine's `removePicture` (engine ADR 1395),
+Amended 2026-12-18: Remove picture (08.14), on the engine's `removePicture` (engine ADR 1397),
 which empties a graphic frame of its link, bytes, image element and transform in one undo step
 and keeps its box, path, paint and text wrap. `paged.picture.remove` ("Remove picture, keep
 frame") is registered on the selected frames that show a picture (one batch, one undo step, for

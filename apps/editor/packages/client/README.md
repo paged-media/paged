@@ -306,7 +306,7 @@ files' bytes travel as one buffer, each file a slice of it.
 ## Lookups (protocol 92)
 
 `lookup(query)` asks one of the direct editor's lookups (engine ADRs 1390,
-1394, 1395); `query.kind` names it and the answer's `kind` says which:
+1394, 1397); `query.kind` names it and the answer's `kind` says which:
 `glyphCoverage` (the characters a face has no glyph for), `numbering` (a
 range's list, level and the label the page prints per paragraph), `table`
 (rows, columns, header and footer rows, and per cell its span, cell style,
@@ -323,7 +323,7 @@ export tags) and `masterItems` (the master items a page shows: each one's
 address, master, bounds on the page and whether the page overrides it). The Direct Layout panels' edits (Replace Font, articles, a
 bookmark re-aimed, a link to a text anchor, a frame anchored, a style's
 export tag) are mutations, sent with `mutate`; a cell style's insets are
-paths `set` writes. So are protocol 93's (engine ADR 1395): `removePicture`,
+paths `set` writes. So are protocol 93's (engine ADR 1397): `removePicture`,
 `fitFrame`, `duplicateSpread` and `setHiddenTextView` (view state: no undo
 step, not saved; the `doc` path `hiddenTextShown` reads it).
 `pageDeleteConsequences(pageIds)` answers what deleting pages takes with it:
