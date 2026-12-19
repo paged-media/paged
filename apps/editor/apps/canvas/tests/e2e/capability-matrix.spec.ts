@@ -599,9 +599,9 @@ async function newFrames(
 
 /** Mint a FRAMELESS story: insertTextFrame mints a story alongside the
  *  frame (v-K1 fix), and deleting the frame leaves the story behind.
- *  attachTextToPath REQUIRES this shape — the engine rejects a story
- *  that already flows into a text frame ("a story belongs to exactly
- *  one flow"). TWO setup undos (the insert + the delete). */
+ *  attachTextToPath probes this shape (a framed story moves onto the
+ *  path since engine ADR 1398, its frame taking a new empty story).
+ *  TWO setup undos (the insert + the delete). */
 async function newFramelessStory(
   page: Page,
   pageId: string,
