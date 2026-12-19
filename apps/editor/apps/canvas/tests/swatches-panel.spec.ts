@@ -310,7 +310,7 @@ test.describe("Swatches — the browser under a colour destination", () => {
     await search.fill("magenta");
     await expect(row(page, MAGENTA)).toBeVisible();
     await expect(row(page, CYAN)).toHaveCount(0);
-    await expect(panel(page).locator("[role=option]")).toHaveCount(1);
+    await expect(panel(page).locator("[data-swatch-id]")).toHaveCount(1);
     await search.fill("no such colour");
     await expect(
       panel(page).locator("[data-swatch-chooser-empty]"),

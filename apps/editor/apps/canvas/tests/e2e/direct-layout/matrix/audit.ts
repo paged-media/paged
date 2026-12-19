@@ -114,7 +114,8 @@ function auditIn(
   const controls = root.querySelectorAll<HTMLElement>(
     "button, a[href], input:not([type=hidden]):not([type=file]), select, textarea," +
       " [role=button], [role=tab], [role=menuitem], [role=slider], [role=combobox]," +
-      ' [role=spinbutton], [role=option], [role=treeitem], [tabindex]:not([tabindex="-1"])',
+      " [role=spinbutton], [role=option], [role=row][tabindex], [role=treeitem]," +
+      ' [tabindex]:not([tabindex="-1"])',
   );
   for (const el of controls) {
     // The hidden field that takes the canvas's typing is no target.

@@ -51,6 +51,25 @@ pub struct WrapContour {
     /// How far past `polygons` a contour's zone reaches (its top offset
     /// and half a visible stroke); 0 for a box.
     pub reach: f32,
+    /// Engine ADR 1501 — which of `polygons` are holes in the outline, and
+    /// whether text may stand in them (always for a frame's own path; with
+    /// `insideEdges` for a contour taken from the picture).
+    pub holes: Vec<bool>,
+    pub open_holes: bool,
+    /// Engine ADR 1501 — a contour's `ContourType` as IDML spells it
+    /// (absent: the frame's), and where its outline comes from: `frame`
+    /// (the frame's path), `clippingPath` (the picture's saved clipping
+    /// path), `alphaChannel` (the picture's alpha), or `notAvailable` (the
+    /// type asks for what the document does not carry — detected edges, a
+    /// path held only in the image file, a picture without alpha — and the
+    /// frame's path stands in). Absent for a box.
+    pub contour_type: Option<String>,
+    pub contour_source: Option<String>,
+    pub inside_edges: bool,
+    /// Engine ADR 1501 — `invert` turns this wrap inside out: a box's
+    /// always, a contour's only round an item with no picture in it (as
+    /// InDesign 2025 sets it).
+    pub invert_applies: bool,
 }
 
 /// What the item gives the wrap: its path and stroke and its wrap.
@@ -63,6 +82,9 @@ struct Obstacle<'a> {
     stroke_color: Option<&'a str>,
     stroke_weight: Option<f32>,
     wrap: Option<paged_model::TextWrap>,
+    picture: Option<paged_renderer::pipeline::geom::WrapGraphic<'a>>,
+    /// The picture's link and inline bytes, for its alpha outline.
+    image: (Option<&'a str>, Option<&'a [u8]>),
 }
 
 impl CanvasModel {
@@ -78,6 +100,28 @@ impl CanvasModel {
             .next()?;
         let [top, left, bottom, right] = geometry.bounds;
         let wrap = o.wrap;
+        let alpha_wrap = wrap.is_some_and(|w| {
+            w.mode == paged_model::TextWrapMode::ContourTextWrap
+                && w.contour_type == Some(paged_model::ContourOptionType::AlphaChannel)
+        });
+        let holds_picture = o.picture.is_some();
+        let picture = o
+            .picture
+            .map(|p| paged_renderer::pipeline::geom::WrapGraphic {
+                alpha: if alpha_wrap {
+                    let resolver = self.asset_resolver();
+                    paged_renderer::pipeline::geom::alpha_paths(
+                        o.image.0,
+                        o.image.1,
+                        resolver
+                            .as_ref()
+                            .map(|r| r as &dyn paged_renderer::AssetResolver),
+                    )
+                } else {
+                    None
+                },
+                ..p
+            });
         let outline = wrap.and_then(|w| {
             paged_renderer::pipeline::geom::wrap_outline(
                 &paged_renderer::pipeline::geom::WrapItem {
@@ -94,10 +138,13 @@ impl CanvasModel {
                     oval: o.oval,
                     stroke_color: o.stroke_color,
                     stroke_weight: o.stroke_weight,
+                    picture,
                 },
                 w,
             )
         });
+        use paged_renderer::pipeline::geom::ContourSource as S;
+        let contour = wrap.filter(|w| w.mode == paged_model::TextWrapMode::ContourTextWrap);
         Some(WrapContour {
             item: paged_wire::Address::from(o.element.clone()).to_string(),
             page_id: geometry.page_id.map(|p| p.0),
@@ -109,7 +156,26 @@ impl CanvasModel {
                 .as_ref()
                 .map(|o| o.polygons.clone())
                 .unwrap_or_default(),
-            reach: outline.map_or(0.0, |o| o.reach),
+            reach: outline.as_ref().map_or(0.0, |o| o.reach),
+            holes: outline
+                .as_ref()
+                .map(|o| o.holes.clone())
+                .unwrap_or_default(),
+            open_holes: outline.as_ref().is_some_and(|o| o.open_holes),
+            contour_type: contour
+                .and_then(|w| w.contour_type)
+                .map(|t| t.as_idml().to_string()),
+            contour_source: outline.and_then(|o| o.source).map(|s| {
+                match s {
+                    S::Frame => "frame",
+                    S::ClippingPath => "clippingPath",
+                    S::AlphaChannel => "alphaChannel",
+                    S::NotAvailable => "notAvailable",
+                }
+                .to_string()
+            }),
+            inside_edges: contour.and_then(|w| w.include_inside_edges) == Some(true),
+            invert_applies: contour.is_none() || !holds_picture,
         })
     }
 
@@ -120,7 +186,7 @@ impl CanvasModel {
         for parsed in &self.scene.spreads {
             let s = &parsed.spread;
             macro_rules! found {
-                ($items:expr, $kind:ident, $oval:expr, |$f:ident| $paths:expr) => {
+                ($items:expr, $kind:ident, $oval:expr, |$f:ident| $paths:expr, $picture:expr, $image:expr) => {
                     if let Some($f) = $items.iter().find(|f| is(&f.self_id)) {
                         let (anchors, starts, open): (&[_], &[_], &[_]) = $paths;
                         return Some(Obstacle {
@@ -133,31 +199,68 @@ impl CanvasModel {
                             stroke_weight: $f.stroke_weight,
                             wrap: styles
                                 .item_text_wrap($f.text_wrap, $f.applied_object_style.as_deref()),
+                            picture: $picture,
+                            image: $image,
                         });
                     }
                 };
             }
-            found!(s.text_frames, TextFrame, false, |f| (
-                &f.anchors,
-                &f.subpath_starts,
-                &f.subpath_open
-            ));
-            found!(s.rectangles, Rectangle, false, |f| (
-                &f.anchors,
-                &f.subpath_starts,
-                &f.subpath_open
-            ));
-            found!(s.ovals, Oval, true, |f| (&[], &[], &[]));
-            found!(s.polygons, Polygon, false, |f| (
-                &f.anchors,
-                &f.subpath_starts,
-                &f.subpath_open
-            ));
-            found!(s.graphic_lines, GraphicLine, false, |f| (
-                &f.anchors,
-                &f.subpath_starts,
-                &f.subpath_open
-            ));
+            // The picture a frame holds, for a contour taken from it.
+            macro_rules! picture {
+                ($f:ident, $holds:expr) => {
+                    $holds.then_some(paged_renderer::pipeline::geom::WrapGraphic {
+                        image_transform: $f.image_item_transform,
+                        clip: $f.image_clip.as_ref(),
+                        alpha: None,
+                    })
+                };
+            }
+            found!(
+                s.text_frames,
+                TextFrame,
+                false,
+                |f| (&f.anchors, &f.subpath_starts, &f.subpath_open),
+                None,
+                (None, None)
+            );
+            found!(
+                s.rectangles,
+                Rectangle,
+                false,
+                |f| (&f.anchors, &f.subpath_starts, &f.subpath_open),
+                picture!(
+                    f,
+                    f.image_link.is_some() || f.image_bytes.is_some() || f.has_image_element
+                ),
+                (f.image_link.as_deref(), f.image_bytes.as_deref())
+            );
+            found!(
+                s.ovals,
+                Oval,
+                true,
+                |f| (&[], &[], &[]),
+                picture!(
+                    f,
+                    f.image_link.is_some() || f.image_bytes.is_some() || f.has_image_element
+                ),
+                (f.image_link.as_deref(), f.image_bytes.as_deref())
+            );
+            found!(
+                s.polygons,
+                Polygon,
+                false,
+                |f| (&f.anchors, &f.subpath_starts, &f.subpath_open),
+                picture!(f, f.image_link.is_some() || f.image_bytes.is_some()),
+                (f.image_link.as_deref(), f.image_bytes.as_deref())
+            );
+            found!(
+                s.graphic_lines,
+                GraphicLine,
+                false,
+                |f| (&f.anchors, &f.subpath_starts, &f.subpath_open),
+                None,
+                (None, None)
+            );
             // Engine ADR 1397 — a group wraps text around its box.
             if let Some(g) = s.groups.iter().find(|g| is(&g.self_id)) {
                 return Some(Obstacle {
@@ -169,6 +272,8 @@ impl CanvasModel {
                     stroke_color: None,
                     stroke_weight: None,
                     wrap: g.text_wrap,
+                    picture: None,
+                    image: (None, None),
                 });
             }
         }

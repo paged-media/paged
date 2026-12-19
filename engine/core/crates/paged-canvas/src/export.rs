@@ -125,6 +125,9 @@ impl CanvasExportSession {
         if wire.tagged {
             options.tagged = true;
             options.lang = document_lang(model.scene());
+            if wire.articles_reading_order {
+                options.articles = Some(pdf_articles(model.scene()));
+            }
         }
         // Engine ADR 1376 — the space the document's transparency blends in.
         options.blending_space = model
@@ -439,6 +442,64 @@ fn intent_unavailable_finding(name: &str) -> crate::channel::PreflightFinding {
         page_index: None,
         item: None,
     }
+}
+
+/// Engine ADR 1500 — the document's articles as a tagged PDF's reading
+/// order: each member a text frame's story (by its place among the
+/// stories, the structure's story key) or, for any other page item, a
+/// figure named after the item. A member that is no page item is passed
+/// over.
+pub(crate) fn pdf_articles(doc: &paged_scene::Document) -> Vec<paged_export_pdf::PdfArticle> {
+    use paged_export_pdf::{PdfArticle, PdfArticleMember};
+    let ordinal = |story: &str| {
+        doc.stories
+            .iter()
+            .position(|s| s.self_id == story)
+            .map(|i| i as u32)
+    };
+    let member = |id: &str| -> Option<PdfArticleMember> {
+        if let Some(i) = ordinal(id) {
+            return Some(PdfArticleMember::Story(i));
+        }
+        for p in &doc.spreads {
+            let s = &p.spread;
+            if let Some(f) = s
+                .text_frames
+                .iter()
+                .find(|f| f.self_id.as_deref() == Some(id))
+            {
+                return f
+                    .parent_story
+                    .as_deref()
+                    .and_then(ordinal)
+                    .map(PdfArticleMember::Story);
+            }
+            let graphic = s
+                .rectangles
+                .iter()
+                .any(|r| r.self_id.as_deref() == Some(id))
+                || s.ovals.iter().any(|r| r.self_id.as_deref() == Some(id))
+                || s.polygons.iter().any(|r| r.self_id.as_deref() == Some(id))
+                || s.graphic_lines
+                    .iter()
+                    .any(|r| r.self_id.as_deref() == Some(id))
+                || s.groups.iter().any(|g| g.self_id.as_deref() == Some(id));
+            if graphic {
+                return Some(PdfArticleMember::Figure {
+                    alt: s.item_names.get(id).cloned().filter(|n| !n.is_empty()),
+                });
+            }
+        }
+        None
+    };
+    doc.designmap
+        .articles
+        .iter()
+        .map(|a| PdfArticle {
+            name: a.name.clone().unwrap_or_else(|| a.self_id.clone()),
+            members: a.members.iter().filter_map(|m| member(m)).collect(),
+        })
+        .collect()
 }
 
 /// Engine ADR 1055 — the document's comment threads as PDF comments, each
@@ -817,6 +878,7 @@ fn wire_to_options(wire: &ExportPdfWireOptions) -> Result<ExportOptions, String>
         comments: Vec::new(),
         tagged: false,
         lang: None,
+        articles: None,
         standard,
         color_policy,
         output_condition: wire.output_condition.clone(),

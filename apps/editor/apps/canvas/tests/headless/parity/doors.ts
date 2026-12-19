@@ -337,6 +337,17 @@ export interface CliDoor {
   ): Uint8Array | Promise<Uint8Array>;
 }
 
+/** The editor's face: a case that sets text (`fonts`) sets it in this on
+ *  the CLI as the editor does. */
+const EDITOR_FACE = fileURLToPath(
+  new URL("../../../public/fonts/Inter.ttf", import.meta.url),
+);
+
+/** The CLI's font flags: the editor's face for a case that sets text,
+ *  else none. */
+const fontArgs = (c: ParityCase) =>
+  c.fonts ? ["--font", EDITOR_FACE] : ["--no-default-font"];
+
 /** The script a named door runs: the case's Boa call, refused loudly. */
 const caseScript = (c: ParityCase, args: Args) =>
   `const answer = ${c.boa!(args)};\n` +
@@ -371,7 +382,7 @@ async function mcpRun(
     ]);
     if (!imported.ok) throw new Error(`paged library import: ${imported.out}`);
     const child = Bun.spawn(
-      [bin, "mcp", "--library", library, "--no-default-font"],
+      [bin, "mcp", "--library", library, ...fontArgs(c)],
       { stdin: "pipe", stdout: "pipe", stderr: "pipe" },
     );
     const reader = child.stdout.getReader();
@@ -475,7 +486,7 @@ export const CLI_DOORS: readonly CliDoor[] = [
           argsPath,
           "-o",
           outPath,
-          "--no-default-font",
+          ...fontArgs(c),
         ]);
         if (!r.ok)
           throw new Error(`refused: paged invoke: ${r.out.slice(0, 400)}`);
@@ -502,7 +513,7 @@ export const CLI_DOORS: readonly CliDoor[] = [
           scriptPath,
           "-o",
           outPath,
-          "--no-default-font",
+          ...fontArgs(c),
         ]);
         if (!r.ok)
           throw new Error(`refused: paged script: ${r.out.slice(0, 400)}`);

@@ -38,10 +38,9 @@
 // An unreadable inventory says so and offers Retry: it never reads as a
 // document without fonts.
 //
-// Not shown: the fonts the document declares (its font list) apart from
-// the ones its text uses. The engine reads the faces from the text only
-// (`FontSummary` has no declared fonts), so the panel offers Used and
-// Substituted, not Declared.
+// Declared lists the fonts the document declares, its IDML's font list,
+// used or not (declared-fonts.tsx; the `declaredFonts` lookup, engine ADR
+// 1500).
 
 import { useRef, useState } from "react";
 
@@ -76,14 +75,16 @@ import {
   pagesNamed,
   type Face,
 } from "./font-actions";
+import { DeclaredFonts } from "./declared-fonts";
 import { FontReplace, folioList } from "./font-replace";
 
-type FontFilter = "used" | "substituted";
+type FontFilter = "used" | "substituted" | "declared";
 
 const M = defineMessages("app.fontsPanel", {
   loading: "Loading fonts…",
   used: "Used",
   substituted: "Substituted",
+  declared: "Declared",
   find: "Find a family or face",
   empty: "No fonts in use. The faces the text asks for are listed here.",
   noMatch: "No family or face matches “{query}”.",
@@ -117,6 +118,7 @@ const M = defineMessages("app.fontsPanel", {
 const FILTER_LABEL: Record<FontFilter, string> = {
   used: M.used,
   substituted: M.substituted,
+  declared: M.declared,
 };
 
 const LINK = {
@@ -363,7 +365,7 @@ export function FontsPanel() {
         }}
       />
       <div className="flex gap-1 px-3 pt-3">
-        {(["used", "substituted"] as FontFilter[]).map((f) => (
+        {(["used", "substituted", "declared"] as FontFilter[]).map((f) => (
           <Segment
             key={f}
             pressed={filter === f}
@@ -405,7 +407,13 @@ export function FontsPanel() {
           />
         </div>
       )}
-      {items.length === 0 ? (
+      {filter === "declared" ? (
+        <DeclaredFonts
+          query={query}
+          search={searchRef}
+          onClear={() => setQuery("")}
+        />
+      ) : items.length === 0 ? (
         <EmptyCollection attr="data-empty-fonts" message={strings.t(M.empty)} />
       ) : hidden ? (
         <NoResults

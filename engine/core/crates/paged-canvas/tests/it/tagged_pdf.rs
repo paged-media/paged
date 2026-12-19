@@ -222,3 +222,228 @@ fn heading_tags_and_the_heading_outline() {
     });
     assert!(!plain.contains("/Outlines"));
 }
+
+// ---- Engine ADR 1500: the articles as the reading order -------------------
+
+/// `n 0 obj … endobj` of `pdf`.
+fn object(pdf: &str, n: u32) -> &str {
+    let head = format!("\n{n} 0 obj");
+    let at = pdf.find(&head).unwrap_or_else(|| panic!("no object {n}"));
+    let body = &pdf[at + head.len()..];
+    &body[..body.find("endobj").expect("endobj")]
+}
+
+/// The objects a dictionary's `/K` names, in order.
+fn kids(dict: &str) -> Vec<u32> {
+    let Some(k) = dict.split("/K ").nth(1) else {
+        return Vec::new();
+    };
+    let k = if let Some(rest) = k.strip_prefix('[') {
+        &rest[..rest.find(']').unwrap_or(rest.len())]
+    } else {
+        k.split('/').next().unwrap_or("")
+    };
+    let words: Vec<&str> = k.split_whitespace().collect();
+    words
+        .windows(3)
+        .filter(|w| w[2].starts_with('R'))
+        .filter_map(|w| w[0].parse().ok())
+        .collect()
+}
+
+/// The `/S` of an element.
+fn kind(dict: &str) -> &str {
+    dict.split("/S /")
+        .nth(1)
+        .and_then(|s| {
+            s.split(|c: char| c.is_whitespace() || c == '/' || c == '>')
+                .next()
+        })
+        .unwrap_or("")
+}
+
+/// What each article of the structure holds, in order: an article as
+/// `(its /T, [Story:<its first paragraph's element> | Figure:<its /Alt>])`.
+fn reading_order(pdf: &str) -> Vec<(String, Vec<String>)> {
+    let document = pdf
+        .match_indices(" 0 obj")
+        .filter_map(|(i, _)| {
+            let n: u32 = pdf[..i].rsplit('\n').next()?.trim().parse().ok()?;
+            (kind(object(pdf, n)) == "Document").then_some(n)
+        })
+        .next()
+        .expect("a Document element");
+    kids(object(pdf, document))
+        .into_iter()
+        .map(|a| {
+            let article = object(pdf, a);
+            let title = article
+                .split("/T (")
+                .nth(1)
+                .and_then(|t| t.split(')').next())
+                .unwrap_or("")
+                .to_string();
+            let members = kids(article)
+                .into_iter()
+                .map(|k| {
+                    let e = object(pdf, k);
+                    match kind(e) {
+                        "Story" => {
+                            let first = kids(e).first().copied().expect("a paragraph");
+                            format!("Story:{}", kind(object(pdf, first)))
+                        }
+                        "Figure" => format!(
+                            "Figure:{}",
+                            e.split("/Alt (")
+                                .nth(1)
+                                .and_then(|t| t.split(')').next())
+                                .unwrap_or("")
+                        ),
+                        other => other.to_string(),
+                    }
+                })
+                .collect();
+            (title, members)
+        })
+        .collect()
+}
+
+fn wire_mutation(op: &str, args: serde_json::Value) -> paged_canvas::channel::Mutation {
+    serde_json::from_value(serde_json::json!({ "op": op, "args": args })).expect("a mutation")
+}
+
+/// A page with a caption (made first, so it is the document's first story),
+/// a main story in two threaded columns, and a picture frame named Paper
+/// fold; the article "Reading" holds the main story's columns, then the
+/// caption, then Paper fold.
+fn articles_document() -> CanvasModel {
+    let font = std::fs::read(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/fonts/Inter.ttf"),
+    )
+    .expect("Inter");
+    let mut m = CanvasModel::new_blank_layout(
+        "articles",
+        612.0,
+        792.0,
+        1,
+        false,
+        CanvasOptions {
+            fonts: vec![font],
+            ..CanvasOptions::default()
+        },
+    )
+    .expect("a blank");
+    let page = m.pages()[0].self_id.clone();
+    let frame = |m: &mut CanvasModel, op: &str, bounds: [f32; 4]| -> String {
+        let out = m
+            .apply_mutation(&wire_mutation(
+                op,
+                serde_json::json!({ "pageId": page, "bounds": bounds }),
+            ))
+            .expect(op);
+        out.created_id.expect("created").raw_id().to_string()
+    };
+    let caption = frame(&mut m, "insertTextFrame", [600.0, 36.0, 700.0, 300.0]);
+    let column1 = frame(&mut m, "insertTextFrame", [36.0, 36.0, 500.0, 290.0]);
+    let column2 = frame(&mut m, "insertTextFrame", [36.0, 322.0, 500.0, 576.0]);
+    let fold = frame(&mut m, "insertFrame", [600.0, 330.0, 700.0, 576.0]);
+    m.apply_mutation(&wire_mutation(
+        "linkFrames",
+        serde_json::json!({ "from": column1, "to": column2 }),
+    ))
+    .expect("thread");
+    m.apply_mutation(&wire_mutation(
+        "setElementProperty",
+        serde_json::json!({ "elementId": { "kind": "rectangle", "id": fold },
+                            "path": "itemName", "value": { "type": "text", "value": "Paper fold" } }),
+    ))
+    .expect("name");
+    for (frame, style, text) in [
+        (&caption, "Caption", "A side caption.".to_string()),
+        (&column1, "Body", "The main story runs on. ".repeat(160)),
+    ] {
+        let story = story_of(&m, frame);
+        m.apply_mutation(&wire_mutation(
+            "createParagraphStyle",
+            serde_json::json!({ "selfId": format!("ParagraphStyle/{style}"), "name": style }),
+        ))
+        .expect("style");
+        let len = text.chars().count() as u32;
+        m.apply_mutation(&wire_mutation(
+            "insertText",
+            serde_json::json!({ "storyId": story, "offset": 0, "text": text }),
+        ))
+        .expect("text");
+        m.apply_mutation(&wire_mutation(
+            "applyStyle",
+            serde_json::json!({ "storyId": story, "start": 0, "end": len,
+                                "style": format!("ParagraphStyle/{style}"), "scope": "paragraph" }),
+        ))
+        .expect("apply");
+    }
+    m.apply_mutation(&wire_mutation(
+        "createArticle",
+        serde_json::json!({ "name": "Reading", "members": [column1, column2, caption, fold] }),
+    ))
+    .expect("article");
+    assert!(
+        m.built()
+            .story_layout(&story_of(&m, &column2))
+            .iter()
+            .any(|l| l.frame_id.as_deref() == Some(column2.as_str())),
+        "the main story runs into its second column"
+    );
+    m
+}
+
+/// The story `frame` shows.
+fn story_of(m: &CanvasModel, frame: &str) -> String {
+    m.scene().spreads[0]
+        .spread
+        .text_frames
+        .iter()
+        .find(|f| f.self_id.as_deref() == Some(frame))
+        .and_then(|f| f.parent_story.clone())
+        .expect("a story")
+}
+
+fn export_with(m: &CanvasModel, articles: bool) -> String {
+    let wire = ExportPdfWireOptions {
+        tagged: true,
+        articles_reading_order: articles,
+        ..ExportPdfWireOptions::default()
+    };
+    let (mut session, pages) = CanvasExportSession::begin(m, &wire).expect("begin");
+    for _ in 0..pages {
+        session.export_next_page().expect("page");
+    }
+    String::from_utf8_lossy(&session.finish().expect("finish").pdf_bytes).into_owned()
+}
+
+#[test]
+fn with_articles_for_reading_order_the_columns_precede_the_caption_and_the_figure_follows() {
+    let m = articles_document();
+    assert_eq!(
+        reading_order(&export_with(&m, true)),
+        [(
+            "Reading".to_string(),
+            vec![
+                "Story:Body".to_string(),
+                "Story:Caption".to_string(),
+                "Figure:Paper fold".to_string(),
+            ]
+        )]
+    );
+}
+
+#[test]
+fn without_it_the_stories_keep_document_order() {
+    let m = articles_document();
+    assert_eq!(
+        reading_order(&export_with(&m, false)),
+        [(
+            String::new(),
+            vec!["Story:Caption".to_string(), "Story:Body".to_string()]
+        )]
+    );
+}

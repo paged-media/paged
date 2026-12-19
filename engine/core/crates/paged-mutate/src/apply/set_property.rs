@@ -98,6 +98,7 @@ fn is_text_wrap_path(path: PropertyPath) -> bool {
             | PropertyPath::FrameTextWrapOffsets
             | PropertyPath::FrameTextWrapContourType
             | PropertyPath::FrameTextWrapContourIncludeInside
+            | PropertyPath::FrameTextWrapSide
             | PropertyPath::TextWrapInvert
     )
 }
@@ -156,8 +157,8 @@ fn exact_inverse(
             Value::Text(String::new()),
         )),
         // The wrap was cleared: its mode and every field a path writes go
-        // back. (`side` and `apply_to_master_page_only` have no path; a
-        // wrap that carried one comes back without it.)
+        // back. (`apply_to_master_page_only` has no path; a wrap that
+        // carried it comes back without it.)
         (Some(w), None) => {
             let mut ops = vec![
                 set(
@@ -179,6 +180,12 @@ fn exact_inverse(
                 ops.push(set(
                     PropertyPath::FrameTextWrapContourIncludeInside,
                     Value::Bool(inside),
+                ));
+            }
+            if let Some(side) = w.side {
+                ops.push(set(
+                    PropertyPath::FrameTextWrapSide,
+                    Value::Text(side.as_idml().to_string()),
                 ));
             }
             Some(Operation::Batch { ops })
@@ -544,6 +551,7 @@ fn apply_set_property_core(
             | PropertyPath::FrameTextWrapOffsets
             | PropertyPath::FrameTextWrapContourType
             | PropertyPath::FrameTextWrapContourIncludeInside
+            | PropertyPath::FrameTextWrapSide
             | PropertyPath::TextWrapInvert,
         ) => text_wrap::apply(doc, node, path, value),
         (

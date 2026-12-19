@@ -8,14 +8,14 @@
   },
   "metrics": {
     "weightedImport": {
-      "covered": 136134,
+      "covered": 137964,
       "total": 633952,
-      "value": 0.214739
+      "value": 0.217625
     },
     "impactImport": {
-      "covered": 26926,
+      "covered": 28523,
       "total": 54667,
-      "value": 0.492546
+      "value": 0.521759
     },
     "weightedExport": {
       "covered": 99788,
@@ -208,6 +208,12 @@
     "MasterSpreads|TextWrapPreference@Inverse|attr",
     "MasterSpreads|TextWrapPreference@TextWrapMode|attr",
     "MasterSpreads|TextWrapPreference@TextWrapSide|attr",
+    "Resources/Fonts|Font@FontFamily|attr",
+    "Resources/Fonts|Font@FontStyleName|attr",
+    "Resources/Fonts|Font@FontType|attr",
+    "Resources/Fonts|Font@PostScriptName|attr",
+    "Resources/Fonts|Font@Status|attr",
+    "Resources/Fonts|FontFamily@Name|attr",
     "Resources/Graphic|Color@AlternateColorValue|attr",
     "Resources/Graphic|Color@AlternateSpace|attr",
     "Resources/Graphic|Color@ColorValue|attr",

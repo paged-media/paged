@@ -99,12 +99,16 @@ pub(super) fn body_story_signature(
             for r in rects {
                 r.kind.hash(&mut h);
                 r.side.hash(&mut h);
+                r.invert.hash(&mut h);
                 if let Some(c) = &r.contour {
                     c.reach.to_bits().hash(&mut h);
-                    c.points.len().hash(&mut h);
-                    for (x, y) in &c.points {
-                        x.to_bits().hash(&mut h);
-                        y.to_bits().hash(&mut h);
+                    c.open_holes.hash(&mut h);
+                    for ring in &c.rings {
+                        (ring.points.len(), ring.hole).hash(&mut h);
+                        for (x, y) in &ring.points {
+                            x.to_bits().hash(&mut h);
+                            y.to_bits().hash(&mut h);
+                        }
                     }
                 }
                 r.bounds.top.to_bits().hash(&mut h);
@@ -162,6 +166,8 @@ pub(super) fn splice_body_story_page_delta(page: &mut BuiltPage, delta: &BodySto
     page.story_layout.extend(delta.story_layout.iter().cloned());
     page.footnotes.extend(delta.footnotes.iter().cloned());
     page.cell_rects.extend(delta.cell_rects.iter().cloned());
+    page.anchored_boxes
+        .extend(delta.anchored_boxes.iter().cloned());
 }
 
 /// Perf-MasterText — adds `offset` to every PathId field on a
@@ -212,4 +218,51 @@ pub(super) fn rebase_path_ids(cmd: &mut paged_compose::DisplayCommand, offset: i
         | BeginSymbol { .. }
         | EndSymbol(_) => {}
     }
+}
+
+/// thoughts ADR 027 — what a cached emission assumes of the page it is
+/// replayed into: the path buffer's fingerprint (the ids it hands out per
+/// intern key) and the other pools (the ids a command can refer to). Two
+/// lists with equal prints resolve a delta's ids alike.
+/// thoughts ADR 027 plan step 7 — a print of the paths and commands an
+/// emission appended to `list` from `path_base` / `cmd_base` on.
+pub(super) fn range_print(
+    list: &paged_compose::DisplayList,
+    path_base: usize,
+    cmd_base: usize,
+) -> u64 {
+    use std::fmt::Write as _;
+    let mut h = paged_pixel::Fnv1a64::default();
+    for cmd in &list.commands[cmd_base..] {
+        let _ = write!(h, "c{cmd:?}");
+    }
+    for p in list.paths.slice(path_base, list.paths.len()) {
+        let _ = write!(h, "p{p:?}");
+    }
+    let _ = write!(h, "b{path_base}");
+    h.0
+}
+
+pub(super) fn pool_print(list: &paged_compose::DisplayList) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    list.paths.fingerprint().hash(&mut h);
+    other_pools_print(list).hash(&mut h);
+    h.finish()
+}
+
+/// The non-path pools' part of [`pool_print`]. A delta replays paths and
+/// commands only, so an emit that changed any of these is not cached.
+pub(super) fn other_pools_print(list: &paged_compose::DisplayList) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    list.gradients.len().hash(&mut h);
+    list.radial_gradients.len().hash(&mut h);
+    list.sweep_gradients.len().hash(&mut h);
+    list.images.len().hash(&mut h);
+    list.meshes.len().hash(&mut h);
+    for ink in &list.spot_inks {
+        ink.name.hash(&mut h);
+    }
+    h.finish()
 }

@@ -49,7 +49,9 @@ pub struct LoweredAnchor {
     /// `BottomAlign`.
     pub vertical_alignment: String,
     /// `anchoredXOffset` / `anchoredYOffset`, pt (an above-line object's
-    /// y offset is the space after it).
+    /// y offset is the space after it). The X offset is InDesign's: it
+    /// runs left from a `LeftAlign` reference, right otherwise (engine
+    /// ADR 1500).
     pub x_offset_pt: f32,
     pub y_offset_pt: f32,
 }

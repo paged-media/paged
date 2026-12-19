@@ -1002,6 +1002,15 @@
 //   - `LinkSummary.master` and the Links list's master pictures; `effectivePpi` worked out
 //     for a picture the document has no record for; the lookup `masterItems { pageId }`.
 //   New mutations an older worker cannot apply, hence the bump.
+// v93, with them — anchored objects, articles in a tagged PDF, declared fonts (engine
+//   ADR 1500; EN-3d) and the wrap zone (engine ADR 1501):
+//   - Mutation `releaseAnchoredFrame { frameId }`; an anchored object's `elementGeometry`
+//     is the box it is drawn in.
+//   - `ExportPdfWireOptions.articlesReadingOrder`.
+//   - Lookup `declaredFonts`; `wrapContour` answers `holes`, `openHoles`, `contourType`,
+//     `contourSource`, `insideEdges` and `invertApplies`.
+//   - The property path `frameTextWrapSide`.
+//   Additive, under the same protocol number.
 // v93, with it — several documents in one worker (engine ADR 1396; editor ADR 1250; Direct
 //   Layout EN-MD):
 //   - `doc` on `MainToWorker` and `WorkerToMain`: the document a message addresses, a

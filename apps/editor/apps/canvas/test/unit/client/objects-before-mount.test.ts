@@ -58,6 +58,10 @@ describe("the object model read before the editor mounts", () => {
       subscribe: () => () => {},
     };
     objects.setEditor({ client } as unknown as PagedEditor);
+    // The first read finds out what the engine speaks; from then on a read
+    // is one request, for the range itself.
+    await objects.registry.get(address, "characterFontSize");
+    sent.length = 0;
     await objects.registry.get(address, "characterFontSize");
     expect(sent.length).toBe(1);
     expect(sent[0]).toContain("requestGet");

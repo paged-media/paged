@@ -24,6 +24,7 @@ use paged_compose::{emit_glyph_slice, Color, DropShadow, Paint, Rect, Transform,
 use paged_model::{Graphic, TextFrame};
 use paged_scene::Document;
 
+use super::wrap_zone::Carve;
 use crate::module::{Geometry, ResolvedFrame};
 
 pub(super) struct WrapPlan {
@@ -41,6 +42,8 @@ pub(super) struct WrapPlan {
     /// flows on or oversets, as InDesign does with a line that has no
     /// room inside the outline.
     pub(super) no_room: Vec<bool>,
+    /// Engine ADR 1501 — per row a wrap leaves no room, the next line's index.
+    pub(super) skipped_before: Vec<usize>,
     /// Points the first baseline must move DOWN, past where a
     /// rectangular frame would have put it, before the shape admits
     /// the paragraph's first word. Zero for every frame that is not
@@ -319,6 +322,7 @@ pub(super) fn build_perline_wrap_widths(
         line_x_shifts_64: Vec::new(),
         twin_after: Vec::new(),
         no_room: Vec::new(),
+        skipped_before: Vec::new(),
         first_baseline_push_pt: 0.0,
     };
     // Polygon clip per chain frame — enabled when the frame's
@@ -377,6 +381,7 @@ pub(super) fn build_perline_wrap_widths(
     let mut owns_64: Vec<i32> = Vec::new();
     let mut twin_after: Vec<bool> = Vec::new();
     let mut no_room: Vec<bool> = Vec::new();
+    let mut skipped_before: Vec<usize> = Vec::new();
     // Composer lines up to here sit inside the frame (chain); past it
     // they are overset.
     let mut visible_lines = 0usize;
@@ -475,6 +480,10 @@ pub(super) fn build_perline_wrap_widths(
             let baseline_pt = ((frame_first_baseline_exact + i as f64 * leading_exact)
                 / paged_text::shape::ADVANCE_PRECISION as f64) as f32;
             last_row_fits = baseline_pt <= frame_height_pt - insets[2] + 0.01;
+            // Past a middle frame's bottom the next frame begins (ADR 1501).
+            if !last_row_fits && frame_idx + 1 < em.chain_spread_bounds.len() {
+                break;
+            }
             // The frame's own measure: a chain of frames of different widths
             // sets each at its own (ADR 179), whether a wrap carves it or not.
             let own_64 = em
@@ -551,48 +560,28 @@ pub(super) fn build_perline_wrap_widths(
             } else {
                 vec![(frame_inner_left, frame_inner_right)]
             };
-            // Then subtract each intruding wrap shape's x-extent
-            // within the line's vertical band. For upright AABBs the
-            // extent is the AABB's left/right; for rotated
-            // parallelograms the extent is the actual polygon span at
-            // this y, which is much narrower than the AABB at the
-            // rotated rect's vertical extremes.
+            // Carve each wrap's zone across the band (`wrap_zone`, ADR 1501);
+            // a contour's spans end on the whole-point grid (ADR 151).
+            let carved_from = segments.clone();
+            let mut covered = false;
             for shape in wraps.iter().filter(|s| s.kind == WrapKind::Around) {
-                let aabb = shape.bounds;
-                if aabb.bottom <= line_top || aabb.top >= line_bottom {
-                    continue;
-                }
-                let Some((mut wl, mut wr)) = shape.x_extent_in_band(line_top, line_bottom) else {
-                    continue;
-                };
-                // A contour's zone ends on the text area's whole-point
-                // grid, both ends floored as a shaped frame's bands are:
-                // InDesign's lines beside a triangle start at the floor
-                // of the grown outline's reach (`text-wrap-sides`, ADR 151).
-                if shape.contour.is_some() {
-                    (wl, wr) = snap_band(wl, wr, frame_inner_left);
-                }
-                let (wl, wr) = shape
-                    .side
-                    .exclusion(wl, wr, frame_inner_left, frame_inner_right);
-                if wl <= frame_inner_left && wr >= frame_inner_right {
-                    continue;
-                }
-                let mut next: Vec<(f32, f32)> = Vec::with_capacity(segments.len() + 1);
-                for (a, b) in &segments {
-                    if wr <= *a || wl >= *b {
-                        next.push((*a, *b));
-                        continue;
-                    }
-                    if wl > *a {
-                        next.push((*a, wl));
-                    }
-                    if wr < *b {
-                        next.push((wr, *b));
+                match shape.carve(
+                    segments,
+                    line_top,
+                    line_bottom,
+                    frame_inner_left,
+                    frame_inner_right,
+                    |a, b| snap_band(a, b, frame_inner_left),
+                ) {
+                    Carve::Segments(s) => segments = s,
+                    Carve::NoRoom => {
+                        segments = Vec::new();
+                        covered = true;
+                        break;
                     }
                 }
-                segments = next;
             }
+            covered |= segments != carved_from;
             // Drop segments narrower than the per-line floor (a band too
             // thin to hold even one word). The widest sub-floor segment
             // is kept aside as a shape-conforming fallback for narrow
@@ -612,6 +601,12 @@ pub(super) fn build_perline_wrap_widths(
                     w64 >= MIN_USABLE_64
                 })
                 .collect();
+            if usable.is_empty() && shape.is_none() && covered {
+                // A wrap leaves the line no room (engine ADR 1501): it
+                // moves down a row, as beside a jump object.
+                skipped_before.push(widths_64.len());
+                continue;
+            }
             if usable.is_empty() {
                 // No segment meets the per-line floor at this band.
                 //
@@ -715,6 +710,7 @@ pub(super) fn build_perline_wrap_widths(
             line_x_shifts_64: Vec::new(),
             twin_after: Vec::new(),
             no_room: Vec::new(),
+            skipped_before: Vec::new(),
             first_baseline_push_pt: 0.0,
         };
     }
@@ -738,6 +734,7 @@ pub(super) fn build_perline_wrap_widths(
         line_x_shifts_64: shifts_64,
         twin_after,
         no_room,
+        skipped_before,
         first_baseline_push_pt,
     }
 }

@@ -396,6 +396,7 @@
         "bookmarks": false,
         "headingOutline": false,
         "tagged": false,
+        "articlesReadingOrder": false,
         "comments": false
       },
       "effect": "the Export PDF dialog's form, and the options the export sends (a form stored with allPages: false reads as a range; editor ADR 1221)",
