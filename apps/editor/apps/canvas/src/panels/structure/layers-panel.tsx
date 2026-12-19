@@ -503,9 +503,9 @@ export function LayersView(props: { query?: string }) {
         title: t(M.deleteLayer),
         run: async (payload?: unknown) => {
           if (typeof payload !== "string") return;
-          // Where the focus goes back to: the control that asked, or, when
-          // that was a row menu's item (gone with the menu), the row's menu
-          // button in this view.
+          // Where the focus goes back to: what asked (the tree, which a row's
+          // menu hands the focus to as it closes), or the row's menu button
+          // when that is gone.
           const opener = document.activeElement;
           // The engine deletes a layer's objects with it, so a layer that
           // holds any asks first, as InDesign does, and so does one whose

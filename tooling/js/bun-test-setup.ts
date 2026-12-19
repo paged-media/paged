@@ -1,7 +1,7 @@
 // Preloaded by every package's `bun test` (`--preload`): what every test
 // run needs before its first test loads. 1 is a workaround for a bun:test
 // defect, removed when bun fixes it; 2 keeps the tests' German at hand; 3
-// keeps a failed DOM assertion readable.
+// makes a false assertion on a DOM node fail, readably.
 //
 // 1. toMatchObject writes into the value under test (bun 1.4.3). With an
 //    asymmetric matcher anywhere in the expected object —
@@ -90,14 +90,16 @@ expect.extend({
   },
 });
 
-// 3. A DOM node prints as its own markup. bun prints a value that failed an
-//    assertion property by property, and a happy-dom node reaches the whole
-//    document, its window and React's fibers: one
-//    `expect(element).toBeNull()` wrote 400 MB, and the CI job ran out of
-//    time before it named the test. The preload that registers happy-dom
-//    runs after this one, hence the hook; a run without a DOM has no Node.
-//    (A node inside an object given to toEqual still prints in full: bun's
-//    diff of two objects does not ask this hook.)
+// 3. A DOM node prints as its own markup, and a false assertion on one
+//    fails. bun prints a value that failed an assertion property by
+//    property, and a happy-dom node reaches the whole document, its window
+//    and React's fibers. On a large document that text grew past what bun
+//    can build: `expect(node).toBe(other)` took 19 seconds and then PASSED
+//    (bun 1.4.3), and where it did fail it wrote 400 MB and the CI job ran
+//    out of time. The preload that registers happy-dom runs after this one,
+//    hence the hook; a run without a DOM has no Node.
+//    Compare nodes with toBe, never inside an object given to toEqual or
+//    toMatchObject: bun walks both documents and does not come back.
 const MAX_MARKUP = 600;
 
 beforeAll(() => {
