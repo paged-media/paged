@@ -29,15 +29,22 @@ pub struct RulerGuide {
     /// `Vertical`, this is the page-local x; for `Horizontal`,
     /// the page-local y.
     pub location: f32,
-    /// Zero-based index into the spread's pages. IDML's
-    /// `PageIndex` attribute is 1-based on per-spread guides but
-    /// 0-based in real-world exports inspected — we read it
-    /// verbatim and let downstream consumers clamp.
+    /// Zero-based index into the spread's pages; one past the last means
+    /// the last ([`RulerGuide::page_of`]). IDML counts differently, from
+    /// the spine and from the spread's left edge: its reader and writer
+    /// translate (`idml_import::ruler_guide`).
     pub page_index: u32,
     /// Engine ADR 1398 — IDML's `Locked`: the guide stays where it is (a
     /// move is refused) until it is unlocked (`setGuideLocked`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub locked: bool,
+}
+
+impl RulerGuide {
+    /// The page the guide lies on, of its spread's `pages`.
+    pub fn page_of<'a>(&self, pages: &'a [crate::Page]) -> Option<&'a crate::Page> {
+        pages.get((self.page_index as usize).min(pages.len().checked_sub(1)?))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

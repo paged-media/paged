@@ -53,6 +53,7 @@ mod wasm {
     use paged_compose::Color;
     use paged_gpu::vello_kurbo::Affine;
     use paged_gpu::{SurfacePresenter, VelloScene};
+    use paged_model::PageArrangement;
     use paged_renderer::{BuiltDocument, BytesResolver};
     use serde::Serialize;
     use tsify_next::Tsify;
@@ -151,7 +152,8 @@ mod wasm {
     /// computes fit / goToPage / currentPage / scroll extents without
     /// wasm round-trips. `x_pt` / `y_pt` are the page's top-left in doc
     /// space — its place on the canvas (engine ADR 1011), by default the
-    /// vertical stack with `gap_pt` between pages — the same offsets
+    /// vertical stack with `gap_pt` between pages, or spreads side by side
+    /// ([`ViewerSession::set_page_arrangement`]) — the same offsets
     /// `present()` uses.
     #[derive(Serialize, Tsify)]
     #[tsify(into_wasm_abi)]
@@ -166,7 +168,7 @@ mod wasm {
     pub struct PageRect {
         pub index: u32,
         /// v77 — the page's left edge on the canvas (0 in the default
-        /// stack).
+        /// stack; left of 0 for a left-hand page of a spread).
         pub x_pt: f32,
         pub y_pt: f32,
         pub width_pt: f32,
@@ -189,6 +191,8 @@ mod wasm {
         fonts: BytesResolver,
         /// Current page index into `built.pages`.
         page: usize,
+        /// How the pages lie on the canvas (engine ADR 1011, amendment 2).
+        arrangement: PageArrangement,
         /// Per-page Vello scenes, built on first visibility in
         /// `present()` and immutable thereafter (the viewer never
         /// mutates the document) — cleared on `load`. Bounded: the
@@ -216,6 +220,7 @@ mod wasm {
                 presenter: GpuSlot::default(),
                 fonts: BytesResolver::new(),
                 page: 0,
+                arrangement: PageArrangement::Stack,
                 scenes: crate::scene_cache::SceneCache::default(),
             })
         }
@@ -245,14 +250,32 @@ mod wasm {
             // with the native digest-equivalence test ("same code,
             // same scene"). `font` is the last-resort fallback; the
             // registered `fonts` resolver handles per-family lookup.
-            let built = match crate::viewer_build(&document, font.as_deref(), &self.fonts) {
+            let mut built = match crate::viewer_build(&document, font.as_deref(), &self.fonts) {
                 Ok(built) => built,
                 Err(e) => return Diagnostics::error("build", &e),
             };
+            built.arrange_pages(self.arrangement);
             self.built = Some(built);
             self.page = 0;
             self.scenes.clear();
             Diagnostics::ok()
+        }
+
+        /// How `page_layout()` and `present()` lay the pages out: `spreads`
+        /// puts the pages of a spread side by side, as the editor's canvas
+        /// does; `false`, the default, stacks every page. Keeps for the
+        /// documents loaded after it.
+        pub fn set_page_arrangement(&mut self, spreads: bool) {
+            self.arrangement = if spreads {
+                PageArrangement::Spreads
+            } else {
+                PageArrangement::Stack
+            };
+            if let Some(built) = self.built.as_mut() {
+                built.arrange_pages(self.arrangement);
+            }
+            // A page's scene is cut where it touches its neighbour.
+            self.scenes.clear();
         }
 
         pub fn page_count(&self) -> u32 {
@@ -445,6 +468,7 @@ mod wasm {
                         &page.list,
                         page.width_pt,
                         page.height_pt,
+                        page.joins,
                     );
                     let bytes = scene_bytes(&scene);
                     (scene, bytes)
@@ -512,8 +536,12 @@ mod wasm {
             let Some(page) = built.pages.get(self.page) else {
                 return Err(Diagnostics::error("page_range", "page index out of range"));
             };
-            let scene =
-                SurfacePresenter::build_page_scene(&page.list, page.width_pt, page.height_pt);
+            let scene = SurfacePresenter::build_page_scene(
+                &page.list,
+                page.width_pt,
+                page.height_pt,
+                Default::default(),
+            );
             Ok((scene, page.width_pt, page.height_pt))
         }
 
@@ -560,8 +588,12 @@ mod wasm {
         ) -> ReadbackScene {
             let built = self.built.as_ref().ok_or("no document loaded")?;
             let page = built.pages.get(index).ok_or("page index out of range")?;
-            let page_scene =
-                SurfacePresenter::build_page_scene(&page.list, page.width_pt, page.height_pt);
+            let page_scene = SurfacePresenter::build_page_scene(
+                &page.list,
+                page.width_pt,
+                page.height_pt,
+                Default::default(),
+            );
             let (scale, width_px, height_px) = size(page);
             let mut scene = VelloScene::new();
             scene.append(&page_scene, Some(Affine::scale(scale)));

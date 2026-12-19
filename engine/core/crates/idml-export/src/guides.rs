@@ -39,6 +39,16 @@
 //! `<Guide>` the parser would not accept passes through verbatim and is
 //! not counted, so it can neither be moved nor deleted by accident.
 //!
+//! A guide of the model that lies on another page than the source one at
+//! its place is a new guide, and the source one is dropped: a `<Guide>`
+//! belongs to the `<Page>` it stands in.
+//!
+//! # Where a guide is counted from
+//!
+//! A `<Guide>` inside its `<Page>` counts as InDesign does, from the
+//! spread and the spine (`idml_import::ruler_guide`); one that stands
+//! outside every page keeps the plain reading it was read with.
+//!
 //! # Placement of new guides
 //!
 //! InDesign writes a page's ruler guides as children of that `<Page>`
@@ -63,7 +73,8 @@ use std::io::Cursor;
 use quick_xml::events::{BytesEnd, BytesStart, BytesText, Event};
 use quick_xml::{Reader, Writer};
 
-use idml_import::{GuideOrientation, RulerGuide};
+use idml_import::ruler_guide::{idml_location, idml_page_index};
+use idml_import::{GuideOrientation, Page, RulerGuide, Spread};
 
 use crate::rewrite::{
     attr_value, emit_start_with_attrs, format_f32, patch_start, preserving_f32_patch, Patch,
@@ -91,8 +102,13 @@ fn orientation_idml(o: GuideOrientation) -> &'static str {
 /// Patch a source `<Guide>` start tag against its model guide, keeping
 /// the on-disk bytes of every attribute that already agrees — and the
 /// whole original tag (its `/>` spacing included) when nothing changed.
-fn patch_guide(e: &BytesStart, g: &RulerGuide) -> Result<BytesStart<'static>, quick_xml::Error> {
-    let rebuilt = patch_guide_rebuilt(e, g)?;
+/// `on`: the pages of its spread and the one it stands in, if any.
+fn patch_guide(
+    e: &BytesStart,
+    g: &RulerGuide,
+    on: Option<(&[Page], usize)>,
+) -> Result<BytesStart<'static>, quick_xml::Error> {
+    let rebuilt = patch_guide_rebuilt(e, g, on)?;
     Ok(if e.trim_ascii_end() == rebuilt.trim_ascii_end() {
         e.clone().into_owned()
     } else {
@@ -103,11 +119,15 @@ fn patch_guide(e: &BytesStart, g: &RulerGuide) -> Result<BytesStart<'static>, qu
 fn patch_guide_rebuilt(
     e: &BytesStart,
     g: &RulerGuide,
+    on: Option<(&[Page], usize)>,
 ) -> Result<BytesStart<'static>, quick_xml::Error> {
+    let (location, page_index) = placed_at(g, on);
+    // Read back from a right page, the sum of two roundings.
+    let slack = if location == g.location { 0.0 } else { 1e-3 };
     let mut extras: Vec<(&str, String)> = vec![
         ("Orientation", orientation_idml(g.orientation).to_string()),
-        ("Location", format_f32(g.location)),
-        ("PageIndex", g.page_index.to_string()),
+        ("Location", format_f32(location)),
+        ("PageIndex", page_index.clone()),
     ];
     // An unlocked guide's source needs no `Locked` it did not say.
     if g.locked {
@@ -123,14 +143,16 @@ fn patch_guide_rebuilt(
                 } else {
                     Patch::Set(orientation_idml(g.orientation).to_string())
                 }),
-                b"Location" => Some(preserving_f32_patch(raw, Some(g.location))),
-                b"PageIndex" => Some(
-                    if raw.and_then(|s| s.parse::<u32>().ok()) == Some(g.page_index) {
-                        Patch::Keep
-                    } else {
-                        Patch::Set(g.page_index.to_string())
-                    },
-                ),
+                b"Location" => Some(match raw.and_then(|s| s.trim().parse::<f32>().ok()) {
+                    Some(was) if (was - location).abs() <= slack => Patch::Keep,
+                    _ => preserving_f32_patch(raw, Some(location)),
+                }),
+                // The page it stands in says which page it is of.
+                b"PageIndex" => Some(if on.is_some() || raw == Some(page_index.as_str()) {
+                    Patch::Keep
+                } else {
+                    Patch::Set(page_index.clone())
+                }),
                 // Engine ADR 1398 — the guide's lock.
                 b"Locked" => Some(if raw.map(|s| s == "true") == Some(g.locked) {
                     Patch::Keep
@@ -144,19 +166,32 @@ fn patch_guide_rebuilt(
     )
 }
 
+/// The `Location` and `PageIndex` of `g` on page `on` of its spread.
+fn placed_at(g: &RulerGuide, on: Option<(&[Page], usize)>) -> (f32, String) {
+    match on {
+        Some((pages, i)) => (
+            idml_location(g, pages, i),
+            idml_page_index(pages, i).to_string(),
+        ),
+        None => (g.location, g.page_index.to_string()),
+    }
+}
+
 /// Emit one NEW `<Guide>` in InDesign's spelling. `self_id` must be
 /// unique in the document; `layer` is the `ItemLayer` to bind, if known.
 pub(crate) fn write_guide(
     writer: &mut Writer<Cursor<Vec<u8>>>,
     g: &RulerGuide,
+    on: Option<(&[Page], usize)>,
     self_id: &str,
     layer: Option<&str>,
 ) -> Result<(), quick_xml::Error> {
+    let (location, page_index) = placed_at(g, on);
     let mut attrs: Vec<(&str, String)> = vec![
         ("Self", self_id.to_string()),
         ("OverriddenPageItemProps", String::new()),
         ("Orientation", orientation_idml(g.orientation).to_string()),
-        ("Location", format_f32(g.location)),
+        ("Location", format_f32(location)),
         ("FitToPage", "true".to_string()),
         ("ViewThreshold", "5".to_string()),
         ("Locked", g.locked.to_string()),
@@ -164,7 +199,7 @@ pub(crate) fn write_guide(
     if let Some(layer) = layer {
         attrs.push(("ItemLayer", layer.to_string()));
     }
-    attrs.push(("PageIndex", g.page_index.to_string()));
+    attrs.push(("PageIndex", page_index));
     attrs.push(("GuideType", "Ruler".to_string()));
     attrs.push(("GuideZone", "1".to_string()));
     emit_start_with_attrs(writer, "Guide", &attrs)?;
@@ -186,75 +221,119 @@ pub(crate) fn guide_self_id(spread_self: Option<&str>, index: usize) -> String {
     format!("Guide/{}/{}", spread_self.unwrap_or_default(), index)
 }
 
-/// Emit the new guides destined for page `page_index` (or, with
-/// `page_index == None`, every new guide not yet placed).
-fn write_new_guides_for(
-    writer: &mut Writer<Cursor<Vec<u8>>>,
-    guides: &[RulerGuide],
-    first_new: usize,
-    placed: &mut [bool],
-    page_index: Option<u32>,
-    spread_self: Option<&str>,
-    layer: Option<&str>,
-) -> Result<(), quick_xml::Error> {
-    for (i, g) in guides.iter().enumerate().skip(first_new) {
-        if placed[i] {
-            continue;
-        }
-        if let Some(target) = page_index {
-            if g.page_index != target {
-                continue;
-            }
-        }
-        write_guide(writer, g, &guide_self_id(spread_self, i), layer)?;
-        placed[i] = true;
-    }
-    Ok(())
+/// The guides of the model the source does not hold yet, and where they go.
+struct NewGuides<'a> {
+    spread: &'a Spread,
+    layer: Option<&'a str>,
+    /// By the model's position: written already, or standing in the source.
+    placed: Vec<bool>,
+    /// The `Self` ids of the source guides that stay.
+    ids: Vec<String>,
 }
 
-/// Bring a spread part's `<Guide>` elements in line with `guides` (see
-/// the module doc). Byte-identical to `original` when the source guides
-/// already match the model.
+impl NewGuides<'_> {
+    /// The page guide `i` lies on: its index, clamped to the last page.
+    fn page_of(&self, i: usize) -> Option<usize> {
+        let last = self.spread.pages.len().checked_sub(1)?;
+        Some((self.spread.guides[i].page_index as usize).min(last))
+    }
+
+    /// Those still to write on `page` (`None`: all of them).
+    fn waiting(&self, page: Option<usize>) -> Vec<usize> {
+        (0..self.placed.len())
+            .filter(|i| !self.placed[*i] && (page.is_none() || self.page_of(*i) == page))
+            .collect()
+    }
+
+    fn id(&mut self, i: usize) -> String {
+        let spread = self.spread.self_id.as_deref();
+        let free = std::iter::once(i)
+            .chain(self.placed.len()..)
+            .map(|n| guide_self_id(spread, n))
+            .find(|id| !self.ids.contains(id))
+            .expect("an endless supply");
+        self.ids.push(free.clone());
+        free
+    }
+
+    fn write(
+        &mut self,
+        writer: &mut Writer<Cursor<Vec<u8>>>,
+        page: Option<usize>,
+    ) -> Result<(), quick_xml::Error> {
+        for i in self.waiting(page) {
+            let id = self.id(i);
+            let on = page.map(|p| (self.spread.pages.as_slice(), p));
+            write_guide(writer, &self.spread.guides[i], on, &id, self.layer)?;
+            self.placed[i] = true;
+        }
+        Ok(())
+    }
+}
+
+/// Whether the parser models this `<Page>` (it needs its bounds).
+fn is_modelled_page(e: &BytesStart) -> bool {
+    attr_value(e, b"GeometricBounds").is_some()
+}
+
+/// Bring a spread part's `<Guide>` elements in line with the guides of
+/// `spread` (see the module doc). Byte-identical to `original` when the
+/// source guides already match the model.
 pub fn rewrite_guides(
     original: &[u8],
-    guides: &[RulerGuide],
-    spread_self: Option<&str>,
+    spread: &Spread,
     layer: Option<&str>,
 ) -> Result<Vec<u8>, quick_xml::Error> {
-    // Pre-pass: how many source guides the parser models, and how many
-    // pages there are — so new guides can be routed to their page in the
-    // single streaming pass below.
-    let (source_modelled, page_count) = {
+    let guides = &spread.guides;
+    // Pre-pass: the source guides the parser models, each with the page it
+    // stands in, so new guides can be routed to their page in the single
+    // streaming pass below.
+    let mut source: Vec<(Option<usize>, Option<String>)> = Vec::new();
+    {
         let mut reader = Reader::from_reader(original);
         reader.config_mut().trim_text(false);
         let mut buf = Vec::new();
-        let mut guides_n = 0usize;
         let mut pages_n = 0usize;
+        let mut open = None;
         loop {
-            match reader.read_event_into(&mut buf)? {
+            let event = reader.read_event_into(&mut buf)?;
+            let starts = matches!(event, Event::Start(_));
+            match event {
                 Event::Eof => break,
                 Event::Start(ref e) | Event::Empty(ref e) => match e.name().as_ref() {
-                    b"Guide" if is_modelled_guide(e) => guides_n += 1,
-                    b"Page" => pages_n += 1,
+                    b"Guide" if is_modelled_guide(e) => {
+                        source.push((open, attr_value(e, b"Self")));
+                    }
+                    b"Page" if is_modelled_page(e) => {
+                        open = starts.then_some(pages_n);
+                        pages_n += 1;
+                    }
                     _ => {}
                 },
+                Event::End(ref e) if e.name().as_ref() == b"Page" => open = None,
                 _ => {}
             }
             buf.clear();
         }
-        (guides_n, pages_n)
-    };
-    let first_new = source_modelled.min(guides.len());
-    if source_modelled == guides.len() && guides.is_empty() {
+    }
+    if source.is_empty() && guides.is_empty() {
         // Nothing to patch, drop or add.
         return Ok(original.to_vec());
     }
-    // The page a new guide lands in: its own index, clamped to the last
-    // page. Resolved up front so the streaming pass can compare.
-    let target_page = |g: &RulerGuide| -> Option<u32> {
-        (page_count > 0).then(|| (g.page_index as usize).min(page_count - 1) as u32)
+    let mut new = NewGuides {
+        spread,
+        layer,
+        placed: vec![false; guides.len()],
+        ids: Vec::new(),
     };
-    let mut placed = vec![false; guides.len()];
+    // The source guides that stay, patched.
+    let stays: Vec<bool> = (source.iter().enumerate())
+        .map(|(i, (page, _))| i < guides.len() && (page.is_none() || new.page_of(i) == *page))
+        .collect();
+    for (i, (_, id)) in source.iter().enumerate().filter(|(i, _)| stays[*i]) {
+        new.placed[i] = true;
+        new.ids.extend(id.clone());
+    }
 
     let mut reader = Reader::from_reader(original);
     let config = reader.config_mut();
@@ -270,8 +349,8 @@ pub fn rewrite_guides(
     let mut skip_depth: Option<usize> = None;
     // The open `<Page>` (its depth and zero-based index) — new guides
     // for it go in before its End.
-    let mut open_page: Option<(usize, u32)> = None;
-    let mut pages_seen: u32 = 0;
+    let mut open_page: Option<(usize, usize)> = None;
+    let mut pages_seen = 0usize;
 
     loop {
         match reader.read_event_into(&mut buf)? {
@@ -286,17 +365,16 @@ pub fn rewrite_guides(
                     b"Guide" if is_modelled_guide(&e) => {
                         let i = seen;
                         seen += 1;
-                        if let Some(g) = guides.get(i) {
-                            placed[i] = true;
-                            writer.write_event(Event::Start(patch_guide(&e, g)?))?;
+                        if stays[i] {
+                            let on = source[i].0.map(|p| (spread.pages.as_slice(), p));
+                            writer.write_event(Event::Start(patch_guide(&e, &guides[i], on)?))?;
                         } else {
                             skip_depth = Some(depth);
                         }
                     }
-                    b"Page" => {
-                        let idx = pages_seen;
+                    b"Page" if is_modelled_page(&e) => {
+                        open_page = Some((depth, pages_seen));
                         pages_seen += 1;
-                        open_page = Some((depth, idx));
                         writer.write_event(Event::Start(e.into_owned()))?;
                     }
                     _ => writer.write_event(Event::Start(e.into_owned()))?,
@@ -311,42 +389,23 @@ pub fn rewrite_guides(
                     b"Guide" if is_modelled_guide(&e) => {
                         let i = seen;
                         seen += 1;
-                        if let Some(g) = guides.get(i) {
-                            placed[i] = true;
-                            writer.write_event(Event::Empty(patch_guide(&e, g)?))?;
+                        if stays[i] {
+                            let on = source[i].0.map(|p| (spread.pages.as_slice(), p));
+                            writer.write_event(Event::Empty(patch_guide(&e, &guides[i], on)?))?;
                         }
                         // else: a deleted guide — dropped.
                     }
-                    b"Page" => {
+                    b"Page" if is_modelled_page(&e) => {
                         let idx = pages_seen;
                         pages_seen += 1;
-                        let wants = guides
-                            .iter()
-                            .enumerate()
-                            .skip(first_new)
-                            .any(|(i, g)| !placed[i] && target_page(g) == Some(idx));
-                        if wants {
+                        if new.waiting(Some(idx)).is_empty() {
+                            writer.write_event(Event::Empty(e.into_owned()))?;
+                        } else {
                             // Expand the self-closing page around its
                             // new guides.
                             writer.write_event(Event::Start(e.borrow()))?;
-                            let mut sub = guides.to_vec();
-                            for g in sub.iter_mut() {
-                                if target_page(g) == Some(idx) {
-                                    g.page_index = idx;
-                                }
-                            }
-                            write_new_guides_for(
-                                &mut writer,
-                                &sub,
-                                first_new,
-                                &mut placed,
-                                Some(idx),
-                                spread_self,
-                                layer,
-                            )?;
+                            new.write(&mut writer, Some(idx))?;
                             writer.write_event(Event::End(BytesEnd::new("Page")))?;
-                        } else {
-                            writer.write_event(Event::Empty(e.into_owned()))?;
                         }
                     }
                     _ => writer.write_event(Event::Empty(e.into_owned()))?,
@@ -364,39 +423,14 @@ pub fn rewrite_guides(
                 match e.name().as_ref() {
                     b"Page" if open_page.map(|(d, _)| d) == Some(depth) => {
                         let (_, idx) = open_page.take().expect("checked");
-                        let mut sub = guides.to_vec();
-                        for g in sub.iter_mut() {
-                            if target_page(g) == Some(idx) {
-                                g.page_index = idx;
-                            }
-                        }
-                        write_new_guides_for(
-                            &mut writer,
-                            &sub,
-                            first_new,
-                            &mut placed,
-                            Some(idx),
-                            spread_self,
-                            layer,
-                        )?;
-                        writer.write_event(Event::End(e))?;
+                        new.write(&mut writer, Some(idx))?;
                     }
-                    b"Spread" | b"MasterSpread" => {
-                        // Whatever found no page (a spread without pages)
-                        // lands at spread level.
-                        write_new_guides_for(
-                            &mut writer,
-                            guides,
-                            first_new,
-                            &mut placed,
-                            None,
-                            spread_self,
-                            layer,
-                        )?;
-                        writer.write_event(Event::End(e))?;
-                    }
-                    _ => writer.write_event(Event::End(e))?,
+                    // Whatever found no page (a spread without pages)
+                    // lands at spread level.
+                    b"Spread" | b"MasterSpread" => new.write(&mut writer, None)?,
+                    _ => {}
                 }
+                writer.write_event(Event::End(e))?;
                 depth = depth.saturating_sub(1);
             }
             other => writer.write_event(other)?,

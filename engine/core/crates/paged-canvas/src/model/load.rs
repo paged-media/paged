@@ -488,28 +488,13 @@ impl CanvasModel {
             .iter()
             .map(|p| (p.width_pt, p.height_pt))
             .collect();
-        // Plan-2 §8.3 — flatten per-spread `<Guide>` parses into a
-        // page-id-keyed list. IDML's `PageIndex` is 1-based per
-        // spread (single-page spreads use `PageIndex="1"` for their
-        // only page); we subtract 1 and clamp to the last valid
-        // page so off-by-one or absent attributes still surface the
-        // guide on the spread's first page.
+        // Plan-2 §8.3 — the spreads' ruler guides as one list keyed by
+        // the page each lies on.
         let mut ruler_guides: Vec<RulerGuideWire> = Vec::new();
         for parsed in &self.scene.spreads {
-            let pages = &parsed.spread.pages;
-            if pages.is_empty() {
-                continue;
-            }
             for g in &parsed.spread.guides {
-                let idx = if g.page_index == 0 {
-                    0
-                } else {
-                    ((g.page_index as usize) - 1).min(pages.len() - 1)
-                };
-                let Some(p) = pages.get(idx) else {
-                    continue;
-                };
-                let Some(sid) = p.self_id.clone() else {
+                let page = g.page_of(&parsed.spread.pages);
+                let Some(sid) = page.and_then(|p| p.self_id.clone()) else {
                     continue;
                 };
                 ruler_guides.push(RulerGuideWire {

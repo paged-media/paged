@@ -1028,3 +1028,9 @@
 //   - `Permission` `document.export`: a session that withholds it is refused
 //     `exportPdfBegin`, `exportIdml` and `exportSvg`.
 //   Additive.
+// v93 — the pages of a spread side by side (engine ADR 1011, amendment 2; Direct Layout SP),
+// riding the v93 bump:
+//   - `pageOriginsPt`, `canvasOriginPt` and `pageInfo` say it: an unplaced page's slot is its
+//     place in its spread, no longer one page under the other. No message changes.
+//   - The wasm's `pageInfo` answers `[id, w, h, x, y, leftFrom, leftTo, rightFrom, rightTo]`:
+//     the stretch of each side that another page of the spread touches (both 0: none).

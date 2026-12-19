@@ -38,7 +38,7 @@
 
 #![cfg(target_arch = "wasm32")]
 
-use paged_compose::{Color, DisplayList};
+use paged_compose::{Color, DisplayList, PageJoins};
 use vello::kurbo;
 use vello::{AaConfig, AaSupport, RenderParams, Renderer, RendererOptions, Scene};
 
@@ -558,8 +558,13 @@ impl SurfacePresenter {
     /// page edge and the page's artwork, drawn out to its screen extent
     /// (engine ADR 1306: [`crate::vello_rs::screen_page_scene`], the rule
     /// the CPU lane's tile follows too).
-    pub fn build_page_scene(list: &DisplayList, width_pt: f32, height_pt: f32) -> Scene {
-        Self::build_page_scene_framed(list, width_pt, height_pt, true, None)
+    pub fn build_page_scene(
+        list: &DisplayList,
+        width_pt: f32,
+        height_pt: f32,
+        joins: PageJoins,
+    ) -> Scene {
+        Self::build_page_scene_framed(list, width_pt, height_pt, joins, true, None)
     }
 
     /// [`Self::build_page_scene`], with the page edge only when `border`:
@@ -571,11 +576,19 @@ impl SurfacePresenter {
         list: &DisplayList,
         width_pt: f32,
         height_pt: f32,
+        joins: PageJoins,
         border: bool,
         image_px_per_pt: Option<f32>,
     ) -> Scene {
         paged_compose::perf::count(|c| c.page_scenes_built += 1);
-        crate::vello_rs::screen_page_scene(list, width_pt, height_pt, border, image_px_per_pt)
+        crate::vello_rs::screen_page_scene(
+            list,
+            width_pt,
+            height_pt,
+            joins,
+            border,
+            image_px_per_pt,
+        )
     }
 
     /// [`Self::build_page_scene_framed`] of `list` rewritten for `view`
@@ -587,12 +600,13 @@ impl SurfacePresenter {
         list: &DisplayList,
         width_pt: f32,
         height_pt: f32,
+        joins: PageJoins,
         view: crate::RasterView,
         px_per_pt: f32,
         border: bool,
     ) -> Scene {
         let viewed = crate::view::apply_view(list, view, px_per_pt);
-        Self::build_page_scene_framed(&viewed, width_pt, height_pt, border, Some(px_per_pt))
+        Self::build_page_scene_framed(&viewed, width_pt, height_pt, joins, border, Some(px_per_pt))
     }
 
     /// A page drawn from a finished raster — Overprint Preview's screen
@@ -600,30 +614,22 @@ impl SurfacePresenter {
     /// a page that overprints is rasterised on the CPU, which simulates
     /// them, and shown as this image. `rgba` is `width_px × height_px`
     /// premultiplied RGBA8 covering the page's screen extent `extent`
-    /// (engine ADR 1306), transparent where nothing is painted; it is
-    /// drawn over the white paper of the trim, under the 1 pt page edge
-    /// of [`Self::build_page_scene`] when `border`.
+    /// (engine ADR 1306), transparent where nothing is painted; it lies on
+    /// the paper as [`Self::build_page_scene`]'s artwork does.
     #[allow(clippy::too_many_arguments)]
     pub fn build_raster_page_scene(
         rgba: Vec<u8>,
         width_px: u32,
         height_px: u32,
-        extent: paged_compose::Rect,
+        extent: crate::screen::ScreenExtent,
         width_pt: f32,
         height_pt: f32,
+        joins: PageJoins,
         border: bool,
     ) -> Scene {
         use std::sync::Arc;
         use vello::peniko;
-        let mut scene = Scene::new();
-        let page = kurbo::Rect::new(0.0, 0.0, width_pt as f64, height_pt as f64);
-        scene.fill(
-            peniko::Fill::NonZero,
-            kurbo::Affine::IDENTITY,
-            peniko::Color::from_rgba8(255, 255, 255, 255),
-            None,
-            &page,
-        );
+        let mut content = Scene::new();
         if width_px > 0 && height_px > 0 && rgba.len() == (width_px * height_px * 4) as usize {
             let brush = peniko::ImageBrush::new(peniko::ImageData {
                 data: peniko::Blob::new(Arc::new(rgba.into_boxed_slice())),
@@ -632,25 +638,17 @@ impl SurfacePresenter {
                 width: width_px,
                 height: height_px,
             });
-            scene.draw_image(
+            let at = extent.rect;
+            content.draw_image(
                 &brush,
-                kurbo::Affine::translate((extent.x as f64, extent.y as f64))
+                kurbo::Affine::translate((at.x as f64, at.y as f64))
                     * kurbo::Affine::scale_non_uniform(
-                        extent.w as f64 / width_px as f64,
-                        extent.h as f64 / height_px as f64,
+                        at.w as f64 / width_px as f64,
+                        at.h as f64 / height_px as f64,
                     ),
             );
         }
-        if border {
-            scene.stroke(
-                &kurbo::Stroke::new(1.0),
-                kurbo::Affine::IDENTITY,
-                peniko::Color::from_rgba8(180, 180, 180, 255),
-                None,
-                &page,
-            );
-        }
-        scene
+        crate::vello_rs::screen_page(width_pt, height_pt, joins, border, extent, &content)
     }
 
     /// Pixel Preview (editor ADR 287): compose the page scenes at one

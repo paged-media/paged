@@ -1813,11 +1813,10 @@ fn spread_like_part(
                 writer.write_event(Event::End(BytesEnd::new("Properties")))?;
             }
             for (gi, g) in guides_here {
-                let mut g = *g;
-                g.page_index = pi as u32;
                 crate::guides::write_guide(
                     &mut writer,
-                    &g,
+                    g,
+                    Some((&spread.pages, pi)),
                     &crate::guides::guide_self_id(spread.self_id.as_deref(), gi),
                     layer,
                 )?;
@@ -1830,6 +1829,7 @@ fn spread_like_part(
             crate::guides::write_guide(
                 &mut writer,
                 g,
+                None,
                 &crate::guides::guide_self_id(spread.self_id.as_deref(), gi),
                 layer,
             )?;

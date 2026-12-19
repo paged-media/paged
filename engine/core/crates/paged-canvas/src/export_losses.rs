@@ -46,9 +46,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use paged_model::report::{LossEntry, LossSeverity};
-use paged_model::{
-    GuideOrientation, HyperlinkDestinationKind, Paragraph, Section, Spread, Story, Table,
-};
+use paged_model::{HyperlinkDestinationKind, Paragraph, Section, Spread, Story, Table};
 use paged_scene::{Document, ParsedStory};
 
 const DROPPED: LossSeverity = LossSeverity::Dropped;
@@ -247,13 +245,12 @@ fn twin_spread<'a>(twin: &'a Document, src: &str, self_id: Option<&str>) -> Opti
         .map(|p| &p.spread)
 }
 
-fn guide_key(g: &paged_model::RulerGuide) -> (u8, i64, u32) {
-    let o = match g.orientation {
-        GuideOrientation::Vertical => 0,
-        GuideOrientation::Horizontal => 1,
-    };
-    // Compare at 1/1000 pt — the writer's `format_f32` precision.
-    ((o), (g.location * 1000.0).round() as i64, g.page_index)
+/// Whether two guides are one: the same page and direction, and the same
+/// place within the writer's 1/1000 pt (counted from the spread there).
+fn same_guide(a: &paged_model::RulerGuide, b: &paged_model::RulerGuide) -> bool {
+    a.orientation == b.orientation
+        && a.page_index == b.page_index
+        && (a.location - b.location).abs() < 0.0025
 }
 
 fn guide_label(g: &paged_model::RulerGuide) -> String {
@@ -282,10 +279,9 @@ fn diff_guides(scene: &Document, twin: &Document, out: &mut Vec<LossEntry>) {
         };
         // Multiset match: identical guides are indistinguishable, and the
         // model addresses guides by position only.
-        let mut remaining: Vec<(u8, i64, u32)> = t.guides.iter().map(guide_key).collect();
+        let mut remaining = t.guides.clone();
         for g in &parsed.spread.guides {
-            let key = guide_key(g);
-            if let Some(pos) = remaining.iter().position(|k| *k == key) {
+            if let Some(pos) = remaining.iter().position(|k| same_guide(k, g)) {
                 remaining.swap_remove(pos);
             } else {
                 out.push(idml_loss(
@@ -301,21 +297,19 @@ fn diff_guides(scene: &Document, twin: &Document, out: &mut Vec<LossEntry>) {
                 ));
             }
         }
-        for key in remaining {
-            if let Some(g) = t.guides.iter().find(|g| guide_key(g) == key) {
-                out.push(idml_loss(
-                    "idml.guide.stale",
-                    APPROXIMATED,
-                    Some(&parsed.src),
-                    format!(
-                        "guide ({}) on spread `{}` was removed from the model but the export \
-                         still carries it — the IDML exporter does not yet drop deleted <Guide> \
-                         elements",
-                        guide_label(g),
-                        parsed.src
-                    ),
-                ));
-            }
+        for g in &remaining {
+            out.push(idml_loss(
+                "idml.guide.stale",
+                APPROXIMATED,
+                Some(&parsed.src),
+                format!(
+                    "guide ({}) on spread `{}` was removed from the model but the export \
+                     still carries it — the IDML exporter does not yet drop deleted <Guide> \
+                     elements",
+                    guide_label(g),
+                    parsed.src
+                ),
+            ));
         }
     }
 }

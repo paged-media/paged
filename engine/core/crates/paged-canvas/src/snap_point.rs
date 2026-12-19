@@ -757,12 +757,8 @@ pub(crate) fn build_index(
                 });
         }
         for g in &spread.guides {
-            let idx = if g.page_index == 0 {
-                0
-            } else {
-                ((g.page_index as usize) - 1).min(spread.pages.len().saturating_sub(1))
-            };
-            let Some(pid) = spread.pages.get(idx).and_then(|p| p.self_id.as_deref()) else {
+            let page = g.page_of(&spread.pages);
+            let Some(pid) = page.and_then(|p| p.self_id.as_deref()) else {
                 continue;
             };
             let Some(pt) = pages.get_mut(pid) else {

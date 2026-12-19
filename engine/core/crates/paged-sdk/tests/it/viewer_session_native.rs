@@ -203,6 +203,37 @@ fn viewer_session_page_layout_stacks_pages_with_constant_gap() {
     }
 }
 
+/// Engine ADR 1011, amendment 2 — the viewer stacks every page unless its
+/// host asks for spreads: then the pages of a facing document's spreads sit
+/// side by side, as on the editor's canvas, and it can go back.
+#[test]
+fn the_viewer_shows_spreads_side_by_side_only_when_asked() {
+    use paged_model::PageArrangement;
+
+    let sample = paged_gen::samples::build("fieldwork-issue-04").expect("a facing sample");
+    let bytes = paged_gen::write_idml(&sample).expect("write");
+    let document = idml_import::import_idml_doc(&bytes).expect("open");
+    let mut built =
+        paged_sdk::viewer_build(&document, None, &BytesResolver::new()).expect("viewer_build");
+    let origins = |b: &paged_renderer::BuiltDocument| -> Vec<(f32, f32)> {
+        b.pages.iter().map(|p| p.canvas_origin).collect()
+    };
+    let stack = origins(&built);
+    assert!(stack.iter().all(|at| at.0 == 0.0), "{stack:?}");
+    assert!(stack.windows(2).all(|p| p[0].1 < p[1].1), "{stack:?}");
+    assert!(built.pages.iter().all(|p| p.joins.is_empty()));
+
+    built.arrange_pages(PageArrangement::Spreads);
+    let spreads = origins(&built);
+    let width = built.pages[1].width_pt;
+    assert_eq!(spreads[0], (0.0, 0.0), "page 1 is right of the spine");
+    assert_eq!(spreads[1].0, -width);
+    assert_eq!(spreads[2], (0.0, spreads[1].1), "page 3 faces page 2");
+
+    built.arrange_pages(PageArrangement::Stack);
+    assert_eq!(origins(&built), stack);
+}
+
 /// `edge-cases.diagnostics-channel` (core.sdk: "structured Diagnostics
 /// on load/render") — the load path REPORTS malformed input as a
 /// recoverable error rather than panicking. `ViewerSession::load` wraps

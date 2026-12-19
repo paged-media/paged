@@ -768,10 +768,15 @@ pub struct BuiltPage {
     pub spread_transform: Transform,
     /// Engine ADR 1011 — the page's top-left on the canvas (the editor's
     /// pasteboard), pt: its [`paged_model::Page::canvas_origin`], else its
-    /// default slot in [`paged_model::canvas_layout`]'s vertical stack.
+    /// default slot in [`paged_model::canvas_layout`], beside the pages of
+    /// its spread.
     /// Presentation only: the display list stays page-relative, and every
     /// presenter (the canvas, the viewer session) places the page here.
     pub canvas_origin: (f32, f32),
+    /// Engine ADR 1011, amendment 2 — where the page touches the pages
+    /// beside it on the canvas; a presenter draws no edge there and cuts
+    /// the page's artwork at it ([`paged_gpu::screen`]).
+    pub joins: paged_model::PageJoins,
     pub list: DisplayList,
     /// Bumped whenever any frame on this page is re-laid-out. The
     /// canvas combines `(id, layout_generation, numbering_generation)`
@@ -1096,6 +1101,25 @@ pub struct BuiltDocument {
     pub fresh_pages: Vec<bool>,
     /// Auto-sizing text frames' fitted inner-coord bounds, where they differ (ADR 1385).
     pub fitted_bounds: HashMap<String, paged_model::Bounds>,
+    /// Engine ADR 1011 — what the pages' places on the canvas follow from.
+    pub(crate) canvas: CanvasPlan,
+}
+
+/// The pages as [`paged_model::canvas_layout`] takes them.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct CanvasPlan {
+    pub(crate) pages: Vec<paged_model::CanvasPage>,
+    pub(crate) binding: paged_model::PageBinding,
+}
+
+impl CanvasPlan {
+    pub(crate) fn arrange(&self, pages: &mut [BuiltPage], by: paged_model::PageArrangement) {
+        let slots = paged_model::canvas_layout(&self.pages, self.binding, by);
+        for (page, slot) in pages.iter_mut().zip(slots) {
+            page.canvas_origin = slot.origin;
+            page.joins = slot.joins;
+        }
+    }
 }
 
 /// A body story's overset, measured by the pass that dropped it.
@@ -1109,6 +1133,13 @@ pub(crate) struct OversetMeasure {
 }
 
 impl BuiltDocument {
+    /// Engine ADR 1011, amendment 2 — lay the pages out on the canvas in
+    /// another arrangement than a build's own (spreads side by side):
+    /// the viewer's stack. What a page draws does not change.
+    pub fn arrange_pages(&mut self, by: paged_model::PageArrangement) {
+        self.canvas.arrange(&mut self.pages, by);
+    }
+
     /// The story byte offset body paragraph `paragraph_idx` of `story_id`
     /// starts at; a line's `byte_range` counts from there.
     pub fn paragraph_start(&self, story_id: &str, paragraph_idx: u32) -> Option<u32> {
@@ -2045,6 +2076,7 @@ pub fn build(document: &Document, options: &PipelineOptions) -> anyhow::Result<B
         spread_origin: (0.0, 0.0),
         spread_transform: Transform::IDENTITY,
         canvas_origin: (0.0, 0.0),
+        joins: Default::default(),
         list,
         layout_generation: 0,
         numbering_generation: 0,

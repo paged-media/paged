@@ -378,6 +378,10 @@ pub struct NodeSnapshot {
     /// v80 (engine ADR 1302) — where each subpath of `path_anchors` starts
     /// (a compound path's), kept by a resize that carries the path.
     pub(crate) path_starts: Vec<usize>,
+    /// The spread that holds the item (its index in the document): the
+    /// pages of every spread share the same coordinates, so a place alone
+    /// does not name a page.
+    pub(crate) spread: usize,
 }
 
 /// One active gesture. Lives on `CanvasModel`. Only one gesture is
@@ -878,22 +882,9 @@ impl CanvasModel {
             let mut guides_by_page: std::collections::HashMap<String, (Vec<f32>, Vec<f32>)> =
                 std::collections::HashMap::new();
             for parsed in &self.scene.spreads {
-                let pages_of_spread = &parsed.spread.pages;
-                if pages_of_spread.is_empty() {
-                    continue;
-                }
                 for g in &parsed.spread.guides {
-                    // IDML `PageIndex` is 1-based per spread; clamp
-                    // matches the wire-handle conversion in model.rs.
-                    let idx = if g.page_index == 0 {
-                        0
-                    } else {
-                        ((g.page_index as usize) - 1).min(pages_of_spread.len() - 1)
-                    };
-                    let Some(p) = pages_of_spread.get(idx) else {
-                        continue;
-                    };
-                    let Some(sid) = p.self_id.clone() else {
+                    let page = g.page_of(&parsed.spread.pages);
+                    let Some(sid) = page.and_then(|p| p.self_id.clone()) else {
                         continue;
                     };
                     let entry = guides_by_page.entry(sid).or_default();
@@ -907,7 +898,15 @@ impl CanvasModel {
                 &str,
                 &paged_model::MarginPreference,
             > = std::collections::HashMap::new();
-            for parsed in &self.scene.spreads {
+            let mut spread_of: std::collections::HashMap<&str, usize> =
+                std::collections::HashMap::new();
+            for (i, parsed) in self.scene.spreads.iter().enumerate() {
+                let ids = parsed
+                    .spread
+                    .pages
+                    .iter()
+                    .filter_map(|p| p.self_id.as_deref());
+                spread_of.extend(ids.map(|id| (id, i)));
                 for (pid, m) in &parsed.spread.page_margins {
                     margins_by_page.insert(pid.as_str(), m);
                 }
@@ -926,6 +925,7 @@ impl CanvasModel {
                         width_pt: p.width_pt,
                         height_pt: p.height_pt,
                         spread_origin: p.spread_origin,
+                        spread: spread_of.get(p.id.as_str()).map_or(usize::MAX, |i| *i),
                         vertical_guides,
                         horizontal_guides,
                         margins: margins_by_page
@@ -1305,7 +1305,7 @@ impl CanvasModel {
 
     fn snapshot_for(&self, id: &ElementId) -> Result<NodeSnapshot, GestureError> {
         let raw = id.raw_id();
-        for parsed in &self.scene.spreads {
+        for (spread, parsed) in self.scene.spreads.iter().enumerate() {
             let s = &parsed.spread;
             if let ElementId::TextFrame(_) = id {
                 if let Some(f) = s
@@ -1327,6 +1327,7 @@ impl CanvasModel {
                         },
                         drawn_from_path: paged_renderer::text_frame_drawn_from_path(f),
                         path_starts: f.subpath_starts.clone(),
+                        spread,
                     });
                 }
             }
@@ -1351,6 +1352,7 @@ impl CanvasModel {
                         },
                         drawn_from_path: paged_renderer::rectangle_drawn_from_path(f),
                         path_starts: f.subpath_starts.clone(),
+                        spread,
                     });
                 }
             }
@@ -1369,6 +1371,7 @@ impl CanvasModel {
                         path_anchors: p.anchors.clone(),
                         drawn_from_path: paged_renderer::polygon_drawn_from_path(p),
                         path_starts: p.subpath_starts.clone(),
+                        spread,
                     });
                 }
             }
@@ -1386,6 +1389,7 @@ impl CanvasModel {
                         path_anchors: Vec::new(),
                         drawn_from_path: false,
                         path_starts: Vec::new(),
+                        spread,
                     });
                 }
             }
@@ -1404,6 +1408,7 @@ impl CanvasModel {
                         path_anchors: l.anchors.clone(),
                         drawn_from_path: paged_renderer::graphic_line_drawn_from_path(l),
                         path_starts: l.subpath_starts.clone(),
+                        spread,
                     });
                 }
             }
@@ -1429,6 +1434,7 @@ impl CanvasModel {
                         path_anchors: Vec::new(),
                         drawn_from_path: false,
                         path_starts: Vec::new(),
+                        spread,
                     });
                 }
             }
@@ -1458,6 +1464,7 @@ impl CanvasModel {
                     path_anchors: Vec::new(),
                     drawn_from_path: false,
                     path_starts: Vec::new(),
+                    spread: 0,
                 });
             }
         }
@@ -2218,12 +2225,11 @@ fn path_edit_snap(
         m[0] * local.0 + m[2] * local.1 + m[4],
         m[1] * local.0 + m[3] * local.1 + m[5],
     );
-    let Some(page) = pages.iter().find(|p| {
-        world.0 >= p.spread_origin.0
-            && world.0 <= p.spread_origin.0 + p.width_pt
-            && world.1 >= p.spread_origin.1
-            && world.1 <= p.spread_origin.1 + p.height_pt
-    }) else {
+    // The page the point is over now, else the one it started on.
+    let moved = (world.0 + delta.0, world.1 + delta.1);
+    let Some(page) = crate::snap::page_at(pages, snap.spread, moved)
+        .or_else(|| crate::snap::page_at(pages, snap.spread, world))
+    else {
         return pass;
     };
     let start = (
@@ -3024,6 +3030,7 @@ pub(crate) fn compute_new_bounds(
         path_anchors: Vec::new(),
         drawn_from_path: false,
         path_starts: Vec::new(),
+        spread: 0,
     };
     let session = GestureSession {
         handle: GestureHandle(0),
@@ -3559,6 +3566,7 @@ mod tests {
             path_anchors: Vec::new(),
             drawn_from_path: false,
             path_starts: Vec::new(),
+            spread: 0,
         };
         let session = GestureSession {
             handle: GestureHandle(0),
@@ -3596,6 +3604,7 @@ mod tests {
             path_anchors: Vec::new(),
             drawn_from_path: false,
             path_starts: Vec::new(),
+            spread: 0,
         };
         let ops = build_ops_from_mutation(&snap, mutation);
         assert!(matches!(

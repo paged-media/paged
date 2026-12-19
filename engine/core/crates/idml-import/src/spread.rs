@@ -693,6 +693,11 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
     // one): its `<Properties><Label>` entries are the page's plugin
     // metadata, keyed by the page's `Self` like an item's.
     let mut open_page: Option<String> = None;
+    // The open `<Page>`'s place in `out.pages`, and the guides read inside
+    // a page: their own index, that place, and whether an older Paged
+    // wrote them. Settled when every page's place is known.
+    let mut open_page_index: Option<usize> = None;
+    let mut page_guides: Vec<(usize, usize, bool)> = Vec::new();
     // `ShowMasterItems` is a SPREAD attribute, not a page one. InDesign
     // writes it on `<Spread>` (1,006 times across the corpus packs) and
     // `<MasterSpread>` (296) and never once on `<Page>` — and it
@@ -1179,6 +1184,11 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
                             .and_then(|s| s.parse::<u32>().ok())
                             .unwrap_or(0);
                         if let Some(orient) = orient {
+                            if let Some(page) = open_page_index {
+                                let ours =
+                                    attr(&e, b"Self").is_some_and(|s| s.starts_with("Guide/"));
+                                page_guides.push((out.guides.len(), page, ours));
+                            }
                             out.guides.push(RulerGuide {
                                 orientation: orient,
                                 location: loc,
@@ -1197,6 +1207,7 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
                     if let Some(bounds) =
                         attr(&e, b"GeometricBounds").and_then(|s| parse_bounds(&s))
                     {
+                        open_page_index = event_is_start.then_some(out.pages.len());
                         out.pages.push(Page {
                             self_id: attr(&e, b"Self"),
                             bounds,
@@ -1220,8 +1231,8 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
                             show_master_items: spread_show_master_items.or_else(|| {
                                 attr(&e, b"ShowMasterItems").and_then(|s| s.parse().ok())
                             }),
-                            // Engine ADR 1011 — IDML stacks its spreads; an
-                            // imported page takes the default canvas slot.
+                            // Engine ADR 1011 — IDML has no place on the
+                            // canvas: an imported page takes its slot.
                             canvas_origin: None,
                         });
                     }
@@ -2594,7 +2605,10 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
                 _ => {}
             },
             Event::End(e) => match e.name().as_ref() {
-                b"Page" => open_page = None,
+                b"Page" => {
+                    open_page = None;
+                    open_page_index = None;
+                }
                 b"Group" | b"Button" | b"MultiStateObject" if !group_transforms.is_empty() => {
                     group_transforms.pop();
                     let builder_parked = group_builders.last().is_some_and(|b| b.parked_container);
@@ -2788,6 +2802,9 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
     crate::frame_fitting::crops_to_frame_space(&mut out);
     out.item_names = item_names.clone();
     provenance.item_names = item_names;
+    for (guide, page, ours) in page_guides {
+        crate::ruler_guide::onto_page(&mut out.guides[guide], &out.pages, page, ours);
+    }
     // Engine ADR 1043: an appearance a paged writer baked to a group.
     paged_model::appearance::interchange::restore_spread(&mut out);
     // Engine ADR 1008: the effect stacks a paged writer kept in labels.
@@ -3413,6 +3430,52 @@ mod tests {
         ));
         assert!((s.guides[1].location - 240.0).abs() < 1e-3);
         assert_eq!(s.guides[1].page_index, 1);
+    }
+
+    #[test]
+    fn a_guide_inside_a_page_is_counted_from_that_page() {
+        // InDesign's spelling on a facing spread of 612 pt pages: vertical
+        // guides from the spread's left edge, `PageIndex` from the spine.
+        let guide = |id: &str, o: &str, loc: f32, pi: i32| {
+            format!(r#"<Guide Self="{id}" Orientation="{o}" Location="{loc}" PageIndex="{pi}"/>"#)
+        };
+        let xml = format!(
+            r#"<idPkg:Spread xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging">
+  <Spread Self="s">
+    <Page Self="l" GeometricBounds="0 0 792 612" ItemTransform="1 0 0 1 -612 -396">{}{}</Page>
+    <Page Self="r" GeometricBounds="0 0 792 612" ItemTransform="1 0 0 1 0 -396">{}{}{}{}</Page>
+  </Spread>
+</idPkg:Spread>"#,
+            guide("ua", "Vertical", 100.0, -1),
+            guide("ub", "Horizontal", 240.0, -1),
+            guide("uc", "Vertical", 712.0, 1),
+            guide("ud", "Horizontal", 240.0, 1),
+            // An older Paged counted from the page, 0-based.
+            guide("Guide/s/4", "Vertical", 100.0, 1),
+            guide("Guide/s/5", "Vertical", 900.0, 1),
+        );
+        let s = parse_spread(xml.as_bytes()).unwrap();
+        let got: Vec<(f32, u32)> = s
+            .guides
+            .iter()
+            .map(|g| (g.location, g.page_index))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (100.0, 0),
+                (240.0, 0),
+                (100.0, 1),
+                (240.0, 1),
+                (100.0, 1),
+                (288.0, 1)
+            ]
+        );
+        // And back: what InDesign wrote.
+        use crate::ruler_guide::{idml_location, idml_page_index};
+        assert_eq!(idml_location(&s.guides[2], &s.pages, 1), 712.0);
+        assert_eq!(idml_location(&s.guides[3], &s.pages, 1), 240.0);
+        assert_eq!([0, 1].map(|i| idml_page_index(&s.pages, i)), [-1, 1]);
     }
 
     #[test]

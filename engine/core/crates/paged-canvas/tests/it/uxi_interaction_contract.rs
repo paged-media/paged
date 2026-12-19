@@ -109,8 +109,8 @@ fn one_page(page_extra: &str) -> CanvasModel {
 }
 
 /// A facing spread `s1` (verso `p1`, recto `p2`) and a single-page spread
-/// `s2` (`p3`). On the canvas the pages stack: `p1` at y 0, `p2` at 816,
-/// `p3` at 1632 (engine ADR 1011).
+/// `s2` (`p3`). On the canvas `p2` stands right of `p1`, 612 pt from it,
+/// and `p3` under `p2`, 816 pt down (engine ADR 1011, amendment 2).
 ///
 /// - `r1` on `p1` (page-local x 60–160, y 100–200);
 /// - the group `g1` on `p2`: `a1` (x 100–200, y 100–150), `a2` (x 250–290,
@@ -312,8 +312,8 @@ fn marquee_contain_takes_only_what_lies_inside() {
 #[test]
 fn marquee_crosses_pages_and_spreads_on_the_canvas() {
     let m = facing();
-    // From p1 down over p2 (canvas y 816…) and p3 (canvas y 1632…).
-    let rect = [90.0, 40.0, 1800.0, 300.0];
+    // From p1 over the spine to p2 (x 612…) and down to p3 (y 816…).
+    let rect = [90.0, 40.0, 1000.0, 920.0];
     let doc = MarqueeScope::Document;
     assert_eq!(
         ids(&m.marquee_hits_with(&page("p1"), rect, MarqueeMode::Intersect, Some(&doc))),
@@ -324,7 +324,7 @@ fn marquee_crosses_pages_and_spreads_on_the_canvas() {
         ["group:g1", "rectangle:r1", "rectangle:r3"]
     );
     // Measured from p2 the same canvas rectangle takes the same items.
-    let from_p2 = [rect[0] - 816.0, rect[1], rect[2] - 816.0, rect[3]];
+    let from_p2 = [rect[0], rect[1] - 612.0, rect[2], rect[3] - 612.0];
     assert_eq!(
         ids(&m.marquee_hits_with(&page("p2"), from_p2, MarqueeMode::Intersect, Some(&doc))),
         ["group:g1", "rectangle:r1", "rectangle:r3"]
@@ -334,8 +334,8 @@ fn marquee_crosses_pages_and_spreads_on_the_canvas() {
 #[test]
 fn marquee_in_the_document_scope_takes_a_group_whole() {
     let m = facing();
-    // Over a1 only: p2-local x 90–210, y 90–160, i.e. canvas y + 816.
-    let over_a1 = [906.0, 90.0, 976.0, 210.0];
+    // Over a1 only: p2-local x 90–210, y 90–160, i.e. p1's x + 612.
+    let over_a1 = [90.0, 702.0, 160.0, 822.0];
     let doc = MarqueeScope::Document;
     assert_eq!(
         ids(&m.marquee_hits_with(&page("p1"), over_a1, MarqueeMode::Intersect, Some(&doc))),
@@ -353,7 +353,7 @@ fn marquee_in_the_document_scope_takes_a_group_whole() {
 #[test]
 fn marquee_scoped_to_a_group_takes_only_its_members() {
     let m = facing();
-    let everything = [-400.0, -400.0, 2600.0, 700.0];
+    let everything = [-400.0, -400.0, 1800.0, 1400.0];
     let inside = MarqueeScope::Group { id: "g1".into() };
     assert_eq!(
         ids(&m.marquee_hits_with(
@@ -364,7 +364,7 @@ fn marquee_scoped_to_a_group_takes_only_its_members() {
         )),
         ["rectangle:a1", "rectangle:a2"]
     );
-    let over_a1 = [906.0, 90.0, 976.0, 210.0];
+    let over_a1 = [90.0, 702.0, 160.0, 822.0];
     assert_eq!(
         ids(&m.marquee_hits_with(&page("p1"), over_a1, MarqueeMode::Contain, Some(&inside))),
         ["rectangle:a1"]

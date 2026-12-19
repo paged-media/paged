@@ -203,8 +203,13 @@ impl ViewSettings {
 /// page-local pt: [`paged_gpu::screen::screen_extent`], the rect the CPU
 /// lane's tile covers and the GPU lane clips to.
 pub fn screen_extent(page: &paged_renderer::BuiltPage) -> [f32; 4] {
-    let r = paged_gpu::screen::screen_extent(&page.list, page.width_pt, page.height_pt).rect;
+    let r = page_extent(page).rect;
     [r.x, r.y, r.w, r.h]
+}
+
+/// [`screen_extent`] as the rasterizers take it.
+pub fn page_extent(page: &paged_renderer::BuiltPage) -> paged_gpu::screen::ScreenExtent {
+    paged_gpu::screen::screen_extent(&page.list, page.width_pt, page.height_pt, page.joins)
 }
 
 #[cfg(test)]

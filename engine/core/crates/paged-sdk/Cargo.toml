@@ -47,4 +47,5 @@ tsify-next = { workspace = true }
 wasm-bindgen-test = "0.3"
 
 [dev-dependencies]
+paged-gen = { path = "../paged-gen" }
 paged-test-resources.workspace = true

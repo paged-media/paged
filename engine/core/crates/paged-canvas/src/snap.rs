@@ -460,31 +460,28 @@ pub(crate) fn compute_snap_adjustment_with(
     // edges or centre, per axis. v77 — a rotated (or sheared) member
     // snaps through its oriented box: the extremes of its four
     // transformed corners and its centre (`snapshot_aabb_in_page`), which
-    // is where its visible edges are. Each member snaps against its own
-    // host page's targets, so a line is tagged with its true page.
+    // is where its visible edges are. Each member snaps against the
+    // targets of the pages it lies on, so a line is tagged with its page.
     let mut xs: Vec<AxisMatch> = Vec::new();
     let mut ys: Vec<AxisMatch> = Vec::new();
     for snap in session.snapshots.iter().filter(|s| !is_group(s)) {
-        let Some(page) = host_page_for_snapshot(snap, pages) else {
-            continue;
-        };
-        let Some(aabb) = snapshot_aabb_in_page(snap, &page) else {
-            continue;
-        };
-        let cand_x = [
-            aabb.left + dx,
-            (aabb.left + aabb.right) * 0.5 + dx,
-            aabb.right + dx,
-        ];
-        let cand_y = [
-            aabb.top + dy,
-            (aabb.top + aabb.bottom) * 0.5 + dy,
-            aabb.bottom + dy,
-        ];
-        let targets_x = snap_targets_x(&page, siblings, &session.snapshots, env, &cand_x);
-        let targets_y = snap_targets_y(&page, siblings, &session.snapshots, env, &cand_y);
-        axis_matches(&cand_x, &targets_x, release, &page.page_id, &mut xs);
-        axis_matches(&cand_y, &targets_y, release, &page.page_id, &mut ys);
+        for page in pages_met_by_move(snap, raw_delta, pages) {
+            let aabb = snapshot_aabb_in_page(snap, page);
+            let cand_x = [
+                aabb.left + dx,
+                (aabb.left + aabb.right) * 0.5 + dx,
+                aabb.right + dx,
+            ];
+            let cand_y = [
+                aabb.top + dy,
+                (aabb.top + aabb.bottom) * 0.5 + dy,
+                aabb.bottom + dy,
+            ];
+            let targets_x = snap_targets_x(page, siblings, &session.snapshots, env, &cand_x);
+            let targets_y = snap_targets_y(page, siblings, &session.snapshots, env, &cand_y);
+            axis_matches(&cand_x, &targets_x, release, &page.page_id, &mut xs);
+            axis_matches(&cand_y, &targets_y, release, &page.page_id, &mut ys);
+        }
     }
 
     // v77 — equal spacing: the selection's box between its neighbours (or
@@ -506,7 +503,7 @@ pub(crate) fn compute_snap_adjustment_with(
         }
         let snap = session.snapshots.iter().find(|s| !is_group(s))?;
         let page = host_page_for_snapshot(snap, pages)?;
-        let aabb = snapshot_aabb_in_page(snap, &page)?;
+        let aabb = snapshot_aabb_in_page(snap, &page);
         let edge = match axis {
             SnapAxis::X => aabb.left,
             SnapAxis::Y => aabb.top,
@@ -535,43 +532,40 @@ pub(crate) fn compute_snap_adjustment_with(
     let post_dx = dx + adj_dx;
     let post_dy = dy + adj_dy;
     for snap in session.snapshots.iter().filter(|s| !is_group(s)) {
-        let Some(page) = host_page_for_snapshot(snap, pages) else {
-            continue;
-        };
-        let Some(aabb) = snapshot_aabb_in_page(snap, &page) else {
-            continue;
-        };
-        let cand_x = [
-            aabb.left + post_dx,
-            (aabb.left + aabb.right) * 0.5 + post_dx,
-            aabb.right + post_dx,
-        ];
-        let cand_y = [
-            aabb.top + post_dy,
-            (aabb.top + aabb.bottom) * 0.5 + post_dy,
-            aabb.bottom + post_dy,
-        ];
-        let targets_x = snap_targets_x(&page, siblings, &session.snapshots, env, &cand_x);
-        let targets_y = snap_targets_y(&page, siblings, &session.snapshots, env, &cand_y);
-        for &cand in &cand_x {
-            for target in &targets_x {
-                if (target.position - cand).abs() <= SMART_GUIDE_EPSILON_PT {
-                    push_unique_line(
-                        &mut lines,
-                        SnapLine::new(SnapAxis::X, target.position, page.page_id.clone())
-                            .with_target(target.kind),
-                    );
+        for page in pages_met_by_move(snap, (post_dx, post_dy), pages) {
+            let aabb = snapshot_aabb_in_page(snap, page);
+            let cand_x = [
+                aabb.left + post_dx,
+                (aabb.left + aabb.right) * 0.5 + post_dx,
+                aabb.right + post_dx,
+            ];
+            let cand_y = [
+                aabb.top + post_dy,
+                (aabb.top + aabb.bottom) * 0.5 + post_dy,
+                aabb.bottom + post_dy,
+            ];
+            let targets_x = snap_targets_x(page, siblings, &session.snapshots, env, &cand_x);
+            let targets_y = snap_targets_y(page, siblings, &session.snapshots, env, &cand_y);
+            for &cand in &cand_x {
+                for target in &targets_x {
+                    if (target.position - cand).abs() <= SMART_GUIDE_EPSILON_PT {
+                        push_unique_line(
+                            &mut lines,
+                            SnapLine::new(SnapAxis::X, target.position, page.page_id.clone())
+                                .with_target(target.kind),
+                        );
+                    }
                 }
             }
-        }
-        for &cand in &cand_y {
-            for target in &targets_y {
-                if (target.position - cand).abs() <= SMART_GUIDE_EPSILON_PT {
-                    push_unique_line(
-                        &mut lines,
-                        SnapLine::new(SnapAxis::Y, target.position, page.page_id.clone())
-                            .with_target(target.kind),
-                    );
+            for &cand in &cand_y {
+                for target in &targets_y {
+                    if (target.position - cand).abs() <= SMART_GUIDE_EPSILON_PT {
+                        push_unique_line(
+                            &mut lines,
+                            SnapLine::new(SnapAxis::Y, target.position, page.page_id.clone())
+                                .with_target(target.kind),
+                        );
+                    }
                 }
             }
         }
@@ -638,11 +632,14 @@ fn spacing_snap(
     let Some(first) = movers.first() else {
         return SpacingSnap::default();
     };
-    let Some(page) = host_page_for_snapshot(first, pages) else {
+    let Some(page) = pages_met_by_move(first, raw_delta, pages)
+        .into_iter()
+        .next()
+    else {
         return SpacingSnap::default();
     };
     let owned: Vec<crate::gesture::NodeSnapshot> = movers.iter().map(|s| (*s).clone()).collect();
-    let Some(b) = union_aabb_in_page(&owned, &page) else {
+    let Some(b) = union_aabb_in_page(&owned, page) else {
         return SpacingSnap::default();
     };
     let moving_ids: std::collections::HashSet<&crate::element_selection::ElementId> =
@@ -845,35 +842,39 @@ pub(crate) fn compute_resize_snap(
     let mut first_x: Option<f32> = None;
     let mut first_y: Option<f32> = None;
     for snap in &moving {
-        let Some(page) = host_page_for_snapshot(snap, pages) else {
-            continue;
-        };
-        let Some(aabb) = snapshot_aabb_in_page(snap, &page) else {
-            continue;
-        };
-        let mut cand_x = Vec::new();
-        if handle.moves_west() {
-            cand_x.push(aabb.left + dx);
-        }
-        if handle.moves_east() {
-            cand_x.push(aabb.right + dx);
-        }
-        let mut cand_y = Vec::new();
-        if handle.moves_north() {
-            cand_y.push(aabb.top + dy);
-        }
-        if handle.moves_south() {
-            cand_y.push(aabb.bottom + dy);
-        }
-        first_x = first_x.or(cand_x.first().copied());
-        first_y = first_y.or(cand_y.first().copied());
-        if !cand_x.is_empty() {
-            let targets = snap_targets_x(&page, siblings, &session.snapshots, env, &cand_x);
-            axis_matches(&cand_x, &targets, release, &page.page_id, &mut xs);
-        }
-        if !cand_y.is_empty() {
-            let targets = snap_targets_y(&page, siblings, &session.snapshots, env, &cand_y);
-            axis_matches(&cand_y, &targets, release, &page.page_id, &mut ys);
+        let [t, l, b, r] = snapshot_aabb_in_spread(snap);
+        let moved = [
+            t + if handle.moves_north() { dy } else { 0.0 },
+            l + if handle.moves_west() { dx } else { 0.0 },
+            b + if handle.moves_south() { dy } else { 0.0 },
+            r + if handle.moves_east() { dx } else { 0.0 },
+        ];
+        for page in pages_met(snap, moved, pages) {
+            let aabb = snapshot_aabb_in_page(snap, page);
+            let mut cand_x = Vec::new();
+            if handle.moves_west() {
+                cand_x.push(aabb.left + dx);
+            }
+            if handle.moves_east() {
+                cand_x.push(aabb.right + dx);
+            }
+            let mut cand_y = Vec::new();
+            if handle.moves_north() {
+                cand_y.push(aabb.top + dy);
+            }
+            if handle.moves_south() {
+                cand_y.push(aabb.bottom + dy);
+            }
+            first_x = first_x.or(cand_x.first().copied());
+            first_y = first_y.or(cand_y.first().copied());
+            if !cand_x.is_empty() {
+                let targets = snap_targets_x(page, siblings, &session.snapshots, env, &cand_x);
+                axis_matches(&cand_x, &targets, release, &page.page_id, &mut xs);
+            }
+            if !cand_y.is_empty() {
+                let targets = snap_targets_y(page, siblings, &session.snapshots, env, &cand_y);
+                axis_matches(&cand_y, &targets, release, &page.page_id, &mut ys);
+            }
         }
     }
     let win_x = choose(&xs, session.snap_hold.x.as_ref(), acquire);
@@ -935,20 +936,23 @@ pub(crate) fn compute_scale_snap(
     let (Some(anchor), Some(pivot)) = (session.anchor_spread, session.pivot_spread) else {
         return pass;
     };
-    let Some(page) = pages
-        .iter()
-        .find(|p| {
-            anchor.0 >= p.spread_origin.0 - 1.0
-                && anchor.0 <= p.spread_origin.0 + p.width_pt + 1.0
-                && anchor.1 >= p.spread_origin.1 - 1.0
-                && anchor.1 <= p.spread_origin.1 + p.height_pt + 1.0
+    // The page the handle is over now, else the one it started on (a
+    // handle on the page's own edge counts as on it).
+    let spread = session.snapshots.first().map_or(0, |s| s.spread);
+    let (dx, dy) = raw_delta;
+    let near = |at: (f32, f32)| {
+        pages.iter().find(|p| {
+            p.spread == spread
+                && at.0 >= p.spread_origin.0 - 1.0
+                && at.0 <= p.spread_origin.0 + p.width_pt + 1.0
+                && at.1 >= p.spread_origin.1 - 1.0
+                && at.1 <= p.spread_origin.1 + p.height_pt + 1.0
         })
-        .cloned()
-    else {
+    };
+    let Some(page) = near((anchor.0 + dx, anchor.1 + dy)).or_else(|| near(anchor)) else {
         return pass;
     };
     let (acquire, release) = tolerances(session, env);
-    let (dx, dy) = raw_delta;
     let hx = anchor.0 + dx - page.spread_origin.0;
     let hy = anchor.1 + dy - page.spread_origin.1;
     const LEVEL: f32 = 1e-3;
@@ -957,8 +961,8 @@ pub(crate) fn compute_scale_snap(
     let snap_on = |axis: SnapAxis, v: f32, held: Option<&HeldTarget>| -> Option<AxisMatch> {
         let cand = [v];
         let targets = match axis {
-            SnapAxis::X => snap_targets_x(&page, siblings, &session.snapshots, env, &cand),
-            SnapAxis::Y => snap_targets_y(&page, siblings, &session.snapshots, env, &cand),
+            SnapAxis::X => snap_targets_x(page, siblings, &session.snapshots, env, &cand),
+            SnapAxis::Y => snap_targets_y(page, siblings, &session.snapshots, env, &cand),
         };
         let mut matches = Vec::new();
         axis_matches(&cand, &targets, release, &page.page_id, &mut matches);
@@ -1198,6 +1202,8 @@ pub(crate) struct PageInfo {
     pub height_pt: f32,
     /// Page origin in spread coords (matches `BuiltPage::spread_origin`).
     pub spread_origin: (f32, f32),
+    /// The page's spread ([`crate::gesture::NodeSnapshot::spread`]).
+    pub spread: usize,
     /// Plan-2 §8.3 — ruler guides on this page. Vertical guide
     /// locations (x in page-local pt) and horizontal guide locations
     /// (y in page-local pt) are pre-split so the snap target builders
@@ -1234,18 +1240,68 @@ fn host_page_for_snapshot(
     snap: &crate::gesture::NodeSnapshot,
     pages: &[PageInfo],
 ) -> Option<PageInfo> {
-    let aabb = snapshot_aabb_in_spread(snap);
-    let cx = (aabb[1] + aabb[3]) * 0.5;
-    let cy = (aabb[0] + aabb[2]) * 0.5;
-    pages
+    page_at(pages, snap.spread, centre(&snapshot_aabb_in_spread(snap))).cloned()
+}
+
+/// The centre of a `[top, left, bottom, right]` box.
+fn centre(b: &[f32; 4]) -> (f32, f32) {
+    ((b[1] + b[3]) * 0.5, (b[0] + b[2]) * 0.5)
+}
+
+/// The page of `spread` that holds a point in spread coordinates.
+pub(crate) fn page_at(pages: &[PageInfo], spread: usize, at: (f32, f32)) -> Option<&PageInfo> {
+    pages.iter().find(|p| {
+        p.spread == spread
+            && at.0 >= p.spread_origin.0
+            && at.0 <= p.spread_origin.0 + p.width_pt
+            && at.1 >= p.spread_origin.1
+            && at.1 <= p.spread_origin.1 + p.height_pt
+    })
+}
+
+/// The pages whose lines an item meets with its box at `moved`
+/// (`[top, left, bottom, right]`, spread coordinates): the pages of its
+/// spread it lies on, so one across the spine meets both pages' lines, the
+/// page under its centre first. An item over no page keeps the lines of the
+/// page it started on.
+fn pages_met<'a>(
+    snap: &crate::gesture::NodeSnapshot,
+    moved: [f32; 4],
+    pages: &'a [PageInfo],
+) -> Vec<&'a PageInfo> {
+    let [top, left, bottom, right] = moved;
+    let mut met: Vec<&PageInfo> = pages
         .iter()
-        .find(|p| {
-            cx >= p.spread_origin.0
-                && cx <= p.spread_origin.0 + p.width_pt
-                && cy >= p.spread_origin.1
-                && cy <= p.spread_origin.1 + p.height_pt
+        .filter(|p| {
+            let (x, y) = p.spread_origin;
+            p.spread == snap.spread
+                && left < x + p.width_pt
+                && right > x
+                && top < y + p.height_pt
+                && bottom > y
         })
-        .cloned()
+        .collect();
+    if let Some(home) = page_at(pages, snap.spread, centre(&moved)) {
+        met.sort_by_key(|p| p.page_id != home.page_id);
+    }
+    if met.is_empty() {
+        met.extend(page_at(
+            pages,
+            snap.spread,
+            centre(&snapshot_aabb_in_spread(snap)),
+        ));
+    }
+    met
+}
+
+/// [`pages_met`] by an item moved whole by `(dx, dy)`.
+fn pages_met_by_move<'a>(
+    snap: &crate::gesture::NodeSnapshot,
+    (dx, dy): (f32, f32),
+    pages: &'a [PageInfo],
+) -> Vec<&'a PageInfo> {
+    let [t, l, b, r] = snapshot_aabb_in_spread(snap);
+    pages_met(snap, [t + dy, l + dx, b + dy, r + dx], pages)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1258,21 +1314,14 @@ struct AabbPt {
 
 /// Phase H — single-member AABB in page-local pt for a known host
 /// page. Per-member companion to `union_aabb_in_page`.
-fn snapshot_aabb_in_page(
-    snap: &crate::gesture::NodeSnapshot,
-    host_page: &PageInfo,
-) -> Option<AabbPt> {
+fn snapshot_aabb_in_page(snap: &crate::gesture::NodeSnapshot, host_page: &PageInfo) -> AabbPt {
     let [t, l, b, r] = snapshot_aabb_in_spread(snap);
-    let left = l - host_page.spread_origin.0;
-    let right = r - host_page.spread_origin.0;
-    let top = t - host_page.spread_origin.1;
-    let bottom = b - host_page.spread_origin.1;
-    Some(AabbPt {
-        top,
-        left,
-        bottom,
-        right,
-    })
+    AabbPt {
+        top: t - host_page.spread_origin.1,
+        left: l - host_page.spread_origin.0,
+        bottom: b - host_page.spread_origin.1,
+        right: r - host_page.spread_origin.0,
+    }
 }
 
 #[allow(dead_code)]
@@ -1508,6 +1557,7 @@ mod tests {
             path_anchors: Vec::new(),
             drawn_from_path: false,
             path_starts: Vec::new(),
+            spread: 0,
         }
     }
 
@@ -1543,6 +1593,7 @@ mod tests {
             width_pt: w,
             height_pt: h,
             spread_origin: (0.0, 0.0),
+            spread: 0,
             vertical_guides: Vec::new(),
             horizontal_guides: Vec::new(),
             margins: Default::default(),
@@ -1779,10 +1830,53 @@ mod tests {
             width_pt: w,
             height_pt: h,
             spread_origin: origin,
+            spread: 0,
             vertical_guides: Vec::new(),
             horizontal_guides: Vec::new(),
             margins: Default::default(),
         }
+    }
+
+    /// Engine ADR 1011, amendment 2 — a spread's pages sit side by side, so
+    /// an item dragged over the spine meets the facing page's lines, and an
+    /// item across it meets both pages'.
+    #[test]
+    fn an_item_over_the_spine_snaps_to_the_facing_page() {
+        let pages = |spread| {
+            let mut left = page_at("left", (-600.0, 0.0), 600.0, 800.0);
+            let mut right = page_at("right", (0.0, 0.0), 600.0, 800.0);
+            left.spread = spread;
+            right.spread = spread;
+            right.vertical_guides = vec![220.0];
+            vec![left, right]
+        };
+        let x_line = |adj: &SnapAdjustment| {
+            let l = adj.lines.iter().find(|l| matches!(l.axis, SnapAxis::X));
+            l.map(|l| (l.page_id.0.clone(), l.position))
+        };
+        // Another spread's pages come first and share the coordinates.
+        let mut all = pages(0);
+        all[1].vertical_guides = vec![223.0];
+        all[1].page_id = PageId("other".into());
+        all.extend(pages(1));
+        let mut item = rect_snap("r", (100.0, -300.0, 200.0, -200.0));
+        item.spread = 1;
+
+        // From the left page onto the right one, its guide at 220.
+        let sess = session(vec![item.clone()]);
+        let adj = compute_snap_adjustment(&sess, (518.0, 0.0), &all, &[]);
+        assert_eq!(adj.delta.0, 520.0);
+        assert_eq!(x_line(&adj), Some(("right".into(), 220.0)));
+
+        // A picture across the spine, its right edge at the facing trim.
+        item.bounds.right = 597.0;
+        let mut sess = session(vec![item]);
+        sess.gesture = GestureType::Resize {
+            handle: crate::gesture::ResizeHandle::East,
+        };
+        let adj = compute_resize_snap(&sess, (1.0, 0.0), &all, &[], &SnapEnv::default());
+        assert_eq!(adj.delta.0, 3.0);
+        assert_eq!(x_line(&adj), Some(("right".into(), 600.0)));
     }
 
     #[test]
@@ -1809,6 +1903,7 @@ mod tests {
             path_anchors: Vec::new(),
             drawn_from_path: false,
             path_starts: Vec::new(),
+            spread: 0,
         };
         let b = NodeSnapshot {
             id: ElementId::TextFrame("b".into()),
@@ -1825,6 +1920,7 @@ mod tests {
             path_anchors: Vec::new(),
             drawn_from_path: false,
             path_starts: Vec::new(),
+            spread: 0,
         };
         let sess = session(vec![a, b]);
         let pages = vec![
