@@ -440,8 +440,16 @@ pub struct ScenePaint {
 /// sRGB → linear-light (the IEC 61966-2-1 transfer). The display list
 /// composites in linear light, so plugin sRGB colours must be linearised
 /// to match document colours.
-pub(crate) fn srgb_to_linear(c: f32) -> f32 {
+fn srgb_to_linear(c: f32) -> f32 {
     paged_color::math::srgb_to_linear(c.clamp(0.0, 1.0))
+}
+
+impl Color {
+    /// An opaque colour from 8-bit sRGB (an interface's `#rrggbb`).
+    pub fn from_srgb8(r: u8, g: u8, b: u8) -> Self {
+        let linear = |v: u8| srgb_to_linear(f32::from(v) / 255.0);
+        Self::rgba(linear(r), linear(g), linear(b), 1.0)
+    }
 }
 
 /// Convert a plugin sRGB [`ScenePaint`] to the display list's linear-light
