@@ -166,13 +166,17 @@ export function DocumentTabs() {
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.altKey) return;
+    // The keys are about the tab that has the focus, however it got it: a
+    // screen reader's cursor sets it without an arrow key.
+    const here = tabKeyOf(e.target) ?? stop!;
+    const place = open.findIndex((s) => s.key === here);
     const last = open.length - 1;
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if ((e.metaKey || e.ctrlKey) && e.shiftKey && step !== 0) {
       e.preventDefault();
       e.stopPropagation();
-      focusNext.current = stop;
-      move(stop!, place + step);
+      focusNext.current = here;
+      move(here, place + step);
       return;
     }
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -183,7 +187,7 @@ export function DocumentTabs() {
     else if (e.key === "Delete") {
       e.preventDefault();
       e.stopPropagation();
-      void close(stop!, true);
+      void close(here, true);
       return;
     } else return;
     e.preventDefault();
@@ -203,6 +207,10 @@ export function DocumentTabs() {
             role="tablist"
             aria-label={strings.t(DL.documentTabs)}
             onKeyDown={onKeyDown}
+            onFocus={(e) => {
+              const key = tabKeyOf(e.target);
+              if (key !== null) setRoving(key);
+            }}
             onBlur={(e) => {
               if (!e.currentTarget.contains(e.relatedTarget)) setRoving(null);
             }}
@@ -246,6 +254,14 @@ export function DocumentTabs() {
       )}
     </>
   );
+}
+
+/** The document of the tab `target` is, or is in. */
+function tabKeyOf(target: EventTarget): string | null {
+  const tab = (target as Element).closest<HTMLElement>(
+    "[data-dl-document-tab]",
+  );
+  return tab?.dataset.dlDocumentTab ?? null;
 }
 
 /** What the live region says. */

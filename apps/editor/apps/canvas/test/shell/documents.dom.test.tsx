@@ -320,6 +320,18 @@ describe("several documents: the tabs", () => {
     expect(document.activeElement === tab("C")).toBe(true);
   });
 
+  test("the keys are about the tab that has the focus, however it got it", async () => {
+    const s = await both();
+    // A screen reader's cursor sets the focus without an arrow key; B is on
+    // screen, and it is not the one to close.
+    await act(async () => tab("A").focus());
+    expect(tabs().map((t) => t.tabIndex)).toEqual([0, -1]);
+    await press("Delete");
+    expect(tabs()).toHaveLength(0);
+    expect(await s.pageCount()).toBe(2);
+    expect(s.destination()).toBe(s.b);
+  });
+
   test("the tab says what the save state is, and two documents of one name are told apart", async () => {
     const s = await both();
     await s.open(countingHandle("A.paged", await bytesOf(s.b)));
