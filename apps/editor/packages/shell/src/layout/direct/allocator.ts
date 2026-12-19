@@ -45,20 +45,22 @@
 //      group whose shown panel is pinned, holds the focus or was opened by
 //      the user over the allocator's wish (`keep`); at least one group of
 //      a dock stays open;
-//   4. the document row's file switcher condenses when the row's controls
-//      and the full tabs do not fit its width;
-//   5. when the canvas would be narrower than its working minimum beside
+//   4. when the canvas would be narrower than its working minimum beside
 //      the docks, a dock becomes a drawer over the canvas: the least
 //      essential first (no pinned group and no focus before a pinned one,
 //      before the one that holds the focus; the left before the right
-//      between equals), never one the user keeps docked.
+//      between equals), never one the user keeps docked;
+//   5. the document row's file switcher condenses when the row's controls
+//      and the full tabs do not fit the canvas's width, which the docks of
+//      step 4 leave it (the row stands over the canvas).
 //
 // Steps 1 and 2 share the bar's width, step 3 a dock's height, steps 4 and
 // 5 the root's width; each step runs only while its resource is short.
+// The left dock reaches the root's foot; the right one ends at the shelf.
 //
-// "Adapt the workspace to the window" off hides nothing of 1 to 4, and the
+// "Adapt the workspace to the window" off hides none of these, and the
 // canvas still keeps its floor (CANVAS_FLOOR_PX): a canvas squeezed to no
-// width is no arrangement anyone chose, so step 5 runs against the floor.
+// width is no arrangement anyone chose, so step 4 runs against the floor.
 
 import type { DockSide } from "./composition";
 
@@ -66,8 +68,8 @@ import type { DockSide } from "./composition";
 export const GROUP_HEADER_PX = 38;
 
 /** The content a group needs to be worth showing open at Standard density:
- *  six rows of 25 px (a short list of styles or swatches, a few fields). */
-export const GROUP_CONTENT_MIN_PX = 150;
+ *  five rows of 32 px (a short list of styles or swatches, a few fields). */
+export const GROUP_CONTENT_MIN_PX = 160;
 
 /** The dock bed's gutter at Standard density (`--density-dock-gutter`). */
 export const DOCK_GUTTER_PX = 6;
@@ -118,7 +120,7 @@ export interface AllocatorDock {
 
 export interface AllocatorInput {
   /** "Adapt the workspace to the window" (default on). Off, only the
-   *  canvas's floor is kept (step 5 against CANVAS_FLOOR_PX). */
+   *  canvas's floor is kept (step 4 against CANVAS_FLOOR_PX). */
   readonly adaptive?: boolean;
   /** The editor root (CSS px). */
   readonly width: number;
@@ -127,11 +129,11 @@ export interface AllocatorInput {
   readonly fontScale: number;
   /** The density's factor: Standard 1, Compact 7/8, Comfortable 9/8. */
   readonly density: number;
-  /** The fixed rows' heights, as drawn (0 for a row the profile hides). */
+  /** The heights of the rows a dock stands under or over, as drawn (0 for
+   *  a row the profile hides). */
   readonly rows: {
     readonly header: number;
     readonly bar: number;
-    readonly documentRow: number;
     readonly shelf: number;
   };
   /** The tool rail's width, with the form column's of a fill profile (0
@@ -198,11 +200,11 @@ export function allocateWorkspace(input: AllocatorInput): Allocation {
   if (input.adaptive === false) {
     // Nothing but the canvas's floor: docks only, and only while the
     // canvas would be narrower than it.
-    const floor = drawers(input, CANVAS_FLOOR_PX);
+    const floor = drawers(input, CANVAS_FLOOR_PX).out;
     const free = drawers(
       { ...input, docks: input.docks.map((d) => ({ ...d, keep: false })) },
       CANVAS_FLOOR_PX,
-    );
+    ).out;
     return {
       ...NOTHING_HIDDEN,
       drawerDocks: floor,
@@ -242,13 +244,16 @@ function allocate(input: AllocatorInput): Omit<Allocation, "wanted"> {
   // 3: each dock's height.
   const collapsedGroups: string[] = [];
   const { rows } = input;
-  const column =
-    input.height - rows.header - rows.bar - rows.documentRow - rows.shelf;
   const gutter = DOCK_GUTTER_PX * input.density;
   const open = groupMinHeight(input.density, input.fontScale);
   const row = Math.round(GROUP_HEADER_PX * input.density);
   for (const dock of input.docks) {
     const groups = [...dock.groups];
+    const column =
+      input.height -
+      rows.header -
+      rows.bar -
+      (dock.side === "right" ? rows.shelf : 0);
     const need = (collapsed: number) =>
       (groups.length - collapsed) * open +
       collapsed * row +
@@ -265,20 +270,20 @@ function allocate(input: AllocatorInput): Omit<Allocation, "wanted"> {
     }
   }
 
-  // 4: the document row's width.
+  // 4: the canvas's width beside the docks.
+  const { out: drawerDocks, canvas } = drawers(input, CANVAS_WORKING_MIN_PX);
+
+  // 5: the document row's width, the canvas's.
   const dr = input.documentRow;
   const documentTabs =
-    dr.tabsFull > dr.tabsCondensed && dr.controls + dr.tabsFull > input.width
+    dr.tabsFull > dr.tabsCondensed && dr.controls + dr.tabsFull > canvas
       ? "condensed"
       : "full";
-  const spare = input.width - dr.controls - dr.tabsCondensed;
+  const spare = canvas - dr.controls - dr.tabsCondensed;
   const documentTabsShown =
     documentTabs === "condensed" && dr.tab
       ? 1 + Math.max(0, Math.floor(spare / dr.tab))
       : 1;
-
-  // 5: the canvas's width beside the docks.
-  const drawerDocks = drawers(input, CANVAS_WORKING_MIN_PX);
 
   return {
     samplesHidden,
@@ -303,11 +308,14 @@ function essential(dock: AllocatorDock): number {
   return 0;
 }
 
-/** Step 5: the docks that become drawers, the least essential first (the
+/** Step 4: the docks that become drawers, the least essential first (the
  *  left before the right between equals), while the canvas beside the
- *  rest is narrower than `minimum` (times the font scale). A dock the user
- *  keeps docked stays. */
-function drawers(input: AllocatorInput, minimum: number): DockSide[] {
+ *  rest is narrower than `minimum` (times the font scale), and the width
+ *  the canvas then has. A dock the user keeps docked stays. */
+function drawers(
+  input: AllocatorInput,
+  minimum: number,
+): { out: DockSide[]; canvas: number } {
   const out: DockSide[] = [];
   const canvasMin = minimum * input.fontScale;
   const docked = new Map(input.docks.map((d) => [d.side, d]));
@@ -330,7 +338,7 @@ function drawers(input: AllocatorInput, minimum: number): DockSide[] {
     docked.delete(d.side);
     out.push(d.side);
   }
-  return out;
+  return { out, canvas: canvasWidth() };
 }
 
 /** Two allocations that hide the same things. */

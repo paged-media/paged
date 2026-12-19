@@ -524,7 +524,12 @@
 .pg-shelf {
   container: pg-shelf / inline-size;
 }
-@container pg-shelf (max-width: 900px) {
+@container pg-shelf (max-width: 960px) {
+  .pg-shelf-quiet {
+    display: none;
+  }
+}
+@container pg-shelf (max-width: 820px) {
   .pg-shelf-word {
     position: absolute;
     width: 1px;
@@ -532,6 +537,12 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
+}
+
+/* The rail's touch-sized wells leave no free corner for the swap: X and the
+   wells' picker have it. */
+[data-paged-editor][data-touch] [data-fs-swap="corner"] {
+  display: none !important;
 }
 
 /* The document row in a narrow editor: the document's name stays readable,
@@ -550,7 +561,18 @@
   [data-dl-crumb="selection"] {
     display: none !important;
   }
-  /* The tab on screen says the name; Publication setup is in File. */
+}
+/* Beside the tabs the breadcrumb only adds the page and the selection: the
+   tab on screen says the name, and Publication setup is in File. */
+[data-dl-document-tabs] ~ [data-dl-breadcrumb] [data-dl-crumb="name"],
+[data-dl-document-tabs]
+  ~ [data-dl-breadcrumb]
+  [data-dl-crumb="name"]
+  + li
+  > svg:first-child {
+  display: none;
+}
+@container pg-document-row (max-width: 1100px) {
   [data-dl-document-tabs] ~ [data-dl-breadcrumb] {
     display: none;
   }

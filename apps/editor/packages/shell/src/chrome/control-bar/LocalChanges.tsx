@@ -56,18 +56,19 @@ function LocalChange({
   const reset = useResetProperty(provenance);
   const standing = provenance?.standing;
   if (standing?.kind !== "local") return null;
+  const name = strings.t(M.localName, { name: control.label });
   const title = strings.t(M.reset, { name: control.label });
   return (
     <button
       type="button"
       data-local-change={control.id}
       title={title}
-      aria-label={title}
+      aria-label={`${name} · ${title}`}
       disabled={!reset}
       onClick={() => void reset?.()}
       className="pg-bar-local"
     >
-      {strings.t(M.localName, { name: control.label })}
+      {name}
     </button>
   );
 }

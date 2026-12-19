@@ -233,7 +233,7 @@ export function BarPropertyField({
               type="button"
               className="pg-bar-local"
               data-local-reset={control.id}
-              aria-label={resetTo}
+              aria-label={`${strings.t(M.local)} · ${resetTo}`}
               title={resetTo}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => void reset()}

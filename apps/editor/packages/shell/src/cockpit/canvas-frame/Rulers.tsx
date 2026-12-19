@@ -36,6 +36,8 @@
 // its unit (pixels, inches, …), and a guide dragged out lands in the
 // context instead of on the spread.
 
+import type { CSSProperties } from "react";
+
 import { useContextWorkspace } from "../../catalog/binding-providers";
 import { useCamera } from "../../state/camera-context";
 import { ptPerRulerUnit } from "../../state/context-workspace";
@@ -82,94 +84,86 @@ export function HRuler() {
     camera.tx + frame.zero[0] * camera.scale,
     viewportSize[0] || 0,
   );
-  // Semantic zoom: zoomed in to detail, the minor ticks between the
-  // labelled marks (editor ADR "Page lenses and semantic zoom").
-  const minor =
-    zoomTier(camera.scale) === "detail"
-      ? rulerMinorTicks(
-          camera.scale * frame.ptPerUnit,
-          camera.tx + frame.zero[0] * camera.scale,
-          viewportSize[0] || 0,
-        )
-      : [];
+  // Semantic zoom: zoomed in to detail, the ticks between the labelled
+  // marks are finer (editor ADR "Page lenses and semantic zoom").
+  const fine = zoomTier(camera.scale) === "detail";
+  const minor = rulerMinorTicks(
+    camera.scale * frame.ptPerUnit,
+    camera.tx + frame.zero[0] * camera.scale,
+    viewportSize[0] || 0,
+    fine,
+  );
   return (
-    <div
-      data-h-ruler
-      data-ruler-unit={frame.unit ?? undefined}
-      onPointerDown={
-        guideDrag
-          ? (e) => {
-              // GD-01 — drag a HORIZONTAL guide out of the top ruler.
-              if (e.button !== 0) return;
-              e.preventDefault();
-              guideDrag.beginCreate(
-                "horizontal",
-                frame.unit !== null ? "workspace" : "page",
-              );
-            }
-          : undefined
-      }
-      style={{
-        height: 22,
-        position: "relative",
-        background: "var(--chrome-panel-bg)",
-        borderBottom: "1px solid var(--chrome-border)",
-        overflow: "hidden",
-        flexShrink: 0,
-        marginLeft: 22,
-        cursor: guideDrag ? "ns-resize" : undefined,
-      }}
-    >
-      {minor.map((px) => (
-        <div
-          key={`minor:${px}`}
-          data-ruler-minor=""
-          style={{
-            position: "absolute",
-            left: px,
-            bottom: 0,
-            height: 5,
-            borderLeft: "1px solid var(--chrome-divider)",
-          }}
-        />
-      ))}
-      {marks.map((m) => (
-        <div
-          key={m.value}
-          data-ruler-mark={m.value}
-          style={{
-            position: "absolute",
-            left: m.px,
-            top: 0,
-            bottom: 0,
-            borderLeft: "1px solid var(--chrome-divider)",
-          }}
-        >
-          {m.label !== null && (
-            <span
-              data-ruler-label
-              style={{
-                position: "absolute",
-                left: RULER_LABEL_INSET,
-                top: 4,
-                fontFamily: "var(--font-value)",
-                fontVariantNumeric: "tabular-nums",
-                fontSize: 9,
-                color: "var(--pg-muted-fg)",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {m.label}
-            </span>
-          )}
-        </div>
-      ))}
+    <div style={topRowStyle}>
+      <span data-ruler-corner="" style={cornerStyle}>
+        {frame.unit ?? "pt"}
+      </span>
+      <div
+        data-h-ruler
+        data-ruler-unit={frame.unit ?? undefined}
+        onPointerDown={
+          guideDrag
+            ? (e) => {
+                // GD-01 — drag a HORIZONTAL guide out of the top ruler.
+                if (e.button !== 0) return;
+                e.preventDefault();
+                guideDrag.beginCreate(
+                  "horizontal",
+                  frame.unit !== null ? "workspace" : "page",
+                );
+              }
+            : undefined
+        }
+        style={{
+          flex: 1,
+          minWidth: 0,
+          position: "relative",
+          overflow: "hidden",
+          cursor: guideDrag ? "ns-resize" : undefined,
+        }}
+      >
+        {minor.map((px) => (
+          <div
+            key={`minor:${px}`}
+            data-ruler-minor={fine ? "fine" : ""}
+            style={{
+              position: "absolute",
+              left: px,
+              bottom: 0,
+              height: 5,
+              borderLeft: "1px solid var(--chrome-divider)",
+            }}
+          />
+        ))}
+        {marks.map((m) => (
+          <div
+            key={m.value}
+            data-ruler-mark={m.value}
+            style={{
+              position: "absolute",
+              left: m.px,
+              top: 0,
+              bottom: 0,
+              borderLeft: "1px solid var(--chrome-divider)",
+            }}
+          >
+            {m.label !== null && (
+              <span
+                data-ruler-label
+                style={{ ...labelStyle, left: RULER_LABEL_INSET, top: 3 }}
+              >
+                {m.label}
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-/** The 22px vertical strip down the canvas's left edge (kit keeps it
- *  plain — a quiet ruler track). */
+/** The 22px vertical strip down the canvas's left edge, its numbers turned
+ *  along it. */
 export function VRulerStrip() {
   const { camera, viewportSize } = useCamera();
   const guideDrag = useOptionalGuideDrag();
@@ -179,14 +173,13 @@ export function VRulerStrip() {
     camera.ty + frame.zero[1] * camera.scale,
     viewportSize[1] || 0,
   );
-  const minor =
-    zoomTier(camera.scale) === "detail"
-      ? rulerMinorTicks(
-          camera.scale * frame.ptPerUnit,
-          camera.ty + frame.zero[1] * camera.scale,
-          viewportSize[1] || 0,
-        )
-      : [];
+  const fine = zoomTier(camera.scale) === "detail";
+  const minor = rulerMinorTicks(
+    camera.scale * frame.ptPerUnit,
+    camera.ty + frame.zero[1] * camera.scale,
+    viewportSize[1] || 0,
+    fine,
+  );
   return (
     <div
       data-v-ruler
@@ -205,9 +198,9 @@ export function VRulerStrip() {
           : undefined
       }
       style={{
-        width: 22,
+        width: RULER_PX,
         position: "relative",
-        background: "var(--chrome-panel-bg)",
+        background: "var(--pg-frame)",
         borderRight: "1px solid var(--chrome-border)",
         overflow: "hidden",
         flexShrink: 0,
@@ -217,7 +210,7 @@ export function VRulerStrip() {
       {minor.map((px) => (
         <div
           key={`minor:${px}`}
-          data-ruler-minor=""
+          data-ruler-minor={fine ? "fine" : ""}
           style={{
             position: "absolute",
             top: px,
@@ -237,8 +230,58 @@ export function VRulerStrip() {
             right: 0,
             borderTop: "1px solid var(--chrome-divider)",
           }}
-        />
+        >
+          {m.label !== null && (
+            <span
+              data-ruler-label
+              style={{
+                ...labelStyle,
+                top: RULER_LABEL_INSET,
+                left: 3,
+                writingMode: "vertical-rl",
+              }}
+            >
+              {m.label}
+            </span>
+          )}
+        </div>
       ))}
     </div>
   );
 }
+
+/** A ruler's depth. */
+const RULER_PX = 22;
+
+const topRowStyle: CSSProperties = {
+  display: "flex",
+  flexShrink: 0,
+  height: RULER_PX,
+  boxSizing: "border-box",
+  background: "var(--pg-frame)",
+  borderBottom: "1px solid var(--chrome-border)",
+};
+
+/** Where the two meet: what they count in. */
+const cornerStyle: CSSProperties = {
+  width: RULER_PX,
+  flexShrink: 0,
+  boxSizing: "border-box",
+  borderRight: "1px solid var(--chrome-border)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  overflow: "hidden",
+  fontSize: 10,
+  color: "var(--pg-muted-fg)",
+};
+
+const labelStyle: CSSProperties = {
+  position: "absolute",
+  fontFamily: "var(--font-value)",
+  fontVariantNumeric: "tabular-nums",
+  fontSize: 10,
+  lineHeight: 1.2,
+  color: "var(--pg-muted-fg)",
+  whiteSpace: "nowrap",
+};

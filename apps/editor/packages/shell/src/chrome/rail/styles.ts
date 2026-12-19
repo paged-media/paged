@@ -41,10 +41,14 @@ export const slotPitch = (touch: boolean): number =>
  *  all their slots (`wanted`) up to seven tenths of the rail, and never less
  *  than two rows (Selection and the tool in hand) and All tools; the foot
  *  has the rest, scrolling when that is too little for it, and never less
- *  than its first control. Where not even that fits, the rail scrolls:
- *  nothing is out of reach in a short window. */
-export const railRows = (pitch: number, wanted: number): string =>
-  `minmax(max(${3 * pitch + DIVIDER_HEIGHT}px, min(${wanted}px, 70%)), 1fr) minmax(${pitch + DIVIDER_HEIGHT + 6}px, auto)`;
+ *  than its first control and what ends it. Where not even that fits, the
+ *  rail scrolls: nothing is out of reach in a short window. */
+export const railRows = (
+  pitch: number,
+  wanted: number,
+  ended = false,
+): string =>
+  `minmax(max(${3 * pitch + DIVIDER_HEIGHT}px, min(${wanted}px, 70%)), 1fr) minmax(${(ended ? 2 : 1) * (pitch + DIVIDER_HEIGHT) + 6}px, auto)`;
 
 export const railStyle: CSSProperties = {
   width: `calc(2 * ${SLOT} + ${SLOT_GAP + 2 * RAIL_PAD_X + 2}px)`,
@@ -106,6 +110,14 @@ export const singleClusterStyle: CSSProperties = {
 };
 
 export const footStyle: CSSProperties = {
+  width: "100%",
+  minHeight: 0,
+  display: "flex",
+  flexDirection: "column",
+};
+
+export const footScrollStyle: CSSProperties = {
+  flex: "1 1 auto",
   width: "100%",
   minHeight: 0,
   boxSizing: "border-box",

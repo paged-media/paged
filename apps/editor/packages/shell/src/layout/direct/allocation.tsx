@@ -68,19 +68,21 @@ export const DENSITY_FACTOR: Readonly<Record<Density, number>> = {
 };
 
 /** The rows' heights at Standard density, when a row is there but not yet
- *  laid out (CSS px; the brief's 48, 76, 36 and 40). */
-const NOMINAL_ROWS = { header: 48, bar: 76, documentRow: 36, shelf: 40 };
+ *  laid out (CSS px; the brief's 48, 76 and 40). */
+const NOMINAL_ROWS = { header: 48, bar: 76, shelf: 40 };
 
 /** The tool rail's width at Standard density (the brief's 54 px). */
 export const NOMINAL_RAIL = 54;
 
-/** The document row at Standard density (CSS px): the breadcrumb, the save
- *  state, Undo and Redo, Proof, and the space between them. */
-const DOCUMENT_ROW_CONTROLS = 680;
+/** The document row at Standard density (CSS px): the save state, the
+ *  publication's readiness, Undo and Redo, Proof, and the space between
+ *  them. The breadcrumb gives way to the tabs (globals.css). */
+const DOCUMENT_ROW_CONTROLS = 430;
 
-/** A document tab's least width, and the list button's beside the tabs. */
+/** A document tab's least width, and the two buttons' beside the tabs (the
+ *  list, and New document…). */
 export const DOCUMENT_TAB_MIN_PX = 128;
-export const DOCUMENT_LIST_PX = 44;
+export const DOCUMENT_LIST_PX = 72;
 
 /** What a target for a coarse pointer adds (editor ADR 294). */
 const TOUCH_EXTRA_PX = TOUCH_TARGET_PX - 28;
@@ -208,11 +210,6 @@ export function useAllocator(root: HTMLElement | null): void {
       rows: {
         header: heightOf(root, "header", NOMINAL_ROWS.header * d),
         bar: heightOf(root, "bar", NOMINAL_ROWS.bar * d),
-        documentRow: heightOf(
-          root,
-          "document-row",
-          NOMINAL_ROWS.documentRow * d,
-        ),
         shelf: heightOf(root, "shelf", NOMINAL_ROWS.shelf * d),
       },
       // With the form of a fill profile (editor ADR 294): the docks give

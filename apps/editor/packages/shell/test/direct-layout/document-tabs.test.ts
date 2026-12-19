@@ -36,7 +36,7 @@ const row = (width: number, documents: number, touch = false) =>
     height: 900,
     fontScale: 1,
     density: 1,
-    rows: { header: 48, bar: 76, documentRow: 36, shelf: 40 },
+    rows: { header: 48, bar: 76, shelf: 40 },
     railWidth: 0,
     docks: [],
     bar: null,
@@ -49,11 +49,11 @@ describe("the document tabs in a narrow row", () => {
     expect(row(1280, 4).documentTabs).toBe("full");
     expect(row(1280, 8)).toMatchObject({
       documentTabs: "condensed",
-      documentTabsShown: 4,
+      documentTabsShown: 6,
     });
     expect(row(820, 3)).toMatchObject({
       documentTabs: "condensed",
-      documentTabsShown: 1,
+      documentTabsShown: 2,
     });
     // One document: there is nothing to choose and nothing to condense.
     expect(row(600, 1).documentTabs).toBe("full");
@@ -63,7 +63,7 @@ describe("the document tabs in a narrow row", () => {
     expect(documentRowWidths(3, 1, true).tab).toBe(
       documentRowWidths(3, 1).tab! + 16,
     );
-    expect(row(1280, 8, true).documentTabsShown).toBe(3);
+    expect(row(1280, 8, true).documentTabsShown).toBe(5);
     expect(row(640, 3, true)).toMatchObject({
       documentTabs: "condensed",
       documentTabsShown: 1,

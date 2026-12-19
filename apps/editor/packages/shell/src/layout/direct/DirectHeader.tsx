@@ -20,7 +20,7 @@
 // The Direct Layout header (brief ch03, 48 px at Standard density,
 // `--chrome-header-h`):
 //
-//   brand · menus | search | workspace ▾ · Export ▾ · theme
+//   brand · menus | search | workspace ▾ · Export ▾
 //
 // The menus are the editor's one MenuBar (chrome/menu); the search entry
 // opens the command palette; the workspace selector chooses among the
@@ -36,7 +36,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { notifyPalette } from "../../chrome/CommandPalette";
 import { FileDrop } from "../../chrome/FileDrop";
-import { Brand, ThemeToggle } from "../../chrome/Header";
+import { Brand } from "../../chrome/Header";
 import { prettyKey } from "../../chrome/menu/accelerators";
 import { MenuBarZone } from "../../chrome/menu/MenuBarZone";
 import { useMenuBarZoneStyle } from "../../chrome/menu/more";
@@ -106,9 +106,9 @@ export function DirectHeader({
             {headerExtras != null && (
               <div style={extrasStyle}>{headerExtras}</div>
             )}
+            <span style={dividerStyle} aria-hidden />
             <WorkspaceSelector />
             <ExportSplitButton />
-            <ThemeToggle />
             {headerRegion && headerRegion.append.length > 0 && (
               <RegionItems items={headerRegion.append} />
             )}
@@ -255,10 +255,11 @@ function ExportSplitButton() {
           data-dl-export-primary
           disabled={!applies(PRIMARY_EXPORT)}
           onClick={() => void commands.invoke(PRIMARY_EXPORT)}
-          style={primaryStyle}
+          aria-label={primary.title}
+          title={primary.title}
+          style={exportStyle}
         >
-          <Icon name="ui-export" size={15} />
-          {primary.title}
+          {strings.t(DL.export)}
         </button>
       )}
       {more.length > 0 && (
@@ -267,7 +268,7 @@ function ExportSplitButton() {
             data-dl-export-more
             aria-label={strings.t(DL.exportMore)}
             title={strings.t(DL.exportMore)}
-            style={primary ? caretStyle : primaryStyle}
+            style={primary ? caretStyle : { ...caretStyle, ...aloneStyle }}
           >
             <Icon name="ui-chevron-down" size={13} />
           </DropdownMenuTrigger>
@@ -298,7 +299,7 @@ const headerStyle: CSSProperties = {
   flexShrink: 0,
   height: "var(--chrome-header-h)",
   padding: "0 12px",
-  background: "var(--pg-bar)",
+  background: "var(--pg-frame)",
   color: "var(--pg-text-primary)",
   borderBottom: "1px solid var(--pg-group-perimeter)",
 };
@@ -322,7 +323,7 @@ const centreStyle: CSSProperties = {
   flex: 1,
   minWidth: 36,
   display: "flex",
-  justifyContent: "center",
+  justifyContent: "flex-end",
 };
 
 const rightStyle: CSSProperties = {
@@ -357,7 +358,7 @@ const searchStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 8,
-  width: "min(420px, 100%)",
+  width: "min(280px, 100%)",
   minWidth: 0,
   height: "var(--density-control-h)",
   padding: "0 10px",
@@ -403,10 +404,11 @@ const selectorStyle: CSSProperties = {
   padding: "0 10px",
   borderRadius: "var(--density-field-radius)",
   background: "transparent",
-  border: "1px solid var(--pg-field-outline)",
+  border: "none",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: 13.5,
+  fontWeight: 500,
   cursor: "pointer",
 };
 
@@ -414,20 +416,24 @@ const splitStyle: CSSProperties = {
   display: "inline-flex",
   alignItems: "stretch",
   height: "var(--density-control-h)",
+  boxSizing: "border-box",
+  border: "1px solid var(--pg-field-outline)",
+  borderRadius: "var(--density-field-radius)",
+  background: "var(--pg-panel)",
 };
 
-// The primary action: the interface blue (ADR 1248 DL-D1).
-const primaryStyle: CSSProperties = {
+// One quiet control of two parts: the bar keeps the interface blue for
+// what is being edited.
+const exportStyle: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
-  gap: 6,
-  padding: "0 12px",
+  padding: "0 6px 0 14px",
   border: "none",
   borderRadius: "var(--density-field-radius) 0 0 var(--density-field-radius)",
-  background: "var(--pg-tool-active)",
-  color: "var(--pg-tool-active-fg)",
+  background: "transparent",
+  color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: 13.5,
   fontWeight: 600,
   cursor: "pointer",
 };
@@ -436,11 +442,14 @@ const caretStyle: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  width: 26,
+  width: 30,
   border: "none",
-  borderLeft: "1px solid var(--pg-panel)",
   borderRadius: "0 var(--density-field-radius) var(--density-field-radius) 0",
-  background: "var(--pg-tool-active)",
-  color: "var(--pg-tool-active-fg)",
+  background: "transparent",
+  color: "var(--pg-text-primary)",
   cursor: "pointer",
+};
+
+const aloneStyle: CSSProperties = {
+  borderRadius: "var(--density-field-radius)",
 };

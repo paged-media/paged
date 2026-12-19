@@ -117,6 +117,9 @@
 
 /* A text property's own value, said beside its name; pressed, it goes. */
 .pg-bar-local {
+  /* Its target is as tall as the chrome's, over the label row's edges. */
+  height: var(--target, 28px);
+  margin-block: calc((17px - var(--target, 28px)) / 2);
   padding: 0;
   border: none;
   background: transparent;

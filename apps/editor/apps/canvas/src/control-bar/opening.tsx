@@ -180,7 +180,19 @@ function CancelOpen() {
 export function openingContribution(): BarContribution {
   const { g, c } = barContribution();
   return {
-    groups: [g("opening", t(M.opening), OPENING, 10, { collapse: "never" })],
+    groups: [
+      g("opening", t(M.opening), OPENING, 10, {
+        collapse: "never",
+        // A short bar keeps the file, the stage and Cancel.
+        compact: {
+          hides: [
+            "paged.layout.openingPages",
+            "paged.layout.openingPreview",
+            "paged.layout.openingFontAlerts",
+          ],
+        },
+      }),
+    ],
     controls: [
       c("openingFile", "opening", t(M.file), OPENING, {
         type: "readout",
