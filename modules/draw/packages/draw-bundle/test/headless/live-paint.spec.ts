@@ -1237,9 +1237,10 @@ describe("draw conformance — LIVE PAINT v0 (the 1000-input cap, F5)", () => {
 });
 
 // =====================================================================
-// GAPS + EDGES — the two catalog halves that are NOT built.
+// GAPS + EDGES — the engine reports both (engine ADR 1395, draw ADR 371);
+// a gap TOLERANCE and STROKING an edge are still not built.
 
-describe("draw conformance — LIVE PAINT v0 (gaps and edges are NOT built)", () => {
+describe("draw conformance — LIVE PAINT (gaps and edge ids are reported; tolerance and edge strokes are not built)", () => {
   let h: HeadlessHost;
 
   beforeAll(async () => {
@@ -1316,26 +1317,33 @@ describe("draw conformance — LIVE PAINT v0 (gaps and edges are NOT built)", ()
     expect(areas).toContain(10000);
   });
 
-  it("EDGES: the read door carries face outlines and NO edge id at all", async () => {
+  it("EDGES: a face names the edges round it; nothing strokes them", async () => {
     await h.load(F4_OVERLAP.bytes());
     const result = await readPlanarRegions(h.host, [B, A]);
     expect(result!.found).toBe(true);
     const face = result!.faces.find((f) => f.id === OVERLAP)!;
-    // The entire per-face vocabulary — there is nothing edge-shaped to
-    // address, which is why "or stroke edges" is named as unbuilt rather
-    // than approximated by stroking a face outline.
+    // The per-face vocabulary: the outline and, since engine ADR 1395, the
+    // ids of the edges round it. A closed face names no gap. Stroking an
+    // edge is still not built, so nothing here writes one.
     expect(Object.keys(face).sort()).toEqual([
       "anchors",
       "area",
+      "edgeIds",
       "id",
       "inside",
       "signature",
       "subpathStarts",
     ]);
     // A face's outline is a closed loop through SEVERAL members (four
-    // corners of the overlap, two from each square) — not one edge.
+    // corners of the overlap, two from each square), so its edges come
+    // from both inputs: `<inputs>~<n>`, each id once.
     expect(face.anchors).toHaveLength(4);
     expect(face.signature).toEqual([0, 1]);
+    const edges = face.edgeIds ?? [];
+    expect(new Set(edges).size).toBe(edges.length);
+    for (const id of edges) expect(id).toMatch(/^\d+(-\d+)*~\d+$/);
+    const inputs = new Set(edges.map((id) => id.split("~")[0]));
+    expect([...inputs].sort()).toEqual(["0", "1"]);
   });
 
   it("the point query answers the same face id the enumeration does", async () => {
