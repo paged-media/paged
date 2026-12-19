@@ -215,6 +215,8 @@ import {
   type RecipeHost,
 } from "../recipe-store";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
+import { isElementId, payloadOf } from "./distort-shared";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.blend", {
@@ -1945,12 +1947,6 @@ const nameFor = (
       : fallback;
 };
 
-const payloadOf = (payload: unknown): Record<string, unknown> =>
-  (payload && typeof payload === "object" ? payload : {}) as Record<
-    string,
-    unknown
-  >;
-
 async function saveBlend(
   host: BundleHost,
   args: {
@@ -2057,6 +2053,7 @@ export async function applyMakeBlend(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = BLEND_COMMAND_ID;
   const p = payloadOf(payload);
   const selection = host.selection.get();
@@ -2110,6 +2107,7 @@ export async function applyUpdateBlend(
   payload?: unknown,
   labelOverride?: string,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = labelOverride ?? UPDATE_BLEND_COMMAND_ID;
   const p = payloadOf(payload);
   const blend = await resolveBlend(host, p.blendId);
@@ -2202,12 +2200,6 @@ export async function applyUpdateBlend(
   return built.steps;
 }
 
-const isElementId = (v: unknown): boolean =>
-  !!v &&
-  typeof v === "object" &&
-  typeof (v as ElementId).id === "string" &&
-  typeof (v as ElementId).kind === "string";
-
 /**
  * **REPLACE SPINE** — make a selected path the blend's spine (or, with
  * `{ spineId: null }`, drop back to the straight line). Rebuilds through
@@ -2220,6 +2212,7 @@ export async function applyReplaceBlendSpine(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = REPLACE_BLEND_SPINE_COMMAND_ID;
   const p = payloadOf(payload);
   if (p.spineId === null) {
@@ -2258,6 +2251,7 @@ export async function applyReverseBlendSpine(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = REVERSE_BLEND_SPINE_COMMAND_ID;
   const p = payloadOf(payload);
   const blend = await resolveBlend(host, p.blendId);
@@ -2282,6 +2276,7 @@ export async function applyReverseBlendOrder(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = REVERSE_BLEND_ORDER_COMMAND_ID;
   const p = payloadOf(payload);
   const blend = await resolveBlend(host, p.blendId);
@@ -2306,6 +2301,7 @@ export async function applySelectBlendObjects(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = SELECT_BLEND_OBJECTS_COMMAND_ID;
   const p = payloadOf(payload);
   const blend = await resolveBlend(host, p.blendId);
@@ -2375,6 +2371,7 @@ export async function applyExpandBlend(
   host: BundleHost,
   payload?: unknown,
 ): Promise<boolean> {
+  host = hostHere(host);
   const label = EXPAND_BLEND_COMMAND_ID;
   const p = payloadOf(payload);
   const blend = await resolveBlend(host, p.blendId);
@@ -2413,6 +2410,7 @@ export async function applyReleaseBlend(
   host: BundleHost,
   payload?: unknown,
 ): Promise<number> {
+  host = hostHere(host);
   const label = RELEASE_BLEND_COMMAND_ID;
   const p = payloadOf(payload);
   const blend = await resolveBlend(host, p.blendId);

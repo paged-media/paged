@@ -49,6 +49,7 @@ import { imageItem, packageWithSpread, pngBytes } from "../fixtures/build-idml";
 import { ringPixels } from "../fixtures/corpus";
 import { linkIndex } from "../../src/link-index";
 import { openHost } from "./host";
+import { showDuring } from "./show-during";
 
 const IMG = { kind: "rectangle", id: "uline" } as ElementId;
 
@@ -234,5 +235,33 @@ describe("draw conformance — IMAGE TRACE construct depth (WP6.6)", () => {
     await h.host.document.undo();
     const back = (await tracedRegions(h)).map((id) => String(id.id)).sort();
     expect(back).toEqual(first.map((id) => String(id.id)).sort());
+  });
+
+  it("the first replacement after a document is come back to is traced again, in that document", async () => {
+    const live = liveRetraceOf(h.host)!;
+    await applyImageTrace(h.host, { preset: "blackAndWhiteLogo", live: true });
+    await live.idle();
+    const first = h.host.document.activeId()!;
+    const second = await h.documents.openBeside(doc());
+    await live.idle();
+    await h.documents.show(first);
+    const before = (await tracedRegions(h)).map((id) => String(id.id)).sort();
+    // On to a copy of it, whose picture has the same id, before it traces.
+    showDuring(h, "tree", second);
+    const outcome = await h.host.document.mutateWithBytes(
+      { op: "replaceImageBytes", args: { elementId: "uline", bytes: [] } },
+      pngBytes(48, 48, ringPixels(48)),
+    );
+    expect(outcome.applied).toBe(true);
+    await live.idle();
+    expect(h.host.document.activeId()).toBe(second);
+    await live.idle();
+    expect(await tracedRegions(h)).toEqual([]);
+    expect((await h.host.document.undoLog()).undo).toHaveLength(0);
+    await h.documents.show(first);
+    await live.idle();
+    const after = (await tracedRegions(h)).map((id) => String(id.id)).sort();
+    expect(after.length).toBeGreaterThan(0);
+    expect(after).not.toEqual(before);
   });
 });

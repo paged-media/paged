@@ -78,6 +78,7 @@ import { TRACE_DEFAULTS, type TraceOptions } from "../trace-engine";
 import { ElementThumb } from "./element-thumb";
 import { NumberRow, PanelIntro } from "./panel-parts";
 import { usePanelReload } from "./use-panel-reload";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.imageTracePanel", {
   title: "Image trace",
@@ -253,8 +254,9 @@ export function makeImageTracePanel(host: BundleHost): {
     };
     const traceAsCopy = () =>
       void run(async () => {
-        if (source) await host.selection.set([source]);
-        return applyImageTrace(host, payload());
+        const here = hostHere(host);
+        if (source) await here.selection.set([source]);
+        return applyImageTrace(here, payload());
       });
     const openCompare = () => {
       setView("compare");

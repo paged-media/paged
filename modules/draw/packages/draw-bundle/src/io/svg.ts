@@ -53,6 +53,7 @@ import type {
 
 import { defineMessages, t } from "@paged-media/strings";
 import { resolveTargetPage } from "../target-page";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.svg", {
   importerTitle: "SVG (Scalable Vector Graphics)",
@@ -98,6 +99,7 @@ export async function importSvgFile(
   bytes: Uint8Array,
   options: SvgImportRequest = {},
 ): Promise<SvgFileImport> {
+  host = hostHere(host);
   if (bytes.byteLength > MAX_SVG_BYTES) {
     host.log.warn(
       `${source}: ${name} is larger than ${MAX_SVG_BYTES >> 20} MB — not imported`,
@@ -140,6 +142,7 @@ export async function importSvg(
   host: BundleHost,
   file: ImportRequest,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const { ids } = await importSvgFile(
     host,
     SVG_IMPORTER_ID,

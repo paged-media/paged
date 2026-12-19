@@ -50,10 +50,11 @@ import type {
   ElementId,
 } from "@paged-media/plugin-api";
 
-import { fnv1a32 } from "@paged-media/helpers";
+import { fnv1a32, perDocument } from "@paged-media/helpers";
 import { applyRetraceImage, imageTraceOf } from "./image-trace";
 import { recipeAutoUpdateEnabled, runInStep } from "./recipe-auto-update";
 import { leafIdsOf, linkIndex } from "../link-index";
+import { hostHere } from "../open-document";
 
 /** The `links` row fields the watch compares (the contract's
  *  `LinkSummary`; any field that changes counts). */
@@ -113,12 +114,56 @@ export function liveRetraceOf(host: BundleHost): LiveRetrace | undefined {
   return handles.get(host);
 }
 
+// Each open document has a re-trace of its own (extensions ADR 1117): its
+// prints, its step numbers and its turn, worked on through the host kept on
+// that document. A trace takes seconds, so a switch does not wait for one:
+// it lands in the edit's step of the document it belongs to, behind.
 export function contributeLiveRetrace(host: BundleHost): LiveRetrace {
+  const traces = perDocument(
+    host,
+    () => documentRetrace(hostHere(host)),
+    (trace) => trace.stop(),
+  );
+  const sub = host.document.onDidChange((change) =>
+    traces.current.changed(change),
+  );
+  // The prints the first relink of a document is compared against, and
+  // those of what was traced while another document was on screen.
+  const opened = host.document.onDidOpen(() => traces.current.look());
+  traces.current.look();
+
+  const live: LiveRetrace = {
+    dispose() {
+      handles.delete(host);
+      sub.dispose();
+      opened.dispose();
+      traces.dispose();
+    },
+    idle: () => traces.current.idle(),
+    lastRetraced: () => traces.current.lastRetraced(),
+  };
+  handles.set(host, live);
+  return live;
+}
+
+/** The live re-trace of one document. */
+interface DocumentRetrace {
+  changed(change: DocumentChangeEvent): void;
+  /** Print the live sources that have no print yet. */
+  look(): void;
+  idle(): Promise<void>;
+  lastRetraced(): readonly string[];
+  /** The document closed: nothing more is begun. */
+  stop(): void;
+}
+
+/** The live re-trace of the document `host` is kept on. */
+function documentRetrace(host: BundleHost): DocumentRetrace {
   let retraced: readonly string[] = [];
   let prints: Map<string, string> | null = null;
   const own = new Set<number>();
   let running: Promise<void> = Promise.resolve();
-  let disposed = false;
+  let stopped = false;
 
   /** The LIVE trace sources, by element id (`selfId` → id). */
   const liveSources = async (): Promise<Map<string, ElementId>> => {
@@ -205,44 +250,36 @@ export function contributeLiveRetrace(host: BundleHost): LiveRetrace {
     prints = (await readPrints()) ?? prints;
   };
 
-  const sub = host.document.onDidChange((change) => {
-    if (disposed) return;
-    if (typeof change.appliedSeq === "number" && own.has(change.appliedSeq)) {
-      return;
-    }
-    running = running.then(
-      () =>
-        new Promise<void>((resolve) => {
-          // After the commit's own reply has resolved.
-          setTimeout(() => {
-            handle(change).then(resolve, (e) => {
-              host.log.debug(
-                `image trace: live re-trace skipped (${String(e)})`,
-              );
-              resolve();
-            });
-          }, 0);
-        }),
-    );
-  });
-  const opened = host.document.onDidOpen(() => {
-    prints = null;
-  });
-  // The first prints, so the first relink already has something to compare.
-  running = running.then(async () => {
-    prints = await readPrints();
-  });
+  /** Run `work` after what is under way. */
+  const queue = (work: () => Promise<void>): void => {
+    running = running.then(async () => {
+      if (stopped) return;
+      await work().catch((e) =>
+        host.log.debug(`image trace: live re-trace skipped (${String(e)})`),
+      );
+    });
+  };
 
-  const live: LiveRetrace = {
-    dispose() {
-      disposed = true;
-      handles.delete(host);
-      sub.dispose();
-      opened.dispose();
+  return {
+    changed(change) {
+      if (typeof change.appliedSeq === "number" && own.has(change.appliedSeq)) {
+        return;
+      }
+      queue(async () => {
+        // After the commit's own reply has resolved.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await handle(change);
+      });
     },
+    look: () =>
+      queue(async () => {
+        const now = await readPrints();
+        if (now) prints = new Map([...now, ...(prints ?? [])]);
+      }),
     idle: () => running,
     lastRetraced: () => retraced,
+    stop() {
+      stopped = true;
+    },
   };
-  handles.set(host, live);
-  return live;
 }

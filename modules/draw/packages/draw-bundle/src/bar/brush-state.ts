@@ -23,6 +23,7 @@
 
 import type { BundleHost } from "@paged-media/plugin-api";
 
+import { editorOf } from "../open-document";
 import { createBarStore, type BarStore } from "./store";
 
 interface BrushState {
@@ -31,13 +32,14 @@ interface BrushState {
   chosen: BarStore<Readonly<Record<string, string>>>;
 }
 
-const states = new WeakMap<BundleHost, BrushState>();
+const states = new WeakMap<object, BrushState>();
 
 function stateOf(host: BundleHost): BrushState {
-  let s = states.get(host);
+  const editor = editorOf(host);
+  let s = states.get(editor);
   if (!s) {
     s = { ink: createBarStore(null), chosen: createBarStore({}) };
-    states.set(host, s);
+    states.set(editor, s);
   }
   return s;
 }

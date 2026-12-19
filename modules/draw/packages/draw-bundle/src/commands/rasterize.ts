@@ -62,6 +62,7 @@ import {
 import { bindMinted, mutateMinting } from "./minted";
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.rasterize", {
   title: "Object: Rasterize",
@@ -201,6 +202,7 @@ export async function applyRasterize(
   host: BundleHost,
   params?: Partial<RasterizeParams>,
 ): Promise<ElementId | null> {
+  host = hostHere(host);
   const { ppi, background, keepOriginal } = rasterizeParamsFrom(params);
   const selected = host.selection
     .get()

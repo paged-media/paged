@@ -83,6 +83,7 @@ import {
 import { recipeAutoUpdateEnabled } from "../commands/recipe-auto-update";
 import { BAR } from "../bar/messages";
 import { addressOf } from "../object-model/shared";
+import { hostHere } from "../open-document";
 
 /** The drag state one gesture allocates. */
 interface Drag {
@@ -104,6 +105,7 @@ export async function commitRepeatSteer(
   repeat: string,
   steer: RepeatSteer,
 ): Promise<void> {
+  host = hostHere(host);
   if (
     recipeAutoUpdateEnabled(host) &&
     host.supports("document.mutate.amend@2")
@@ -126,6 +128,8 @@ export async function commitRepeatSteer(
 
 export function createRepeatHandler(host: BundleHost): GestureHandler {
   let drag: Drag | null = null;
+  /** The tool was put away: a press still being read arms nothing. */
+  let away = false;
 
   const reset = () => {
     drag = null;
@@ -179,10 +183,11 @@ export function createRepeatHandler(host: BundleHost): GestureHandler {
 
   return {
     onActivate() {
-      /* per-drag state allocates on pointer-down */
+      away = false;
     },
     onDeactivate(reason) {
       if (reason === "suspend") return;
+      away = true;
       reset();
     },
     onPointerDown(e: CanvasPointerEvent) {
@@ -218,6 +223,7 @@ export function createRepeatHandler(host: BundleHost): GestureHandler {
           );
           return;
         }
+        if (away) return;
         const center = boundsCenter(bounds);
         drag = {
           repeat,

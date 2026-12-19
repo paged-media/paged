@@ -313,7 +313,7 @@ export function forgetAllLinks(): void {
   epoch += 1;
 }
 
-function createLinkIndex(host: BundleHost): LinkIndex {
+function createLinkIndex(host: BundleHost, remember = true): LinkIndex {
   let current = freshRevision();
   /** The walk in flight, of whichever revision — settles when it ends. */
   let walking: Promise<void> | null = null;
@@ -502,33 +502,36 @@ function createLinkIndex(host: BundleHost): LinkIndex {
   // source is not a cache, so a host that cannot report a change gets no
   // caching at all (`revision()` above). The host tracks all three
   // subscriptions too, so bundle teardown drops them.
-  try {
-    host.document.onDidChange((change) => {
-      invalidate();
-      // After a drag the next read is fresh, but no panel asked to hear
-      // about one: nothing is reloaded for it.
-      if (change.kind !== "gestureCommitted") emit();
-    });
-    subscribed = true;
-  } catch {
-    subscribed = false;
-  }
-  try {
-    host.bindings.onDidChange((name) => {
-      if (name === BIND_RECIPE_REVISION) emit();
-    });
-  } catch {
-    /* no binding store: a recipe write reaches no listener here */
-  }
-  try {
-    host.document.onDidOpen(() => {
-      invalidate();
-      emit();
-    });
-  } catch {
-    /* no open event: a new document reaches the index only through
-       `forgetAllLinks` */
-  }
+  const follow = (): void => {
+    try {
+      host.document.onDidChange((change) => {
+        invalidate();
+        // After a drag the next read is fresh, but no panel asked to hear
+        // about one: nothing is reloaded for it.
+        if (change.kind !== "gestureCommitted") emit();
+      });
+      subscribed = true;
+    } catch {
+      subscribed = false;
+    }
+    try {
+      host.bindings.onDidChange((name) => {
+        if (name === BIND_RECIPE_REVISION) emit();
+      });
+    } catch {
+      /* no binding store: a recipe write reaches no listener here */
+    }
+    try {
+      host.document.onDidOpen(() => {
+        invalidate();
+        emit();
+      });
+    } catch {
+      /* no open event: a new document reaches the index only through
+         `forgetAllLinks` */
+    }
+  };
+  if (remember) follow();
 
   return {
     tree: () => treeOf(revision()),
@@ -565,6 +568,48 @@ export function linkIndex(host: BundleHost): LinkIndex {
  *  of `host`, so both read one revision instead of walking twice. */
 export function shareLinkIndex(alias: object, host: BundleHost): void {
   indexes.set(alias, linkIndex(host));
+}
+
+/**
+ * The link index of `here`, the host kept on one of `host`'s documents
+ * (`hostHere`, `open-document.ts`). While that document is `shown` it is
+ * `host`'s, which every panel reads, so work kept on one document costs no
+ * walk of its own. With another document on screen it reads its own
+ * document each time and remembers nothing: that is the end of a piece of
+ * work, and nobody else asks.
+ */
+export function shareLinkIndexWhileShown(
+  here: BundleHost,
+  host: BundleHost,
+  shown: () => boolean,
+): void {
+  const away = createLinkIndex(here, false);
+  // A walk that began over this document may end over another (and the
+  // user be back by then): what it answered is of neither.
+  let turns = 0;
+  host.document.onDidChangeActive(() => {
+    turns += 1;
+  });
+  const read = async <T>(ask: (index: LinkIndex) => Promise<T>): Promise<T> => {
+    if (shown()) {
+      const at = turns;
+      const got = await ask(linkIndex(host));
+      if (at === turns) return got;
+    }
+    return ask(away);
+  };
+  indexes.set(here, {
+    tree: () => read((index) => index.tree()),
+    snapshot: () => read((index) => index.snapshot()),
+    envelopeOf: (element) => read((index) => index.envelopeOf(element)),
+    propertiesOf: (element) => read((index) => index.propertiesOf(element)),
+    cached: (key, ask) => read((index) => index.cached(key, ask)),
+    peek: (key) => (shown() ? linkIndex(host).peek(key) : undefined),
+    invalidate: () => {
+      if (shown()) linkIndex(host).invalidate();
+    },
+    onDidChange: (listener) => linkIndex(host).onDidChange(listener),
+  });
 }
 
 /**

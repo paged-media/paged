@@ -59,6 +59,7 @@ import {
 } from "@paged-media/vector-geometry";
 
 import { insertPathMutationFor } from "../handlers/insert-path";
+import { hostHere } from "../open-document";
 import { resolveTargetPage } from "../target-page";
 import { batchMutationFor, bindCreatedMutationFor } from "./batch-handles";
 import { bindMinted, mutateMinting } from "./minted";
@@ -329,7 +330,9 @@ export async function migrateSymbolLibrary(
 }
 
 /** Run the migration now (a document may already be open) and whenever
- *  a document opens. Serialised: an open during a run waits for it. */
+ *  a document opens, once for each: one the user comes back to is done.
+ *  Serialised: an open during a run waits for it, and each run stays on
+ *  the document it was for. */
 export function installSymbolMigration(host: BundleHost): {
   dispose(): void;
   /** Resolves when the runs started so far have finished (specs). */
@@ -337,8 +340,9 @@ export function installSymbolMigration(host: BundleHost): {
 } {
   let chain: Promise<void> = Promise.resolve();
   const run = () => {
+    const here = hostHere(host);
     chain = chain
-      .then(() => migrateSymbolLibrary(host))
+      .then(() => migrateSymbolLibrary(here))
       .then(
         () => undefined,
         (e) => host.log.warn(`Migrate symbols: ${String(e)}`),
@@ -347,7 +351,9 @@ export function installSymbolMigration(host: BundleHost): {
   run();
   let sub: { dispose(): void } | null = null;
   try {
-    sub = host.document.onDidOpen(run);
+    sub = host.document.onDidOpen((e) => {
+      if (!e.returning) run();
+    });
   } catch {
     sub = null;
   }

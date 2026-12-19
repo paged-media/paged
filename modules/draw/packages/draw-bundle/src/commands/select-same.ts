@@ -117,6 +117,7 @@ import {
 } from "./graphic-styles";
 import { symbolInstanceOf } from "./symbols";
 import { readEngineSymbols } from "./symbols-engine";
+import { hostHere } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.selectSame", {
@@ -526,6 +527,7 @@ async function applySelectSame(
   c: SelectSameCriterion,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const tolerance = strokeWeightToleranceOf(payload);
   if (tolerance > 0 && c !== "strokeWeight") {
     host.log.debug(
