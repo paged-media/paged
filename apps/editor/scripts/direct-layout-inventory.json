@@ -855,7 +855,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "built-in-tools.ts:317",
       "delta": "Add shape switch, ratio, fitting rule (no stored default)."
     },
@@ -3182,7 +3182,7 @@
       "reg": "paged.comments",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`comments-panel.tsx`, `comments-model.ts`",
       "delta": "Brief moves it to Review → Threads. Lead with Comment on this text / on page N. Thread rows show excerpt (`anchor_text`), page and state. Identity from the avatar (`SetPerson`). Reattach an orphaned thread with `SetCommentAnchor`, which exists but has no UI."
     },
@@ -3672,7 +3672,7 @@
       "reg": "paged.effects",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "effects-panel.tsx",
       "delta": "Replace the `†` on non-native blends (:460) with named support states. Pin the target above the stack. Show enabled effects first, with bypass, compare and reset."
     },
@@ -3686,7 +3686,7 @@
       "reg": "paged.frame-fitting",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "frame-fitting-panel.tsx, .composition.ts",
       "delta": "Before/after crops for Fit and Fill. Focal point on the image mapped to the nine-point picker. Split auto-fit rules from one-time fitting."
     },
@@ -3714,7 +3714,7 @@
       "reg": "paged.guides",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panels.tsx:737",
       "delta": "`insertGuide`/`moveGuide`/`deleteGuide` ops exist. Tell zero guides apart from unavailable data. Add guide, rows with coordinate and lock, highlight on focus."
     },
@@ -4064,7 +4064,7 @@
       "reg": "paged.swatches",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "swatches-panel.tsx",
       "delta": "One searchable list or grid with an active Fill/Stroke destination. Show swatch-type identity."
     },
@@ -4414,7 +4414,7 @@
       "reg": "paged.inspector",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "inspector-panel.tsx",
       "delta": "Rename \"All properties and bindings\". Values, source and inheritance first."
     },
