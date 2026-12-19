@@ -27,6 +27,7 @@
 
 import { expect, type Page } from "@playwright/test";
 import { fitFirstPage } from "../../fidelity/canvas-driver";
+import { rail } from "../../drivers";
 
 import {
   fixturePath,
@@ -132,9 +133,31 @@ export async function screenPoint(
   );
 }
 
-/** Activate a tool through the REAL tool rail. */
+/** A slot's first tool, by the name All tools lists it under. */
+const FIRST_TOOL: Readonly<Record<string, string>> = {
+  eyedropper: "Eyedropper",
+  frame: "Rectangle Frame",
+  page: "Page",
+  pen: "Pen",
+  pencil: "Pencil",
+  select: "Selection",
+  shape: "Rectangle",
+  transform: "Free Transform",
+  type: "Type",
+};
+
+/** Activate a tool through the REAL tool rail: its slot, or All tools when
+ *  the window is too short for that slot (ADR 1255). */
 export async function activateTool(page: Page, slot: string): Promise<void> {
-  await page.locator(`[data-tool-slot="${slot}"]`).click();
+  await expect(rail.toolbar(page)).toBeVisible();
+  const button = page.locator(`[data-tool-slot="${slot}"]`);
+  if ((await button.count()) === 0) {
+    const name = FIRST_TOOL[slot];
+    if (name === undefined || !(await rail.fromAllTools(page, name)))
+      throw new Error(`no slot "${slot}" on the rail or in All tools`);
+  } else {
+    await button.click();
+  }
   await expect(
     page.locator(`[data-tool-slot="${slot}"][data-active="true"]`),
   ).toBeVisible();

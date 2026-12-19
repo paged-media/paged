@@ -57,6 +57,9 @@ export interface ChromeNames {
   target: string;
   /** The trail of entered edit contexts and groups (`navigation`). */
   editContext: string;
+  /** The Direct Layout document row's way to the document, its page and
+   *  the selection (`navigation`). */
+  location: string;
   /** A panel's close control: the legacy dock tab's button, the Direct
    *  Layout group's "More actions" menu item. */
   closePanel(panel: string): string;
@@ -82,6 +85,7 @@ const ENGLISH: ChromeNames = {
   controlBar: "Control bar",
   target: "Target",
   editContext: "Edit context",
+  location: "Location",
   closePanel: (panel) => `Close ${panel}`,
   panelActions: (panel) => `More actions for ${panel}`,
   workflowModes: "Workflow mode",
@@ -103,6 +107,7 @@ const GERMAN: ChromeNames = {
   controlBar: "Steuerungsleiste",
   target: "Ziel",
   editContext: "Bearbeitungskontext",
+  location: "Position",
   closePanel: (panel) => `${panel} schließen`,
   panelActions: (panel) => `Weitere Aktionen für ${panel}`,
   workflowModes: "Arbeitsmodus",

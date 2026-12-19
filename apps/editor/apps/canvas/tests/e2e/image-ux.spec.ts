@@ -34,7 +34,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { bar } from "../drivers";
+import { bar, legacyOnly, rail } from "../drivers";
 import { Designer } from "../journey/driver/designer";
 import { ADJ_PANEL, FRAME, ingest } from "../journey/plugins/image-helpers";
 import { historyDepth } from "./harness/history";
@@ -82,11 +82,11 @@ test.describe("paged.image ADR 487 — one tool set, what an edit changes, the p
     expect(
       await page.locator('[data-tool-slot^="media.paged.image."]').count(),
     ).toBeGreaterThan(1);
-    // The tool in hand, by name.
-    const inHand = segment.locator("[data-context-tool-in-hand]");
-    await expect(inHand).toHaveCount(1);
-    expect(((await inHand.textContent()) ?? "").trim().length).toBeGreaterThan(
-      0,
+    // The tool in hand, by name: the rail's pressed tool, and on the
+    // cockpit the bar's context segment too.
+    expect(await rail.active(page)).toBe("Selection");
+    await legacyOnly(test, "the context segment names the tool in hand", () =>
+      expect(segment.locator("[data-context-tool-in-hand]")).not.toHaveText(""),
     );
     // What the next edit changes: this layer's pixels.
     await expect(segment.locator('[data-image-edit-kind="pixels"]')).toHaveText(

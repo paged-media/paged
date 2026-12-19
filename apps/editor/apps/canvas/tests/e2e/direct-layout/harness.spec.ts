@@ -90,7 +90,8 @@ test.describe("Direct Layout harness", () => {
     });
 
     await test.step("bar: the headline on p6 is the target, its width a field", async () => {
-      expect(await bar.target(page)).toBeNull();
+      // Nothing selected: no target, or the document itself.
+      expect([null, "Document"]).toContain(await bar.target(page));
       const [x, y, w, h] = FIELDWORK.headline.box;
       await browserGestures(page as unknown as BrowserPage)
         .click({

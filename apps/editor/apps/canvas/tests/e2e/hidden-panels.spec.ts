@@ -28,7 +28,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
-import { panels } from "../drivers";
+import { docks, legacyOnly, panels } from "../drivers";
 import { blurAll, openShell, setMode } from "./harness/shell-surface";
 
 const invoke = (page: Page, id: string) =>
@@ -47,13 +47,17 @@ const invoke = (page: Page, id: string) =>
 const openPanel = (page: Page, id: string) =>
   invoke(page, `paged.panel.show.${id}`);
 
+/** The search field of the left dock's first panel. */
+const leftSearch = (page: Page) =>
+  docks.onSide(page, "left").getByRole("searchbox").first();
+
 test.describe("hidden panels stay mounted (ADR 240)", () => {
   test("a query typed in the left panel survives the chrome toggle hiding the panels", async ({
     page,
   }) => {
     covers("command:paged.view.toggleChrome");
     await openShell(page, { doc: true });
-    const search = page.locator("[data-document-map-search]");
+    const search = leftSearch(page);
     await expect(search).toBeVisible();
     await search.fill("2");
     await blurAll(page);
@@ -68,10 +72,14 @@ test.describe("hidden panels stay mounted (ADR 240)", () => {
     page,
   }) => {
     await openShell(page, { doc: true });
-    const search = page.locator("[data-document-map-search]");
+    const search = leftSearch(page);
     await search.fill("2");
     await setMode(page, "content");
-    await expect(search).toBeHidden();
+    await legacyOnly(
+      test,
+      "Content's one left panel takes the place of Design's (Direct Layout's reference groups stay in every workspace)",
+      () => expect(search).toBeHidden(),
+    );
     await setMode(page, "design");
     await expect(search).toBeVisible();
     await expect(search).toHaveValue("2");
@@ -114,7 +122,12 @@ test.describe("hidden panels stay mounted (ADR 240)", () => {
       return el.scrollTop;
     });
     expect(scrolled).toBeGreaterThan(0);
-    await panels.tab(page, "Properties").click();
+    // Another tab of the same group.
+    await shortcuts
+      .locator("xpath=ancestor::*[@role='tablist'][1]")
+      .getByRole("tab", { selected: false })
+      .first()
+      .click();
     await expect(tabpanel).toBeHidden();
     await shortcuts.click();
     await expect(tabpanel).toBeVisible();
