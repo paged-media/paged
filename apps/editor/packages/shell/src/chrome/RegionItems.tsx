@@ -20,20 +20,23 @@
 // The contents of a region that holds commands and host components: the
 // header's right-hand cluster when a profile lists it, and the actions bar
 // (docs/composable-editor.md §5.2). A command id renders as a button that
-// invokes it and greys while it does not apply (ADR 249); a group renders
+// invokes it and greys while it does not apply (ADR 249), saying why as a
+// menu row does (ADR 1218): the reason is its tooltip and its description,
+// and the button keeps its focus so that both can be read; a group renders
 // its items together; `host` leaves a slot the embedding host fills
 // (plan task E5). An id no command answers to renders nothing.
 
-import { Fragment } from "react";
+import { Fragment, useId } from "react";
 import { useStrings } from "@paged-media/strings";
 
 import { Button } from "../components/ui/button";
 import type { RegionItem } from "../profile/types";
-import { entryApplies } from "../registries/types";
+import { entryApplicability } from "../registries/types";
 import { useRegistryView } from "../state/live";
 import { useOptionalPaged } from "../state/paged-editor";
 import { useRegistries } from "../state/registries-context";
 import { touchTargetStyle, useTouchSized } from "../state/compact";
+import { WhyNote, whyIdOf } from "./menu/why";
 import { REGIONS } from "./messages";
 
 export function RegionItems({
@@ -49,23 +52,45 @@ export function RegionItems({
   // A fill shape on a phone or tablet: every button is a touch target
   // (editor ADR 294).
   const touch = touchTargetStyle(useTouchSized());
+  const uid = useId();
 
   const render = (item: RegionItem, key: string) => {
     if (typeof item === "string") {
       const command = commands.get(item);
       if (!command || commands.offered?.(item) === false) return null;
+      const verdict = entryApplicability(
+        undefined,
+        item,
+        commands,
+        () => paged,
+      );
+      const here = verdict.state === "here";
+      const reason = here ? undefined : verdict.reason;
+      const whyId = whyIdOf("region", `${uid}/${key}`);
       return (
-        <Button
-          key={key}
-          size="sm"
-          variant={item === primary ? "default" : "ghost"}
-          data-region-command={item}
-          style={touch}
-          disabled={!entryApplies(undefined, item, commands, () => paged)}
-          onClick={() => void commands.invoke(item)}
-        >
-          {command.title}
-        </Button>
+        <Fragment key={key}>
+          <Button
+            size="sm"
+            variant={item === primary ? "default" : "ghost"}
+            data-region-command={item}
+            style={touch}
+            disabled={!here && reason === undefined}
+            className="aria-disabled:cursor-default aria-disabled:opacity-50"
+            {...(reason === undefined
+              ? {}
+              : {
+                  "aria-disabled": true,
+                  "aria-describedby": whyId,
+                  title: reason,
+                })}
+            onClick={() => {
+              if (here) void commands.invoke(item);
+            }}
+          >
+            {command.title}
+          </Button>
+          {reason === undefined ? null : <WhyNote id={whyId} text={reason} />}
+        </Fragment>
       );
     }
     switch (item.kind) {

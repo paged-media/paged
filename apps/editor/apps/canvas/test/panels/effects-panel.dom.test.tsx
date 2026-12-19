@@ -24,6 +24,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
+import { fireEvent } from "@testing-library/react";
 
 import { EffectsPanel } from "../../src/panels/appearance/effects-panel";
 import { richScene, type RichScene } from "./fixtures";
@@ -307,6 +308,31 @@ describe("Effects panel: the effect stack [effects-transparency.effect-stack]", 
     expect(rows(h)).toEqual(["outlineStroke"]);
     await h.act(() => h.client.undo());
     expect(rows(h)).toEqual(["outlineStroke", "gaussianBlur"]);
+  });
+
+  test("gestures one right after the other all count, read back in between or not", async () => {
+    covers("panel:paged.effects");
+    const h = await mount();
+    const rect = addr(h.scene.rect);
+    await h.select([h.scene.rect]);
+    fireEvent.change(addMenu(h), { target: { value: "gaussianBlur" } });
+    fireEvent.change(addMenu(h), { target: { value: "outlineStroke" } });
+    expect(rows(h)).toEqual(["gaussianBlur", "outlineStroke"]);
+    fireEvent.click(action(h, "outlineStroke", "up"));
+    fireEvent.click(pill(h, "stack:gaussianBlur"));
+    await h.settle();
+    expect(kinds(await h.get(rect, "frameEffectStack"))).toEqual([
+      "outlineStroke",
+      "gaussianBlur (off)",
+    ]);
+    expect(rows(h)).toEqual(["outlineStroke", "gaussianBlur"]);
+
+    // What was written on one item is not shown on the next one.
+    fireEvent.click(action(h, "outlineStroke", "remove"));
+    await h.select([h.scene.oval]);
+    expect(rows(h)).toEqual([]);
+    await h.select([h.scene.rect]);
+    expect(rows(h)).toEqual(["gaussianBlur"]);
   });
 
   test("DL-11.31 — Drop shadow moved below Inner glow and its horizontal offset changed: the vertical offset and the glow's switch stay, and the row keeps its identity", async () => {

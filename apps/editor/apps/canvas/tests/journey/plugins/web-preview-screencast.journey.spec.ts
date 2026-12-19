@@ -25,7 +25,10 @@
 // reader clicks into the CSS editor, changes a colour and saves; then a
 // second frame is threaded into the flow and the threaded source frame is
 // selected again, the pointer passing over the preview. A probe evaluates
-// in the page all along, and every step must answer within a budget.
+// in the page all along, and every step must answer within a budget. The
+// editors are the source panel's Code tab and the preview its Check tab
+// (Direct Layout 27.01): the preview stays mounted under Code, so a change
+// of tab loads nothing either.
 //
 // What the journey pins: the preview iframe's srcdoc was made trusted HTML
 // (Trusted Types, editor ADR 240) on every render of the panel, a new
@@ -53,6 +56,7 @@ import {
   invoke,
   mutate,
   select,
+  showSourceTab,
   tapSceneLayers,
   webSource,
   type ElementRef,
@@ -232,7 +236,9 @@ test.describe("journey · paged.web preview under a screencast", () => {
     const first = await insertWebFrameWith(page, HTML, CSS);
     const css = page.locator("[data-web-css] [data-code-input]");
     await expect(css).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator("iframe[data-web-preview]")).toBeVisible();
+    const preview = page.locator("iframe[data-web-preview]");
+    await showSourceTab(page, "check");
+    await expect(preview).toBeVisible();
 
     const cast = await startScreencast(page);
     try {
@@ -249,6 +255,8 @@ test.describe("journey · paged.web preview under a screencast", () => {
       ).toBe(0);
 
       // ── The CSS editor: one colour changed, typed key by key. ──
+      await showSourceTab(page, "code");
+      await expect(css).toBeVisible();
       const typed0 = await previewLoads(page);
       await answering(page, "edit the CSS", async () => {
         await css.click();
@@ -268,6 +276,22 @@ test.describe("journey · paged.web preview under a screencast", () => {
         (await settledLoads(page)) - typed0,
         "six keystrokes reload the preview when the draft settles, not on every key",
       ).toBeLessThanOrEqual(3);
+
+      // ── Back to the preview: it shows the draft, and showing it loads
+      //    nothing. ──
+      const shown0 = await previewLoads(page);
+      await answering(page, "show the preview", async () => {
+        await showSourceTab(page, "check");
+        await expect(preview).toBeVisible();
+      });
+      await page.waitForTimeout(500);
+      expect(
+        (await previewLoads(page)) - shown0,
+        "changing the tab does not reload the preview",
+      ).toBe(0);
+      await expect(
+        page.frameLocator("iframe[data-web-preview]").locator(".sheet"),
+      ).toHaveCSS("background-color", "rgb(233, 245, 238)");
 
       // ── Saved: the document changes, the preview's source does not. ──
       const saved0 = await previewLoads(page);
@@ -313,7 +337,10 @@ test.describe("journey · paged.web preview under a screencast", () => {
       await answering(page, "select the threaded frame", async () => {
         await select(page, [first]);
         await openPanel(page, WEB_PANEL);
+        await showSourceTab(page, "code");
         await expect(css).toBeVisible({ timeout: 10_000 });
+        await showSourceTab(page, "check");
+        await expect(preview).toBeVisible();
         await moveAcross(page);
       });
       const threaded0 = await settledLoads(page);

@@ -90,6 +90,7 @@ import {
   type LayerField,
   type PaintLayer,
 } from "./appearance-layers";
+import { useWrittenField } from "./written-field";
 
 const M = defineMessages("app.appearancePanel", {
   paintOrder: "Paint order · Front to back",
@@ -790,7 +791,7 @@ export function AppearancePanel() {
     strokeStack: useObjectBinding(PAINT.strokeStack),
     opacity: useObjectBinding(PAINT.opacity),
     blend: useObjectBinding(PAINT.blend),
-    appearance: useObjectBinding(PAINT.appearance),
+    appearance: useWrittenField(useObjectBinding(PAINT.appearance)),
   };
   if (elementSelection.length === 0) {
     return (

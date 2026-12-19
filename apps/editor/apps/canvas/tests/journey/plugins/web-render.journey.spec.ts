@@ -48,7 +48,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { Designer } from "../driver/designer";
-import { words } from "./web-kit";
+import { showSourceTab, words } from "./web-kit";
 
 const INSERT = "media.paged.web.command.insertWebFrame";
 const RENDER = "media.paged.web.command.renderWebFrame";
@@ -139,7 +139,8 @@ test.describe("journey · paged.web render output", () => {
 
     // ADR-020 READOUT — the render outcome now lands in the source panel
     // (frames submitted / not-loaded, overset, bake deferred counts), not
-    // just the log + Problems lane.
+    // just the log + Problems lane. It is under Check (Direct Layout 27.01).
+    await showSourceTab(page, "check");
     await expect(
       page.locator('[data-web-render-report="renderFrame"]'),
     ).toBeVisible({ timeout: 5_000 });

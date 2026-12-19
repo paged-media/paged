@@ -17,9 +17,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Journey: Word footnotes (doc ADR 611). A .docx opened with File ▸ Open
-// has its footnotes at their references; Cmd+Alt+F at the caret inserts a
-// new one, and Cmd+Z takes it back in one step.
+// Journey: Word footnotes (doc ADRs 611 and 612). A .docx opened with
+// File ▸ Open has its footnotes at their references. Cmd+Alt+F at the caret
+// opens References on Notes with the insertion point pinned and the focus in
+// the note's text (Direct Layout 26.03); Footnote there inserts it at the
+// pinned caret, and undo takes it back in one step.
 
 import { expect, test } from "@playwright/test";
 
@@ -29,6 +31,7 @@ import {
   offsetOf,
   openStructure,
   select,
+  texts,
 } from "./doc-structure-kit";
 
 test.describe("journey · Word footnotes", () => {
@@ -50,10 +53,32 @@ test.describe("journey · Word footnotes", () => {
     await expect(
       page.locator('[data-control-bar="contributed"] [data-word-home]'),
     ).toBeVisible({ timeout: 10_000 });
+    const body = await texts(page);
     await page.keyboard.press("Meta+Alt+f");
-    await expect.poll(async () => (await notes()).length).toBe(3);
+    const text = page.locator('[data-ref-input="note"]');
+    await expect(text, "the note's text has the focus").toBeFocused({
+      timeout: 10_000,
+    });
+    await expect(page.locator("[data-ref-pin]")).toContainText("after “");
+    expect(
+      (await notes()).length,
+      "the key asks for the note's text; it inserts nothing yet",
+    ).toBe(2);
+
+    await page.keyboard.type("Third note text.");
+    await page.locator('[data-ref-action="footnote"]').click();
+    await expect
+      .poll(async () => (await notes()).map((n) => n.text).sort())
+      .toEqual(["First note text.", "Second note text.", "Third note text."]);
+    // The marker stands at the caret: "A closing" is the one paragraph that
+    // changed.
+    const marked = await texts(page);
+    const changed = marked.flatMap((p, i) => (p === body[i] ? [] : [p]));
+    expect(changed).toHaveLength(1);
+    expect(changed[0]).toMatch(/^A closing[^\w\s]/);
 
     await invoke(page, "paged.editor.undo");
     await expect.poll(async () => (await notes()).length).toBe(2);
+    expect(await texts(page), "one undo step").toEqual(body);
   });
 });

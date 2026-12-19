@@ -525,11 +525,12 @@ test.describe("journey · plugin doors: entering point, overlay layers, document
     ).toBe(true);
     await openPanel(page, "paged.fonts");
     await expect(page.locator('[data-fonts-panel="ready"]')).toBeVisible();
-    const row = page.locator("[data-font-list] [data-list-row]", {
+    // Needs attention lists the face, once (Direct Layout 17.07).
+    const row = page.locator("[data-font-face-missing]", {
       hasText: MISSING_FAMILY,
     });
     await expect(row).toHaveCount(1);
-    await expect(row.locator('[data-row-badge="missing"]')).toBeVisible();
+    await expect(row.getByText("Unavailable", { exact: true })).toBeVisible();
 
     // Disposing the face takes it out of the scene table again.
     await hostCall(page, `globalThis.__doorsFace.dispose();`);
