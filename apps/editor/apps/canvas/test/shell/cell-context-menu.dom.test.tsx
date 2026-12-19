@@ -35,7 +35,6 @@ import {
   type Mutation,
 } from "@paged-media/client";
 import {
-  PagedShell,
   useContentSelection,
   useDocument,
   useRegistries,
@@ -58,6 +57,7 @@ import { TextInputSurface } from "../../src/ui/TextInputSurface";
 import { useTextEditing } from "../../src/ui/useTextEditing";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 import { newestStory } from "../panels/fixtures";
+import { TestShell } from "../support/test-shell";
 
 afterEach(() => cleanup());
 
@@ -156,7 +156,7 @@ async function mount() {
   let probe: Probe | null = null;
   await act(async () => {
     render(
-      <PagedShell
+      <TestShell
         client={client}
         panels={[{ id: "test.left", title: "Left", component: () => null }]}
         modes={[
@@ -168,7 +168,6 @@ async function mount() {
             slots: { left: "test.left" },
           },
         ]}
-        initialMode="design"
         canvasComponent={() => (
           <TextInputSurface
             camera={{ scale: 1, tx: 0, ty: 0 }}
@@ -183,7 +182,7 @@ async function mount() {
           onProbe={(p) => (probe = p)}
         />
         <CanvasContextMenuHost />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   await settle();

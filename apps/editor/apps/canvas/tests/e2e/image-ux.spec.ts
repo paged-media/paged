@@ -34,6 +34,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { bar } from "../drivers";
 import { Designer } from "../journey/driver/designer";
 import { ADJ_PANEL, FRAME, ingest } from "../journey/plugins/image-helpers";
 import { historyDepth } from "./harness/history";
@@ -74,8 +75,8 @@ test.describe("paged.image ADR 487 — one tool set, what an edit changes, the p
     page,
   }) => {
     await enterImage(page);
-    const segment = page.locator("[data-context-segment]");
-    await expect(segment.locator("[data-context-label]")).toHaveText("Image");
+    const segment = bar.region(page);
+    await expect.poll(() => bar.context(page)).toBe("Image");
     // One tool set: the bar repeats none of the rail's tools.
     await expect(page.locator("[data-context-tool]")).toHaveCount(0);
     expect(

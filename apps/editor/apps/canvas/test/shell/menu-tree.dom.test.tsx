@@ -41,7 +41,6 @@ import { useEffect } from "react";
 
 import { CanvasClient } from "@paged-media/client";
 import {
-  PagedShell,
   buildMenuTree,
   menuLabel,
   menuPlacements,
@@ -67,6 +66,7 @@ import { BUILT_IN_PANELS } from "../../src/panels/built-in-panels";
 import { withoutDevelopmentPanels } from "../../src/panels/development-panels";
 import { withWindowCategories } from "../../src/panels/window-categories";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const SNAPSHOT = new URL("./menu-tree.snapshot.txt", import.meta.url);
 
@@ -127,13 +127,11 @@ async function mountEditorMenus() {
   let paged: unknown = null;
   await act(async () => {
     render(
-      <PagedShell
+      <TestShell
         client={client}
         panels={built.panels}
         tools={BUILT_IN_TOOLS}
         modes={built.modes}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
       >
         <Capture
           onReady={(r, p) => {
@@ -141,7 +139,7 @@ async function mountEditorMenus() {
             paged = p;
           }}
         />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   await settle();

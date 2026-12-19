@@ -83,6 +83,7 @@ import { mutate } from "../e2e/harness/ui";
 import { treeCount } from "../e2e/harness/viewport";
 import { Designer } from "../journey/driver/designer";
 import { skipWithoutEngine } from "../journey/plugins/data-engine-gate";
+import { cockpit, legacyOnly } from "../drivers";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PDF_FIXTURE = pathResolve(HERE, "../../public/sample.pdf");
@@ -1562,17 +1563,33 @@ test.describe("plugin surface · host-hardcoded chrome", () => {
     await page.evaluate(() =>
       (globalThis as unknown as CanvasProbe).__canvas.setMode("design"),
     );
-    await expect(
-      page.locator('[data-panel-rail-item="media.paged.data.panel.workspace"]'),
-      "the host puts data's workspace in the rail",
-    ).toBeVisible({ timeout: 10_000 });
-
-    // No OTHER bundle got a rail slot — the asymmetry is the finding.
-    const railPluginItems = await page
-      .locator('[data-panel-rail-item^="media.paged."]')
-      .evaluateAll((els) =>
-        els.map((e) => e.getAttribute("data-panel-rail-item")),
+    await legacyOnly(test, "the panel rail", async () => {
+      // The rail's "Data" launcher is data's workspace: pressed while it
+      // is the dock's active tab.
+      const data = cockpit.panelRailItem(page, "Data");
+      await expect(
+        data,
+        "the host puts data's workspace in the rail",
+      ).toBeVisible({ timeout: 10_000 });
+      if ((await data.getAttribute("aria-pressed")) !== "true")
+        await data.click();
+      await expect(data).toHaveAttribute("aria-pressed", "true");
+      expect((await panelState(page)).active).toBe(
+        "media.paged.data.panel.workspace",
       );
-    expect(railPluginItems).toEqual(["media.paged.data.panel.workspace"]);
+
+      // No OTHER bundle got a rail slot — the asymmetry is the finding. A
+      // bundle's launcher is a panel registered with `rail`; none is.
+      const railPluginPanels = await page.evaluate(() =>
+        (globalThis as unknown as CanvasProbe).__canvas.registries.panels
+          .list()
+          .filter(
+            (p) =>
+              (p as { rail?: boolean }).rail && p.id.startsWith("media.paged."),
+          )
+          .map((p) => p.id),
+      );
+      expect(railPluginPanels).toEqual([]);
+    });
   });
 });

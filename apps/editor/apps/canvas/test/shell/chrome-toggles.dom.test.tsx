@@ -33,7 +33,6 @@ import { useEffect } from "react";
 
 import { CanvasClient } from "@paged-media/client";
 import {
-  PagedShell,
   useRegistries,
   type ModeContribution,
   type ShellRegistries,
@@ -42,6 +41,7 @@ import { BUILT_IN_TOOLS } from "@paged-media/tools";
 import { covers } from "@paged-media/test-kit";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 const LEFT = "test.left";
 const MODES: ModeContribution[] = [
@@ -84,7 +84,7 @@ async function mountShell() {
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
         panels={[
           {
@@ -95,11 +95,9 @@ async function mountShell() {
         ]}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
       >
         <Capture onRegistries={(r) => (registries = r)} />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   const settle = async () => {

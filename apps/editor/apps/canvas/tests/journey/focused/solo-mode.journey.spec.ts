@@ -38,6 +38,7 @@
 
 import { test, expect } from "@playwright/test";
 
+import { workspace } from "../../drivers";
 import { Designer } from "../driver/designer";
 
 type Page = import("@playwright/test").Page;
@@ -56,7 +57,7 @@ interface Probe {
 }
 
 async function probe(page: Page): Promise<Probe> {
-  return page.evaluate(() => {
+  const registries = await page.evaluate(() => {
     const g = globalThis as unknown as {
       __canvas: {
         handle?: { pageIds?: string[]; pageSizesPt?: [number, number][] };
@@ -82,9 +83,11 @@ async function probe(page: Page): Promise<Probe> {
       paletteHasPageVerbs: r.commands
         .list()
         .some((c) => c.id === "paged.insert.newPage"),
-      switcher: document.querySelectorAll("[data-mode-switcher]").length,
     };
   });
+  // The mode switcher (the Direct Layout header's workspace chooser): a
+  // control offering one choice is not drawn.
+  return { ...registries, switcher: await workspace.chooser(page).count() };
 }
 
 test.describe("journey · solo mode (paged.draw)", () => {

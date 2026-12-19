@@ -28,6 +28,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
+import { panels } from "../drivers";
 import { blurAll, openShell, setMode } from "./harness/shell-surface";
 
 const invoke = (page: Page, id: string) =>
@@ -81,18 +82,16 @@ test.describe("hidden panels stay mounted (ADR 240)", () => {
   }) => {
     await openShell(page, { doc: true });
     await openPanel(page, "paged.keyboard-shortcuts");
-    const scroller = page.locator(
-      '[data-dock-panel="paged.keyboard-shortcuts"]',
-    );
+    const scroller = panels.contentById(page, "paged.keyboard-shortcuts");
     await expect(scroller).toBeVisible();
     const scrolled = await scroller.evaluate((el) => {
       el.scrollTop = 400;
       return el.scrollTop;
     });
     expect(scrolled).toBeGreaterThan(0);
-    await page.locator('[data-dock-tab="paged.properties"]').click();
+    await panels.tabById(page, "paged.properties").click();
     await expect(scroller).toBeHidden();
-    await page.locator('[data-dock-tab="paged.keyboard-shortcuts"]').click();
+    await panels.tabById(page, "paged.keyboard-shortcuts").click();
     await expect(scroller).toBeVisible();
     await expect
       .poll(() => scroller.evaluate((el) => el.scrollTop))

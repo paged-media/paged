@@ -74,6 +74,8 @@
 // a diagnostic, and this spec is the only thing that reads it.
 
 import { expect, test, type Page } from "@playwright/test";
+
+import { panels } from "../drivers";
 import { fitFirstPage } from "../fidelity/canvas-driver";
 
 import { openCanvas, openPanel } from "../fidelity/canvas-driver";
@@ -391,19 +393,19 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
     // was the retired Vector stroke panel, merged into the host's Stroke).
     const CONTEXT_TAB = `${DRAW_PLUGIN}.panel.properties`;
     await expect(
-      page.locator(`[data-dock-tab="${PANEL_ID}"][data-active]`),
+      panels.tabById(page, PANEL_ID, { selected: true }),
     ).toBeVisible();
 
     await enterVectorGraphic(page);
 
     // The context's own panel DID open — the emphasis is not discarded,
     // only the RAISE is withheld. It is one click away in the tab strip.
-    await expect(page.locator(`[data-dock-tab="${CONTEXT_TAB}"]`)).toBeVisible({
+    await expect(panels.tabById(page, CONTEXT_TAB)).toBeVisible({
       timeout: 5_000,
     });
     // …and Layers is still the panel on screen, retargeted in place.
     await expect(
-      page.locator(`[data-dock-tab="${PANEL_ID}"][data-active]`),
+      panels.tabById(page, PANEL_ID, { selected: true }),
     ).toBeVisible();
     await expect(list(page)).toHaveAttribute(
       "data-list-provider",
@@ -422,7 +424,7 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
     });
     await openPanel(page, "paged.character");
     await expect(
-      page.locator('[data-dock-tab="paged.character"][data-active]'),
+      panels.tabById(page, "paged.character", { selected: true }),
     ).toBeVisible();
     const path = await firstOfKind(page, "rectangle");
     const at = await elementScreenCenter(page, path!);
@@ -433,7 +435,7 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
       ),
     ).toBeVisible({ timeout: 5_000 });
     await expect(
-      page.locator(`[data-dock-tab="${CONTEXT_TAB}"][data-active]`),
+      panels.tabById(page, CONTEXT_TAB, { selected: true }),
     ).toBeVisible({ timeout: 5_000 });
   });
 
@@ -459,11 +461,11 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
     // Take Layers off screen entirely (the tab stays; the panel stays
     // mounted, hidden, with its effects unmounted — ADR 240), then bring it
     // back.
-    await page.locator(`[data-dock-tab="${CONTEXT_TAB}"]`).click();
+    await panels.tabById(page, CONTEXT_TAB).click();
     await expect(
       page.locator(`[data-schema-panel="${PANEL_ID}"]`),
     ).toBeHidden();
-    await page.locator(`[data-dock-tab="${PANEL_ID}"]`).click();
+    await panels.tabById(page, PANEL_ID).click();
     await expect(
       page.locator(`[data-schema-panel="${PANEL_ID}"]`),
     ).toBeVisible();

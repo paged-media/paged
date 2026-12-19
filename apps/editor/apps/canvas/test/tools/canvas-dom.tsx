@@ -45,7 +45,6 @@ import {
   type ElementId,
 } from "@paged-media/client";
 import {
-  PagedShell,
   useCamera,
   useDocument,
   usePaged,
@@ -84,6 +83,7 @@ import { storyRanges } from "../../src/document/story-range";
 import { CanvasPanel } from "../../src/panels/canvas/canvas-panel";
 import { usePathEditMode } from "../../src/ui/usePathEditMode";
 import { layoutPages } from "../../src/ui/layout";
+import { TestShell } from "../support/test-shell";
 
 const HOST = '[data-testid="viewport-canvas-host"]';
 
@@ -206,13 +206,12 @@ export async function mountCanvas(
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
         client={client}
         panels={[]}
         tools={BUILT_IN_TOOLS}
         toolOptionDefaults={TOOL_OPTION_DEFAULTS}
         modes={MODES}
-        initialMode="design"
         canvasComponent={CanvasPanel}
         storyRanges={storyRanges}
         {...(profile
@@ -228,7 +227,7 @@ export async function mountCanvas(
       >
         <Integration handle={handle} onBridge={(b) => (bridge = b)} />
         {More ? <More /> : null}
-      </PagedShell>,
+      </TestShell>,
     );
   });
 

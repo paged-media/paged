@@ -42,6 +42,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { cockpit, docks, legacyOnly, rail } from "../drivers";
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
 
@@ -188,9 +189,8 @@ test.describe("chrome surface — the keybindings, commands and panels nothing n
   test('AC-CHROME-5 — with "Tab hides panels (InDesign)" on, Tab hides the whole chrome, Shift+Tab keeps the tool rail @feat:editor-shell.panel-rail @feat:editor-shell.tool-rail @level:happy', async ({
     page,
   }) => {
-    const rail = page.locator("[data-tool-rail]");
-    const panelRail = page.locator("[data-panel-rail]");
-    await expect(rail).toBeVisible();
+    const tools = rail.toolbar(page);
+    await expect(tools).toBeVisible();
 
     // Focus mode. Note this hides the ONLY mode-switching affordance in
     // the app (the bottom mode bar goes too), and the way back is Tab
@@ -211,23 +211,25 @@ test.describe("chrome surface — the keybindings, commands and panels nothing n
       .locator("[data-paged-canvas]")
       .click({ position: { x: 8, y: 8 } });
     await page.keyboard.press("Tab");
-    await expect(rail).toBeHidden();
+    await expect(tools).toBeHidden();
     await page.keyboard.press("Tab");
-    await expect(rail).toBeVisible();
+    await expect(tools).toBeVisible();
 
     // Shift+Tab is the half-measure, and the two flags are NOT the same
-    // axis: `panelsHidden` hides the cockpit's dock COLUMNS, while
-    // `railHidden` hides the tool rail and the panel rail. So Shift+Tab
-    // takes the left panel away and leaves BOTH rails standing — the
-    // rails are navigation, the columns are content.
-    const leftPanel = page.locator("[data-left-panel]");
-    await expect(leftPanel).toBeVisible();
+    // axis: `panelsHidden` hides the dock COLUMNS, while `railHidden`
+    // hides the tool rail (and the cockpit's panel rail). So Shift+Tab
+    // takes the left dock away and leaves the rails standing — the rails
+    // are navigation, the columns are content.
+    const leftDock = docks.onSide(page, "left");
+    await expect(leftDock).toBeVisible();
     await page.keyboard.press("Shift+Tab");
-    await expect(leftPanel).toBeHidden();
-    await expect(rail).toBeVisible();
-    await expect(panelRail).toBeVisible();
+    await expect(leftDock).toBeHidden();
+    await expect(tools).toBeVisible();
+    await legacyOnly(test, "the panel rail", async () => {
+      await expect(cockpit.panelRail(page)).toBeVisible();
+    });
     await page.keyboard.press("Shift+Tab");
-    await expect(leftPanel).toBeVisible();
+    await expect(leftDock).toBeVisible();
   });
 
   test("AC-CHROME-6 — the two unopened panels mount @feat:editor-shell.panels.outputs @feat:editor-shell.panels.data-suite @level:happy", async ({

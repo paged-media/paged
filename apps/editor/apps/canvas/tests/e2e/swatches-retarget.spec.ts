@@ -72,6 +72,8 @@
 // and a diagnostic; this spec is the only thing that reads it.
 
 import { expect, test, type Page } from "@playwright/test";
+
+import { panels } from "../drivers";
 import { fitFirstPage } from "../fidelity/canvas-driver";
 
 import { openCanvas, openPanel } from "../fidelity/canvas-driver";
@@ -335,7 +337,7 @@ async function importAndLower(page: Page, range: string): Promise<ElementRef> {
 async function enterSheetContext(page: Page, frame: ElementRef) {
   await openPanel(page, PANEL_ID);
   await expect(
-    page.locator(`[data-dock-tab="${PANEL_ID}"][data-active]`),
+    panels.tabById(page, PANEL_ID, { selected: true }),
   ).toBeVisible({ timeout: 10_000 });
   const at = await elementScreenCenter(page, frame);
   expect(at).not.toBeNull();
@@ -345,7 +347,7 @@ async function enterSheetContext(page: Page, frame: ElementRef) {
   });
   // The entry did NOT displace the panel that is about to retarget.
   await expect(
-    page.locator(`[data-dock-tab="${PANEL_ID}"][data-active]`),
+    panels.tabById(page, PANEL_ID, { selected: true }),
   ).toBeVisible();
   await expect(grid(page)).toBeVisible();
 }

@@ -44,6 +44,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 
+import { panels } from "./drivers";
 import { openCanvas, openPanel } from "./fidelity/canvas-driver";
 
 const COLOUR_PROPS = [
@@ -94,13 +95,15 @@ interface PanelScan {
   comingSoon: boolean;
 }
 
-async function scanActivePanel(page: Page): Promise<PanelScan> {
-  return page.evaluate(
-    ({ COLOUR_PROPS, CONTENT_MARKERS }) => {
-      const dock = document.querySelector("[data-right-dock]");
-      if (!dock) return { found: false } as unknown as PanelScan;
-      // The active panel renders below the (optional) tab strip; scan the
-      // whole dock content.
+/** Scan the docked content of the panel registered as `id` (on either
+ *  shell: tests/drivers/panels.ts). */
+async function scanPanel(page: Page, id: string): Promise<PanelScan> {
+  const content = panels.contentById(page, id);
+  if ((await content.count()) === 0) {
+    return { found: false } as unknown as PanelScan;
+  }
+  return content.first().evaluate(
+    (dock, { COLOUR_PROPS, CONTENT_MARKERS }) => {
       const HEX = /#[0-9a-fA-F]{3,8}\b/;
       const RGB = /\brgba?\(\s*\d/;
       const NAMED =
@@ -175,9 +178,9 @@ test.describe("Styleguide — panel archetypes", () => {
     }) => {
       await openPanel(page, arch.panel);
       // Let the panel's composition render (binding hooks settle).
-      await expect(page.locator("[data-right-dock]").first()).toBeAttached();
+      await expect(panels.contentById(page, arch.panel).first()).toBeVisible();
       await page.waitForTimeout(120);
-      const scan = await scanActivePanel(page);
+      const scan = await scanPanel(page, arch.panel);
 
       expect(scan.found, `${arch.panel} rendered nothing`).toBe(true);
 

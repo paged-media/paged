@@ -34,6 +34,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { bar } from "../drivers";
 import { Designer } from "../journey/driver/designer";
 
 async function debug(
@@ -108,12 +109,14 @@ test.describe("ED-11 — raster context chrome", () => {
     page,
   }) => {
     await enterRasterContext(page);
-    const segment = page.locator("[data-context-segment]");
-    await expect(segment).toBeVisible();
-    await expect(segment).not.toContainText("rasterImage");
-    await expect(segment).not.toContainText(",");
-    // The module's own name for it (editor ADR 1215, F-45).
-    await expect(segment.locator("[data-context-label]")).toHaveText("Image");
+    // The bar names the context in its trail, by the module's own name
+    // for it (editor ADR 1215, F-45), never the raw type or a list.
+    const segment = bar.region(page);
+    const trail = bar.trail(page);
+    await expect(trail).toBeVisible();
+    await expect(trail).not.toContainText("rasterImage");
+    await expect(trail).not.toContainText(",");
+    await expect.poll(() => bar.context(page)).toBe("Image");
     // No second tool set in the bar.
     await expect(segment.locator("[data-context-tool]")).toHaveCount(0);
     // The tool in hand, named.

@@ -37,7 +37,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { save } from "../drivers";
+import { cockpit, legacyOnly, panels, save } from "../drivers";
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
 
@@ -173,9 +173,14 @@ test.describe("Phase A — unsaved work", () => {
     // export failures. It was in no mode's slots and on no rail, so the
     // explanation for a greyed command was published where nobody could
     // read it.
-    const item = page.locator('[data-panel-rail-item="paged.problems"]');
-    await expect(item).toBeVisible();
-    await item.click();
+    await legacyOnly(test, "the panel rail", async () => {
+      const item = cockpit.panelRailItem(page, "Problems");
+      await expect(item).toBeVisible();
+      await item.click();
+    });
+    // On either shell the Window menu reaches it as well (a no-op when the
+    // rail opened it).
+    await panels.open(page, "Problems");
     await expect
       .poll(
         async () =>
