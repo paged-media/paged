@@ -65,14 +65,13 @@ import {
   button,
   Check,
   fieldKeys,
-  findDepsOf,
   input,
   M as FIND,
   ScopePick,
   status,
   statusText,
-  useFind,
-} from "./find-ui";
+} from "./find-parts";
+import { findDepsOf, useFind } from "./find-ui";
 
 const M = defineMessages("app.findResults", {
   searchDocument: "Search document",

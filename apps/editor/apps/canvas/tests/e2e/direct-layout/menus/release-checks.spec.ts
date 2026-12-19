@@ -114,7 +114,10 @@ function offered(page: Page): Promise<Ids> {
       routes: r.menus
         .list()
         .filter(
-          (m) => r.features.allows("menu", m.path) && isOffered(m.command),
+          (m) =>
+            !m.command.startsWith("paged.document.show.") &&
+            r.features.allows("menu", m.path) &&
+            isOffered(m.command),
         )
         .map((m) => ({
           address: m.path,

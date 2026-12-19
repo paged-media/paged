@@ -37,6 +37,7 @@ import {
 } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { fieldScene } from "./support/options";
+import { coreCommandForm } from "./support/styles";
 
 afterEach(unmountAll);
 
@@ -154,10 +155,8 @@ describe("Text Fields (paged.text-fields)", () => {
     await h.caret(h.scene.storyId, 9);
     await until(h, () => q(h, "[data-field-at-caret]") !== null, "the caret");
     await h.click(action(h, "field-insert"));
-    await h.settle();
-    const form = h.root.ownerDocument.querySelector<HTMLElement>(
-      '[data-core-command-dialog="insertField"]',
-    )!;
+    const form = await coreCommandForm(h);
+    expect(form.dataset.coreCommandDialog).toBe("insertField");
     const arg = (name: string) =>
       form.querySelector<HTMLInputElement>(
         `[data-core-command-arg="${name}"]`,

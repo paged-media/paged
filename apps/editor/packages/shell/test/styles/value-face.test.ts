@@ -69,7 +69,7 @@ describe("the value face", () => {
     const readouts = [
       ["cockpit", "canvas-frame", "Rulers.tsx"],
       ["overlays", "precision-magnifier.tsx"],
-      ["chrome", "NewDocumentDialog.tsx"],
+      ["chrome", "NewDocumentForm.tsx"],
       ["components", "cockpit", "list-rows.tsx"],
       ["..", "..", "ui", "src", "color", "ColorWheel.tsx"],
       ["..", "..", "ui", "src", "color", "ColorMixer.tsx"],

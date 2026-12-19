@@ -21,53 +21,25 @@
 // symbol lands centred on the current page as ONE undo step. The values last
 // used are kept for the session of this editor.
 
-import { useState, useSyncExternalStore } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
   createValueStore,
-  ModalDialog,
-  ModalDialogTitle,
   documentScoped,
-  scoped,
-  useRegistries,
   useScoped,
   type EditorScope,
-  useEscapeHandler,
+  Deferred,
+  lazyPart,
+  useWarm,
 } from "@paged-media/shell";
-import { color, FieldSelect, radius } from "@paged-media/panel-kit";
-import { defineMessages, useStrings } from "@paged-media/strings";
 
-import {
-  BARCODE_SYMBOLOGIES,
-  type BarcodeSymbology,
-} from "../../commands/barcode-commands";
-
-const M = defineMessages("app.barcodeDialog", {
-  title: "Barcode",
-  data: "Data",
-  symbology: "Symbology",
-  ean13: "EAN-13",
-  upca: "UPC-A",
-  code128: "Code-128",
-  qr: "QR code",
-  note: "EAN-13 and UPC-A take digits (the check digit is added when it is left out), Code-128 and QR any text. The symbol is drawn as vector modules, black on the page.",
-  ok: "OK",
-  cancel: "Cancel",
-});
+import { type BarcodeSymbology } from "../../commands/barcode-commands";
 
 /** What the dialog sets. */
 export interface BarcodeOptions {
   symbology: BarcodeSymbology;
   data: string;
 }
-
-const DEFAULTS: BarcodeOptions = { symbology: "qr", data: "" };
-
-/** The options last used, per editor. */
-const LAST_OPTIONS = scoped("barcodeOptions", () =>
-  createValueStore<BarcodeOptions>(DEFAULTS),
-);
 
 /** Whether the dialog is open, per editor. */
 const OPEN = documentScoped("barcodeDialog", () =>
@@ -78,151 +50,17 @@ export function openBarcodeDialog(scope: EditorScope): void {
   scope.get(OPEN).set(true);
 }
 
+const loadBarcodeForm = () => import("./barcode-form");
+const BarcodeForm = lazyPart(loadBarcodeForm);
+
 export function BarcodeDialog() {
   const store = useScoped(OPEN);
   const open = useSyncExternalStore(store.subscribe, store.get, store.get);
-  return open ? <BarcodeForm close={() => store.set(false)} /> : null;
+  useWarm(loadBarcodeForm);
+  const close = () => store.set(false);
+  return open ? (
+    <Deferred onFailed={close}>
+      <BarcodeForm close={close} />
+    </Deferred>
+  ) : null;
 }
-
-function BarcodeForm({ close }: { close: () => void }) {
-  const strings = useStrings();
-  const registries = useRegistries();
-  const last = useScoped(LAST_OPTIONS);
-  const [options, setOptions] = useState<BarcodeOptions>(last.get);
-  const set = <K extends keyof BarcodeOptions>(k: K, v: BarcodeOptions[K]) =>
-    setOptions((o) => ({ ...o, [k]: v }));
-  const label = (s: BarcodeSymbology) => strings.t(M[s]);
-  const ready = options.data.length > 0;
-
-  const ok = () => {
-    if (!ready) return;
-    last.set(options);
-    void registries.commands
-      .invoke("paged.insert.barcode", { ...options })
-      .finally(close);
-  };
-  // Escape closes: the modal tier of the Escape arbiter (ADR 1207).
-  useEscapeHandler({
-    id: "paged.barcodeDialog",
-    tier: "modal",
-    isActive: () => true,
-    resolve: () => close(),
-  });
-
-  return (
-    <ModalDialog
-      onClose={close}
-      data-barcode-dialog=""
-      data-panel-host=""
-      style={{
-        width: "min(360px, 92vw)",
-        padding: 16,
-        borderRadius: radius.lg,
-        border: `1px solid ${color.border}`,
-        background: color.elevated,
-        color: color.fg,
-        boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
-      }}
-    >
-      <ModalDialogTitle
-        id="barcode-title"
-        style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600 }}
-      >
-        {strings.t(M.title)}
-      </ModalDialogTitle>
-      <div className="flex flex-col gap-1.5">
-        <Row label={strings.t(M.symbology)}>
-          <FieldSelect
-            aria-label={strings.t(M.symbology)}
-            data-barcode-symbology=""
-            value={options.symbology}
-            onChange={(e) =>
-              set("symbology", e.target.value as BarcodeSymbology)
-            }
-            style={fieldStyle}
-          >
-            {BARCODE_SYMBOLOGIES.map((s) => (
-              <option key={s} value={s}>
-                {label(s)}
-              </option>
-            ))}
-          </FieldSelect>
-        </Row>
-        <Row label={strings.t(M.data)}>
-          <input
-            type="text"
-            aria-label={strings.t(M.data)}
-            data-barcode-data=""
-            value={options.data}
-            onChange={(e) => set("data", e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") ok();
-            }}
-            style={fieldStyle}
-          />
-        </Row>
-        <div
-          className="text-xs"
-          style={{ color: "var(--pg-muted-fg)" }}
-          data-barcode-note=""
-        >
-          {strings.t(M.note)}
-        </div>
-      </div>
-      <div className="mt-3 flex justify-end gap-2">
-        <button
-          type="button"
-          data-barcode-cancel=""
-          onClick={close}
-          style={{
-            ...buttonStyle,
-            background: "transparent",
-            color: color.fg,
-          }}
-        >
-          {strings.t(M.cancel)}
-        </button>
-        <button
-          type="button"
-          data-barcode-ok=""
-          disabled={!ready}
-          onClick={ok}
-          style={{ ...buttonStyle, opacity: ready ? 1 : 0.5 }}
-        >
-          {strings.t(M.ok)}
-        </button>
-      </div>
-    </ModalDialog>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 text-xs">
-      <span className="w-[84px]" style={{ color: "var(--pg-muted-fg)" }}>
-        {label}
-      </span>
-      <span className="flex-1">{children}</span>
-    </div>
-  );
-}
-
-const fieldStyle: CSSProperties = {
-  width: "100%",
-  padding: "4px 6px",
-  borderRadius: 6,
-  fontSize: 12,
-  border: `1px solid ${color.border}`,
-  background: "transparent",
-  color: color.fg,
-};
-
-const buttonStyle: CSSProperties = {
-  padding: "6px 14px",
-  borderRadius: 7,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  background: color.primary,
-  color: color.primaryFg,
-};

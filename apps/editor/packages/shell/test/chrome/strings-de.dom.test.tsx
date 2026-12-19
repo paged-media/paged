@@ -46,9 +46,13 @@ import "../../src/translations";
 // beside their component, and "every shell message" means all of them. (The
 // input primitives used to pull the whole shell in; they no longer import it.)
 import "../../src/index";
-// Loaded when its flag is on (PagedShell.tsx): its messages too, so the
-// whole shell is here.
+// The body and the forms loaded with their first use: their messages too,
+// so the whole shell is here.
 import "../../src/layout/direct/DirectWorkspace";
+import "../../src/chrome/NewDocumentForm";
+import "../../src/layout/direct/FocusOptionsForm";
+import "../../src/layout/direct/MovePanelForm";
+import "../../src/layout/direct/WorkspaceDialogForms";
 // Loaded when its panel is first shown (the editor app's lazy-panels.tsx).
 import "../../src/ai-assistant-ui";
 import { CommandPalette, notifyPalette } from "../../src/chrome/CommandPalette";

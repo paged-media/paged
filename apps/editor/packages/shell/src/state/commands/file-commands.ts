@@ -293,17 +293,7 @@ async function openThroughImporter(
   sinks: OpenSinks,
   nothingOpen: boolean,
 ): Promise<void> {
-  const before = openDocumentOf(liveDocumentOf(editor).client);
-  const ran = await runImporter(editor, importer, file, sinks);
-  // An importer that "opened" without a new document failed to open it
-  // (it said why, UXI-FIL-001): the open document is not marked saved
-  // and nothing was imported.
-  const outcome =
-    ran === "opened" &&
-    before !== undefined &&
-    openDocumentOf(liveDocumentOf(editor).client) === before
-      ? "failed"
-      : ran;
+  const outcome = await runImporter(editor, importer, file, sinks);
   // UX audit F-08: an importer that opened a document builds it with
   // mutations after the open (paged.doc applies its styles, grow rules
   // and the pour), so the engine's flag, which counts every mutation
@@ -571,6 +561,7 @@ async function runImporter(
   // with none open (and on a host's stand-in for a client).
   const { client } = liveDocumentOf(editor);
   const before = client?.documentRevision ?? null;
+  const documentBefore = openDocumentOf(client);
   sinks.setStatus(`importing ${file.name} via ${importer.title}…`);
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -584,11 +575,23 @@ async function runImporter(
       mimeType: file.type,
       ...extra,
     });
-    sinks.setStatus(`imported ${file.name}`);
-    operationFeedbackOf(scope).resolve(openFailureKey(file.name));
     // The open orchestration marks the session when the importer replaced
     // (or first opened) the document.
-    return importReplaceAllowed(scope) ? "opened" : "added";
+    const opened = importReplaceAllowed(scope);
+    // An importer that "opened" without a new document failed to open it
+    // (it said why, UXI-FIL-001): the open document is not marked saved,
+    // nothing was imported, and the failure stays in Problems (F-02).
+    if (
+      opened &&
+      documentBefore !== undefined &&
+      openDocumentOf(liveDocumentOf(editor).client) === documentBefore
+    ) {
+      sinks.setStatus(`import failed: ${file.name} via ${importer.title}`);
+      return "failed";
+    }
+    sinks.setStatus(`imported ${file.name}`);
+    operationFeedbackOf(scope).resolve(openFailureKey(file.name));
+    return opened ? "opened" : "added";
   } catch (err) {
     if (isReplaceDeclined(err)) {
       // The user kept the open document at the replace question: an

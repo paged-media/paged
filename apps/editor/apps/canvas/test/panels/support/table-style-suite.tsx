@@ -34,7 +34,7 @@ import { CoreCommandDialog } from "../../../src/commands/core-command-dialog";
 import { StyleOptionsPanel } from "../../../src/panels/styles/style-options-panel";
 import { richScene, type RichScene } from "../fixtures";
 import { mountPanel, type PanelHarness } from "../harness";
-import { rowsByName, runCoreCommand } from "./styles";
+import { coreCommandForm, rowsByName, runCoreCommand } from "./styles";
 
 type H = PanelHarness<RichScene>;
 
@@ -174,8 +174,8 @@ export function tableStyleSuite(c: TableStyleCase): void {
         h.root.querySelector(`[data-core-command-button="${c.createOp}"]`)!,
       );
       // The form is a dialog of the editor's: it portals out of the panel.
-      const form = document.querySelector("[data-core-command-dialog]");
-      expect(form?.textContent).toContain(`core.${c.createOp}`);
+      const form = await coreCommandForm(h);
+      expect(form.textContent).toContain(`core.${c.createOp}`);
       const from = h.mark();
       await runCoreCommand(h);
       const sent = h.mutations(from) as unknown as Array<{

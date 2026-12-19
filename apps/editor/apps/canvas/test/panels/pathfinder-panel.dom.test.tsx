@@ -38,6 +38,7 @@ import {
 } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { addr, bool, len, set, text } from "./support/frames";
+import { coreCommandForm } from "./support/styles";
 
 afterEach(unmountAll);
 
@@ -262,7 +263,7 @@ describe("Pathfinder panel: the path verbs open the typed form", () => {
       await h.click(
         h.root.querySelector(`[data-core-command-button="${op}"]`)!,
       );
-      expect(dialog()?.textContent).toContain(`core.${op}`);
+      expect((await coreCommandForm(h)).textContent).toContain(`core.${op}`);
       // Opening the form writes nothing; Cancel closes it.
       expect(h.mutations(from)).toEqual([]);
       const cancel = [...dialog()!.querySelectorAll("button")].find(

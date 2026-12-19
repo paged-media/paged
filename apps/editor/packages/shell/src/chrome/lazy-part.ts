@@ -28,7 +28,7 @@
 // error nets call it (chrome/ContainedError.tsx): a panel's "Try again",
 // and `Deferred` when it closes the dialog that did not come.
 
-import { createElement, lazy, type ReactNode } from "react";
+import { createElement, lazy, useEffect, type ReactNode } from "react";
 
 /** The files of a part did not arrive. Its message is the cause's. */
 export class PartLoadError extends Error {
@@ -64,3 +64,29 @@ export function lazyPart<T extends (props: never) => ReactNode>(
     return createElement(made.part, props);
   } as unknown as T;
 }
+
+/** Fetch a part's files once the editor is up and idle, so the first use
+ *  waits for nothing and needs no connection. For the parts a person reaches
+ *  for in any session (New document, All panels, Move panel…); a failure is
+ *  silent, and the first use asks again. `load` is the function the part was
+ *  made of, defined once beside it. */
+export function useWarm(load: () => Promise<unknown>): void {
+  useEffect(() => {
+    const fetchNow = () => void load().catch(() => {});
+    if (typeof requestIdleCallback !== "function") {
+      const timer = setTimeout(fetchNow, WARM_AFTER_MS);
+      return () => clearTimeout(timer);
+    }
+    let idle = 0;
+    const timer = setTimeout(() => {
+      idle = requestIdleCallback(fetchNow);
+    }, WARM_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+      if (idle) cancelIdleCallback(idle);
+    };
+  }, [load]);
+}
+
+/** Not before the first document's own files: they come first. */
+const WARM_AFTER_MS = 3000;

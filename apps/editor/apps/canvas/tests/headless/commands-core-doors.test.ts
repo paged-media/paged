@@ -49,7 +49,8 @@ mock.module("../../src/commands/core-command-dialog", () => ({
     prefill: Record<string, unknown> = {},
   ) => void asked.push({ op, prefill }),
 }));
-const { contextPrefill, newMasterPrefill } = dialog;
+const { newMasterPrefill } = dialog;
+const { contextPrefill } = await import("../../src/commands/core-command-form");
 const { createHeadlessEditor } = await import("./harness");
 const { CORE_COMMAND_ENTRIES } =
   await import("../../src/commands/core-command-entries");

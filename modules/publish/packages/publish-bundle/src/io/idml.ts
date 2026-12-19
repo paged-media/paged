@@ -145,8 +145,7 @@ async function exportIdml(host: BundleHost): Promise<ExportResult | null> {
 const M = defineMessages("publish.io", {
   idmlPackage: "IDML package",
   openAction: "open {name}",
-  openFailed:
-    "the file is damaged or uses something Paged cannot read; the open document is unchanged",
+  openFailed: "the file is damaged or uses something Paged cannot read",
 });
 
 /** Register both the IDML importer and exporter through the K-2 doors,

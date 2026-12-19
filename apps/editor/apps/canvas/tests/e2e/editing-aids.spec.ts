@@ -310,7 +310,7 @@ test.describe("editing aids and Proof view", () => {
       const proof = page.locator("[data-dl-proof]");
       await proof.click();
       await page
-        .locator('[data-dl-proof-item="paged.view.togglePreview"]')
+        .locator('[data-dl-proof-item="paged.view.toggleScreenPreview"]')
         .click();
       await expect(proof).toHaveAttribute("data-screen-mode", "preview");
       await expect(page.locator("[data-proof-surface]")).toHaveAttribute(

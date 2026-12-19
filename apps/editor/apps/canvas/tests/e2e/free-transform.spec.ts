@@ -349,8 +349,9 @@ test.describe("Free Transform tool", () => {
     });
     const ref: Ref = { kind: "rectangle", id };
     await freeTransformOn(designer, page, ref);
-    // The same three controls by role: Pivot, Mode and Shear by, whose
-    // Enter shows the result and Apply makes it.
+    // The same three controls by role, on the bar or in its More controls:
+    // Pivot, Mode and Shear by, whose Enter shows the result and Apply
+    // makes it.
     const group = bar.region(page);
     const corner = group.getByRole("radio", {
       name: "Top left",
@@ -358,14 +359,14 @@ test.describe("Free Transform tool", () => {
     });
     await corner.click();
     await expect(corner).toBeChecked();
-    const mode = group.getByRole("combobox", { name: "Mode", exact: true });
+    const mode = await bar.control(page, "combobox", /^Mode$/);
     await mode.selectOption({ label: "Perspective" });
     await expect(mode.locator("option:checked")).toHaveText("Perspective");
     await mode.selectOption({ label: "Free Transform" });
-    const shear = group.getByRole("spinbutton", { name: /^Slant about/ });
+    const shear = await bar.control(page, "spinbutton", /^Slant about/);
     await shear.fill("20");
     await shear.press("Enter");
-    await group.getByRole("button", { name: /Apply$/ }).click();
+    await (await bar.control(page, "button", /Apply$/)).click();
     await expect
       .poll(async () => {
         const t = (await geometry(page, ref)).itemTransform;

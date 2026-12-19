@@ -22,7 +22,7 @@
 // schema row would fall back to a raw editor marked data-schema="none").
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { act } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { covers } from "@paged-media/test-kit";
 import type {
   DataBindingInfo,
@@ -354,7 +354,12 @@ describe("All properties and bindings: the source beside the value", () => {
       document.querySelector<HTMLElement>('[data-menu-item="bind-to-data"]')!,
     );
     await h.settle();
-    const popover = document.querySelector<HTMLElement>("[data-bind-popover]")!;
+    // The popover loads with its first use.
+    const popover = await waitFor(() => {
+      const shown = document.querySelector<HTMLElement>("[data-bind-popover]");
+      expect(shown).not.toBeNull();
+      return shown!;
+    });
     expect(popover.getAttribute("data-bind-path")).toBe("frameStrokeWeight");
     await h.click(
       document.querySelector<HTMLElement>("[data-bind-field='weight']")!,
@@ -512,11 +517,13 @@ describe("All properties and bindings: the source beside the value", () => {
       document.querySelector<HTMLElement>('[data-menu-item="bind-to-data"]')!,
     );
     await h.settle();
-    expect(
-      document
-        .querySelector("[data-bind-popover]")!
-        .getAttribute("data-bind-path"),
-    ).toBe("characterLeading");
+    await waitFor(() =>
+      expect(
+        document
+          .querySelector("[data-bind-popover]")
+          ?.getAttribute("data-bind-path"),
+      ).toBe("characterLeading"),
+    );
     await h.click(
       document.querySelector<HTMLElement>("[data-bind-field='leading']")!,
     );

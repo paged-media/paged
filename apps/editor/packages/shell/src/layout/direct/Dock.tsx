@@ -806,6 +806,8 @@ const panelStyle: CSSProperties = {
   flex: 1,
   minHeight: 0,
   overflow: "auto",
+  // A field the focus scrolls to keeps its whole ring in view.
+  scrollPaddingBlock: 8,
   color: "var(--pg-text-primary)",
 };
 

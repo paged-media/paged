@@ -217,6 +217,8 @@ test.describe("Concept 1 — tool rail", () => {
       .getByRole("menuitemcheckbox", { name: "Proof view", exact: true })
       .click();
     await expect(proof).toHaveAttribute("data-screen-mode", "preview");
+    // The menu keeps its letters until it has closed.
+    await expect(page.getByRole("menu")).toHaveCount(0);
     // W toggles back to Normal (text-suppressed like tool shortcuts).
     await page.keyboard.press("w");
     await expect(proof).toHaveAttribute("data-screen-mode", "normal");

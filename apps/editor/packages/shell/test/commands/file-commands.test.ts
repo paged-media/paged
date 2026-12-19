@@ -51,6 +51,7 @@ import {
   takePendingImportSource,
 } from "../../src/state/import-source";
 import { createEditorScope } from "../../src/state/editor-scope";
+import { openFailureKey } from "../../src/state/document-loader";
 import { operationFeedbackOf } from "../../src/state/operation-feedback";
 import { replaceDeclinedError } from "../../src/state/replace-guard";
 
@@ -379,6 +380,47 @@ describe("File ▸ Open… (paged.file.openIdml)", () => {
       operationFeedbackOf(h.editor.scope).snapshot().toasts[0]!.text.change,
     ).toBe("");
     expect(takePendingImportSource(h.editor.scope)).toBeNull();
+  });
+
+  test("UXI-FIL-001: an importer that could not open its document leaves the failure in Problems, and a later open of that file takes it out", async () => {
+    covers("command:paged.file.openIdml");
+    const h = harness({});
+    const client = h.editor.client as { openDocument?: string };
+    client.openDocument = "d1";
+    let damaged = true;
+    h.editor.registries.importers.register({
+      id: "t.package",
+      title: "Package",
+      extensions: [".pkg"],
+      // It words its own failure (the loader's entry in Problems says the
+      // same) and does not throw, as paged.publish's IDML importer.
+      async import(request: { name: string }) {
+        allowImportReplace(h.editor.scope);
+        if (!damaged) {
+          client.openDocument = "d2";
+          return;
+        }
+        operationFeedbackOf(h.editor.scope).report({
+          action: `open ${request.name}`,
+          outcome: "recoverable-failure",
+          document: "unchanged",
+          key: openFailureKey(request.name),
+          channel: "problem",
+        });
+      },
+    } as never);
+    const problems = () =>
+      operationFeedbackOf(h.editor.scope)
+        .snapshot()
+        .problems.map((p) => p.key);
+    h.pick(new File([new Uint8Array([1])], "x.pkg"));
+    await h.registry.invoke("paged.file.openIdml");
+    expect(problems()).toEqual([openFailureKey("x.pkg")]);
+    expect(h.calls.markSaved).toBeUndefined();
+    expect(h.statuses.at(-1)).toBe("import failed: x.pkg via Package");
+    damaged = false;
+    await h.registry.invoke("paged.file.openIdml");
+    expect(problems()).toEqual([]);
   });
 
   test("a file the engine cannot load fails the open in the status line", async () => {

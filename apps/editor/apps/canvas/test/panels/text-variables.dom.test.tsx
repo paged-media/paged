@@ -44,6 +44,7 @@ import {
   type SceneBuilder,
 } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
+import { coreCommandForm } from "./support/styles";
 
 afterEach(unmountAll);
 
@@ -325,10 +326,8 @@ describe("Text Variables (paged.text-variables)", () => {
     });
     await ready(h);
     await h.click(action(h, "text-variable-new"));
-    await h.settle();
-    const form = h.root.ownerDocument.querySelector<HTMLElement>(
-      '[data-core-command-dialog="createTextVariable"]',
-    )!;
+    const form = await coreCommandForm(h);
+    expect(form.dataset.coreCommandDialog).toBe("createTextVariable");
     expect(
       form.querySelector<HTMLInputElement>('[data-core-command-arg="name"]')!
         .value,

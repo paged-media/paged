@@ -83,9 +83,23 @@ export async function rowsByName(
   return new Map(rows.map((r) => [r.name ?? "", r.selfId]));
 }
 
+/** The typed core command form a control opened, once its files are there
+ *  (they load with its first use). */
+export async function coreCommandForm(h: AnyHarness): Promise<HTMLElement> {
+  for (let i = 0; i < 100; i++) {
+    const form = h.root.ownerDocument.querySelector<HTMLElement>(
+      "[data-core-command-dialog]",
+    );
+    if (form) return form;
+    await h.settle();
+  }
+  throw new Error("the core command form is not open");
+}
+
 /** Run the typed core command form the panel opened (CoreCommandDialog
  *  mounted beside the panel): click Run and settle. */
 export async function runCoreCommand(h: AnyHarness): Promise<void> {
+  await coreCommandForm(h);
   const run = h.root.ownerDocument.querySelector<HTMLButtonElement>(
     "[data-core-command-run]",
   );

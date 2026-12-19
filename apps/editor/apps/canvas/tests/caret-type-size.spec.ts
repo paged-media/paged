@@ -47,8 +47,8 @@ async function setSelection(page: Page, start: number, end: number) {
   );
 }
 
-const sizeShown = (page: Page) =>
-  page.locator('[data-control-field="font-size"] input');
+/** The bar's Size, on the bar or in its More controls. */
+const sizeShown = (page: Page) => bar.control(page, "spinbutton", /^Size$/);
 
 test.describe("Type size at the caret", () => {
   test.beforeEach(async ({ page }) => {
@@ -75,17 +75,17 @@ test.describe("Type size at the caret", () => {
       "data-bar-context",
       "paged.layout.text",
     );
-    await expect(sizeShown(page)).toHaveValue(String(FX.heading.size));
+    await expect(await sizeShown(page)).toHaveValue(String(FX.heading.size));
     // A caret in the body: the Body style's 8.5 pt.
     await setSelection(page, FX.body.start + 2, FX.body.start + 2);
-    await expect(sizeShown(page)).toHaveValue(String(FX.body.size));
+    await expect(await sizeShown(page)).toHaveValue(String(FX.body.size));
     // The whole body paragraph as a range reads the same.
     await setSelection(page, FX.body.start, FX.body.end);
-    await expect(sizeShown(page)).toHaveValue(String(FX.body.size));
+    await expect(await sizeShown(page)).toHaveValue(String(FX.body.size));
     // Across both paragraphs the sizes differ: "Mixed", not a default
     // (UXI-PNL-008, editor ADR 1216).
     await setSelection(page, 2, FX.body.start + 3);
-    await expect(sizeShown(page)).toHaveValue("Mixed");
+    await expect(await sizeShown(page)).toHaveValue("Mixed");
   });
 
   test("the Character panel shows the size the paragraph style sets @feat:editor-shell.panels.character @level:happy", async ({

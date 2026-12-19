@@ -23,41 +23,18 @@
 // the dialog opened with: ONE batch, one undo step, remembered for
 // Transform again. The options last used are kept for the session.
 
-import { useState, useSyncExternalStore } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
   createValueStore,
-  ModalDialog,
-  ModalDialogTitle,
   documentScoped,
-  scoped,
   scopeOf,
-  useRegistries,
   useScoped,
   type EditorScope,
-  useEscapeHandler,
+  Deferred,
+  lazyPart,
+  useWarm,
 } from "@paged-media/shell";
-import { KitCheckbox, LengthInput, NumberInput } from "@paged-media/ui";
-import { color, radius } from "@paged-media/panel-kit";
-import { defineMessages, useStrings } from "@paged-media/strings";
-
-import {
-  PAGED_TRANSFORM_REFLECT_HORIZONTAL,
-  REFLECT_HORIZONTAL_DEG,
-} from "../../commands/reflect-commands";
-
-const M = defineMessages("app.reflectDialog", {
-  title: "Reflect",
-  angle: "Axis angle",
-  copy: "Copy (reflect a copy)",
-  aboutPoint: "About a point",
-  pointX: "Point X",
-  pointY: "Point Y",
-  note: "Reflects the selection across an axis at this angle through the centre of its box: 90° swaps left and right, 0° top and bottom. With a point, the axis runs through that point of the page instead.",
-  ok: "OK",
-  cancel: "Cancel",
-});
 
 /** What the dialog sets. */
 export interface ReflectOptions {
@@ -68,17 +45,6 @@ export interface ReflectOptions {
   x: number;
   y: number;
 }
-
-/** The options last used, per editor. */
-const LAST_OPTIONS = scoped("reflectOptions", () =>
-  createValueStore<ReflectOptions>({
-    angleDeg: REFLECT_HORIZONTAL_DEG,
-    copy: false,
-    aboutPoint: false,
-    x: 0,
-    y: 0,
-  }),
-);
 
 /** The payload OK sends `paged.transform.reflectHorizontal`. */
 export function reflectPayloadFor(
@@ -111,177 +77,17 @@ export const openReflectOptions = (
   addresses: readonly string[],
 ): void => openReflect(scopeOf(paged), addresses);
 
+const loadReflectForm = () => import("./reflect-form");
+const ReflectForm = lazyPart(loadReflectForm);
+
 export function ReflectDialog() {
   const store = useScoped(OPEN);
   const targets = useSyncExternalStore(store.subscribe, store.get, store.get);
+  useWarm(loadReflectForm);
+  const close = () => store.set(null);
   return targets ? (
-    <ReflectForm targets={targets} close={() => store.set(null)} />
+    <Deferred onFailed={close}>
+      <ReflectForm targets={targets} close={close} />
+    </Deferred>
   ) : null;
 }
-
-function ReflectForm({
-  targets,
-  close,
-}: {
-  targets: readonly string[];
-  close: () => void;
-}) {
-  const strings = useStrings();
-  const registries = useRegistries();
-  const last = useScoped(LAST_OPTIONS);
-  const [options, setOptions] = useState<ReflectOptions>(last.get);
-  const set = <K extends keyof ReflectOptions>(k: K, v: ReflectOptions[K]) =>
-    setOptions((o) => ({ ...o, [k]: v }));
-
-  const ok = () => {
-    last.set(options);
-    void registries.commands
-      .invoke(
-        PAGED_TRANSFORM_REFLECT_HORIZONTAL,
-        reflectPayloadFor(options, targets),
-      )
-      .finally(close);
-  };
-  // Escape closes: the modal tier of the Escape arbiter (ADR 1207).
-  useEscapeHandler({
-    id: "paged.reflectDialog",
-    tier: "modal",
-    isActive: () => true,
-    resolve: () => close(),
-  });
-
-  return (
-    <ModalDialog
-      onClose={close}
-      data-reflect-dialog=""
-      data-panel-host=""
-      style={{
-        width: "min(340px, 92vw)",
-        padding: 16,
-        borderRadius: radius.lg,
-        border: `1px solid ${color.border}`,
-        background: color.elevated,
-        color: color.fg,
-        boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
-      }}
-    >
-      <ModalDialogTitle
-        id="reflect-title"
-        style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600 }}
-      >
-        {strings.t(M.title)}
-      </ModalDialogTitle>
-      <div className="flex flex-col gap-1.5">
-        <Row label={strings.t(M.angle)}>
-          <NumberInput
-            aria-label={strings.t(M.angle)}
-            value={options.angleDeg}
-            suffix="°"
-            onChange={(v) => set("angleDeg", v)}
-          />
-        </Row>
-        <Check
-          label={strings.t(M.aboutPoint)}
-          checked={options.aboutPoint}
-          onChange={(v) => set("aboutPoint", v)}
-          data="about-point"
-        />
-        <Row label={strings.t(M.pointX)}>
-          <LengthInput
-            aria-label={strings.t(M.pointX)}
-            valuePt={options.x}
-            disabled={!options.aboutPoint}
-            onChangePt={(v) => set("x", v)}
-          />
-        </Row>
-        <Row label={strings.t(M.pointY)}>
-          <LengthInput
-            aria-label={strings.t(M.pointY)}
-            valuePt={options.y}
-            disabled={!options.aboutPoint}
-            onChangePt={(v) => set("y", v)}
-          />
-        </Row>
-        <Check
-          label={strings.t(M.copy)}
-          checked={options.copy}
-          onChange={(v) => set("copy", v)}
-          data="copy"
-        />
-        <div
-          className="text-xs"
-          style={{ color: "var(--pg-muted-fg)" }}
-          data-reflect-note=""
-        >
-          {strings.t(M.note)}
-        </div>
-      </div>
-      <div className="mt-3 flex justify-end gap-2">
-        <button
-          type="button"
-          data-reflect-cancel=""
-          onClick={close}
-          style={{
-            ...buttonStyle,
-            background: "transparent",
-            color: color.fg,
-          }}
-        >
-          {strings.t(M.cancel)}
-        </button>
-        <button
-          type="button"
-          data-reflect-ok=""
-          onClick={ok}
-          style={buttonStyle}
-        >
-          {strings.t(M.ok)}
-        </button>
-      </div>
-    </ModalDialog>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 text-xs">
-      <span className="w-[84px]" style={{ color: "var(--pg-muted-fg)" }}>
-        {label}
-      </span>
-      <span className="flex-1">{children}</span>
-    </div>
-  );
-}
-
-function Check({
-  label,
-  checked,
-  onChange,
-  data,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  data: string;
-}) {
-  return (
-    <KitCheckbox
-      className="flex items-center gap-1.5 text-xs"
-      checked={checked}
-      data-reflect-check={data}
-      onChange={(e) => onChange(e.target.checked)}
-    >
-      {label}
-    </KitCheckbox>
-  );
-}
-
-const buttonStyle: CSSProperties = {
-  padding: "6px 14px",
-  borderRadius: 7,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  background: color.primary,
-  color: color.primaryFg,
-};

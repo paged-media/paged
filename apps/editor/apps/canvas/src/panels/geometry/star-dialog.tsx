@@ -22,39 +22,17 @@
 // step, live where the engine draws it (an upright star with Radius 2 the
 // smaller). The values last used are kept for the session of this editor.
 
-import { useState, useSyncExternalStore } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
   createValueStore,
-  ModalDialog,
-  ModalDialogTitle,
   documentScoped,
-  scoped,
-  useRegistries,
   useScoped,
   type EditorScope,
-  useEscapeHandler,
+  Deferred,
+  lazyPart,
+  useWarm,
 } from "@paged-media/shell";
-import { LengthInput, NumberInput } from "@paged-media/ui";
-import { color, radius } from "@paged-media/panel-kit";
-import {
-  STAR_DEFAULTS,
-  STAR_MAX_POINTS,
-  STAR_MIN_POINTS,
-} from "@paged-media/vector-geometry";
-import { defineMessages, useStrings } from "@paged-media/strings";
-
-const M = defineMessages("app.starDialog", {
-  title: "Star",
-  radius1: "Radius 1",
-  radius2: "Radius 2",
-  points: "Points",
-  rotation: "Rotation",
-  note: "Radius 1 is the tips, Radius 2 the valleys between them. A star that stands upright with the smaller Radius 2 stays editable as a polygon with a star inset; a turned one, or one with the larger Radius 2, is a plain path.",
-  ok: "OK",
-  cancel: "Cancel",
-});
 
 /** What the dialog sets. */
 export interface StarOptions {
@@ -63,18 +41,6 @@ export interface StarOptions {
   points: number;
   rotationDeg: number;
 }
-
-const DEFAULTS: StarOptions = {
-  radius1: STAR_DEFAULTS.radius1,
-  radius2: STAR_DEFAULTS.radius2,
-  points: STAR_DEFAULTS.points,
-  rotationDeg: STAR_DEFAULTS.rotationDeg,
-};
-
-/** The options last used, per editor. */
-const LAST_OPTIONS = scoped("starOptions", () =>
-  createValueStore<StarOptions>(DEFAULTS),
-);
 
 /** Whether the dialog is open, per editor. */
 const OPEN = documentScoped("starDialog", () =>
@@ -85,134 +51,17 @@ export function openStarDialog(scope: EditorScope): void {
   scope.get(OPEN).set(true);
 }
 
+const loadStarForm = () => import("./star-form");
+const StarForm = lazyPart(loadStarForm);
+
 export function StarDialog() {
   const store = useScoped(OPEN);
   const open = useSyncExternalStore(store.subscribe, store.get, store.get);
-  return open ? <StarForm close={() => store.set(false)} /> : null;
+  useWarm(loadStarForm);
+  const close = () => store.set(false);
+  return open ? (
+    <Deferred onFailed={close}>
+      <StarForm close={close} />
+    </Deferred>
+  ) : null;
 }
-
-function StarForm({ close }: { close: () => void }) {
-  const strings = useStrings();
-  const registries = useRegistries();
-  const last = useScoped(LAST_OPTIONS);
-  const [options, setOptions] = useState<StarOptions>(last.get);
-  const set = <K extends keyof StarOptions>(k: K, v: StarOptions[K]) =>
-    setOptions((o) => ({ ...o, [k]: v }));
-
-  const ok = () => {
-    last.set(options);
-    void registries.commands
-      .invoke("paged.insert.star", { ...options })
-      .finally(close);
-  };
-  // Escape closes: the modal tier of the Escape arbiter (ADR 1207).
-  useEscapeHandler({
-    id: "paged.starDialog",
-    tier: "modal",
-    isActive: () => true,
-    resolve: () => close(),
-  });
-
-  return (
-    <ModalDialog
-      onClose={close}
-      data-star-dialog=""
-      data-panel-host=""
-      style={{
-        width: "min(340px, 92vw)",
-        padding: 16,
-        borderRadius: radius.lg,
-        border: `1px solid ${color.border}`,
-        background: color.elevated,
-        color: color.fg,
-        boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
-      }}
-    >
-      <ModalDialogTitle
-        id="star-title"
-        style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600 }}
-      >
-        {strings.t(M.title)}
-      </ModalDialogTitle>
-      <div className="flex flex-col gap-1.5">
-        <Row label={strings.t(M.radius1)}>
-          <LengthInput
-            aria-label={strings.t(M.radius1)}
-            valuePt={options.radius1}
-            onChangePt={(v) => set("radius1", Math.abs(v))}
-          />
-        </Row>
-        <Row label={strings.t(M.radius2)}>
-          <LengthInput
-            aria-label={strings.t(M.radius2)}
-            valuePt={options.radius2}
-            onChangePt={(v) => set("radius2", Math.abs(v))}
-          />
-        </Row>
-        <Row label={strings.t(M.points)}>
-          <NumberInput
-            aria-label={strings.t(M.points)}
-            value={options.points}
-            min={STAR_MIN_POINTS}
-            max={STAR_MAX_POINTS}
-            step={1}
-            onChange={(v) => set("points", Math.round(v))}
-          />
-        </Row>
-        <Row label={strings.t(M.rotation)}>
-          <NumberInput
-            aria-label={strings.t(M.rotation)}
-            value={options.rotationDeg}
-            suffix="°"
-            onChange={(v) => set("rotationDeg", v)}
-          />
-        </Row>
-        <div
-          className="text-xs"
-          style={{ color: "var(--pg-muted-fg)" }}
-          data-star-note=""
-        >
-          {strings.t(M.note)}
-        </div>
-      </div>
-      <div className="mt-3 flex justify-end gap-2">
-        <button
-          type="button"
-          data-star-cancel=""
-          onClick={close}
-          style={{
-            ...buttonStyle,
-            background: "transparent",
-            color: color.fg,
-          }}
-        >
-          {strings.t(M.cancel)}
-        </button>
-        <button type="button" data-star-ok="" onClick={ok} style={buttonStyle}>
-          {strings.t(M.ok)}
-        </button>
-      </div>
-    </ModalDialog>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 text-xs">
-      <span className="w-[84px]" style={{ color: "var(--pg-muted-fg)" }}>
-        {label}
-      </span>
-      <span className="flex-1">{children}</span>
-    </div>
-  );
-}
-
-const buttonStyle: CSSProperties = {
-  padding: "6px 14px",
-  borderRadius: 7,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  background: color.primary,
-  color: color.primaryFg,
-};

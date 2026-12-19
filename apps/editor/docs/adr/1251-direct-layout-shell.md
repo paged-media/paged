@@ -232,6 +232,13 @@ default changed and the first body left in the same release.
    has no effect.
 6. **The tests.** Browser and component tests run on the one workspace; the Playwright project
    pair and the second menu snapshot are gone.
+7. **The first load.** The workspace is part of the editor's first load now. To keep that within
+   its budget (`scripts/js-budget.json`, not raised), a dialog's store, command and gate stay
+   there and its form does not: New document, All panels, Move panel, the workspace dialogs,
+   Focus workspace options, Find and replace, Go to page, the typed command form and six
+   smaller ones load with their first use (`lazyPart` inside `Deferred`). They are fetched three
+   seconds after the editor is up, when it is idle (`useWarm`), so the first use does not wait
+   and needs no connection. The recovery and save-failure prompts stay in the first load.
 
 Evidence: `apps/canvas/test/shell/` (`direct-layout`, `direct-layout-workspaces`, `regions`,
 `features`, `keyboard-focus`, `menu-tree`), `apps/canvas/test/unit/profiles/apply.test.ts`,

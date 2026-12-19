@@ -945,7 +945,7 @@ export {
   DialogErrorBoundary,
   PanelErrorBoundary,
 } from "./chrome/ContainedError";
-export { lazyPart } from "./chrome/lazy-part";
+export { lazyPart, useWarm } from "./chrome/lazy-part";
 // The application's modal dialogs: the shell dialog's focus handling
 // (ADR 234, ADR 1206) under a surface of the caller's own.
 export {

@@ -59,9 +59,14 @@ import {
 } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
+import { Deferred } from "../chrome/ContainedError";
+import { lazyPart } from "../chrome/lazy-part";
 import { Icon } from "../icons";
 import { FIELD } from "./messages";
-import { BindPopover, type BindTarget } from "./bind-popover";
+import type {
+  BindPopover as BindPopoverPart,
+  BindTarget,
+} from "./bind-popover";
 import {
   ALL_PROPERTIES_COMMAND,
   usePropertyReveal,
@@ -598,6 +603,10 @@ export function ObjectFieldFrame({
   children: ReactNode;
 } & Record<`data-${string}`, string | undefined>) {
   const bind = useBindToData(field, field.path, bindScope);
+  // The bind popover loads with its first use, and stays: it gives the
+  // focus back as it closes.
+  const [bindAsked, setBindAsked] = useState(false);
+  if (bind.popover && !bindAsked) setBindAsked(true);
   const registries = useOptionalRegistries();
   const reveal = usePropertyReveal().store;
   const [menu, setMenu] = useState<{
@@ -669,26 +678,33 @@ export function ObjectFieldFrame({
         />
       )}
       <BindNoticeDialog notice={bind.notice} onClose={bind.close} />
-      {bind.service &&
-        (registries ? (
-          <RevealingBindPopover
-            commands={registries.commands}
-            service={bind.service}
-            target={bind.popover}
-            onClose={bind.closePopover}
-            returnFocus={() => controlOf(frame.current)}
-          />
-        ) : (
-          <BindPopover
-            service={bind.service}
-            target={bind.popover}
-            onClose={bind.closePopover}
-            returnFocus={() => controlOf(frame.current)}
-          />
-        ))}
+      {bind.service && bindAsked && (
+        <Deferred onFailed={bind.closePopover}>
+          {registries ? (
+            <RevealingBindPopover
+              commands={registries.commands}
+              service={bind.service}
+              target={bind.popover}
+              onClose={bind.closePopover}
+              returnFocus={() => controlOf(frame.current)}
+            />
+          ) : (
+            <BindPopover
+              service={bind.service}
+              target={bind.popover}
+              onClose={bind.closePopover}
+              returnFocus={() => controlOf(frame.current)}
+            />
+          )}
+        </Deferred>
+      )}
     </div>
   );
 }
+
+const BindPopover = lazyPart<typeof BindPopoverPart>(() =>
+  import("./bind-popover").then((m) => ({ default: m.BindPopover })),
+);
 
 /** The bind popover whose Show the binding opens the Data workspace, where
  *  bindings are defined, when this editor offers it. */
@@ -696,7 +712,7 @@ function RevealingBindPopover({
   commands: registry,
   ...props
 }: { commands: ShellRegistries["commands"] } & Omit<
-  ComponentProps<typeof BindPopover>,
+  ComponentProps<typeof BindPopoverPart>,
   "onReveal"
 >) {
   const commands = useRegistryView(registry);

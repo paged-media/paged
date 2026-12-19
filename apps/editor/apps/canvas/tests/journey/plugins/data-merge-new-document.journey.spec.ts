@@ -188,10 +188,11 @@ async function mergeToNewDocument(page: Page): Promise<void> {
   // The merged document opens beside the template and is on screen, with a
   // panel of its own: the host says what the merge did.
   await documentTabs.expectOpenedBeside(page, 2);
-  await expect(page.locator("[data-feedback-toast]")).toContainText(
-    "Merged 57 records onto 3 pages",
-    { timeout: 60_000 },
-  );
+  await expect(
+    page.locator("[data-feedback-toast]", {
+      hasText: "Merged 57 records onto 3 pages",
+    }),
+  ).toBeVisible({ timeout: 60_000 });
 }
 
 test.describe("journey · paged.data merge into a new document", () => {
