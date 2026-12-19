@@ -49,6 +49,9 @@ Options:
       --link-map <FROM=TO>
           Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map "S:/Jobs=/srv/jobs"`
 
+      --cell <CELL>
+          A table cell of the story to read instead, as JSON `{"tableId":"…","row":0,"col":0}` (engine ADR 1397)
+
   -h, --help
           Print help (see a summary with '-h')
 --- stderr

@@ -242,6 +242,7 @@ export interface CanvasCommandContext {
   currentTableSelection?: () => {
     cell: TableCellSelection | null;
     selectCell(cell: TableCellSelection, options?: { refine?: boolean }): void;
+    extendCell(focus: { row: number; col: number }): void;
   } | null;
 }
 
@@ -913,7 +914,7 @@ export function registerCanvasCommands({
           }
         : null;
     },
-    selectTableCell: (cell) => {
+    selectTableCell: (cell, focus) => {
       const tables = currentTableSelection?.();
       if (!tables) return;
       const base: TableCellSelection = {
@@ -924,6 +925,8 @@ export function registerCanvasCommands({
         cellRect: null,
       };
       tables.selectCell(base);
+      // Select row, column or table: the range to its far corner.
+      if (focus) tables.extendCell(focus);
       void client
         .elementGeometry([tableCellElementId(base)])
         .then(([item]) => {

@@ -415,6 +415,68 @@ describe("Pages → Spreads (18.21)", () => {
     expect(sameView(h.paged.camera.camera, atCover)).toBe(true);
   });
 
+  test("DL-11.12 — Duplicate spread 6–7, focused by keyboard: its name is announced once and the tooltip gives the two-page scope; Escape dismisses the tooltip and changes nothing; the button copies both pages in one step", async () => {
+    covers("panel:paged.pages");
+    const h = await mount(9, async (_pages, mutate) => {
+      await mutate({ op: "setFacingPages", args: { facing: true } });
+    });
+    await showView(h, "spreads");
+    const spreads = (await h.client.collection("spreads")) as Array<{
+      selfId: string;
+      pageIds: string[];
+    }>;
+    const order = ids(h);
+    const sixSeven = spreads.find((s) => s.pageIds.includes(order[5]!))!;
+    expect(sixSeven.pageIds).toEqual([order[5], order[6]]);
+    const button = need<HTMLButtonElement>(
+      h,
+      `[data-spread-duplicate="${sixSeven.selfId}"]`,
+    );
+    const tip = () =>
+      h.root.querySelector(`[data-spread-duplicate-tip="${sixSeven.selfId}"]`);
+
+    // Focus by keyboard: the name is the verb and the object; the
+    // description is the scope alone, so the name is not read twice.
+    await h.act(() => {
+      button.focus();
+    });
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute("aria-label")).toBe("Duplicate spread 6–7");
+    expect(tip()?.getAttribute("role")).toBe("tooltip");
+    expect(tip()?.textContent).toContain("Duplicate spread · 2 pages");
+    const described = document.getElementById(
+      button.getAttribute("aria-describedby")!,
+    )!;
+    expect(described.textContent).toBe(
+      "Duplicates both pages and their frames. The new spread becomes pages 8–9.",
+    );
+    expect(described.textContent).not.toContain("Duplicate spread");
+
+    // Escape dismisses the tooltip; the document and the focus stay.
+    const from = h.mark();
+    const undo = (await h.client.undoLog()).undoLen;
+    await h.act(() => {
+      fireEvent.keyDown(button, { key: "Escape" });
+    });
+    await h.settle();
+    expect(tip()).toBeNull();
+    expect(button.getAttribute("aria-describedby")).toBeNull();
+    expect(document.activeElement).toBe(button);
+    expect(h.mutations(from)).toEqual([]);
+    expect((await h.client.undoLog()).undoLen).toBe(undo);
+    expect(ids(h)).toHaveLength(9);
+
+    // The button copies the whole spread after itself: one step.
+    await h.click(button);
+    await h.settle();
+    const after = ids(h);
+    expect(after).toHaveLength(11);
+    expect(after.slice(0, 7)).toEqual(order.slice(0, 7));
+    expect(after.slice(9)).toEqual(order.slice(7));
+    expect(getPageSelection(h.scope)).toEqual(after.slice(7, 9));
+    expect((await h.client.undoLog()).undoLen).toBe(undo + 1);
+  });
+
   test("DL-18.21 — object counts are there on demand", async () => {
     covers("panel:paged.pages");
     const h = await mount(2, async (pages, mutate) => {

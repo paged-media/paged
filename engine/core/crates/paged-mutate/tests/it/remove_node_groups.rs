@@ -660,6 +660,7 @@ fn dissolving_an_empty_group_from_a_file_is_undoable() {
         let spread = &mut doc.spreads[0].spread;
         let index = spread.groups.len();
         spread.groups.push(paged_model::Group {
+            text_wrap: None,
             self_id: Some("c84empty".to_string()),
             members: Vec::new(),
             transparency: Default::default(),

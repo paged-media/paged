@@ -690,9 +690,9 @@ test.describe("W2.11 caret navigation", () => {
       geo!.xPt + 2,
       geo!.topPt + geo!.heightPt / 2,
     );
-    await page.mouse.click(pt.x, pt.y);
-    await page.mouse.click(pt.x, pt.y);
-    await page.mouse.click(pt.x, pt.y);
+    // One gesture: clicks sent one by one wait for the page in between, and
+    // on a slow machine come too far apart to be a triple click.
+    await page.mouse.click(pt.x, pt.y, { clickCount: 3 });
 
     await expect
       .poll(
@@ -700,7 +700,7 @@ test.describe("W2.11 caret navigation", () => {
           const s = await currentSelection(page);
           return s ? `${s.start}:${s.end}` : "";
         },
-        { timeout: 6000 },
+        { timeout: 20_000 },
       )
       .toBe(`${para!.start}:${para!.end}`);
   });
@@ -728,9 +728,9 @@ test.describe("W2.11 caret navigation", () => {
       geo!.xPt + 2,
       geo!.topPt + geo!.heightPt / 2,
     );
-    await page.mouse.click(pt.x, pt.y);
-    await page.mouse.click(pt.x, pt.y);
-    await page.mouse.click(pt.x, pt.y);
+    // One gesture: clicks sent one by one wait for the page in between, and
+    // on a slow machine come too far apart to be a triple click.
+    await page.mouse.click(pt.x, pt.y, { clickCount: 3 });
 
     // Wait for the paragraph range to materialise on the mirror.
     await expect
@@ -739,7 +739,7 @@ test.describe("W2.11 caret navigation", () => {
           const s = await currentSelection(page);
           return s ? s.end - s.start : 0;
         },
-        { timeout: 6000 },
+        { timeout: 20_000 },
       )
       .toBe(para!.end - para!.start);
 

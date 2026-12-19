@@ -89,15 +89,16 @@ test.describe("Output readiness panel", () => {
   });
 });
 
-// ED-16 — an image whose effective PPI the document does not record is
-// UNVERIFIED, not "ok". A placement made in the editor (bytes replaced
-// into a frame, the way every showcase photo arrives) carries no
-// `<Image EffectivePpi>`, so the wire answers `effectivePpi: null`. The
+// ED-16 — a placement made in the editor (bytes replaced into a frame, the
+// way every showcase photo arrives) carries no `<Image EffectivePpi>`. The
 // check used to count only KNOWN low-res placements, so a document whose
 // every image was unmeasured read "Images ≥ 150 PPI: ok" and the X-4
-// verdict went green on a check that never ran.
-test.describe("Output readiness — unknown resolution", () => {
-  test("AC-READY-2 — an image with unknown PPI leaves the PPI check unverified, never ok @feat:editor-shell.panels.output-readiness @level:edge", async ({
+// verdict went green on a check that never ran. The engine works the
+// resolution out from the picture's pixels and its size now (engine ADR
+// 1397); a picture whose pixels it does not know stays UNVERIFIED
+// (cockpit-mode-inspectors.dom.test.tsx).
+test.describe("Output readiness — a placement's resolution", () => {
+  test("AC-READY-2 — an image placed in the editor has its PPI worked out, and one below the target fails the check @feat:editor-shell.panels.output-readiness @level:edge", async ({
     page,
   }) => {
     const designer = new Designer(page);
@@ -133,23 +134,22 @@ test.describe("Output readiness — unknown resolution", () => {
     }, frame);
     expect(replaced).toBe("mutationApplied");
 
-    // The precondition, on the wire: a resolved placement whose PPI is
-    // unknown.
+    // On the wire: a resolved placement whose PPI is worked out, 64 pixels
+    // over a frame several inches wide.
     await expect
-      .poll(
-        async () =>
-          (await wireLinks(page)).filter(
-            (l) => l.status !== "missing" && l.effectivePpi == null,
-          ).length,
+      .poll(async () =>
+        (await wireLinks(page))
+          .filter((l) => l.status !== "missing")
+          .map((l) => (l.effectivePpi ?? 0) > 0 && l.effectivePpi! < 150),
       )
-      .toBeGreaterThan(0);
+      .toEqual([true]);
 
     await openPanel(page, "paged.output-readiness");
     const ppiRow = page.locator('[data-readiness-row="ppi"]');
-    await expect(ppiRow).toHaveAttribute("data-readiness-pass", "unknown");
-    await expect(ppiRow).toContainText("1 unknown");
+    await expect(ppiRow).toHaveAttribute("data-readiness-pass", "false");
+    await expect(ppiRow).toContainText("1 low-res");
     await expect(ppiRow).not.toContainText(/\bok\b/);
-    // An unverified check cannot make the document ready.
+    // A failing check cannot make the document ready.
     await expect(
       page.locator('[data-status-pill="readiness-x4"]'),
     ).not.toHaveText("PDF/X-4 ready");

@@ -270,16 +270,55 @@ describe("Output readiness", () => {
     expect(checks(h).ppi).toEqual({ pass: "false", detail: "1 low-res" });
   });
 
-  test("a placement with no recorded resolution is unknown, not ok", async () => {
+  test("a placement with no recorded resolution has it worked out, not ok", async () => {
     covers("panel:paged.output-readiness");
     const h = await mountPanel(OutputReadinessPanel, {
       id: "paged.output-readiness",
       scene: richScene,
     });
     // An image placed in the editor, its link named and its bytes inline:
-    // it resolves (ok) and its PPI is not recorded. A link nothing resolves
-    // reads missing instead (SCR-14, engine ADR 198), and a missing link
-    // has no PPI to be unknown.
+    // it resolves (ok) and no PPI is recorded; the engine works it out at
+    // the size it is placed (engine ADR 1397), and two pixels across a
+    // frame are low resolution. A link nothing resolves reads missing
+    // instead (SCR-14, engine ADR 198), and a missing link has no PPI.
+    await h.act(async () => {
+      await apply(h.client, {
+        op: "placeImage",
+        args: { elementId: String(h.scene.rect.id), uri: "file:///p/x.png" },
+      } as never);
+      await apply(h.client, {
+        op: "replaceImageBytes",
+        args: {
+          elementId: String(h.scene.rect.id),
+          bytes: Array.from(PNG_2X2),
+        },
+      } as never);
+    });
+    expect(checks(h).links).toEqual({ pass: "true", detail: "ok" });
+    expect(checks(h).ppi).toEqual({ pass: "false", detail: "1 low-res" });
+  });
+
+  test("a placement whose resolution nothing knows is unverified, not ok", async () => {
+    covers("panel:paged.output-readiness");
+    const h = await mountPanel(OutputReadinessPanel, {
+      id: "paged.output-readiness",
+      // A picture the host resolves without its pixel size answers no PPI
+      // (`LinkSummary.effectivePpi`); the engine measures every picture
+      // whose bytes it has.
+      scene: async (context) => {
+        const { client } = context;
+        const collection = client.collection.bind(client);
+        client.collection = (async (name: string, ...rest: unknown[]) => {
+          const rows = (await (
+            collection as (...a: unknown[]) => Promise<unknown[]>
+          )(name, ...rest)) as object[];
+          return name === "links"
+            ? rows.map((l) => ({ ...l, effectivePpi: null }))
+            : rows;
+        }) as typeof client.collection;
+        return richScene(context);
+      },
+    });
     await h.act(async () => {
       await apply(h.client, {
         op: "placeImage",

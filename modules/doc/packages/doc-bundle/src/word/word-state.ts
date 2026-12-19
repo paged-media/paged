@@ -62,7 +62,8 @@ export interface WordSnapshot {
   /** Tab is a list level here (Word): a range, or a caret at the start of
    *  its paragraph. */
   tabIsListLevel: boolean;
-  /** The document shows hidden text (`documentShowHiddenText`). */
+  /** The session shows hidden text (`hiddenTextShown`: its own view, else
+   *  the document's preference). */
   showHidden: boolean;
   /** Bumped to put the focus in the style box (Apply Styles). */
   focusStyleBox: number;
@@ -241,10 +242,11 @@ export function paragraphAt(content: StoryText, offset: number): number {
   return last;
 }
 
-/** Whether the document shows hidden text (`documentShowHiddenText` on the
- *  `doc` address); false when the object model cannot say. */
+/** Whether the session shows hidden text (`hiddenTextShown` on the `doc`
+ *  address: the session's view, else the document's preference); false
+ *  when the object model cannot say. */
 export async function readShowHidden(host: BundleHost): Promise<boolean> {
-  const v = await host.objects.get("doc", "documentShowHiddenText");
+  const v = await host.objects.get("doc", "hiddenTextShown");
   if (v.kind !== "value") return false;
   const raw = v.value as boolean | { value?: unknown } | null;
   return raw === true || (typeof raw === "object" && raw?.value === true);

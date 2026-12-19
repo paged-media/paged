@@ -74,6 +74,14 @@ export const M = defineMessages("app.pagesModule", {
   editSection: "Edit section starting on page {folio}",
   refusedInsert: "Not inserted: {reason}",
   refusedDuplicate: "Not duplicated: {reason}",
+  duplicateSpread: "Duplicate spread {range}",
+  duplicateSpreadScope: "Duplicate spread · {count} pages",
+  duplicateSpreadOne:
+    "Duplicates the page and its frames. The copy becomes page {range}.",
+  duplicateSpreadBoth:
+    "Duplicates both pages and their frames. The new spread becomes pages {range}.",
+  duplicateSpreadMany:
+    "Duplicates all {count} pages and their frames. The new spread becomes pages {range}.",
   refusedMove: "Not moved: {reason}",
   firstAlready: "Page {folio} is already the first page.",
   lastAlready: "Page {folio} is already the last page.",

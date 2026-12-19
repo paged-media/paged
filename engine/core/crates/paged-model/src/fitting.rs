@@ -45,6 +45,7 @@
 //! is the centre), so the overflow is shared equally by default.
 
 use crate::Bounds;
+use serde::{Deserialize, Serialize};
 
 /// A resolved fitting mode. Parsed from the IDML / scripting vocabulary
 /// with [`FitMode::from_idml`].
@@ -312,5 +313,54 @@ mod tests {
         assert!(
             fit_transform(FitMode::FillProportionally, None, Bounds::ZERO, 10.0, 10.0).is_none()
         );
+    }
+}
+
+/// Mirrors IDML's `<FrameFittingOption>` — an optional element nested
+/// inside a Rectangle (or referenced via `AppliedObjectStyle`) that
+/// describes how a placed image fits the frame.
+///
+/// Crop values are signed point offsets *from the corresponding frame
+/// edge inward*. Negative crops grow the image outside the frame
+/// (typical for `Proportionally` / `FillProportionally` fits where the
+/// image is scaled to cover the frame and the overflow is meant to be
+/// clipped). InDesign bakes these out when the user picks a fit, so
+/// the renderer just trusts whatever number lands here.
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+pub struct FrameFittingOption {
+    pub left_crop: Option<f32>,
+    pub top_crop: Option<f32>,
+    pub right_crop: Option<f32>,
+    pub bottom_crop: Option<f32>,
+    /// `FittingOnEmptyFrame` value: `None | Proportionally |
+    /// FillProportionally | FitContent | FitContentToFrame |
+    /// ContentAwareFit`. A frame with an inner image transform or with
+    /// crops is placed by those (InDesign's resolved placement). A frame
+    /// with neither is placed by this fit, through
+    /// [`crate::fitting::fit_transform`] — a picture placed through the
+    /// authoring doors before any transform is baked.
+    pub fitting_on_empty_frame: Option<String>,
+    /// `FittingAlignment` — the reference point the content is pinned
+    /// to when the fit is reapplied (`TopLeftPoint`, `CenterPoint`,
+    /// …). `None` ⇒ inherit (`CenterPoint`). W0.3 surfaces it as
+    /// `FrameFittingReferencePoint`; the crops drive placement today.
+    pub reference_point: Option<String>,
+    /// `AutoFit="true"` — when set, InDesign re-runs the fit whenever
+    /// the frame is resized. `None` ⇒ false. Surfaced as
+    /// `FrameAutoFit`; informational until the live-fit pass lands.
+    pub auto_fit: Option<bool>,
+}
+
+impl FrameFittingOption {
+    /// No knob is set: the frame is as if it had no `<FrameFittingOption>`,
+    /// which is how a write that clears the last knob leaves it.
+    pub fn is_empty(&self) -> bool {
+        self.left_crop.is_none()
+            && self.top_crop.is_none()
+            && self.right_crop.is_none()
+            && self.bottom_crop.is_none()
+            && self.fitting_on_empty_frame.is_none()
+            && self.reference_point.is_none()
+            && self.auto_fit.is_none()
     }
 }

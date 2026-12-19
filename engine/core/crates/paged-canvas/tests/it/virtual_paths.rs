@@ -44,10 +44,11 @@ fn fixture(name: &str) -> Vec<u8> {
 }
 
 /// Rows whose op the engine keeps out of the undo log even through a
-/// `Set`. None since v71: the application-state lanes (colour management,
-/// proofing, inks, document defaults) log a reversible record when a `Set`
-/// resolves to them, so every row is probed for undo.
-const NOT_UNDOABLE_OPS: &[&str] = &[];
+/// `Set`. The application-state lanes (colour management, proofing, inks,
+/// document defaults) log a reversible record when a `Set` resolves to
+/// them (v71); the session's view of hidden text (engine ADR 1397) is a
+/// view, never saved and never undone, however it is set.
+const NOT_UNDOABLE_OPS: &[&str] = &["setHiddenTextView"];
 
 /// Every object kind a row can live on, minted or found in one document.
 struct Targets {
@@ -1347,6 +1348,32 @@ fn every_derived_row_reads_what_its_collection_reports() {
                     _ => None,
                 };
                 (target, want)
+            }
+            // Engine ADR 1397 — the paint of the text a frame shows needs
+            // that text laid out: probed on a document with its font, read
+            // and written back as it was.
+            ("frame", "frameTextFillColor" | "frameTextFillTint") => {
+                let mut text = crate::core_gaps::model();
+                let target = VirtualTarget::Element {
+                    element_id: paged_wire::ElementId::TextFrame("tf".into()),
+                };
+                let label = format!("{} {}", row.address_kind, row.path);
+                let read = text
+                    .get_property(&target, row.path)
+                    .unwrap_or_else(|e| panic!("{label}: {e}"));
+                text.apply_mutation(&Mutation::Set {
+                    address: target.clone().into(),
+                    path: row.path.to_string(),
+                    value: read.clone(),
+                })
+                .unwrap_or_else(|e| panic!("{label}: {e:?}"));
+                assert_eq!(
+                    text.get_property(&target, row.path).expect("read back"),
+                    read,
+                    "{label}"
+                );
+                checked += 1;
+                continue;
             }
             ("frame", "page") => {
                 let page = m

@@ -251,6 +251,7 @@ fn document_with_group(group_xform: Option<[f32; 6]>) -> Document {
         },
     ));
     spread.groups.push(paged_model::Group {
+        text_wrap: None,
         self_id: Some("Group/g1".to_string()),
         members: vec![
             paged_model::FrameRef::TextFrame(0),

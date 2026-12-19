@@ -8,7 +8,7 @@
   `host.ts` (`WillSaveEvent.switching`), `editor.ts` (`ActivateReason`); `packages/plugin-sdk/src/open-documents.ts` (new:
   `OpenDocumentsBackend`), `harness-documents.ts` (new: `HeadlessHost.documents`),
   `harness-stores.ts` (the in-memory backends, moved out of `harness.ts`). plugin-sdk and
-  plugin-api move to 0.74.3-canary.179, `API_VERSION` to 0.2.623. Additive.
+  plugin-api move to 0.74.3-canary.180, `API_VERSION` to 0.2.624. Additive.
 
 ## Context
 
@@ -67,8 +67,9 @@ which act on what the user sees. It left four gaps:
 ## Consequences
 
 - A bundle keys what it keeps by `activeId()`, or starts over on `onDidOpen`. The built-ins
-  share three helpers for it (`platform/shared/helpers/src/open-document.ts`): `perDocument`,
-  `hostHere` and `documentStays`.
+  share four helpers for it (`platform/shared/helpers/src`): `perDocument`, `hostHere`,
+  `documentStays`, and `holdDocument` for a session that holds one document at a time (the
+  workbook, the sources): it stays in its document until its work has ended.
 - `appliedSeq` counts per document: an amend remembered for one document names another step in
   the next. It is state like any other.
 - What a bundle holds only in memory and drops on `onDidOpen` is read again when the user comes

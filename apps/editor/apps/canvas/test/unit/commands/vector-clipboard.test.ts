@@ -225,4 +225,33 @@ describe("ADR 289: the vector clipboard [editor-shell.vector-clipboard]", () => 
     expect(await text(store.item?.["image/svg+xml"])).toBe(SVG);
     expect(store.item?.["text/html"]).toBeDefined();
   });
+
+  test("a paste right after a copy waits for it, and a refused copy does not stop the paste", async () => {
+    const store = fakeClipboard(() => true);
+    store.item = { "text/plain": new Blob(["before"]) };
+    const backend = createEditorClipboardBackend();
+    const write = navigator.clipboard.write.bind(navigator.clipboard);
+    navigator.clipboard.write = async (items) => {
+      await new Promise((r) => setTimeout(r, 20));
+      return write(items);
+    };
+    const copied = backend.write({ tabular: { rows: [["2"], ["3"]] } });
+    expect((await backend.read())?.tabular?.rows).toEqual([["2"], ["3"]]);
+    await copied;
+
+    // Page items, and the one clipboard both use: a bundle's paste after an
+    // object's copy waits for that copy too.
+    const system = browserClipboard();
+    const object = system.write({ text: "object", html: "<i>object</i>" });
+    expect((await system.read())?.text).toBe("object");
+    await object;
+    const again = system.write({ text: "again", html: "" });
+    expect((await backend.read())?.text).toBe("again");
+    await again;
+
+    navigator.clipboard.write = () => Promise.reject(new Error("denied"));
+    const refused = backend.write({ tabular: { rows: [["9"]] } });
+    expect((await backend.read())?.text).toBe("again");
+    expect(refused).rejects.toThrow("denied");
+  });
 });

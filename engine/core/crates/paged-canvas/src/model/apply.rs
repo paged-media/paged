@@ -117,6 +117,15 @@ fn created_page_ids(
                 created_page_ids(f, i, out);
             }
         }
+        // A copy (a page's, or a whole spread's: engine ADR 1397) names
+        // every page it put in place in its redo payload.
+        (
+            Operation::DuplicatePage {
+                clone_spread_json: Some(json),
+                ..
+            },
+            _,
+        ) => out.extend(paged_mutate::clone_page_ids(json).into_iter().map(PageId)),
         (_, Operation::Batch { ops }) => {
             for i in ops.iter().rev() {
                 created_page_ids(&Operation::Batch { ops: Vec::new() }, i, out);
@@ -254,7 +263,9 @@ fn changes_page_list(mutation: &Mutation) -> bool {
         // W0.5 — DuplicatePage adds a spread; the others change page
         // labels/masters but keep the page count, so they don't force a
         // grid rebuild.
-        | Mutation::DuplicatePage { .. } => true,
+        | Mutation::DuplicatePage { .. }
+        // Engine ADR 1397 — a whole spread's copy.
+        | Mutation::DuplicateSpread { .. } => true,
         Mutation::Batch { ops } => ops.iter().any(changes_page_list),
         _ => false,
     }
@@ -729,6 +740,10 @@ impl CanvasModel {
                 changed_ids: None,
             });
         }
+        // Engine ADR 1397 — the session's view of hidden text.
+        if let Mutation::SetHiddenTextView { show } = mutation {
+            return self.apply_hidden_text_view(*show);
+        }
         // Concept 2 (Ink Manager) — output-time ink settings.
         // Whole-row replace; not undoable; swatch identity untouched.
         if let Mutation::SetInkSetting {
@@ -903,6 +918,11 @@ impl CanvasModel {
                 leader.as_deref(),
                 *tab_position,
             )?),
+            // Engine ADR 1397 — these read the scene as it is when they
+            // apply (a batch's earlier children included).
+            Mutation::RemovePicture { element_id } => Some(self.lower_remove_picture(element_id)?),
+            Mutation::FitFrame { element_id, fit } => Some(self.lower_fit_frame(element_id, fit)?),
+            Mutation::DuplicateSpread { spread } => Some(self.lower_duplicate_spread(spread)?),
             _ => self.try_translate_frame_mutation_to_operation(mutation, &mut 0),
         };
         if let Some(op) = lowered {
