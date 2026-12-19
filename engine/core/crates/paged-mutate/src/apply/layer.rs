@@ -1052,18 +1052,15 @@ pub(super) fn apply_create_group(
         ordered.sort_by_key(|(pos, _)| *pos);
         let members_in_order: Vec<FrameRef> = ordered.iter().map(|(_, r)| *r).collect();
         spread.groups.push(paged_model::Group {
-            text_wrap: None,
             self_id: Some(self_id.clone()),
             members: members_in_order.clone(),
             transparency: restored_transparency(spec),
             item_transform: spec.item_transform,
-            // C-18: a scene-created group has no IDML corner attributes
-            // to carry (and a group never renders them anyway).
-            corner_radius: None,
-            corner_option: None,
-            corners: Default::default(),
             clip: spec.clip,
-            effect_stack: Vec::new(),
+            // C-18: a scene-created group has no IDML corner attributes
+            // to carry (and a group never renders them anyway), no wrap
+            // and no effects.
+            ..Default::default()
         });
         // The recorded slot is where `FrameRef::Group(new_group_idx)`
         // goes in the parent's members. Remove the member entries (may
@@ -1102,18 +1099,15 @@ pub(super) fn apply_create_group(
         let members_doc_order: Vec<FrameRef> = ordered.iter().map(|(_, r)| *r).collect();
         let slots: Vec<u32> = ordered.iter().map(|(pos, _)| *pos as u32).collect();
         spread.groups.push(paged_model::Group {
-            text_wrap: None,
             self_id: Some(self_id.clone()),
             members: members_doc_order.clone(),
             transparency: restored_transparency(spec),
             item_transform: spec.item_transform,
-            // C-18: a scene-created group has no IDML corner attributes
-            // to carry (and a group never renders them anyway).
-            corner_radius: None,
-            corner_option: None,
-            corners: Default::default(),
             clip: spec.clip,
-            effect_stack: Vec::new(),
+            // C-18: a scene-created group has no IDML corner attributes
+            // to carry (and a group never renders them anyway), no wrap
+            // and no effects.
+            ..Default::default()
         });
         // Remove the member entries (which MAY be `FrameRef::Group`s in
         // v2 nested create), THEN re-insert the new group ref at the

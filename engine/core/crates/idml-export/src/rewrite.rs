@@ -9312,16 +9312,10 @@ mod tests {
         item_transform: Option<[f32; 6]>,
     ) -> idml_import::Group {
         idml_import::Group {
-            text_wrap: None,
             self_id: Some(self_id.to_string()),
             members,
-            transparency: Default::default(),
             item_transform,
-            corner_radius: None,
-            corner_option: None,
-            corners: Default::default(),
-            clip: false,
-            effect_stack: Vec::new(),
+            ..Default::default()
         }
     }
 
