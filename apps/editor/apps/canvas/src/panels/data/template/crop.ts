@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The crop sheet's maths (the brief's 14.04; engine ADR 1396): a picture
+// The crop sheet's maths (the brief's 14.04; engine ADR 1399): a picture
 // placed in its frame by a zoom and an offset. The zoom is the picture's
 // scale against the scale at which it just covers the frame (100 %), the
 // engine's measure for the template's bounds; the offset moves it from the

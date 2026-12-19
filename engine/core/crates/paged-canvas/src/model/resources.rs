@@ -290,7 +290,7 @@ impl CanvasModel {
         if let Some(img) = self.image_decode_cache.borrow().get(link) {
             return Some((img.width, img.height));
         }
-        // Engine ADR 1396 — a picture placed from a `data:` URI (a template
+        // Engine ADR 1399 — a picture placed from a `data:` URI (a template
         // field's upload) carries its size in the link, with no render yet.
         let bytes = link
             .starts_with("data:")

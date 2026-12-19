@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Engine ADR 1396 — the places a field's value goes to, each with its own
+//! Engine ADR 1399 — the places a field's value goes to, each with its own
 //! fit: a field with several targets (the same name on the front and the
 //! back of a card) is checked target by target, a remedy the author
 //! approved is in force on one target or none, and a picture's zoom is
@@ -30,7 +30,7 @@ use super::element_of;
 use crate::element_selection::ElementId;
 use crate::model::CanvasModel;
 
-/// One place a field's value goes to (engine ADR 1396): the field's own
+/// One place a field's value goes to (engine ADR 1399): the field's own
 /// item first, then its further targets, each with its own fit.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
@@ -105,7 +105,7 @@ impl CanvasModel {
             .count() as u32
     }
 
-    /// The rows of a field's targets (engine ADR 1396). Empty for a field
+    /// The rows of a field's targets (engine ADR 1399). Empty for a field
     /// whose value is not an item's own (a variable, a run, alternates, a
     /// module's part).
     pub(super) fn field_targets(
@@ -232,7 +232,7 @@ impl CanvasModel {
     }
 
     /// The zoom of the picture in the graphic frame `raw` (engine ADR
-    /// 1396): its scale, or `with`'s when given, against the scale at
+    /// 1399): its scale, or `with`'s when given, against the scale at
     /// which it fills the frame, in percent. `None` for a frame with no
     /// picture of a known size, or one whose picture is stretched over
     /// the frame (no transform of its own and no fit).
@@ -270,7 +270,7 @@ impl CanvasModel {
         })
     }
 
-    /// Engine ADR 1396 — refuses a picture zoom a template's bounds do
+    /// Engine ADR 1399 — refuses a picture zoom a template's bounds do
     /// not allow: a session the policy binds moves the picture of a
     /// picture field with zoom bounds only within them. Every user edit
     /// that becomes an operation is checked here before it applies.

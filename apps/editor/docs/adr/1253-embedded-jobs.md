@@ -151,7 +151,7 @@ Test: `apps/canvas/test/embed/bridge-messages.dom.test.ts` (DL-14.11).
 
 Amended 2026-12-18 by Direct Layout track EM-1 (09.76, 14.01, 14.02, 14.04, 14.05), see
 [ADR 1248](1248-direct-layout-decisions.md) and engine
-[ADR 1396](../../../../engine/core/docs/adr/1396-a-field-goes-to-several-places-and-each-is-checked-on-its-own.md).
+[ADR 1399](../../../../engine/core/docs/adr/1399-a-field-goes-to-several-places-and-each-is-checked-on-its-own.md).
 
 - **Export is withheld in the engine too.** `permissions.export: false` adds the session
   override `["document.export", "deny"]` (`permissionOverrides` in `embed/permissions.ts`),

@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The copy editor's bar (study 09.76; engine ADR 1396): a caret in a
+// The copy editor's bar (study 09.76; engine ADR 1399): a caret in a
 // template field's text, in a session that fills the template, shows what
 // the field allows beside the text bar. The field, its paragraph style as
 // a readout (the template keeps the typography), the limit, how much of it

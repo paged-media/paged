@@ -229,13 +229,13 @@ pub struct TemplateFieldSummary {
     /// An alternates field's members, in its order (engine ADR 1017).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<AlternateMember>,
-    /// Engine ADR 1396 — where the value goes: the field's own item, then
+    /// Engine ADR 1399 — where the value goes: the field's own item, then
     /// its further targets, each with its own fit. Empty for a field whose
     /// value is not an item's own (a variable, a run, alternates, a
     /// module's part).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub targets: Vec<FieldTargetSummary>,
-    /// Engine ADR 1396 — the value fits every target: no story overflows
+    /// Engine ADR 1399 — the value fits every target: no story overflows
     /// and none sets more lines than it may, and a picture's zoom is
     /// within its bounds.
     pub fits: bool,
@@ -644,7 +644,7 @@ impl CanvasModel {
                         problem("the field does not allow this character style");
                         continue;
                     }
-                    // Engine ADR 1396 — the value goes to every target, each
+                    // Engine ADR 1399 — the value goes to every target, each
                     // story written the same way.
                     let stories: Vec<Option<String>> = if row.targets.is_empty() {
                         vec![row.story_id.clone()]
@@ -699,7 +699,7 @@ impl CanvasModel {
                         problem("required");
                         continue;
                     }
-                    // Engine ADR 1396 — the picture goes to every target.
+                    // Engine ADR 1399 — the picture goes to every target.
                     let items: Vec<String> = if row.targets.is_empty() {
                         vec![row.target_id.clone()]
                     } else {
@@ -714,7 +714,7 @@ impl CanvasModel {
                     }
                 }
                 (TemplateFieldKind::Visibility, FieldValue::Visible { visible }) => {
-                    // Engine ADR 1396 — every target is shown or hidden.
+                    // Engine ADR 1399 — every target is shown or hidden.
                     let elements: Vec<Option<ElementId>> = if row.targets.is_empty() {
                         vec![row.element_id.clone()]
                     } else {

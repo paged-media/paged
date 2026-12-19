@@ -206,7 +206,7 @@ fn the_script_surface_reaches_210_of_211() {
     // 1312); v91 clearProperty and setTextDefaults (engine ADR 1389); v92
     // replaceFont, setBookmarkDestination, the six article edits,
     // anchorFrame and setStyleExportTag (engine ADR 1394); applyFieldRemedy
-    // (engine ADR 1396).
+    // (engine ADR 1399).
     assert_eq!(ops_the_bridge_names().len(), 211);
     assert_eq!(paged_wire::MUTATION_NAMES.len(), 212);
 }

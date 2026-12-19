@@ -25,7 +25,6 @@
 import type { FontScope, WorkerToMain } from "../protocol";
 import type { CanvasClient } from "../client";
 import type { ClientCore } from "./core";
-import type { RegistryFace } from "./support";
 
 /** `CanvasClient.registerFont`. */
 export async function registerFont(
@@ -43,15 +42,7 @@ export async function registerFont(
   // loads, so each repeat was one more copy of the font in its memory
   // (PAR-2, ADR 248).
   if (documentScope && face === null) return;
-  const reply = await core.post({
-    kind: "registerFont",
-    payload: {
-      family,
-      style,
-      bytes: Array.from(bytes),
-      ...(options.scope ? { scope: options.scope } : {}),
-    },
-  });
+  const reply = await postFace(core, family, style, bytes, options.scope, null);
   if (reply.kind !== "fontRegistered") {
     if (face) core.forgetFace(face);
     throw new Error(`unexpected reply: ${reply.kind}`);
@@ -74,14 +65,35 @@ export async function registerDocumentFont(
   if (core.openDocId !== owner) {
     throw new Error("the document the face was given for has closed");
   }
-  const face: RegistryFace = { family, style, bytes: bytes.slice(), owner };
-  core.fontRegistry.push(face);
-  const reply = await core.post({
-    kind: "registerFont",
-    payload: { family, style, bytes: Array.from(bytes), scope: "document" },
-  });
-  if (reply.kind !== "fontRegistered") core.forgetFace(face);
-  return reply;
+  // Engine ADR 1396 — the engine keeps the face for this document alone:
+  // no other open document lays out with it, and a load that replaces this
+  // document, or its close, drops it.
+  return postFace(core, family, style, bytes, "document", owner);
+}
+
+/** Editor ADR 1250, decision 5 — a face goes to the engine as bytes, on the
+ *  binary door (the JSON envelope peaks at about 30 times the face's size).
+ *  `doc` null: a session face. */
+function postFace(
+  core: ClientCore,
+  family: string,
+  style: string | null,
+  bytes: Uint8Array,
+  scope: FontScope | undefined,
+  doc: string | null,
+): Promise<WorkerToMain> {
+  const copy = bytes.slice();
+  return core.postDirect(
+    {
+      op: "registerFont",
+      family,
+      style,
+      bytes: copy,
+      scope: scope ?? null,
+      doc,
+    },
+    [copy.buffer],
+  );
 }
 
 /** `CanvasClient.clearFontRegistry`. */

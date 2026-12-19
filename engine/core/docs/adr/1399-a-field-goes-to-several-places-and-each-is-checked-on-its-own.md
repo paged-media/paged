@@ -1,4 +1,4 @@
-# ADR 1396 — A field goes to several places, and each is checked on its own
+# ADR 1399 — A field goes to several places, and each is checked on its own
 
 - **Status:** Accepted 2026-12-18.
 - **Scope:** `paged-template` (an export permission, a field's further targets, approved

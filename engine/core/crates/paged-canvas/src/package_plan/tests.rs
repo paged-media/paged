@@ -240,6 +240,7 @@ fn the_wire_asks_with_a_name_alone() {
     let reply = WorkerToMain {
         seq: Some(1),
         protocol: crate::channel::PROTOCOL_VERSION,
+        doc: None,
         kind: WorkerToMainKind::PackagePlan(Box::new(plan(input(*query)))),
     };
     let wire = serde_json::to_value(&reply).unwrap();

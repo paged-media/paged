@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! A template field's approved remedy (engine ADR 1396): the author marks
+//! A template field's approved remedy (engine ADR 1399): the author marks
 //! a text frame as the field `name` and approves two lines; the filler puts
 //! the remedy in force there, or takes it away.
 

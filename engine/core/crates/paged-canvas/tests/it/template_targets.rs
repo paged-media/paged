@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Engine ADR 1396 — a field with several targets, each with its own fit;
+//! Engine ADR 1399 — a field with several targets, each with its own fit;
 //! a remedy the author approves, put in force on the target that does not
 //! fit; a picture's zoom held to the template's bounds; and an export a
 //! host withholds.

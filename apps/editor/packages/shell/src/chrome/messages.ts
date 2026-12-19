@@ -686,6 +686,8 @@ export const TOOL_RAIL = defineMessages("shell.toolRail", {
   pinned: "Pinned tools",
   pin: "Pin {tool}",
   unpin: "Unpin {tool}",
+  pinAlone: "Pin {tool} alone",
+  unpinAlone: "Unpin {tool} alone",
   moveUp: "Move {tool} up",
   moveDown: "Move {tool} down",
   opensWith: "A family opens with",

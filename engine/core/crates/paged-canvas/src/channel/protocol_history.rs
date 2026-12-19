@@ -986,7 +986,23 @@
 //     `snippet` and `at`.
 //   - A cell style's `cellInsetTop` … `cellInsetRight` are settable style paths.
 //   Additive, under the same protocol number.
-// v93 — a template field in several places (engine ADR 1396; Direct Layout EM-1), riding
+// v93, with it — several documents in one worker (engine ADR 1396; editor ADR 1250; Direct
+//   Layout EN-MD):
+//   - `doc` on `MainToWorker` and `WorkerToMain`: the document a message addresses, a
+//     reply or notice is about; absent addresses the active document, so a host that holds
+//     one document sends what it always sent.
+//   - `LoadDocument.open` and `NewBlankDocument.open` (`replace`, `add`); the binary load
+//     takes `doc` and `open` too.
+//   - `CloseDocument { doc }` answers `DocumentClosed { doc, active }`, `ActivateDocument
+//     { doc }` answers `DocumentActivated`, `RequestDocuments` answers `Documents { docs,
+//     active }`.
+//   - `RegisterFont` and `ClearFontRegistry` with `doc` address that document's own faces;
+//     without it the session's, in every open document (`FontRegistered.documents`,
+//     `FontRegistryCleared.documents`). `SetSessionPolicy` and `SetViewSettings` with `doc`
+//     set that document's.
+//   - `WorkerError::UnknownDocument` answers a message for a document that is not open.
+//   New message kinds an older worker cannot answer: they ride v93.
+// v93 — a template field in several places (engine ADR 1399; Direct Layout EM-1), riding
 // the v93 bump:
 //   - Mutation `applyFieldRemedy { field, frameId, remedy? }`: an approved remedy put in
 //     force on one of a field's targets, or taken away.

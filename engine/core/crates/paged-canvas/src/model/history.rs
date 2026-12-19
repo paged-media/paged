@@ -272,7 +272,7 @@ impl CanvasModel {
         // A gesture's own commit applies after it has let go of the
         // document (`commit_gesture` takes the session first).
         self.refuse_during_gesture()?;
-        // Engine ADR 1396 — a picture field's zoom bounds.
+        // Engine ADR 1399 — a picture field's zoom bounds.
         self.refuse_zoom(&op)?;
         // W1.24 (audit B18) — time the scene edit; the rebuild folds it
         // into RebuildStats.op_apply_ms.

@@ -18,7 +18,7 @@
  */
 
 // A business card for the template studies (Direct Layout 09.76, 14.01,
-// 14.02, 14.04, 14.05; engine ADR 1396): the customer's name on a wide
+// 14.02, 14.04, 14.05; engine ADR 1399): the customer's name on a wide
 // frame (the front) and a narrow one (the back), a logo, and a picture
 // frame holding a 400 × 200 px picture. The text is set in Inter, so it
 // lays out once a test registers the face (`withInter`). `fields` are

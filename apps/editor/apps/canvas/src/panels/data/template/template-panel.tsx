@@ -71,7 +71,7 @@ import { TemplateFormPanel } from "./form-panel";
 import { PANEL, PREFLIGHT, findingText } from "./messages";
 import { styleName, type Breaks } from "./styled-text";
 
-// Engine ADR 1396 (the brief's 14.01): a field's input, its places and
+// Engine ADR 1399 (the brief's 14.01): a field's input, its places and
 // what may make it fit, kept beside the editor that alone shows them.
 const PLACES = defineMessages("templatePlaces", {
   input: "Input",
@@ -149,7 +149,7 @@ interface ItemPolicy {
     };
     module?: { kind: string; grants?: string[]; def?: unknown };
     members?: string[];
-    // Engine ADR 1396 — the further places the value goes to, and the
+    // Engine ADR 1399 — the further places the value goes to, and the
     // author's word for each.
     targets?: { item: string; place?: string }[];
     place?: string;
@@ -346,7 +346,7 @@ function FieldEditor({
   const [breaks, setBreaks] = useState<Breaks | "">(
     field?.constraints?.breaks ?? "",
   );
-  // Engine ADR 1396 (the brief's 14.01): the places the value goes to,
+  // Engine ADR 1399 (the brief's 14.01): the places the value goes to,
   // the lines it may take and the remedy offered when it is too wide.
   const [place, setPlace] = useState(field?.place ?? "");
   const [targets, setTargets] = useState<

@@ -215,7 +215,7 @@ test.describe.serial("plugin menus — paged.image", () => {
     );
   });
 
-  test("Image/Brushes and fill/Load brush library (.abr)… — raises the Image panel and asks for an .abr file", async () => {
+  test("Image/Brushes and fill/Load brush library (.abr)… — raises Brush presets and asks for a brush library", async () => {
     covers("menu:Image/Brushes and fill/Load brush library (.abr)…");
     await expectGreyedAndInert(
       bare,
@@ -226,9 +226,11 @@ test.describe.serial("plugin menus — paged.image", () => {
       "Image/Brushes and fill/Load brush library (.abr)…",
       "media.paged.image.command.loadBrushLibrary",
     );
+    // The library loads into the one Brush presets list (Direct Layout
+    // 25.05): an .abr, or a library Brush presets exported.
     expect(out.shell).toEqual([
-      { door: "openPanel", arg: "media.paged.image.panel.adjustments" },
-      { door: "pickFile", arg: '{"accept":[".abr"]}' },
+      { door: "openPanel", arg: "media.paged.image.panel.brushPresets" },
+      { door: "pickFile", arg: '{"accept":[".abr",".json"]}' },
     ]);
     expect(out.after).toBe(out.before);
   });

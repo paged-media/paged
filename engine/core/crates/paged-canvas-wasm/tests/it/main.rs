@@ -6,6 +6,7 @@
 mod binary_doors;
 mod committed_change_reports;
 mod dispatch;
+mod documents;
 mod edit_reports;
 mod no_async_exports;
 mod package_plan;

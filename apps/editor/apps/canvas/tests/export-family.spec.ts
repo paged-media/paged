@@ -111,10 +111,13 @@ test.describe("Export family — Export Center", () => {
     await setMode(page, "export");
 
     await page.locator('[data-cockpit-action="export-center-pdf-x4"]').click();
-    await expect(page.locator("[data-export-dialog]")).toBeVisible();
-    await page.locator("[data-export-standard]").selectOption("pdf17");
+    const dialog = page.locator("[data-export-dialog]");
+    await expect(dialog).toBeVisible();
+    // The dialog's own form: Export settings shows the same form for the
+    // PDF target (Direct Layout 21.04), so the page holds two.
+    await dialog.locator("[data-export-standard]").selectOption("pdf17");
     const downloadPromise = page.waitForEvent("download");
-    await page.locator("[data-export-confirm]").click();
+    await dialog.locator("[data-export-confirm]").click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/\.pdf$/);
 

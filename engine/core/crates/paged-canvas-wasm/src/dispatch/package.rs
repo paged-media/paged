@@ -35,7 +35,7 @@ pub(super) fn export_idml(
             error: "no document loaded".into(),
         };
     };
-    // Engine ADR 1396 — the session's export permission.
+    // Engine ADR 1399 — the session's export permission.
     if let Some(error) = m.export_refusal() {
         return WorkerToMainKind::ExportIdmlFailed { error };
     }

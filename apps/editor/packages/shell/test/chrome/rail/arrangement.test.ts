@@ -27,8 +27,11 @@ import {
   arrangeRail,
   familyNamer,
   familyToolsOf,
+  pinnedToolOf,
+  pinSlotOf,
   railFaceOf,
   railPrefsOf,
+  toolPin,
 } from "../../../src/chrome/rail/arrangement";
 import {
   familyCardOf,
@@ -101,6 +104,53 @@ describe("arrangeRail", () => {
     expect(
       groups(arrangeRail({ slots, active: "shape", capacity: 2 })),
     ).toEqual(["select", "shape"]);
+  });
+
+  test("a tool pinned alone is a slot of its own beside its family's, stands for its family when in hand, and a short rail keeps it (Direct Layout 10.10)", () => {
+    const liquify = slot(
+      tool("warp", "liquify", { isGroupDefault: true }),
+      tool("twirl", "liquify"),
+      tool("wrinkle", "liquify"),
+    );
+    const rail = [...slots, liquify];
+    expect(pinnedToolOf(toolPin("twirl"))).toBe("twirl");
+    expect(pinnedToolOf("liquify")).toBeNull();
+    const alone = pinSlotOf(toolPin("twirl"), rail)!;
+    expect(alone.group).toBe(toolPin("twirl"));
+    expect(alone.members.map((m) => m.id)).toEqual(["twirl"]);
+    expect(alone.defaultTool.id).toBe("twirl");
+    expect(pinSlotOf(toolPin("gone"), rail)).toBeUndefined();
+
+    // Twirl in hand: its own pin stands for the family, no temporary slot.
+    const pinned = arrangeRail({
+      slots: rail,
+      pins: ["select", toolPin("twirl")],
+      active: "liquify",
+      activeTool: "twirl",
+    });
+    expect(groups(pinned)).toEqual(["select", toolPin("twirl")]);
+    expect(pinned.temporary).toBeNull();
+    // Wrinkle in hand: the family's slot joins for now.
+    const other = arrangeRail({
+      slots: rail,
+      pins: ["select", toolPin("twirl")],
+      active: "liquify",
+      activeTool: "wrinkle",
+    });
+    expect(groups(other)).toEqual(["select", toolPin("twirl"), "liquify"]);
+    expect(other.temporary).toBe("liquify");
+    // A short rail keeps Selection and the tool in hand's own pin.
+    expect(
+      groups(
+        arrangeRail({
+          slots: rail,
+          pins: ["type", "frame", toolPin("twirl"), "select"],
+          active: "liquify",
+          activeTool: "twirl",
+          capacity: 2,
+        }),
+      ),
+    ).toEqual([toolPin("twirl"), "select"]);
   });
 });
 

@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Engine ADR 1396 — a field's fit, target by target (the brief's 14.01 and
+// Engine ADR 1399 — a field's fit, target by target (the brief's 14.01 and
 // 14.05). The engine reads every place a field's value goes to with its
 // own fit and the remedy in force there; the form and the author's view
 // read them through these. Pure.

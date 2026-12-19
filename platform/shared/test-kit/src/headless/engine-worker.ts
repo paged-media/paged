@@ -29,8 +29,9 @@
 //     first, as the worker does;
 //   - `loadDocumentBinary` goes to `loadDocumentDirect` and answers
 //     `loadDocumentBinaryReply`;
-//   - the `direct` binary doors (scene images, parts, `mutateWithBytes`),
-//     answering byte reads on `directBytesReply`;
+//   - the `direct` binary doors (scene images, parts, `mutateWithBytes`,
+//     faces), answering byte reads on `directBytesReply`, each for the
+//     document it names (engine ADR 1396);
 //   - the Tier-3 resolver posts `resolutionDone` after a load, and once
 //     after a burst of edits settles (the worker debounces it by 300 ms;
 //     here a burst is "until the queue is empty");
@@ -159,9 +160,11 @@ export function createEngineWorker(
     }
     if (!json) return;
     try {
+      const doc = engine.activeDocument?.();
       postBack({
         seq: null,
         protocol,
+        ...(doc ? { doc } : {}),
         kind: "resolutionDone",
         payload: JSON.parse(json),
       });
@@ -174,6 +177,8 @@ export function createEngineWorker(
   const effects = (reply: { kind?: string }) => {
     switch (reply.kind) {
       case "documentLoaded":
+      case "documentActivated":
+      case "documentClosed":
         postResolution();
         return;
       case "mutationApplied":
@@ -232,6 +237,7 @@ export function createEngineWorker(
         `direct ${String(m["op"])}: this canvas-wasm has no binary door (protocol < 66)`,
       );
     const caller = (m["caller"] as string | null | undefined) ?? undefined;
+    const doc = (m["doc"] as string | null | undefined) ?? undefined;
     switch (m["op"]) {
       case "submitSceneImage": {
         if (!engine.submitSceneImageDirect) return missing();
@@ -248,6 +254,7 @@ export function createEngineWorker(
             y,
             w,
             h,
+            doc,
           ),
         );
       }
@@ -279,6 +286,7 @@ export function createEngineWorker(
             caller,
             rects,
             rgba,
+            doc,
           ),
         );
       }
@@ -290,6 +298,7 @@ export function createEngineWorker(
             m["path"] as string,
             caller,
             m["bytes"] as Uint8Array,
+            doc,
           ),
         );
       case "mutateWithBytes":
@@ -299,6 +308,7 @@ export function createEngineWorker(
             seq,
             m["mutationJson"] as string,
             m["bytes"] as Uint8Array,
+            doc,
           ),
         );
       case "amendWithBytes":
@@ -309,6 +319,7 @@ export function createEngineWorker(
             m["appliedSeq"] as number,
             m["mutationJson"] as string,
             m["bytes"] as Uint8Array,
+            doc,
           ),
         );
       case "readPagedPart":
@@ -316,7 +327,7 @@ export function createEngineWorker(
         return postBack({
           kind: "directBytesReply",
           seq,
-          bytes: engine.readPagedPartDirect(m["path"] as string) ?? null,
+          bytes: engine.readPagedPartDirect(m["path"] as string, doc) ?? null,
         });
       case "placedAssetBytes":
         if (!engine.placedAssetBytesDirect) return missing();
@@ -324,8 +335,21 @@ export function createEngineWorker(
           kind: "directBytesReply",
           seq,
           asset:
-            engine.placedAssetBytesDirect(m["elementId"] as string) ?? null,
+            engine.placedAssetBytesDirect(m["elementId"] as string, doc) ??
+            null,
         });
+      case "registerFont":
+        if (!engine.registerFontDirect) return missing();
+        return settleJson(
+          engine.registerFontDirect(
+            seq,
+            m["family"] as string,
+            (m["style"] as string | null | undefined) ?? undefined,
+            m["bytes"] as Uint8Array,
+            (m["scope"] as string | null | undefined) ?? undefined,
+            doc,
+          ),
+        );
     }
     return missing();
   };
@@ -374,6 +398,9 @@ export function createEngineWorker(
           m["bytes"] as Uint8Array,
           (m["font"] as Uint8Array | null) ?? undefined,
           (m["cmykIccProfile"] as Uint8Array | null) ?? undefined,
+          undefined,
+          (m["doc"] as string | null | undefined) ?? undefined,
+          (m["open"] as string | null | undefined) ?? undefined,
         );
         postBack({ kind: "loadDocumentBinaryReply", seq, replyJson });
         try {

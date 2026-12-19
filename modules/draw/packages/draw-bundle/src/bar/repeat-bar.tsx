@@ -22,6 +22,8 @@
 // mirror), Source (select the one definition the copies follow) and
 // Repeat options… (the panel). Nothing shows a value until a repeat is
 // selected: the controls are an existing repeat's, never a new one's.
+// A selection that holds no repeat is told what to select, and where a
+// repeat is made (Direct Layout 10.11).
 //
 // A change is a parameter write through the object model (draw ADR 323):
 // the recipe's parameters land in the document's label, undoably, and the
@@ -133,20 +135,36 @@ export async function readSelectedRepeat(
   };
 }
 
-export type RepeatBar = LiveRead<RepeatReading | null>;
+export type RepeatBar = LiveRead<RepeatReading | null> & {
+  /** True while the selection holds something and none of it belongs to
+   *  a repeat (a plain rectangle, say). */
+  miss: LiveRead<boolean>;
+};
 
 export function createRepeatBar(host: BundleHost): RepeatBar {
-  return createLiveRead<RepeatReading | null>(
-    null,
-    () => readSelectedRepeat(host),
-    (changed) => {
-      const off = watchSelectionAndDocument(host, changed);
-      const sub = linkIndex(host).onDidChange(changed);
-      return () => {
-        off();
-        sub.dispose();
-      };
+  const watch = (changed: () => void) => {
+    const off = watchSelectionAndDocument(host, changed);
+    const sub = linkIndex(host).onDidChange(changed);
+    return () => {
+      off();
+      sub.dispose();
+    };
+  };
+  const miss = createLiveRead<boolean>(
+    false,
+    async () => {
+      const ids = selectionNow(host);
+      return ids.length > 0 && (await repeatOfSelection(host, ids)) === null;
     },
+    watch,
+  );
+  return Object.assign(
+    createLiveRead<RepeatReading | null>(
+      null,
+      () => readSelectedRepeat(host),
+      watch,
+    ),
+    { miss },
   );
 }
 
@@ -181,7 +199,14 @@ export async function updateSelectedRepeat(
 
 function ModeControl({ host, bar }: { host: BundleHost; bar: RepeatBar }) {
   const reading = useBarStore(bar);
-  if (!reading) return <BarReadout id="repeat.mode" text={t(BAR.noRepeat)} />;
+  const miss = useBarStore(bar.miss);
+  if (!reading)
+    return (
+      <BarReadout
+        id="repeat.mode"
+        text={t(miss ? BAR.notRepeat : BAR.noRepeat)}
+      />
+    );
   return (
     <BarSegments
       id="repeat.mode"

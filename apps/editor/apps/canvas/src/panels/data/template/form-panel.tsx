@@ -567,7 +567,7 @@ function FieldRow({
           </StatusLine>
         ) : null}
         {(row.targets?.length ?? 0) > 0 ? (
-          // Engine ADR 1396, the brief's 14.05: place by place, with the
+          // Engine ADR 1399, the brief's 14.05: place by place, with the
           // remedies the author approved.
           <FieldFit row={row} />
         ) : row.overset ? (

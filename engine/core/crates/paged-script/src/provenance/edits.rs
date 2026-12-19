@@ -254,7 +254,7 @@ pub(crate) fn set_style_export_tag(
 /// `paged.applyFieldRemedy(field, frameId, remedy?)` → `true` when the
 /// remedy the field's author approves (`{ kind: "lines", lines }`) is in
 /// force on the field's target `frameId`; no `remedy` takes the one there
-/// away (engine ADR 1396).
+/// away (engine ADR 1399).
 pub(crate) fn apply_field_remedy(
     _: &JsValue,
     args: &[JsValue],

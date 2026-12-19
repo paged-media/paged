@@ -105,7 +105,7 @@ pub enum SvgExportError {
     UnknownPage(String),
     /// Some of the items are not on the page.
     Build(String),
-    /// Engine ADR 1396 — the session may not export the document.
+    /// Engine ADR 1399 — the session may not export the document.
     Refused(String),
 }
 

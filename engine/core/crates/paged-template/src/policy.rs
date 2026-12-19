@@ -33,7 +33,7 @@ use crate::permission::{PermSet, Permission};
 pub const TEMPLATE_KEY: &str = "x-paged:template";
 
 /// The label key on a field's target that records the remedy in force
-/// there (engine ADR 1396): written by `applyFieldRemedy`, a filler's
+/// there (engine ADR 1399): written by `applyFieldRemedy`, a filler's
 /// choice, not the author's policy.
 pub const REMEDY_KEY: &str = "x-paged:template-remedy";
 
@@ -107,7 +107,7 @@ pub enum OverflowRule {
 }
 
 /// A remedy the author approves for a text field whose value does not fit
-/// one of its targets (engine ADR 1396). Nothing applies one unasked: the
+/// one of its targets (engine ADR 1399). Nothing applies one unasked: the
 /// filler chooses it for the target that does not fit, and the value stays
 /// whole.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
@@ -134,7 +134,7 @@ impl OverflowRemedy {
 }
 
 /// How far a filler may zoom a picture field's picture inside its frame
-/// (engine ADR 1396): its scale against the scale at which it fills the
+/// (engine ADR 1399): its scale against the scale at which it fills the
 /// frame, in percent (100: the picture just covers the frame).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Tsify)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -153,7 +153,7 @@ impl ZoomBounds {
     }
 }
 
-/// A further item a field's value goes to (engine ADR 1396): the same
+/// A further item a field's value goes to (engine ADR 1399): the same
 /// value, with its own fit check.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -229,10 +229,10 @@ pub struct Constraints {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub breaks: Option<TextBreaks>,
     /// The remedies the author approves for a text field's value that does
-    /// not fit a target (engine ADR 1396), in the order to offer them.
+    /// not fit a target (engine ADR 1399), in the order to offer them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub remedies: Vec<OverflowRemedy>,
-    /// A picture field's zoom bounds (engine ADR 1396); absent, any zoom.
+    /// A picture field's zoom bounds (engine ADR 1399); absent, any zoom.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub zoom: Option<ZoomBounds>,
 }
@@ -286,7 +286,7 @@ pub struct FieldDef {
     /// hidden.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<String>,
-    /// The further items the value goes to (engine ADR 1396): a text,
+    /// The further items the value goes to (engine ADR 1399): a text,
     /// picture or visibility field set in several places, each checked on
     /// its own. The field's own item is its first target.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -403,7 +403,7 @@ pub fn write_envelope<T: Serialize>(policy: &T) -> String {
     serde_json::json!({ "v": ENVELOPE_VERSION, "data": policy }).to_string()
 }
 
-/// What a target's remedy label records (engine ADR 1396): the remedy in
+/// What a target's remedy label records (engine ADR 1399): the remedy in
 /// force, and the frame's auto-sizing before it, which taking the remedy
 /// away puts back.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

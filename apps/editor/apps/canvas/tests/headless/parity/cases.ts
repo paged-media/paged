@@ -1327,7 +1327,7 @@ export const PARITY_CASES: readonly ParityCase[] = [
       `paged.setStyleExportTag(${q(a.styleId)}, ${q(a.exportType)}, { tag: ${q(a.tag)}, class: ${q(a.class)} })`,
   },
   {
-    // Engine ADR 1396 — an approved remedy put in force on a field's
+    // Engine ADR 1399 — an approved remedy put in force on a field's
     // further target: the second text frame, named, takes the field's
     // value, and the author approved two lines.
     op: "applyFieldRemedy",

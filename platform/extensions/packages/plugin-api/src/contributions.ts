@@ -141,6 +141,7 @@ export type {
   ToolPreviewShape,
   ToolPreviewPolyline,
   ToolPreviewPath,
+  ToolPreviewFill,
   ToolPreviewText,
   ToolPreviewHandle,
   // Extensions ADR 1103 — the host Selection tools' handle router.

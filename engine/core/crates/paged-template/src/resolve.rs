@@ -49,7 +49,7 @@ pub struct PolicyIndex {
     /// the field's name (engine ADR 1017): showing or hiding them is
     /// filling the field.
     members: HashMap<String, String>,
-    /// The further targets of item fields (engine ADR 1396), by `Self`,
+    /// The further targets of item fields (engine ADR 1399), by `Self`,
     /// and the `Self` of the item that holds the field: filling the field
     /// writes them too.
     targets: HashMap<String, String>,
@@ -176,7 +176,7 @@ impl PolicyIndex {
     }
 
     /// The field whose further target the item `self_id` is (engine ADR
-    /// 1396), with the `Self` of the item that holds it.
+    /// 1399), with the `Self` of the item that holds it.
     pub fn target_of(&self, self_id: &str) -> Option<(&str, &FieldDef)> {
         let holder = self.targets.get(self_id)?;
         let field = self.items.get(holder)?.field.as_ref()?;
@@ -184,7 +184,7 @@ impl PolicyIndex {
     }
 
     /// The item field the item `self_id` takes part in as a target: its
-    /// own, or the one it is a further target of (engine ADR 1396).
+    /// own, or the one it is a further target of (engine ADR 1399).
     pub fn field_at(&self, self_id: &str) -> Option<&FieldDef> {
         self.items
             .get(self_id)
@@ -198,7 +198,7 @@ impl PolicyIndex {
     }
 
     /// The text field on the item `self_id`, if it is one or one of its
-    /// further targets (engine ADR 1396).
+    /// further targets (engine ADR 1399).
     pub fn text_field(&self, self_id: &str) -> Option<&FieldDef> {
         self.field_at(self_id)
             .filter(|f| f.kind == crate::policy::TemplateFieldKind::Text)
@@ -235,7 +235,7 @@ impl PolicyIndex {
         if self_id.is_some_and(|id| self.members.contains_key(id)) {
             set = set.union(crate::policy::TemplateFieldKind::Alternates.grants());
         }
-        // Engine ADR 1396: a further target is granted what its field
+        // Engine ADR 1399: a further target is granted what its field
         // grants, since filling the field writes it.
         if let Some((_, field)) = self_id.and_then(|id| self.target_of(id)) {
             set = set.union(field.grants());
@@ -305,7 +305,7 @@ pub fn alternate_members(doc: &Document, field: &FieldDef) -> Vec<(String, Optio
         .collect()
 }
 
-/// The further targets of a field (engine ADR 1396), in its order: each
+/// The further targets of a field (engine ADR 1399), in its order: each
 /// name and the `Self` of the document item that carries it, found as an
 /// alternates member is.
 pub fn field_targets(doc: &Document, field: &FieldDef) -> Vec<(String, Option<String>)> {

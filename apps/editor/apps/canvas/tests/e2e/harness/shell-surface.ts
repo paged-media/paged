@@ -316,6 +316,7 @@ export async function liveMenu(page: Page): Promise<MenuRow[]> {
               register(c: unknown): { dispose(): void };
               invoke(id: string): Promise<unknown>;
               get(id: string): { when?: unknown } | undefined;
+              applicability?(id: string, editor?: unknown): { state: string };
             };
           };
         };
@@ -352,13 +353,17 @@ export async function liveMenu(page: Page): Promise<MenuRow[]> {
         path: m.path,
         command: m.command,
         // ADR 249: the item's own `when`, its command registered, and the
-        // command's `when` (`entryApplies`).
+        // command's `when` (`entryApplies`); ADR 1218: the command's own
+        // `applicability` too (a target-typed verb asks for its target),
+        // the one answer the bar, the palette and `invoke` share.
         enabled:
           !m.disabled &&
           kind === "item" &&
           applies(m.when) &&
           r.commands.get(m.command) !== undefined &&
-          applies(r.commands.get(m.command)?.when),
+          (r.commands.applicability
+            ? r.commands.applicability(m.command, editor).state === "here"
+            : applies(r.commands.get(m.command)?.when)),
         label,
         kind,
         seam: Boolean(m.disabled),
@@ -487,8 +492,10 @@ async function walk(
     Array.from(el.children).map((child) => {
       const c = child as HTMLElement;
       const clone = c.cloneNode(true) as HTMLElement;
+      // The key column, and the ↗ of a row that opens another site (editor
+      // ADR 1218, amended for chapter 33), are not the row's label.
       clone
-        .querySelectorAll("[data-menu-accelerator]")
+        .querySelectorAll("[data-menu-accelerator], [data-menu-external]")
         .forEach((n) => n.remove());
       clone.querySelectorAll("span").forEach((n) => {
         if (n.textContent?.trim() === "soon") n.remove();
@@ -579,7 +586,7 @@ export async function menuRow(
       if (c.hasAttribute("data-menu-submenu")) return false;
       const clone = c.cloneNode(true) as HTMLElement;
       clone
-        .querySelectorAll("[data-menu-accelerator]")
+        .querySelectorAll("[data-menu-accelerator], [data-menu-external]")
         .forEach((x) => x.remove());
       clone.querySelectorAll("span").forEach((x) => {
         if (x.textContent?.trim() === "soon") x.remove();

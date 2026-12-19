@@ -88,7 +88,7 @@ pub enum Permission {
     #[serde(rename = "document.metadata")]
     DocumentMetadata,
     /// Export the document: write it out as a PDF, an IDML package or an
-    /// SVG (engine ADR 1396). Saving it to its host is not exporting it.
+    /// SVG (engine ADR 1399). Saving it to its host is not exporting it.
     #[serde(rename = "document.export")]
     DocumentExport,
     /// Write the template policy itself: the `x-paged:template` labels, the
@@ -239,7 +239,7 @@ pub enum Role {
 impl Role {
     /// What the role may do before the document says anything. A filler
     /// and a viewer change nothing the document does not open to them, and
-    /// may export what they see (engine ADR 1396): a host that withholds
+    /// may export what they see (engine ADR 1399): a host that withholds
     /// export says so with a session override.
     pub fn defaults(self) -> PermSet {
         match self {
@@ -280,7 +280,7 @@ pub struct SessionPolicy {
 }
 
 impl SessionPolicy {
-    /// Whether this session may export the document (engine ADR 1396): the
+    /// Whether this session may export the document (engine ADR 1399): the
     /// role's defaults, the document's own grants and the host's
     /// overrides, as for any document-wide permission.
     pub fn may_export(&self, index: &crate::PolicyIndex) -> bool {

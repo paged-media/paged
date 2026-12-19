@@ -2815,7 +2815,7 @@ pub enum Mutation {
         #[serde(default)]
         class: Option<String>,
     },
-    /// v93 (engine ADR 1396) — put a remedy the template's author approves
+    /// v93 (engine ADR 1399) — put a remedy the template's author approves
     /// in force on `frame_id`, a target of the text field `field` (its own
     /// frame or a further target), or with no `remedy` take the one in
     /// force there away. A `lines` remedy lets the value take up to that

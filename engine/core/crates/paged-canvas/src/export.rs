@@ -99,7 +99,7 @@ impl CanvasExportSession {
         model: &CanvasModel,
         wire: &ExportPdfWireOptions,
     ) -> Result<(Self, usize), String> {
-        // Engine ADR 1396 — a session that may not export is refused here.
+        // Engine ADR 1399 — a session that may not export is refused here.
         if let Some(refusal) = model.export_refusal() {
             return Err(refusal);
         }

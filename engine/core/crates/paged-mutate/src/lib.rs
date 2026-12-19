@@ -103,7 +103,7 @@ pub use operation::{
     ThemeColorSpec, ThemeFontsSpec, ThemeRefSpec, ThemeSlotSwatchSpec, ThemeSpec, Value,
     ZOrderTarget,
 };
-/// Engine ADR 1396 — the remedy a template field's author approves, as
+/// Engine ADR 1399 — the remedy a template field's author approves, as
 /// the wire's `applyFieldRemedy` carries it.
 pub use paged_template::OverflowRemedy;
 pub use path_math::fit_polyline_to_anchors;

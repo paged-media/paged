@@ -375,7 +375,7 @@ test.describe("U7 — paged.insert.* command authoring", () => {
     expect(await elementProperties(page, outcome.createdId!)).toBeNull();
   });
 
-  test("Place image: filechooser → CLICK to position → aspect-fit frame filled with the picked bytes; two undos unwind it @feat:editor-shell.command-authoring @level:happy", async ({
+  test("Place image: filechooser → CLICK to position → aspect-fit frame filled with the picked bytes; one undo unwinds it @feat:editor-shell.command-authoring @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
@@ -432,13 +432,9 @@ test.describe("U7 — paged.insert.* command authoring", () => {
     // from two placements and requires the two answers to agree.
     expect(Math.abs(left - (pageW - 40) / 2)).toBeGreaterThan(2);
 
-    // Sequential compound (commands/insert/index.ts fact 3): undo #1 pops
-    // the bytes (the frame survives, image-less); undo #2 removes the
-    // frame.
-    await undoOnce(page);
-    const afterFirstUndo = await geometryOf(page, outcome.createdId!);
-    expect(afterFirstUndo).not.toBeNull();
-    expect(afterFirstUndo!.hasImage).toBe(false);
+    // One batch (commands/insert/index.ts fact 3, Direct Layout 09.25):
+    // the frame and its picture are one undo step, so one undo removes
+    // both.
     await undoOnce(page);
     expect(await elementProperties(page, outcome.createdId!)).toBeNull();
   });
@@ -610,7 +606,7 @@ test.describe("U7 — paged.insert.* command authoring", () => {
     await expect.poll(pageCount).toBe(before);
   });
 
-  test("File menu: Place… is a REAL, enabled item (the seam is retired) @feat:editor-shell.command-authoring @level:happy", async ({
+  test("File menu: Place image… is a REAL, enabled item (the seam is retired) @feat:editor-shell.command-authoring @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
@@ -621,7 +617,7 @@ test.describe("U7 — paged.insert.* command authoring", () => {
       .getByRole("menubar")
       .getByRole("menuitem", { name: "File", exact: true })
       .click();
-    const place = page.getByRole("menuitem", { name: /^Place…/ });
+    const place = page.getByRole("menuitem", { name: /^Place image…/ });
     await expect(place).toBeVisible();
     // Enabled — no grey, and no "soon" badge (the honest-stub marker).
     await expect(place).not.toHaveAttribute("data-disabled", /.*/);
@@ -644,10 +640,16 @@ test.describe("U7 — paged.insert.* command authoring", () => {
       '[data-palette-unavailable="paged.insert.textFrame"]',
     );
     await expect(row).toBeVisible();
-    await expect(row).toHaveAttribute("aria-disabled", "true");
+    // Greyed by style, still reachable by the arrows and a screen reader
+    // (editor ADR 1218, amended 2026-12-18): Enter on it runs nothing and
+    // keeps the palette open.
+    await expect(row).toHaveAttribute("data-palette-greyed", "");
     await expect(row.locator("[data-palette-why]")).toHaveText(
       "Open a document first.",
     );
+    await expect(row).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Enter");
+    await expect(input).toBeVisible();
     await page.keyboard.press("Escape");
 
     // Invoke: a clean refusal — resolves undefined, the handler never

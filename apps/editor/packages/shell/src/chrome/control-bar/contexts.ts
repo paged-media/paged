@@ -290,7 +290,7 @@ export function turned(m: readonly number[] | null): boolean {
 
 /** Whether the caret is in a template field's text in a session that
  *  fills the template (09.76): the field's own story or one of the further
- *  places its value goes to (engine ADR 1396). Read again on every change
+ *  places its value goes to (engine ADR 1399). Read again on every change
  *  to the document. */
 function useCaretInField(): boolean {
   const client = useOptionalCanvasClient();

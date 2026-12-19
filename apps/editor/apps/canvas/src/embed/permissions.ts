@@ -28,7 +28,7 @@
 // ignored with a diagnostic: an unrecognized permission cannot enlarge the
 // editor.
 //
-// Export is the engine's too (engine ADR 1396, amendment of 2026-12-18 to
+// Export is the engine's too (engine ADR 1399, amendment of 2026-12-18 to
 // editor ADR 1253): `export: false` also withholds the template permission
 // `document.export` from the session, so a script, a plugin or the CLI
 // that asks the engine for a PDF, an IDML or an SVG directly is refused

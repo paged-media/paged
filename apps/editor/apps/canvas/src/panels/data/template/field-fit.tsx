@@ -18,7 +18,7 @@
  */
 
 // A field's fit, place by place, and the remedies its author approves (the
-// brief's 14.05; engine ADR 1396). A name set on the front and the back of
+// brief's 14.05; engine ADR 1399). A name set on the front and the back of
 // a card is checked on each: the row says where it fits and where it does
 // not, Show on card selects the place that does not and fits it in the
 // window, and each remedy the author approved for it is one button. The

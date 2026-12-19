@@ -19,7 +19,7 @@
 //! The Direct Layout panels' edits (engine ADR 1394) in the sweep: an
 //! article, a bookmark's destination and an export tag print nothing; a
 //! font replaced and a frame anchored in the text move what is drawn. A
-//! template field's approved remedy (engine ADR 1396) grows its overset
+//! template field's approved remedy (engine ADR 1399) grows its overset
 //! frame, and the text it held back prints.
 
 use super::*;

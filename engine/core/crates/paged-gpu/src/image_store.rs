@@ -37,6 +37,11 @@
 //! ([`DEFAULT_BUDGET_BYTES`], [`set_budget`]); past it the pictures drawn
 //! longest ago go first. A decode larger than the whole budget is drawn and
 //! not kept. [`stats`] says what it holds.
+//!
+//! Several documents share the store (editor ADR 1250, engine ADR 1396): a
+//! decode is tagged with the document that drew it ([`set_owner`], the one
+//! the worker addresses), and closing or replacing a document evicts its
+//! decodes alone ([`evict_owner`]), the other documents' stay.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -157,12 +162,16 @@ struct Entry {
     gpu: Option<vello::peniko::ImageData>,
     bytes: usize,
     used: u64,
+    /// The document that drew it first ([`set_owner`]).
+    owner: u32,
 }
 
 struct Store {
     entries: HashMap<Key, Entry>,
     tick: u64,
     stats: StoreStats,
+    /// The document draws are tagged with now.
+    owner: u32,
 }
 
 impl Store {
@@ -175,8 +184,9 @@ impl Store {
     }
 
     /// Hold `entry`, unless it is larger than the whole budget.
-    fn keep(&mut self, key: Key, entry: Entry) {
+    fn keep(&mut self, key: Key, mut entry: Entry) {
         self.stats.decodes += 1;
+        entry.owner = self.owner;
         if entry.bytes > self.stats.budget {
             self.stats.uncached += 1;
             return;
@@ -217,6 +227,7 @@ thread_local! {
             budget: DEFAULT_BUDGET_BYTES,
             ..StoreStats::default()
         },
+        owner: 0,
     });
 }
 
@@ -242,6 +253,30 @@ pub fn clear() {
         s.entries.clear();
         s.stats.bytes = 0;
         s.stats.entries = 0;
+    });
+}
+
+/// Tag the decodes made from now on with document `owner` (engine ADR
+/// 1396): the document the worker draws.
+pub fn set_owner(owner: u32) {
+    STORE.with(|s| s.borrow_mut().owner = owner);
+}
+
+/// Drop the decodes document `owner` made (it was closed or replaced); the
+/// other documents' stay. The counters and the budget stay.
+pub fn evict_owner(owner: u32) {
+    STORE.with(|s| {
+        let mut s = s.borrow_mut();
+        let mut freed = 0;
+        s.entries.retain(|_, e| {
+            let keep = e.owner != owner;
+            if !keep {
+                freed += e.bytes;
+            }
+            keep
+        });
+        s.stats.bytes -= freed;
+        s.stats.entries = s.entries.len();
     });
 }
 
@@ -328,6 +363,7 @@ pub(crate) fn pixmap(
                 gpu: None,
                 bytes,
                 used,
+                owner: 0,
             },
         );
         Some((pixmap, w, h))
@@ -410,6 +446,7 @@ pub(crate) fn image_data(
                 gpu: Some(data.clone()),
                 bytes,
                 used,
+                owner: 0,
             },
         );
         Some(data)

@@ -235,7 +235,7 @@ export interface HostSettings {
  *  drops, scripts and the API (`exportPdf` refuses with `notPermitted`).
  *  Only false changes anything; a name the editor does not know is
  *  ignored and reported as a `diagnostic`. A withheld export is refused
- *  by the engine as well (engine ADR 1396), so a script or a plugin
+ *  by the engine as well (engine ADR 1399), so a script or a plugin
  *  inside the editor cannot export either; saving is not an export. */
 export interface EditorPermissions {
   /** Export or download the document (PDF, IDML, SVG, assets). */

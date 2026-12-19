@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Engine ADR 1396 — a remedy the template's author approved, put in force
+//! Engine ADR 1399 — a remedy the template's author approved, put in force
 //! on one target of a text field, or taken away. The remedy's record is a
 //! label on the target's frame (`x-paged:template-remedy`), with the
 //! frame's auto-sizing before it; a `lines` remedy makes the frame grow in

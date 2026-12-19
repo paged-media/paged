@@ -1639,7 +1639,7 @@ pub enum Operation {
         tag: Option<String>,
         class: Option<String>,
     },
-    /// Engine ADR 1396 — `field`'s approved remedy on `frame_id` (`None`: off). Inverse: a batch.
+    /// Engine ADR 1399 — `field`'s approved remedy on `frame_id` (`None`: off). Inverse: a batch.
     ApplyFieldRemedy {
         field: String,
         frame_id: String,

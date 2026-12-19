@@ -19,7 +19,7 @@
 
 // The template's fields in several places, their fit, the crop sheet and
 // the customer preview (Direct Layout EM-1: 14.01, 14.02, 14.04, 14.05;
-// engine ADR 1396; editor ADR 1253, amendment of 2026-12-18), over the
+// engine ADR 1399; editor ADR 1253, amendment of 2026-12-18), over the
 // real engine. Each study asserts the document, the history and what the
 // customer sees: never a picture of it.
 
@@ -573,7 +573,7 @@ describe("DL-14.04 — The crop sheet: zoom within the template's bounds, the de
   });
 });
 
-describe("A host's withheld export reaches the engine (engine ADR 1396)", () => {
+describe("A host's withheld export reaches the engine (engine ADR 1399)", () => {
   test("permissions.export false denies document.export: the engine refuses an IDML export, and saving goes on", async () => {
     covers("panel:paged.template.form");
     expect(permissionOverrides({ export: false, open: false })).toEqual([

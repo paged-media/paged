@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The copy editor's bar (Direct Layout 09.76; engine ADR 1396), over the
+// The copy editor's bar (Direct Layout 09.76; engine ADR 1399), over the
 // real engine: a filler's caret in a template field's text shows what the
 // field allows (its style as a readout, the limit, what is used, the fit
 // with the approved route to make it fit, the next field), and neither a

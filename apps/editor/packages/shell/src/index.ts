@@ -538,6 +538,7 @@ export {
   type SelectionState,
   type ToolPreviewGrid,
   type ToolPreviewPath,
+  type ToolPreviewFill,
   type ToolPreviewPolyline,
   type ToolPreviewShape,
   // K-9 — what the tool-preview slot holds: one shape or a list.

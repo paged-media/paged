@@ -49,7 +49,7 @@ export interface FormProgress {
   /** Required fields still empty, in the form's order. */
   requiredMissing: string[];
   /** Fields whose value does not fit one of the places it goes to (engine
-   *  ADR 1396: every target is checked on its own). */
+   *  ADR 1399: every target is checked on its own). */
   overset: string[];
   /** The field to fill next: the first required one still empty, else the
    *  first empty one; null when every field holds a value. */

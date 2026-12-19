@@ -51,7 +51,7 @@ pub struct TemplateFinding {
     /// `imageNotReplaceable`, `textHasNoStory`, `requiredHidden`,
     /// `fieldOnParentPage`, `linkMissing`, `styleUnknown`,
     /// `stylesOnNonText`, `alternatesTooFew`, `alternateMissing`,
-    /// `alternateNotOne`; engine ADR 1396: `targetsOnKind`,
+    /// `alternateNotOne`; engine ADR 1399: `targetsOnKind`,
     /// `targetMissing`, `targetIsField`, `targetKind`, `remediesOnNonText`,
     /// `remedyLines`, `zoomOnNonImage`, `zoomBounds`.
     pub code: String,
@@ -326,7 +326,7 @@ pub fn preflight(doc: &Document) -> Vec<TemplateFinding> {
         }
     }
 
-    // Engine ADR 1396: further targets, remedies and zoom bounds.
+    // Engine ADR 1399: further targets, remedies and zoom bounds.
     for (target, field) in index.fields() {
         let name = field.name.trim();
         if !field.targets.is_empty() && !field.takes_targets() {

@@ -905,7 +905,10 @@ export function activate(host: BundleHost): BundleHandle {
     // commands (Move to position; the deck's fonts in Fonts).
     const published = publishSlidePanelBindings(host);
     disposers.push(() => published.dispose());
-    const commands = contributeSlidePanelCommands(host);
+    const commands = contributeSlidePanelCommands(
+      host,
+      store ? () => store?.isDeck() ?? false : undefined,
+    );
     disposers.push(() => commands.dispose());
     for (const schema of slidePanels()) {
       if (store && schema.id === NOTES_PANEL_ID) continue;

@@ -60,7 +60,7 @@ impl CanvasModel {
         &self.session_policy
     }
 
-    /// Engine ADR 1396 — why this session may not export the document (a
+    /// Engine ADR 1399 — why this session may not export the document (a
     /// PDF, an IDML package, an SVG), when it may not: the host withholds
     /// `document.export` with a session override. `None`: it may.
     pub fn export_refusal(&self) -> Option<String> {

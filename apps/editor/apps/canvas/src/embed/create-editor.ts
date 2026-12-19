@@ -602,7 +602,7 @@ export async function createEditor(
     async exportPdf(options = {}) {
       // The one permission check (editor ADR 1253): the API asks what
       // File ▸ Export asks; the engine refuses it too, for the session's
-      // `document.export` override (engine ADR 1396).
+      // `document.export` override (engine ADR 1399).
       assertPermitted(registries.commands, EXPORT_PDF_COMMAND, "exportPdf");
       const r = await client.exportPdf(options);
       return r.bytes;

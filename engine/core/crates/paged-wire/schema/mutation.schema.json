@@ -7702,7 +7702,7 @@
           ]
         },
         {
-          "description": "v93 (engine ADR 1396) — put a remedy the template's author approves\nin force on `frame_id`, a target of the text field `field` (its own\nframe or a further target), or with no `remedy` take the one in\nforce there away. A `lines` remedy lets the value take up to that\nmany lines there: the frame grows in height, the type keeps its\nsize. Refused for a remedy the field does not approve. A filler may:\nit is filling the field. Undoable in one step.",
+          "description": "v93 (engine ADR 1399) — put a remedy the template's author approves\nin force on `frame_id`, a target of the text field `field` (its own\nframe or a further target), or with no `remedy` take the one in\nforce there away. A `lines` remedy lets the value take up to that\nmany lines there: the frame grows in height, the type keeps its\nsize. Refused for a remedy the field does not approve. A filler may:\nit is filling the field. Undoable in one step.",
           "type": "object",
           "properties": {
             "op": {
@@ -15166,7 +15166,7 @@
       ]
     },
     "OverflowRemedy": {
-      "description": "A remedy the author approves for a text field whose value does not fit\none of its targets (engine ADR 1396). Nothing applies one unasked: the\nfiller chooses it for the target that does not fit, and the value stays\nwhole.",
+      "description": "A remedy the author approves for a text field whose value does not fit\none of its targets (engine ADR 1399). Nothing applies one unasked: the\nfiller chooses it for the target that does not fit, and the value stays\nwhole.",
       "oneOf": [
         {
           "description": "The value may take up to `lines` lines in the target: its frame\ngrows in height to hold them, and the type keeps its size.",

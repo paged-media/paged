@@ -936,7 +936,7 @@ pub(crate) fn apply_inner(
             tag.as_deref(),
             class.as_deref(),
         ),
-        // Engine ADR 1396 — a field's remedy on one target.
+        // Engine ADR 1399 — a field's remedy on one target.
         Operation::ApplyFieldRemedy {
             field,
             frame_id,

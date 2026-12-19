@@ -379,7 +379,7 @@ export interface EditorInstance {
    *  as denials before the first paint, a ceiling no rule lifts. */
   readonly denials: readonly FeatureId[];
   /** The template permissions the host's permissions withhold in the
-   *  engine (engine ADR 1396): the session policy's overrides. */
+   *  engine (engine ADR 1399): the session policy's overrides. */
   readonly overrides: readonly [Permission, Override][];
   readonly problems: readonly ProfileProblem[];
   /** Called once the editor's client exists. */

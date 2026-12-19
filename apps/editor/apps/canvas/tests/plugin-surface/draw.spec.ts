@@ -245,6 +245,9 @@ const COMMANDS = [
   "media.paged.draw.command.shapeBuild",
   "media.paged.draw.command.widthProfile",
   "media.paged.draw.command.updateLinkedRecipes",
+  // Direct Layout 24.01 — Draw settings' index opens a saved definition in
+  // its options (Open in … options).
+  "media.paged.draw.command.openRecipeOptions",
   // WP6.1 (tools' commands, Select same, Global Edit), WP6.6 (Re-trace,
   // Image Trace options) and WP6.5 (Recolor Artwork, the Color Guide).
   "media.paged.draw.command.insertFlareOptions",
@@ -725,7 +728,7 @@ test.describe("plugin surface · paged.draw", () => {
     // 20 since the Pencil became the host's alone (draw ADR 359).
     expect(TOOLS).toHaveLength(39);
     expect(PANELS).toHaveLength(13);
-    expect(COMMANDS).toHaveLength(136);
+    expect(COMMANDS).toHaveLength(137);
   });
 
   // ── 2. the rail ───────────────────────────────────────────────────

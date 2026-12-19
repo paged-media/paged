@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The crop sheet (the brief's 14.04; engine ADR 1396): a picture field's
+// The crop sheet (the brief's 14.04; engine ADR 1399): a picture field's
 // picture positioned in its frame, full width under the field. The zoom
 // slider stays within the bounds the template sets (the engine refuses any
 // other zoom from a filler), the arrows and the arrow keys move the
