@@ -56,9 +56,11 @@ test.describe("journey · transforms", () => {
       if (!r) throw new Error("no page rect for the drawn frame");
       return r;
     };
-    const pivot = async (): Promise<[number, number]> => {
+    // The press, at the frame's lower right corner: rotate, scale and shear
+    // turn about the centre, and a press on the centre has no angle to it.
+    const corner = async (): Promise<[number, number]> => {
       const r = await rect();
-      return [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+      return [r.right, r.bottom];
     };
     type Rect = { top: number; left: number; bottom: number; right: number };
     const changed = (a: Rect, b: Rect) =>
@@ -92,7 +94,7 @@ test.describe("journey · transforms", () => {
       [ref],
       { kind: "rotate" },
       [{ delta: [0, -44], mods: { shift: false, alt: false } }],
-      { anchor: { pageId, pointInPage: await pivot() } },
+      { anchor: { pageId, pointInPage: await corner() } },
     );
     next = await rect();
     expect(changed(prev, next), "rotate reorients the frame").toBe(true);
@@ -104,7 +106,7 @@ test.describe("journey · transforms", () => {
       [ref],
       { kind: "scale" },
       [{ delta: [40, 28], mods: { shift: false, alt: false } }],
-      { anchor: { pageId, pointInPage: await pivot() } },
+      { anchor: { pageId, pointInPage: await corner() } },
     );
     next = await rect();
     expect(changed(prev, next), "scale resizes the frame").toBe(true);
@@ -116,7 +118,7 @@ test.describe("journey · transforms", () => {
       [ref],
       { kind: "shear" },
       [{ delta: [34, 0], mods: { shift: false, alt: false } }],
-      { anchor: { pageId, pointInPage: await pivot() } },
+      { anchor: { pageId, pointInPage: await corner() } },
     );
     next = await rect();
     expect(changed(prev, next), "shear skews the frame").toBe(true);

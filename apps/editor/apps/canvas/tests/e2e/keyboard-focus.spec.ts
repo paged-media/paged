@@ -232,10 +232,10 @@ test.describe("focus: the ring, the menus, the toolbars, the dialogs", () => {
     page,
   }) => {
     await openShell(page, { doc: true });
-    const shape = page.locator('[data-tool-slot="shape"]');
-    await shape.focus();
+    const pencil = rail.tool(page, "Pencil");
+    await pencil.focus();
     await page.keyboard.press("Shift+F10");
-    const flyout = page.locator('[data-tool-flyout="shape"]');
+    const flyout = page.getByRole("menu");
     await expect(flyout).toBeVisible();
     const items = flyout.locator('[role="menuitem"]');
     await expect(items.first()).toBeFocused();
@@ -243,7 +243,7 @@ test.describe("focus: the ring, the menus, the toolbars, the dialogs", () => {
     await expect(items.nth(1)).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(flyout).toHaveCount(0);
-    await expect(shape).toBeFocused();
+    await expect(pencil).toBeFocused();
   });
 
   test("the Export PDF dialog takes focus, keeps Tab inside, and gives focus back on Escape", async ({

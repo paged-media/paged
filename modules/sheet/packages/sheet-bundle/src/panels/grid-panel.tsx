@@ -530,7 +530,9 @@ function makeGridView(
     const onSvgMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
       if (!scene || e.button !== 0) return;
       pressed.current = true;
-      surfaceRef.current?.focus();
+      // No scroll: in a short panel it would move the cells under the pointer
+      // before the press is read.
+      surfaceRef.current?.focus({ preventScroll: true });
       const [xPt, yPt] = toPt(e);
       if (sel && hitFillHandle(scene, xPt, yPt)) {
         setFillDrag({ source: sel, target: null });

@@ -341,19 +341,40 @@ test.describe("E2E paragraph ops", () => {
     });
   });
 
-  // ── NOT fixture-shaped — engine gaps (W2.1 investigation) ─────────
-  // Each was probed against the live 0.35.1 wasm with dedicated fixture
-  // content; the blocker is an engine capability, not fixture content.
-
-  // paragraphHyphenation sets `para.hyphenation` (model + undo OK) and
-  // the composer reads it, but toggling it produced NO render delta on
-  // 0.35.1 across every content tried: a 130pt narrow column with a long
-  // word ("text · wrap · hyphenation" page), the wide pangram, and a
-  // LeftJustified paragraph. Ragged Knuth-Plass picks equally-good
-  // non-hyphenated breaks, and the narrow column overflows the long word
-  // rather than hyphenating. ENGINE GAP: the hyphenation toggle does not
-  // change the composed line breaks for any fixture-shaped content.
-  test.fixme("AC-E2E-PARA-hyphenation — paragraphHyphenation (toggle produces no composed-break delta on 0.35.1) @feat:editor-shell.panels.paragraph @level:happy", async () => {});
+  test("AC-E2E-PARA-hyphenation — paragraphHyphenation off re-breaks a narrow column @feat:editor-shell.panels.paragraph @level:happy", async ({
+    page,
+  }) => {
+    // Page "text · wrap · hyphenation" (idx 15) sets two long words in a
+    // 130 pt column. Hyphenation is on by default, so each breaks with a
+    // hyphen; off, neither does.
+    const story = await storyAtPage(page, 15);
+    const r = storyRange(story.selfId, 0, story.characterCount);
+    const frame = fx.frames.find((f) => f.pageIndex === 15)!;
+    const pi = fx.pages[15];
+    await opSandwich(page, {
+      pageId: pi.pageId,
+      pageWidthPt: pi.widthPt,
+      region: (await elementPageRectPt(page, frame.ref))!,
+      containment: false,
+      dumpModel: () => dumpElement(page, r),
+      apply: async () => {
+        await mutate(page, {
+          op: "setElementProperty",
+          args: {
+            elementId: r,
+            path: "paragraphHyphenation",
+            value: { type: "bool", value: false },
+          },
+        });
+      },
+      expectModel: async () => {
+        const v = (await readRangeProp(page, r, "paragraphHyphenation")) as {
+          value: boolean;
+        };
+        expect(v.value).toBe(false);
+      },
+    });
+  });
   // keep_lines_together / keep_with_next WERE recorded here as engine gaps
   // (stored, never read by the frame-break logic). Core's ADR 028 wired
   // the keep options into the composer by protocol 64; their op + layout

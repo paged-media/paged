@@ -24,6 +24,7 @@
 
 import { expect, test } from "@playwright/test";
 
+import { bar } from "../../drivers";
 import {
   content,
   get,
@@ -55,7 +56,9 @@ test.describe("journey · Word fields and the table of contents", () => {
     // The caret in the body: Word's keys apply.
     await select(page, await offsetOf(page, "See "));
     await expect(
-      page.locator('[data-control-bar="contributed"] [data-word-home]'),
+      bar
+        .region(page)
+        .getByRole("combobox", { name: "Paragraph style", exact: true }),
     ).toBeVisible({ timeout: 10_000 });
 
     // Shift+F9 shows the codes, again hides them.

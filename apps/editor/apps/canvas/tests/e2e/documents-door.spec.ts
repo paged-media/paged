@@ -35,6 +35,8 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { shell } from "../drivers";
+import * as documentTabs from "../drivers/document-tabs";
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
 
@@ -160,6 +162,19 @@ test.describe("D-26 — host.documents, the editor backend", () => {
     if (!first.opened) return;
     await edit(page, first.pageIds[0]);
     expect(await dirty(page)).toBe(true);
+
+    if (shell() === "direct") {
+      // Beside the edited copy, which stays open with its edit: nothing to
+      // ask (the question of an editor that holds one document is
+      // plugin-documents.dom.test.tsx's).
+      await startOpen(page, "Catalog (merged)");
+      expect((await openResult(page)).opened).toBe(true);
+      await documentTabs.expectOpenedBeside(page, 3);
+      expect(await dirty(page)).toBe(false);
+      await documentTabs.show(page, "Copy");
+      await expect.poll(() => dirty(page)).toBe(true);
+      return;
+    }
 
     // Cancel: the prompt names the plugin and the document; the answer
     // is `declined` and the edit survives.

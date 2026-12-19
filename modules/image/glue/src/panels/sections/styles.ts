@@ -47,9 +47,6 @@ export const panelTitle: CSSProperties = {
  *  the sections below scroll. Bleeds over the panel padding so the
  *  sections do not show through at its edges. */
 export const actionBar: CSSProperties = {
-  position: "sticky",
-  top: 0,
-  zIndex: 1,
   background: "var(--pg-bg)",
   margin: `0 calc(-1 * ${space[2]})`,
   padding: space[2],

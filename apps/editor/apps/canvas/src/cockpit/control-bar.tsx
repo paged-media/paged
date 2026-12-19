@@ -259,7 +259,9 @@ export function PageNavigator() {
   if (!pages) return null;
   const { current, count, go } = pages;
   return (
-    <>
+    // One row: the Direct Layout bar sets a control under its label in a
+    // column, where three loose parts would stack.
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
       <ToolPill
         icon="ui-chevron-left"
         title={strings.t(M.previousPage)}
@@ -281,7 +283,7 @@ export function PageNavigator() {
         onClick={() => go(current + 1)}
         testId="page-next"
       />
-    </>
+    </span>
   );
 }
 

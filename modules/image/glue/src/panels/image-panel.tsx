@@ -33,9 +33,8 @@ import {
   StylesSection,
 } from "./sections/layer-style";
 import { styleOptionsFromBits } from "../layer-style";
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { BundleHost } from "@paged-media/plugin-api";
-import type { ReactNode } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { WARP_STYLES, type TypeWarp, type WarpStyle } from "../type-layer";
 import {
@@ -54,6 +53,7 @@ import {
   IconButton,
   Slider as KitSlider,
   space,
+  StickyBar,
 } from "@paged-media/panel-kit";
 
 import manifest from "../../manifest.json";
@@ -2326,7 +2326,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
           {/* THE COMMIT BAR — sticky, so Apply, Reset and the status line
             (where every refusal is written) stay in view while the
             sections below scroll. */}
-          <div style={actionBar} data-image-action-bar>
+          <StickyBar style={actionBar} data-image-action-bar>
             <div
               style={{
                 display: "flex",
@@ -2419,7 +2419,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
               zoom={zoom}
             />
             <ImageTaskChooser {...tasks.chooser} />
-          </div>
+          </StickyBar>
 
           {s.source ? (
             <div style={row}>

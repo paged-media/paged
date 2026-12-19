@@ -141,6 +141,17 @@ export async function open(target: Target, name: string): Promise<void> {
     .toBe(true);
 }
 
+/** Put another panel of the same group on screen, so the one at `shown` (its
+ *  dock tab) is behind it. */
+export async function cover(shown: Locator): Promise<void> {
+  await shown
+    .locator("xpath=ancestor::*[@role='tablist'][1]")
+    .getByRole("tab", { selected: false })
+    .first()
+    .click();
+  await expect(shown).toHaveAttribute("aria-selected", "false");
+}
+
 /** Close panel `name` with its own close control: the legacy dock tab's
  *  close button, or the Direct Layout group's "More actions" menu. */
 export async function close(target: Target, name: string): Promise<void> {

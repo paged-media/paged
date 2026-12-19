@@ -36,6 +36,7 @@ import { expect, test } from "@playwright/test";
 import {
   activateTool,
   screenPoint,
+  showSlot,
   treeCount,
 } from "../../e2e/harness/viewport";
 import { Designer } from "../driver/designer";
@@ -129,6 +130,7 @@ test.describe("journey · rail tools that were dead", () => {
     // ELLIPSE FRAME — Alt+click cycles the slot to it; drag → insertOval.
     try {
       const before = await treeCount(page, "oval");
+      await showSlot(page, "frame");
       await page
         .locator('[data-tool-slot="frame"]')
         .click({ modifiers: ["Alt"] });
@@ -196,14 +198,18 @@ test.describe("journey · rail tools that were dead", () => {
       const ref: Ref = { kind: "rectangle", id: rectId };
       await designer.selectElement("rectangle", rectId);
       await activateTool(page, "transform");
-      await page
-        .locator('[data-tool-slot="transform"]')
-        .click({ modifiers: ["Alt"] });
-      await expect(
-        page.locator(
-          '[data-tool-slot="transform"][data-tool="paged.tool.scale"][data-active="true"]',
-        ),
-      ).toBeVisible();
+      // From Rotate one Alt+click; a short rail took the slot away in
+      // between and hands it back facing Free Transform: two.
+      const slot = page.locator('[data-tool-slot="transform"]');
+      const scale = page.locator(
+        '[data-tool-slot="transform"][data-tool="paged.tool.scale"][data-active="true"]',
+      );
+      for (let press = 0; press < 2 && !(await scale.isVisible()); press++) {
+        const face = await slot.getAttribute("data-tool");
+        await slot.click({ modifiers: ["Alt"] });
+        await expect(slot).not.toHaveAttribute("data-tool", face!);
+      }
+      await expect(scale).toBeVisible();
       await dragOnPage(page, [300, 470], [420, 560]);
       await expect
         .poll(
@@ -234,6 +240,7 @@ test.describe("journey · rail tools that were dead", () => {
       const before = await anchorCount(page, ref);
       await designer.selectElement("polygon", pathId);
       // The Smooth tool lives behind the Pencil slot's flyout.
+      await showSlot(page, "pencil");
       await page
         .locator('[data-tool-slot="pencil"]')
         .click({ button: "right" });

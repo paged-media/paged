@@ -115,6 +115,7 @@ export {
   type FieldGridProps,
 } from "./field-grid";
 export { Slider, type SliderProps } from "./slider";
+export { StickyBar } from "./sticky-bar";
 export {
   DraftTextarea,
   type DraftCommitResult,

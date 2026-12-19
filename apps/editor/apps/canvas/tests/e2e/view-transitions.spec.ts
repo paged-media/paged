@@ -24,7 +24,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { panels } from "../drivers";
+import { legacyOnly, panels } from "../drivers";
 import { openShell } from "./harness/shell-surface";
 
 /** Click a dock tab and read the view-transition animations the switch
@@ -56,6 +56,10 @@ test.describe("view transitions (ADR 233)", () => {
   test("a dock tab switch animates the panels, not the page", async ({
     page,
   }) => {
+    legacyOnly(
+      test,
+      "the cockpit's dock slides its panels (ADR 240); the Direct Layout brief animates disclosures and page jumps, and a tab shows its panel at once",
+    );
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await openShell(page, { doc: true });
     await expect(panels.tabById(page, "paged.layers")).toBeVisible();

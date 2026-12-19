@@ -26,6 +26,7 @@ import { expect, test } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
+import { bar } from "../../drivers";
 import {
   collection,
   invoke,
@@ -54,7 +55,9 @@ test.describe("journey · Word comments", () => {
     const at = (await offsetOf(page, "A closing")) + 4;
     await select(page, at);
     await expect(
-      page.locator('[data-control-bar="contributed"] [data-word-home]'),
+      bar
+        .region(page)
+        .getByRole("combobox", { name: "Paragraph style", exact: true }),
     ).toBeVisible({ timeout: 10_000 });
 
     // The margin band stands beside the page: zoomed out, page and band

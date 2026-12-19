@@ -94,11 +94,20 @@ export async function active(target: Target): Promise<string | null> {
 }
 
 /** Take tool `name` in hand: its button, its slot's flyout, or All
- *  tools. */
-export async function select(target: Target, name: string): Promise<void> {
+ *  tools. Two families may each have a tool of that name (the image tools'
+ *  Rectangle beside the editor's): `family` ("Core · Frames and shapes")
+ *  says whose, and the tool is then taken from that family in All tools. */
+export async function select(
+  target: Target,
+  name: string,
+  family?: string,
+): Promise<void> {
   const scope = scopeOf(target);
   const shown = tool(scope, name);
-  if ((await shown.count()) === 1) {
+  if (family !== undefined) {
+    if (!(await fromAllTools(scope, name, family)))
+      throw new Error(`no tool "${name}" under "${family}" in All tools`);
+  } else if ((await shown.count()) === 1) {
     await shown.click();
   } else if (
     !(await fromFlyout(scope, name)) &&
@@ -149,13 +158,23 @@ async function fromFlyout(target: Target, name: string): Promise<boolean> {
 }
 
 /** Open All tools and choose `name` there; closed again when it is not
- *  listed. A tool's row is named by its title and its key. */
-async function fromAllTools(target: Target, name: string): Promise<boolean> {
+ *  listed. A tool's row is named by its title and its key. Where a module
+ *  has a tool of the same name (the image tools' Rectangle), the editor's
+ *  own is listed first. */
+export async function fromAllTools(
+  target: Target,
+  name: string,
+  family?: string,
+): Promise<boolean> {
   const scope = scopeOf(target);
   if ((await allTools(scope).count()) !== 1) return false;
   const dialog = await openAllTools(scope);
-  const item = dialog.getByRole("button", { name: menuItemName(name) });
-  if ((await item.count()) !== 1) {
+  const within =
+    family === undefined
+      ? dialog
+      : dialog.getByRole("region", { name: family, exact: true });
+  const item = within.getByRole("button", { name: menuItemName(name) }).first();
+  if ((await item.count()) === 0) {
     // The button that opened it closes it.
     await allTools(scope).click();
     await expect(dialog).toHaveCount(0);

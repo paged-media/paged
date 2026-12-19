@@ -41,6 +41,7 @@ import {
   resolveLayout,
   serializeLayout,
   type LayoutV2,
+  type ModePanels,
 } from "./layout-model";
 
 const LAYOUT_KEY_BASE = "paged.layout.v2";
@@ -55,13 +56,21 @@ export interface LoadedLayout {
 }
 
 /** Read the arrangement (v2, else the cockpit's blobs migrated, else the
- *  brief's default). */
-export function loadLayout(scope: EditorScope): LoadedLayout {
+ *  brief's default). `panelsOf` names each mode's own panels, for the
+ *  workspaces the migration writes out. */
+export function loadLayout(
+  scope: EditorScope,
+  panelsOf?: (mode: string) => ModePanels,
+): LoadedLayout {
   const read = readStored(scope);
-  const resolved = resolveLayout(read.raw, () => ({
-    cockpit: loadCockpitStore(scope),
-    docks: loadDockStore(scope),
-  }));
+  const resolved = resolveLayout(
+    read.raw,
+    () => ({
+      cockpit: loadCockpitStore(scope),
+      docks: loadDockStore(scope),
+    }),
+    panelsOf,
+  );
   // A retired panel's saved tab opens its replacement (deprecated ids).
   return {
     ...resolved,
