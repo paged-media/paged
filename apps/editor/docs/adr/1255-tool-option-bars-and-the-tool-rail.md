@@ -221,3 +221,28 @@ families, one slot each, written in one table per module (`tool-families.ts` in
   amendment 5); the rail draws it in place of `icon`. Image's tone and detail tools each have one,
   drawn to the icon rules, in the module's bundle.
 
+
+## Amendment (2026-12-19): Draw's regions, Liquify brushes and repeats (Direct Layout 10.07–10.11)
+
+- **The face before the click (10.09).** A preview path may carry a fill (extensions ADR 348,
+  amendment 6). The preview overlay draws the region a click acts on in the snap colour, the faces
+  a drag merges in the guide colour and the faces it removes in the target colour, all
+  translucent; a paint is drawn as itself, and a face with a hole even-odd. Live Paint Selection
+  and the Bucket fill the face under the pointer (the Bucket in the paint it will apply), and the
+  faces Selection picked stay marked on a retained layer until the next press. Shape Builder fills
+  the faces a drag merges, or with Alt removes.
+- **One tool pinned alone (10.10).** A pin may name a tool (`tool:<id>`) instead of its family's
+  slot. All tools offers it beside every tool that shares a slot ("Pin Twirl alone"). The rail
+  draws such a pin as a slot of its own, lit while that tool is in hand; the tool in hand adds no
+  temporary slot for its family then, and a short rail keeps it. A palette torn from it is its
+  family's. Each Liquify brush is its own tool with its own settings; a tool option shows its
+  default while unset (extensions ADR 348, amendment 7), so a brush's settings read what it uses.
+  Escape discards a preview without a write.
+- **The target before the tool (10.11).** The Repeat tool's bar says what to select when the
+  selection holds no repeat, and where a repeat is made (Draw ▸ Repeat). A handle drag writes the
+  steered parameters through the object model, as the bar does, so the rebuilt instances join the
+  write's undo step: one undo restores both.
+- **Open (10.07).** Type on a Path attaches only a story no frame holds: the engine refuses a
+  framed story (`AttachTextToPath`, "already flows into a text frame"), and no operation moves a
+  story out of its frames onto a path. A preview of a selected framed story could only be a
+  refusal, so the study waits for that operation.
