@@ -126,6 +126,10 @@ export function mergeLabelOf(ref: QueryResultRef | null): {
 /** The references and the records in use of one session. */
 export function recordRefs(deps: RecordsDeps) {
   let used: QueryResultRef | null = null;
+  /** The SQL each query's current snapshot ran: a query redefined since
+   *  (the command line's batch redefines one query per unit) is run again
+   *  before a write takes its records. */
+  const ranSql = new Map<string, string>();
 
   async function engineWithRefs(): Promise<DataEngineLike | null> {
     try {
@@ -192,13 +196,29 @@ export function recordRefs(deps: RecordsDeps) {
    *  records in use when they are `query`'s, else its current result.
    *  Throws {@link StaleRecordsError} for one that is not current. Null on
    *  an engine without snapshots. */
+  /** `query`'s current result, run again first when its SQL changed since
+   *  its snapshot (or it has none here). */
+  async function freshRef(query: string): Promise<QueryResultRef | null> {
+    const sql = deps.sqlOf(query);
+    if (sql !== null && ranSql.get(query) !== sql && (await engineWithRefs())) {
+      const d = await deps.ensureStore();
+      if (d.snapshot) {
+        const ref = await d.snapshot(query, sql, deps.csvSources());
+        ranSql.set(query, sql);
+        return ref;
+      }
+    }
+    return methods.resultRef(query);
+  }
+
   async function refFor(
     query: string,
     given?: QueryResultRef,
   ): Promise<QueryResultRef | null> {
     const held = given ?? (used?.query === query ? used : null);
-    // A reference taken now is current; one held is checked.
-    if (!held) return methods.resultRef(query);
+    // A reference taken now is current, of the query as it is defined now;
+    // one held is checked.
+    if (!held) return freshRef(query);
     await methods.requireCurrent(held);
     return held;
   }
@@ -214,6 +234,7 @@ export function recordRefs(deps: RecordsDeps) {
     async ingest(d: QueryHandle, query: string, sql: string): Promise<number> {
       if (!d.snapshot) return d.ingest(query, sql);
       const ref = await d.snapshot(query, sql, deps.csvSources());
+      ranSql.set(query, sql);
       if (ref.asWrittenNote)
         deps.warn(`query "${query}": ${ref.asWrittenNote}`);
       return ref.keys.length;
