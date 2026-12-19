@@ -555,6 +555,16 @@ export interface CommandContribution {
    * whenever its `when` holds.
    */
   applicability?: (state: unknown) => CommandApplicability;
+  /**
+   * Extensions ADR 348, amendment 8 — for an {@link applicability} that
+   * learns its answer after the selection changes (what a frame's placed
+   * file is, read from the document): the bundle calls the listener when
+   * the answer changed, and the menus and the palette ask again. A menu
+   * whose rows all stopped applying leaves the bar. Absent: the answer
+   * changes only with what the host redraws on anyway (the selection, the
+   * edit context, the document).
+   */
+  onDidChangeApplicability?: (listener: () => void) => Disposable;
 }
 
 /** Where a command stands (extensions ADR 348, amendment 5): `here` it

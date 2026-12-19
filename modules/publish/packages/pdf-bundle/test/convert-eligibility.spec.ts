@@ -29,8 +29,13 @@ import { convertEligibility } from "../src/vectors/convert-eligibility";
 const enc = (s: string) => new TextEncoder().encode(s);
 const frame = (id: string): ElementId => ({ kind: "rectangle", id });
 
-/** A host whose selection the test sets; frames hold the files given. */
-function hostWith(files: Record<string, Uint8Array | null>) {
+/** A host whose selection the test sets; frames hold the files given.
+ *  `lagging`: the change is told before `get()` holds it, as the editor's
+ *  host tells it (the engine's answer first, the editor's state after). */
+function hostWith(
+  files: Record<string, Uint8Array | null>,
+  { lagging = false } = {},
+) {
   let selection: ElementId[] = [];
   const listeners = new Set<(ids: ElementId[]) => void>();
   const host = {
@@ -57,8 +62,9 @@ function hostWith(files: Record<string, Uint8Array | null>) {
   return {
     host,
     async select(ids: ElementId[]) {
-      selection = ids;
+      if (!lagging) selection = ids;
       for (const l of listeners) l(ids);
+      selection = ids;
       // The document reads settle.
       await new Promise((r) => setTimeout(r, 0));
     },
@@ -90,6 +96,33 @@ describe("Convert placed PDF to vectors: eligibility", () => {
       await select([frame(id)]);
       expect(e.applicability(), id).toEqual({ state: "disabled", reason: not });
     }
+    e.dispose();
+  });
+
+  it("says when the document's answer lands, so the menus ask again", async () => {
+    // The editor's host: the change is told before `get()` holds it.
+    const { host, select } = hostWith(
+      { pdf: enc("%PDF-1.7\n…"), empty: null },
+      { lagging: true },
+    );
+    const e = convertEligibility(host);
+    let told = 0;
+    const sub = e.onDidChange(() => told++);
+
+    // The kinds answer at once: nothing to read, nothing to tell.
+    await select([]);
+    expect(told).toBe(0);
+    // A frame: offered until the read lands, then the read's answer, told.
+    await select([frame("empty")]);
+    expect(told).toBe(1);
+    expect(e.applicability().state).toBe("disabled");
+    await select([frame("pdf")]);
+    expect(told).toBe(2);
+    expect(e.applicability()).toEqual({ state: "here" });
+
+    sub.dispose();
+    await select([frame("empty")]);
+    expect(told).toBe(2);
     e.dispose();
   });
 });

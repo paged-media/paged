@@ -219,3 +219,16 @@ know it: an unset number showed its minimum (Wrinkle's intensity read 1 % while 
 one of the select's values); the host's popover and bar show it while the option is unset, and
 `contribute.tool` refuses a select whose default it does not offer. A host without the field shows
 what it showed before, so no flag is needed (same release as amendment 6).
+
+## Amendment 8 (2026-12-19): an applicability that learns its answer late
+
+Convert placed PDF to vectors (08.11) learns whether a selected frame holds a placed PDF from the
+document, after the selection changed; until the read lands its row is offered. Nothing told the
+host when the answer landed, so the menu bar kept the PDF menu for any selected rectangle
+(plugin-sdk and plugin-api 0.74.3-canary.177, API_VERSION 0.2.621).
+
+- **`CommandContribution.onDidChangeApplicability?: (listener) => Disposable`**: the bundle calls
+  the listener when its answer changed; the host's menus and palette ask again, and a module menu
+  whose rows all stopped applying leaves the bar. The host subscribes while the command is
+  registered. A command whose answer follows only the selection, the edit context or the document
+  needs none: the host redraws on those.

@@ -259,17 +259,29 @@ function pageTarget(paged: PagedEditor, pageId: string): MenuTarget {
 }
 
 /** Where Shift+F10 opens a text menu: below the start of the range (or
- *  at the caret), so the menu leaves the text it is about in view. */
-function textAnchor(paged: PagedEditor): [number, number] | null {
+ *  at the caret), so the menu leaves the text it is about in view. Answers
+ *  the line's foot and its top: the menu opens under the line, and above
+ *  it only without room below, never over it. */
+function textAnchor(paged: PagedEditor): [number, number, number] | null {
   const viewport = queryEditor(editorRootOf(scopeOf(paged)), VIEWPORT);
   const r = viewport?.getBoundingClientRect();
   const handle = paged.document.handle;
   const { selectionRects, caret } = paged.contentSelection;
   const first = selectionRects[0];
   const at = first
-    ? { pageId: first.pageId, x: first.leftPt, y: first.topPt + first.heightPt }
+    ? {
+        pageId: first.pageId,
+        x: first.leftPt,
+        top: first.topPt,
+        y: first.topPt + first.heightPt,
+      }
     : caret
-      ? { pageId: caret.pageId, x: caret.xPt, y: caret.topPt + caret.heightPt }
+      ? {
+          pageId: caret.pageId,
+          x: caret.xPt,
+          top: caret.topPt,
+          y: caret.topPt + caret.heightPt,
+        }
       : null;
   if (!r || !handle || !at) return null;
   const i = handle.pageIds.map(String).indexOf(String(at.pageId));
@@ -280,7 +292,12 @@ function textAnchor(paged: PagedEditor): [number, number] | null {
     rects[i]!.x + at.x,
     rects[i]!.y + at.y,
   );
-  return [r.left + vx, r.top + vy];
+  const [, vTop] = docToViewport(
+    paged.camera.camera,
+    rects[i]!.x + at.x,
+    rects[i]!.y + at.top,
+  );
+  return [r.left + vx, r.top + vy, r.top + vTop];
 }
 
 /** Where the keyboard opens the menu: the selection's centre on screen,
@@ -679,11 +696,17 @@ export function CanvasContextMenuHost() {
     // Every opening replaces the rows, the chooser and its point, so
     // nothing of the last one stays: a frame surface's rows, or the objects
     // under an earlier pointer, offered again over another target.
-    const show = (opening: number, next: Opening, x: number, y: number) => {
+    const show = (
+      opening: number,
+      next: Opening,
+      x: number,
+      y: number,
+      lineTop?: number,
+    ) => {
       if (opening !== openings.current) return;
       gone.current = false;
       setShown(next);
-      openCanvasContextMenu(scope, x, y);
+      openCanvasContextMenu(scope, x, y, lineTop);
     };
     const onContextMenu = (e: MouseEvent) => {
       const target = e.target as Element | null;
@@ -793,10 +816,11 @@ export function CanvasContextMenuHost() {
         return;
       }
       const menuTarget = selectionTarget(editor) ?? { kind: "pasteboard" };
-      const [x, y] =
-        (menuTarget.kind === "text" || menuTarget.kind === "cell"
+      const line =
+        menuTarget.kind === "text" || menuTarget.kind === "cell"
           ? textAnchor(editor)
-          : null) ?? keyboardPoint(editor);
+          : null;
+      const [x, y] = line ?? keyboardPoint(editor);
       const open = (choices: MenuChoices) =>
         show(
           opening,
@@ -808,6 +832,7 @@ export function CanvasContextMenuHost() {
           },
           x,
           y,
+          line?.[2],
         );
       // Text and cells read the document's styles first; the rest open now.
       if (menuTarget.kind === "text" || menuTarget.kind === "cell")
