@@ -303,6 +303,7 @@ export {
   bindLocationCamera,
   locationText,
   LocationTrailController,
+  revealing,
   type LocationCamera,
 } from "./state/location-trail";
 // The page selection: the pages picked in the Pages panel, apart from the

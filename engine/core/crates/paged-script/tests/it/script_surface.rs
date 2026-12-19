@@ -207,9 +207,9 @@ fn the_script_surface_reaches_214_of_215() {
     // replaceFont, setBookmarkDestination, the six article edits,
     // anchorFrame and setStyleExportTag (engine ADR 1394); v93
     // removePicture, fitFrame, setHiddenTextView and duplicateSpread (engine
-    // ADR 1397).
-    assert_eq!(ops_the_bridge_names().len(), 214);
-    assert_eq!(paged_wire::MUTATION_NAMES.len(), 215);
+    // ADR 1397) and applyFieldRemedy (engine ADR 1399).
+    assert_eq!(ops_the_bridge_names().len(), 215);
+    assert_eq!(paged_wire::MUTATION_NAMES.len(), 216);
 }
 
 /// The names the bridge actually installs, read out of `install_bridge`

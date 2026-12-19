@@ -39,6 +39,7 @@ import {
 } from "@paged-media/client";
 import {
   bindLocationCamera,
+  revealing,
   createEditorScope,
   layoutPageRects,
   memoryStorage,
@@ -310,17 +311,23 @@ async function atB3(r: Rig) {
 }
 
 /** The issues' reveal (issues/reveal-targets.ts): select the frame, then
- *  fit it — here at 125 %, centred on it. */
-async function visitOverset(r: Rig) {
+ *  fit it — here at 125 %, centred on it, `delayMs` later (an engine that
+ *  answers slowly). */
+async function visitOverset(r: Rig, delayMs = 0) {
   const rect = r.rects()[8]!;
-  await act(async () => {
-    const applied = await r.client.setElementSelection([r.overset], "replace");
-    r.p().selection.setElementSelection(applied);
-  });
-  await settle(1);
-  await act(async () => {
-    r.p().navigate(r.centredOn(rect.x + 136, rect.y + 115, 1.25), {
-      strategy: "fitSelection",
+  await revealing(r.scope, async () => {
+    await act(async () => {
+      const applied = await r.client.setElementSelection(
+        [r.overset],
+        "replace",
+      );
+      r.p().selection.setElementSelection(applied);
+    });
+    await new Promise((done) => setTimeout(done, delayMs));
+    await act(async () => {
+      r.p().navigate(r.centredOn(rect.x + 136, rect.y + 115, 1.25), {
+        strategy: "fitSelection",
+      });
     });
   });
   await settle();
@@ -400,6 +407,16 @@ describe("Locations (SH-2)", () => {
     // No document change, no extra tab.
     expect((await r.client.undoLog()).undoLen).toBe(undoBefore);
     expect(r.tabs()).toEqual(tabsBefore);
+  });
+
+  test("a reveal that takes longer than a moment still leaves the place with its own selection", async () => {
+    const r = await mount();
+    await atB3(r);
+    await visitOverset(r, 600);
+    expect(r.p().selection.elementSelection).toEqual([r.overset]);
+    await r.press("[data-dl-location-back-one]");
+    expect(r.p().table.cell).toMatchObject({ row: 2, col: 1 });
+    expect(r.p().selection.elementSelection).toEqual([]);
   });
 
   test("a place whose page is gone returns to the nearest surviving page, with a notice", async () => {

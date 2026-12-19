@@ -89,6 +89,12 @@ describe("resolveBarContexts", () => {
     expect(
       resolveBarContexts(state({ text: true, cell: true })).contexts,
     ).toEqual([BAR_CONTEXT.cell, BAR_CONTEXT.text]);
+    // A template field being filled comes before the caret's own controls
+    // (09.76, 09.16).
+    expect(
+      resolveBarContexts(state({ text: true, field: true, caret: true }))
+        .contexts,
+    ).toEqual([BAR_CONTEXT.text, BAR_CONTEXT.field, BAR_CONTEXT.caret]);
     // Cells selected as cells (no caret) are their own context (09.22),
     // ahead of the table's frame.
     const cells = resolveBarContexts(state({ elements: 1, cell: true }));

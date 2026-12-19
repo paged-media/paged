@@ -88,6 +88,8 @@ fn make_field(m: &mut CanvasModel, id: &ElementId, name: &str, kind: TemplateFie
             constraints: Default::default(),
             module: None,
             members: vec![],
+            targets: vec![],
+            place: None,
         }),
         ..Default::default()
     };

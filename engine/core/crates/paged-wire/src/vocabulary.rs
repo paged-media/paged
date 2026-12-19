@@ -268,6 +268,7 @@ mutation_vocabulary! {
     FitFrame,
     SetHiddenTextView,
     DuplicateSpread,
+    ApplyFieldRemedy,
 }
 
 #[cfg(feature = "mutations")]

@@ -20,6 +20,7 @@
 // one module per context, gathered here for `registerHostControls`.
 
 import { cellRangeContribution } from "./cell-range";
+import { copyFieldContribution } from "./copy-field";
 import { defaultsContribution } from "./defaults";
 import { frameToolsContribution } from "./frame-tools";
 import { freeTransformContribution } from "./free-transform";
@@ -55,6 +56,8 @@ export function objectContextContributions(): BarContribution {
     // The Gradient tool's target, stops and axis (09.32).
     gradientToolContribution(),
     pageToolsContribution(),
+    // The copy editor's field (09.76): its limits beside the caret.
+    copyFieldContribution(),
   ];
   return {
     groups: parts.flatMap((p) => p.groups),
