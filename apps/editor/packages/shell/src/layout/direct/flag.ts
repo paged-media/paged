@@ -92,8 +92,8 @@ export interface DirectLayoutInputs {
 
 /** Whether the Direct Layout workspace mounts. */
 export function directLayoutChosen(inputs: DirectLayoutInputs): boolean {
-  if (inputs.profile !== undefined) return inputs.profile;
-  return inputs.preview && (inputs.url || inputs.stored);
+  // The default since the flip; a host's own switch still wins.
+  return inputs.profile ?? true;
 }
 
 /** Whether a query string asks for the Direct Layout workspace. */
