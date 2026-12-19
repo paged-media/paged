@@ -27,6 +27,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { bar } from "./drivers";
 import { Designer } from "./journey/driver/designer";
 
 type Ref = { kind: string; id: string };
@@ -134,9 +135,7 @@ test.describe("A selection made in a script reaches the shell", () => {
           ?.bounds,
     );
     expect(box).toEqual([300, 300, 420, 460]);
-    await expect(page.locator("[data-control-kind]").first()).toHaveText(
-      "Rectangle",
-    );
+    await expect.poll(() => bar.target(page)).toBe("Rectangle");
 
     // A script can clear it, too.
     await runInScriptPanel(page, "paged.clearSelection();");

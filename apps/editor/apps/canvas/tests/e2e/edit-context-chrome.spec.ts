@@ -34,7 +34,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { bar, legacyOnly, rail } from "../drivers";
+import { bar, rail } from "../drivers";
 import { Designer } from "../journey/driver/designer";
 
 async function debug(
@@ -105,7 +105,7 @@ async function enterRasterContext(page: Page): Promise<void> {
 }
 
 test.describe("ED-11 — raster context chrome", () => {
-  test("AC-CTXBAR-1 — the bar names the context and the tool in hand; the tools are the rail's, one set (F-43) @feat:editor-shell.context-toolbars @level:edge", async ({
+  test("AC-CTXBAR-1 — the bar names the context; the tools are the rail's, one set (F-43) @feat:editor-shell.context-toolbars @level:edge", async ({
     page,
   }) => {
     await enterRasterContext(page);
@@ -119,24 +119,13 @@ test.describe("ED-11 — raster context chrome", () => {
     await expect.poll(() => bar.context(page)).toBe("Image");
     // No second tool set in the bar.
     await expect(segment.locator("[data-context-tool]")).toHaveCount(0);
-    // The tool in hand: the rail's pressed tool; the cockpit's bar names it
-    // as well.
-    const inHand = segment.locator("[data-context-tool-in-hand]");
-    const inBar = async () => {
-      await expect(inHand).toHaveAttribute(
-        "data-context-tool-in-hand",
-        (await debug(page)).tool!,
-      );
-      await expect(inHand).not.toHaveText("");
-    };
+    // The tool in hand is the rail's pressed tool.
     expect(await rail.active(page)).toBe("Selection");
-    await legacyOnly(test, "the context segment names the tool in hand", inBar);
     // What the next edit changes (image ADR 487).
     await expect(
       segment.locator('[data-image-edit-kind="pixels"]'),
     ).toBeVisible();
-    // Another image tool, picked in the rail: the bar follows, the context
-    // stays.
+    // Another image tool, picked in the rail: the context stays.
     const before = (await debug(page)).tool;
     const slots = await page
       .locator('[data-tool-slot^="media.paged.image."]')
@@ -149,7 +138,6 @@ test.describe("ED-11 — raster context chrome", () => {
     await page.locator(`[data-tool-slot="${slots[0]}"]`).click();
     await expect.poll(async () => (await debug(page)).tool).not.toBe(before);
     expect(await rail.active(page)).not.toBe("Selection");
-    await legacyOnly(test, "the context segment names the tool in hand", inBar);
     expect((await debug(page)).context).toBe("rasterImage");
   });
 

@@ -40,6 +40,7 @@ import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { loadIdml, openCanvas, openPanel } from "./fidelity/canvas-driver";
+import { panels } from "./drivers";
 import { Designer } from "./journey/driver/designer";
 import { objGet, objQuery, undoOnce } from "./e2e/harness/objects";
 
@@ -265,9 +266,10 @@ test.describe("ADR 323 §12.8 — list and struct values in PropertyField", () =
       ((await objGet(page, appearance, "fills")) as unknown[] | null) ?? [];
 
     await openPanel(page, "paged.object-options");
-    const section = page.locator('[data-options-section="Appearance"]');
+    const panel = panels.contentById(page, "paged.object-options");
+    const section = panel.locator('[data-options-section="Appearance"]');
     if (!(await section.isVisible())) {
-      await page.getByRole("button", { name: "Appearance" }).first().click();
+      await panel.getByRole("button", { name: "Appearance" }).first().click();
     }
     const fills = list(section, "fills");
     await expect(fills).toHaveAttribute(

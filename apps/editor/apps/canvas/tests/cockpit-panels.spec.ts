@@ -95,15 +95,14 @@ test.describe("Cockpit — Preflight", () => {
   });
 });
 
-test.describe("Cockpit — document title bar", () => {
+test.describe("Document row — the document's name", () => {
   test("U14 — the title shows the loaded file's name when the meta has none @feat:editor-shell.document-title @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
-    // Before any load the bar says so honestly.
-    await expect(page.locator("[data-doc-title-bar]")).toContainText(
-      "No document",
-    );
+    // Before any load the row says so honestly.
+    const title = page.locator('[data-dl-crumb="name"] [data-document-chip]');
+    await expect(title).toContainText("No document");
 
     // The file-input flow sets the document context's `sourceName`
     // from the file name (extension stripped); the title prefers
@@ -124,7 +123,6 @@ test.describe("Cockpit — document title bar", () => {
       }
     });
     const expected = metaName || "geometry-groups";
-    const title = page.locator("[data-doc-title-bar] span").first();
     await expect(title).toHaveText(expected);
     // Whatever the meta carries, a real file load must not fall
     // through to the untitled placeholder.

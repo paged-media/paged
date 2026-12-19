@@ -17,14 +17,13 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// THE DRIVERS' COMMON GROUND (editor ADR 1249, plan W0.4 "Harness").
+// THE DRIVERS' COMMON GROUND (editor ADR 1249).
 //
-// The Direct Layout drivers reach the editor the way a person with a
+// The drivers reach the editor the way a person with a
 // screen reader does: by role and accessible name, and by `data-dl-id`
 // where the brief gives a part a study or registration id. Never by a
-// CSS class, a style, or a `data-*` hook of today's chrome: the same spec
-// then runs against the legacy cockpit and against the Direct Layout
-// shell, and a chrome rewrite moves no test.
+// CSS class, a style, or a `data-*` hook of today's chrome, so a chrome
+// rewrite moves no test.
 //
 // A driver takes a `Target`: the Playwright page (one editor on it), or
 // an `EditorScope` (one of several editors on a page, a locale other than
@@ -46,13 +45,9 @@ export interface ChromeNames {
   allTools: string;
   /** The All tools section of the tools this build does not ship. */
   unavailableTools: string;
-  /** The legacy cockpit's right dock (`complementary`) and its tab list. */
-  panels: string;
-  /** The legacy cockpit's left dock (`complementary`). */
-  leftPanels: string;
-  /** The Direct Layout shell's right dock (`complementary`). */
+  /** The right dock (`complementary`). */
   rightDock: string;
-  /** The Direct Layout shell's left dock (`complementary`). */
+  /** The left dock (`complementary`). */
   leftDock: string;
   /** The control bar (`group`, `toolbar` or `region`). */
   controlBar: string;
@@ -64,18 +59,15 @@ export interface ChromeNames {
   target: string;
   /** The trail of entered edit contexts and groups (`navigation`). */
   editContext: string;
-  /** The Direct Layout document row's way to the document, its page and
+  /** The document row's way to the document, its page and
    *  the selection (`navigation`). */
   location: string;
-  /** A panel's close control: the legacy dock tab's button, the Direct
-   *  Layout group's "More actions" menu item. */
+  /** A panel's close control, an item of its group's "More actions". */
   closePanel(panel: string): string;
-  /** The Direct Layout group's menu of actions on its panel (a button). */
+  /** A group's menu of actions on its panel (a button). */
   panelActions(panel: string): string;
-  /** The legacy cockpit's mode switcher (`toolbar`). */
-  workflowModes: string;
-  /** The Direct Layout header's workspace selector (a button), naming the
-   *  workspace in use. */
+  /** The header's workspace selector (a button), naming the workspace in
+   *  use. */
   workspace(name: string): string;
 }
 
@@ -86,8 +78,6 @@ const ENGLISH: ChromeNames = {
   tools: "Tools",
   allTools: "All tools",
   unavailableTools: "Unavailable in this build",
-  panels: "Panels",
-  leftPanels: "Left panels",
   rightDock: "Right dock",
   leftDock: "Left dock",
   controlBar: "Control bar",
@@ -98,7 +88,6 @@ const ENGLISH: ChromeNames = {
   location: "Location",
   closePanel: (panel) => `Close ${panel}`,
   panelActions: (panel) => `More actions for ${panel}`,
-  workflowModes: "Workflow mode",
   workspace: (name) => `Workspace: ${name}`,
 };
 
@@ -111,8 +100,6 @@ const GERMAN: ChromeNames = {
   tools: "Werkzeuge",
   allTools: "Alle Werkzeuge",
   unavailableTools: "In dieser Version nicht verfügbar",
-  panels: "Bedienfelder",
-  leftPanels: "Linke Bedienfelder",
   rightDock: "Rechtes Dock",
   leftDock: "Linkes Dock",
   controlBar: "Steuerungsleiste",
@@ -123,7 +110,6 @@ const GERMAN: ChromeNames = {
   location: "Position",
   closePanel: (panel) => `${panel} schließen`,
   panelActions: (panel) => `Weitere Aktionen für ${panel}`,
-  workflowModes: "Arbeitsmodus",
   workspace: (name) => `Arbeitsbereich: ${name}`,
 };
 

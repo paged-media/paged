@@ -31,7 +31,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
-import { save } from "../drivers";
+import { docks, menus, save } from "../drivers";
 
 import {
   SHELL,
@@ -242,14 +242,15 @@ test.describe("view commands", () => {
     });
     // Text threads is an editing aid (editor ADR 1212): the overlay host
     // mounts its overlay only while the aid is on, so "off" is the aid's
-    // switch in the bottom bar's control reading off AND no overlay.
+    // row in View ▸ Editing aids reading off AND no overlay.
     const threadsAidOn = async () => {
-      await page.locator("[data-editing-aids-control]").click();
-      const item = page.locator('[data-editing-aid="textThreads"]');
-      await expect(item).toBeVisible();
-      const on = (await item.getAttribute("aria-checked")) === "true";
-      await page.keyboard.press("Escape");
-      await expect(item).toHaveCount(0);
+      const row = await menus.reveal(page, [
+        "View",
+        "Editing aids",
+        "Text threads",
+      ]);
+      const on = (await row.getAttribute("aria-checked")) === "true";
+      await menus.close(page);
       return on;
     };
     const threads = page.locator("[data-thread-lines]");
@@ -263,7 +264,7 @@ test.describe("view commands", () => {
       snapToPoints: false,
       headingAnchors: true,
     });
-    // The command and the control are one switch, and the thread-line
+    // The command and the menu row are one switch, and the thread-line
     // overlay draws (one unthreaded frame: no hops).
     expect(await threadsAidOn()).toBe(true);
     await expect(threads).toHaveAttribute("data-thread-lines", "empty");
@@ -310,7 +311,7 @@ test.describe("view commands", () => {
 
 test.describe("chrome commands", () => {
   const rail = (page: Page) => page.locator('nav[aria-label="Tools"]');
-  const leftPanel = (page: Page) => page.locator("[data-left-panel]");
+  const leftPanel = (page: Page) => docks.onSide(page, "left");
 
   test("toggle panels and tool rail hides both, and brings both back", async ({
     page,

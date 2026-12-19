@@ -31,6 +31,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
+import { locations } from "../drivers";
+import { openPanel } from "../fidelity/canvas-driver";
 import { selectElements } from "./harness/gesture-kit";
 import { expectHistoryUnchanged } from "./harness/history";
 import { modelSnapshot, selectionSnapshot } from "./harness/model-dump";
@@ -84,7 +86,7 @@ test.describe("page lenses", () => {
       });
     }, A.note.storyId);
     const model = await modelSnapshot(page);
-    const back = page.locator('[data-navigation="paged.view.navigateBack"]');
+    await openPanel(page, "paged.document-map");
 
     await expect(lens(page, "pages")).toHaveAttribute("aria-selected", "true");
     await expect(lens(page, "data")).toHaveCount(0);
@@ -130,10 +132,9 @@ test.describe("page lenses", () => {
       await expect
         .poll(async () => (await selectionSnapshot(page)).elements)
         .toEqual([A.note.id]);
-      await expect(back).toBeEnabled();
       // Back returns to the place left, with its selection (a place is a
       // location: editor ADR 1211, amended 2026-12-17).
-      await back.click();
+      await locations.go(page, "back");
       await expect.poll(() => camera(page)).toEqual(before);
       expect((await selectionSnapshot(page)).elements).toEqual(leftThere);
     });

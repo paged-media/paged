@@ -35,7 +35,6 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { shell } from "../drivers";
 import * as documentTabs from "../drivers/document-tabs";
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
@@ -163,54 +162,15 @@ test.describe("D-26 — host.documents, the editor backend", () => {
     await edit(page, first.pageIds[0]);
     expect(await dirty(page)).toBe(true);
 
-    if (shell() === "direct") {
-      // Beside the edited copy, which stays open with its edit: nothing to
-      // ask (the question of an editor that holds one document is
-      // plugin-documents.dom.test.tsx's).
-      await startOpen(page, "Catalog (merged)");
-      expect((await openResult(page)).opened).toBe(true);
-      await documentTabs.expectOpenedBeside(page, 3);
-      expect(await dirty(page)).toBe(false);
-      await documentTabs.show(page, "Copy");
-      await expect.poll(() => dirty(page)).toBe(true);
-      return;
-    }
-
-    // Cancel: the prompt names the plugin and the document; the answer
-    // is `declined` and the edit survives.
+    // Beside the edited copy, which stays open with its edit: nothing to
+    // ask (the question of an editor that holds one document is
+    // plugin-documents.dom.test.tsx's).
     await startOpen(page, "Catalog (merged)");
-    const dialog = page.getByTestId("replace-document-dialog");
-    await expect(dialog).toBeVisible();
-    await expect(page.getByTestId("replace-document-requester")).toHaveText(
-      "Test plugin",
-    );
-    await expect(page.getByTestId("replace-document-name")).toHaveText(
-      "Catalog (merged)",
-    );
-    await page.getByTestId("replace-document-keep").click();
-    expect(await openResult(page)).toEqual({
-      opened: false,
-      reason: "declined",
-    });
-    await expect(dialog).toHaveCount(0);
-    expect(await dirty(page)).toBe(true);
-
-    // Esc is a Cancel too.
-    await startOpen(page, "Catalog (merged)");
-    await expect(dialog).toBeVisible();
-    await page.keyboard.press("Escape");
-    expect(await openResult(page)).toEqual({
-      opened: false,
-      reason: "declined",
-    });
-    expect(await dirty(page)).toBe(true);
-
-    // Don't save: the copy opens clean.
-    await startOpen(page, "Catalog (merged)");
-    await page.getByTestId("replace-document-discard").click();
-    const r = await openResult(page);
-    expect(r.opened).toBe(true);
+    expect((await openResult(page)).opened).toBe(true);
+    await documentTabs.expectOpenedBeside(page, 3);
     expect(await dirty(page)).toBe(false);
+    await documentTabs.show(page, "Copy");
+    await expect.poll(() => dirty(page)).toBe(true);
   });
 
   test("AC-DOC-3 — non-package bytes reject before any prompt @feat:plugin-platform.native-document @level:edge", async ({

@@ -30,7 +30,6 @@
 
 import { expect, test } from "@playwright/test";
 
-import { cockpit, legacyOnly } from "./drivers";
 import { Designer } from "./journey/driver/designer";
 import { screenPoint } from "./e2e/harness/viewport";
 
@@ -72,60 +71,5 @@ test.describe("ED-17 — canvas chrome", () => {
     await clickARectangle(page, "?debug=hits");
     await expect(page.locator(CROSSHAIR)).toHaveCount(1);
     await expect(page.locator("[data-hit-marker]")).toHaveCount(1);
-  });
-
-  test("AC-RAIL-IMAGE-1 — the rail's Image button shows the Image inspector for a frame that just received a photo @feat:editor-shell.panels.properties @level:edge", async ({
-    page,
-  }) => {
-    legacyOnly(
-      test,
-      "the panel rail's Image launcher (Direct Layout has no panel rail)",
-    );
-    const designer = new Designer(page);
-    await designer.open();
-    await designer.newDocument();
-    const frame = await designer.drawRectangle({
-      x0: 100,
-      y0: 100,
-      x1: 400,
-      y1: 300,
-    });
-    await designer.selectElement("rectangle", frame);
-    const props = page.locator("[data-properties-panel]");
-    await expect(props).toHaveAttribute("data-inspector-kind", "frame");
-
-    // A photo arrives in the selected frame.
-    expect(await designer.placeImageLink(frame)).toBe(true);
-
-    await cockpit.panelRailItem(page, "Image").click();
-    await expect(props).toHaveAttribute("data-inspector-kind", "image");
-    await expect(
-      page.locator('[data-properties-section="fitting"]'),
-    ).toBeVisible();
-  });
-
-  test("AC-RAIL-IMAGE-2 — Image on a frame with no photo says so instead of doing nothing @feat:editor-shell.panels.properties @level:edge", async ({
-    page,
-  }) => {
-    legacyOnly(
-      test,
-      "the panel rail's Image launcher (Direct Layout has no panel rail)",
-    );
-    const designer = new Designer(page);
-    await designer.open();
-    await designer.newDocument();
-    const frame = await designer.drawRectangle({
-      x0: 100,
-      y0: 100,
-      x1: 400,
-      y1: 300,
-    });
-    await designer.selectElement("rectangle", frame);
-    const props = page.locator("[data-properties-panel]");
-    await expect(props).toHaveAttribute("data-inspector-kind", "frame");
-
-    await cockpit.panelRailItem(page, "Image").click();
-    await expect(props).toHaveAttribute("data-inspector-kind", "image");
-    await expect(page.locator("[data-properties-no-image]")).toBeVisible();
   });
 });

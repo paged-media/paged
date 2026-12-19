@@ -29,7 +29,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
 
-import { cockpit, docks, legacyOnly, rail, workspace } from "../drivers";
+import { docks, rail, workspace } from "../drivers";
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
 import { clickMenuRow } from "./harness/shell-surface";
@@ -172,8 +172,6 @@ test.describe("UXI workspace and camera", () => {
     ).toBeVisible();
 
     const splitter = page.locator('[data-dock-splitter="right"]');
-    // The dock's default width is the shell's: 320 on the cockpit, 314 on
-    // Direct Layout.
     const width = async () =>
       Number(await splitter.getAttribute("aria-valuenow"));
     const initial = await width();
@@ -358,114 +356,7 @@ test.describe("UXI workspace and camera", () => {
     expect(view.undo[0]).toBe(0);
   });
 
-  test("F-55 — the workspace adapts to its width: laptop collapses the left dock to a rail, narrow makes both docks overlays, nothing scrolls sideways @feat:editor-shell.panel-rail @level:edge", async ({
-    page,
-  }) => {
-    legacyOnly(
-      test,
-      "the cockpit's workspace classes (ADR 1208; Direct Layout's allocator, ADR 1248, has its own tests)",
-    );
-    await openCanvas(page, { adaptiveWorkspace: true });
-    await loadViaReactPath(page, "geometry-groups");
-    const layout = page.locator("[data-cockpit-layout]");
-    await expect(layout).toHaveAttribute("data-workspace-class", "wide");
-    await expect(page.locator("[data-left-panel]")).toBeVisible();
-
-    const overflowOf = async (l: import("@playwright/test").Locator) =>
-      (await l.count()) === 0
-        ? 0
-        : l.first().evaluate((el) => el.scrollWidth - el.clientWidth);
-    const overflow = async () => ({
-      page: await page.evaluate(
-        () => document.documentElement.scrollWidth - window.innerWidth,
-      ),
-      header: await overflowOf(page.locator("header")),
-      modeBar: await overflowOf(cockpit.modeBar(page)),
-    });
-    const canvasWidth = async () => (await viewState(page)).viewport.w;
-
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(layout).toHaveAttribute("data-workspace-class", "laptop");
-    await expect(page.locator('[data-dock-rail="left"]')).toBeVisible();
-    await expect(page.locator("[data-left-panel]")).toBeHidden();
-    await expect(page.locator("[data-right-column]")).toBeVisible();
-    expect(await canvasWidth()).toBeGreaterThanOrEqual(640);
-    // The rail's button opens the left panel over the canvas.
-    const before = await viewState(page);
-    await page.locator('[data-dock-rail-toggle="left"]').click();
-    await expect(page.locator("[data-left-panel]")).toBeVisible();
-    await expect(page.locator("[data-left-panel]")).toHaveAttribute(
-      "data-dock-presentation",
-      "flyout",
-    );
-    // A flyout covers the canvas; it does not resize it or move the view.
-    const flyout = await viewState(page);
-    expect(flyout.viewport.w).toBe(before.viewport.w);
-    expect(flyout.cam).toEqual(before.cam);
-    // A press on the canvas beside the flyout closes it.
-    const canvasBox = (await page
-      .locator("[data-paged-canvas]")
-      .boundingBox())!;
-    await page
-      .locator("[data-paged-canvas]")
-      .click({ position: { x: canvasBox.width - 24, y: 24 } });
-    await expect(page.locator("[data-left-panel]")).toBeHidden();
-
-    await page.setViewportSize({ width: 800, height: 600 });
-    await expect(layout).toHaveAttribute("data-workspace-class", "narrow");
-    await expect(page.locator("[data-right-column]")).toBeHidden();
-    expect(await overflow()).toEqual({ page: 0, header: 0, modeBar: 0 });
-    expect(await canvasWidth()).toBeGreaterThanOrEqual(500);
-    // A panel rail button opens the dock as a drawer over the canvas.
-    await cockpit.panelRail(page).getByRole("button").first().click();
-    await expect(page.locator("[data-right-column]")).toBeVisible();
-    await expect(page.locator("[data-right-column]")).toHaveAttribute(
-      "data-dock-presentation",
-      "drawer",
-    );
-    await page
-      .locator("[data-paged-canvas]")
-      .click({ position: { x: 20, y: 20 } });
-    await expect(page.locator("[data-right-column]")).toBeHidden();
-
-    await page.setViewportSize({ width: 1600, height: 1000 });
-    await expect(layout).toHaveAttribute("data-workspace-class", "wide");
-    await expect(page.locator("[data-left-panel]")).toBeVisible();
-  });
-
-  test("Edit ▸ Settings ▸ Adapt the workspace to the window off keeps the docks docked at a laptop width @feat:editor-shell.panel-rail @level:happy", async ({
-    page,
-  }) => {
-    legacyOnly(
-      test,
-      "the cockpit's workspace classes (ADR 1208; Direct Layout's allocator, ADR 1248, has its own tests)",
-    );
-    covers(
-      "command:paged.view.adaptiveWorkspace",
-      "menu:Edit/Settings/Adapt the workspace to the window",
-    );
-    await openCanvas(page, { adaptiveWorkspace: true });
-    await loadViaReactPath(page, "geometry-groups");
-    const layout = page.locator("[data-cockpit-layout]");
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(layout).toHaveAttribute("data-workspace-class", "laptop");
-    await expect(page.locator("[data-left-panel]")).toBeHidden();
-
-    await clickMenuRow(page, "Edit/Settings/Adapt the workspace to the window");
-    await expect(layout).toHaveAttribute("data-workspace-class", "wide");
-    await expect(page.locator("[data-left-panel]")).toBeVisible();
-    await expect(page.locator('[data-dock-rail="left"]')).toHaveCount(0);
-    expect(
-      await page.evaluate(() =>
-        localStorage.getItem("paged.adaptiveWorkspace"),
-      ),
-    ).toBe("off");
-
-    await clickMenuRow(page, "Edit/Settings/Adapt the workspace to the window");
-    await expect(layout).toHaveAttribute("data-workspace-class", "laptop");
-  });
-
-  test("the Focus workspace hides everything but the canvas and the tool rail and keeps the selection and the zoom @feat:editor-shell.panel-rail @level:happy", async ({
+  test("the Focus workspace hides everything but the canvas and keeps the selection and the zoom @feat:editor-shell.panel-rail @level:happy", async ({
     page,
   }) => {
     covers(
@@ -488,11 +379,9 @@ test.describe("UXI workspace and camera", () => {
     await expect(page.getByRole("banner")).toBeHidden();
     await expect(workspace.chooser(page)).toBeHidden();
     await expect(docks.onSide(page, "left")).toBeHidden();
-    // The cockpit's Focus keeps the tool rail; Direct Layout's clears it
-    // by default (the brief's 07.12, its regions a setting).
-    await legacyOnly(test, "Focus keeps the tool rail", async () => {
-      await expect(rail.toolbar(page)).toBeVisible();
-    });
+    // The tool rail too, by default (Direct Layout 07.12; which regions stay
+    // is a setting).
+    await expect(rail.toolbar(page)).toBeHidden();
     const focused = await settledView(
       page,
       (s) => s.viewport.w > before.viewport.w,

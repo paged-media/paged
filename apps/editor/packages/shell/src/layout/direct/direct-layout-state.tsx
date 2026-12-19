@@ -655,12 +655,12 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
     redoLabel: labels.redo,
     focusRequest,
   };
-  // What reads the cockpit's state (the context toolbar's raise pills,
-  // the Properties panel's steer) reads this arrangement's: the right
-  // dock's tabs, and the tab shown last.
+  // What reads the cockpit's state (the style review's way back, the
+  // Properties panel's steer) reads this arrangement's: the tabs of every
+  // dock, and the tab shown last.
   const cockpit: CockpitState = {
-    rightTabs: (workspace.docks.right?.groups ?? []).flatMap((g) =>
-      g.tabs.map((t) => t.id),
+    rightTabs: Object.values(workspace.docks).flatMap((dock) =>
+      dock.groups.flatMap((g) => g.tabs.map((t) => t.id)),
     ),
     activeTab: lastShown,
     openPanel,

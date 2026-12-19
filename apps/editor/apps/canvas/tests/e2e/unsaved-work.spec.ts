@@ -37,7 +37,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { cockpit, legacyOnly, panels, save } from "../drivers";
+import { panels, save } from "../drivers";
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
 
@@ -165,21 +165,14 @@ test.describe("Phase A — unsaved work", () => {
     );
   });
 
-  test("AC-SAFE-3 — Problems is reachable from the panel rail @feat:editor-shell.panels.problems @feat:editor-shell.panel-rail @level:happy", async ({
+  test("AC-SAFE-3 — Activity and errors is reachable from the Window menu @feat:editor-shell.panels.problems @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
     // The panel carries the app's refusal sentences and now its save and
-    // export failures. It was in no mode's slots and on no rail, so the
+    // export failures. It was once in no workspace and on no menu, so the
     // explanation for a greyed command was published where nobody could
     // read it.
-    await legacyOnly(test, "the panel rail", async () => {
-      const item = cockpit.panelRailItem(page, "Problems");
-      await expect(item).toBeVisible();
-      await item.click();
-    });
-    // On either shell the Window menu reaches it as well, by its title (a
-    // no-op when the rail opened it).
     await panels.open(page, "Activity and errors");
     await expect
       .poll(

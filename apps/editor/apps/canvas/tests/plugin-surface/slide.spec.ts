@@ -77,7 +77,6 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { cockpit, legacyOnly } from "../drivers";
 import { Designer } from "../journey/driver/designer";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -882,18 +881,9 @@ test.describe("plugin surface · paged.slide", () => {
     // being a deck. This is the one lazily re-registered contribution in
     // paged.slide; the test drives the trigger both ways.
     const designer = await bootBlank(page);
-    // The registrations' `rail` flags hold on both shells; the launchers
-    // they draw are the legacy cockpit's (Direct Layout has no rail).
-    const railSlides = cockpit.panelRailItem(page, "Slides");
-    const railNotes = cockpit.panelRailItem(page, "Speaker notes");
-
     expect(await railFlags(page)).toEqual({
       [SLIDES_PANEL]: false,
       [NOTES_PANEL]: false,
-    });
-    await legacyOnly(test, "the panel rail", async () => {
-      await expect(railSlides).toHaveCount(0);
-      await expect(railNotes).toHaveCount(0);
     });
 
     await openDeck(page, designer);
@@ -903,10 +893,6 @@ test.describe("plugin surface · paged.slide", () => {
         [SLIDES_PANEL]: true,
         [NOTES_PANEL]: true,
       });
-    await legacyOnly(test, "the panel rail", async () => {
-      await expect(railSlides).toBeVisible({ timeout: 10_000 });
-      await expect(railNotes).toBeVisible();
-    });
     // Re-registration keeps one registration per id (no duplicate panel).
     const ids = (await slidePanels(page)).map((p) => p.id);
     expect(ids.length).toBe(new Set(ids).size);
@@ -920,10 +906,6 @@ test.describe("plugin surface · paged.slide", () => {
         [SLIDES_PANEL]: false,
         [NOTES_PANEL]: false,
       });
-    await legacyOnly(test, "the panel rail", async () => {
-      await expect(railSlides).toHaveCount(0, { timeout: 10_000 });
-      await expect(railNotes).toHaveCount(0);
-    });
   });
 
   test("the four property panels: an empty body outside a deck, the deck's fields once one is open @feat:scripting.property-readwrite @feat:plugin-slide.layouts @level:happy", async ({
@@ -1213,11 +1195,6 @@ test.describe("plugin surface · paged.slide", () => {
     await expect(page.locator('[data-page-caption="1"] text')).toHaveText(
       "Slide 1",
     );
-    await legacyOnly(test, "the document map's lenses", async () => {
-      await expect(page.locator('[data-page-lens="pages"]')).toHaveText(
-        "Slides",
-      );
-    });
     await openPanel(page, "paged.pages");
     await expect(
       page.getByRole("button", { name: "Slide 1", exact: true }).first(),

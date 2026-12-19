@@ -30,6 +30,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
+import { locations } from "../drivers";
 import { selectElements } from "./harness/gesture-kit";
 import { clickMenuRow } from "./harness/shell-surface";
 import { expectHistoryUnchanged } from "./harness/history";
@@ -405,11 +406,9 @@ test.describe("UXI navigation — D. camera", () => {
     );
     const model = await modelSnapshot(page);
     const start = await settled(page);
-    const back = page.locator('[data-navigation="paged.view.navigateBack"]');
-    const forward = page.locator(
-      '[data-navigation="paged.view.navigateForward"]',
-    );
-    await expect(back).toBeDisabled();
+    const back = () => locations.can(page, "back");
+    const forward = () => locations.can(page, "forward");
+    await expect.poll(back).toBe(false);
 
     await expectHistoryUnchanged(page, async () => {
       // A free zoom is not a navigation.
@@ -417,7 +416,7 @@ test.describe("UXI navigation — D. camera", () => {
       await page.locator("[data-zoom-field]").press("Enter");
       const working = await settled(page);
       const leftThere = await selectionSnapshot(page);
-      await expect(back).toBeDisabled();
+      await expect.poll(back).toBe(false);
 
       // Go to page 12 (Edit ▸ Go to page…).
       await run(page, "paged.edit.goTo");
@@ -425,7 +424,7 @@ test.describe("UXI navigation — D. camera", () => {
       await page.locator("[data-goto-input]").press("Enter");
       const onTwelve = await settled(page);
       expect(expectedPage(onTwelve)).toBe(11);
-      await expect(back).toBeEnabled();
+      await expect.poll(back).toBe(true);
 
       // Select page 12's rectangle and fit it: the target of the jump.
       await selectElements(page, [D.rotated(12)]);
@@ -437,20 +436,20 @@ test.describe("UXI navigation — D. camera", () => {
       // Back: page 12's view, then the working view, exactly, with the
       // selection left there: a place is a location (ADR 1211, amended
       // 2026-12-17), and restoring it is still no document change.
-      await back.click();
+      await locations.go(page, "back");
       expect((await settled(page)).cam).toEqual(onTwelve.cam);
       await page.keyboard.press("ControlOrMeta+PageUp");
       const returned = await settled(page);
       expect(returned.cam).toEqual(working.cam);
       expect(await selectionSnapshot(page)).toEqual(leftThere);
-      await expect(back).toBeDisabled();
+      await expect.poll(back).toBe(false);
 
       // Forward twice: the target view again.
-      await forward.click();
+      await locations.go(page, "forward");
       await settled(page);
       await page.keyboard.press("ControlOrMeta+PageDown");
       expect((await settled(page)).cam).toEqual(target.cam);
-      await expect(forward).toBeDisabled();
+      await expect.poll(forward).toBe(false);
     });
     expect(await modelSnapshot(page)).toBe(model);
     expect(start.pageIds.length).toBe(20);

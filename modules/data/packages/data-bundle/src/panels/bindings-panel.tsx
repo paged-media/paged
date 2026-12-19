@@ -493,17 +493,26 @@ export function makeBindingsPanel(
         ...(mergeNewDoc ? { destination: "newDocument" as const } : {}),
       });
       if (r.ok) setPublished(true);
-      setMergeMsg(
-        r.ok
-          ? t(M.merged, {
-              records: r.records.length,
-              pages: r.pages.length,
-            }) +
-              (r.overset.length
-                ? t(M.mergedOverset, { count: r.overset.length })
-                : "")
-          : t(M.mergeFailed, { reasons: r.diagnostics.join("; ") }),
-      );
+      const said = r.ok
+        ? t(M.merged, {
+            records: r.records.length,
+            pages: r.pages.length,
+          }) +
+          (r.overset.length
+            ? t(M.mergedOverset, { count: r.overset.length })
+            : "")
+        : t(M.mergeFailed, { reasons: r.diagnostics.join("; ") });
+      setMergeMsg(said);
+      // A new document is on screen now, with a panel of its own: the host
+      // says what the merge did, where this panel no longer can.
+      if (r.ok && mergeNewDoc)
+        host.notify({
+          action: t(M.mergeAction),
+          outcome: "success",
+          title: said,
+          prominent: true,
+          documentChanged: true,
+        });
       refresh();
     }
     // §9 record-preview stepper: walk the picked query's records before a

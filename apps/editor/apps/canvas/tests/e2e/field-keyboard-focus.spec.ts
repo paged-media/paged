@@ -29,6 +29,8 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { panels } from "../drivers";
+import { openPanel } from "../fidelity/canvas-driver";
 import { SHELL, openShell, select } from "./harness/shell-surface";
 
 /** What the focused element looks like, measured in the page. */
@@ -218,22 +220,23 @@ test.describe("Keyboard focus on a numeric field (ch32)", () => {
 
     // A panel: from its first numeric field, Tab down past the fold. Every
     // field the focus reaches is fully in view and covered by nothing.
-    const panelFields = page.locator('[data-numeric-field="panel"] input');
-    await panelFields.first().focus();
+    await openPanel(page, "paged.properties");
+    const panel = panels.contentById(page, "paged.properties");
+    await panel.locator('[data-numeric-field="panel"] input').first().focus();
     m = await measure(page);
     expectRing(m);
-    const below = await page.evaluate(() => {
-      const first = document.querySelector<HTMLElement>(
-        '[data-numeric-field="panel"]',
-      )!;
-      let sc: HTMLElement | null = first.parentElement;
-      while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY))
-        sc = sc.parentElement;
-      const bottom = sc!.getBoundingClientRect().bottom;
-      return [
-        ...sc!.querySelectorAll<HTMLElement>("[data-numeric-field]"),
-      ].filter((f) => f.getBoundingClientRect().top > bottom).length;
-    });
+    const below = await panel
+      .locator('[data-numeric-field="panel"]')
+      .first()
+      .evaluate((first) => {
+        let sc: HTMLElement | null = first.parentElement;
+        while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY))
+          sc = sc.parentElement;
+        const bottom = sc!.getBoundingClientRect().bottom;
+        return [
+          ...sc!.querySelectorAll<HTMLElement>("[data-numeric-field]"),
+        ].filter((f) => f.getBoundingClientRect().top > bottom).length;
+      });
     expect(below).toBeGreaterThan(0);
     let reachedBelow = 0;
     const down: string[] = [m.name];

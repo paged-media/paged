@@ -30,6 +30,7 @@ import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, expect, type Page } from "@playwright/test";
 
+import { rail } from "./drivers";
 import {
   openCanvas,
   openPanel,
@@ -462,8 +463,9 @@ test.describe("Concept 2 — colour engine + panels", () => {
       page.locator('[data-library-id="hlc-colour-atlas"]'),
     ).toBeVisible();
     await page.keyboard.press("Escape");
-    await page.locator("body").click({ position: { x: 5, y: 5 } });
-    // Soft-proof toggle present in the rail foot (off by default).
+    await expect(page.locator("[data-libraries-menu]")).toHaveCount(0);
+    // Soft proofing is on the Zoom tool's bar, off by default.
+    await rail.tool(page, "Zoom").click();
     await expect(page.locator('[data-soft-proof="off"]')).toBeVisible();
   });
 });

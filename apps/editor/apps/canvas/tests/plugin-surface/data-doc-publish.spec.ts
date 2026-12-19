@@ -83,7 +83,6 @@ import { mutate } from "../e2e/harness/ui";
 import { treeCount } from "../e2e/harness/viewport";
 import { Designer } from "../journey/driver/designer";
 import { skipWithoutEngine } from "../journey/plugins/data-engine-gate";
-import { cockpit, legacyOnly, shell } from "../drivers";
 import * as documentTabs from "../drivers/document-tabs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -239,7 +238,7 @@ const invoke = (page: Page, id: string, payload?: unknown) =>
     [id, payload] as const,
   );
 
-/** Which panels the cockpit holds open, and which is foregrounded. */
+/** Which panels the docks hold open, and which is foregrounded. */
 const panelState = (page: Page) =>
   page.evaluate(
     () => (globalThis as unknown as CanvasProbe).__canvas.debugContext().panels,
@@ -1165,7 +1164,7 @@ test.describe("plugin surface · paged.doc", () => {
         "Double-click a DOCX-backed frame → wordDocument edit context entered",
       editContext: { type: "wordDocument" },
     });
-    // The context names the outline panel, so the cockpit raises it.
+    // The context names the outline panel, so the workspace raises it.
     await expect
       .poll(async () => (await panelState(page)).open, { timeout: 10_000 })
       .toEqual(expect.arrayContaining([DOC_PANEL]));
@@ -1265,14 +1264,12 @@ test.describe("plugin surface · paged.pdf", () => {
     });
   });
 
-  test("File ▸ Open PDF… asks before it replaces an edited document @feat:plugin-pdf.pdf-import @level:edge", async ({
+  test("File ▸ Open PDF… opens beside an edited document, which keeps its work @feat:plugin-pdf.pdf-import @level:edge", async ({
     page,
   }) => {
-    // The open is DESTRUCTIVE (the importer calls
-    // `host.nativeDocument.open`, not a place). It used to replace an
-    // edited document with no question; the native-document backend now
-    // asks the one replace question (ADR 230, finding R8). Author
-    // something, pick a PDF, and Cancel keeps the work; Don't save swaps.
+    // The importer calls `host.nativeDocument.open`, not a place. It used
+    // to replace an edited document with no question (finding R8); the PDF
+    // opens beside it now: nothing to ask, the work kept in its own tab.
     const designer = new Designer(page);
     await designer.open({ answerReplacePrompts: false });
     await designer.newDocument();
@@ -1296,60 +1293,18 @@ test.describe("plugin surface · paged.pdf", () => {
       await (await chooser).setFiles(PDF_FIXTURE);
       return opened;
     };
-    const ask = page.getByTestId("replace-document-dialog");
-
-    if (shell() === "direct") {
-      // On Direct Layout the PDF opens beside: nothing to ask, the work is
-      // kept in its own tab.
-      await pickPdf();
-      await documentTabs.expectOpenedBeside(page, 2);
-      await expect
-        .poll(() => treeCount(page, "rectangle"), { timeout: 45_000 })
-        .toBe(0);
-      expect((await designer.handle()).pageCount).toBeGreaterThan(0);
-      await documentTabs.showAt(page, 0);
-      await expect
-        .poll(() => treeCount(page, "rectangle"), {
-          message: "the edited document kept the work",
-        })
-        .toBe(1);
-      return;
-    }
-
-    // Cancel: the question names the file, and the rectangle stays. The
-    // pdf lane (pdf.js + the wasm mapper) is the slowest importer, and
-    // the question comes only once it has bytes to open; if it never
-    // drives in this realm the honest answer is a skip, not a red.
-    const first = pickPdf();
-    const asked = await ask.waitFor({ state: "visible", timeout: 45_000 }).then(
-      () => true,
-      () => false,
-    );
-    test.skip(
-      !asked,
-      "the paged.pdf import lane did not drive in this realm (pdf.js / wasm mapper " +
-        "unavailable), so the open cannot be observed here. " +
-        "tests/journey/plugins/pdf.journey.spec.ts covers the same lane.",
-    );
-    await expect(ask).toContainText("Opening");
-    await page.getByTestId("replace-document-keep").click();
-    await first;
-    await expect(ask).toHaveCount(0);
-    expect(await treeCount(page, "rectangle"), "Cancel kept the work").toBe(1);
-
-    // Don't save: the PDF replaces the document.
-    const second = pickPdf();
-    await expect(ask).toBeVisible({ timeout: 45_000 });
-    await page.getByTestId("replace-document-discard").click();
-    await second;
+    await pickPdf();
+    await documentTabs.expectOpenedBeside(page, 2);
     await expect
-      .poll(async () => treeCount(page, "rectangle"), { timeout: 45_000 })
+      .poll(() => treeCount(page, "rectangle"), { timeout: 45_000 })
       .toBe(0);
-    const { pageCount } = await designer.handle();
-    expect(
-      pageCount,
-      "a fresh document from the PDF replaced the old one",
-    ).toBeGreaterThan(0);
+    expect((await designer.handle()).pageCount).toBeGreaterThan(0);
+    await documentTabs.showAt(page, 0);
+    await expect
+      .poll(() => treeCount(page, "rectangle"), {
+        message: "the edited document kept the work",
+      })
+      .toBe(1);
   });
 });
 
@@ -1474,14 +1429,14 @@ test.describe("plugin surface · paged.publish", () => {
 // ════════════════════════════════════════════════════════════════════
 
 test.describe("plugin surface · host-hardcoded chrome", () => {
-  test("FIXED 2026-08-22 (D1) — the Data menu opens the same panels its three LIVE pills raise @feat:editor-shell.menus @feat:editor-shell.cockpit-modes @level:edge", async ({
+  test("FIXED 2026-08-22 (D1) — the Data menu opens the data workspace and its steps @feat:editor-shell.menus @level:edge", async ({
     page,
   }) => {
     const designer = new Designer(page);
     await designer.open();
     await designer.newDocument();
 
-    // ── 1. THE MENU. This test was written as a KNOWN DEFECT and
+    // This test was written as a KNOWN DEFECT and
     //    deliberately asserted the broken state, so that fixing the
     //    product would turn it red and force whoever fixed it to come
     //    back and state the new truth. D1 did exactly that, and this is
@@ -1555,68 +1510,8 @@ test.describe("plugin surface · host-hardcoded chrome", () => {
     ).toHaveCount(0);
     await page.keyboard.press("Escape");
 
-    // ── 2. THE LIVE PILL. Data mode's toolbar carries one pill, "Data
-    //    workspace" (editor ADR 1245): it RAISES the paged.data workspace,
-    //    whose six step tabs replaced the three pills of the three panels.
-    await legacyOnly(
-      test,
-      "the mode-aware toolbar's pills (W2.8)",
-      async () => {
-        await page.evaluate(() =>
-          (globalThis as unknown as CanvasProbe).__canvas.setMode("data"),
-        );
-        const pill = page.locator('[data-cockpit-action="data-workspace"]');
-        await expect(pill, "the data-workspace pill is present").toBeVisible({
-          timeout: 10_000,
-        });
-        await expect(
-          pill,
-          "the data-workspace pill is LIVE, not a soon-stub",
-        ).toBeEnabled();
-        await pill.click();
-        await expect
-          .poll(async () => (await panelState(page)).active, {
-            timeout: 10_000,
-          })
-          .toBe("media.paged.data.panel.workspace");
-      },
-    );
-
-    // ── 3. AND THE RAIL SLOT THE PLUGIN NEVER ASKED FOR. paged.data is
-    //    the only bundle with a panel-rail entry, and its manifest
-    //    requests no such thing: `cockpit-modes.ts` PANEL_RAIL hardcodes
-    //    the data workspace by id, exactly as it hardcodes Data mode's
-    //    slots. The contract has no door for either.
     await page.evaluate(() =>
       (globalThis as unknown as CanvasProbe).__canvas.setMode("design"),
     );
-    await legacyOnly(test, "the panel rail", async () => {
-      // The rail's "Data" launcher is data's workspace: pressed while it
-      // is the dock's active tab.
-      const data = cockpit.panelRailItem(page, "Data");
-      await expect(
-        data,
-        "the host puts data's workspace in the rail",
-      ).toBeVisible({ timeout: 10_000 });
-      if ((await data.getAttribute("aria-pressed")) !== "true")
-        await data.click();
-      await expect(data).toHaveAttribute("aria-pressed", "true");
-      expect((await panelState(page)).active).toBe(
-        "media.paged.data.panel.workspace",
-      );
-
-      // No OTHER bundle got a rail slot — the asymmetry is the finding. A
-      // bundle's launcher is a panel registered with `rail`; none is.
-      const railPluginPanels = await page.evaluate(() =>
-        (globalThis as unknown as CanvasProbe).__canvas.registries.panels
-          .list()
-          .filter(
-            (p) =>
-              (p as { rail?: boolean }).rail && p.id.startsWith("media.paged."),
-          )
-          .map((p) => p.id),
-      );
-      expect(railPluginPanels).toEqual([]);
-    });
   });
 });

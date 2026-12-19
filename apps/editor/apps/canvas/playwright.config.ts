@@ -95,64 +95,6 @@ const LEAN_DROP = LEAN_CI ? ["e2e/extensive-corpus.spec.ts"] : [];
 // tests/headless is the headless editor's `bun test` tier, not Playwright's.
 const HEADLESS = "headless/**";
 
-// The shell dimension (Direct Layout plan W0.5, tests/drivers/shell.ts).
-// Until the flip, the behaviour suite runs on the legacy cockpit (the
-// `chromium` project), and the specs built on the shell-agnostic drivers
-// (tests/drivers) run on the Direct Layout shell as well (the
-// `chromium-direct` project). A spec moves onto the drivers and then
-// joins this list; at the flip the default and the list change places,
-// and CL-3 deletes the list with the cockpit.
-const BOTH_SHELLS = [
-  "canvas-chrome-ed17.spec.ts",
-  "chrome-navigation.spec.ts",
-  "e2e/chrome-surface.spec.ts",
-  "e2e/direct-layout/harness.spec.ts",
-  "e2e/doc-file-entry.spec.ts",
-  "e2e/documents-door.spec.ts",
-  "e2e/edit-context-chrome.spec.ts",
-  "e2e/hidden-panels.spec.ts",
-  "e2e/image-ux.spec.ts",
-  "e2e/keyboard-focus.spec.ts",
-  "e2e/layers-retarget.spec.ts",
-  "e2e/panel-rail-door.spec.ts",
-  "e2e/shell-findings.spec.ts",
-  "e2e/swatches-retarget.spec.ts",
-  "e2e/text-retarget.spec.ts",
-  "e2e/unsaved-work.spec.ts",
-  "e2e/uxi-drop-intent.spec.ts",
-  "e2e/uxi-keyboard-focus.spec.ts",
-  "e2e/uxi-workspace.spec.ts",
-  "e2e/view-transitions.spec.ts",
-  "host-panels-every-context.spec.ts",
-  "plugin-surface/data-doc-publish.spec.ts",
-  "plugin-surface/sheet.spec.ts",
-  "plugin-surface/slide.spec.ts",
-  "plugin-surface/web.spec.ts",
-  "styleguide-chrome.spec.ts",
-  "styleguide-panels.spec.ts",
-  "tool-rail.spec.ts",
-  "journey/focused/demos.journey.spec.ts",
-  "journey/focused/mobile-fill.journey.spec.ts",
-  "journey/focused/solo-mode.journey.spec.ts",
-  "journey/focused/template-fill.journey.spec.ts",
-  "journey/focused/template-styled.journey.spec.ts",
-  "workflow-mode.spec.ts",
-];
-
-// What the direct project stores before the editor starts: the Settings
-// switch "Direct Layout workspace (preview)", honoured in a test build
-// (packages/shell layout/direct/flag.ts). A storage state reaches every
-// page of the project, the ones a spec opens itself included.
-const DIRECT_SHELL_STORAGE = {
-  cookies: [],
-  origins: [
-    {
-      origin: BASE_URL,
-      localStorage: [{ name: "paged.workspace.directLayout", value: "on" }],
-    },
-  ],
-};
-
 // The behaviour suite's browser: bundled Chromium, headed only for the
 // WebGPU backend.
 const CHROMIUM_USE = {
@@ -272,16 +214,7 @@ export default defineConfig({
         "films/**",
         "perf/**",
       ],
-      metadata: { shell: "legacy" },
       use: CHROMIUM_USE,
-    },
-    {
-      // The specs of BOTH_SHELLS (above) on the Direct Layout shell.
-      name: "chromium-direct",
-      testMatch: BOTH_SHELLS,
-      testIgnore: [...LEAN_DROP, HEADLESS],
-      metadata: { shell: "direct" },
-      use: { ...CHROMIUM_USE, storageState: DIRECT_SHELL_STORAGE },
     },
     {
       // GPU-backend tier — proves the WebGPU/Vello render path actually

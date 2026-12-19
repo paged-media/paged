@@ -38,7 +38,7 @@ import {
 import { clickMenuRow } from "./harness/shell-surface";
 import { modelSnapshot, selectionSnapshot } from "./harness/model-dump";
 import { loadUxiFixture, openUxiFixture, UXI_A } from "./harness/uxi-fixtures";
-import { openCanvas } from "../fidelity/canvas-driver";
+import { openCanvas, openPanel } from "../fidelity/canvas-driver";
 
 const A = UXI_A;
 const key = (r: { kind: string; id: string }) => `${r.kind}:${r.id}`;
@@ -108,6 +108,7 @@ test.describe("the object tree", () => {
     covers("command:paged.view.objectTree");
     covers("keybinding:alt+shift+o→paged.view.objectTree");
     await openUxiFixture(page, "A");
+    await openPanel(page, "paged.properties");
     const before = await modelSnapshot(page);
     await expectHistoryUnchanged(
       page,

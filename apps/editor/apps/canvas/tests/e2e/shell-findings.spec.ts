@@ -38,7 +38,6 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
-import { shell } from "../drivers";
 import * as documentTabs from "../drivers/document-tabs";
 
 import {
@@ -279,7 +278,7 @@ test.describe("SH-3 (UX F-36) — text from an input method", () => {
   });
 });
 
-test.describe("SH-10 (UX F-01) — a drop on an edited document asks first", () => {
+test.describe("SH-10 (UX F-01) — a drop on an edited document keeps it", () => {
   const drop = (page: Page) =>
     page.evaluate((bytes) => {
       const target = document.querySelector("[data-cockpit-canvas]");
@@ -307,9 +306,8 @@ test.describe("SH-10 (UX F-01) — a drop on an edited document asks first", () 
         .documentMeta()
         .then((m) => m.dirty),
     );
-  const prompt = (page: Page) => page.getByTestId("replace-document-dialog");
 
-  test("control: File ▸ New on an edited document asks first", async ({
+  test("control: File ▸ New on an edited document opens beside it", async ({
     page,
   }) => {
     covers("command:paged.file.new");
@@ -325,22 +323,14 @@ test.describe("SH-10 (UX F-01) — a drop on an edited document asks first", () 
         "paged.file.new",
       ),
     );
-    if (shell() === "direct") {
-      // The new document opens beside: nothing to ask, the edit is kept.
-      await documentTabs.expectOpenedBeside(page, 2);
-      expect(await dirty(page)).toBe(false);
-      await documentTabs.showAt(page, 0);
-      await expect.poll(() => dirty(page)).toBe(true);
-      return;
-    }
-    await expect(prompt(page)).toBeVisible();
-    await expect(prompt(page)).toContainText("Creating a new document");
-    await page.getByTestId("replace-document-keep").click();
-    await expect(prompt(page)).toHaveCount(0);
-    expect(await dirty(page)).toBe(true);
+    // The new document opens beside: nothing to ask, the edit is kept.
+    await documentTabs.expectOpenedBeside(page, 2);
+    expect(await dirty(page)).toBe(false);
+    await documentTabs.showAt(page, 0);
+    await expect.poll(() => dirty(page)).toBe(true);
   });
 
-  test("SH-10: a file dropped on the canvas asks before replacing an edited document", async ({
+  test("SH-10: a file dropped on the canvas opens beside an edited document", async ({
     page,
   }) => {
     await openShell(page, { doc: true, answerReplacePrompts: false });
@@ -352,33 +342,13 @@ test.describe("SH-10 (UX F-01) — a drop on an edited document asks first", () 
     await expect.poll(() => dirty(page)).toBe(true);
     const before = await itemCount(page);
     await drop(page);
-    if (shell() === "direct") {
-      // The dropped file opens beside, clean; the edited one keeps its edit.
-      await documentTabs.expectOpenedBeside(page, 2);
-      await expect.poll(() => dirty(page), { timeout: 10_000 }).toBe(false);
-      await expect.poll(() => itemCount(page)).toBe(before - 1);
-      await documentTabs.showAt(page, 0);
-      await expect.poll(() => dirty(page)).toBe(true);
-      expect(await itemCount(page)).toBe(before);
-      return;
-    }
-    await expect(prompt(page)).toBeVisible({ timeout: 5_000 });
-    await expect(prompt(page)).toContainText("Opening dropped.idml");
-    // Cancel keeps the document and its edit; Escape is a Cancel too.
-    await page.getByTestId("replace-document-keep").click();
-    await expect(prompt(page)).toHaveCount(0);
-    expect(await dirty(page)).toBe(true);
-    expect(await itemCount(page)).toBe(before);
-    await drop(page);
-    await expect(prompt(page)).toBeVisible({ timeout: 5_000 });
-    await page.keyboard.press("Escape");
-    await expect(prompt(page)).toHaveCount(0);
-    expect(await dirty(page)).toBe(true);
-    // Don't save replaces it with the dropped file.
-    await drop(page);
-    await page.getByTestId("replace-document-discard").click();
+    // The dropped file opens beside, clean; the edited one keeps its edit.
+    await documentTabs.expectOpenedBeside(page, 2);
     await expect.poll(() => dirty(page), { timeout: 10_000 }).toBe(false);
     await expect.poll(() => itemCount(page)).toBe(before - 1);
+    await documentTabs.showAt(page, 0);
+    await expect.poll(() => dirty(page)).toBe(true);
+    expect(await itemCount(page)).toBe(before);
   });
 });
 

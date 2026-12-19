@@ -86,9 +86,9 @@ export function reviewHost(deps: ReviewHostDeps): StyleReviewHost<ReviewView> {
           ? { tabs: [...cockpit.rightTabs], active: cockpit.activeTab }
           : null,
         scroll: [
-          ...(root?.querySelectorAll<HTMLElement>("[data-dock-panel]") ?? []),
+          ...(root?.querySelectorAll<HTMLElement>("[data-dl-content]") ?? []),
         ].map((el) => ({
-          panel: el.getAttribute("data-dock-panel") ?? "",
+          panel: el.getAttribute("data-dl-id") ?? "",
           top: el.scrollTop,
         })),
         field,
@@ -113,7 +113,7 @@ export function reviewHost(deps: ReviewHostDeps): StyleReviewHost<ReviewView> {
       const root = deps.root();
       for (const { panel, top } of view.scroll) {
         const el = root?.querySelector<HTMLElement>(
-          `[data-dock-panel="${CSS.escape(panel)}"]`,
+          `[data-dl-content][data-dl-id="${CSS.escape(panel)}"]`,
         );
         if (el) el.scrollTop = top;
       }

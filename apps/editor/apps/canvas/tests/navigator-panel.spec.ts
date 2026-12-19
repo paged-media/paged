@@ -171,10 +171,10 @@ test.describe("Pages navigator panel", () => {
       .toBe(true);
   });
 
-  test("AC-PAGESNAV-2 — clicking a thumbnail-rail spread lands the camera on the spread's first page @feat:editor-shell.panels.pages-navigator @level:happy", async ({
+  test("AC-PAGESNAV-2 — clicking a spread's folios in Pages ▸ Thumbnails lands the camera on the spread's first page @feat:editor-shell.panels.pages-navigator @level:happy", async ({
     page,
   }) => {
-    // U4 — the bottom filmstrip (ThumbnailRail) navigates by SPREAD.
+    // U4 — the spread's folios under its thumbnails navigate by SPREAD.
     // Pages stack vertically in doc space, so the navigator must land
     // on the spread's FIRST page (fitting the spread UNION centred the
     // camera on the inter-page gap). Spread membership mirrors
@@ -183,14 +183,15 @@ test.describe("Pages navigator panel", () => {
     await openCanvas(page);
     await loadViaInput(page, FIXTURE);
 
-    const rail = page.locator("[data-thumbnail-rail]");
-    await expect(rail).toBeVisible();
-    const spreadButtons = rail.locator("[data-thumbnail-spread]");
+    await openPanel(page, "paged.pages");
+    const spreadButtons = page.locator(
+      "[data-thumbnail-spread] [data-spread-range]",
+    );
     await expect.poll(() => spreadButtons.count()).toBeGreaterThan(0);
     const count = await spreadButtons.count();
 
     // First page index of the LAST spread, via the wire's spread rows
-    // (same consumption order as the rail's groupSpreads).
+    // (same consumption order as `groupSpreads`).
     const spreadPageCounts = await page.evaluate(async () => {
       const c = (
         globalThis as unknown as {
@@ -214,7 +215,7 @@ test.describe("Pages navigator panel", () => {
       }
       firstIndexOfLast = Math.min(cursor, rects.length - 1);
     } else {
-      // Fallback grouping (one page per rail entry).
+      // Fallback grouping (one page per entry).
       firstIndexOfLast = Math.min(count - 1, rects.length - 1);
     }
     const target = rects[firstIndexOfLast];

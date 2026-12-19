@@ -17,8 +17,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Direct Layout drivers (plan W0.4): shell-agnostic, by role,
-// accessible name and `data-dl-id` only (scope.ts says why).
+// The editor's drivers (editor ADR 1249): by role, accessible name and
+// `data-dl-id` only (scope.ts says why).
 //
 //   import { menus, panels, bar, rail, dialogs, documents } from "../../drivers";
 //   await documents.open(page, documents.FIELDWORK);
@@ -29,20 +29,13 @@ export * as bar from "./bar";
 export * as dialogs from "./dialogs";
 export * as docks from "./docks";
 export * as documents from "./documents";
+export * as locations from "./locations";
 export * as matrix from "./matrix";
 export * as menus from "./menus";
 export * as panels from "./panels";
 export * as rail from "./rail";
 export * as save from "./save";
 export * as workspace from "./workspace";
-export {
-  cockpit,
-  expectShell,
-  failsOnDirect,
-  legacyOnly,
-  shell,
-  type Shell,
-} from "./shell";
 export {
   chromeNames,
   dlId,

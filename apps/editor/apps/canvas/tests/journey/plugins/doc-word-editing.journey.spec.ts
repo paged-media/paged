@@ -58,6 +58,18 @@ const IMPORTER = "media.paged.doc.importer.docx";
 // doc-memo.docx: "Plain body text." / "A Centered Heading" (heading 1) / …
 const STORY = "docx_s0";
 
+/** A button of the Home groups, on the bar or in its More where the
+ *  window leaves no room for it. */
+const homeButton = (page: Page, name: string) =>
+  bar.control(page, "button", new RegExp(`^${name}$`));
+
+/** Close the bar's More, if a button was reached through it. */
+async function closeMore(page: Page): Promise<void> {
+  const done = page.locator("[data-more-done]");
+  if (await done.isVisible()) await done.click();
+  await expect(done).toHaveCount(0);
+}
+
 type Reply = { kind: string; payload: Record<string, unknown> };
 type CanvasGlobal = {
   __canvas: {
@@ -272,24 +284,27 @@ test.describe("journey · Word inside paged", () => {
 
     // HIGHLIGHT — the Home group's button.
     await select(page, 0, 5);
-    const highlight = page.locator('[data-word-button="highlight"]');
+    const highlight = await homeButton(page, "Text highlight color");
     await expect(highlight).toBeEnabled();
     await highlight.click();
     await expect
       .poll(() => get(page, "characterHighlightColor"))
       .not.toMatch(/^(Swatch\/None)?$/);
     await expect(highlight).toHaveAttribute("aria-pressed", "true");
+    await closeMore(page);
 
     // LISTS — number the paragraph, then Tab at its start demotes it.
-    await page.locator('[data-word-button="numbering"]').click();
+    await (await homeButton(page, "Numbering")).click();
     await expect
       .poll(() => get(page, "paragraphListType"))
       .toBe("NumberedList");
     await select(page, 0, 0);
     // The caret's paragraph is a list item at its start: Tab is the level.
-    await expect(
-      page.locator('[data-word-button="numbering"]'),
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(await homeButton(page, "Numbering")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await closeMore(page);
     await page.keyboard.press("Tab");
     await expect.poll(() => get(page, "paragraphNumberingLevel")).toBe(2);
     await page.keyboard.press("Shift+Tab");

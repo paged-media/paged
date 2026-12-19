@@ -116,20 +116,19 @@ async function readCamera(page: Page): Promise<Camera> {
   );
 }
 
-/** Per filmstrip entry: its label and whether every page tile in it
- *  shows a decoded thumbnail. */
-async function railThumbnails(
+/** Per spread of Pages ▸ Thumbnails: its folios and whether its first
+ *  page shows a decoded thumbnail. */
+async function thumbnails(
   page: Page,
 ): Promise<Array<{ label: string; src: string | null; loaded: boolean }>> {
   return page.evaluate(() =>
     Array.from(
-      document.querySelectorAll<HTMLElement>(
-        "[data-thumbnail-rail] [data-thumbnail-spread]",
-      ),
+      document.querySelectorAll<HTMLElement>("[data-thumbnail-spread]"),
     ).map((b) => {
       const img = b.querySelector("img");
       return {
-        label: b.innerText.trim(),
+        label:
+          b.querySelector<HTMLElement>("[data-spread-range]")?.innerText ?? "",
         src: img?.getAttribute("src") ?? null,
         loaded: img != null && img.complete && img.naturalWidth > 0,
       };
@@ -141,15 +140,12 @@ test.describe("Batch-minted pages", () => {
   test.beforeEach(async ({ page }) => {
     await openCanvas(page);
     await newDocument(page);
-    // Design mode mounts the Document Map in the left dock.
-    await page.evaluate(() =>
-      (globalThis as unknown as CanvasGlobal).__canvas.setMode("design"),
-    );
   });
 
   test("AC-BATCHPAGES-1 — the Document Map names batch-minted pages by folio, not by internal id @feat:editor-shell.panels.document-map @level:edge", async ({
     page,
   }) => {
+    await openPanel(page, "paged.document-map");
     await batchInsertPages(page, 2);
     await expect.poll(() => pageCount(page)).toBe(3);
 
@@ -186,24 +182,30 @@ test.describe("Batch-minted pages", () => {
     ]);
   });
 
-  test("AC-BATCHPAGES-2 — batch-minted pages get filmstrip thumbnails @feat:editor-shell.panels.pages-navigator @level:edge", async ({
+  test("AC-BATCHPAGES-2 — batch-minted pages get thumbnails @feat:editor-shell.panels.pages-navigator @level:edge", async ({
     page,
   }) => {
+    await openPanel(page, "paged.pages");
     await batchInsertPages(page, 2);
     await expect.poll(() => pageCount(page)).toBe(3);
 
     await expect
       .poll(async () =>
-        (await railThumbnails(page)).map((t) => `${t.label}:${t.loaded}`),
+        (await thumbnails(page)).map((t) => `${t.label}:${t.loaded}`),
       )
-      .toEqual(["Cover:true", "2:true", "3:true"]);
+      .toEqual(["1:true", "2:true", "3:true"]);
   });
 
   test("AC-BATCHPAGES-3 — an edit repaints the edited page's thumbnail @feat:editor-shell.panels.pages-navigator @level:edge", async ({
     page,
   }) => {
-    const before = (await railThumbnails(page))[0]!;
-    expect(before.loaded, "the load pass gave page 1 a thumbnail").toBe(true);
+    await openPanel(page, "paged.pages");
+    await expect
+      .poll(async () => (await thumbnails(page))[0]?.loaded ?? false, {
+        message: "the load pass gave page 1 a thumbnail",
+      })
+      .toBe(true);
+    const before = (await thumbnails(page))[0]!;
 
     const pageId = await page.evaluate(
       () =>
@@ -221,7 +223,7 @@ test.describe("Batch-minted pages", () => {
 
     await expect
       .poll(async () => {
-        const now = (await railThumbnails(page))[0]!;
+        const now = (await thumbnails(page))[0]!;
         return now.loaded && now.src !== before.src;
       })
       .toBe(true);
@@ -292,6 +294,7 @@ test.describe("Batch-minted pages", () => {
       .toBeCloseTo(1, 3);
     const kept = await readCamera(page);
 
+    await openPanel(page, "paged.document-map");
     await batchInsertPages(page, 8);
     await expect.poll(() => pageCount(page)).toBe(9);
     // The page list reached React (the map lists every page), so any

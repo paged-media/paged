@@ -25,6 +25,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 
+import { bar } from "./drivers";
 import { openCanvas, openPanel } from "./fidelity/canvas-driver";
 import {
   buildStyledTypeIdml,
@@ -68,10 +69,12 @@ test.describe("Type size at the caret", () => {
   test("the control bar shows the size the paragraph style sets @feat:editor-shell.context-toolbars @level:happy", async ({
     page,
   }) => {
-    const bar = page.locator("[data-control-bar]");
     // A caret in the heading: 30 pt through Head → Base.
     await setSelection(page, 3, 3);
-    await expect(bar).toHaveAttribute("data-control-bar", "text");
+    await expect(bar.region(page)).toHaveAttribute(
+      "data-bar-context",
+      "paged.layout.text",
+    );
     await expect(sizeShown(page)).toHaveValue(String(FX.heading.size));
     // A caret in the body: the Body style's 8.5 pt.
     await setSelection(page, FX.body.start + 2, FX.body.start + 2);

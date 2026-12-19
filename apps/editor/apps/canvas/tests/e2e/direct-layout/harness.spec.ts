@@ -17,12 +17,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Direct Layout harness, proved on the shell of today (plan W0.4): the
-// reference documents open, and each driver drives the cockpit once by
-// role and name. It claims no DL id: it shows the harness works, not that
-// a study is done. The same calls are to pass on the Direct Layout shell
-// once it mounts (plan W0.5); a part that moves there changes its driver,
-// not this spec.
+// The test drivers (editor ADR 1249), proved: the reference documents
+// open, and each driver drives the editor once by role and name. It claims
+// no DL id: it shows the harness works, not that a study is done. A part
+// of the chrome that moves changes its driver, not this spec.
 
 import { expect, test } from "@playwright/test";
 
@@ -34,12 +32,10 @@ import {
   docks,
   documents,
   editorScope,
-  legacyOnly,
   matrix,
   menus,
   panels,
   rail,
-  shell,
 } from "../../drivers";
 import { openCanvas } from "../../fidelity/canvas-driver";
 
@@ -101,12 +97,8 @@ test.describe("Direct Layout harness", () => {
           at: [x + w / 3, y + h / 3],
         })
         .settle();
-      // The object goes by its own name; the cockpit's bar says its kind.
-      if (shell() === "direct")
-        await expect.poll(() => bar.target(page)).toBe("Headline");
-      await legacyOnly(test, "the bar names a target by its kind", () =>
-        expect.poll(() => bar.target(page)).toBe("Text frame"),
-      );
+      // The object goes by its own name.
+      await expect.poll(() => bar.target(page)).toBe("Headline");
       const width = Number.parseFloat(await bar.read(page, "Width"));
       expect(width).toBeGreaterThan(0);
     });

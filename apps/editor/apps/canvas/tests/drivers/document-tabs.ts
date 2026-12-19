@@ -75,7 +75,7 @@ export async function expectShownBehindDialog(
 
 /** Expect that the file just opened took a tab of its own, the last of
  *  `count`, and is on screen: nothing was asked, for the document that was
- *  there is still open. Where an editor holds one document (the cockpit, a
+ *  there is still open. Where an editor holds one document (a
  *  host's profile) an open asks about unsaved work instead. */
 export async function expectOpenedBeside(
   target: Target,

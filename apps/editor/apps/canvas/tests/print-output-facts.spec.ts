@@ -74,7 +74,7 @@ const setMode = (page: Page, mode: string) =>
   );
 
 test.describe("Print-output facts (ADR 266)", () => {
-  test("AC-PRINT-1 — a registered working profile: the bar, the checklist, Health, the Map and Export agree @feat:editor-shell.panels.output-readiness @level:happy", async ({
+  test("AC-PRINT-1 — a registered working profile: the checklist, Health, the Map and Export agree @feat:editor-shell.panels.output-readiness @level:happy", async ({
     page,
   }) => {
     const designer = new Designer(page);
@@ -83,7 +83,6 @@ test.describe("Print-output facts (ADR 266)", () => {
 
     // `:visible`: a panel in another mode's dock stays mounted, hidden,
     // and refreshes when it is shown again.
-    const chip = page.locator('[data-cockpit-action="output-profile"]:visible');
     const cmykRow = page.locator('[data-readiness-row="cmyk"]:visible');
     // Health states the output job's standard (ADR 266, amended
     // 2026-12-17): the job's PDF line names it.
@@ -97,7 +96,6 @@ test.describe("Print-output facts (ADR 266)", () => {
 
     // Before: no working space. Every surface says so in the same words.
     await setMode(page, "prepress");
-    await expect(chip).toHaveText("No CMYK profile");
     await openPanel(page, "paged.output-readiness");
     await expect(cmykRow).toHaveAttribute("data-readiness-pass", "false");
     await openPanel(page, "paged.publication-health");
@@ -106,9 +104,8 @@ test.describe("Print-output facts (ADR 266)", () => {
 
     await activateProfile(page, PROFILE);
 
-    // After: the profile is active, so the checklist passes the row the
-    // bar names, and the print PDF is PDF/X-4 everywhere.
-    await expect(chip).toHaveText(PROFILE);
+    // After: the profile is active, so the checklist passes the row that
+    // names it, and the print PDF is PDF/X-4 everywhere.
     await openPanel(page, "paged.output-readiness");
     await expect(cmykRow).toHaveAttribute("data-readiness-pass", "true");
     await expect(cmykRow).toContainText(PROFILE);

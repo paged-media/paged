@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// ADR 240 — what the cockpit hides stays mounted in an <Activity>: the
+// ADR 240 — what the workspace hides stays mounted in an <Activity>: the
 // side columns under Tab / Shift+Tab, the left panel of a mode left
 // behind, the dock tabs that are not on screen, and the document viewport
 // under an export-style mode. Hidden, a panel keeps its state and its DOM
@@ -28,7 +28,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
-import { docks, legacyOnly, panels } from "../drivers";
+import { docks, panels } from "../drivers";
 import { blurAll, openShell, setMode } from "./harness/shell-surface";
 
 const invoke = (page: Page, id: string) =>
@@ -79,11 +79,6 @@ test.describe("hidden panels stay mounted (ADR 240)", () => {
     const search = leftSearch(page);
     await search.fill("2");
     await setMode(page, "content");
-    await legacyOnly(
-      test,
-      "Content's one left panel takes the place of Design's (Direct Layout's reference groups stay in every workspace)",
-      () => expect(search).toBeHidden(),
-    );
     await setMode(page, "design");
     await expect(search).toBeVisible();
     await expect(search).toHaveValue("2");

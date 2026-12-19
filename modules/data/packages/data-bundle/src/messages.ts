@@ -127,6 +127,7 @@ export const BINDINGS = defineMessages("data.bindings", {
   merged:
     "Merged {records, plural, one {# record} other {# records}} onto {pages, plural, one {# page} other {# pages}}",
   mergedOverset: " — {count} overset",
+  mergeAction: "merge the records",
   mergeFailed: "Merge failed: {reasons}",
   noColumns: `No columns to map — "{query}" returned no data. Refresh data and try again.`,
   noRecordsYet: "No records yet — refresh data first.",

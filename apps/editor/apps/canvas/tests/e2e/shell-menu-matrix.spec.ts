@@ -158,6 +158,24 @@ const HOST_MENU = [
   // Editor ADR 1230 — the object tree, from the canvas.
   "View/Go to object tree",
   "View/Focus workspace",
+  "View/Focus workspace options…",
+  // Editor ADR 1251 — the named workspaces, the panel picker and the docks.
+  "Window/Workspace/Design",
+  "Window/Workspace/Content",
+  "Window/Workspace/Check",
+  "Window/Workspace/Data layout",
+  "Window/Workspace/Export",
+  "Window/Workspace/Save workspace as…",
+  "Window/Workspace/Rename workspace…",
+  "Window/Workspace/Delete workspace",
+  "Window/Workspace/Undo workspace change",
+  "Window/Workspace/Redo workspace change",
+  "Window/Workspace/Move panel…",
+  "Window/Reset current workspace…",
+  "Window/Find panel…",
+  // Editor ADR 1250 — several documents in one editor.
+  "Window/Documents/Next document",
+  "Window/Documents/Previous document",
   // Editor ADR 1211 — the named views beside 100 %, the calibration, and
   // Back / Forward through the navigation history.
   "View/Physical size/Standard size",
@@ -405,6 +423,21 @@ const HOST_TOPS = [
   "Help",
 ] as const;
 
+/** Rows none of the dispatch contexts (one document, the workspace as it
+ *  came) can enable, and where each is run instead. */
+const ENABLED_ELSEWHERE: Readonly<Record<string, string>> = {
+  // A second open document.
+  "Window/Documents/Next document": "documents.dom.test.tsx",
+  "Window/Documents/Previous document": "documents.dom.test.tsx",
+  // A workspace the user saved, and a change of the arrangement.
+  "Window/Workspace/Rename workspace…": "direct-layout-workspaces.dom.test.tsx",
+  "Window/Workspace/Delete workspace": "direct-layout-workspaces.dom.test.tsx",
+  "Window/Workspace/Undo workspace change":
+    "direct-layout-docking.dom.test.tsx",
+  "Window/Workspace/Redo workspace change":
+    "direct-layout-docking.dom.test.tsx",
+};
+
 /** The unit a row is dispatched in: Object ▸ Effects ▸ <group> rows are most
  *  of the bar and one test each, the rows of each other Object submenu are a
  *  test each too, and every other row goes with its top menu. */
@@ -478,11 +511,12 @@ const CONTEXTS: Context[] = [
 async function matrixRow(page: Page) {
   const model = hostRows(await liveMenu(page));
   const dom = await readMenuBar(page, HOST_TOPS);
-  // Host rows of a context menu (Data) live in Plugins ▸ <name>: walked
-  // one by one, not by reading every plugin's submenu.
+  // Host rows of a context menu (Data) live in Plugins ▸ <name>, and the
+  // workspace's and the documents' stand among the panels of Window: walked
+  // one by one, not by reading every submenu there.
   for (const row of model) {
     const at = domPathOf(row);
-    if (!at.startsWith("Plugins/") || dom.has(at)) continue;
+    if (!/^(Plugins|Window)\//.test(at) || dom.has(at)) continue;
     const found = await menuRow(page, at);
     if (found)
       dom.set(at, { path: at, disabled: found.disabled, kind: "item" });
@@ -1230,7 +1264,9 @@ test.describe("the host menu bar", () => {
       await recorder.restore();
       // What never enabled is a seam or a label, nothing else.
       expect(rows.length).toBeGreaterThan(0);
-      const never = rows.filter((r) => !done.has(r.path));
+      const never = rows.filter(
+        (r) => !done.has(r.path) && !(r.path in ENABLED_ELSEWHERE),
+      );
       expect(
         never.filter((r) => !r.seam && r.kind !== "label").map((r) => r.path),
       ).toEqual([]);

@@ -17,11 +17,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Styleguide — cockpit chrome token discipline + typography.
+// Styleguide — chrome token discipline + typography.
 //
-// The publishing cockpit's chrome surfaces (tool rail, panel rail,
-// context toolbar, mode switcher, right-dock tabs) are the brand's
-// permanent frame. Design-system rule: chrome NEVER hardcodes a hex /
+// The editor's chrome surfaces (tool rail, control bar, workspace
+// chooser, docks) are the brand's permanent frame. Design-system rule: chrome NEVER hardcodes a hex /
 // rgb() colour inline — every chrome colour resolves a `var(--chrome-*
 // / --pg-* / --status-* / --selected-* / --hover / --overlay-*)` token,
 // so a single theme edit re-skins the whole frame. Swatch / ink CONTENT
@@ -32,16 +31,15 @@
 // surfaces and asserts: (1) each is mounted, (2) no inline colour is a
 // literal hex/rgb, (3) chrome text renders IBM Plex, (4) the kit's
 // semantic type classes (pg-*) are present on the frame. The surfaces are
-// found by role and name (tests/drivers), so the same checks hold the
-// Direct Layout shell's frame; the cockpit's panel rail is its own.
+// found by role and name (tests/drivers).
 
 import { test, expect, type Locator, type Page } from "@playwright/test";
 
-import { bar, cockpit, docks, legacyOnly, rail, workspace } from "./drivers";
+import { bar, docks, rail, workspace } from "./drivers";
 import { openCanvas } from "./fidelity/canvas-driver";
 
-/** The surfaces both shells always show: the tool rail, the control bar
- *  and the workspace chooser (the cockpit's mode switcher). */
+/** The surfaces that are always on screen: the tool rail, the control bar
+ *  and the workspace chooser. */
 const chromeSurfaces = (page: Page): Record<string, Locator> => ({
   "tool rail": rail.toolbar(page),
   "control bar": bar.region(page),
@@ -128,15 +126,12 @@ test.describe("Styleguide — cockpit chrome", () => {
     await openCanvas(page);
   });
 
-  test("all five chrome surfaces are mounted @feat:editor-shell.cockpit-modes @feat:editor-shell.context-toolbars @feat:editor-shell.panel-rail @feat:editor-shell.theme @feat:editor-shell.tool-rail @level:happy", async ({
+  test("the chrome surfaces are mounted @feat:editor-shell.cockpit-modes @feat:editor-shell.context-toolbars @feat:editor-shell.panel-rail @feat:editor-shell.theme @feat:editor-shell.tool-rail @level:happy", async ({
     page,
   }) => {
     for (const [name, surface] of Object.entries(chromeSurfaces(page))) {
       await expect(surface.first(), name).toBeVisible();
     }
-    await legacyOnly(test, "the panel rail", async () => {
-      await expect(cockpit.panelRail(page)).toBeVisible();
-    });
     // The right dock exists too (its tab strip only shows with >1 tab,
     // but the container is always present).
     await expect(docks.onSide(page, "right").first()).toBeAttached();
@@ -151,11 +146,6 @@ test.describe("Styleguide — cockpit chrome", () => {
         offenders.push(`${name} → ${f}`);
       }
     }
-    await legacyOnly(test, "the panel rail", async () => {
-      for (const f of await scanLiteralColours(cockpit.panelRail(page))) {
-        offenders.push(`panel rail → ${f}`);
-      }
-    });
     expect(offenders, "\n" + offenders.join("\n")).toEqual([]);
   });
 
@@ -166,11 +156,6 @@ test.describe("Styleguide — cockpit chrome", () => {
     for (const surface of Object.values(chromeSurfaces(page))) {
       for (const ff of await fontFamilies(surface)) families.add(ff);
     }
-    await legacyOnly(test, "the panel rail", async () => {
-      for (const ff of await fontFamilies(cockpit.panelRail(page))) {
-        families.add(ff);
-      }
-    });
     const fonts = Array.from(families);
     // Every resolved family on the chrome is one of the brand faces
     // (IBM Plex Sans for UI, IBM Plex Mono for tabular values).

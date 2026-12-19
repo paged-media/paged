@@ -138,8 +138,8 @@ export async function open(
     .toBe(doc.pageCount);
 }
 
-/** The part of the chrome that names the open document: the legacy
- *  header's chip, the first entry of the Direct Layout document row. */
+/** The part of the chrome that names the open document: the first entry
+ *  of the document row. */
 export function named(target: Target, name: string): Locator {
   const { root, names } = scopeOf(target);
   return root

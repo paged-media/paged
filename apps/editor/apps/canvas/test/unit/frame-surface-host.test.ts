@@ -28,6 +28,7 @@ import {
   compose,
   contentToHostMatrix,
   invert,
+  surfaceBarPlacement,
 } from "../../src/ui/frame-surface-math";
 
 type Mat = readonly [number, number, number, number, number, number];
@@ -71,5 +72,36 @@ describe("frame surface transform", () => {
     const sc: Mat = [2, 0, 0, 2, 0, 0];
     expect(apply(compose(sc, t), 1, 1)).toEqual([8, 10]);
     expect(invert([0, 0, 0, 0, 1, 1])).toBeNull();
+  });
+});
+
+describe("the surface bar's place", () => {
+  const at = { height: 76, hostHeight: 500 };
+
+  test("above the frame where the bar has room", () => {
+    expect(surfaceBarPlacement({ ...at, top: 200, bottom: 300 })).toEqual({
+      top: 194,
+      transform: "translateY(max(-100%, -190px))",
+    });
+  });
+
+  test("below it when the bar's own height does not fit above", () => {
+    // 60 px above held the bar's first row only; its buttons went under
+    // the ruler.
+    expect(surfaceBarPlacement({ ...at, top: 60, bottom: 300 })).toEqual({
+      top: 306,
+    });
+  });
+
+  test("on the frame's own top when neither side has room", () => {
+    expect(surfaceBarPlacement({ ...at, top: 60, bottom: 480 })).toEqual({
+      top: 54,
+      transform: "translateY(max(-100%, -50px))",
+    });
+    // Scrolled past the top edge, it stays at the edge.
+    expect(surfaceBarPlacement({ ...at, top: -90, bottom: 700 })).toEqual({
+      top: -96,
+      transform: "translateY(max(-100%, 100px))",
+    });
   });
 });

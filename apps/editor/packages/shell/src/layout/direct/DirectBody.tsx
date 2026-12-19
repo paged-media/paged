@@ -46,7 +46,6 @@ import {
   useFocusOwnerReturn,
   useFocusWorkspace,
 } from "../../cockpit/focus-workspace";
-import { ContextToolbar } from "../../chrome/ContextToolbar";
 import { ControlBar } from "../../chrome/control-bar/ControlBar";
 import { RailFillStroke } from "../../chrome/FillStrokeCluster";
 import { ActionsBar } from "../../chrome/RegionItems";
@@ -58,11 +57,7 @@ import { useChromeRegions } from "../../state/chrome-regions";
 import { useCompactLayout, useEditorWidth } from "../../state/compact";
 import { useDensity } from "../../state/density";
 import { PerDocument } from "../../state/documents/per-document";
-import { useOptionalEditContextStack } from "../../state/edit-context-stack";
 import { useEditorScope } from "../../state/editor-scope";
-import { useRegistryView } from "../../state/live";
-import { useRegistries } from "../../state/registries-context";
-import { useOptionalPaged } from "../../state/paged-editor";
 import type { ShellBodyProps } from "../shell-body";
 import { ShellNotices, ShellServices } from "../ShellServices";
 import {
@@ -90,26 +85,6 @@ import { useFocusRegions, type FocusRegions } from "./focus-regions";
 import { Shelf } from "./Shelf";
 import { WorkspaceDialogs } from "./WorkspaceDialogs";
 import { useWorkspaceChooserRows } from "./workspace-chooser-menu";
-
-/** The bar region (editor ADR 1254): the Direct Layout control bar. While
- *  a module's edit context is entered the context toolbar keeps the
- *  region, its segment holding the tool in hand and its options, unless
- *  the module contributes controls for that context (its bar, Direct
- *  Layout 09.60–09.70): then the control bar draws them, with the
- *  module's older groups through the adapter, and the trail floats over
- *  the work area. */
-function DirectBar({ paged }: { paged: unknown }) {
-  const entered = useOptionalEditContextStack()?.active ?? null;
-  const controls = useRegistryView(useRegistries().controls);
-  const contributed =
-    entered !== null &&
-    controls.list().some((c) => c.contexts.includes(entered.type));
-  return entered && !contributed ? (
-    <ContextToolbar paged={paged} />
-  ) : (
-    <ControlBar />
-  );
-}
 
 /** The form of a fill profile as a column (editor ADR 294), at the width
  *  the workspace keeps for it; it gives way so the canvas keeps its
@@ -171,7 +146,6 @@ export function DirectBody({
   useFocusOwnerReturn(focus, useEditorScope());
   useFocusOptionsCommand();
   useWorkspaceChooserRows();
-  const paged = useOptionalPaged();
   const actionsRegion = chrome.region("actions-bar");
   const actionsItems =
     actionsRegion === null
@@ -238,7 +212,7 @@ export function DirectBody({
              *   controls last read, are of the document they were drawn
              *   for. */}
             <PerDocument>
-              <DirectBar paged={paged} />
+              <ControlBar />
             </PerDocument>
           </div>
         )}

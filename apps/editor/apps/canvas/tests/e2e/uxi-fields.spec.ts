@@ -27,7 +27,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
-import { bar, legacyOnly, panels, shell } from "../drivers";
+import { bar, panels } from "../drivers";
 import { openPanel } from "../fidelity/canvas-driver";
 import { selectElements } from "./harness/gesture-kit";
 import {
@@ -271,44 +271,18 @@ test.describe("UXI FI2/FI3 — Properties as an inspector, the control bar as an
     await expect.poll(() => strokeWeight(page, A.front.id)).toBe(5);
   });
 
-  test("@uxi:UXI-PNL-001 — the control bar's More… focuses the inspector's field; Escape gives focus back @uxi:UXI-CMD-004 @feat:editor-shell.panels.control @level:happy", async ({
+  test("@uxi:UXI-PNL-001 — a group's door on the bar opens its panel and keeps the keyboard @uxi:UXI-CMD-004 @feat:editor-shell.panels.control @level:happy", async ({
     page,
   }) => {
     covers("panel:paged.properties");
     await selectElements(page, [A.back.id]);
-    if (shell() === "direct") {
-      // Each group has its own door to the panel that holds the rest
-      // (editor ADR 1254); the keyboard stays on it.
-      const door = await bar.control(
-        page,
-        "button",
-        /^Open Transform in full$/,
-      );
-      await expectHistoryUnchanged(page, () => door.click());
-      await expect(
-        panels.contentById(page, "paged.object-transform"),
-      ).toBeVisible();
-      await expect(door).toBeFocused();
-    }
-    await legacyOnly(
-      test,
-      "one More… for the whole bar, which opens Properties at the matching field",
-      async () => {
-        const more = page.locator('[data-cockpit-action="more-object"]');
-        await more.click();
-        const focused = page.locator(":focus");
-        await expect(focused).toHaveAttribute("inputmode", "decimal");
-        expect(
-          await focused.evaluate(
-            (el) =>
-              el
-                .closest("[data-properties-section]")
-                ?.getAttribute("data-properties-section") ?? null,
-          ),
-        ).toBe("object");
-        await expectHistoryUnchanged(page, () => focused.press("Escape"));
-        await expect(more).toBeFocused();
-      },
-    );
+    // Each group has its own door to the panel that holds the rest
+    // (editor ADR 1254); the keyboard stays on it.
+    const door = await bar.control(page, "button", /^Open Transform in full$/);
+    await expectHistoryUnchanged(page, () => door.click());
+    await expect(
+      panels.contentById(page, "paged.object-transform"),
+    ).toBeVisible();
+    await expect(door).toBeFocused();
   });
 });

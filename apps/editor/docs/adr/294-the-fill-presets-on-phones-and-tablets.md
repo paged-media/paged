@@ -126,9 +126,7 @@ Who fills a template or looks at it (role `filler` or `viewer`) gets no modifier
 fill and stroke wells in either body: their tools move, duplicate and paint nothing. A phone
 shows no modifier hints, for it has no such keys.
 
-The embedding demos pass this origin's workspace switch on in their host profile, so the
-journeys run in both workspaces (`BOTH_SHELLS` in `playwright.config.ts`) and check which one
-they got (`expectShell`). Evidence: `apps/canvas/test/shell/regions.dom.test.tsx`,
+Evidence: `apps/canvas/test/shell/regions.dom.test.tsx`,
 `apps/canvas/test/embed/viewer-quiet.dom.test.tsx`,
 `apps/canvas/tests/journey/focused/{demos,mobile-fill}.journey.spec.ts`.
 

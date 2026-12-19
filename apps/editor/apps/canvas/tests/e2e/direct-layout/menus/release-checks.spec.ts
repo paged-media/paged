@@ -104,6 +104,9 @@ function offered(page: Page): Promise<Ids> {
       commands: r.commands
         .list()
         .map((c) => c.id)
+        // One command per open document (Window ▸ Documents): its members
+        // are the session's, not the host's.
+        .filter((id) => !id.startsWith("paged.document.show."))
         .filter(isOffered)
         .sort(),
       panels: r.panels

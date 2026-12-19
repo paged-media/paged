@@ -25,7 +25,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
-import { shell } from "../drivers";
 import * as documentTabs from "../drivers/document-tabs";
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
@@ -221,7 +220,7 @@ test.describe("a drop says what it will do (editor ADR 1205)", () => {
     expect(after.undo).toBe(before.undo + 1);
   });
 
-  test("UXI-T63 — a document dropped on an edited one asks first; Cancel keeps the edits @feat:editor-shell.file-intake @level:edge", async ({
+  test("UXI-T63 — a document dropped on an edited one opens beside it; the edits stay @feat:editor-shell.file-intake @level:edge", async ({
     page,
   }) => {
     await blankDocument(page);
@@ -235,29 +234,13 @@ test.describe("a drop says what it will do (editor ADR 1205)", () => {
     };
     const at = await screenPoint(page, 300, 400);
     await drag(page, idml, at, false);
-    if (shell() === "direct") {
-      // It opens beside, and the label says nothing of replacing or asking.
-      await expect(label(page)).toHaveAttribute("data-drop-intent", "open");
-      await expect(page.locator("[data-drop-reason]")).toHaveCount(0);
-      await drag(page, idml, at, true);
-      await documentTabs.expectOpenedBeside(page, 2);
-      await documentTabs.showAt(page, 0);
-      await expect.poll(() => facts(page)).toEqual(before);
-      return;
-    }
-    await expect(label(page)).toHaveAttribute(
-      "data-drop-intent",
-      "replace-document",
-    );
-    await expect(page.locator("[data-drop-reason]")).toHaveText(
-      "You will be asked to save your changes first.",
-    );
+    // It opens beside, and the label says nothing of replacing or asking.
+    await expect(label(page)).toHaveAttribute("data-drop-intent", "open");
+    await expect(page.locator("[data-drop-reason]")).toHaveCount(0);
     await drag(page, idml, at, true);
-    const dialog = page.getByTestId("replace-document-dialog");
-    await expect(dialog).toBeVisible();
-    await page.getByTestId("replace-document-keep").click();
-    await expect(dialog).toBeHidden();
-    expect(await facts(page)).toEqual(before);
+    await documentTabs.expectOpenedBeside(page, 2);
+    await documentTabs.showAt(page, 0);
+    await expect.poll(() => facts(page)).toEqual(before);
   });
 
   test("UXI-T64 — an unsupported file is refused with the reason; nothing changes @feat:editor-shell.file-intake @level:edge", async ({

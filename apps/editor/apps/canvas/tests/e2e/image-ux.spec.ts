@@ -34,7 +34,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { bar, legacyOnly, rail } from "../drivers";
+import { bar, rail } from "../drivers";
 import { Designer } from "../journey/driver/designer";
 import { ADJ_PANEL, FRAME, ingest } from "../journey/plugins/image-helpers";
 import { historyDepth } from "./harness/history";
@@ -71,7 +71,7 @@ async function enterImage(page: Page): Promise<Designer> {
 test.describe("paged.image ADR 487 — one tool set, what an edit changes, the pixels", () => {
   test.describe.configure({ timeout: 180_000 });
 
-  test("F-43 — the raster context's tools are the rail's; the bar names the tool in hand and what the next edit changes @feat:editor-shell.context-toolbars @level:edge", async ({
+  test("F-43 — the raster context's tools are the rail's; the bar names what the next edit changes @feat:editor-shell.context-toolbars @level:edge", async ({
     page,
   }) => {
     await enterImage(page);
@@ -82,12 +82,8 @@ test.describe("paged.image ADR 487 — one tool set, what an edit changes, the p
     expect(
       await page.locator('[data-tool-slot^="media.paged.image."]').count(),
     ).toBeGreaterThan(1);
-    // The tool in hand, by name: the rail's pressed tool, and on the
-    // cockpit the bar's context segment too.
+    // The tool in hand, by name: the rail's pressed tool.
     expect(await rail.active(page)).toBeTruthy();
-    await legacyOnly(test, "the context segment names the tool in hand", () =>
-      expect(segment.locator("[data-context-tool-in-hand]")).not.toHaveText(""),
-    );
     // What the next edit changes: this layer's pixels.
     await expect(segment.locator('[data-image-edit-kind="pixels"]')).toHaveText(
       "Editing: Pixels",

@@ -42,18 +42,38 @@ import { selectElements } from "./harness/gesture-kit";
 import { expectHistoryUnchanged } from "./harness/history";
 import { modelSnapshot, selectionSnapshot } from "./harness/model-dump";
 import { clickMenuRow } from "./harness/shell-surface";
+import { menus } from "../drivers";
 import { loadIdmlFixture, openUxiFixture, UXI_A } from "./harness/uxi-fixtures";
 
 const A = UXI_A;
 
-const aid = (page: Page, id: string) =>
-  page.locator(`[data-editing-aid="${id}"]`);
+/** The aids' rows in View ▸ Editing aids. */
+const ROWS = {
+  frameEdges: "Frame edges",
+  marginsColumns: "Margins and columns",
+  guides: "Ruler guides",
+  baselineGrid: "Baseline grid",
+  hiddenCharacters: "Hidden characters",
+  nonprinting: "Nonprinting items",
+} as const;
 
-async function openControl(page: Page) {
-  const control = page.locator("[data-editing-aids-control]");
-  await control.click();
-  await expect(aid(page, "frameEdges")).toBeVisible();
+/** Each aid's checked state, as its menu row says it. */
+async function aidStates(page: Page): Promise<Record<string, string | null>> {
+  const out: Record<string, string | null> = {};
+  for (const [id, label] of Object.entries(ROWS)) {
+    const row = await menus.reveal(page, ["View", "Editing aids", label]);
+    await expect(row, `${label} is enabled`).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    out[id] = await row.getAttribute("aria-checked");
+    await menus.close(page);
+  }
+  return out;
 }
+
+const toggle = (page: Page, id: keyof typeof ROWS) =>
+  clickMenuRow(page, `View/Editing aids/${ROWS[id]}`);
 
 async function storedAids(page: Page) {
   return page.evaluate(() =>
@@ -168,34 +188,21 @@ test.describe("editing aids and Proof view", () => {
     );
     const model = await modelSnapshot(page);
     await expectHistoryUnchanged(page, async () => {
-      await openControl(page);
       // The defaults: a clean page with its margins, guides and overset
       // markers; frame edges and the baseline grid off.
-      await expect(aid(page, "frameEdges")).toHaveAttribute(
-        "aria-checked",
-        "false",
-      );
-      await expect(aid(page, "marginsColumns")).toHaveAttribute(
-        "aria-checked",
-        "true",
-      );
-      await expect(aid(page, "guides")).toHaveAttribute("aria-checked", "true");
-      for (const id of ["hiddenCharacters", "nonprinting"]) {
-        await expect(aid(page, id)).not.toHaveAttribute("data-disabled", "");
-        await expect(aid(page, id)).not.toContainText("not supported");
-      }
-      await expect(aid(page, "hiddenCharacters")).toHaveAttribute(
-        "aria-checked",
-        "false",
-      );
-      await expect(aid(page, "nonprinting")).toHaveAttribute(
-        "aria-checked",
-        "true",
-      );
+      const defaults = await aidStates(page);
+      expect(defaults).toEqual({
+        frameEdges: "false",
+        marginsColumns: "true",
+        guides: "true",
+        baselineGrid: "false",
+        hiddenCharacters: "false",
+        nonprinting: "true",
+      });
       await expect(page.locator("[data-frame-edge]")).toHaveCount(0);
 
       // Frame edges on: every item's edge, the unselected ones too.
-      await aid(page, "frameEdges").click();
+      await toggle(page, "frameEdges");
       await expect(
         page.locator(`[data-frame-edge="${A.back.id.id}"]`),
       ).toBeAttached();
@@ -203,21 +210,21 @@ test.describe("editing aids and Proof view", () => {
         page.locator(`[data-frame-edge="${A.note.id.id}"]`),
       ).toBeAttached();
       // Margins and columns off, independently: the frame edges stay.
-      await aid(page, "marginsColumns").click();
-      await expect(aid(page, "marginsColumns")).toHaveAttribute(
-        "aria-checked",
-        "false",
-      );
+      await toggle(page, "marginsColumns");
+      expect(await aidStates(page)).toEqual({
+        ...defaults,
+        frameEdges: "true",
+        marginsColumns: "false",
+      });
       await expect(page.locator("[data-margin-guides]")).toHaveCount(0);
       await expect(
         page.locator(`[data-frame-edge="${A.back.id.id}"]`),
       ).toBeAttached();
       // The baseline grid, at a zoom where its lines are apart.
-      await aid(page, "baselineGrid").click();
+      await toggle(page, "baselineGrid");
       await expect(
         page.locator("[data-baseline-grid] line").first(),
       ).toBeAttached();
-      await page.keyboard.press("Escape");
     });
     expect(await storedAids(page)).toMatchObject({
       frameEdges: true,
@@ -226,8 +233,7 @@ test.describe("editing aids and Proof view", () => {
       guides: true,
     });
 
-    // The View menu shows the same switches, and a new editor on this
-    // page remembers them.
+    // Off and on again, and a new editor on this page remembers them.
     await clickMenuRow(page, "View/Editing aids/Margins and columns");
     await clickMenuRow(page, "View/Editing aids/Frame edges");
     await expect(page.locator("[data-frame-edge]")).toHaveCount(0);
@@ -293,25 +299,24 @@ test.describe("editing aids and Proof view", () => {
       // The selection survived the switch.
       expect(await selectionSnapshot(page)).toEqual(selected);
 
-      // The bottom bar's control says so and turns it off again.
-      await expect(page.locator("[data-editing-aids-control]")).toHaveAttribute(
-        "data-proof-view",
-        "on",
-      );
+      // The badge on the canvas leaves it again.
       await page.locator("[data-proof-leave]").click();
       await expect(page.locator("[data-proof-surface]")).toHaveCount(0);
       await expect(handles.first()).toBeVisible();
       await expect(page.locator("[data-frame-edge]").first()).toBeAttached();
       expect(await selectionSnapshot(page)).toEqual(selected);
 
-      // The Bleed screen mode is the proof with the bleed let through.
-      await openControl(page);
-      await aid(page, "proofView").click();
+      // The document row's Proof ▾ enters it too, and says so.
+      const proof = page.locator("[data-dl-proof]");
+      await proof.click();
+      await page
+        .locator('[data-dl-proof-item="paged.view.togglePreview"]')
+        .click();
+      await expect(proof).toHaveAttribute("data-screen-mode", "preview");
       await expect(page.locator("[data-proof-surface]")).toHaveAttribute(
         "data-proof-surface",
         "trim",
       );
-      await page.keyboard.press("Escape");
       // W, InDesign's key, from the page (not a focused button).
       await page.evaluate(() =>
         (document.activeElement as HTMLElement | null)?.blur?.(),

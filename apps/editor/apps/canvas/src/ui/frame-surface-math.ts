@@ -46,3 +46,28 @@ export function contentToHostMatrix(
   const inset: Mat = [1, 0, 0, 1, left, top];
   return compose(compose(compose(cam, onPage), item), inset);
 }
+
+const BAR_GAP_PX = 6;
+const BAR_EDGE_PX = 4;
+
+/** Where a surface's bar stands by its frame: above the frame's screen
+ *  box, or below it where only that side has room. Above, it never passes
+ *  the canvas's top edge, where the rulers would cover its buttons,
+ *  however tall it grows; it covers the frame's own top instead. */
+export function surfaceBarPlacement(at: {
+  /** The frame's screen box, in the host's CSS px. */
+  top: number;
+  bottom: number;
+  /** The bar's height and the canvas's. */
+  height: number;
+  hostHeight: number;
+}): { top: number; transform?: string } {
+  const room = at.top - BAR_GAP_PX - BAR_EDGE_PX;
+  const below = at.bottom + BAR_GAP_PX;
+  if (room < at.height && below + at.height <= at.hostHeight)
+    return { top: below };
+  return {
+    top: at.top - BAR_GAP_PX,
+    transform: `translateY(max(-100%, ${-room}px))`,
+  };
+}

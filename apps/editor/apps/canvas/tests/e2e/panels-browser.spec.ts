@@ -147,6 +147,8 @@ test("Color ▸ Gradients ▸ Edit gradient…: dragging a stop along the ramp m
   );
   await expect(ramp).toBeVisible();
   const stop = ramp.locator('[data-ramp-stop="1"]');
+  // The panel scrolls in a dock that is shorter than it.
+  await stop.scrollIntoViewIfNeeded();
   const track = (await ramp.boundingBox())!;
   const knob = (await stop.boundingBox())!;
   await page.mouse.move(knob.x + knob.width / 2, knob.y + knob.height / 2);

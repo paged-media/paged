@@ -175,6 +175,15 @@ const HOST_KEYS = [
 /** The cell range's Shift+arrows (Direct Layout 09.22): guarded on table
  *  cells selected as cells, where they outrank the object nudge on the same
  *  keys, so they are quiet in the one-context test below. */
+// Editor ADR 1250 — the next and the previous open document. They apply with
+// a second document open; documents.dom.test.tsx presses them.
+const DOCUMENT_KEYS: readonly string[] = [
+  "cmd+f6→paged.document.next",
+  "ctrl+f6→paged.document.next",
+  "cmd+shift+f6→paged.document.previous",
+  "ctrl+shift+f6→paged.document.previous",
+];
+
 const CELL_RANGE_KEYS = [
   "shift+arrowleft→paged.table.extendLeft",
   "shift+arrowright→paged.table.extendRight",
@@ -318,7 +327,7 @@ test.describe("host keybindings", () => {
   }) => {
     await openShell(page, { doc: true });
     expect((await hostSignatures(page)).sort()).toEqual(
-      [...HOST_KEYS, ...TEXT_KEYS, ...CELL_RANGE_KEYS].sort(),
+      [...HOST_KEYS, ...TEXT_KEYS, ...CELL_RANGE_KEYS, ...DOCUMENT_KEYS].sort(),
     );
   });
 

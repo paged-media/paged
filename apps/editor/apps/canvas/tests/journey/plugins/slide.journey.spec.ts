@@ -28,7 +28,6 @@ import { dirname, resolve as pathResolve } from "node:path";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { cockpit, legacyOnly } from "../../drivers";
 import { Designer } from "../driver/designer";
 
 const PPTX_FIXTURE = pathResolve(
@@ -158,23 +157,12 @@ test.describe("journey · paged.slide plugin", () => {
     const designer = new Designer(page);
     await designer.open();
     await designer.newDocument();
-    // A plain document gives the slide panels no rail slot; a deck does
-    // (the cockpit's panel rail; Direct Layout has none).
-    const railSlides = cockpit.panelRailItem(page, "Slides");
-    const railNotes = cockpit.panelRailItem(page, "Speaker notes");
-    await legacyOnly(test, "the panel rail", async () => {
-      await expect(railSlides).toHaveCount(0);
-    });
     expect(await importDeck(page)).toBe(PPTX_IMPORTER);
     await expect
       .poll(async () => (await designer.handle()).pageCount, {
         timeout: 20_000,
       })
       .toBe(10);
-    await legacyOnly(test, "the panel rail", async () => {
-      await expect(railSlides).toBeVisible({ timeout: 10_000 });
-      await expect(railNotes).toBeVisible();
-    });
 
     await designer.openPanel("media.paged.slide.panel.slides");
     const panel = page.locator('[data-slides-panel="ready"]');

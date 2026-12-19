@@ -50,13 +50,6 @@ const FIXTURE = `${REPO_ROOT}/corpus/idml/generated/geometry-groups.idml`;
 const foot = (page: Page) =>
   page.getByRole("toolbar", { name: "Fill, stroke and view", exact: true });
 
-/** The screen-mode selector, named for the mode in use. */
-const screenMode = (page: Page, mode: string) =>
-  foot(page).getByRole("button", {
-    name: `Screen mode: ${mode}`,
-    exact: true,
-  });
-
 /** Put `name`'s slot on the rail: a short window's rail leaves families to
  *  All tools and always holds the tool in hand (editor ADR 1255). */
 async function onRail(page: Page, name: string) {
@@ -213,19 +206,20 @@ test.describe("Concept 1 — tool rail", () => {
     await expect(rail.tool(page, "Polygon")).toBeVisible();
   });
 
-  test("AC-RAIL-7 — screen-mode selector is view state only @feat:editor-shell.tool-rail @level:happy", async ({
+  test("AC-RAIL-7 — the document row's Proof menu selects the screen mode; W toggles Proof view; neither is a document change @feat:editor-shell.tool-rail @level:happy", async ({
     page,
   }) => {
+    const proof = page.locator("[data-dl-proof]");
+    await expect(proof).toHaveAttribute("data-screen-mode", "normal");
+    await proof.click();
     // The `preview` mode is called "Proof view".
-    await expect(screenMode(page, "Normal")).toBeVisible();
-    await screenMode(page, "Normal").click();
     await page
-      .getByRole("menuitemradio", { name: "Proof view", exact: true })
+      .getByRole("menuitemcheckbox", { name: "Proof view", exact: true })
       .click();
-    await expect(screenMode(page, "Proof view")).toBeVisible();
+    await expect(proof).toHaveAttribute("data-screen-mode", "preview");
     // W toggles back to Normal (text-suppressed like tool shortcuts).
     await page.keyboard.press("w");
-    await expect(screenMode(page, "Normal")).toBeVisible();
+    await expect(proof).toHaveAttribute("data-screen-mode", "normal");
   });
 
   test("AC-RAIL-8 — fill/stroke cluster mounts at the rail foot @feat:editor-shell.tool-rail @level:smoke", async ({

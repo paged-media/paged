@@ -42,7 +42,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { cockpit, docks, legacyOnly, rail } from "../drivers";
+import { docks, rail } from "../drivers";
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
 
@@ -217,7 +217,7 @@ test.describe("chrome surface — the keybindings, commands and panels nothing n
 
     // Shift+Tab is the half-measure, and the two flags are NOT the same
     // axis: `panelsHidden` hides the dock COLUMNS, while `railHidden`
-    // hides the tool rail (and the cockpit's panel rail). So Shift+Tab
+    // hides the tool rail. So Shift+Tab
     // takes the left dock away and leaves the rails standing — the rails
     // are navigation, the columns are content.
     const leftDock = docks.onSide(page, "left");
@@ -225,9 +225,6 @@ test.describe("chrome surface — the keybindings, commands and panels nothing n
     await page.keyboard.press("Shift+Tab");
     await expect(leftDock).toBeHidden();
     await expect(tools).toBeVisible();
-    await legacyOnly(test, "the panel rail", async () => {
-      await expect(cockpit.panelRail(page)).toBeVisible();
-    });
     await page.keyboard.press("Shift+Tab");
     await expect(leftDock).toBeVisible();
   });

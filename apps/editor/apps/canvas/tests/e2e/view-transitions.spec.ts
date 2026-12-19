@@ -24,14 +24,14 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { legacyOnly, panels } from "../drivers";
+import { panels } from "../drivers";
 import { openShell } from "./harness/shell-surface";
 
 /** Click a dock tab and read the view-transition animations the switch
  *  started (a few frames: the transition starts once the commit is ready). */
 async function switchAndCount(page: Page, id: string): Promise<string[]> {
   return page.evaluate(async (tab) => {
-    // The panel's tab, by its registration id (both shells' docks write
+    // The panel's tab, by its registration id (the docks write
     // `data-dl-id`, tests/drivers/panels.ts).
     const el = document.querySelector<HTMLElement>(
       `[role="tab"][data-dl-id="${tab}"]`,
@@ -53,22 +53,6 @@ async function switchAndCount(page: Page, id: string): Promise<string[]> {
 }
 
 test.describe("view transitions (ADR 233)", () => {
-  test("a dock tab switch animates the panels, not the page", async ({
-    page,
-  }) => {
-    legacyOnly(
-      test,
-      "the cockpit's dock slides its panels (ADR 240); the Direct Layout brief animates disclosures and page jumps, and a tab shows its panel at once",
-    );
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await openShell(page, { doc: true });
-    await expect(panels.tabById(page, "paged.layers")).toBeVisible();
-    const names = await switchAndCount(page, "paged.layers");
-    expect(names.length).toBeGreaterThan(0);
-    expect(names.some((n) => n.includes("(root)"))).toBe(false);
-    await expect(panels.contentById(page, "paged.layers")).toBeVisible();
-  });
-
   test("under reduced motion the switch does not animate", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openShell(page, { doc: true });

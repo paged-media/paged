@@ -21,14 +21,13 @@
 // language. It is open when a person can see it: its dock tab selected,
 // or a region, a tab panel or a floating dialog with its name on screen.
 // Opening it goes the way a person does: its tab when it is docked and
-// hidden behind another, else its launcher on the legacy cockpit's panel
-// rail, else the Window menu, searched for the panel
+// hidden behind another, else the Window menu, searched for the panel
 // (the menu groups panels into categories, `Window ▸ Color ▸ Swatches`,
 // and a spec names the panel, not where the menu files it this release).
 //
 // A spec that knows a panel by its registration id (`paged.layers`, a
 // module's `media.paged.draw.panel.properties`) reaches its tab and its
-// content through `data-dl-id`, which both shells' docks write
+// content through `data-dl-id`, which the docks write
 // (`tabById`, `contentById`).
 
 import { expect, type Locator } from "@playwright/test";
@@ -90,49 +89,13 @@ export async function route(target: Target, name: string): Promise<string[]> {
   return found;
 }
 
-/** The legacy cockpit's panel rail launcher titled `name`, if the rail
- *  shows one (the `toolbar` "Panels"; Direct Layout has no rail). */
-function railLauncher(target: Target, name: string): Locator {
-  const { root, names } = scopeOf(target);
-  return root
-    .getByRole("toolbar", { name: names.panels, exact: true })
-    .getByRole("button", { name, exact: true });
-}
-
-/** Click a rail launcher titled like panel `name`; whether the panel
- *  opened. Not every launcher opens the panel of its title: the cockpit's
- *  "Pages" steers the Properties inspector (and stays pressed), and the
- *  Pages panel is then still to be opened. */
-async function viaLauncher(
-  target: Target,
-  name: string,
-  launcher: Locator,
-): Promise<boolean> {
-  if ((await launcher.getAttribute("aria-pressed")) === "true") return false;
-  await launcher.click();
-  const opened = await expect
-    .poll(() => isOpen(target, name), { timeout: 2_000 })
-    .toBe(true)
-    .then(() => true)
-    .catch(() => false);
-  return opened;
-}
-
 /** Open panel `name` and wait until it shows: its dock tab when it is
- *  docked behind another, else its launcher on the cockpit's panel rail,
- *  else the Window menu. */
+ *  docked behind another, else the Window menu. */
 export async function open(target: Target, name: string): Promise<void> {
   if (await isOpen(target, name)) return;
   const docked = tab(target, name);
-  const launcher = railLauncher(target, name);
   if ((await docked.count()) === 1 && (await docked.isVisible())) {
     await docked.click();
-  } else if (
-    (await launcher.count()) === 1 &&
-    (await launcher.isVisible()) &&
-    (await viaLauncher(target, name, launcher))
-  ) {
-    // Opened from the rail.
   } else {
     await menus.run(target, await route(target, name));
   }
@@ -152,31 +115,22 @@ export async function cover(shown: Locator): Promise<void> {
   await expect(shown).toHaveAttribute("aria-selected", "false");
 }
 
-/** Close panel `name` with its own close control: the legacy dock tab's
- *  close button, or the Direct Layout group's "More actions" menu. */
+/** Close panel `name` from its group's "More actions" menu. */
 export async function close(target: Target, name: string): Promise<void> {
   const scope = scopeOf(target);
   await open(scope, name);
-  const button = scope.root.getByRole("button", {
-    name: scope.names.closePanel(name),
-    exact: true,
-  });
-  if ((await button.count()) > 0) {
-    await button.first().click();
-  } else {
-    await scope.root
-      .getByRole("button", {
-        name: scope.names.panelActions(name),
-        exact: true,
-      })
-      .click();
-    await scope.page
-      .getByRole("menuitem", {
-        name: scope.names.closePanel(name),
-        exact: true,
-      })
-      .click();
-  }
+  await scope.root
+    .getByRole("button", {
+      name: scope.names.panelActions(name),
+      exact: true,
+    })
+    .click();
+  await scope.page
+    .getByRole("menuitem", {
+      name: scope.names.closePanel(name),
+      exact: true,
+    })
+    .click();
   await expect
     .poll(() => isOpen(scope, name), { message: `the ${name} panel closes` })
     .toBe(false);

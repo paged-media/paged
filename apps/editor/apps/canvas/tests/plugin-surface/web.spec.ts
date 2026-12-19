@@ -42,7 +42,7 @@ import { fileURLToPath } from "node:url";
 
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "../e2e/harness/fixtures";
-import { bar, legacyOnly, rail } from "../drivers";
+import { bar, rail } from "../drivers";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -633,17 +633,6 @@ test.describe("plugin surface · paged.web", () => {
     // The bar and the trail say where you are.
     await expect(bar.region(page)).toContainText("Web frame");
     expect(await bar.context(page)).toBe("Web frame");
-    // The cockpit's bar also says that the rail is empty on purpose; Direct
-    // Layout's carries the web frame's own controls there.
-    await legacyOnly(
-      test,
-      "the context segment names the context and its empty rail",
-      async () => {
-        await expect(bar.region(page)).toContainText(
-          "no canvas tools apply here",
-        );
-      },
-    );
     // The whole palette on show: a short window leaves slots to All tools
     // (editor ADR 1255), and a tool missing there would prove nothing.
     await page.setViewportSize({ width: 1280, height: 1800 });

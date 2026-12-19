@@ -31,17 +31,13 @@ import { basename, join } from "node:path";
 import { film, type Kit } from "../kit/film";
 import { hover, menu, press } from "../kit/ui";
 import { cameraScale } from "../../e2e/harness/viewport";
-import { cockpit, panels, shell } from "../../drivers";
+import { panels } from "../../drivers";
 import { typeHuman } from "../kit/pointer";
 import { cutToSample, sampleRole } from "../kit/samples";
 
-/** The one control that shows panel `title`: its launcher on the legacy
- *  cockpit's panel rail, as the take was cut; its dock tab on the Direct
- *  Layout shell, which has no rail. */
+/** The one control that shows panel `title`: its dock tab. */
 const showPanel = (page: Page, title: string): Locator =>
-  shell() === "legacy"
-    ? cockpit.panelRailItem(page, title)
-    : panels.tab(page, title);
+  panels.tab(page, title);
 
 const ASSETS = join(process.env.PAGED_MEDIA_ROOT ?? "", "assets");
 const NOTE = "Ask who reads the mailing edition.";

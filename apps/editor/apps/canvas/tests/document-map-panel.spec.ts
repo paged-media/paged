@@ -17,9 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// W2.12 — Document Map acceptance. The spread tree + page-snapshot
-// thumbnails are covered by the cockpit smoke; this spec exercises the
-// W2.12 additions: the live page-meta readout and the real
+// W2.12 — Document Map acceptance: the live page-meta readout and the real
 // "Add section" insertSection op-sandwich (insert → chip appears →
 // undo → chip gone).
 //
@@ -31,7 +29,11 @@ import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, expect, type Page } from "@playwright/test";
 
-import { openCanvas, loadViaFileInput } from "./fidelity/canvas-driver";
+import {
+  loadViaFileInput,
+  openCanvas,
+  openPanel,
+} from "./fidelity/canvas-driver";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -45,12 +47,7 @@ const OVERSET_FIXTURE = `${REPO_ROOT}/corpus/idml/generated/text-overset.idml`;
 
 async function loadFixtureReact(page: Page, fixture: string = FIXTURE) {
   await loadViaFileInput(page, fixture);
-  // Design mode mounts the Document Map in the left dock.
-  await page.evaluate(() => {
-    (
-      globalThis as unknown as { __canvas: { setMode: (m: string) => void } }
-    ).__canvas.setMode("design");
-  });
+  await openPanel(page, "paged.document-map");
 }
 
 async function undo(page: Page) {

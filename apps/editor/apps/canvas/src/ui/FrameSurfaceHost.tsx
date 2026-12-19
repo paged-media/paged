@@ -37,8 +37,11 @@
 
 import {
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
   type RefObject,
   type SyntheticEvent,
 } from "react";
@@ -52,7 +55,12 @@ import {
   useRegistryView,
 } from "@paged-media/shell";
 
-import { contentToHostMatrix, invert, type Mat } from "./frame-surface-math";
+import {
+  contentToHostMatrix,
+  invert,
+  surfaceBarPlacement,
+  type Mat,
+} from "./frame-surface-math";
 import type { PageRect } from "./layout";
 
 export interface FrameSurfaceHostProps {
@@ -78,9 +86,10 @@ const FULLSCREEN_OVERRIDE = {
   canvas: { titleBar: false, rulers: false, thumbnails: false },
 };
 
-/** Screen room the bar needs above the frame before it flips below. */
-const BAR_ROOM_PX = 52;
-const BAR_GAP_PX = 6;
+/** The bar's height before it is measured. */
+const BAR_HEIGHT_PX = 44;
+/** The least the bar keeps from the canvas's left edge. */
+const BAR_EDGE_PX = 4;
 /** Height reserved for the bar along the top in full screen. */
 const FULLSCREEN_BAR_PX = 44;
 
@@ -189,8 +198,7 @@ export function FrameSurfaceHost(props: FrameSurfaceHostProps) {
     background: fullscreen ? "var(--pg-bg, #ffffff)" : undefined,
   };
 
-  // The bar: above the frame's screen box (below it when the top edge is
-  // too close to the viewport's), or along the top in full screen.
+  // The frame's screen box, which the bar stands above (`SurfaceBar`).
   const corners = [
     [0, 0],
     [widthPt, 0],
@@ -200,49 +208,22 @@ export function FrameSurfaceHost(props: FrameSurfaceHostProps) {
   const minX = Math.min(...corners.map((c) => c[0]));
   const minY = Math.min(...corners.map((c) => c[1]));
   const maxY = Math.max(...corners.map((c) => c[1]));
-  const above = minY > BAR_ROOM_PX;
-  const barStyle: CSSProperties = fullscreen
-    ? {
-        position: "absolute",
-        left: 0,
-        right: 0,
-        top: 0,
-        height: FULLSCREEN_BAR_PX,
-        display: "flex",
-        alignItems: "center",
-        padding: "0 8px",
-        boxSizing: "border-box",
-        pointerEvents: "auto",
-        zIndex: 5,
-        background: "var(--pg-bg, #ffffff)",
-      }
-    : {
-        position: "absolute",
-        left: Math.max(4, minX),
-        top: above ? minY - BAR_GAP_PX : maxY + BAR_GAP_PX,
-        transform: above ? "translateY(-100%)" : undefined,
-        pointerEvents: "auto",
-        zIndex: 3,
-      };
   const Render = surface.render;
   const Bar = surface.bar;
   return (
     <>
       {Bar ? (
-        <div
-          {...{ [FRAME_SURFACE_ATTR]: active.type }}
-          data-testid="frame-surface-bar"
-          data-presentation={presentation}
-          style={barStyle}
-          onPointerDown={stop}
-          onPointerMove={stop}
-          onPointerUp={stop}
-          onDoubleClick={stop}
-          onContextMenu={stop}
-          onWheel={stop}
+        <SurfaceBar
+          key={activeKey}
+          type={active.type}
+          presentation={presentation}
+          left={minX}
+          top={minY}
+          bottom={maxY}
+          hostHeight={props.hostSize.height}
         >
           <Bar {...surfaceProps} />
-        </div>
+        </SurfaceBar>
       ) : null}
       <div
         {...{ [FRAME_SURFACE_ATTR]: active.type }}
@@ -259,5 +240,74 @@ export function FrameSurfaceHost(props: FrameSurfaceHostProps) {
         <Render {...surfaceProps} />
       </div>
     </>
+  );
+}
+
+/** The surface's bar: by the frame (`surfaceBarPlacement`), or along the
+ *  top in full screen. It is measured as it opens; a card opened in it
+ *  later does not send it to the frame's other side. */
+function SurfaceBar({
+  type,
+  presentation,
+  left,
+  top,
+  bottom,
+  hostHeight,
+  children,
+}: {
+  type: string;
+  presentation: "frame" | "fullscreen";
+  /** The frame's screen box, in the host's CSS px. */
+  left: number;
+  top: number;
+  bottom: number;
+  hostHeight: number;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(BAR_HEIGHT_PX);
+  useLayoutEffect(() => {
+    const measured = ref.current?.offsetHeight ?? 0;
+    if (measured > 0) setHeight(measured);
+  }, [presentation]);
+  const style: CSSProperties =
+    presentation === "fullscreen"
+      ? {
+          position: "absolute",
+          left: 0,
+          right: 0,
+          top: 0,
+          height: FULLSCREEN_BAR_PX,
+          display: "flex",
+          alignItems: "center",
+          padding: "0 8px",
+          boxSizing: "border-box",
+          pointerEvents: "auto",
+          zIndex: 5,
+          background: "var(--pg-bg, #ffffff)",
+        }
+      : {
+          position: "absolute",
+          left: Math.max(BAR_EDGE_PX, left),
+          ...surfaceBarPlacement({ top, bottom, height, hostHeight }),
+          pointerEvents: "auto",
+          zIndex: 3,
+        };
+  return (
+    <div
+      ref={ref}
+      {...{ [FRAME_SURFACE_ATTR]: type }}
+      data-testid="frame-surface-bar"
+      data-presentation={presentation}
+      style={style}
+      onPointerDown={stop}
+      onPointerMove={stop}
+      onPointerUp={stop}
+      onDoubleClick={stop}
+      onContextMenu={stop}
+      onWheel={stop}
+    >
+      {children}
+    </div>
   );
 }

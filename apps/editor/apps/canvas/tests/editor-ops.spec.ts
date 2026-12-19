@@ -472,6 +472,8 @@ test.describe("Editor-ops — protocol v24 engine operations", () => {
     await expect(
       page.locator('[data-fill-stroke-cluster="ready"]'),
     ).toBeVisible();
+    // The rail shows the wells; D and the scope are in the fill's picker.
+    await page.locator("[data-fill-stroke-cluster] button").first().click();
     const dBtn = page.locator("[data-fs-default]");
     await expect(dBtn).toBeDisabled();
     await page.locator("[data-fs-defaults]").click();

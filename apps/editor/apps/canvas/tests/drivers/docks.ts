@@ -18,12 +18,9 @@
  */
 
 // THE DOCK DRIVER. A dock is a `complementary` landmark named for its
-// place: "Panels" and "Left panels" in the legacy cockpit, "Right dock"
-// and "Left dock" in the Direct Layout shell. A spec that asks where a
-// panel is asks for its side (`sideOf`), which reads the same on both. A
-// panel group is a `tablist` of panel tabs. The legacy cockpit has one
-// group per dock; Direct Layout stacks several in each (editor ADR 1248,
-// superseding ADR 002, 265 and 271). Both answer the same questions here.
+// place, "Right dock" or "Left dock"; a spec that asks where a panel is
+// asks for its side (`sideOf`). A panel group is a `tablist` of panel
+// tabs, and a dock stacks several (editor ADR 1248).
 
 import type { Locator } from "@playwright/test";
 
@@ -32,25 +29,22 @@ import { accessibleName, all, scopeOf, type Target } from "./scope";
 
 export type Side = "left" | "right";
 
-/** The side of the dock named `name` (either shell's name), or null for a
- *  landmark that is not a dock. */
+/** The side of the dock named `name`, or null for a landmark that is not
+ *  a dock. */
 export function side(target: Target, name: string | null): Side | null {
   const { names } = scopeOf(target);
-  if (name === names.panels || name === names.rightDock) return "right";
-  if (name === names.leftPanels || name === names.leftDock) return "left";
+  if (name === names.rightDock) return "right";
+  if (name === names.leftDock) return "left";
   return null;
 }
 
-/** The dock on `at`, on either shell. */
+/** The dock on `at`. */
 export function onSide(target: Target, at: Side): Locator {
   const { root, names } = scopeOf(target);
-  const [legacy, direct] =
-    at === "right"
-      ? [names.panels, names.rightDock]
-      : [names.leftPanels, names.leftDock];
-  return root
-    .getByRole("complementary", { name: legacy, exact: true })
-    .or(root.getByRole("complementary", { name: direct, exact: true }));
+  return root.getByRole("complementary", {
+    name: at === "right" ? names.rightDock : names.leftDock,
+    exact: true,
+  });
 }
 
 /** The docks on screen, by name. */
