@@ -30,14 +30,15 @@ import {
   createTypingCoalescer,
   rawClient,
 } from "../../src/ui/typing-coalescer";
+import { insertAt } from "../../src/ui/useTextEditing";
 
 /** A client whose replies the test releases one at a time. */
 function fakeClient() {
-  const sent: Array<{ method: string; arg?: unknown }> = [];
+  const sent: Array<{ method: string; arg?: unknown; options?: unknown }> = [];
   const waiting: Array<() => void> = [];
   const client = {
-    mutate(m: Mutation) {
-      sent.push({ method: "mutate", arg: m });
+    mutate(m: Mutation, options?: unknown) {
+      sent.push({ method: "mutate", arg: m, options });
       return new Promise((resolve) =>
         waiting.push(() =>
           resolve({ kind: "mutationApplied", payload: { op: m } }),
@@ -156,5 +157,36 @@ describe("the typing coalescer", () => {
     expect(texts(sent)).toEqual(["insertText:a", "insertText:b"]);
     expect(rawClient(t.client)).toBe(client);
     expect(rawClient(client)).toBe(client);
+  });
+
+  // The text editor's inserts report a refusal (`mutateReported`), which
+  // hands `mutate` an options object, empty when there are none.
+  test("the text editor's own keys fold, and go as typing", async () => {
+    const { client, sent, release } = fakeClient();
+    const c = createTypingCoalescer(client);
+    let caret = { storyId: "s1", start: 4, end: 4 } as Parameters<
+      typeof insertAt
+    >[1];
+    for (const key of ["a", "b", "c"])
+      void insertAt(c.client, caret, key, (next) => void (caret = next!));
+    expect(caret.start).toBe(7);
+    expect(texts(sent)).toEqual(["insertText:a"]);
+    await release();
+    expect(texts(sent)).toEqual(["insertText:a", "insertText:bc"]);
+    expect(c.folded()).toBe(1);
+    // Each reaches the panels once the keys stop (the client's hold).
+    expect(sent.map((s) => s.options)).toEqual([
+      { typing: true },
+      { typing: true },
+    ]);
+  });
+
+  test("an insert that asks for an undo run or a label of its own does not fold", async () => {
+    const { client, sent } = fakeClient();
+    const c = createTypingCoalescer(client);
+    void c.client.mutate(ins(0, "a"));
+    void c.client.mutate(ins(1, "b"), { coalesce: "run" });
+    expect(texts(sent)).toEqual(["insertText:a", "insertText:b"]);
+    expect(sent[1]!.options).toEqual({ coalesce: "run" });
   });
 });
