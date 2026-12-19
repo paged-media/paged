@@ -309,8 +309,17 @@ test.describe("W2.11 — Table panel v2 op sandwiches", () => {
     const wBefore = before![3] - before![1];
     const hBefore = before![2] - before![0];
 
-    // Drive the REAL Merge 2×2 control in the panel.
-    await page.locator('[data-cockpit-action="merge-cells"]').click();
+    // Drive the REAL merge in the panel: a merge is a proposal, named
+    // before it runs (the brief's 17.13) — 2 rows by 2 columns, then the
+    // button that names the range.
+    for (const field of ["merge-rows", "merge-columns"]) {
+      const input = page.locator(`[data-num-input="${field}"]`);
+      await input.fill("2");
+      await input.press("Enter");
+    }
+    const merge = page.locator('[data-cockpit-action="merge-cells"]');
+    await expect(merge).toHaveText(/^Merge Rows \d+–\d+, columns \d+–\d+$/);
+    await merge.click();
 
     // Engine truth: a 2×2 span covers neighbour cells, so the origin
     // cell's rendered AABB is strictly larger in BOTH dimensions.
@@ -358,7 +367,11 @@ test.describe("W2.11 — Table panel v2 op sandwiches", () => {
     const rowsBefore = await tableRowCount(page, addr);
     expect(rowsBefore, "tableRowCount before header insert").not.toBeNull();
 
-    // Drive the REAL + Header control.
+    // Drive the REAL + Header control, in the panel's Table view (the
+    // brief's 17.13: Cell, Row / column, Table, Text).
+    await page
+      .locator('[data-table-panel="ready"] [data-table-view-tab="table"]')
+      .click();
     await page.locator('[data-cockpit-action="insert-header-row"]').click();
 
     // Wire read: the header row counts toward the table's total rows.
