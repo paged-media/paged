@@ -193,6 +193,26 @@ export function workspaceOf(
   return layout.workspaces[name] ?? opensWith(name);
 }
 
+/** What the workspaces left behind (`others`) keep mounted on `side`: by
+ *  group, the panels they hold there that `now` shows nowhere. Hidden, they
+ *  keep their state until their workspace is on show again (ADR 240). */
+export function parkedPanels(
+  now: WorkspaceLayout,
+  others: readonly WorkspaceLayout[],
+  side: DockSide,
+): ReadonlyMap<string, readonly string[]> {
+  const out = new Map<string, string[]>();
+  const taken = new Set<string>();
+  for (const ws of others)
+    for (const g of ws.docks[side]?.groups ?? [])
+      for (const { id } of g.tabs) {
+        if (taken.has(id) || locate(now, id)) continue;
+        taken.add(id);
+        out.set(g.id, [...(out.get(g.id) ?? []), id]);
+      }
+  return out;
+}
+
 /** The width a dock is drawn at: the user's, else the brief's default. */
 export function dockWidth(ws: WorkspaceLayout, side: DockSide): number {
   return ws.docks[side]?.width ?? DEFAULT_DOCK_WIDTH[side];

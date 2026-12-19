@@ -172,6 +172,9 @@ panels. A workspace that was never changed now opens with the panels its mode na
   groups. A short window closes the lowest group first, so the mode's stays.
 - Design is the reference composition alone (`ModeContribution.referenceDocks`). A host
   profile's own modes have no such mark: their panels lead.
+- A panel only one workspace shows stays mounted, hidden, once that workspace has been on show
+  (ADR 240, as the cockpit keeps the left panels of the modes visited): a query typed in Check
+  is there on the way back.
 - Reset, Undo and the Replace preview go back to what the mode opens with. A workspace already
   stored stays as it is. The migration of the cockpit's blobs gives a mode its left panel; its
   right tabs are the ones the user had.

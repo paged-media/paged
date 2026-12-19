@@ -421,11 +421,19 @@ export function ToolRail({
   // What the rail draws (editor ADR 1255): the pins in their order, or
   // every slot; the tool in hand's slot when it is not pinned, for now;
   // and on a short rail the Selection slot, the tool in hand and All
-  // tools first.
+  // tools first, then the tools of the context entered.
   const visibleSlots = clusters.flatMap((c) => c.slots.filter(slotVisible));
   const columns = layout === "single" ? 1 : 2;
   const height = fixedHeight ?? measured;
   const baseGroup = groupOf.get(toolState.base) ?? null;
+  const contextTools = editContexts.active?.toolIds;
+  const own = new Set(
+    contextTools?.length
+      ? visibleSlots
+          .filter((s) => contextTools.includes(faceToolOf(s).id))
+          .map((s) => s.group)
+      : [],
+  );
   const arrangement = arrangeRail({
     slots: visibleSlots,
     pins: prefs.pins,
@@ -433,6 +441,7 @@ export function ToolRail({
     picked: baseGroup,
     activeTool: groupOf.has(effectiveTool) ? effectiveTool : toolState.base,
     pickedTool: toolState.base,
+    own,
     // Unmeasured (no layout yet): everything. A divider between
     // clusters takes a little of the height.
     capacity:

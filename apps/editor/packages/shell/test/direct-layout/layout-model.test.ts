@@ -45,6 +45,7 @@ import {
   modeWorkspace,
   moveTab,
   openTab,
+  parkedPanels,
   parseLayout,
   renamePanels,
   resetArrangement,
@@ -153,6 +154,19 @@ describe("what a workflow mode's workspace opens with", () => {
     expect(resetArrangement(ws, opensWith("prepress"))).toEqual(
       modeWorkspace(CHECK),
     );
+  });
+
+  test("a workspace left behind keeps the panels no other shows, by group", () => {
+    const check = modeWorkspace(CHECK);
+    const design = openTab(defaultWorkspace(), "paged.object-styles", "right");
+    const at = locate(design, "paged.object-styles")!.group.id;
+    expect([...parkedPanels(design, [check], "left")]).toEqual([
+      [MODE_GROUPS.left, ["paged.check"]],
+    ]);
+    expect([...parkedPanels(check, [design, design], "right")]).toEqual([
+      [at, ["paged.object-styles"]],
+    ]);
+    expect([...parkedPanels(design, [], "right")]).toEqual([]);
   });
 
   test("the cockpit's tabs of a mode migrate beside its left panel", () => {

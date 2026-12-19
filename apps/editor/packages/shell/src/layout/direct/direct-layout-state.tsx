@@ -145,6 +145,8 @@ export interface DirectLayoutState {
    *  of the named workspace the user chose for it. */
   readonly name: string;
   readonly workspace: WorkspaceLayout;
+  /** The workspaces shown before in this session. */
+  readonly leftBehind: readonly WorkspaceLayout[];
   /** The arrangement, with what the allocator hid in `autoCollapsed`. */
   readonly layout: LayoutV2;
   /** Show a tab in its group (not an undo step). */
@@ -279,6 +281,10 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   const history = scope.get(CONTROLLER).history;
   const name = selectedWorkspace(layout, mode);
   const workspace = workspaceOf(layout, name, opensWith);
+  // The workspaces shown so far, whose panels stay mounted (set while
+  // rendering, as the cockpit keeps its visited modes' left panels).
+  const [visited, setVisited] = useState<readonly string[]>([name]);
+  if (!visited.includes(name)) setVisited([...visited, name]);
 
   useEffect(() => {
     if (loaded.failed) reportStorageFailure(scope);
@@ -616,6 +622,9 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   const value: DirectLayoutState = {
     name,
     workspace,
+    leftBehind: visited
+      .filter((key) => key !== name)
+      .map((key) => workspaceOf(layout, key, opensWith)),
     layout: shownLayout,
     activate,
     add,

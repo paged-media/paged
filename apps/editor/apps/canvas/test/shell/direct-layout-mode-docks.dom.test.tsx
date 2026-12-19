@@ -80,7 +80,7 @@ async function mount() {
         panels={PANELS.map((id) => ({
           id,
           title: id,
-          component: () => <p data-test-panel={id}>{id}</p>,
+          component: () => <input aria-label={id} />,
         }))}
       >
         <Modes />
@@ -106,6 +106,9 @@ async function mount() {
       await act(async () => setMode(mode));
       await settle();
     },
+    /** The text field panel `id` draws. */
+    field: (id: string) =>
+      root.querySelector<HTMLInputElement>(`input[aria-label="${id}"]`),
     open: async (id: string) => {
       await act(async () => cockpitActionsOf(scope).openPanel?.(id));
       await settle();
@@ -160,4 +163,23 @@ test("a workspace keeps its own panels when another is shown", async () => {
   expect(shell.dock("right")).toEqual(REFERENCE.right);
   await shell.mode("prepress");
   expect(shell.dock("right")).toEqual(check);
+});
+
+test("a panel only one workspace shows stays mounted, with its state, while another is on show", async () => {
+  const shell = await mount();
+  expect(shell.field("paged.check")).toBeNull();
+  await shell.mode("prepress");
+  const check = shell.field("paged.check")!;
+  check.value = "overset";
+
+  await shell.mode("design");
+  expect(shell.dock("left")).toEqual(REFERENCE.left);
+  expect(shell.field("paged.check")).toBe(check);
+  // Hidden, not on show.
+  expect(check.closest('[style*="display: none"]')).not.toBeNull();
+
+  await shell.mode("prepress");
+  expect(shell.dock("left")[0]).toEqual(["*paged.check"]);
+  expect(shell.field("paged.check")).toBe(check);
+  expect(check.value).toBe("overset");
 });
