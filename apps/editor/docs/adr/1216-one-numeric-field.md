@@ -202,6 +202,13 @@ mixed dropdowns), Direct Layout 11.05:
 4. **Frame Fitting's method is such a select** (it was four segments, one of them `FitContent`,
    a value the engine does not have, so the segment never showed). It lists the seven members of
    core's `frameFittingType` enum, each with what it does.
+   Amended 2026-12-19 (Direct Layout 18.07): the Frame Fitting panel calls it **Resize rule**
+   and shows it under "When the frame changes" with Auto-fit, since that is when it acts on a
+   placed picture (engine ADR 1397). Fitting now is apart from it: **Fit once** (Fill and crop or
+   Fit whole image, drawn on the picture itself) and **Fit now** write the picture's placement
+   with `fitFrame` and no rule. The focal point is dragged on the picture or picked in the
+   nine-point grid, one value (`frameFittingReferencePoint`). The "Fill frame proportionally"
+   button, which wrote the rule and moved nothing, is gone.
 5. **Tests.** `apps/canvas/test/panels/frame-fitting-panel.dom.test.tsx` against the engine: the
    seven methods and their descriptions, "Mixed" over two frames, and `DL-11.05` (an imported
    value is shown and kept, and the first option stays unselected after the menu is dismissed).
