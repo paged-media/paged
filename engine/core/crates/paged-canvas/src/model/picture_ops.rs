@@ -139,10 +139,12 @@ impl CanvasModel {
     }
 
     /// `op`, with the refit of every auto-fit graphic frame (`frameAutoFit`
-    /// of a rectangle, oval or polygon) whose box it sets: the picture fitted again to the new box by the
-    /// frame's fitting (`frameFittingType`) at its reference point, in the
-    /// same step. A frame with no fitting, or no picture of a known size,
-    /// keeps its picture as it is.
+    /// of a rectangle, oval or polygon) whose box it sets: the picture
+    /// fitted again to the new box by the frame's fitting
+    /// (`frameFittingType`) at its reference point, in the same step. A
+    /// frame with no fitting, or no picture of a known size, keeps its
+    /// picture as it is. The refit follows from the author's rule, so `op`
+    /// is checked against the session's policy before it gains one.
     pub(super) fn with_auto_fit(&self, op: Operation) -> Operation {
         let mut fits = Vec::new();
         let mut scan = |op: &Operation| {
