@@ -62,8 +62,10 @@
 //! v92's `RequestPackagePlan` (engine ADR 1392), which `paged package` sends,
 //! its lookups and page-delete consequences (engine ADR 1390), `paged read
 //! lookup` and `paged read page-delete-consequences`, and `RequestInkAt`
-//! (engine ADR 1391), `paged read ink-at`; what remains is almost entirely
-//! the first kind.
+//! (engine ADR 1391), `paged read ink-at`; 51 of 107 with v93's
+//! documents of one worker (engine ADR 1396): close, activate and list,
+//! which the CLI's `DocumentHost` does with a session per document; what
+//! remains is almost entirely the first kind.
 //!
 //! **What this gate cannot see.** It counts message KINDS, and
 //! `Mutate` has been one of them since the colour-profile activation in
@@ -210,10 +212,16 @@ const UNREACHED: &[(&str, &str)] = &[
      "a step of a progressive load (engine ADR 1314): a live canvas composes the pages in view first and the rest after; the CLI loads a document whole (no `firstPages`), so it is never provisional"),
     ("CancelLoad",
      "cancelling a progressive load (engine ADR 1389) stops a live canvas composing a document its user gave up on; the CLI loads a document whole (no `firstPages`), so no load of it is ever in progress to cancel"),
+    ("CloseDocument",
+     "closing one of the documents a live editor's worker holds (engine ADR 1396); the CLI holds each document in a session of its own (`paged-host`'s `DocumentHost`, ADR 1319) and closes it by ending that session"),
+    ("ActivateDocument",
+     "the active document of a worker that holds several (engine ADR 1396) is the one a live canvas shows and its pointer moves; the CLI names its document on every call and has no screen to show one on"),
+    ("RequestDocuments",
+     "the documents a worker holds (engine ADR 1396) restore a live editor's tabs after a restart; the CLI's `DocumentHost` keeps its own table of open documents, a session each, and never asks a worker for one"),
 ];
 
 /// Pinned so the list cannot grow quietly.
-const UNREACHED_COUNT: usize = 53;
+const UNREACHED_COUNT: usize = 56;
 
 /// Every `kind` the wire accepts, read out of serde's own error rather
 /// than kept as a list here — the same trick `wire_vocabulary.rs` uses
@@ -351,9 +359,9 @@ fn every_reason_is_a_reason() {
 
 /// The headline in the module doc, pinned against the code.
 #[test]
-fn the_cli_reaches_51_of_104() {
+fn the_cli_reaches_51_of_107() {
     assert_eq!(kinds_the_cli_sends().len(), 51);
-    assert_eq!(every_kind().len(), 104);
+    assert_eq!(every_kind().len(), 107);
 }
 
 /// The second axis, started (ADR 132): the CLI's own source names

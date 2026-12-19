@@ -178,6 +178,23 @@ interface CanvasWorkerInstance {
     cmykIccProfile?: Uint8Array,
     /** v84 (engine ADR 1314) — compose these pages first (progressive). */
     firstPages?: Uint32Array,
+    /** v93 (engine ADR 1396) — the document a replacing load replaces. */
+    doc?: string,
+    /** v93 — `"add"` opens it beside the open documents. */
+    open?: string,
+  ): string;
+  /** v93 (engine ADR 1396) — the active document: the one the raw methods,
+   *  the presenter and the gesture buffer act on. */
+  activeDocument?(): string | undefined;
+  /** v93 (editor ADR 1250, decision 5) — `registerFont` with the face as
+   *  bytes; `doc` makes it that document's own. */
+  registerFontDirect?(
+    seq: number,
+    family: string,
+    style: string | undefined,
+    bytes: Uint8Array,
+    scope: string | undefined,
+    doc: string | undefined,
   ): string;
   // v66 binary doors (protocol 66). Optional so an older wasm still
   // satisfies the interface; a missing one answers the caller with a
@@ -193,6 +210,7 @@ interface CanvasWorkerInstance {
     y: number,
     w: number,
     h: number,
+    doc?: string,
   ): string;
   submitSceneImageTilesDirect?(
     seq: number,
@@ -200,14 +218,16 @@ interface CanvasWorkerInstance {
     caller: string | undefined,
     rects: Uint32Array,
     rgba: Uint8Array,
+    doc?: string,
   ): string;
   writePagedPartDirect?(
     seq: number,
     path: string,
     caller: string | undefined,
     bytes: Uint8Array,
+    doc?: string,
   ): string;
-  readPagedPartDirect?(path: string): Uint8Array | undefined;
+  readPagedPartDirect?(path: string, doc?: string): Uint8Array | undefined;
   // The detached door: an export's reply with its bytes left behind for
   // `takeDetachedBytes` (worker/bytes-reply.ts). Optional, like the v66
   // doors: without them the export answers through `handleMessage`.
@@ -215,6 +235,7 @@ interface CanvasWorkerInstance {
   takeDetachedBytes?(): Uint8Array | undefined;
   placedAssetBytesDirect?(
     elementId: string,
+    doc?: string,
   ):
     | { uri: string; width: number; height: number; encoded: Uint8Array }
     | undefined;
@@ -226,12 +247,14 @@ interface CanvasWorkerInstance {
     seq: number,
     mutationJson: string,
     bytes: Uint8Array,
+    doc?: string,
   ): string;
   amendWithBytesDirect?(
     seq: number,
     appliedSeq: number,
     mutationJson: string,
     bytes: Uint8Array,
+    doc?: string,
   ): string;
   /** Engine ADR 1014, amendment 2 — the data door of script runs:
    *  `bridge(method, argsJson)` answers an `{ ok }` / `{ error }` JSON
@@ -481,6 +504,9 @@ type IncomingMessage =
       cmykIccProfile: Uint8Array | null;
       /** v84 (engine ADR 1314) — the pages to compose first. */
       firstPages?: number[] | null;
+      /** v93 (engine ADR 1396) — the document it replaces / `"add"`. */
+      doc?: string | null;
+      open?: "add" | null;
     }
   // v66 — the binary doors: pixels and part bytes as transferred
   // Uint8Arrays, never `number[]` through the JSON envelope. Replies that
@@ -535,7 +561,9 @@ async function snapshotOnGpu(msg: MainToWorker): Promise<boolean> {
   return true;
 }
 
-type DirectMessage =
+/** v93 (engine ADR 1396) — each door names its document (`doc`; none:
+ *  the active one). */
+type DirectMessage = { doc?: string | null } & (
   | {
       kind: "direct";
       op: "submitSceneImage";
@@ -592,7 +620,17 @@ type DirectMessage =
       appliedSeq: number;
       mutationJson: string;
       bytes: Uint8Array;
-    };
+    }
+  | {
+      kind: "direct";
+      op: "registerFont";
+      seq: number;
+      family: string;
+      style: string | null;
+      bytes: Uint8Array;
+      scope: string | null;
+    }
+);
 
 /** v66 — pack tiles for `submitSceneImageTilesDirect`: one `x, y, w, h`
  *  quad per tile and the pixels back to back. Done here, off the main
@@ -631,6 +669,8 @@ function postResolution(): void {
     postBack({
       seq: null,
       protocol: PROTOCOL_VERSION,
+      // v93 (engine ADR 1396) — the resolver reads the active document.
+      ...(activeDoc ? { doc: activeDoc } : {}),
       kind: "resolutionDone",
       payload,
     });
@@ -653,10 +693,40 @@ function scheduleResolution(): void {
   }, 300);
 }
 
+/**
+ * v93 (engine ADR 1396) — the engine's active document: the one the
+ * renderer draws, the resolver reads and the gesture buffer moves. Read
+ * after every message, since a load, a close or an activation can change
+ * it; the renderer switches to the new one's pages and tiles.
+ */
+let activeDoc: string | null = null;
+
+function syncActiveDocument(): boolean {
+  if (!worker?.activeDocument) return false;
+  const now = worker.activeDocument() ?? null;
+  if (now === activeDoc) return false;
+  activeDoc = now;
+  renderer?.setDocument(now ?? "");
+  postResolution();
+  if (now !== null && composing.has(now)) scheduleCompose(0);
+  return true;
+}
+
+/** Whether `reply` is about the document the screen shows. */
+function onScreen(reply: WorkerToMain): boolean {
+  return reply.doc == null || reply.doc === activeDoc;
+}
+
 /** The reply effects shared by the JSON channel and the binary doors:
  *  a fresh document re-lays the renderer; a change repaints the pages it
- *  names (all of them when it names none). */
+ *  names (all of them when it names none). A change of a document not on
+ *  screen drops its tiles, which are drawn again when it is. */
 function applyReplyEffects(reply: WorkerToMain): void {
+  const switched = syncActiveDocument();
+  if (!onScreen(reply)) {
+    offScreenEffects(reply, reply.doc!);
+    return;
+  }
   if (reply.kind === "documentLoaded") {
     if (renderer) {
       renderer.refreshLayout();
@@ -665,7 +735,8 @@ function applyReplyEffects(reply: WorkerToMain): void {
       clearTimeout(resolutionTimer);
       resolutionTimer = null;
     }
-    postResolution();
+    if (!switched) postResolution();
+    forgetClosedDocuments();
   } else if (
     reply.kind === "mutationApplied" ||
     reply.kind === "undoApplied" ||
@@ -716,13 +787,24 @@ function applyReplyEffects(reply: WorkerToMain): void {
   } else if (reply.kind === "gestureCommitted") {
     // A moved frame can carry its heading to another page.
     scheduleResolution();
-  } else if (reply.kind === "loadCancelled") {
+  } else if (
+    reply.kind === "loadCancelled" ||
+    reply.kind === "documentClosed"
+  ) {
     // v91 (engine ADR 1389) — a cancelled load closed the document: its
     // pages are gone, and the composition loop stops on its next step.
-    if (reply.payload.cancelled && renderer) {
+    // v93 (engine ADR 1396) — so does any close.
+    const closed =
+      reply.kind === "documentClosed" ? reply.payload.doc : reply.payload.docId;
+    if (closed) composing.delete(closed);
+    if (
+      renderer &&
+      (reply.kind === "documentClosed" || reply.payload.cancelled)
+    ) {
       renderer.refreshLayout();
       renderer.markDirty([]);
     }
+    forgetClosedDocuments();
   } else if (
     reply.kind === "fontRegistered" ||
     reply.kind === "fontRegistryCleared"
@@ -731,11 +813,79 @@ function applyReplyEffects(reply: WorkerToMain): void {
     // the text that names it, and the reply lists the pages that moved.
     // Nothing else flags the render loop, so those pages kept their old
     // glyphs until the next camera move or edit. An empty list: no text
-    // names the face, nothing to repaint.
+    // names the face, nothing to repaint. v93 — a session face re-lays
+    // out every open document; the others' pages are in `documents`.
     const pageIds = reply.payload.pageIds ?? [];
     if (renderer && pageIds.length > 0) renderer.markDirty(pageIds);
+    for (const d of reply.payload.documents ?? []) {
+      if (d.docId !== activeDoc) offScreenEffects(reply, d.docId, d);
+    }
     scheduleResolution();
   }
+}
+
+/** A change of document `doc`, not on screen: its tiles go, as they
+ *  would on screen (all of them when its pages moved). */
+function offScreenEffects(
+  reply: WorkerToMain,
+  doc: string,
+  relayout?: { pageIds: string[]; pageStructureChanged?: boolean },
+): void {
+  const p = (relayout ?? reply.payload) as
+    { pageIds?: string[] | null; pageStructureChanged?: boolean } | undefined;
+  const moved = p?.pageStructureChanged === true;
+  switch (reply.kind) {
+    case "documentClosed":
+    case "loadCancelled":
+      composing.delete(doc);
+      forgetClosedDocuments();
+      return;
+    case "documentLoaded":
+      forgetClosedDocuments();
+      renderer?.markDirty([], doc);
+      return;
+    case "mutationApplied":
+    case "undoApplied":
+    case "redoApplied":
+      renderer?.markDirty(moved ? [] : (p?.pageIds ?? []), doc);
+      return;
+    case "fontRegistered":
+    case "fontRegistryCleared":
+    case "sceneLayerApplied": {
+      const pageIds = p?.pageIds;
+      if (moved || (reply.kind === "sceneLayerApplied" && pageIds == null))
+        renderer?.markDirty([], doc);
+      else if (pageIds && pageIds.length > 0) renderer?.markDirty(pageIds, doc);
+      return;
+    }
+    case "scriptResult":
+    case "gestureCommitted":
+    case "viewSettingsApplied":
+      renderer?.markDirty([], doc);
+      return;
+    default:
+      return;
+  }
+}
+
+/** Drop the tiles of documents no longer open (a load replaced one, or
+ *  one closed). */
+function forgetClosedDocuments(): void {
+  if (!worker || !renderer || !worker.activeDocument) return;
+  const replyJson = worker.handleMessage(
+    JSON.stringify({
+      seq: 0,
+      protocol: PROTOCOL_VERSION,
+      kind: "requestDocuments",
+    }),
+  );
+  if (!replyJson) return;
+  const reply = JSON.parse(replyJson) as WorkerToMain;
+  if (reply.kind !== "documents") return;
+  const open = reply.payload.docs.map((d) => d.docId);
+  renderer.retainDocuments(open);
+  for (const doc of [...composing])
+    if (!open.includes(doc)) composing.delete(doc);
 }
 
 /**
@@ -748,6 +898,9 @@ function applyReplyEffects(reply: WorkerToMain): void {
  * an unsolicited notification.
  */
 let composeTimer: ReturnType<typeof setTimeout> | null = null;
+/** v93 (engine ADR 1396) — the documents still provisional, in the order
+ *  they opened; the active one composes first. */
+const composing = new Set<string>();
 
 function scheduleCompose(delayMs: number): void {
   if (composeTimer !== null || engineTrap !== null) return;
@@ -757,26 +910,41 @@ function scheduleCompose(delayMs: number): void {
 function composeStep(): void {
   composeTimer = null;
   if (!worker) return;
+  const doc =
+    activeDoc !== null && composing.has(activeDoc)
+      ? activeDoc
+      : ([...composing][0] ?? null);
+  const shown = doc === null || doc === activeDoc;
   const replyJson = worker.handleMessage(
     JSON.stringify({
       seq: 0,
       protocol: PROTOCOL_VERSION,
+      ...(doc !== null ? { doc } : {}),
       kind: "composeNext",
-      payload: { priority: renderer?.priorityPages() ?? [] },
+      payload: { priority: shown ? (renderer?.priorityPages() ?? []) : [] },
     }),
   );
   if (!replyJson) return;
   const reply = JSON.parse(replyJson) as WorkerToMain;
-  if (reply.kind !== "compositionProgress") return;
+  if (reply.kind !== "compositionProgress") {
+    // The document closed meanwhile: the others go on.
+    if (doc !== null) composing.delete(doc);
+    if (composing.size > 0) scheduleCompose(0);
+    return;
+  }
   const p = reply.payload;
-  if (renderer) {
+  if (renderer && shown) {
     if (p.pageStructureChanged) renderer.refreshLayout();
     if (p.done) renderer.markDirty([]);
     else if (p.pageIds.length > 0) renderer.markDirty(p.pageIds);
+  } else if (renderer && doc !== null) {
+    renderer.markDirty(p.done || p.pageStructureChanged ? [] : p.pageIds, doc);
   }
   postBack({ ...reply, seq: null });
   if (p.done) {
-    scheduleResolution();
+    if (doc !== null) composing.delete(doc);
+    if (shown) scheduleResolution();
+    if (composing.size > 0) scheduleCompose(0);
     return;
   }
   // A step that composed nothing (a gesture holds the document) waits.
@@ -823,6 +991,7 @@ function dispatchDirect(w: CanvasWorkerInstance, m: DirectMessage): void {
     postBack(reply);
     applyReplyEffects(reply);
   };
+  const doc = m.doc ?? undefined;
   const scope = self as unknown as DedicatedWorkerGlobalScope;
   switch (m.op) {
     case "submitSceneImage": {
@@ -840,6 +1009,7 @@ function dispatchDirect(w: CanvasWorkerInstance, m: DirectMessage): void {
           y,
           dw,
           dh,
+          doc,
         ),
       );
       return;
@@ -854,6 +1024,7 @@ function dispatchDirect(w: CanvasWorkerInstance, m: DirectMessage): void {
           m.caller ?? undefined,
           rects,
           rgba,
+          doc,
         ),
       );
       return;
@@ -861,25 +1032,37 @@ function dispatchDirect(w: CanvasWorkerInstance, m: DirectMessage): void {
     case "writePagedPart": {
       if (!w.writePagedPartDirect) return missing();
       settle(
-        w.writePagedPartDirect(m.seq, m.path, m.caller ?? undefined, m.bytes),
+        w.writePagedPartDirect(
+          m.seq,
+          m.path,
+          m.caller ?? undefined,
+          m.bytes,
+          doc,
+        ),
       );
       return;
     }
     case "mutateWithBytes": {
       if (!w.mutateWithBytesDirect) return missing();
-      settle(w.mutateWithBytesDirect(m.seq, m.mutationJson, m.bytes));
+      settle(w.mutateWithBytesDirect(m.seq, m.mutationJson, m.bytes, doc));
       return;
     }
     case "amendWithBytes": {
       if (!w.amendWithBytesDirect) return missing();
       settle(
-        w.amendWithBytesDirect(m.seq, m.appliedSeq, m.mutationJson, m.bytes),
+        w.amendWithBytesDirect(
+          m.seq,
+          m.appliedSeq,
+          m.mutationJson,
+          m.bytes,
+          doc,
+        ),
       );
       return;
     }
     case "readPagedPart": {
       if (!w.readPagedPartDirect) return missing();
-      const bytes = w.readPagedPartDirect(m.path) ?? null;
+      const bytes = w.readPagedPartDirect(m.path, doc) ?? null;
       scope.postMessage(
         { kind: "directBytesReply", seq: m.seq, bytes },
         bytes ? [bytes.buffer] : [],
@@ -888,10 +1071,24 @@ function dispatchDirect(w: CanvasWorkerInstance, m: DirectMessage): void {
     }
     case "placedAssetBytes": {
       if (!w.placedAssetBytesDirect) return missing();
-      const asset = w.placedAssetBytesDirect(m.elementId) ?? null;
+      const asset = w.placedAssetBytesDirect(m.elementId, doc) ?? null;
       scope.postMessage(
         { kind: "directBytesReply", seq: m.seq, asset },
         asset ? [asset.encoded.buffer] : [],
+      );
+      return;
+    }
+    case "registerFont": {
+      if (!w.registerFontDirect) return missing();
+      settle(
+        w.registerFontDirect(
+          m.seq,
+          m.family,
+          m.style ?? undefined,
+          m.bytes,
+          m.scope ?? undefined,
+          doc,
+        ),
       );
       return;
     }
@@ -1105,6 +1302,8 @@ async function dispatch(data: IncomingMessage): Promise<void> {
       data.font ?? undefined,
       data.cmykIccProfile ?? undefined,
       data.firstPages ? new Uint32Array(data.firstPages) : undefined,
+      data.doc ?? undefined,
+      data.open ?? undefined,
     );
     (self as unknown as DedicatedWorkerGlobalScope).postMessage({
       kind: "loadDocumentBinaryReply",
@@ -1116,10 +1315,12 @@ async function dispatch(data: IncomingMessage): Promise<void> {
     try {
       const reply = JSON.parse(replyJson) as WorkerToMain;
       if (reply.kind === "documentLoaded") {
-        if (renderer) renderer.refreshLayout();
-        postResolution();
+        applyReplyEffects(reply);
         // v84 (engine ADR 1314) — a provisional document: compose the rest.
-        if (reply.payload.provisional) scheduleCompose(0);
+        if (reply.payload.provisional) {
+          composing.add(reply.doc ?? reply.payload.docId);
+          scheduleCompose(0);
+        }
       }
     } catch (e) {
       // A trap is the pump's to report (fatal), not a warning here.
@@ -1342,6 +1543,8 @@ async function attachRenderer(
       onPresentFailed: gpuActive ? () => void handleGpuLoss() : undefined,
     },
   );
+  activeDoc = worker.activeDocument?.() ?? null;
+  renderer.setDocument(activeDoc ?? "");
   if (worker.pageCount() > 0) {
     renderer.refreshLayout();
   }
