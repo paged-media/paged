@@ -26,7 +26,13 @@
 // The other state is loaded into a second engine and rendered there; the
 // open document is only read. Nothing in this dialog changes anything.
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { CSSProperties } from "react";
 
 import {
@@ -225,10 +231,16 @@ function CompareView({ request }: { request: CompareRequest }) {
     isActive: () => true,
     resolve: () => close(),
   });
+  // The editor as it was when the comparison was asked for: another value
+  // of it (a page thumbnail that landed meanwhile) starts nothing over.
+  const editor = useRef(paged);
+  useLayoutEffect(() => {
+    editor.current = paged;
+  });
   useEffect(() => {
     let live = true;
     let shown: Loaded | null = null;
-    void loadAll(paged, request, strings.t(M.noEngine)).then((l) => {
+    void loadAll(editor.current, request, strings.t(M.noEngine)).then((l) => {
       if (live) {
         shown = l;
         setLoaded(l);
@@ -245,7 +257,7 @@ function CompareView({ request }: { request: CompareRequest }) {
         if (l.b) releasePages(l.b.pages);
       }
     };
-  }, [paged, request, scope, strings]);
+  }, [request, scope, strings]);
   const title =
     request.mode === "preview" || !request.b
       ? strings.t(M.preview, { name: request.a.label })
