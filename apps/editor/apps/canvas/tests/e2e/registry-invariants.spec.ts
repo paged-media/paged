@@ -274,6 +274,7 @@ test.describe("registry invariants (built-ins + bundles)", () => {
                   title: string;
                   devOnly?: boolean;
                   source?: string;
+                  pointOfUse?: boolean;
                 }>;
               };
               menus: { list: () => Array<{ path: string; command: string }> };
@@ -286,7 +287,11 @@ test.describe("registry invariants (built-ins + bundles)", () => {
           .list()
           .filter((p) => !p.devOnly && !(p.source ?? "").trim())
           .filter((p) => p.id !== "paged.canvas")
-          .map((p) => ({ id: p.id, title: p.title })),
+          .map((p) => ({
+            id: p.id,
+            title: p.title,
+            pointOfUse: p.pointOfUse === true,
+          })),
         window: c.registries.menus
           .list()
           .filter((m) => m.path.startsWith("Window/"))
@@ -307,8 +312,19 @@ test.describe("registry invariants (built-ins + bundles)", () => {
     ];
     const SHOW = "paged.panel.show.";
     const panelEntries = window.filter((m) => m.command.startsWith(SHOW));
-    // One entry per panel.
-    for (const p of panels) {
+    // A panel used at its point of use (Control, Keyboard shortcuts, the
+    // inspectors, the object tree, …) has no Window row: it opens where it
+    // is used, and Find panel… finds it (editor ADR 1218, amended for
+    // chapter 33).
+    const atPointOfUse = panels.filter((p) => p.pointOfUse);
+    expect(atPointOfUse.length).toBeGreaterThan(0);
+    for (const p of atPointOfUse)
+      expect(
+        panelEntries.filter((m) => m.command === SHOW + p.id),
+        `Window entries for ${p.id}, used at its point of use`,
+      ).toEqual([]);
+    // One entry for every other panel.
+    for (const p of panels.filter((q) => !q.pointOfUse)) {
       const entries = panelEntries.filter((m) => m.command === SHOW + p.id);
       expect(entries.length, `Window entries for ${p.id}`).toBe(1);
       const segments = entries[0]!.path.split("/");
