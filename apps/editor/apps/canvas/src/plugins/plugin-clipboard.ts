@@ -68,6 +68,7 @@ import {
   svgDocumentOf,
   SVG_MIME,
 } from "../commands/clipboard-commands";
+import { copyDone, copying } from "../commands/clipboard-order";
 
 /** Does the realm expose a system clipboard at all? (Insecure contexts /
  *  older engines have no `navigator.clipboard`.) */
@@ -124,10 +125,11 @@ function rowsToHtmlTable(rows: readonly (readonly string[])[]): string {
  *  IS injected — the platform availability is the backend's own concern, and
  *  a denied platform access degrades honestly per call). */
 export function createEditorClipboardBackend(): ClipboardBackend {
-  return {
+  const backend: ClipboardBackend = {
     svg: true,
     async read(): Promise<ClipboardPayload | null> {
       if (!hasClipboard()) return null;
+      await copyDone();
       // Either read may reject (no gesture / permission) — let it
       // propagate; the SDK door turns a thrown read into `null`.
       let text = "";
@@ -203,4 +205,5 @@ export function createEditorClipboardBackend(): ClipboardBackend {
       }
     },
   };
+  return { ...backend, write: (payload) => copying(backend.write(payload)) };
 }
