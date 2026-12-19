@@ -33,7 +33,7 @@ import {
   ModalDialogTitle,
   placed,
   PropertyField,
-  scoped,
+  documentScoped,
   scopeOf,
   useEscapeHandler,
   useScoped,
@@ -67,7 +67,7 @@ export const GLOBAL_LIGHT_COMMAND = "paged.effects.globalLight";
 const DOC_TARGETS: readonly string[] = ["doc"];
 
 /** Whether the dialog is open, per editor. */
-const OPEN = scoped("globalLightDialog", () => createValueStore(false));
+const OPEN = documentScoped("globalLightDialog", () => createValueStore(false));
 
 export function openGlobalLight(scope: EditorScope): void {
   scope.get(OPEN).set(true);

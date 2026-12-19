@@ -34,7 +34,7 @@ import {
   ModalDialog,
   ModalDialogTitle,
   operationFeedbackOf,
-  scoped,
+  documentScoped,
   scopeOf,
   useCanvasClient,
   useCollection,
@@ -76,7 +76,9 @@ const M = defineMessages("app.createGuidesDialog", {
 /** Opens the dialog (Layout ▸ Create guides…). */
 export const CREATE_GUIDES_COMMAND = "paged.layout.createGuides";
 
-const OPEN = scoped("createGuidesDialog", () => createValueStore(false));
+const OPEN = documentScoped("createGuidesDialog", () =>
+  createValueStore(false),
+);
 
 /** Show `scope`'s Create guides dialog. */
 export function openCreateGuides(scope: EditorScope): void {

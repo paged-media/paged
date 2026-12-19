@@ -31,7 +31,7 @@ import { lazy, Suspense, useLayoutEffect, useSyncExternalStore } from "react";
 
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   useEditorScope,
   useScoped,
   type EditorScope,
@@ -41,7 +41,7 @@ import type { PagesPin } from "../../panels/pages/delete-pages-dialog";
 
 /** The pinned pages while the confirmation is open, and how many hosts
  *  this editor mounts (none: nothing would show it). */
-const CONFIRM = scoped("deletePagesConfirm", () => ({
+const CONFIRM = documentScoped("deletePagesConfirm", () => ({
   pin: createValueStore<PagesPin | null>(null),
   hosts: 0,
 }));

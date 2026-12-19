@@ -290,13 +290,18 @@ export function useTextEditing(ctx: TextEditingContext) {
         }
       });
     };
-    const enqueue = (task: Task) =>
+    // A key belongs to the document it was pressed in: one still waiting
+    // when another document comes on screen (ADR 1250) is let go, never
+    // typed into that one.
+    const enqueue = (task: Task) => {
+      const pressedIn = latest().client;
       after(async () => {
         const sel = current();
         const client = latest().client;
-        if (!sel || !client) return;
+        if (!sel || !client || client !== pressedIn) return;
         await task(sel, typed(client));
       });
+    };
     /** An engine answer still applies only if nothing outside this
      *  handler moved the selection while the question was in flight. */
     const stillAt = (sel: ContentSelection) => current() === sel;

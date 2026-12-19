@@ -27,7 +27,7 @@
 import {
   createValueStore,
   placed,
-  scoped,
+  documentScoped,
   scopeOf,
   useScoped,
   type CommandContribution,
@@ -50,7 +50,7 @@ export const M = defineMessages("app.insertTableDialog", {
 
 export const PAGED_INSERT_TABLE_DIALOG = "paged.insert.tableDialog";
 
-const OPEN = scoped("insertTableDialog", () => createValueStore(false));
+const OPEN = documentScoped("insertTableDialog", () => createValueStore(false));
 
 export function openInsertTable(scope: EditorScope): void {
   scope.get(OPEN).set(true);

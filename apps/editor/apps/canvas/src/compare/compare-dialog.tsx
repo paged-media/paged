@@ -40,7 +40,7 @@ import {
   ModalDialog,
   ModalDialogTitle,
   getLibrary,
-  scoped,
+  documentScoped,
   useEditorScope,
   useEscapeHandler,
   usePaged,
@@ -109,7 +109,7 @@ export interface CompareRequest {
   b?: CompareSource;
 }
 
-const REQUEST = scoped("compareDialog", () =>
+const REQUEST = documentScoped("compareDialog", () =>
   createValueStore<CompareRequest | null>(null),
 );
 

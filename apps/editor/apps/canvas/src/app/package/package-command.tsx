@@ -25,7 +25,7 @@ import { lazy, Suspense, useSyncExternalStore } from "react";
 import {
   commandNeeds,
   createValueStore,
-  scoped,
+  documentScoped,
   scopeOf,
   useScoped,
   whenNeeds,
@@ -41,7 +41,7 @@ const M = defineMessages("app.packageCommand", {
 /** Opens the dialog (File ▸ Package…). */
 export const PACKAGE_COMMAND = "paged.file.package";
 
-const OPEN = scoped("packageDialog", () => createValueStore(false));
+const OPEN = documentScoped("packageDialog", () => createValueStore(false));
 
 /** Show `scope`'s Package dialog. */
 export function openPackage(scope: EditorScope): void {

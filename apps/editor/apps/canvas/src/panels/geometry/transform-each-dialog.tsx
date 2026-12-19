@@ -48,7 +48,7 @@ import {
   ModalDialogTitle,
   placed,
   ReferencePointGrid,
-  scoped,
+  documentScoped,
   scopeOf,
   useEscapeHandler,
   useRegistries,
@@ -97,7 +97,7 @@ defineMessages("commandCategory", { Object: "Object" });
 export const TRANSFORM_EACH_DIALOG_COMMAND = "paged.object.transformEachDialog";
 
 /** The addresses the dialog acts on, or null when it is closed. */
-const OPEN = scoped("transformEachDialog", () =>
+const OPEN = documentScoped("transformEachDialog", () =>
   createValueStore<readonly string[] | null>(null),
 );
 

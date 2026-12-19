@@ -39,6 +39,7 @@ import {
   SettingRow,
   storedSetting,
   type EditorScope,
+  documentSessionsOf,
 } from "@paged-media/shell";
 import type { WorkerToMain } from "@paged-media/client";
 
@@ -68,10 +69,12 @@ interface DepthClient {
   subscribe?(listener: (msg: WorkerToMain) => void): () => void;
 }
 
-/** Per editor: the client the preference goes to, and the depth sent to
- *  its worker last (null: none yet). */
+/** Per editor: the client the preference goes to, the editor's own client
+ *  whose worker was told, and the depth sent there last (null: none yet).
+ *  The depth is the engine's, for every open document (engine ADR 1396). */
 const DEPTH_TARGET = scoped("history-depth-target", () => ({
   client: null as DepthClient | null,
+  told: null as DepthClient | null,
   sent: null as number | null,
 }));
 
@@ -125,20 +128,29 @@ export function keepDepthForNextDocuments(
 /** Editor ADR 285 — hand the stored history depth to the worker, which
  *  keeps it across document loads, and again whenever a document loads
  *  while a depth kept for the next documents waits. The app calls it once
- *  when its client is up; nothing is sent while the preference is unset.
- *  Returns the unsubscribe. */
+ *  when its client is up, and for each document that comes on screen
+ *  (editor ADR 1250), which sends nothing again; nothing is sent while the
+ *  preference is unset. Returns the unsubscribe. */
 export function applyHistoryDepthPreference(
   scope: EditorScope,
   client: DepthClient,
 ): () => void {
   const target = scope.get(DEPTH_TARGET);
   target.client = client;
-  target.sent = null;
-  const depth = HISTORY_DEPTH_SETTING.peek(scope);
-  if (depth !== undefined) send(scope, client, depth);
+  const sessions = documentSessionsOf(scope);
+  const editor = sessions.root() ?? client;
+  if (target.told !== editor) {
+    target.told = editor;
+    target.sent = null;
+    const depth = HISTORY_DEPTH_SETTING.peek(scope);
+    if (depth !== undefined) send(scope, client, depth);
+  }
   // A loaded document starts without steps: the depth it gets removes none.
+  // Beside others it would: theirs are shortened by the same message, so it
+  // waits until one opens alone.
   const off = client.subscribe?.((msg) => {
     if (msg.kind !== "documentLoaded") return;
+    if (sessions.snapshot().open.length > 1) return;
     const want = HISTORY_DEPTH_SETTING.read(scope);
     if (want !== (target.sent ?? DEEPEST_HISTORY)) send(scope, client, want);
   });

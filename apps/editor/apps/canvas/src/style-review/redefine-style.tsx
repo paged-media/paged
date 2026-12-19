@@ -27,7 +27,7 @@ import { lazy, Suspense, useSyncExternalStore } from "react";
 import type { CanvasClient } from "@paged-media/client";
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   useCanvasClient,
   useEditorScope,
   useScoped,
@@ -100,7 +100,7 @@ export interface OpenRedefinition {
   readonly opened: OpenedStyleReview | null;
 }
 
-const OPEN = scoped("applyStyleChanges", () =>
+const OPEN = documentScoped("applyStyleChanges", () =>
   createValueStore<OpenRedefinition | null>(null),
 );
 

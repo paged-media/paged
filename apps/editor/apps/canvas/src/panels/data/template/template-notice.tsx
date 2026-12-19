@@ -28,7 +28,7 @@
 
 import {
   useEffect,
-  useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactElement,
 } from "react";
@@ -36,11 +36,14 @@ import {
 import type { TemplateFieldSummary } from "@paged-media/client";
 import { chrome, space, status } from "@paged-media/panel-kit";
 import {
+  createValueStore,
+  documentScoped,
   useCanvasClient,
   useCockpitActions,
   useCollection,
   useRegistries,
   useRegistryView,
+  useScoped,
   useSessionRole,
   useSetSessionRole,
 } from "@paged-media/shell";
@@ -55,6 +58,10 @@ export const NOTICE = defineMessages("templateNotice", {
 /** The Template panel's id (../contributions.ts). */
 export const TEMPLATE_PANEL = "paged.template";
 
+const HIDDEN = documentScoped("templateNoticeHidden", () =>
+  createValueStore(false),
+);
+
 export function TemplateNotice(): ReactElement | null {
   const strings = useStrings();
   const role = useSessionRole();
@@ -65,15 +72,16 @@ export function TemplateNotice(): ReactElement | null {
   const features = useRegistryView(registries.features);
   const cockpit = useCockpitActions();
   const rows = useCollection<TemplateFieldSummary>("templateFields");
-  const [hidden, setHidden] = useState(false);
+  const notice = useScoped(HIDDEN);
+  const hidden = useSyncExternalStore(notice.subscribe, notice.get, notice.get);
 
   // Hidden for this document only: the next one may be a template too.
   useEffect(
     () =>
       client.subscribe((msg) => {
-        if (msg.kind === "documentLoaded") setHidden(false);
+        if (msg.kind === "documentLoaded") notice.set(false);
       }),
-    [client],
+    [client, notice],
   );
 
   const count = rows?.length ?? 0;
@@ -99,7 +107,7 @@ export function TemplateNotice(): ReactElement | null {
       <button
         type="button"
         data-template-notice-hide=""
-        onClick={() => setHidden(true)}
+        onClick={() => notice.set(true)}
       >
         {strings.t(NOTICE.hide)}
       </button>

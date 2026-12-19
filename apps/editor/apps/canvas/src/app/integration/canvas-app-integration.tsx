@@ -146,10 +146,10 @@ export function CanvasAppIntegration() {
     [instance.scope, animateCamera, cameraDestination],
   );
   // Back and Forward places belong to one document: a new one starts
-  // with none.
+  // with none, and each open one keeps its own.
   const historyDocId = handle?.docId ?? null;
   useEffect(() => {
-    navigation.clear();
+    navigation.belongTo(historyDocId);
   }, [navigation, historyDocId]);
   useTextEditing({
     client,

@@ -44,8 +44,9 @@
 // are gone falls back to the nearest surviving page, with a notice: the
 // door's business.
 //
-// One per editor (it lives in the editor's camera context), emptied when
-// the document changes: a camera of another document points nowhere.
+// One per open document (it lives in the document's camera store, editor ADR
+// 1250), emptied when another document takes its place: a camera of another
+// document points nowhere.
 
 import type { Camera, ElementId } from "@paged-media/client";
 
@@ -178,6 +179,10 @@ export interface NavigationHistory {
   here(): Location | null;
   /** Forget every place (a document change). */
   clear(): void;
+  /** The document whose places these are: a document that takes another's
+   *  place starts with none; the same one keeps its own, however often it
+   *  comes back on screen. */
+  belongTo(docId: string | null): void;
   /** The counts, the same object until they change (for
    *  `useSyncExternalStore`). */
   state(): NavigationHistoryState;
@@ -298,6 +303,14 @@ export function createNavigationHistory(
     return entry;
   };
 
+  let owner: string | null = null;
+  const clear = () => {
+    arrived = null;
+    if (backStack.length === 0 && forwardStack.length === 0) return;
+    backStack.length = 0;
+    forwardStack.length = 0;
+    changed();
+  };
   return {
     record(from, to, arrival) {
       if (to && sameView(from, to)) return;
@@ -336,12 +349,11 @@ export function createNavigationHistory(
       if (!door) return null;
       return capture(door.camera()).location;
     },
-    clear() {
-      arrived = null;
-      if (backStack.length === 0 && forwardStack.length === 0) return;
-      backStack.length = 0;
-      forwardStack.length = 0;
-      changed();
+    clear,
+    belongTo(docId) {
+      if (docId === owner) return;
+      owner = docId;
+      clear();
     },
     state: () => snapshot,
     trail: () => trailSnapshot,
