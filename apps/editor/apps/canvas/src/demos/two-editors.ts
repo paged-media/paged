@@ -23,7 +23,7 @@
 // left one can be disposed and mounted again in place.
 
 import { createEditor, type EditorHandle } from "../embed";
-import { demoPage, section } from "./page";
+import { demoPage, demoProfile, section } from "./page";
 import { businessCard, valuesOf } from "./templates";
 
 const page = demoPage({
@@ -56,7 +56,7 @@ const editors: Partial<Record<Side, EditorHandle>> = {};
 
 async function mount(side: Side): Promise<void> {
   const editor: EditorHandle = await createEditor(stages[side], {
-    profile: {
+    profile: demoProfile({
       extends: "template-fill",
       regions: {
         "actions-bar": { items: [{ kind: "spacer" }, "paged.host.submit"] },
@@ -64,7 +64,7 @@ async function mount(side: Side): Promise<void> {
       // Two editors side by side on a desktop page: each is narrower than
       // the compact breakpoint, and keeps its form column all the same.
       compact: null,
-    },
+    }),
     actions: {
       async submit() {
         results[side].textContent = JSON.stringify(

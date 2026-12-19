@@ -27,6 +27,8 @@ import { test, expect, devices, type Page } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
 import { PNG } from "pngjs";
 
+import { expectShell } from "../../drivers";
+
 // The device's viewport, scale, user agent and touch, on this project's
 // Chromium (a describe group cannot switch the browser type).
 function onChromium(name: "Pixel 7" | "iPhone 13") {
@@ -46,10 +48,12 @@ function photo(): Buffer {
   return PNG.sync.write(png);
 }
 
-const ready = (page: Page) =>
-  expect(page.locator(".demo-status")).toContainText("ready", {
+const ready = async (page: Page) => {
+  await expect(page.locator(".demo-status")).toContainText("ready", {
     timeout: 90_000,
   });
+  await expectShell(page);
+};
 
 /** The on-screen box of a field's outline on the canvas. */
 async function outline(page: Page, field: string) {

@@ -24,6 +24,8 @@
 import { test, expect } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
 
+import { expectShell } from "../../drivers";
+
 type Page = import("@playwright/test").Page;
 
 // The demo's own status line, in the host page's header. Not every status
@@ -33,8 +35,12 @@ type Page = import("@playwright/test").Page;
 const status = (page: Page) =>
   page.locator("header.demo-header").getByRole("status");
 
-const ready = (page: Page) =>
-  expect(status(page)).toContainText("ready", { timeout: 60_000 });
+const ready = async (page: Page) => {
+  await expect(status(page)).toContainText("ready", { timeout: 60_000 });
+  // The iframe demo's editor is in its frame.
+  const framed = page.url().includes("/iframe.html");
+  await expectShell(framed ? page.frameLocator("iframe") : page);
+};
 
 // The iframe client as a module the page can import: the dev server answers
 // the source, the e2e build ships it under a fixed name (vite.config.ts).

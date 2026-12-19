@@ -21,7 +21,7 @@
 // in the browser through the handle, and on a server with the paged CLI.
 
 import { createEditor } from "../embed";
-import { demoPage, downloadLink, section } from "./page";
+import { demoPage, demoProfile, downloadLink, section } from "./page";
 import { businessCard } from "./templates";
 
 const page = demoPage({
@@ -30,7 +30,9 @@ const page = demoPage({
     "A card per record of a data set, as PDF; the same on a server with `paged template fill`.",
   aside: true,
 });
-const editor = await createEditor(page.stage, { profile: "viewer" });
+const editor = await createEditor(page.stage, {
+  profile: demoProfile("viewer"),
+});
 await businessCard(editor);
 await editor.setRole("filler");
 

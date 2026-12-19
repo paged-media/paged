@@ -124,7 +124,7 @@ function PictureInput({
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        padding: `0 ${space[3]}px`,
+        padding: `0 ${space[3]}`,
         borderRadius: "var(--radius-md)",
         border: "1px solid var(--pg-border)",
         background: capture ? "var(--pg-primary)" : "transparent",
@@ -810,8 +810,16 @@ function useFieldFocus(rows: readonly TemplateFieldSummary[]) {
   return { root, focus };
 }
 
+/** The form's own text size: an embedded editor's root has the page's. */
+const formStyle = {
+  display: "grid",
+  gap: space[3],
+  padding: space[3],
+  fontSize: 13,
+} as const;
+
 const sheetButton = {
-  padding: `0 ${space[3]}px`,
+  padding: `0 ${space[3]}`,
   borderRadius: "var(--radius-md)",
   border: "1px solid var(--pg-border)",
   background: "transparent",
@@ -846,7 +854,7 @@ function FieldSheet({
       ref={root}
       data-template-form
       data-template-form-sheet={active ? active.field.name : ""}
-      style={{ display: "grid", gap: space[3], padding: space[3] }}
+      style={formStyle}
     >
       <FormProgressBar
         rows={rows}
@@ -941,12 +949,7 @@ function DockedForm({
   // form's layout keys off it, and a host's test can read it.
   const band = useWidthBand();
   return (
-    <div
-      ref={root}
-      data-template-form
-      data-width-band={band}
-      style={{ display: "grid", gap: space[3], padding: space[3] }}
-    >
+    <div ref={root} data-template-form data-width-band={band} style={formStyle}>
       <FormProgressBar
         rows={rows}
         onNext={() => {

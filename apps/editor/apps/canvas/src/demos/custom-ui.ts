@@ -22,7 +22,7 @@
 // Submit), and the template form.
 
 import { createEditor, type EditorHandle } from "../embed";
-import { demoPage } from "./page";
+import { demoPage, demoProfile } from "./page";
 import { businessCard } from "./templates";
 
 const page = demoPage({
@@ -32,7 +32,7 @@ const page = demoPage({
 });
 let editor: EditorHandle;
 editor = await createEditor(page.stage, {
-  profile: {
+  profile: demoProfile({
     extends: "template-fill",
     regions: {
       header: null,
@@ -47,7 +47,7 @@ editor = await createEditor(page.stage, {
         ],
       },
     },
-  },
+  }),
   actions: {
     submit() {
       page.status("ordered: 250 cards");

@@ -68,11 +68,19 @@ import { useRegistryView } from "../state/live";
 import { useWorkflowMode } from "../state/workflow-mode-context";
 import { useChromeRegions } from "../state/chrome-regions";
 import { useEditorScope } from "../state/editor-scope";
-import { TOUCH_TARGET_PX, useCompactLayout } from "../state/compact";
-import type { ResolvedRegion } from "../profile/types";
+import { useCompactLayout } from "../state/compact";
 import { Icon, hasIcon } from "../icons";
 import { PluginGlyph } from "../icons/plugin-glyph";
 import { CanvasColumn } from "./CanvasColumn";
+import {
+  FORM_FIRST_STYLE,
+  FormColumn,
+  FormPane,
+  PreviewPane,
+  PreviewToggle,
+  useFormRegion,
+  type FormPlacement,
+} from "../layout/FormRegion";
 import { PanelHost } from "./PanelHost";
 import { RightDock } from "./RightDock";
 import { useOptionalCockpitState } from "./cockpit-state-context";
@@ -110,19 +118,8 @@ export interface CockpitLayoutProps {
   onFile?: (file: File, at?: { clientX: number; clientY: number }) => void;
 }
 
-/** The template form, unless the form region names another panel. */
-const DEFAULT_FORM_PANEL = "paged.template.form";
-
 /** The width of the rail a collapsed left dock leaves (CSS px). */
 const DOCK_RAIL_PX = 40;
-
-/** The panel the form region shows: its first id. */
-function formPanelOf(region: ResolvedRegion | null): string | null {
-  if (!region) return null;
-  const items = region.kind === "list" ? region.items : region.append;
-  const first = items.find((item) => typeof item === "string");
-  return typeof first === "string" ? first : DEFAULT_FORM_PANEL;
-}
 
 export function CockpitLayout({
   canvasComponent: CanvasComponent,
@@ -152,17 +149,13 @@ export function CockpitLayout({
     setVisitedLeft([...visitedLeft, leftId]);
   }
 
-  // The fill shapes (editor ADR 294). The form region is a column beside
-  // the canvas; below the breakpoint `form-first` puts the form first and
-  // folds the preview away, and `field-sheet` keeps the canvas and shows
-  // the form as a sheet under it (the form panel then shows the active
-  // field). On a touch screen the canvas carries zoom buttons
-  // (CanvasColumn.tsx).
-  const formId = formPanelOf(chrome.region("form"));
+  // The fill shapes (editor ADR 294): the form region beside the canvas,
+  // first, or as a sheet under it (FormRegion.tsx). On a touch screen the
+  // canvas carries zoom buttons (CanvasColumn.tsx).
+  const form = useFormRegion();
   const compact = useCompactLayout();
   const [previewOpen, setPreviewOpen] = useState(false);
   const sheet = compact === "field-sheet";
-  const formFirst = compact === "form-first" && formId !== null;
 
   // ── The work area: measured on this element, never the window ──────
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
@@ -255,7 +248,8 @@ export function CockpitLayout({
   // button of its own.
   const rightRail =
     hasRight && !hidden && !sheet && rightDrawer && !chrome.has("panel-rail");
-  const formDocked = formId !== null && !sheet;
+  const formDocked =
+    form?.placement === "before" || form?.placement === "after";
 
   // What the docked columns get: what was chosen, given way so the canvas
   // keeps its working minimum. Overlays take no width from the canvas.
@@ -289,7 +283,6 @@ export function CockpitLayout({
   const ids = useId();
   const leftDomId = `${ids}-left-dock`;
   const rightDomId = `${ids}-right-dock`;
-  const formDomId = `${ids}-form-column`;
   const leftPanel = leftId ? panels.get(leftId) : undefined;
   const leftTitle = leftPanel?.title ?? strings.t(COCKPIT.leftPanels);
 
@@ -300,11 +293,11 @@ export function CockpitLayout({
       // The next canvas interaction closes a flyout or a drawer (the
       // press itself still reaches the canvas).
       onPointerDownCapture={closeOverlays}
-      sheetFormId={sheet ? formId : null}
+      sheetFormId={form?.placement === "sheet" ? form.panelId : null}
     />
   );
 
-  if (formFirst) {
+  if (form?.placement === "first") {
     return (
       <div
         ref={setRoot}
@@ -319,99 +312,31 @@ export function CockpitLayout({
           flexDirection: "column",
         }}
       >
-        <button
-          type="button"
-          data-preview-toggle
-          aria-expanded={previewOpen}
-          onClick={() => setPreviewOpen((open) => !open)}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--space-2)",
-            minHeight: TOUCH_TARGET_PX,
-            padding: "0 var(--space-4)",
-            border: "none",
-            borderBottom: "1px solid var(--chrome-border)",
-            background: "var(--chrome-panel-bg)",
-            color: "var(--pg-fg)",
-            font: "inherit",
-            fontSize: 14,
-            cursor: "pointer",
-          }}
-        >
-          <Icon name={previewOpen ? "ui-eye-off" : "ui-eye"} size={18} />
-          {strings.t(previewOpen ? COCKPIT.hidePreview : COCKPIT.showPreview)}
-        </button>
-        <Activity mode={previewOpen ? "visible" : "hidden"} name="preview">
-          <div
-            data-preview-pane
-            style={{
-              flex: "0 0 45%",
-              minHeight: 0,
-              display: "flex",
-              borderBottom: "1px solid var(--chrome-border)",
-            }}
-          >
-            {main}
-          </div>
-        </Activity>
-        <div
-          data-form-column
-          role="complementary"
-          aria-label={strings.t(COCKPIT.fields)}
-          style={{
-            flex: 1,
-            minHeight: 0,
-            overflow: "auto",
-            background: "var(--pg-bg)",
-          }}
-        >
-          <PanelHost id={formId} />
-        </div>
+        <PreviewToggle
+          open={previewOpen}
+          onToggle={() => setPreviewOpen((open) => !open)}
+        />
+        <PreviewPane folds open={previewOpen}>
+          {main}
+        </PreviewPane>
+        <FormPane panelId={form.panelId} style={FORM_FIRST_STYLE} />
       </div>
     );
   }
 
-  // The form as a column: before the canvas for a form-first shape,
-  // after it for one that fills on the canvas. Hidden with the docks in
-  // the Focus workspace.
-  const formBefore = chrome.compact === "form-first";
-  const formSplitter =
-    formDocked && !focus ? (
-      <DockSplitter
-        dock="form"
-        side={formBefore ? "start" : "end"}
+  // The form as a column; hidden with the docks in the Focus workspace.
+  const formColumn = (placement: FormPlacement) =>
+    form?.placement === placement &&
+    (placement === "before" || placement === "after") ? (
+      <FormColumn
+        panelId={form.panelId}
+        placement={placement}
         width={formWidth}
         max={maxFor("form", false)}
-        label={strings.t(COCKPIT.resizeFields)}
-        controls={formDomId}
         onResize={(px) => remember({ form: px })}
+        hidden={focus}
       />
     ) : null;
-  const formColumn = formDocked ? (
-    <Activity mode={focus ? "hidden" : "visible"} name="form column">
-      <div
-        id={formDomId}
-        data-form-column
-        role="complementary"
-        aria-label={strings.t(COCKPIT.fields)}
-        style={{
-          width: formWidth,
-          flexShrink: 0,
-          display: "flex",
-          flexDirection: "column",
-          minHeight: 0,
-          overflow: "auto",
-          ...(formBefore
-            ? { borderRight: "1px solid var(--chrome-border)" }
-            : { borderLeft: "1px solid var(--chrome-border)" }),
-          background: "var(--pg-bg)",
-        }}
-      >
-        <PanelHost id={formId} />
-      </div>
-    </Activity>
-  ) : null;
 
   return (
     <div
@@ -427,8 +352,7 @@ export function CockpitLayout({
         position: "relative",
       }}
     >
-      {formBefore && formColumn}
-      {formBefore && formSplitter}
+      {formColumn("before")}
       {leftRail && (
         <nav
           data-dock-rail="left"
@@ -550,8 +474,7 @@ export function CockpitLayout({
       {/* Canvas column — the main landmark (F-50, ADR 259). */}
       {main}
 
-      {!formBefore && formSplitter}
-      {!formBefore && formColumn}
+      {formColumn("after")}
 
       {rightShown && (
         <div
