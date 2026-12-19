@@ -27,7 +27,10 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 
 import type { WordCommandName } from "../../src/word/commands";
-import { makeHomeGroup } from "../../src/word/home-group";
+import {
+  makeHomeGroups,
+  type HomeGroupActions,
+} from "../../src/word/home-group";
 import { makePageStatus } from "../../src/word/status-items";
 import type { WordSnapshot, WordStore } from "../../src/word/word-state";
 
@@ -57,10 +60,18 @@ function store(snap: Partial<WordSnapshot>): WordStore {
   };
 }
 
+/** The whole strip: its groups one after the other, as a long bar has them. */
+function makeHome(store: WordStore, actions: HomeGroupActions) {
+  const groups = makeHomeGroups(store, actions);
+  return function Home(props: { editContext: string }) {
+    return groups.map(({ key, Group }) => <Group key={key} {...props} />);
+  };
+}
+
 describe("the Word Home group (doc ADR 608)", () => {
   it("lights the selection's format and runs a command on click", () => {
     const ran: WordCommandName[] = [];
-    const Home = makeHomeGroup(
+    const Home = makeHome(
       store({
         format: {
           characterFontStyle: "Bold Italic",
@@ -94,7 +105,7 @@ describe("the Word Home group (doc ADR 608)", () => {
 
   it("lists the document's styles first and applies the chosen one", () => {
     const applied: string[] = [];
-    const Home = makeHomeGroup(
+    const Home = makeHome(
       store({
         format: { appliedParagraphStyle: "ParagraphStyle/docx-Normal" },
         styles: [
@@ -133,7 +144,7 @@ describe("the Word Home group (doc ADR 608)", () => {
   });
 
   it("is disabled without a text selection", () => {
-    const Home = makeHomeGroup(store({ hasSelection: false }), {
+    const Home = makeHome(store({ hasSelection: false }), {
       run() {},
       applyParagraphStyle() {},
       setFontFamily() {},
@@ -154,7 +165,7 @@ describe("the Home group's wave-1 additions (doc ADR 608 amendment 1)", () => {
   it("lights highlight, double underline, hidden, shading, borders and Show ¶", () => {
     const ran: WordCommandName[] = [];
     const picked: Array<[string, string]> = [];
-    const Home = makeHomeGroup(
+    const Home = makeHome(
       store({
         format: {
           characterHighlightColor: "Color/u9",
@@ -228,7 +239,7 @@ describe("the Home group's wave-1 additions (doc ADR 608 amendment 1)", () => {
   });
 
   it("Apply Styles puts the focus in the style box", () => {
-    const Home = makeHomeGroup(store({ focusStyleBox: 1 }), {
+    const Home = makeHome(store({ focusStyleBox: 1 }), {
       run() {},
       applyParagraphStyle() {},
       setFontFamily() {},
