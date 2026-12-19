@@ -23,7 +23,12 @@
 // (as Excel's dialogs do) and hands the answer to the session; the engine
 // decides what it means.
 
-import { ColorInput } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  ColorInput,
+  FieldSelect,
+  FieldTextarea,
+} from "@paged-media/panel-kit";
 import {
   useEffect,
   useRef,
@@ -409,7 +414,7 @@ export function ValidationCard({
         <div role="tabpanel" style={column}>
           <label style={group}>
             Allow
-            <select
+            <FieldSelect
               data-testid="sheet-validation-type"
               value={form.type}
               style={field}
@@ -420,22 +425,19 @@ export function ValidationCard({
                   {text}
                 </option>
               ))}
-            </select>
+            </FieldSelect>
             {form.type !== "any" ? (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={form.allowBlank}
-                  onChange={(e) => set("allowBlank", e.currentTarget.checked)}
-                />{" "}
-                Ignore blank
-              </label>
+              <Checkbox
+                label="Ignore blank"
+                checked={form.allowBlank}
+                onChange={(on) => set("allowBlank", on)}
+              />
             ) : null}
           </label>
           {usesOperator ? (
             <label style={group}>
               Data
-              <select
+              <FieldSelect
                 data-testid="sheet-validation-operator"
                 value={form.operator}
                 style={field}
@@ -446,7 +448,7 @@ export function ValidationCard({
                     {text}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
             </label>
           ) : null}
           {usesOperator ? (
@@ -485,16 +487,11 @@ export function ValidationCard({
                   onChange={(e) => set("formula1", e.currentTarget.value)}
                 />
               </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={form.inCellDropdown}
-                  onChange={(e) =>
-                    set("inCellDropdown", e.currentTarget.checked)
-                  }
-                />{" "}
-                In-cell dropdown
-              </label>
+              <Checkbox
+                label="In-cell dropdown"
+                checked={form.inCellDropdown}
+                onChange={(on) => set("inCellDropdown", on)}
+              />
             </>
           ) : null}
           {form.type === "custom" ? (
@@ -513,14 +510,11 @@ export function ValidationCard({
       ) : null}
       {tab === "input" ? (
         <div role="tabpanel" style={column}>
-          <label>
-            <input
-              type="checkbox"
-              checked={form.showInput}
-              onChange={(e) => set("showInput", e.currentTarget.checked)}
-            />{" "}
-            Show input message when cell is selected
-          </label>
+          <Checkbox
+            label="Show input message when cell is selected"
+            checked={form.showInput}
+            onChange={(on) => set("showInput", on)}
+          />
           <label style={group}>
             Title
             <input
@@ -532,7 +526,7 @@ export function ValidationCard({
           </label>
           <label style={column}>
             Input message
-            <textarea
+            <FieldTextarea
               data-testid="sheet-validation-prompt"
               value={form.prompt}
               rows={3}
@@ -544,17 +538,14 @@ export function ValidationCard({
       ) : null}
       {tab === "error" ? (
         <div role="tabpanel" style={column}>
-          <label>
-            <input
-              type="checkbox"
-              checked={form.showError}
-              onChange={(e) => set("showError", e.currentTarget.checked)}
-            />{" "}
-            Show error alert after invalid data is entered
-          </label>
+          <Checkbox
+            label="Show error alert after invalid data is entered"
+            checked={form.showError}
+            onChange={(on) => set("showError", on)}
+          />
           <label style={group}>
             Style
-            <select
+            <FieldSelect
               data-testid="sheet-validation-style"
               value={form.errorStyle}
               style={field}
@@ -568,7 +559,7 @@ export function ValidationCard({
               <option value="stop">Stop</option>
               <option value="warning">Warning</option>
               <option value="information">Information</option>
-            </select>
+            </FieldSelect>
           </label>
           <label style={group}>
             Title
@@ -581,7 +572,7 @@ export function ValidationCard({
           </label>
           <label style={column}>
             Error message
-            <textarea
+            <FieldTextarea
               data-testid="sheet-validation-error"
               value={form.error}
               rows={3}
@@ -859,7 +850,7 @@ export function FilterMenuCard({
       onChange: (v: string) => void,
       testId: string,
     ) => (
-      <select
+      <FieldSelect
         data-testid={testId}
         value={value}
         style={field}
@@ -881,7 +872,7 @@ export function FilterMenuCard({
             {text}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     );
     return (
       <Card
@@ -975,7 +966,7 @@ export function FilterMenuCard({
         onSubmit={okTop}
       >
         <div style={group}>
-          <select
+          <FieldSelect
             aria-label="Top or bottom"
             value={top.top ? "top" : "bottom"}
             style={field}
@@ -985,7 +976,7 @@ export function FilterMenuCard({
           >
             <option value="top">Top</option>
             <option value="bottom">Bottom</option>
-          </select>
+          </FieldSelect>
           <span
             data-testid="sheet-filter-top-n"
             style={{ display: "inline-flex" }}
@@ -1001,7 +992,7 @@ export function FilterMenuCard({
               }
             />
           </span>
-          <select
+          <FieldSelect
             aria-label="Items or percent"
             value={top.percent ? "percent" : "items"}
             style={field}
@@ -1011,7 +1002,7 @@ export function FilterMenuCard({
           >
             <option value="items">Items</option>
             <option value="percent">Percent</option>
-          </select>
+          </FieldSelect>
         </div>
         {error ? (
           <span role="alert" style={{ color: "#b42318" }}>
@@ -1173,51 +1164,46 @@ export function FilterMenuCard({
           padding: 4,
         }}
       >
-        <label>
-          <input
-            type="checkbox"
-            data-testid="sheet-filter-all"
-            checked={allOn}
-            onChange={(e) => {
-              const on = e.currentTarget.checked;
-              const next = new Set(checked);
-              for (const i of shown) {
-                if (on) next.add(i.text);
-                else next.delete(i.text);
-              }
-              setChecked(next);
-              if (!q) setBlanks(on);
-            }}
-          />{" "}
-          (Select all{q ? " search results" : ""})
-        </label>
+        <Checkbox
+          label={`(Select all${q ? " search results" : ""})`}
+          checked={allOn}
+          onChange={(on) => {
+            const next = new Set(checked);
+            for (const i of shown) {
+              if (on) next.add(i.text);
+              else next.delete(i.text);
+            }
+            setChecked(next);
+            if (!q) setBlanks(on);
+          }}
+          inputProps={{ "data-testid": "sheet-filter-all" }}
+        />
         {shown.map((i) => (
-          <label key={i.text}>
-            <input
-              type="checkbox"
-              data-testid="sheet-filter-item"
-              checked={checked.has(i.text)}
-              onChange={(e) => {
-                const next = new Set(checked);
-                if (e.currentTarget.checked) next.add(i.text);
-                else next.delete(i.text);
-                setChecked(next);
-              }}
-            />{" "}
-            {i.text === "" ? "(empty text)" : i.text}
-            <span style={muted}> ({i.count})</span>
-          </label>
+          <Checkbox
+            key={i.text}
+            label={
+              <>
+                {i.text === "" ? "(empty text)" : i.text}
+                <span style={muted}> ({i.count})</span>
+              </>
+            }
+            checked={checked.has(i.text)}
+            onChange={(on) => {
+              const next = new Set(checked);
+              if (on) next.add(i.text);
+              else next.delete(i.text);
+              setChecked(next);
+            }}
+            inputProps={{ "data-testid": "sheet-filter-item" }}
+          />
         ))}
         {values.blanks > 0 && !q ? (
-          <label>
-            <input
-              type="checkbox"
-              data-testid="sheet-filter-blanks"
-              checked={blanks}
-              onChange={(e) => setBlanks(e.currentTarget.checked)}
-            />{" "}
-            (Blanks)
-          </label>
+          <Checkbox
+            label="(Blanks)"
+            checked={blanks}
+            onChange={setBlanks}
+            inputProps={{ "data-testid": "sheet-filter-blanks" }}
+          />
         ) : null}
       </div>
       {error ? (
@@ -1386,16 +1372,13 @@ export function SortCard({
             Copy level
           </button>
         </span>
-        <label>
-          <input
-            type="checkbox"
-            data-testid="sheet-sort-header"
-            checked={hasHeader && !leftToRight}
-            disabled={leftToRight}
-            onChange={(e) => setHasHeader(e.currentTarget.checked)}
-          />{" "}
-          My data has headers
-        </label>
+        <Checkbox
+          label="My data has headers"
+          checked={hasHeader && !leftToRight}
+          disabled={leftToRight}
+          onChange={setHasHeader}
+          inputProps={{ "data-testid": "sheet-sort-header" }}
+        />
       </div>
       <span style={muted}>{info.range}</span>
       <div style={column}>
@@ -1417,7 +1400,7 @@ export function SortCard({
             <span style={{ minWidth: 52 }}>
               {i === 0 ? "Sort by" : "Then by"}
             </span>
-            <select
+            <FieldSelect
               aria-label="Key"
               data-testid="sheet-sort-key"
               value={l.index}
@@ -1431,8 +1414,8 @@ export function SortCard({
                   {c.label}
                 </option>
               ))}
-            </select>
-            <select
+            </FieldSelect>
+            <FieldSelect
               aria-label="Sort on"
               data-testid="sheet-sort-on"
               value={l.sortBy}
@@ -1447,9 +1430,9 @@ export function SortCard({
               <option value="value">Cell values</option>
               <option value="cellColor">Cell color</option>
               <option value="fontColor">Font color</option>
-            </select>
+            </FieldSelect>
             {l.sortBy === "value" ? (
-              <select
+              <FieldSelect
                 aria-label="Order"
                 data-testid="sheet-sort-order"
                 value={l.order}
@@ -1463,7 +1446,7 @@ export function SortCard({
                 <option value="asc">A to Z</option>
                 <option value="desc">Z to A</option>
                 <option value="custom">Custom list…</option>
-              </select>
+              </FieldSelect>
             ) : (
               <>
                 <ColorInput
@@ -1472,7 +1455,7 @@ export function SortCard({
                   value={l.color}
                   onChange={(hex) => update(i, { color: hex })}
                 />
-                <select
+                <FieldSelect
                   aria-label="Position"
                   value={l.order === "desc" ? "desc" : "asc"}
                   style={field}
@@ -1484,7 +1467,7 @@ export function SortCard({
                 >
                   <option value="asc">On top</option>
                   <option value="desc">On bottom</option>
-                </select>
+                </FieldSelect>
               </>
             )}
             {l.sortBy === "value" && l.order === "custom" ? (
@@ -1503,17 +1486,14 @@ export function SortCard({
         ))}
       </div>
       <div style={group}>
-        <label>
-          <input
-            type="checkbox"
-            checked={caseSensitive}
-            onChange={(e) => setCaseSensitive(e.currentTarget.checked)}
-          />{" "}
-          Case sensitive
-        </label>
+        <Checkbox
+          label="Case sensitive"
+          checked={caseSensitive}
+          onChange={setCaseSensitive}
+        />
         <label style={group}>
           Orientation
-          <select
+          <FieldSelect
             aria-label="Orientation"
             value={leftToRight ? "ltr" : "ttb"}
             style={field}
@@ -1524,7 +1504,7 @@ export function SortCard({
           >
             <option value="ttb">Sort top to bottom</option>
             <option value="ltr">Sort left to right</option>
-          </select>
+          </FieldSelect>
         </label>
       </div>
       {error ? (

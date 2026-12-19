@@ -12,6 +12,7 @@ import {
   setActiveStrings,
 } from "@paged-media/strings";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import { typeNumber } from "./number-field";
 
 // Registers the bundle's German catalogue.
 import "../src/activate";
@@ -133,9 +134,7 @@ describe("[image.selection.select-and-mask] the Color Range dialog", () => {
         onCancel={() => {}}
       />,
     );
-    fireEvent.change(q(container, "[data-masking-upper]"), {
-      target: { value: "90" },
-    });
+    typeNumber(q(container, "[data-masking-upper]"), "90");
     expect(onChange).toHaveBeenLastCalledWith({ upper: 90 });
     expect(
       q(container, '[data-masking-slider="fuzziness"]').getAttribute("max"),

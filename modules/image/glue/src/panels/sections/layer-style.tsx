@@ -29,7 +29,14 @@ import { DialogFrame } from "./dialog-frame";
 import { ColorInput } from "./color-input";
 import { useState } from "react";
 import { defineMessages, t } from "@paged-media/strings";
-import { color, font, space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  color,
+  FieldSelect,
+  font,
+  Slider,
+  space,
+} from "@paged-media/panel-kit";
 import { hexToRgb, rgbToHex } from "@paged-media/helpers";
 
 import type { LayerInfo } from "../../engine";
@@ -62,6 +69,7 @@ import {
 import type { LayerStylePane } from "../../session";
 
 import { note, row, sectionTitle } from "./styles";
+import { NumberField } from "./number-field";
 
 const M = defineMessages("image.layerStyle", {
   title: "Layer style — {name}",
@@ -207,7 +215,6 @@ const CONTOUR_LABEL: Record<string, () => string> = {
 };
 
 const small = { font: `11px ${font.sans}` } as const;
-const numberStyle = { width: 52, font: `11px ${font.mono}` } as const;
 const hex = (c: Rgb) => rgbToHex(c);
 const rgbOf = (h: string): Rgb => hexToRgb(h) ?? [0, 0, 0];
 
@@ -237,27 +244,24 @@ function Num({
   return (
     <div style={{ ...row, gap: 4 }} data-image-style-field={field}>
       <label style={{ ...small, flex: 1 }}>{label}</label>
-      <input
-        type="range"
+      <Slider
         min={min}
         max={max}
         step={step}
         value={value}
         disabled={disabled}
         aria-label={label}
-        onChange={(e) => set(Number(e.target.value))}
+        onChange={set}
       />
-      <input
-        type="number"
+      <NumberField
         min={min}
         max={max}
         step={step}
         value={Number(value.toFixed(2))}
         disabled={disabled}
-        aria-label={label}
-        data-image-style-number={field}
-        onChange={(e) => set(Number(e.target.value))}
-        style={numberStyle}
+        onChange={set}
+        ariaLabel={label}
+        hook={{ "data-image-style-number": field }}
       />
     </div>
   );
@@ -277,16 +281,16 @@ function Check({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label style={{ ...row, ...small, justifyContent: "flex-start", gap: 6 }}>
-      <input
-        type="checkbox"
-        checked={value}
-        disabled={disabled}
-        data-image-style-check={field}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      {label}
-    </label>
+    <Checkbox
+      label={label}
+      checked={value}
+      disabled={disabled}
+      onChange={onChange}
+      labelProps={{
+        style: { ...row, ...small, justifyContent: "flex-start", gap: 6 },
+      }}
+      inputProps={{ "data-image-style-check": field }}
+    />
   );
 }
 
@@ -308,7 +312,7 @@ function Choice<T extends string>({
   return (
     <div style={{ ...row, gap: 4 }}>
       <label style={{ ...small, flex: 1 }}>{label}</label>
-      <select
+      <FieldSelect
         aria-label={label}
         value={value}
         disabled={disabled}
@@ -321,7 +325,7 @@ function Choice<T extends string>({
             {l}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     </div>
   );
 }
@@ -1562,24 +1566,26 @@ export function LayerStyleDialog({
             const e = firstEffect(s, k);
             return (
               <div key={k} style={{ ...row, gap: 4 }}>
-                <input
-                  type="checkbox"
-                  aria-label={effectLabel(k)}
+                <Checkbox
+                  label={null}
                   checked={e?.enabled ?? false}
                   disabled={disabled}
-                  data-image-style-enable={k}
-                  onChange={(ev) =>
+                  onChange={(on) =>
                     onStyle(
                       setEffectEnabled(
                         s,
                         k,
-                        ev.target.checked,
-                        k === "patternOverlay" && ev.target.checked && !e
+                        on,
+                        k === "patternOverlay" && on && !e
                           ? (onUsePattern() ?? undefined)
                           : undefined,
                       ),
                     )
                   }
+                  inputProps={{
+                    "aria-label": effectLabel(k),
+                    "data-image-style-enable": k,
+                  }}
                 />
                 <button
                   type="button"
@@ -1660,7 +1666,7 @@ export function LayerStyleDialog({
                   style={{ ...row, gap: 4 }}
                   data-image-style-instances={count}
                 >
-                  <select
+                  <FieldSelect
                     value={i}
                     aria-label={effectLabel(pane)}
                     onChange={(e) => setAt(Number(e.target.value))}
@@ -1671,7 +1677,7 @@ export function LayerStyleDialog({
                         {t(M.instance, { at: n + 1, count })}
                       </option>
                     ))}
-                  </select>
+                  </FieldSelect>
                 </div>
               ) : null}
               {count > 0 ? (

@@ -21,6 +21,7 @@
 
 import { useState, type ReactElement } from "react";
 import type { BundleHost } from "@paged-media/plugin-api";
+import { FieldSelect } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { BINDINGS as M } from "../messages";
@@ -79,7 +80,7 @@ export function PropertyDraftRow(props: {
         {t(M.draftBind)} <code>{draft.path}</code> {t(M.draftOf)}{" "}
         <code>{draft.selector}</code> {t(M.draftTo)}
       </span>
-      <select
+      <FieldSelect
         data-data-bind-property-query
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -89,7 +90,7 @@ export function PropertyDraftRow(props: {
             {q}
           </option>
         ))}
-      </select>
+      </FieldSelect>
       <input
         data-data-bind-property-expr
         type="text"

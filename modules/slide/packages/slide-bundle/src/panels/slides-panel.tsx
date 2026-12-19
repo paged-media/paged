@@ -44,7 +44,7 @@ import {
   type Slide,
   type SlidesStore,
 } from "../slides-model.js";
-import { color } from "@paged-media/panel-kit";
+import { color, FieldSelect } from "@paged-media/panel-kit";
 
 import { changeLayout, resetSlide } from "../masters-commands.js";
 import { MASTERS, SLIDES } from "../messages.js";
@@ -142,7 +142,7 @@ export function makeSlidesPanel(
         style={{ display: "flex", gap: 6, alignItems: "center" }}
         data-new-slide
       >
-        <select
+        <FieldSelect
           aria-label={t(SLIDES.layout)}
           value={layout.masterId}
           onChange={(e) => setChosen(e.target.value)}
@@ -153,7 +153,7 @@ export function makeSlidesPanel(
               {l.name}
             </option>
           ))}
-        </select>
+        </FieldSelect>
         <button
           type="button"
           disabled={busy}

@@ -23,6 +23,7 @@
 // written until Apply.
 
 import { useState, type CSSProperties } from "react";
+import { FieldSelect } from "@paged-media/panel-kit";
 
 import { useStrings } from "@paged-media/strings";
 
@@ -140,7 +141,7 @@ export function RefreshReview({
                   {why(p) ? <div style={muted}>{why(p)}</div> : null}
                 </td>
                 <td style={cell}>
-                  <select
+                  <FieldSelect
                     aria-label={t(REVIEW.decisionFor, { field: p.binding })}
                     value={choice[p.binding] ?? "defer"}
                     onChange={(e) =>
@@ -153,7 +154,7 @@ export function RefreshReview({
                     <option value="accept">{t(REVIEW.accept)}</option>
                     <option value="keep">{t(REVIEW.keep)}</option>
                     <option value="defer">{t(REVIEW.defer)}</option>
-                  </select>
+                  </FieldSelect>
                 </td>
               </tr>
             ))}

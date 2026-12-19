@@ -10,6 +10,7 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { developDefaults } from "../src/develop";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import { typeNumber } from "./number-field";
 
 import {
   ADJUSTMENT_KINDS,
@@ -434,10 +435,7 @@ describe("the Properties of a typed adjustment or fill layer", () => {
     fireEvent.change(c.querySelector("[data-image-develop-group]")!, {
       target: { value: "1" },
     });
-    const orangeHue = c.querySelector(
-      '[data-image-prop-field="16"] input[type="number"]',
-    )!;
-    fireEvent.change(orangeHue, { target: { value: "25" } });
+    typeNumber(c.querySelector('[data-image-prop-field="16"]'), "25");
     const sent = onAdjust.mock.calls.at(-1)![0] as number[];
     expect(sent).toHaveLength(61);
     expect(sent[16]).toBe(25);
@@ -450,10 +448,10 @@ describe("the Properties of a typed adjustment or fill layer", () => {
       adjustment: "brightnessContrast",
       values: [0, 0],
     });
-    const contrast = view.container.querySelector(
-      '[data-image-prop-field="1"] input[type="number"]',
-    )!;
-    fireEvent.change(contrast, { target: { value: "35" } });
+    typeNumber(
+      view.container.querySelector('[data-image-prop-field="1"]'),
+      "35",
+    );
     expect(onAdjust.mock.calls[0]![0]).toEqual([0, 35]);
   });
 
@@ -465,11 +463,9 @@ describe("the Properties of a typed adjustment or fill layer", () => {
     fireEvent.change(view.container.querySelector("[data-image-prop-part]")!, {
       target: { value: "2" },
     });
-    fireEvent.change(
-      view.container.querySelector(
-        '[data-image-prop-field="10"] input[type="number"]',
-      )!,
-      { target: { value: "20" } },
+    typeNumber(
+      view.container.querySelector('[data-image-prop-field="10"]'),
+      "20",
     );
     const block = onAdjust.mock.calls[0]![0];
     expect(block[10]).toBe(20);
@@ -612,16 +608,12 @@ describe("the Blending Options dialog", () => {
       target: { value: "deep" },
     });
     // This Layer's black LOW past its high: the high follows.
-    fireEvent.change(q('[data-image-blend-if-slider="0:0"]'), {
-      target: { value: "90" },
-    });
+    typeNumber(q('[data-image-blend-if-slider="0:0"]'), "90");
     // Underlying (red channel): the white HIGH below its low drags it.
     fireEvent.change(q("[data-image-blend-if-channel]"), {
       target: { value: "1" },
     });
-    fireEvent.change(q('[data-image-blend-if-slider="1:3"]'), {
-      target: { value: "60" },
-    });
+    typeNumber(q('[data-image-blend-if-slider="1:3"]'), "60");
     expect(onFill.mock.calls[0]).toEqual([0.3]);
     expect(onKnockout.mock.calls[0]).toEqual(["deep"]);
     const first = onBlendIf.mock.calls[0]![0]!;

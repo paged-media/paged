@@ -9,6 +9,7 @@ import {
   setActiveStrings,
 } from "@paged-media/strings";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import { typeNumber } from "./number-field";
 
 import "../src/activate";
 import type { LayerHistory } from "../src/engine";
@@ -139,12 +140,8 @@ describe(`${FEAT} History Options`, () => {
     );
     const q = (sel: string) =>
       r.container.querySelector(sel) as HTMLInputElement;
-    fireEvent.change(q("[data-history-depth-input]"), {
-      target: { value: "200" },
-    });
-    fireEvent.change(q("[data-history-memory-input]"), {
-      target: { value: "1024" },
-    });
+    typeNumber(q("[data-history-depth-input]"), "200");
+    typeNumber(q("[data-history-memory-input]"), "1024");
     fireEvent.click(q("[data-history-auto-snapshot]"));
     fireEvent.click(q("[data-history-options-apply]"));
     expect(onApply).toHaveBeenCalledWith({

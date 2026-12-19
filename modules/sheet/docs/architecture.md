@@ -174,6 +174,10 @@ preserved but never interpreted, [ADR 504](adr/504-publishing-first-scope.md).
   with the name in `host.storage`. On activation `session.restore()` reads the part first
   and falls back to the blob. One workbook is stored: the last one imported
   ([ADR 506](adr/506-workbook-in-a-container-part.md)).
+- **The source relationship.** A workbook seeded from a dataset or a table of the document's
+  data writes `dataset.json` beside it with every persist: the provider, the revision the cells
+  hold, live or snapshot, and a snapshot's comparison base; a restore re-links it
+  ([ADR 535](adr/535-a-dataset-snapshot-keeps-its-source-and-base-with-the-workbook.md)).
 - **The frame binding.** `{ v: 1, data: { sheet, range, contentVersion } }` as plugin
   metadata on the frame, under the key `x-paged:media.paged.sheet`. A lowered chart carries
   the same envelope with the range `chart:<index>`.

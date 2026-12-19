@@ -184,7 +184,9 @@ test.describe.serial(
       expect(out.after, "a dialog leaves the document alone").toBe(out.before);
       const dialog = page.locator("[data-image-new-guide-dialog]");
       await expect(dialog).toBeVisible();
-      await dialog.locator("[data-image-guide-position]").fill("40");
+      const position = dialog.locator("[data-image-guide-position] input");
+      await position.fill("40");
+      await position.press("Enter");
       await dialog.locator("[data-image-guide-add]").click();
       await expect(guides(page)).toHaveCount(1);
       await expect(guides(page).first()).toHaveAttribute(

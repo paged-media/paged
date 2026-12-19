@@ -36,6 +36,7 @@ import type {
   OverlayLayer,
   PanelProps,
 } from "@paged-media/plugin-api";
+import { FieldTextarea } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 import * as React from "react";
 
@@ -100,7 +101,7 @@ function PointField({
         onBlur();
       }}
     >
-      <textarea
+      <FieldTextarea
         ref={field}
         data-smartart-point={point.id}
         aria-label={label}

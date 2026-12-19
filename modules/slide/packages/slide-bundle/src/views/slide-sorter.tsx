@@ -34,7 +34,7 @@ import { subscribeOf, useLive } from "@paged-media/react-live";
 import { useStrings } from "@paged-media/strings";
 import * as React from "react";
 
-import { color } from "@paged-media/panel-kit";
+import { color, FieldSelect } from "@paged-media/panel-kit";
 
 import { OUTPUT, SHOW } from "../messages.js";
 import {
@@ -337,7 +337,7 @@ export function makeSlideSorter(
           </button>
           <label style={{ fontSize: 12 }}>
             {t(SHOW.transition)}{" "}
-            <select
+            <FieldSelect
               data-sorter="transition"
               disabled={chosen.length === 0}
               value={kind}
@@ -357,7 +357,7 @@ export function makeSlideSorter(
                   {k}
                 </option>
               ))}
-            </select>
+            </FieldSelect>
           </label>
         </div>
         <div

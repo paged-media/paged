@@ -28,7 +28,7 @@
 import { useEffect, useRef, useState } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { defineMessages, t } from "@paged-media/strings";
-import { color, font, space } from "@paged-media/panel-kit";
+import { color, FieldSelect, font, space } from "@paged-media/panel-kit";
 
 import type { ImageSession } from "../../session";
 import { Section } from "./disclosure";
@@ -165,7 +165,7 @@ export function PixelViewSection({ session }: { session: ImageSession }) {
           <div style={{ ...row, borderBottom: "none" }}>
             <label style={{ font: `11px ${font.sans}` }}>
               {t(M.zoom)}{" "}
-              <select
+              <FieldSelect
                 data-pixel-view-zoom
                 value={zoom}
                 onChange={(e) => setZoom(Number(e.target.value))}
@@ -174,7 +174,7 @@ export function PixelViewSection({ session }: { session: ImageSession }) {
                 {PIXEL_ZOOMS.map((z) => (
                   <option key={z} value={z}>{`${z * 100} %`}</option>
                 ))}
-              </select>
+              </FieldSelect>
             </label>
             <span style={mono} data-pixel-view-size>
               {t(M.size, { width: src.width, height: src.height })}

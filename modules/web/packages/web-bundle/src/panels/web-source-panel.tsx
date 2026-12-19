@@ -64,6 +64,8 @@ import type {
 import { PX_PER_PT, trustedHtml } from "@paged-media/helpers";
 import {
   Disclosure,
+  FieldSelect,
+  FieldTextarea,
   font,
   radius,
   space,
@@ -876,7 +878,7 @@ function SourceEditor({
   // reflow event) and after undo/redo (which can resize it back).
   const frameSize = useFrameSizePx(host, id);
   const locked = useFrameLocked(host, id);
-  // The bundle-owned HTML <textarea> (fallback lane only) — the target
+  // The bundle-owned HTML text area (fallback lane only) — the target
   // the "Find in source" affordance drives the caret in. The host
   // widget lane has no selection prop, so this stays null there and the
   // affordance degrades to a "go to line N" hint (find-in-source.ts).
@@ -1240,7 +1242,7 @@ function SourceEditor({
         </div>
         {pasteOpen && (
           <div data-web-paste-box style={{ margin: `0 0 ${space[1]}` }}>
-            <textarea
+            <FieldTextarea
               data-web-paste-input
               autoFocus
               spellCheck={false}
@@ -1460,7 +1462,7 @@ function SourceEditor({
         <div style={kicker}>{t(S.options)}</div>
         <label style={optionRow}>
           {t(S.media)}
-          <select
+          <FieldSelect
             data-web-media
             value={draft.options.media}
             onChange={(e) =>
@@ -1476,7 +1478,7 @@ function SourceEditor({
           >
             <option value="print">{t(S.print)}</option>
             <option value="screen">{t(S.screen)}</option>
-          </select>
+          </FieldSelect>
           <span data-web-media-note style={rowNote}>
             {t(S.mediaNote, { media: draft.options.media })}
           </span>
@@ -1485,7 +1487,7 @@ function SourceEditor({
           {t(S.overflow)}
           {/* What the canvas does with content taller than the frame —
             overflow.ts; the canvas re-renders on save. */}
-          <select
+          <FieldSelect
             data-web-overflow
             value={draft.options.overflow}
             onChange={(e) =>
@@ -1504,7 +1506,7 @@ function SourceEditor({
                 {t(OVERFLOW_LABEL[p])}
               </option>
             ))}
-          </select>
+          </FieldSelect>
           <span data-web-overflow-note style={rowNote}>
             {t(OVERFLOW_NOTE[draft.options.overflow])}
           </span>
