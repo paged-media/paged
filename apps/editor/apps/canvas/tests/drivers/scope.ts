@@ -37,6 +37,9 @@ import type { Locator, Page } from "@playwright/test";
 export interface ChromeNames {
   /** The menu bar (`menubar`). */
   menuBar: string;
+  /** The menus that hold the whole menus a narrow bar has no room for:
+   *  the later ones, or all of them. */
+  nestedMenus: readonly [string, string];
   /** The tool rail (`toolbar`). */
   tools: string;
   /** The rail's All tools button and the dialog it opens. */
@@ -79,6 +82,7 @@ export interface ChromeNames {
 /** English, the editor's source language (the `defineMessages` texts). */
 const ENGLISH: ChromeNames = {
   menuBar: "Main menu",
+  nestedMenus: ["More", "Menu"],
   tools: "Tools",
   allTools: "All tools",
   unavailableTools: "Unavailable in this build",
@@ -103,6 +107,7 @@ const ENGLISH: ChromeNames = {
  *  a catalogue change that moves one fails there. */
 const GERMAN: ChromeNames = {
   menuBar: "Hauptmenü",
+  nestedMenus: ["Mehr", "Menü"],
   tools: "Werkzeuge",
   allTools: "Alle Werkzeuge",
   unavailableTools: "In dieser Version nicht verfügbar",

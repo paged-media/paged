@@ -117,6 +117,39 @@ async function itemIn(level: Locator, label: string): Promise<Locator> {
   );
 }
 
+/** Open the bar's menu `top`: on the bar, or whole under the menu a narrow
+ *  bar nests it in. */
+async function openTop(target: Target, top: string): Promise<void> {
+  const scope = scopeOf(target);
+  const named = (name: string) =>
+    bar(scope).getByRole("menuitem", { name, exact: true });
+  const [more, whole] = scope.names.nestedMenus;
+  const nest = named(more).or(named(whole));
+  const menus = openMenus(scope);
+  await expect(named(top).or(nest).first()).toBeVisible();
+  if ((await named(top).count()) === 0) {
+    await nest.first().click();
+    await expect(menus.first(), `the menu that holds ${top}`).toBeVisible();
+    await openSub(menus, top);
+    return;
+  }
+  await named(top).click();
+  await expect(menus.first(), `the ${top} menu`).toBeVisible();
+}
+
+/** Open the submenu `name` of the last open menu. */
+async function openSub(menus: Locator, name: string): Promise<void> {
+  const count = await menus.count();
+  // Pinned by index: once the hover opens the submenu, `last()` would
+  // be the submenu and no longer hold its trigger.
+  const sub = await itemIn(menus.nth(count - 1), name);
+  await sub.hover();
+  // The keyboard as well: a hover alone races when the pointer crosses
+  // a sibling submenu's trigger on its way.
+  await sub.press("ArrowRight");
+  await expect(menus, `the ${name} submenu`).toHaveCount(count + 1);
+}
+
 /** Open the menus down to `path`'s last item and return it, not chosen. */
 export async function reveal(
   target: Target,
@@ -129,22 +162,9 @@ export async function reveal(
   }
   const scope = scopeOf(target);
   await close(scope);
-  await bar(scope)
-    .getByRole("menuitem", { name: path[0], exact: true })
-    .click();
+  await openTop(scope, path[0]);
   const menus = openMenus(scope);
-  await expect(menus.first(), `the ${path[0]} menu`).toBeVisible();
-  for (const name of path.slice(1, -1)) {
-    const count = await menus.count();
-    // Pinned by index: once the hover opens the submenu, `last()` would
-    // be the submenu and no longer hold its trigger.
-    const sub = await itemIn(menus.nth(count - 1), name);
-    await sub.hover();
-    // The keyboard as well: a hover alone races when the pointer crosses
-    // a sibling submenu's trigger on its way.
-    await sub.press("ArrowRight");
-    await expect(menus, `the ${name} submenu`).toHaveCount(count + 1);
-  }
+  for (const name of path.slice(1, -1)) await openSub(menus, name);
   const count = await menus.count();
   return itemIn(menus.nth(count - 1), path[path.length - 1]);
 }
@@ -186,17 +206,10 @@ export async function list(
   const scope = scopeOf(target);
   await close(scope);
   const menus = openMenus(scope);
-  if (path.length === 1) {
-    await bar(scope)
-      .getByRole("menuitem", { name: path[0], exact: true })
-      .click();
-    await expect(menus.first()).toBeVisible();
-  } else {
-    const sub = await reveal(scope, path);
-    const count = await menus.count();
-    await sub.hover();
-    await sub.press("ArrowRight");
-    await expect(menus).toHaveCount(count + 1);
+  if (path.length === 1) await openTop(scope, path[0]);
+  else {
+    await reveal(scope, path);
+    await openSub(menus, path[path.length - 1]);
   }
   const level = menus.nth((await menus.count()) - 1);
   const text = async (l: Locator) =>
