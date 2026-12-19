@@ -28,6 +28,7 @@
 // (pure, unit-tested). No DOCX semantics here (CLAUDE.md hard rule).
 
 import type { DockEdge, PanelProps } from "@paged-media/plugin-api";
+import { StickyBar } from "@paged-media/panel-kit";
 import { lossDiagnosticSeverity } from "@paged-media/plugin-sdk";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { t as tActive, useStrings } from "@paged-media/strings";
@@ -224,10 +225,7 @@ function CappedList<T>({
   );
 }
 
-const sticky: React.CSSProperties = {
-  position: "sticky",
-  top: 0,
-  zIndex: 1,
+const header: React.CSSProperties = {
   background: "var(--pg-panel, var(--pg-bg, #ffffff))",
   paddingBottom: 6,
 };
@@ -291,7 +289,7 @@ export function makeOutlinePanel(
         {notice && <Notice notice={notice} />}
         {/* Document — the filename with what export does beside it, kept
             in view while the outline scrolls (Direct Layout 26.01). */}
-        <div style={sticky} data-doc-header>
+        <StickyBar style={header} data-doc-header>
           <div style={rowStyle}>
             <strong style={{ flex: 1, ...ellipsis }} title={doc.fileName}>
               {doc.fileName}
@@ -348,7 +346,7 @@ export function makeOutlinePanel(
               </div>
             ) : null}
           </div>
-        </div>
+        </StickyBar>
         <InsertButton actions={actions} style={{ marginTop: 8 }} />
 
         {/* Outline */}

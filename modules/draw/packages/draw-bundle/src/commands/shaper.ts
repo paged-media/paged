@@ -65,6 +65,7 @@ import { insertPathMutationFor } from "../handlers/insert-path";
 import { resolveTargetPage } from "../target-page";
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 export const SHAPER_STROKE_COMMAND_ID = "media.paged.draw.command.shaperStroke";
 
@@ -135,6 +136,7 @@ export async function applyShaperStroke(
   pageId: string,
   points: readonly Vec2[],
 ): Promise<ShaperResult> {
+  host = hostHere(host);
   const no = (reason: string): ShaperResult => ({ applied: false, reason });
   const rec = recogniseShape(points);
   if (!rec) return no("the gesture is no shape the Shaper knows");
@@ -231,6 +233,7 @@ export async function runShaperStroke(
   host: BundleHost,
   payload: unknown,
 ): Promise<{ kind: ShaperKind }> {
+  host = hostHere(host);
   const p = (payload && typeof payload === "object" ? payload : {}) as Record<
     string,
     unknown

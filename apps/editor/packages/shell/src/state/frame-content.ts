@@ -51,7 +51,7 @@ import {
   escapeArbiterOf,
   type EscapeArbiter,
 } from "../interaction/escape-arbiter";
-import { scoped, type EditorScope } from "./editor-scope";
+import { documentScoped, type EditorScope } from "./editor-scope";
 import {
   interactionCoordinatorOf,
   type InteractionCoordinator,
@@ -387,24 +387,27 @@ export interface ContentLevel {
   enter(frame: ElementId): Promise<boolean>;
 }
 
-const CONTENT_LEVEL = scoped("imageContentLevel", (scope): ContentLevel => {
-  let wired: ContentLevelWiring | null = null;
-  const contribution = createImageContentContext({
-    client: () => wired?.client ?? null,
-    cameraScale: () => cameraScaleOf(wired?.client ?? null),
-    arbiter: () => escapeArbiterOf(scope),
-    interactions: () => interactionCoordinatorOf(scope),
-    onCommitted: (geometry) => wired?.onCommitted(geometry),
-  });
-  return {
-    contribution,
-    wire(next) {
-      wired = next;
-    },
-    descend: (frame) => wired?.descend(frame),
-    enter: (frame) => wired?.enter(frame) ?? Promise.resolve(false),
-  };
-});
+const CONTENT_LEVEL = documentScoped(
+  "imageContentLevel",
+  (scope): ContentLevel => {
+    let wired: ContentLevelWiring | null = null;
+    const contribution = createImageContentContext({
+      client: () => wired?.client ?? null,
+      cameraScale: () => cameraScaleOf(wired?.client ?? null),
+      arbiter: () => escapeArbiterOf(scope),
+      interactions: () => interactionCoordinatorOf(scope),
+      onCommitted: (geometry) => wired?.onCommitted(geometry),
+    });
+    return {
+      contribution,
+      wire(next) {
+        wired = next;
+      },
+      descend: (frame) => wired?.descend(frame),
+      enter: (frame) => wired?.enter(frame) ?? Promise.resolve(false),
+    };
+  },
+);
 
 /** `scope`'s picture-frame content level. */
 export function imageContentLevelOf(scope: EditorScope): ContentLevel {

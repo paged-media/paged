@@ -52,6 +52,7 @@ import {
 } from "../commands/symbols-engine";
 import { polyShape } from "./preview-shapes";
 import { serial } from "./serial";
+import { hostHere } from "../open-document";
 
 /** How near a press must be to take a guide: 6 screen px, in pt at the
  *  current zoom (6 pt where the host has no viewport). */
@@ -81,14 +82,16 @@ export function createNineSliceHandler(
   const queue = serial(host, "9-slice guides");
   let session: Session | null = null;
   let drag: NineSliceGuide | null = null;
+  /** Set while the tool is in hand. */
   let sub: Disposable | null = null;
 
   const load = async (): Promise<Session | null> => {
-    const [id] = instancesIn(host.selection.get());
+    const here = hostHere(host);
+    const [id] = instancesIn(here.selection.get());
     if (!id) return null;
-    const [state] = await readInstanceStates(host, [id]);
+    const [state] = await readInstanceStates(here, [id]);
     if (!state?.symbol) return null;
-    const symbol = (await readEngineSymbols(host)).find(
+    const symbol = (await readEngineSymbols(here)).find(
       (s) => s.id === state.symbol,
     );
     if (!symbol) return null;
@@ -127,11 +130,18 @@ export function createNineSliceHandler(
     host.overlay.setToolPreviews(shapes);
   };
 
+  /** Read the selection's symbol again; a read that ends with the tool put
+   *  away leaves nothing on the page. */
+  const reload = async () => {
+    const next = await load();
+    if (!sub) return;
+    session = next;
+    draw();
+  };
+
   const refresh = () =>
     queue.run(async () => {
-      if (drag !== null) return;
-      session = await load();
-      draw();
+      if (drag === null) await reload();
     });
 
   return {
@@ -153,6 +163,7 @@ export function createNineSliceHandler(
       const p = e.pagePoint;
       queue.run(async () => {
         session ??= await load();
+        if (!sub) return;
         if (!session) {
           host.log.warn(
             "9-slice guides: select a symbol instance to edit its symbol's guides",
@@ -197,16 +208,14 @@ export function createNineSliceHandler(
           { nineSlice: session.insets },
         );
         hooks.onCommit?.(applied);
-        session = await load();
-        draw();
+        await reload();
       });
     },
     onKey(e) {
       if (e.key !== "Escape") return;
       queue.run(async () => {
         drag = null;
-        session = await load();
-        draw();
+        await reload();
       });
     },
   };

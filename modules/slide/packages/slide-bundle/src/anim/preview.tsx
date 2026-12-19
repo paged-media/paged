@@ -22,6 +22,7 @@
 // finished, then the slide as it was. Drawn with the show's own layers and
 // player, by the Canvas2D compositor, in an overlay over the page.
 
+import { hostHere } from "@paged-media/helpers";
 import type {
   BundleHost,
   OverlayContribution,
@@ -84,6 +85,7 @@ export async function playPreview(
 ): Promise<void> {
   const s = store.list().find((x) => x.pageId === pageId);
   if (!s) return;
+  const here = hostHere(host);
   const slide: ShowSlide = {
     pageId,
     number: s.number,
@@ -94,11 +96,11 @@ export async function playPreview(
     sizePt: s.sizePt,
   };
   const e = await engine();
-  await attachAnimations(host, e, [slide], new Map([[pageId, s.state.timing]]));
+  await attachAnimations(here, e, [slide], new Map([[pageId, s.state.timing]]));
   if (!slide.anim || signal.stopped) return;
   const [w] = slide.sizePt;
   const scale = Math.max(0.25, Math.min(4, canvas.width / (w || 1)));
-  const scene = await drawScene(host, slide.anim.plan, scale, slide.sizePt);
+  const scene = await drawScene(here, slide.anim.plan, scale, slide.sizePt);
   if (!scene) return;
   const player = await playerFor(engine)(slide, scene);
   if (!player || signal.stopped) {

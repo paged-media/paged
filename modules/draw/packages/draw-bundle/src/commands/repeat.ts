@@ -203,6 +203,7 @@ import {
   type RecipeHost,
 } from "../recipe-store";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.repeat", {
@@ -1580,6 +1581,7 @@ export async function applyMakeRepeat(
   kind: RepeatKind,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label =
     kind === "radial"
       ? MAKE_RADIAL_REPEAT_COMMAND_ID
@@ -1657,6 +1659,7 @@ export async function applyUpdateRepeat(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = UPDATE_REPEAT_COMMAND_ID;
   const p = (payload && typeof payload === "object" ? payload : {}) as Record<
     string,
@@ -1732,6 +1735,7 @@ export async function applySelectRepeatInstances(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = SELECT_REPEAT_INSTANCES_COMMAND_ID;
   const p = (payload && typeof payload === "object" ? payload : {}) as Record<
     string,
@@ -1766,6 +1770,7 @@ export async function applyExpandRepeat(
   host: BundleHost,
   payload?: unknown,
 ): Promise<boolean> {
+  host = hostHere(host);
   const label = EXPAND_REPEAT_COMMAND_ID;
   const p = (payload && typeof payload === "object" ? payload : {}) as Record<
     string,
@@ -1844,6 +1849,7 @@ export async function applyReleaseRepeat(
   host: BundleHost,
   payload?: unknown,
 ): Promise<number> {
+  host = hostHere(host);
   const label = RELEASE_REPEAT_COMMAND_ID;
   const p = (payload && typeof payload === "object" ? payload : {}) as Record<
     string,

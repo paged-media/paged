@@ -46,6 +46,7 @@ import type {
 import { defineMessages, t } from "@paged-media/strings";
 import { bootInterchange, type InterchangeReport } from "../interchange-wasm";
 import { exportFileName, importSvgFile } from "./svg";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.dxf", {
   importerTitle: "DXF (AutoCAD drawing exchange)",
@@ -74,6 +75,7 @@ export async function importDxf(
   host: BundleHost,
   file: ImportRequest,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   let read;
   try {
     read = (await bootInterchange()).dxfToSvg(file.bytes);

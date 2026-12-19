@@ -24,8 +24,10 @@
 // share the context, so they share every contribution here.
 
 import type { BundleHost } from "@paged-media/plugin-api";
+import { documentStays, perDocument } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
+import { documentHere } from "../document-here.js";
 import { WORD } from "../messages.js";
 import {
   runWordCommand,
@@ -183,6 +185,10 @@ export function contributeWord(
   deps: WordDeps,
 ): WordContribution {
   const disposers: Array<() => void> = [];
+  // Counts the documents that came on screen: what was read from the one
+  // before does not land. First, so that the listeners below are counted.
+  let opened = 0;
+  disposers.push(host.document.onDidOpen(() => opened++).dispose);
   const store = createWordStore(host);
   // Direct Layout 26.03 — what the References panel was asked to show.
   const refRequest = createReferencesRequest();
@@ -207,7 +213,7 @@ export function contributeWord(
   };
   const hasText = () => host.text?.selection() != null;
   const run = (name: WordCommandName) =>
-    runWordCommand(host, name, state).catch((err: unknown) =>
+    runWordCommand(documentHere(host), name, state).catch((err: unknown) =>
       host.log.warn(`paged.doc: ${name} failed: ${String(err)}`),
     );
 
@@ -334,27 +340,40 @@ export function contributeWord(
       ...makeControlPanel(
         controls,
         async (at, action) => {
+          const stays = documentStays(host);
           const ok = await applyControlAction(host, at, action);
-          controls.set(await controlAtCaret(host));
+          const now = await controlAtCaret(host);
+          if (stays()) controls.set(now);
           return ok;
         },
         host.supports("viewport.revealText@1")
-          ? (dir) => visitControl(host, dir)
+          ? (dir) => visitControl(documentHere(host), dir)
           : undefined,
       ),
     }).dispose,
   );
   if (host.supports("text.selection@1")) {
-    let shownFor: string | null = null;
+    const shownFor = perDocument(host, (): { id: string | null } => ({
+      id: null,
+    }));
+    const readControl = () => {
+      const mine = opened;
+      void controlAtCaret(host).then((at) => {
+        if (mine !== opened) return;
+        controls.set(at);
+        const id = at ? `${at.storyId}/${at.control.id}` : null;
+        const last = shownFor.current;
+        if (at && id !== last.id) host.shell.openPanel(CONTROL_PANEL);
+        last.id = id;
+      });
+    };
     disposers.push(
-      host.text.onDidChangeSelection(() => {
-        void controlAtCaret(host).then((at) => {
-          controls.set(at);
-          const id = at ? `${at.storyId}/${at.control.id}` : null;
-          if (at && id !== shownFor) host.shell.openPanel(CONTROL_PANEL);
-          shownFor = id;
-        });
+      host.text.onDidChangeSelection(readControl).dispose,
+      host.document.onDidOpen(() => {
+        controls.set(null);
+        readControl();
       }).dispose,
+      () => shownFor.dispose(),
     );
   }
 
@@ -436,17 +455,32 @@ export function contributeWord(
     host.shell.setDocumentContext(on ? WORD_CONTEXT : null);
     bar.setDocumentContext(on);
     if (on) {
-      void store.refreshDocument();
-      void store.refreshPage();
-      void store.refreshShowHidden();
+      refreshDocument();
       void review.store.refresh();
     }
+  };
+  const refreshDocument = () => {
+    void store.refreshDocument();
+    void store.refreshPage();
+    void store.refreshShowHidden();
   };
   disposers.push(
     host.document.onDidOpen(() => {
       const mine = ++asked;
-      void deps.isWordDocument().then((word) => {
-        if (mine === asked && word) setDocumentContext(true);
+      const here = opened;
+      store.forget();
+      refRequest.setPin(null);
+      // Swatches are named by the ids of the document they were picked in.
+      state.highlight = null;
+      state.shading = null;
+      state.copied =
+        state.copied?.filter((w) => w.value?.type !== "colorRef") ?? null;
+      void deps.isWordDocument().then(async (word) => {
+        if (mine !== asked) return;
+        setDocumentContext(word);
+        // A Word document placed in a layout has the same bar.
+        if (!word && (await deps.docStories()).length > 0 && here === opened)
+          refreshDocument();
       });
     }).dispose,
   );
@@ -468,7 +502,7 @@ export function contributeWord(
         const out = await review.runId(id);
         return out !== false;
       }
-      await runWordCommand(host, name, state);
+      await runWordCommand(documentHere(host), name, state);
       return true;
     },
     dispose() {

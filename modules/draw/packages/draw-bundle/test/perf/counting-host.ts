@@ -83,7 +83,9 @@ const NOT_A_READ = new Set([
   "document.undo",
   "document.redo",
   "document.onDidChange",
+  "document.onDidChangeActive",
   "document.onDidOpen",
+  "document.activeId",
 ]);
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => {
@@ -170,6 +172,9 @@ export function countingHost(host: BundleHost): {
             note(door, args);
             const result = Reflect.apply(value, obj, args) as unknown;
             observe(door, result);
+            // The host kept on one document is counted as this one is.
+            if (door === "forDocument" && result)
+              return wrap(result as object, "");
             return result;
           };
         }

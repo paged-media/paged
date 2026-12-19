@@ -144,6 +144,7 @@ export type JobEvent =
     };
 
 export interface JobSessionDoors {
+  /** The job's document, read at each use: a load may open another. */
   readonly client: Pick<
     CanvasClient,
     "templateFields" | "setTemplateFields" | "exportPaged" | "openDocument"
@@ -250,14 +251,13 @@ export function mint(prefix: string): string {
 }
 
 export function createJobSession(doors: JobSessionDoors): JobSession {
-  const { client } = doors;
   // The engine's revision restarts with each document it opens. A job's
   // tags only grow, so a job whose document is opened again (put back
   // after a later job failed) continues from the highest it has named.
   let lift = 0;
   let highest = 0;
   const revision = () => {
-    const now = documentRevision(client) + lift;
+    const now = documentRevision(doors.client) + lift;
     if (now > highest) highest = now;
     return now;
   };
@@ -376,8 +376,8 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
     //    to put it back if this job is refused.
     const previous = model.tag();
     const keep =
-      !trial && previous && client.openDocument !== null
-        ? await client.exportPaged()
+      !trial && previous && doors.client.openDocument !== null
+        ? await doors.client.exportPaged()
         : null;
     const putBack = async () => {
       if (!keep || !previous) return;
@@ -387,7 +387,7 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
       lift = before + 1 - revision();
       // The previous job is still the active one; its document is the
       // reopened one.
-      model.activate(previous.jobId, client.openDocument);
+      model.activate(previous.jobId, doors.client.openDocument);
     };
     superseded(jobId);
     const landed = await doors.open({ bytes: request.bytes.slice(), name });
@@ -395,9 +395,9 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
       model.fail(jobId, "document", "the document did not open");
       throw documentRejected(jobId, "the document did not open");
     }
-    model.pass(jobId, "document", client.openDocument);
+    model.pass(jobId, "document", doors.client.openDocument);
     if (values) {
-      const set = await client.setTemplateFields(values);
+      const set = await doors.client.setTemplateFields(values);
       if (!set.ok) {
         const problems = problemsOf(set);
         model.fail(jobId, "values", "refused", problems);
@@ -410,8 +410,8 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
       superseded(jobId);
     }
     model.pass(jobId, "values");
-    switchTo(jobId, client.openDocument);
-    return { jobId, docId: client.openDocument, revision: revision() };
+    switchTo(jobId, doors.client.openDocument);
+    return { jobId, docId: doors.client.openDocument, revision: revision() };
   };
 
   return {
@@ -420,9 +420,9 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
     async adopt(jobId, product, values) {
       model.request(jobId, product ?? null);
       latest = jobId;
-      model.pass(jobId, "document", client.openDocument);
+      model.pass(jobId, "document", doors.client.openDocument);
       if (values) {
-        const set = await client.setTemplateFields(toValues(values));
+        const set = await doors.client.setTemplateFields(toValues(values));
         if (!set.ok) {
           const problems = problemsOf(set);
           model.fail(jobId, "values", "refused", problems);
@@ -430,8 +430,8 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
         }
       }
       model.pass(jobId, "values");
-      switchTo(jobId, client.openDocument);
-      return { jobId, docId: client.openDocument, revision: revision() };
+      switchTo(jobId, doors.client.openDocument);
+      return { jobId, docId: doors.client.openDocument, revision: revision() };
     },
     load(request) {
       const jobId = request.jobId ?? mint("job");
@@ -446,9 +446,9 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
     },
     returnTo: (jobId) => model.returnTo(jobId),
     async checkProof() {
-      const ticket = model.proofStarted(client.openDocument);
+      const ticket = model.proofStarted(doors.client.openDocument);
       if (!ticket) return { ok: false, reason: "noJob" };
-      const rows = await client.templateFields();
+      const rows = await doors.client.templateFields();
       const progress = formProgress(rows);
       const status = model.status(ticket.jobId);
       const proofId = progress.ready

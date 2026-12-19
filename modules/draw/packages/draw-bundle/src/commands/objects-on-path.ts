@@ -183,6 +183,8 @@ import {
   type RecipeHost,
 } from "../recipe-store";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
+import { isElementId, payloadOf } from "./distort-shared";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.objectsOnPath", {
@@ -1118,12 +1120,6 @@ export async function objectsOnPathPlanFor(
 
 // ------------------------------------------------------------- appliers
 
-const payloadOf = (payload: unknown): Record<string, unknown> =>
-  (payload && typeof payload === "object" ? payload : {}) as Record<
-    string,
-    unknown
-  >;
-
 const nameFor = (
   payload: Record<string, unknown>,
   fallback: string,
@@ -1135,12 +1131,6 @@ const nameFor = (
       ? null
       : fallback;
 };
-
-const isElementId = (v: unknown): boolean =>
-  !!v &&
-  typeof v === "object" &&
-  typeof (v as ElementId).id === "string" &&
-  typeof (v as ElementId).kind === "string";
 
 async function envelopesFor(
   host: BundleHost,
@@ -1178,7 +1168,7 @@ async function commitPlan(
   }
   // The objects this moved are the recipe's own sources: the automatic
   // update must not read the move as an edit and place them once more.
-  noteRecipeRebuilt("objectsOnPath", plan.onPath, outcome.appliedSeq);
+  noteRecipeRebuilt(host, "objectsOnPath", plan.onPath, outcome.appliedSeq);
   return true;
 }
 
@@ -1221,6 +1211,7 @@ export async function applyMakeObjectsOnPath(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = MAKE_OBJECTS_ON_PATH_COMMAND_ID;
   const p = payloadOf(payload);
   const selection = host.selection.get();
@@ -1285,6 +1276,7 @@ export async function applyUpdateObjectsOnPath(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = UPDATE_OBJECTS_ON_PATH_COMMAND_ID;
   const p = payloadOf(payload);
   const onPath = await resolveObjectsOnPath(host, p.onPathId);
@@ -1362,6 +1354,7 @@ export async function applySelectObjectsOnPath(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = SELECT_OBJECTS_ON_PATH_COMMAND_ID;
   const p = payloadOf(payload);
   const onPath = await resolveObjectsOnPath(host, p.onPathId);
@@ -1470,6 +1463,7 @@ export async function applyExpandObjectsOnPath(
   host: BundleHost,
   payload?: unknown,
 ): Promise<boolean> {
+  host = hostHere(host);
   const label = EXPAND_OBJECTS_ON_PATH_COMMAND_ID;
   const p = payloadOf(payload);
   const onPath = await resolveObjectsOnPath(host, p.onPathId);
@@ -1515,6 +1509,7 @@ export async function applyReleaseObjectsOnPath(
   host: BundleHost,
   payload?: unknown,
 ): Promise<number> {
+  host = hostHere(host);
   const label = RELEASE_OBJECTS_ON_PATH_COMMAND_ID;
   const p = payloadOf(payload);
   const onPath = await resolveObjectsOnPath(host, p.onPathId);

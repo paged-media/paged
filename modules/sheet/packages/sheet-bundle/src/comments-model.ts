@@ -607,6 +607,8 @@ export interface SheetCommentsDeps {
   ownWrite<T>(write: () => Promise<T>): Promise<T>;
   /** The workbook changed: queue its save. */
   edited(): void;
+  /** A reconcile is work in the document (`holdDocument`). */
+  run?<T>(work: Promise<T>): Promise<T>;
   /** Ids for new workbook comments (a test fixes them). */
   seed?(): number;
   now?(): Date;
@@ -627,7 +629,8 @@ export interface SheetComments {
     prefer?: string | null;
     author?: CommentAuthor;
   }): Promise<{ ok: true; threadId: string } | { ok: false; reason: string }>;
-  /** A workbook was restored with the document: forget the last reconcile.
+  /** Another document is open, or a workbook was restored with it: forget
+   *  the last reconcile.
    *  (An import keeps it, so the threads of the workbook it replaces are
    *  deleted from the document.) */
   reset(): void;
@@ -897,6 +900,7 @@ export function createSheetComments(deps: SheetCommentsDeps): SheetComments {
         running = null;
       }
     })();
+    void deps.run?.(running);
     return running;
   }
 

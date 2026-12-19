@@ -93,6 +93,8 @@ export interface PropertyContext {
   relink: string[];
   /** The bindings that keep a record key (engine ADR 1381). */
   keyed: ReadonlySet<string>;
+  /** Where the property waiting for its data is kept: with its document. */
+  memory(): { draft: PropertyDraft | null };
 }
 
 /** What defining a property binding needs. */
@@ -196,7 +198,6 @@ export interface PropertyDraft {
 
 export function propertyMethods(ctx: PropertyContext) {
   const { host } = ctx;
-  let draft: PropertyDraft | null = null;
 
   async function tree(): Promise<TreeNode[]> {
     try {
@@ -857,11 +858,11 @@ export function propertyMethods(ctx: PropertyContext) {
 
     /** "Bind to data…": remember the target until the panel completes it. */
     setPropertyDraft(next: PropertyDraft | null): void {
-      draft = next;
+      ctx.memory().draft = next;
       ctx.emit();
     },
     getPropertyDraft(): PropertyDraft | null {
-      return draft;
+      return ctx.memory().draft;
     },
 
     /** The page items each binding is placed in, by address (the data

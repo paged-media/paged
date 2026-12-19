@@ -162,6 +162,7 @@ import {
 
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.compoundPath", {
@@ -603,6 +604,7 @@ async function backmostSourceOf(
 export async function applyMakeCompoundPath(
   host: BundleHost,
 ): Promise<number | null> {
+  host = hostHere(host);
   const label = MAKE_COMPOUND_PATH_COMMAND_ID;
   const selection = host.selection.get().filter(supportsPathOps);
   if (selection.length < 2) {
@@ -713,6 +715,7 @@ export async function applyMakeCompoundPath(
 export async function applyReleaseCompoundPath(
   host: BundleHost,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = RELEASE_COMPOUND_PATH_COMMAND_ID;
   const selection = host.selection.get().filter(supportsPathOps);
   if (selection.length === 0) {

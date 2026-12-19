@@ -182,14 +182,14 @@ for (const body of SHELL_BODIES) {
 // launchers and the cockpit's title bar have no Direct Layout counterpart.
 describe("features in the cockpit", () => {
   test("a panel switched off leaves its rail launcher", async () => {
-    const s = await mount();
+    const s = await mount(undefined, "legacy");
     expect(s.hasRole("toolbar", "Panels")).toBe(true);
     await s.set(`panel:${RIGHT}`, false);
     expect(s.hasRole("toolbar", "Panels")).toBe(false);
   });
 
   test("canvas furniture follows chrome features", async () => {
-    const s = await mount();
+    const s = await mount(undefined, "legacy");
     await s.set("chrome:rulers", false);
     expect(s.has("[data-h-ruler]")).toBe(false);
     expect(s.has("[data-v-ruler]")).toBe(false);

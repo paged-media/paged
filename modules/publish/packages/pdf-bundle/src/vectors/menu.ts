@@ -22,6 +22,7 @@
 // in one undo step. The report goes to the Problems panel (the bundle's
 // diagnostics), the failure too.
 
+import { documentStays } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
 
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
@@ -63,10 +64,17 @@ export function contributeConvertMenu(host: BundleHost): Disposable {
       applicability: () => eligible.applicability(),
       onDidChangeApplicability: (listener) => eligible.onDidChange(listener),
       handler: async () => {
+        // The problems are those of the document on screen: the report of
+        // one left meanwhile is not shown there.
+        const stays = documentStays(host);
+        const report = (
+          problems: Parameters<BundleHost["diagnostics"]["set"]>[1],
+        ) => {
+          if (stays()) host.diagnostics.set(VECTORS_DIAGNOSTICS, problems);
+        };
         try {
           const r = await convertPlacedToVectors(host, {});
-          host.diagnostics.set(
-            VECTORS_DIAGNOSTICS,
+          report(
             r.losses
               .filter((l) => l.code !== "colours")
               .map((l) => ({
@@ -81,7 +89,7 @@ export function contributeConvertMenu(host: BundleHost): Disposable {
           return r;
         } catch (err) {
           const why = err instanceof Error ? err.message : String(err);
-          host.diagnostics.set(VECTORS_DIAGNOSTICS, [
+          report([
             {
               severity: "warning",
               message: t(M.failed, { why }),

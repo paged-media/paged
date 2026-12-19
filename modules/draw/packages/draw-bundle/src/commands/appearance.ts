@@ -61,6 +61,7 @@ import type {
 import { stampDrawMetadata } from "./draw-metadata";
 import { appearanceBakeOf, releaseBakedWithStack } from "./appearance-legacy";
 import { oneBatchFor } from "./batch-handles";
+import { hostHere } from "../open-document";
 
 /** Which half of the stack an edit addresses. */
 export type AppearanceLayerKind = "fill" | "stroke";
@@ -220,6 +221,7 @@ export async function commitAppearance(
   stack: AppearanceStack,
   prev: PluginMetadataEnvelope | null,
 ): Promise<MutationOutcome> {
+  host = hostHere(host);
   if (appearanceBakeOf(prev)) {
     return releaseBakedWithStack(host, id, stack, prev);
   }

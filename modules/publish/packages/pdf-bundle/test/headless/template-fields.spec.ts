@@ -54,27 +54,27 @@ function pdfFrame(self: string, top: number, pdf: Uint8Array): string {
 }
 
 const PDF = tinyPdf([["Page one"], ["Page two"], ["Page three"]]);
+const DOCUMENT = () =>
+  buildFixtureIdml({
+    name: "pdf-page",
+    pages: [
+      {
+        id: "p1",
+        items: [
+          pdfFrame("cover", 72, PDF),
+          pdfFrame("other", 320, PDF),
+          rect("plain", [560, 72, 640, 272]),
+        ],
+      },
+    ],
+  });
 
 let h: HeadlessHost;
 
 beforeEach(async () => {
   h = await createHeadlessHost({ resolveFrom: ENGINE_ANCHOR });
   h.loadBundle(pdfBundle);
-  await h.load(
-    buildFixtureIdml({
-      name: "pdf-page",
-      pages: [
-        {
-          id: "p1",
-          items: [
-            pdfFrame("cover", 72, PDF),
-            pdfFrame("other", 320, PDF),
-            rect("plain", [560, 72, 640, 272]),
-          ],
-        },
-      ],
-    }),
-  );
+  await h.load(DOCUMENT());
 }, 60_000);
 afterEach(() => h.dispose());
 
@@ -199,6 +199,34 @@ describe("[plugin-pdf.object-model] the PDF page template field", () => {
       ok: true,
     });
     expect(v(await h.objects.get("rectangle:cover", "framePdfPage"))).toBe(3);
+  });
+
+  it("writes nothing into a copy that came on screen while the field was read", async () => {
+    const a = h.documents.activeId()!;
+    const b = await h.documents.openBeside(DOCUMENT());
+    await h.documents.show(a);
+    const field = await template("cover", null);
+    const document = h.host.document as unknown as {
+      tree(): Promise<unknown>;
+    };
+    const tree = document.tree;
+    document.tree = async () => {
+      document.tree = tree;
+      const answer = await tree.call(document);
+      await h.documents.show(b);
+      return answer;
+    };
+    expect(await h.objects.writeTemplateField(field, 2)).toEqual({
+      ok: false,
+      problem:
+        "Another document came on screen before the page was written. Nothing was changed.",
+    });
+    const page = async () =>
+      v(await h.objects.get("rectangle:cover", "framePdfPage"));
+    expect(h.documents.activeId()).toBe(b);
+    expect(await page()).toBe(null);
+    await h.documents.show(a);
+    expect(await page()).toBe(null);
   });
 
   it("the engine refuses the page of a frame the field is not on", async () => {

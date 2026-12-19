@@ -22,6 +22,8 @@
 
 import {
   scopeOf,
+  isActiveDocumentScope,
+  selectionOfDocument,
   ACTUAL_SIZE_SCALE,
   calibratedScale,
   currentPageIndex,
@@ -40,6 +42,7 @@ import {
   setAssistantOpener,
   operationFeedbackOf,
   saveTargetOf,
+  type EditorScope,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import {
@@ -217,6 +220,9 @@ function reportFileFailure(
  *  runs, the view, the edit context and the selections. */
 export interface CanvasCommandContext {
   instance: EditorInstance;
+  /** The document the commands are registered for (editor ADR 1250): what
+   *  one of them started stays with it. */
+  scope: EditorScope;
   client: CanvasClient;
   handle: DocumentState["handle"];
   sourceName: DocumentState["sourceName"];
@@ -245,6 +251,7 @@ export interface CanvasCommandContext {
  *  effect calls it. */
 export function registerCanvasCommands({
   instance,
+  scope,
   client,
   handle,
   sourceName,
@@ -300,7 +307,7 @@ export function registerCanvasCommands({
       if (!file) return;
       const importer = registries.importers.resolve(file.name);
       if (!importer) return;
-      setPendingImportSource(instance.scope, file.name);
+      setPendingImportSource(scope, file.name);
       await Promise.resolve()
         .then(() =>
           importer.import({
@@ -313,7 +320,7 @@ export function registerCanvasCommands({
           if (!isReplaceDeclined(err))
             reportFileFailure(problemsSink, t(M.openPdf), err);
         })
-        .finally(() => setPendingImportSource(instance.scope, null));
+        .finally(() => setPendingImportSource(scope, null));
     },
     // W3.B2 — Save As IDML: an interchange copy of the loaded document.
     // Direct Layout 13.21: the copy is prepared, its converted and left-out
@@ -331,10 +338,10 @@ export function registerCanvasCommands({
           () => fallbackName,
         );
         await exportIdmlCopy({
-          scope: instance.scope,
+          scope: scope,
           client,
           documentName,
-          working: workingFileOf(saveTargetOf(instance.scope)),
+          working: workingFileOf(saveTargetOf(scope)),
         });
       } catch (err) {
         reportFileFailure(problemsSink, t(M.saveAsIdml), err);
@@ -399,19 +406,19 @@ export function registerCanvasCommands({
     },
     calibratedSize: () => {
       const scale = calibratedScale(
-        getScreenCalibration(instance.scope),
+        getScreenCalibration(scope),
         globalThis.devicePixelRatio || 1,
       );
       // Not calibrated yet: the calibration, which applies the view
       // when it is saved.
       if (scale === null) {
-        openScreenCalibration(instance.scope, { apply: true });
+        openScreenCalibration(scope, { apply: true });
         return;
       }
       const { camera, vw, vh } = liveView();
       animateCamera(zoomCameraTo(camera, scale, [vw, vh]));
     },
-    calibrateScreen: () => openScreenCalibration(instance.scope),
+    calibrateScreen: () => openScreenCalibration(scope),
     // Editor ADR 1211, amendment of 2026-12-17 — through the location
     // trail: the camera and the selection the place had (not an undo
     // step), or the nearest surviving page with a notice.
@@ -532,9 +539,9 @@ export function registerCanvasCommands({
     // go-to, the Go to page dialog's (Direct Layout 13.05, 13.06). It fits
     // the page and records the place it leaves, so Back returns there.
     goToPageId: (pageId) =>
-      void pageDoorsOf(instance.scope).pages.goToPage(pageId, "page"),
+      void pageDoorsOf(scope).pages.goToPage(pageId, "page"),
     showPanel: (panelId) =>
-      cockpitActionsOf(instance.scope).openPanel?.(panelId, {
+      cockpitActionsOf(scope).openPanel?.(panelId, {
         activate: true,
       }),
   });
@@ -545,9 +552,16 @@ export function registerCanvasCommands({
   // ref, the worker-first selection write the overlays key on, and a
   // report channel that lands in the Problems panel rather than the
   // console.
+  // The selection of the document these commands were registered for: a
+  // verb that ends with another on screen leaves that one's alone (editor
+  // ADR 1250).
+  const selection = () =>
+    isActiveDocumentScope(scope)
+      ? currentSelection()
+      : selectionOfDocument(scope, currentSelection());
   const objectDeps: ObjectCommandDeps = {
     client,
-    getSelection: () => currentSelection().elementSelection,
+    getSelection: () => selection().elementSelection,
     // F-41 — the spread "Unlock all / Show all on spread" act on when
     // nothing is selected: the page at the viewport's centre.
     pageInView: () =>
@@ -561,11 +575,9 @@ export function registerCanvasCommands({
     activeEditContext: () => currentEditContext().active,
     setSelection: async (ids) => {
       const applied = await client.setElementSelection(ids, "replace");
-      currentSelection().setElementSelection(applied);
+      selection().setElementSelection(applied);
       try {
-        currentSelection().setElementGeometry(
-          await client.elementGeometry(applied),
-        );
+        selection().setElementGeometry(await client.elementGeometry(applied));
       } catch {
         /* geometry is selection CHROME — its absence never blocks the edit. */
       }
@@ -575,16 +587,16 @@ export function registerCanvasCommands({
     // from — for a selected group those are its leaves, which the
     // group id itself could not be asked for.
     refreshSelectionGeometry: async () => {
-      const selected = currentSelection().elementSelection;
-      const shown = currentSelection().elementGeometry.map((g) => g.id);
+      const selected = selection().elementSelection;
+      const shown = selection().elementGeometry.map((g) => g.id);
       const ids = shown.length > 0 ? shown : selected;
       if (ids.length === 0) return;
       const items = await client.elementGeometry(ids);
       // The selection moved on while the engine answered: the path
       // that changed it fetched its own geometry, and this answer is
       // for something no longer on screen.
-      if (currentSelection().elementSelection !== selected) return;
-      currentSelection().setElementGeometry(items);
+      if (selection().elementSelection !== selected) return;
+      selection().setElementGeometry(items);
     },
     report: (severity, message) =>
       problemsSink.publish(OBJECT_DIAGNOSTIC_SOURCE, "object", [
@@ -727,7 +739,7 @@ export function registerCanvasCommands({
       problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
       return generateImageHandler({
         generate: (request, options) => {
-          const service = mlServiceOf(instance.scope);
+          const service = mlServiceOf(scope);
           if (!service) throw new Error("the ML service does not run here");
           return service.generateImage(request, options);
         },
@@ -794,7 +806,7 @@ export function registerCanvasCommands({
   // ADR 221 — every Claude entry point opens the AI Assistant panel;
   // the palette's "Ask Claude" row also runs the request there.
   setAssistantOpener(
-    instance.scope,
+    scope,
     () =>
       void registries.commands.invoke("paged.panel.show.paged.ai-assistant"),
   );
@@ -805,7 +817,7 @@ export function registerCanvasCommands({
       category: "Assistant",
       args: { kind: "text" } as const,
       handler: (_paged: unknown, payload?: unknown) => {
-        openAssistant(instance.scope, {
+        openAssistant(scope, {
           view: "ask",
           draft: String(payload ?? ""),
           autoRun: true,
@@ -823,7 +835,7 @@ export function registerCanvasCommands({
     // report below, which says their summary once.
     report: (severity, message) => {
       if (severity === "warning") return;
-      operationFeedbackOf(instance.scope).report({
+      operationFeedbackOf(scope).report({
         action: message,
         title: message,
         outcome: severity === "error" ? "recoverable-failure" : "blocked",
@@ -835,7 +847,7 @@ export function registerCanvasCommands({
     system: browserClipboard(),
     deleteSelection: () => deleteSelection(objectDeps),
     compat: (losses) =>
-      recordCompatReport(instance.scope, {
+      recordCompatReport(scope, {
         id: "paged.clipboard|paste",
         direction: "import",
         format: "svg",
@@ -853,7 +865,7 @@ export function registerCanvasCommands({
       ),
     // Editor ADR 1222 — the import's losses, with what it made.
     compat: ({ name, losses, made }) =>
-      recordCompatReport(instance.scope, {
+      recordCompatReport(scope, {
         id: "paged.svg|import",
         direction: "import",
         format: "svg",
@@ -888,7 +900,7 @@ export function registerCanvasCommands({
     clear: () => problemsSink.clear(TARGET_DIAGNOSTIC_SOURCE),
     // Direct Layout 22.15 — a refused fit is an operation's refusal: a
     // toast, and Activity and errors with its remedy and Retry.
-    refuse: (report) => operationFeedbackOf(instance.scope).report(report),
+    refuse: (report) => operationFeedbackOf(scope).report(report),
     role: () => instance.role.get(),
     addressOf: (id) => instance.services.objects.addressOfElement(id),
     tableCell: () => {

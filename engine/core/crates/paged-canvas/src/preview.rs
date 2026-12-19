@@ -118,6 +118,13 @@ pub struct PreviewReport {
     #[serde(default)]
     #[tsify(optional)]
     pub page_count_delta: i32,
+    /// The copy's page folios after the write, in page order: the names
+    /// the `pages` collection would then report (a section's prefix and
+    /// numbering style applied). What a numbering preview shows before the
+    /// section is made. Additive: an older reader ignores it.
+    #[serde(default)]
+    #[tsify(optional)]
+    pub folios: Vec<String>,
 }
 
 /// A refusal in words: the error's own sentence, as a refused write
@@ -180,6 +187,7 @@ impl CanvasModel {
             snapshot: None,
             changed_pages: Vec::new(),
             page_count_delta: 0,
+            folios: Vec::new(),
         };
         let mut copy = match self.sandbox() {
             Ok(copy) => copy,
@@ -249,6 +257,7 @@ impl CanvasModel {
             snapshot: snapshot.and_then(|s| draw(&copy, s)),
             changed_pages: self.changed_pages(&copy),
             page_count_delta: copy.page_count() as i32 - self.page_count() as i32,
+            folios: copy.pages().into_iter().map(|p| p.name).collect(),
         }
     }
 

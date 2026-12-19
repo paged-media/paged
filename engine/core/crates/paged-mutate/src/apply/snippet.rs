@@ -64,7 +64,7 @@ use super::insert_node::ensure_frames_in_order;
 // The snippet's types live in `paged-scene` (`paged_scene::snippet`), so a
 // crate that only reads or writes snippets need not link the mutation
 // engine; they are re-exported here under their old path.
-pub use paged_scene::snippet::{ItemSnippet, SnippetResources, SNIPPET_FORMAT};
+pub use paged_scene::snippet::{ItemSnippet, SnippetPart, SnippetResources, SNIPPET_FORMAT};
 
 // ------------------------------------------------------------------ copy
 
@@ -141,6 +141,9 @@ pub fn extract_snippet(doc: &Document, sources: &[NodeId]) -> Result<ItemSnippet
         page_origin,
         page_id,
         resources,
+        // The container's, which the document model does not hold: the
+        // canvas adds them (engine ADR 1502).
+        parts: Vec::new(),
         text,
     })
 }

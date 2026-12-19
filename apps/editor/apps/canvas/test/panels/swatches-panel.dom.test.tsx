@@ -269,23 +269,67 @@ describe("Swatches browser: the destination", () => {
     });
   });
 
-  test("text selected: the text's fill is the target; Text stroke is named but writes nothing, not the frame", async () => {
+  test("DL-19.10 — four headline words, Text stroke, Fold red: the text's stroke is Fold red, its fill stays Black, and the frame's paint and the new object defaults are unchanged", async () => {
     covers("panel:paged.swatches");
     const h = await mount();
-    await h.selectText(h.scene.storyId, 0, 4);
+    const HEADLINE = "Fold the harbour map";
+    await h.mutate({
+      op: "insertText",
+      args: { storyId: h.scene.storyId, offset: 0, text: `${HEADLINE}\n` },
+    } as never);
+    await h.mutate({
+      op: "createSwatch",
+      args: {
+        spec: {
+          name: "Fold red",
+          space: "CMYK",
+          value: [0, 90, 85, 0],
+          model: "Process",
+        },
+      },
+    } as never);
+    await settleTimers(h);
+    const foldRed = (await rowsByName(h, "swatches")).get("Fold red")!;
+    const range = `storyRange:${h.scene.storyId}@0..${HEADLINE.length}`;
+    const frame = `textFrame:${String(h.scene.textFrame.id)}`;
+    await h.mutate({
+      op: "set",
+      args: {
+        address: range,
+        path: "characterFillColor",
+        value: { type: "colorRef", value: "Color/Black" },
+      },
+    } as never);
+    const before = {
+      fill: await h.get(range, "characterFillColor"),
+      frameFill: await h.get(frame, "frameFillColor"),
+      frameStroke: await h.get(frame, "frameStrokeColor"),
+      defaultFill: await h.get("doc", "defaultFillColor"),
+      defaultStroke: await h.get("doc", "defaultStrokeColor"),
+    };
+    expect(before.fill).toEqual({ type: "colorRef", value: "Color/Black" });
+
+    await h.selectText(h.scene.storyId, 0, HEADLINE.length);
     expect(
       q(h, '[data-color-destination="text"]')?.getAttribute("aria-pressed"),
     ).toBe("true");
-    let from = h.mark();
-    await h.click(row(h, h.scene.red));
-    expect(JSON.stringify(h.mutations(from))).toContain("characterFillColor");
     await h.click(q(h, '[data-color-destination="stroke"]')!);
-    expect(q(h, "[data-color-destination-blocked]")?.textContent).toContain(
-      "Text stroke",
+    expect(q(h, "[data-color-destination-blocked]")).toBeNull();
+    const from = h.mark();
+    await h.click(row(h, foldRed));
+    expect(JSON.stringify(h.mutations(from))).toContain("characterStrokeColor");
+
+    expect(await h.get(range, "characterStrokeColor")).toEqual({
+      type: "colorRef",
+      value: foldRed,
+    });
+    expect(await h.get(range, "characterFillColor")).toEqual(before.fill);
+    expect(await h.get(frame, "frameFillColor")).toEqual(before.frameFill);
+    expect(await h.get(frame, "frameStrokeColor")).toEqual(before.frameStroke);
+    expect(await h.get("doc", "defaultFillColor")).toEqual(before.defaultFill);
+    expect(await h.get("doc", "defaultStrokeColor")).toEqual(
+      before.defaultStroke,
     );
-    from = h.mark();
-    await h.click(row(h, h.scene.spot));
-    expect(h.mutations(from)).toEqual([]);
   });
 });
 

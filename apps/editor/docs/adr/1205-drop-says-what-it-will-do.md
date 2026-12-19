@@ -97,3 +97,10 @@ changes nothing. The drop's payload says so (`PlaceDropPayload.replaces`). An ed
 no sheet (a host's own shell) replaces as before. The sheet's body loads the first time it shows.
 
 Test: `apps/canvas/test/shell/place-image-sheet.dom.test.tsx`.
+
+## Amendment 3 (2026-12-19): where documents open beside each other, a drop says so
+
+An editor that holds several documents (ADR 1250) opens a dropped document beside the one on
+screen, which stays open with its changes. The intent is `open` there, not `replace-document`: the
+label names the file alone, and no reason promises a question that is not asked. An import loses
+its "you will be asked" for the same cause. `resolveDropIntent` takes this as `beside`.

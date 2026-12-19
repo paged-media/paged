@@ -244,8 +244,9 @@ fn the_promoted_paths_are_in_the_published_catalog() {
         // Office's two line ends.
         // 295: ADR 1393 added a picture's turn in its frame.
         // 296: ADR 1397 added a run's fill tint.
-        // 297: ADR 1501 added the side a wrap keeps its text to.
-        297,
+        // 298: ADR 1398 added the text stroke's colour and weight.
+        // 299: ADR 1501 added the side a wrap keeps its text to.
+        299,
         "the advertised roster changed; move the count with the decision"
     );
 }

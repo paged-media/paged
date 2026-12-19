@@ -46,6 +46,8 @@ function registeredModel(): ObjectModelContribution {
   });
   const session = {
     objectBridge: () => ({
+      run: <T>(work: T) => work,
+      keep() {},
       engine: () => null,
       epoch: () => 0,
       afterWrite() {},

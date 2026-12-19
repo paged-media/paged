@@ -42,7 +42,7 @@ import { fileURLToPath } from "node:url";
 
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "../e2e/harness/fixtures";
-import { bar } from "../drivers";
+import { bar, legacyOnly, rail } from "../drivers";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -630,10 +630,24 @@ test.describe("plugin surface · paged.web", () => {
     ).toHaveCount(1);
     // onEnter raised the context's own panel.
     await expect(html).toBeVisible({ timeout: 10_000 });
-    // The bar states where you are and that the rail is empty on purpose.
+    // The bar and the trail say where you are.
     await expect(bar.region(page)).toContainText("Web frame");
     expect(await bar.context(page)).toBe("Web frame");
-    await expect(bar.region(page)).toContainText("no canvas tools apply here");
+    // The cockpit's bar also says that the rail is empty on purpose; Direct
+    // Layout's carries the web frame's own controls there.
+    await legacyOnly(
+      test,
+      "the context segment names the context and its empty rail",
+      async () => {
+        await expect(bar.region(page)).toContainText(
+          "no canvas tools apply here",
+        );
+      },
+    );
+    // The whole palette on show: a short window leaves slots to All tools
+    // (editor ADR 1255), and a tool missing there would prove nothing.
+    await page.setViewportSize({ width: 1280, height: 1800 });
+    await expect.poll(() => rail.hidden(page)).toBe(0);
     // Phase F — the rail is a PALETTE, so an inapplicable tool HIDES
     // rather than dimming. `toolIds: []` means nothing authoring applies
     // here, and dimming 60 tools makes the context read as a degraded

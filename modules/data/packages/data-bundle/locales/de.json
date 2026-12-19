@@ -78,6 +78,7 @@
   "data.bindings.manualExprTitle": "erfordert einen manuellen Ausdruck",
   "data.bindings.mapFields": "Felder zuordnen…",
   "data.bindings.mapFieldsTitle": "Die Spalten der Quelle Variablenverknüpfungen zuordnen",
+  "data.bindings.mergeCopyLeft": "inzwischen kam ein anderes Dokument auf den Bildschirm, deshalb ist nichts geschehen",
   "data.bindings.mergeFailed": "Zusammenführung fehlgeschlagen: {reasons}",
   "data.bindings.mergeMultiple": "Mehrere Datensätze pro Seite",
   "data.bindings.mergeRecords": "Datensätze zusammenführen",

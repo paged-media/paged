@@ -151,8 +151,16 @@ fn place_over_existing_link_inverse_restores_and_redo_reapplies() {
 }
 
 #[test]
-fn oval_takes_a_link_but_rejects_fit() {
+fn oval_takes_a_link_and_a_fit() {
     let mut doc = open_doc();
+    let oval_of = |doc: &paged_scene::Document| {
+        doc.spreads
+            .iter()
+            .flat_map(|s| s.spread.ovals.iter())
+            .find(|o| o.self_id.as_deref() == Some("oval1"))
+            .cloned()
+            .expect("oval present")
+    };
     let applied = apply(
         &mut doc,
         &place(
@@ -162,26 +170,23 @@ fn oval_takes_a_link_but_rejects_fit() {
         ),
     )
     .expect("place on oval");
-    let oval = doc
-        .spreads
-        .iter()
-        .flat_map(|s| s.spread.ovals.iter())
-        .find(|o| o.self_id.as_deref() == Some("oval1"))
-        .expect("oval present");
-    assert_eq!(oval.image_link.as_deref(), Some("file:///o.png"));
+    assert_eq!(oval_of(&doc).image_link.as_deref(), Some("file:///o.png"));
     apply(&mut doc, &applied.inverse).expect("undo");
 
-    // `fit` rides IDML's <FrameFittingOption>, which only nests in
-    // Rectangles.
-    let err = apply(
+    // Engine ADR 1398: an oval keeps its <FrameFittingOption> as a
+    // rectangle does, so `fit` sets its fitting rule.
+    let applied = apply(
         &mut doc,
         &place(
             NodeId::Oval("oval1".to_string()),
             Some("file:///o.png"),
             Some("Proportionally"),
         ),
-    );
-    assert!(err.is_err(), "fit on an oval must be rejected");
+    )
+    .expect("fit on an oval");
+    assert!(oval_of(&doc).frame_fitting.is_some());
+    apply(&mut doc, &applied.inverse).expect("undo");
+    assert!(oval_of(&doc).frame_fitting.is_none());
 }
 
 #[test]

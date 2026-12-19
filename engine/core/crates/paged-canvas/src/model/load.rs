@@ -149,7 +149,19 @@ impl CanvasModel {
         // still surfaced via DocumentMeta for the settings dialog.
         let mut color_settings = ColorSettingsState::default();
         let designmap_settings = scene.designmap.color_settings.clone();
-        let icc_bytes = match opts.cmyk_icc_profile {
+        // Engine ADR 1398 — settings paged gave the document (a saved
+        // `.paged`) are its active ones again: the intent, BPC and RGB
+        // policy as set, the working profile when it is registered.
+        let working = designmap_settings.working.clone();
+        if let Some(w) = &working {
+            color_settings.rgb_policy = w.rgb_policy.clone();
+            color_settings.intent = paged_color::Intent::from_name(&w.intent)
+                .unwrap_or(paged_color::Intent::RelativeColorimetric);
+            color_settings.bpc = w.black_point_compensation;
+        }
+        color_settings.kept = working.clone();
+        let explicit_profile = opts.cmyk_icc_profile.is_some();
+        let initial_icc_bytes = match opts.cmyk_icc_profile {
             Some(bytes) => Some(bytes),
             None => designmap_settings.cmyk_profile.as_ref().and_then(|name| {
                 let hit = color_profiles.get(name).cloned();
@@ -158,6 +170,20 @@ impl CanvasModel {
                 }
                 hit
             }),
+        };
+        // The working profile a saved document names, when registered and
+        // no profile was given explicitly; a cleared name later returns to
+        // the document's own (`initial`).
+        let working_hit = working
+            .filter(|_| !explicit_profile)
+            .and_then(|w| w.cmyk_profile)
+            .and_then(|name| color_profiles.get(&name).cloned().map(|b| (name, b)));
+        let icc_bytes = match working_hit {
+            Some((name, bytes)) => {
+                color_settings.cmyk_profile_name = Some(name);
+                Some(bytes)
+            }
+            None => initial_icc_bytes.clone(),
         };
         let resolver =
             build_font_resolver(&font_registry, font_bytes.as_ref(), asset_source.as_ref());
@@ -301,7 +327,7 @@ impl CanvasModel {
             scene_font_resolver: build_font_resolver(&scene_font_registry, None, None),
             asset_source,
             scene_font_registry,
-            initial_icc_bytes: icc_bytes.clone(),
+            initial_icc_bytes,
             icc_bytes,
             color_profiles,
             color_settings,
@@ -495,6 +521,7 @@ impl CanvasModel {
                         }
                     },
                     location: g.location,
+                    locked: g.locked,
                 });
             }
         }

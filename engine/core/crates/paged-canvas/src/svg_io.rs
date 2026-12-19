@@ -105,13 +105,15 @@ pub enum SvgExportError {
     UnknownPage(String),
     /// Some of the items are not on the page.
     Build(String),
+    /// Engine ADR 1399 — the session may not export the document.
+    Refused(String),
 }
 
 impl std::fmt::Display for SvgExportError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             SvgExportError::UnknownPage(p) => write!(f, "no page {p}"),
-            SvgExportError::Build(e) => write!(f, "{e}"),
+            SvgExportError::Build(e) | SvgExportError::Refused(e) => write!(f, "{e}"),
         }
     }
 }
@@ -169,6 +171,9 @@ impl CanvasModel {
         only: &[ElementId],
         options: &SvgExportOptions,
     ) -> Result<(String, SvgReport), SvgExportError> {
+        if let Some(refusal) = self.export_refusal() {
+            return Err(SvgExportError::Refused(refusal));
+        }
         // The export build: the glyph-run side channel is on there, so
         // text can be written as text (and the page is drawn as the
         // exports draw it, without the canvas's markers).

@@ -138,6 +138,15 @@ export const DYNAMIC_SITES = new Map([
       "paged.view.toggleChrome beside the static host-reserved Cmd/Ctrl+\\, which the gate reads.",
   ],
   [
+    "command apps/editor/packages/shell/src/layout/direct/document-commands.ts",
+    "the command that shows an open document (`paged.document.show.<key>`, editor ADR 1250): its " +
+      "ids are the documents open at run time; Next document and Previous document are static.",
+  ],
+  [
+    "menu apps/editor/packages/shell/src/layout/direct/document-commands.ts",
+    "the Window ▸ Documents row per open document: its labels are the documents' names.",
+  ],
+  [
     "command apps/editor/packages/shell/src/layout/direct/workspace-chooser-menu.ts",
     "the Window ▸ Workspace chooser's command per workspace (`paged.workspace.choose.<name>`, " +
       "the brief's chapter 33): its ids are the workspace modes and the user's saved " +

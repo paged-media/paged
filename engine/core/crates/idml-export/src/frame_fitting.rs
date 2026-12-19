@@ -60,6 +60,12 @@ fn exact(v: f32) -> String {
     }
 }
 
+/// The page items that carry a `<FrameFittingOption>`: a rectangle, an
+/// oval or a polygon (engine ADR 1398).
+fn is_host_name(name: &[u8]) -> bool {
+    matches!(name, b"Rectangle" | b"Oval" | b"Polygon")
+}
+
 /// Each `<Rectangle>`'s placed-child transform scales, by `Self` — the
 /// transform this export writes, read back off the bytes.
 fn placed_scales(original: &[u8]) -> HashMap<String, (f32, f32)> {
@@ -107,7 +113,7 @@ fn placed_scales(original: &[u8]) -> HashMap<String, (f32, f32)> {
         }
         if !empty {
             depth += 1;
-            if name == b"Rectangle" {
+            if is_host_name(&name) {
                 hosts.push((depth, attr_value(&e, b"Self")));
             }
         }
@@ -196,16 +202,25 @@ fn patch_option(
     })
 }
 
-/// Bring every `<Rectangle>` the model gives fitting options in line
-/// with them. Byte-identical when nothing differs.
+/// Bring every `<Rectangle>`, `<Oval>` and `<Polygon>` the model gives
+/// fitting options in line with them. Byte-identical when nothing differs.
 pub(crate) fn rewrite_frame_fitting(
     original: &[u8],
     spread: &Spread,
 ) -> Result<Vec<u8>, quick_xml::Error> {
+    // Engine ADR 1398 — an oval's and a polygon's options too.
     let fits: HashMap<&str, &FrameFittingOption> = spread
         .rectangles
         .iter()
-        .filter_map(|r| Some((r.self_id.as_deref()?, r.frame_fitting.as_ref()?)))
+        .map(|r| (&r.self_id, &r.frame_fitting))
+        .chain(spread.ovals.iter().map(|o| (&o.self_id, &o.frame_fitting)))
+        .chain(
+            spread
+                .polygons
+                .iter()
+                .map(|p| (&p.self_id, &p.frame_fitting)),
+        )
+        .filter_map(|(id, ff)| Some((id.as_deref()?, ff.as_ref()?)))
         .collect();
     if fits.is_empty() {
         return Ok(original.to_vec());
@@ -256,7 +271,7 @@ pub(crate) fn rewrite_frame_fitting(
                     }
                 }
                 depth += 1;
-                if name == b"Rectangle" {
+                if is_host_name(&name) {
                     let id = attr_value(&e, b"Self");
                     let ff = id.as_deref().and_then(|id| fits.get(id).copied());
                     let s = id.and_then(|id| scales.get(&id).copied());
@@ -286,14 +301,15 @@ pub(crate) fn rewrite_frame_fitting(
                         }
                     }
                 }
-                if name == b"Rectangle" {
+                if is_host_name(&name) {
                     // A self-closing frame the model gives options:
                     // open it around them.
                     let ff = attr_value(&e, b"Self").and_then(|id| fits.get(id.as_str()).copied());
                     if let Some(ff) = ff {
+                        let end = String::from_utf8_lossy(&name).into_owned();
                         writer.write_event(Event::Start(e.into_owned()))?;
                         write_new(&mut writer, ff, None)?;
-                        writer.write_event(Event::End(BytesEnd::new("Rectangle")))?;
+                        writer.write_event(Event::End(BytesEnd::new(end)))?;
                         buf.clear();
                         continue;
                     }

@@ -44,6 +44,8 @@ use crate::effect_xml::{parse_bool, parse_drop_shadow};
 use crate::util::{attr, parse_tint_attr};
 use crate::ParseError;
 
+pub use crate::frame_fitting::{crop_from_idml, crop_scales, crop_to_idml};
+
 // N5 — these pure model types now live in `paged-model`; re-exported here
 // so `idml_import::*` and every dependent are unchanged.
 pub use paged_model::{
@@ -78,7 +80,7 @@ pub use paged_model::Bounds;
 /// elements (DropShadowSetting, TextFramePreference, PathPointType,
 /// Image, Link) can attach to the right frame.
 #[derive(Debug, Clone, Copy)]
-enum CurrentFrameKind {
+pub(crate) enum CurrentFrameKind {
     Text(usize),
     Rect(usize),
     Oval(usize),
@@ -1181,6 +1183,7 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
                                 orientation: orient,
                                 location: loc,
                                 page_index,
+                                locked: attr(&e, b"Locked").as_deref() == Some("true"),
                             });
                         }
                     }
@@ -2336,22 +2339,13 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
                     }
                 }
                 b"FrameFittingOption" => {
-                    // Attaches to the current Rectangle. The crops are
-                    // InDesign's here, and become the model's frame-space
-                    // insets once the frame's picture transform is known
-                    // (the pass at the end; see `crop_from_idml`).
-                    if let Some(CurrentFrameKind::Rect(i)) =
-                        current_frame.as_ref().map(|cf| cf.kind)
-                    {
-                        out.rectangles[i].frame_fitting = Some(FrameFittingOption {
-                            left_crop: attr(&e, b"LeftCrop").and_then(|s| s.parse().ok()),
-                            top_crop: attr(&e, b"TopCrop").and_then(|s| s.parse().ok()),
-                            right_crop: attr(&e, b"RightCrop").and_then(|s| s.parse().ok()),
-                            bottom_crop: attr(&e, b"BottomCrop").and_then(|s| s.parse().ok()),
-                            fitting_on_empty_frame: attr(&e, b"FittingOnEmptyFrame"),
-                            reference_point: attr(&e, b"FittingAlignment"),
-                            auto_fit: attr(&e, b"AutoFit").and_then(|s| s.parse::<bool>().ok()),
-                        });
+                    // Attaches to the current Rectangle, Oval or Polygon;
+                    // its crops become frame-space insets at the end.
+                    if let Some(slot) = crate::frame_fitting::slot(
+                        &mut out,
+                        current_frame.as_ref().map(|cf| cf.kind),
+                    ) {
+                        *slot = Some(crate::frame_fitting::read_option(&e));
                     }
                 }
                 b"TextPath" => {
@@ -2791,22 +2785,7 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
         }
         buf.clear();
     }
-    // A frame's `<FrameFittingOption>` crops, into the model's frame-space
-    // insets (see [`crop_from_idml`]) — once the placed child's
-    // transform, which follows the option in InDesign's element order,
-    // has been read.
-    for r in &mut out.rectangles {
-        let (Some(ff), Some((sx, sy))) = (
-            r.frame_fitting.as_mut(),
-            r.image_item_transform.as_ref().and_then(crop_scales),
-        ) else {
-            continue;
-        };
-        ff.left_crop = ff.left_crop.map(|v| crop_from_idml(v, sx));
-        ff.right_crop = ff.right_crop.map(|v| crop_from_idml(v, sx));
-        ff.top_crop = ff.top_crop.map(|v| crop_from_idml(v, sy));
-        ff.bottom_crop = ff.bottom_crop.map(|v| crop_from_idml(v, sy));
-    }
+    crate::frame_fitting::crops_to_frame_space(&mut out);
     out.item_names = item_names.clone();
     provenance.item_names = item_names;
     // Engine ADR 1043: an appearance a paged writer baked to a group.
@@ -2824,51 +2803,6 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
     paged_model::media::adopt_labels(&mut out);
     restore_mesh_fills(&mut out);
     Ok((out, provenance))
-}
-
-/// One side of a `<FrameFittingOption>` crop as the model holds it, from
-/// InDesign's value.
-///
-/// InDesign measures a crop from the PICTURE's edge to the frame's, in
-/// the picture's own units (before its `ItemTransform` scales it),
-/// positive where the frame cuts into the picture: a letterboxed
-/// `Proportionally` frame 250.3 pt wide around a picture 1277 units wide
-/// at scale 0.13835 carries `LeftCrop="-266.077"` — the 36.81 pt band
-/// over the scale. Across the corpus's InDesign packages every frame
-/// whose crops are set agrees with that reading of its own transform
-/// and `<GraphicBounds>` (283 of 290; the rest were moved after
-/// cropping). The model's crop (`paged_model::FrameFittingOption`) is
-/// the frame-space inset from the frame's edge to the picture's: the
-/// same distance, the other sign, times the scale.
-///
-/// A `FillProportionally` frame often carries zero crops while its
-/// picture overhangs (InDesign keeps the fit's crop AMOUNT there, and
-/// the transform places the picture); that reads as zero either way.
-pub fn crop_from_idml(idml: f32, scale: f32) -> f32 {
-    let v = -idml * scale;
-    if v == 0.0 {
-        0.0
-    } else {
-        v
-    }
-}
-
-/// [`crop_from_idml`]'s inverse: the model's crop as InDesign spells it.
-pub fn crop_to_idml(model: f32, scale: f32) -> f32 {
-    let v = -model / scale;
-    if v == 0.0 {
-        0.0
-    } else {
-        v
-    }
-}
-
-/// The horizontal and vertical scale crops convert by: the placed
-/// child's transform's, when it neither rotates nor skews the picture
-/// and scales it on both axes. Otherwise `None`, and the crops stay as
-/// spelled — the reader and the writer agree on that.
-pub fn crop_scales(t: &[f32; 6]) -> Option<(f32, f32)> {
-    (t[1] == 0.0 && t[2] == 0.0 && t[0] != 0.0 && t[3] != 0.0).then(|| (t[0].abs(), t[3].abs()))
 }
 
 fn parse_bounds(s: &str) -> Option<Bounds> {

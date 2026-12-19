@@ -155,6 +155,16 @@ impl CanvasModel {
                 tag: tag.clone(),
                 class: class.clone(),
             }),
+            // Engine ADR 1399 — a field's remedy on one target.
+            Mutation::ApplyFieldRemedy {
+                field,
+                frame_id,
+                remedy,
+            } => Some(Operation::ApplyFieldRemedy {
+                field: field.clone(),
+                frame_id: member(frame_id),
+                remedy: *remedy,
+            }),
             _ => None,
         }
     }

@@ -438,6 +438,7 @@ pub fn pie_polygon(oval: &Oval) -> Option<Polygon> {
         image_item_transform: o.image_item_transform,
         image_bytes: o.image_bytes,
         image_clip: o.image_clip,
+        frame_fitting: o.frame_fitting,
         image_adjustments: o.image_adjustments,
         appearance: o.appearance,
         overprint_fill: o.overprint_fill,

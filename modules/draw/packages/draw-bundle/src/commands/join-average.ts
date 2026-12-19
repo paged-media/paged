@@ -69,6 +69,7 @@ import type { AnchorTable, Vec2 } from "@paged-media/vector-geometry";
 import { registerCommand } from "../command-registry";
 import { batchMutationFor } from "./batch-handles";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.joinAverage", {
@@ -347,6 +348,7 @@ async function applyEndpointPlan(
   commandId: string,
   plan: (tables: AnchorTable[]) => EndpointMove[] | null,
 ): Promise<void> {
+  host = hostHere(host);
   const selection = host.selection.get();
   if (selection.length < 1 || selection.length > 2) {
     host.log.debug(
@@ -392,6 +394,7 @@ async function applyEndpointPlan(
  *  only there — it degrades to the documented coincide fallback
  *  (`planJoinEndpoints`), which leaves both paths open. */
 export async function applyJoin(host: BundleHost): Promise<void> {
+  host = hostHere(host);
   const selection = host.selection.get();
   if (selection.length < 1 || selection.length > 2) {
     host.log.debug(
@@ -422,6 +425,7 @@ export async function applyJoin(host: BundleHost): Promise<void> {
  *  an engine without the op the selection degrades to the coincide
  *  fallback, which only MOVES the endpoints together. */
 export async function applyClosePath(host: BundleHost): Promise<void> {
+  host = hostHere(host);
   const selection = host.selection.get();
   if (selection.length === 0) {
     host.log.debug(`${CLOSE_PATH_COMMAND_ID}: no selection — no-op`);

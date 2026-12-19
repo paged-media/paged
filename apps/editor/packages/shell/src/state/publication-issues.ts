@@ -35,7 +35,11 @@
 import { useSyncExternalStore } from "react";
 import type { Camera, ElementId } from "@paged-media/client";
 
-import { scoped, useEditorScope, type EditorScope } from "./editor-scope";
+import {
+  documentScoped,
+  useEditorScope,
+  type EditorScope,
+} from "./editor-scope";
 
 export type IssueKind =
   | "missing-font"
@@ -104,7 +108,7 @@ interface IssuesSlot extends IssuesSnapshot {
   snapshot: IssuesSnapshot;
 }
 
-const ISSUES = scoped("publicationIssues", (): IssuesSlot => ({
+const ISSUES = documentScoped("publicationIssues", (): IssuesSlot => ({
   sources: new Map(),
   issues: [],
   active: null,

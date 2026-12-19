@@ -30,6 +30,7 @@ import {
   graphicStyleOverridden,
   graphicStyleRefOf,
 } from "./graphic-styles";
+import { hostHere, isOnScreen } from "../open-document";
 
 /** The objects linked to `styleId`, and those of them with local changes,
  *  in paint order. */
@@ -62,11 +63,13 @@ export async function revealElement(
   host: BundleHost,
   id: ElementId,
 ): Promise<void> {
+  host = hostHere(host);
   const [geometry] = await host.document
     .elementGeometry([id])
     .catch(() => [] as const);
   const page = geometry?.pageId;
-  if (page) await host.viewport.goToPage(page as PageId).catch(() => false);
+  if (page && isOnScreen(host))
+    await host.viewport.goToPage(page as PageId).catch(() => false);
   await host.selection.set([id]);
 }
 
@@ -75,6 +78,7 @@ export async function returnTo(
   host: BundleHost,
   origin: ReviewOrigin,
 ): Promise<void> {
+  host = hostHere(host);
   if (origin.page) await host.viewport.goToPage(origin.page).catch(() => false);
   await host.selection.set(origin.selection);
 }

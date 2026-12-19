@@ -32,10 +32,11 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { openCanvas } from "../fidelity/canvas-driver";
+import { openCanvas, preloadFonts } from "../fidelity/canvas-driver";
 import {
   elementPageRectPt,
   loadFixture,
+  REPO_ROOT,
   type LoadedFixture,
 } from "./harness/fixtures";
 import { dumpElement } from "./harness/model-dump";
@@ -385,19 +386,23 @@ test.describe("E2E character ops", () => {
     });
   });
 
-  // ── NOT fixture-shaped — engine/harness gaps (W2.1 investigation) ──
-  // Each was probed against the live 0.35.1 wasm with dedicated fixture
-  // content + the right font registered; the blocker is an engine or
-  // harness capability, not missing fixture content. Kept as fixme with
-  // the precise blocker so they flip the day core/the harness closes it.
+  test("AC-E2E-CHAR-fontFamily — characterFontFamily sets the run in the registered family @feat:editor-shell.panels.character @level:happy", async ({
+    page,
+  }) => {
+    await preloadFonts(page, [
+      {
+        family: "JetBrains Mono",
+        ttfPath: `${REPO_ROOT}/corpus/fonts/JetBrainsMono-VF.ttf`,
+      },
+    ]);
+    await charSandwich(page, {
+      path: "characterFontFamily",
+      value: { type: "text", value: "JetBrains Mono" },
+      assertValue: (v) =>
+        expect((v as { value: string }).value).toBe("JetBrains Mono"),
+    });
+  });
 
-  // characterFontFamily round-trips in the MODEL (elementProperties
-  // reports the new family) but the renderer does NOT re-resolve the run
-  // to the switched family — it stays on the loadDocument fallback face.
-  // A `text · family · second` page + registering a 2nd face still paints
-  // identically after the switch. ENGINE/HARNESS GAP: the live
-  // font-family mutation isn't consulted by the layout font resolver.
-  test.fixme("AC-E2E-CHAR-fontFamily — characterFontFamily (runtime family switch not re-resolved by the renderer) @feat:editor-shell.panels.character @level:happy", async () => {});
   // 0.35.2 punch-list fix: the characterLigatures READ + undo contract.
   // Two of the old blockers are closed: elementProperties now reports
   // ligatures default-ON (`true`) for an un-touched run, and the toggle
@@ -433,12 +438,35 @@ test.describe("E2E character ops", () => {
       renderGap: true,
     });
   });
-  // characterLanguage only changes output via a hyphenation break, which
-  // (see paragraph-ops AC-E2E-PARA-hyphenation) produces no render delta
-  // on 0.35.1 even in a narrow column with a long word. ENGINE GAP:
-  // gated on the hyphenation-toggle render gap.
-  test.fixme("AC-E2E-CHAR-language — characterLanguage (gated on the hyphenation-render engine gap) @feat:editor-shell.panels.character @level:happy", async () => {});
-  // characterOtfFeatures is an opaque tag string with no panel write
-  // surface — no `setElementProperty` value shape to drive. ENGINE GAP.
-  test.fixme("AC-E2E-CHAR-otf — characterOtfFeatures (opaque tag string; no panel write surface yet) @feat:editor-shell.panels.character @level:happy", async () => {});
+  test("AC-E2E-CHAR-language — characterLanguage decides how a word is hyphenated @feat:editor-shell.panels.character @level:happy", async ({
+    page,
+  }) => {
+    // Page "text · wrap · hyphenation" (idx 15): two long English words in
+    // a 130 pt column. A text in no language is not hyphenated.
+    const story = await storyAtPage(page, 15);
+    range = storyRange(story.selfId, 0, story.characterCount);
+    const frame = fx.frames.find((f) => f.pageIndex === 15)!;
+    pageInfo = fx.pages[15]!;
+    region = (await elementPageRectPt(page, frame.ref))!;
+    await charSandwich(page, {
+      path: "characterLanguage",
+      value: { type: "text", value: "$ID/[No Language]" },
+      assertValue: (v) =>
+        expect((v as { value: string }).value).toBe("$ID/[No Language]"),
+    });
+  });
+  // The tags of characterOtfFeatures are kept with the run; the renderer
+  // reads the typed OTF attributes instead (2026-12-19), so no pixel moves.
+  // `renderGap` fails the day it reads them.
+  test("AC-E2E-CHAR-otf — characterOtfFeatures round-trips its tags @feat:editor-shell.panels.character @level:happy", async ({
+    page,
+  }) => {
+    await charSandwich(page, {
+      path: "characterOtfFeatures",
+      value: { type: "text", value: "onum frac" },
+      assertValue: (v) =>
+        expect((v as { value: string }).value).toBe("onum frac"),
+      renderGap: true,
+    });
+  });
 });

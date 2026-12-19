@@ -37,9 +37,13 @@ export interface OutputMethods {
 export function outputChoice(
   queries: ReadonlyMap<string, unknown>,
   emit: () => void,
+  /** Where the choice is kept: with its document. */
+  memory: () => { output: string | null },
 ) {
-  let output: string | null = null;
-  const chosen = () => (output !== null && queries.has(output) ? output : null);
+  const chosen = () => {
+    const { output } = memory();
+    return output !== null && queries.has(output) ? output : null;
+  };
   return {
     state(): OutputState {
       const q = chosen();
@@ -47,7 +51,7 @@ export function outputChoice(
     },
     methods: {
       setOutput(query: string | null): void {
-        output = query;
+        memory().output = query;
         emit();
       },
       outputQuery(): string | null {

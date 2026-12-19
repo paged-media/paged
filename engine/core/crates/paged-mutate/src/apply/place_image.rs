@@ -18,8 +18,8 @@
 
 //! v43 (D-14) — `Operation::PlaceImage`: set/clear a graphic frame's
 //! `image_link` (the parsed `LinkResourceURI` lane the renderer
-//! resolves through `AssetResolver::resolve_image`) plus, on
-//! Rectangles, the `FittingOnEmptyFrame` fit. The op deliberately does
+//! resolves through `AssetResolver::resolve_image`) plus the
+//! `FittingOnEmptyFrame` fit (rectangles, ovals and polygons). The op deliberately does
 //! NOT touch `has_image_element` / `image_bytes` /
 //! `image_item_transform`: a uri the resolver can't serve leaves the
 //! frame rendering exactly as before (no missing-image badge for a
@@ -40,70 +40,21 @@ pub(super) fn apply_place_image(
     image_uri: Option<&str>,
     fit: Option<&str>,
 ) -> Result<AppliedOperation, OperationError> {
-    // `fit` rides IDML's `<FrameFittingOption>`, which only nests in
-    // Rectangles — reject early so the inverse never has to restore a
-    // fit we couldn't have written.
-    if fit.is_some() && !matches!(frame, NodeId::Rectangle(_)) {
-        return Err(OperationError::UnsupportedProperty {
-            node: frame.clone(),
-            path: PropertyPath::FrameFittingType,
-        });
-    }
-
-    let prior_link: Option<String>;
-    let mut prior_fit: Option<String> = None;
-    match frame {
+    // `fit` rides IDML's `<FrameFittingOption>`, which nests in a
+    // rectangle, an oval or a polygon (engine ADR 1398: the latter two).
+    let slots = match frame {
+        // A picture frame standing in text is a Rectangle of its story.
+        NodeId::Rectangle(id) if super::anchored_look::names_anchored(doc, frame) => {
+            anchored_picture_mut(doc, id).map(|f| (&mut f.image_link, &mut f.frame_fitting))
+        }
         NodeId::Rectangle(id) => {
-            // A picture frame standing in text is a Rectangle of its story.
-            let slots = if super::anchored_look::names_anchored(doc, frame) {
-                anchored_picture_mut(doc, id).map(|f| (&mut f.image_link, &mut f.frame_fitting))
-            } else {
-                find_rectangle_mut(doc, id).map(|r| (&mut r.image_link, &mut r.frame_fitting))
-            };
-            let (link, fitting) =
-                slots.ok_or_else(|| OperationError::NodeNotFound(frame.clone()))?;
-            prior_link = std::mem::replace(link, image_uri.map(|u| u.to_string()));
-            if let Some(fit) = fit {
-                let prev_type = fitting
-                    .as_ref()
-                    .and_then(|f| f.fitting_on_empty_frame.clone());
-                // Inverse vocabulary: `Some("")` = "fit was unset"
-                // (mirrors the FrameFittingType property arm's
-                // empty-string-clears convention).
-                prior_fit = Some(prev_type.unwrap_or_default());
-                let new_type = (!fit.is_empty()).then(|| fit.to_string());
-                match fitting.as_mut() {
-                    Some(f) => {
-                        f.fitting_on_empty_frame = new_type;
-                        // Clearing the last knob leaves no fitting option,
-                        // so undoing a fit on a frame that had none
-                        // restores none (finding SCR-5).
-                        if f.is_empty() {
-                            *fitting = None;
-                        }
-                    }
-                    None => {
-                        if new_type.is_some() {
-                            *fitting = Some(paged_model::FrameFittingOption {
-                                fitting_on_empty_frame: new_type,
-                                ..Default::default()
-                            });
-                        }
-                    }
-                }
-            }
+            find_rectangle_mut(doc, id).map(|r| (&mut r.image_link, &mut r.frame_fitting))
         }
         NodeId::Oval(id) => {
-            let oval = find_oval_mut(doc, id)
-                .ok_or_else(|| OperationError::NodeNotFound(frame.clone()))?;
-            prior_link = oval.image_link.clone();
-            oval.image_link = image_uri.map(|u| u.to_string());
+            find_oval_mut(doc, id).map(|r| (&mut r.image_link, &mut r.frame_fitting))
         }
         NodeId::Polygon(id) => {
-            let poly = find_polygon_mut(doc, id)
-                .ok_or_else(|| OperationError::NodeNotFound(frame.clone()))?;
-            prior_link = poly.image_link.clone();
-            poly.image_link = image_uri.map(|u| u.to_string());
+            find_polygon_mut(doc, id).map(|r| (&mut r.image_link, &mut r.frame_fitting))
         }
         other => {
             return Err(OperationError::InvalidValue {
@@ -111,6 +62,38 @@ pub(super) fn apply_place_image(
                 path: PropertyPath::FrameFittingType,
                 reason: "PlaceImage targets Rectangle / Oval / Polygon frames".to_string(),
             })
+        }
+    };
+    let (link, fitting) = slots.ok_or_else(|| OperationError::NodeNotFound(frame.clone()))?;
+    let prior_link = std::mem::replace(link, image_uri.map(|u| u.to_string()));
+    let mut prior_fit: Option<String> = None;
+    if let Some(fit) = fit {
+        let prev_type = fitting
+            .as_ref()
+            .and_then(|f| f.fitting_on_empty_frame.clone());
+        // Inverse vocabulary: `Some("")` = "fit was unset"
+        // (mirrors the FrameFittingType property arm's
+        // empty-string-clears convention).
+        prior_fit = Some(prev_type.unwrap_or_default());
+        let new_type = (!fit.is_empty()).then(|| fit.to_string());
+        match fitting.as_mut() {
+            Some(f) => {
+                f.fitting_on_empty_frame = new_type;
+                // Clearing the last knob leaves no fitting option,
+                // so undoing a fit on a frame that had none
+                // restores none (finding SCR-5).
+                if f.is_empty() {
+                    *fitting = None;
+                }
+            }
+            None => {
+                if new_type.is_some() {
+                    *fitting = Some(paged_model::FrameFittingOption {
+                        fitting_on_empty_frame: new_type,
+                        ..Default::default()
+                    });
+                }
+            }
         }
     }
 

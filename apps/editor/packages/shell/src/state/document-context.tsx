@@ -19,11 +19,9 @@
 
 import {
   createContext,
-  useCallback,
   useContext,
   useLayoutEffect,
   useMemo,
-  useState,
   type PropsWithChildren,
 } from "react";
 
@@ -33,7 +31,20 @@ import type {
   ResolutionResult,
 } from "@paged-media/client";
 
-import { useInteractionCoordinator } from "../interaction/coordinator";
+import {
+  interactionCoordinatorOf,
+  useInteractionCoordinator,
+} from "../interaction/coordinator";
+import {
+  documentState,
+  useDocumentScope,
+  useDocumentState,
+} from "./document-state";
+import {
+  documentScoped,
+  isActiveDocumentScope,
+  type EditorScope,
+} from "./editor-scope";
 
 /**
  * Where a document load is (UXI-PRF-003; strategy §9.1; editor ADR "Docks
@@ -123,36 +134,117 @@ interface DocumentContextValue {
 
 const Context = createContext<DocumentContextValue | null>(null);
 
-export function DocumentProvider({ children }: PropsWithChildren) {
-  const [handle, setHandle] = useState<DocumentHandle | null>(null);
-  const [sourceName, setSourceName] = useState<string | null>(null);
-  const [loading, setLoading] = useState<LoadingState | null>(null);
-  const [snapshots, setSnapshots] = useState<Map<PageId, string>>(new Map());
-  const [snapshotsReady, setSnapshotsReady] = useState(false);
-  const [resolution, setResolution] = useState<ResolutionResult | null>(null);
-  // The interaction contract (§7.2, `UXI-INV-015`): a document replaced or
-  // closed ends every open gesture first, and an answer asked of the old
-  // document is never applied to the new one (the document epoch).
+// One of each per open document (editor ADR 1250, rows 17 and 26).
+const HANDLE = documentState<DocumentHandle | null>(
+  "documentHandle",
+  () => null,
+);
+const SOURCE_NAME = documentState<string | null>("documentName", () => null);
+const LOADING = documentState<LoadingState | null>(
+  "documentLoading",
+  () => null,
+);
+const SNAPSHOTS = documentState<Map<PageId, string>>(
+  "documentSnapshots",
+  () => new Map(),
+);
+const SNAPSHOTS_READY = documentState("documentSnapshotsReady", () => false);
+const RESOLUTION = documentState<ResolutionResult | null>(
+  "documentResolution",
+  () => null,
+);
+
+/** One open document's record outside React: what the loader, a command or
+ *  the document row reads and writes, whichever document is on screen. */
+export interface DocumentRecord {
+  handle(): DocumentHandle | null;
+  sourceName(): string | null;
+  loading(): LoadingState | null;
+  readonly setHandle: DocumentContextValue["setHandle"];
+  readonly setSourceName: DocumentContextValue["setSourceName"];
+  readonly setLoading: DocumentContextValue["setLoading"];
+  readonly setSnapshots: DocumentContextValue["setSnapshots"];
+  readonly setSnapshotsReady: DocumentContextValue["setSnapshotsReady"];
+  readonly setResolution: DocumentContextValue["setResolution"];
+  readonly resetForNewDocument: () => void;
+  /** Hear a change of the handle, the name or the load. */
+  subscribe(listener: () => void): () => void;
+}
+
+const RECORD = documentScoped("documentRecord", (scope): DocumentRecord => {
+  const handle = scope.get(HANDLE);
+  const name = scope.get(SOURCE_NAME);
+  const loading = scope.get(LOADING);
+  const snapshots = scope.get(SNAPSHOTS);
+  const ready = scope.get(SNAPSHOTS_READY);
+  const resolution = scope.get(RESOLUTION);
+  return {
+    handle: handle.get,
+    sourceName: name.get,
+    loading: loading.get,
+    setHandle: handle.write,
+    setSourceName: name.write,
+    setLoading: loading.write,
+    setSnapshots: snapshots.write,
+    setSnapshotsReady: ready.write,
+    setResolution: resolution.write,
+    resetForNewDocument() {
+      // A load is starting: what was asked of the open document is stale.
+      // A document behind another has no gesture and no pending answer of
+      // the screen's to end.
+      if (isActiveDocumentScope(scope))
+        interactionCoordinatorOf(scope).documentChanged("document-load");
+      snapshots.write((prev) => {
+        for (const url of prev.values()) URL.revokeObjectURL(url);
+        return new Map();
+      });
+      resolution.write(null);
+      ready.write(false);
+      // The loader re-sets sourceName right after this reset; clearing
+      // here keeps a failed load from wearing the previous file's name.
+      name.write(null);
+    },
+    subscribe(listener) {
+      const off = [handle, name, loading].map((s) => s.subscribe(listener));
+      return () => {
+        for (const un of off) un();
+      };
+    },
+  };
+});
+
+/** The record of the document of `scope`. */
+export function documentRecordOf(scope: EditorScope): DocumentRecord {
+  return scope.get(RECORD);
+}
+
+/** Draws the record of the document of its scope. `headless`: for the
+ *  services of an open document that may not be the one on screen. */
+export function DocumentProvider({
+  headless = false,
+  children,
+}: PropsWithChildren<{ headless?: boolean }>) {
+  const scope = useDocumentScope();
+  const [handle, setHandle] = useDocumentState(scope, HANDLE);
+  const [sourceName, setSourceName] = useDocumentState(scope, SOURCE_NAME);
+  const [loading, setLoading] = useDocumentState(scope, LOADING);
+  const [snapshots, setSnapshots] = useDocumentState(scope, SNAPSHOTS);
+  const [snapshotsReady, setSnapshotsReady] = useDocumentState(
+    scope,
+    SNAPSHOTS_READY,
+  );
+  const [resolution, setResolution] = useDocumentState(scope, RESOLUTION);
+  const { resetForNewDocument } = documentRecordOf(scope);
+  // The interaction contract (§7.2, `UXI-INV-015`): a document replaced,
+  // closed or switched away from ends every open gesture first, and an
+  // answer asked of the old document is never applied to the new one (the
+  // document epoch).
   const interactions = useInteractionCoordinator();
   const docId = handle?.docId ?? null;
   useLayoutEffect(() => {
+    if (headless) return;
     interactions.documentChanged(docId ? "document-open" : "document-close");
-  }, [interactions, docId]);
-
-  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const resetForNewDocument = useCallback(() => {
-    // A load is starting: what was asked of the open document is stale.
-    interactions.documentChanged("document-load");
-    setSnapshots((prev) => {
-      for (const url of prev.values()) URL.revokeObjectURL(url);
-      return new Map();
-    });
-    setResolution(null);
-    setSnapshotsReady(false);
-    // The loader re-sets sourceName right after this reset; clearing
-    // here keeps a failed load from wearing the previous file's name.
-    setSourceName(null);
-  }, [interactions]);
+  }, [headless, interactions, docId]);
 
   // eslint-disable-next-line no-restricted-syntax -- its type argument types the value (ADR 229)
   const value = useMemo<DocumentContextValue>(
@@ -173,11 +265,17 @@ export function DocumentProvider({ children }: PropsWithChildren) {
     }),
     [
       handle,
+      setHandle,
       sourceName,
+      setSourceName,
       loading,
+      setLoading,
       snapshots,
+      setSnapshots,
       snapshotsReady,
+      setSnapshotsReady,
       resolution,
+      setResolution,
       resetForNewDocument,
     ],
   );

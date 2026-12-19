@@ -47,7 +47,9 @@ import {
 
 import { resolveBindings } from "./bindings";
 import { engineDocument } from "./engine-document";
+import { reclaimResources } from "./engine-inputs";
 import { loadWebEngine, type WebEngine } from "./engine-loader";
+import { hostHere, onScreen } from "./open-document";
 import { overlayChannel } from "./overlay-channel";
 
 /** Frame-content point → page-local point. */
@@ -102,9 +104,10 @@ export async function outlineEntryBoxes(
   index: number,
   engineOf: () => Promise<WebEngine | null> = () => loadWebEngine(host),
 ): Promise<{ boxes: InspectBox[]; geometry: ElementGeometryItem | null }> {
+  const here = hostHere(host);
   const engine = await engineOf();
   if (!engine?.renderInspected) return { boxes: [], geometry: null };
-  const [g] = await host.document.elementGeometry([id]);
+  const [g] = await here.document.elementGeometry([id]);
   if (!g?.bounds) return { boxes: [], geometry: null };
   const widthPx = Math.round(
     Math.max(0, g.bounds[3] - g.bounds[1]) * PX_PER_PT,
@@ -112,12 +115,10 @@ export async function outlineEntryBoxes(
   const heightPx = Math.round(
     Math.max(0, g.bounds[2] - g.bounds[0]) * PX_PER_PT,
   );
-  const bound = (await resolveBindings(host, id, source)).vars;
-  const out = engine.renderInspected(
-    engineDocument(source, bound).html,
-    widthPx,
-    heightPx,
-  );
+  const bound = (await resolveBindings(here, id, source)).vars;
+  const { html } = engineDocument(source, bound);
+  await reclaimResources(here, engine, html);
+  const out = engine.renderInspected(html, widthPx, heightPx);
   if (!out) return { boxes: [], geometry: g };
   return {
     boxes: boxesForOutline(out.boxes, tagOutline(source.html), index),
@@ -137,13 +138,16 @@ export async function highlightOutlineEntry(
   index: number,
   engineOf: () => Promise<WebEngine | null> = () => loadWebEngine(host),
 ): Promise<number> {
+  const here = hostHere(host);
   const { boxes, geometry } = await outlineEntryBoxes(
-    host,
+    here,
     id,
     source,
     index,
     engineOf,
   );
+  // The overlay is the one of the document on screen.
+  if (!onScreen(here)) return boxes.length;
   if (!geometry) {
     setOverlay(host, null);
     return 0;

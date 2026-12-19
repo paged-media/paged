@@ -30,7 +30,12 @@ import type {
   DataTableInfo,
 } from "@paged-media/plugin-api";
 import { createDataRegistry } from "@paged-media/plugin-sdk";
-import { createEditorScope, setDataDoorSource } from "@paged-media/shell";
+import {
+  createEditorScope,
+  PropertyField,
+  setDataDoorSource,
+} from "@paged-media/shell";
+import { ALL_PROPERTIES_COMMAND } from "@paged-media/shell/state/property-reveal";
 
 import { InspectorPanel } from "../../src/panels/inspector/inspector-panel";
 import { richScene, type RichScene } from "./fixtures";
@@ -391,6 +396,159 @@ describe("All properties and bindings: the source beside the value", () => {
       h.root.querySelector('[data-inspector-binding="frameStrokeWeight"]')!
         .textContent,
     ).toBe("frameStrokeWeight ← papers · weight");
+  });
+
+  test("DL-22.09 — All properties from the Leading field lands on Leading; bound to a numeric point field from there, after the record picker focus, the source badge and the resolved value all refer to Leading, and the binding finds the headline after text is typed before it", async () => {
+    covers("panel:paged.inspector");
+    const SPECS: DataTableInfo = {
+      name: "specs",
+      kind: "query",
+      schema: {
+        fields: [
+          { name: "sku", ty: "text" },
+          { name: "leading", ty: "float" },
+        ],
+      },
+      rowCount: 1,
+      revision: "1",
+      writable: true,
+    };
+    const ROWS = [{ sku: "T-1", leading: 104 }];
+    const bound: DataBindingInfo[] = [];
+    const backend = createDataRegistry();
+    const scope = createEditorScope();
+    setDataDoorSource(scope, backend);
+    const service: DataService = {
+      tables: () => [SPECS],
+      records: async () => ({ schema: SPECS.schema, columns: [], rowCount: 0 }),
+      async evaluate(_query, expr, record) {
+        const row = ROWS[record] as Record<string, unknown> | undefined;
+        const m = /^\[?(\w+)\]?$/.exec(expr);
+        if (!m || !row || !(m[1]! in row))
+          return { display: "", value: null, error: "not understood" };
+        return { display: String(row[m[1]!]), value: row[m[1]!] };
+      },
+      async bind(spec) {
+        const b = { ...spec, id: `b${bound.length + 1}` };
+        bound.push(b);
+        door?.changed({ table: "specs", revision: String(bound.length + 1) });
+        return b;
+      },
+      bindings: async () => bound,
+    };
+    let door: ReturnType<typeof backend.serve> | null = null;
+    act(() => {
+      door = backend.serve("media.paged.data", service);
+    });
+    // A Leading field elsewhere (the Character panel's), beside All
+    // properties.
+    function Both() {
+      return (
+        <>
+          <div data-testid="elsewhere">
+            <PropertyField
+              path="characterLeading"
+              scope="content"
+              label="Leading"
+            />
+          </div>
+          <InspectorPanel />
+        </>
+      );
+    }
+    const h = await mountPanel(Both, {
+      id: "paged.inspector",
+      document: featureTitleDocument(),
+      scope,
+    });
+    const shown = h.spyCommand(ALL_PROPERTIES_COMMAND);
+    await h.selectText(
+      FEATURE.headlineStory,
+      FEATURE.headlineContentStart,
+      FEATURE.headlineContentStart + FEATURE.headline.length,
+    );
+    await h.settle();
+    const menuOn = async (el: HTMLElement) => {
+      await h.act(() => {
+        el.dispatchEvent(
+          new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            clientX: 10,
+            clientY: 10,
+          }),
+        );
+      });
+    };
+    const focusedRow = () => document.activeElement?.closest("[data-property]");
+
+    // All properties from the field elsewhere lands on Leading.
+    await menuOn(
+      h.root.querySelector<HTMLElement>(
+        '[data-testid="elsewhere"] [data-property-field="characterLeading"]',
+      )!,
+    );
+    await h.click(
+      document.querySelector<HTMLElement>('[data-menu-item="all-properties"]')!,
+    );
+    await h.settle();
+    expect(shown).toHaveLength(1);
+    expect(focusedRow()?.getAttribute("data-property")).toBe(
+      "characterLeading",
+    );
+    expect(focusedRow()?.getAttribute("data-property-scope")).toBe("content");
+    expect(focusedRow()?.getAttribute("aria-current")).toBe("true");
+
+    // Bind it to the record's leading from its own menu there.
+    await menuOn(
+      h.root.querySelector<HTMLElement>(
+        '[data-inspector-text] [data-property-field="characterLeading"]',
+      )!,
+    );
+    expect(
+      document.querySelector('[data-menu-item="all-properties"]'),
+    ).toBeNull();
+    await h.click(
+      document.querySelector<HTMLElement>('[data-menu-item="bind-to-data"]')!,
+    );
+    await h.settle();
+    expect(
+      document
+        .querySelector("[data-bind-popover]")!
+        .getAttribute("data-bind-path"),
+    ).toBe("characterLeading");
+    await h.click(
+      document.querySelector<HTMLElement>("[data-bind-field='leading']")!,
+    );
+    await h.click(document.querySelector<HTMLElement>("[data-bind-confirm]")!);
+    await h.settle();
+    await h.act(() => new Promise((r) => setTimeout(r, 0)));
+    await h.settle();
+    expect(bound).toHaveLength(1);
+    expect(bound[0]!.path).toBe("characterLeading");
+    // A lasting target: the headline's label, not its offsets.
+    expect(bound[0]!.target).toMatch(/^storyRange\[label\.x-paged:oid\*=/);
+    expect(focusedRow()?.getAttribute("data-property")).toBe(
+      "characterLeading",
+    );
+    expect(
+      h.root.querySelector('[data-inspector-source="characterLeading"]')!
+        .textContent,
+    ).toBe("Bound to specs · leading");
+    expect(
+      h.root.querySelector('[data-inspector-resolved="characterLeading"]')!
+        .textContent,
+    ).toBe("104 at record 1");
+
+    // Text typed before the headline: the binding still finds it.
+    const start = FEATURE.headlineStart;
+    await h.mutate({
+      op: "insertText",
+      args: { storyId: FEATURE.headlineStory, offset: 0, text: "Now " },
+    } as never);
+    expect(await h.objects.model.objects.query(bound[0]!.target!)).toEqual([
+      `storyRange:${FEATURE.headlineStory}@${start + 4}..${start + 4 + FEATURE.headline.length}`,
+    ]);
   });
 
   test("no data door: the Bindings tab says no data is connected", async () => {

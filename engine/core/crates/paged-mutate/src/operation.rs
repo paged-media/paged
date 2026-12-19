@@ -40,6 +40,7 @@ mod review;
 mod style;
 mod support;
 mod table;
+mod target_effect;
 mod text;
 mod theme;
 mod transform;
@@ -56,6 +57,7 @@ pub use review::*;
 pub use style::*;
 pub use support::*;
 pub use table::*;
+pub use target_effect::*;
 pub use text::*;
 pub use theme::*;
 pub use transform::*;
@@ -98,88 +100,9 @@ pub enum Operation {
     /// v59 — **Arrange**: restack a page item WITHIN the sibling list it
     /// already belongs to. The one z-order primitive; nothing else in
     /// the algebra could express "bring to front".
-    ///
-    /// # Why this is not `MoveNode`
-    ///
-    /// `MoveNode { new_parent, position }` moves a node between spreads
-    /// and positions it in its KIND vec (`Spread::text_frames`,
-    /// `::rectangles`, …). That vec is not paint order: the renderer,
-    /// the hit-tester and the scene tree all walk
-    /// [`paged_model::Spread::frames_in_order`] whenever it is
-    /// non-empty, and `MoveNode`'s forward path re-registers the node
-    /// with `z_slot: None` — i.e. **on top**, whatever `position` said.
-    /// So on any parsed document `MoveNode` cannot express a z change
-    /// at all, and on a synthesised one it can only permute within a
-    /// single kind. `ReorderNode` operates on the z table itself.
-    ///
-    /// # Scope — the containment guarantee
-    ///
-    /// The op takes **no parent**. It locates the node's current
-    /// sibling list and permutes that list in place:
-    ///
-    ///   * top-level page item → the spread's `frames_in_order`
-    ///     (materialised first via the render-neutral
-    ///     `ensure_frames_in_order` when the parse left it empty);
-    ///   * group member → that `Group::members`;
-    ///   * B-18 pasted-in child → that `Spread::nested_children` entry.
-    ///
-    /// Because the destination list is *derived* from where the node
-    /// already is, a reorder can never move an item out of a group,
-    /// into a container behind [`Operation::PasteInto`]'s validation,
-    /// or across spreads. Containment is structural, not checked.
-    /// Reparenting stays with the ops built for it — `PasteInto` /
-    /// `ReleaseFrom`, `CreateGroup` / `DissolveGroup`, `MoveNode`.
-    ///
-    /// An item that is nobody's sibling — a C-28 opacity-mask artwork,
-    /// which is consumed BY the mask and painted from no list — is
-    /// rejected with an honest error rather than silently no-op'd.
-    ///
-    /// # Honest limit — Arrange is WITHIN a layer
-    ///
-    /// The renderer sorts `frames_in_order` by `ItemLayer` before it
-    /// paints (Q-10, `paged_renderer::pipeline::build_engine`), so the
-    /// z table is only the tiebreaker *within* a layer. Bring-to-front
-    /// therefore cannot lift an item above one on a higher layer — the
-    /// op applies and the table changes, but nothing moves on canvas.
-    /// This is InDesign's model, where crossing layers is a different
-    /// gesture, not an Arrange. Pinned by
-    /// `a_layer_sort_outranks_arrange_within_the_spread`.
-    ///
-    /// **THAT GESTURE IS A DIFFERENT OP (C-35, closed at v62).** Moving
-    /// an item ACROSS layers is `SetProperty(ItemLayer)`, not a
-    /// reorder: `apply_move_node` still accepts only `NodeId::Spread`
-    /// as a parent, because a layer is not a container in IDML — it is
-    /// a reference each leaf item carries. Reorder positions an item
-    /// within its layer; `ItemLayer` chooses the layer. Both are
-    /// needed, and a Layers panel drives both.
-    ///
-    /// This comment used to say the gesture was INEXPRESSIBLE and that
-    /// adding it was "a wire change tracked as its own decision". That
-    /// decision was taken; the path exists and the note below is what
-    /// replaced it.
-    ///
-    /// # Both save paths carry it
-    ///
-    /// The new order rides `Spread::frames_in_order`, so it survives a
-    /// `.paged` save (the native model part). It now survives `.idml`
-    /// too: the writer gained a z-reorder save-back lane
-    /// (`idml-export`'s `reorder.rs`) that splices each page item's
-    /// serialised BYTES into its new slot. Byte-splicing rather than
-    /// re-minting is the load-bearing choice — the `write_new_*`
-    /// emitters rebuild only what the model tracks, so a re-mint would
-    /// silently strip `<Image>`, `<TextWrapPreference>`,
-    /// `<ClippingPathSettings>` and every unparsed attribute the first
-    /// time someone pressed bring-to-front. Pinned by
-    /// `a_reorder_survives_both_paged_and_idml_export`.
-    ///
-    /// # Inverse
-    ///
-    /// Always `ReorderNode { node, target: Index(slot_it_came_from) }`,
-    /// whichever verb was applied — the same "exact stacking slot"
-    /// property `RemoveNode`'s `z_slot` was built to preserve. One undo
-    /// restores the previous order bytewise. `Index` counts the node's
-    /// FINAL slot in the resulting list (0 = backmost / painted first),
-    /// so remove-at-`to` + insert-at-`from` is an exact reversal.
+    /// The design (why it is not `MoveNode`, the containment guarantee,
+    /// the layer limit, both save paths, the inverse) is the module doc of
+    /// `apply/reorder.rs`.
     ReorderNode {
         node: NodeId,
         target: ZOrderTarget,
@@ -1643,6 +1566,12 @@ pub enum Operation {
         tag: Option<String>,
         class: Option<String>,
     },
+    /// Engine ADR 1399 — `field`'s approved remedy on `frame_id` (`None`: off). Inverse: a batch.
+    ApplyFieldRemedy {
+        field: String,
+        frame_id: String,
+        remedy: Option<paged_template::OverflowRemedy>,
+    },
     /// Engine ADR 1394 — Replace Font: the styles holding `family`
     /// (`style`) and the runs still set in it take `with_family`
     /// (`with_style`, else each keeps its style). Inverse: a batch.
@@ -1821,6 +1750,9 @@ pub enum Operation {
         page_index: u32,
         #[serde(default)]
         guide_id: Option<String>,
+        /// Engine ADR 1398 — a restored guide keeps its lock.
+        #[serde(default)]
+        locked: bool,
     },
     /// W0.5 — move an existing guide to a new perpendicular-axis
     /// position. Inverse carries the prior position.
@@ -2205,9 +2137,7 @@ pub enum Operation {
     // a footer band (the last M rows). Header / footer rows replay
     // across NextTextFrame breaks (see `pipeline/tables.rs`). These ops
     // grow / shrink those bands. Insert mints an empty row at the band
-    // boundary and bumps the band count; the inverse removes it. All
-    // ride v35 — additive `Operation` variants on the unpublished
-    // protocol (the W1.22 list-definition precedent).
+    // boundary and bumps the band count; the inverse removes it.
     /// W1.12a — insert an empty row at the TOP of the header band
     /// (header index 0; existing header rows + the whole body shift
     /// down by one). `header_row_count` increments. Inverse:
@@ -2263,5 +2193,28 @@ pub enum Operation {
         col: u32,
         row_span: u32,
         column_span: u32,
+    },
+    /// Engine ADR 1398 — one InDesign effect field (`path`, an object-level
+    /// `frame{Family}{Field}` path) of a page item's fill, stroke or content
+    /// target, written by the object path's setter on that target's effects.
+    /// Inverse: the target's stack path with a snapshot.
+    SetTargetEffectProperty {
+        node: NodeId,
+        target: EffectTargetName,
+        path: PropertyPath,
+        value: Value,
+    },
+    /// Engine ADR 1398 — lock or unlock one ruler guide; a locked guide
+    /// refuses `MoveGuide`. Inverse: the prior lock.
+    SetGuideLocked {
+        guide_id: String,
+        locked: bool,
+    },
+    /// Engine ADR 1398 — internal: text frame `frame_id` takes story
+    /// `story_id` (a framed story leaving its frames for a path).
+    /// Inverse: the frame's prior story.
+    SetFrameStory {
+        frame_id: String,
+        story_id: Option<String>,
     },
 }

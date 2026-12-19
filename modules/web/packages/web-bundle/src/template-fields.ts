@@ -65,6 +65,7 @@ import { discoverWebFrames } from "./auto-render";
 import { bakeWebFlows, bakeWebFrame } from "./bake";
 import { resolveDocumentVars } from "./bindings";
 import { loadWebEngine } from "./engine-loader";
+import { hostHere, onScreen } from "./open-document";
 import { ingestHtml } from "./panels/ingest";
 import { DOCUMENT_VALUE_KEY, loadWebSource } from "./source-part";
 
@@ -77,6 +78,8 @@ const M = defineMessages("web.templateFields", {
   notWebFrame: "Item {item} is not a web frame.",
   sourceMissing: "The source of web frame {item} is missing.",
   undoLabel: "Fill template field",
+  documentLeft:
+    "Another document came on screen before the value was written. Nothing was changed.",
   // `{why}` is the reason in its parentheses (see web.source.tags).
   notAllowed:
     "The template does not let this field change the web frame {why}.",
@@ -179,6 +182,8 @@ async function writeAndRender(
   path: string,
   value: unknown,
 ): Promise<TemplateFieldWrite> {
+  // The object registry writes into the document on screen.
+  if (!onScreen(host)) return refuse(t(M.documentLeft));
   const out = await ctx.objects.set(address, path, value, {
     label: t(M.undoLabel),
   });
@@ -350,13 +355,24 @@ function cssVarKind(host: BundleHost): TemplateFieldKindContribution<string> {
   };
 }
 
+/** A field kind whose reads and writes stay in the document they began
+ *  in. */
+function heldKind(
+  host: BundleHost,
+  kind: (host: BundleHost) => TemplateFieldKindContribution<string>,
+): TemplateFieldKindContribution<string> {
+  return {
+    ...kind(host),
+    read: (ctx, field) => kind(hostHere(host)).read(ctx, field),
+    write: (ctx, field, value) => kind(hostHere(host)).write(ctx, field, value),
+  };
+}
+
 /** paged.web's template field kinds, over `host` (headless). */
 export function webTemplateFields(
   host: BundleHost,
 ): TemplateFieldKindContribution[] {
-  return [
-    valueKind(host),
-    sourceKind(host),
-    cssVarKind(host),
-  ] as TemplateFieldKindContribution[];
+  return [valueKind, sourceKind, cssVarKind].map((kind) =>
+    heldKind(host, kind),
+  ) as TemplateFieldKindContribution[];
 }

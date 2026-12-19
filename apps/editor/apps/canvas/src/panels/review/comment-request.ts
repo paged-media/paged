@@ -27,7 +27,7 @@
 // selections are the very ones the command saw, so a later click
 // elsewhere is commented on as the panel always did.
 
-import { scoped, type EditorScope } from "@paged-media/shell";
+import { documentScoped, type EditorScope } from "@paged-media/shell";
 
 import type { NewTarget } from "./comments-model";
 
@@ -37,7 +37,7 @@ interface Pending {
   content: unknown;
 }
 
-const REQUEST = scoped("commentRequest", () => ({
+const REQUEST = documentScoped("commentRequest", () => ({
   pending: null as Pending | null,
   /** Bumped by every request: the panel focuses its field on a change. */
   seq: 0,

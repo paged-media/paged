@@ -17,21 +17,16 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// SDK Phase 5 / gallery pixel-parity — Frame Fitting fields. Split
-// in two so the panel can interleave the reference-point grid
-// between Fit and Crop per the deep1 card order:
+// Frame Fitting fields, one composition per section of the panel
+// (Direct Layout 18.07): the fitting rule, Auto-fit, the crop.
 //
-//   Fitting method (select, DL-11.05)            LIVE
-//   [ref grid] Align content                     LIVE  (W2.3, bespoke)
-//   Crop (stacked 4-up T/L/B/R)                  LIVE
-//   Auto-fit row                                 LIVE  (W2.3)
-//   Fill frame proportionally row                seam
+//   Fitting method (select, DL-11.05); the panel calls it Resize rule
+//   Auto-fit
+//   Crop (stacked 4-up T/L/B/R)
 //
-// Rectangle-only — every field is a `NodeId::Rectangle` apply arm,
-// so other kinds have no PropertyEntry and em-dash. W2.3 (2026-06-06)
-// — protocol v28 lands `frameFittingReferencePoint` (raw IDML anchor
-// string) + `frameAutoFit` (Bool). Fill-frame-proportionally stays a
-// seam — it is a place-time behaviour with no PropertyPath.
+// A graphic frame's own fields (rectangle, oval and polygon, engine ADR
+// 1398); other kinds have no PropertyEntry and em-dash. The focal point
+// and the one-time fit are the panel's (picture-fit.tsx).
 
 import type { CompositionNode } from "@paged-media/catalog";
 import {
@@ -60,7 +55,6 @@ const M = defineMessages("app.frameFittingComposition", {
   frameToContentHint: "Resize the frame to the image",
   contentAwareFit: "Content-aware fit",
   contentAwareFitHint: "Fill the frame; placed as Fill proportionally",
-  cropAutoFit: "Crop & auto-fit",
   crop: "Crop",
   autoFit: "Auto-fit",
 });
@@ -99,7 +93,10 @@ export function fittingOptions(
 // Direct Layout 11.05 — the fitting method is a select: seven methods
 // with what each does do not fit a row of segments, and a select shows
 // "Mixed" and an imported value it does not know as they are.
-export function frameFittingFitComposition(strings: Strings): CompositionNode {
+export function frameFittingFitComposition(
+  strings: Strings,
+  label: string = strings.t(M.fittingMethod),
+): CompositionNode {
   return asPropertyFields({
     catalogId: PAGED_LAYOUT_SECTION,
     props: { title: strings.t(M.frameFitting), heading: false },
@@ -108,7 +105,7 @@ export function frameFittingFitComposition(strings: Strings): CompositionNode {
       {
         catalogId: PAGED_INPUT_SELECT,
         props: {
-          label: strings.t(M.fittingMethod),
+          label,
           labelPosition: "stack",
           options: fittingOptions(strings),
         },
@@ -124,7 +121,7 @@ export function frameFittingFitComposition(strings: Strings): CompositionNode {
   });
 }
 
-/** Combined tree (fit + crop/auto-fit) — the Properties panel's
+/** Combined tree (fit + crop + auto-fit) — the Properties panel's
  *  Image-inspector embed, where the bespoke ref-grid interleave
  *  isn't needed. */
 // Not wrapped: its children are the two migrated compositions' own
@@ -138,6 +135,7 @@ export function frameFittingComposition(strings: Strings): CompositionNode {
       return [
         ...(frameFittingFitComposition(strings).children ?? []),
         ...(frameFittingCropComposition(strings).children ?? []),
+        ...(frameAutoFitComposition(strings).children ?? []),
       ];
     },
   };
@@ -150,7 +148,7 @@ export function frameFittingComposition(strings: Strings): CompositionNode {
 export function frameFittingCropComposition(strings: Strings): CompositionNode {
   return asPropertyFields({
     catalogId: PAGED_LAYOUT_SECTION,
-    props: { title: strings.t(M.cropAutoFit), heading: false },
+    props: { title: strings.t(M.crop), heading: false },
     bindings: {},
     children: [
       {
@@ -168,9 +166,18 @@ export function frameFittingCropComposition(strings: Strings): CompositionNode {
           },
         },
       },
+    ],
+  });
+}
+
+/** Whether a resize refits the picture by the rule (engine ADR 1397). */
+export function frameAutoFitComposition(strings: Strings): CompositionNode {
+  return asPropertyFields({
+    catalogId: PAGED_LAYOUT_SECTION,
+    props: { title: strings.t(M.autoFit), heading: false },
+    bindings: {},
+    children: [
       {
-        // LIVE auto-fit flag (W2.3). Rectangle-only → em-dash on
-        // other kinds.
         catalogId: PAGED_INPUT_TOGGLE_SWITCH,
         props: { label: strings.t(M.autoFit) },
         bindings: {
@@ -181,14 +188,6 @@ export function frameFittingCropComposition(strings: Strings): CompositionNode {
           },
         },
       },
-      // W2.4 — "Fill frame proportionally" is rendered as a bound action
-      // BUTTON in the panel (frame-fitting-panel.tsx), not a composition
-      // leaf: it writes the existing real model property
-      // `frameFittingType = "FillProportionally"` (no new op, no
-      // client-side scale hack — the fitting type IS InDesign's persisted
-      // representation of the fill-proportionally choice). The crop
-      // computation that physically reseats the image is the renderer's
-      // job against that type; the editor only authors the choice.
     ],
   });
 }

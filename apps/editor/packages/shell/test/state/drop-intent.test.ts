@@ -119,6 +119,15 @@ describe("resolveDropIntent", () => {
     expect(r.reason).toBe("You will be asked to save your changes first.");
   });
 
+  test("where a document opens beside, it replaces nothing and nothing is asked", () => {
+    const r = resolveDropIntent(
+      input([{ name: "Annual.idml", type: "" }], PAGE, { beside: true }),
+    );
+    expect(r.intent).toBe("open");
+    expect(r.label).toBe("Open Annual.idml");
+    expect(r.reason).toBeNull();
+  });
+
   test("a document with nothing open opens", () => {
     const r = resolveDropIntent(
       input([{ name: "a.paged", type: "" }], { kind: "empty" }),

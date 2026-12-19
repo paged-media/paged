@@ -61,6 +61,10 @@ export interface ParityCase {
   /** An editor command that performs the same edit from a selection
    *  (`paged.object.group`), with the selection it needs. */
   command?: { id: string; select: Array<{ kind: string; id: string }> };
+  /** The session's role for the setup and every door (the editor's when
+   *  absent): `author` for a case whose setup writes a template policy,
+   *  which only the template's author may (engine ADR 1000). */
+  role?: "author";
 }
 
 const E = (kind: string, id: string) => ({ kind, id });
@@ -953,6 +957,18 @@ export const PARITY_CASES: readonly ParityCase[] = [
     boa: (a) => `paged.moveGuide(${q(a.guideId)}, ${a.position})`,
   },
   {
+    // Engine ADR 1398 — a guide's lock.
+    op: "setGuideLocked",
+    setup: [
+      {
+        op: "insertGuide",
+        args: { spreadId: P.spread, orientation: "vertical", position: 90 },
+      },
+    ],
+    args: (pre) => ({ guideId: addressId(pre, "guide"), locked: true }),
+    boa: (a) => `paged.setGuideLocked(${q(a.guideId)}, ${a.locked})`,
+  },
+  {
     op: "deleteGuide",
     setup: [
       {
@@ -1338,6 +1354,30 @@ export const PARITY_CASES: readonly ParityCase[] = [
     boa: (a) => `paged.set(${q(a.address)}, ${q(a.path)}, [80, 80, 160, 240])`,
   },
   {
+    // Engine ADR 1398 — an effect field on the stroke alone.
+    op: "setTargetEffectProperty",
+    args: {
+      elementId: E("rectangle", P.frame),
+      target: "stroke",
+      path: "frameDropShadow",
+      value: { type: "bool", value: true },
+    },
+    boaName: "setTargetEffect",
+    boa: (a) =>
+      `paged.setTargetEffect(${q(A("rectangle", P.frame))}, ${q(a.target)}, ${q(a.path)}, true)`,
+  },
+  {
+    // Engine ADR 1398 — a frame onto a page of another spread.
+    op: "moveFrameToPage",
+    args: {
+      frameId: P.apart,
+      pageId: P.page2,
+      transform: [1, 0, 0, 1, 24, 36],
+    },
+    boa: (a) =>
+      `paged.moveFrameToPage(${q(a.frameId)}, ${q(a.pageId)}, ${q(a.transform)})`,
+  },
+  {
     // Engine ADR 1394 — Replace Font, the face asked for everywhere.
     op: "replaceFont",
     setup: [MISSING_FONT],
@@ -1362,6 +1402,51 @@ export const PARITY_CASES: readonly ParityCase[] = [
     },
     boa: (a) =>
       `paged.setStyleExportTag(${q(a.styleId)}, ${q(a.exportType)}, { tag: ${q(a.tag)}, class: ${q(a.class)} })`,
+  },
+  {
+    // Engine ADR 1399 — an approved remedy put in force on a field's
+    // further target: the second text frame, named, takes the field's
+    // value, and the author approved two lines.
+    op: "applyFieldRemedy",
+    role: "author",
+    setup: [
+      {
+        op: "setElementProperty",
+        args: {
+          elementId: E("textFrame", P.textFrame2),
+          path: "itemName",
+          value: { type: "text", value: "Parity back" },
+        },
+      },
+      {
+        op: "setPluginMetadata",
+        args: {
+          elementId: E("textFrame", P.textFrame),
+          key: "x-paged:template",
+          value: JSON.stringify({
+            v: 1,
+            data: {
+              field: {
+                name: "parityName",
+                kind: "text",
+                constraints: {
+                  maxLines: 1,
+                  remedies: [{ kind: "lines", lines: 2 }],
+                },
+                targets: [{ item: "Parity back", place: "Back" }],
+              },
+            },
+          }),
+        },
+      },
+    ],
+    args: {
+      field: "parityName",
+      frameId: P.textFrame2,
+      remedy: { kind: "lines", lines: 2 },
+    },
+    boa: (a) =>
+      `paged.applyFieldRemedy(${q(a.field)}, ${q(a.frameId)}, ${q(a.remedy)})`,
   },
   {
     // Engine ADR 1394 — an existing frame anchored in a story.

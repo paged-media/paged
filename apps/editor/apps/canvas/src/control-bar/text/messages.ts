@@ -24,6 +24,7 @@ import { defineMessages } from "@paged-media/strings";
 export const TEXT = defineMessages("app.textControls", {
   caretOnly: "Only at an insertion point",
   rangeOnly: "Only over selected text",
+  templateStyle: "The template sets this text's style",
   fontGroup: "Font family and face",
   sizeLeading: "Size and leading",
   fontSize: "Size",

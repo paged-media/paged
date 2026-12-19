@@ -76,9 +76,10 @@ const EXIT = {
 export function makeNotesPanel(
   host: BundleHost,
   store: SlidesStore,
+  // A draft outlives the panel's mount, and its registration: the bundle
+  // gives every registration the one draft store.
+  drafts: NotesDrafts = new NotesDrafts(host, store),
 ): React.ComponentType<PanelProps> {
-  // One draft store per registration: a draft outlives the panel's mount.
-  const drafts = new NotesDrafts(host, store);
   const Component: React.FC<PanelProps> = () => {
     // The store as a render value (react-live, editor ADR 229): a new view
     // after every change, so what is read from it is read again.

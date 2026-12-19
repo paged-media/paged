@@ -37,6 +37,7 @@ import {
   dragMouse,
   loadViaReactPath,
   screenPoint,
+  showSlot,
   treeCount,
   treeIds,
 } from "./harness/viewport";
@@ -47,6 +48,7 @@ import { elementPageRectPt, type ElementRef } from "./harness/fixtures";
  *  default). After the pick the slot face IS the ellipse. */
 async function activateEllipse(page: Page): Promise<void> {
   // Open the flyout without activating the face tool (context menu).
+  await showSlot(page, "shape");
   await page.locator('[data-tool-slot="shape"]').click({ button: "right" });
   await page
     .locator('[data-tool-flyout="shape"] [data-tool="paged.tool.ellipse"]')

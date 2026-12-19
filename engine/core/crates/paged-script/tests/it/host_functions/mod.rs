@@ -68,6 +68,7 @@ mod styles;
 mod swatches;
 mod symbols;
 mod tables;
+mod template;
 mod text;
 mod word_structure;
 mod xml;
@@ -94,6 +95,7 @@ const ROW_SOURCES: &[&str] = &[
     include_str!("swatches.rs"),
     include_str!("symbols.rs"),
     include_str!("tables.rs"),
+    include_str!("template.rs"),
     include_str!("text.rs"),
     include_str!("word_structure.rs"),
     include_str!("xml.rs"),

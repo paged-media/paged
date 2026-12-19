@@ -98,7 +98,7 @@
     },
     "packages/shell/src/state/mutate-reported.ts": {
       "SINKS": "Where an editor's refused writes are reported, a WeakMap keyed by that editor's CanvasClient: per editor by construction, and an entry goes with its client.",
-      "WRAPPED": "Which client a wrapping client writes for, a WeakMap keyed by the wrapper: one wrapper per mounted typing surface, so per editor by construction, and an entry goes with its wrapper."
+      "WRAPPED": "The client a wrapping one writes for (typing folds its keys through one), a WeakMap keyed by the wrapper: each stands for one document's client, and an entry goes with it."
     },
     "packages/ui/src/code/CodeEditor.tsx": {
       "cssInjected": "The code editor's highlight stylesheet is appended to the page's <head> once: a stylesheet is the page's, its rules are scoped to `.pg-code-editor`, and every editor on the page uses the same ones."
@@ -133,6 +133,9 @@
     },
     "packages/tools/src/pages/page-tool-state.ts": {
       "stores": "A WeakMap keyed by the editor's engine client: each editor's Page tool target (the page the tool acts on, which its bar reads and writes), per editor by construction, and dropped with the client."
+    },
+    "packages/shell/src/chrome/control-bar/bar-entries.ts": {
+      "ADAPTED": "A WeakMap keyed by a contributed render function: its one adapted component, derived from the function alone and the same for every editor, holds nothing of an editor and drops with the contribution."
     }
   }
 }

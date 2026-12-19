@@ -92,6 +92,7 @@ import {
   type RecipeHost,
 } from "../recipe-store";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere, isOnScreen } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.symbols", {
@@ -674,6 +675,7 @@ export async function applyDefineSymbol(
   host: BundleHost,
   payload?: { name?: unknown; registration?: unknown },
 ): Promise<SymbolDefinition | null> {
+  host = hostHere(host);
   const label = DEFINE_SYMBOL_COMMAND_ID;
   const name =
     typeof payload?.name === "string" && payload.name.trim().length > 0
@@ -735,6 +737,7 @@ export async function applyRedefineSymbol(
   host: BundleHost,
   symbolId: unknown,
 ): Promise<SymbolDefinition | null> {
+  host = hostHere(host);
   const label = REDEFINE_SYMBOL_COMMAND_ID;
   if (typeof symbolId !== "string" || symbolId.length === 0) {
     host.log.warn(`${label}: no symbolId in the payload — no-op`);
@@ -808,6 +811,7 @@ export async function applyReplaceSymbol(
   symbolId?: unknown,
   options: { keepTransforms?: boolean } = {},
 ): Promise<number> {
+  host = hostHere(host);
   const label = "replaceSymbol";
   const id =
     typeof symbolId === "string" && symbolId.length > 0
@@ -829,6 +833,7 @@ export async function applySymbolOptions(
   host: BundleHost,
   payload: unknown,
 ): Promise<boolean> {
+  host = hostHere(host);
   const label = "symbolOptions";
   const p = payloadOf(payload) as {
     symbolId?: unknown;
@@ -854,6 +859,8 @@ export async function applySymbolOptions(
       nine.every((v) => typeof v === "number" && Number.isFinite(v)));
   if (typeof p.name !== "string" && !hasNine) {
     chooseSymbol(host, symbol.id);
+    // The panel is about the document on screen.
+    if (!isOnScreen(host)) return false;
     if (!host.supports("shell.openPanel@1")) {
       host.log.info(
         `${label}: this host cannot raise a panel — pass { name, nineSlice } to apply options`,

@@ -30,6 +30,7 @@ import { rgbToHex } from "@paged-media/vector-geometry";
 import type { GenerativeOutcome } from "./generative";
 import { applyImageTrace } from "./image-trace";
 import { readArtworkColors } from "./recolor";
+import { hostHere } from "../open-document";
 
 /** Trace the placed picture again, with the route's own preset. */
 export async function retryPlacedTrace(
@@ -37,6 +38,7 @@ export async function retryPlacedTrace(
   placed: { id: ElementId; pageId: string },
   tracePayload: unknown = { preset: "colors16" },
 ): Promise<GenerativeOutcome> {
+  host = hostHere(host);
   await host.selection.set([placed.id]);
   const traced = await applyImageTrace(host, tracePayload);
   if (traced.length === 0) {
@@ -56,6 +58,7 @@ export async function removePlacedPicture(
   host: BundleHost,
   placed: { id: ElementId },
 ): Promise<boolean> {
+  host = hostHere(host);
   const out = await host.document.mutate({
     op: "deleteFrame",
     args: { frameId: String(placed.id.id) },

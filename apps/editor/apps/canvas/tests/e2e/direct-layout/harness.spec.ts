@@ -34,10 +34,12 @@ import {
   docks,
   documents,
   editorScope,
+  legacyOnly,
   matrix,
   menus,
   panels,
   rail,
+  shell,
 } from "../../drivers";
 import { openCanvas } from "../../fidelity/canvas-driver";
 
@@ -90,7 +92,8 @@ test.describe("Direct Layout harness", () => {
     });
 
     await test.step("bar: the headline on p6 is the target, its width a field", async () => {
-      expect(await bar.target(page)).toBeNull();
+      // Nothing selected: no target, or the document itself.
+      expect([null, "Document"]).toContain(await bar.target(page));
       const [x, y, w, h] = FIELDWORK.headline.box;
       await browserGestures(page as unknown as BrowserPage)
         .click({
@@ -98,7 +101,12 @@ test.describe("Direct Layout harness", () => {
           at: [x + w / 3, y + h / 3],
         })
         .settle();
-      await expect.poll(() => bar.target(page)).toBe("Text frame");
+      // The object goes by its own name; the cockpit's bar says its kind.
+      if (shell() === "direct")
+        await expect.poll(() => bar.target(page)).toBe("Headline");
+      await legacyOnly(test, "the bar names a target by its kind", () =>
+        expect.poll(() => bar.target(page)).toBe("Text frame"),
+      );
       const width = Number.parseFloat(await bar.read(page, "Width"));
       expect(width).toBeGreaterThan(0);
     });

@@ -89,6 +89,12 @@ describe("resolveBarContexts", () => {
     expect(
       resolveBarContexts(state({ text: true, cell: true })).contexts,
     ).toEqual([BAR_CONTEXT.cell, BAR_CONTEXT.text]);
+    // A template field being filled comes before the caret's own controls
+    // (09.76, 09.16).
+    expect(
+      resolveBarContexts(state({ text: true, field: true, caret: true }))
+        .contexts,
+    ).toEqual([BAR_CONTEXT.text, BAR_CONTEXT.field, BAR_CONTEXT.caret]);
     // Cells selected as cells (no caret) are their own context (09.22),
     // ahead of the table's frame.
     const cells = resolveBarContexts(state({ elements: 1, cell: true }));
@@ -343,6 +349,21 @@ describe("barGroupViews", () => {
       offer({ contexts: ["paged.image.edit"], legacy: [legacy] }),
     );
     expect(views.map((v) => v.id)).toEqual(["paged.image.strip"]);
+  });
+
+  test("an adapted group keeps its component while the bar is computed anew", () => {
+    // A new one would mount the group again between a press and its release.
+    const legacy: ControlBarGroupContribution = {
+      id: "paged.doc.home",
+      title: "Home",
+      scope: { editContext: "paged.doc.edit" },
+      render: () => null,
+    };
+    const first = adaptLegacyGroup(legacy).control.render;
+    expect(first).toBeDefined();
+    expect(adaptLegacyGroup({ ...legacy }).control.render).toBe(first!);
+    const other = { ...legacy, render: () => null };
+    expect(adaptLegacyGroup(other).control.render).not.toBe(first!);
   });
 });
 

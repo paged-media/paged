@@ -287,16 +287,17 @@ impl CanvasModel {
                 flip_path_effect,
                 start_bracket,
                 end_bracket,
-            } => Some(Operation::AttachTextToPath {
-                host: element_to_leaf_node_id(element_id)?,
-                story_id: story_id.clone(),
-                spec: paged_mutate::TextPathSpec {
+            } => self.attach_text_to_path(
+                element_to_leaf_node_id(element_id)?,
+                story_id,
+                paged_mutate::TextPathSpec {
                     path_type_alignment: path_type_alignment.clone(),
                     flip_path_effect: flip_path_effect.clone(),
                     start_bracket: *start_bracket,
                     end_bracket: *end_bracket,
                 },
-            }),
+                *mint_offset,
+            ),
             Mutation::DetachTextFromPath { element_id } => Some(Operation::DetachTextFromPath {
                 host: element_to_leaf_node_id(element_id)?,
                 index: None,
@@ -363,6 +364,10 @@ impl CanvasModel {
                 node: match element_id {
                     crate::element_selection::ElementId::Instance(s) => {
                         paged_mutate::NodeId::Instance(s.clone())
+                    }
+                    // Engine ADR 1398 — a label on a run of text.
+                    range @ crate::element_selection::ElementId::StoryRange { .. } => {
+                        element_to_node_id(range)
                     }
                     other => element_to_leaf_node_id(other)?,
                 },

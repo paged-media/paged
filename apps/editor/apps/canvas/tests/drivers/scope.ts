@@ -37,6 +37,9 @@ import type { Locator, Page } from "@playwright/test";
 export interface ChromeNames {
   /** The menu bar (`menubar`). */
   menuBar: string;
+  /** The menus that hold the whole menus a narrow bar has no room for:
+   *  the later ones, or all of them. */
+  nestedMenus: readonly [string, string];
   /** The tool rail (`toolbar`). */
   tools: string;
   /** The rail's All tools button and the dialog it opens. */
@@ -53,10 +56,17 @@ export interface ChromeNames {
   leftDock: string;
   /** The control bar (`group`, `toolbar` or `region`). */
   controlBar: string;
+  /** The bar's button for what its width leaves no room for, and the panel
+   *  (`dialog`) that button opens. */
+  more: RegExp;
+  moreControls: string;
   /** The control bar's first field: what it edits. */
   target: string;
   /** The trail of entered edit contexts and groups (`navigation`). */
   editContext: string;
+  /** The Direct Layout document row's way to the document, its page and
+   *  the selection (`navigation`). */
+  location: string;
   /** A panel's close control: the legacy dock tab's button, the Direct
    *  Layout group's "More actions" menu item. */
   closePanel(panel: string): string;
@@ -72,6 +82,7 @@ export interface ChromeNames {
 /** English, the editor's source language (the `defineMessages` texts). */
 const ENGLISH: ChromeNames = {
   menuBar: "Main menu",
+  nestedMenus: ["More", "Menu"],
   tools: "Tools",
   allTools: "All tools",
   unavailableTools: "Unavailable in this build",
@@ -80,8 +91,11 @@ const ENGLISH: ChromeNames = {
   rightDock: "Right dock",
   leftDock: "Left dock",
   controlBar: "Control bar",
+  more: /^More · \d+$/,
+  moreControls: "More controls",
   target: "Target",
   editContext: "Edit context",
+  location: "Location",
   closePanel: (panel) => `Close ${panel}`,
   panelActions: (panel) => `More actions for ${panel}`,
   workflowModes: "Workflow mode",
@@ -93,6 +107,7 @@ const ENGLISH: ChromeNames = {
  *  a catalogue change that moves one fails there. */
 const GERMAN: ChromeNames = {
   menuBar: "Hauptmenü",
+  nestedMenus: ["Mehr", "Menü"],
   tools: "Werkzeuge",
   allTools: "Alle Werkzeuge",
   unavailableTools: "In dieser Version nicht verfügbar",
@@ -101,8 +116,11 @@ const GERMAN: ChromeNames = {
   rightDock: "Rechtes Dock",
   leftDock: "Linkes Dock",
   controlBar: "Steuerungsleiste",
+  more: /^Mehr · \d+$/,
+  moreControls: "Weitere Steuerelemente",
   target: "Ziel",
   editContext: "Bearbeitungskontext",
+  location: "Position",
   closePanel: (panel) => `${panel} schließen`,
   panelActions: (panel) => `Weitere Aktionen für ${panel}`,
   workflowModes: "Arbeitsmodus",

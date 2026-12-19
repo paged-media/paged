@@ -181,6 +181,7 @@ import { groupHolding, leafIdsOf, linkIndex } from "../link-index";
 
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.imageTrace", {
@@ -1179,6 +1180,7 @@ export async function applyImageTrace(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const source = await traceSourceOf(host);
   if (!source) return [];
   const plan = await tracePlanOf(host, source, traceOptionsFrom(payload), {
@@ -1482,6 +1484,7 @@ export async function applyRetraceImage(
   payload?: unknown,
   label: string = RETRACE_IMAGE_COMMAND_ID,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const p = (payload && typeof payload === "object" ? payload : {}) as Record<
     string,
     unknown

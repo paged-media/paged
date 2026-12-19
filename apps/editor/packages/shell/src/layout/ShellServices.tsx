@@ -49,6 +49,10 @@ import { EditContextController } from "../state/edit-context-controller";
 import { LocationTrailController } from "../state/location-trail";
 import { LOAD } from "../state/messages";
 import { RecoveryController } from "../state/recovery-controller";
+import {
+  OpenDocumentServices,
+  PerDocument,
+} from "../state/documents/per-document";
 import { SaveStateController } from "../state/save-state-controller";
 import { SubContextController } from "../state/sub-context-controller";
 import { DeferredSettingsDirectory } from "../settings/settings-command";
@@ -68,7 +72,9 @@ export function ShellNotices({ notices }: { notices?: ReactNode }) {
        *   The controller (side-effect-only) wires Esc-pop, panel
        *   emphasis, tool focus, and selection-driven auto-exit. */}
       <EditContextController />
-      <SubContextController />
+      <PerDocument>
+        <SubContextController />
+      </PerDocument>
       <EditContextBreadcrumb />
       <EngineFailureNotice />
       {notices}
@@ -98,7 +104,9 @@ export function ShellServices({ sinks }: { sinks: ShellSinks }) {
         id="export-pdf"
         name={strings.t(DIALOG_NAMES.exportDialog)}
       >
-        <ExportPdfDialog />
+        <PerDocument>
+          <ExportPdfDialog />
+        </PerDocument>
       </DialogErrorBoundary>
       {/* Direct Layout ST — Edit ▸ Settings…, the settings directory. */}
       <DialogErrorBoundary
@@ -134,14 +142,19 @@ export function ShellServices({ sinks }: { sinks: ShellSinks }) {
       <ChromeChordDialog />
       {/* Editor ADR 1205 — what a dragged file will do, at the pointer. */}
       <DropIntentOverlay />
-      {/* Editor ADR 1203 — the save state follows the open document. */}
-      <SaveStateController />
       {/* Editor ADR 1211, amendment of 2026-12-17 — what a place in the
        *   navigation history is, and the way back to one. */}
-      <LocationTrailController />
-      {/* Editor ADR 1204 — the recovery journal: checkpoints of unsaved
-       *   work, and the prompt that offers a crashed session's back. */}
-      <RecoveryController />
+      <PerDocument>
+        <LocationTrailController />
+      </PerDocument>
+      {/* Each open document's own services (editor ADR 1250): its save
+       *   state (editor ADR 1203), and the checkpoints of its unsaved work
+       *   in the recovery journal (editor ADR 1204), whose prompt offers a
+       *   crashed session's back. */}
+      <OpenDocumentServices>
+        <SaveStateController />
+        <RecoveryController />
+      </OpenDocumentServices>
       <DialogErrorBoundary
         id="recovery"
         name={strings.t(DIALOG_NAMES.recoveryPrompt)}

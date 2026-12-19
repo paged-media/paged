@@ -86,6 +86,7 @@ import {
   type MountedPanel,
 } from "./harness";
 import { covers } from "@paged-media/test-kit";
+import { hostHere } from "../../src/open-document";
 
 const PANEL = "[data-draw-pathopts-panel]";
 
@@ -166,7 +167,8 @@ async function sentTo(
   h: HeadlessHost,
   fn: () => Promise<unknown>,
 ): Promise<unknown[]> {
-  const document = h.host.document as {
+  // A command writes through the host kept on the document on screen.
+  const document = hostHere(h.host).document as {
     mutate: HeadlessHost["host"]["document"]["mutate"];
   };
   const mutate = document.mutate;

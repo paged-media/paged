@@ -150,6 +150,7 @@ async function mountShell(width: number) {
     view = render(
       <TestShell
         client={client}
+        shell="legacy"
         panels={[
           {
             id: LEFT,

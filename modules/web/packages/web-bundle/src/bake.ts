@@ -29,6 +29,10 @@
 //     loaded" diagnostic, the sandboxed source-lane preview stays the only
 //     preview, and NOTHING is faked (no empty layer is submitted).
 //
+// A render waits (the source, the faces, the resources) and its document may
+// be left meanwhile: it goes on reading that document, and neither submits a
+// layer nor grows a frame once another one is on screen.
+//
 // Baking a rendered scene into native page items (so a foreign open and
 // IDML/PDF export see the content) is bake-plan.ts + bake-to-document.ts.
 
@@ -67,6 +71,7 @@ import {
   resourceDiagnostics,
 } from "./engine-inputs";
 import type { WebEngine } from "./engine-loader";
+import { editorHost, hostHere, onScreen } from "./open-document";
 import { renderWithPolicy } from "./overflow";
 import { describeRefusal, loadWebSource } from "./source-part";
 
@@ -110,17 +115,19 @@ const DEFAULT_DPI = 300;
  *  session caches `sceneSurface`) keeps the submitted layer alive. */
 const sceneSurfaces = new WeakMap<BundleHost, SceneLayerSurface>();
 
-/** The frame ids that hold a layer this bundle submitted, per host — so
- *  the auto renderer (auto-render.ts) can clear a frame that left a flow
- *  or was deleted. */
+/** The frame ids that hold a layer this bundle submitted, per open document
+ *  — so the auto renderer (auto-render.ts) can clear a frame that left a
+ *  flow or was deleted. A document behind keeps its layers. */
 const submittedFrames = new WeakMap<BundleHost, Set<string>>();
 
-/** The frames currently holding a layer this bundle submitted. */
+/** The frames of the document on screen (or the one `host` is kept on)
+ *  currently holding a layer this bundle submitted. */
 export function framesWithLayers(host: BundleHost): Set<string> {
-  let set = submittedFrames.get(host);
+  const here = hostHere(host);
+  let set = submittedFrames.get(here);
   if (!set) {
     set = new Set();
-    submittedFrames.set(host, set);
+    submittedFrames.set(here, set);
   }
   return set;
 }
@@ -128,20 +135,22 @@ export function framesWithLayers(host: BundleHost): Set<string> {
 /** Get (or lazily create) the host's persistent scene-layer surface, or
  *  `null` when the host wires no scene channel. Never disposed here — it
  *  lives for the host's lifetime so the submitted layer persists. Submits
- *  and clears are recorded in {@link framesWithLayers}. */
+ *  and clears go to the document on screen and are recorded in its
+ *  {@link framesWithLayers}; a caller that waited asks `onScreen` first. */
 export function persistentSceneSurface(
   host: BundleHost,
 ): SceneLayerSurface | null {
-  if (!host.supports("rendering.sceneLayer@1")) return null;
-  let surface = sceneSurfaces.get(host);
+  const editor = editorHost(host);
+  if (!editor.supports("rendering.sceneLayer@1")) return null;
+  let surface = sceneSurfaces.get(editor);
   if (!surface) {
-    const inner = host.contribute.sceneLayer();
-    const held = framesWithLayers(host);
+    const inner = editor.contribute.sceneLayer();
     surface = Object.assign(Object.create(inner) as SceneLayerSurface, {
       submit: async (
         id: string,
         layer: Parameters<SceneLayerSurface["submit"]>[1],
       ) => {
+        const held = framesWithLayers(editor);
         // From protocol 68 the reply names the faces drawn in the default
         // font (`{ fontFallbacks }`); an older host answers nothing.
         const reply: SceneLayerSubmitResult | void = await inner.submit(
@@ -152,15 +161,16 @@ export function persistentSceneSurface(
         return reply;
       },
       clear: async (id: string) => {
+        const held = framesWithLayers(editor);
         await inner.clear(id);
         held.delete(id);
       },
       dispose: () => {
-        held.clear();
+        framesWithLayers(editor).clear();
         inner.dispose();
       },
     });
-    sceneSurfaces.set(host, surface);
+    sceneSurfaces.set(editor, surface);
   }
   return surface;
 }
@@ -222,7 +232,8 @@ export async function bakeWebFrame(
     ]);
   }
 
-  const source = await loadWebSource(host, id);
+  const here = hostHere(host);
+  const source = await loadWebSource(here, id);
   if (!source) {
     return notRendered([
       {
@@ -237,7 +248,7 @@ export async function bakeWebFrame(
   // page-local pt `[top, left, bottom, right]`; the engine lays out
   // against width/height in points (frame-content space — core applies
   // the frame's ItemTransform, so the bundle never compensates).
-  const [geo] = await host.document.elementGeometry([id]);
+  const [geo] = await here.document.elementGeometry([id]);
   const bounds = geo?.bounds;
   const frameWidthPt = bounds ? Math.max(0, bounds[3] - bounds[1]) : 0;
   const frameHeightPt = bounds ? Math.max(0, bounds[2] - bounds[0]) : 0;
@@ -247,10 +258,10 @@ export async function bakeWebFrame(
   // first, exactly as the preview composes), feed it the frame's content
   // size in CSS px, and take the REAL C-1 layer the engine painted. With
   // the engine NOT loaded (or it threw): the honest not-loaded path.
-  const bound = (await resolveBindings(host, id, source)).vars;
+  const bound = (await resolveBindings(here, id, source)).vars;
   const result: WebRenderResult & { overset?: boolean } = engine
     ? await renderWithEngine(
-        host,
+        here,
         id,
         engine,
         source,
@@ -292,15 +303,15 @@ export async function bakeWebFrame(
   // `clear()` the just-submitted layer (the 0-visible-pixels defect).
   let submitted = false;
   let fontFallbacks: string[] | null = null;
-  const surface = persistentSceneSurface(host);
+  const surface = onScreen(here) ? persistentSceneSurface(here) : null;
   if (surface) {
     // The local SceneLayer twin is the C-1 IR by construction
     // (fillPath/text + ScenePathSeg) — the wire `SceneLayer` shape, so
     // the submit is a structural pass-through.
     const reply = await surface.submit(target.id, result.sceneLayer as never);
     submitted = true;
-    fontFallbacks = fontFallbacksOf(reply, host);
-    result.diagnostics.push(...faceDiagnostics(reply, host));
+    fontFallbacks = fontFallbacksOf(reply, here);
+    result.diagnostics.push(...faceDiagnostics(reply, here));
   }
 
   return {
@@ -322,6 +333,7 @@ export async function bakeWebFrame(
  *  undo so undoing a grow sticks. On a wasm-side failure it falls back to
  *  the honest not-loaded result so the command never crashes. */
 async function renderWithEngine(
+  /** Kept on the frame's document. */
   host: BundleHost,
   id: ElementId,
   engine: WebEngine,
@@ -375,7 +387,11 @@ async function renderWithEngine(
 
   if (policy === "grow" && fit.contentHeightPx !== null && bounds) {
     const contentPt = fit.contentHeightPx / PX_PER_PT;
-    if (allowGrow && Math.abs(contentPt - frameHeightPt) > GROW_TOLERANCE_PT) {
+    if (
+      allowGrow &&
+      Math.abs(contentPt - frameHeightPt) > GROW_TOLERANCE_PT &&
+      onScreen(host)
+    ) {
       const target = asFrameTarget(id);
       const out = target
         ? await host.document.mutate({
@@ -484,8 +500,9 @@ export async function bakeWebFlow(
     );
   }
 
+  const here = hostHere(host);
   const sourceId = chain[0];
-  const source = await loadWebSource(host, sourceId);
+  const source = await loadWebSource(here, sourceId);
   if (!source) {
     return notRendered(
       "the first selected frame is not a web frame — make it one in the Web frame panel",
@@ -494,7 +511,7 @@ export async function bakeWebFlow(
 
   // Every frame's content-box size (points), chain order. Bounds are
   // page-local pt `[top, left, bottom, right]`.
-  const geos = await host.document.elementGeometry(chain);
+  const geos = await here.document.elementGeometry(chain);
   const framesPt: FrameSizePt[] = chain.map((_, i) => {
     const b = geos[i]?.bounds;
     return {
@@ -526,7 +543,7 @@ export async function bakeWebFlow(
 
   // Compose the document once (template vars first, then html+css → one
   // doc), and feed the engine each frame's content size in CSS px.
-  const bound = (await resolveBindings(host, sourceId, source)).vars;
+  const bound = (await resolveBindings(here, sourceId, source)).vars;
   const rendered = renderWebFrameSource(source, bound);
   const html = composeSrcdoc({
     ...source,
@@ -543,7 +560,7 @@ export async function bakeWebFlow(
   // parses it). Absent → the whole body flows.
   const flowRoot = flowRootSelector(rendered.css);
   const faceProblems = await prepareEngineInputs(
-    host,
+    here,
     engine,
     html,
     asFrameTarget(sourceId)?.id,
@@ -572,7 +589,7 @@ export async function bakeWebFlow(
   // (the same lifetime discipline bakeWebFrame relies on — a baked layer must
   // stay painted). A frame with no layer (the engine halted early) is left
   // untouched, not cleared.
-  const surface = persistentSceneSurface(host);
+  const surface = persistentSceneSurface(here);
   const layers: (SceneLayer | null)[] = [];
   const faces: WebDiagnostic[] = [];
   let fallbacks: Set<string> | null = null;
@@ -583,10 +600,10 @@ export async function bakeWebFlow(
     // `submit` keys by the frame's STRING id; a chain element that isn't a
     // string-id page item (asFrameTarget → null) can't receive a layer.
     const target = asFrameTarget(chain[i]);
-    if (doSubmit && surface && layer && target) {
+    if (doSubmit && surface && layer && target && onScreen(here)) {
       const reply = await surface.submit(target.id, layer as never);
-      faces.push(...faceDiagnostics(reply, host));
-      const fell = fontFallbacksOf(reply, host);
+      faces.push(...faceDiagnostics(reply, here));
+      const fell = fontFallbacksOf(reply, here);
       if (fell) for (const f of fell) (fallbacks ??= new Set()).add(f);
       submittedCount += 1;
     }
@@ -645,7 +662,8 @@ export async function bakeWebFlows(
   if (!sourceTarget) {
     return notRendered("select a web frame to render its flow");
   }
-  const source = await loadWebSource(host, sourceId);
+  const here = hostHere(host);
+  const source = await loadWebSource(here, sourceId);
   if (!source) {
     return notRendered(
       "the selected frame is not a web frame — make it one in the Web frame panel",
@@ -658,7 +676,7 @@ export async function bakeWebFlows(
   // per call, so a source with N named flows costs N parses + N resolves
   // until the engine takes every group in one call (recorded for the
   // engine half, perf-baseline-2026-10-05 "after Wave 2 (host)").
-  const bound = (await resolveBindings(host, sourceId, source)).vars;
+  const bound = (await resolveBindings(here, sourceId, source)).vars;
   const doc = engineDocument(source, bound);
   const groups = flowGroups(source, sourceTarget);
   const diagnostics: WebDiagnostic[] = [
@@ -677,19 +695,19 @@ export async function bakeWebFlows(
     };
   }
 
-  const surface = persistentSceneSurface(host);
+  const surface = persistentSceneSurface(here);
   const layers: (SceneLayer | null)[] = [];
   const faces: WebDiagnostic[] = [];
   let fallbacks: Set<string> | null = null;
   let submittedCount = 0;
   let anyOverset = false;
   diagnostics.push(
-    ...(await prepareEngineInputs(host, engine, doc.html, sourceTarget.id)),
+    ...(await prepareEngineInputs(here, engine, doc.html, sourceTarget.id)),
   );
 
   // Every group's frame geometry in ONE read (was one read per group).
   const allFrames = groups.flatMap((g) => g.frames as unknown as ElementId[]);
-  const allGeos = await host.document.elementGeometry(allFrames);
+  const allGeos = await here.document.elementGeometry(allFrames);
   const geoById = new Map(
     allGeos.map((g) => [(g.id as { id?: unknown }).id, g]),
   );
@@ -723,10 +741,10 @@ export async function bakeWebFlows(
       const layer = flow.frames[i] ?? null;
       layers.push(layer);
       const target = asFrameTarget(groupFrames[i]);
-      if (surface && layer && target) {
+      if (surface && layer && target && onScreen(here)) {
         const reply = await surface.submit(target.id, layer as never);
-        faces.push(...faceDiagnostics(reply, host));
-        const fell = fontFallbacksOf(reply, host);
+        faces.push(...faceDiagnostics(reply, here));
+        const fell = fontFallbacksOf(reply, here);
         if (fell) for (const f of fell) (fallbacks ??= new Set()).add(f);
         submittedCount += 1;
       }

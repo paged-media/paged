@@ -66,6 +66,7 @@ import {
 } from "./harness/gesture";
 import { dumpElement } from "./harness/model-dump";
 import {
+  activateTool,
   awaitGeometryMirror,
   cameraScale,
   loadViaReactPath,
@@ -242,7 +243,7 @@ test.describe("E2E-09 — floating pane over the canvas", () => {
     const fx = await loadViaReactPath(page, "geometry");
     const p0 = fx.pages[0];
 
-    await page.locator('[data-tool-slot="shape"]').click();
+    await activateTool(page, "shape");
     await page.waitForTimeout(100);
 
     // Screen rect of the canvas-local region the pane will cover.
@@ -346,7 +347,7 @@ test.describe("E2E-10 — devicePixelRatio variation", () => {
     const fx = await loadViaReactPath(page, "geometry");
     const p0 = fx.pages[0];
 
-    await page.locator('[data-tool-slot="shape"]').click();
+    await activateTool(page, "shape");
     await page.waitForTimeout(100);
 
     // Drag from one page-local pt point to another; the drawn frame's
@@ -495,7 +496,7 @@ test.describe("E2E-11 — pointer-capture loss aborts the gesture", () => {
     const p0 = fx.pages[0];
     const before = await treeCount(page, "rectangle");
 
-    await page.locator('[data-tool-slot="shape"]').click();
+    await activateTool(page, "shape");
     await page.waitForTimeout(100);
 
     const s0 = await screenPoint(page, p0.widthPt * 0.2, p0.heightPt * 0.2);

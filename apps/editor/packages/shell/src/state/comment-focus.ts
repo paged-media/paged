@@ -22,11 +22,11 @@
 // view toggles: the writer is an overlay's click and the reader a panel, with
 // no provider between them, and it lasts as long as the editor.
 
-import { scoped, type EditorScope } from "./editor-scope";
+import { documentScoped, type EditorScope } from "./editor-scope";
 
 type Listener = () => void;
 
-const FOCUS = scoped("commentFocus", () => ({
+const FOCUS = documentScoped("commentFocus", () => ({
   thread: null as string | null,
   listeners: new Set<Listener>(),
 }));

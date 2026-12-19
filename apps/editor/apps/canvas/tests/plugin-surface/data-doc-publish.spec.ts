@@ -83,7 +83,8 @@ import { mutate } from "../e2e/harness/ui";
 import { treeCount } from "../e2e/harness/viewport";
 import { Designer } from "../journey/driver/designer";
 import { skipWithoutEngine } from "../journey/plugins/data-engine-gate";
-import { cockpit, legacyOnly } from "../drivers";
+import { cockpit, legacyOnly, shell } from "../drivers";
+import * as documentTabs from "../drivers/document-tabs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PDF_FIXTURE = pathResolve(HERE, "../../public/sample.pdf");
@@ -1297,6 +1298,24 @@ test.describe("plugin surface · paged.pdf", () => {
     };
     const ask = page.getByTestId("replace-document-dialog");
 
+    if (shell() === "direct") {
+      // On Direct Layout the PDF opens beside: nothing to ask, the work is
+      // kept in its own tab.
+      await pickPdf();
+      await documentTabs.expectOpenedBeside(page, 2);
+      await expect
+        .poll(() => treeCount(page, "rectangle"), { timeout: 45_000 })
+        .toBe(0);
+      expect((await designer.handle()).pageCount).toBeGreaterThan(0);
+      await documentTabs.showAt(page, 0);
+      await expect
+        .poll(() => treeCount(page, "rectangle"), {
+          message: "the edited document kept the work",
+        })
+        .toBe(1);
+      return;
+    }
+
     // Cancel: the question names the file, and the rectangle stays. The
     // pdf lane (pdf.js + the wasm mapper) is the slowest importer, and
     // the question comes only once it has bytes to open; if it never
@@ -1539,25 +1558,29 @@ test.describe("plugin surface · host-hardcoded chrome", () => {
     // ── 2. THE LIVE PILL. Data mode's toolbar carries one pill, "Data
     //    workspace" (editor ADR 1245): it RAISES the paged.data workspace,
     //    whose six step tabs replaced the three pills of the three panels.
-    await page.evaluate(() =>
-      (globalThis as unknown as CanvasProbe).__canvas.setMode("data"),
+    await legacyOnly(
+      test,
+      "the mode-aware toolbar's pills (W2.8)",
+      async () => {
+        await page.evaluate(() =>
+          (globalThis as unknown as CanvasProbe).__canvas.setMode("data"),
+        );
+        const pill = page.locator('[data-cockpit-action="data-workspace"]');
+        await expect(pill, "the data-workspace pill is present").toBeVisible({
+          timeout: 10_000,
+        });
+        await expect(
+          pill,
+          "the data-workspace pill is LIVE, not a soon-stub",
+        ).toBeEnabled();
+        await pill.click();
+        await expect
+          .poll(async () => (await panelState(page)).active, {
+            timeout: 10_000,
+          })
+          .toBe("media.paged.data.panel.workspace");
+      },
     );
-    for (const [action, panel] of [
-      ["data-workspace", "media.paged.data.panel.workspace"],
-    ] as const) {
-      const pill = page.locator(`[data-cockpit-action="${action}"]`);
-      await expect(pill, `the ${action} pill is present`).toBeVisible({
-        timeout: 10_000,
-      });
-      await expect(
-        pill,
-        `the ${action} pill is LIVE, not a soon-stub`,
-      ).toBeEnabled();
-      await pill.click();
-      await expect
-        .poll(async () => (await panelState(page)).active, { timeout: 10_000 })
-        .toBe(panel);
-    }
 
     // ── 3. AND THE RAIL SLOT THE PLUGIN NEVER ASKED FOR. paged.data is
     //    the only bundle with a panel-rail entry, and its manifest

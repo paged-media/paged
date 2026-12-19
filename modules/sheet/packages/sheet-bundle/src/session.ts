@@ -27,6 +27,7 @@
 import type {
   BundleHost,
   DataProviderInfo,
+  DocumentOpenedEvent,
   ElementId,
   PageId,
   ProviderRecordSet,
@@ -133,6 +134,7 @@ import {
   type PlacedChartCopy,
 } from "./lower-chart";
 import {
+  bytesKey,
   readFilterViewsPart,
   readWorkbookPart,
   writeFilterViewsPart,
@@ -154,7 +156,20 @@ import type {
   NamedStyleUsage,
 } from "./engine-docstyles";
 import { readKnownSwatchIds } from "./swatch-mints";
-import type { ObjectBridge } from "./object-bridge";
+import type { ModelKeeper, ObjectBridge } from "./object-bridge";
+import { documentMemory, type FormatStep } from "./document-memory";
+import type {
+  DocumentMemory,
+  JournalEntry,
+  WorkbookAside,
+} from "./document-memory";
+import { DocumentLeft, holdDocument } from "@paged-media/helpers";
+import { seedSheetFromRecords } from "./seed-records";
+import {
+  textFramesOf,
+  workbookStore,
+  type BesideWorkbook,
+} from "./workbook-store";
 import {
   chainPlacementSummary,
   type ChainPlacementSummary,
@@ -232,23 +247,6 @@ export interface DocStyleLook {
   /** `#rrggbb`, colour managed. */
   color?: string;
 }
-
-/** One journaled FORMAT change (Wave 9): its two directions against the
- *  engine, captured from the engine's own reads around the change. */
-interface FormatStep {
-  undo(engine: SheetEngine): void;
-  redo(engine: SheetEngine): void;
-  /** Undo this step AFTER the cell writes of its batch (a typed entry's
-   *  format: the prior input is re-typed first, then the prior style is put
-   *  back over whatever that re-typing implied). Default: before them. */
-  undoAfterCells?: boolean;
-}
-
-/** S-08 persistence keys: the workbook bytes live in `host.blob` (binary),
- *  its display name in the KV `host.storage`. Per-plugin — the last
- *  imported workbook is the one restored on reload. */
-const BLOB_KEY = "workbook";
-const BLOB_NAME_KEY = "workbook.name";
 
 /** How long after the last committed edit the workbook is re-saved to the
  *  container part + blob. One `saveXlsx` per burst of edits, not per
@@ -416,13 +414,15 @@ export interface WorkbookSession extends DataToolsApi {
    *  store is wired — the engine boots ONLY when there are bytes to load.
    *  Returns whether a workbook was restored. */
   restore(): Promise<boolean>;
-  /** A document opened (the host's `documentLoaded`): the workbook belongs
+  /** A document is on screen (`document.onDidOpen`): the workbook belongs
    *  to the document, so the one in memory is dropped and the new
    *  document's own is restored from its container part. The per-browser
    *  blob is lifted only into a document that has a sheet frame (a
    *  pre-container document); any other document starts with none.
    *  Returns whether a workbook was restored. */
-  documentOpened(): Promise<boolean>;
+  documentOpened(
+    opened?: Pick<DocumentOpenedEvent, "returning">,
+  ): Promise<boolean>;
   /** Make sure the open document's workbook is loaded (entering a sheet
    *  frame on a host that never announced the document): waits for a
    *  restore in flight, else restores. Whether a workbook is loaded. */
@@ -1125,7 +1125,6 @@ export {
   type PasteOptions,
 } from "./session-helpers";
 import {
-  cellToString,
   combinePaste,
   nextFrame,
   regionsOf,
@@ -1149,10 +1148,17 @@ export interface SessionOptions {
 }
 
 export function createWorkbookSession(
-  host: BundleHost,
+  app: BundleHost,
   options: SessionOptions = {},
 ): WorkbookSession {
   const detached = options.detached === true;
+  // The document doors stay on the document whose workbook the session
+  // holds, until the work begun there has ended.
+  const held = holdDocument(app, !detached);
+  const host = held.host;
+  const memory = held.own(documentMemory, (m) => m.workbook?.engine.dispose());
+  /** The object model's part of what is kept with the document. */
+  let model: ModelKeeper | null = null;
   // Panel-facing engine READS, memoised until the next change signal
   // (every engine write is followed by one): a panel re-renders on every
   // keystroke in its own inputs, and each render used to re-window the
@@ -1552,20 +1558,7 @@ export function createWorkbookSession(
   // (style-id snapshots, the layout, the names). It shares a `batch` with
   // the cell rewrites it belongs to (a fill, a merge's cleared cells), so
   // one Cmd-Z undoes the whole operation.
-  let editJournal: {
-    sheet: number;
-    row: number;
-    col: number;
-    prev: string;
-    next: string;
-    batch?: number;
-    /** The workbook content version right after this entry committed —
-     *  what a placed frame's binding carries once the edit is refreshed
-     *  onto the page (the document-undo follower keys on it). */
-    rev?: number;
-    /** A format step (no cell input changes; `row`/`col` are its anchor). */
-    fmt?: FormatStep;
-  }[] = [];
+  let editJournal: JournalEntry[] = [];
   let journalCursor = 0;
   let nextJournalBatch = 1;
   // ADR-012 Tier 1 — while a sheet frame is entered, Cmd-Z stops at the
@@ -2913,66 +2906,6 @@ export function createWorkbookSession(
     if (sheet) state.selectedRange = usedRangeA1(sheet.rows, sheet.cols);
   }
 
-  /** S-15 — seed sheet 0 of a fresh engine from a provider RecordSet: row 0
-   *  = the schema field names (the header); rows 1.. = the column-major
-   *  records (`columns[c][r-1]` → the cell at row r, col c). Every value
-   *  goes in as a STRING via `cellToString` + `engine.setCell` — the engine
-   *  re-types it in Rust (§3: no spreadsheet semantics in TS). Pure transport
-   *  over the engine; tolerant of a per-cell write throwing (logs + skips).
-   */
-  function seedSheetFromRecords(
-    engine: SheetEngine,
-    records: ProviderRecordSet,
-    clear?: { rows: number; cols: number },
-  ): { rows: number; cols: number } {
-    const fields = records.schema.fields;
-    const extent = {
-      rows: records.rowCount + 1,
-      cols: Math.max(fields.length, records.columns.length),
-    };
-    // Header row (row 0) — the schema field names; body rows 1.. — column-
-    // major: columns[c][r] is the cell value for data-row r, which lands
-    // on sheet row r + 1.
-    const inputs: { sheet: number; row: number; col: number; input: string }[] =
-      [];
-    for (let c = 0; c < fields.length; c++) {
-      inputs.push({ sheet: 0, row: 0, col: c, input: fields[c].name });
-    }
-    for (let c = 0; c < records.columns.length; c++) {
-      const col = records.columns[c];
-      for (let r = 0; r < records.rowCount; r++) {
-        inputs.push({
-          sheet: 0,
-          row: r + 1,
-          col: c,
-          input: cellToString(col[r]),
-        });
-      }
-    }
-    // A re-pull clears what the previous snapshot wrote beyond this one.
-    if (clear) {
-      for (let r = 0; r < clear.rows; r++) {
-        for (let c = 0; c < clear.cols; c++) {
-          if (r < extent.rows && c < extent.cols) continue;
-          inputs.push({ sheet: 0, row: r, col: c, input: "" });
-        }
-      }
-    }
-    // ONE write + ONE recalc through the batch door when the engine has it;
-    // per cell otherwise, or when the batch refuses an input (a bad cell is
-    // then skipped alone).
-    if (engine.setCells) {
-      try {
-        engine.setCells(inputs);
-        return extent;
-      } catch (err) {
-        host.log.debug("sourceFromDataset: batch seed refused — per cell", err);
-      }
-    }
-    for (const i of inputs) writeCell(engine, i.row, i.col, i.input);
-    return extent;
-  }
-
   /** The extent the linked dataset last wrote (a re-pull clears beyond). */
   let seededExtent: { rows: number; cols: number } | null = null;
   /** A snapshot's seeded records, to compare an update with (31.03). */
@@ -2987,9 +2920,10 @@ export function createWorkbookSession(
     if (!engine || !host.dataProviders) return;
     let snapshot;
     try {
-      snapshot = await host.dataProviders.get(providerId);
+      snapshot = await held.whileHere(host.dataProviders.get(providerId));
     } catch (err) {
-      host.log.warn(`dataset "${providerId}": re-pull failed`, err);
+      if (!(err instanceof DocumentLeft))
+        host.log.warn(`dataset "${providerId}": re-pull failed`, err);
       return;
     }
     if (
@@ -3000,6 +2934,7 @@ export function createWorkbookSession(
       return;
     const prev = seededExtent;
     seededExtent = seedSheetFromRecords(
+      host,
       engine,
       snapshot.records,
       prev ?? undefined,
@@ -3037,7 +2972,8 @@ export function createWorkbookSession(
       host.dataProviders?.onDidChange(providerId, (revision) => {
         const ds = state.dataSource;
         if (ds?.providerId !== providerId || revision === ds.revision) return;
-        if (ds.live) return void repullDataset(providerId);
+        if (held.left()) return; // the dataset of another document
+        if (ds.live) return void held.run(repullDataset(providerId));
         state.dataSource = { ...ds, stale: true };
         host.log.info(
           `dataset "${providerId}" updated (revision ${revision}) — review the update to take it (no auto-refetch, §1.1)`,
@@ -3053,9 +2989,10 @@ export function createWorkbookSession(
       const link = linkedTable;
       if (!link || change.table !== link.table) return;
       if (link.written.delete(change.revision)) return; // our own write
-      if (state.engine !== engine) return;
-      void pullTable(link.table, engine).then((ok) => {
-        if (!ok || state.dataSource?.providerId !== link.table) return;
+      if (state.engine !== engine || held.left()) return;
+      const pulled = held.run(pullTable(link.table, engine));
+      void pulled.then((ok) => {
+        if (!ok || linkedTable !== link || !state.dataSource) return;
         state.dataSource = { ...state.dataSource, revision: change.revision };
         markEdited();
         const row = Math.max((seededExtent?.rows ?? 1) - 1, 0);
@@ -3100,24 +3037,9 @@ export function createWorkbookSession(
       const moved = now !== undefined && now !== revision;
       watchDataset(providerId);
       state.dataSource = { providerId, revision, stale: !live && moved, live };
-      if (live && moved) void repullDataset(providerId);
+      if (live && moved) void held.run(repullDataset(providerId));
     }
     emitter.emit();
-  }
-
-  /** Write one cell through the engine, tolerating a throw (an out-of-range
-   *  or malformed input never aborts the whole seed — it logs + skips). */
-  function writeCell(
-    engine: SheetEngine,
-    row: number,
-    col: number,
-    value: string,
-  ): void {
-    try {
-      engine.setCell(0, row, col, value);
-    } catch (err) {
-      host.log.warn(`sourceFromDataset: setCell(0,${row},${col}) failed`, err);
-    }
   }
 
   /** A committed cell of a linked data table, written back (`data@1`). Only
@@ -3144,13 +3066,16 @@ export function createWorkbookSession(
       return;
     }
     const field = link.fields[col]!;
-    void host.data
-      .write(link.table, [
-        { op: "set", row: row - 1, field, value: input === "" ? null : input },
-      ])
+    const value = input === "" ? null : input;
+    void held
+      .run(
+        host.data.write(link.table, [
+          { op: "set", row: row - 1, field, value },
+        ]),
+      )
       .then((r) => {
         link.written.add(r.revision);
-        if (state.dataSource?.providerId === link.table)
+        if (linkedTable === link && state.dataSource)
           state.dataSource = { ...state.dataSource, revision: r.revision };
       })
       .catch((err: unknown) => {
@@ -3172,8 +3097,14 @@ export function createWorkbookSession(
       host.log.warn(`table "${table}": records failed`, err);
       return false;
     }
+    if (held.left()) return false; // the table of another document
     const prev = seededExtent;
-    seededExtent = seedSheetFromRecords(engine, records, prev ?? undefined);
+    seededExtent = seedSheetFromRecords(
+      host,
+      engine,
+      records,
+      prev ?? undefined,
+    );
     if (linkedTable?.table === table)
       linkedTable.fields = records.schema.fields.map((f) => f.name);
     return true;
@@ -3210,34 +3141,6 @@ export function createWorkbookSession(
     );
   }
 
-  /** S-08: persist the imported bytes + name (best-effort — never let a
-   *  persist failure break an import). Per-plugin keyed: the LAST imported
-   *  workbook is the one restored on reload.
-   *
-   *  Two homes, by design: the `.paged` container PART (the portable one —
-   *  it travels WITH the document, the read PREFERENCE on restore) and the
-   *  per-browser `host.blob` (a fast local cache + backward-compat for hosts
-   *  with no container writer). */
-  async function writeWorkbook(
-    bytes: Uint8Array,
-    name: string,
-    chartSlots: readonly number[] | null = null,
-    link: DatasetLink | null = null,
-  ): Promise<void> {
-    try {
-      await writeWorkbookPart(host, bytes, name, chartSlots, link);
-    } catch (err) {
-      host.log.warn("workbook container-part persist failed", err);
-    }
-    if (!host.supports("storage.blob@1")) return;
-    try {
-      await host.blob.write(BLOB_KEY, bytes);
-      host.storage.set(BLOB_NAME_KEY, name);
-    } catch (err) {
-      host.log.warn("workbook persist failed (kept in memory)", err);
-    }
-  }
-
   // Edit persistence. Every committed engine write (cell edit, paste,
   // sort, replace, undo/redo, dataset seed) calls `markEdited`; after
   // PERSIST_DEBOUNCE_MS the workbook is re-saved (`engine.saveXlsx`, the
@@ -3258,21 +3161,29 @@ export function createWorkbookSession(
   let docEpoch = 0;
   let loadEpoch = 0;
 
+  const store = workbookStore(host);
+  /** The bytes the document's workbook part has, or is about to have. */
+  let saved: Uint8Array | null = null;
+
+  /** Queue the write of the workbook to its two homes (workbook-store.ts):
+   *  the container part, which travels with the document, and the
+   *  per-browser blob. */
   function enqueueWrite(
     bytes: Uint8Array,
     name: string,
-    chartSlots: readonly number[] | null = null,
-    link: DatasetLink | null = null,
+    beside: BesideWorkbook = {},
   ): Promise<void> {
     // A detached workbook is its owner's to keep (`saveXlsx`).
     if (detached) return persistChain;
+    saved = bytes;
     const epoch = docEpoch;
+    const base = model?.base();
     persistChain = persistChain.then(() =>
       epoch === docEpoch
-        ? writeWorkbook(bytes, name, chartSlots, link)
+        ? store.write(bytes, name, { ...beside, base })
         : undefined,
     );
-    return persistChain;
+    return held.run(persistChain);
   }
 
   /** The workbook had named filter views when last saved or restored. */
@@ -3351,13 +3262,16 @@ export function createWorkbookSession(
         views = null;
       }
     }
-    const written = enqueueWrite(
-      bytes,
-      state.fileName ?? "workbook.xlsx",
+    const written = enqueueWrite(bytes, state.fileName ?? "workbook.xlsx", {
       chartSlots,
       // Sheet ADR 535 — the source relationship rides with the bytes.
-      storedLink(state.dataSource, snapshotBase, seededExtent, linkedTable),
-    );
+      link: storedLink(
+        state.dataSource,
+        snapshotBase,
+        seededExtent,
+        linkedTable,
+      ),
+    });
     if (views && (views.length > 0 || hadFilterViews)) {
       const epoch = docEpoch;
       const toWrite = views;
@@ -3369,7 +3283,7 @@ export function createWorkbookSession(
             )
           : undefined,
       );
-      return persistChain;
+      return held.run(persistChain);
     }
     return written;
   }
@@ -3401,10 +3315,11 @@ export function createWorkbookSession(
     if (detached || !state.engine?.setShapePreset || !placesShapes()) return;
     if (shapePresetTimer !== null) clearTimeout(shapePresetTimer);
     shapePresetTimer = setTimeout(() => {
-      shapePresetTimer = null;
-      void syncShapePresets().catch((err) =>
-        host.log.warn("shape presets: workbook write failed", err),
-      );
+      void held
+        .run(syncShapePresets())
+        .catch((err) =>
+          host.log.warn("shape presets: workbook write failed", err),
+        );
     }, REFRESH_DEBOUNCE_MS);
   }
 
@@ -3416,8 +3331,9 @@ export function createWorkbookSession(
   // dispose remain.
   const willSaveSub =
     !detached && host.supports("document.onWillSave@1")
-      ? host.document.onWillSave(() =>
-          Promise.all([
+      ? host.document.onWillSave((ev) => {
+          if (ev?.switching) return beforeSwitch();
+          return Promise.all([
             syncShapePresets()
               .catch((err) =>
                 host.log.warn("shape presets before save failed", err),
@@ -3429,9 +3345,28 @@ export function createWorkbookSession(
             flushPlacementRecords().catch((err) =>
               host.log.warn("placement records before save failed", err),
             ),
-          ]).then(() => undefined),
-        )
+          ]).then(() => undefined);
+        })
       : null;
+
+  /** Another document comes on screen: what runs here ends, the refresh that
+   *  waits reaches the page and the workbook its part. Where nothing waits,
+   *  nothing is written. */
+  async function beforeSwitch(): Promise<void> {
+    await held.settled();
+    await changes.settle();
+    if (refreshTimer !== null || refreshDeferred) {
+      refreshDeferred = false;
+      refreshNow();
+    }
+    if (shapePresetTimer !== null)
+      await syncShapePresets().catch((err) =>
+        host.log.warn("shape presets before a switch failed", err),
+      );
+    await held.settled();
+    if (persistDirty) await flushPersist();
+    await held.settled();
+  }
 
   // ── what the placed tables show, kept for a later session ──────────────
   //
@@ -3440,16 +3375,12 @@ export function createWorkbookSession(
   // written when the document is about to be saved (and on dispose), not on
   // every placement or refresh: only what the tables show at save time is
   // ever read back.
-  /** Hashes whose record the document holds (read back or written). */
-  const keptRecords = new Set<string>();
-  /** Hashes whose record this session wrote (it may drop them again). */
-  const ownRecords = new Set<string>();
-
   /** Write the records of what the placed tables show now, and drop the
    *  ones this session wrote that no table shows any more. */
   async function flushPlacementRecords(
     shown: Map<string, LoweredContent> = shownContents(),
   ): Promise<void> {
+    const { keptRecords, ownRecords } = memory.current;
     for (const [hash, content] of shown) {
       if (keptRecords.has(hash)) continue;
       await rememberShownContent(host, content);
@@ -3510,10 +3441,13 @@ export function createWorkbookSession(
       scheduleShapePresets();
     },
     historyMoved: () =>
-      (historyChain = historyChain.then(followDocumentHistory).catch((err) => {
-        host.log.warn("document-undo follower failed", err);
-      })),
+      (historyChain = held.run(
+        historyChain.then(followDocumentHistory).catch((err) => {
+          host.log.warn("document-undo follower failed", err);
+        }),
+      )),
     idle: () => refreshChain,
+    run: held.run,
     rewindowed(frameId, boxPt) {
       if (lastFrameId === frameId && lastGridWindow && !surfaceArea) {
         lastGridWindow = {
@@ -3548,6 +3482,7 @@ export function createWorkbookSession(
         engine: () => state.engine,
         ownWrite,
         edited: schedulePersist,
+        run: held.run,
       });
 
   // ── Sheet ADR 524 — document styles for Excel named styles ────────────
@@ -3682,12 +3617,13 @@ export function createWorkbookSession(
     if (join && !refreshOwn) refreshJoin = join;
     else [refreshOwn, refreshJoin] = [true, null];
     if (refreshTimer !== null) clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(() => {
-      const joined = refreshJoin;
-      cancelRefresh();
-      if (joined && refreshSteps.moved(joined)) return;
-      void refreshPlacements(joined ? refreshSteps.begin(joined) : undefined);
-    }, delay);
+    refreshTimer = setTimeout(refreshNow, delay);
+  }
+  function refreshNow(): void {
+    const joined = refreshJoin;
+    cancelRefresh();
+    if (joined && refreshSteps.moved(joined)) return;
+    void refreshPlacements(joined ? refreshSteps.begin(joined) : undefined);
   }
 
   /** Refresh every placed table (in place), chart (replaced) and chain
@@ -3845,7 +3781,7 @@ export function createWorkbookSession(
       .catch((err) => {
         host.log.warn("refresh of placed content failed", err);
       });
-    return refreshChain;
+    return held.run(refreshChain);
   }
 
   /** Wave 9 — find the tables an EARLIER session placed, so they refresh
@@ -3862,22 +3798,7 @@ export function createWorkbookSession(
   async function rediscoverPlacements(): Promise<number> {
     const engine = state.engine;
     if (!engine) return 0;
-    let roots: Awaited<ReturnType<BundleHost["document"]["tree"]>>;
-    try {
-      roots = await host.document.tree();
-    } catch (err) {
-      host.log.debug("rediscover: scene tree read failed", err);
-      return 0;
-    }
-    const frames: string[] = [];
-    const walk = (nodes: typeof roots) => {
-      for (const n of nodes) {
-        if (n.id?.kind === "textFrame" && typeof n.id.id === "string")
-          frames.push(n.id.id);
-        if (n.children) walk(n.children);
-      }
-    };
-    walk(roots);
+    const frames = await textFramesOf(host);
     const sheets = engine.listSheets();
     let found = 0;
     let stale = false;
@@ -3954,7 +3875,7 @@ export function createWorkbookSession(
       // else the content kept when it was placed — so the refresh diffs in
       // place rather than replacing the table.
       const kept = await recallShownContent(host, rec.hash);
-      if (kept) keptRecords.add(rec.hash);
+      if (kept) memory.current.keptRecords.add(rec.hash);
       const shown = current ? now : (kept ?? undefined);
       // The document may have changed this table since it was written.
       unverified.add(frameId);
@@ -4026,6 +3947,7 @@ export function createWorkbookSession(
         from,
         repeatedHeaderRows: record.repeatHeaderRows,
         steps: refreshSteps,
+        work: held.run,
       });
       chains.set(storyId, { sub, sheet: sheet.id, range });
       chainHeaderRows.set(storyId, record.repeatHeaderRows);
@@ -4299,8 +4221,10 @@ export function createWorkbookSession(
   }
 
   /** The placements belong to the workbook they were lowered from: a new
-   *  workbook (import, blank, CSV, dataset) forgets them. */
+   *  workbook (import, blank, CSV, dataset) forgets them, and the cells cut
+   *  in the one before are not its own. */
   function forgetPlacements(): void {
+    cutPending = null;
     cancelRefresh();
     changes.cancel();
     lastLoweredTable = null;
@@ -4453,16 +4377,63 @@ export function createWorkbookSession(
     // A newly loaded workbook replaces the old one: unsaved edits to the
     // old one are moot (and must not overwrite the import below).
     cancelPendingPersist();
+    saved = bytes;
     if (persist) await enqueueWrite(bytes, name);
+    await joinDocument(!persist);
+    return true;
+  }
+  async function joinDocument(restored: boolean): Promise<void> {
     // ADR 524 — a mapping naming a style this document lacks falls back.
     await syncDocStyleAvailability();
     emitter.emit();
     // The workbook's threads join the document's comments. A restore starts
     // from nothing; an import keeps the last reconcile, so the threads of the
     // workbook it replaced leave the document.
-    if (!persist) sheetComments.reset();
+    if (restored) sheetComments.reset();
     void sheetComments.sync();
-    return true;
+  }
+
+  /** The document that was held is still open: its workbook waits for it
+   *  with its undo steps, which no part stores. */
+  function setAside(last: DocumentMemory, kept: unknown): void {
+    const { engine, fileName, activeSheet, selectedRange, gridSelection } =
+      state;
+    if (!engine || !saved) return;
+    last.workbook?.engine.dispose();
+    last.workbook = {
+      bytes: saved,
+      unsaved: persistDirty,
+      engine,
+      shown: { fileName, activeSheet, selectedRange, gridSelection },
+      journal: editJournal,
+      cursor: journalCursor,
+      chartSlotsTracked,
+      hadFilterViews,
+      model: kept,
+    };
+    state.engine = null;
+  }
+
+  /** The workbook set aside with this document, while the document's part
+   *  still has its `bytes`. */
+  function takeBack(bytes: Uint8Array): WorkbookAside | null {
+    const aside = memory.current.workbook;
+    memory.current.workbook = null;
+    if (!aside) return null;
+    if (state.engine || bytesKey(aside.bytes) !== bytesKey(bytes)) {
+      aside.engine.dispose();
+      return null;
+    }
+    loadEpoch += 1;
+    state.engine = aside.engine;
+    dialectEngine(); // the language may have changed meanwhile
+    Object.assign(state, aside.shown);
+    editJournal = aside.journal;
+    journalCursor = aside.cursor;
+    ({ chartSlotsTracked, hadFilterViews } = aside);
+    saved = aside.bytes;
+    if (aside.unsaved) schedulePersist();
+    return aside;
   }
 
   /** The restore in flight (if any) — `ensureRestored` waits for it
@@ -4471,40 +4442,6 @@ export function createWorkbookSession(
   function track(p: Promise<boolean>): Promise<boolean> {
     restoring = p.catch(() => false);
     return p;
-  }
-
-  /** Whether the open document holds a frame bound to this plugin — the
-   *  test for lifting the per-browser blob into it (a pre-container
-   *  document). A document with no sheet frame gets no workbook from
-   *  another document's cache. */
-  async function documentHasSheetFrame(): Promise<boolean> {
-    let roots: Awaited<ReturnType<BundleHost["document"]["tree"]>>;
-    try {
-      roots = await host.document.tree();
-    } catch {
-      return false;
-    }
-    const frames: string[] = [];
-    const walk = (nodes: typeof roots) => {
-      for (const n of nodes) {
-        if (n.id?.kind === "textFrame" && typeof n.id.id === "string")
-          frames.push(n.id.id);
-        if (n.children) walk(n.children);
-      }
-    };
-    walk(roots);
-    for (const id of frames) {
-      try {
-        const meta = await host.document.getMetadata({
-          kind: "textFrame",
-          id,
-        } as ElementId);
-        if (parseBinding(meta)) return true;
-      } catch {
-        /* unreadable metadata is not a binding */
-      }
-    }
-    return false;
   }
 
   /** Restore the open document's workbook: its `.paged` container part
@@ -4524,17 +4461,22 @@ export function createWorkbookSession(
     }
     if (epoch !== loadEpoch) return false;
     if (fromPart) {
-      const ok = await loadWorkbook(
-        fromPart.bytes,
-        fromPart.name,
-        false,
-        epoch,
-        fromPart.chartSlots,
-      );
+      const back = takeBack(fromPart.bytes);
+      if (back) await joinDocument(true);
+      const ok =
+        back !== null ||
+        (await loadWorkbook(
+          fromPart.bytes,
+          fromPart.name,
+          false,
+          epoch,
+          fromPart.chartSlots,
+        ));
       if (ok) {
+        model?.open(fromPart.base, back?.model);
         if (fromPart.link && state.engine) relink(fromPart.link, state.engine);
         // The named filter views saved beside the workbook (ADR 517).
-        const views = await readFilterViewsPart(host);
+        const views = back ? [] : await readFilterViewsPart(host);
         if (views.length > 0 && state.engine?.setFilterViews) {
           try {
             state.engine.setFilterViews(views as never);
@@ -4552,19 +4494,9 @@ export function createWorkbookSession(
 
     // Fall back to the per-browser blob (S-08 — pre-migration documents, or
     // a host with no container writer).
-    if (!host.supports("storage.blob@1")) return false;
-    let bytes: Uint8Array | null;
-    try {
-      bytes = await host.blob.read(BLOB_KEY);
-    } catch (err) {
-      host.log.warn("workbook restore read failed", err);
-      return false;
-    }
-    if (!bytes) return false; // nothing persisted — no engine boot
-    if (blobFallback === "ifBound" && !(await documentHasSheetFrame()))
-      return false;
-    if (epoch !== loadEpoch) return false;
-    const name = host.storage.get<string>(BLOB_NAME_KEY) ?? "workbook.xlsx";
+    const cached = await store.cached(blobFallback);
+    if (!cached || epoch !== loadEpoch) return false;
+    const { bytes, name } = cached;
     const ok = await loadWorkbook(bytes, name, false, epoch);
     if (ok)
       await rediscoverPlacements().catch((err) =>
@@ -4593,6 +4525,9 @@ export function createWorkbookSession(
       host.log.warn("dataset subscription dispose failed", err);
     }
     dataSourceSub = null;
+    linkedTable = null;
+    seededExtent = null;
+    snapshotBase = null;
     if (inFrameActive && lastFrameId) void sceneSurface?.clear(lastFrameId);
     inFrameActive = false;
     cellEdit = null;
@@ -4603,6 +4538,26 @@ export function createWorkbookSession(
     lastGridWindow = null;
     lastGridScene = null;
     wheelCarry = [0, 0];
+    selModel = null;
+    extraAreas = [];
+    pasteSpecialCard = false;
+    enteredContinuation = null;
+    lastNotice = null;
+    saved = null;
+    chartSlotsTracked = false;
+    hadFilterViews = false;
+    filterViewsTouched = false;
+    boundSheetNames.clear();
+    chainHeaderRows.clear();
+    viewMoved.clear();
+    unverified.clear();
+    changes.forget();
+    refreshSteps.forget();
+    sheetComments.reset();
+    for (const timer of [shapePresetTimer, styleNoticeTimer])
+      if (timer !== null) clearTimeout(timer);
+    shapePresetTimer = null;
+    styleNoticeTimer = null;
     editJournal = [];
     journalCursor = 0;
     readCache.clear();
@@ -4625,6 +4580,9 @@ export function createWorkbookSession(
 
   // ADR 323 — the object model's door (src/object-model.ts).
   const bridge: ObjectBridge = {
+    host,
+    run: held.run,
+    keep: (m) => void (model = m),
     engine: () => state.engine,
     epoch: () => loadEpoch,
     restoreChartSlots(slots) {
@@ -4639,7 +4597,7 @@ export function createWorkbookSession(
     },
     sheetRenamed,
     rediscoverCharts: () =>
-      rediscoverCharts().catch((err) => {
+      held.run(rediscoverCharts()).catch((err) => {
         host.log.warn("chart rediscovery failed", err);
         return 0;
       }),
@@ -4704,9 +4662,9 @@ export function createWorkbookSession(
     },
     async discoverHostFrames() {
       if (loweredTables.size === 0 && state.engine) {
-        await rediscoverPlacements().catch((err) =>
-          host.log.warn("rediscover failed", err),
-        );
+        await held
+          .run(rediscoverPlacements())
+          .catch((err) => host.log.warn("rediscover failed", err));
       }
       return bridge.hostFrames();
     },
@@ -4766,21 +4724,36 @@ export function createWorkbookSession(
       return track(restoreWorkbook("always"));
     },
 
-    documentOpened() {
-      // A different document is open: the workbook in memory belonged to
-      // the one that closed. Drop it (and anything still queued to persist
-      // it) before reading this document's own part.
-      docEpoch += 1;
-      loadEpoch += 1;
-      unloadWorkbook();
-      return track(restoreWorkbook("ifBound"));
+    async documentOpened(opened) {
+      // A different document is open: the workbook in memory belongs to the
+      // one before. Set it aside while that one is open, else drop it (and
+      // anything still queued to persist it), before reading this
+      // document's own part.
+      const last = memory.current;
+      let restored = false;
+      const write = () => (persistDirty ? flushPersist() : null);
+      await held.follow(opened, write, async (behind) => {
+        const kept = model?.leave();
+        if (behind) setAside(last, kept);
+        docEpoch += 1;
+        loadEpoch += 1;
+        unloadWorkbook();
+        model?.open(null, undefined);
+        restored = await track(held.run(restoreWorkbook("ifBound")));
+        // Before anything else is done in it: a workbook opened here is
+        // newer than the version the document's label names.
+        await model?.follow();
+      });
+      return restored;
     },
 
-    async ensureRestored() {
-      if (state.engine && state.activeSheet !== null) return true;
-      await restoring;
-      if (state.engine && state.activeSheet !== null) return true;
-      return track(restoreWorkbook("ifBound"));
+    ensureRestored() {
+      return held.enter(async () => {
+        if (state.engine && state.activeSheet !== null) return true;
+        await restoring;
+        if (state.engine && state.activeSheet !== null) return true;
+        return track(restoreWorkbook("ifBound"));
+      });
     },
 
     setActiveSheet(id) {
@@ -6327,7 +6300,7 @@ export function createWorkbookSession(
       // (§1.1: paged.data owns the network + the §11 consent).
       let snapshot;
       try {
-        snapshot = await host.dataProviders.get(providerId);
+        snapshot = await held.whileHere(host.dataProviders.get(providerId));
       } catch (err) {
         host.log.error(`sourceFromDataset("${providerId}"): get failed`, err);
         return;
@@ -6360,7 +6333,7 @@ export function createWorkbookSession(
       }
 
       linkedTable = null; // a published dataset is read only
-      seededExtent = seedSheetFromRecords(engine, snapshot.records);
+      seededExtent = seedSheetFromRecords(host, engine, snapshot.records);
       snapshotBase = live ? null : snapshotOf(engine, snapshot.records);
 
       cancelPendingPersist(); // the prior workbook is replaced
@@ -6429,11 +6402,7 @@ export function createWorkbookSession(
         emitter.emit();
         return false;
       }
-      try {
-        state.engine?.dispose();
-      } catch (err) {
-        host.log.warn("sourceFromDataTable: prior engine dispose failed", err);
-      }
+      const prior = { seededExtent, linkedTable, engine: state.engine };
       seededExtent = null;
       linkedTable = {
         table,
@@ -6442,8 +6411,15 @@ export function createWorkbookSession(
         written: new Set(),
       };
       if (!(await pullTable(table, engine))) {
-        linkedTable = null;
+        // The workbook that was open stays, with its own source.
+        ({ seededExtent, linkedTable } = prior);
+        engine.dispose();
         return false;
+      }
+      try {
+        prior.engine?.dispose();
+      } catch (err) {
+        host.log.warn("sourceFromDataTable: prior engine dispose failed", err);
       }
       cancelPendingPersist();
       loadEpoch += 1;
@@ -6627,6 +6603,7 @@ export function createWorkbookSession(
         from: from ?? first,
         repeatedHeaderRows,
         steps: refreshSteps,
+        work: held.run,
       });
       chains.set(storyId, { sub, sheet, range });
       if (from) await sub.refresh();
@@ -7636,6 +7613,7 @@ export function createWorkbookSession(
         host.log.warn("engine dispose failed", err);
       }
       state.engine = null;
+      held.dispose();
       emitter.clear();
       noticeListeners.clear();
     },
@@ -7687,5 +7665,24 @@ export function createWorkbookSession(
     else postNotice(t(NOTICES.cantPaste, { reason: r.message }), "error");
     return r;
   };
+
+  held.work(api, [...REPLACES, "documentOpened", "ensureRestored"]);
+  // A workbook opened for the document on screen waits until the session has
+  // taken that document up.
+  for (const key of REPLACES) {
+    const open = api[key] as (...args: unknown[]) => Promise<never>;
+    api[key] = (...args: unknown[]) =>
+      held.enter(() => Reflect.apply(open, api, args));
+  }
   return api;
 }
+
+/** The methods that replace the workbook. */
+const REPLACES = [
+  "import",
+  "importCsv",
+  "importOds",
+  "newWorkbook",
+  "sourceFromDataset",
+  "sourceFromDataTable",
+] as const satisfies readonly (keyof WorkbookSession)[];

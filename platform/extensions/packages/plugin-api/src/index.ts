@@ -132,6 +132,14 @@ export type {
   ModelDoor,
 } from "./model.js";
 
+// The open documents as a bundle sees them (ADR 1117); W-22, the
+// document.onDidOpen payload.
+export type {
+  ActiveDocumentChange,
+  ActiveDocumentSurface,
+  DocumentOpenedEvent,
+  DocumentsDoor,
+} from "./open-documents.js";
 // The publication door (ADR 1114).
 export type {
   PublicationCapability,
@@ -287,8 +295,6 @@ export type {
   BindingsSurface,
   Diagnostic,
   DocumentChangeEvent,
-  // W-22 — the document.onDidOpen payload.
-  DocumentOpenedEvent,
   MutationOutcome,
   Disposable,
   PluginLogger,

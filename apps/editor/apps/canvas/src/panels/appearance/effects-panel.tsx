@@ -59,8 +59,11 @@
 // Appearance and Transparency (transparency-target.tsx, Direct Layout
 // 18.24). A group has only the Object target, plus the two
 // group options at the foot of the panel: Isolate blending and Knockout
-// group. The effect families' parameters stay on the object target (the
-// engine has no per-target per-field paths).
+// group. The effect families follow the target too (engine ADR 1398): on
+// the stroke, the fill or the content each family's switch and fields are
+// that target's own paths (`frameStrokeDropShadowSize`, …), so a shadow
+// on the text is set and reset without touching the stroke's or the
+// fill's.
 //
 // Engine ADR 1008 — above the families, the picked target's effect STACK
 // (effect-stack-section.tsx): the order the effects apply in, a switch,
@@ -85,7 +88,11 @@ import type { CompositionNode } from "@paged-media/catalog";
 import type { PropertyPath, Value } from "@paged-media/client";
 
 import { appCatalogRegistry } from "../catalog-registry";
-import { TARGET_IDS, useTransparencyTargets } from "./transparency-target";
+import {
+  TARGET_IDS,
+  useTransparencyTargets,
+  type TargetId,
+} from "./transparency-target";
 import { effectKinds } from "./effect-stack";
 import { EffectStackSection, effectName } from "./effect-stack-section";
 import {
@@ -111,7 +118,6 @@ const M = defineMessages("app.effectsPanel", {
   blend: "Blend",
   transparencyTarget: "Transparency target",
   effects: "Effects",
-  onTheObject: "· on the object",
 });
 
 // Typed against `PropertyPath` so a mistyped path is a tsc error.
@@ -150,6 +156,44 @@ const EFFECT_FAMILIES: {
     enable: { enabled: { path: k.enablePath!, scope: "element" as const } },
     fields: COMPOSITIONS[k.kind],
   }));
+
+/** Engine ADR 1398 — an effect path on `target`: the object's
+ *  `frameDropShadowSize` is `frameStrokeDropShadowSize` on the stroke,
+ *  `frameFillDropShadowSize` on the fill and `frameContentDropShadowSize`
+ *  on the text or graphic. */
+export function effectPathOn(target: TargetId, path: string): string {
+  if (target === "object" || !path.startsWith("frame")) return path;
+  const name = `${target[0]!.toUpperCase()}${target.slice(1)}`;
+  return `frame${name}${path.slice("frame".length)}`;
+}
+
+/** A family's fields on `target`: every path the composition names. */
+function retarget(node: CompositionNode, target: TargetId): CompositionNode {
+  if (target === "object") return node;
+  const props = node.props ?? {};
+  const bindings = Object.fromEntries(
+    Object.entries(node.bindings ?? {}).map(([k, b]) => {
+      const path = (b as { path?: unknown }).path;
+      return [
+        k,
+        typeof path === "string"
+          ? { ...b, path: effectPathOn(target, path) }
+          : b,
+      ];
+    }),
+  ) as CompositionNode["bindings"];
+  return {
+    ...node,
+    props:
+      typeof props.path === "string"
+        ? { ...props, path: effectPathOn(target, props.path) }
+        : props,
+    bindings,
+    ...(node.children
+      ? { children: node.children.map((c) => retarget(c, target)) }
+      : {}),
+  };
+}
 
 // A group's own transparency options (InDesign: the two checkboxes at
 // the foot of the Effects panel). Only a group carries them.
@@ -451,28 +495,26 @@ export function EffectsPanel() {
           })}
         </div>
         <div className="-mx-3 border-t border-input px-3 pt-2">
-          <div className="pg-label mb-1">
-            {strings.t(M.effects)}
-            {target !== "object" && (
-              <span
-                className="ml-1 normal-case"
-                style={{ color: "var(--pg-muted-fg)" }}
-              >
-                {strings.t(M.onTheObject)}
-              </span>
-            )}
-          </div>
+          <div className="pg-label mb-1">{strings.t(M.effects)}</div>
           <EffectStackSection target={target} blendModes={modes} />
           <div className="flex flex-col">
-            {EFFECT_FAMILIES.map((fam) => (
-              <EffectDisclosure
-                key={fam.name}
-                name={fam.name}
-                title={effectName(strings, fam.kind)}
-                enable={fam.enable}
-                fields={fam.fields?.(strings) ?? null}
-              />
-            ))}
+            {EFFECT_FAMILIES.map((fam) => {
+              const fields = fam.fields?.(strings) ?? null;
+              return (
+                <EffectDisclosure
+                  key={`${target}:${fam.name}`}
+                  name={fam.name}
+                  title={effectName(strings, fam.kind)}
+                  enable={{
+                    enabled: {
+                      path: effectPathOn(target, fam.enable.enabled.path),
+                      scope: "element",
+                    },
+                  }}
+                  fields={fields && retarget(fields, target)}
+                />
+              );
+            })}
           </div>
         </div>
         <div

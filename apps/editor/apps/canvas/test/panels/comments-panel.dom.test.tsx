@@ -226,4 +226,78 @@ describe("Comments panel", () => {
     });
     expect(h.root.querySelector('[data-where="text"]')).not.toBeNull();
   });
+
+  test("DL-15.03 — resolve the thread, undo and move its frame to page 8: opening the thread reveals the same four words, on page 8, and the comment is not duplicated", async () => {
+    covers("panel:paged.comments");
+    const h = await mount();
+    const WORDS = "Meet at the quay";
+    await h.mutate({
+      op: "insertText",
+      args: { storyId: h.scene.storyId, offset: 0, text: `${WORDS}\n` },
+    } as never);
+    await h.mutate({
+      op: "insertComment",
+      args: {
+        storyId: h.scene.storyId,
+        start: 0,
+        end: WORDS.length,
+        comment: {
+          id: "c1",
+          author: "Ann Author",
+          initials: "AA",
+          date: "2026-11-01T09:00:00Z",
+          text: "Which quay?",
+        },
+      },
+    } as never);
+    const pages = async () =>
+      (await h.client.collection("pages")) as Array<{
+        selfId: string;
+        name: string;
+      }>;
+    while ((await pages()).length < 8)
+      await h.mutate({
+        op: "insertPage",
+        args: { afterPageId: (await pages()).at(-1)!.selfId, masterId: null },
+      } as never);
+    // The eighth page, and its folio (the scene's sections number it).
+    const { selfId: page8, name: folio8 } = (await pages())[7]!;
+    await h.settle();
+    const card = () => q(h.root, '[data-thread="c1"]');
+    expect(card().querySelector("[data-thread-where]")!.textContent).toBe(
+      `On “${WORDS}” · page 1`,
+    );
+
+    await h.click(q(card(), "[data-resolve]"));
+    expect(card().getAttribute("data-resolved")).toBe("true");
+    await h.act(() => h.client.undo());
+    expect(card().getAttribute("data-resolved")).toBeNull();
+
+    await h.mutate({
+      op: "moveFrameToPage",
+      args: {
+        frameId: String(h.scene.textFrame.id),
+        pageId: page8,
+        transform: [1, 0, 0, 1, 0, 0],
+      },
+    } as never);
+    await h.settle();
+    expect(h.root.querySelectorAll('[data-thread="c1"]')).toHaveLength(1);
+    expect(card().querySelector("[data-thread-page]")!.textContent).toBe(
+      ` · page ${folio8}`,
+    );
+    // Opening it: the thread is the focused one, and it names the same
+    // words where they now stand.
+    await h.click(card());
+    expect(card().getAttribute("aria-current")).toBe("true");
+    const rows = (await h.client.collection("comments")) as Array<{
+      id: string;
+      page?: string | null;
+      anchorText?: string;
+    }>;
+    const c1 = rows.filter((r) => r.id === "c1");
+    expect(c1).toHaveLength(1);
+    expect(c1[0]!.page).toBe(page8);
+    expect(c1[0]!.anchorText).toBe(WORDS);
+  });
 });

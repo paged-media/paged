@@ -299,6 +299,7 @@ describe("draw conformance — true join (protocol v56 closePath / joinPaths)", 
       // fallback's pathPointSet batch genuinely applies.
       const legacyHost = {
         ...h.host,
+        forDocument: () => null,
         document: {
           ...h.host.document,
           mutate: async (m: Mutation): Promise<MutationOutcome> => {

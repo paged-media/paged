@@ -129,6 +129,7 @@ export function serveBridge(
             name: file.name,
             ...(file.jobId !== undefined ? { jobId: file.jobId } : {}),
             ...(file.revision !== undefined ? { revision: file.revision } : {}),
+            ...(file.document !== undefined ? { document: file.document } : {}),
           }).then(() => undefined);
       else if (name === "submit")
         out.submit = (request?: SubmitRequest) =>

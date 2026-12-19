@@ -34,7 +34,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { bar, rail } from "../drivers";
+import { bar, legacyOnly, rail } from "../drivers";
 import { Designer } from "../journey/driver/designer";
 
 async function debug(
@@ -119,13 +119,18 @@ test.describe("ED-11 — raster context chrome", () => {
     await expect.poll(() => bar.context(page)).toBe("Image");
     // No second tool set in the bar.
     await expect(segment.locator("[data-context-tool]")).toHaveCount(0);
-    // The tool in hand, named.
+    // The tool in hand: the rail's pressed tool; the cockpit's bar names it
+    // as well.
     const inHand = segment.locator("[data-context-tool-in-hand]");
-    await expect(inHand).toHaveAttribute(
-      "data-context-tool-in-hand",
-      (await debug(page)).tool!,
-    );
-    await expect(inHand).not.toHaveText("");
+    const inBar = async () => {
+      await expect(inHand).toHaveAttribute(
+        "data-context-tool-in-hand",
+        (await debug(page)).tool!,
+      );
+      await expect(inHand).not.toHaveText("");
+    };
+    expect(await rail.active(page)).toBe("Selection");
+    await legacyOnly(test, "the context segment names the tool in hand", inBar);
     // What the next edit changes (image ADR 487).
     await expect(
       segment.locator('[data-image-edit-kind="pixels"]'),
@@ -143,8 +148,8 @@ test.describe("ED-11 — raster context chrome", () => {
     expect(slots.length, "the rail holds the image's tools").toBeGreaterThan(1);
     await page.locator(`[data-tool-slot="${slots[0]}"]`).click();
     await expect.poll(async () => (await debug(page)).tool).not.toBe(before);
-    const now = (await debug(page)).tool!;
-    await expect(inHand).toHaveAttribute("data-context-tool-in-hand", now);
+    expect(await rail.active(page)).not.toBe("Selection");
+    await legacyOnly(test, "the context segment names the tool in hand", inBar);
     expect((await debug(page)).context).toBe("rasterImage");
   });
 

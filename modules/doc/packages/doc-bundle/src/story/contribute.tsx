@@ -24,6 +24,7 @@
 // `viewport.goToPage` / `revealText` — jumps the editor records, so Go back
 // returns from them (editor ADR 1211).
 
+import { documentStays, hostHere, perDocument } from "@paged-media/helpers";
 import type { BundleHost, ElementId, Mutation } from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
 
@@ -74,20 +75,41 @@ export interface StoryContribution {
 
 export function contributeStory(host: BundleHost): StoryContribution {
   const disposers: Array<() => void> = [];
-  const focus = createStoryFocus();
+  // The story shown last in each open document, and the frame its view was
+  // opened from (Direct Layout 26.06): back in the layout, that frame is
+  // selected again and its page shown.
+  const shown = perDocument(
+    host,
+    (): { story: string | null; origin: MapFrame | null } => ({
+      story: null,
+      origin: null,
+    }),
+  );
+  disposers.push(() => shown.dispose());
+  const focus = createStoryFocus({
+    get story() {
+      return shown.current.story;
+    },
+    set story(id) {
+      shown.current.story = id;
+    },
+  });
   const canRead = host.supports("document.readStory@1");
 
-  const readStory = async (storyId: string): Promise<ReadStory | null> => {
+  const readStory = async (
+    storyId: string,
+    on: BundleHost = host,
+  ): Promise<ReadStory | null> => {
     if (!canRead) return null;
     try {
-      return (await host.document.storyContent(storyId)) as ReadStory | null;
+      return (await on.document.storyContent(storyId)) as ReadStory | null;
     } catch {
       return null;
     }
   };
-  const summaries = async (): Promise<StoryFacts[]> => {
+  const summaries = async (on: BundleHost = host): Promise<StoryFacts[]> => {
     try {
-      return [...(await host.document.collection<StoryFacts>("stories"))];
+      return [...(await on.document.collection<StoryFacts>("stories"))];
     } catch {
       return [];
     }
@@ -99,19 +121,28 @@ export function contributeStory(host: BundleHost): StoryContribution {
   const canAmend = host.supports("document.mutate.amend@1");
   const write = async (m: Mutation, run: object): Promise<boolean> => {
     const label = t(STORY.viewTitle);
+    const here = hostHere(host);
     const seq = runs.get(run);
     if (seq !== undefined && canAmend) {
-      const amended = await host.document.mutate(m, { amend: seq, label });
+      const amended = await here.document.mutate(m, { amend: seq, label });
       if (amended.applied) {
         if (amended.appliedSeq !== undefined) runs.set(run, amended.appliedSeq);
         return true;
       }
     }
-    const out = await host.document.mutate(m, { label });
+    const out = await here.document.mutate(m, { label });
     if (out.applied && out.appliedSeq !== undefined)
       runs.set(run, out.appliedSeq);
     return out.applied;
   };
+  // What is typed is written after a quiet moment; a save and a switch to
+  // another document do not wait for it.
+  const flushes = new Set<() => Promise<void>>();
+  disposers.push(
+    host.document.onWillSave(async () => {
+      await Promise.all([...flushes].map((flush) => flush()));
+    }).dispose,
+  );
 
   const onDidChange = (listener: () => void) => {
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -161,6 +192,10 @@ export function contributeStory(host: BundleHost): StoryContribution {
     },
     write,
     onDidChange,
+    onFlush: (flush) => {
+      flushes.add(flush);
+      return () => flushes.delete(flush);
+    },
     showInLayout: (storyId, start, end) => {
       host.shell.showView(null);
       void viewport.revealText?.({ storyId, start, end: Math.max(start, end) });
@@ -169,16 +204,14 @@ export function contributeStory(host: BundleHost): StoryContribution {
     redo: () => void host.document.redo(),
   };
 
-  const readMap = async (): Promise<MapStory[]> => {
-    const list = await summaries();
+  const readMap = async (on: BundleHost = host): Promise<MapStory[]> => {
+    const list = await summaries(on);
     const chains = new Map<string, string[]>();
     const frames: string[] = [];
     for (const s of list) {
       let chain: string[] = [];
       try {
-        chain = (await host.document.frameChain(s.selfId)).map(
-          (l) => l.frameId,
-        );
+        chain = (await on.document.frameChain(s.selfId)).map((l) => l.frameId);
       } catch {
         chain = [];
       }
@@ -191,7 +224,7 @@ export function contributeStory(host: BundleHost): StoryContribution {
     let pageOrder: Array<{ selfId: string; name?: string }> = [];
     try {
       pageOrder = [
-        ...(await host.document.collection<{ selfId: string; name?: string }>(
+        ...(await on.document.collection<{ selfId: string; name?: string }>(
           "pages",
         )),
       ];
@@ -204,7 +237,7 @@ export function contributeStory(host: BundleHost): StoryContribution {
     >();
     if (frames.length > 0) {
       try {
-        const geom = await host.document.elementGeometry(
+        const geom = await on.document.elementGeometry(
           frames.map((id) => ({ kind: "textFrame", id }) as ElementId),
         );
         geom.forEach((g, i) => {
@@ -226,7 +259,7 @@ export function contributeStory(host: BundleHost): StoryContribution {
     const previews = new Map<string, string>();
     for (const [i, s] of list.entries()) {
       if (i >= PREVIEW_CAP) break;
-      const content = await readStory(s.selfId);
+      const content = await readStory(s.selfId, on);
       if (content) previews.set(s.selfId, previewText(content.paragraphs));
     }
     return storyMap(list, chains, framePages, previews);
@@ -240,23 +273,20 @@ export function contributeStory(host: BundleHost): StoryContribution {
       void host.viewport.goToPage(frame.pageId as never);
   };
 
-  // Direct Layout 26.06 — the frame the Story view was opened from: back
-  // in the layout, it is selected again and its page shown.
-  let origin: MapFrame | null = null;
   const openStory = (storyId: string, from?: MapFrame | null) => {
-    origin = from ?? null;
+    shown.current.origin = from ?? null;
     focus.set(storyId);
     host.shell.showView(STORY_VIEW_ID);
   };
   const backToLayout = () => {
     host.shell.showView(null);
-    const from = origin;
-    origin = null;
+    const from = shown.current.origin;
+    shown.current.origin = null;
     if (from) goToFrame(from);
   };
 
   const mapDoors: StoryMapDoors = {
-    read: readMap,
+    read: () => readMap(),
     onDidChange,
     goToFrame,
     openStory,
@@ -305,9 +335,9 @@ export function contributeStory(host: BundleHost): StoryContribution {
     }
     const caret = host.supports("text.caret@1") ? host.text.caret() : null;
     if (caret) focus.set(caret.storyId);
-    const shown = host.shell.showView(STORY_VIEW_ID);
+    const opened = host.shell.showView(STORY_VIEW_ID);
     const storyId = focus.get();
-    return shown && storyId ? { applied: true, storyId } : { applied: shown };
+    return opened && storyId ? { applied: true, storyId } : { applied: opened };
   };
   const openStoryMap = (): StoryCommandResult => {
     host.shell.openPanel(STORY_MAP_PANEL_ID);
@@ -316,7 +346,9 @@ export function contributeStory(host: BundleHost): StoryContribution {
   // Overset navigation: the next overset story's last frame, round the
   // document; the map shows the same stories first.
   const goToNextOverset = async (): Promise<StoryCommandResult> => {
-    const map = await readMap();
+    const stays = documentStays(host);
+    const map = await readMap(hostHere(host));
+    if (!stays()) return { applied: false };
     const next = nextOverset(map, focus.get());
     if (!next) return { applied: false };
     focus.set(next.storyId);

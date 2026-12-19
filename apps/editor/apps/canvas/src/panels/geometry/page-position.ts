@@ -65,7 +65,7 @@ import {
   moveDelta,
   refusedMutationReport,
   resizedBounds,
-  scoped,
+  documentScoped,
   useCanvasClient,
   useEditorScope,
   useObjectModel,
@@ -265,7 +265,7 @@ async function readFootprint(
  *  keyed by the client's edit count (it moves with every reply that may
  *  change the document, before the change is heard), dropped on every
  *  load. */
-const FOOTPRINT_READS = scoped("pagePosition.footprintReads", () => ({
+const FOOTPRINT_READS = documentScoped("pagePosition.footprintReads", () => ({
   client: null as object | null,
   reads: new Map<string, Promise<Footprint>>(),
 }));

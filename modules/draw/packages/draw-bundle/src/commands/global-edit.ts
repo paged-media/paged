@@ -63,6 +63,7 @@ import { leafIdsOf, linkIndex } from "../link-index";
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
 import { SELECT_SAME_COMMAND_CATEGORY } from "./select-same";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.globalEdit", {
   title: "Global Edit: select objects of the same shape",
@@ -198,6 +199,7 @@ export async function applyGlobalEdit(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = GLOBAL_EDIT_COMMAND_ID;
   const selection = host.selection.get();
   if (selection.length === 0) {

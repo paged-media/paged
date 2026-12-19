@@ -1027,3 +1027,13 @@
 //     set that document's.
 //   - `WorkerError::UnknownDocument` answers a message for a document that is not open.
 //   New message kinds an older worker cannot answer: they ride v93.
+// v93 — a template field in several places (engine ADR 1399; Direct Layout EM-1), riding
+// the v93 bump:
+//   - Mutation `applyFieldRemedy { field, frameId, remedy? }`: an approved remedy put in
+//     force on one of a field's targets, or taken away.
+//   - `TemplateFieldSummary.targets` (each target's fit, lines, remedy, zoom, resolution,
+//     frame, transform, pixel size and `canCrop`) and `fits`; `FieldDef.targets` and `place`;
+//     `Constraints.remedies` and `zoom`.
+//   - `Permission` `document.export`: a session that withholds it is refused
+//     `exportPdfBegin`, `exportIdml` and `exportSvg`.
+//   Additive.

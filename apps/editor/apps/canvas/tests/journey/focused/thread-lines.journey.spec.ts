@@ -41,6 +41,7 @@
 
 import { test, expect } from "@playwright/test";
 
+import { menus } from "../../drivers";
 import { Designer } from "../driver/designer";
 
 type Page = import("@playwright/test").Page;
@@ -60,15 +61,16 @@ async function toggleThreads(page: Page): Promise<void> {
   });
 }
 
-/** The Text threads switch as the editing aids control shows it (the eye
- *  button in the bottom bar, editor ADR 1212); the menu is closed again. */
+/** The Text threads switch as View ▸ Editing aids shows it (editor ADR
+ *  1212); the menus are closed again. */
 async function threadsAidOn(page: Page): Promise<boolean> {
-  await page.locator("[data-editing-aids-control]").click();
-  const item = page.locator('[data-editing-aid="textThreads"]');
-  await expect(item).toBeVisible();
+  const item = await menus.reveal(page, [
+    "View",
+    "Editing aids",
+    "Text threads",
+  ]);
   const on = (await item.getAttribute("aria-checked")) === "true";
-  await page.keyboard.press("Escape");
-  await expect(item).toHaveCount(0);
+  await menus.close(page);
   return on;
 }
 

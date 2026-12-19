@@ -98,6 +98,29 @@ export async function target(target: Target): Promise<string | null> {
   return text.replace(/\s+/g, " ").trim();
 }
 
+/** The bar's control of `role` and `name`, where the bar shows it: on the
+ *  bar itself, or in the "More controls" panel that takes what the
+ *  window's width leaves no room for (the Direct Layout bar), opened. */
+export async function control(
+  target: Target,
+  role: "button" | "combobox" | "spinbutton" | "radio" | "checkbox",
+  name: RegExp,
+): Promise<Locator> {
+  const scope = scopeOf(target);
+  const onBar = region(scope).getByRole(role, { name }).first();
+  const more = region(scope).getByRole("button", { name: scope.names.more });
+  // The bar is laid out once it offers either.
+  await expect(onBar.or(more).first(), `${name} or More`).toBeVisible();
+  if (await onBar.isVisible()) return onBar;
+  const panel = scope.page.getByRole("dialog", {
+    name: scope.names.moreControls,
+    exact: true,
+  });
+  if (!(await panel.isVisible())) await more.click();
+  await expect(panel).toBeVisible();
+  return panel.getByRole(role, { name }).first();
+}
+
 /** The trail of the entered edit contexts and groups; its current entry
  *  (`aria-current`) names the context the bar edits. */
 export function trail(target: Target): Locator {

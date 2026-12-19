@@ -110,10 +110,12 @@ import {
   onCanvasPick,
   outlineEntryBoxes,
 } from "../outline-highlight";
+import { hostHere, onScreen } from "../open-document";
 import { loadWebSource, writeWebSource } from "../source-part";
 import { saveRequestsFor } from "../bar/save-requests";
 import {
   createDraftSession,
+  draftKeyFor,
   type DraftSession,
   type DraftStore,
 } from "./draft-store";
@@ -403,6 +405,21 @@ function FlowPicker({
   );
 }
 
+/** The host kept on the document on screen (open-document.ts), as a store
+ *  for useSyncExternalStore: another when another document comes there. */
+function documentStore(host: BundleHost): {
+  get(): BundleHost;
+  subscribe(onChange: () => void): () => void;
+} {
+  return {
+    get: () => hostHere(host),
+    subscribe(onChange) {
+      const sub = host.document.onDidOpen(() => onChange());
+      return () => sub.dispose();
+    },
+  };
+}
+
 /** The host's element selection as a store for useSyncExternalStore: the
  *  first read when made, a fresh read when subscribed, then each change. */
 function hostSelectionStore(host: BundleHost): {
@@ -455,6 +472,15 @@ export function makeWebSourcePanel(
       selectionStore.get,
       selectionStore.get,
     );
+    // The document the panel edits. What it reads, keeps and writes for a
+    // frame goes through this host: the frame of the same id in another
+    // document is another frame.
+    const [documents] = useState(() => documentStore(host));
+    const here = useSyncExternalStore(
+      documents.subscribe,
+      documents.get,
+      documents.get,
+    );
     // The PERSISTED source for the selected target (document metadata
     // truth). The editing draft lives in <SourceEditor>, which remounts
     // per target + per undo/redo revert (the `generation` key).
@@ -470,9 +496,8 @@ export function makeWebSourcePanel(
     // single-select `source` above is null then).
     const [flowSource, setFlowSource] = useState<WebFrameSource | null>(null);
     const sourceRef = useRef<WebFrameSource | null>(source);
-    useLayoutEffect(() => {
-      sourceRef.current = source;
-    });
+    // The frame the panel shows, for a write that comes back later.
+    const keyRef = useRef<string | null>(null);
     // The tab shown (Direct Layout 27.01): it stays when another frame is
     // selected, as the panel's place in the work does.
     const [tab, setTab] = useState<SourceTab>(
@@ -495,7 +520,16 @@ export function makeWebSourcePanel(
     }
 
     const target = selection.length === 1 ? asFrameTarget(selection[0]) : null;
-    const key = target ? sourceKeyFor(target) : null;
+    const key = target ? draftKeyFor(here, target) : null;
+    useLayoutEffect(() => {
+      sourceRef.current = source;
+      keyRef.current = key;
+    });
+    // A write of the source lands after a wait; the panel then shows it
+    // only where it still edits that frame.
+    const persistedFor = (src: WebFrameSource) => {
+      if (keyRef.current === key) setSource(src);
+    };
 
     // Phase D — MULTI-select: load selection[0]'s source so the flow picker
     // can offer its named flows (single-select `source` is null then). Skips
@@ -507,13 +541,13 @@ export function makeWebSourcePanel(
       let stale = false;
       const first = selection[0];
       void (async () => {
-        const src = await loadWebSource(host, first);
+        const src = await loadWebSource(here, first);
         if (!stale) setFlowSource(src);
       })();
       return () => {
         stale = true;
       };
-    }, [selection]);
+    }, [here, selection]);
     // Document font registry → the parity check + badge. The `fonts`
     // collection crosses family NAMES (FontSummary; no bytes). Refresh
     // on any document change: registering/removing a document font
@@ -529,15 +563,17 @@ export function makeWebSourcePanel(
     // selection changes. Pre-v33 documents migrate one-time from
     // plugin storage (write-through, then the storage entry drops).
     // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const loadFor = useCallback(async (id: ElementId, storageKey: string) => {
+    const loadFor = useCallback(async (from: BundleHost, id: ElementId) => {
       // Prefer the portable .paged container part, then the metadata label,
       // then the legacy host.storage entry below.
-      let src = await loadWebSource(host, id);
-      if (!src) {
+      let src = await loadWebSource(from, id);
+      const frame = asFrameTarget(id);
+      if (!src && frame) {
+        const storageKey = sourceKeyFor(frame);
         const legacy = host.storage.get<WebFrameSource>(storageKey);
         if (legacy) {
           src = legacy;
-          const out = await writeWebSource(host, id, legacy);
+          const out = await writeWebSource(from, id, legacy);
           if (out.applied) host.storage.delete(storageKey);
         }
       }
@@ -545,9 +581,7 @@ export function makeWebSourcePanel(
     }, []);
     // The selected frame's source, read for the selection of the render
     // the effect runs after (the frame `key` names).
-    const loadSelected = useEffectEvent((storageKey: string) =>
-      loadFor(selection[0], storageKey),
-    );
+    const loadSelected = useEffectEvent(() => loadFor(here, selection[0]));
     // Drop the PREVIOUS target's source while rendering, so the editor
     // never renders old content under the new key while the read is in
     // flight.
@@ -559,7 +593,7 @@ export function makeWebSourcePanel(
     useEffect(() => {
       let stale = false;
       if (!key) return;
-      void loadSelected(key).then((src) => {
+      void loadSelected().then((src) => {
         if (!stale) setSource(src);
       });
       return () => {
@@ -574,9 +608,11 @@ export function makeWebSourcePanel(
     // (remounting the editor onto the reverted source).
     useEffect(() => {
       if (!key) return;
+      let stale = false;
       const sub = host.document.onDidChange((e) => {
         if (e.kind === "undoApplied" || e.kind === "redoApplied") {
-          void loadSelected(key).then((src) => {
+          void loadSelected().then((src) => {
+            if (stale) return;
             if (JSON.stringify(sourceRef.current) === JSON.stringify(src))
               return;
             setSource(src);
@@ -584,7 +620,10 @@ export function makeWebSourcePanel(
           });
         }
       });
-      return () => sub.dispose();
+      return () => {
+        stale = true;
+        sub.dispose();
+      };
     }, [key]);
 
     // ---------------------------------------------------- empty states
@@ -651,7 +690,8 @@ export function makeWebSourcePanel(
     }
     if (!source) {
       const makeFrom = (src: WebFrameSource): void => {
-        void writeWebSource(host, selection[0], src).then((out) => {
+        void writeWebSource(here, selection[0], src).then((out) => {
+          if (keyRef.current !== key) return;
           if (out.applied) {
             setPanelError(null);
             setSource(src);
@@ -721,14 +761,16 @@ export function makeWebSourcePanel(
         // persisted truth changes under the panel.
         key={`${generation}:${key}`}
         host={host}
+        here={here}
         lane={lane}
         id={selection[0]}
-        sourceKey={key}
+        sourceKey={sourceKeyFor(target)}
+        draftKey={key}
         initial={source}
         drafts={drafts}
         session={session}
         fontFamilies={fontFamilies}
-        onPersisted={setSource}
+        onPersisted={persistedFor}
         tab={tab}
         onTab={setTab}
         requests={requests}
@@ -783,9 +825,14 @@ function useFrameSizePx(
 
 interface SourceEditorProps {
   host: BundleHost;
+  /** The host kept on the frame's document: what a save writes through. */
+  here: BundleHost;
   lane: EditorLane;
   id: ElementId;
+  /** The frame's key, for its problems. */
   sourceKey: string;
+  /** The key of its draft (draft-store.ts). */
+  draftKey: string;
   /** The persisted source this editor session starts from. */
   initial: WebFrameSource;
   /** Unsaved drafts per frame — the editor starts from a kept one. */
@@ -829,9 +876,11 @@ function diagnosticsOf(
 
 function SourceEditor({
   host,
+  here,
   lane,
   id,
   sourceKey,
+  draftKey,
   initial,
   drafts,
   session,
@@ -849,23 +898,23 @@ function SourceEditor({
   // A draft kept from an earlier visit (or from before an undo remount)
   // wins over the persisted source, and shows as unsaved.
   const [draft, setDraft] = useState<WebFrameSource>(
-    () => drafts.get(sourceKey) ?? initial,
+    () => drafts.get(draftKey) ?? initial,
   );
   const [persisted, setPersisted] = useState<WebFrameSource>(initial);
   useEffect(() => {
-    drafts.track(sourceKey, draft, persisted);
-  }, [drafts, draft, persisted, sourceKey]);
+    drafts.track(draftKey, draft, persisted);
+  }, [drafts, draft, persisted, draftKey]);
   // Every draft state goes into the frame's history (quick edits coalesce);
   // a step the host's undo/redo takes comes back as the draft.
   useEffect(() => {
-    session.record(sourceKey, draft);
-  }, [session, draft, sourceKey]);
+    session.record(draftKey, draft);
+  }, [session, draft, draftKey]);
   useEffect(
     () =>
       session.onApply((key, next) => {
-        if (key === sourceKey) setDraft(next);
+        if (key === draftKey) setDraft(next);
       }),
-    [session, sourceKey],
+    [session, draftKey],
   );
   // Why the last save was refused (shown beside the save button).
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -949,11 +998,13 @@ function SourceEditor({
   // set is made again from what it is made of, so the effect follows
   // those, not a new array.
   useEffect(() => {
+    // The problems are those of the document on screen.
+    if (!onScreen(here)) return;
     host.diagnostics.set(
       sourceKey,
       diagnosticsOf(rendered, fontFamilies, shownFamilies),
     );
-  }, [host, sourceKey, rendered, fontFamilies, shownFamilies]);
+  }, [host, here, sourceKey, rendered, fontFamilies, shownFamilies]);
 
   // Font badge state (W-06 flip): for families whose BYTES the host
   // asset store served, the preview now shows the DOCUMENT's actual
@@ -993,20 +1044,21 @@ function SourceEditor({
   // Write a source the save reconciled (draft-review.ts): the draft becomes
   // what was written, the frame's own changes since it began included.
   const write = (next: WebFrameSource, from: WebFrameSource) => {
-    void persistDraft(host, id, next).then(({ applied, reason }) => {
+    const report = (problems: WebDiagnostic[]) => {
+      if (onScreen(here)) host.diagnostics.set(`${sourceKey}#save`, problems);
+    };
+    void persistDraft(here, id, next).then(({ applied, reason }) => {
       if (!applied) {
         const message = t(S.notSaved, {
           reason: reason ?? t(S.documentRefused),
         });
         setSaveError(message);
         setSaved(false);
-        host.diagnostics.set(`${sourceKey}#save`, [
-          { severity: "error", message, source: "save" },
-        ]);
+        report([{ severity: "error", message, source: "save" }]);
         return;
       }
       setSaveError(null);
-      host.diagnostics.set(`${sourceKey}#save`, []);
+      report([]);
       setPersisted(next);
       // Edits typed while the save was on its way stay the draft.
       setDraft((d) => (d === from ? next : d));
@@ -1017,9 +1069,9 @@ function SourceEditor({
   // Save to document: the draft reconciled against the frame as it is now;
   // a setting both changed is asked about first (Direct Layout 27.02).
   const saving = useDraftSave({
-    host,
+    host: here,
     id,
-    sourceKey,
+    draftKey,
     drafts,
     draft,
     persisted,
@@ -1061,11 +1113,11 @@ function SourceEditor({
   useEffect(() => {
     const bar = saveRequestsFor(drafts);
     const take = () => {
-      if (bar.take(sourceKey)) saveAsked();
+      if (bar.take(draftKey)) saveAsked();
     };
     take();
     return bar.subscribe(take);
-  }, [drafts, sourceKey]);
+  }, [drafts, draftKey]);
 
   // Paste-HTML ingestion — SANITIZE on the way in (§6.1: page JS never
   // runs, so strip it, don't just diagnose). Sets the draft html to the
@@ -1112,7 +1164,17 @@ function SourceEditor({
       }),
     [host, frameIdStr],
   );
-  useEffect(() => () => clearOutlineHighlight(host), [host]);
+  useEffect(() => {
+    // The overlay is the document's: it goes while the document is still on
+    // screen, for the panel is gone only after another came there.
+    const leaving = host.document.onWillSave((e) => {
+      if (e.switching) clearOutlineHighlight(host);
+    });
+    return () => {
+      leaving.dispose();
+      clearOutlineHighlight(host);
+    };
+  }, [host]);
   // Web ADR 416 — the size of the element in focus: its painted boxes in
   // the inspected render of the settled source (no overlay drawn here).
   const [focusBoxes, setFocusBoxes] = useState<{

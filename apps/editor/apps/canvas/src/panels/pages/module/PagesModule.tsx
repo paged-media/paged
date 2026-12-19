@@ -33,10 +33,11 @@ import { startTransition, Suspense, useState, useLayoutEffect } from "react";
 
 import { LoadFailed } from "@paged-media/panel-kit";
 import { lazyPart, useDocument, useEditorScope } from "@paged-media/shell";
-import { useStrings } from "@paged-media/strings";
+import type { Strings } from "@paged-media/strings";
 
 import { ArtboardsPanel, VariantsPanel } from "../../lazy-panels";
 import { M } from "./messages";
+import { usePageStrings } from "./page-words";
 import { rememberFolios } from "./page-folios";
 import { pagesNamed, usePageMap, type PageMap } from "./page-map";
 import { sectionTitle } from "./sections";
@@ -71,7 +72,7 @@ export function PagesModule({
 }: {
   initialView?: PagesView;
 }) {
-  const strings = useStrings();
+  const strings = usePageStrings();
   const { handle } = useDocument();
   const { map, error, retry } = usePageMap();
   const [view, setView] = useState<PagesView>(initialView);
@@ -172,8 +173,8 @@ interface SearchHit {
 function searchHits(
   query: string,
   state: PagesModuleState,
-  t: ReturnType<typeof useStrings>["t"],
-  strings: ReturnType<typeof useStrings>,
+  t: Strings["t"],
+  strings: Strings,
 ): SearchHit[] {
   const q = query.trim();
   if (q === "") return [];
@@ -230,7 +231,7 @@ function searchHits(
 }
 
 function PageSearch({ state }: { state: PagesModuleState }) {
-  const strings = useStrings();
+  const strings = usePageStrings();
   const [query, setQuery] = useState("");
   const hits = searchHits(query, state, strings.t, strings);
   const go = (hit: SearchHit) => {

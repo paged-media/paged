@@ -26,7 +26,12 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 
-import type { CanvasClient, Role } from "@paged-media/client";
+import type {
+  CanvasClient,
+  Override,
+  Permission,
+  Role,
+} from "@paged-media/client";
 import type {
   CommandContribution,
   DirectLayoutRequest,
@@ -59,7 +64,7 @@ import {
   type loadBundle,
 } from "@paged-media/plugin-sdk";
 import {
-  confirmReplace,
+  confirmLeave,
   createEditorScope,
   setDocumentSourceSink,
   type DirtySource,
@@ -116,12 +121,15 @@ export interface HostActions {
   /** Save: the `.paged` bytes, instead of a file write or a download, with
    *  the job and the revision they hold (editor ADR 1253). The revision is
    *  saved once the returned promise resolves: an edit made meanwhile stays
-   *  unsaved. */
+   *  unsaved. An editor that holds several documents names the saved one
+   *  (`EditorHandle.documents`, editor ADR 1250); one that is not the job's
+   *  has no `jobId`. */
   save?(file: {
     bytes: Uint8Array;
     name: string;
     jobId?: string;
     revision?: number;
+    document?: string;
   }): Promise<void> | void;
   /** The actions bar's primary button (`paged.host.submit`) and the
    *  review's basket action: the customer's request for the approved
@@ -182,7 +190,10 @@ async function mayLeave(
     session?.tag()?.revision === sent.request.revision
   )
     return true;
-  return confirmReplace(at, client, { action: t(HOST.leaving) });
+  return confirmLeave(
+    { scope: at, client: client as CanvasClient },
+    t(HOST.leaving),
+  );
 }
 
 export function hostCommands(
@@ -373,6 +384,9 @@ export interface EditorInstance {
   /** The features the host's permissions withhold (editor ADR 1253): set
    *  as denials before the first paint, a ceiling no rule lifts. */
   readonly denials: readonly FeatureId[];
+  /** The template permissions the host's permissions withhold in the
+   *  engine (engine ADR 1399): the session policy's overrides. */
+  readonly overrides: readonly [Permission, Override][];
   readonly problems: readonly ProfileProblem[];
   /** Called once the editor's client exists. */
   readonly onClient?: (client: CanvasClient) => void;

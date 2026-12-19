@@ -23,7 +23,7 @@ import { useSyncExternalStore } from "react";
 
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   useScoped,
   type EditorScope,
   type ValueStore,
@@ -39,14 +39,14 @@ export interface ListFocusRequest {
   readonly seq: number;
 }
 
-const LIST_FOCUS = scoped(
+const LIST_FOCUS = documentScoped(
   "listFocus",
   (): ValueStore<ListFocusRequest | null> =>
     createValueStore<ListFocusRequest | null>(null),
 );
 // The editor's last request number: it grows, so a request made after the
 // last one was done never repeats its number.
-const LIST_FOCUS_SEQ = scoped("listFocusSeq", () => ({ last: 0 }));
+const LIST_FOCUS_SEQ = documentScoped("listFocusSeq", () => ({ last: 0 }));
 
 /** Ask `panelId`'s list that holds row `focus.id` for the focus. */
 export function requestListFocus(

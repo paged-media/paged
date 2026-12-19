@@ -364,6 +364,44 @@ fn a_dry_run_that_changes_nothing_changes_no_page() {
     assert_eq!(fill.changed_pages, [0]);
 }
 
+/// Direct Layout 18.15: a section's folios before it is made. The dry run
+/// of `insertSection` answers the copy's page names, the engine's own
+/// numbering (27 in lower letters is "aa", the bijective base 26), and the
+/// document keeps its own.
+#[test]
+fn a_section_dry_run_answers_the_folios_it_would_give() {
+    let mut m = model();
+    for _ in 0..2 {
+        m.apply_mutation(&mutation("insertPage", json!({ "afterPageId": null })))
+            .expect("a page");
+    }
+    let names = |m: &CanvasModel| m.pages().into_iter().map(|p| p.name).collect::<Vec<_>>();
+    assert_eq!(names(&m), ["1", "2", "3"]);
+    let second = m.pages()[1].self_id.clone();
+    let section = m.preview(&PreviewQuery {
+        mutation: mutation(
+            "insertSection",
+            json!({ "atPage": second, "prefix": "B-", "numberingStyle": "LowerLetters", "startAt": 27 }),
+        ),
+        items: Vec::new(),
+        story: None,
+        snapshot: None,
+    });
+    assert!(section.applied, "{:?}", section.refused);
+    assert_eq!(section.folios, ["1", "B-aa", "B-ab"]);
+    assert_eq!(names(&m), ["1", "2", "3"]);
+    let roman = m.preview(&PreviewQuery {
+        mutation: mutation(
+            "insertSection",
+            json!({ "atPage": second, "numberingStyle": "UpperRoman", "startAt": 4 }),
+        ),
+        items: Vec::new(),
+        story: None,
+        snapshot: None,
+    });
+    assert_eq!(roman.folios, ["1", "IV", "V"]);
+}
+
 // ────────────────────────────────────────────────────────── overset lines
 
 #[test]

@@ -57,8 +57,16 @@ const screenMode = (page: Page, mode: string) =>
     exact: true,
   });
 
+/** Put `name`'s slot on the rail: a short window's rail leaves families to
+ *  All tools and always holds the tool in hand (editor ADR 1255). */
+async function onRail(page: Page, name: string) {
+  if ((await rail.tool(page, name).count()) === 0)
+    await rail.select(page, name);
+}
+
 /** The flyout a secondary click on tool `face`'s slot opens. */
 async function flyoutOf(page: Page, face: string) {
+  await onRail(page, face);
   await rail.tool(page, face).click({ button: "right" });
   const flyout = page.getByRole("menu").last();
   await expect(flyout).toBeVisible();
@@ -196,6 +204,7 @@ test.describe("Concept 1 — tool rail", () => {
   test("AC-RAIL-6 — Alt+click cycles the slot through its group @feat:editor-shell.tool-rail @level:gesture", async ({
     page,
   }) => {
+    await onRail(page, "Rectangle");
     await rail.tool(page, "Rectangle").click(); // Rectangle (group default)
     await expect.poll(() => rail.active(page)).toBe("Rectangle");
     await rail.tool(page, "Rectangle").click({ modifiers: ["Alt"] }); // → Ellipse
@@ -346,6 +355,7 @@ test.describe("Concept 1 — tool rail", () => {
     // Rectangle Frame is the slot's group default and carries a real
     // gesture — the rail's `f` promise. Alt+click cycles to the other
     // two, which are wired to the Ellipse / Polygon handlers.
+    await onRail(page, "Rectangle Frame");
     await rail.tool(page, "Rectangle Frame").click();
     await expect.poll(() => rail.active(page)).toBe("Rectangle Frame");
     const hasGesture = (id: string) =>

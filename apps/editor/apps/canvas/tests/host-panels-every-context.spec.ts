@@ -48,8 +48,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
 
+import { dialogs, menus, rail } from "./drivers";
 import { Designer } from "./journey/driver/designer";
-import { clickMenuRow } from "./e2e/harness/shell-surface";
 import { screenPoint } from "./e2e/harness/viewport";
 
 type Ref = { kind: string; id: string };
@@ -66,7 +66,10 @@ interface CanvasGlobal {
         ids: unknown[],
       ) => Promise<Array<{ bounds: [number, number, number, number] }>>;
     };
-    debugContext?: () => { editContext?: { type?: string } | null };
+    debugContext?: () => {
+      tools?: { base?: string };
+      editContext?: { type?: string } | null;
+    };
   };
 }
 
@@ -252,23 +255,39 @@ async function insertPolygon(
   return { kind: "polygon", id };
 }
 
-/** Pick `tool` from its rail slot, through the slot's flyout when another
- *  tool is the slot's face. */
-async function pickTool(page: Page, tool: string, group: string) {
-  const slot = page.locator(`[data-tool-slot="${group}"]`).first();
-  await expect(slot, tool).toBeVisible();
-  if ((await slot.getAttribute("data-tool")) === tool) {
-    await slot.click();
-  } else {
-    await slot.click({ button: "right" });
-    const flyout = page.locator(`[data-tool-flyout="${group}"]`);
-    await expect(flyout, `${tool} in its slot's flyout`).toBeVisible();
-    await flyout.locator(`[data-tool="${tool}"]`).click();
-  }
-  await expect(
-    page.locator(`[data-tool-slot="${group}"][data-tool="${tool}"]`),
-    tool,
-  ).toHaveAttribute("data-active", "true");
+/** The host tools every context shares: the name each goes by on the rail,
+ *  and its family in All tools. */
+const HOST_TOOLS = {
+  "paged.tool.freeTransform": ["Free Transform", "Core · Transform and cut"],
+  "paged.tool.pen": ["Pen", "Core · Type and paths"],
+  "paged.tool.directSelect": ["Direct Selection", "Core · Selection"],
+  "paged.tool.rectangle": ["Rectangle", "Core · Frames and shapes"],
+  "paged.tool.pencil": ["Pencil", "Core · Type and paths"],
+  "paged.tool.scissors": ["Scissors", "Core · Transform and cut"],
+  "paged.tool.rotate": ["Rotate", "Core · Transform and cut"],
+  "paged.tool.gradientSwatch": ["Gradient Swatch", "Core · Color and view"],
+  "paged.tool.eyedropper": ["Eyedropper", "Core · Color and view"],
+  "paged.tool.measure": ["Measure", "Core · Color and view"],
+} as const;
+
+const toolInHand = (page: Page) =>
+  page.evaluate(
+    () =>
+      (globalThis as unknown as CanvasGlobal).__canvas.debugContext?.()?.tools
+        ?.base ?? null,
+  );
+
+/** Take host tool `id` in hand as a person does: its button on the rail, or
+ *  All tools when another tool is its slot's face, the window is too short
+ *  for its slot (editor ADR 1255), or a module's tool of the same name is
+ *  the one on the rail. */
+async function pickTool(page: Page, id: keyof typeof HOST_TOOLS) {
+  const [name, family] = HOST_TOOLS[id];
+  const shown = rail.tool(page, name);
+  if ((await shown.count()) === 1) await shown.click();
+  if ((await toolInHand(page)) !== id) await rail.select(page, name, family);
+  await expect.poll(() => toolInHand(page), { message: name }).toBe(id);
+  expect(await rail.active(page), "the rail shows it pressed").toBe(name);
 }
 
 /** A real pointer drag between two page points. */
@@ -353,7 +372,7 @@ test.describe("Shared host panels and tools in every edit context (editor ADR 31
       // GRADIENT — the Fill and stroke picker's Gradients tab, through the
       // Window menu, which offers the picker here (ADR 311, amended
       // 2026-12-18).
-      await clickMenuRow(page, "Window/Color/Color");
+      await menus.run(page, ["Window", "Color", "Color"]);
       await page.locator('[data-color-picker-tab-button="gradients"]').click();
       const gradients = page.locator('[data-gradients-list="ready"]');
       await expect(gradients).toBeVisible();
@@ -385,7 +404,7 @@ test.describe("Shared host panels and tools in every edit context (editor ADR 31
       await stillHere();
 
       // PICTURE ADJUSTMENTS — Object ▸ Effects ▸ Picture adjustments….
-      await clickMenuRow(page, "Object/Effects/Picture adjustments…");
+      await menus.run(page, ["Object", "Effects", "Picture adjustments…"]);
       const adjust = page.locator('[data-picture-adjustments-panel="ready"]');
       await expect(adjust).toBeVisible();
       const add = adjust.locator("[data-adjust-add]");
@@ -399,12 +418,7 @@ test.describe("Shared host panels and tools in every edit context (editor ADR 31
       await stillHere();
 
       // FREE TRANSFORM — on the rail here, and picking it stays.
-      const slot = page.locator(
-        '[data-tool-slot="transform"][data-tool="paged.tool.freeTransform"]',
-      );
-      await expect(slot).toBeVisible();
-      await slot.click();
-      await expect(slot).toHaveAttribute("data-active", "true");
+      await pickTool(page, "paged.tool.freeTransform");
       await stillHere();
       const start = await bounds(page, ref);
       // Off the centre, where a graphic frame's content grabber sits.
@@ -426,43 +440,20 @@ test.describe("Shared host panels and tools in every edit context (editor ADR 31
       await stillHere();
 
       // PEN, DIRECT SELECTION AND THE SHAPE TOOLS — shared the same way
-      // (91ef5dcf8): each one is in its slot on the rail inside the context,
-      // and picking it stays. A slot shows one face: inside draw's
-      // vectorGraphic the pen slot's face is draw's Add Anchor Point (the
-      // context focuses it on enter, and it shares the pen slot), so there
-      // the Pen is picked from the slot's flyout, as a user would.
-      for (const [tool, group] of [
-        ["paged.tool.pen", "pen"],
-        ["paged.tool.directSelect", "directSelect"],
-        ["paged.tool.rectangle", "shape"],
-        ["paged.tool.pencil", "pencil"],
-        ["paged.tool.scissors", "scissors"],
-        ["paged.tool.rotate", "transform"],
-        ["paged.tool.gradientSwatch", "gradientSwatch"],
-        ["paged.tool.eyedropper", "eyedropper"],
-        ["paged.tool.measure", "measure"],
+      // (91ef5dcf8): each one is on the rail or in its All tools inside the
+      // context, and picking it stays.
+      for (const tool of [
+        "paged.tool.pen",
+        "paged.tool.directSelect",
+        "paged.tool.rectangle",
+        "paged.tool.pencil",
+        "paged.tool.scissors",
+        "paged.tool.rotate",
+        "paged.tool.gradientSwatch",
+        "paged.tool.eyedropper",
+        "paged.tool.measure",
       ] as const) {
-        const slot = page.locator(`[data-tool-slot="${group}"]`).first();
-        if ((await slot.count()) === 0) {
-          // The rail draws the slots its height holds; the rest are in
-          // All tools, and the tool picked there takes a slot while it is
-          // in hand (editor ADR 1255 §7).
-          await page.locator("[data-all-tools-open]").first().click();
-          await page.locator(`[data-all-tools-tool="${tool}"]`).click();
-        } else if ((await slot.getAttribute("data-tool")) === tool) {
-          await expect(slot, tool).toBeVisible();
-          await slot.click();
-        } else {
-          await expect(slot, tool).toBeVisible();
-          await slot.click({ button: "right" });
-          const flyout = page.locator(`[data-tool-flyout="${group}"]`);
-          await expect(flyout, `${tool} in its slot's flyout`).toBeVisible();
-          await flyout.locator(`[data-tool="${tool}"]`).click();
-        }
-        await expect(
-          page.locator(`[data-tool-slot="${group}"][data-tool="${tool}"]`),
-          tool,
-        ).toHaveAttribute("data-active", "true");
+        await pickTool(page, tool);
         await stillHere();
       }
 
@@ -471,7 +462,7 @@ test.describe("Shared host panels and tools in every edit context (editor ADR 31
       // lists the image's own journal (editor ADR 285): paged.image takes
       // the picture in when its context is entered (editor ADR 1215), so
       // the panel's source is the context's from the start there.
-      await clickMenuRow(page, "Edit/History");
+      await menus.run(page, ["Edit", "History"]);
       const history = page.locator("[data-history-panel]");
       await expect(history).toBeVisible();
       if (ctx.type === "rasterImage") {
@@ -548,19 +539,7 @@ test.describe("Shared host panels and tools in every edit context (editor ADR 31
             { message: "the image takes a sample", timeout: 30_000 },
           )
           .toBe(true);
-        const slot = page.locator('[data-tool-slot="eyedropper"]').first();
-        if (
-          (await slot.getAttribute("data-tool")) === "paged.tool.eyedropper"
-        ) {
-          await slot.click();
-        } else {
-          await slot.click({ button: "right" });
-          await page
-            .locator(
-              '[data-tool-flyout="eyedropper"] [data-tool="paged.tool.eyedropper"]',
-            )
-            .click();
-        }
+        await pickTool(page, "paged.tool.eyedropper");
         // The background well (Alt-click's target) is the stroke well.
         const bg = () =>
           page.evaluate(async () => {
@@ -695,7 +674,7 @@ test.describe("Shared host panels and tools in every edit context (editor ADR 31
       // CORNERS — Direct Selection puts the frame in path-edit mode, where
       // the corner widgets stay. 30 pt in along both edges of the square
       // top-left corner: a 30 pt radius on every corner.
-      await pickTool(page, "paged.tool.directSelect", "directSelect");
+      await pickTool(page, "paged.tool.directSelect");
       await stillHere();
       const widget = page
         .locator('[data-live-handle="polygon-corner-0"] circle')
@@ -731,7 +710,7 @@ test.describe("Shared host panels and tools in every edit context (editor ADR 31
 
       // FREE DISTORT — Cmd on the SE corner moves that corner alone; the
       // path keeps its anchors, the effect stack's head entry moves it.
-      await pickTool(page, "paged.tool.freeTransform", "transform");
+      await pickTool(page, "paged.tool.freeTransform");
       await stillHere();
       await designer.selectElement(ref.kind, ref.id);
       expect(await freeDistortOf(page, ref)).toBeNull();
@@ -777,12 +756,12 @@ test.describe("Shared host panels and tools in every edit context (editor ADR 31
       await stillHere();
 
       // EYEDROPPER, OBJECT MODE — the source's look onto the frame.
-      await pickTool(page, "paged.tool.eyedropper", "eyedropper");
-      const popover = page.locator(
-        '[data-tool-options="paged.tool.eyedropper"]',
-      );
-      await page.locator('[data-tool-slot="eyedropper"]').first().dblclick();
-      await popover.locator('[data-tool-option="mode"]').selectOption("object");
+      await pickTool(page, "paged.tool.eyedropper");
+      const popover = dialogs.dialog(page, "Tool options");
+      await rail.tool(page, "Eyedropper").dblclick();
+      await popover
+        .getByRole("combobox", { name: "Sample", exact: true })
+        .selectOption("Object appearance");
       await page.mouse.click(5, 5);
       await expect(popover).toBeHidden();
       await stillHere();

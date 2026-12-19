@@ -71,6 +71,7 @@ import {
   readArtworkColors,
   type ArtworkColor,
 } from "./recolor";
+import { hostHere } from "../open-document";
 
 const M = defineMessages("draw.generative", {
   textToVector:
@@ -226,6 +227,7 @@ export async function textToVectorByAgent(
   host: BundleHost,
   subject: string,
 ): Promise<GenerativeOutcome> {
+  host = hostHere(host);
   let reply: string;
   try {
     reply = await askAgent(host, svgPromptFor(subject));
@@ -287,6 +289,7 @@ export async function textToVectorByImage(
   subject: string,
   tracePayload: unknown = { preset: "colors16" },
 ): Promise<GenerativeOutcome> {
+  host = hostHere(host);
   let image;
   try {
     // The registry's own sentence when no model runs.
@@ -353,6 +356,7 @@ export async function applyTextToVector(
   host: BundleHost,
   payload?: unknown,
 ): Promise<GenerativeOutcome> {
+  host = hostHere(host);
   const request = textToVectorRequestFrom(payload);
   if (request.prompt === "") {
     return refused(host, "say what to draw: the prompt is empty");
@@ -425,6 +429,7 @@ export async function applyGenerativeRecolor(
   host: BundleHost,
   payload?: unknown,
 ): Promise<GenerativeRecolorOutcome> {
+  host = hostHere(host);
   const label = GENERATIVE_RECOLOR_COMMAND_ID;
   const p = (payload && typeof payload === "object" ? payload : {}) as Record<
     string,

@@ -37,6 +37,7 @@ import type {
 } from "@paged-media/plugin-api";
 
 import type { TypeRenderPixels } from "./engine";
+import type { ImageSessionState } from "./session";
 
 /** Mirrors image-js `layers::type_layer::TypeSource` (serde camelCase). */
 export interface TypeSource {
@@ -411,4 +412,82 @@ export function hitsType(src: TypeSource, x: number, y: number): boolean {
     y >= b.top - pad &&
     y <= b.top + b.height + pad
   );
+}
+
+/** A new type layer's source from the Type section's settings and the
+ *  foreground colour. */
+export function sourceFromTypeState(
+  type: ImageSessionState["type"],
+  color: readonly number[],
+  frame: TypeFrame,
+  text: string,
+): TypeSource {
+  const c = (v: number | undefined) =>
+    Math.max(0, Math.min(255, Math.round((v ?? 0) * 255)));
+  return newTypeSource(
+    text,
+    frame,
+    {
+      font: type.family,
+      style: type.style,
+      size: type.sizePx,
+      color: [c(color[0]), c(color[1]), c(color[2])],
+      tracking: type.trackingPerMille,
+      leading: type.leadingPx,
+      baselineShift: type.baselineShiftPx,
+      horizontalScale: type.hScalePct / 100,
+      verticalScale: type.vScalePct / 100,
+      underline: type.underline,
+      strikethrough: type.strikethrough,
+      ligatures: type.ligatures,
+      caps: type.textCase === "upper" ? "allCaps" : "normal",
+    },
+    type.align,
+  );
+}
+
+/** The Character / Paragraph panel's settings (a `setType` patch) applied
+ *  to every run and paragraph of a type layer. */
+export function applyTypeSettings(
+  src: TypeSource,
+  p: Partial<ImageSessionState["type"]>,
+): TypeSource {
+  const runs = src.runs.map((r) => ({
+    ...r,
+    ...(p.family !== undefined ? { font: p.family, postscript: null } : {}),
+    ...(p.style !== undefined ? { style: p.style, postscript: null } : {}),
+    ...(p.sizePx !== undefined ? { size: p.sizePx } : {}),
+    ...(p.trackingPerMille !== undefined
+      ? { tracking: p.trackingPerMille }
+      : {}),
+    ...(p.leadingPx !== undefined ? { leading: p.leadingPx } : {}),
+    ...(p.baselineShiftPx !== undefined
+      ? { baselineShift: p.baselineShiftPx }
+      : {}),
+    ...(p.hScalePct !== undefined
+      ? { horizontalScale: p.hScalePct / 100 }
+      : {}),
+    ...(p.vScalePct !== undefined ? { verticalScale: p.vScalePct / 100 } : {}),
+    ...(p.underline !== undefined ? { underline: p.underline } : {}),
+    ...(p.strikethrough !== undefined
+      ? { strikethrough: p.strikethrough }
+      : {}),
+    ...(p.ligatures !== undefined ? { ligatures: p.ligatures } : {}),
+    ...(p.textCase !== undefined
+      ? {
+          caps:
+            p.textCase === "upper" ? ("allCaps" as const) : ("normal" as const),
+        }
+      : {}),
+  }));
+  const paragraphs =
+    p.align !== undefined
+      ? src.paragraphs.map((q) => ({ ...q, align: p.align! }))
+      : src.paragraphs;
+  return {
+    ...src,
+    ...(p.text !== undefined && p.text !== "" ? { text: p.text } : {}),
+    runs,
+    paragraphs,
+  };
 }

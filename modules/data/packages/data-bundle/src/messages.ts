@@ -198,6 +198,8 @@ export const BINDINGS = defineMessages("data.bindings", {
     "Copy this document, open the copy and merge into it, consuming the template (the current document is kept as it is)",
   noNewDocumentDoor:
     "This editor version cannot open a second document — merge into the current document instead",
+  mergeCopyLeft:
+    "another document came on screen meanwhile, so nothing was done",
   intoNewDocument: "Into a new document",
   mergeRunTitle:
     "Merge every record through the <<field>> frames on this page (one document; a second merge replaces the first)",

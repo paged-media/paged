@@ -31,7 +31,12 @@ import { covers } from "@paged-media/test-kit";
 import { Designer } from "../journey/driver/designer";
 import { opSandwich } from "./harness/op-sandwich";
 import { mutate, openPanel, selectElements } from "./harness/ui";
-import { dragMouse, screenPoint } from "./harness/viewport";
+import {
+  activateTool,
+  dragMouse,
+  screenPoint,
+  showSlot,
+} from "./harness/viewport";
 
 type Ref = { kind: string; id: string };
 type Vec2 = [number, number];
@@ -196,6 +201,7 @@ async function setUp(page: Page) {
 
 /** Pick a member of the Gradient Swatch slot's flyout. */
 async function pickFromGradientSlot(page: Page, tool: string) {
+  await showSlot(page, "gradientSwatch");
   await page
     .locator('[data-tool-slot="gradientSwatch"]')
     .click({ button: "right" });
@@ -316,7 +322,7 @@ test.describe("the Gradient tool's freeform points mode", () => {
       "setting:paged.tool.gradientSwatch.mode",
     );
     const { rect, screen } = await setUp(page);
-    await page.locator('[data-tool-slot="gradientSwatch"]').click();
+    await activateTool(page, "gradientSwatch");
     await expect(
       page.locator(
         '[data-tool-slot="gradientSwatch"][data-active="true"][data-tool="paged.tool.gradientSwatch"]',

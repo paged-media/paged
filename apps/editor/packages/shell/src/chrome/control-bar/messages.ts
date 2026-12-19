@@ -61,6 +61,7 @@ export const CONTROL_BAR = defineMessages("shell.controlBar", {
   reviewChanges: "Review changes",
   reviewChangesTitle:
     "Leave {context}: its changes are kept, or you are asked what to do with them first",
+  target: "Target",
   targetFrame: "Frame",
   targetText: "Text",
   targetLevel: "Edit the frame or its text",

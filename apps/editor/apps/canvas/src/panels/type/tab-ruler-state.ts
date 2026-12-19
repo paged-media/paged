@@ -23,7 +23,7 @@
 // draws them above that column. Small on purpose: the overlay's door sits
 // in the main bundle, the panel and the drawing load when used.
 
-import { createValueStore, scoped } from "@paged-media/shell";
+import { createValueStore, documentScoped } from "@paged-media/shell";
 import type { TabStopSpec } from "@paged-media/client";
 
 /** The text column the stops are measured from, page-local pt. */
@@ -48,6 +48,6 @@ export interface TabRuler {
 }
 
 /** This editor's ruler; null while no Tabs panel shows one. */
-export const tabRulerKey = scoped("paged.tabs.ruler", () =>
+export const tabRulerKey = documentScoped("paged.tabs.ruler", () =>
   createValueStore<TabRuler | null>(null),
 );

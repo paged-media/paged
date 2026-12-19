@@ -29,8 +29,8 @@
 //
 // When a row's placement moves out of its module into the placement
 // tables, or a route changes shape, nothing a user sees may change: the
-// snapshot (menu-tree.snapshot.txt) was written before the move and holds
-// after it. A deliberate change of the menus rewrites it with
+// snapshot (menu-tree.snapshot.txt; menu-tree.direct.snapshot.txt for the
+// Direct Layout body) was written before the move and holds after it. A deliberate change of the menus rewrites it with
 // UPDATE_MENU_TREE=1 and shows up in review as the diff of what users see.
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -66,9 +66,12 @@ import { BUILT_IN_PANELS } from "../../src/panels/built-in-panels";
 import { withoutDevelopmentPanels } from "../../src/panels/development-panels";
 import { withWindowCategories } from "../../src/panels/window-categories";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
-import { TestShell } from "../support/test-shell";
+import { SHELL_BODIES, TestShell, type ShellBody } from "../support/test-shell";
 
-const SNAPSHOT = new URL("./menu-tree.snapshot.txt", import.meta.url);
+const SNAPSHOT: Record<ShellBody, URL> = {
+  legacy: new URL("./menu-tree.snapshot.txt", import.meta.url),
+  direct: new URL("./menu-tree.direct.snapshot.txt", import.meta.url),
+};
 
 // One mode whose dock shows a stub: the menus read the panels' registry
 // entries, never their components, and mounting the real docks would only
@@ -108,7 +111,7 @@ async function settle() {
 
 /** The registries and the editor state of a mounted shell holding the
  *  editor's built-in panels and the canvas app's menu rows. */
-async function mountEditorMenus() {
+async function mountEditorMenus(body?: ShellBody) {
   const { worker } = await headlessEngine();
   const engine = new EngineWorker(worker);
   const client = new CanvasClient({
@@ -129,6 +132,7 @@ async function mountEditorMenus() {
     render(
       <TestShell
         client={client}
+        shell={body}
         panels={built.panels}
         tools={BUILT_IN_TOOLS}
         modes={built.modes}
@@ -237,24 +241,28 @@ function renderTree(
 }
 
 describe("the editor's menu tree", () => {
-  test("renders as the snapshot, in English and in German", async () => {
-    const { registries, paged } = await mountEditorMenus();
-    const en = createStrings("en");
-    const de = createStrings("de", BUILT_IN_LOCALES.de);
-    const rendered = [
-      "# The editor's menu tree (apps/canvas/test/shell/menu-tree.dom.test.tsx).",
-      "# Rewrite with UPDATE_MENU_TREE=1; every change here is a change users see.",
-      "",
-      "## English",
-      renderTree(registries, en, paged),
-      "",
-      "## Deutsch",
-      renderTree(registries, de, paged),
-      "",
-    ].join("\n");
-    if (process.env.UPDATE_MENU_TREE === "1") writeFileSync(SNAPSHOT, rendered);
-    expect(rendered).toBe(readFileSync(SNAPSHOT, "utf8"));
-  });
+  test.each(SHELL_BODIES)(
+    "renders as the snapshot, in English and in German (%s body)",
+    async (body) => {
+      const { registries, paged } = await mountEditorMenus(body);
+      const en = createStrings("en");
+      const de = createStrings("de", BUILT_IN_LOCALES.de);
+      const rendered = [
+        "# The editor's menu tree (apps/canvas/test/shell/menu-tree.dom.test.tsx).",
+        "# Rewrite with UPDATE_MENU_TREE=1; every change here is a change users see.",
+        "",
+        "## English",
+        renderTree(registries, en, paged),
+        "",
+        "## Deutsch",
+        renderTree(registries, de, paged),
+        "",
+      ].join("\n");
+      if (process.env.UPDATE_MENU_TREE === "1")
+        writeFileSync(SNAPSHOT[body], rendered);
+      expect(rendered).toBe(readFileSync(SNAPSHOT[body], "utf8"));
+    },
+  );
 
   test("every row of the placement tables is registered, and every registered row but the families is a table's", async () => {
     const { registries } = await mountEditorMenus();

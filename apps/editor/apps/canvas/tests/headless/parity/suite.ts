@@ -171,10 +171,24 @@ export async function useFonts(s: Suite, fonts: boolean): Promise<void> {
   if (s.fonts !== fonts) await replaceEditor(s, fonts);
 }
 
-/** Load the fixture and apply the case's setup through the wire. A setup
- *  step that is a function reads the dump after the steps before it. */
+/** The session role each editor runs in now (a case may ask for one). */
+const roles = new WeakMap<HeadlessEditor, string>();
+
+/** Load the fixture and apply the case's setup through the wire, in the
+ *  case's role. A setup step that is a function reads the dump after the
+ *  steps before it. */
 export async function precondition(ed: HeadlessEditor, c: ParityCase) {
   await ed.load(parityFixture());
+  // A case's role after the load (a load starts the editor's session
+  // again), and the editor's back after it.
+  if (c.role || roles.has(ed)) {
+    await ed.client.setSessionPolicy({
+      role: c.role ?? "editor",
+      overrides: [],
+    });
+    if (c.role) roles.set(ed, c.role);
+    else roles.delete(ed);
+  }
   for (const step of c.setup ?? []) {
     const m = typeof step === "function" ? step(await ed.dump()) : step;
     const reply = await ed.client.mutate(m as never);

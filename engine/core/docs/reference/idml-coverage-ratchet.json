@@ -8,14 +8,14 @@
   },
   "metrics": {
     "weightedImport": {
-      "covered": 137699,
+      "covered": 137964,
       "total": 633952,
-      "value": 0.217207
+      "value": 0.217625
     },
     "impactImport": {
-      "covered": 28522,
+      "covered": 28523,
       "total": 54667,
-      "value": 0.521741
+      "value": 0.521759
     },
     "weightedExport": {
       "covered": 99788,
@@ -77,6 +77,7 @@
     "MasterSpreads|Group@Name|attr",
     "MasterSpreads|Group@Self|attr",
     "MasterSpreads|Guide@Location|attr",
+    "MasterSpreads|Guide@Locked|attr",
     "MasterSpreads|Guide@Orientation|attr",
     "MasterSpreads|Guide@PageIndex|attr",
     "MasterSpreads|Link@LinkResourceURI|attr",
@@ -734,6 +735,7 @@
     "Spreads|Group@TopRightCornerOption|attr",
     "Spreads|Group@TopRightCornerRadius|attr",
     "Spreads|Guide@Location|attr",
+    "Spreads|Guide@Locked|attr",
     "Spreads|Guide@Orientation|attr",
     "Spreads|Guide@PageIndex|attr",
     "Spreads|Image@ActualPpi|attr",

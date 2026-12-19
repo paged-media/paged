@@ -92,9 +92,10 @@ export const BAR = defineMessages("draw.bar", {
   regionNoFocus: "Step to a region first.",
   // 09.43 — type on a path.
   story: "Story",
-  storyNone: "No free story",
+  storyNone: "No story to attach",
   storyNoneTitle:
-    "Only a story that flows in no frame can run along a path: delete a text frame to free its story.",
+    "Every story already runs along a path: detach one to attach it here.",
+  storyFramed: "{text} (in a frame)",
   destination: "Destination",
   destinationNone: "Select a path",
   text: "Text",

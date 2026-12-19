@@ -31,6 +31,7 @@ mod effects;
 mod frames;
 mod images;
 mod pages;
+mod panel_gaps;
 mod paths;
 mod review;
 mod styles;
@@ -242,9 +243,14 @@ impl CanvasModel {
             | Mutation::MoveArticleMember { .. }
             | Mutation::AnchorFrame { .. }
             | Mutation::ReleaseAnchoredFrame { .. }
-            | Mutation::SetStyleExportTag { .. } => {
+            | Mutation::SetStyleExportTag { .. }
+            | Mutation::ApplyFieldRemedy { .. } => {
                 self.translate_direct_layout(mutation, mint_offset)
             }
+            // Engine ADR 1398 — the last Direct Layout panels' edits.
+            Mutation::SetTargetEffectProperty { .. }
+            | Mutation::SetGuideLocked { .. }
+            | Mutation::MoveFrameToPage { .. } => self.translate_panel_gaps(mutation),
             _ => None,
         }
     }

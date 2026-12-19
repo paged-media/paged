@@ -37,6 +37,7 @@
 //!   spreads). Values are matched after decoding InDesign's
 //!   `<?AID xxxx?>` spelling of non-BMP characters ([`decode_aid`]).
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use paged_model::{FrameRef, Spread};
@@ -100,7 +101,7 @@ struct Node<'a> {
     addr: Address,
     parents: Vec<usize>,
     name: Option<&'a str>,
-    labels: &'a [(String, String)],
+    labels: Cow<'a, [(String, String)]>,
     /// Page items: the layer's `Self` id.
     layer: Option<&'a str>,
     /// Page items: the applied object style.
@@ -128,8 +129,8 @@ pub struct Index<'a> {
 
 const NO_LABELS: &[(String, String)] = &[];
 
-fn labels_of<'a>(spread: &'a Spread, id: &str) -> &'a [(String, String)] {
-    spread.labels.get(id).map_or(NO_LABELS, Vec::as_slice)
+fn labels_of<'a>(spread: &'a Spread, id: &str) -> Cow<'a, [(String, String)]> {
+    Cow::Borrowed(spread.labels.get(id).map_or(NO_LABELS, Vec::as_slice))
 }
 
 /// The bits of a page item a selector needs, by `FrameRef`.
@@ -243,7 +244,7 @@ impl<'a> Index<'a> {
             addr: Address::Doc,
             parents: vec![],
             name: dm.document_name.as_deref(),
-            labels: &dm.labels,
+            labels: Cow::Borrowed(&dm.labels),
             layer: None,
             style: None,
             story: None,
@@ -413,6 +414,7 @@ impl<'a> Index<'a> {
                     ix.walk_anchored(frame, story, 0);
                 }
             }
+            ix.labelled_ranges(&parsed.self_id, &parsed.story.paragraphs, story);
         }
 
         let st = &doc.styles;
@@ -480,12 +482,50 @@ impl<'a> Index<'a> {
         i
     }
 
+    /// Engine ADR 1398 — a story's labelled spans: runs in a row (across
+    /// paragraphs) carrying the same labels, each a `storyRange` node with
+    /// them, so `storyRange[label.<key>…]` finds the text a label names.
+    fn labelled_ranges(
+        &mut self,
+        story_id: &str,
+        paragraphs: &[paged_model::Paragraph],
+        story: usize,
+    ) {
+        let mut spans: Vec<(u32, u32, &std::collections::BTreeMap<String, String>)> = Vec::new();
+        let mut at = 0u32;
+        for run in paragraphs.iter().flat_map(|p| p.runs.iter()) {
+            let n = run.text.chars().count() as u32;
+            if !run.labels.is_empty() && n > 0 {
+                match spans.last_mut() {
+                    Some(last) if last.1 == at && last.2 == &run.labels => last.1 += n,
+                    _ => spans.push((at, at + n, &run.labels)),
+                }
+            }
+            at += n;
+        }
+        for (start, end, labels) in spans {
+            let i = self.simple(
+                Address::StoryRange {
+                    story_id: story_id.to_string(),
+                    start,
+                    end,
+                    cell: None,
+                    paragraph: None,
+                },
+                story,
+                None,
+            );
+            self.nodes[i].labels =
+                Cow::Owned(labels.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+        }
+    }
+
     fn simple(&mut self, addr: Address, parent: usize, name: Option<&'a str>) -> usize {
         self.push(Node {
             addr,
             parents: vec![parent],
             name,
-            labels: NO_LABELS,
+            labels: Cow::Borrowed(NO_LABELS),
             layer: None,
             style: None,
             story: None,

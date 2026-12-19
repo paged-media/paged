@@ -31,7 +31,7 @@ import { useSyncExternalStore } from "react";
 
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   useObjectBinding,
   useScoped,
   useSelection,
@@ -82,7 +82,7 @@ const BINDINGS = {
   contentBlend: prop("frameContentBlendMode"),
 };
 
-const PICKED = scoped("transparencyTarget", () =>
+const PICKED = documentScoped("transparencyTarget", () =>
   createValueStore<TargetId>("object"),
 );
 

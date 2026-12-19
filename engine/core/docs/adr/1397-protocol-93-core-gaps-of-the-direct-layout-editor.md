@@ -51,7 +51,10 @@ reads:
    A rectangle set to auto-fit (`frameAutoFit`) refits its picture by its fitting
    (`frameFittingType`) whenever its box is set — a resize by handles, a field, a script — in
    the same step as the resize; a frame without a fitting or without a picture of known size
-   keeps its picture as it is.
+   keeps its picture as it is. The refit is the author's own fitting, so it needs no grant of
+   its own: the session's policy is checked on the resize as asked, and a session granted
+   `item.resize` without `image.crop` resizes the frame, by the operation or a drag. A crop
+   such a session asks for itself is refused, in the same batch too.
 3. **Text defaults.** `setTextDefaults` takes `leading` (points) and `textColumnCount`; a new
    text frame takes the column count (more than one) and its story's first run the leading.
    `DocumentMeta.textDefaults` reports both.
@@ -102,8 +105,8 @@ reads:
   additive.
 - A group's wrap goes around a box (the union of its members), not a contour. It is not read
   from or written to IDML yet (a group's `TextWrapPreference`); a `.paged` keeps it.
-- An auto-fit refit applies to rectangles; an oval or polygon set to auto-fit keeps its picture
-  when it is resized.
+- An auto-fit refit applies to rectangles; ADR 1398, which gives ovals and polygons a fitting
+  rule, refits them too.
 - `duplicateSpread` refuses a spread whose text holds a table, as `duplicatePage` does.
 - The session's hidden-text view is not saved; reloading a document returns to its
   preference.

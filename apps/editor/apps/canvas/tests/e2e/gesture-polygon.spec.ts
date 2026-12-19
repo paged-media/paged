@@ -39,6 +39,7 @@ import {
   dragMouse,
   loadViaReactPath,
   screenPoint,
+  showSlot,
   treeCount,
   treeIds,
 } from "./harness/viewport";
@@ -61,6 +62,7 @@ interface PathAnchorsResult {
 /** Pick the Polygon from the "shape" slot's flyout (right-click opens
  *  it; Polygon is a hidden member behind the Rectangle default). */
 async function activatePolygon(page: Page): Promise<void> {
+  await showSlot(page, "shape");
   await page.locator('[data-tool-slot="shape"]').click({ button: "right" });
   await page
     .locator('[data-tool-flyout="shape"] [data-tool="paged.tool.polygon"]')

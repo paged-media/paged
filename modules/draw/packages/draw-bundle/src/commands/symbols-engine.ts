@@ -46,6 +46,7 @@ import type {
 
 import { resolveTargetPage } from "../target-page";
 import { pageOriginOf } from "../page-origin";
+import { hostHere } from "../open-document";
 
 /** One symbol as the engine's `symbols` collection lists it. */
 export interface EngineSymbol {
@@ -107,6 +108,7 @@ export async function engineDefineSymbol(
   label: string,
   name: string | null,
 ): Promise<string | null> {
+  host = hostHere(host);
   const elementIds = capturable(host);
   if (elementIds.length === 0) {
     host.log.warn(`${label}: nothing capturable in the selection — no-op`);
@@ -135,6 +137,7 @@ export async function enginePlaceSymbol(
   symbolId: string,
   payload: { x?: unknown; y?: unknown; pageId?: unknown },
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const pageId =
     typeof payload.pageId === "string" && payload.pageId.length > 0
       ? payload.pageId
@@ -262,6 +265,7 @@ export async function engineResetSymbolTransforms(
   host: BundleHost,
   label: string,
 ): Promise<number> {
+  host = hostHere(host);
   const instances = instancesIn(host.selection.get());
   if (instances.length === 0) {
     host.log.debug(`${label}: no symbol instance in the selection — no-op`);
@@ -287,13 +291,13 @@ export async function engineResetSymbolTransforms(
 // 9-slice guides).
 
 /** The symbol the Sprayer sprays and Replace Symbol points at: the
- *  Symbols panel's chosen row, per host. */
+ *  Symbols panel's chosen row, per document (the host kept on it). */
 const chosenSymbol = new WeakMap<BundleHost, string>();
 
 /** Choose `symbolId` (the Symbols panel's row click). */
 export function chooseSymbol(host: BundleHost, symbolId: string | null): void {
-  if (symbolId) chosenSymbol.set(host, symbolId);
-  else chosenSymbol.delete(host);
+  if (symbolId) chosenSymbol.set(hostHere(host), symbolId);
+  else chosenSymbol.delete(hostHere(host));
 }
 
 /** The chosen symbol when it still exists; else the symbol of the first
@@ -301,6 +305,7 @@ export function chooseSymbol(host: BundleHost, symbolId: string | null): void {
 export async function currentSymbol(
   host: BundleHost,
 ): Promise<EngineSymbol | null> {
+  host = hostHere(host);
   const rows = await readEngineSymbols(host);
   if (rows.length === 0) return null;
   const chosen = chosenSymbol.get(host);
@@ -423,6 +428,7 @@ export async function engineReplaceSymbol(
   symbolId: string,
   options: { keepTransforms?: boolean } = {},
 ): Promise<number> {
+  host = hostHere(host);
   const instances = instancesIn(host.selection.get());
   if (instances.length === 0) {
     host.log.debug(`${label}: no symbol instance in the selection — no-op`);

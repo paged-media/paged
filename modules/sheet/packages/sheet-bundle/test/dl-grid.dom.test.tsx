@@ -108,6 +108,24 @@ describe.skipIf(!ENGINE_BUILT)(
       fireEvent.click(svg, at);
     };
 
+    it("a press selects the cell under the pointer, though the panel would scroll to the grid it focuses", async () => {
+      const root = mount();
+      await settle(env);
+      const surface = q(root, "[data-grid-surface]");
+      const svg = q(root, "[data-grid-svg-root]");
+      // A browser brings what it focuses into view unless told not to.
+      let scrolled = 0;
+      surface.focus = (options?: FocusOptions) => {
+        if (!options?.preventScroll) scrolled = 80;
+      };
+      const still = svg.getBoundingClientRect();
+      svg.getBoundingClientRect = () =>
+        new DOMRect(still.x, still.y - scrolled, still.width, still.height);
+      await act(async () => press(root, 1, 3));
+      await settle(env);
+      expect(env.session.activeCell()).toEqual({ row: 1, col: 3 });
+    });
+
     it("DL-31.02 — Edit D2, click D3 and cancel the pending switch: D2 still holds the draft; expanded, Enter applies it to D2 only", async () => {
       const root = mount();
       await settle(env);

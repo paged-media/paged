@@ -194,6 +194,7 @@ impl CharacterRun {
         p.revision = None;
         p.format_change = None;
         p.comments.clear();
+        p.labels.clear();
         p.nested_character_style = None;
         p
     }

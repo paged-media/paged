@@ -56,7 +56,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
   type PropsWithChildren,
 } from "react";
 
@@ -67,6 +66,11 @@ import {
 } from "@paged-media/client";
 
 import { useOptionalCanvasClient } from "./canvas-client-context";
+import {
+  documentState,
+  useDocumentScope,
+  useDocumentState,
+} from "./document-state";
 
 /**
  * The selected table cell. `storyId` + `tableId` + `row` + `col`
@@ -216,11 +220,17 @@ export function tableCellElementId(cell: TableCellSelection): ElementId {
   };
 }
 
+// One of each per open document (editor ADR 1250, row 19).
+const CELL = documentState<TableCellSelection | null>("tableCell", () => null);
+const EDGES = documentState<readonly CellEdge[] | null>(
+  "cellEdgePreview",
+  () => null,
+);
+
 export function TableSelectionProvider({ children }: PropsWithChildren) {
-  const [cell, setCell] = useState<TableCellSelection | null>(null);
-  const [edgePreview, setEdgePreview] = useState<readonly CellEdge[] | null>(
-    null,
-  );
+  const scope = useDocumentScope();
+  const [cell, setCell] = useDocumentState(scope, CELL);
+  const [edgePreview, setEdgePreview] = useDocumentState(scope, EDGES);
   const client = useOptionalCanvasClient();
 
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
@@ -241,28 +251,31 @@ export function TableSelectionProvider({ children }: PropsWithChildren) {
           : now,
       );
     },
-    [],
+    [setCell, setEdgePreview],
   );
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const clearCell = useCallback(() => {
     setCell(null);
     setEdgePreview(null);
-  }, []);
+  }, [setCell, setEdgePreview]);
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const extendCell = useCallback((focus: CellAt) => {
-    setEdgePreview(null);
-    setCell((now) => {
-      if (!now) return now;
-      const same = focus.row === now.row && focus.col === now.col;
-      const was = now.focus ?? now;
-      if (focus.row === was.row && focus.col === was.col) return now;
-      return {
-        ...now,
-        focus: same ? null : { row: focus.row, col: focus.col },
-        rangeRects: null,
-      };
-    });
-  }, []);
+  const extendCell = useCallback(
+    (focus: CellAt) => {
+      setEdgePreview(null);
+      setCell((now) => {
+        if (!now) return now;
+        const same = focus.row === now.row && focus.col === now.col;
+        const was = now.focus ?? now;
+        if (focus.row === was.row && focus.col === was.col) return now;
+        return {
+          ...now,
+          focus: same ? null : { row: focus.row, col: focus.col },
+          rangeRects: null,
+        };
+      });
+    },
+    [setCell, setEdgePreview],
+  );
 
   // A range's cells on the page, for its outline and its edge preview:
   // asked once per range, kept on the selection it was asked for.
@@ -286,7 +299,7 @@ export function TableSelectionProvider({ children }: PropsWithChildren) {
     return () => {
       live = false;
     };
-  }, [client, cell]);
+  }, [client, cell, setCell]);
 
   // eslint-disable-next-line no-restricted-syntax -- its type argument types the value (ADR 229)
   const cellElementId = useMemo<ElementId | null>(
@@ -354,7 +367,7 @@ export function TableSelectionProvider({ children }: PropsWithChildren) {
       live = false;
       off();
     };
-  }, [client, cell, cellElementId]);
+  }, [client, cell, cellElementId, setCell]);
 
   // eslint-disable-next-line no-restricted-syntax -- its type argument types the value (ADR 229)
   const value = useMemo<TableSelectionContextValue>(
@@ -367,7 +380,15 @@ export function TableSelectionProvider({ children }: PropsWithChildren) {
       edgePreview: cell ? edgePreview : null,
       previewEdges: setEdgePreview,
     }),
-    [cell, selectCell, clearCell, cellElementId, extendCell, edgePreview],
+    [
+      cell,
+      selectCell,
+      clearCell,
+      cellElementId,
+      extendCell,
+      edgePreview,
+      setEdgePreview,
+    ],
   );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
