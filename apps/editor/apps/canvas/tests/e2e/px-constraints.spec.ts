@@ -92,7 +92,7 @@ async function alignBackAndFront(page: Page): Promise<void> {
     1,
     async () => {
       // Object ▸ Add constraint… (the canvas context menu has the same row).
-      await clickMenuRow(page, "Object/Add constraint…");
+      await clickMenuRow(page, "Object/Constraints/Add constraint…");
       const dialog = page.locator("[data-add-constraint-dialog]");
       await expect(dialog).toBeVisible();
       await expect(dialog.locator("[data-add-constraint-note]")).toContainText(
