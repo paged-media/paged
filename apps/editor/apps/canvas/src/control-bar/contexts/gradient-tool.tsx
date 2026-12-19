@@ -41,18 +41,19 @@
 
 import type { GradientDetail, SwatchSummary } from "@paged-media/client";
 import {
+  type ControlContribution,
+  type ControlGroupContribution,
+  lazyPart,
   SwatchChooser,
   useCanvasClient,
   useCollection,
   useEscapeHandler,
   useObjectProperty,
-  type ControlContribution,
-  type ControlGroupContribution,
 } from "@paged-media/shell";
 import { toolContext } from "@paged-media/shell/control-bar-ui";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 import { GRADIENT_SWATCH_TOOL_ID } from "@paged-media/tools";
-import { lazy, Suspense, useState, type CSSProperties } from "react";
+import { Suspense, useState, type CSSProperties } from "react";
 
 import {
   BarButton,
@@ -90,7 +91,7 @@ const CONTEXTS = [toolContext(GRADIENT_SWATCH_TOOL_ID)] as const;
 // The definition drawer and its writes load the first time "Stops…" opens
 // or a stop chip picks.
 const loadDefinition = () => import("../../panels/color/gradient-definition");
-const GradientDefinition = lazy(() =>
+const GradientDefinition = lazyPart(() =>
   loadDefinition().then((m) => ({ default: m.GradientDefinition })),
 );
 

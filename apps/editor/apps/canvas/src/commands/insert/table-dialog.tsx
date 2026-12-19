@@ -25,17 +25,19 @@
 // first time it opens.
 
 import {
+  type CommandContribution,
   createValueStore,
+  Deferred,
+  type EditorScope,
+  lazyPart,
   placed,
+  type RouteContribution,
   scoped,
   scopeOf,
   useScoped,
-  type CommandContribution,
-  type EditorScope,
-  type RouteContribution,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import { insertApplies } from "./guards";
 
@@ -77,7 +79,7 @@ export const INSERT_TABLE_DIALOG_MENU_ITEMS: RouteContribution[] = [
   placed(PAGED_INSERT_TABLE_DIALOG, { when: insertApplies }),
 ];
 
-const InsertTableForm = lazy(() =>
+const InsertTableForm = lazyPart(() =>
   import("./table-form").then((m) => ({ default: m.InsertTableForm })),
 );
 
@@ -85,9 +87,9 @@ export function InsertTableDialog() {
   const store = useScoped(OPEN);
   const open = useSyncExternalStore(store.subscribe, store.get, store.get);
   return open ? (
-    <Suspense fallback={null}>
+    <Deferred onFailed={() => store.set(false)}>
       <InsertTableForm close={() => store.set(false)} />
-    </Suspense>
+    </Deferred>
   ) : null;
 }
 

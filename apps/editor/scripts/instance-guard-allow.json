@@ -87,6 +87,9 @@
     "apps/canvas/src/panels/review/history-panel.tsx": {
       "contextSnaps": "A WeakMap keyed by the edit context that owns the history (its owner object): one snapshot per context, so per editor by construction, and dropped with the context."
     },
+    "apps/canvas/src/commands/clipboard-order.ts": {
+      "last": "The last write of the system clipboard, which a paste waits for: the browser has one system clipboard, and a paste in one editor may follow a copy in another on the page."
+    },
     "apps/canvas/src/commands/app/undo-steps.ts": {
       "readers": "A WeakMap keyed by the editor's engine client: the document's next undo and redo steps Edit ▸ Undo and Redo name, one reader per engine, so per editor by construction, and dropped with the client."
     },
@@ -94,7 +97,8 @@
       "stores": "A WeakMap keyed by the editor's engine client: one history store per engine, so per editor by construction, and dropped with the client."
     },
     "packages/shell/src/state/mutate-reported.ts": {
-      "SINKS": "Where an editor's refused writes are reported, a WeakMap keyed by that editor's CanvasClient: per editor by construction, and an entry goes with its client."
+      "SINKS": "Where an editor's refused writes are reported, a WeakMap keyed by that editor's CanvasClient: per editor by construction, and an entry goes with its client.",
+      "WRAPPED": "Which client a wrapping client writes for, a WeakMap keyed by the wrapper: one wrapper per mounted typing surface, so per editor by construction, and an entry goes with its wrapper."
     },
     "packages/ui/src/code/CodeEditor.tsx": {
       "cssInjected": "The code editor's highlight stylesheet is appended to the page's <head> once: a stylesheet is the page's, its rules are scoped to `.pg-code-editor`, and every editor on the page uses the same ones."

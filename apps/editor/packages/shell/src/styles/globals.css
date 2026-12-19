@@ -124,13 +124,15 @@
   /* The numeric field (packages/ui) is one control: the ring goes round
    * its whole box (label, value and unit), outside its border with a gap,
    * not round the bare input inside it (the Direct Layout brief's ch32
-   * Keyboard focus state). The caret marks text entry inside. */
-  :where([data-paged-editor]) [data-numeric-field]:has(input:focus-visible) {
+   * Keyboard focus state). The caret marks text entry inside. The zoom
+   * field, a box of its own with its list's button, is one too. */
+  :where([data-paged-editor])
+    :is([data-numeric-field], [data-zoom-control]):has(input:focus-visible) {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 1px;
   }
   [data-paged-editor][data-contrast="more"]
-    [data-numeric-field]:has(input:focus-visible) {
+    :is([data-numeric-field], [data-zoom-control]):has(input:focus-visible) {
     outline: 3px solid hsl(var(--ring));
     outline-offset: 2px;
     box-shadow: 0 0 0 2px hsl(var(--background));
@@ -475,6 +477,44 @@
     forced-color-adjust: none;
     background: Highlight !important;
     color: HighlightText !important;
+  }
+  /* The tool in hand and the panel on show: a filled slot and an inset
+     shadow under a tab's name, both lost here too. */
+  [data-paged-editor]
+    :is(
+      [data-tool-slot][aria-pressed="true"],
+      [role="tab"][aria-selected="true"]
+    ) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+  /* The publication's own colours are content: a swatch, a layer's mark and
+     the fill and stroke wells show them as they are. */
+  [data-paged-editor]
+    :is(
+      [data-swatch-chip],
+      [data-layer-colour],
+      [data-well],
+      [data-color-preview]
+    ) {
+    forced-color-adjust: none;
+  }
+}
+
+/* The shelf's controls in a narrow editor (Direct Layout ch03; the matrix's
+   640 px): the words give way to their icons, whose names stay for a reader
+   and as tooltips; nothing leaves the shelf. */
+.pg-shelf {
+  container: pg-shelf / inline-size;
+}
+@container pg-shelf (max-width: 900px) {
+  .pg-shelf-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

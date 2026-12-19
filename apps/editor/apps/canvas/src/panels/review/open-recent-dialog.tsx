@@ -25,13 +25,15 @@
 // command and the open state are here; the dialog's body
 // (`open-recent-list.tsx`) loads the first time it opens.
 
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
   createValueStore,
+  Deferred,
+  type EditorScope,
+  lazyPart,
   scoped,
   useScoped,
-  type EditorScope,
 } from "@paged-media/shell";
 
 const OPEN = scoped("openRecentDialog", () => createValueStore(false));
@@ -46,7 +48,7 @@ export function openRecentDialog(scope: EditorScope): void {
   scope.get(OPEN).set(true);
 }
 
-const OpenRecentList = lazy(() =>
+const OpenRecentList = lazyPart(() =>
   import("./open-recent-list").then((m) => ({ default: m.OpenRecentList })),
 );
 
@@ -54,8 +56,8 @@ export function OpenRecentDialog() {
   const store = useScoped(OPEN);
   const open = useSyncExternalStore(store.subscribe, store.get, store.get);
   return open ? (
-    <Suspense fallback={null}>
+    <Deferred onFailed={() => store.set(false)}>
       <OpenRecentList onClose={() => store.set(false)} />
-    </Suspense>
+    </Deferred>
   ) : null;
 }

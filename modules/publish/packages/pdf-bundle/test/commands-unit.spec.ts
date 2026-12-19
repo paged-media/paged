@@ -226,10 +226,12 @@ describe("the PDF importer (unit)", () => {
     b.dispose();
   }, 60_000);
 
-  it("a door that fails is reported, never thrown past the host", async () => {
+  it("a file that cannot be opened is logged and reaches the host, which tells the person", async () => {
     covers("importer:media.paged.pdf.importer.pdf");
     const b = boot({ nativeDocument: nativeDoor([], true) });
-    await b.importer().import({ name: "x.pdf", bytes: PDF, mimeType: "" });
+    await expect(
+      b.importer().import({ name: "x.pdf", bytes: PDF, mimeType: "" }),
+    ).rejects.toThrow();
     expect(
       b.logs.some((l) => l.startsWith("error") && l.includes("x.pdf")),
     ).toBe(true);

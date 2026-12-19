@@ -137,7 +137,7 @@ function FontAlerts() {
           .invoke("paged.panel.show.paged.fonts")
           .catch(() => {})
       }
-      style={{ ...button, color: "var(--pg-warn, #b45309)" }}
+      style={{ ...button, color: "var(--pg-warning-fg)" }}
     >
       {strings.t(M.fontAlerts, { count })}
     </button>

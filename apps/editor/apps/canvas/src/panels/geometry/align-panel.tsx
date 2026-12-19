@@ -405,7 +405,7 @@ export function AlignPanel() {
           className="relative w-[30px] h-[17px] shrink-0 rounded-full border-0"
           style={{
             background: useSpacing
-              ? "var(--pg-primary, var(--chrome-accent))"
+              ? "var(--pg-primary)"
               : "var(--chrome-divider)",
           }}
         >

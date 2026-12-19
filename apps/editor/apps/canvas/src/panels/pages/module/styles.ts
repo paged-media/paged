@@ -308,9 +308,7 @@ export const row = (current: boolean): CSSProperties => ({
   gap: 6,
   padding: "2px 4px",
   borderRadius: radius.sm,
-  background: current
-    ? "var(--pg-selected-ref-wash, rgba(33,73,216,0.08))"
-    : "transparent",
+  background: current ? "var(--pg-selected-ref)" : "transparent",
 });
 
 export const rowTitle: CSSProperties = {

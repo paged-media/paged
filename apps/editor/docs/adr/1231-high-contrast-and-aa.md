@@ -87,9 +87,9 @@ SC 1.4.11), not only in high contrast. Purely decorative hairlines that separate
 4.5:1.
 
 - `--paged-input` (shadcn's `--input`, behind every `border-input`) is 240 4 % 54 % in light
-  (3.3:1 on the tool rail, the lightest surface a field sits on; was 89 %, 1.3:1) and 240 5 % 49 %
-  in dark (3.2:1 on `--secondary`; was 22 %, 1.2:1).
-- A new resolved token, `--pg-control-border` (#85858e light, #777783 dark; the high-contrast
+  (3.3:1 on the tool rail, the lightest surface a field sits on; was 89 %, 1.3:1) and 240 5 % 50.5 %
+  in dark (3.3:1 on `--secondary`; was 22 %, 1.2:1).
+- A new resolved token, `--pg-control-border` (#85858e light, #7a7a87 dark; the high-contrast
   border in both high-contrast variants), is the boundary of the kit's own controls that draw
   with inline styles: the numeric field's bar variant, the kit checkbox, the kit button's outlined
   tone, the zoom field, the header's search field, the editing-aids control, the tool-options

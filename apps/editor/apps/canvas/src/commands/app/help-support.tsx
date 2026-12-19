@@ -28,18 +28,20 @@
 
 import { PROTOCOL_VERSION, ENGINE_VERSION } from "@paged-media/client";
 import {
+  type CommandContribution,
   createValueStore,
+  Deferred,
+  type EditorScope,
+  lazyPart,
   placed,
   reportOperation,
+  type RouteContribution,
   scoped,
   scopeOf,
   useScoped,
-  type CommandContribution,
-  type EditorScope,
-  type RouteContribution,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 export const M = defineMessages("app.helpSupport", {
   about: "About Paged…",
@@ -165,10 +167,10 @@ export const HELP_SUPPORT_MENU_ITEMS: RouteContribution[] = [
   placed(ABOUT_COMMAND),
 ];
 
-const AboutDialog = lazy(() =>
+const AboutDialog = lazyPart(() =>
   import("./help-support-dialogs").then((m) => ({ default: m.AboutDialog })),
 );
-const ReportDialog = lazy(() =>
+const ReportDialog = lazyPart(() =>
   import("./help-support-dialogs").then((m) => ({ default: m.ReportDialog })),
 );
 
@@ -179,12 +181,12 @@ export function HelpSupportDialogs() {
   const close = () => store.set(null);
   if (open === null) return null;
   return (
-    <Suspense fallback={null}>
+    <Deferred onFailed={close}>
       {open === "about" ? (
         <AboutDialog close={close} />
       ) : (
         <ReportDialog close={close} />
       )}
-    </Suspense>
+    </Deferred>
   );
 }

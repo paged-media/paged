@@ -229,6 +229,7 @@ function Row({
 // ── visuals: theme roles and density variables only ──────────────────
 
 const buttonStyle: CSSProperties = {
+  flexShrink: 0,
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",

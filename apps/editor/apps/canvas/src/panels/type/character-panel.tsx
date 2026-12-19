@@ -151,10 +151,10 @@ function OpenTypeChips() {
                 className="flex h-[26px] items-center gap-[6px] rounded-[6px] border px-[9px] text-[11px]"
                 style={{
                   borderColor: on
-                    ? "var(--pg-accent)"
+                    ? "var(--pg-primary)"
                     : "var(--pg-control-border)",
-                  background: on ? "var(--pg-accent)" : "var(--background)",
-                  color: on ? "var(--pg-accent-fg)" : "var(--pg-muted-fg)",
+                  background: on ? "var(--pg-primary)" : "var(--background)",
+                  color: on ? "var(--pg-primary-fg)" : "var(--pg-muted-fg)",
                   opacity: disabled ? 0.55 : 1,
                 }}
                 onClick={() => commit(tag)}

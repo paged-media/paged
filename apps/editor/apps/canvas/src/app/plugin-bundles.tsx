@@ -43,6 +43,7 @@ import { journal, notePluginLoaded } from "../document/journal-sink";
 import { createGuardedLoader } from "../plugins/plugin-load-guard";
 import { answerScriptData } from "../document/script-data";
 import { createBundleActivator } from "../plugins/plugin-bundle-loader";
+import { pluginFailures } from "../plugins/plugin-failure";
 import {
   createEditorHostOptions,
   hostOptionsForPlugin,
@@ -444,8 +445,7 @@ export function PluginBundles() {
       load,
       record: (entry) => journal.record(entry),
       notePlugin: notePluginLoaded,
-      publishProblem: (bundleId, key, diagnostics) =>
-        problemsSink.publish(bundleId, key, diagnostics),
+      publishProblem: pluginFailures(scope),
     });
     // The profile's bundles only (a solo preset names ONE). Filtering
     // here (rather than after registration) means the others never
@@ -457,8 +457,7 @@ export function PluginBundles() {
       entries: surfaces.bundles,
       activate: loadGuarded,
       record: (entry) => journal.record(entry),
-      publishProblem: (bundleId, key, diagnostics) =>
-        problemsSink.publish(bundleId, key, diagnostics),
+      publishProblem: pluginFailures(scope),
       importers: registries.importers,
     });
     const release = bundles.attach({

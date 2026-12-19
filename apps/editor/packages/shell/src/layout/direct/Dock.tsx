@@ -75,6 +75,7 @@ import { Icon } from "../../icons";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
+import { SelectionShown } from "../../state/selection-context";
 import { groupMinHeight } from "./allocator";
 import { DEFAULT_DOCK_WIDTH, type DockSide } from "./composition";
 import { useDirectLayout } from "./direct-layout-state";
@@ -345,9 +346,11 @@ function PanelGroup({
               data-dl-content=""
               style={panelStyle}
             >
-              <LockedPanel panelId={t.id}>
-                <PanelHost id={t.id} />
-              </LockedPanel>
+              <SelectionShown shown={t.id === active && !collapsed}>
+                <LockedPanel panelId={t.id}>
+                  <PanelHost id={t.id} />
+                </LockedPanel>
+              </SelectionShown>
             </div>
           </Activity>
         ))}
@@ -540,7 +543,7 @@ export function GroupHeader({
           panel: groupName,
         })}
         onClick={() => layout.setClosed(group.id, !collapsed)}
-        style={{ ...iconButtonStyle, width: 20, marginLeft: 2 }}
+        style={{ ...iconButtonStyle, flexShrink: 0 }}
       >
         <Icon
           name={collapsed ? "ui-chevron-right" : "ui-chevron-down"}

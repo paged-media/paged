@@ -41,20 +41,21 @@
 // text frames, 1 image"), and a section that applies to part of it says so
 // ("Applies to 2 of 3") and edits that part only (D-16).
 
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
 import {
   CatalogRegistryProvider,
   CockpitBtn,
-  openAssistant,
-  useEditorScope,
   CockpitPanelHeader,
+  lazyPart,
+  openAssistant,
   PanelHost,
   useContentSelection,
+  useEditorScope,
   useOptionalCockpitState,
+  useOptionalThreading,
   useSelection,
   useSelectionMetadataOwner,
   useSelectionObjectType,
-  useOptionalThreading,
 } from "@paged-media/shell";
 import { appCatalogRegistry } from "../catalog-registry";
 import { CharacterSection } from "../type/character-panel";
@@ -88,7 +89,7 @@ import { PictureSection } from "./picture-section";
 
 // A picture's source facts (Direct Layout 11.22) load the first time a
 // picture is selected: no first-paint surface shows them.
-const SourceFactsSection = lazy(() =>
+const SourceFactsSection = lazyPart(() =>
   import("./source-facts-section").then((m) => ({
     default: m.SourceFactsSection,
   })),

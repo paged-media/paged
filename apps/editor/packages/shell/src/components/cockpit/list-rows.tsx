@@ -224,6 +224,7 @@ export function ListRows({
               )}
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span
+                  title={typeof r.primary === "string" ? r.primary : undefined}
                   style={{
                     display: "block",
                     fontSize: 12.5,
@@ -237,6 +238,9 @@ export function ListRows({
                 </span>
                 {r.secondary != null && (
                   <span
+                    title={
+                      typeof r.secondary === "string" ? r.secondary : undefined
+                    }
                     style={{
                       display: "block",
                       fontFamily: "var(--font-value)",

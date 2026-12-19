@@ -1164,7 +1164,7 @@ const popoverStyle: React.CSSProperties = {
   padding: 12,
   borderRadius: "var(--radius-lg, 8px)",
   border: "1px solid var(--chrome-border)",
-  background: "var(--pg-popover, var(--pg-bar))",
+  background: "var(--pg-bar)",
   boxShadow: "var(--shadow-popover, 0 8px 24px rgba(0,0,0,.18))",
 };
 
@@ -1217,6 +1217,6 @@ const failedStyle: React.CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   gap: 4,
-  color: "var(--pg-warn, var(--pg-muted-fg))",
+  color: "var(--pg-warning-fg)",
   fontSize: 11.5,
 };

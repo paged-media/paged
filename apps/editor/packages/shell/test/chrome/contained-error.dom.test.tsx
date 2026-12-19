@@ -24,12 +24,14 @@
 
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 
 import {
+  Deferred,
   DialogErrorBoundary,
   PanelErrorBoundary,
 } from "../../src/chrome/ContainedError";
+import { lazyPart } from "../../src/chrome/lazy-part";
 import {
   createEditorScope,
   EditorScopeProvider,
@@ -151,5 +153,108 @@ describe("a dialog that throws", () => {
     });
     expect(view.getByTestId("panel-body").textContent).toBe("Swatches");
     expect(feedback.snapshot().problems).toHaveLength(0);
+  });
+});
+
+describe("a part whose files do not arrive", () => {
+  const later = () => act(async () => new Promise((r) => setTimeout(r, 0)));
+
+  /** A part that loads only while `online`, and how often it was asked for. */
+  function offlinePart() {
+    const net = { online: false, asked: 0 };
+    const Part = lazyPart(async () => {
+      net.asked += 1;
+      if (!net.online) throw new TypeError("Failed to fetch module");
+      return { default: ({ word }: { word: string }) => <p>{word}</p> };
+    });
+    return { net, Part };
+  }
+
+  test("a panel says it could not be loaded, and Try again loads it once the connection is back", async () => {
+    const { net, Part } = offlinePart();
+    const view = render(
+      <EditorScopeProvider scope={createEditorScope()}>
+        <PanelErrorBoundary id="paged.glyphs" name="Glyphs">
+          <Suspense fallback={null}>
+            <Part word="A B C" />
+          </Suspense>
+        </PanelErrorBoundary>
+      </EditorScopeProvider>,
+    );
+    await later();
+    const error = () => view.container.querySelector("[data-panel-error]");
+    expect(error()?.textContent).toContain("Glyphs could not be loaded.");
+    expect(error()?.textContent).toContain("Check the connection");
+    const retry = async () => {
+      act(() => {
+        fireEvent.click(
+          view.container.querySelector("[data-panel-error-retry]")!,
+        );
+      });
+      await later();
+    };
+    // Still offline: asked for again, and the same words.
+    await retry();
+    expect(net.asked).toBe(2);
+    expect(error()?.textContent).toContain("Glyphs could not be loaded.");
+    net.online = true;
+    await retry();
+    expect(error() === null).toBe(true);
+    expect(view.container.textContent).toBe("A B C");
+  });
+
+  test("a dialog closes and says so, the rest stays, and the next time it is opened it loads", async () => {
+    const { net, Part } = offlinePart();
+    const scope = createEditorScope();
+    const feedback = operationFeedbackOf(scope);
+    function Host() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button data-testid="open" onClick={() => setOpen(true)} />
+          {open && (
+            <Deferred onFailed={() => setOpen(false)}>
+              <Part word="About Paged" />
+            </Deferred>
+          )}
+        </>
+      );
+    }
+    const view = render(
+      <EditorScopeProvider scope={scope}>
+        <Host />
+      </EditorScopeProvider>,
+    );
+    const open = async () => {
+      act(() => {
+        fireEvent.click(view.getByTestId("open"));
+      });
+      await later();
+    };
+    await open();
+    expect(view.container.textContent).toBe("");
+    expect(feedback.snapshot().toasts.map((t) => t.report.reason)).toEqual([
+      expect.stringContaining("its files did not arrive"),
+    ]);
+    net.online = true;
+    await open();
+    expect(view.container.textContent).toBe("About Paged");
+    expect(net.asked).toBe(2);
+  });
+
+  test("an error of the part itself is not taken for a failed load", () => {
+    broken.now = true;
+    const scope = createEditorScope();
+    const view = render(
+      <EditorScopeProvider scope={scope}>
+        <PanelErrorBoundary id="paged.outer" name="Outer">
+          <Deferred>
+            <ThrowingPanel />
+          </Deferred>
+        </PanelErrorBoundary>
+      </EditorScopeProvider>,
+    );
+    expect(view.container.textContent).toContain("Outer stopped working.");
+    expect(operationFeedbackOf(scope).snapshot().toasts.length).toBe(0);
   });
 });
