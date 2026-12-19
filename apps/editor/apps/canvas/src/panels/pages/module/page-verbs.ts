@@ -111,7 +111,7 @@ export function duplicateSpread(
   client: CanvasClient,
   spread: string,
 ): Promise<VerbOutcome> {
-  return run(client, { op: "duplicateSpread", args: { spread } } as Mutation);
+  return run(client, { op: "duplicateSpread", args: { spread } });
 }
 
 /** Move `page` one place earlier (-1) or later (+1) in `order`. Null when

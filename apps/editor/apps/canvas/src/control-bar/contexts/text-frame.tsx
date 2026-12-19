@@ -182,7 +182,7 @@ export function textFrameContribution(): BarContribution {
       minWidth: 72,
       render: ApplyTo,
     }),
-    c("textFill", "fillTarget", t(OB.textFill), TEXT_FRAME, {
+    c("frameTextFill", "fillTarget", t(OB.textFill), TEXT_FRAME, {
       type: "swatch",
       property: "frameTextFillColor",
       minWidth: 112,
