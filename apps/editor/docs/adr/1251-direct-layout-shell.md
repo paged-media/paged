@@ -251,10 +251,23 @@ decides what shows first.
   alignment as a menu beside Hyphenate, a tall one the row of four under the style's name, the first
   and last line's indents drawn, and a footer with Check breaks and Edit style; both are in the
   panel's menu always. Align to baseline grid has no path on the wire and is not shown.
+- **Swatches.** The destination's colour heads the panel: its chip, its name (which opens its
+  definition) and the tint of a frame's or a text's fill, 100 % while there is none. Under it one line
+  of words says where a press goes (Text or Frame, Fill or Stroke, New object default). The swatches
+  are chips, as many a row as fit, the current one ringed, with the arrow keys going to the chip
+  beside, above and below; a double press opens a chip's definition. The footer narrows them to
+  colors, gradients or one color group, makes a group and a swatch, and deletes what is picked after
+  asking. Find and the choice of chips or list stand over them in a tall dock; a low one has both in
+  the panel's menu, with Swatch Options and Libraries and import.
+- **Fields.** A panel's number field has the control bar's geometry: the number with its unit at the
+  start, the steppers (which also take the scrub) at the end, and no other face for an inherited
+  value. A field too narrow for both leaves the steppers out; the way to the definition an inherited
+  value comes from shows on hover and focus.
 
 Evidence: `apps/canvas/test/shell/direct-layout-dock-header.dom.test.tsx`,
 `apps/canvas/test/panels/pages-*.dom.test.tsx`, `apps/canvas/test/panels/layers-panel.dom.test.tsx`,
 `apps/canvas/test/panels/*-styles-browser.dom.test.tsx`,
 `apps/canvas/test/panels/paragraph-section.dom.test.tsx`,
+`apps/canvas/test/panels/swatches-panel.dom.test.tsx`,
 `apps/canvas/tests/batch-minted-pages.spec.ts` and `apps/canvas/tests/e2e/layers-retarget.spec.ts` on
 both shells.

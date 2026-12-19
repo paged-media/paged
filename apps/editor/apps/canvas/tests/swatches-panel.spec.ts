@@ -41,6 +41,7 @@ import {
   openCanvas,
   openPanel,
 } from "./fidelity/canvas-driver";
+import { panels } from "./drivers";
 import { objGet, undoOnce } from "./e2e/harness/objects";
 import { clearSelection, selectElements } from "./e2e/harness/ui";
 
@@ -83,6 +84,11 @@ interface CanvasGlobal {
 
 function panel(page: Page): Locator {
   return page.locator('[data-swatches-panel="ready"]');
+}
+
+/** The swatches as chips or as a list, from the panel's menu. */
+function showAs(page: Page, view: "grid" | "list"): Promise<void> {
+  return panels.choose(page, "paged.swatches", `[data-swatch-menu="${view}"]`);
 }
 
 function row(page: Page, id: string): Locator {
@@ -264,10 +270,10 @@ test.describe("Swatches — the browser under a colour destination", () => {
     page,
   }) => {
     const list = panel(page).locator('[role="grid"][data-swatch-chooser]');
+    // Chips first; the list is in the panel's menu.
+    await expect(list).toHaveAttribute("data-swatch-chooser", "grid");
+    await showAs(page, "list");
     await expect(list).toHaveAttribute("data-swatch-chooser", "list");
-    await expect(
-      panel(page).locator('[data-swatch-layout="list"]'),
-    ).toHaveAttribute("aria-pressed", "true");
     await expect(row(page, CYAN).locator("[data-swatch-name]")).toHaveText(
       "RGB Cyan",
     );
@@ -298,15 +304,17 @@ test.describe("Swatches — the browser under a colour destination", () => {
     expect([...listed].sort()).toEqual([...doc].sort());
 
     // Grid: chips only, the name in the cell's title.
-    await panel(page).locator('[data-swatch-layout="grid"]').click();
+    await showAs(page, "grid");
     await expect(list).toHaveAttribute("data-swatch-chooser", "grid");
     await expect(row(page, CYAN)).toHaveAttribute("title", "RGB Cyan");
     await expect(row(page, CYAN).locator("[data-swatch-name]")).toHaveCount(0);
-    await panel(page).locator('[data-swatch-layout="list"]').click();
+    await showAs(page, "list");
     await expect(list).toHaveAttribute("data-swatch-chooser", "list");
 
     // Search narrows by name, case aside.
     const search = panel(page).locator("[data-swatch-search]");
+    if (!(await search.isVisible()))
+      await panels.choose(page, "paged.swatches", '[data-swatch-menu="find"]');
     await search.fill("magenta");
     await expect(row(page, MAGENTA)).toBeVisible();
     await expect(row(page, CYAN)).toHaveCount(0);
@@ -394,6 +402,7 @@ test.describe("Swatches — the browser under a colour destination", () => {
     await expect(row(page, copyId)).toHaveCount(0);
 
     // The list's ↗ opens a Definition; Back returns.
+    await showAs(page, "list");
     await row(page, id).locator('[data-action="edit-swatch"]').click();
     await expect(definition).toHaveAttribute("data-swatch-definition", id);
     await definition.locator('[data-action="swatch-back"]').click();
@@ -403,6 +412,7 @@ test.describe("Swatches — the browser under a colour destination", () => {
   test("AC-SWATCH-LOCK — a reserved swatch's Definition is locked and offers Duplicate; Libraries offers the .ase import @feat:color-swatches.swatch.crud @feat:editor-shell.panels.swatches @level:edge", async ({
     page,
   }) => {
+    await showAs(page, "list");
     await row(page, "Color/Black")
       .locator('[data-action="edit-swatch"]')
       .click();
@@ -425,7 +435,11 @@ test.describe("Swatches — the browser under a colour destination", () => {
     ).toBeEnabled();
     await definition.locator('[data-action="swatch-back"]').click();
 
-    await panel(page).locator('[data-action="open-libraries"]').click();
+    await panels.choose(
+      page,
+      "paged.swatches",
+      '[data-action="open-libraries"]',
+    );
     const menu = page.locator("[data-libraries-menu]");
     await expect(menu).toBeVisible();
     await expect(menu.locator("[data-library-import]")).toHaveText(

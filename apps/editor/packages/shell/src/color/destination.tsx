@@ -171,8 +171,12 @@ export function useColorDestination(): ColorDestination {
  *  Stroke, and New object default with nothing selected. */
 export function ColorDestinationBar({
   destination,
+  quiet = false,
 }: {
   destination: ColorDestination;
+  /** One line of words under what the target holds (the Swatches panel),
+   *  not boxed segments over it. */
+  quiet?: boolean;
 }) {
   const strings = useStrings();
   const t = strings.t;
@@ -193,11 +197,18 @@ export function ColorDestinationBar({
       pressed={pressed}
       data-color-destination={attr}
       onClick={onClick}
-      style={{
-        ...segmentStyle,
-        background: pressed ? "var(--pg-selected-ref)" : "transparent",
-        color: pressed ? "var(--pg-selected-ref-fg)" : "var(--pg-text-primary)",
-      }}
+      className={quiet ? "pg-quiet-segment" : undefined}
+      style={
+        quiet
+          ? QUIET_SEGMENT
+          : {
+              ...segmentStyle,
+              background: pressed ? "var(--pg-selected-ref)" : "transparent",
+              color: pressed
+                ? "var(--pg-selected-ref-fg)"
+                : "var(--pg-text-primary)",
+            }
+      }
     >
       <span
         aria-hidden
@@ -220,11 +231,20 @@ export function ColorDestinationBar({
       role="group"
       aria-label={t(COLOR.destination)}
       data-color-destination-bar={destination.target ?? "none"}
-      style={{ display: "flex", flexDirection: "column", gap: 6 }}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: quiet ? 2 : 6,
+      }}
     >
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      <div
+        className={quiet ? "pg-quiet-choices" : undefined}
+        style={
+          quiet ? undefined : { display: "flex", flexWrap: "wrap", gap: 6 }
+        }
+      >
         {context === "text" && (
-          <span style={groupStyle}>
+          <span style={quiet ? undefined : groupStyle}>
             {segment(destination.inText === "text", t(COLOR.text), "text", () =>
               destination.setInText("text"),
             )}
@@ -237,7 +257,7 @@ export function ColorDestinationBar({
           </span>
         )}
         {context === "none" && (
-          <span style={groupStyle}>
+          <span style={quiet ? undefined : groupStyle}>
             {segment(
               destination.editDefaults,
               t(COLOR.newObjectDefault),
@@ -246,7 +266,7 @@ export function ColorDestinationBar({
             )}
           </span>
         )}
-        <span style={groupStyle}>
+        <span style={quiet ? undefined : groupStyle}>
           {segment(activeWell === "fill", t(COLOR.fill), "fill", () =>
             setActiveWell("fill"),
           )}
@@ -259,7 +279,7 @@ export function ColorDestinationBar({
         <div
           data-color-destination-blocked=""
           role="note"
-          style={{ fontSize: 11, color: "var(--pg-text-secondary)" }}
+          className="pg-panel-note"
         >
           {destination.blocked}
         </div>
@@ -274,6 +294,10 @@ const groupStyle: CSSProperties = {
   borderRadius: "var(--density-field-radius, 4px)",
   overflow: "hidden",
 };
+
+/** The words say which is on (and the check before them): no mark under
+ *  them. */
+const QUIET_SEGMENT: CSSProperties = { boxShadow: "none" };
 
 const segmentStyle: CSSProperties = {
   height: 26,

@@ -159,8 +159,28 @@ function swatchRow(page: Page, id: string) {
   return grid(page).locator(`[data-swatch-id="${id}"]`);
 }
 
+/** The swatches as a list, whose rows have the ↗ to their definition. */
+async function showList(page: Page) {
+  const list = page.locator('[data-swatch-chooser="list"]');
+  if ((await list.count()) === 0)
+    await panels.choose(page, PANEL_ID, '[data-swatch-menu="list"]');
+  await expect(list).toHaveCount(1);
+}
+
+/** Whether the panel's menu offers Libraries and import. */
+async function librariesGate(page: Page): Promise<"enabled" | "disabled"> {
+  await panels.openMenu(page, PANEL_ID);
+  const entry = page.locator('[data-action="open-libraries"]');
+  await expect(entry).toBeVisible();
+  const off = (await entry.getAttribute("aria-disabled")) === "true";
+  await page.keyboard.press("Escape");
+  await expect(entry).toHaveCount(0);
+  return off ? "disabled" : "enabled";
+}
+
 /** A swatch's Definition drawer, opened from its row's ↗. */
 async function openDefinition(page: Page, id: string) {
+  await showList(page);
   await swatchRow(page, id).locator('[data-action="edit-swatch"]').click();
   const definition = page.locator(`[data-swatch-definition="${id}"]`);
   await expect(definition).toBeVisible();
@@ -182,7 +202,9 @@ async function groupGate(
   await swatchRow(page, id).click({ modifiers: ["ControlOrMeta"] });
   const bar = page.locator('[data-swatch-selection="1"]');
   await expect(bar).toBeVisible();
-  const enabled = await bar.locator('[data-action="new-group"]').isEnabled();
+  const enabled = await page
+    .locator('[data-swatches-panel="ready"] [data-action="new-group"]')
+    .isEnabled();
   await bar.locator('[data-action="clear-selection"]').click();
   await expect(page.locator("[data-swatch-selection]")).toHaveCount(0);
   return enabled ? "enabled" : "disabled";
@@ -495,7 +517,7 @@ test.describe("E2E swatches-retarget (ADR 023 — the DOCUMENT-SCOPED axis)", ()
     // createSwatch, deleteSwatch, editColorGroup and importSwatchLibrary.
     await expect(grid(page)).toHaveAttribute("data-swatches-provider", "core");
     await expect(page.locator('[data-action="add-swatch"]')).toBeEnabled();
-    await expect(page.locator('[data-action="open-libraries"]')).toBeEnabled();
+    expect(await librariesGate(page)).toBe("enabled");
     const editable = swatchRowNamed(page, "Editable");
     await expect(editable).toHaveCount(1);
     const editableId = (await editable.getAttribute("data-swatch-id"))!;
@@ -529,7 +551,7 @@ test.describe("E2E swatches-retarget (ADR 023 — the DOCUMENT-SCOPED axis)", ()
       { timeout: 10_000 },
     );
     await expect(page.locator('[data-action="add-swatch"]')).toBeDisabled();
-    await expect(page.locator('[data-action="open-libraries"]')).toBeDisabled();
+    expect(await librariesGate(page)).toBe("disabled");
     // New group too, and it asks the owner of THESE ROWS rather than of
     // `colorGroups`: a group's members are swatch ids, so grouping a
     // palette colour the document does not carry would write a group

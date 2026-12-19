@@ -30,6 +30,8 @@ import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, expect, type Page } from "@playwright/test";
 
+import { panels } from "./drivers";
+
 import {
   openCanvas,
   openPanel,
@@ -453,7 +455,11 @@ test.describe("Concept 2 — colour engine + panels", () => {
     await expect(
       page.locator('[data-swatch-collection="ready"]'),
     ).toBeVisible();
-    await page.locator('[data-action="open-libraries"]').click();
+    await panels.choose(
+      page,
+      "paged.swatches",
+      '[data-action="open-libraries"]',
+    );
     await expect(page.locator("[data-libraries-menu]")).toBeVisible();
     await expect(page.locator("[data-hlc-attribution]")).toContainText(
       "freieFarbe",

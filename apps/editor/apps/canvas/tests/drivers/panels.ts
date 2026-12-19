@@ -150,7 +150,13 @@ export async function choose(
   id: string,
   entry: string,
 ): Promise<void> {
-  const { root, page } = scopeOf(target);
+  await openMenu(target, id);
+  await scopeOf(target).page.locator(entry).click();
+}
+
+/** Open that menu and choose nothing. */
+export async function openMenu(target: Target, id: string): Promise<void> {
+  const { root } = scopeOf(target);
   const content = contentById(target, id);
   const own = content.locator("[data-panel-menu]");
   const group = root
@@ -158,7 +164,6 @@ export async function choose(
     .filter({ has: content })
     .locator("[data-dl-group-more]");
   await own.or(group).first().click();
-  await page.locator(entry).click();
 }
 
 /** Put another panel of the same group on screen, so the one at `shown` (its

@@ -416,6 +416,7 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
     const id = "Color/InkFull";
     const address = `swatch:${id}`;
     const panel = page.locator('[data-swatches-panel="ready"]');
+    await panels.choose(page, "paged.swatches", '[data-swatch-menu="list"]');
     await panel
       .locator(`[data-swatch-id="${id}"]`)
       .locator('[data-action="edit-swatch"]')
