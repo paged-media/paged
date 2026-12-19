@@ -1594,7 +1594,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "shapeBuilder, livePaint×2 own; shaper/join/pathEraser in pencil; knife in scissors",
       "delta": "Regroup. Add face and merge previews."
     },
@@ -1607,7 +1607,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "liquify group, 7 tools, `LIQUIFY_OPTIONS` per tool",
       "delta": "Glyphs are reused (tool-rotate/scale…). Only whole-group tear-off exists, no per-brush pin. Verify Escape discard."
     },
@@ -1620,7 +1620,7 @@
       "source": "modules/draw/packages/draw-bundle/src/tools.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "repeat; flare in shape; puppet/envelope in transform; perspective{2}",
       "delta": "Regroup. Add \"what to select\" guidance."
     },
@@ -1646,7 +1646,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "marquee×2, lasso{3}, magicWand{wand, quick, object, refineEdge}",
       "delta": "Add them to `toolIds`. Add a visible Replace/Add/Subtract/Intersect control (modifier-only today, `selection-machine.ts:506`). Add missing-model guidance."
     },
@@ -1659,7 +1659,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "crop{crop, move, transform, perspectiveCrop, slice}",
       "delta": "Promote Move pixels. Add perspectiveCrop to `toolIds`. Add output-size header. Move Slice to 10.21."
     },
@@ -1698,7 +1698,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "heal{7}, clone{clone + toning + smudge}",
       "delta": "J precedence: done. Move Clone stamp into Repair and toning out of the clone group."
     },
@@ -1711,7 +1711,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "dodge/burn/sponge/blur/sharpen/smudge inside clone group, all `icon:\"tool-clone\"`",
       "delta": "Own family, distinct glyphs, \"Detail\" sub-section."
     },
@@ -1724,7 +1724,7 @@
       "source": "modules/image/glue/src/vector-contrib.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "pen{pen, freeformPen}, pathSelect{pathSelect, directSelect}, path ops (`vector-contrib.ts:106`)",
       "delta": "freeformPen and directSelect are missing from `toolIds`. Show work-path name and current op."
     },
@@ -1750,7 +1750,7 @@
       "source": "modules/image/glue/src/workspace-contrib.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "sampler/ruler/count/note in host eyedropper, slice in crop",
       "delta": "Own family with an \"Image output\" sub-section. Slice name/bounds preview."
     },
