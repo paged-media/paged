@@ -26,28 +26,36 @@
 // (`ui/object-tree-model.ts`): no raw ids, lock and visibility with their
 // owner (the item's own, or its layer's).
 //
-//   · A layer row: its colour, name (double-click or F2 renames), item
-//     count, the eye and the lock, and its menu (Shift+F10 or the "…"
-//     button): Printable, Move selection here, Rename, Layer options,
+//   · What every row shows: the eye in a column of its own, the glyph of
+//     what it is and its name; the lock while it holds. The rest comes
+//     with the pointer, the focus or the active row (and always without
+//     hover): its menu, an open lock, a layer's colour and item count, an
+//     item's folio and appearance target.
+//   · A layer row: double-click or F2 renames; its menu (Shift+F10 or the
+//     "…" button): Printable, Move selection here, Rename, Layer options,
 //     Delete layer, New layer. Selecting it makes it the current layer
 //     (Layer options follow it).
-//   · An item row: what it is and holds, its page, its state badges and
-//     the appearance target. Selecting it selects the object on the
-//     canvas; its menu moves it to another layer (one undo step), edits a
-//     text frame's text (F2), targets it for Appearance, deletes it.
+//   · An item row: its name, or what it holds, or else its kind (the kind
+//     and all of it in the row's accessible name). Selecting it selects
+//     the object on the canvas; its menu shows, hides or locks it, moves
+//     it to another layer (one undo step), edits a text frame's text (F2),
+//     targets it for Appearance, deletes it.
+//   · A filter by what a row is (`show`) keeps the rows it names under
+//     their layers.
 //   · Drag: a layer onto a layer reorders the layers; an item onto an item
 //     takes its stacking slot (and its layer), onto a layer moves it there.
 //
 // While an edit context answers the layer list (ADR 023) the tree shows
 // that owner's rows only: its items are its own realm.
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import {
   Icon,
   focusCanvasViewport,
   isEscapeKey,
   useCanvasClient,
+  useCollection,
   useCurrentPage,
   useDocument,
   useEditorRoot,
@@ -55,8 +63,14 @@ import {
   useRegistries,
   useRegistryView,
   useSelection,
+  useTouchSized,
 } from "@paged-media/shell";
-import type { ElementId, LayerSummary, Mutation } from "@paged-media/client";
+import type {
+  ElementId,
+  LayerSummary,
+  Mutation,
+  PageSummary,
+} from "@paged-media/client";
 import {
   ORPHAN_GROUP_ID,
   VirtualTree,
@@ -69,12 +83,12 @@ import {
   itemKey,
   itemSuffix,
   itemWords,
+  kindGlyph,
   kindWord,
   stateOwners,
   useRowContext,
   useRowFacts,
 } from "../../ui/object-tree-model";
-import { StateBadges } from "../../ui/A11yObjectTree";
 import {
   DELETE_SELECTION_COMMAND,
   ROW_ACTION_WORDS,
@@ -87,8 +101,11 @@ import {
 import { usePageCamera } from "../pages/module/page-camera";
 import {
   dropMutation,
+  flagMutation,
+  itemFlag,
   layerColour,
   pageItems,
+  spreadContainers,
   useObjectTree,
   type ObjectNode,
 } from "./layer-objects";
@@ -124,7 +141,15 @@ const M = defineMessages("app.layerTree", {
   hasAppearance: "Has an appearance",
   layerColour: "Layer color (InDesign's default sequence)",
   loading: "Reading objects…",
+  hiddenByLayer: "Hidden by the layer {layer}",
+  lockedByLayer: "Locked by the layer {layer}",
+  nothingShown: "Nothing here matches “{filter}”.",
 });
+
+/** What the tree shows: everything, the objects of the spread in view, one
+ *  kind of object, or what is locked or hidden. */
+export type LayerFilter =
+  "all" | "spread" | "text" | "pictures" | "locked" | "hidden";
 
 /** The key of a layer's row. */
 export const layerRowKey = (id: string): string => `layer:${id}`;
@@ -192,6 +217,23 @@ export function layerTreeNodes(
   return out;
 }
 
+/** `nodes` with the rows `keep` names, and what holds them. */
+export function keptNodes(
+  nodes: readonly LayerTreeNode[],
+  keep: (n: LayerTreeNode) => boolean,
+): LayerTreeNode[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const kept = new Set<string>();
+  for (const n of nodes) {
+    if (!keep(n)) continue;
+    for (let at: LayerTreeNode | undefined = n; at && !kept.has(at.id);) {
+      kept.add(at.id);
+      at = at.parentId === null ? undefined : byId.get(at.parentId);
+    }
+  }
+  return nodes.filter((n) => kept.has(n.id));
+}
+
 export interface LayerTreeProps {
   /** The layer rows on show (core's, or the active owner's). */
   rows: readonly LayerSummary[];
@@ -203,6 +245,9 @@ export interface LayerTreeProps {
   /** What the row owner offers (ADR 023 capability gates). */
   can: { rename: boolean; visible: boolean; locked: boolean };
   filter: string;
+  /** Which rows show (with their layers), and its name in the menu. */
+  show: LayerFilter;
+  showName: string;
   /** Run a panel command (the panel registers them). */
   invoke: (command: string, payload?: unknown) => void;
   /** The panel's guarded removal (it counts the layer's objects first). */
@@ -224,6 +269,7 @@ export function LayerTree(props: LayerTreeProps) {
   const currentPage = useCurrentPage();
   const pageCamera = usePageCamera();
   const root = useEditorRoot();
+  const touch = useTouchSized();
   const box = useRef<HTMLDivElement | null>(null);
   const core = props.provider === null;
   const data = useObjectTree(core);
@@ -269,11 +315,43 @@ export function LayerTree(props: LayerTreeProps) {
       .filter(Boolean)
       .join(" ");
   };
-  const nodes = layerTreeNodes(props.rows, items, itemName);
+  const all = layerTreeNodes(props.rows, items, itemName);
+  const lockedOf = (n: LayerTreeNode) =>
+    n.layer?.locked ?? (n.item && itemFlag(n.item, "locked", data?.facts));
+  const hiddenOf = (n: LayerTreeNode) =>
+    n.layer
+      ? !n.layer.visible
+      : n.item && itemFlag(n.item, "hidden", data?.facts);
+  // The spread in view, as the scene tree orders them, and what holds its
+  // items (an item's outermost `parent`).
+  const pages = useCollection<PageSummary>("pages") ?? [];
+  const here = pages.find((p) => p.index === currentPage.index + 1);
+  const spreadAt = [...new Set(pages.map((p) => p.spreadId))].indexOf(
+    here?.spreadId,
+  );
+  const inView = data ? spreadContainers(data.roots)[spreadAt] : undefined;
+  const allById = new Map(all.map((n) => [n.id, n]));
+  /** The container of the page an item is on (`page:<n>`): its outermost
+   *  group's. */
+  const pageOf = (n: LayerTreeNode): string => {
+    const up = n.parentId === null ? undefined : allById.get(n.parentId);
+    return up?.item ? pageOf(up) : (n.item?.parent ?? "");
+  };
+  const keeps: Record<LayerFilter, (n: LayerTreeNode) => boolean> = {
+    all: () => true,
+    spread: (n) => n.layer !== null || inView?.has(pageOf(n)) === true,
+    text: (n) => n.item?.kind === "TextFrame",
+    pictures: (n) =>
+      n.item !== null &&
+      ctx.files.has(String((n.item.id as { id: string }).id)),
+    locked: (n) => Boolean(lockedOf(n)),
+    hidden: (n) => Boolean(hiddenOf(n)),
+  };
+  const nodes = props.show === "all" ? all : keptNodes(all, keeps[props.show]);
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const { siblingIndex } = layerOrder(props.rows);
   const counts = new Map<string, number>();
-  for (const n of nodes)
+  for (const n of all)
     if (n.item && n.parentId?.startsWith("layer:"))
       counts.set(n.parentId, (counts.get(n.parentId) ?? 0) + 1);
   const layerName = (l: LayerSummary) =>
@@ -283,8 +361,9 @@ export function LayerTree(props: LayerTreeProps) {
     });
 
   // The canvas selection first: the tree reveals its first row.
+  const selectedItems = new Set(elementSelection.map(itemKey));
   const selectedKeys = [
-    ...elementSelection.map(itemKey),
+    ...selectedItems,
     ...(props.current ? [layerRowKey(props.current)] : []),
   ];
 
@@ -333,6 +412,25 @@ export function LayerTree(props: LayerTreeProps) {
     if (m) void props.run(m, "itemLayer");
   };
 
+  const focusTree = () =>
+    box.current?.querySelector<HTMLElement>('[role="tree"]')?.focus();
+
+  // Turn an item's own lock or visibility (a group: its members'). What is
+  // hidden leaves the selection, as Object ▸ Hide does.
+  const setFlag = (n: ObjectNode, flag: "hidden" | "locked") => {
+    const on = !itemFlag(n, flag, data?.facts);
+    void props.run(flagMutation(n, flag, on), flag).then(() => {
+      if (flag === "hidden" && on && selectedItems.has(n.key))
+        void client
+          .setElementSelection([], "replace")
+          .then((ids) => {
+            setElementSelection(ids);
+            setElementGeometry([]);
+          })
+          .catch(() => {});
+    });
+  };
+
   const W = ROW_ACTION_WORDS;
   const menuItems = (key: string): RowMenuItem[] => {
     const node = byId.get(key);
@@ -340,6 +438,18 @@ export function LayerTree(props: LayerTreeProps) {
     if (layer) {
       const id = layer.selfId;
       return [
+        {
+          id: "visible",
+          label: strings.t(layer.visible ? M.hide : M.show),
+          disabled: !props.can.visible,
+          run: () => props.invoke(LAYERS_TOGGLE_VISIBLE_COMMAND, id),
+        },
+        {
+          id: "locked",
+          label: strings.t(layer.locked ? M.unlock : M.lock),
+          disabled: !props.can.locked,
+          run: () => props.invoke(LAYERS_TOGGLE_LOCKED_COMMAND, id),
+        },
         {
           id: "printable",
           label: strings.t(M.printable),
@@ -393,6 +503,16 @@ export function LayerTree(props: LayerTreeProps) {
             },
           ]
         : []),
+      {
+        id: "visible",
+        label: strings.t(hiddenOf(node) ? M.show : M.hide),
+        run: () => setFlag(item, "hidden"),
+      },
+      {
+        id: "locked",
+        label: strings.t(lockedOf(node) ? M.unlock : M.lock),
+        run: () => setFlag(item, "locked"),
+      },
       ...props.rows
         .filter((l) => l.selfId !== item.layerId)
         .map((l) => ({
@@ -478,6 +598,115 @@ export function LayerTree(props: LayerTreeProps) {
     },
   });
 
+  /** A row's eye, in the column before the tree. */
+  const renderEye = (n: LayerTreeNode) => {
+    const { layer, item } = n;
+    const owners = item ? stateOwners(factsFor(n.id), ctx) : null;
+    const own = Boolean(hiddenOf(n));
+    const byLayer = owners?.hidden === "layer";
+    const name = layer ? layerName(layer) : item ? itemName(item) : n.label;
+    const verb = strings.t(own ? M.show : M.hide);
+    return (
+      <button
+        type="button"
+        tabIndex={-1}
+        {...(layer
+          ? { "data-list-action": LAYERS_TOGGLE_VISIBLE_COMMAND }
+          : {
+              "data-object-eye": n.id,
+              "data-hidden-owner": own ? "item" : byLayer ? "layer" : undefined,
+            })}
+        aria-label={`${verb}: ${name}`}
+        title={
+          byLayer
+            ? strings.t(M.hiddenByLayer, { layer: owners?.layer ?? "" })
+            : verb
+        }
+        aria-pressed={own}
+        disabled={layer ? !props.can.visible : false}
+        className="pg-tree-eye"
+        data-off={own || byLayer || undefined}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (layer) props.invoke(LAYERS_TOGGLE_VISIBLE_COMMAND, layer.selfId);
+          else if (item) setFlag(item, "hidden");
+          focusTree();
+        }}
+      >
+        <Icon name={own || byLayer ? "ui-eye-off" : "ui-eye"} size={16} />
+      </button>
+    );
+  };
+
+  /** The end of a row: `late`, its menu and an open lock, which come with
+   *  the pointer or the focus; a lock that holds, and `mark`, stay. */
+  const renderEnd = (
+    n: LayerTreeNode,
+    name: string,
+    late: ReactNode,
+    mark: ReactNode = null,
+  ) => {
+    const { layer, item } = n;
+    const owners = item ? stateOwners(factsFor(n.id), ctx) : null;
+    const own = Boolean(lockedOf(n));
+    const byLayer = !own && owners?.locked === "layer";
+    const verb = strings.t(own ? M.unlock : M.lock);
+    const lock = (
+      <button
+        type="button"
+        tabIndex={-1}
+        {...(layer
+          ? { "data-list-action": LAYERS_TOGGLE_LOCKED_COMMAND }
+          : {
+              "data-object-lock": n.id,
+              "data-lock-owner": own ? "item" : byLayer ? "layer" : undefined,
+            })}
+        aria-label={`${verb}: ${name}`}
+        title={
+          byLayer
+            ? strings.t(M.lockedByLayer, { layer: owners?.layer ?? "" })
+            : verb
+        }
+        aria-pressed={own}
+        disabled={layer ? !props.can.locked : false}
+        className="pg-tree-tool"
+        onClick={(e) => {
+          e.stopPropagation();
+          if (layer) props.invoke(LAYERS_TOGGLE_LOCKED_COMMAND, layer.selfId);
+          else if (item) setFlag(item, "locked");
+          focusTree();
+        }}
+      >
+        <Icon name={own || byLayer ? "ui-lock" : "ui-unlock"} size={16} />
+      </button>
+    );
+    return (
+      <span className="pg-tree-end">
+        <span className="pg-tree-late">
+          {late}
+          <button
+            type="button"
+            tabIndex={-1}
+            data-row-menu-button={n.id}
+            aria-label={strings.t(M.actions, { name })}
+            title={strings.t(M.actions, { name })}
+            aria-haspopup="menu"
+            className="pg-tree-tool"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenuFor(n.id);
+            }}
+          >
+            <Icon name="ui-dots" size={16} />
+          </button>
+          {own ? null : lock}
+        </span>
+        {own ? lock : null}
+        {mark}
+      </span>
+    );
+  };
+
   const renderLayer = (n: LayerTreeNode, l: LayerSummary) => {
     const name = layerName(l);
     const { ordered } = layerOrder(props.rows);
@@ -487,7 +716,7 @@ export function LayerTree(props: LayerTreeProps) {
     const editing = renaming?.id === l.selfId;
     return (
       <span
-        className="flex min-w-0 flex-1 items-center gap-1 text-xs"
+        className="pg-tree-content"
         data-list-row={l.selfId}
         data-object-layer={l.selfId}
         data-selected={props.current === l.selfId ? "true" : undefined}
@@ -495,20 +724,16 @@ export function LayerTree(props: LayerTreeProps) {
         data-hidden={l.visible ? undefined : ""}
         {...dragProps(n)}
       >
-        <span
-          className="inline-block h-3 w-3 shrink-0 rounded-[2px]"
-          style={{ background: colour }}
-          title={strings.t(M.layerColour)}
-          data-layer-colour={colour}
-          data-color-preview
-        />
+        <span className="pg-tree-glyph">
+          <Icon name="panel-layers" size={16} />
+        </span>
         {editing ? (
           <input
             autoFocus
             aria-label={strings.t(M.rename)}
             data-list-rename={l.selfId}
             value={renaming?.draft ?? ""}
-            className="min-w-0 flex-1 rounded border border-input bg-background px-1 text-xs"
+            className="pg-tree-rename"
             onChange={(e) =>
               setRenaming({ id: l.selfId, draft: e.target.value })
             }
@@ -524,7 +749,8 @@ export function LayerTree(props: LayerTreeProps) {
           <button
             type="button"
             tabIndex={-1}
-            className="min-w-0 flex-1 truncate border-0 bg-transparent p-0 text-left font-medium"
+            className="pg-tree-name"
+            data-strong=""
             data-list-row-select=""
             title={name}
             aria-keyshortcuts={props.can.rename ? "F2" : undefined}
@@ -536,57 +762,24 @@ export function LayerTree(props: LayerTreeProps) {
             {name}
           </button>
         )}
-        {core && (
-          <span className="pg-value text-[10px] text-muted-foreground">
-            {counts.get(n.id) ?? 0}
-          </span>
+        {renderEnd(
+          n,
+          name,
+          <>
+            <span
+              className="pg-tree-chip pg-tree-wide"
+              style={{ background: colour }}
+              title={strings.t(M.layerColour)}
+              data-layer-colour={colour}
+              data-color-preview
+            />
+            {core && (
+              <span className="pg-tree-note pg-tree-wide">
+                {counts.get(n.id) ?? 0}
+              </span>
+            )}
+          </>,
         )}
-        <button
-          type="button"
-          tabIndex={-1}
-          data-list-action={LAYERS_TOGGLE_VISIBLE_COMMAND}
-          aria-label={`${strings.t(l.visible ? M.hide : M.show)}: ${name}`}
-          title={strings.t(l.visible ? M.hide : M.show)}
-          aria-pressed={!l.visible}
-          disabled={!props.can.visible}
-          className="flex h-4 w-4 items-center justify-center disabled:opacity-40"
-          onClick={(e) => {
-            e.stopPropagation();
-            props.invoke(LAYERS_TOGGLE_VISIBLE_COMMAND, l.selfId);
-          }}
-        >
-          <Icon name={l.visible ? "ui-eye" : "ui-eye-off"} size={12} />
-        </button>
-        <button
-          type="button"
-          tabIndex={-1}
-          data-list-action={LAYERS_TOGGLE_LOCKED_COMMAND}
-          aria-label={`${strings.t(l.locked ? M.unlock : M.lock)}: ${name}`}
-          title={strings.t(l.locked ? M.unlock : M.lock)}
-          aria-pressed={l.locked}
-          disabled={!props.can.locked}
-          className="flex h-4 w-4 items-center justify-center disabled:opacity-40"
-          onClick={(e) => {
-            e.stopPropagation();
-            props.invoke(LAYERS_TOGGLE_LOCKED_COMMAND, l.selfId);
-          }}
-        >
-          <Icon name={l.locked ? "ui-lock" : "ui-unlock"} size={12} />
-        </button>
-        <button
-          type="button"
-          tabIndex={-1}
-          data-row-menu-button={n.id}
-          aria-label={strings.t(M.actions, { name })}
-          aria-haspopup="menu"
-          className="flex h-4 w-4 items-center justify-center"
-          onClick={(e) => {
-            e.stopPropagation();
-            setMenuFor(n.id);
-          }}
-        >
-          <Icon name="ui-dots" size={12} />
-        </button>
       </span>
     );
   };
@@ -594,56 +787,61 @@ export function LayerTree(props: LayerTreeProps) {
   const renderItem = (n: LayerTreeNode, item: ObjectNode) => {
     const f = factsFor(n.id);
     const words = itemWords(item, f, ctx, strings);
-    const text = [words.name, words.detail].filter(Boolean).join(" ");
-    const selected = elementSelection.some((id) => itemKey(id) === n.id);
+    const kind = kindWord(item.kind, strings);
+    const said = [words.name, words.detail].filter(Boolean).join(" ");
+    const selected = selectedItems.has(n.id);
+    const picture = ctx.files.has(String((item.id as { id?: unknown }).id));
     return (
       <span
-        className="flex min-w-0 flex-1 items-center gap-1 text-xs"
+        className="pg-tree-content"
         data-object-row={n.id}
         data-object-kind={item.kind}
         data-selected={selected ? "" : undefined}
         {...dragProps(n)}
       >
-        <span className="shrink-0">{kindWord(item.kind, strings)}</span>
-        <span
-          // On the selected row's tint the muted grey falls under 4.5:1.
-          className={`min-w-0 flex-1 truncate ${selected ? "" : "text-muted-foreground"}`}
-          data-object-words=""
-          title={text || undefined}
-        >
-          {text}
+        <span className="pg-tree-glyph" title={kind}>
+          <Icon name={kindGlyph(item.kind, picture)} size={16} />
         </span>
-        <StateBadges facts={f} ctx={ctx} />
-        {f?.page ? (
-          <span
-            aria-hidden="true"
-            className={`pg-value shrink-0 text-[10px] ${selected ? "" : "text-muted-foreground"}`}
-          >
-            {ctx.folios.get(f.page) ?? f.page}
-          </span>
-        ) : null}
-        <button
-          type="button"
-          tabIndex={-1}
-          className="flex h-4 w-4 items-center justify-center"
-          aria-label={strings.t(M.target)}
-          title={
-            item.appearance
-              ? `${strings.t(M.target)} · ${strings.t(M.hasAppearance)}`
-              : strings.t(M.target)
-          }
-          data-object-target={n.id}
-          data-appearance={item.appearance ? "filled" : "empty"}
-          onClick={(e) => {
-            e.stopPropagation();
-            target(item);
-          }}
+        <span
+          className="pg-tree-name"
+          data-object-words=""
+          title={said ? `${kind}: ${said}` : kind}
         >
-          <span
-            className="inline-block h-2.5 w-2.5 rounded-full border border-current"
-            style={{ background: item.appearance ? "currentColor" : "none" }}
-          />
-        </button>
+          {words.name ?? kind}
+        </span>
+        {renderEnd(
+          n,
+          itemName(item),
+          <>
+            {f?.page ? (
+              <span aria-hidden="true" className="pg-tree-note pg-tree-wide">
+                {ctx.folios.get(f.page) ?? f.page}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              tabIndex={-1}
+              className="pg-tree-tool pg-tree-wide"
+              aria-label={strings.t(M.target)}
+              title={
+                item.appearance
+                  ? `${strings.t(M.target)} · ${strings.t(M.hasAppearance)}`
+                  : strings.t(M.target)
+              }
+              data-object-target={n.id}
+              data-appearance={item.appearance ? "filled" : "empty"}
+              onClick={(e) => {
+                e.stopPropagation();
+                target(item);
+              }}
+            >
+              <span className="pg-tree-target" />
+            </button>
+          </>,
+          selected ? (
+            <span aria-hidden="true" className="pg-tree-selected" />
+          ) : null,
+        )}
       </span>
     );
   };
@@ -680,18 +878,20 @@ export function LayerTree(props: LayerTreeProps) {
   };
 
   const menuNode = menuFor ? byId.get(menuFor) : undefined;
-  const focusTree = () =>
-    box.current?.querySelector<HTMLElement>('[role="tree"]')?.focus();
 
   return (
     <div
       ref={box}
       className="relative flex min-h-0 flex-1 flex-col"
+      style={{ paddingBlock: 6 }}
       data-layer-objects={!core || data ? "ready" : "loading"}
     >
       {core && !data && (
-        <p className="px-2 py-1 text-xs text-muted-foreground">
-          {strings.t(M.loading)}
+        <p className="pg-panel-note px-3 py-1">{strings.t(M.loading)}</p>
+      )}
+      {props.show !== "all" && data && nodes.length === 0 && (
+        <p role="status" className="pg-panel-note px-3 py-1">
+          {strings.t(M.nothingShown, { filter: props.showName })}
         </p>
       )}
       <VirtualTree<LayerTreeNode>
@@ -704,6 +904,21 @@ export function LayerTree(props: LayerTreeProps) {
         // Layers start open, groups closed.
         defaultExpanded={(n) => n.layer !== null}
         height="fill"
+        look="dock"
+        rowHeight={touch ? 44 : undefined}
+        // A layer's members stand a little in from it, deeper ones a step
+        // each.
+        indent={(row) => {
+          const item = row.node?.item != null || row.node === null;
+          return row.depth === 0
+            ? 0
+            : item
+              ? 4 + (row.depth - 1) * 16
+              : row.depth * 16;
+        }}
+        renderLead={(row) =>
+          row.node ? renderEye(row.node) : <span className="pg-tree-eye" />
+        }
         rowName={(row) => nameOfRow(row.node, row.label)}
         rowAttrs={(row) => {
           const owners = row.node?.item
@@ -721,7 +936,7 @@ export function LayerTree(props: LayerTreeProps) {
         }}
         renderRow={(row) => {
           const n = row.node;
-          if (!n) return <span className="text-xs">{row.label}</span>;
+          if (!n) return row.label;
           if (n.layer) return renderLayer(n, n.layer);
           if (n.item) return renderItem(n, n.item);
           return null;
@@ -729,7 +944,7 @@ export function LayerTree(props: LayerTreeProps) {
         renderToggle={(open) => (
           <Icon
             name={open ? "ui-chevron-down" : "ui-chevron-right"}
-            size={11}
+            size={16}
           />
         )}
         onRowKeyDown={(e, row) => {
@@ -769,6 +984,12 @@ export function LayerTree(props: LayerTreeProps) {
                 : menuNode.label
           }
           items={menuItems(menuFor)}
+          row={() =>
+            box.current?.querySelector(
+              `[data-tree-row="${CSS.escape(menuFor)}"]`,
+            )
+          }
+          onLeave={() => setMenuFor(null)}
           onClose={() => {
             setMenuFor(null);
             focusTree();

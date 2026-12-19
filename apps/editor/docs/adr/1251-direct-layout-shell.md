@@ -228,7 +228,15 @@ decides what shows first.
   steps through the spreads, duplicates the one in view and opens Insert (its count, its master,
   Append and Insert after). The Spreads, Artboards and Variants views, Find, the thumbnail size,
   Group facing pages and Delete pages are in the panel's menu.
+- **Layers.** A row is an eye, its disclosure, the glyph of its kind and its name; the layer of the
+  selection is bold and the selected object is tinted with a square at its end. The layer's colour
+  and count, an item's folio and appearance target, the open lock and the row's menu come with the
+  pointer or the focus; a lock that holds stays. The row's menu hides, shows, locks and unlocks too.
+  The footer names what the tree lists (all layers, this spread, text, pictures, locked or hidden
+  objects), groups the selected objects, makes a layer and deletes. Filter by name and Layer options
+  are in the panel's menu; the options open over the footer.
 
 Evidence: `apps/canvas/test/shell/direct-layout-dock-header.dom.test.tsx`,
-`apps/canvas/test/panels/pages-*.dom.test.tsx`, `apps/canvas/tests/batch-minted-pages.spec.ts` on both
-shells.
+`apps/canvas/test/panels/pages-*.dom.test.tsx`, `apps/canvas/test/panels/layers-panel.dom.test.tsx`,
+`apps/canvas/tests/batch-minted-pages.spec.ts` and `apps/canvas/tests/e2e/layers-retarget.spec.ts` on
+both shells.

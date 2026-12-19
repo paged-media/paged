@@ -37,9 +37,7 @@
 import {
   startTransition,
   Suspense,
-  useEffect,
   useLayoutEffect,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -63,6 +61,7 @@ import {
   pinPages,
   type PagesPin,
 } from "../delete-pages-dialog";
+import { PanelSearch } from "../../../ui/panel-search";
 import { M } from "./messages";
 import { usePageStrings } from "./page-words";
 import { rememberFolios } from "./page-folios";
@@ -419,42 +418,19 @@ function PageSearch({
 }) {
   const strings = usePageStrings();
   const [query, setQuery] = useState("");
-  // Asked for from the menu: the field takes the focus once the menu has
-  // given it back.
-  const field = useRef<HTMLInputElement | null>(null);
-  useEffect(() => {
-    const timer = setTimeout(() => field.current?.focus());
-    return () => clearTimeout(timer);
-  }, []);
   const hits = searchHits(query, state, strings.t, strings);
   const go = (hit: SearchHit) => {
     state.camera.fit(hit.pages, hit.pages.length > 1 ? "fitSpread" : "fitPage");
   };
   return (
-    <div style={s.searchRow}>
-      <input
-        ref={field}
-        type="search"
-        data-pages-search
-        className="pg-panel-search"
-        value={query}
-        placeholder={strings.t(M.search)}
-        aria-label={strings.t(M.search)}
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && hits[0]) {
-            e.preventDefault();
-            go(hits[0]);
-          }
-          // Escape empties the field, then puts it away.
-          if (e.key === "Escape") {
-            e.preventDefault();
-            e.stopPropagation();
-            if (query !== "") setQuery("");
-            else onClose();
-          }
-        }}
-      />
+    <PanelSearch
+      label={strings.t(M.search)}
+      value={query}
+      onChange={setQuery}
+      onClose={onClose}
+      onEnter={() => hits[0] && go(hits[0])}
+      data={{ "data-pages-search": "" }}
+    >
       {query.trim() !== "" ? (
         hits.length > 0 ? (
           <ul aria-label={strings.t(M.searchResults)} style={s.results}>
@@ -478,6 +454,6 @@ function PageSearch({
           </p>
         )
       ) : null}
-    </div>
+    </PanelSearch>
   );
 }

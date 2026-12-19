@@ -208,7 +208,9 @@ test("Layers: dragging a layer row onto another reorders the layers", async ({
 });
 
 const layerAction = (page: Page, id: string, command: string) =>
-  layerRow(page, id).locator(`[data-list-action="${command}"]`);
+  page.locator(
+    `[data-layer-tree-row="layer:${id}"] [data-list-action="${command}"]`,
+  );
 
 /** A layer row's menu item (Printable, Move selection here, Delete
  *  layer…): the row menu opened from the row's ⋯ button. */

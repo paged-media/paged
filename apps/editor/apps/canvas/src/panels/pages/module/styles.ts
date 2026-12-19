@@ -76,11 +76,6 @@ export const viewSwitch: CSSProperties = {
   marginInlineEnd: -2,
 };
 
-export const searchRow: CSSProperties = {
-  flexShrink: 0,
-  padding: "0 var(--density-pad, 12px) 8px",
-};
-
 export const sizeRow: CSSProperties = {
   display: "flex",
   flexDirection: "column",

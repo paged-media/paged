@@ -155,6 +155,29 @@ export function kindWord(kind: string, strings: Pick<Strings, "t">): string {
   }
 }
 
+/** The glyph that says an item's type (its words are in the row's name):
+ *  a frame that holds a picture shows as a picture. */
+export function kindGlyph(kind: string, picture = false): string {
+  switch (kind) {
+    case "TextFrame":
+      return "ui-text";
+    case "Rectangle":
+      return picture ? "ui-image" : "tool-rectangle";
+    case "Oval":
+      return picture ? "ui-image" : "tool-ellipse";
+    case "Polygon":
+      return picture ? "ui-image" : "ui-shape";
+    case "GraphicLine":
+      return "tool-line";
+    case "Group":
+      return "ui-folder";
+    case "Instance":
+      return "ui-component";
+    default:
+      return "ui-frame";
+  }
+}
+
 /** What the document around a row tells about it: the layers, the placed
  *  files and the pages' folios (collections, read live), and the stories'
  *  opening words (read per revision). */

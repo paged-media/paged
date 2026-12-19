@@ -239,6 +239,15 @@ export const UI_GRAMMAR_GLYPHS: Record<string, ReactNode> = {
     </>
   ),
   // Three lines that shorten: what a list shows.
+  // Text as an object's type: a "T" with its serifs, as light as the other
+  // type glyphs (`tool-type` is the tool's, filled).
+  "ui-text": (
+    <path
+      d="M4.5 8 V5 H19.5 V8 M12 5 V19 M8.8 19 H15.2"
+      {...LINE}
+      strokeWidth={1.7}
+    />
+  ),
   "ui-filter-lines": (
     <path
       d="M3.5 7 H20.5 M7 12 H17 M10.5 17 H13.5"

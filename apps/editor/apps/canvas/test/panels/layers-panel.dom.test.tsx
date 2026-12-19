@@ -34,6 +34,7 @@ import { computeAccessibleName } from "dom-accessibility-api";
 import { LayersPanel } from "../../src/panels/structure/layers-panel";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
+import { choosePanelMenu } from "./support/panel-menu";
 import { addr, set, text } from "./support/frames";
 
 afterEach(unmountAll);
@@ -72,7 +73,9 @@ async function labelled(
   label: string,
 ): Promise<HTMLButtonElement | undefined> {
   const onRow = [
-    ...row(h, id).querySelectorAll<HTMLButtonElement>("[data-list-action]"),
+    ...row(h, id)
+      .closest('[role="treeitem"]')!
+      .querySelectorAll<HTMLButtonElement>("[data-list-action]"),
   ].find((b) => b.getAttribute("aria-label")?.startsWith(`${label}: `));
   if (onRow) return onRow;
   await h.click(
@@ -531,7 +534,7 @@ describe("Layers panel: Layer Options", () => {
   test("the section edits the layer's name and flags, and shows the selection's layer", async () => {
     covers("panel:paged.layers");
     const h = await mount();
-    await h.click(h.view.getByRole("button", { name: /^Layer Options/ }));
+    await choosePanelMenu(h, "[data-layer-options-open]");
     const opts = h.root.querySelector("[data-layer-options]")!;
     expect(opts.getAttribute("data-layer-options")).toBe(
       `layer:${h.scene.layer}`,
@@ -772,5 +775,132 @@ describe("Layers panel: one tree (Direct Layout 15.06)", () => {
     await h.select([h.scene.oval]);
     expect(treeItem(h, oval)).not.toBeNull();
     expect(activeRow(h)).toBe(oval);
+  });
+
+  const keyOf = (id: ElementId) =>
+    `${id.kind}:${String((id as { id?: unknown }).id)}`;
+  /** The tree with everything in it read, the rect under Artwork. */
+  const filled = async () => {
+    const h = await mount();
+    await putOn(h, h.scene.rect, h.scene.layer);
+    await until(
+      h,
+      () => treeRows(h)[1] === keyOf(h.scene.rect),
+      "the rect under Artwork",
+    );
+    return h;
+  };
+  const foot = (h: AnyH, sel: string) =>
+    h.root.querySelector<HTMLButtonElement>(`[data-layers-footer] ${sel}`)!;
+
+  test("an object's eye and lock write its own flags; hiding takes it out of the selection", async () => {
+    covers("panel:paged.layers");
+    const h = await filled();
+    const { rect } = h.scene;
+    await h.select([rect]);
+    const eye = () =>
+      treeItem(h, keyOf(rect)).querySelector<HTMLElement>("[data-object-eye]")!;
+    expect(eye().getAttribute("aria-label")).toMatch(/^Hide: Rectangle/);
+    let from = h.mark();
+    await h.click(eye());
+    expect(h.mutations(from)).toEqual([
+      {
+        op: "setElementProperty",
+        args: {
+          elementId: rect,
+          path: "elementVisible",
+          value: { type: "bool", value: false },
+        },
+      },
+    ] as never);
+    await until(
+      h,
+      () => eye().getAttribute("aria-pressed") === "true",
+      "the eye reads hidden",
+    );
+    expect(eye().getAttribute("aria-label")).toMatch(/^Show: /);
+    expect(foot(h, '[data-action="delete"]').title).toBe(
+      "Select a layer or an object first",
+    );
+    // A group's are its members', in one step.
+    from = h.mark();
+    await h.click(
+      treeItem(h, keyOf(h.scene.group)).querySelector("[data-object-lock]")!,
+    );
+    const [batch, ...more] = h.mutations(from) as unknown as Array<{
+      op: string;
+      args: { ops: Array<{ args: { elementId: ElementId; path: string } }> };
+    }>;
+    expect(more).toEqual([]);
+    expect(batch!.op).toBe("batch");
+    expect(
+      batch!.args.ops.map((o) => [keyOf(o.args.elementId), o.args.path]).sort(),
+    ).toEqual(
+      [h.scene.groupA, h.scene.groupB]
+        .map((id) => [keyOf(id), "elementLocked"])
+        .sort(),
+    );
+  });
+
+  test("the footer's menu keeps one kind of row, with its layers; the filter field opens from it", async () => {
+    covers("panel:paged.layers");
+    const h = await filled();
+    const all = treeRows(h).length;
+    const show = async (id: string) => {
+      const trigger = foot(h, "[data-layers-show-menu]");
+      await h.act(() => trigger.focus());
+      await h.user.keyboard("{Enter}");
+      await h.settle();
+      await h.click(document.querySelector(id)!);
+    };
+    await show('[data-layers-show="text"]');
+    expect(foot(h, "[data-layers-show-menu]").textContent).toBe("Text frames");
+    const kinds = () =>
+      [...h.root.querySelectorAll("[data-object-row]")].map((r) =>
+        r.getAttribute("data-object-kind"),
+      );
+    expect(kinds().length).toBeGreaterThan(0);
+    expect(new Set(kinds())).toEqual(new Set(["TextFrame"]));
+    await show('[data-layers-show="locked"]');
+    expect(treeRows(h)).toContain(keyOf(h.scene.locked));
+    expect(treeRows(h)).not.toContain(keyOf(h.scene.rect));
+    await show('[data-layers-show="all"]');
+    expect(treeRows(h)).toHaveLength(all);
+
+    expect(h.root.querySelector("[data-layers-filter]")).toBeNull();
+    await show("[data-layers-filter-toggle]");
+    const field = h.root.querySelector<HTMLInputElement>(
+      "[data-layers-filter]",
+    )!;
+    await h.user.type(field, "ellipse");
+    expect(kinds()).toEqual(["Oval"]);
+    // Escape empties the field, then puts it away.
+    await h.user.keyboard("{Escape}");
+    expect(field.value).toBe("");
+    await h.user.keyboard("{Escape}");
+    expect(h.root.querySelector("[data-layers-filter]")).toBeNull();
+  });
+
+  test("the footer's Delete takes what is tinted: the layer chosen, then the objects selected", async () => {
+    covers("panel:paged.layers");
+    const h = await filled();
+    const button = () => foot(h, '[data-action="delete"]');
+    expect(button().disabled).toBe(true);
+    await h.click(row(h, h.scene.layer).querySelector(".pg-tree-name")!);
+    expect(button().title).toBe("Delete layer: Artwork");
+    expect(foot(h, '[data-action="new-group"]').disabled).toBe(true);
+    await h.select([h.scene.rect, h.scene.oval]);
+    expect(button().title).toBe("Delete 2 selected objects");
+    expect(foot(h, '[data-action="new-group"]').disabled).toBe(false);
+    expect(row(h, h.scene.layer).dataset.selected).toBeUndefined();
+    // The layer holds an object: its delete asks first.
+    await h.select([]);
+    await h.click(row(h, h.scene.layer).querySelector(".pg-tree-name")!);
+    await h.click(button());
+    await until(
+      h,
+      () => h.root.querySelector("[data-layer-remove-confirm]") !== null,
+      "the question",
+    );
   });
 });

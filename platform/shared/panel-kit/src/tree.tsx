@@ -271,8 +271,17 @@ export interface VirtualTreeProps<N extends TreeNode> {
    *  elsewhere, on a canvas), open its ancestors, make it the active row
    *  and scroll it into view. Default true. */
   revealSelection?: boolean;
-  /** Row height, px (default 24). */
+  /** Row height, px (default 24; 36 for dock rows). */
   rowHeight?: number;
+  /** How the rows look: `compact` (12 px type in 24 px rows), or `dock`,
+   *  the rows of a docked panel: the panel's own type, a tint inset from
+   *  the dock's edges, the host's classes (`pg-tree`, `pg-panel-row`). */
+  look?: "compact" | "dock";
+  /** What stands before the indentation, in a column of its own (a row's
+   *  eye). It takes the pointer; the tree keeps the focus. */
+  renderLead?: (row: TreeRow<N>) => React.ReactNode;
+  /** How far a row's content is indented, px (default 14 a level). */
+  indent?: (row: TreeRow<N>) => number;
   /** Viewport height, px (default 320), or `fill`: as high as the tree's
    *  box, measured (its container sets that height). */
   height?: number | "fill";
@@ -315,12 +324,34 @@ const domId = (base: string, id: string) =>
 /** Rows drawn where nothing has a height (a DOM without layout). */
 const FALLBACK_ROWS = 40;
 
+/** A compact row and its toggle; a dock row's are the host's classes. */
+const compactRow: React.CSSProperties = {
+  left: 0,
+  right: 0,
+  display: "flex",
+  alignItems: "center",
+  gap: 4,
+  paddingRight: 4,
+  boxSizing: "border-box",
+  cursor: "default",
+  outlineOffset: -1,
+};
+const compactToggle: React.CSSProperties = {
+  width: 12,
+  flex: "none",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  color: color.mutedFg,
+};
+
 /** A windowed tree of parent-id nodes (see the module header). */
 export function VirtualTree<N extends TreeNode>(
   props: VirtualTreeProps<N>,
 ): React.ReactElement {
   const strings = useStrings();
-  const rowHeight = props.rowHeight ?? 24;
+  const dock = props.look === "dock";
+  const rowHeight = props.rowHeight ?? (dock ? 36 : 24);
   const fill = props.height === "fill";
   const overscan = props.overscan ?? 6;
   const base = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -425,6 +456,20 @@ export function VirtualTree<N extends TreeNode>(
       setActiveAt(index);
       setScrollTop(scrollToShowRow(index, scrollTop, height, rowHeight));
     }
+  }
+
+  // A box that got lower (its dock gave up room) keeps the active row in
+  // view when it was.
+  const [seenHeight, setSeenHeight] = React.useState(height);
+  if (seenHeight !== height && (activeId === null || indexOf.has(activeId))) {
+    setSeenHeight(height);
+    const at = activeId === null ? -1 : (indexOf.get(activeId) ?? -1);
+    if (
+      at >= 0 &&
+      at * rowHeight < scrollTop + seenHeight &&
+      (at + 1) * rowHeight > scrollTop
+    )
+      setScrollTop(scrollToShowRow(at, scrollTop, height, rowHeight));
   }
 
   // The active row: the one set; when that one went away, the row that
@@ -583,6 +628,7 @@ export function VirtualTree<N extends TreeNode>(
     notifyWindow(JSON.parse(windowKey) as string[]);
   }, [windowKey]);
 
+  const indentOf = (row: TreeRow<N>) => props.indent?.(row) ?? row.depth * 14;
   const attr = props.attr ? { [props.attr]: "" } : {};
   return (
     <div
@@ -594,15 +640,16 @@ export function VirtualTree<N extends TreeNode>(
       tabIndex={0}
       aria-activedescendant={active === null ? undefined : domId(base, active)}
       data-tree-rows={visible.length}
-      className={props.className}
+      className={
+        dock ? `pg-tree ${props.className ?? ""}`.trim() : props.className
+      }
       onKeyDown={onKeyDown}
       onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
       style={{
         position: "relative",
         ...(fill ? { minHeight: 0, maxHeight: "100%" } : { height }),
         overflowY: "auto",
-        font: `12px/1.4 ${font.sans}`,
-        color: color.fg,
+        ...(dock ? null : { font: `12px/1.4 ${font.sans}`, color: color.fg }),
       }}
     >
       <div
@@ -630,6 +677,7 @@ export function VirtualTree<N extends TreeNode>(
               data-tree-row={row.id}
               data-tree-orphans={row.id === ORPHAN_GROUP_ID ? "" : undefined}
               data-active={row.id === active ? "true" : undefined}
+              className={dock ? "pg-tree-row pg-panel-row" : undefined}
               onClick={(e) => {
                 ref.current?.focus();
                 setActiveIdState(row.id);
@@ -639,23 +687,22 @@ export function VirtualTree<N extends TreeNode>(
               style={{
                 position: "absolute",
                 top: index * rowHeight,
-                left: 0,
-                right: 0,
                 height: rowHeight,
-                display: "flex",
-                alignItems: "center",
-                gap: 4,
-                paddingLeft: 4 + row.depth * 14,
-                paddingRight: 4,
-                boxSizing: "border-box",
-                cursor: "default",
-                background: isSelected ? color.primarySoft : undefined,
-                outline:
-                  row.id === active ? `1px solid ${color.primary}` : undefined,
-                outlineOffset: -1,
                 fontStyle: row.id === ORPHAN_GROUP_ID ? "italic" : undefined,
+                ...(dock
+                  ? null
+                  : {
+                      ...compactRow,
+                      paddingLeft: 4 + indentOf(row),
+                      background: isSelected ? color.primarySoft : undefined,
+                      outline:
+                        row.id === active
+                          ? `1px solid ${color.primary}`
+                          : undefined,
+                    }),
               }}
             >
+              {props.renderLead ? props.renderLead(row) : null}
               <span
                 aria-hidden="true"
                 data-tree-toggle={row.hasChildren ? "" : undefined}
@@ -665,15 +712,15 @@ export function VirtualTree<N extends TreeNode>(
                   ref.current?.focus();
                   setExpanded(row.id, !expanded);
                 }}
-                style={{
-                  width: 12,
-                  flex: "none",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: color.mutedFg,
-                  cursor: row.hasChildren ? "pointer" : "default",
-                }}
+                className={dock ? "pg-tree-toggle" : undefined}
+                style={
+                  dock
+                    ? { marginInlineStart: indentOf(row) }
+                    : {
+                        ...compactToggle,
+                        cursor: row.hasChildren ? "pointer" : "default",
+                      }
+                }
               >
                 {row.hasChildren
                   ? props.renderToggle

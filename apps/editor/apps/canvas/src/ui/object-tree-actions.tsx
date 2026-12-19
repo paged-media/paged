@@ -36,6 +36,7 @@
 
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -97,19 +98,50 @@ export function deletesRow(e: {
   );
 }
 
-/** A row's actions, as a menu over the tree. `onClose` hands the focus
- *  back (to the tree). */
+/** The least distance between a row's menu and the window's edges. */
+const EDGE_PX = 8;
+
+/** Put `menu` under `row` (over it where there is more room), its end at
+ *  the row's, whole in the window. */
+function placeAt(menu: HTMLElement, row: DOMRect) {
+  const { innerWidth: w, innerHeight: h } = window;
+  const below = h - row.bottom - EDGE_PX;
+  const above = row.top - EDGE_PX;
+  const under = menu.scrollHeight <= below || below >= above;
+  menu.style.maxHeight = `${Math.max(120, under ? below : above)}px`;
+  const box = menu.getBoundingClientRect();
+  const rtl = getComputedStyle(menu).direction === "rtl";
+  const left = rtl ? row.left : row.right - box.width;
+  menu.style.left = `${Math.max(EDGE_PX, Math.min(left, w - box.width - EDGE_PX))}px`;
+  menu.style.top = `${Math.max(EDGE_PX, under ? row.bottom : row.top - box.height)}px`;
+}
+
+/** A row's actions, as a menu at the row, over everything else (the top
+ *  layer: a low panel never clips it). `onClose` hands the focus back (to
+ *  the tree); `onLeave` closes it when the focus went elsewhere. */
 export function RowMenu(props: {
   /** The row's name, for the menu's. */
   name: string;
   items: readonly RowMenuItem[];
+  /** The row it belongs to (else the box it is in). */
+  row?: () => Element | null | undefined;
   onClose: () => void;
+  onLeave: () => void;
 }) {
   const strings = useStrings();
   const ref = useRef<HTMLDivElement | null>(null);
   const enabled = props.items.filter((i) => !i.disabled);
   const [at, setAt] = useState(0);
   const current = enabled[Math.min(at, enabled.length - 1)] ?? null;
+
+  const rowOf = useEffectEvent(() => props.row?.());
+  useLayoutEffect(() => {
+    const menu = ref.current;
+    if (!menu?.showPopover) return;
+    const at = (rowOf() ?? menu.parentElement)?.getBoundingClientRect();
+    menu.showPopover();
+    if (at) placeAt(menu, at);
+  }, []);
 
   // The menu takes the focus on its current item.
   useEffect(() => {
@@ -138,11 +170,17 @@ export function RowMenu(props: {
   return (
     <div
       ref={ref}
+      popover="manual"
       role="menu"
       aria-label={strings.t(M.menu, { name: props.name })}
       data-row-menu=""
-      className="absolute right-2 z-10 flex min-w-[160px] flex-col rounded border border-input bg-background py-1 shadow-md"
-      style={{ top: 4 }}
+      className="fixed inset-auto m-0 min-w-[180px] overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+      onBlur={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget)) return;
+        // Another window took the focus: the menu waits.
+        if (!e.relatedTarget && !document.hasFocus()) return;
+        props.onLeave();
+      }}
       onKeyDown={(e) => {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
@@ -167,7 +205,7 @@ export function RowMenu(props: {
           aria-disabled={item.disabled || undefined}
           aria-keyshortcuts={item.keys}
           data-row-menu-item={item.id}
-          className="flex items-center justify-between gap-3 px-3 py-1 text-left text-xs hover:bg-muted/60 aria-disabled:opacity-40"
+          className="flex w-full items-center justify-between gap-3 rounded-sm px-2 py-1.5 text-start text-sm outline-none hover:bg-accent focus:bg-accent focus:text-accent-foreground aria-disabled:opacity-50"
           onClick={() => run(item)}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {

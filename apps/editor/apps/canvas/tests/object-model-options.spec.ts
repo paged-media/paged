@@ -36,6 +36,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { panels } from "./drivers";
 import {
   loadIdml,
   loadViaFileInput,
@@ -521,7 +522,7 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
     await loadIdml(page, fixture("layers-z"));
     await openPanel(page, "paged.layers");
     const panel = page.locator('[data-layers="ready"]');
-    await panel.getByRole("button", { name: "Layer Options" }).click();
+    await panels.choose(page, "paged.layers", "[data-layer-options-open]");
     const opts = panel.locator("[data-layer-options]");
     const address = (await opts.getAttribute("data-layer-options"))!;
     await roundTrip(page, opts, address, "layerName", "Renamed");

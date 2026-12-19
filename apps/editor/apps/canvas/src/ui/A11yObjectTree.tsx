@@ -673,6 +673,12 @@ export function A11yObjectTree() {
         <RowMenu
           name={menuRow.label}
           items={menuItems(menuFor)}
+          row={() =>
+            treeBox.current?.querySelector(
+              `[data-tree-row="${CSS.escape(menuFor)}"]`,
+            )
+          }
+          onLeave={() => setMenuFor(null)}
           onClose={() => {
             setMenuFor(null);
             treeBox.current

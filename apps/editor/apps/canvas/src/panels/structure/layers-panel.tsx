@@ -75,7 +75,9 @@ import {
 } from "react";
 
 import {
-  CockpitSection,
+  Icon,
+  PanelMenu,
+  PanelMenuButton,
   PropertyField,
   useActiveBindingProviders,
   useCollectionPathOffered,
@@ -88,6 +90,7 @@ import {
   useRegistries,
   useSelection,
   documentScoped,
+  type PanelMenuItem,
 } from "@paged-media/shell";
 
 import type { ElementId, LayerSummary, Mutation } from "@paged-media/client";
@@ -101,7 +104,9 @@ import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 import { useConfirm } from "@paged-media/panel-kit";
 
-import { LayerTree } from "./layer-tree";
+import { DELETE_SELECTION_COMMAND } from "../../ui/object-tree-actions";
+import { PanelSearch } from "../../ui/panel-search";
+import { LayerTree, type LayerFilter } from "./layer-tree";
 import { layerAddress } from "../../document/object-model";
 import {
   LAYERS_ADD_COMMAND,
@@ -153,7 +158,6 @@ const M = defineMessages("app.layersPanel", {
   deletedUncounted: "Deleted the layer “{name}” and the objects on it",
   newLayer: "New layer",
   defaultName: "Layer",
-  document: "Document",
   layerOptionsOf: "Layer Options · {name}",
   name: "Name",
   showLayer: "Show layer",
@@ -161,7 +165,32 @@ const M = defineMessages("app.layersPanel", {
   printLayer: "Print layer",
   selectionOn: "Selection on",
   filter: "Filter layers and objects",
+  options: "Options for Layers",
+  layerOptions: "Layer options…",
+  closeOptions: "Close the layer options",
+  showing: "Show: {filter}",
+  showAll: "All layers",
+  showSpread: "This spread",
+  showText: "Text frames",
+  showPictures: "Pictures",
+  showLocked: "Locked",
+  showHidden: "Hidden",
+  newGroup: "New group",
+  newGroupOf: "Group the selected objects",
+  newGroupNone: "Select two or more objects first",
+  deleteObjects:
+    "Delete {count, plural, one {the selected object} other {# selected objects}}",
+  deleteNone: "Select a layer or an object first",
 });
+
+const FILTERS: ReadonlyArray<{ id: LayerFilter; words: string }> = [
+  { id: "all", words: M.showAll },
+  { id: "spread", words: M.showSpread },
+  { id: "text", words: M.showText },
+  { id: "pictures", words: M.showPictures },
+  { id: "locked", words: M.showLocked },
+  { id: "hidden", words: M.showHidden },
+];
 
 // The category its commands register under stays English (an identity);
 // the shell shows it through `commandCategory.<category>`.
@@ -262,15 +291,24 @@ export function LayersView(props: { query?: string }) {
   const active = useActiveBindingProviders();
   const selection = useSelection();
   const selectedElements = selection.elementSelection;
-  // The current layer: the layer row selected (Layer Options follow it).
+  // The current layer: the layer row selected (Layer Options follow it),
+  // until objects are selected.
   const [current, setCurrent] = useState<string | null>(null);
+  const [seenSelection, setSeenSelection] = useState(selectedElements);
+  if (seenSelection !== selectedElements) {
+    setSeenSelection(selectedElements);
+    if (selectedElements.length > 0) setCurrent(null);
+  }
   const [ownFilter, setFilter] = useState("");
+  const [filtering, setFiltering] = useState(false);
+  const [show, setShow] = useState<LayerFilter>("all");
   const hosted = props.query !== undefined;
   const filter = props.query ?? ownFilter;
   // This view's command handlers, once registered with the editor's
   // Layers views.
   const handlersRef = useRef<LayersViewHandlers | null>(null);
-  const [optionsOpen, setOptionsOpen] = useState(false);
+  // The layer whose options show (null: none).
+  const [options, setOptions] = useState<string | null>(null);
 
   // Held in a ref for the same reason `rowsRef` is: the command objects
   // are built once and would otherwise close over the selection as it
@@ -667,15 +705,78 @@ export function LayersView(props: { query?: string }) {
   }, [provider, active]);
 
   const shown = rows ?? [];
-  // Layer Options follow the layer row chosen, else the front layer.
-  const currentRow =
-    shown.find((r) => r.selfId === current) ??
-    [...shown].sort((a, b) => b.z - a.z)[0] ??
-    null;
+  const front = [...shown].sort((a, b) => b.z - a.z)[0] ?? null;
+  const optionsRow = provider
+    ? null
+    : (shown.find((r) => r.selfId === options) ?? null);
+  const selectedCount = selectedElements.length;
+  const currentRow = shown.find((r) => r.selfId === current) ?? null;
+  const showName = strings.t(FILTERS.find((f) => f.id === show)!.words);
+
+  const toggleFilter = () => {
+    if (filtering) setFilter("");
+    setFiltering(!filtering);
+  };
+  const filterByName: PanelMenuItem = {
+    id: "filter",
+    label: strings.t(M.filter),
+    checked: filtering,
+    onSelect: toggleFilter,
+    data: { "data-layers-filter-toggle": "" },
+  };
+  const filterItems: PanelMenuItem[] = [
+    ...FILTERS.map((f) => ({
+      id: f.id,
+      label: strings.t(f.words),
+      radio: true,
+      checked: show === f.id,
+      onSelect: () => setShow(f.id),
+      data: { "data-layers-show": f.id },
+    })),
+    ...(hosted ? [] : [{ ...filterByName, separator: true }]),
+  ];
+  const canGroup = selectedCount > 1;
+  const groupWhy = canGroup ? null : strings.t(M.newGroupNone);
+  const group = () => invoke("paged.object.group");
+  const menu: PanelMenuItem[] = [
+    ...(hosted ? [] : [filterByName]),
+    {
+      id: "new-layer",
+      label: strings.t(M.newLayer),
+      separator: !hosted,
+      onSelect: onAdd,
+    },
+    {
+      id: "new-group",
+      label: strings.t(M.newGroupOf),
+      unavailable: groupWhy,
+      onSelect: group,
+    },
+    ...(provider
+      ? []
+      : [
+          {
+            id: "options",
+            label: strings.t(M.layerOptions),
+            separator: true,
+            unavailable: front ? null : strings.t(M.deleteNone),
+            onSelect: () => setOptions((currentRow ?? front)?.selfId ?? null),
+            data: { "data-layer-options-open": "" },
+          },
+        ]),
+  ];
+  // Delete takes what is tinted: the objects selected, else the layer.
+  const removes = selectedCount > 0 ? "objects" : currentRow ? "layer" : null;
+  const removeWords =
+    removes === "objects"
+      ? strings.t(M.deleteObjects, { count: selectedCount })
+      : removes === "layer"
+        ? `${strings.t(M.deleteLayer)}: ${currentRow?.name ?? ""}`
+        : strings.t(M.deleteNone);
 
   return (
     <div
-      className="flex h-full min-h-0 flex-col text-sm"
+      className="pg-panel"
       data-layers="ready"
       data-layers-source={provider ?? "core"}
       ref={viewRef}
@@ -683,34 +784,23 @@ export function LayersView(props: { query?: string }) {
       onPointerDownCapture={used}
       onFocusCapture={used}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-input p-1">
-        {/* "Provided by" — the ADR's own affordance. It is DISPLAY: the
-            user is told which content type they are looking at, and no
-            code reads it. */}
-        <span className="pg-ui-xs px-1" style={{ color: "var(--pg-muted-fg)" }}>
-          {ownerNote ?? strings.t(M.document)}
-        </span>
-        <button
-          ref={addRef}
-          type="button"
-          className="rounded px-2 py-0.5 hover:bg-muted/60"
-          data-action="add-layer"
-          onClick={onAdd}
-        >
-          {strings.t(M.newLayer)}
-        </button>
-      </div>
-      {hosted ? null : (
-        <input
-          type="search"
-          aria-label={strings.t(M.filter)}
-          placeholder={strings.t(M.filter)}
-          data-layers-filter=""
+      {/* "Provided by" — the ADR's own affordance. It is DISPLAY: the
+          user is told which content type they are looking at, and no
+          code reads it. */}
+      {ownerNote ? (
+        <p className="pg-panel-note px-3 pt-2" data-layers-owner="">
+          {ownerNote}
+        </p>
+      ) : null}
+      {!hosted && filtering ? (
+        <PanelSearch
+          label={strings.t(M.filter)}
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          className="mx-1 my-1 h-6 rounded border border-input bg-background px-2 text-xs"
+          onChange={setFilter}
+          onClose={toggleFilter}
+          data={{ "data-layers-filter": "" }}
         />
-      )}
+      ) : null}
       {/* The inline question the variants and checkpoint panels ask
           before an edit that takes more than it names. */}
       {armed !== null && (
@@ -723,7 +813,7 @@ export function LayersView(props: { query?: string }) {
             <button
               type="button"
               data-layer-remove-retry=""
-              className="mt-1 rounded px-2 py-0.5 hover:bg-muted/60"
+              className="pg-text-button mt-1"
               onClick={() => recount(armed.replace(REMOVAL_KEY, ""))}
             >
               {strings.t(M.retry)}
@@ -735,28 +825,84 @@ export function LayersView(props: { query?: string }) {
         rows={shown}
         provider={provider ?? null}
         current={current}
-        onCurrent={setCurrent}
+        onCurrent={(id) => {
+          setCurrent(id);
+          if (options !== null) setOptions(id);
+        }}
         can={{
           rename: canRename,
           visible: canToggleVisible,
           locked: canToggleLocked,
         }}
         filter={filter}
+        show={show}
+        showName={showName}
         invoke={invoke}
         onRemoveLayer={(id) => invoke(LAYERS_REMOVE_COMMAND, id)}
-        onOptions={(id) => {
-          setCurrent(id);
-          setOptionsOpen(true);
-        }}
+        onOptions={setOptions}
         run={runObjects}
       />
-      {!provider && currentRow && (
+      {optionsRow && (
         <LayerOptions
-          key={`${currentRow.selfId}:${optionsOpen}`}
-          row={currentRow}
-          open={optionsOpen}
+          key={optionsRow.selfId}
+          row={optionsRow}
+          onClose={() => setOptions(null)}
         />
       )}
+      <div className="pg-panel-foot" data-layers-footer="">
+        <PanelMenuButton
+          label={strings.t(M.showing, { filter: showName })}
+          items={filterItems}
+          align="start"
+          side="top"
+          className="pg-text-button pg-foot-menu"
+          data={{ "data-layers-show-menu": show }}
+        >
+          <Icon name="ui-filter-lines" size={16} />
+          <span className="pg-foot-menu-words">{showName}</span>
+          <Icon name="ui-chevron-down" size={14} />
+        </PanelMenuButton>
+        <span className="pg-panel-foot-end">
+          <button
+            type="button"
+            className="pg-icon-button"
+            data-action="new-group"
+            aria-label={strings.t(M.newGroup)}
+            title={groupWhy ?? strings.t(M.newGroupOf)}
+            disabled={!canGroup}
+            onClick={group}
+          >
+            <Icon name="ui-folder-add" size={18} />
+          </button>
+          <button
+            ref={addRef}
+            type="button"
+            className="pg-icon-button"
+            data-action="add-layer"
+            aria-label={strings.t(M.newLayer)}
+            title={strings.t(M.newLayer)}
+            onClick={onAdd}
+          >
+            <Icon name="ui-plus" size={18} />
+          </button>
+          <button
+            type="button"
+            className="pg-icon-button"
+            data-action="delete"
+            aria-label={removeWords}
+            title={removeWords}
+            disabled={removes === null}
+            onClick={() =>
+              removes === "objects"
+                ? invoke(DELETE_SELECTION_COMMAND)
+                : invoke(LAYERS_REMOVE_COMMAND, current)
+            }
+          >
+            <Icon name="ui-trash" size={18} />
+          </button>
+          <PanelMenu label={strings.t(M.options)} items={menu} />
+        </span>
+      </div>
     </div>
   );
 }
@@ -764,8 +910,9 @@ export function LayersView(props: { query?: string }) {
 // ADR 323 — Layer Options: the current layer's properties as schema-driven
 // fields on `layer:<id>` (each a `set` = one undo step, "Bind to data…"
 // + badge), and the selection's layer (`itemLayer`, one batch over the
-// selected items). Bound to the layer row chosen (its row menu's Layer
-// options…, or selecting it), never to a second chooser.
+// selected items). Opened from a layer's row menu or the panel's own;
+// bound to the layer row chosen while it is open, never to a second
+// chooser.
 const LAYER_OPTION_FIELDS: ReadonlyArray<{ path: string; label: string }> = [
   { path: "layerName", label: M.name },
   { path: "layerVisible", label: M.showLayer },
@@ -773,16 +920,40 @@ const LAYER_OPTION_FIELDS: ReadonlyArray<{ path: string; label: string }> = [
   { path: "layerPrintable", label: M.printLayer },
 ];
 
-function LayerOptions({ row, open }: { row: LayerRow; open: boolean }) {
+function LayerOptions({
+  row,
+  onClose,
+}: {
+  row: LayerRow;
+  onClose: () => void;
+}) {
   const strings = useStrings();
   const address = layerAddress(row.selfId);
   const targets = [address];
   return (
-    <CockpitSection
-      title={strings.t(M.layerOptionsOf, { name: row.name ?? "" })}
-      defaultOpen={open}
+    <section
+      className="pg-panel-drawer"
+      aria-label={strings.t(M.layerOptionsOf, { name: row.name ?? "" })}
     >
-      <div className="flex flex-col gap-1.5 pb-2" data-layer-options={address}>
+      <div className="pg-panel-section">
+        <h4 className="pg-panel-heading">
+          {strings.t(M.layerOptionsOf, { name: row.name ?? "" })}
+        </h4>
+        <button
+          type="button"
+          className="pg-icon-button"
+          data-layer-options-close=""
+          aria-label={strings.t(M.closeOptions)}
+          title={strings.t(M.closeOptions)}
+          onClick={onClose}
+        >
+          <Icon name="ui-x" size={16} />
+        </button>
+      </div>
+      <div
+        className="flex flex-col gap-1.5 px-3 pb-3"
+        data-layer-options={address}
+      >
         {LAYER_OPTION_FIELDS.map((f) => (
           <PropertyField
             key={f.path}
@@ -799,6 +970,6 @@ function LayerOptions({ row, open }: { row: LayerRow; open: boolean }) {
           collection="layers"
         />
       </div>
-    </CockpitSection>
+    </section>
   );
 }

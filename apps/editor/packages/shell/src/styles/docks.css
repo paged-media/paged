@@ -385,6 +385,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.pg-panel-find {
+  flex-shrink: 0;
+  padding: 0 var(--density-pad, 12px) 8px;
+}
+.pg-panel > .pg-panel-find:first-child {
+  padding-top: 10px;
+}
 .pg-panel-search {
   box-sizing: border-box;
   width: 100%;
@@ -398,6 +405,207 @@
 }
 .pg-panel-search::placeholder {
   color: var(--pg-text-secondary);
+}
+
+.pg-panel-drawer > .pg-panel-section > .pg-panel-heading {
+  flex: 1;
+}
+/* Something a panel opens over its footer (a layer's options): as high as
+   it needs, up to half the panel. */
+.pg-panel-drawer {
+  flex-shrink: 0;
+  max-height: 55%;
+  overflow-y: auto;
+  border-top: 1px solid var(--pg-group-perimeter);
+}
+/* A footer's menu: a glyph, the choice and a chevron. */
+.pg-foot-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-inline-start: -2px;
+  padding-inline: 4px;
+}
+.pg-foot-menu > svg {
+  flex-shrink: 0;
+}
+.pg-foot-menu-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── a tree in a dock (panel-kit's VirtualTree, look "dock") ─────── */
+
+.pg-tree:focus-visible {
+  outline: none;
+}
+.pg-tree-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  inset-inline: 6px;
+  padding-inline-end: 2px;
+  cursor: default;
+}
+/* The focus stays on the tree: the active row wears its ring. */
+.pg-tree:focus-visible .pg-tree-row[data-active="true"] {
+  outline: 2px solid var(--pg-focus);
+  outline-offset: -2px;
+}
+.pg-tree-eye,
+.pg-tree-toggle,
+.pg-tree-tool {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--pg-text-secondary);
+}
+.pg-tree-eye {
+  width: 28px;
+  margin-inline: 2px 0;
+}
+.pg-tree-toggle {
+  width: 20px;
+  margin-inline-end: 4px;
+}
+.pg-tree-toggle[data-tree-toggle] {
+  color: var(--pg-text-primary);
+}
+.pg-tree-tool {
+  width: 26px;
+}
+:is(button.pg-tree-eye, .pg-tree-tool, .pg-tree-toggle[data-tree-toggle]) {
+  cursor: pointer;
+}
+:is(button.pg-tree-eye, .pg-tree-tool):hover:not(:disabled) {
+  color: var(--pg-text-primary);
+}
+:is(button.pg-tree-eye, .pg-tree-tool):disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.pg-tree-row[aria-selected="true"]
+  :is(.pg-tree-eye, .pg-tree-tool, .pg-tree-toggle, .pg-tree-note) {
+  color: inherit;
+}
+/* What fills the rest of the row: its glyph, its name and its end. */
+.pg-tree-row > :has(> .pg-tree-content) {
+  align-self: stretch;
+}
+.pg-tree-content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  min-width: 0;
+}
+.pg-tree-glyph {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.pg-tree-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-tree-name[data-strong],
+.pg-tree-row[aria-selected="true"] .pg-tree-name {
+  font-weight: 600;
+}
+.pg-tree-content[data-hidden] :is(.pg-tree-name, .pg-tree-glyph),
+.pg-tree-row[data-hidden] :is(.pg-tree-name, .pg-tree-glyph) {
+  opacity: 0.6;
+}
+.pg-tree-rename {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--pg-field-outline);
+  border-radius: var(--density-field-radius, 4px);
+  background: var(--pg-field);
+  color: var(--pg-text-primary);
+  font: inherit;
+}
+.pg-tree-end {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  align-self: stretch;
+}
+.pg-tree-late {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+}
+.pg-tree-note {
+  padding-inline: 4px;
+  color: var(--pg-text-secondary);
+  font-size: var(--dock-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.pg-tree-chip {
+  width: 10px;
+  height: 10px;
+  margin-inline: 4px;
+  border-radius: 2px;
+}
+.pg-tree-target {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+}
+[data-appearance="filled"] > .pg-tree-target {
+  background: currentcolor;
+}
+.pg-tree-selected {
+  width: 7px;
+  height: 7px;
+  margin-inline: 8px 10px;
+  background: var(--pg-link);
+}
+/* What a row keeps for the pointer, the focus or the active row: it takes
+   no room from the name until then. */
+@media (hover: hover) {
+  .pg-tree-row:not(:hover, :focus-within) .pg-tree-late {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 100%;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .pg-tree:focus-visible .pg-tree-row[data-active="true"] .pg-tree-late {
+    position: static;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+/* In a dock of the narrowest width the name keeps its room: the
+   appearance target is in the row's menu, a layer's colour in its
+   options. */
+@container pg-panel (max-width: 260px) {
+  .pg-tree-wide {
+    display: none;
+  }
 }
 
 /* ── pages ───────────────────────────────────────────────────────── */
