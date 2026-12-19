@@ -1317,6 +1317,7 @@ export const PARITY_CASES: readonly ParityCase[] = [
       path: "frameDropShadow",
       value: { type: "bool", value: true },
     },
+    boaName: "setTargetEffect",
     boa: (a) =>
       `paged.setTargetEffect(${q(A("rectangle", P.frame))}, ${q(a.target)}, ${q(a.path)}, true)`,
   },

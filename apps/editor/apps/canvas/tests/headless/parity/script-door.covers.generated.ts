@@ -313,6 +313,9 @@ export function coversDoor(
         case "moveFrame":
           covers("script:paged.moveFrame");
           return;
+        case "moveFrameToPage":
+          covers("script:paged.moveFrameToPage");
+          return;
         case "moveGuide":
           covers("script:paged.moveGuide");
           return;
@@ -457,6 +460,9 @@ export function coversDoor(
         case "setFlowGrowRule":
           covers("script:paged.setFlowGrowRule");
           return;
+        case "setGuideLocked":
+          covers("script:paged.setGuideLocked");
+          return;
         case "setInkSetting":
           covers("script:paged.setInkSetting");
           return;
@@ -477,6 +483,9 @@ export function coversDoor(
           return;
         case "setStyleProperty":
           covers("script:paged.setStyleProperty");
+          return;
+        case "setTargetEffectProperty":
+          covers("script:paged.setTargetEffect");
           return;
         case "setTextDefaults":
           covers("script:paged.setTextDefaults");
