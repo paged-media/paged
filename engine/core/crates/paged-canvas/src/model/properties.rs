@@ -57,6 +57,8 @@ macro_rules! style_run_entries {
             (P::CharacterLeading, V::Length(d.leading)),
             (P::CharacterTracking, V::Length(d.tracking)),
             (P::CharacterFillColor, V::ColorRef(d.fill_color.clone())),
+            (P::CharacterStrokeColor, V::ColorRef(d.stroke_color.clone())),
+            (P::CharacterStrokeWeight, V::Length(d.stroke_weight)),
             (P::CharacterCase, text(&d.capitalization)),
             (P::CharacterPosition, text(&d.position)),
             (P::CharacterBaselineShift, V::Length(d.baseline_shift)),
@@ -719,6 +721,8 @@ impl CanvasModel {
         let mut fill_colors: Vec<Option<String>> = Vec::new();
         // Engine ADR 1397 — the text's fill tint.
         let mut fill_tints: Vec<Option<f32>> = Vec::new();
+        let mut stroke_colors: Vec<Option<String>> = Vec::new();
+        let mut stroke_weights: Vec<Option<f32>> = Vec::new();
         let mut applied_character_styles: Vec<String> = Vec::new();
         // W0.1 — character formatting read-side. One bucket per
         // mutable run field so the toolbar can populate its current
@@ -919,6 +923,8 @@ impl CanvasModel {
                 trackings.push(rr.tracking);
                 fill_colors.push(rr.fill_color.clone());
                 fill_tints.push(rr.fill_tint);
+                stroke_colors.push(rr.stroke_color.clone());
+                stroke_weights.push(rr.stroke_weight);
                 applied_character_styles.push(run.character_style.clone().unwrap_or_default());
                 font_families.push(rr.font.clone());
                 font_styles.push(rr.font_style.clone());
@@ -980,6 +986,15 @@ impl CanvasModel {
             PropertyEntry {
                 path: PropertyPath::CharacterFillColor,
                 value: collapse_uniform(&fill_colors).map(Value::ColorRef),
+            },
+            // Engine ADR 1398 — the text's stroke.
+            PropertyEntry {
+                path: PropertyPath::CharacterStrokeColor,
+                value: collapse_uniform(&stroke_colors).map(Value::ColorRef),
+            },
+            PropertyEntry {
+                path: PropertyPath::CharacterStrokeWeight,
+                value: collapse_uniform(&stroke_weights).map(Value::Length),
             },
             PropertyEntry {
                 path: PropertyPath::CharacterFillTint,

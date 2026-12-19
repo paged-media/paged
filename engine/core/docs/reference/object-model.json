@@ -2131,6 +2131,23 @@
         },
         {
           "access": "readWrite",
+          "name": "characterStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
           "name": "paragraphSpaceBefore",
           "nullable": true,
           "type": {
@@ -3173,6 +3190,23 @@
           "type": {
             "kind": "color"
           }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
         },
         {
           "access": "readWrite",
@@ -6613,6 +6647,2361 @@
           "type": {
             "kind": "bool"
           }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDropShadow",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDropShadow",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDropShadow",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDropShadowMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "None",
+              "Drop"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDropShadowMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "None",
+              "Drop"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDropShadowMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "None",
+              "Drop"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDropShadowXOffset",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDropShadowXOffset",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDropShadowXOffset",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDropShadowYOffset",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDropShadowYOffset",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDropShadowYOffset",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDropShadowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDropShadowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDropShadowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDropShadowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDropShadowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDropShadowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDropShadowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDropShadowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDropShadowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerShadowEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerShadowEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerShadowEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerShadowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerShadowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerShadowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerShadowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerShadowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerShadowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerShadowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerShadowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerShadowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerShadowAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerShadowAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerShadowAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerShadowDistance",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerShadowDistance",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerShadowDistance",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerShadowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerShadowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerShadowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerShadowChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerShadowChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerShadowChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerShadowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerShadowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerShadowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillOuterGlowEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeOuterGlowEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentOuterGlowEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillOuterGlowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeOuterGlowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentOuterGlowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillOuterGlowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeOuterGlowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentOuterGlowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillOuterGlowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeOuterGlowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentOuterGlowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillOuterGlowSpread",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeOuterGlowSpread",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentOuterGlowSpread",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillOuterGlowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeOuterGlowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentOuterGlowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillOuterGlowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeOuterGlowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentOuterGlowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerGlowEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerGlowEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerGlowEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerGlowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerGlowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerGlowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerGlowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerGlowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerGlowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerGlowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerGlowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerGlowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerGlowChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerGlowChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerGlowChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerGlowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerGlowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerGlowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerGlowSource",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "EdgeSourced",
+              "CenterSourced"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerGlowSource",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "EdgeSourced",
+              "CenterSourced"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerGlowSource",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "EdgeSourced",
+              "CenterSourced"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillInnerGlowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeInnerGlowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentInnerGlowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillBevelEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeBevelEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentBevelEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillBevelStyle",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "OuterBevel",
+              "InnerBevel",
+              "Emboss",
+              "PillowEmboss"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeBevelStyle",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "OuterBevel",
+              "InnerBevel",
+              "Emboss",
+              "PillowEmboss"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentBevelStyle",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "OuterBevel",
+              "InnerBevel",
+              "Emboss",
+              "PillowEmboss"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillBevelTechnique",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "SmoothContour",
+              "ChiselHard",
+              "ChiselSoft"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeBevelTechnique",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "SmoothContour",
+              "ChiselHard",
+              "ChiselSoft"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentBevelTechnique",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "SmoothContour",
+              "ChiselHard",
+              "ChiselSoft"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillBevelDepth",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeBevelDepth",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentBevelDepth",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillBevelDirection",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Up",
+              "Down"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeBevelDirection",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Up",
+              "Down"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentBevelDirection",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Up",
+              "Down"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillBevelSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeBevelSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentBevelSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillBevelSoften",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeBevelSoften",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentBevelSoften",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillBevelAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeBevelAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentBevelAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillBevelAltitude",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeBevelAltitude",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentBevelAltitude",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillBevelHighlightColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeBevelHighlightColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentBevelHighlightColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillBevelShadowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeBevelShadowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentBevelShadowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillBevelHighlightOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeBevelHighlightOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentBevelHighlightOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillBevelShadowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeBevelShadowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentBevelShadowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillSatinEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeSatinEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentSatinEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillSatinBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeSatinBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentSatinBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillSatinColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeSatinColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentSatinColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillSatinOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeSatinOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentSatinOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillSatinAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeSatinAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentSatinAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillSatinDistance",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeSatinDistance",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentSatinDistance",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillSatinSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeSatinSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentSatinSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillSatinInvert",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeSatinInvert",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentSatinInvert",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillFeatherEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeFeatherEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentFeatherEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillFeatherWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeFeatherWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentFeatherWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillFeatherCornerType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Sharp",
+              "Rounded",
+              "Diffusion"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeFeatherCornerType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Sharp",
+              "Rounded",
+              "Diffusion"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentFeatherCornerType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Sharp",
+              "Rounded",
+              "Diffusion"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillFeatherNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeFeatherNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentFeatherNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillFeatherChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeFeatherChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentFeatherChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDirectionalFeatherEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDirectionalFeatherEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDirectionalFeatherEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDirectionalFeatherLeftWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDirectionalFeatherLeftWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDirectionalFeatherLeftWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDirectionalFeatherRightWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDirectionalFeatherRightWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDirectionalFeatherRightWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDirectionalFeatherTopWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDirectionalFeatherTopWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDirectionalFeatherTopWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDirectionalFeatherBottomWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDirectionalFeatherBottomWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDirectionalFeatherBottomWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDirectionalFeatherAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDirectionalFeatherAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDirectionalFeatherAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDirectionalFeatherNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDirectionalFeatherNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDirectionalFeatherNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDirectionalFeatherChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDirectionalFeatherChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDirectionalFeatherChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDropShadowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDropShadowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDropShadowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDropShadowSpread",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDropShadowSpread",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDropShadowSpread",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDropShadowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDropShadowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDropShadowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDropShadowKnockedOut",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDropShadowKnockedOut",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDropShadowKnockedOut",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillDropShadowUseGlobalLight",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDropShadowUseGlobalLight",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentDropShadowUseGlobalLight",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillGradientFeather",
+          "nullable": true,
+          "type": {
+            "fields": {},
+            "kind": "struct",
+            "open": true,
+            "shape": "GradientFeatherSpec"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeGradientFeather",
+          "nullable": true,
+          "type": {
+            "fields": {},
+            "kind": "struct",
+            "open": true,
+            "shape": "GradientFeatherSpec"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentGradientFeather",
+          "nullable": true,
+          "type": {
+            "fields": {},
+            "kind": "struct",
+            "open": true,
+            "shape": "GradientFeatherSpec"
+          }
         }
       ],
       "schema": "frame",
@@ -6949,6 +9338,23 @@
           "type": {
             "kind": "color"
           }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
         },
         {
           "access": "readWrite",
@@ -8628,6 +11034,14 @@
             "kind": "length"
           },
           "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "locked",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
         }
       ],
       "schema": "guide",

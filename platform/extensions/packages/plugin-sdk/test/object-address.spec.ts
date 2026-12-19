@@ -526,6 +526,15 @@ describe("parseSelector (ADR 131)", () => {
       nth: 2,
     });
   });
+  it("a labelled run of text: storyRange is a kind (engine ADR 1398)", () => {
+    expect(
+      parseSelector('storyRange[label.x-paged:oid*="\\"oid\\":\\"a1\\""]')
+        ?.steps[0],
+    ).toEqual({
+      head: { type: "kind", kind: "storyRange" },
+      predicates: [{ key: "label.x-paged:oid", op: "*=", value: '"oid":"a1"' }],
+    });
+  });
   it("plugin kind step", () => {
     expect(
       parseSelector('plugin:media.paged.image/layer[name="Logo"]')?.steps[0],

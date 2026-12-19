@@ -493,6 +493,24 @@ fn move_guide() {
 }
 
 #[test]
+fn set_guide_locked() {
+    covers!("script:paged.setGuideLocked");
+    let (mut m, g) = with_guide();
+    refuses(
+        &mut m,
+        "paged.setGuideLocked('no-such-guide', true)",
+        "false",
+    );
+    writes(
+        &mut m,
+        &format!("paged.setGuideLocked({g:?}, true)"),
+        "true",
+    );
+    // Locked, the guide refuses a move (engine ADR 1398).
+    refuses(&mut m, &format!("paged.moveGuide({g:?}, 216)"), "false");
+}
+
+#[test]
 fn delete_guide() {
     covers!("script:paged.deleteGuide");
     let (mut m, g) = with_guide();

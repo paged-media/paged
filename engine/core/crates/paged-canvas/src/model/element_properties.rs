@@ -41,15 +41,24 @@ impl CanvasModel {
             paragraph,
         } = id
         {
-            return self.story_range_properties(
-                story_id,
-                cell.as_ref(),
-                *start,
-                *end,
-                *paragraph,
-                id,
-                false,
-            );
+            let labels = match cell {
+                None => self.range_label_entries(story_id, *start, *end),
+                Some(_) => Vec::new(),
+            };
+            return self
+                .story_range_properties(
+                    story_id,
+                    cell.as_ref(),
+                    *start,
+                    *end,
+                    *paragraph,
+                    id,
+                    false,
+                )
+                .map(|mut props| {
+                    props.entries.extend(labels);
+                    props
+                });
         }
         // W3.A1 — tables / cells likewise live in stories, not spreads.
         if let ElementId::Table { story_id, table_id } = id {
@@ -182,5 +191,53 @@ impl CanvasModel {
             }
         }
         None
+    }
+
+    /// Engine ADR 1398 — the `x-paged:` labels every character of the
+    /// story range carries alike (the run at a caret), as the
+    /// `pluginMetadata` entries a page item reports.
+    fn range_label_entries(
+        &self,
+        story_id: &str,
+        start: u32,
+        end: u32,
+    ) -> Vec<crate::channel::PropertyEntry> {
+        let Some(story) = self.scene.stories.iter().find(|s| s.self_id == story_id) else {
+            return Vec::new();
+        };
+        let mut at = 0u32;
+        let mut common: Option<std::collections::BTreeMap<String, String>> = None;
+        for run in story.story.paragraphs.iter().flat_map(|p| p.runs.iter()) {
+            let n = run.text.chars().count() as u32;
+            let touches = if start == end {
+                n > 0 && at <= start && start < at + n
+            } else {
+                n > 0 && at < end && start < at + n
+            };
+            if touches {
+                common = Some(match common {
+                    None => run.labels.clone(),
+                    Some(mut c) => {
+                        c.retain(|k, v| run.labels.get(k) == Some(v));
+                        c
+                    }
+                });
+            }
+            at += n;
+        }
+        common
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(k, _)| k.starts_with("x-paged:"))
+            .map(|(key, value)| crate::channel::PropertyEntry {
+                path: paged_mutate::PropertyPath::PluginMetadata,
+                value: Some(paged_mutate::Value::PluginMetadata {
+                    key,
+                    value: Some(value),
+                    caller: None,
+                    prev: None,
+                }),
+            })
+            .collect()
     }
 }

@@ -25,11 +25,9 @@
 // writes the rule onto the frame and loads no picture.
 //
 // The rule rides the frame's `frameFittingType` (IDML's
-// `FittingOnEmptyFrame`), which only a rectangle can hold in the engine
-// (`paged_model::Rectangle::frame_fitting`; an oval or a polygon has no
-// such field, and the property's setter and `placeImage`'s `fit` refuse
-// them). So the Ellipse and Polygon Frame tools keep the ratio and write
-// no rule.
+// `FittingOnEmptyFrame`), which a rectangle, an oval and a polygon hold
+// alike (engine ADR 1398), so each of the three Frame tools writes it and
+// a picture placed later is cropped by it inside the frame's own path.
 
 import type { Mutation } from "@paged-media/client";
 import type {
@@ -176,25 +174,28 @@ export function endForRatio(
 }
 
 /**
- * Rectangle frame inserts carrying the fitting rule: each insert followed
- * by its `frameFittingType` (the batch's `$created`), so a grid's every
- * cell holds it. One batch, one undo step. No rule: the inserts as they
- * are (one alone, unbatched).
+ * Frame inserts carrying the fitting rule: each insert (a batch's own
+ * ops, for a polygon's) followed by its `frameFittingType` on the batch's
+ * `$created` of `kind`, so a grid's every cell holds it. One batch, one
+ * undo step. No rule: the inserts as they are (one alone, unbatched).
  */
 export function withFrameFitting(
   inserts: readonly Mutation[],
   fitting: string | null,
+  kind: "rectangle" | "oval" | "polygon" = "rectangle",
 ): Mutation {
   if (!fitting)
     return inserts.length === 1
       ? inserts[0]!
       : ({ op: "batch", args: { ops: [...inserts] } } as Mutation);
   const ops: Mutation[] = inserts.flatMap((insert) => [
-    insert,
+    ...(insert.op === "batch"
+      ? (insert.args as { ops: Mutation[] }).ops
+      : [insert]),
     {
       op: "setElementProperty",
       args: {
-        elementId: { kind: "rectangle", id: "$created" },
+        elementId: { kind, id: "$created" },
         path: "frameFittingType",
         value: { type: "text", value: fitting },
       },

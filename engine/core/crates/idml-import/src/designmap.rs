@@ -173,6 +173,7 @@ pub fn parse_designmap(xml: &[u8]) -> Result<DesignMap, ParseError> {
                         solid_color_intent: attr(&e, b"SolidColorIntent"),
                         after_blending_intent: attr(&e, b"AfterBlendingIntent"),
                         default_image_intent: attr(&e, b"DefaultImageIntent"),
+                        working: None,
                     };
                 }
                 read_preference(&e, &mut out);

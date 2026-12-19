@@ -406,6 +406,7 @@ fn missing_frame_target(mutation: &Mutation) -> Option<&str> {
     match mutation {
         Mutation::ResizeFrame { frame_id, .. }
         | Mutation::MoveFrame { frame_id, .. }
+        | Mutation::MoveFrameToPage { frame_id, .. }
         | Mutation::DeleteFrame { frame_id, .. } => Some(frame_id),
         Mutation::PlaceImage { element_id, .. }
         | Mutation::ReplaceImageBytes { element_id, .. }
@@ -654,7 +655,17 @@ impl CanvasModel {
                     .and_then(paged_color::Intent::from_name)
                     .unwrap_or(paged_color::Intent::RelativeColorimetric),
                 bpc: bpc.unwrap_or(true),
+                kept: None,
             };
+            // Engine ADR 1398 — a `.paged` save keeps them. They are not
+            // written into the scene here: the op has no undo step, and
+            // the scene changes only by what undo can take back.
+            self.color_settings.kept = Some(paged_model::WorkingColorSettings {
+                cmyk_profile: cmyk_profile_name.clone(),
+                rgb_policy: rgb_policy.clone(),
+                intent: self.color_settings.intent.name().to_string(),
+                black_point_compensation: self.color_settings.bpc,
+            });
             // The transform inputs changed out from under every
             // cached paint — full rebuild, everything repaints. The
             // preview CMM rebuilds lazily from the new state.

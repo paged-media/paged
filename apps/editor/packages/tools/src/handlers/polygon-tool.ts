@@ -47,8 +47,7 @@
 // The Polygon FRAME tool is this handler with `frame: true` (Direct
 // Layout 10.03): it reads the same `paged.tool.polygon` sides, Star and
 // inset, so the two tools' bars and drags agree, and keeps the frame
-// options' ratio (`./frame-options`). It writes no fitting rule: a polygon
-// cannot hold one in the engine.
+// options' ratio and their fitting rule (`./frame-options`).
 
 import type {
   CanvasPointerEvent,
@@ -60,7 +59,12 @@ import type { Mutation, PathAnchorSpec } from "@paged-media/client";
 
 import { clampShape, polygonInCircle } from "../live-shapes/geometry";
 
-import { endForRatio, frameRatio } from "./frame-options";
+import {
+  endForRatio,
+  frameFitting,
+  frameRatio,
+  withFrameFitting,
+} from "./frame-options";
 import {
   beginPageDrag,
   drawBoundsFor,
@@ -220,9 +224,15 @@ export function createPolygonHandler(
       // A click (no real drag) creates nothing — InDesign opens an
       // options dialog there; that's a follow-up (matches Rectangle).
       if (bottom - top < MIN_SIZE_PT || right - left < MIN_SIZE_PT) return;
+      const fitting =
+        options.frame && paged ? frameFitting(paged.toolSettings) : null;
       void commit(
         paged,
-        livePolygonInsert(pageId, bounds, sides, starInset),
+        withFrameFitting(
+          [livePolygonInsert(pageId, bounds, sides, starInset)],
+          fitting,
+          "polygon",
+        ),
         "insertPath",
       );
     },

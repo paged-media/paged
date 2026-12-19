@@ -491,6 +491,17 @@ impl CanvasModel {
         names.into_iter().collect()
     }
 
+    /// The scene a `.paged` save writes: the document with the colour
+    /// settings it was given (engine ADR 1398), which live beside the scene
+    /// while it is open. Cloned only when they differ from the scene's own.
+    fn saved_scene(&self) -> std::borrow::Cow<'_, Document> {
+        let mut scene = std::borrow::Cow::Borrowed(self.scene());
+        if scene.designmap.color_settings.working != self.color_settings.kept {
+            scene.to_mut().designmap.color_settings.working = self.color_settings.kept.clone();
+        }
+        scene
+    }
+
     /// Export the document as a `.paged` container (valid IDML + the plugin
     /// `paged/` parts + a refreshed `manifest.json`). `paged_protocol` stamps
     /// the manifest for the data-loss guard / reader-version checks.
@@ -506,7 +517,7 @@ impl CanvasModel {
         // simplification; both go away when IDML leaves core.)
         let mut parts = self.paged_parts.clone();
         let mut original = std::borrow::Cow::Borrowed(self.source_idml.as_slice());
-        if let Ok((pgm, blobs)) = paged_store::to_parts(self.scene()) {
+        if let Ok((pgm, blobs)) = paged_store::to_parts(&self.saved_scene()) {
             parts.insert(paged_store::DOCUMENT_PGM_PATH.to_string(), pgm);
             // The model's images are container parts of their own, named by
             // content hash. One the source container already holds is
@@ -586,7 +597,7 @@ impl CanvasModel {
     /// source-format parse (the load-time sniff that consumes it is a later
     /// slice; today nothing reads it on load).
     pub fn refresh_model_part(&mut self) -> Result<(), String> {
-        let bytes = paged_store::to_bytes(self.scene()).map_err(|e| e.to_string())?;
+        let bytes = paged_store::to_bytes(&self.saved_scene()).map_err(|e| e.to_string())?;
         self.set_paged_part(paged_store::DOCUMENT_PGM_PATH.to_string(), bytes)
     }
 

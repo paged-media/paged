@@ -178,3 +178,26 @@ fn a_fractional_frame_draws_what_its_spelled_transform_draws() {
         assert_eq!(differing, 0, "{differing} pixels differ at {dpi} dpi");
     }
 }
+
+/// Engine ADR 1398 — an oval's named fit places its picture as a
+/// rectangle's would, and the ellipse clips it: `Proportionally` leaves
+/// the ellipse's ends empty (no stretch), `FillProportionally` fills the
+/// ellipse and nothing outside it.
+#[test]
+fn an_ovals_named_fit_places_its_picture_inside_the_ellipse() {
+    let oval = |fit: &str| {
+        package(&format!(
+            r#"<Oval Self="o1" GeometricBounds="50 20 150 180" StrokeWeight="0">
+      <FrameFittingOption FittingOnEmptyFrame="{fit}" FittingAlignment="CenterAnchor"/>
+      <Image Self="i1" LinkResourceURI="picture.png"/>
+    </Oval>"#
+        ))
+    };
+    let green = || png(1, 1, |_, _| [0, 220, 0, 255]);
+    let img = render(&oval("Proportionally"), green(), 72.0);
+    assert!(is_green(*img.get_pixel(100, 100)));
+    assert!(is_white(*img.get_pixel(30, 100)), "fitted, not stretched");
+    let img = render(&oval("FillProportionally"), green(), 72.0);
+    assert!(is_green(*img.get_pixel(30, 100)));
+    assert!(is_white(*img.get_pixel(23, 53)), "clipped by the ellipse");
+}

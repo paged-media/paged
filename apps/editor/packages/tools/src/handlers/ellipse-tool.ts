@@ -35,8 +35,8 @@
 // resolved per sample by `drawBoundsFor` (no latched constraint).
 //
 // As the Ellipse FRAME tool (Direct Layout 09.29) the drag keeps the frame
-// options' ratio. It writes no fitting rule: an oval cannot hold one in
-// the engine (`./frame-options`).
+// options' ratio, and the oval carries their fitting rule
+// (`./frame-options`).
 
 import type {
   CanvasPointerEvent,
@@ -44,7 +44,12 @@ import type {
   PagedEditor,
 } from "@paged-media/shell";
 
-import { endForRatio, frameRatio } from "./frame-options";
+import {
+  endForRatio,
+  frameFitting,
+  frameRatio,
+  withFrameFitting,
+} from "./frame-options";
 import {
   beginPageDrag,
   drawBoundsFor,
@@ -142,9 +147,15 @@ export function createEllipseHandler(
       // A click (no real drag) creates nothing — InDesign opens an
       // options dialog there; that's a follow-up (matches Rectangle).
       if (bottom - top < MIN_SIZE_PT || right - left < MIN_SIZE_PT) return;
+      const fitting =
+        options.frame && paged ? frameFitting(paged.toolSettings) : null;
       void commit(
         paged,
-        { op: "insertOval", args: { pageId, bounds } },
+        withFrameFitting(
+          [{ op: "insertOval", args: { pageId, bounds } }],
+          fitting,
+          "oval",
+        ),
         "insertOval",
       );
     },

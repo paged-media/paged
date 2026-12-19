@@ -115,6 +115,7 @@ impl CanvasModel {
                 position: *position,
                 page_index: *page_index,
                 guide_id: None,
+                locked: false,
             }),
             Mutation::MoveGuide { guide_id, position } => Some(Operation::MoveGuide {
                 guide_id: guide_id.clone(),

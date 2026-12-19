@@ -40,6 +40,8 @@ pub(super) fn apply(
             | PropertyPath::CharacterTracking
             | PropertyPath::CharacterFillColor
             | PropertyPath::CharacterFillTint
+            | PropertyPath::CharacterStrokeColor
+            | PropertyPath::CharacterStrokeWeight
             | PropertyPath::AppliedCharacterStyle
             | PropertyPath::AppliedConditions
             | PropertyPath::CharacterFontFamily

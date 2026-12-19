@@ -953,6 +953,18 @@ export const PARITY_CASES: readonly ParityCase[] = [
     boa: (a) => `paged.moveGuide(${q(a.guideId)}, ${a.position})`,
   },
   {
+    // Engine ADR 1398 — a guide's lock.
+    op: "setGuideLocked",
+    setup: [
+      {
+        op: "insertGuide",
+        args: { spreadId: P.spread, orientation: "vertical", position: 90 },
+      },
+    ],
+    args: (pre) => ({ guideId: addressId(pre, "guide"), locked: true }),
+    boa: (a) => `paged.setGuideLocked(${q(a.guideId)}, ${a.locked})`,
+  },
+  {
     op: "deleteGuide",
     setup: [
       {
@@ -1336,6 +1348,30 @@ export const PARITY_CASES: readonly ParityCase[] = [
       value: { type: "bounds", value: [80, 80, 160, 240] },
     },
     boa: (a) => `paged.set(${q(a.address)}, ${q(a.path)}, [80, 80, 160, 240])`,
+  },
+  {
+    // Engine ADR 1398 — an effect field on the stroke alone.
+    op: "setTargetEffectProperty",
+    args: {
+      elementId: E("rectangle", P.frame),
+      target: "stroke",
+      path: "frameDropShadow",
+      value: { type: "bool", value: true },
+    },
+    boaName: "setTargetEffect",
+    boa: (a) =>
+      `paged.setTargetEffect(${q(A("rectangle", P.frame))}, ${q(a.target)}, ${q(a.path)}, true)`,
+  },
+  {
+    // Engine ADR 1398 — a frame onto a page of another spread.
+    op: "moveFrameToPage",
+    args: {
+      frameId: P.apart,
+      pageId: P.page2,
+      transform: [1, 0, 0, 1, 24, 36],
+    },
+    boa: (a) =>
+      `paged.moveFrameToPage(${q(a.frameId)}, ${q(a.pageId)}, ${q(a.transform)})`,
   },
   {
     // Engine ADR 1394 — Replace Font, the face asked for everywhere.

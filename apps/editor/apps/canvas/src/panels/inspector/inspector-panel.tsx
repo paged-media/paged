@@ -42,9 +42,11 @@
 // active row (clicked or focused) opens its detail: the local value, the
 // source, a bound value's query, column and resolved value, and the
 // property path with Copy (inspector-detail.tsx). The Bindings tab lists
-// the selection's data bindings.
+// the selection's data bindings. "All properties" from a field's
+// right-click menu lands here on that field: its row is the active one,
+// unfiltered, and its control has focus.
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   BoundsInput,
@@ -58,7 +60,9 @@ import {
   useContentSelection,
   useObjectModel,
   useSelection,
+  useStoryRange,
 } from "@paged-media/shell";
+import { usePropertyReveal } from "@paged-media/shell/state/property-reveal";
 
 import type {
   ElementId,
@@ -137,7 +141,14 @@ export function InspectorPanel(_: PanelProps) {
     new Set(),
   );
   const address = model && target ? model.addressOf(target) : null;
-  const bindings = useSelectionBindings(address ? [address] : []);
+  // The text selection's own address: a binding on the selected words.
+  const range = useStoryRange(contentSelection);
+  const textAddress = model && range ? model.addressOf(range) : null;
+  const bindings = useSelectionBindings(
+    [address, textAddress].filter((a): a is string => a !== null),
+  );
+  const root = useRef<HTMLDivElement>(null);
+  const { request, store: reveal } = usePropertyReveal();
   // No model or no target, no schema rows and no values (set while
   // rendering, not from the effects that read them).
   if ((!model || !target) && schemaPaths.size > 0) setSchemaPaths(new Set());
@@ -201,6 +212,24 @@ export function InspectorPanel(_: PanelProps) {
     );
   }
 
+  // Direct Layout 22.09 — the field All properties was opened from, once
+  // its row is here: active, unfiltered (set while rendering).
+  const landing: Active =
+    request === null
+      ? null
+      : text && TEXT_ROWS.some((r) => r.path === request.path)
+        ? { path: request.path, scope: "content" }
+        : props?.entries.some((e) => e.path === request.path)
+          ? { path: request.path, scope: "element" }
+          : null;
+  if (
+    landing &&
+    (active?.path !== landing.path || active.scope !== landing.scope)
+  )
+    setActive(landing);
+  if (landing && filter !== "") setFilter("");
+  if (landing && tab !== "properties") setTab("properties");
+
   const q = filter.trim().toLowerCase();
   const matches = (path: string, label: string) =>
     !q || path.toLowerCase().includes(q) || label.toLowerCase().includes(q);
@@ -239,7 +268,13 @@ export function InspectorPanel(_: PanelProps) {
   };
 
   return (
-    <div className="p-3 space-y-3 text-sm" data-inspector="ready">
+    <div ref={root} className="p-3 space-y-3 text-sm" data-inspector="ready">
+      <LandOnField
+        root={root}
+        landing={landing}
+        serial={request?.serial ?? null}
+        onLanded={(serial) => reveal.done(serial)}
+      />
       {target && props && <Header kind={props.kind} id={idText} />}
       <div role="tablist" className="flex gap-1" data-inspector-tabs="">
         {(["properties", "bindings"] as const).map((t) => (
@@ -326,6 +361,38 @@ export function InspectorPanel(_: PanelProps) {
       )}
     </div>
   );
+}
+
+/** Focuses the control of the row All properties was asked to land on,
+ *  once that row is rendered, and answers the request. */
+function LandOnField({
+  root,
+  landing,
+  serial,
+  onLanded,
+}: {
+  root: { readonly current: HTMLElement | null };
+  landing: Active;
+  serial: number | null;
+  onLanded: (serial: number) => void;
+}) {
+  const path = landing?.path ?? null;
+  const scope = landing?.scope ?? null;
+  useEffect(() => {
+    if (serial === null || path === null || scope === null) return;
+    const row = root.current?.querySelector<HTMLElement>(
+      `[data-property="${path}"][data-property-scope="${scope}"]`,
+    );
+    if (!row) return;
+    row
+      .querySelector<HTMLElement>(
+        "input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [role='switch'], button:not([disabled])",
+      )
+      ?.focus();
+    row.scrollIntoView?.({ block: "nearest" });
+    onLanded(serial);
+  }, [root, path, scope, serial, onLanded]);
+  return null;
 }
 
 function idTextOf(target: ElementId): string {

@@ -699,6 +699,7 @@ fn over_paged_serve(dir: &Path) -> (Value, Vec<u8>) {
             "grayDownsamplePpi": 300.0, "grayDownsampleAbovePpi": 450.0,
             "monoDownsamplePpi": 1200.0, "monoDownsampleAbovePpi": 1800.0,
             "imageCompression": "auto", "jpegQuality": 95,
+            "effectDpi": 200.0, "effectCompression": "jpeg", "iccProfiles": "tagged",
         } },
     })
     .to_string();

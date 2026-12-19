@@ -62,6 +62,10 @@ import { useStrings } from "@paged-media/strings";
 import { Icon } from "../icons";
 import { FIELD } from "./messages";
 import { BindPopover, type BindTarget } from "./bind-popover";
+import {
+  ALL_PROPERTIES_COMMAND,
+  usePropertyReveal,
+} from "../state/property-reveal";
 import { useDataService } from "../state/data-door";
 import {
   useOptionalRegistries,
@@ -486,10 +490,14 @@ export function BindNoticeDialog({
 export function FieldMenu({
   at,
   onBind,
+  onAllProperties,
   onClose,
 }: {
   at: { x: number; y: number };
-  onBind: () => void;
+  /** "Bind to data…", when the field can be bound. */
+  onBind?: () => void;
+  /** Direct Layout 22.09 — "All properties", landing on this field. */
+  onAllProperties?: () => void;
   onClose: () => void;
 }) {
   const strings = useStrings();
@@ -515,18 +523,34 @@ export function FieldMenu({
       style={{ left: at.x, top: at.y, background: "var(--pg-bg)" }}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <button
-        type="button"
-        role="menuitem"
-        data-menu-item="bind-to-data"
-        className="block w-full px-3 py-[5px] text-left hover:bg-[var(--chrome-slot-active)]"
-        onClick={() => {
-          onClose();
-          onBind();
-        }}
-      >
-        {strings.t(FIELD.bindToDataMenu)}
-      </button>
+      {onBind && (
+        <button
+          type="button"
+          role="menuitem"
+          data-menu-item="bind-to-data"
+          className="block w-full px-3 py-[5px] text-left hover:bg-[var(--chrome-slot-active)]"
+          onClick={() => {
+            onClose();
+            onBind();
+          }}
+        >
+          {strings.t(FIELD.bindToDataMenu)}
+        </button>
+      )}
+      {onAllProperties && (
+        <button
+          type="button"
+          role="menuitem"
+          data-menu-item="all-properties"
+          className="block w-full px-3 py-[5px] text-left hover:bg-[var(--chrome-slot-active)]"
+          onClick={() => {
+            onClose();
+            onAllProperties();
+          }}
+        >
+          {strings.t(FIELD.allPropertiesMenu)}
+        </button>
+      )}
     </div>
   );
 }
@@ -575,7 +599,12 @@ export function ObjectFieldFrame({
 } & Record<`data-${string}`, string | undefined>) {
   const bind = useBindToData(field, field.path, bindScope);
   const registries = useOptionalRegistries();
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const reveal = usePropertyReveal().store;
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    allProperties: boolean;
+  } | null>(null);
   const canBind = canBindField(field, bindable);
   const s = field.state;
   const frame = useRef<HTMLDivElement>(null);
@@ -592,9 +621,14 @@ export function ObjectFieldFrame({
       data-bound={field.bound ? "" : undefined}
       title={s.state === "refused" ? s.reason : undefined}
       onContextMenu={(e) => {
-        if (!canBind) return;
+        // All properties from any field but its own rows there.
+        const allProperties =
+          registries !== null &&
+          offers(registries.commands, ALL_PROPERTIES_COMMAND) &&
+          !frame.current?.closest("[data-inspector]");
+        if (!canBind && !allProperties) return;
         e.preventDefault();
-        setMenu({ x: e.clientX, y: e.clientY });
+        setMenu({ x: e.clientX, y: e.clientY, allProperties });
       }}
       {...rest}
     >
@@ -620,7 +654,17 @@ export function ObjectFieldFrame({
       {menu && (
         <FieldMenu
           at={menu}
-          onBind={() => void bind.open()}
+          onBind={canBind ? () => void bind.open() : undefined}
+          onAllProperties={
+            menu.allProperties && registries
+              ? () => {
+                  reveal.reveal(field.path);
+                  void registries.commands
+                    .invoke(ALL_PROPERTIES_COMMAND)
+                    .catch(() => undefined);
+                }
+              : undefined
+          }
           onClose={() => setMenu(null)}
         />
       )}
@@ -672,6 +716,11 @@ function RevealingBindPopover({
       }
     />
   );
+}
+
+/** Whether `commands` has `id` and offers it now (read in a handler). */
+function offers(commands: ShellRegistries["commands"], id: string): boolean {
+  return commands.get(id) !== undefined && (commands.offered?.(id) ?? true);
 }
 
 /** The field's own control (its input, select or switch): where focus

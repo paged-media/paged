@@ -81,7 +81,7 @@ fn place_image_applies_and_undoes_through_the_worker_log() {
     // ONE undo step restores the empty frame.
     m.undo().expect("undo place image");
 
-    // Oval lane (no fit — IDML fitting is Rectangle-only).
+    // Oval lane.
     m.apply_mutation(&Mutation::PlaceImage {
         element_id: "oval1".into(),
         uri: "file:///o.png".into(),
@@ -146,14 +146,14 @@ fn bad_targets_fail_cleanly() {
             fit: None,
         })
         .is_err());
-    // Fit on an oval — rejected by the apply layer.
-    assert!(m
-        .apply_mutation(&Mutation::PlaceImage {
-            element_id: "oval1".into(),
-            uri: "file:///x.png".into(),
-            fit: Some("Proportionally".into()),
-        })
-        .is_err());
+    // A named fit on an oval applies (engine ADR 1398: an oval keeps its
+    // fitting as a rectangle does).
+    m.apply_mutation(&Mutation::PlaceImage {
+        element_id: "oval1".into(),
+        uri: "file:///x.png".into(),
+        fit: Some("Proportionally".into()),
+    })
+    .expect("a fit on an oval");
 }
 
 #[test]

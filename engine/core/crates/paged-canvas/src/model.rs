@@ -65,6 +65,7 @@ mod session;
 mod snippet_parts;
 pub use object_rows::ITEM_LABEL_KEY;
 mod structure;
+mod target_effects;
 pub mod text_units;
 pub use text_units::{TextSpan, TextUnit};
 #[cfg(test)]
@@ -175,6 +176,10 @@ pub struct ColorSettingsState {
     pub rgb_policy: Option<String>,
     pub intent: paged_color::Intent,
     pub bpc: bool,
+    /// Engine ADR 1398 — the settings the document was given (by
+    /// `SetColorSettings`, or by the `.paged` it was loaded from), which
+    /// its next `.paged` save keeps. `None`: never set, none saved.
+    pub kept: Option<paged_model::WorkingColorSettings>,
 }
 
 /// Concept 2 (Ink Manager) — one ink's output-time settings.
@@ -202,6 +207,7 @@ impl Default for ColorSettingsState {
             rgb_policy: None,
             intent: paged_color::Intent::RelativeColorimetric,
             bpc: true,
+            kept: None,
         }
     }
 }
@@ -338,6 +344,9 @@ pub struct RulerGuideWire {
     pub page_id: PageId,
     pub orientation: GuideOrientationWire,
     pub location: f32,
+    /// v93 (engine ADR 1398) — the guide is locked.
+    #[serde(default)]
+    pub locked: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Tsify, PartialEq, Eq)]

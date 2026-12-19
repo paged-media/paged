@@ -249,6 +249,11 @@ pub fn required(op: &Operation) -> Vec<Requirement> {
     use Permission as P;
     match op {
         O::SetProperty { node, path, value } => set_property(node, *path, value),
+        // Engine ADR 1398 — a target's effect is the item's appearance, as
+        // the object-level path is.
+        O::SetTargetEffectProperty {
+            node, path, value, ..
+        } => set_property(node, *path, value),
         O::InsertNode { node, .. } => {
             let mut r = vec![doc(P::DocumentAddItem)];
             if let NodeSpec::CloneTranslate { source, .. } = node {
@@ -265,6 +270,9 @@ pub fn required(op: &Operation) -> Vec<Requirement> {
         O::Batch { ops } => ops.iter().flat_map(required).collect(),
         O::RemoveStory { story_id } => vec![story(P::TextEdit, story_id)],
         O::RestoreStory { .. } => vec![doc(P::DocumentAddItem)],
+        O::SetFrameStory { frame_id, .. } => {
+            vec![item(P::TextEdit, &NodeId::TextFrame(frame_id.clone()))]
+        }
         O::ReplaceStoryParagraphs { story_id, .. }
         | O::RestoreParagraphs { story_id, .. }
         | O::InsertTextAnchor { story_id, .. }
@@ -503,6 +511,7 @@ pub fn required(op: &Operation) -> Vec<Requirement> {
         O::InsertGuide { .. }
         | O::MoveGuide { .. }
         | O::DeleteGuide { .. }
+        | O::SetGuideLocked { .. }
         | O::ApplyMasterToPage { .. }
         | O::CreateMaster { .. }
         | O::DeleteMaster { .. }

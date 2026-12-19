@@ -24,7 +24,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import type { CommentSummary } from "@paged-media/client";
+import type { CommentSummary, PageSummary } from "@paged-media/client";
 import {
   CockpitPanelHeader,
   ComingSoon,
@@ -109,6 +109,7 @@ const M = defineMessages("app.commentsPanel", {
   whereCell: "At {address}",
   whereOrphaned: "Its target was deleted",
   whereText: "On “{text}”",
+  onPage: "page {page}",
   note: "Note",
   defaultAuthor: "Reviewer",
 });
@@ -151,6 +152,12 @@ export function CommentsPanel() {
   const strings = useStrings();
   const client = useCanvasClient();
   const rows = useCollection<CommentSummary>("comments");
+  // The page a thread is on, by its folio (Direct Layout 15.03).
+  const pages = useCollection<PageSummary>("pages");
+  const pageOf = (id: string | null | undefined): string | null => {
+    const page = id ? pages?.find((p) => p.selfId === id) : undefined;
+    return page ? page.name || String(page.index) : null;
+  };
   const { elementSelection } = useSelection();
   const { contentSelection } = useContentSelection();
   const meta = useDocumentMeta();
@@ -319,6 +326,7 @@ export function CommentsPanel() {
               write={write}
               focused={focused === t.id}
               onFocus={() => focusThread(scope, t.id)}
+              page={pageOf(t.root.page)}
             />
           ))}
         </div>
@@ -333,12 +341,15 @@ function ThreadCard({
   write,
   focused,
   onFocus,
+  page,
 }: {
   thread: Thread;
   reviewer: Reviewer;
   write: (mutation: unknown) => Promise<unknown>;
   focused: boolean;
   onFocus: () => void;
+  /** The folio of the page the thread is on, when it is on one. */
+  page: string | null;
 }) {
   const strings = useStrings();
   const card = useRef<HTMLElement | null>(null);
@@ -401,6 +412,12 @@ function ThreadCard({
       <div className="mb-1 text-muted-foreground" data-thread-where>
         {thread.root.threadKind === "note" ? `${strings.t(M.note)} · ` : ""}
         {where}
+        {page !== null && (
+          <span data-thread-page={page}>
+            {" · "}
+            {strings.t(M.onPage, { page })}
+          </span>
+        )}
       </div>
       {comments.map((c) => (
         <div key={c.id} className="mb-1" data-comment={c.id}>

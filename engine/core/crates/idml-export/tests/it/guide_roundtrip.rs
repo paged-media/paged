@@ -43,11 +43,13 @@ fn an_inserted_guide_lands_inside_its_page_and_reparses() {
         orientation: GuideOrientation::Vertical,
         location: 100.0,
         page_index: 0,
+        locked: false,
     });
     doc.spreads[0].spread.guides.push(RulerGuide {
         orientation: GuideOrientation::Horizontal,
         location: 240.5,
         page_index: 0,
+        locked: true,
     });
 
     let out = write_idml(&doc, &source).expect("write");
@@ -72,6 +74,11 @@ fn an_inserted_guide_lands_inside_its_page_and_reparses() {
     );
     assert!(xml.contains(r#"<GuideColor type="enumeration">Cyan</GuideColor>"#));
 
+    // Engine ADR 1398 — the second guide is locked.
+    assert!(
+        xml.contains(r#"Location="240.5" FitToPage="true" ViewThreshold="5" Locked="true""#),
+        "{xml}"
+    );
     let re = pkg::open(&out);
     assert_eq!(
         guides_of(&re),
@@ -80,6 +87,13 @@ fn an_inserted_guide_lands_inside_its_page_and_reparses() {
             (GuideOrientation::Horizontal, 240.5, 0)
         ]
     );
+    let locks: Vec<bool> = re.spreads[0]
+        .spread
+        .guides
+        .iter()
+        .map(|g| g.locked)
+        .collect();
+    assert_eq!(locks, [false, true]);
     // Second save of the reopened document: byte-identical.
     assert_eq!(out, write_idml(&re, &out).expect("re-write"));
 }
@@ -122,6 +136,7 @@ fn a_moved_guide_is_patched_in_place_and_a_deleted_one_dropped() {
     let mut doc = pkg::open(&source);
     // Move the first, delete the second (the model addresses by position).
     doc.spreads[0].spread.guides[0].location = 300.25;
+    doc.spreads[0].spread.guides[0].locked = true;
     doc.spreads[0].spread.guides.truncate(1);
 
     let out = write_idml(&doc, &source).expect("write");
@@ -131,6 +146,10 @@ fn a_moved_guide_is_patched_in_place_and_a_deleted_one_dropped() {
             r#"Self="ue9" OverriddenPageItemProps="" Orientation="Vertical" Location="300.25""#
         ),
         "patched in place, other attributes kept:\n{xml}"
+    );
+    assert!(
+        xml.contains(r#"ViewThreshold="5" Locked="true" ItemLayer="ub6""#),
+        "the lock patched in place:\n{xml}"
     );
     assert!(
         !xml.contains("Self=\"ue7\""),
@@ -174,6 +193,7 @@ fn a_minted_spread_carries_its_guides() {
         orientation: GuideOrientation::Vertical,
         location: 72.0,
         page_index: 0,
+        locked: false,
     });
     doc.spreads.push(paged_scene::ParsedSpread {
         src: "Spreads/Spread_s2.xml".into(),

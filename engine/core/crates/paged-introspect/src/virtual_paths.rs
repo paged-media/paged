@@ -396,6 +396,14 @@ pub const VIRTUAL_PATHS: &[VirtualPath] = &[
         "moveGuide",
         "position",
     ),
+    // Engine ADR 1398 — a guide's lock.
+    v(
+        "guide",
+        "locked",
+        bool_().default_bool(false).idml(idml![attr(Guide, Locked)]),
+        "setGuideLocked",
+        "locked",
+    ),
     v(
         "condition",
         "visible",
@@ -809,6 +817,12 @@ pub fn schema_for(address_kind: &str, family: Option<&str>, path: &str) -> Optio
     if path == CONTENT_PATH && matches!(address_kind, "story" | "storyRange") {
         return Some(content_schema());
     }
+    // Engine ADR 1398 — an effect field on the fill, stroke or content.
+    if address_kind == "frame" {
+        if let Some(s) = crate::target_effects::target_effect_schema(path) {
+            return Some(s);
+        }
+    }
     let kind = match (address_kind, family) {
         ("style", Some(f)) => format!("style:{f}"),
         (k, _) => k.to_string(),
@@ -850,6 +864,8 @@ pub fn style_paths(family: &str) -> &'static [P] {
             P::CharacterFontSize,
             P::CharacterTracking,
             P::CharacterFillColor,
+            P::CharacterStrokeColor,
+            P::CharacterStrokeWeight,
             P::CharacterFontFamily,
             P::CharacterFontStyle,
             P::CharacterLeading,
@@ -925,6 +941,8 @@ pub fn style_paths(family: &str) -> &'static [P] {
             P::CharacterFontSize,
             P::CharacterTracking,
             P::CharacterFillColor,
+            P::CharacterStrokeColor,
+            P::CharacterStrokeWeight,
             P::CharacterFontFamily,
             P::CharacterFontStyle,
             P::CharacterLeading,
@@ -1239,6 +1257,23 @@ pub fn property_schemas() -> Vec<SchemaRow> {
         content_schema(),
         None,
     ));
+    // Engine ADR 1398 — the effect fields of the fill, stroke and content
+    // targets (no IDML spelling of their own: the object path's, nested).
+    for (name, _, path) in crate::target_effects::target_effect_paths() {
+        let mut r = row(
+            "frame",
+            Vec::new(),
+            name,
+            schema(*path),
+            Some(VirtualJson {
+                op: "setTargetEffectProperty",
+                field: "value",
+                clear_op: None,
+            }),
+        );
+        r.idml = Vec::new();
+        out.push(r);
+    }
     out
 }
 

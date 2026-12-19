@@ -205,7 +205,8 @@ const frame = paged.insertTextFrame(pid, [300, 100, 400, 300]);
 const story = JSON.parse(paged.stories())[0].selfId;
 paged.insertText(story, 0, 'Hello world');
 const path = paged.insertPath(pid, [A(100, 500), A(300, 500)], true, false);
-console.log('busy', paged.attachTextToPath(path, story));
+console.log('moved', paged.attachTextToPath(path, story));
+console.log('undone', paged.undo());
 console.log('freed', paged.deleteElement(frame));
 console.log('attach', paged.attachTextToPath(path, story, { pathTypeAlignment: 'CenterPathType' }));
 console.log('detach', paged.detachTextFromPath(path));
@@ -214,8 +215,8 @@ console.log('storySurvives', JSON.parse(paged.stories()).length);"#,
     assert!(out.contains("mask true"), "{out}");
     assert!(out.contains("release true"), "{out}");
     assert!(
-        out.contains("busy false"),
-        "a story already flowing into a frame refuses a path; {out}"
+        out.contains("moved true") && out.contains("undone true"),
+        "a story flowing into a frame moves onto a path, and one undo puts it back (engine ADR 1398); {out}"
     );
     assert!(out.contains("attach true"), "{out}");
     assert!(out.contains("detach true"), "{out}");

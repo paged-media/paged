@@ -599,9 +599,9 @@ async function newFrames(
 
 /** Mint a FRAMELESS story: insertTextFrame mints a story alongside the
  *  frame (v-K1 fix), and deleting the frame leaves the story behind.
- *  attachTextToPath REQUIRES this shape — the engine rejects a story
- *  that already flows into a text frame ("a story belongs to exactly
- *  one flow"). TWO setup undos (the insert + the delete). */
+ *  attachTextToPath probes this shape (a framed story moves onto the
+ *  path since engine ADR 1398, its frame taking a new empty story).
+ *  TWO setup undos (the insert + the delete). */
 async function newFramelessStory(
   page: Page,
   pageId: string,
@@ -2585,6 +2585,71 @@ const GEOMETRY_PROBES: Probe[] = [
           }
         : null;
     },
+  },
+  // ── protocol 93, engine ADR 1398 ──
+  {
+    op: "setGuideLocked",
+    build: async ({ page }) => {
+      const spreadId = await lastCollectionId(page, "spreads");
+      if (!spreadId) return null;
+      const made = await tryMutate(page, {
+        op: "insertGuide",
+        args: { spreadId, orientation: "vertical", position: 40 },
+      });
+      return made.ok
+        ? {
+            op: "setGuideLocked",
+            args: { guideId: `Guide/${spreadId}/0`, locked: true },
+          }
+        : null;
+    },
+    setupUndo: 1, // the scratch guide
+  },
+  {
+    op: "setTargetEffectProperty",
+    build: async ({ page, fx }) => {
+      const frame = (
+        await newFrames(page, fx.pages[0].pageId, [[10, 10, 40, 40]])
+      )?.[0];
+      return frame
+        ? {
+            op: "setTargetEffectProperty",
+            args: {
+              elementId: frame,
+              target: "stroke",
+              path: "frameDropShadow",
+              value: { type: "bool", value: true },
+            },
+          }
+        : null;
+    },
+    setupUndo: 1, // the scratch frame
+  },
+  {
+    op: "moveFrameToPage",
+    build: async ({ page, fx }) => {
+      const frame = (
+        await newFrames(page, fx.pages[0].pageId, [[10, 10, 40, 40]])
+      )?.[0];
+      if (!frame) return null;
+      const lastPage = fx.pages[fx.pages.length - 1]!.pageId;
+      const made = await tryMutate(page, {
+        op: "insertPage",
+        args: { afterPageId: lastPage, masterId: null },
+      });
+      const pageId = made.ok ? await lastCollectionId(page, "pages") : null;
+      return pageId
+        ? {
+            op: "moveFrameToPage",
+            args: {
+              frameId: frame.id,
+              pageId,
+              transform: [1, 0, 0, 1, 20, 20],
+            },
+          }
+        : null;
+    },
+    setupUndo: 2, // the scratch frame and page
   },
   {
     op: "moveGuide",

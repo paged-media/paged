@@ -54,6 +54,8 @@ mod stories;
 pub use stories::{OversetAt, OversetCellAt, StorySummary};
 mod links;
 pub use links::LinkSummary;
+mod guides;
+pub use guides::GuideSummary;
 mod documents;
 pub use documents::{DocumentEntry, DocumentRelayout, OpenMode};
 mod host_objects;
@@ -3386,27 +3388,6 @@ pub enum BindingEdgeWire {
     Right,
 }
 
-/// W3.A0 — one live ruler guide on a spread, carried inline on
-/// [`SpreadSummary`]. `id` is the positional id the guide-CRUD
-/// mutations mint (`"Guide/<spreadSelf>/<index>"`), so the editor can
-/// address a `MoveGuide` / `DeleteGuide` at it without a second
-/// round-trip. `position` is the page-local coordinate on the
-/// perpendicular axis (x for `Vertical`, y for `Horizontal`).
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct GuideSummary {
-    /// Positional id — `"Guide/<spreadSelf>/<index>"`. Matches the id
-    /// `Operation::InsertGuide` mints (see `apply::guide_id_for`).
-    pub id: String,
-    /// `"vertical"` (snaps on x) or `"horizontal"` (snaps on y).
-    pub orientation: crate::model::GuideOrientationWire,
-    /// Page-local coordinate on the perpendicular axis (pt).
-    pub position: f32,
-    /// Zero-based index into the spread's pages (IDML's `PageIndex`).
-    pub page_index: u32,
-}
-
 /// SDK Phase 5 (v1 sweep) — one page summary. Backs
 /// `documentCollection:pages`. Mirrors `DocumentHandle.page_ids` plus
 /// `page_sizes_pt` so a Pages-as-collection panel can render a
@@ -3936,7 +3917,9 @@ pub struct CommentSummary {
     /// The page a document thread is on and the point of it on that page
     /// (points from the page's top-left), resolved from the anchor: a page
     /// point as given, an item at its top-left (or the anchor's own point in
-    /// the item), a page id used as an address at the page's origin.
+    /// the item), a page id used as an address at the page's origin. A text
+    /// thread (v93, engine ADR 1398) is on the page its first character is
+    /// laid out on, at the caret's top-left; overset text has no page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

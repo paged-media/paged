@@ -123,6 +123,11 @@ pub enum OperationError {
     #[error("invalid swatch {id:?}: {reason}")]
     InvalidSwatch { id: String, reason: String },
 
+    /// Engine ADR 1398 — the guide is locked: a move is refused until
+    /// `SetGuideLocked` unlocks it.
+    #[error("guide {guide_id} is locked — unlock it (setGuideLocked) to move it")]
+    GuideLocked { guide_id: String },
+
     /// A number in the operation is NaN or infinite (`field` names where,
     /// empty when it stood in no named field). Refused before anything
     /// applies ([`crate::finite`]).

@@ -37,6 +37,7 @@ import { codeOfEngineRefusal } from "../src/core-objects-v71";
 import {
   CORE_CATALOG_ROWS,
   CORE_OBJECT_SCHEMAS,
+  CORE_OPERATION_PATHS,
   CORE_PATHS,
   coreSchema71,
   normalizeCoreType,
@@ -1039,6 +1040,14 @@ describe("one row shape (extensions ADR 332): the catalog's objectSchemas are th
       checked++;
     }
     expect(checked).toBeGreaterThan(400);
+  });
+
+  it("the operation paths the SDK writes out are the catalog's operation rows", () => {
+    expect([...CORE_OPERATION_PATHS].sort()).toEqual(
+      CORE_CATALOG_ROWS.filter((r) => r.type.kind === "operation")
+        .map((r) => r.path)
+        .sort(),
+    );
   });
 
   it("host.objects.schema serves the catalog rows verbatim: no SDK row, no since", () => {
