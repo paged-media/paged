@@ -37,6 +37,7 @@
 
 @import "./theme.css";
 @import "./view-transitions.css";
+@import "./control-bar.css";
 
 /* IBM Plex Sans's fallback: Arial (or its metric twin Liberation Sans)
  * scaled to Plex Sans's average Latin width and given its vertical
@@ -355,12 +356,6 @@
 [data-panel-host] :is(button, select, input, textarea):disabled {
   opacity: 0.45;
   cursor: default !important;
-}
-
-/* A bar field whose control draws nothing now (no font alerts, no preview
-   yet) leaves with its label. The column's own display is inline. */
-[data-bar-field]:has(> [data-bar-control]:empty) {
-  display: none !important;
 }
 
 /* A schema panel section whose rows all resolved to no target (see

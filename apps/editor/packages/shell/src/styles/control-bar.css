@@ -1,0 +1,396 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+/* The Direct Layout control bar (editor ADR 1254, amendment of
+ * 2026-12-19): the brief's geometry (§04), once, for every control the
+ * host draws on it. A field is two rows, its label (13 / 17 px) over its
+ * control (32 px, 44 where the pointer is coarse), so every label and every
+ * control of the bar share a line. A module's control sits in the same rows
+ * and takes the same tokens (--density-control-h, --pg-field,
+ * --pg-field-outline). */
+
+.pg-bar {
+  --bar-control-h: max(var(--density-control-h, 32px), var(--target, 28px));
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--density-bar-h, 76px);
+  padding: 0 12px;
+  overflow-x: clip;
+  background: var(--pg-bar);
+  color: var(--pg-text-primary);
+  font-family: var(--font-sans);
+}
+
+/* The target, then the groups, each behind a hairline. */
+.pg-bar-start,
+.pg-bar-group {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: 10px;
+}
+.pg-bar-start {
+  max-width: 420px;
+  padding-inline-end: 12px;
+}
+.pg-bar-group {
+  padding-inline: 12px;
+  border-inline-start: 1px solid var(--chrome-divider);
+}
+.pg-bar-end {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+  padding-inline-start: 8px;
+}
+
+/* One field: its label row over its control row. */
+.pg-bar-field {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.pg-bar-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 17px;
+  color: var(--pg-text-secondary);
+  font-size: 13px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+.pg-bar-label-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pg-bar-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--bar-control-h);
+}
+/* A control that drew nothing now (no font alerts, no preview yet) leaves
+   with its label. */
+.pg-bar-field:has(> .pg-bar-control:empty) {
+  display: none;
+}
+
+/* The way to the group's full panel, at the end of its first label; its
+   target is larger than the row and takes no room from it. */
+.pg-bar-detail {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--target, 28px);
+  height: var(--target, 28px);
+  margin-block: calc((17px - var(--target, 28px)) / 2);
+  margin-inline: auto -8px;
+  padding: 0;
+  border: none;
+  border-radius: var(--density-field-radius, 4px);
+  background: transparent;
+  color: var(--pg-text-secondary);
+  cursor: pointer;
+}
+
+/* A text property's own value, said beside its name; pressed, it goes. */
+.pg-bar-local {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--pg-link);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pg-bar-local::before {
+  content: "· ";
+  color: var(--pg-text-secondary);
+}
+.pg-bar-local:disabled {
+  cursor: default;
+}
+
+/* The target: what the controls act on. */
+.pg-bar-target-name {
+  max-width: 260px;
+  overflow: hidden;
+  color: var(--pg-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-bar-target-value {
+  display: inline-flex;
+  align-items: center;
+  max-width: 260px;
+  height: var(--bar-control-h);
+  padding: 0 10px;
+  border-radius: var(--density-field-radius, 4px);
+  background: var(--pg-selected-ref);
+  color: var(--pg-selected-ref-fg);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pg-bar-target-value > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The controls. */
+.pg-bar-button,
+.pg-bar-select,
+.pg-bar-input {
+  height: var(--bar-control-h, var(--density-control-h, 32px));
+  border: 1px solid var(--pg-field-outline);
+  border-radius: var(--density-field-radius, 4px);
+  background-color: var(--pg-field);
+  color: var(--pg-text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 18px;
+}
+.pg-bar-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: var(--bar-control-h, 32px);
+  padding: 0 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pg-bar-button:hover:not(:disabled) {
+  background-color: color-mix(
+    in srgb,
+    var(--pg-field),
+    var(--pg-text-primary) 8%
+  );
+}
+.pg-bar-button[aria-pressed="true"],
+.pg-bar-button[data-on] {
+  background-color: var(--pg-selected-ref);
+  color: var(--pg-selected-ref-fg);
+}
+.pg-bar-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pg-bar-button[data-quiet] {
+  border-color: transparent;
+  background-color: transparent;
+}
+.pg-bar-button[data-quiet]:hover:not(:disabled) {
+  background-color: var(--hover);
+}
+.pg-bar-button[data-primary] {
+  border-color: transparent;
+  background-color: var(--pg-primary);
+  color: var(--pg-primary-fg);
+}
+.pg-bar-input {
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The native menu, drawn as a field with the chooser's chevron. */
+.pg-bar-select-box {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  min-width: 0;
+}
+.pg-bar-select {
+  width: 100%;
+  padding: 0 26px 0 8px;
+  overflow: hidden;
+  appearance: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-bar-select:disabled {
+  opacity: 0.55;
+}
+.pg-bar-select-box > svg {
+  position: absolute;
+  inset-inline-end: 7px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--pg-text-secondary);
+  pointer-events: none;
+}
+
+/* An icon of its own. */
+.pg-tool-pill {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: max(30px, var(--target, 28px));
+  height: max(30px, var(--target, 28px));
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--chrome-icon);
+  cursor: pointer;
+}
+.pg-tool-pill:hover:not(:disabled) {
+  background: var(--hover);
+}
+.pg-tool-pill[data-on] {
+  background: var(--pg-selected-ref);
+  color: var(--pg-selected-ref-fg);
+}
+.pg-tool-pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Joined choices: one outline, a hairline between. */
+.pg-bar-segments {
+  display: inline-flex;
+  flex-shrink: 0;
+  height: var(--bar-control-h, var(--density-control-h, 32px));
+  overflow: hidden;
+  border: 1px solid var(--pg-field-outline);
+  border-radius: var(--density-field-radius, 4px);
+  background: var(--pg-field);
+}
+.pg-bar-segments > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: max(34px, var(--target, 28px));
+  height: 100%;
+  padding: 0 8px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pg-text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pg-bar-segments > * + * {
+  border-inline-start: 1px solid var(--chrome-divider);
+}
+.pg-bar-segments > button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.pg-bar-segments > :disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pg-bar-segments > [aria-pressed="true"],
+.pg-bar-segments > [data-on] {
+  background: var(--pg-selected-ref);
+  color: var(--pg-selected-ref-fg);
+}
+/* A level of the target (Frame or Text) is the filled one. */
+.pg-bar-segments > [role="radio"][aria-checked="true"] {
+  background: var(--pg-tool-active);
+  color: var(--pg-tool-active-fg);
+}
+/* The outline clips at the segments' box: the ring goes inside it. */
+[data-paged-editor] .pg-bar-segments > :focus-visible {
+  outline-offset: -2px;
+}
+
+/* A value that is read, never edited. */
+.pg-bar-readout {
+  overflow: hidden;
+  color: var(--pg-text-primary);
+  font-family: var(--font-value, var(--font-sans));
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-bar-note {
+  color: var(--pg-text-secondary);
+  font-size: 13px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+.pg-bar-link {
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  color: var(--pg-link);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 17px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pg-bar-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* A colour, beside its name. */
+.pg-bar-chip {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--pg-field-outline);
+  border-radius: 2px;
+}
+
+/* Customize: the glyph over the word, where the bar has room for it. */
+.pg-bar-customize {
+  display: inline-flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--target, 28px);
+  min-height: var(--bar-control-h);
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--density-field-radius, 4px);
+  background: transparent;
+  color: var(--pg-text-secondary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 17px;
+  cursor: pointer;
+}
+.pg-bar-customize:hover,
+.pg-bar-detail:hover {
+  background: var(--hover);
+  color: var(--pg-text-primary);
+}

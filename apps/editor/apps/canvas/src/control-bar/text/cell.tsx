@@ -47,7 +47,7 @@ function CellName() {
     <span
       data-control-field="cell-name"
       title={strings.t(TEXT.cellTitle)}
-      style={readout}
+      className="pg-bar-readout"
     >
       {cell ? tableCellLabel(cell).cell : "…"}
     </span>
@@ -68,7 +68,7 @@ function SelectCell() {
           .invoke(TABLE_COMMAND_IDS.selectCell)
           .catch(() => {})
       }
-      style={buttonStyle}
+      className="pg-bar-button"
     >
       {strings.t(TEXT.selectCell)}
     </button>
@@ -102,23 +102,3 @@ export function cellContribution(): TextBarContribution {
     ],
   };
 }
-
-const readout: React.CSSProperties = {
-  fontSize: 12,
-  fontWeight: 600,
-  color: "var(--pg-fg)",
-  whiteSpace: "nowrap",
-  fontVariantNumeric: "tabular-nums",
-};
-
-const buttonStyle: React.CSSProperties = {
-  height: 26,
-  padding: "0 8px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontSize: 12,
-  whiteSpace: "nowrap",
-  cursor: "pointer",
-};

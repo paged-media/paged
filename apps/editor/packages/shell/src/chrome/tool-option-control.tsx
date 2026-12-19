@@ -28,6 +28,7 @@
 import type { ToolOptionPreset } from "@paged-media/plugin-api";
 import {
   useSyncExternalStore,
+  type ComponentProps,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -36,6 +37,7 @@ import {
   formatLength,
   KitCheckbox,
   NumberInput,
+  NumericField,
   useDocumentUnit,
 } from "@paged-media/ui";
 import { FieldSelect } from "@paged-media/panel-kit";
@@ -47,6 +49,7 @@ import {
   type ToolOptionsSpec,
   type ToolSettings,
 } from "../tools/tool-options";
+import { BarSelect } from "./control-bar/BarSelect";
 import { TOOL_OPTIONS } from "./messages";
 
 /** The settings of `toolId`, followed: a field shows what was last
@@ -117,6 +120,7 @@ export function ToolOptionControl({
   const unit = useDocumentUnit();
   const current = values[field.key];
   const presets = field.preset ?? [];
+  const Menu = bare ? BarSelect : RowSelect;
 
   if (field.readout) {
     // A length the tool reads in points is shown in the document's unit
@@ -135,8 +139,8 @@ export function ToolOptionControl({
         aria-label={field.label}
         data-tool-option={field.key}
         data-tool-option-readout=""
-        className="pg-value"
-        style={readoutStyle}
+        className={bare ? "pg-bar-readout" : "pg-value"}
+        style={bare ? undefined : readoutStyle}
       >
         {text}
       </output>
@@ -145,7 +149,7 @@ export function ToolOptionControl({
 
   const presetList =
     presets.length > 0 ? (
-      <FieldSelect
+      <Menu
         aria-label={strings.t(TOOL_OPTIONS.preset, { field: field.label })}
         data-tool-option-preset={field.key}
         value={presetNow(presets, values)}
@@ -155,7 +159,6 @@ export function ToolOptionControl({
           for (const [key, value] of Object.entries(preset.values))
             settings.set(toolId, key, value);
         }}
-        style={inputStyle}
       >
         <option value="" disabled>
           {strings.t(TOOL_OPTIONS.custom)}
@@ -165,7 +168,7 @@ export function ToolOptionControl({
             {p.label}
           </option>
         ))}
-      </FieldSelect>
+      </Menu>
     ) : null;
 
   let control: ReactNode;
@@ -173,7 +176,21 @@ export function ToolOptionControl({
     // Unset, the field shows what the tool reads: its default.
     const value =
       typeof current === "number" ? current : (field.default ?? field.min ?? 0);
-    control = (
+    const onNumber = (n: number) => settings.set(toolId, field.key, n);
+    control = bare ? (
+      <NumericField
+        variant="bar"
+        value={value}
+        min={field.min}
+        max={field.max}
+        step={field.step ?? 1}
+        precision={stepDigits(field.step)}
+        suffix={field.unit}
+        aria-label={field.label}
+        inputAttributes={{ "data-tool-option": field.key }}
+        onChange={onNumber}
+      />
+    ) : (
       <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
         <NumberInput
           value={value}
@@ -184,7 +201,7 @@ export function ToolOptionControl({
           aria-label={field.label}
           className="w-[72px]"
           inputAttributes={{ "data-tool-option": field.key }}
-          onChange={(n) => settings.set(toolId, field.key, n)}
+          onChange={onNumber}
         />
         {field.unit && <span style={unitStyle}>{field.unit}</span>}
       </span>
@@ -216,11 +233,10 @@ export function ToolOptionControl({
         ? current
         : (field.default ?? field.options[0]?.value ?? "");
     control = (
-      <FieldSelect
+      <Menu
         aria-label={bare ? field.label : undefined}
         value={value}
         onChange={(e) => settings.set(toolId, field.key, e.target.value)}
-        style={inputStyle}
         data-tool-option={field.key}
       >
         {field.options.map((o) => (
@@ -228,7 +244,7 @@ export function ToolOptionControl({
             {o.label}
           </option>
         ))}
-      </FieldSelect>
+      </Menu>
     );
   }
   if (!presetList) return control;
@@ -239,6 +255,11 @@ export function ToolOptionControl({
     </span>
   );
 }
+
+/** The popover's and Settings' own list, beside its label. */
+const RowSelect = (props: ComponentProps<typeof FieldSelect>) => (
+  <FieldSelect {...props} style={inputStyle} />
+);
 
 /** The preset whose every value the store holds now (its index), or ""
  *  when the values are the user's own. */

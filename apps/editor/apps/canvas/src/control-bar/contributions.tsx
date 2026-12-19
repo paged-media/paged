@@ -87,12 +87,10 @@ const M = defineMessages("app.hostControls", {
 
 // ── custom renders ────────────────────────────────────────────────────
 
-/** ‹ n / N › beside one another: the bar's control is a column (its label
- *  over its value), and stacked the steps made the bar a row higher than
- *  any other target's, so that the first selection moved the page. */
+/** ‹ n / N ›, joined. */
 function PageSteps() {
   return (
-    <span style={{ display: "inline-flex", alignItems: "center" }}>
+    <span className="pg-bar-segments">
       <PageNavigator />
     </span>
   );
@@ -119,7 +117,8 @@ function GoToPage() {
           .catch(() => {});
         setText("");
       }}
-      style={inputStyle}
+      className="pg-bar-input"
+      style={{ width: 64 }}
     />
   );
 }
@@ -268,14 +267,3 @@ export function registerHostControls(registries: {
     for (const d of disposables) d.dispose();
   };
 }
-
-const inputStyle: React.CSSProperties = {
-  height: 26,
-  width: 56,
-  padding: "0 6px",
-  border: "1px solid var(--pg-control-border)",
-  borderRadius: "var(--radius-sm)",
-  background: "var(--pg-muted)",
-  color: "var(--pg-fg)",
-  fontSize: 12,
-};

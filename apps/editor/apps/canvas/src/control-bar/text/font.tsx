@@ -119,7 +119,7 @@ export function FontFamily() {
       />
       {standing.missing ? (
         <>
-          <span data-font-fallback="" title={title} style={note}>
+          <span data-font-fallback="" title={title} className="pg-bar-note">
             {standing.fallback
               ? strings.t(PICK.fallback, { face: standing.fallback })
               : strings.t(PICK.noFallback)}
@@ -133,7 +133,7 @@ export function FontFamily() {
                 .invoke("paged.panel.show.paged.fonts")
                 .catch(() => {})
             }
-            style={linkButton}
+            className="pg-bar-link"
           >
             {strings.t(PICK.reviewUses)}
           </button>
@@ -178,19 +178,3 @@ export function FontFace() {
     />
   );
 }
-
-const note: React.CSSProperties = {
-  fontSize: 11.5,
-  color: "var(--pg-muted-fg)",
-  whiteSpace: "nowrap",
-};
-
-const linkButton: React.CSSProperties = {
-  padding: "2px 4px",
-  border: "none",
-  background: "transparent",
-  color: "var(--pg-link)",
-  fontSize: 12,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};

@@ -255,9 +255,9 @@ const row: CSSProperties = {
 };
 
 const readout: CSSProperties = {
-  fontSize: 12,
+  fontSize: 14,
   whiteSpace: "nowrap",
-  color: "var(--pg-fg)",
+  color: "var(--pg-text-primary)",
 };
 
 const unsaved: CSSProperties = { fontWeight: 600 };
@@ -265,19 +265,19 @@ const unsaved: CSSProperties = { fontWeight: 600 };
 const warning: CSSProperties = { color: "var(--pg-warning-fg)" };
 
 const quiet: CSSProperties = {
-  fontSize: 12,
+  fontSize: 13,
   whiteSpace: "nowrap",
-  color: "var(--pg-muted)",
+  color: "var(--pg-text-secondary)",
 };
 
 const button: CSSProperties = {
-  height: 26,
-  padding: "0 8px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontSize: 12,
+  height: "var(--bar-control-h, 32px)",
+  padding: "0 10px",
+  border: "1px solid var(--pg-field-outline)",
+  borderRadius: "var(--density-field-radius, 4px)",
+  background: "var(--pg-field)",
+  color: "var(--pg-text-primary)",
+  fontSize: 14,
   cursor: "pointer",
   whiteSpace: "nowrap",
 };

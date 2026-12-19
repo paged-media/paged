@@ -838,7 +838,10 @@ export function NumericField(props: NumericFieldProps) {
     inputRef.current?.focus();
   };
 
-  const stepBy = (e: KeyboardEvent<HTMLInputElement>, dir: 1 | -1) => {
+  const stepBy = (
+    e: { readonly shiftKey: boolean; readonly altKey: boolean },
+    dir: 1 | -1,
+  ) => {
     const scale = e.shiftKey ? 10 : e.altKey ? 0.1 : 1;
     const delta = step * scale * dir;
     if (mixed || shownValue === null) {
@@ -884,6 +887,16 @@ export function NumericField(props: NumericFieldProps) {
     }
   };
 
+  const steppable =
+    !readOnly &&
+    !disabled &&
+    !!(
+      props.onCommit ||
+      props.onChange ||
+      props.onStep ||
+      props.onCommitRelative
+    );
+
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     // An input method composing text owns its keys: Enter completes the
     // composition, it does not commit (nor Escape restore, nor an arrow
@@ -911,15 +924,7 @@ export function NumericField(props: NumericFieldProps) {
       settledRef.current = true;
       inputRef.current?.blur();
       props.onEditEnd?.();
-    } else if (
-      (e.key === "ArrowUp" || e.key === "ArrowDown") &&
-      !readOnly &&
-      !disabled &&
-      (props.onCommit ||
-        props.onChange ||
-        props.onStep ||
-        props.onCommitRelative)
-    ) {
+    } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && steppable) {
       e.preventDefault();
       stepBy(e, e.key === "ArrowUp" ? 1 : -1);
     }
@@ -1064,7 +1069,9 @@ export function NumericField(props: NumericFieldProps) {
               color: muted ? "var(--pg-muted-fg)" : undefined,
             }
           : {
-              ...(variant === "bar" ? barInput : inlineInput),
+              ...(variant === "bar"
+                ? { ...barInput, width: `calc(${barChars(text)}ch + 2px)` }
+                : inlineInput),
               color: muted ? "var(--pg-muted-fg)" : "var(--pg-fg)",
             }
       }
@@ -1188,7 +1195,9 @@ export function NumericField(props: NumericFieldProps) {
           >
             <Icon name="ui-lock" size={10} />
           </span>
-        ) : fieldState.state === "local" ? (
+        ) : fieldState.state === "local" && variant === "bar" ? null /* the
+          bar says it in the field's label row */ : fieldState.state ===
+          "local" ? (
           <span
             data-badge="local"
             title={stateText}
@@ -1621,6 +1630,7 @@ export function NumericField(props: NumericFieldProps) {
         }}
         style={{
           ...barBox,
+          minWidth: props.length ? 108 : 88,
           position: "relative",
           opacity: value === null && !placeholder && !mixed ? 0.45 : 1,
           borderColor: error ? "var(--status-error)" : undefined,
@@ -1639,6 +1649,8 @@ export function NumericField(props: NumericFieldProps) {
         ) : null}
         {toggle}
         {reset}
+        <span style={barSpring} />
+        {steppable ? <BarSteppers onStep={stepBy} /> : null}
         {message}
         {readings}
         {previewBox}
@@ -1683,6 +1695,46 @@ export function NumericField(props: NumericFieldProps) {
   );
 }
 
+/** The steppers at a bar field's end: what ↑ and ↓ do, for the pointer
+ *  alone (the keys are the named way, so these say nothing to assistive
+ *  technology). The press never takes the focus from where it is. */
+function BarSteppers({
+  onStep,
+}: {
+  onStep: (
+    e: { readonly shiftKey: boolean; readonly altKey: boolean },
+    dir: 1 | -1,
+  ) => void;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      data-numeric-steppers=""
+      style={barSteppers}
+      // The field is a label: without this the click would focus its input.
+      onClick={(e) => e.preventDefault()}
+    >
+      {([1, -1] as const).map((dir) => (
+        <span
+          key={dir}
+          data-numeric-step={dir > 0 ? "up" : "down"}
+          style={barStepper}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            onStep(e, dir);
+          }}
+        >
+          <Icon name={dir > 0 ? "ui-chevron-up" : "ui-chevron-down"} size={9} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The characters a bar field shows room for: its text, at least two. */
+const barChars = (text: string) => Math.min(14, Math.max(2, text.length));
+
 // A scrub's handle while it is pressed.
 const pressedHandle: CSSProperties = {
   background: "var(--pg-tool-active)",
@@ -1704,36 +1756,62 @@ const scrubReadout: CSSProperties = {
   color: "var(--pg-bg)",
 };
 
-// The control bar's compact field (`variant="bar"`).
+// The control bar's field (`variant="bar"`): the brief's field geometry
+// (Direct Layout §04), the number and its unit together at the start.
 const barBox: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
-  gap: 4,
-  height: 28,
-  padding: "0 7px",
-  borderRadius: "var(--radius-md)",
-  border: "1px solid var(--pg-control-border)",
-  background: "var(--pg-muted)",
+  gap: 3,
+  boxSizing: "border-box",
+  height: "var(--bar-control-h, var(--density-control-h, 32px))",
+  padding: "0 4px 0 8px",
+  borderRadius: "var(--density-field-radius, 4px)",
+  border: "1px solid var(--pg-field-outline)",
+  background: "var(--pg-field)",
   flexShrink: 0,
   cursor: "text",
 };
 
 const barLabel: CSSProperties = {
-  fontSize: 11,
-  color: "var(--pg-muted-fg)",
+  display: "inline-flex",
+  alignItems: "center",
+  fontSize: 13,
+  color: "var(--pg-text-secondary)",
   whiteSpace: "nowrap",
 };
 
 const barInput: CSSProperties = {
-  width: 46,
+  flex: "0 1 auto",
+  minWidth: "2ch",
   border: "none",
   outline: "none",
   background: "transparent",
-  fontFamily: "var(--font-mono)",
+  fontFamily: "var(--font-value, var(--font-sans))",
   fontVariantNumeric: "tabular-nums",
-  fontSize: 12,
-  textAlign: "right",
+  fontSize: 14,
+  fontWeight: 500,
+  lineHeight: "18px",
+  textAlign: "start",
   padding: 0,
+};
+
+const barSpring: CSSProperties = { flex: "1 1 0" };
+
+const barSteppers: CSSProperties = {
+  display: "inline-flex",
+  flexDirection: "column",
+  flexShrink: 0,
+  alignSelf: "stretch",
+  color: "var(--pg-text-secondary)",
+  cursor: "pointer",
+};
+
+const barStepper: CSSProperties = {
+  display: "inline-flex",
+  flex: 1,
+  alignItems: "center",
+  justifyContent: "center",
+  width: 16,
 };
 
 const inlineInput: CSSProperties = {
@@ -1749,6 +1827,7 @@ const inlineInput: CSSProperties = {
 };
 
 const barUnit: CSSProperties = {
-  fontSize: 10.5,
-  color: "var(--pg-muted-fg)",
+  fontSize: 14,
+  fontWeight: 500,
+  color: "inherit",
 };

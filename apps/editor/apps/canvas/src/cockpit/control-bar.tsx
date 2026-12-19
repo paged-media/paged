@@ -270,7 +270,7 @@ export function PageNavigator() {
       <span
         className="pg-value"
         data-control-page
-        style={{ ...valueText, minWidth: 54, textAlign: "center" }}
+        style={{ minWidth: 64, cursor: "default" }}
       >
         {current + 1} / {count}
       </span>
@@ -298,17 +298,10 @@ export function PageSizeReadout({ onOpen }: { onOpen?: () => void } = {}) {
     return (
       <button
         type="button"
-        className="pg-value"
+        className="pg-bar-button"
         data-control-field="page-size"
         title={strings.t(M.pageSize)}
         onClick={onOpen}
-        style={{
-          ...valueText,
-          border: 0,
-          background: "transparent",
-          cursor: "pointer",
-          padding: "0 4px",
-        }}
       >
         {text}
       </button>
@@ -727,12 +720,13 @@ export function JustificationButtons() {
     path: "paragraphJustification",
     scope: "content",
   });
+  // Text nobody aligned reads "": the engine sets it to the left.
   const current =
-    typeof justify.state === "object" && justify.state.state === "value"
-      ? String(justify.state.value)
+    justify.state.state === "value"
+      ? String(justify.state.value || "LeftAlign")
       : null;
   return (
-    <>
+    <span className="pg-bar-segments">
       {JUSTIFY.map(([value, icon, title]) => (
         <ToolPill
           key={value}
@@ -744,7 +738,7 @@ export function JustificationButtons() {
           testId={`justify-${value}`}
         />
       ))}
-    </>
+    </span>
   );
 }
 

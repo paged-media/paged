@@ -87,7 +87,7 @@ function EditText() {
           setContentSelection({ storyId, start, end: start }),
         );
       }}
-      style={buttonStyle}
+      className="pg-bar-button"
     >
       {strings.t(TEXT.editText)}
     </button>
@@ -98,7 +98,7 @@ function ThreadState() {
   const strings = useStrings();
   const frame = useTextFrame();
   const flow = useFrameFlow(frame?.id ?? null);
-  if (!flow) return <span style={readout}>…</span>;
+  if (!flow) return <span className="pg-bar-readout">…</span>;
   const state = flow.next ? "continues" : flow.overset ? "overset" : "ends";
   const words = {
     continues: [TEXT.threadContinues, TEXT.threadContinuesTitle],
@@ -111,9 +111,9 @@ function ThreadState() {
       data-control-field="thread-state"
       data-thread-state={state}
       title={strings.t(title)}
+      className="pg-bar-readout"
       style={{
-        ...readout,
-        color: state === "overset" ? "var(--status-error-fg)" : readout.color,
+        color: state === "overset" ? "var(--status-error-fg)" : undefined,
       }}
     >
       {strings.t(word)}
@@ -131,7 +131,8 @@ function OversetLines() {
       data-control-field="overset-lines"
       data-overset-lines={lines ?? undefined}
       title={strings.t(TEXT.oversetTitle)}
-      style={{ ...readout, color: "var(--status-error-fg)" }}
+      className="pg-bar-readout"
+      style={{ color: "var(--status-error-fg)" }}
     >
       {!flow
         ? "…"
@@ -171,7 +172,7 @@ function ShowText() {
         title={strings.t(TEXT.showTextTitle)}
         disabled={!flow?.overset}
         onClick={() => (open ? dismiss() : setOpen(true))}
-        style={buttonStyle}
+        className="pg-bar-button"
       >
         {strings.t(TEXT.showText)}
       </button>
@@ -203,7 +204,8 @@ function ShowText() {
             type="button"
             data-overset-close=""
             onClick={dismiss}
-            style={{ ...buttonStyle, alignSelf: "flex-end" }}
+            className="pg-bar-button"
+            style={{ alignSelf: "flex-end" }}
           >
             {strings.t(TEXT.close)}
           </button>
@@ -231,7 +233,7 @@ function ContinueStory() {
           sourcePageId: frame.pageId,
         });
       }}
-      style={buttonStyle}
+      className="pg-bar-button"
     >
       {strings.t(TEXT.continueStory)}
     </button>
@@ -294,25 +296,6 @@ export function frameContribution(): TextBarContribution {
     ],
   };
 }
-
-const readout: React.CSSProperties = {
-  fontSize: 12,
-  color: "var(--pg-fg)",
-  whiteSpace: "nowrap",
-  fontVariantNumeric: "tabular-nums",
-};
-
-const buttonStyle: React.CSSProperties = {
-  height: 26,
-  padding: "0 8px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontSize: 12,
-  whiteSpace: "nowrap",
-  cursor: "pointer",
-};
 
 const popover: React.CSSProperties = {
   position: "absolute",

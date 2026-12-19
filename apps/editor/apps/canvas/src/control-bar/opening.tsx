@@ -62,7 +62,12 @@ function FileName() {
   const { loading } = useDocument();
   if (!loading) return null;
   return (
-    <span data-control-field="opening-file" title={loading.name} style={name}>
+    <span
+      data-control-field="opening-file"
+      title={loading.name}
+      className="pg-bar-readout"
+      style={{ maxWidth: 220, fontWeight: 600 }}
+    >
       {loading.name}
     </span>
   );
@@ -76,7 +81,7 @@ function Stage() {
     <span
       data-control-field="opening"
       data-opening-stage={loading.stage ?? "recognized"}
-      style={readout}
+      className="pg-bar-readout"
     >
       {loadingWords(strings, loading, "short")}
     </span>
@@ -88,7 +93,7 @@ function Pages() {
   const { loading } = useDocument();
   if (!loading || loading.pageCount === undefined) return null;
   return (
-    <span data-control-field="opening-pages" style={readout}>
+    <span data-control-field="opening-pages" className="pg-bar-readout">
       {strings.t(M.pagesOf, {
         done: loading.pagesReady ?? 0,
         count: loading.pageCount,
@@ -113,7 +118,7 @@ function Preview() {
     <span
       data-control-field="opening-preview"
       title={strings.t(M.firstSpreadTitle)}
-      style={readout}
+      className="pg-bar-readout"
     >
       {strings.t(M.firstSpread)}
     </span>
@@ -137,7 +142,8 @@ function FontAlerts() {
           .invoke("paged.panel.show.paged.fonts")
           .catch(() => {})
       }
-      style={{ ...button, color: "var(--pg-warning-fg)" }}
+      className="pg-bar-button"
+      style={{ color: "var(--pg-warning-fg)" }}
     >
       {strings.t(M.fontAlerts, { count })}
     </button>
@@ -164,7 +170,7 @@ function CancelOpen() {
         setBusy(true);
         void cancelDocumentLoad(scope).finally(() => setBusy(false));
       }}
-      style={button}
+      className="pg-bar-button"
     >
       {strings.t(M.cancel)}
     </button>
@@ -210,30 +216,3 @@ export function openingContribution(): BarContribution {
     ],
   };
 }
-
-const readout: React.CSSProperties = {
-  fontSize: 12,
-  color: "var(--pg-fg)",
-  whiteSpace: "nowrap",
-  fontVariantNumeric: "tabular-nums",
-};
-
-const name: React.CSSProperties = {
-  ...readout,
-  fontWeight: 600,
-  maxWidth: 220,
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-};
-
-const button: React.CSSProperties = {
-  height: 26,
-  padding: "0 8px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontSize: 12,
-  whiteSpace: "nowrap",
-  cursor: "pointer",
-};

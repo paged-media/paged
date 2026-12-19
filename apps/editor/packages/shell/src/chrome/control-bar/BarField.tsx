@@ -32,13 +32,13 @@
 // failed). An unresolved field shows "…", is not editable and writes
 // nothing; leaving any of them untouched writes nothing either.
 //
-// The Local badge (09.17) is the word "Local" beside the value, and it is
-// the reset: pressing it takes that one override off (`clearProperty` on
+// The Local badge (09.17) is the word "Local" beside the field's label
+// ("Leading · Local"), and it is the reset: pressing it takes that one override off (`clearProperty` on
 // that one path, one undo step); the other properties of the text keep
 // theirs.
 
 import type { ControlContribution } from "@paged-media/plugin-api";
-import { enumMemberLabel, FieldSelect } from "@paged-media/panel-kit";
+import { enumMemberLabel } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 import { NumericField } from "@paged-media/ui";
 
@@ -61,6 +61,8 @@ import { useRegistries } from "../../state/registries-context";
 import { CONTROL_BAR as M } from "./messages";
 import { PROPERTY_PIN } from "./bar-arrangement";
 import { BAR_CONTEXT } from "./contexts";
+import { BarSelect } from "./BarSelect";
+import { InLabelRow } from "./label-slot";
 
 function numberOf(value: unknown): number | null {
   if (typeof value === "number") return value;
@@ -184,7 +186,7 @@ export function BarPropertyField({
               ? "auto"
               : (standing?.state ?? s.state)
         }
-        style={{ display: "inline-flex", alignItems: "center", gap: 2 }}
+        style={{ display: "inline-flex", alignItems: "center" }}
       >
         <NumericField
           variant="bar"
@@ -226,17 +228,19 @@ export function BarPropertyField({
           </span>
         ) : null}
         {local && reset ? (
-          <button
-            type="button"
-            data-local-reset={control.id}
-            aria-label={resetTo}
-            title={resetTo}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => void reset()}
-            style={localBadge}
-          >
-            {strings.t(M.local)}
-          </button>
+          <InLabelRow>
+            <button
+              type="button"
+              className="pg-bar-local"
+              data-local-reset={control.id}
+              aria-label={resetTo}
+              title={resetTo}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => void reset()}
+            >
+              {strings.t(M.local)}
+            </button>
+          </InLabelRow>
         ) : null}
         {local && !reset ? (
           <span
@@ -262,11 +266,7 @@ export function BarPropertyField({
         title={control.label}
         disabled={!commit}
         onClick={() => void commit?.(!on)}
-        style={{
-          ...buttonStyle,
-          background: on ? "var(--pg-selected-ref)" : "transparent",
-          color: on ? "var(--pg-link)" : "var(--pg-fg)",
-        }}
+        className="pg-bar-button"
       >
         {control.label.slice(0, 2)}
       </button>
@@ -280,7 +280,7 @@ export function BarPropertyField({
     const options = type?.kind === "enum" ? optionsFor(type) : [];
     const current = typeof value === "string" ? value : "";
     return (
-      <FieldSelect
+      <BarSelect
         {...testId}
         aria-label={control.label}
         title={control.label}
@@ -291,7 +291,6 @@ export function BarPropertyField({
           if (e.target.value !== "") void commit?.(e.target.value);
         }}
         onKeyDown={(e) => e.stopPropagation()}
-        style={selectStyle}
       >
         {s.state !== "value" || unresolved ? (
           <option value="" disabled>
@@ -310,7 +309,7 @@ export function BarPropertyField({
         {current && !options.some((o) => o.value === current) ? (
           <option value={current}>{enumMemberLabel(current)}</option>
         ) : null}
-      </FieldSelect>
+      </BarSelect>
     );
   }
 
@@ -319,7 +318,7 @@ export function BarPropertyField({
     <span
       {...testId}
       data-field-standing={unresolved ? "unresolved" : s.state}
-      style={readoutStyle}
+      className="pg-bar-readout"
       title={control.label}
     >
       {unresolved
@@ -348,56 +347,9 @@ export function BarCommandButton({
       aria-label={control.label}
       title={control.label}
       onClick={() => void registries.commands.invoke(control.command!)}
-      style={buttonStyle}
+      className="pg-bar-button"
     >
       {control.label}
     </button>
   );
 }
-
-const localBadge: React.CSSProperties = {
-  height: 18,
-  padding: "0 5px",
-  border: "1px solid var(--pg-primary)",
-  borderRadius: 9,
-  background: "transparent",
-  color: "var(--pg-primary)",
-  font: "inherit",
-  fontSize: 10.5,
-  fontWeight: 600,
-  lineHeight: "16px",
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};
-
-const buttonStyle: React.CSSProperties = {
-  height: 26,
-  minWidth: 26,
-  padding: "0 6px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  font: "inherit",
-  fontSize: 12,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};
-
-const selectStyle: React.CSSProperties = {
-  height: 26,
-  maxWidth: 180,
-  padding: "0 4px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "var(--pg-muted)",
-  color: "var(--pg-fg)",
-  fontSize: 12,
-};
-
-const readoutStyle: React.CSSProperties = {
-  fontVariantNumeric: "tabular-nums",
-  fontSize: 12,
-  color: "var(--pg-fg)",
-  whiteSpace: "nowrap",
-};

@@ -16,12 +16,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The bar's local changes (study 09.75; 09.17): beside the target chip, in
-// the bar's fixed part that never leaves, every text control of the bar
-// whose value is the selection's own override of its style's, by name
-// ("Local Leading"). However narrow the bar, the change stays readable;
-// pressing it takes that one override off, as the field's own Local badge
-// does (`clearProperty` on that path, one undo step). Each control is
+// The bar's local changes (study 09.75; 09.17): beside the target, every
+// text control that went to More and whose value is the selection's own
+// override of its style's, by name ("Local Leading"). A field on the bar
+// says it in its own label row; however narrow the bar, the change stays
+// readable. Pressing it takes that one override off, as the field's own
+// word does (`clearProperty` on that path, one undo step). Each control is
 // read through the field's door and the batched provenance read.
 
 import type { ControlContribution } from "@paged-media/plugin-api";
@@ -65,14 +65,14 @@ function LocalChange({
       aria-label={title}
       disabled={!reset}
       onClick={() => void reset?.()}
-      style={chipStyle}
+      className="pg-bar-local"
     >
       {strings.t(M.localName, { name: control.label })}
     </button>
   );
 }
 
-/** The local overrides among `controls` (the bar's property controls). */
+/** The local overrides among `controls` (those the bar has no room for). */
 export function BarLocalChanges({
   controls,
   contexts,
@@ -111,18 +111,4 @@ const rowStyle: React.CSSProperties = {
   alignItems: "center",
   gap: 4,
   flexShrink: 0,
-};
-
-const chipStyle: React.CSSProperties = {
-  height: 20,
-  padding: "0 7px",
-  border: "1px solid var(--pg-primary)",
-  borderRadius: 10,
-  background: "transparent",
-  color: "var(--pg-primary)",
-  font: "inherit",
-  fontSize: 11,
-  fontWeight: 600,
-  whiteSpace: "nowrap",
-  cursor: "pointer",
 };

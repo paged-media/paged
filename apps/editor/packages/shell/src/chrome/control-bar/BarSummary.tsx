@@ -138,8 +138,7 @@ export function BarGroupSummary({
 }
 
 const localStyle: React.CSSProperties = {
-  marginLeft: 6,
-  color: "var(--pg-primary)",
-  fontSize: 10.5,
+  marginInlineStart: 8,
+  color: "var(--pg-link)",
   fontWeight: 600,
 };

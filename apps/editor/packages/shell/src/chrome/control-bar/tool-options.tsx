@@ -147,7 +147,7 @@ export function ResetToolOptions({ settingsId }: { settingsId: string }) {
       data-tool-option-reset={settingsId}
       title={strings.t(TOOL_OPTIONS.resetTitle)}
       onClick={() => settings.reset(settingsId)}
-      style={resetStyle}
+      className="pg-bar-button"
     >
       {strings.t(TOOL_OPTIONS.reset)}
     </button>
@@ -206,14 +206,3 @@ export function useToolOptionControls(): void {
     // themselves are read by each field.
   }, [tool, shown, reset, settings, registries]);
 }
-
-const resetStyle: React.CSSProperties = {
-  height: 26,
-  padding: "0 8px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontSize: 12,
-  cursor: "pointer",
-};
