@@ -79,6 +79,24 @@ export interface LoadedCursor {
   sourcePageId: PageId | null;
 }
 
+/** Why a frame under the loaded cursor cannot take the story (09.15). */
+export type ThreadRefusal =
+  /** The frame the story comes from. */
+  | "source"
+  /** It sets text of its own (the engine links only into an empty frame). */
+  | "hasText"
+  /** It already continues a story. */
+  | "inThread";
+
+/** The text frame under the loaded cursor, and whether it can take the
+ *  story: what a press there would do, said before the press (09.15). */
+export interface ThreadDestination {
+  frameId: string;
+  pageId: PageId | null;
+  eligible: boolean;
+  reason: ThreadRefusal | null;
+}
+
 /**
  * Engine-truth chain state for the frames the controller has resolved
  * (the current selection). `withNext` = frames whose `nextTextFrame`
@@ -118,6 +136,14 @@ interface ThreadingContextValue {
   /** True when the frame has a NEXT frame (engine `nextTextFrame`
    *  non-empty → out-port shows ▸ rather than the loadable arrow). */
   hasNext(frameId: string): boolean;
+
+  /** While loaded: the text frame under the pointer and whether it can
+   *  take the story (controller, from a hit test and the engine's flow
+   *  facts); null over anything else (a press there draws a new frame). */
+  destination: ThreadDestination | null;
+  setDestination: React.Dispatch<
+    React.SetStateAction<ThreadDestination | null>
+  >;
 }
 
 const Context = createContext<ThreadingContextValue | null>(null);
@@ -129,6 +155,9 @@ export function ThreadingProvider({ children }: PropsWithChildren) {
     withPrev: new Set(),
   });
   const [oversetFrames, setOversetFrames] = useState<Set<string>>(new Set());
+  const [destination, setDestination] = useState<ThreadDestination | null>(
+    null,
+  );
 
   // Mirror the loaded cursor in a ref so the controller's window
   // listeners (bound once per loaded session) read the freshest value
@@ -148,6 +177,7 @@ export function ThreadingProvider({ children }: PropsWithChildren) {
   const clearCursor = useCallback(() => {
     loadedRef.current = null;
     setLoaded(null);
+    setDestination(null);
   }, []);
 
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
@@ -179,6 +209,8 @@ export function ThreadingProvider({ children }: PropsWithChildren) {
       isOverset,
       continuesChain,
       hasNext,
+      destination,
+      setDestination,
     }),
     [
       loaded,
@@ -189,6 +221,7 @@ export function ThreadingProvider({ children }: PropsWithChildren) {
       isOverset,
       continuesChain,
       hasNext,
+      destination,
     ],
   );
 

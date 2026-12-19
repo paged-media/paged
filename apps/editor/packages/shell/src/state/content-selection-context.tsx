@@ -108,11 +108,34 @@ export function pinToPage<T extends { pageId: CaretGeometry["pageId"] }>(
 
 /** A character style held for a caret (see `typingStyle`). */
 export interface TypingStyle {
-  /** The caret it was chosen at. */
+  /** The caret it was chosen at: in the story's body, or in a table
+   *  cell's own text (`cell`, 09.21). */
   storyId: string;
   offset: number;
+  cell?: ContentSelection["cell"];
   /** The character style's `Self` id. */
   characterStyle: string;
+}
+
+/** The style `held` holds for the caret `sel`, or null: the same story,
+ *  offset and cell (none for the body), and a caret, not a range. */
+export function heldStyleAt(
+  held: TypingStyle | null,
+  sel: Pick<ContentSelection, "storyId" | "start" | "end" | "cell"> | null,
+): string | null {
+  if (!held || !sel || sel.start !== sel.end) return null;
+  const a = held.cell ?? null;
+  const b = sel.cell ?? null;
+  const sameCell =
+    a === b ||
+    (!!a &&
+      !!b &&
+      a.tableId === b.tableId &&
+      a.row === b.row &&
+      a.col === b.col);
+  return held.storyId === sel.storyId && held.offset === sel.start && sameCell
+    ? held.characterStyle
+    : null;
 }
 
 const Context = createContext<ContentSelectionContextValue | null>(null);
@@ -128,19 +151,9 @@ const heldBy = new WeakMap<object, TypingStyle | null>();
  *  the text it adds. */
 export function heldTypingStyle(
   client: object,
-  sel: {
-    storyId: string;
-    start: number;
-    end: number;
-  },
+  sel: Pick<ContentSelection, "storyId" | "start" | "end" | "cell">,
 ): string | null {
-  const held = heldBy.get(client);
-  return held &&
-    sel.start === sel.end &&
-    held.storyId === sel.storyId &&
-    held.offset === sel.start
-    ? held.characterStyle
-    : null;
+  return heldStyleAt(heldBy.get(client) ?? null, sel);
 }
 
 export function ContentSelectionProvider({ children }: PropsWithChildren) {

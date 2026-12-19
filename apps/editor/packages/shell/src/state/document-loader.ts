@@ -100,7 +100,11 @@ export interface DocumentLoaderCallbacks {
  *  on the document that replaced it (SH-105, ADR 248). In the editor's
  *  scope because the document state the callbacks write is one per
  *  editor. */
-const LOADS = scoped("documentLoads", () => ({ newest: 0 }));
+const LOADS = scoped("documentLoads", () => ({
+  newest: 0,
+  /** The running load's cancel, while its composition runs (09.02). */
+  cancel: null as (() => Promise<boolean>) | null,
+}));
 
 /**
  * How many loads (an open, File ▸ New) this editor has begun. A caller that
@@ -112,6 +116,21 @@ const LOADS = scoped("documentLoads", () => ({ newest: 0 }));
  */
 export function documentLoadsBegun(scope: EditorScope): number {
   return scope.get(LOADS).newest;
+}
+
+/**
+ * Cancel the load whose composition is running (study 09.02): the engine
+ * stops it and closes the document (`cancelLoad`, v91), and the editor
+ * forgets it — its handle, its pages' pictures, its name and its loading
+ * state, its font alerts with it. True when a load was cancelled; false
+ * when none could be (nothing composing, or the engine had finished).
+ * A step of the cancelled load that arrives late changes nothing: the
+ * client drops a step of a document no longer open, and the loader one
+ * of a document it did not open.
+ */
+export function cancelDocumentLoad(scope: EditorScope): Promise<boolean> {
+  const cancel = scope.get(LOADS).cancel;
+  return cancel ? cancel() : Promise.resolve(false);
 }
 
 /** The document the newest file load opened, and whether anything edited it
@@ -240,6 +259,8 @@ export async function loadDocumentFile(
   // v84 (engine ADR 1314) — a small document's composition can be final
   // before this line; the handle then says so.
   if (handle.provisional === true) handle = client.composedHandle(handle);
+  // v91 — the faces the document lacks, counted for the bar (09.02).
+  loading.fontAlerts = handle.fontAlerts?.length ?? 0;
   cb.setHandle(handle);
   cb.setLoading({
     ...loading,
@@ -295,7 +316,9 @@ async function composeWhole(
 ): Promise<DocumentHandle | null> {
   const loads = cb.scope.get(LOADS);
   const composed = new Set<PageId>(handle.composedPages ?? []);
-  const report = (pagesReady: number) =>
+  let ready = composed.size;
+  const report = (pagesReady: number) => {
+    ready = pagesReady;
     cb.setLoading({
       ...loading,
       stage: "refining",
@@ -303,18 +326,52 @@ async function composeWhole(
       pagesReady,
       provisional: true,
       composedPageIds: [...composed],
+      cancellable: loads.cancel === cancel,
     });
+  };
+  // While the composition runs, the load can be cancelled (09.02). The
+  // engine's reply wakes the wait below before the cancel's own reply is
+  // handled, so the wait asks how a cancel in flight ended.
+  let cancelling: Promise<boolean> | null = null;
+  const cancel = (): Promise<boolean> => {
+    if (load !== loads.newest) return Promise.resolve(false);
+    cancelling ??= (async () => {
+      const reply = await client.cancelLoad().catch(() => null);
+      if (!reply?.cancelled || load !== loads.newest) return false;
+      // This load's steps stop where they are (each checks `newest`).
+      loads.newest++;
+      loads.cancel = null;
+      cb.resetForNewDocument();
+      cb.setHandle(null);
+      cb.setSourceName?.(null);
+      setCurrentLibraryDocument(cb.scope, null);
+      cb.setLoading(null);
+      cb.setStatus(`open of ${loading.name} cancelled`);
+      return true;
+    })();
+    return cancelling;
+  };
   const off = client.subscribe((msg) => {
     if (msg.kind !== "compositionProgress" || msg.payload.done) return;
     if (load !== loads.newest) return;
+    // A step of another document (one cancelled or replaced, late) is
+    // not this load's.
+    if (msg.payload.docId && msg.payload.docId !== handle.docId) return;
+    if (msg.payload.fontAlerts)
+      loading.fontAlerts = msg.payload.fontAlerts.length;
     for (const id of msg.payload.pageIds) composed.add(id);
     report(msg.payload.composed);
   });
   try {
-    if (client.isProvisional()) report(composed.size);
+    if (client.isProvisional()) {
+      loads.cancel = cancel;
+      report(ready);
+    }
     await client.whenComposed();
+    if (cancelling) await cancelling;
   } finally {
     off();
+    if (loads.cancel === cancel) loads.cancel = null;
   }
   if (load !== loads.newest) return null;
   return client.composedHandle(handle);

@@ -333,3 +333,60 @@ has no stroke there). In raster editing J stays the Healing tool's: a frame tool
 the host's inside its context (IMG-3, `packages/shell/test/registries/keybinding.test.ts`).
 
 Evidence: `apps/canvas/test/control-bar/fill-target.dom.test.tsx` (DL-09.27).
+
+## Amendment 2026-12-18 (CB-2b: the text contexts)
+
+- **One module per text context.** The host's text controls leave the one contribution list
+  for `apps/canvas/src/control-bar/text/`: a caret or a range (`range.tsx`, with `styles.tsx`,
+  `font.tsx`, `ink.tsx`, `leading.tsx` and the shared `select.tsx`), one text frame and its
+  overset (`frame.tsx`) and a loaded thread (`thread.tsx`), built with the object contexts'
+  builders. The opening bar is `apps/canvas/src/control-bar/opening.tsx`. They register with
+  the host's controls, on demand. The cockpit's one-row bar draws the same paragraph style,
+  character style and family pickers.
+- **Contexts.** `paged.layout.caret` follows `text` at a caret: Next text (the style held
+  for the typing, `useCharacterStyleProperty`) takes the character style's place, which is a
+  range's only. `paged.layout.overset` follows `textFrame` when the frame's story runs past
+  it (the engine's flow facts, `useFrameFlow`). `paged.layout.thread` is the whole bar while
+  a story's out-port is loaded, with `document` after it so Pages stays.
+- **Three readings, kept apart.** A bar field reads unresolved ("…", read-only, nothing
+  written) while its target or value is still being read, Mixed when the runs differ (by
+  the field's read or the provenance read: a range whose runs differ reads null from the
+  engine), and Auto when the value is computed. A local override carries a Local badge that
+  clears that one property (`clearProperty`); the bar's fixed part names every local
+  override of a text control (over its style; an item's geometry is always its own) however
+  narrow the bar is, and a group shrunk to its label reads its values
+  ("112 / 106 pt").
+- **Leading's bracket.** While leading is focused, an overlay (`paged.layout.baselineBracket`)
+  brackets the two baselines it spaces, from the engine's line evidence, naming the
+  inherited value of a local override.
+- **A missing font** is named as the text asks for it, never as its stand-in, with the face
+  the engine sets it in meanwhile (`FontSummary.faces`) and Review uses (Fonts).
+- **Into a frame's text.** Edit text and the target's Text level put the caret at the start
+  of that frame's own text (`frameTextRange`, shared with the Character panel), not at the
+  story's start.
+- **Table text (09.21).** A caret or text in a table cell keeps the `cell` context (the cell
+  range's, `paged.layout.cellRange`, is CB-2a's). Its module, `text/cell.tsx`, comes first:
+  the cell's A1 name (the table commands' `tableCellLabel`) and Select cell, the table's own
+  `paged.table.selectCell` (the caret leaves, the cell is selected and the cell range's bar
+  follows). Every text group applies in a cell, Next text included (ADR 236, amended). The
+  target chip's level switch reads Cell | Cell text there: Cell runs Select cell, Cell text
+  the table's Edit cell text (`paged.table.editCellText`, a caret at the start of the cell's
+  text); with one cell selected as a cell it reads Cell. The editor's story range conversion is
+  exact in a cell: it counts the cell's own text (`cellText`, engine ADR 1348), and a caret
+  there names its paragraph as one in the body does.
+- **Opening.** The loading state counts the font alerts of its own load and, while the
+  composition runs, offers `cancelDocumentLoad`: the engine stops (`cancelLoad`) and the
+  editor forgets the document; a step of another document is not the load's.
+- **A loaded thread's destination.** While loaded, the threading controller hit-tests the
+  canvas under the pointer and publishes whether the frame there can take the story (not
+  its source, not one that continues a story, not one with text of its own).
+- **Replacing a missing font** is the Fonts panel's: Review uses opens it, and its Replace…
+  names the pages it sets anew and any story it would leave overset before the one
+  `replaceFont`.
+- **Not built here.** The engine names no fallback face for a document opened without
+  a default font (`FontFaceResolution.resolvedFamily` is null): the bar then says the
+  fallback is not named. Preview — First spread on the opening bar is not built.
+
+Evidence: `apps/canvas/test/control-bar/text-contexts.dom.test.tsx` (DL-09.13, 09.14, 09.16,
+09.17, 09.18, 09.19, 09.75), `apps/canvas/test/control-bar/table-text.dom.test.tsx` (DL-09.21), `packages/shell/test/stores/document-load-cancel.test.ts`
+(DL-09.02), `packages/shell/test/cockpit/loaded-thread.dom.test.tsx` (DL-09.15).
