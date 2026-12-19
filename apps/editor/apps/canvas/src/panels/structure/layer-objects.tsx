@@ -402,7 +402,8 @@ export type EditReach =
  * turns or reshapes items (`GestureType`: translate, resize, rotate,
  * scale, shear, the content transforms, a path edit): it changes no
  * item's layer, name or appearance, so the facts held stay true and only
- * an item the gesture made (a duplicating drag) is read. A MUTATION whose
+ * an item the gesture made (a duplicating drag) is read. So does a burst
+ * of TYPED keys, which writes text and no item. A MUTATION whose
  * reply names the items it wrote (`changedIds`: a property write on page
  * items, alone or batched) reads those. Every other edit reads all: an
  * undo, a redo, a load, and a mutation whose reply does not name its
@@ -412,9 +413,11 @@ export type EditReach =
 export function reachOf(msg: { kind: string; payload?: unknown }): EditReach {
   if (msg.kind === "gestureCommitted") return "new";
   if (msg.kind === "mutationApplied") {
-    const changed = (msg.payload as { changedIds?: unknown } | null | undefined)
-      ?.changedIds;
-    if (Array.isArray(changed)) return { changed: changed as ElementId[] };
+    const said = msg.payload as
+      { changedIds?: unknown; typed?: unknown } | null | undefined;
+    if (said?.typed === true) return "new";
+    if (Array.isArray(said?.changedIds))
+      return { changed: said.changedIds as ElementId[] };
   }
   return "all";
 }

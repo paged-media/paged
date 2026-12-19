@@ -21,34 +21,47 @@
 
 import type { CSSProperties } from "react";
 import { font } from "@paged-media/panel-kit";
+import { TOUCH_TARGET_PX } from "../../state/compact";
 
-export const SLOT_SIZE = 28;
+/** A slot's side: the chrome's pointer target, 28 px, or 44 px where the
+ *  pointer is coarse (styles/theme.css, editor ADR 294). */
+export const SLOT = "var(--target, 28px)";
 const SLOT_GAP = 2;
-const RAIL_PAD_X = 5;
-const RAIL_WIDTH = 2 * SLOT_SIZE + SLOT_GAP + 2 * RAIL_PAD_X;
-/** The Direct Layout rail: one column, 54 px (the brief, §03). */
+const RAIL_PAD_X = 4;
+/** The Direct Layout rail: one column, 54 px (the brief, §03), which also
+ *  holds a 44 px slot. */
 export const SINGLE_RAIL_WIDTH = 54;
+/** A divider between clusters, with its margins. */
+export const DIVIDER_HEIGHT = 9;
 /** A row of slots, for how many fit. */
-export const SLOT_PITCH = SLOT_SIZE + SLOT_GAP;
+export const slotPitch = (touch: boolean): number =>
+  (touch ? TOUCH_TARGET_PX : 28) + SLOT_GAP;
 
-/** What the tools keep when the window is too short for them and the foot:
- *  two rows (Selection and the tool in hand) and All tools. */
-const TOOLS_MIN_HEIGHT = 3 * SLOT_PITCH;
+/** The rail's two rows, the tools and the foot. The tools get the height of
+ *  all their slots (`wanted`) up to seven tenths of the rail, and never less
+ *  than two rows (Selection and the tool in hand) and All tools; the foot
+ *  has the rest, scrolling when that is too little for it, and never less
+ *  than its first control and what ends it. Where not even that fits, the
+ *  rail scrolls: nothing is out of reach in a short window. */
+export const railRows = (
+  pitch: number,
+  wanted: number,
+  ended = false,
+): string =>
+  `minmax(max(${3 * pitch + DIVIDER_HEIGHT}px, min(${wanted}px, 70%)), 1fr) minmax(${(ended ? 2 : 1) * (pitch + DIVIDER_HEIGHT) + 6}px, auto)`;
 
 export const railStyle: CSSProperties = {
-  width: RAIL_WIDTH,
+  width: `calc(2 * ${SLOT} + ${SLOT_GAP + 2 * RAIL_PAD_X + 2}px)`,
   flexShrink: 0,
-  // The foot has its full height while the tools keep theirs; in a shorter
-  // window the foot gives way and scrolls, so neither leaves the other out
-  // of reach.
   display: "grid",
-  gridTemplateRows: `minmax(${TOOLS_MIN_HEIGHT}px, 1fr) minmax(0, auto)`,
   justifyItems: "center",
   padding: `4px ${RAIL_PAD_X}px 6px`,
   boxSizing: "border-box",
   borderRight: "1px solid var(--chrome-border)",
   background: "var(--chrome-rail-bg)",
-  overflow: "hidden",
+  overflowX: "hidden",
+  overflowY: "auto",
+  scrollbarWidth: "none",
 };
 
 /** The tools and All tools below them: the tools scroll, All tools stays. */
@@ -69,15 +82,15 @@ export const railToolsStyle: CSSProperties = {
 
 export const clusterStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: `repeat(2, ${SLOT_SIZE}px)`,
+  gridTemplateColumns: `repeat(2, ${SLOT})`,
   gap: SLOT_GAP,
 };
 
 /** All tools: below the tools, never scrolled away (Direct Layout 07.07). */
 export const allToolsStyle: CSSProperties = {
   flexShrink: 0,
-  width: SLOT_SIZE,
-  height: SLOT_SIZE,
+  width: SLOT,
+  height: SLOT,
   marginTop: 2,
   display: "flex",
   alignItems: "center",
@@ -90,23 +103,36 @@ export const allToolsStyle: CSSProperties = {
   padding: 0,
 };
 
+/** One column of slots (the Direct Layout rail). */
+export const singleClusterStyle: CSSProperties = {
+  ...clusterStyle,
+  gridTemplateColumns: SLOT,
+};
+
 export const footStyle: CSSProperties = {
+  width: "100%",
   minHeight: 0,
+  display: "flex",
+  flexDirection: "column",
+};
+
+export const footScrollStyle: CSSProperties = {
+  flex: "1 1 auto",
+  width: "100%",
+  minHeight: 0,
+  boxSizing: "border-box",
   overflowX: "hidden",
   overflowY: "auto",
   scrollbarWidth: "thin",
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "center",
+  display: "grid",
+  alignContent: "start",
+  justifyItems: "center",
   gap: 4,
   paddingTop: 4,
 };
 
-/** A divider between clusters, with its margins. */
-export const DIVIDER_HEIGHT = 9;
-
 export const dividerStyle: CSSProperties = {
-  width: SLOT_SIZE,
+  width: SLOT,
   height: 1,
   margin: "4px auto",
   background: "var(--chrome-divider)",
@@ -114,8 +140,8 @@ export const dividerStyle: CSSProperties = {
 
 export const slotStyle: CSSProperties = {
   position: "relative",
-  width: SLOT_SIZE,
-  height: SLOT_SIZE,
+  width: SLOT,
+  height: SLOT,
   display: "flex",
   alignItems: "center",
   justifyContent: "center",

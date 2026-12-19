@@ -80,22 +80,22 @@ pub(super) fn apply(
                 },
             )
         }
-        (NodeId::Rectangle(id), PropertyPath::FrameFittingType) => {
+        // Engine ADR 1398 — an oval's or a polygon's fit, as a rectangle's.
+        (
+            NodeId::Rectangle(_) | NodeId::Oval(_) | NodeId::Polygon(_),
+            PropertyPath::FrameFittingType,
+        ) => {
             let new_val = expect_text(path, value)?;
-            let rect = find_rectangle_mut(doc, id)
-                .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
+            let rect = fitting_slot(doc, node)?;
             let prev_type = rect
-                .frame_fitting
                 .as_ref()
                 .and_then(|f| f.fitting_on_empty_frame.clone())
                 .unwrap_or_default();
             let (prev_top, prev_left, prev_bottom, prev_right) = rect
-                .frame_fitting
                 .as_ref()
                 .map(|f| (f.top_crop, f.left_crop, f.bottom_crop, f.right_crop))
                 .unwrap_or((None, None, None, None));
             let (prev_ref, prev_auto) = rect
-                .frame_fitting
                 .as_ref()
                 .map(|f| (f.reference_point.clone(), f.auto_fit))
                 .unwrap_or((None, None));
@@ -115,9 +115,9 @@ pub(super) fn apply(
                 && prev_ref.is_none()
                 && prev_auto.is_none()
             {
-                rect.frame_fitting = None;
+                *rect = None;
             } else {
-                rect.frame_fitting = Some(paged_model::FrameFittingOption {
+                *rect = Some(paged_model::FrameFittingOption {
                     top_crop: prev_top,
                     left_crop: prev_left,
                     bottom_crop: prev_bottom,
@@ -184,12 +184,14 @@ pub(super) fn apply(
             )
         }
 
-        // ============ W0.3 — frame fitting (Rectangle only) ===========
-        (NodeId::Rectangle(id), PropertyPath::FrameFittingReferencePoint) => {
+        // ============ W0.3 — frame fitting (ADR 1398: ovals, polygons) ===
+        (
+            NodeId::Rectangle(_) | NodeId::Oval(_) | NodeId::Polygon(_),
+            PropertyPath::FrameFittingReferencePoint,
+        ) => {
             let new_val = expect_text(path, value)?;
-            let rect = find_rectangle_mut(doc, id)
-                .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
-            let ff = rect.frame_fitting.get_or_insert_with(Default::default);
+            let slot = fitting_slot(doc, node)?;
+            let ff = slot.get_or_insert_with(Default::default);
             let prev = ff.reference_point.clone().unwrap_or_default();
             // Stored in IDML's `AnchorPoint` names, which InDesign writes
             // for `FittingAlignment`; the older `…Point` spellings are
@@ -203,7 +205,7 @@ pub(super) fn apply(
                 )
             };
             if ff.is_empty() {
-                rect.frame_fitting = None;
+                *slot = None;
             }
             (
                 Value::Text(prev),
@@ -224,15 +226,17 @@ pub(super) fn apply(
                 ..Default::default()
             },
         ),
-        (NodeId::Rectangle(id), PropertyPath::FrameAutoFit) => {
+        (
+            NodeId::Rectangle(_) | NodeId::Oval(_) | NodeId::Polygon(_),
+            PropertyPath::FrameAutoFit,
+        ) => {
             expect_flag(path, value)?;
-            let rect = find_rectangle_mut(doc, id)
-                .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
-            let ff = rect.frame_fitting.get_or_insert_with(Default::default);
+            let slot = fitting_slot(doc, node)?;
+            let ff = slot.get_or_insert_with(Default::default);
             let prev = replace_flag(&mut ff.auto_fit, path, value)?;
             // As the reference point above: an emptied option is dropped.
             if ff.is_empty() {
-                rect.frame_fitting = None;
+                *slot = None;
             }
             (
                 prev,
@@ -464,4 +468,18 @@ fn turn_about(m: [f32; 6], theta: f32, pivot: (f32, f32)) -> [f32; 6] {
         c * tx - s * ty + (1.0 - c) * pivot.0 + s * pivot.1,
         s * tx + c * ty - s * pivot.0 + (1.0 - c) * pivot.1,
     ]
+}
+
+/// Engine ADR 1398 — the fitting option of a rectangle, an oval or a polygon.
+fn fitting_slot<'a>(
+    doc: &'a mut Document,
+    node: &NodeId,
+) -> Result<&'a mut Option<paged_model::FrameFittingOption>, OperationError> {
+    let slot = match node {
+        NodeId::Rectangle(id) => find_rectangle_mut(doc, id).map(|r| &mut r.frame_fitting),
+        NodeId::Oval(id) => find_oval_mut(doc, id).map(|r| &mut r.frame_fitting),
+        NodeId::Polygon(id) => find_polygon_mut(doc, id).map(|r| &mut r.frame_fitting),
+        _ => None,
+    };
+    slot.ok_or_else(|| OperationError::NodeNotFound(node.clone()))
 }

@@ -134,6 +134,29 @@ describe("paged.slide importer", () => {
     expect(r.importers[0].extensions).toContain(".pptx");
   });
 
+  it("a damaged deck fails the importer in words and opens nothing", async () => {
+    covers("importer:media.paged.slide.importer.pptx");
+    const r = recordingHost((f) =>
+      ["contribute.importer@1", "document.openNative@1"].includes(f),
+    );
+    activate(r.host);
+    const failure = await Promise.resolve(
+      r.importers[0].import({
+        name: "damaged.pptx",
+        bytes: new TextEncoder().encode("PK\u0003\u0004 cut short"),
+        mimeType: "",
+      }),
+    ).then(
+      () => null,
+      (e: unknown) => e as Error,
+    );
+    expect(failure?.message).toBe(
+      "the file is damaged or is not a PowerPoint presentation",
+    );
+    expect(String(failure?.cause)).toContain("not a valid OPC");
+    expect(r.opened).toEqual([]);
+  });
+
   it("opens the deck as a native document and keeps its source", async () => {
     covers("importer:media.paged.slide.importer.pptx");
     const r = recordingHost((f) =>

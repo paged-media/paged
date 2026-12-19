@@ -131,6 +131,7 @@ export const DOC = defineMessages("doc.bundle", {
 /** Doc ADR 616 — the files paged.doc opens and writes. */
 export const FILES = defineMessages("doc.files", {
   odtImporter: "OpenDocument text (.odt)",
+  unreadable: "the file is damaged or is not a Word document",
   newFromTemplate:
     "A new document from the template {template}. You are not editing the template: saving writes a new Word document ({name}).",
 });
@@ -193,7 +194,16 @@ export const TEMPLATE = defineMessages("doc.template", {
 /** Word inside paged (doc ADR 608): the Home group, the shortcuts' command
  *  titles and the status items. */
 export const WORD = defineMessages("doc.word", {
-  home: "Home",
+  style: "Style",
+  emphasis: "Emphasis",
+  lists: "Lists",
+  indents: "Indents",
+  paragraph: "Paragraph",
+  alignment: "Alignment",
+  show: "Show",
+  color: "Color",
+  character: "Character",
+  shadingAndBorders: "Shading and borders",
   paragraphStyle: "Paragraph style",
   fontFamily: "Font",
   fontSize: "Font size (pt)",

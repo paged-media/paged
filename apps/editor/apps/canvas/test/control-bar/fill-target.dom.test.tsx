@@ -70,7 +70,7 @@ function Bar() {
   useEffect(() => registerHostControls(registries), [registries]);
   return (
     <FormattingAffectsProvider>
-      <ControlBar width={1680} />
+      <ControlBar width={3200} />
     </FormattingAffectsProvider>
   );
 }

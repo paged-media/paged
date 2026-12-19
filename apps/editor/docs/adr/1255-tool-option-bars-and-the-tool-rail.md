@@ -285,6 +285,15 @@ Consequences:
   shell's open document and can mount the Direct Layout workspace, so a tool's bar context is
   the one a designer sees.
 
+## Amendment 2026-12-19 — the foot's targets, and what gives way in a short window
+
+The rail's foot (fill and stroke, proof, screen mode) has one target of 28 px per control, 44 px
+for a coarse pointer (ADR 294, amendment of the same day), in one column beside the single rail
+and in two beside the expanded one. It is taller for it, so it gives way to the tools: they take
+the height of all their slots up to seven tenths of the rail, and the foot scrolls in what is
+left. The height the dividers take is that of the clusters drawn, so a short rail shows every
+tool it has room for. Evidence: `apps/canvas/test/shell/tool-rail.dom.test.tsx`.
+
 ## Amendment (2026-12-19): a short rail keeps the tools of the context entered
 
 On Direct Layout's one column, a 1280 × 720 window holds about eight slots. Filled in rail order,
@@ -293,3 +302,16 @@ context that declares tools (`toolIds`), a short rail now keeps Selection and th
 then Direct Selection and the slots whose face is one of the context's tools, then the others in
 their order. A pinned rail stays the user's. Evidence: `packages/shell/test/chrome/rail/arrangement.test.ts`
 and `apps/canvas/tests/e2e/edit-context-chrome.spec.ts` on both shells.
+
+## Amendment 2026-12-19: the foot of the rail is the two wells and Settings (the brief's §03)
+
+On Direct Layout the foot holds the fill and the stroke well, overlapping as the brief draws them,
+and the gear that opens Settings, which stays at the bottom however short the window is. The wells
+keep 28 px targets where they overlap. The swap in their corner is 16 px: `X` does the same, and the
+picker that a well opens has it at full size beside the default colors, None, the last color and
+gradient, what the colors affect, and the switch to the defaults of new objects. A "T" on the fill
+well says the colors affect the text.
+
+Screen mode and soft proof are no longer in the rail. Proof ▾ of the document row has them, says by
+its color when the mode is not Normal, and the Zoom tool's bar has them as before. The cockpit's
+rail keeps its foot until the flip.

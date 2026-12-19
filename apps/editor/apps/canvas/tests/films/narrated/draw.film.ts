@@ -139,7 +139,7 @@ async function anchors(
 async function fillWith(k: Kit, swatch: string): Promise<void> {
   const row = k.page
     .locator(
-      `[data-swatches-panel="ready"] [role="option"][aria-label^="${swatch} · "]`,
+      `[data-swatches-panel="ready"] [data-swatch-id][aria-label^="${swatch} · "]`,
     )
     .first();
   await hover(k, row);

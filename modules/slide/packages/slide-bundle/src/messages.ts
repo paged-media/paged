@@ -404,6 +404,7 @@ export const DECK = defineMessages("slide.deck", {
     "Opened the template “{name}” as a new presentation. Export it as a deck, or save it as a template again with File ▸ Save as template.",
   cannotOpen:
     "This host cannot open a native document, so a PowerPoint deck cannot be opened.",
+  unreadable: "the file is damaged or is not a PowerPoint presentation",
   notFromDeck:
     "This document was not opened from a PowerPoint deck, so it cannot be exported as one yet.",
   fontsUsed: "Fonts used: {fonts}",

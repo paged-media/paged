@@ -49,6 +49,12 @@ impl Color {
         a: 1.0,
     };
 
+    /// An opaque colour from 8-bit sRGB (an interface's `#rrggbb`).
+    pub fn from_srgb8(r: u8, g: u8, b: u8) -> Self {
+        let linear = |v: u8| crate::scene_layer::srgb_to_linear(f32::from(v) / 255.0);
+        Self::rgba(linear(r), linear(g), linear(b), 1.0)
+    }
+
     pub const fn rgba(r: f32, g: f32, b: f32, a: f32) -> Self {
         Self { r, g, b, a }
     }

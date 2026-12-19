@@ -172,10 +172,8 @@ export function textFrameContribution(): BarContribution {
   const { g, c } = barContribution();
   const groups: ControlGroupContribution[] = [
     g("fillTarget", t(OB.fillTarget), TEXT_FRAME, 7, {
-      // Under the frame's own group (75): a narrow bar keeps Edit text,
-      // columns and the thread, and this shrinks to its label first.
-      priority: 72,
-      collapse: "label",
+      // Under the frame's place, size, columns and thread (09.13).
+      priority: 44,
       compact: { hides: ["paged.layout.frameStroke"] },
     }),
   ];

@@ -2044,6 +2044,7 @@
   "image.move.offsetWrap": "Verschiebungseffekt (umbrechen)",
   "image.move.selectedPixels": "Ausgewählte Pixel",
   "image.move.title": "Verschieben",
+  "image.open.unreadable": "die Datei ist beschädigt oder kein Bild, das Paged lesen kann",
   "image.panel.apply": "Anwenden",
   "image.panel.applyCrop": "Freistellen anwenden",
   "image.panel.applyTitle": "Das korrigierte Bild in seinem Rahmen zeigen (die platzierte Datei bleibt unverändert)",

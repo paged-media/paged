@@ -70,6 +70,7 @@ import {
   type RailLayout,
   type RailPrefs,
 } from "./arrangement";
+import { useTouchSized } from "../../state/compact";
 import { useRailTooltip } from "./RailTooltip";
 import { ToolSlot } from "./ToolSlot";
 import {
@@ -77,12 +78,15 @@ import {
   railToolsStyle,
   railToolbarStyle,
   clusterStyle,
+  footScrollStyle,
   footStyle,
   dividerStyle,
   allToolsStyle,
   DIVIDER_HEIGHT,
   SINGLE_RAIL_WIDTH,
-  SLOT_PITCH,
+  railRows,
+  singleClusterStyle,
+  slotPitch,
 } from "./styles";
 
 // All tools and Customize (editor ADR 1255), loaded when first opened.
@@ -130,11 +134,14 @@ const FloatingToolPalette = lazyPart(() =>
 
 export function ToolRail({
   foot,
+  footEnd,
   hostToolIds,
   defaultLayout = "expanded",
   height: fixedHeight,
 }: {
   foot?: ReactNode;
+  /** What stays at the bottom of the foot while the rest of it scrolls. */
+  footEnd?: ReactNode;
   /** The layout while the user has chosen none: Direct Layout's rail is
    *  one column (54 px), the cockpit's two (editor ADR 1255). */
   defaultLayout?: RailLayout;
@@ -422,8 +429,25 @@ export function ToolRail({
   // every slot; the tool in hand's slot when it is not pinned, for now;
   // and on a short rail the Selection slot, the tool in hand and All
   // tools first, then the tools of the context entered.
-  const visibleSlots = clusters.flatMap((c) => c.slots.filter(slotVisible));
+  const runs = clusters
+    .map((c) => c.slots.filter(slotVisible))
+    .filter((slots) => slots.length > 0);
+  const visibleSlots = runs.flat();
   const columns = layout === "single" ? 1 : 2;
+  const pitch = slotPitch(useTouchSized());
+  // What the dividers between the clusters take of the height.
+  const dividers = DIVIDER_HEIGHT * (prefs.pins ? 0 : runs.length - 1);
+  // The height of every slot (the pins and the tool in hand) and All tools.
+  const wanted =
+    dividers +
+    pitch *
+      (1 +
+        (prefs.pins
+          ? Math.ceil((prefs.pins.length + 1) / columns)
+          : runs.reduce(
+              (n, slots) => n + Math.ceil(slots.length / columns),
+              0,
+            )));
   const height = fixedHeight ?? measured;
   const baseGroup = groupOf.get(toolState.base) ?? null;
   const contextTools = editContexts.active?.toolIds;
@@ -442,16 +466,11 @@ export function ToolRail({
     activeTool: groupOf.has(effectiveTool) ? effectiveTool : toolState.base,
     pickedTool: toolState.base,
     own,
-    // Unmeasured (no layout yet): everything. A divider between
-    // clusters takes a little of the height.
+    // Unmeasured (no layout yet): everything. Two rows always fit
+    // (`railRows`, styles.ts).
     capacity:
       height > 0
-        ? Math.floor(
-            (height -
-              DIVIDER_HEIGHT *
-                (prefs.pins ? 0 : Math.max(0, clusters.length - 1))) /
-              SLOT_PITCH,
-          ) * columns
+        ? Math.max(2, Math.floor((height - dividers) / pitch)) * columns
         : Infinity,
   });
   const drawn = new Set(arrangement.slots.map((s) => s.group));
@@ -503,19 +522,18 @@ export function ToolRail({
 
   return (
     <nav
-      style={
-        layout === "single"
-          ? { ...railStyle, width: SINGLE_RAIL_WIDTH }
-          : railStyle
-      }
+      style={{
+        ...railStyle,
+        ...(layout === "single" ? { width: SINGLE_RAIL_WIDTH } : {}),
+        gridTemplateRows: railRows(pitch, wanted, footEnd != null),
+      }}
       aria-label={strings.t(TOOL_RAIL.tools)}
       data-tool-rail="ready"
       data-rail-layout={layout}
       data-rail-pinned={prefs.pins ? "" : undefined}
     >
-      {/* The tools scroll on a short window; the foot (fill/stroke,
-       *  proof, screen mode) stays pinned below them, never scrolled
-       *  out of reach. */}
+      {/* On a short window the foot (fill/stroke, proof, screen mode)
+       *  gives way first and scrolls, then the tools do (`railRows`). */}
       <div
         role="toolbar"
         aria-label={strings.t(TOOL_RAIL.tools)}
@@ -532,13 +550,7 @@ export function ToolRail({
               data-tool-cluster={c.cluster}
             >
               {i > 0 && <div style={dividerStyle} aria-hidden />}
-              <div
-                style={
-                  columns === 1
-                    ? { ...clusterStyle, gridTemplateColumns: "28px" }
-                    : clusterStyle
-                }
-              >
+              <div style={columns === 1 ? singleClusterStyle : clusterStyle}>
                 {c.slots.map((slot) => (
                   <ToolSlot
                     key={slot.group}
@@ -637,8 +649,11 @@ export function ToolRail({
           style={footStyle}
           {...footRoving}
         >
-          <div style={dividerStyle} aria-hidden />
-          {foot}
+          <div style={footScrollStyle}>
+            <div style={dividerStyle} aria-hidden />
+            {foot}
+          </div>
+          {footEnd}
         </div>
       )}
 

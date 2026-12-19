@@ -190,11 +190,16 @@ function activateDoc(
       try {
         report = engine.openFile(bytes, name, options.odt ?? false);
       } catch (err) {
-        const message = String(err).replace(/^Error: /, "");
+        const said = String(err).replace(/^Error: /, "");
+        // The reader says in plain words what to do with a .doc or an RTF;
+        // its package error is an archive library's, kept behind Details.
+        const message = said.startsWith("not a valid OPC")
+          ? t(FILES.unreadable)
+          : said;
         reportRefusal(into.host, message);
         into.store.setNotice({ severity: "error", message });
         if (into.stays()) host.shell.openPanel(PANEL_ID);
-        throw new Error(message);
+        throw new Error(message, { cause: said === message ? undefined : err });
       }
       // Said of the document the file becomes, once that is open, or of the
       // one it is placed in.

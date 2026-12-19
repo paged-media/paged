@@ -203,7 +203,7 @@ test.describe("pattern editing mode", () => {
     // The Swatches panel lists it with a tile chip and applies it.
     await designer.openPanel("paged.swatches");
     const swatchRow = page.locator(
-      '[data-swatches-panel="ready"] [role="option"][data-swatch-id="Pattern/pattern-1"]',
+      '[data-swatches-panel="ready"] [data-swatch-id="Pattern/pattern-1"]',
     );
     await expect(swatchRow).toBeVisible({ timeout: 10_000 });
     await expect(

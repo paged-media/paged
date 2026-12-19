@@ -275,12 +275,19 @@ impl CanvasModel {
         // Engine ADR 1399 — a picture field's zoom bounds hold what the
         // session asks for; the refit below is the author's own fit.
         self.refuse_zoom(&op)?;
-        // Engine ADR 1397 — an auto-fit frame's resize refits its picture
-        // in the same step.
-        let op = self.with_auto_fit(op);
         // W1.24 (audit B18) — time the scene edit; the rebuild folds it
         // into RebuildStats.op_apply_ms.
         let t_op = phase_now();
+        // Engine ADR 1000 — every user edit that becomes an `Operation`
+        // reaches here (a gesture's commit too) and is checked against the
+        // session's policy as it was asked for; undo and redo apply their
+        // inverses elsewhere, unchecked.
+        paged_mutate::check(&self.scene, &op, &self.session_policy)
+            .map_err(frame_mutation_error)?;
+        // Engine ADR 1397 — an auto-fit frame's resize refits its picture
+        // in the same step. That refit is the author's own fitting, so it
+        // joins after the check and needs no grant of its own.
+        let op = self.with_auto_fit(op);
         // Classified against the scene the op is about to change: a paint
         // property cannot move an item into or out of a story.
         let invalidation = if self.paints_a_plain_page_item(&op) {
@@ -288,9 +295,6 @@ impl CanvasModel {
         } else {
             Invalidation::Everything
         };
-        // Engine ADR 1000 — every user edit that becomes an `Operation`
-        // reaches here and is checked against the session's policy; undo and
-        // redo apply their inverses elsewhere, unchecked.
         // The pages a paint write on plain page items can change, read
         // before the op runs (see `paint_pages`).
         let paint_pages = match invalidation {
@@ -299,8 +303,7 @@ impl CanvasModel {
         };
         let placed_before =
             (!stories.is_empty()).then(|| crate::unheld_stories::placed(&self.scene));
-        let applied = paged_mutate::apply_checked(&mut self.scene, &op, &self.session_policy)
-            .map_err(frame_mutation_error)?;
+        let applied = paged_mutate::apply(&mut self.scene, &op).map_err(frame_mutation_error)?;
         let applied = match placed_before {
             Some(before) => {
                 crate::unheld_stories::drop_unheld(&mut self.scene, &before, stories, applied)

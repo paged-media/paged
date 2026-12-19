@@ -28,9 +28,9 @@
 // Type tool; Frame retargets it, and the rail's J key is followed. With
 // nothing selected nothing is written until New object default is chosen,
 // and that choice lapses as soon as something is selected again. Both
-// choices belong to the panel that shows the line. A text stroke is named
-// but not offered: the engine sets no stroke on text yet, and a pick there
-// must not land on the frame instead.
+// choices belong to the panel that shows the line. Text stroke is the
+// text's own (`characterStrokeColor`, engine ADR 1398): the text's fill,
+// the frame's paint and the defaults stay as they are.
 //
 // Every write goes through the object model (`host.objects`): one batch
 // over a multi-selection, one undo step.
@@ -58,10 +58,13 @@ export type ColorTarget =
 const DOC = ["doc"] as const;
 const NOWHERE: readonly string[] = [];
 
+/** No target: a binding that reads and writes nothing. */
+const NO_TARGET = { path: "characterFillColor", targets: NOWHERE } as const;
+
 /** The object-model path each target reads and writes. */
 const SPECS = {
   textFill: { path: "characterFillColor", scope: "content" },
-  textStroke: { path: "characterFillColor", targets: NOWHERE },
+  textStroke: { path: "characterStrokeColor", scope: "content" },
   frameFill: { path: "frameFillColor", scope: "element" },
   frameStroke: { path: "frameStrokeColor", scope: "element" },
   defaultFill: { path: "defaultFillColor", targets: DOC },
@@ -143,13 +146,8 @@ export function useColorDestination(): ColorDestination {
             ? "defaultStroke"
             : "defaultFill"
           : null;
-  const field = useObjectBinding(SPECS[target ?? "textStroke"]);
-  const blocked =
-    target === null
-      ? strings.t(COLOR.defaultsHint)
-      : target === "textStroke"
-        ? strings.t(COLOR.textStrokeUnavailable)
-        : null;
+  const field = useObjectBinding(target ? SPECS[target] : NO_TARGET);
+  const blocked = target === null ? strings.t(COLOR.defaultsHint) : null;
   const raw = (field.value as { value?: unknown } | null)?.value;
   const commit = field.onCommit;
   return {

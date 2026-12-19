@@ -25,7 +25,9 @@
 
 import { documentStays } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
+import { t } from "@paged-media/strings";
 
+import { FILES } from "./messages";
 import type { WorkbookSession } from "./session";
 
 /** The OOXML spreadsheet MIME type — used for the picker `accept` and the
@@ -94,6 +96,18 @@ export async function importBytes(
     return session.importCsv(new TextDecoder("utf-8").decode(bytes), name);
   if (isOpenDocument(name)) return session.importOds(bytes, name);
   return session.import(bytes, name);
+}
+
+/** {@link importBytes} for the host's importer door, which hears a failure
+ *  only as a throw: a file that did not open says so there instead of
+ *  raising the panel of the workbook that was open before. */
+export async function openWorkbook(
+  session: WorkbookSession,
+  bytes: Uint8Array,
+  name: string,
+): Promise<void> {
+  if (await importBytes(session, bytes, name)) return;
+  throw new Error(session.state().bootError ?? t(FILES.unreadable));
 }
 
 /** A workbook opened onto the document the editor made for it (nothing

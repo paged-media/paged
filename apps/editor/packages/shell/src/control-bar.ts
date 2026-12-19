@@ -32,6 +32,7 @@ export {
   type ControlGroupRegistry,
   type ControlRegistry,
 } from "./registries";
+export { BarSelect } from "./chrome/control-bar/BarSelect";
 export {
   SharedReferencePointGrid,
   useOriginName,

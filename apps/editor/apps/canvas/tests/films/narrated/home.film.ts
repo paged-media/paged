@@ -618,7 +618,7 @@ film("home", async (k) => {
     await openPanel(page, "paged.frame-fitting");
     await press(
       k,
-      page.getByRole("button", { name: "Fill frame proportionally" }).first(),
+      page.getByRole("button", { name: "Fit now", exact: true }).first(),
     );
     await k.hold(500);
     await menu(k, ["Plugins", "Image", "Adjust…"]);

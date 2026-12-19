@@ -132,8 +132,8 @@ export function ScreenModeSelector({
 }
 
 const buttonStyle: CSSProperties = {
-  width: 30,
-  height: 28,
+  width: "max(30px, var(--target, 28px))",
+  height: "var(--target, 28px)",
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
@@ -177,7 +177,7 @@ const itemStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 8,
-  height: 26,
+  height: "var(--target, 28px)",
   padding: "0 8px",
   border: "none",
   borderRadius: 4,

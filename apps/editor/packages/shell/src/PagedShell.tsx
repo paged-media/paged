@@ -105,6 +105,7 @@ import {
 import { useContrastCommands } from "./state/contrast";
 import { debugHandlesEnabled } from "./state/debug-handles";
 import { useDensityCommands } from "./state/density";
+import { useTouchTargets } from "./state/compact";
 import { DocumentProvider } from "./state/document-context";
 import { EditorDocumentUnitProvider } from "./state/document-unit";
 import type { DropIntent } from "./state/drop-intent";
@@ -508,6 +509,7 @@ function ShellChrome({
   useFocusWorkspaceCommand();
   useThemeCommands();
   useDensityCommands();
+  useTouchTargets();
   useContrastCommands();
   useAdaptiveWorkspaceCommand();
   // Edit ▸ Settings ▸ Direct Layout workspace (preview), in a build that

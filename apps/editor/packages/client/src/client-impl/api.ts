@@ -290,6 +290,9 @@ export interface DocumentChange {
   /** The items the change touched, when the engine names them
    *  (`mutationApplied.changedIds`); null when it does not say. */
   readonly changedIds: readonly ElementId[] | null;
+  /** A burst of typed keys, merged by the client (editor ADR 1232): text
+   *  went into a story, and no item's own properties were written. */
+  readonly typed: boolean;
   /** The reply itself, for a view that reads its payload. */
   readonly msg: WorkerToMain;
 }
@@ -301,7 +304,11 @@ export function documentChangeOf(msg: WorkerToMain): DocumentChange | null {
   // Read defensively: a message relayed or faked without its payload still
   // says the document changed, only not where.
   const payload = (msg as { payload?: unknown }).payload as
-    | { pageIds?: readonly PageId[]; changedIds?: readonly ElementId[] }
+    | {
+        pageIds?: readonly PageId[];
+        changedIds?: readonly ElementId[];
+        typed?: boolean;
+      }
     | undefined;
   const pageIds =
     msg.kind === "documentLoaded" ? null : (payload?.pageIds ?? null);
@@ -313,6 +320,7 @@ export function documentChangeOf(msg: WorkerToMain): DocumentChange | null {
     replaced: msg.kind === "documentLoaded" || msg.kind === "loadCancelled",
     pageIds,
     changedIds,
+    typed: payload?.typed === true,
     msg,
   };
 }

@@ -207,26 +207,57 @@ describe("Frame tools: the fitting rule a new frame carries (Direct Layout 09.29
     ).toEqual(["Proportionally", "Proportionally"]);
   });
 
-  it("None (the default) writes no rule; the Ellipse and Polygon Frame tools write none, an oval or a polygon cannot hold one @level:gesture", async () => {
+  it("None (the default) writes no rule; the Ellipse and Polygon Frame tools write the rule on their oval and polygon, in the insert's batch @level:gesture", async () => {
     expect(TOOL_OPTION_DEFAULTS[FRAME]).toEqual({
       ratio: "free",
       fitting: "None",
     });
+    const none = harness({});
+    await none.g
+      .tool(() => createEllipseHandler({ frame: true }))
+      .drag({ from: [72, 72], to: [216, 144] })
+      .settle();
+    expect(leafList(none.fake).map((m) => m.op)).toEqual(["insertOval"]);
+
     const fill = { [FRAME]: { fitting: "FillProportionally" } };
     const oval = harness({ toolSettings: fill });
     await oval.g
       .tool(() => createEllipseHandler({ frame: true }))
       .drag({ from: [72, 72], to: [216, 144] })
       .settle();
-    expect(leafList(oval.fake).map((m) => m.op)).toEqual(["insertOval"]);
+    expect(oval.fake.mutations()).toHaveLength(1);
+    expect(leafList(oval.fake).map((m) => m.op)).toEqual([
+      "insertOval",
+      "setElementProperty",
+    ]);
+    expect(leafList(oval.fake)[1]!.args).toEqual({
+      elementId: { kind: "oval", id: "$created" },
+      path: "frameFittingType",
+      value: { type: "text", value: "FillProportionally" },
+    });
 
     const poly = harness({ toolSettings: fill });
     await poly.g
       .tool(() => createPolygonHandler({ frame: true }))
       .drag({ from: [72, 72], to: [216, 144] })
       .settle();
+    expect(poly.fake.mutations()).toHaveLength(1);
+    const fitting = leafList(poly.fake).filter(
+      (m) => m.args.path === "frameFittingType",
+    );
+    expect(fitting.map((m) => m.args.elementId)).toEqual([
+      { kind: "polygon", id: "$created" },
+    ]);
+    expect(leafList(poly.fake)[0]!.op).toBe("insertPath");
+
+    // A shape is no frame: the Ellipse tool writes no rule.
+    const shape = harness({ toolSettings: fill });
+    await shape.g
+      .tool(() => createEllipseHandler())
+      .drag({ from: [72, 72], to: [216, 144] })
+      .settle();
     expect(
-      leafList(poly.fake).some((m) => m.args.path === "frameFittingType"),
+      leafList(shape.fake).some((m) => m.args.path === "frameFittingType"),
     ).toBe(false);
   });
 

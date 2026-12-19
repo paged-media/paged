@@ -27,17 +27,38 @@
 // way to read them, and no boundary under 3:1, and axe finds no WCAG 2.2
 // AA violation; in three of them Tab goes round every region without losing
 // the focus.
+//
+// The bar is the opening's while the issue composes, so the pointer
+// targets are audited once more with the document open and the headline's
+// own bar drawn, for a fine and a coarse pointer in the three windows the
+// chrome is designed for.
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { browserGestures, type BrowserPage } from "@paged-media/test-kit";
+import {
+  browserGestures,
+  buildFixtureIdml,
+  rect,
+  type BrowserPage,
+} from "@paged-media/test-kit";
 
 import { documents, matrix } from "../../../drivers";
+import * as documentTabs from "../../../drivers/document-tabs";
 import { loadViaFileInput, openCanvas } from "../../../fidelity/canvas-driver";
 import { audit, axe, unexpected } from "./audit";
 
 const { FIELDWORK } = documents;
 const { browserZoom, compose, locale, viewport } = matrix;
+
+// The nine cells of a reference point keep to their grid, and the corner swap
+// of the rail's two wells to its corner: X does the same, and the wells'
+// picker has it at full size.
+const inGrid =
+  /^(bar: (Top|Bottom)?\s?([Ll]eft|[Rr]ight|Center|Top|Bottom) \((10 × 10|14 × 14) |tool-rail: .* \(16 × 16 )/;
+
+/** The targets smaller than they should be, but for the two above. */
+const tooSmall = (found: readonly string[]) =>
+  unexpected(found).filter((line) => !inGrid.test(line));
 
 interface Cell {
   name: string;
@@ -209,7 +230,7 @@ test.describe("Direct Layout: the evaluation matrix", () => {
           .toEqual([]);
         expect.soft(found.nameless, "without a name").toEqual([]);
         expect.soft(found.cut, "cut words").toEqual([]);
-        expect.soft(unexpected(found.small), "under 24 px").toEqual([]);
+        expect.soft(tooSmall(found.small), "smaller than a target").toEqual([]);
         // The system chooses the colours there.
         if (!cell.forced)
           expect.soft(found.faint, "boundaries under 3:1").toEqual([]);
@@ -249,6 +270,170 @@ test.describe("Direct Layout: the evaluation matrix", () => {
               "shelf",
             ]),
           );
+      });
+    });
+});
+
+test.describe("Direct Layout: the chrome's pointer targets", () => {
+  for (const pointer of ["fine", "coarse"] as const)
+    for (const size of ["1440x900", "1280x720", "640x400"] as const)
+      test.describe(`${pointer} pointer, ${size}`, () => {
+        test.use(
+          compose(
+            viewport(size),
+            pointer === "coarse" ? matrix.coarsePointer : {},
+          ),
+        );
+
+        test(`${pointer}, ${size}: the rail, the bar, the row and the shelf of an open document are in reach at their size, none under another`, async ({
+          page,
+        }) => {
+          test.setTimeout(240_000);
+          await open(page);
+          const bar = page.locator("[data-paged-control-bar]");
+          await expect(bar).not.toContainText("Opening", { timeout: 120_000 });
+          if (size !== "640x400")
+            await expect(page.locator("[data-bar-target-level]")).toBeVisible();
+
+          const found = await audit(editor(page));
+          expect.soft(found.outOfReach, "out of reach").toEqual([]);
+          expect
+            .soft(unexpected(found.covered), "under another element")
+            .toEqual([]);
+          expect
+            .soft(tooSmall(found.small), "smaller than a target")
+            .toEqual([]);
+
+          // A press in the middle of the last control of the foot reaches
+          // it, however short the window (the foot scrolls).
+          const gear = page.locator(
+            '[data-dl-region="tool-rail"] [data-rail-settings]',
+          );
+          await gear.scrollIntoViewIfNeeded();
+          await gear.click();
+          await expect(page.getByRole("dialog")).toBeVisible();
+        });
+      });
+});
+
+/** Has the document landed (in the page)? Its name shows before that. */
+const isOpen = () => {
+  const { handle, snapshotsReady } = (
+    globalThis as unknown as {
+      __canvas: { handle: unknown; snapshotsReady: boolean };
+    }
+  ).__canvas;
+  return handle !== null && snapshotsReady;
+};
+
+test.describe("Direct Layout: the document's name in a narrow window", () => {
+  for (const width of [640, 720, 1280])
+    test(`${width} px: the name is readable, and whole in its tooltip`, async ({
+      page,
+    }) => {
+      test.setTimeout(240_000);
+      await page.setViewportSize({ width, height: 600 });
+      await open(page);
+      const name = FIELDWORK.file.replace(/\.idml$/, "");
+      const chip = page.locator(
+        '[data-dl-region="document-row"] [data-document-chip]',
+      );
+      await expect(chip).toHaveAttribute("title", new RegExp(`^${name}`));
+      // The opening's stage beside the name is gone: the resting row.
+      await expect(chip.locator("[data-header-loading-stage]")).toHaveCount(0, {
+        timeout: 120_000,
+      });
+      await expect(chip).toContainText(name);
+      const box = (await chip.boundingBox())!;
+      expect(box.width).toBeGreaterThan(100);
+      // Nothing after it is pushed off the row.
+      const proof = (await page.locator("[data-dl-proof]").boundingBox())!;
+      expect(proof.x + proof.width).toBeLessThanOrEqual(width);
+    });
+
+  // From the second document on the tabs say the names: the one on screen
+  // keeps its own whole, and the others go to the list first.
+  for (const [width, pointer, adapt] of [
+    [640, "fine", true],
+    [720, "fine", true],
+    [640, "coarse", true],
+    // The workspace does not adapt to the window: every tab is drawn.
+    [640, "fine", false],
+  ] as const)
+    test.describe(`three documents, ${pointer} pointer`, () => {
+      test.use(pointer === "coarse" ? matrix.coarsePointer : {});
+
+      test(`${width} px, ${pointer}, ${adapt ? "adapting" : "not adapting"}: the tab on screen keeps its name, the others give way`, async ({
+        page,
+      }) => {
+        test.setTimeout(240_000);
+        await page.setViewportSize({ width, height: 600 });
+        await openCanvas(page, {
+          search: "?workspace=direct",
+          adaptiveWorkspace: adapt,
+          answerReplacePrompts: false,
+        });
+        const names = ["Annual report cover", "Insert, spring", "Issue-04"];
+        for (const name of names) {
+          await page.setInputFiles('input[type="file"]', {
+            name: `${name}.idml`,
+            mimeType: "application/vnd.adobe.indesign-idml-package",
+            buffer: Buffer.from(
+              buildFixtureIdml({
+                name,
+                pages: [
+                  {
+                    id: "p1",
+                    items: [
+                      rect("box", [72, 72, 360, 288], { fill: "Color/Black" }),
+                    ],
+                  },
+                ],
+              }),
+            ),
+          });
+          // One at a time, each open before the next: the first has no tab.
+          if (name === names[0]) await page.waitForFunction(isOpen);
+          else
+            await expect(documentTabs.tab(page, name)).toHaveAttribute(
+              "aria-selected",
+              "true",
+              { timeout: 60_000 },
+            );
+        }
+        // The first one again: not the last tab, which any order keeps.
+        await page.locator("[data-dl-document-list]").click();
+        await page
+          .getByRole("menuitemradio", { name: new RegExp(`^${names[0]}`) })
+          .click();
+        const shown = documentTabs.tab(page, names[0]!);
+        await expect(shown).toHaveAttribute("aria-selected", "true");
+        await expect(shown).toHaveAttribute(
+          "title",
+          new RegExp(`^${names[0]}`),
+        );
+        await expect(page.locator("[data-dl-document-list]")).toHaveAttribute(
+          "data-dl-document-list",
+          adapt ? "2" : "0",
+        );
+
+        const cut = await shown.evaluate((el) => {
+          const strip = el.closest('[role="tablist"]')!.getBoundingClientRect();
+          const tab = el.parentElement!.getBoundingClientRect();
+          return {
+            name: [...el.querySelectorAll("span")].some(
+              (part) =>
+                part.childElementCount === 0 &&
+                part.scrollWidth > part.clientWidth + 1,
+            ),
+            tab: tab.left < strip.left - 1 || tab.right > strip.right + 1,
+          };
+        });
+        expect(cut).toEqual({ name: false, tab: false });
+        const found = await audit(editor(page));
+        const row = (line: string) => line.startsWith("document-row:");
+        expect(found.outOfReach.filter(row), "out of reach").toEqual([]);
+        expect(found.small.filter(row), "smaller than a target").toEqual([]);
       });
     });
 });

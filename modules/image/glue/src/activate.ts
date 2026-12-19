@@ -44,6 +44,7 @@ import {
   PROPERTIES_PANEL_ID,
   publishPropertyLists,
 } from "./panels/properties-panel";
+import { openPicture } from "./open-picture";
 import { placeLayersAsFrames } from "./place-layers";
 import { contributeMenu } from "./menu";
 import { defineMessages, defineTranslations, t } from "@paged-media/strings";
@@ -2037,10 +2038,7 @@ export function activate(host: BundleHost): BundleHandle {
     // Every format the engine's paged-raster decodes (ADR 468).
     extensions: [...RASTER_IMPORT_EXTENSIONS],
     mimeTypes: [...RASTER_IMPORT_MIME_TYPES],
-    import: async ({ name, bytes }) => {
-      host.shell.openPanel(PANEL_ID);
-      await session.importBytes(name, bytes);
-    },
+    import: (file) => openPicture(host, session, PANEL_ID, file),
   });
   // SAVE-BACK exporters — the delivery lane for the adjusted pixels.
   //

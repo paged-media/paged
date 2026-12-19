@@ -29,6 +29,7 @@ export const FIELD = defineMessages("shell.field", {
   typeInferred: "type inferred",
   bindToData: "Bind to data",
   bindToDataMenu: "Bind to data…",
+  allPropertiesMenu: "All properties",
   bindPending:
     "No data source is ready yet, so nothing can be bound. This is the request the binding will receive.",
   target: "Target",

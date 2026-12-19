@@ -44,6 +44,8 @@
 //   2. collapse: a "label" entry shrinks to its label, a "more" entry goes
 //      to More whole (complete groups, never half a group);
 //   3. a label entry goes to More whole;
+//      What that freed is given back, the highest rank first: a group
+//      from More whole, then the full forms;
 //   4. what still does not fit overflows (only "never" entries are left,
 //      and the active one): `overflow` is set and the bar scrolls.
 //
@@ -237,16 +239,17 @@ function held(input: BarLayoutInput): BarLayout | null {
   return { ...prev, frozen: true };
 }
 
+/** Offered in More, not placed, until the user pins it. */
+const offeredOnly = (e: BarEntry) => (e.priority ?? 50) <= 0 && !e.pinned;
+
 /** Allocate the bar. */
 export function allocateBar(input: BarLayoutInput): BarLayout {
   const hold = held(input);
   if (hold) return hold;
 
   const states = new Map<string, State>();
-  for (const e of input.entries) {
-    const offeredOnly = (e.priority ?? 50) <= 0 && !e.pinned;
-    states.set(e.id, offeredOnly ? "more" : "full");
-  }
+  for (const e of input.entries)
+    states.set(e.id, offeredOnly(e) ? "more" : "full");
   const fits = () => usedBy(input, states) <= input.width;
   if (fits()) return layoutOf(input, states, false);
 
@@ -271,10 +274,25 @@ export function allocateBar(input: BarLayoutInput): BarLayout {
     if (fits()) break;
     if (states.get(e.id) === "label") states.set(e.id, "more");
   }
-  // What the steps freed may give a shown entry its full form back,
-  // highest rank first. An entry in More stays there: none is on the bar
-  // while one ranked above it is in More.
-  for (const e of [...order].reverse()) {
+  // What the steps freed goes to the highest rank first. A whole group
+  // back from More, in the widest form that fits, before a lower one gets
+  // its full form back; the first that fits in none ends it, so that none
+  // returns over one ranked above it.
+  const highest = [...order].reverse();
+  for (const e of highest) {
+    if (states.get(e.id) !== "more" || offeredOnly(e)) continue;
+    const forms: State[] = ["full"];
+    if (e.compact !== undefined) forms.push("compact");
+    if (e.collapse === "label" && e.label !== undefined) forms.push("label");
+    const back = forms.some((s) => {
+      states.set(e.id, s);
+      return fits();
+    });
+    if (back) continue;
+    states.set(e.id, "more");
+    break;
+  }
+  for (const e of highest) {
     const s = states.get(e.id)!;
     if (s !== "compact" && s !== "label") continue;
     states.set(e.id, "full");

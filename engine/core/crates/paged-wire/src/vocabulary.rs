@@ -268,6 +268,9 @@ mutation_vocabulary! {
     FitFrame,
     SetHiddenTextView,
     DuplicateSpread,
+    SetTargetEffectProperty,
+    SetGuideLocked,
+    MoveFrameToPage,
     ApplyFieldRemedy,
 }
 

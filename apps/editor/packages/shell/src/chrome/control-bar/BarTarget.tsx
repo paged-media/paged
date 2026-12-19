@@ -35,6 +35,11 @@ import { frameTextRange } from "../../state/frame-text";
 import { useOptionalRegistries } from "../../state/registries-context";
 import { useOptionalSelection } from "../../state/selection-context";
 import { useOptionalTableSelection } from "../../state/table-selection-context";
+import {
+  FrameLevelSwitch,
+  useFrameLevels,
+  type FrameLevelsView,
+} from "../FrameLevelControl";
 import { CONTROL_BAR as M } from "./messages";
 
 type Client = NonNullable<ReturnType<typeof useOptionalCanvasClient>>;
@@ -93,23 +98,20 @@ async function readStory(client: Client, storyId: string) {
   }
 }
 
-/** The name an object goes by: its own, else its kind. */
-/** The frame that holds the caret: where it is laid out, or, with no
- *  geometry (overset, not composed yet), the first frame of the story's
- *  thread. */
-async function frameOfCaret(
+/** The frame the text is named by: the one the caret is laid out in
+ *  (`at`), or, with no geometry (overset, not composed yet), the first
+ *  frame of the story's thread. */
+async function frameOfText(
   client: Client,
-  sel: { storyId: string; start: number; end: number },
+  storyId: string,
+  at: string | null | undefined,
 ): Promise<string | null> {
-  const caret = await client
-    .caretGeometry({ ...sel, end: sel.start } as never)
-    .catch(() => null);
-  const at = (caret as { frameId?: string | null } | null)?.frameId;
   if (at) return at;
-  const links = await client.frameChain(sel.storyId).catch(() => []);
+  const links = await client.frameChain(storyId).catch(() => []);
   return links[0]?.frameId ?? null;
 }
 
+/** The name an object goes by: its own, else its kind. */
 async function nameOf(
   model: ReturnType<typeof useObjectModel>,
   id: ElementId,
@@ -143,25 +145,37 @@ function useTargetText(): string {
   const model = useObjectModel();
   const doc = useOptionalDocument();
   const selection = useOptionalSelection();
-  const content = useOptionalContentSelection()?.contentSelection ?? null;
+  const text = useOptionalContentSelection();
   const ids = selection?.elementSelection ?? [];
+  const sel = text?.contentSelection;
+  // The text is named by the frame the caret is laid out in, which the
+  // selection already knows: a typed key moves the caret, seldom its frame,
+  // so it asks the engine for nothing here.
+  const content = sel
+    ? {
+        storyId: sel.storyId,
+        frameId: text.caret?.frameId ?? null,
+        cell: !!sel.cell,
+        range: sel.end > sel.start ? [sel.start, sel.end] : null,
+      }
+    : null;
   const key = JSON.stringify({ ids, content });
-  const [text, setText] = useState("");
+  const [said, setSaid] = useState("");
   useEffect(() => {
     const { ids: list, content: sel } = JSON.parse(key) as {
       ids: ElementId[];
       content: {
         storyId: string;
-        start: number;
-        end: number;
-        cell?: unknown;
+        frameId: string | null;
+        cell: boolean;
+        range: [number, number] | null;
       } | null;
     };
     let live = true;
     void (async () => {
       let next: string;
       if (sel && client) {
-        const frameId = await frameOfCaret(client, sel);
+        const frameId = await frameOfText(client, sel.storyId, sel.frameId);
         const name = frameId
           ? await nameOf(
               model,
@@ -172,11 +186,9 @@ function useTargetText(): string {
         if (sel.cell) {
           // No count: the offsets are the cell's, not the story's (09.21).
           next = strings.t(M.targetInCell, { name });
-        } else if (sel.end > sel.start) {
+        } else if (sel.range) {
           const story = await readStory(client, sel.storyId);
-          const count = story
-            ? countWords(rangeText(story, sel.start, sel.end))
-            : 0;
+          const count = story ? countWords(rangeText(story, ...sel.range)) : 0;
           next = strings.t(M.targetWords, { name, count });
         } else next = strings.t(M.targetCaret, { name });
       } else if (list.length === 1) {
@@ -190,7 +202,7 @@ function useTargetText(): string {
       } else if (list.length > 1) {
         next = strings.t(M.targetObjects, { count: list.length });
       } else next = "";
-      if (live) setText(next);
+      if (live) setSaid(next);
     })();
     return () => {
       live = false;
@@ -198,14 +210,14 @@ function useTargetText(): string {
   }, [key, client, model, strings]);
   if (doc?.loading) return strings.t(M.targetOpening);
   if (!doc?.handle) return strings.t(M.targetNone);
-  return text || strings.t(M.targetDocument);
+  return said || strings.t(M.targetDocument);
 }
 
 /** The Cell | Cell text switch (09.21), for a caret or text in a table
  *  cell, or one cell selected as a cell, through the table's own commands:
  *  up, Select cell (the caret leaves, the cell is selected); down, Edit
  *  cell text (a caret at the start of the cell's text). */
-function CellLevelSwitch() {
+function useCellLevels(): Levels | null {
   const strings = useStrings();
   const registries = useOptionalRegistries();
   const tables = useOptionalTableSelection();
@@ -220,30 +232,31 @@ function CellLevelSwitch() {
   const level = content ? "text" : "cell";
   const run = (id: string) => () =>
     void registries?.commands.invoke(id).catch(() => {});
-  return (
-    <LevelSwitch
-      label={strings.t(M.targetCellLevel)}
-      level={level}
-      levels={[
-        ["cell", strings.t(M.targetCell), run(SELECT_CELL)],
-        ["text", strings.t(M.targetCellText), run(EDIT_CELL_TEXT)],
-      ]}
-    />
-  );
+  return {
+    label: strings.t(M.targetCellLevel),
+    level,
+    levels: [
+      ["cell", strings.t(M.targetCell), run(SELECT_CELL)],
+      ["text", strings.t(M.targetCellText), run(EDIT_CELL_TEXT)],
+    ],
+  };
 }
 
-/** The levels of a target, the current one checked. */
-function LevelSwitch(props: {
+/** The levels of a target: its current one, and each with its way there. */
+interface Levels {
   label: string;
   level: string;
   levels: ReadonlyArray<readonly [string, string, () => void]>;
-}) {
+}
+
+/** The levels of a target, the current one checked. */
+function LevelSwitch(props: Levels) {
   return (
     <span
       role="radiogroup"
       aria-label={props.label}
       data-bar-target-level={props.level}
-      style={segmentsStyle}
+      className="pg-bar-segments"
     >
       {props.levels.map(([l, name, go]) => (
         <button
@@ -253,14 +266,6 @@ function LevelSwitch(props: {
           aria-checked={props.level === l}
           data-target-level={l}
           onClick={go}
-          style={{
-            ...segmentStyle,
-            background:
-              props.level === l ? "var(--selected-bg)" : "transparent",
-            color:
-              props.level === l ? "var(--pg-primary)" : "var(--pg-muted-fg)",
-            fontWeight: props.level === l ? 600 : 400,
-          }}
         >
           {name}
         </button>
@@ -270,7 +275,7 @@ function LevelSwitch(props: {
 }
 
 /** The Frame | Text switch, for one text frame or text inside one. */
-function TextLevelSwitch() {
+function useTextLevels(): Levels | null {
   const strings = useStrings();
   const client = useOptionalCanvasClient();
   const selection = useOptionalSelection();
@@ -305,7 +310,11 @@ function TextLevelSwitch() {
   const toFrame = () => {
     if (!content) return;
     void (async () => {
-      const frameId = await frameOfCaret(client, content);
+      const frameId = await frameOfText(
+        client,
+        content.storyId,
+        contentCtx.caret?.frameId,
+      );
       contentCtx.setContentSelection(null);
       if (!frameId) return;
       const applied = await client.setElementSelection(
@@ -317,75 +326,75 @@ function TextLevelSwitch() {
     })();
   };
 
-  return (
-    <LevelSwitch
-      label={strings.t(M.targetLevel)}
-      level={level}
-      levels={[
-        ["frame", strings.t(M.targetFrame), toFrame],
-        ["text", strings.t(M.targetText), toText],
-      ]}
-    />
+  return {
+    label: strings.t(M.targetLevel),
+    level,
+    levels: [
+      ["frame", strings.t(M.targetFrame), toFrame],
+      ["text", strings.t(M.targetText), toText],
+    ],
+  };
+}
+
+/** The target, first on the bar, in the bar's two rows. One that has levels
+ *  is named over them ("Headline · 4 words" over Frame | Text); one that
+ *  has none stands under what kind of target it is ("Objects" over
+ *  "Rectangle"). `context` is that kind, in the bar's words. */
+export function BarTarget({ context }: { context: string }) {
+  return useOptionalCanvasClient() ? (
+    <FrameTarget context={context} />
+  ) : (
+    <Target context={context} frame={null} />
   );
 }
 
-/** The target chip, first on the bar. */
-export function BarTarget() {
+function FrameTarget({ context }: { context: string }) {
+  return <Target context={context} frame={useFrameLevels()} />;
+}
+
+function Target({
+  context,
+  frame,
+}: {
+  context: string;
+  frame: FrameLevelsView | null;
+}) {
   const strings = useStrings();
-  const text = useTargetText();
-  return (
-    <span data-bar-target="" style={chipStyle}>
-      <span
-        // Announced as it changes: what the controls after it edit.
-        role="status"
-        aria-label={strings.t(M.target)}
-        data-bar-target-name=""
-        style={nameStyle}
-        title={text}
-      >
-        {text}
+  const name = useTargetText();
+  const cell = useCellLevels();
+  const text = useTextLevels();
+  const levels = text ?? cell;
+  const named = (
+    <span
+      // Announced as it changes: what the controls after it edit.
+      role="status"
+      aria-label={strings.t(M.target)}
+      data-bar-target-name=""
+      title={name}
+    >
+      {name}
+    </span>
+  );
+  if (!levels && !frame)
+    return (
+      <span data-bar-target="" className="pg-bar-field">
+        <span className="pg-bar-label">
+          <span className="pg-bar-label-name">{context}</span>
+        </span>
+        <span className="pg-bar-control">
+          <span className="pg-bar-target-value">{named}</span>
+        </span>
       </span>
-      <TextLevelSwitch />
-      <CellLevelSwitch />
+    );
+  return (
+    <span data-bar-target="" className="pg-bar-field">
+      <span className="pg-bar-label">
+        <span className="pg-bar-target-name">{named}</span>
+      </span>
+      <span className="pg-bar-control">
+        {levels ? <LevelSwitch {...levels} /> : null}
+        {frame ? <FrameLevelSwitch view={frame} /> : null}
+      </span>
     </span>
   );
 }
-
-const chipStyle: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 8,
-  flexShrink: 0,
-  minWidth: 0,
-  maxWidth: 280,
-  paddingRight: 8,
-  borderRight: "1px solid var(--chrome-divider)",
-};
-
-const nameStyle: React.CSSProperties = {
-  fontSize: 12,
-  fontWeight: 600,
-  color: "var(--pg-fg)",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-};
-
-const segmentsStyle: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  height: 24,
-  padding: 2,
-  gap: 2,
-  borderRadius: "var(--radius-md)",
-  border: "1px solid var(--chrome-border)",
-};
-
-const segmentStyle: React.CSSProperties = {
-  height: 18,
-  padding: "0 8px",
-  border: "none",
-  borderRadius: "var(--radius-sm)",
-  fontSize: 11.5,
-  cursor: "pointer",
-};

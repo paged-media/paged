@@ -55,13 +55,7 @@ import { defineMessages, t, useStrings } from "@paged-media/strings";
 import { GRADIENT_SWATCH_TOOL_ID } from "@paged-media/tools";
 import { Suspense, useState, type CSSProperties } from "react";
 
-import {
-  BarButton,
-  BarReadout,
-  buttonStyle,
-  paintOf,
-  popoverStyle,
-} from "./kit";
+import { BarButton, BarReadout, paintOf, popoverStyle } from "./kit";
 import { OB } from "./messages";
 import { useDocumentRead } from "./reads";
 import { barContribution, fromCount, type BarContribution } from "./types";
@@ -182,12 +176,12 @@ function StopChip({ which }: { which: "start" | "end" }) {
         title={detail ? label : strings.t(GT.needsGradient)}
         disabled={!detail}
         onClick={() => setOpen(!open)}
-        style={buttonStyle}
+        className="pg-bar-button"
       >
         <span
           aria-hidden="true"
+          className="pg-bar-chip"
           style={{
-            ...chipStyle,
             background: stop ? stop.resolvedRgbHex : "transparent",
           }}
         />
@@ -261,14 +255,6 @@ function EditStops() {
     </span>
   );
 }
-
-const chipStyle: CSSProperties = {
-  width: 14,
-  height: 14,
-  borderRadius: 2,
-  border: "1px solid var(--chrome-divider)",
-  flexShrink: 0,
-};
 
 const nameStyle: CSSProperties = {
   maxWidth: 96,

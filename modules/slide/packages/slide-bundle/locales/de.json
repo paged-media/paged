@@ -155,6 +155,7 @@
   "slide.deck.fontsUsed": "Verwendete Schriften: {fonts}",
   "slide.deck.format": "PowerPoint-Präsentation (.pptx)",
   "slide.deck.fromTemplate": "Die Vorlage „{name}“ wurde als neue Präsentation geöffnet. Exportieren Sie sie als Präsentation oder speichern Sie sie mit Datei ▸ Als Vorlage speichern erneut als Vorlage.",
+  "slide.deck.unreadable": "die Datei ist beschädigt oder keine PowerPoint-Präsentation",
   "slide.deck.notFromDeck": "Dieses Dokument wurde nicht aus einer PowerPoint-Präsentation geöffnet und kann daher noch nicht als eine exportiert werden.",
   "slide.deck.pageNounOne": "Folie",
   "slide.deck.pageNounOther": "Folien",

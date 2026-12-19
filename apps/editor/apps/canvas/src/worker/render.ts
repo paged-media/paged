@@ -158,7 +158,7 @@ export class WorkerRenderer {
   private readonly wasm: RendererWasm;
   private readonly cameraBuffer: CameraBuffer;
   private readonly snapshotWidthPx: number;
-  private readonly background: string;
+  private background: string;
   private readonly gpuActive: boolean;
   private readonly onPresentFailed: (() => void) | undefined;
 
@@ -329,6 +329,14 @@ export class WorkerRenderer {
     if (mode === this.viewMode) return;
     this.viewMode = mode;
     this.dropAllTiles();
+  }
+
+  /** The pasteboard around the pages, `#rrggbb` (the GPU path's is the
+   *  engine's, `setPasteboard`). Takes effect with the next frame. */
+  setBackground(color: string): void {
+    if (color === this.background) return;
+    this.background = color;
+    this.dirty = true;
   }
 
   /**

@@ -30,9 +30,10 @@
 //
 // It FLOWS AN EXISTING STORY. There is no "create an empty story" op on
 // the wire — `insertTextFrame` mints one, but it mints it BOUND to that
-// frame, and a story that flows into a frame is refused by attach (one
-// story, one flow). So the honest gesture is: pick a story that is not
-// flowing anywhere, and put it on a path. Where a free story comes from
+// frame. A story that flows into a frame moves onto the path when it is
+// named (engine ADR 1398: its frames keep an empty story of their own);
+// left to itself, the command picks only a story that is not flowing
+// anywhere. Where a free story comes from
 // is a real workflow, and the refusal below says it out loud: type into
 // an ordinary text frame, delete the FRAME (the story survives — core's
 // `RemoveNode` does not touch `doc.stories`), then attach. Detaching a
@@ -251,9 +252,10 @@ export const TEXT_ON_PATH_KINDS = new Set([
  *  produces one) rather than degrade into "nothing happened". */
 export const NO_FREE_STORY_NOTE =
   "Type on a Path FLOWS AN EXISTING STORY — the wire has no create-story op, " +
-  "and a story that already flows into a text frame is refused (one story, " +
-  "one flow). To get one: type into an ordinary text frame, delete the FRAME " +
-  "(the story survives), then run this again — or detach another path";
+  "and only a free story is picked for you (a story in a text frame moves " +
+  "onto the path when you choose it). To get one: type into an ordinary text " +
+  "frame, delete the FRAME (the story survives), then run this again — or " +
+  "detach another path";
 
 // ---------------------------------------------------------- the model
 
@@ -450,6 +452,27 @@ export async function freeStories(
     if (chain.length === 0) free.push(story);
   }
   return free;
+}
+
+/**
+ * Every story that can go onto a path: the free ones, then those that
+ * flow in text frames (engine ADR 1398: such a story moves onto the path
+ * with its id, and its frames keep an empty story of their own). A story
+ * a path already carries is never offered.
+ */
+export async function attachableStories(
+  host: BundleHost,
+): Promise<{ story: StorySummaryLike; framed: boolean }[]> {
+  const claimed = new Set(
+    (await textOnPathLinks(host)).map((link) => link.ref.story),
+  );
+  const out: { story: StorySummaryLike; framed: boolean }[] = [];
+  for (const story of await documentStories(host)) {
+    if (claimed.has(story.selfId)) continue;
+    const chain = await host.document.frameChain(story.selfId).catch(() => []);
+    out.push({ story, framed: chain.length > 0 });
+  }
+  return [...out.filter((s) => !s.framed), ...out.filter((s) => s.framed)];
 }
 
 const idOf = (raw: unknown): ElementId | null => {

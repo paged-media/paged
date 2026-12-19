@@ -415,28 +415,64 @@ fn link_specs(spread: &Spread, links: &mut LinkCollector) -> HashMap<String, Lin
         );
     }
     for o in &spread.ovals {
+        // Engine ADR 1398 — an oval's or a polygon's named fit, as a
+        // rectangle's (the render clips it by the outline).
+        let transform = o.image_item_transform.or_else(|| {
+            let (w, h) = o.image_bytes.as_deref().and_then(picture_size)?;
+            named_fit(
+                o.frame_fitting.as_ref(),
+                fitting_crops(o.frame_fitting.as_ref()),
+                o.bounds,
+                w,
+                h,
+            )
+        });
         add(
             o.self_id.as_deref(),
             o.image_link.as_deref(),
             o.image_bytes.as_deref(),
             o.image_item_transform,
-            o.image_item_transform,
+            transform,
             o.bounds,
             [0.0; 4],
         );
     }
     for p in &spread.polygons {
+        // Engine ADR 1398 — an oval's or a polygon's named fit, as a
+        // rectangle's (the render clips it by the outline).
+        let transform = p.image_item_transform.or_else(|| {
+            let (w, h) = p.image_bytes.as_deref().and_then(picture_size)?;
+            named_fit(
+                p.frame_fitting.as_ref(),
+                fitting_crops(p.frame_fitting.as_ref()),
+                p.bounds,
+                w,
+                h,
+            )
+        });
         add(
             p.self_id.as_deref(),
             p.image_link.as_deref(),
             p.image_bytes.as_deref(),
             p.image_item_transform,
-            p.image_item_transform,
+            transform,
             p.bounds,
             [0.0; 4],
         );
     }
     out
+}
+
+/// A fitting option's crops, `[left, top, right, bottom]`, zero when unset.
+fn fitting_crops(ff: Option<&paged_model::FrameFittingOption>) -> [f32; 4] {
+    ff.map_or([0.0; 4], |f| {
+        [
+            f.left_crop.unwrap_or(0.0),
+            f.top_crop.unwrap_or(0.0),
+            f.right_crop.unwrap_or(0.0),
+            f.bottom_crop.unwrap_or(0.0),
+        ]
+    })
 }
 
 /// The transform a frame's NAMED fit resolves to when it stores none:

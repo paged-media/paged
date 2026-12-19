@@ -637,12 +637,14 @@ fn path_and_free_story() -> (CanvasModel, String, String) {
         &mut m,
         &format!("{A} paged.insertPath({pid:?}, [A(100, 500), A(300, 500)], true, false)"),
     );
-    // A story still flowing into a frame refuses a path ("one story, one flow").
-    let busy = ok(
+    // A story flowing into a frame moves onto the path (engine ADR 1398);
+    // one undo puts it back in its frame.
+    let moved = ok(
         &mut m,
         &format!("paged.attachTextToPath({path:?}, {sid:?})"),
     );
-    assert_eq!(busy, "false");
+    assert_eq!(moved, "true");
+    assert_eq!(ok(&mut m, "paged.undo()"), "true");
     ok(&mut m, &format!("paged.deleteElement({frame:?})"));
     (m, path, sid)
 }

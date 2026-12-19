@@ -278,6 +278,37 @@ describe("what decides", () => {
     expect(l.more).toEqual([]);
   });
 
+  test("the room a later collapse frees brings the highest rank back from More", () => {
+    // `low` leaves and it is not enough; `wide` shrinks to its label and
+    // that is more than enough: `low` has room again.
+    const entries: BarEntry[] = [
+      { id: "low", full: 200, priority: 70, controls: ["a"] },
+      { id: "high", full: 600, priority: 90, controls: ["b"] },
+      {
+        id: "wide",
+        full: 700,
+        label: 100,
+        collapse: "label",
+        priority: 80,
+        controls: ["c"],
+      },
+    ];
+    const layout = allocateBar({
+      width: 1150,
+      entries,
+      fixed: 100,
+      more: 100,
+      gap: 0,
+    });
+    expect(layout.shown).toEqual([
+      { id: "low", mode: "full" },
+      { id: "high", mode: "full" },
+      { id: "wide", mode: "label" },
+    ]);
+    expect(layout.more).toEqual([]);
+    expect(layout.used).toBeLessThanOrEqual(1150);
+  });
+
   test("priority 0 is offered, not placed: it starts in More", () => {
     const offered = group("readout", "Wortzahl", [["words", 60]], {
       priority: 0,

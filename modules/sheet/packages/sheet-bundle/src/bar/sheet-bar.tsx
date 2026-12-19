@@ -658,30 +658,30 @@ const row: CSSProperties = {
 };
 
 const readout: CSSProperties = {
-  fontSize: 12,
-  color: "var(--pg-fg)",
+  fontSize: 14,
+  color: "var(--pg-text-primary)",
   whiteSpace: "nowrap",
   fontVariantNumeric: "tabular-nums",
 };
 
 const field: CSSProperties = {
-  height: 26,
+  height: "var(--bar-control-h, 32px)",
   padding: "0 6px",
-  border: "1px solid var(--chrome-divider, var(--pg-border))",
-  borderRadius: "var(--radius-sm, 4px)",
-  background: "var(--pg-muted, var(--pg-bg))",
-  color: "var(--pg-fg)",
-  fontSize: 12,
+  border: "1px solid var(--pg-field-outline)",
+  borderRadius: "var(--density-field-radius, 4px)",
+  background: "var(--pg-field)",
+  color: "var(--pg-text-primary)",
+  fontSize: 14,
 };
 
 const button: CSSProperties = {
-  height: 26,
-  padding: "0 8px",
-  border: "1px solid var(--chrome-divider, var(--pg-border))",
-  borderRadius: "var(--radius-sm, 4px)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontSize: 12,
+  height: "var(--bar-control-h, 32px)",
+  padding: "0 10px",
+  border: "1px solid var(--pg-field-outline)",
+  borderRadius: "var(--density-field-radius, 4px)",
+  background: "var(--pg-field)",
+  color: "var(--pg-text-primary)",
+  fontSize: 14,
   cursor: "pointer",
   whiteSpace: "nowrap",
 };

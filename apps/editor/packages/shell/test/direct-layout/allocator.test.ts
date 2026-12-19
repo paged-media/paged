@@ -142,29 +142,16 @@ function bar(locale: Locale): NonNullable<AllocatorInput["bar"]> {
   };
 }
 
-/** The document row: the breadcrumb, the save state, Undo and Redo and
- *  Proof, and a file switcher of four documents. */
+/** The document row: the save state, Undo and Redo and Proof, and a file
+ *  switcher of the reference scene's two documents. */
 function documentRow(locale: Locale): AllocatorInput["documentRow"] {
   const words = {
-    en: [
-      "Issue 04 › Page 6 › Headline · 4 words",
-      "Saved in this browser",
-      "Proof",
-    ],
-    de: [
-      "Ausgabe 04 › Seite 6 › Überschrift · 4 Wörter",
-      "In diesem Browser gespeichert",
-      "Proof",
-    ],
+    en: ["Saved in this browser", "Proof"],
+    de: ["In diesem Browser gespeichert", "Proof"],
   }[locale];
   const controls =
     words.reduce((s, w) => s + w.length * CHAR + 24, 0) + 64 + 3 * GAP;
-  const names = [
-    "Issue 04.paged",
-    "Paper stock.paged",
-    "Contents.paged",
-    "Masthead.paged",
-  ];
+  const names = ["Issue 04.paged", "Cover studies.paged"];
   return {
     controls,
     tabsFull: names.reduce((s, n) => s + n.length * CHAR + 72, 0),
@@ -203,7 +190,7 @@ function input(
     height,
     fontScale: 1,
     density: 1,
-    rows: { header: 48, bar: 76, documentRow: 36, shelf: 40 },
+    rows: { header: 48, bar: 76, shelf: 40 },
     railWidth: 54,
     docks: DOCKS,
     bar: bar(locale),
@@ -271,7 +258,8 @@ describe("the same table in German: longer words, earlier collapse", () => {
     const at = (w: number, h: number) => allocateWorkspace(input(w, h, "de"));
     expect(at(1680, 1050).barMore).toEqual(["kerning"]);
     expect(at(1440, 900).barMore).toEqual(["kerning", "opentype", "fill"]);
-    expect(at(1366, 768).documentTabs).toBe("condensed");
+    expect(at(1366, 768).documentTabs).toBe("full");
+    expect(at(1280, 720).documentTabs).toBe("condensed");
     expect(at(1280, 720).barMore).toEqual([
       "kerning",
       "opentype",
@@ -354,12 +342,12 @@ describe("the rules", () => {
       allocateWorkspace(
         input(1366, 768, "en", {
           density: 7 / 8,
-          rows: { header: 42, bar: 66.5, documentRow: 31.5, shelf: 35 },
+          rows: { header: 42, bar: 66.5, shelf: 35 },
         }),
       ).collapsedGroups,
     ).toEqual([]);
-    expect(groupMinHeight(1, 1)).toBe(188);
-    expect(groupMinHeight(1, 1.25)).toBe(226);
+    expect(groupMinHeight(1, 1)).toBe(198);
+    expect(groupMinHeight(1, 1.25)).toBe(238);
   });
 
   test("a canvas narrower than its working minimum turns the left dock into a drawer first", () => {

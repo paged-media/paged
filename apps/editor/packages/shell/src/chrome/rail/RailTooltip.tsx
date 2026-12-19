@@ -36,7 +36,7 @@ import {
   tooltipKeyStyle,
   tooltipBodyStyle,
   tooltipMoreStyle,
-  SLOT_SIZE,
+  SLOT,
 } from "./styles";
 
 /** A popover's top-left: just past the rail's right edge (NOT the
@@ -144,7 +144,7 @@ function RailTooltip({ hint }: { hint: RailHint }) {
       style={{
         ...tooltipStyle,
         left: anchor.left,
-        top: anchor.top + SLOT_SIZE / 2,
+        top: `calc(${anchor.top}px + ${SLOT} / 2)`,
       }}
     >
       {cluster && <div style={tooltipClusterStyle}>{cluster}</div>}

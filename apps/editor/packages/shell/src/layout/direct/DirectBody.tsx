@@ -50,8 +50,7 @@ import { ContextToolbar } from "../../chrome/ContextToolbar";
 import { ControlBar } from "../../chrome/control-bar/ControlBar";
 import { RailFillStroke } from "../../chrome/FillStrokeCluster";
 import { ActionsBar } from "../../chrome/RegionItems";
-import { ScreenModeSelector } from "../../chrome/ScreenModeSelector";
-import { SoftProofToggle } from "../../chrome/SoftProofToggle";
+import { RailSettings } from "../../chrome/rail/RailSettings";
 import { ToolRail } from "../../chrome/rail/ToolRail";
 import { DOCK_MAX_PX, fitDocks, maxDockWidth } from "../../cockpit/dock-sizing";
 import { useAdaptiveWorkspace } from "../../cockpit/workspace-class";
@@ -219,7 +218,9 @@ export function DirectBody({
         {chrome.has("header") && (
           <DirectHeader onFile={onFile} headerExtras={headerExtras} />
         )}
-        {documentRow && <DocumentRow status={status} />}
+        {/* A form that comes first folds the canvas away; the document's
+         *   name and state stay above both. */}
+        {documentRow && formFirst && <DocumentRow status={status} />}
         {actionsItems.length > 0 && <ActionsBar items={actionsItems} />}
       </div>
       {chrome.has("context-toolbar") &&
@@ -265,13 +266,8 @@ export function DirectBody({
               // The brief's rail is one column; Expanded is a preference
               // (editor ADR 1255).
               defaultLayout="single"
-              foot={
-                <>
-                  <RailFillStroke />
-                  <SoftProofToggle />
-                  <ScreenModeSelector />
-                </>
-              }
+              foot={<RailFillStroke compact />}
+              footEnd={<RailSettings />}
             />
           </div>
         )}
@@ -282,32 +278,48 @@ export function DirectBody({
             hidden={hidden || formFirst}
           />
         )}
-        <PreviewPane folds={formFirst} open={previewOpen}>
-          <CanvasColumn
-            canvasComponent={canvasComponent}
-            onFile={onFile}
-            region="canvas"
-            // The document row names the document, and the Pages group and
-            // the shelf show the pages: no title bar, and a page strip
-            // only for a profile without either.
-            furniture={{ titleBar: false, thumbnails }}
-            sheetFormId={form?.placement === "sheet" ? form.panelId : null}
-          />
-        </PreviewPane>
-        {formFirst && (
-          <FormPane panelId={form.panelId} style={FORM_FIRST_STYLE} />
-        )}
-        {formDock("after")}
-        {chrome.has("right") && (
-          <Dock
-            side="right"
-            stripHidden={stripHidden}
-            hidden={hidden || compactLayout !== null}
-          />
-        )}
+        {/* The work column, beside the rail and the left dock (which reach
+         *   the window's foot): the canvas under its document row, the
+         *   right dock, and the shelf under both. One tree for both
+         *   arrangements, so the canvas stays mounted. */}
+        <div style={formFirst ? contentsStyle : columnStyle}>
+          <div style={formFirst ? contentsStyle : bodyRowStyle}>
+            <div style={formFirst ? contentsStyle : columnStyle}>
+              {documentRow && !formFirst && (
+                <div style={{ display: focus ? "none" : "contents" }}>
+                  <DocumentRow status={status} />
+                </div>
+              )}
+              <PreviewPane folds={formFirst} open={previewOpen}>
+                <CanvasColumn
+                  canvasComponent={canvasComponent}
+                  onFile={onFile}
+                  region="canvas"
+                  // The document row names the document, and the Pages group
+                  // and the shelf show the pages: no title bar, and a page
+                  // strip only for a profile without either.
+                  furniture={{ titleBar: false, thumbnails }}
+                  sheetFormId={
+                    form?.placement === "sheet" ? form.panelId : null
+                  }
+                />
+              </PreviewPane>
+            </div>
+            {formFirst && (
+              <FormPane panelId={form.panelId} style={FORM_FIRST_STYLE} />
+            )}
+            {formDock("after")}
+            {chrome.has("right") && (
+              <Dock
+                side="right"
+                stripHidden={stripHidden}
+                hidden={hidden || compactLayout !== null}
+              />
+            )}
+          </div>
+          {shelf && shows("shelf") && <Shelf />}
+        </div>
       </div>
-
-      {shelf && shows("shelf") && <Shelf />}
 
       <ShellServices sinks={sinks} />
       <MovePanelDialog />
@@ -344,6 +356,14 @@ const bodyRowStyle: CSSProperties = {
   minHeight: 0,
   minWidth: 0,
 };
+
+const columnStyle: CSSProperties = {
+  ...bodyRowStyle,
+  flexDirection: "column",
+};
+
+/** A wrapper the form-first stack does without. */
+const contentsStyle: CSSProperties = { display: "contents" };
 
 /** A form that comes first (editor ADR 294): one under the other. */
 const bodyStackStyle: CSSProperties = {

@@ -257,6 +257,46 @@ const shown = (s: HTMLSelectElement) =>
 const range = (h: { scene: { storyId: string } }, a: number, b: number) =>
   `storyRange:${h.scene.storyId}@${a}..${b}`;
 
+describe("the target chip while text is typed", () => {
+  test("a caret that stays in its frame asks the engine for nothing", async () => {
+    const h = await mount();
+    await h.selectText(h.scene.storyId, 2, 2);
+    await h.settle();
+    const name = () =>
+      bar(h).querySelector("[data-bar-target-name]")!.textContent;
+    expect(name()).toBe("Headline · insertion point");
+
+    // The name is read from the frame, the geometry by the selection once.
+    const asked: string[] = [];
+    const client = h.client as unknown as {
+      caretGeometry: (sel: unknown) => Promise<unknown>;
+      frameChain: (id: string) => Promise<unknown>;
+      send: (m: unknown) => Promise<unknown>;
+    };
+    const { caretGeometry, frameChain, send } = client;
+    client.caretGeometry = (sel) => {
+      asked.push("caretGeometry");
+      return caretGeometry.call(client, sel);
+    };
+    client.frameChain = (id) => {
+      asked.push("frameChain");
+      return frameChain.call(client, id);
+    };
+    client.send = (m) => {
+      const text = JSON.stringify(m);
+      if (text.includes("itemName")) asked.push("itemName");
+      return send.call(client, m);
+    };
+    for (const at of [3, 4, 5]) {
+      await h.selectText(h.scene.storyId, at, at);
+      await h.settle();
+    }
+    expect(asked.filter((a) => a !== "caretGeometry")).toEqual([]);
+    expect(asked.length).toBeLessThanOrEqual(3);
+    expect(name()).toBe("Headline · insertion point");
+  });
+});
+
 describe("DL-09.17 — the text range: target, face, ink, Local with its reset, the baseline bracket, ↗ per group", () => {
   test("Reset 106 pt to the inherited 112 pt: tracking and the italic word keep theirs, and the four words stay selected", async () => {
     const h = await mount();
@@ -290,7 +330,9 @@ describe("DL-09.17 — the text range: target, face, ink, Local with its reset, 
       '[data-local-reset="paged.layout.leading"]',
     )!;
     expect(badge.textContent).toBe("Local");
-    expect(badge.getAttribute("aria-label")).toBe("Reset Leading to 112 pt");
+    expect(badge.getAttribute("aria-label")).toBe(
+      "Local · Reset Leading to 112 pt",
+    );
     // Every group on the bar carries ↗ to its panel.
     for (const id of entries(h)) {
       expect(

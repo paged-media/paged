@@ -527,24 +527,24 @@ describe("the separator between groups", () => {
     expect(sep.getAttribute("aria-orientation")).toBe("horizontal");
     expect(sep.getAttribute("aria-label")).toBe("Resize Styles");
     expect(sep.getAttribute("aria-valuenow")).toBe("300");
-    expect(sep.getAttribute("aria-valuemin")).toBe("188");
-    // Styles and Paragraph share 600 px; Paragraph keeps its 188.
-    expect(sep.getAttribute("aria-valuemax")).toBe("412");
+    expect(sep.getAttribute("aria-valuemin")).toBe("198");
+    // Styles and Paragraph share 600 px; Paragraph keeps its 198.
+    expect(sep.getAttribute("aria-valuemax")).toBe("402");
     act(() => sep.focus());
     await press("ArrowDown");
     expect(sep.getAttribute("aria-valuenow")).toBe("308");
     await press("ArrowDown", { shiftKey: true });
     expect(sep.getAttribute("aria-valuenow")).toBe("348");
     await press("Home");
-    expect(sep.getAttribute("aria-valuenow")).toBe("188");
+    expect(sep.getAttribute("aria-valuenow")).toBe("198");
     // Never under the group's working minimum.
     await press("ArrowUp");
-    expect(sep.getAttribute("aria-valuenow")).toBe("188");
+    expect(sep.getAttribute("aria-valuenow")).toBe("198");
     await press("End");
-    expect(sep.getAttribute("aria-valuenow")).toBe("412");
+    expect(sep.getAttribute("aria-valuenow")).toBe("402");
     const stored = await shell.stored();
     const styles = stored.workspaces.design.docks.right.groups[0];
-    expect(styles.tabs[0].height).toBe(412);
+    expect(styles.tabs[0].height).toBe(402);
     // Not a workspace undo step.
     expect(undoState(shell)).toBe("disabled");
     // Enter shares the dock's height again.

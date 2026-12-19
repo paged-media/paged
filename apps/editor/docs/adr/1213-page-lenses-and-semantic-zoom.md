@@ -165,3 +165,10 @@ it ("Search in Pages · Stories · …"), and a click runs the same search there
 
 The Document map: Headings and Objects commands (MN-3) open the map on Structure and Layers.
 Claimed by DL-15.04 in `test/panels/document-map-host.dom.test.tsx`.
+
+## Amendment 2026-12-19: the rulers always have minor ticks
+
+The brief's rulers have ticks between their labels at every zoom, so the fifths and quarters of a
+step are drawn in every tier where they stay 3 px apart. What the detail tier adds is the tenths
+(`data-ruler-minor="fine"`). The corner between the rulers names the unit, and the vertical ruler's
+labels are turned.

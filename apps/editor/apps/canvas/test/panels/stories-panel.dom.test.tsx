@@ -26,7 +26,7 @@
 // story's status with its reflow allowance); Back returns to the list as it
 // was.
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { covers } from "@paged-media/test-kit";
@@ -43,6 +43,9 @@ import {
 } from "./support/structure";
 
 afterEach(unmountAll);
+// The detail loads on demand: compiled here, however busy the machine is,
+// and not inside a test's wait for it.
+beforeAll(() => import("../../src/panels/structure/story-detail"), 60_000);
 
 type H = PanelHarness<undefined>;
 

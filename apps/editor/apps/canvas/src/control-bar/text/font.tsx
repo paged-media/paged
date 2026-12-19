@@ -55,7 +55,12 @@ export function familyStanding(
   return { missing, fallback: missing ? fallback : null };
 }
 
-export function FontFamily() {
+export function FontFamily({
+  compact = false,
+}: {
+  /** A narrow bar: the warning sign says the notice, in its title. */
+  compact?: boolean;
+}) {
   const strings = useStrings();
   const registries = useRegistries();
   const field = useObjectProperty({
@@ -99,7 +104,7 @@ export function FontFamily() {
         testId="font-family"
         options={options}
         nameOf={name}
-        width={124}
+        width={160}
         before={
           standing.missing ? (
             <span
@@ -112,14 +117,14 @@ export function FontFamily() {
                 display: "inline-flex",
               }}
             >
-              <Icon name="ui-warn" size={12} />
+              <Icon name="ui-warn" size={15} />
             </span>
           ) : null
         }
       />
-      {standing.missing ? (
+      {standing.missing && !compact ? (
         <>
-          <span data-font-fallback="" title={title} style={note}>
+          <span data-font-fallback="" title={title} className="pg-bar-note">
             {standing.fallback
               ? strings.t(PICK.fallback, { face: standing.fallback })
               : strings.t(PICK.noFallback)}
@@ -133,7 +138,7 @@ export function FontFamily() {
                 .invoke("paged.panel.show.paged.fonts")
                 .catch(() => {})
             }
-            style={linkButton}
+            className="pg-bar-link"
           >
             {strings.t(PICK.reviewUses)}
           </button>
@@ -178,19 +183,3 @@ export function FontFace() {
     />
   );
 }
-
-const note: React.CSSProperties = {
-  fontSize: 11.5,
-  color: "var(--pg-muted-fg)",
-  whiteSpace: "nowrap",
-};
-
-const linkButton: React.CSSProperties = {
-  padding: "2px 4px",
-  border: "none",
-  background: "transparent",
-  color: "var(--pg-link)",
-  fontSize: 12,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};

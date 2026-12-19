@@ -1324,8 +1324,10 @@ pub enum Mutation {
     /// v58 (C-29) — InDesign's **Type on a Path**: flow an existing
     /// story along an existing path element. `element_id` must be a
     /// Rectangle / GraphicLine / Polygon (the kinds the renderer's
-    /// text-path pass walks); the story must exist and must not
-    /// already flow into a text frame or onto another path. The
+    /// text-path pass walks); the story must exist and must not already
+    /// flow onto another path. A story in text frames moves onto the path
+    /// (v93, engine ADR 1398) with its id and comments; its frames take a
+    /// new, empty story; one undo step. The
     /// optional knobs are the ones the renderer HONOURS:
     /// `path_type_alignment` (`BaselinePathType` default /
     /// `CenterPathType` / `AscenderPathType` / `DescenderPathType`),
@@ -2758,6 +2760,38 @@ pub enum Mutation {
     /// `duplicatePage` copies a page's. Undoable in one step.
     DuplicateSpread {
         spread: String,
+    },
+    /// v93 (engine ADR 1398) — one InDesign effect field of page item
+    /// `element_id`'s fill, stroke or content `target`: `path` is the object
+    /// path (`frameDropShadowSize`, `frameInnerGlowEnabled`, …), so a drop
+    /// shadow on the text or the stroke is set, and switched off, alone.
+    /// `Set` reaches it by the twin's name (`frameContentDropShadowSize`).
+    /// Refused for a target without the effect's slot (a polygon's stroke
+    /// has no drop shadow). Undoable in one step.
+    SetTargetEffectProperty {
+        element_id: ElementId,
+        target: paged_mutate::EffectTargetName,
+        path: paged_mutate::PropertyPath,
+        value: paged_mutate::Value,
+    },
+    /// v93 (engine ADR 1398) — lock or unlock ruler guide `guide_id` (its
+    /// `Guide/<spread>/<n>` id): a locked guide stays where it is, a
+    /// `moveGuide` on it is refused, and `GuideSummary.locked` says so.
+    /// Undoable in one step.
+    SetGuideLocked {
+        guide_id: String,
+        locked: bool,
+    },
+    /// v93 (engine ADR 1398) — move page item `frame_id` onto page
+    /// `page_id`, which may be on another spread, and place it there with
+    /// `transform` in that page's space (its origin at `(0, 0)`, as
+    /// `moveFrame` takes it). A move to another spread re-parents the item
+    /// and keeps its id, so a comment on its text and its links follow it.
+    /// One undo step. Master pages and group members are refused.
+    MoveFrameToPage {
+        frame_id: String,
+        page_id: PageId,
+        transform: [f32; 6],
     },
     /// v93 (engine ADR 1399) — put a remedy the template's author approves
     /// in force on `frame_id`, a target of the text field `field` (its own

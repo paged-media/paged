@@ -63,6 +63,7 @@ import type {
   ObjectQuery,
   ObjectValue,
   ObjectWrite,
+  PageSummary,
   PropertySchema,
   TypedCommandContribution,
   ValueType,
@@ -594,24 +595,19 @@ export function contributeSlideObjectModel(
     }
   }
 
+  // One read for every page: the list carries each page's labels, and this
+  // runs after every change of any document, a deck or not.
   async function pages(): Promise<DeckPage[]> {
-    const out: DeckPage[] = [];
-    for (const address of await objects.query("page")) {
-      const a = parseAddress(address);
-      if (a?.kind !== "page") continue;
-      const ix = await objects.get(address, "index");
-      const labels = await objects.get(address, "labels");
-      const raw =
-        labels.kind === "value"
-          ? (labels.value as Record<string, string> | null)?.[LABEL_KEY]
-          : undefined;
-      out.push({
-        id: a.id,
-        index: ix.kind === "value" ? Number(ix.value) : out.length + 1,
-        label: parseLabel<PageLabel>(raw),
-      });
-    }
-    return out.sort((x, y) => x.index - y.index);
+    const rows = await host.document.collection<PageSummary>("pages");
+    return rows
+      .map((p) => ({
+        id: p.selfId,
+        index: p.index,
+        label: parseLabel<PageLabel>(
+          p.pluginMetadata?.find((m) => m.key === LABEL_KEY)?.value,
+        ),
+      }))
+      .sort((x, y) => x.index - y.index);
   }
 
   /** The deck, or null when the document is not one (no label, no cache). */

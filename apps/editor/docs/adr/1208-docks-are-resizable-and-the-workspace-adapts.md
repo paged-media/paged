@@ -206,3 +206,15 @@ names the shortcut this platform runs Focus with, read from the keybindings
 fit stay independent of Focus. The cockpit's Focus is unchanged. Tests:
 `apps/canvas/test/shell/direct-layout-focus.dom.test.tsx` (DL-07.12),
 `packages/shell/test/direct-layout/focus-regions.test.ts`.
+
+## Amendment 2026-12-19: the document row and the shelf belong to the canvas
+
+In the Direct Layout body the tool rail and the left dock run from the bar to the foot of the
+window. The document row stands over the canvas alone, and the shelf under the canvas and the right
+dock, whose last 40 px are All panels at the dock's own width (the brief's reference scene). In the
+form workspace, where the form comes first, the row stays on top of both.
+
+The allocator follows. A dock's column is what stands beside it: the left dock's reaches the foot,
+the right dock's ends at the shelf. The document row has the canvas's width, so the docks decide
+first: step 4 is now the drawers, and step 5 condenses the document tabs. A group's working minimum
+is a 38 px header and 160 px of content at Standard.

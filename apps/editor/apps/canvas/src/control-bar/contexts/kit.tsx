@@ -25,6 +25,7 @@
 
 import type { SwatchSummary } from "@paged-media/client";
 import {
+  BarSelect,
   SwatchChooser,
   useChipPaint,
   useCollection,
@@ -32,7 +33,6 @@ import {
   type useObjectProperty,
 } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
-import { KitSelect } from "@paged-media/ui";
 import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { OB } from "./messages";
@@ -54,7 +54,7 @@ export function BarReadout({
       data-control-field={testId}
       role="status"
       title={title}
-      style={readoutStyle}
+      className="pg-bar-readout"
     >
       {children}
     </span>
@@ -89,13 +89,7 @@ export function BarButton({
       aria-keyshortcuts={keys}
       disabled={disabled}
       onClick={onClick}
-      style={{
-        ...buttonStyle,
-        ...(pressed
-          ? { background: "var(--pg-selected-ref)", color: "var(--pg-link)" }
-          : {}),
-        ...(disabled ? { opacity: 0.5, cursor: "default" } : {}),
-      }}
+      className="pg-bar-button"
     >
       {children}
     </button>
@@ -123,8 +117,7 @@ export function BarChoice<V extends string>({
 }) {
   const known = value !== null && options.some(([v]) => v === value);
   return (
-    <KitSelect
-      className="max-w-[180px]"
+    <BarSelect
       data-control-field={testId}
       aria-label={label}
       title={label}
@@ -145,7 +138,7 @@ export function BarChoice<V extends string>({
           {text}
         </option>
       ))}
-    </KitSelect>
+    </BarSelect>
   );
 }
 
@@ -217,12 +210,12 @@ export function PaintControl({
         title={field.error ? `${label} — ${field.error}` : label}
         disabled={!commit}
         onClick={() => setOpen(!open)}
-        style={buttonStyle}
+        className="pg-bar-button"
       >
         <span
           aria-hidden="true"
+          className="pg-bar-chip"
           style={{
-            ...chipStyle,
             background:
               paint.kind === "swatch"
                 ? (hex ?? "var(--pg-muted)")
@@ -262,40 +255,6 @@ export function PaintControl({
     </span>
   );
 }
-
-export const readoutStyle: CSSProperties = {
-  fontFamily: "var(--font-value, var(--font-sans))",
-  fontVariantNumeric: "tabular-nums",
-  fontSize: 12,
-  color: "var(--pg-fg)",
-  whiteSpace: "nowrap",
-  lineHeight: "26px",
-};
-
-export const buttonStyle: CSSProperties = {
-  height: 26,
-  minWidth: 26,
-  padding: "0 8px",
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  font: "inherit",
-  fontSize: 12,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};
-
-const chipStyle: CSSProperties = {
-  width: 14,
-  height: 14,
-  borderRadius: 2,
-  border: "1px solid var(--chrome-divider)",
-  flexShrink: 0,
-};
 
 /** A bar control's popover, under it: the swatch chooser, a merge's
  *  question. */

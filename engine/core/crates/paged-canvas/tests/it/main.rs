@@ -114,6 +114,7 @@ mod page_ops;
 mod page_space_geometry;
 mod paint_invalidation;
 mod paint_v2;
+mod panel_gaps;
 mod paragraph_address;
 mod paragraph_composer_path;
 mod paragraph_keep_start_paths;

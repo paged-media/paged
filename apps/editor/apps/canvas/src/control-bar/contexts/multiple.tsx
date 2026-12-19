@@ -164,26 +164,24 @@ function AlignRow({
   const strings = useStrings();
   const { run, paused, store } = useAlign();
   return (
-    <span style={{ display: "inline-flex", gap: 2 }}>
+    <span
+      className="pg-bar-segments"
+      onPointerEnter={() => previewAlignReference(store, true)}
+      onPointerLeave={() => previewAlignReference(store, false)}
+      onFocus={() => previewAlignReference(store, true)}
+      onBlur={() => previewAlignReference(store, false)}
+    >
       {buttons.map(([kind, icon, title]) => (
-        <span
+        <ToolPill
           key={kind}
-          className="contents"
-          onPointerEnter={() => previewAlignReference(store, true)}
-          onPointerLeave={() => previewAlignReference(store, false)}
-          onFocus={() => previewAlignReference(store, true)}
-          onBlur={() => previewAlignReference(store, false)}
-        >
-          <ToolPill
-            icon={icon}
-            title={strings.t(paused ? OB.keyPaused : title)}
-            disabled={paused}
-            onClick={() => run(kind)}
-            testId={
-              kind.startsWith("space") ? `distribute-${kind}` : `align-${kind}`
-            }
-          />
-        </span>
+          icon={icon}
+          title={strings.t(paused ? OB.keyPaused : title)}
+          disabled={paused}
+          onClick={() => run(kind)}
+          testId={
+            kind.startsWith("space") ? `distribute-${kind}` : `align-${kind}`
+          }
+        />
       ))}
     </span>
   );

@@ -24,6 +24,8 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
+  type Ref,
 } from "react";
 import { createPortal } from "react-dom";
 import { t, useStrings } from "@paged-media/strings";
@@ -35,6 +37,7 @@ import type {
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
 
+import { Icon } from "../icons";
 import { useCanvasClient } from "../state/canvas-client-context";
 import { rampCss, type RampStop } from "../color/GradientRamp";
 import { sendAsOne, useBindings } from "../catalog/binding-hook";
@@ -50,6 +53,8 @@ import {
 import { contentSelectionInactive } from "../state/commands/tool-commands";
 import { IconButton, LoadFailed } from "@paged-media/panel-kit";
 import { FILL_STROKE } from "./messages";
+import { flyoutPlacement } from "./rail/RailTooltip";
+import { SLOT } from "./rail/styles";
 import { usePortalContainer } from "../state/editor-root";
 import { useCollectionRead } from "../catalog/use-collection";
 import { useEscapeHandler } from "../interaction/escape-arbiter";
@@ -102,7 +107,7 @@ function unwrapColorRef(v: Value | null): string | null {
  * docs' scripting lab), and they are not drawn (editor ADR 274, amendment
  * of 2026-11-18).
  */
-export function RailFillStroke() {
+export function RailFillStroke({ compact = false }: { compact?: boolean }) {
   const registries = useRegistries();
   const tools = useRegistryView(registries.tools);
   const features = useRegistryView(registries.features);
@@ -118,10 +123,13 @@ export function RailFillStroke() {
   // Who may fill a template's fields or look at it paints nothing.
   const role = useSessionRole();
   const paints = role !== "filler" && role !== "viewer";
-  return makes && paints ? <FillStrokeCluster /> : null;
+  return makes && paints ? <FillStrokeCluster compact={compact} /> : null;
 }
 
-export function FillStrokeCluster() {
+/** `compact` (the Direct Layout rail, the brief's §03): the two wells
+ *  overlap with the swap at their corner, and the rest stands in the
+ *  picker either opens. */
+export function FillStrokeCluster({ compact = false }: { compact?: boolean }) {
   const portalContainer = usePortalContainer();
   const strings = useStrings();
   const { activeWell, setActiveWell, affects, toggleAffects } =
@@ -460,117 +468,101 @@ export function FillStrokeCluster() {
     };
   }, [registries]);
 
-  const [picker, setPicker] = useState<{ left: number; top: number } | null>(
-    null,
-  );
-  const wellsRef = useRef<HTMLDivElement | null>(null);
+  const [picker, setPicker] = useState<
+    ({ left: number } & ReturnType<typeof flyoutPlacement>) | null
+  >(null);
+  const fillWell = useRef<HTMLButtonElement | null>(null);
 
   const openPicker = (well: FillStrokeWell) => {
     setActiveWell(well);
-    const rect = wellsRef.current?.getBoundingClientRect();
-    if (rect) setPicker({ left: rect.right + 6, top: rect.top });
+    const rect = fillWell.current?.getBoundingClientRect();
+    if (rect)
+      setPicker({
+        left: rect.right + 6,
+        ...flyoutPlacement(rect, window.innerHeight),
+      });
   };
 
-  return (
-    <div style={clusterStyle} data-fill-stroke-cluster="ready">
-      {/* Overlapping fill (front) + stroke (back) wells. */}
-      <div
-        ref={wellsRef}
-        style={{ position: "relative", width: 30, height: 30 }}
-      >
-        <Well
-          kind="stroke"
-          hex={strokeHex}
-          isNone={strokeRef === null && !stroke.mixed}
-          mixed={stroke.mixed === true}
-          active={activeWell === "stroke"}
-          style={{ right: 0, bottom: 0 }}
-          onOpen={() => openPicker("stroke")}
-          ring
-        />
-        <Well
-          kind="fill"
-          hex={fillHex}
-          isNone={fillRef === null && !fill.mixed}
-          mixed={fill.mixed === true}
-          active={activeWell === "fill"}
-          style={{ left: 0, top: 0 }}
-          onOpen={() => openPicker("fill")}
-        />
-      </div>
-
+  // Swap, the default pair, the last colour, gradient and None, and what
+  // they colour: on the cockpit's rail, or in the compact rail's picker.
+  const actions = (
+    <>
       {/* Swap (X) + default (D). */}
-      <div style={miniRow}>
-        <IconButton
-          label={strings.t(FILL_STROKE.swap)}
-          title={strings.t(FILL_STROKE.swapKey)}
-          data-fs-swap
-          disabled={noTarget && !defaultsOpen}
-          onClick={swap}
-          style={miniBtn}
-        >
-          ⇄
-        </IconButton>
-        <IconButton
-          label={strings.t(FILL_STROKE.default)}
-          title={strings.t(FILL_STROKE.defaultKey)}
-          data-fs-default
-          disabled={noTarget && !defaultsOpen}
-          onClick={applyDefault}
-          style={miniBtn}
-        >
-          ▣
-        </IconButton>
-      </div>
+      <IconButton
+        label={strings.t(FILL_STROKE.swap)}
+        title={strings.t(FILL_STROKE.swapKey)}
+        data-fs-swap
+        disabled={noTarget && !defaultsOpen}
+        onClick={swap}
+        style={targetStyle}
+      >
+        <span style={markStyle}>⇄</span>
+      </IconButton>
+      <IconButton
+        label={strings.t(FILL_STROKE.default)}
+        title={strings.t(FILL_STROKE.defaultKey)}
+        data-fs-default
+        disabled={noTarget && !defaultsOpen}
+        onClick={applyDefault}
+        style={targetStyle}
+      >
+        <span style={markStyle}>▣</span>
+      </IconButton>
 
       {/* Apply: [colour] · [gradient (disabled)] · [None]. */}
-      <div style={miniRow}>
-        <IconButton
-          label={strings.t(FILL_STROKE.applyColor)}
-          title={strings.t(FILL_STROKE.applyColor)}
-          data-fs-apply-color
-          disabled={!canApply}
-          onClick={() => apply(lastSolid.current)}
+      <IconButton
+        label={strings.t(FILL_STROKE.applyColor)}
+        title={strings.t(FILL_STROKE.applyColor)}
+        data-fs-apply-color
+        disabled={!canApply}
+        onClick={() => apply(lastSolid.current)}
+        style={targetStyle}
+      >
+        <span
           style={{
-            ...miniBtn,
+            ...markStyle,
             background: "var(--chrome-menu-text)",
             color: "var(--elevated)",
           }}
         >
           ◼
-        </IconButton>
-        <button
-          type="button"
-          title={
-            gradients.length > 0
-              ? strings.t(FILL_STROKE.applyGradient)
-              : strings.t(FILL_STROKE.noGradients)
-          }
-          data-fs-apply-gradient
-          disabled={!canApply || gradients.length === 0}
-          onClick={applyGradient}
+        </span>
+      </IconButton>
+      <button
+        type="button"
+        title={
+          gradients.length > 0
+            ? strings.t(FILL_STROKE.applyGradient)
+            : strings.t(FILL_STROKE.noGradients)
+        }
+        data-fs-apply-gradient
+        disabled={!canApply || gradients.length === 0}
+        onClick={applyGradient}
+        style={targetStyle}
+      >
+        <span
           style={{
-            ...miniBtn,
+            ...markStyle,
             ...(gradients.length > 0
               ? {
                   background: chipStops
                     ? rampCss(chipStops)
                     : "linear-gradient(135deg, var(--chrome-slot-active), var(--chrome-divider))",
                 }
-              : { opacity: 0.4, cursor: "not-allowed" }),
+              : { opacity: 0.4 }),
           }}
         />
-        <button
-          type="button"
-          title={strings.t(FILL_STROKE.applyNone)}
-          data-fs-apply-none
-          disabled={!canApply}
-          onClick={() => apply(null)}
-          style={miniBtn}
-        >
-          <NoneGlyph />
-        </button>
-      </div>
+      </button>
+      <button
+        type="button"
+        title={strings.t(FILL_STROKE.applyNone)}
+        data-fs-apply-none
+        disabled={!canApply}
+        onClick={() => apply(null)}
+        style={targetStyle}
+      >
+        <NoneGlyph />
+      </button>
 
       {/* J — formatting affects container vs. text. */}
       <IconButton
@@ -582,57 +574,170 @@ export function FillStrokeCluster() {
         })}
         data-fs-affects={affects}
         onClick={toggleAffects}
+        style={targetStyle}
+      >
+        <span
+          style={{
+            ...markStyle,
+            ...(affects === "text"
+              ? {
+                  background: "var(--chrome-slot-active)",
+                  color: "var(--elevated)",
+                }
+              : {}),
+          }}
+        >
+          {affects === "text" ? "T" : "□"}
+        </span>
+      </IconButton>
+    </>
+  );
+  const defaultsToggle = noTarget && docDefaults != null && (
+    <IconButton
+      label={strings.t(COLOR.newObjectDefault)}
+      title={strings.t(COLOR.newObjectDefault)}
+      aria-pressed={editDefaults}
+      data-fs-defaults={editDefaults ? "on" : "off"}
+      onClick={() => setEditDefaults(!editDefaults)}
+      style={targetStyle}
+    >
+      <span
         style={{
-          ...miniBtn,
-          width: 30,
-          fontSize: 10,
-          background:
-            affects === "text"
-              ? "var(--chrome-slot-active)"
-              : "var(--elevated)",
-          color:
-            affects === "text" ? "var(--elevated)" : "var(--chrome-menu-text)",
+          ...markStyle,
+          ...(editDefaults
+            ? {
+                background: "var(--pg-selected-ref)",
+                color: "var(--pg-selected-ref-fg)",
+              }
+            : {}),
         }}
       >
-        {affects === "text" ? "T" : "□"}
-      </IconButton>
+        ✦
+      </span>
+    </IconButton>
+  );
+  const needsTarget = noTarget && docDefaults != null && !editDefaults;
+
+  const pickerPortal =
+    picker &&
+    createPortal(
+      <>
+        <div
+          style={{ position: "fixed", inset: 0, zIndex: 50 }}
+          onClick={() => setPicker(null)}
+          aria-hidden
+        />
+        <SwatchPicker
+          style={{
+            ...picker,
+            position: "fixed",
+            maxHeight: Math.min(
+              compact ? COMPACT_PICKER_MAX_HEIGHT : PICKER_MAX_HEIGHT,
+              picker.maxHeight,
+            ),
+            zIndex: 51,
+          }}
+          onPick={(id) => {
+            apply(id);
+            setPicker(null);
+          }}
+          onNone={() => {
+            apply(null);
+            setPicker(null);
+          }}
+          onClose={() => setPicker(null)}
+        >
+          {compact && (
+            <>
+              <div role="group" style={pickerActionsStyle}>
+                {actions}
+                {defaultsToggle}
+              </div>
+              {needsTarget && (
+                <div style={pickerHintStyle}>
+                  {strings.t(COLOR.defaultsHint)}
+                </div>
+              )}
+            </>
+          )}
+        </SwatchPicker>
+      </>,
+      portalContainer ?? document.body,
+    );
+
+  const wells = (
+    <>
+      <Well
+        ref={fillWell}
+        kind="fill"
+        hex={fillHex}
+        isNone={fillRef === null && !fill.mixed}
+        mixed={fill.mixed === true}
+        active={activeWell === "fill"}
+        onOpen={() => openPicker("fill")}
+        {...(compact ? { corner: "start", colours: affects } : {})}
+      />
+      <Well
+        kind="stroke"
+        hex={strokeHex}
+        isNone={strokeRef === null && !stroke.mixed}
+        mixed={stroke.mixed === true}
+        active={activeWell === "stroke"}
+        onOpen={() => openPicker("stroke")}
+        ring
+        {...(compact ? { corner: "end" } : {})}
+      />
+    </>
+  );
+
+  if (compact)
+    return (
+      <div
+        style={compactStyle}
+        data-fill-stroke-cluster="ready"
+        data-fs-affects={affects}
+      >
+        {wells}
+        <button
+          type="button"
+          aria-label={strings.t(FILL_STROKE.swap)}
+          title={strings.t(FILL_STROKE.swapKey)}
+          data-fs-swap="corner"
+          disabled={noTarget && !defaultsOpen}
+          onClick={swap}
+          style={cornerSwapStyle}
+        >
+          <Icon name="ui-swap" size={12} />
+        </button>
+        {needsTarget && (
+          <span role="note" data-fs-no-target="" style={srOnly}>
+            {strings.t(COLOR.defaultsHint)}
+          </span>
+        )}
+        {pickerPortal}
+      </div>
+    );
+
+  return (
+    <div style={clusterStyle} data-fill-stroke-cluster="ready">
+      {/* Fill, then stroke: each its own target, side by side where the
+          rail has two columns. */}
+      {wells}
+      {actions}
 
       {/* Nothing selected: what the wells need, and the explicit choice
           of the defaults of the next object. */}
-      {noTarget && docDefaults != null && (
-        <>
-          <IconButton
-            label={strings.t(COLOR.newObjectDefault)}
-            title={strings.t(COLOR.newObjectDefault)}
-            aria-pressed={editDefaults}
-            data-fs-defaults={editDefaults ? "on" : "off"}
-            onClick={() => setEditDefaults(!editDefaults)}
-            style={{
-              ...miniBtn,
-              width: 30,
-              fontSize: 10,
-              background: editDefaults
-                ? "var(--pg-selected-ref)"
-                : "var(--elevated)",
-              color: editDefaults
-                ? "var(--pg-selected-ref-fg)"
-                : "var(--chrome-menu-text)",
-            }}
-          >
-            ✦
-          </IconButton>
-          {!editDefaults && (
-            <div
-              role="note"
-              data-fs-no-target=""
-              style={hintStyle}
-              title={strings.t(COLOR.defaultsHint)}
-            >
-              <span aria-hidden="true">—</span>
-              <span style={srOnly}>{strings.t(COLOR.defaultsHint)}</span>
-            </div>
-          )}
-        </>
+      {defaultsToggle}
+      {needsTarget && (
+        <div
+          role="note"
+          data-fs-no-target=""
+          style={hintStyle}
+          title={strings.t(COLOR.defaultsHint)}
+        >
+          <span aria-hidden="true">—</span>
+          <span style={srOnly}>{strings.t(COLOR.defaultsHint)}</span>
+        </div>
       )}
       {!canApply && docDefaults == null && (
         <div style={hintStyle} title={strings.t(FILL_STROKE.waiting)}>
@@ -640,34 +745,7 @@ export function FillStrokeCluster() {
         </div>
       )}
 
-      {picker &&
-        createPortal(
-          <>
-            <div
-              style={{ position: "fixed", inset: 0, zIndex: 50 }}
-              onClick={() => setPicker(null)}
-              aria-hidden
-            />
-            <SwatchPicker
-              style={{
-                position: "fixed",
-                left: picker.left,
-                top: picker.top,
-                zIndex: 51,
-              }}
-              onPick={(id) => {
-                apply(id);
-                setPicker(null);
-              }}
-              onNone={() => {
-                apply(null);
-                setPicker(null);
-              }}
-              onClose={() => setPicker(null)}
-            />
-          </>,
-          portalContainer ?? document.body,
-        )}
+      {pickerPortal}
     </div>
   );
 }
@@ -678,9 +756,11 @@ function Well({
   isNone,
   mixed,
   active,
-  style,
   onOpen,
   ring,
+  corner,
+  colours,
+  ref,
 }: {
   kind: FillStrokeWell;
   hex: string | null;
@@ -689,13 +769,18 @@ function Well({
    *  face, distinct from None's red slash. */
   mixed?: boolean;
   active: boolean;
-  style: CSSProperties;
   onOpen: () => void;
   ring?: boolean;
+  /** Its corner of the compact cluster, where the two overlap. */
+  corner?: "start" | "end";
+  /** What a fill colours (J): the text's shows a T. */
+  colours?: "container" | "text";
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const strings = useStrings();
   return (
     <button
+      ref={ref}
       type="button"
       data-well={kind}
       data-active={active ? "true" : "false"}
@@ -705,32 +790,42 @@ function Well({
           : strings.t(FILL_STROKE.strokeWell)
       }
       onClick={onOpen}
-      style={{
-        position: "absolute",
-        width: 20,
-        height: 20,
-        border: active
-          ? "2px solid var(--chrome-slot-active)"
-          : "1px solid var(--chrome-divider)",
-        borderRadius: 3,
-        padding: 0,
-        cursor: "pointer",
-        // Stroke well reads as a hollow square (ring); fill is
-        // solid; a heterogeneous multi-selection reads as a
-        // diagonal split (distinct from None's red slash).
-        background: mixed
-          ? "linear-gradient(135deg, var(--chrome-rail-bg) 47%, var(--chrome-divider) 47%, var(--chrome-divider) 53%, var(--chrome-rail-bg) 53%)"
-          : isNone
-            ? "var(--elevated)"
-            : (hex ?? "var(--chrome-divider)"),
-        // The stroke well's "hollow square" — the hole shows the
-        // rail through it, so it must track the chrome surface.
-        boxShadow: ring ? "inset 0 0 0 4px var(--chrome-rail-bg)" : undefined,
-        ...style,
-      }}
+      style={
+        corner
+          ? { ...targetStyle, ...cornerStyle(corner), zIndex: active ? 2 : 1 }
+          : targetStyle
+      }
       data-mixed={mixed || undefined}
     >
-      {isNone && !mixed && <NoneOverlay />}
+      <span
+        style={{
+          ...markStyle,
+          position: "relative",
+          width: corner ? 22 : 20,
+          height: corner ? 22 : 20,
+          border: active
+            ? `2px solid var(${corner ? "--pg-text-primary" : "--chrome-slot-active"})`
+            : `1px solid var(${corner ? "--pg-field-outline" : "--chrome-divider"})`,
+          // Stroke well reads as a hollow square (ring); fill is
+          // solid; a heterogeneous multi-selection reads as a
+          // diagonal split (distinct from None's red slash).
+          background: mixed
+            ? "linear-gradient(135deg, var(--chrome-rail-bg) 47%, var(--chrome-divider) 47%, var(--chrome-divider) 53%, var(--chrome-rail-bg) 53%)"
+            : isNone
+              ? "var(--elevated)"
+              : (hex ?? "var(--chrome-divider)"),
+          // The stroke well's "hollow square" — the hole shows the
+          // rail through it, so it must track the chrome surface.
+          boxShadow: ring ? "inset 0 0 0 4px var(--chrome-rail-bg)" : undefined,
+        }}
+      >
+        {isNone && !mixed && <NoneOverlay />}
+        {colours === "text" && (
+          <span aria-hidden style={textMarkStyle}>
+            T
+          </span>
+        )}
+      </span>
     </button>
   );
 }
@@ -771,11 +866,14 @@ function SwatchPicker({
   onPick,
   onNone,
   onClose,
+  children,
 }: {
   style?: CSSProperties;
   onPick: (id: string) => void;
   onNone: () => void;
   onClose: () => void;
+  /** Above the search: the compact rail's other actions. */
+  children?: ReactNode;
 }) {
   const strings = useStrings();
   const read = useCollectionRead<SwatchSummary>("swatches");
@@ -791,6 +889,7 @@ function SwatchPicker({
       style={{ ...pickerStyle, ...style }}
       data-swatch-picker={read.items ? "ready" : "loading"}
     >
+      {children}
       <input
         type="search"
         autoFocus
@@ -836,7 +935,7 @@ function NoneOverlay() {
 }
 function NoneGlyph() {
   return (
-    <svg viewBox="0 0 16 16" width={14} height={14} aria-hidden>
+    <svg viewBox="0 0 16 16" width={18} height={18} aria-hidden>
       <rect
         x={1.5}
         y={1.5}
@@ -858,28 +957,109 @@ function NoneGlyph() {
   );
 }
 
+// As many columns of targets as the rail has room for: one, or two.
 const clusterStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "center",
-  gap: 4,
+  justifySelf: "stretch",
+  display: "grid",
+  gridTemplateColumns: `repeat(auto-fit, ${SLOT})`,
+  columnGap: 2,
+  justifyContent: "center",
+  justifyItems: "center",
 };
 
-const miniRow: CSSProperties = { display: "flex", gap: 2 };
+const WELL_OFFSET = 16;
 
-const miniBtn: CSSProperties = {
-  width: 14,
-  height: 14,
+/** The two wells over each other: the second begins where the first's
+ *  middle ends, so each keeps its own middle. Touch-sized, they stand one
+ *  below the other, for the rail is no wider than one, and the swap in the
+ *  corner they leave free goes (globals.css). */
+const compactStyle: CSSProperties = {
+  position: "relative",
+  width: `calc(${SLOT} + ${WELL_OFFSET}px)`,
+  height: `calc(${SLOT} * 1.58)`,
+  maxWidth: "100%",
+};
+
+const cornerStyle = (corner: "start" | "end"): CSSProperties => ({
+  position: "absolute",
+  ...(corner === "start" ? { left: 0, top: 0 } : { right: 0, bottom: 0 }),
+});
+
+/** The swap mark at the wells' free corner. A small target: X does the
+ *  same, and so does the full-sized one in the wells' picker. */
+const cornerSwapStyle: CSSProperties = {
+  position: "absolute",
+  right: 0,
+  top: 0,
+  width: WELL_OFFSET,
+  height: WELL_OFFSET,
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-  border: "1px solid var(--chrome-divider)",
+  padding: 0,
+  border: "none",
   borderRadius: 3,
-  background: "var(--elevated)",
+  background: "transparent",
+  color: "var(--pg-text-secondary)",
+  cursor: "pointer",
+};
+
+const textMarkStyle: CSSProperties = {
+  position: "absolute",
+  left: -4,
+  top: -4,
+  width: 11,
+  height: 11,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  borderRadius: 2,
+  background: "var(--pg-panel)",
+  color: "var(--pg-text-primary)",
+  fontSize: 9,
+  fontWeight: 600,
+};
+
+const pickerActionsStyle: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: 2,
+};
+
+const pickerHintStyle: CSSProperties = {
+  fontSize: 11.5,
+  lineHeight: 1.35,
+  color: "var(--pg-text-secondary)",
+};
+
+/** What the pointer presses: a slot of the rail, its mark in the middle
+ *  (the brief's §04: keep the glyph inside a larger hit area). */
+const targetStyle: CSSProperties = {
+  width: SLOT,
+  height: SLOT,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  border: "none",
+  borderRadius: 5,
+  background: "transparent",
   color: "var(--chrome-menu-text)",
   cursor: "pointer",
   padding: 0,
-  fontSize: 9,
+};
+
+const markStyle: CSSProperties = {
+  width: 18,
+  height: 18,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  flexShrink: 0,
+  boxSizing: "border-box",
+  border: "1px solid var(--chrome-divider)",
+  borderRadius: 3,
+  background: "var(--elevated)",
+  fontSize: 11,
   lineHeight: 1,
 };
 
@@ -898,13 +1078,16 @@ const srOnly: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
+const PICKER_MAX_HEIGHT = 280;
+/** With the compact rail's actions above the search. */
+const COMPACT_PICKER_MAX_HEIGHT = 340;
+
 const pickerStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: 6,
   padding: 8,
   width: 196,
-  maxHeight: 280,
   overflowY: "auto",
   borderRadius: 6,
   border: "1px solid var(--chrome-divider)",

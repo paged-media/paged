@@ -114,12 +114,13 @@
   --pg-primary-soft: #eaf0ff; /* the selected-reference tint — a selection in the chrome, AI surface */
   --pg-destructive: #c81e1e;
   --elevated: #ffffff; /* popovers, command bar, flyouts */
-  --canvas-surround: #9a9a9e; /* the gray behind the pages */
+  --canvas-surround: #d9d9db; /* the pasteboard around the pages */
+  --canvas-surround-fg: #4a525d; /* a page's caption on it */
   --hover: rgba(0, 0, 0, 0.06); /* chrome hover wash */
   --selected-bg: var(--pg-primary-soft);
 
   /* ── chrome neutrals — tool rail / menu bar / panel chrome ──── */
-  --chrome-rail-bg: #f4f4f5; /* zinc-100 — tool rail, popover grips */
+  --chrome-rail-bg: #fafbfc; /* --pg-frame — tool rail, popover grips */
   --chrome-panel-bg: #fafafa; /* header / panel-tab strip            */
   --chrome-border: #dddddd; /* chrome hairline (header, rail edge) */
   --chrome-divider: #d4d4d8; /* zinc-300 — rail section dividers    */
@@ -139,6 +140,8 @@
        panel             --pg-panel            body and lists
        header            --pg-panel-header     dock tab row, quiet footer
        control bar       --pg-bar              the bar's continuous strip
+       frame             --pg-frame            header, tool rail, document
+                                               row and shelf around the work
        primary text      --pg-text-primary     titles, values, active tabs
        secondary text    --pg-text-secondary   labels, units, counts, sources
        field             --pg-field            an editable surface
@@ -157,6 +160,7 @@
   --pg-panel: #ffffff;
   --pg-panel-header: #f7f8fa;
   --pg-bar: #eceef1;
+  --pg-frame: #fafbfc;
   --pg-text-primary: #1b1d22;
   --pg-text-secondary: #505863;
   --pg-field: #ffffff;
@@ -276,11 +280,26 @@
   --density-dock-gutter: 6px; /* the gutter between dock groups */
   --density-gap: 8px; /* the vertical gap between controls */
   --density-pair-gap: 10px; /* the gap between paired fields */
+  --target: 28px; /* the smallest side of what the pointer presses */
   --chrome-header-h: 48px; /* the header */
   --chrome-toolbar-h: 44px; /* the current cockpit's one-row context toolbar */
   --chrome-tabstrip-h: 38px; /* the right dock's tab strip: a panel header */
   --chrome-titlebar-h: 34px; /* the canvas's document title bar */
   --chrome-modebar-h: 48px; /* the mode bar */
+}
+
+/* The pasteboard chosen apart from the interface (state/pasteboard.ts). */
+[data-paged-editor][data-pasteboard="light"] {
+  --canvas-surround: #d9d9db;
+  --canvas-surround-fg: #4a525d;
+}
+[data-paged-editor][data-pasteboard="medium"] {
+  --canvas-surround: #9a9a9e;
+  --canvas-surround-fg: #1b1d22;
+}
+[data-paged-editor][data-pasteboard="dark"] {
+  --canvas-surround: #454649;
+  --canvas-surround-fg: #d3d7de;
 }
 
 /* ── density presets — Comfortable and Compact, derived from Standard ──
@@ -366,6 +385,12 @@
   --density-control-h: 32px;
 }
 
+/* ── touch — a compact layout, or a coarse primary pointer ────────
+ * (state/compact.ts). 44 px is TOUCH_TARGET_PX. */
+[data-paged-editor][data-touch] {
+  --target: 44px;
+}
+
 /* ── DARK — deep zinc, the lifted blue accent, a near-black canvas
  *    surround so the pages pop. ─────────────────────────────────── */
 .dark {
@@ -405,12 +430,13 @@
   --pg-primary-soft: #344a76; /* --pg-selected-ref */
   --pg-destructive: #f0616d;
   --elevated: #232328;
-  --canvas-surround: #0e0e10; /* near-black behind pages */
+  --canvas-surround: #454649;
+  --canvas-surround-fg: #d3d7de;
   --hover: rgba(255, 255, 255, 0.06);
   --selected-bg: var(--pg-primary-soft);
 
   /* chrome */
-  --chrome-rail-bg: #1f1f23;
+  --chrome-rail-bg: #242529;
   --chrome-panel-bg: #1c1c20;
   --chrome-border: #2c2c31;
   --chrome-divider: #34343b;
@@ -425,6 +451,7 @@
   --pg-panel: #2b2c31;
   --pg-panel-header: #26272b;
   --pg-bar: #303136;
+  --pg-frame: #242529;
   --pg-text-primary: #f2f3f6;
   --pg-text-secondary: #c1c6d0;
   --pg-field: #202125;

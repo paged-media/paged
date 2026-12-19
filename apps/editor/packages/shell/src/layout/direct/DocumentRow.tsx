@@ -31,6 +31,8 @@
 //   contract (editor ADR 1236).
 // · Undo and Redo run the document's history (`paged.editor.undo`,
 //   `.redo`), never the workspace's (Window ▸ Undo workspace change).
+// · In a narrow row the page and the selection give way to the name
+//   (globals.css, `.pg-document-row`): the shelf and the bar say them too.
 // · Proof ▾ lists the View menu's screen modes (its "proof" group: Proof
 //   view, Outline, Overprint and Pixel Preview), checked as the menu
 //   checks them.
@@ -57,6 +59,7 @@ import { useChromeRegions } from "../../state/chrome-regions";
 import { useRegistryView } from "../../state/live";
 import { useOptionalPaged } from "../../state/paged-editor";
 import { useRegistries } from "../../state/registries-context";
+import { useScreenMode } from "../../state/screen-mode-context";
 import { useSelection } from "../../state/selection-context";
 import { useOptionalDocument } from "../../state/document-context";
 import {
@@ -78,6 +81,7 @@ export function DocumentRow({ status }: { status?: string }) {
   const strings = useStrings();
   return (
     <div
+      className="pg-document-row"
       data-dl-region="document-row"
       role="group"
       aria-label={strings.t(DL.documentRow)}
@@ -91,6 +95,7 @@ export function DocumentRow({ status }: { status?: string }) {
       <ReadinessBadge />
       <span style={dividerStyle} aria-hidden />
       <HistoryButtons />
+      <span style={dividerStyle} aria-hidden />
       <ProofChooser />
     </div>
   );
@@ -107,9 +112,14 @@ function Breadcrumb({ status }: { status?: string }) {
   const picked = usePageSelection();
   const order = (useOptionalDocument()?.handle?.pageIds ?? []).map(String);
   return (
-    <nav aria-label={strings.t(DL.breadcrumb)} data-dl-breadcrumb>
+    <nav
+      aria-label={strings.t(DL.breadcrumb)}
+      data-dl-breadcrumb
+      // It gives way to the tabs before they narrow.
+      style={{ minWidth: 0, flexShrink: 1000, overflow: "hidden" }}
+    >
       <ol style={crumbsStyle}>
-        <li style={crumbStyle}>
+        <li style={crumbStyle} data-dl-crumb="name">
           <DocumentName status={status} />
         </li>
         {page.count > 0 && page.index >= 0 && (
@@ -239,6 +249,7 @@ function ProofChooser() {
   const registries = useRegistries();
   const menus = useRegistryView(registries.menus);
   const commands = useRegistryView(registries.commands);
+  const { screenMode } = useScreenMode();
   const items = proofRows(menus.list()).filter(
     (m) =>
       commands.get(m.command!) !== undefined &&
@@ -249,9 +260,16 @@ function ProofChooser() {
     <DropdownMenu>
       <DropdownMenuTrigger
         data-dl-proof
+        data-screen-mode={screenMode}
         aria-label={strings.t(DL.proofOptions)}
-        style={chooserStyle}
+        // Any mode but Normal says so: the page isn't shown as edited.
+        style={
+          screenMode === "normal"
+            ? chooserStyle
+            : { ...chooserStyle, color: "var(--pg-link)" }
+        }
       >
+        <Icon name="ui-eye" size={16} />
         {strings.t(DL.proof)}
         <Icon name="ui-chevron-down" size={12} />
       </DropdownMenuTrigger>
@@ -321,9 +339,9 @@ const rowStyle: CSSProperties = {
   alignItems: "center",
   gap: 10,
   flexShrink: 0,
-  height: "calc(var(--density-control-h) + 4px)",
-  padding: "0 12px",
-  background: "var(--pg-panel-header)",
+  height: "calc(max(var(--density-control-h), var(--target)) + 4px)",
+  paddingInlineEnd: 12,
+  background: "var(--pg-frame)",
   color: "var(--pg-text-primary)",
   borderBottom: "1px solid var(--pg-group-perimeter)",
   fontSize: 13,
@@ -334,7 +352,7 @@ const crumbsStyle: CSSProperties = {
   alignItems: "center",
   gap: 6,
   margin: 0,
-  padding: 0,
+  padding: "0 0 0 12px",
   listStyle: "none",
   minWidth: 0,
 };
@@ -372,8 +390,8 @@ const chooserStyle: CSSProperties = {
   alignItems: "center",
   gap: 6,
   height: 28,
-  padding: "0 10px",
-  border: "1px solid var(--pg-field-outline)",
+  padding: "0 6px",
+  border: "none",
   borderRadius: "var(--density-field-radius)",
   background: "transparent",
   color: "var(--pg-text-primary)",

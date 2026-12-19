@@ -23,9 +23,9 @@
 // fits between two marks. The step comes from the 1-2-5 progression
 // (1, 2, 5, 10, 20, 50, …), so at every zoom the numbers stay round.
 
-/** Width of one character of a ruler label, px: the labels are 9 px
- *  monospace, whose advance is 0.6 em. */
-export const RULER_CHAR_PX = 5.4;
+/** Width of one character of a ruler label, px: the labels are 10 px
+ *  tabular figures, whose advance is 0.6 em. */
+export const RULER_CHAR_PX = 6;
 /** The label's inset from its mark, px. */
 export const RULER_LABEL_INSET = 3;
 /** The least free space between one label's end and the next mark, px. */
@@ -121,10 +121,10 @@ export function rulerMarks(
 export const RULER_MINOR_MIN_SPACING = 4;
 
 /**
- * The minor ticks between the labelled marks (editor ADR "Page lenses and
- * semantic zoom": drawn in the detail tier, a precision aid): a tenth of a
- * step of 1, a fifth of a step of 5, a quarter of a step of 2, each a
- * round number; none when they would be closer than
+ * The minor ticks between the labelled marks: a fifth of a step of 1 or 5,
+ * a quarter of a step of 2, each a round number, and with `fine` a tenth of
+ * a step of 1 (editor ADR "Page lenses and semantic zoom": the detail
+ * tier's precision aid); none when they would be closer than
  * `RULER_MINOR_MIN_SPACING`. Positions in px from the ruler's start, the
  * labelled marks' own positions left out.
  */
@@ -132,13 +132,14 @@ export function rulerMinorTicks(
   scale: number,
   translate: number,
   length: number,
+  fine = true,
 ): number[] {
   if (!(length > 0) || !(scale > 0)) return [];
   const docStart = -translate / scale;
   const docEnd = (length - translate) / scale;
   const step = rulerStep(scale, docStart, docEnd);
   const mantissa = Math.round(step / 10 ** Math.floor(Math.log10(step)));
-  const parts = mantissa === 2 ? 4 : mantissa === 5 ? 5 : 10;
+  const parts = mantissa === 2 ? 4 : mantissa === 5 || !fine ? 5 : 10;
   const minor = step / parts;
   if (minor * scale < RULER_MINOR_MIN_SPACING) return [];
   const out: number[] = [];

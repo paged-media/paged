@@ -392,3 +392,31 @@ Evidence: `apps/canvas/test/control-bar/fill-target.dom.test.tsx` (DL-09.27).
 Evidence: `apps/canvas/test/control-bar/text-contexts.dom.test.tsx` (DL-09.13, 09.14, 09.16,
 09.17, 09.18, 09.19, 09.75), `apps/canvas/test/control-bar/table-text.dom.test.tsx` (DL-09.21), `packages/shell/test/stores/document-load-cancel.test.ts`
 (DL-09.02), `packages/shell/test/cockpit/loaded-thread.dom.test.tsx` (DL-09.15).
+
+## Amendment 2026-12-19: a bar drawn wider than its estimates allocates again
+
+The bar decides what goes to More from estimated widths. Where the drawn controls were wider (a
+long readout, a coarse pointer's 44 px targets), More and Customize were pushed past the edge of
+the window, at 1440 px too. The bar now compares what it drew with its room and, when it runs
+over, takes the shortfall off the room and allocates once more, until the target or the width
+changes. Evidence: "the chrome's pointer targets" in
+`apps/canvas/tests/e2e/direct-layout/matrix/matrix.spec.ts`.
+
+## Amendment 2026-12-19: the bar's geometry is the brief's
+
+The bar is drawn as the brief's reference scene and its 77 toolbar pictures show it.
+
+- **Two rows in one sheet.** `control-bar.css` holds the geometry: a label row over a 32 px control
+  row, for the host's and the modules' controls alike. A local value says so beside its label and
+  resets there. The ↗ to a group's inspector section ends its first label. The target names itself
+  over its levels (Frame | Text), or stands alone, with its sign, when it has none.
+- **A number is its outline, its value, its unit and two steppers.** The steppers are the handle of
+  the drag too, so the field's text stays the keyboard's. A colour's chip and a missing font's sign
+  stand inside their chooser.
+- **Widths are measured.** An estimate stands only until an entry is drawn; then the bar allocates
+  with what it took, and again when a value read later makes it wider. This replaces the shortfall
+  rule of the amendment above.
+- **A summary holds values only**, with a chip for a colour, up to 200 px. A label and a value
+  together could be wider than the group they stood for.
+- **Room freed by a later step goes to the highest-ranked group in More**, and no further than the
+  first that fits in no form, so narrowing the bar never brings a group back.

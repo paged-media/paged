@@ -136,6 +136,7 @@ export const DL = defineMessages("shell.directLayout", {
   search: "Search commands and panels",
   workspace: "Workspace: {name}",
   workspaces: "Workspaces",
+  export: "Export",
   exportMore: "More ways to export",
   // Document row
   documentRow: "Document",

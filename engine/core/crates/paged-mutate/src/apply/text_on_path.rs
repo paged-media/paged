@@ -291,3 +291,30 @@ pub(super) fn apply_detach_text_from_path(
     }
     Err(OperationError::NodeNotFound(host.clone()))
 }
+
+/// Engine ADR 1398 — text frame `frame_id` takes story `story_id`: the
+/// frames of a story that moves onto a path keep a story of their own.
+pub(super) fn apply_set_frame_story(
+    doc: &mut paged_scene::Document,
+    frame_id: &str,
+    story_id: Option<&str>,
+) -> Result<AppliedOperation, OperationError> {
+    let (si, fi) = super::path_topology::find_text_frame_pos(doc, frame_id)
+        .ok_or_else(|| OperationError::NodeNotFound(NodeId::TextFrame(frame_id.to_string())))?;
+    let slot = &mut doc.spreads[si].spread.text_frames[fi].parent_story;
+    let prior = std::mem::replace(slot, story_id.map(str::to_string));
+    Ok(AppliedOperation {
+        op: Operation::SetFrameStory {
+            frame_id: frame_id.to_string(),
+            story_id: story_id.map(str::to_string),
+        },
+        inverse: Operation::SetFrameStory {
+            frame_id: frame_id.to_string(),
+            story_id: prior,
+        },
+        invalidation: InvalidationHint {
+            structural: true,
+            ..Default::default()
+        },
+    })
+}

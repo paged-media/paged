@@ -406,7 +406,8 @@ export class ClientCore {
   }
 
   /** Broadcast the held typed change, as one `mutationApplied` naming
-   *  every page the held keys changed (the last reply's step and stats). */
+   *  every page the held keys changed (the last reply's step and stats)
+   *  and marked `typed`, the one thing the worker's replies do not say. */
   releaseTyping(): void {
     const held = this.heldTyping;
     if (!held) return;
@@ -414,7 +415,11 @@ export class ClientCore {
     clearTimeout(held.timer);
     const merged = {
       ...held.msg,
-      payload: { ...held.msg.payload, pageIds: [...held.pageIds] },
+      payload: {
+        ...held.msg.payload,
+        pageIds: [...held.pageIds],
+        typed: true,
+      },
     } as WorkerToMain;
     this.emit(merged);
   }

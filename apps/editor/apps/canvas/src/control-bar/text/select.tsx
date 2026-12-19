@@ -26,8 +26,8 @@
 // module and the ones it serves stay out of the bar's lazy subpath.
 
 import type { CSSProperties, ReactNode } from "react";
-import { FieldSelect } from "@paged-media/panel-kit";
 import {
+  BarSelect,
   isUnresolved,
   useContentSelection,
   type ObjectProperty,
@@ -81,7 +81,7 @@ export function TextSelect(props: {
   return (
     <span style={wrap}>
       {props.before}
-      <FieldSelect
+      <BarSelect
         aria-label={props.label}
         title={
           props.field.error
@@ -97,7 +97,7 @@ export function TextSelect(props: {
           if (e.target.value !== NONE) void commit?.(e.target.value);
         }}
         onKeyDown={(e) => e.stopPropagation()}
-        style={{ ...selectBox, width: props.width ?? 140 }}
+        width={props.width ?? 140}
       >
         {reading.kind !== "value" ? (
           <option value={NONE} disabled>
@@ -112,7 +112,7 @@ export function TextSelect(props: {
         {reading.kind === "value" && !known ? (
           <option value={value}>{props.nameOf?.(value) ?? value}</option>
         ) : null}
-      </FieldSelect>
+      </BarSelect>
     </span>
   );
 }
@@ -121,16 +121,4 @@ const wrap: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   gap: 4,
-};
-
-const selectBox: CSSProperties = {
-  height: 28,
-  padding: "0 6px",
-  borderRadius: "var(--radius-md)",
-  border: "1px solid var(--chrome-divider)",
-  background: "var(--pg-muted)",
-  color: "var(--pg-fg)",
-  fontFamily: "var(--font-sans)",
-  fontSize: 12,
-  flexShrink: 0,
 };

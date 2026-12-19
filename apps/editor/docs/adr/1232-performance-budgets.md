@@ -131,3 +131,33 @@ loaded whole and to a cold build (engine `tests/it/progressive_composition.rs`).
 template the first paint moved from 4.4 s to 3.7 s after the layout: the package's parse and
 the first GPU present of a page of photographs, not the composition, are what remains
 (`reference/performance.md`).
+
+## Amendment 2026-12-19: the Direct Layout shell types as fast as the first one
+
+The stress burst (`tests/perf/budgets.perf.spec.ts`, "stress") measured with the two shells
+taking turns on one production build on a loaded machine: 154 to 239 ms (p95, four runs) in the
+first shell, 263 to 428 ms (five runs) in Direct Layout, with the same engine time per insert
+(6 ms). The difference was in what is asked of the worker: some 2,100 to 3,200 requests per
+burst of 95 keys against 10,300 to 15,200. Four readers made it, none of them the engine:
+
+- The Layers panel, docked in Direct Layout, took every change it could not place for "all
+  objects may have changed" and read the properties of each row again. A typed change names
+  itself now (`DocumentChange.typed`), and the panel reads the tree for it and no item.
+- The object model answered a text range through the pre-71 table, which lists the stories and
+  reads a story's properties for each field. The Direct Layout chrome reads an object before
+  the editor has mounted, and the SDK's protocol probe settles on the old protocol when that
+  first read finds no editor. The editor tells the model the protocol it is built with
+  (`document/object-model.ts`), so nothing is probed.
+- Slide's object model read each page's number and labels one by one, twice per change, in any
+  document; it reads the list of pages once (both shells).
+- The bar's target chip asked for the caret's geometry and its frame's name on every key. It
+  takes the frame from the caret the selection already holds, and reads the name when the caret
+  enters another frame.
+
+Afterwards, same machine and same turns, five runs each: 133 to 221 ms in the first shell
+(median 156) and 122 to 209 ms in Direct Layout (median 138), with some 2,000 to 2,250 requests
+in either. Evidence:
+`apps/canvas/test/unit/client/{typing-broadcast,objects-before-mount}.test.ts`,
+`apps/canvas/test/panels/layer-objects.dom.test.tsx`,
+`apps/canvas/test/control-bar/text-contexts.dom.test.tsx` ("the target chip while text is
+typed"), and Slide's `test/headless/object-model-page-labels.spec.ts`.

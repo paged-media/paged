@@ -130,6 +130,7 @@ export const FILES = defineMessages("sheet.files", {
   xlsm: "Macro-enabled workbook (.xlsm)",
   ods: "OpenDocument spreadsheet (.ods)",
   csv: "Active sheet as CSV (.csv)",
+  unreadable: "the file is damaged or is not a spreadsheet",
 });
 
 /** The Sheet properties panel's sections. */

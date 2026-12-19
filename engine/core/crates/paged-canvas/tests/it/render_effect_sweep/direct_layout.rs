@@ -16,11 +16,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The Direct Layout panels' edits (engine ADR 1394) in the sweep: an
-//! article, a bookmark's destination and an export tag print nothing; a
-//! font replaced and a frame anchored in the text move what is drawn. A
-//! template field's approved remedy (engine ADR 1399) grows its overset
-//! frame, and the text it held back prints.
+//! The Direct Layout panels' edits (engine ADRs 1394, 1398) in the sweep:
+//! an article, a bookmark's destination, an export tag and a guide's lock
+//! print nothing; a font replaced, a frame anchored in the text, an effect
+//! on one target and a frame moved to another spread's page move what is
+//! drawn. A template field's approved remedy (engine ADR 1399) grows its
+//! overset frame, and the text it held back prints.
 
 use super::*;
 
@@ -160,6 +161,42 @@ pub(super) fn direct_layout_cases(c: &mut Vec<Case>) {
             class: None,
         },
     ));
+    c.push(paints("SetTargetEffectProperty", "effects", |m| {
+        let id = rect_ids(m)
+            .first()
+            .expect("effects fixture carries a rectangle")
+            .clone();
+        Mutation::SetTargetEffectProperty {
+            element_id: ElementId::Rectangle(id),
+            target: paged_mutate::EffectTargetName::Fill,
+            path: PropertyPath::FrameDropShadow,
+            value: Value::Bool(true),
+        }
+    }));
+    c.push(inert(
+        "SetGuideLocked",
+        "layout",
+        "same as InsertGuide: a guide never enters the display list, so \
+         locking one cannot change it",
+        |m| Mutation::SetGuideLocked {
+            guide_id: seed_guide(m),
+            locked: true,
+        },
+    ));
+    c.push(paints("MoveFrameToPage", "geometry", |m| {
+        let frame = add_rect(m, (400.0, 300.0, 460.0, 380.0));
+        m.apply_mutation(&Mutation::InsertPage {
+            after_page_id: None,
+            master_id: None,
+        })
+        .expect("a page to move onto");
+        let last = m.pages().len() - 1;
+        Mutation::MoveFrameToPage {
+            frame_id: frame,
+            page_id: page_at(m, last),
+            transform: [1.0, 0.0, 0.0, 1.0, 20.0, 20.0],
+        }
+    }));
     c.push(paints("ApplyFieldRemedy", "text-overset", |m| {
         let frame = lone_overset_frame(m);
         // The template's author makes the frame a text field that

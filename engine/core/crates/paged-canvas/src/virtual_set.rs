@@ -39,6 +39,7 @@ use paged_introspect::catalog::{
     addressed_on, lookup_path, schema, wire_name, ADDRESSED_PATHS, ALL_PATHS,
 };
 use paged_introspect::schema::{validate, PropertySchema};
+use paged_introspect::target_effects::lookup_target_effect;
 use paged_introspect::virtual_paths::{
     lookup_derived, lookup_virtual, segment, style_paths, CONTENT_PATH,
 };
@@ -237,6 +238,19 @@ impl CanvasModel {
             if let Some(m) = self.resolve_content(address, value, &what)? {
                 return Ok(Resolved::Mutation(m));
             }
+        }
+        // Engine ADR 1398 — an effect field on the fill, stroke or content.
+        if let Some((target, object)) = lookup_target_effect(path) {
+            let VirtualTarget::Element { element_id } = address else {
+                return Err(unknown());
+            };
+            let v = checked(&schema(object), value, &what)?;
+            return Ok(Resolved::Mutation(Mutation::SetTargetEffectProperty {
+                element_id: element_id.clone(),
+                target,
+                path: object,
+                value: v,
+            }));
         }
         // Op-backed rows first: they are named by the table.
         let row = lookup_virtual(kind, path).or_else(|| match kind {
@@ -576,6 +590,10 @@ impl CanvasModel {
             (VirtualTarget::Guide { guide_id }, "moveGuide") => m(Mutation::MoveGuide {
                 guide_id: guide_id.clone(),
                 position: number_of(v).flatten().ok_or_else(bad)?,
+            }),
+            (VirtualTarget::Guide { guide_id }, "setGuideLocked") => m(Mutation::SetGuideLocked {
+                guide_id: guide_id.clone(),
+                locked: bool_of(v).ok_or_else(bad)?,
             }),
             (VirtualTarget::Condition { condition_id }, "setConditionVisible") => {
                 m(Mutation::SetConditionVisible {
@@ -1192,6 +1210,9 @@ impl CanvasModel {
             if let Some(read) = self.frame_row(element_id, path) {
                 return read;
             }
+            if let Some(read) = self.target_effect_row(element_id, path) {
+                return read;
+            }
         }
         if let Some(read) = self.frame_text_paint(address, path) {
             return read;
@@ -1659,21 +1680,24 @@ impl CanvasModel {
                     _ => return Err(unknown()),
                 })
             }
-            VirtualTarget::Guide { guide_id } => match path {
-                "position" => {
-                    let rest = guide_id.strip_prefix("Guide/").ok_or_else(missing)?;
-                    let (spread_id, idx) = rest.rsplit_once('/').ok_or_else(missing)?;
-                    let idx: usize = idx.parse().map_err(|_| missing())?;
-                    let g = scene
-                        .spreads
-                        .iter()
-                        .find(|s| s.spread.self_id.as_deref() == Some(spread_id))
-                        .and_then(|s| s.spread.guides.get(idx))
-                        .ok_or_else(missing)?;
-                    Ok(Value::Length(Some(g.location)))
+            VirtualTarget::Guide { guide_id } => {
+                if !matches!(path, "position" | "locked") {
+                    return Err(unknown());
                 }
-                _ => Err(unknown()),
-            },
+                let rest = guide_id.strip_prefix("Guide/").ok_or_else(missing)?;
+                let (spread_id, idx) = rest.rsplit_once('/').ok_or_else(missing)?;
+                let idx: usize = idx.parse().map_err(|_| missing())?;
+                let g = scene
+                    .spreads
+                    .iter()
+                    .find(|s| s.spread.self_id.as_deref() == Some(spread_id))
+                    .and_then(|s| s.spread.guides.get(idx))
+                    .ok_or_else(missing)?;
+                Ok(match path {
+                    "locked" => Value::Bool(g.locked),
+                    _ => Value::Length(Some(g.location)),
+                })
+            }
             VirtualTarget::Condition { condition_id } => match path {
                 "visible" => Ok(Value::Bool(
                     scene
