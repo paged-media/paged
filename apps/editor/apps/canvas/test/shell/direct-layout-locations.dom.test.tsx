@@ -123,11 +123,17 @@ function Capture({ onProbe }: { onProbe(probe: Probe): void }) {
 
 afterEach(() => cleanup());
 
-const settle = async (rounds = 6) => {
-  for (let i = 0; i < rounds; i++) {
+/** The engine of the mounted shell, for `settle`. */
+let mountedEngine: EngineWorker | null = null;
+
+/** Until the engine has been quiet for `turns` turns: a return asks it
+ *  several things one after the other before it selects. */
+const settle = async (turns = 6) => {
+  for (let i = 0, quiet = 0; i < 400 && quiet < turns; i++) {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
     });
+    quiet = mountedEngine?.busy ? 0 : quiet + 1;
   }
 };
 
@@ -151,6 +157,7 @@ async function newestStory(client: CanvasClient): Promise<string> {
 async function mount() {
   const { worker } = await headlessEngine();
   const engine = new EngineWorker(worker);
+  mountedEngine = engine;
   const client = new CanvasClient({
     workerFactory: () => engine as unknown as Worker,
   });
