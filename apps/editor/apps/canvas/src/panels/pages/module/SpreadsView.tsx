@@ -167,8 +167,8 @@ export function SpreadsView({ state }: { state: PagesModuleState }) {
                       right: -4,
                       width: 18,
                       height: 18,
-                      color: "var(--pg-warning-fg, #9a6a1c)",
-                      background: "var(--pg-warning-bg, #fff4e0)",
+                      color: "var(--pg-warning-fg)",
+                      background: "var(--pg-warning-bed)",
                       borderRadius: 9,
                     }}
                   >

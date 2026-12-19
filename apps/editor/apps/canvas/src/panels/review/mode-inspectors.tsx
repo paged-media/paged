@@ -574,7 +574,8 @@ export function ReviewInspectorPanel(_props: PanelProps) {
               borderRadius: "var(--radius-sm)",
               padding: "2px 10px",
               fontSize: 12,
-              background: section === id ? "var(--pg-accent)" : "transparent",
+              background:
+                section === id ? "var(--pg-selected-ref)" : "transparent",
               color: "var(--pg-fg)",
               cursor: "pointer",
             }}

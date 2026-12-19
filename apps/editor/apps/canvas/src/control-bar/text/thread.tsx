@@ -116,7 +116,7 @@ function Destination() {
         ...readout,
         color:
           d && !d.eligible
-            ? "var(--pg-danger)"
+            ? "var(--status-error-fg)"
             : d
               ? "var(--pg-primary)"
               : "var(--pg-muted-fg)",
