@@ -52,6 +52,14 @@ function isInsert(m: Mutation): m is InsertText {
   return (m as { op?: string }).op === "insertText";
 }
 
+/** Whether `mutate`'s options ask for anything: a reported write
+ *  (`mutateReported`) passes an empty object when it has none. */
+function plain(options: readonly unknown[]): boolean {
+  return options.every(
+    (o) => o == null || Object.values(o).every((v) => v === undefined),
+  );
+}
+
 /** Whether `next` continues `pending`: the same story and cell, at the
  *  byte offset where `pending`'s text ends. Pure, for the unit test. */
 export function continues(pending: InsertText, next: InsertText): boolean {
@@ -156,7 +164,7 @@ export function createTypingCoalescer(client: CanvasClient): TypingCoalescer {
       if (typeof value !== "function") return value;
       if (prop === "mutate") {
         return (m: Mutation, ...rest: unknown[]) => {
-          if (isInsert(m) && rest.length === 0) return mutateInsert(m);
+          if (isInsert(m) && plain(rest)) return mutateInsert(m);
           flush();
           return (value as (...a: unknown[]) => unknown).call(
             target,

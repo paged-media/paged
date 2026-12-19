@@ -26,13 +26,34 @@ export const WORKSPACE_PANEL = "media.paged.data.panel.workspace";
 export type DataStep =
   "connect" | "records" | "bind" | "preview" | "validate" | "publish";
 
-/** Open the data workspace at `step` (its tab) and wait until it shows. */
+/** Open the data workspace at `step` and wait until it shows. The steps are
+ *  six tabs when the panel is wide and one step selector when it is narrow
+ *  (Direct Layout 30.01), as it is in the dock's default width; either
+ *  reaches every step directly. */
 export async function openDataStep(page: Page, step: DataStep): Promise<void> {
   await openPanel(page, WORKSPACE_PANEL);
-  const tab = page.locator(`[data-data-workspace] [data-data-step="${step}"]`);
-  await expect(tab).toBeVisible({ timeout: 10_000 });
-  await tab.click();
+  const workspace = page.locator("[data-data-workspace]");
+  const tab = workspace.locator(`[data-data-step="${step}"]`);
+  const selector = workspace.getByRole("combobox", { name: /^Step/ });
+  await expect(tab.or(selector)).toBeVisible({ timeout: 10_000 });
+  if (await selector.isVisible()) await selector.selectOption(step);
+  else await tab.click();
   await expect(page.locator(`[data-data-workspace="${step}"]`)).toBeVisible({
     timeout: 10_000,
   });
+}
+
+/** The state the workspace shows for `step`, which must be the open one: its
+ *  tab's, or the step selector's (they read the same workflow states). */
+export async function expectOpenStepState(
+  page: Page,
+  step: DataStep,
+  state: "done" | "current" | "todo" | "attention",
+): Promise<void> {
+  const workspace = page.locator(`[data-data-workspace="${step}"]`);
+  await expect(
+    workspace
+      .locator(`[data-data-step="${step}"]`)
+      .or(workspace.getByRole("combobox", { name: /^Step/ })),
+  ).toHaveAttribute("data-state", state);
 }
