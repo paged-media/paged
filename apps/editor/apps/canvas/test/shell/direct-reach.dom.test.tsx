@@ -29,11 +29,10 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 import { memo, useEffect } from "react";
 
-import { CanvasClient, type ElementId } from "@paged-media/client";
+import type { ElementId } from "@paged-media/client";
 import {
   createEditorScope,
   memoryStorage,
-  PagedShell,
   setEditorStorage,
   useRegistries,
   useSelection,
@@ -43,17 +42,10 @@ import { BUILT_IN_TOOLS } from "@paged-media/tools";
 
 import { runLayoutCheck } from "../../src/issues/layout-check";
 import { stressDocument } from "../../tests/e2e/direct-layout/matrix/stress-document";
-import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 import { interBytes } from "../panels/support/checks";
+import { settle, testClient, TestShell } from "../support/test-shell";
 
 afterEach(() => cleanup());
-
-const settle = async () => {
-  for (let i = 0; i < 5; i++)
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 0));
-    });
-};
 
 /** What the Stories panel (the second tab of the Layers group) last read,
  *  render by render. Memoized: it renders when its selection does. */
@@ -66,13 +58,8 @@ const Stories = memo(function Stories() {
 
 async function mount() {
   read.length = 0;
-  const { worker } = await headlessEngine();
-  const engine = new EngineWorker(worker);
-  const client = new CanvasClient({
-    workerFactory: () => engine as unknown as Worker,
-  });
+  const client = await testClient();
   await client.registerFont("Inter", interBytes());
-  await client.newBlankDocument(612, 792);
   const scope = createEditorScope();
   setEditorStorage(scope, memoryStorage());
   let registries!: ShellRegistries;
@@ -94,11 +81,11 @@ async function mount() {
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
-      <PagedShell
+      <TestShell
+        shell="direct"
+        embedded
         client={client}
         scope={scope}
-        ownsPage={false}
-        guardUnload={false}
         panels={[
           panel("paged.pages", "Pages"),
           panel("paged.layers", "Layers"),
@@ -116,12 +103,9 @@ async function mount() {
             slots: { left: "paged.pages" },
           },
         ]}
-        initialMode="design"
-        canvasComponent={() => <div />}
-        directLayout={{ preview: true, url: true }}
       >
         <Capture />
-      </PagedShell>,
+      </TestShell>,
     );
   });
   await settle();

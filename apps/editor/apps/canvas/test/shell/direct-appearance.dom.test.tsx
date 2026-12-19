@@ -30,7 +30,6 @@ import { CanvasClient } from "@paged-media/client";
 import {
   createEditorScope,
   memoryStorage,
-  PagedShell,
   setContrastPreference,
   setDensity,
   setEditorStorage,
@@ -52,6 +51,7 @@ import {
   pressFacts,
 } from "../../tests/e2e/direct-layout/stop-release/press-facts";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { TestShell } from "../support/test-shell";
 
 afterEach(() => {
   cleanup();
@@ -120,11 +120,11 @@ async function open() {
     await act(async () => {
       view = render(
         <StringsProvider strings={strings}>
-          <PagedShell
+          <TestShell
+            shell="direct"
+            embedded
             client={client}
             scope={scope}
-            ownsPage={false}
-            guardUnload={false}
             panels={[
               {
                 id: "paged.pages",
@@ -142,9 +142,6 @@ async function open() {
                 slots: { left: "paged.pages" },
               },
             ]}
-            initialMode="design"
-            canvasComponent={() => <div />}
-            directLayout={{ preview: true, url: true }}
           />
         </StringsProvider>,
       );
