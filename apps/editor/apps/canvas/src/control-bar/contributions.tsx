@@ -25,17 +25,16 @@
 // field over the same door and draft as the inspector's.
 //
 //   paged.layout.empty      Start: New, Open, Open recent, Shortcuts (09.01)
-//   paged.layout.opening    the load's stage and pages (09.02)
+//   paged.layout.opening    the load: file, stage, pages, font alerts and
+//                           Cancel (./opening, 09.02)
 //   paged.layout.document   Pages: ‹ n / N ›, Go to, Page setup; View:
 //                           Bleed, Preview (09.03)
 //   paged.layout.object …   page items: each context's controls in a
 //                           module of its own (./contexts/, CB-2a)
-//   paged.layout.text, .cell  Paragraph style (with the open "Edit
-//                           style…" review's shared style preview, 09.20);
-//                           Character style; Font; Size and leading;
-//                           Tracking and kerning; Alignment; Text fill;
-//                           OpenType (Ligatures; Fractions and Ordinals
-//                           offered in More, search and Customize)
+//   paged.layout.text …     text: each context's controls in a module
+//                           of its own (./text/, CB-2b); the open "Edit
+//                           style…" review's shared style preview (09.20)
+//                           joins the paragraph style group here
 //   paged.layout.loaded     Placing (09.25): its own module,
 //                           `./contexts/placing.tsx`
 //
@@ -43,9 +42,6 @@
 // `ControlBar`, which draws these.
 
 import {
-  loadingWords,
-  useDocument,
-  useObjectProperty,
   useRegistries,
   type ControlContribution,
   type ControlGroupContribution,
@@ -61,22 +57,16 @@ import { useState } from "react";
 
 import {
   BleedChip,
-  CharacterStyleSelect,
-  FontFamilySelect,
-  JustificationButtons,
   PageNavigator,
   PageSizeReadout,
-  ParagraphStyleSelect,
   PreviewChip,
 } from "../cockpit/control-bar";
 import { PAGED_VIEW_GO_TO_PAGE } from "../commands/app/ids";
-import {
-  featureTags,
-  OPENTYPE_FEATURES,
-  withFeature,
-} from "../panels/type/opentype-features";
 import { objectContextContributions } from "./contexts";
 import { modeContributions } from "./modes";
+import { openingContribution } from "./opening";
+import { textContextContributions } from "./text";
+import { TEXT_CONTEXTS } from "./text/kit";
 
 const M = defineMessages("app.hostControls", {
   start: "Start",
@@ -84,8 +74,6 @@ const M = defineMessages("app.hostControls", {
   open: "Open",
   openRecent: "Open recent",
   help: "Shortcuts",
-  opening: "Opening",
-  openingStage: "{name} · {stage}",
   page: "Page",
   pages: "Pages",
   goTo: "Go to",
@@ -94,28 +82,8 @@ const M = defineMessages("app.hostControls", {
   view: "View",
   bleed: "Bleed",
   preview: "Preview",
-  paragraphStyle: "Paragraph style",
-  characterStyle: "Character style",
-  font: "Font family",
-  sizeLeading: "Size and leading",
-  fontSize: "Size",
-  leading: "Leading",
-  trackingKerning: "Tracking and kerning",
-  tracking: "Tracking",
-  kerning: "Kerning",
-  alignment: "Alignment",
-  textFill: "Text fill",
-  openType: "OpenType",
-  ligatures: "Ligatures",
-  fractions: "Fractions",
-  ordinals: "Ordinals",
-  featureOn: "On",
-  featureOff: "Off",
-  featureMixed: "Mixed",
   sharedStyle: "Shared style",
 });
-
-const TEXT_CONTEXTS = [BAR_CONTEXT.text, BAR_CONTEXT.cell] as const;
 
 // ── custom renders ────────────────────────────────────────────────────
 
@@ -159,67 +127,6 @@ function PageSetup() {
   );
 }
 
-/** The file and the stage the load has really reached; a page count only
- *  once it is known (09.02). */
-function OpeningStage() {
-  const strings = useStrings();
-  const { loading } = useDocument();
-  if (!loading) return null;
-  return (
-    <span data-control-field="opening" style={readout}>
-      {strings.t(M.openingStage, {
-        name: loading.name,
-        stage: loadingWords(strings, loading, "short"),
-      })}
-    </span>
-  );
-}
-
-/** One OpenType feature of the selected text, on or off (07.05, 07.06):
- *  its tag in the runs' `characterOtfFeatures`, the other tags kept, as
- *  the Character panel's chips write it. One commit, one undo step. */
-function OpenTypeFeature({ tag }: { tag: "frac" | "ordn" }) {
-  const strings = useStrings();
-  const field = useObjectProperty({
-    path: "characterOtfFeatures",
-    scope: "content",
-  });
-  const feature = OPENTYPE_FEATURES.find((f) => f.tag === tag)!;
-  const s = field.state;
-  const mixed = s.state === "mixed";
-  const tags = featureTags(s.state === "value" ? s.value : null);
-  const on = !mixed && tags.has(tag);
-  const commit = field.commit;
-  return (
-    <button
-      type="button"
-      data-control-field={`otf-${tag}`}
-      aria-pressed={mixed ? "mixed" : on}
-      title={feature.example}
-      disabled={!commit}
-      onClick={() => void commit?.(withFeature(tags, tag, !on))}
-      style={{
-        ...buttonStyle,
-        background: on ? "var(--pg-selected-ref)" : "transparent",
-        color: on ? "var(--pg-link)" : "var(--pg-fg)",
-      }}
-    >
-      <span aria-hidden="true" style={{ fontFamily: "var(--font-mono)" }}>
-        {tag === "frac" ? "½" : "1ˢᵗ"}
-      </span>{" "}
-      {strings.t(mixed ? M.featureMixed : on ? M.featureOn : M.featureOff)}
-    </button>
-  );
-}
-function Fractions() {
-  return <OpenTypeFeature tag="frac" />;
-}
-function Ordinals() {
-  return <OpenTypeFeature tag="ordn" />;
-}
-
-// ── the registration ─────────────────────────────────────────────────
-
 function groups(): ControlGroupContribution[] {
   const g = (
     id: string,
@@ -236,42 +143,12 @@ function groups(): ControlGroupContribution[] {
   });
   return [
     g("start", t(M.start), [BAR_CONTEXT.empty], 10, { collapse: "never" }),
-    g("opening", t(M.opening), [BAR_CONTEXT.opening], 10, {
-      collapse: "never",
-    }),
     g("pages", t(M.pages), [BAR_CONTEXT.document], 10, {
       priority: 90,
       collapse: "label",
       detail: { panel: "paged.document-setup" },
     }),
     g("view", t(M.view), [BAR_CONTEXT.document], 90, { priority: 40 }),
-    g("paragraphStyle", t(M.paragraphStyle), TEXT_CONTEXTS, 10, {
-      priority: 90,
-      collapse: "never",
-    }),
-    g("font", t(M.font), TEXT_CONTEXTS, 20, { priority: 80 }),
-    g("sizeLeading", t(M.sizeLeading), TEXT_CONTEXTS, 30, {
-      priority: 85,
-      collapse: "label",
-      detail: { panel: "paged.character" },
-    }),
-    g("trackingKerning", t(M.trackingKerning), TEXT_CONTEXTS, 40, {
-      priority: 60,
-      compact: { hides: ["paged.layout.kerning"] },
-      detail: { panel: "paged.character" },
-    }),
-    g("alignment", t(M.alignment), TEXT_CONTEXTS, 50, {
-      priority: 70,
-      collapse: "label",
-    }),
-    g("characterStyle", t(M.characterStyle), TEXT_CONTEXTS, 60, {
-      priority: 45,
-    }),
-    g("textFill", t(M.textFill), TEXT_CONTEXTS, 70, { priority: 40 }),
-    g("openType", t(M.openType), TEXT_CONTEXTS, 80, {
-      priority: 30,
-      detail: { panel: "paged.character", section: "OpenType" },
-    }),
   ];
 }
 
@@ -308,12 +185,6 @@ function controls(): ControlContribution[] {
       type: "action",
       command: "paged.help.topic.shortcuts",
     }),
-    // 09.02 — loading.
-    c("openingStage", "opening", t(M.opening), [BAR_CONTEXT.opening], {
-      type: "readout",
-      minWidth: 220,
-      render: OpeningStage,
-    }),
     // 09.03 — the document.
     c("pageNavigator", "pages", t(M.page), [BAR_CONTEXT.document], {
       minWidth: 120,
@@ -340,77 +211,6 @@ function controls(): ControlContribution[] {
       type: "toggle",
       minWidth: 84,
       render: PreviewChip,
-    }),
-    // Text.
-    c("paragraphStyle", "paragraphStyle", t(M.paragraphStyle), TEXT_CONTEXTS, {
-      type: "select",
-      property: "appliedParagraphStyle",
-      minWidth: 150,
-      render: ParagraphStyleSelect,
-    }),
-    c("characterStyle", "characterStyle", t(M.characterStyle), TEXT_CONTEXTS, {
-      type: "select",
-      property: "appliedCharacterStyle",
-      minWidth: 130,
-      render: CharacterStyleSelect,
-    }),
-    c("fontFamily", "font", t(M.font), TEXT_CONTEXTS, {
-      type: "select",
-      property: "characterFontFamily",
-      minWidth: 150,
-      render: FontFamilySelect,
-    }),
-    c("fontSize", "sizeLeading", t(M.fontSize), TEXT_CONTEXTS, {
-      type: "number",
-      unitPolicy: "points",
-      property: "characterFontSize",
-    }),
-    c("leading", "sizeLeading", t(M.leading), TEXT_CONTEXTS, {
-      type: "number",
-      unitPolicy: "points",
-      property: "characterLeading",
-    }),
-    c("tracking", "trackingKerning", t(M.tracking), TEXT_CONTEXTS, {
-      type: "number",
-      property: "characterTracking",
-    }),
-    c("kerning", "trackingKerning", t(M.kerning), TEXT_CONTEXTS, {
-      type: "select",
-      property: "characterKerningMethod",
-      minWidth: 96,
-    }),
-    c("justification", "alignment", t(M.alignment), TEXT_CONTEXTS, {
-      type: "select",
-      property: "paragraphJustification",
-      minWidth: 116,
-      render: JustificationButtons,
-    }),
-    c("textFill", "textFill", t(M.textFill), TEXT_CONTEXTS, {
-      type: "swatch",
-      property: "characterFillColor",
-      minWidth: 80,
-    }),
-    c("ligatures", "openType", t(M.ligatures), TEXT_CONTEXTS, {
-      type: "toggle",
-      property: "characterLigatures",
-      aliases: ["fi", "fl", "OpenType"],
-    }),
-    // Offered in More, search and Customize, placed once pinned (07.06).
-    c("fractions", "openType", t(M.fractions), TEXT_CONTEXTS, {
-      type: "custom",
-      property: "characterOtfFeatures",
-      priority: 0,
-      minWidth: 72,
-      aliases: ["½", "1/2", "frac", "OpenType"],
-      render: Fractions,
-    }),
-    c("ordinals", "openType", t(M.ordinals), TEXT_CONTEXTS, {
-      type: "custom",
-      property: "characterOtfFeatures",
-      priority: 0,
-      minWidth: 72,
-      aliases: ["1st", "ordn", "OpenType"],
-      render: Ordinals,
     }),
   ];
 }
@@ -441,27 +241,22 @@ export function registerHostControls(registries: {
   controls: ControlRegistry;
   controlGroups: ControlGroupRegistry;
 }): () => void {
-  const contexts = objectContextContributions();
+  const objects = objectContextContributions();
+  const text = textContextContributions();
+  const opening = openingContribution();
   const modes = modeContributions();
   const disposables = [
     ...groups().map((g) => registries.controlGroups.register(g)),
     ...controls().map((c) => registries.controls.register(c)),
-    ...contexts.groups.map((g) => registries.controlGroups.register(g)),
-    ...contexts.controls.map((c) => registries.controls.register(c)),
-    ...modes.groups.map((g) => registries.controlGroups.register(g)),
-    ...modes.controls.map((c) => registries.controls.register(c)),
+    ...[opening, objects, text, modes].flatMap((part) => [
+      ...part.groups.map((g) => registries.controlGroups.register(g)),
+      ...part.controls.map((c) => registries.controls.register(c)),
+    ]),
   ];
   return () => {
     for (const d of disposables) d.dispose();
   };
 }
-
-const readout: React.CSSProperties = {
-  fontSize: 12,
-  color: "var(--pg-fg)",
-  whiteSpace: "nowrap",
-  fontVariantNumeric: "tabular-nums",
-};
 
 const inputStyle: React.CSSProperties = {
   height: 26,
@@ -472,15 +267,4 @@ const inputStyle: React.CSSProperties = {
   background: "var(--pg-muted)",
   color: "var(--pg-fg)",
   fontSize: 12,
-};
-
-const buttonStyle: React.CSSProperties = {
-  height: 26,
-  padding: "0 8px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-sm)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontSize: 12,
-  cursor: "pointer",
 };

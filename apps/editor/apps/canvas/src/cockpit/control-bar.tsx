@@ -44,7 +44,7 @@
 // and the page-footprint hook behind the Object panel's Bounds row — so
 // the bar and the panels cannot disagree.
 
-import { type ElementId, type FontSummary } from "@paged-media/client";
+import { type ElementId } from "@paged-media/client";
 import {
   ContributedControlBarGroups,
   currentPageIndex,
@@ -53,7 +53,6 @@ import {
   usePageNavigation,
   useCamera,
   useCanvasClient,
-  useCollection,
   ALIGN_SCOPE,
   alignScopeArgs,
   previewAlignReference,
@@ -61,7 +60,6 @@ import {
   editorRootOf,
   queryEditor,
   useEditorScope,
-  useCharacterStyleProperty,
   useContentSelection,
   useDocument,
   useObjectModel,
@@ -89,21 +87,15 @@ import { useSyncExternalStore } from "react";
 
 import { ALIGN_COMMAND, type AlignKind } from "../commands/align-plan";
 import { focusInspectorField, INSPECTOR_TARGET } from "./inspector-focus";
-import {
-  Label,
-  NumField,
-  PropertyNum,
-  PropertySelect,
-  cleanStyleName,
-  useStyleRows,
-  valueText,
-} from "../control-bar/fields";
+import { Label, NumField, PropertyNum, valueText } from "../control-bar/fields";
 import {
   GeometryField,
   LinkControl,
   OriginControl,
   RotationField,
 } from "../control-bar/geometry";
+import { FontFamily } from "../control-bar/text/font";
+import { CharacterStyle, ParagraphStyle } from "../control-bar/text/styles";
 import { layoutPages } from "../ui/layout";
 import { Chip, Sep, ToolPill } from "./toolbars";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
@@ -149,15 +141,11 @@ const M = defineMessages("app.cockpitControlBar", {
   ungroup: "Ungroup",
   alignCenter: "Align center",
   justify: "Justify",
-  paragraphStyle: "Paragraph style",
-  characterStyle: "Character style",
-  fontFamily: "Font family",
   sizeLabel: "Size",
   fontSize: "Font size (pt)",
   leadLabel: "Lead",
   leading: "Leading (pt)",
   auto: "Auto",
-  mixed: "— mixed —",
   referencePoint: "Reference point",
   referenceAt: "Reference point: {point}",
   refNw: "top left",
@@ -716,59 +704,20 @@ const JUSTIFY: ReadonlyArray<readonly [string, string, string]> = [
   ["LeftJustified", "ui-align-justify", M.justify],
 ];
 
-/** The paragraph style of the text selection, chosen from the document's
- *  styles. Shared with the Direct Layout bar. */
+/** The paragraph style of the text selection, the character style (held
+ *  for the typing at a caret) and the font family: the Direct Layout bar's
+ *  pickers (`control-bar/text/`), with Mixed, unresolved and a missing
+ *  family read the same way on both bars. */
 export function ParagraphStyleSelect() {
-  const strings = useStrings();
-  const field = useObjectProperty({
-    path: "appliedParagraphStyle",
-    scope: "content",
-  });
-  const rows = useStyleRows("paragraphStyles");
-  return (
-    <PropertySelect
-      title={strings.t(M.paragraphStyle)}
-      field={field}
-      width={150}
-      testId="paragraph-style"
-      options={rows.map((r) => [r.selfId, cleanStyleName(r.name)])}
-    />
-  );
+  return <ParagraphStyle />;
 }
 
 export function CharacterStyleSelect() {
-  const strings = useStrings();
-  // At a caret the style is held for the text typed there, the same
-  // held style the Character styles panel shows (Direct Layout 16.02).
-  const field = useCharacterStyleProperty();
-  const rows = useStyleRows("characterStyles");
-  return (
-    <PropertySelect
-      title={strings.t(M.characterStyle)}
-      field={field}
-      width={130}
-      testId="character-style"
-      options={rows.map((r) => [r.selfId, cleanStyleName(r.name)])}
-    />
-  );
+  return <CharacterStyle />;
 }
 
 export function FontFamilySelect() {
-  const strings = useStrings();
-  const field = useObjectProperty({
-    path: "characterFontFamily",
-    scope: "content",
-  });
-  const fonts = useCollection<FontSummary>("fonts") ?? [];
-  return (
-    <PropertySelect
-      title={strings.t(M.fontFamily)}
-      field={field}
-      width={150}
-      testId="font-family"
-      options={fonts.map((f) => [f.family, f.family])}
-    />
-  );
+  return <FontFamily />;
 }
 
 /** Left, centre, right, justified. */

@@ -34,6 +34,11 @@ export {
   type ControlBarProps,
 } from "./chrome/control-bar/ControlBar";
 export { BarTarget, countWords } from "./chrome/control-bar/BarTarget";
+// The bar's property field, for a host control that draws more around it
+// (the leading's baseline bracket, CB-2b).
+export { BarPropertyField } from "./chrome/control-bar/BarField";
+// A text frame's place in its story's flow (09.13, 09.14).
+export { useFrameFlow } from "./chrome/control-bar/frame-flow";
 export { SharedStylePreview } from "./chrome/style-review/SharedStylePreview";
 // The fields a tool's bar shows for its values (editor ADR 1255).
 export { shownToolOptions } from "./tools/tool-options";
