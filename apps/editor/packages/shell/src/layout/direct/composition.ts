@@ -66,10 +66,16 @@ export const DEFAULT_GROUPS: Readonly<
   right: RIGHT_GROUPS,
 };
 
-/** The docks' default widths (CSS px; the brief, §03: about 246 and 314). */
-export const DEFAULT_DOCK_WIDTH: Readonly<Record<DockSide, number>> = {
+/** The columns a workspace keeps a width of: the docks, and the form of a
+ *  fill profile (editor ADR 294), which holds no groups. */
+export type ColumnId = DockSide | "form";
+
+/** The columns' default widths (CSS px; the brief, §03: docks of about 246
+ *  and 314; chapter 14: a form of 320 to 360). */
+export const DEFAULT_DOCK_WIDTH: Readonly<Record<ColumnId, number>> = {
   left: 246,
   right: 314,
+  form: 340,
 };
 
 /** The bottom shelf's status drawers, each an existing panel: Preflight

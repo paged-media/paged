@@ -41,6 +41,7 @@ import { sendAsOne, useBindings } from "../catalog/binding-hook";
 import { useRegistries } from "../state/registries-context";
 import { useRegistryView } from "../state/live";
 import { useChromeRegions } from "../state/chrome-regions";
+import { useSessionRole } from "../state/session-role";
 import { VIEW_TOOL_IDS } from "../state/tool-context";
 import {
   useFormattingAffects,
@@ -114,7 +115,10 @@ export function RailFillStroke() {
         chrome.offersTool(t.id) &&
         features.allows("tool", t.id),
     );
-  return makes ? <FillStrokeCluster /> : null;
+  // Who may fill a template's fields or look at it paints nothing.
+  const role = useSessionRole();
+  const paints = role !== "filler" && role !== "viewer";
+  return makes && paints ? <FillStrokeCluster /> : null;
 }
 
 export function FillStrokeCluster() {

@@ -134,7 +134,8 @@ export interface AllocatorInput {
     readonly documentRow: number;
     readonly shelf: number;
   };
-  /** The tool rail's width (0 when hidden). */
+  /** The tool rail's width, with the form column's of a fill profile (0
+   *  without them): what stays beside the canvas before any dock. */
   readonly railWidth: number;
   readonly docks: readonly AllocatorDock[];
   /** The bar: what its controls need at full width (its samples apart),

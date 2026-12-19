@@ -159,3 +159,20 @@ the strip names the missing target in its heading; the locked panel's controls s
 disabled, inert fieldset, so nothing is written and no other object takes the edit; it offers
 Follow selection, the page that held the target ("Show page N"), and Copy value where a value is
 known. Tests: `apps/canvas/test/states/action-removed-target.dom.test.tsx` (`DL-S-removed-target`).
+
+## Amendment 2026-12-19: a cockpit profile's regions, and the publication's readiness
+
+1. **`header` set to null hides the document row too.** The cockpit's header holds the
+   document's name and its save state, which the document row holds here, so a host that
+   removed one means the other. `document-row` set to null hides only the row.
+2. **Undo and Redo stand once.** A header list that names `paged.editor.undo` or
+   `paged.editor.redo` takes it out of the document row.
+3. **The page strip** (`canvas.thumbnails`) shows where the profile has neither the left dock
+   nor the shelf: nothing else shows the pages there (the `viewer` and `template-fill`
+   presets). With either, the Pages group and the shelf show them, and there is no strip.
+4. **The form region** of a fill profile is drawn as in the cockpit
+   ([ADR 294](294-the-fill-presets-on-phones-and-tablets.md), amendment of 2026-12-19).
+5. **The publication's readiness** ([ADR 1236](1236-the-publication-contract.md)) follows the
+   save status in the document row when the document carries a contract.
+
+Evidence: `apps/canvas/test/shell/regions.dom.test.tsx`.

@@ -225,6 +225,10 @@ describe("a name being typed while the editor is resized (the brief's 14.03)", (
     const h = await layout("form-first", { root: true });
     await requiredField(h, "name", "text", true, 100);
     await requiredField(h, "artwork", "image", false, 200);
+    // The buttons keep room around their words.
+    expect(
+      h.root.querySelector<HTMLElement>("[data-form-next]")!.style.padding,
+    ).toMatch(/^0(px)? var\(--space-3(, 12px)?\)$/);
     const input = () =>
       h.root.querySelector<HTMLInputElement>('[data-field-input="name"]')!;
     await h.act(async () => {

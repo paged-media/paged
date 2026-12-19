@@ -109,3 +109,25 @@ and the decisions above stand for both. The form marks its band (`data-width-ban
 draft, its caret and its focus outlive the form being mounted anew when the editor crosses a
 band (`templateForm.drafts`, per editor). Evidence:
 `apps/canvas/test/panels/fill-touch-layout.dom.test.tsx` ("the four width bands", "DL-14.03").
+
+## Amendment — 2026-12-19: the form region in the Direct Layout workspace
+
+The decisions above hold in the Direct Layout workspace ([ADR 1251](1251-direct-layout-shell.md))
+too. Both bodies draw the form region with one component
+(`packages/shell/src/layout/FormRegion.tsx`):
+
+- The form is a column beside the canvas, 340 px until its divider moves; the workspace keeps
+  the width (`docks.form` of `paged.layout.v2`). The docks give way to it first; then it gives
+  way to the canvas's working minimum, never below a dock's minimum.
+- On a phone it comes first with the preview folded away, or it is the sheet under the canvas.
+  The canvas stays mounted while the editor crosses the breakpoint.
+
+Who fills a template or looks at it (role `filler` or `viewer`) gets no modifier hints and no
+fill and stroke wells in either body: their tools move, duplicate and paint nothing. A phone
+shows no modifier hints, for it has no such keys.
+
+The embedding demos pass this origin's workspace switch on in their host profile, so the
+journeys run in both workspaces (`BOTH_SHELLS` in `playwright.config.ts`) and check which one
+they got (`expectShell`). Evidence: `apps/canvas/test/shell/regions.dom.test.tsx`,
+`apps/canvas/test/embed/viewer-quiet.dom.test.tsx`,
+`apps/canvas/tests/journey/focused/{demos,mobile-fill}.journey.spec.ts`.

@@ -56,6 +56,7 @@ import { isRecord } from "../../lib/stored-settings";
 import {
   DEFAULT_DOCK_WIDTH,
   DEFAULT_GROUPS,
+  type ColumnId,
   type DockSide,
 } from "./composition";
 
@@ -147,7 +148,7 @@ export function workspaceOf(layout: LayoutV2, name: string): WorkspaceLayout {
 }
 
 /** The width a dock is drawn at: the user's, else the brief's default. */
-export function dockWidth(ws: WorkspaceLayout, side: DockSide): number {
+export function dockWidth(ws: WorkspaceLayout, side: ColumnId): number {
   return ws.docks[side]?.width ?? DEFAULT_DOCK_WIDTH[side];
 }
 
@@ -575,7 +576,7 @@ export function setPinned(
 /** The width a dock was given (CSS px, rounded). */
 export function setDockWidth(
   ws: WorkspaceLayout,
-  side: DockSide,
+  side: ColumnId,
   px: number,
 ): WorkspaceLayout {
   const dock = ws.docks[side] ?? { width: null, groups: [] };

@@ -21,7 +21,7 @@
 // page by page, checked for print and exported as PDF.
 
 import { createEditor } from "../embed";
-import { demoPage, downloadLink, section } from "./page";
+import { demoPage, demoProfile, downloadLink, section } from "./page";
 import { photobook } from "./templates";
 
 const page = demoPage({
@@ -29,7 +29,9 @@ const page = demoPage({
   intro: "Pictures and captions on every page; a print check before the PDF.",
   aside: true,
 });
-const editor = await createEditor(page.stage, { profile: "template-fill" });
+const editor = await createEditor(page.stage, {
+  profile: demoProfile("template-fill"),
+});
 page.status("building the template…");
 await photobook(editor);
 await editor.setRole("filler");

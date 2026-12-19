@@ -55,6 +55,7 @@ import {
 import { Icon } from "../../icons";
 import { entryApplies } from "../../registries/types";
 import { useChromeRegions } from "../../state/chrome-regions";
+import { useCompactLayout } from "../../state/compact";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
 import { useOptionalPaged } from "../../state/paged-editor";
@@ -77,8 +78,15 @@ export function DirectHeader({
   const headerRegion = chrome.region("header");
   // The column of the brand and the menus keeps the Menu trigger's room.
   const left = useMenuBarZoneStyle(leftStyle);
+  // A fill shape on a phone (editor ADR 294): the header grows to hold
+  // touch-sized buttons and keeps its sides close.
+  const compact = useCompactLayout() !== null;
   return (
-    <header data-dl-region="header" style={headerStyle}>
+    <header
+      data-dl-region="header"
+      data-header-compact={compact ? "" : undefined}
+      style={compact ? compactHeaderStyle : headerStyle}
+    >
       <div style={left}>
         <Brand />
         {chrome.has("menubar") && (
@@ -89,7 +97,7 @@ export function DirectHeader({
         )}
       </div>
       <div style={centreStyle}>{chrome.has("palette") && <SearchEntry />}</div>
-      <div style={rightStyle}>
+      <div style={compact ? compactRightStyle : rightStyle}>
         <FileDrop onFile={onFile} hidden />
         {headerRegion?.kind === "list" ? (
           <RegionItems items={headerRegion.items} />
@@ -295,6 +303,14 @@ const headerStyle: CSSProperties = {
   borderBottom: "1px solid var(--pg-group-perimeter)",
 };
 
+const compactHeaderStyle: CSSProperties = {
+  ...headerStyle,
+  height: "auto",
+  minHeight: 52,
+  gap: 8,
+  padding: "4px 8px",
+};
+
 const leftStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -314,6 +330,14 @@ const rightStyle: CSSProperties = {
   alignItems: "center",
   gap: 8,
   flexShrink: 0,
+};
+
+const compactRightStyle: CSSProperties = {
+  ...rightStyle,
+  gap: 4,
+  flexShrink: 1,
+  minWidth: 0,
+  overflowX: "auto",
 };
 
 const dividerStyle: CSSProperties = {
