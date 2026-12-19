@@ -155,6 +155,22 @@ describe("pdfWireOptions", () => {
       colorPolicy: "convertToDestination",
     });
   });
+
+  test("the articles' reading order is sent with a tagged PDF only (engine ADR 1500)", () => {
+    const form = { ...PDF_FORM_DEFAULTS, articlesReadingOrder: true };
+    expect(
+      pdfWireOptions(
+        { ...form, tagged: true },
+        { from: 0, to: 0 },
+        1,
+        print,
+        "d",
+      ),
+    ).toMatchObject({ tagged: true, articlesReadingOrder: true });
+    expect(
+      pdfWireOptions(form, { from: 0, to: 0 }, 1, print, "d"),
+    ).toMatchObject({ tagged: false, articlesReadingOrder: false });
+  });
 });
 
 describe("findingLines", () => {
