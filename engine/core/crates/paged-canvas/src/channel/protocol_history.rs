@@ -986,3 +986,19 @@
 //     `snippet` and `at`.
 //   - A cell style's `cellInsetTop` … `cellInsetRight` are settable style paths.
 //   Additive, under the same protocol number.
+// v93 — core gaps the Direct Layout editor tracks collected (engine ADR 1395; EN-3a):
+//   - Mutations `removePicture` (a graphic frame emptied of its picture, kept), `fitFrame`
+//     (the fit as a mutation of its own, so a batch places and fits in one step),
+//     `setHiddenTextView` (the session's view of hidden text: not undone, never saved) and
+//     `duplicateSpread` (a whole spread, every page of it).
+//   - `setTextDefaults` takes `leading` and `textColumnCount`; `DocumentMeta.textDefaults`
+//     reports them. `ViewSettings.showHiddenText`, honoured by the layout; the `doc` path
+//     `hiddenTextShown` reads the session's view and writes it through `setHiddenTextView`.
+//   - A group has its own text wrap (`frameTextWrap*` on a group, the `wrapContour`
+//     lookup); a resize of an auto-fit frame refits its picture in the same step.
+//   - `RequestStoryContent.cell` reads a table cell's content; `content` reads and writes a
+//     range in a cell. Property paths `characterFillTint`, `frameTextFillColor` and
+//     `frameTextFillTint`.
+//   - `LinkSummary.master` and the Links list's master pictures; `effectivePpi` worked out
+//     for a picture the document has no record for; the lookup `masterItems { pageId }`.
+//   New mutations an older worker cannot apply, hence the bump.

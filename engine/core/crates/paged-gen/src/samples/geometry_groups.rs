@@ -303,18 +303,21 @@ fn build_variant(seq: u32, idx: usize) -> Vec<PageItem> {
                 custom_subpaths: None,
             };
             let inner_group = Group {
+                text_wrap: None,
                 self_id: inner_group_id,
                 // Innermost: 1.4× uniform scale.
                 item_transform: scale(1.4, 1.4),
                 children: vec![inner_rect.into()],
             };
             let middle_group = Group {
+                text_wrap: None,
                 self_id: middle_group_id,
                 // Middle: 25° rotation.
                 item_transform: rotate_deg(25.0),
                 children: vec![inner_group.into()],
             };
             let outer_group = Group {
+                text_wrap: None,
                 self_id: group_id,
                 // Outer: translate to the body region.
                 item_transform: translate(GROUP_ANCHOR_X + 80.0, GROUP_ANCHOR_Y + 60.0),
@@ -373,6 +376,7 @@ fn build_variant(seq: u32, idx: usize) -> Vec<PageItem> {
                 custom_subpaths: None,
             };
             let group = Group {
+                text_wrap: None,
                 self_id: group_id,
                 item_transform: compose(
                     rotate_deg(45.0),

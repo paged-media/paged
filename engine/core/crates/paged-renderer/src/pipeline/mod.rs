@@ -68,7 +68,10 @@ mod image_convert;
 mod image_decode;
 pub(crate) use image_decode::decode_image_bytes_with;
 mod images;
+pub use images::pt_per_source_px;
 mod keeps;
+mod structure;
+pub use structure::{structure_name, structure_role};
 mod placed_eps;
 mod placed_pdf;
 mod placed_svg;
@@ -329,6 +332,9 @@ pub struct PipelineOptions<'a> {
     /// print output does (PDF export). Default `false`: the canvas and
     /// `paged render` show them, as InDesign's normal view does.
     pub omit_nonprinting: bool,
+    /// Engine ADR 1395 — the session's view of hidden text: `Some` shows
+    /// (`true`) or hides it whatever the document's preference says.
+    pub show_hidden_text: Option<bool>,
     /// Synthetic drop shadow applied to every TextFrame and
     /// Rectangle. Useful for tooling demos and as a stopgap until
     /// `<TransparencySetting>` parsing lands and per-frame effects
@@ -681,6 +687,7 @@ impl Default for PipelineOptions<'_> {
             collect_glyph_runs: false,
             collect_link_regions: false,
             omit_nonprinting: false,
+            show_hidden_text: None,
             frame_drop_shadow: None,
             font_metrics_overrides: &[],
             missing_image_placeholder: true,
@@ -1099,33 +1106,6 @@ pub(crate) struct OversetMeasure {
     pub(crate) dropped_height_64: i64,
     /// Summed line heights each chain frame took, by frame id.
     pub(crate) frame_heights_64: HashMap<String, i64>,
-}
-
-/// The structure-element name InDesign gives a paragraph in a tagged PDF:
-/// its style's name with every character but an ASCII letter or digit
-/// turned into `_` (`$ID/[No paragraph style]` → `_No_paragraph_style_`;
-/// measured, InDesign 20.0.1, `tagged-pdf-probe` / `tagged-styles-probe`).
-pub fn structure_name(style_name: &str) -> String {
-    let name = style_name.strip_prefix("$ID/").unwrap_or(style_name);
-    name.chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-        .collect()
-}
-
-/// The standard type a style's PDF export tag role-maps to: a heading
-/// level or `P`. Anything else is written as `P`, as InDesign 20.0.1 wrote
-/// a style tagged `Artifact` (`tagged-styles-probe`).
-pub fn structure_role(pdf_export_tag: Option<&str>) -> &'static str {
-    match pdf_export_tag {
-        Some("H") => "H",
-        Some("H1") => "H1",
-        Some("H2") => "H2",
-        Some("H3") => "H3",
-        Some("H4") => "H4",
-        Some("H5") => "H5",
-        Some("H6") => "H6",
-        _ => "P",
-    }
 }
 
 impl BuiltDocument {

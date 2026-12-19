@@ -860,6 +860,8 @@ pub(super) fn group_entries(
     // stored transform, which their setters
     // recompose, and its name.
     entries.extend(transform_decompose_entries(g.item_transform));
+    // Engine ADR 1395 — the group's own text wrap.
+    entries.extend(text_wrap_entries(g.text_wrap));
     entries.push(item_name_entry(spread, raw));
     entries
 }

@@ -240,6 +240,113 @@ pub(super) fn master_levels<'a>(
     out
 }
 
+/// Engine ADR 1395 — one master a body page shows, for a reader outside
+/// the build (the `masterItems` lookup): the master's `Self` id, which of
+/// its pages lies under the body page, every master page's bounds in
+/// master-spread coordinates, the master items hidden at this level, and
+/// the map from master-spread coordinates to the body page's own (its
+/// top-left the origin), as the overlay stamps the master's items.
+#[derive(Debug, Clone)]
+pub struct PageMaster {
+    pub master_id: String,
+    pub page: usize,
+    pub page_bounds: Vec<paged_model::Bounds>,
+    pub overrides: Vec<String>,
+    pub to_page: [f32; 6],
+}
+
+/// The masters page `local` of spread `spread` shows, nearest first, as
+/// the master overlay walks them ([`master_levels`]); none for a page that
+/// hides its master items.
+pub fn page_masters(document: &Document, spread: usize, local: usize) -> Vec<PageMaster> {
+    let Some(host) = document.spreads.get(spread) else {
+        return Vec::new();
+    };
+    let Some(page) = host.spread.pages.get(local) else {
+        return Vec::new();
+    };
+    if page.show_master_items == Some(false) {
+        return Vec::new();
+    }
+    let body_bounds: Vec<paged_model::Bounds> = host
+        .spread
+        .pages
+        .iter()
+        .map(|p| transform_bounds(p.bounds, p.item_transform))
+        .collect();
+    master_levels(
+        document,
+        page.applied_master.as_deref(),
+        Some(page),
+        &body_bounds,
+        local,
+    )
+    .into_iter()
+    .map(|level| {
+        let origin = &level.page_bounds[level.page];
+        let to_page = Transform(
+            page.master_page_transform
+                .unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]),
+        )
+        .compose(&spread_linear_transform(level.master.spread.item_transform))
+        .compose(&Transform::translate(-origin.left, -origin.top));
+        let mut overrides: Vec<String> = level.overrides.iter().map(|s| s.to_string()).collect();
+        overrides.sort();
+        PageMaster {
+            master_id: level.master.self_id.clone(),
+            page: level.page,
+            page_bounds: level.page_bounds,
+            overrides,
+            to_page: to_page.0,
+        }
+    })
+    .collect()
+}
+
+/// Whether a master item whose box in master-spread coordinates is `b`
+/// shows on the master page `target` of `master_pages` (each page's bounds
+/// in those coordinates): its centroid lands on that page (an item outside
+/// every page goes to the page nearest it across), or it is a full-bleed
+/// background — at least half a page's area — that overlaps the page.
+/// The second arm keeps a spread-spanning background whose centroid lands
+/// across the fold on both pages. One rule for the master overlay and for
+/// what a page reports it shows (engine ADR 1395).
+pub fn master_item_on_page(
+    master_pages: &[paged_model::Bounds],
+    target: usize,
+    b: paged_model::Bounds,
+) -> bool {
+    let cx = (b.left + b.right) * 0.5;
+    let cy = (b.top + b.bottom) * 0.5;
+    let on = master_pages
+        .iter()
+        .position(|mb| cx >= mb.left && cx <= mb.right && cy >= mb.top && cy <= mb.bottom)
+        .or_else(|| {
+            master_pages
+                .iter()
+                .enumerate()
+                .min_by(|(_, a), (_, b)| {
+                    let da = ((a.left + a.right) * 0.5 - cx).abs();
+                    let db = ((b.left + b.right) * 0.5 - cx).abs();
+                    da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+                })
+                .map(|(idx, _)| idx)
+        })
+        .unwrap_or(0);
+    if on == target {
+        return true;
+    }
+    let Some(page) = master_pages.get(target) else {
+        return false;
+    };
+    let page_area = (page.right - page.left).max(0.0) * (page.bottom - page.top).max(0.0);
+    let item_area = (b.right - b.left).max(0.0) * (b.bottom - b.top).max(0.0);
+    if page_area <= 0.0 || item_area < 0.5 * page_area {
+        return false;
+    }
+    b.right > page.left && b.left < page.right && b.bottom > page.top && b.top < page.bottom
+}
+
 /// Which page of a master spread the body page `local` (an index into
 /// `body`) takes: the master page on the same side of the spine, counted
 /// out from it. `body` and `master` are page bounds in their own spread's
@@ -968,6 +1075,30 @@ pub(super) fn collect_wrap_rects_per_page(
                     stroke_weight: l.stroke_weight,
                 },
                 styles.item_text_wrap(l.text_wrap, l.applied_object_style.as_deref()),
+            );
+        }
+        // Engine ADR 1395 — a group's own wrap keeps text out of the
+        // group's box (its members' union, in spread space); a contour
+        // wrap of a group wraps that box too.
+        for (gi, g) in parsed.spread.groups.iter().enumerate() {
+            let Some(bounds) = g.text_wrap.and(paged_model::group_bounds::group_union_aabb(
+                &parsed.spread,
+                gi,
+            )) else {
+                continue;
+            };
+            push(
+                WrapSource {
+                    bounds,
+                    item_transform: None,
+                    anchors: &[],
+                    subpath_starts: &[],
+                    subpath_open: &[],
+                    oval: false,
+                    stroke_color: None,
+                    stroke_weight: None,
+                },
+                g.text_wrap,
             );
         }
     }

@@ -104,6 +104,7 @@ fn build_variant(seq: u32, idx: usize) -> Vec<PageItem> {
         //    Each inner group holds two leaves side-by-side.
         0 => {
             let inner_a = Group {
+                text_wrap: None,
                 self_id: inner_a_id,
                 item_transform: rotate_deg(20.0),
                 children: vec![
@@ -112,6 +113,7 @@ fn build_variant(seq: u32, idx: usize) -> Vec<PageItem> {
                 ],
             };
             let inner_b = Group {
+                text_wrap: None,
                 self_id: inner_b_id,
                 item_transform: compose(rotate_deg(-20.0), translate(0.0, 160.0)),
                 children: vec![
@@ -120,6 +122,7 @@ fn build_variant(seq: u32, idx: usize) -> Vec<PageItem> {
                 ],
             };
             let outer = Group {
+                text_wrap: None,
                 self_id: outer_id,
                 item_transform: translate(PAGE_W_PT * 0.30, PAGE_H_PT * 0.30),
                 children: vec![inner_a.into(), inner_b.into()],
@@ -131,6 +134,7 @@ fn build_variant(seq: u32, idx: usize) -> Vec<PageItem> {
         //    leaf, so each leaf fill reads 1.5× LEAF_W × LEAF_H.
         1 => {
             let inner_a = Group {
+                text_wrap: None,
                 self_id: inner_a_id,
                 item_transform: translate(0.0, 0.0),
                 children: vec![
@@ -139,6 +143,7 @@ fn build_variant(seq: u32, idx: usize) -> Vec<PageItem> {
                 ],
             };
             let inner_b = Group {
+                text_wrap: None,
                 self_id: inner_b_id,
                 item_transform: translate(LEAF_W_PT + 24.0, 0.0),
                 children: vec![
@@ -147,6 +152,7 @@ fn build_variant(seq: u32, idx: usize) -> Vec<PageItem> {
                 ],
             };
             let outer = Group {
+                text_wrap: None,
                 self_id: outer_id,
                 item_transform: compose(
                     scale(1.5, 1.5),

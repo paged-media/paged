@@ -1272,54 +1272,10 @@ pub(super) fn build_document_inner(
                     -master_page_origin.1,
                 ));
 
-            // Pick the master page index that contains the centroid of
-            // the given spread-coord bounds; falls back to the nearest
-            // page so items hugging the centre line don't get dropped.
-            let master_page_for = |b: paged_model::Bounds| -> usize {
-                let cx = (b.left + b.right) * 0.5;
-                let cy = (b.top + b.bottom) * 0.5;
-                for (idx, mb) in master_page_bounds.iter().enumerate() {
-                    if cx >= mb.left && cx <= mb.right && cy >= mb.top && cy <= mb.bottom {
-                        return idx;
-                    }
-                }
-                // Outside any master page (rare): pick by horizontal proximity.
-                master_page_bounds
-                    .iter()
-                    .enumerate()
-                    .min_by(|(_, a), (_, b)| {
-                        let da = ((a.left + a.right) * 0.5 - cx).abs();
-                        let db = ((b.left + b.right) * 0.5 - cx).abs();
-                        da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
-                    })
-                    .map(|(idx, _)| idx)
-                    .unwrap_or(0)
-            };
-
-            // Master items belong to the current live page when either
-            // (a) their centroid lands on the matching master page, or
-            // (b) they're "full-bleed-ish" — area ≥ 50% of a master page
-            //     AND the item's spread bounds intersect this master page.
-            // The second arm covers spread-spanning brand-colour
-            // backgrounds whose centroid lands across the page fold; the
-            // pure centroid test would route them to the wrong page or
-            // (for items straddling the gutter) to one page only.
-            let target_master = &master_page_bounds[local_master_page_idx];
-            let target_master_area = (target_master.right - target_master.left).max(0.0)
-                * (target_master.bottom - target_master.top).max(0.0);
+            // Master items belong to the current live page by their
+            // centroid or as full-bleed backgrounds (`master_item_on_page`).
             let item_belongs = |b: paged_model::Bounds| -> bool {
-                if master_page_for(b) == local_master_page_idx {
-                    return true;
-                }
-                let item_area = (b.right - b.left).max(0.0) * (b.bottom - b.top).max(0.0);
-                if target_master_area <= 0.0 || item_area < 0.5 * target_master_area {
-                    return false;
-                }
-                // Intersection test against the target master page.
-                b.right > target_master.left
-                    && b.left < target_master.right
-                    && b.bottom > target_master.top
-                    && b.top < target_master.bottom
+                master_item_on_page(master_page_bounds, local_master_page_idx, b)
             };
 
             // Master items paint in the master spread's own stacking order
@@ -5237,7 +5193,7 @@ impl<'a> StoryEmitter<'a> {
             prev_was_numbered: false,
             list_levels: Default::default(),
             cross_story_numbering: None,
-            hide_hidden_text: super::conditions::document_hides_text(document),
+            hide_hidden_text: super::conditions::document_hides_text(document, options),
             optical_margin_alignment: false,
             vertical: false,
             optical_margin_size_pt: 0.0,

@@ -156,6 +156,15 @@ pub struct ViewSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[tsify(optional)]
     pub plates: Option<PlateViewSettings>,
+    /// v93 (engine ADR 1395) — the session's view of hidden text: `true`
+    /// shows it, `false` hides it, whatever the document's preference
+    /// (`documentShowHiddenText`) says; the layout honours it. Never saved,
+    /// never undone. Absent from a `SetViewSettings` keeps the session's
+    /// choice (`setHiddenTextView` with no `show` returns to the
+    /// document's preference).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub show_hidden_text: Option<bool>,
 }
 
 impl ViewSettings {
@@ -163,7 +172,9 @@ impl ViewSettings {
     /// view mode is a raster-time rewrite, nonprinting items and the
     /// proof's markers are build options (engine ADR 1306).
     pub fn build_differs(&self, other: &ViewSettings) -> bool {
-        self.hide_nonprinting != other.hide_nonprinting || self.proof != other.proof
+        self.hide_nonprinting != other.hide_nonprinting
+            || self.proof != other.proof
+            || self.show_hidden_text != other.show_hidden_text
     }
 
     /// Raster options for drawing a `width_pt × height_pt` page on screen

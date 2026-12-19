@@ -1265,6 +1265,23 @@ pub(super) fn apply_character_field_on_run(
             run.fill_color = new_val.clone();
             Ok((Value::ColorRef(prev), Value::ColorRef(new_val.clone())))
         }
+        PropertyPath::CharacterFillTint => {
+            let Value::Length(new_val) = value else {
+                return Err(OperationError::TypeMismatch {
+                    path,
+                    expected: "Length".to_string(),
+                });
+            };
+            if new_val.is_some_and(|t| !(0.0..=100.0).contains(&t)) {
+                return Err(OperationError::TypeMismatch {
+                    path,
+                    expected: "a percent from 0 to 100".to_string(),
+                });
+            }
+            let prev = run.fill_tint;
+            run.fill_tint = *new_val;
+            Ok((Value::Length(prev), Value::Length(*new_val)))
+        }
         PropertyPath::AppliedCharacterStyle => {
             // Apply-an-entity (D3 of panel-catalog doc): the
             // character_style ref is a string-id payload. Empty

@@ -175,6 +175,17 @@ pub const VIRTUAL_PATHS: &[VirtualPath] = &[
         "setProofSetup",
         "intent",
     ),
+    // Engine ADR 1395 — whether the session shows hidden text: its own
+    // view, else the document's preference (`documentShowHiddenText`). A
+    // write is view state (`setHiddenTextView`): no undo step, never saved;
+    // null returns to the preference.
+    v(
+        "doc",
+        "hiddenTextShown",
+        bool_(),
+        "setHiddenTextView",
+        "show",
+    ),
     // Engine ADR 1312 — Document Setup's Facing Pages: the pages laid out
     // again as spreads or single pages (one undo step).
     v(
@@ -707,6 +718,14 @@ pub const DERIVED_PATHS: &[DerivedPath] = &[
     // joined by `\n`; null for an item that is not a text frame. Engine
     // ADR 1345: a write replaces that share, the rest of the thread kept.
     d("frame", "frameText", text().derived().written()),
+    // Engine ADR 1395 — the fill of that text, as the frame selected as an
+    // object sets it; mixed when its runs disagree.
+    d("frame", "frameTextFillColor", color().derived().written()),
+    d(
+        "frame",
+        "frameTextFillTint",
+        pct().range(0.0, 100.0).derived().written(),
+    ),
     // Engine ADR 1348 — a table cell's text, its paragraphs joined by
     // `\n`; a write replaces it.
     d("cell", "cellText", text().derived().written()),

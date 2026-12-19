@@ -9312,6 +9312,7 @@ mod tests {
         item_transform: Option<[f32; 6]>,
     ) -> idml_import::Group {
         idml_import::Group {
+            text_wrap: None,
             self_id: Some(self_id.to_string()),
             members,
             transparency: Default::default(),

@@ -1052,6 +1052,7 @@ pub(super) fn apply_create_group(
         ordered.sort_by_key(|(pos, _)| *pos);
         let members_in_order: Vec<FrameRef> = ordered.iter().map(|(_, r)| *r).collect();
         spread.groups.push(paged_model::Group {
+            text_wrap: None,
             self_id: Some(self_id.clone()),
             members: members_in_order.clone(),
             transparency: restored_transparency(spec),
@@ -1101,6 +1102,7 @@ pub(super) fn apply_create_group(
         let members_doc_order: Vec<FrameRef> = ordered.iter().map(|(_, r)| *r).collect();
         let slots: Vec<u32> = ordered.iter().map(|(pos, _)| *pos as u32).collect();
         spread.groups.push(paged_model::Group {
+            text_wrap: None,
             self_id: Some(self_id.clone()),
             members: members_doc_order.clone(),
             transparency: restored_transparency(spec),

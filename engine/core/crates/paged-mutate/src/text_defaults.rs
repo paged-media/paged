@@ -55,6 +55,16 @@ pub struct TextDefaults {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[tsify(optional)]
     pub point_size: Option<f32>,
+    /// Engine ADR 1395 — the leading in points; `None` is Auto (the
+    /// styles' leading).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub leading: Option<f32>,
+    /// Engine ADR 1395 — the text columns a new text frame is divided
+    /// into; `None` is one, as IDML's default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub text_column_count: Option<u32>,
 }
 
 impl TextDefaults {
@@ -107,6 +117,16 @@ impl TextDefaults {
         if let Some(size) = self.point_size {
             run.point_size = Some(size);
         }
+        if let Some(leading) = self.leading {
+            run.leading = Some(leading);
+        }
+    }
+
+    /// Divide a new text frame into the defaults' text columns.
+    pub fn apply_to_frame(&self, frame: &mut paged_model::TextFrame) {
+        if let Some(count) = self.text_column_count.filter(|n| *n > 1) {
+            frame.column_count = Some(count);
+        }
     }
 }
 
@@ -119,6 +139,8 @@ mod tests {
         let d = TextDefaults {
             paragraph_style: Some("ParagraphStyle/Body".into()),
             point_size: Some(11.0),
+            leading: Some(14.0),
+            text_column_count: Some(2),
             ..TextDefaults::default()
         };
         let value = d.envelope().expect("set defaults keep a label");

@@ -43,7 +43,9 @@ impl CanvasModel {
                        uri: String,
                        embedded: bool,
                        meta: Option<&paged_model::ImageMetadata>,
-                       image_transform: Option<[f32; 6]>| {
+                       image_transform: Option<[f32; 6]>,
+                       effective_ppi: Option<f32>,
+                       master: Option<&str>| {
             LinkSummary {
                 status: if missing.contains(&self_id) {
                     "missing"
@@ -54,12 +56,17 @@ impl CanvasModel {
                 }
                 .to_string(),
                 colorspace: meta.and_then(|m| m.space.clone()),
-                effective_ppi: meta.and_then(|m| m.effective_ppi),
+                // Engine ADR 1395 — the document's record, else the
+                // resolution at the size the picture is placed, worked out
+                // (a picture placed or replaced in the session has no
+                // record).
+                effective_ppi: meta.and_then(|m| m.effective_ppi).or(effective_ppi),
                 host_self_id: self_id,
                 host_kind: host_kind.to_string(),
                 uri,
                 image_transform,
                 embedded,
+                master: master.map(str::to_string),
             }
         };
         // Engine ADR 1313 (UX audit F-43) — a picture whose bytes live in
@@ -69,54 +76,61 @@ impl CanvasModel {
             Some(uri) => Some((uri.clone(), bytes.is_some())),
             None => bytes.as_ref().map(|_| (format!("inline:{self_id}"), true)),
         };
+        // The document's spreads, then (engine ADR 1395) the masters', in
+        // the order of their ids: a master's picture is a placed link too.
+        let mut masters: Vec<_> = self.scene.master_spreads.iter().collect();
+        masters.sort_by(|a, b| a.0.cmp(b.0));
+        let spreads = self.scene.spreads.iter().map(|p| (&p.spread, None)).chain(
+            masters
+                .into_iter()
+                .map(|(id, m)| (&m.spread, Some(id.as_str()))),
+        );
         let mut out = Vec::new();
-        for parsed in &self.scene.spreads {
-            let meta_map = &parsed.spread.image_metadata;
-            for r in &parsed.spread.rectangles {
-                let Some(self_id) = r.self_id.clone() else {
+        for (spread, master) in spreads {
+            let meta_map = &spread.image_metadata;
+            let frames = spread
+                .rectangles
+                .iter()
+                .map(|f| {
+                    let p = (
+                        &f.self_id,
+                        &f.image_link,
+                        &f.image_bytes,
+                        f.image_item_transform,
+                    );
+                    (p, f.bounds, f.item_transform, "Rectangle")
+                })
+                .chain(spread.ovals.iter().map(|f| {
+                    let p = (
+                        &f.self_id,
+                        &f.image_link,
+                        &f.image_bytes,
+                        f.image_item_transform,
+                    );
+                    (p, f.bounds, f.item_transform, "Oval")
+                }))
+                .chain(spread.polygons.iter().map(|f| {
+                    let p = (
+                        &f.self_id,
+                        &f.image_link,
+                        &f.image_bytes,
+                        f.image_item_transform,
+                    );
+                    (p, f.bounds, f.item_transform, "Polygon")
+                }));
+            for ((self_id, link, bytes, image_t), bounds, item_t, kind) in frames {
+                let Some(self_id) = self_id.clone() else {
                     continue;
                 };
-                if let Some((uri, embedded)) = source(&self_id, &r.image_link, &r.image_bytes) {
+                if let Some((uri, embedded)) = source(&self_id, link, bytes) {
                     let meta = meta_map.get(&self_id);
+                    let ppi = meta
+                        .and_then(|m| m.effective_ppi)
+                        .is_none()
+                        .then(|| self.placed_ppi(&self_id, bounds, item_t, image_t))
+                        .flatten();
                     out.push(summary(
-                        self_id,
-                        "Rectangle",
-                        uri,
-                        embedded,
-                        meta,
-                        r.image_item_transform,
-                    ));
-                }
-            }
-            for o in &parsed.spread.ovals {
-                let Some(self_id) = o.self_id.clone() else {
-                    continue;
-                };
-                if let Some((uri, embedded)) = source(&self_id, &o.image_link, &o.image_bytes) {
-                    let meta = meta_map.get(&self_id);
-                    out.push(summary(
-                        self_id,
-                        "Oval",
-                        uri,
-                        embedded,
-                        meta,
-                        o.image_item_transform,
-                    ));
-                }
-            }
-            for p in &parsed.spread.polygons {
-                let Some(self_id) = p.self_id.clone() else {
-                    continue;
-                };
-                if let Some((uri, embedded)) = source(&self_id, &p.image_link, &p.image_bytes) {
-                    let meta = meta_map.get(&self_id);
-                    out.push(summary(
-                        self_id,
-                        "Polygon",
-                        uri,
-                        embedded,
-                        meta,
-                        p.image_item_transform,
+                        self_id, kind, uri, embedded, meta, image_t, ppi, master,
                     ));
                 }
             }
@@ -158,9 +172,36 @@ impl CanvasModel {
             }
         }
         for (id, uri, embedded, transform) in anchored {
-            out.push(summary(id, "Rectangle", uri, embedded, None, transform));
+            out.push(summary(
+                id,
+                "Rectangle",
+                uri,
+                embedded,
+                None,
+                transform,
+                None,
+                None,
+            ));
         }
         out
+    }
+
+    /// Engine ADR 1395 — the resolution, ppi, the picture of the frame
+    /// `id` has at the size it is placed: 72 over the points one source
+    /// pixel spans through the picture's transform (none: stretched over
+    /// `bounds`) and the frame's. `None` when its pixel size is not known.
+    fn placed_ppi(
+        &self,
+        id: &str,
+        bounds: paged_model::Bounds,
+        item_t: Option<[f32; 6]>,
+        image_t: Option<[f32; 6]>,
+    ) -> Option<f32> {
+        let (w, h) = self.known_pixel_size(id)?;
+        let outer = paged_compose::Transform(item_t.unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]));
+        let pt =
+            paged_renderer::pipeline::pt_per_source_px(outer, image_t, bounds, w as f32, h as f32);
+        (pt > 0.0 && pt.is_finite()).then(|| 72.0 / pt)
     }
 
     /// C-5 / I-04 — the placed image's ORIGINAL encoded bytes (the
@@ -199,28 +240,9 @@ impl CanvasModel {
             };
             return self.placed_asset_bytes(&id);
         }
-        let mut uri: Option<String> = None;
-        let mut inline: Option<Vec<u8>> = None;
-        for parsed in &self.scene.spreads {
-            for r in &parsed.spread.rectangles {
-                if r.self_id.as_deref() == Some(element_id) {
-                    uri = r.image_link.clone();
-                    inline = r.image_bytes.clone();
-                }
-            }
-            for o in &parsed.spread.ovals {
-                if o.self_id.as_deref() == Some(element_id) {
-                    uri = o.image_link.clone();
-                    inline = o.image_bytes.clone();
-                }
-            }
-            for p in &parsed.spread.polygons {
-                if p.self_id.as_deref() == Some(element_id) {
-                    uri = p.image_link.clone();
-                    inline = p.image_bytes.clone();
-                }
-            }
-        }
+        // A master's picture too (engine ADR 1395).
+        let (uri, inline) = self.picture_source(element_id)?;
+        let (uri, inline) = (uri.map(str::to_string), inline.map(<[u8]>::to_vec));
         let cache = self.image_decode_cache.borrow();
         if let Some(bytes) = inline {
             // Shared key builder, not a second copy of the format
@@ -250,19 +272,54 @@ impl CanvasModel {
     /// `element_id` shows: its cached original's, or its embedded bytes'
     /// (`None` for a frame with no picture of a known size).
     pub fn picture_pixel_size(&self, element_id: &str) -> Option<(u32, u32)> {
-        if let Some((_, w, h, _)) = self.placed_asset_bytes(element_id) {
-            return Some((w, h));
-        }
         let raw = element_id.rsplit(':').next().unwrap_or(element_id);
-        // A master's item too (engine ADR 1393: X-Ray reads it), which
-        // `placed_asset_bytes` does not look for.
+        let (link, bytes) = self.picture_source(raw)?;
+        if let Some(bytes) = bytes {
+            return paged_raster::probe(bytes).ok().map(|i| (i.width, i.height));
+        }
+        let link = link?;
+        // A linked picture the render decoded (a master's draws on the
+        // pages that apply it).
+        let cached = self
+            .image_decode_cache
+            .borrow()
+            .get(link)
+            .map(|img| (img.width, img.height));
+        // Engine ADR 1395 — or one the host reads where it is (engine ADR
+        // 1330) that has not drawn yet: a batch that places and fits.
+        cached.or_else(|| {
+            let bytes = self.asset_source.as_ref()?.link(link)?;
+            let info = paged_raster::probe(&bytes).ok()?;
+            Some((info.width, info.height))
+        })
+    }
+
+    /// The pixel size [`Self::picture_pixel_size`] knows without reading
+    /// the host: embedded bytes' or a decoded link's (engine ADR 1395, what
+    /// the Links list works the effective ppi from).
+    fn known_pixel_size(&self, raw: &str) -> Option<(u32, u32)> {
+        let (link, bytes) = self.picture_source(raw)?;
+        match bytes {
+            Some(bytes) => paged_raster::probe(bytes).ok().map(|i| (i.width, i.height)),
+            None => self
+                .image_decode_cache
+                .borrow()
+                .get(link?)
+                .map(|img| (img.width, img.height)),
+        }
+    }
+
+    /// The link and the embedded bytes of the graphic frame `raw` (a
+    /// rectangle, an oval, a polygon), on a document spread or a master's
+    /// (engine ADR 1393: X-Ray reads a master's item).
+    fn picture_source(&self, raw: &str) -> Option<(Option<&str>, Option<&[u8]>)> {
         let mut spreads = self
             .scene
             .spreads
             .iter()
             .map(|p| &p.spread)
             .chain(self.scene.master_spreads.values().map(|m| &m.spread));
-        let (link, bytes) = spreads.find_map(|s| {
+        spreads.find_map(|s| {
             let is = |sid: &Option<String>| sid.as_deref() == Some(raw);
             s.rectangles
                 .iter()
@@ -280,14 +337,7 @@ impl CanvasModel {
                         .find(|f| is(&f.self_id))
                         .map(|f| (f.image_link.as_deref(), f.image_bytes.as_deref()))
                 })
-        })?;
-        if let Some(bytes) = bytes {
-            return paged_raster::probe(bytes).ok().map(|i| (i.width, i.height));
-        }
-        // A linked picture the render decoded (a master's draws on the
-        // pages that apply it).
-        let cache = self.image_decode_cache.borrow();
-        cache.get(link?).map(|img| (img.width, img.height))
+        })
     }
 
     /// Engine ADR 1341 — the mutation that fits the graphic frame `id`
@@ -627,7 +677,30 @@ impl CanvasModel {
     /// of counts, so a content plugin can read an edited document back (diff +
     /// save). Field names mirror `paged_model::CharacterRun`/`Paragraph`.
     pub fn story_content(&self, story_id: &str) -> Option<crate::channel::StoryContent> {
+        self.story_content_in(story_id, None)
+    }
+
+    /// [`Self::story_content`], or (engine ADR 1395) with `cell` the content
+    /// of that table cell of the story: its own paragraphs, as the story's
+    /// read gives them (no anchors or comments of the story).
+    pub fn story_content_in(
+        &self,
+        story_id: &str,
+        cell: Option<&paged_wire::TextCellAddr>,
+    ) -> Option<crate::channel::StoryContent> {
         let s = self.scene.stories.iter().find(|s| s.self_id == story_id)?;
+        if let Some(cell) = cell {
+            let c = paged_model::table_in(&s.story.paragraphs, &cell.table_id)?
+                .cells
+                .iter()
+                .find(|c| c.coords() == Some((cell.col, cell.row)))?;
+            return Some(crate::channel::StoryContent {
+                self_id: s.self_id.clone(),
+                paragraphs: c.paragraphs.iter().map(paragraph_content).collect(),
+                text_anchors: Vec::new(),
+                comments: Vec::new(),
+            });
+        }
         Some(crate::channel::StoryContent {
             self_id: s.self_id.clone(),
             paragraphs: s.story.paragraphs.iter().map(paragraph_content).collect(),

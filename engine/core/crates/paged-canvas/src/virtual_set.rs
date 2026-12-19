@@ -408,6 +408,14 @@ impl CanvasModel {
                     intent,
                 })
             }
+            // Engine ADR 1395 — the session's view of hidden text: null
+            // returns to the document's preference.
+            (VirtualTarget::Doc, "setHiddenTextView") => m(Mutation::SetHiddenTextView {
+                show: match v {
+                    Value::Length(None) => None,
+                    v => Some(bool_of(v).ok_or_else(bad)?),
+                },
+            }),
             (VirtualTarget::Doc, "setFacingPages") => m(Mutation::SetFacingPages {
                 facing: bool_of(v).ok_or_else(bad)?,
             }),
@@ -1185,6 +1193,9 @@ impl CanvasModel {
                 return read;
             }
         }
+        if let Some(read) = self.frame_text_paint(address, path) {
+            return read;
+        }
         // A story's text, read-only: a story answers its paragraphs joined
         // by `\n` (the separator `insertText` splits on), a text frame its
         // story's (the whole thread), a range its characters.
@@ -1230,6 +1241,27 @@ impl CanvasModel {
                             ..
                         },
                 } => return read(story_id, Some((*start, *end))),
+                // Engine ADR 1395 — a range in a table cell, its offsets in
+                // the cell's own text.
+                VirtualTarget::Element {
+                    element_id:
+                        ElementId::StoryRange {
+                            story_id,
+                            start,
+                            end,
+                            cell: Some(cell),
+                            ..
+                        },
+                } => {
+                    let t = self
+                        .find_table(story_id, &cell.table_id)
+                        .ok_or_else(missing)?;
+                    let c = table_cell(t, cell.row, cell.col).ok_or_else(missing)?;
+                    return Ok(Value::Text(super::content_span::paragraphs_text(
+                        &c.paragraphs,
+                        Some((*start, *end)),
+                    )));
+                }
                 _ => {}
             }
         }
@@ -1425,6 +1457,11 @@ impl CanvasModel {
                         Value::Bool(scene.designmap.document_preference.facing_pages == Some(true))
                     }
                     "activeConditionSet" => text(&self.active_condition_set()),
+                    "hiddenTextShown" => {
+                        Value::Bool(self.view_settings.show_hidden_text.unwrap_or(
+                            scene.designmap.document_preference.show_hidden_text == Some(true),
+                        ))
+                    }
                     _ => return Err(unknown()),
                 })
             }
@@ -1770,18 +1807,24 @@ impl CanvasModel {
         value: &Value,
         what: &str,
     ) -> Result<Option<Mutation>, String> {
-        let (story_id, range, paragraph) = match address {
-            VirtualTarget::Story { story_id } => (story_id.as_str(), None, None),
+        let (story_id, range, paragraph, cell) = match address {
+            VirtualTarget::Story { story_id } => (story_id.as_str(), None, None, None),
+            // Engine ADR 1395 — a range in a table cell too.
             VirtualTarget::Element {
                 element_id:
                     ElementId::StoryRange {
                         story_id,
                         start,
                         end,
-                        cell: None,
+                        cell,
                         paragraph,
                     },
-            } => (story_id.as_str(), Some((*start, *end)), *paragraph),
+            } => (
+                story_id.as_str(),
+                Some((*start, *end)),
+                *paragraph,
+                cell.as_ref(),
+            ),
             _ => return Ok(None),
         };
         let text = text_of(value)
@@ -1793,14 +1836,24 @@ impl CanvasModel {
             .iter()
             .find(|s| s.self_id == story_id)
             .ok_or_else(|| format!("{what}: the story {story_id} does not exist"))?;
-        let (start, end) = super::content_span::content_span_in(&story.story, range, paragraph);
+        let paragraphs = match cell {
+            None => &story.story.paragraphs,
+            Some(c) => {
+                &self
+                    .find_table(story_id, &c.table_id)
+                    .and_then(|t| table_cell(t, c.row, c.col))
+                    .ok_or_else(|| format!("{what}: the story {story_id} holds no such cell"))?
+                    .paragraphs
+            }
+        };
+        let (start, end) = super::content_span::content_span_in(paragraphs, range, paragraph);
         let mut ops = Vec::new();
         if end > start {
             ops.push(Mutation::DeleteRange {
                 story_id: story_id.to_string(),
                 start,
                 end,
-                cell: None,
+                cell: cell.cloned(),
             });
         }
         if !text.is_empty() {
@@ -1808,7 +1861,7 @@ impl CanvasModel {
                 story_id: story_id.to_string(),
                 offset: start,
                 text,
-                cell: None,
+                cell: cell.cloned(),
             });
         }
         Ok(Some(Mutation::Batch { ops }))
