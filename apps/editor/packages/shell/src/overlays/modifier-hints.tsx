@@ -27,7 +27,9 @@
 // preference keeps it showing. It hints only for a tool the editor's rail
 // offers: a tool the profile does not show (Selection in a viewer, a
 // spring-loaded tool the rail leaves out) is not one the user is learning
-// (editor ADR 274, amendment of 2026-11-18).
+// (editor ADR 274, amendment of 2026-11-18). Nor does it hint to who may
+// only fill a template's fields or look at it, whose tools move and
+// duplicate nothing, or on a phone, which has no such keys.
 
 import { useEffect } from "react";
 import { useStrings } from "@paged-media/strings";
@@ -36,6 +38,8 @@ import type { ModifierHint } from "@paged-media/plugin-api";
 
 import { MODIFIER_HINTS } from "../chrome/messages";
 import { useChromeRegions } from "../state/chrome-regions";
+import { useCompactLayout } from "../state/compact";
+import { useSessionRole } from "../state/session-role";
 import {
   useModifierState,
   type ModifierState,
@@ -199,7 +203,10 @@ export interface ModifierHintsProps {
 export function ModifierHints({ toolId, hints }: ModifierHintsProps) {
   const strings = useStrings();
   const scope = useEditorScope();
-  const offered = useChromeRegions().offersTool(toolId);
+  const rail = useChromeRegions().offersTool(toolId);
+  const role = useSessionRole();
+  const phone = useCompactLayout() !== null;
+  const offered = rail && role !== "filler" && role !== "viewer" && !phone;
   const mode = MODIFIER_HINTS_ALWAYS_SETTING.use();
   const always = mode === "always";
   const uses = MODIFIER_HINT_USES_SETTING.use();

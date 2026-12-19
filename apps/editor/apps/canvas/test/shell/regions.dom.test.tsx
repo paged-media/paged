@@ -26,22 +26,36 @@
 import {
   act,
   cleanup,
+  fireEvent,
   queryAllByRole,
   render,
   type ByRoleMatcher,
 } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
+import { useEffect } from "react";
 
 import { CanvasClient } from "@paged-media/client";
 import {
+  createEditorScope,
+  memoryStorage,
   resolveProfile,
+  setEditorStorage,
+  setPublicationReadiness,
+  setReadinessOpener,
+  useRegistries,
   type EditorProfile,
+  type EditorScope,
   type ModeContribution,
 } from "@paged-media/shell";
 import { BUILT_IN_TOOLS } from "@paged-media/tools";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
-import { TestShell } from "../support/test-shell";
+import {
+  SHELL_BODIES,
+  settle,
+  TestShell,
+  type ShellBody,
+} from "../support/test-shell";
 
 const LEFT = "test.left";
 const RIGHT = "test.right";
@@ -64,7 +78,28 @@ const MODES: ModeContribution[] = [
 
 afterEach(() => cleanup());
 
-async function mount(profile?: EditorProfile) {
+/** The document's history commands, which the canvas app registers: a
+ *  header that lists them has buttons to show. */
+function HistoryCommands() {
+  const { commands } = useRegistries();
+  useEffect(() => {
+    const off = [
+      ["paged.editor.undo", "Undo"],
+      ["paged.editor.redo", "Redo"],
+    ].map(([id, title]) =>
+      commands.register({ id: id!, title: title!, handler: () => {} }),
+    );
+    return () => {
+      for (const registration of off) registration.dispose();
+    };
+  }, [commands]);
+  return null;
+}
+
+async function mount(
+  profile?: EditorProfile,
+  { shell = "legacy", scope }: { shell?: ShellBody; scope?: EditorScope } = {},
+) {
   const { worker } = await headlessEngine();
   const engine = new EngineWorker(worker);
   const client = new CanvasClient({
@@ -77,6 +112,8 @@ async function mount(profile?: EditorProfile) {
     view = render(
       <TestShell
         client={client}
+        shell={shell}
+        scope={scope}
         panels={[
           { id: LEFT, title: "Left", component: () => <p data-test-left /> },
           { id: RIGHT, title: "Right", component: () => <p data-test-right /> },
@@ -87,14 +124,12 @@ async function mount(profile?: EditorProfile) {
         regions={resolved?.regions}
         canvasFurniture={resolved?.canvas}
         compactLayout={resolved?.compact ?? null}
-      />,
+      >
+        <HistoryCommands />
+      </TestShell>,
     );
   });
-  for (let i = 0; i < 5; i++) {
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 0));
-    });
-  }
+  await settle();
   const root = view.container;
   return {
     root,
@@ -300,26 +335,171 @@ describe("a fill shape on a phone (editor ADR 294)", () => {
     });
   afterEach(() => setWidth(realWidth));
 
-  test("below 720 px the tool rail gives way and the form is a sheet", async () => {
-    setWidth(390);
-    const shell = await mount(FILL);
-    expect(shell.has(CHROME.toolRail)).toBe(false);
-    expect(shell.has("[data-header-compact]")).toBe(true);
-    expect(shell.has("[data-field-sheet] [data-test-right]")).toBe(true);
-    expect(shell.has("[data-touch-zoom]")).toBe(true);
-    for (const button of shell.root.querySelectorAll<HTMLElement>(
-      "[data-region-command]",
-    ))
-      expect(parseFloat(button.style.minHeight)).toBeGreaterThanOrEqual(44);
+  for (const shell of SHELL_BODIES) {
+    test(`${shell}: below 720 px the tool rail gives way and the form is a sheet`, async () => {
+      setWidth(390);
+      const view = await mount(FILL, { shell });
+      expect(view.has(CHROME.toolRail)).toBe(false);
+      expect(view.has("[data-header-compact]")).toBe(true);
+      expect(view.has('[data-compact-layout="field-sheet"]')).toBe(true);
+      expect(view.has("[data-field-sheet] [data-test-right]")).toBe(true);
+      expect(view.has("[data-touch-zoom]")).toBe(true);
+      const buttons = view.root.querySelectorAll<HTMLElement>(
+        "[data-region-command]",
+      );
+      expect(buttons.length).toBe(2);
+      for (const button of buttons)
+        expect(parseFloat(button.style.minHeight)).toBeGreaterThanOrEqual(44);
+    });
+
+    test(`${shell}: at 720 px and wider it is the desktop fill layout`, async () => {
+      setWidth(1024);
+      const view = await mount(FILL, { shell });
+      expect(view.has(CHROME.toolRail)).toBe(true);
+      expect(view.has("[data-header-compact]")).toBe(false);
+      expect(view.has("[data-field-sheet]")).toBe(false);
+      expect(view.has("[data-form-column] [data-test-right]")).toBe(true);
+      expect(view.has("[data-touch-zoom]")).toBe(false);
+    });
+
+    test(`${shell}: a form-first profile puts the form before the canvas, and first on a phone with the preview folded away`, async () => {
+      const form: EditorProfile = {
+        ...FILL,
+        regions: { ...FILL.regions, header: null, "tool-rail": null },
+        compact: "form-first",
+      };
+      const order = (root: Element) =>
+        [...root.querySelectorAll("[data-form-column], main")].map((el) =>
+          el.matches("main") ? "canvas" : "form",
+        );
+      setWidth(1024);
+      const wide = await mount(form, { shell });
+      expect(order(wide.root)).toEqual(["form", "canvas"]);
+      expect(wide.has("[data-preview-toggle]")).toBe(false);
+      cleanup();
+
+      setWidth(390);
+      const phone = await mount(form, { shell });
+      expect(order(phone.root)).toEqual(["canvas", "form"]);
+      const pane = () =>
+        phone.root.querySelector<HTMLElement>("[data-preview-pane]")!;
+      const toggle = phone.root.querySelector<HTMLButtonElement>(
+        "[data-preview-toggle]",
+      )!;
+      expect(toggle.textContent).toContain("Show preview");
+      expect(parseFloat(toggle.style.minHeight)).toBeGreaterThanOrEqual(44);
+      expect(pane().style.display).toBe("none");
+      fireEvent.click(toggle);
+      await settle();
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+      expect(pane().style.display).not.toBe("none");
+    });
+  }
+
+  test("direct: the canvas stays mounted while the editor crosses the breakpoint", async () => {
+    setWidth(1024);
+    const view = await mount(FILL, { shell: "direct" });
+    const canvas = view.root.querySelector("[data-test-canvas]");
+    expect(canvas !== null).toBe(true);
+    await act(async () => {
+      setWidth(390);
+      window.dispatchEvent(new Event("resize"));
+    });
+    await settle();
+    expect(view.has("[data-field-sheet]")).toBe(true);
+    expect(view.root.querySelector("[data-test-canvas]") === canvas).toBe(true);
   });
 
-  test("at 720 px and wider it is the desktop fill layout", async () => {
-    setWidth(1024);
-    const shell = await mount(FILL);
-    expect(shell.has(CHROME.toolRail)).toBe(true);
-    expect(shell.has("[data-header-compact]")).toBe(false);
-    expect(shell.has("[data-field-sheet]")).toBe(false);
-    expect(shell.has("[data-form-column] [data-test-right]")).toBe(true);
-    expect(shell.has("[data-touch-zoom]")).toBe(false);
+  test("direct: the workspace keeps the width the form was given", async () => {
+    setWidth(1600);
+    const scope = createEditorScope();
+    setEditorStorage(scope, memoryStorage());
+    const divider = (root: Element) =>
+      root.querySelector<HTMLElement>('[data-dock-splitter="form"]')!;
+    const first = await mount(FILL, { shell: "direct", scope });
+    expect(divider(first.root).getAttribute("aria-valuenow")).toBe("340");
+    fireEvent.keyDown(divider(first.root), { key: "ArrowLeft" });
+    await settle();
+    expect(divider(first.root).getAttribute("aria-valuenow")).toBe("348");
+    // The arrangement is written 300 ms after the last change.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    });
+    cleanup();
+    const again = await mount(FILL, { shell: "direct", scope });
+    expect(divider(again.root).getAttribute("aria-valuenow")).toBe("348");
+    expect(
+      again.root.querySelector<HTMLElement>("[data-form-column]")!.style.width,
+    ).toBe("348px");
+  });
+});
+
+describe("the Direct Layout body under a cockpit profile", () => {
+  test("a header list that has Undo and Redo is not repeated in the document row", async () => {
+    const history = (root: Element) =>
+      root.querySelectorAll("[data-dl-history]");
+    const full = await mount({}, { shell: "direct" });
+    expect(history(full.root).length).toBe(2);
+    cleanup();
+    const listed = await mount(
+      {
+        regions: {
+          header: { items: ["paged.editor.undo", "paged.editor.redo"] },
+        },
+      },
+      { shell: "direct" },
+    );
+    expect(history(listed.root).length).toBe(0);
+    expect(listed.has('header [data-region-command="paged.editor.undo"]')).toBe(
+      true,
+    );
+  });
+
+  test("a profile without the header has no document row, and one without docks and shelf keeps the page strip", async () => {
+    const viewer: EditorProfile = {
+      regions: {
+        header: null,
+        menubar: null,
+        "context-toolbar": null,
+        left: null,
+        right: null,
+        "panel-rail": null,
+        "mode-bar": null,
+      },
+      canvas: { titleBar: false, rulers: false, thumbnails: true },
+    };
+    const view = await mount(viewer, { shell: "direct" });
+    expect(view.has('[data-dl-region="document-row"]')).toBe(false);
+    expect(view.has(CHROME.thumbnails)).toBe(true);
+    cleanup();
+    // The full workspace shows the pages in the Pages group and the shelf.
+    const full = await mount({}, { shell: "direct" });
+    expect(full.has('[data-dl-region="document-row"]')).toBe(true);
+    expect(full.has(CHROME.thumbnails)).toBe(false);
+  });
+
+  test("the document row shows the publication's readiness beside the save status, and a click opens the contract", async () => {
+    const scope = createEditorScope();
+    const view = await mount({}, { shell: "direct", scope });
+    const badge = () =>
+      view.root.querySelector<HTMLElement>(
+        '[data-dl-region="document-row"] [data-publication-readiness]',
+      );
+    expect(badge() === null).toBe(true);
+    let opened = 0;
+    await act(async () => {
+      setReadinessOpener(scope, () => (opened += 1));
+      setPublicationReadiness(scope, {
+        level: "blocked",
+        open: 1,
+        details: ["Text is overset"],
+        checkedRevision: 3,
+        stale: false,
+      });
+    });
+    expect(badge()?.getAttribute("aria-label")).toMatch(/Blocked/);
+    expect(badge()?.title).toContain("Text is overset");
+    fireEvent.click(badge()!);
+    expect(opened).toBe(1);
   });
 });

@@ -22,6 +22,29 @@
 // gallery, the element the editor is mounted in, and an aside for the
 // host's own UI. Plain DOM: the demos are host pages, not editor code.
 
+import {
+  createEditorScope,
+  directLayoutSetting,
+  type EditorProfile,
+} from "@paged-media/shell";
+
+/**
+ * A demo's profile, in the Direct Layout workspace when this origin's
+ * editor has it switched on (Edit ▸ Settings ▸ Direct Layout workspace):
+ * an embedded editor reads no setting of the page, its host's profile
+ * decides (editor ADR 1251). The browser tests run the demos in both
+ * workspaces this way. Goes with the switch.
+ */
+export function demoProfile(profile: string | EditorProfile): EditorProfile {
+  const own = typeof profile === "string" ? { extends: profile } : profile;
+  return directLayoutSetting(createEditorScope())
+    ? {
+        ...own,
+        features: { ...own.features, "chrome:workspace.directLayout": true },
+      }
+    : own;
+}
+
 export interface DemoPage {
   /** Where the editor is mounted. */
   readonly stage: HTMLElement;

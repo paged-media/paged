@@ -71,7 +71,7 @@ export const DENSITY_FACTOR: Readonly<Record<Density, number>> = {
 const NOMINAL_ROWS = { header: 48, bar: 76, documentRow: 36, shelf: 40 };
 
 /** The tool rail's width at Standard density (the brief's 54 px). */
-const NOMINAL_RAIL = 54;
+export const NOMINAL_RAIL = 54;
 
 /** The document row at Standard density (CSS px): the breadcrumb, the save
  *  state, Undo and Redo, Proof, and the space between them. */
@@ -207,9 +207,15 @@ export function useAllocator(root: HTMLElement | null): void {
         ),
         shelf: heightOf(root, "shelf", NOMINAL_ROWS.shelf * d),
       },
-      railWidth: root.querySelector('[data-dl-region="tool-rail"]')
-        ? NOMINAL_RAIL * d
-        : 0,
+      // With the form of a fill profile (editor ADR 294): the docks give
+      // way to it as to the rail.
+      railWidth:
+        (root.querySelector('[data-dl-region="tool-rail"]')
+          ? NOMINAL_RAIL * d
+          : 0) +
+        (root.querySelector("[data-form-column]")
+          ? dockWidth(live.workspace, "form")
+          : 0),
       docks,
       bar,
       documentRow: documentRowWidths(documents, d * fontScale),

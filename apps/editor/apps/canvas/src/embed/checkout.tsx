@@ -278,7 +278,7 @@ function shortProof(proofId: string): string {
 }
 
 const button: CSSProperties = {
-  padding: `0 ${space[3]}px`,
+  padding: `0 ${space[3]}`,
   minHeight: 32,
   borderRadius: "var(--radius-md)",
   border: "1px solid var(--pg-border)",

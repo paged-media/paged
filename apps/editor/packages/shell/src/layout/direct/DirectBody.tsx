@@ -26,6 +26,8 @@
 //   bar                         the control bar (editor ADR 1254)
 //   tool rail │ left dock │ canvas │ right dock
 //               ~246 px               ~314 px
+//   (a fill profile's form: a column beside the canvas; on a phone first,
+//   or a sheet under the canvas; FormRegion.tsx, editor ADR 294)
 //   shelf              40 px   drawers · page · Fit · zoom · full screen · All panels
 //
 // Landmarks: the header (banner), the breadcrumb and the tool rail
@@ -51,8 +53,11 @@ import { ActionsBar } from "../../chrome/RegionItems";
 import { ScreenModeSelector } from "../../chrome/ScreenModeSelector";
 import { SoftProofToggle } from "../../chrome/SoftProofToggle";
 import { ToolRail } from "../../chrome/rail/ToolRail";
+import { DOCK_MAX_PX, fitDocks, maxDockWidth } from "../../cockpit/dock-sizing";
+import { useAdaptiveWorkspace } from "../../cockpit/workspace-class";
 import { useChromeRegions } from "../../state/chrome-regions";
-import { useCompactLayout } from "../../state/compact";
+import { useCompactLayout, useEditorWidth } from "../../state/compact";
+import { useDensity } from "../../state/density";
 import { PerDocument } from "../../state/documents/per-document";
 import { useOptionalEditContextStack } from "../../state/edit-context-stack";
 import { useEditorScope } from "../../state/editor-scope";
@@ -61,10 +66,21 @@ import { useRegistries } from "../../state/registries-context";
 import { useOptionalPaged } from "../../state/paged-editor";
 import type { ShellBodyProps } from "../shell-body";
 import { ShellNotices, ShellServices } from "../ShellServices";
-import { useAllocator } from "./allocation";
+import {
+  FORM_FIRST_STYLE,
+  FormColumn,
+  FormPane,
+  PreviewPane,
+  PreviewToggle,
+  useFormRegion,
+} from "../FormRegion";
+import { DENSITY_FACTOR, NOMINAL_RAIL, useAllocator } from "./allocation";
+import { DEFAULT_DOCK_WIDTH } from "./composition";
+import { useDirectLayout } from "./direct-layout-state";
 import { DirectHeader } from "./DirectHeader";
 import { DirectPanelPicker } from "./DirectPanelPicker";
 import { Dock } from "./Dock";
+import { dockWidth } from "./layout-model";
 import { DocumentRow } from "./DocumentRow";
 import { MovePanelDialog } from "./MovePanelDialog";
 import {
@@ -93,6 +109,40 @@ function DirectBar({ paged }: { paged: unknown }) {
     <ContextToolbar paged={paged} />
   ) : (
     <ControlBar />
+  );
+}
+
+/** The form of a fill profile as a column (editor ADR 294), at the width
+ *  the workspace keeps for it; it gives way so the canvas keeps its
+ *  working minimum, never below a dock's. */
+function FormDock({
+  panelId,
+  placement,
+  beside,
+  hidden,
+}: {
+  panelId: string;
+  placement: "before" | "after";
+  /** What else stands beside the canvas: the tool rail (CSS px). */
+  beside: number;
+  hidden: boolean;
+}) {
+  const { workspace, resizeDock } = useDirectLayout();
+  const adaptive = useAdaptiveWorkspace();
+  const room = useEditorWidth() - beside;
+  const chosen = dockWidth(workspace, "form");
+  return (
+    <FormColumn
+      panelId={panelId}
+      placement={placement}
+      width={
+        adaptive ? (fitDocks(room, { form: chosen }).form ?? chosen) : chosen
+      }
+      max={adaptive ? maxDockWidth(room, 0) : DOCK_MAX_PX}
+      defaultWidth={DEFAULT_DOCK_WIDTH.form}
+      onResize={(px) => resizeDock("form", px)}
+      hidden={hidden}
+    />
   );
 }
 
@@ -135,6 +185,25 @@ export function DirectBody({
   // its meaning here.
   const stripHidden = !chrome.has("panel-rail");
   const shelf = chrome.has("shelf") && chrome.has("mode-bar");
+  // `header` stands for the document row the same way: the cockpit's
+  // header holds the document's name and its save state.
+  const documentRow = chrome.has("document-row") && chrome.has("header");
+  // The page strip, where nothing else of the profile shows the pages.
+  const thumbnails = !chrome.has("left") && !shelf;
+  const form = useFormRegion();
+  const formFirst = form?.placement === "first";
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const rail = chrome.has("tool-rail") && !railHidden && !compactLayout;
+  const density = DENSITY_FACTOR[useDensity()];
+  const formDock = (placement: "before" | "after") =>
+    form?.placement === placement ? (
+      <FormDock
+        panelId={form.panelId}
+        placement={placement}
+        beside={rail ? NOMINAL_RAIL * density : 0}
+        hidden={!shows("docks")}
+      />
+    ) : null;
   // The root the responsive allocator measures (allocation.tsx).
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   useAllocator(root);
@@ -150,7 +219,7 @@ export function DirectBody({
         {chrome.has("header") && (
           <DirectHeader onFile={onFile} headerExtras={headerExtras} />
         )}
-        {chrome.has("document-row") && <DocumentRow status={status} />}
+        {documentRow && <DocumentRow status={status} />}
         {actionsItems.length > 0 && <ActionsBar items={actionsItems} />}
       </div>
       {chrome.has("context-toolbar") &&
@@ -175,8 +244,18 @@ export function DirectBody({
 
       <ShellNotices notices={notices} />
 
-      <div style={bodyRowStyle}>
-        {chrome.has("tool-rail") && !railHidden && !compactLayout && (
+      <div
+        data-compact-layout={compactLayout ?? undefined}
+        style={formFirst ? bodyStackStyle : bodyRowStyle}
+      >
+        {formFirst && (
+          <PreviewToggle
+            open={previewOpen}
+            onToggle={() => setPreviewOpen((open) => !open)}
+          />
+        )}
+        {formDock("before")}
+        {rail && (
           <div
             data-dl-region="tool-rail"
             style={{ display: shows("toolRail") ? "contents" : "none" }}
@@ -197,18 +276,34 @@ export function DirectBody({
           </div>
         )}
         {chrome.has("left") && (
-          <Dock side="left" stripHidden={stripHidden} hidden={hidden} />
+          <Dock
+            side="left"
+            stripHidden={stripHidden}
+            hidden={hidden || formFirst}
+          />
         )}
-        <CanvasColumn
-          canvasComponent={canvasComponent}
-          onFile={onFile}
-          region="canvas"
-          // The document row names the document and the Pages group shows
-          // the pages: no title bar, no page strip.
-          furniture={{ titleBar: false, thumbnails: false }}
-        />
+        <PreviewPane folds={formFirst} open={previewOpen}>
+          <CanvasColumn
+            canvasComponent={canvasComponent}
+            onFile={onFile}
+            region="canvas"
+            // The document row names the document, and the Pages group and
+            // the shelf show the pages: no title bar, and a page strip
+            // only for a profile without either.
+            furniture={{ titleBar: false, thumbnails }}
+            sheetFormId={form?.placement === "sheet" ? form.panelId : null}
+          />
+        </PreviewPane>
+        {formFirst && (
+          <FormPane panelId={form.panelId} style={FORM_FIRST_STYLE} />
+        )}
+        {formDock("after")}
         {chrome.has("right") && (
-          <Dock side="right" stripHidden={stripHidden} hidden={hidden} />
+          <Dock
+            side="right"
+            stripHidden={stripHidden}
+            hidden={hidden || compactLayout !== null}
+          />
         )}
       </div>
 
@@ -248,4 +343,10 @@ const bodyRowStyle: CSSProperties = {
   display: "flex",
   minHeight: 0,
   minWidth: 0,
+};
+
+/** A form that comes first (editor ADR 294): one under the other. */
+const bodyStackStyle: CSSProperties = {
+  ...bodyRowStyle,
+  flexDirection: "column",
 };

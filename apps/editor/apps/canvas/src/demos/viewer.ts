@@ -21,7 +21,7 @@
 // `viewer`, role viewer).
 
 import { createEditor } from "../embed";
-import { demoPage } from "./page";
+import { demoPage, demoProfile } from "./page";
 import { photobook } from "./templates";
 
 const page = demoPage({
@@ -29,7 +29,9 @@ const page = demoPage({
   intro:
     "Proofing inside a review workflow: the document as it prints, read-only.",
 });
-const editor = await createEditor(page.stage, { profile: "viewer" });
+const editor = await createEditor(page.stage, {
+  profile: demoProfile("viewer"),
+});
 await photobook(editor);
 await editor.setRole("viewer");
 page.status("ready");

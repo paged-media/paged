@@ -20,12 +20,15 @@
 // The Direct Layout document row (brief ch03, "Middle"): where the user
 // is, and what the document's state is.
 //
-//   [document tabs] · document › page › selection · save · Undo Redo · Proof ▾
+//   [document tabs] · document › page › selection · save · readiness
+//                                                 · Undo Redo · Proof ▾
 //
 // · The breadcrumb opens with the cockpit's document chip (the name, the
 //   load's stage, the engine's state), then the page in view, then the
 //   selection.
-// · The save status is the editor's one SaveStatus (editor ADR 1203).
+// · The save status is the editor's one SaveStatus (editor ADR 1203); the
+//   publication's readiness follows it when the document carries a
+//   contract (editor ADR 1236).
 // · Undo and Redo run the document's history (`paged.editor.undo`,
 //   `.redo`), never the workspace's (Window ▸ Undo workspace change).
 // · Proof ▾ lists the View menu's screen modes (its "proof" group: Proof
@@ -39,6 +42,7 @@ import type { CSSProperties } from "react";
 
 import { DocumentChip } from "../../chrome/Header";
 import { menuLabel } from "../../chrome/messages";
+import { ReadinessBadge } from "../../chrome/ReadinessBadge";
 import { SaveStatus } from "../../chrome/SaveStatus";
 import {
   DropdownMenu,
@@ -49,6 +53,7 @@ import {
 import { Icon } from "../../icons";
 import type { RouteChecked } from "../../registries/menu";
 import { entryApplies } from "../../registries/types";
+import { useChromeRegions } from "../../state/chrome-regions";
 import { useRegistryView } from "../../state/live";
 import { useOptionalPaged } from "../../state/paged-editor";
 import { useRegistries } from "../../state/registries-context";
@@ -82,6 +87,8 @@ export function DocumentRow({ status }: { status?: string }) {
       <Breadcrumb status={status} />
       <span style={{ flex: 1 }} />
       <SaveStatus />
+      {/* Editor ADR 1236: the publication contract's readiness. */}
+      <ReadinessBadge />
       <span style={dividerStyle} aria-hidden />
       <HistoryButtons />
       <ProofChooser />
@@ -192,6 +199,7 @@ function DocumentName({ status }: { status?: string }) {
 
 /** The document's Undo and Redo. */
 function HistoryButtons() {
+  const header = useChromeRegions().region("header");
   const commands = useRegistryView(useRegistries().commands);
   const paged = useOptionalPaged();
   return (
@@ -204,6 +212,8 @@ function HistoryButtons() {
       ).map(([id, icon]) => {
         const command = commands.get(id);
         if (!command || commands.offered?.(id) === false) return null;
+        // A profile that lists the header's buttons may have put it there.
+        if (header?.kind === "list" && header.items.includes(id)) return null;
         return (
           <button
             key={id}
