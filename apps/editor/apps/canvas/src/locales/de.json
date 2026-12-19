@@ -5427,7 +5427,7 @@
   "app.pagesModule.pageTitle": "{folio} · {title}",
   "app.pagesModule.actionsOn": "Aktionen für {page} {folio}",
   "app.pagesModule.insertAfterTarget": "Einfügen nach · {Page} {folio}",
-  "app.pagesModule.insertAfterPage": "Nach {page} {folio} einfügen",
+  "app.pagesModule.insertAfterPage": "{page} nach {page} {folio} einfügen",
   "app.pagesModule.duplicatePage": "{page} {folio} duplizieren",
   "app.pagesModule.moveEarlier": "{page} {folio} nach vorn verschieben",
   "app.pagesModule.moveLater": "{page} {folio} nach hinten verschieben",
