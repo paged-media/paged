@@ -1427,6 +1427,8 @@
   "app.exportTaggingPanel.classOf": "{tag} · Klasse {class}",
   "app.exportTaggingPanel.unmapped": "{count, plural, one {# Format} other {# Formate}} ohne Zuordnung",
   "app.exportTaggingPanel.set": "PDF-Tag von {name}",
+  "app.exportTaggingPanel.locate": "Beispiel zeigen",
+  "app.exportTaggingPanel.noUse": "Kein Text in diesem Dokument ist in {name} gesetzt.",
   "app.exportTaggingPanel.refused": "Das Tag konnte nicht gesetzt werden: {reason}",
   "app.conceptGlyphsPanel.common": "Häufige Zeichen",
   "app.conceptGlyphsPanel.copied": "{glyph} kopiert.",
