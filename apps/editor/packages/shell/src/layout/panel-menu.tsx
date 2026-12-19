@@ -103,7 +103,7 @@ export function PanelMenu({
       items={items}
       data={{ "data-panel-menu": "" }}
     >
-      <Icon name="ui-dots" size={16} />
+      <Icon name="ui-dots" size={18} />
     </PanelMenuButton>
   );
 }

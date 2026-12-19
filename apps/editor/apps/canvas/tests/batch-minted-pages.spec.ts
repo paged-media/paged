@@ -35,6 +35,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 
+import { panels } from "./drivers";
 import { openCanvas, openPanel } from "./fidelity/canvas-driver";
 
 interface Camera {
@@ -174,7 +175,11 @@ test.describe("Batch-minted pages", () => {
     // Direct Layout PN-2: the Spreads panel is the Pages module's Spreads
     // view (`paged.spreads` is a deprecated alias of `paged.pages`).
     await openPanel(page, "paged.pages");
-    await page.locator('[data-pages-view="spreads"]').click();
+    await panels.choose(
+      page,
+      "paged.pages",
+      '[data-pages-view-item="spreads"]',
+    );
     const titles = page.locator("[data-spreads-map] [data-spread-title]");
     await expect(titles).toHaveCount(3);
     // A fresh document mints ids such as "us" that are no hex run: a title

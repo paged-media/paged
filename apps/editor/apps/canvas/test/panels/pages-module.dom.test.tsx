@@ -38,6 +38,7 @@ import { insertAfterLabel } from "../../src/commands/insert/pages";
 import { PagesPanel } from "../../src/panels/pages/module/panels";
 import { fitCamera, layoutPages, type PageRect } from "../../src/ui/layout";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
+import { choosePanelMenu } from "./support/panel-menu";
 import {
   bare,
   pagesOf,
@@ -85,8 +86,7 @@ async function mount(count: number, more?: Parameters<typeof pagesScene>[1]) {
 }
 
 async function showView(h: H, v: string) {
-  await h.click(need(h, `[data-pages-view="${v}"]`));
-  await h.settle();
+  await choosePanelMenu(h, `[data-pages-view-item="${v}"]`);
 }
 
 describe("Pages → Thumbnails: Insert after and Append (15.01)", () => {
@@ -146,6 +146,7 @@ describe("Pages → Thumbnails: Insert after and Append (15.01)", () => {
     // Footer: the button names its page; focusing it marks where the
     // page goes before anything runs.
     await pickSeven();
+    await h.click(need(h, "[data-pages-add]"));
     const insert = need<HTMLButtonElement>(h, "[data-pages-insert-after]");
     expect(insert.textContent).toBe("Insert after 7");
     await h.act(() => {
@@ -192,13 +193,9 @@ describe("Pages → Thumbnails: Insert after and Append (15.01)", () => {
     await view(h, 2);
     const last = ids(h)[3]!;
     // Two pages at the end.
-    const options = need<HTMLDetailsElement>(h, "[data-insert-options]");
-    await h.act(() => {
-      options.open = true;
-      fireEvent(options, new Event("toggle"));
-    });
+    await h.click(need(h, "[data-pages-add]"));
     await h.typeInto(need(h, "[data-insert-count]"), "2");
-    expect(need(h, "[data-insert-options] summary").textContent).toContain(
+    expect(need(h, "[data-insert-summary]").textContent).toContain(
       "2 pages · A",
     );
     const from = h.mark();
@@ -522,12 +519,14 @@ describe("Pages in a document that names its pages (extensions ADR 1111)", () =>
     const label = (sel: string) => need(h, sel).getAttribute("aria-label");
     const first = ids(h)[0]!;
     expect(label(`[data-page-tile="${first}"]`)).toBe("Slide 1");
+    await h.click(need(h, "[data-pages-add]"));
     expect(need(h, "[data-pages-footer]").textContent).toContain("1 slide · ");
     await showView(h, "list");
     expect(label(`[data-page-go="${first}"]`)).toBe("Go to slide 1");
     expect(label('[data-page-verb="delete"]')).toBe("Delete slide 1…");
     await showView(h, "spreads");
     expect(h.root.querySelector('[aria-label="Go to slide 2"]')).not.toBeNull();
+    await choosePanelMenu(h, "[data-pages-search-toggle]");
     const search = need<HTMLInputElement>(h, 'input[type="search"]');
     await h.act(() => {
       fireEvent.change(search, { target: { value: "2" } });

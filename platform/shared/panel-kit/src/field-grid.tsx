@@ -54,21 +54,35 @@ export function cellWidthFor(chars: number, chrome = CELL_CHROME_PX): number {
 export function useContainerWidth(
   ref: React.RefObject<HTMLElement | null>,
 ): number | null {
-  const [width, setWidth] = React.useState<number | null>(null);
+  return useContainerSide(ref, "width");
+}
+
+/** The content height of `ref`'s element, the same way. */
+export function useContainerHeight(
+  ref: React.RefObject<HTMLElement | null>,
+): number | null {
+  return useContainerSide(ref, "height");
+}
+
+function useContainerSide(
+  ref: React.RefObject<HTMLElement | null>,
+  side: "width" | "height",
+): number | null {
+  const [length, setLength] = React.useState<number | null>(null);
   React.useLayoutEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver((entries) => {
       const last = entries[entries.length - 1];
       if (!last) return;
-      const w = last.contentRect.width;
-      // A hidden element measures 0: keep the last width until it shows.
-      if (w > 0) setWidth(w);
+      const px = last.contentRect[side];
+      // A hidden element measures 0: keep the last length until it shows.
+      if (px > 0) setLength(px);
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [ref]);
-  return width;
+  }, [ref, side]);
+  return length;
 }
 
 /** How many columns a grid `width` wide gives cells of `need` pixels:

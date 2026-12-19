@@ -111,17 +111,18 @@
   box-shadow: var(--shadow-floating);
 }
 
-/* A tool of the strip that is not always needed (the pin of a group that
-   is not pinned, the collapse chevron) takes its place while the pointer
-   or the focus is in the strip, and leaves it to the tabs otherwise. It
-   stays in the tab order: focusing it is what shows it. */
+/* A tool of the strip that is not always needed leaves its place to the
+   tabs: the pin of a group that is not pinned comes with the pointer or the
+   focus, the collapse chevron (a command of "⋯" too) with its own focus.
+   Both stay in the tab order. */
 .pg-dock-tool[data-quiet] {
   width: 0;
   opacity: 0;
   overflow: hidden;
 }
-[data-dl-group-header]:hover .pg-dock-tool[data-quiet],
-[data-dl-group-header]:focus-within .pg-dock-tool[data-quiet] {
+[data-dl-group-header]:hover .pg-dock-tool[data-quiet="hover"],
+[data-dl-group-header]:focus-within .pg-dock-tool[data-quiet="hover"],
+.pg-dock-tool[data-quiet]:focus-visible {
   width: 24px;
   opacity: 1;
 }
@@ -196,6 +197,21 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+/* A control that only a tall dock has room for (its short form stands in
+   for it otherwise). */
+.pg-panel {
+  container: pg-panel / size;
+}
+@container pg-panel (max-height: 420px) {
+  .pg-tall-only {
+    display: none !important;
+  }
+}
+@container pg-panel (min-height: 420.02px) {
+  .pg-short-only {
+    display: none !important;
+  }
 }
 /* The row at a panel's foot: what the list shows at its start, what acts
    on it at its end. */
@@ -293,6 +309,16 @@
   cursor: default;
 }
 
+/* The one a form is for. */
+.pg-primary-button {
+  border-color: transparent;
+  background: var(--pg-tool-active);
+  color: var(--pg-tool-active-fg);
+}
+.pg-primary-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pg-tool-active) 88%, #000000);
+}
+
 /* ── a switch between a few views of one thing ───────────────────── */
 
 .pg-switch {
@@ -372,6 +398,132 @@
 }
 .pg-panel-search::placeholder {
   color: var(--pg-text-secondary);
+}
+
+/* ── pages ───────────────────────────────────────────────────────── */
+
+.pg-spread-pages {
+  display: inline-flex;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px var(--pg-group-perimeter);
+}
+/* The spread in view: a ring round the whole of it, off its edge. */
+.pg-spread-pages[data-ringed] {
+  box-shadow:
+    0 0 0 1px var(--pg-selected-ref),
+    0 0 0 3px var(--pg-link);
+}
+.pg-page-tile {
+  position: relative;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: var(--paper, #ffffff);
+  cursor: pointer;
+}
+.pg-page-tile::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+}
+.pg-page-tile:hover::after {
+  box-shadow: inset 0 0 0 1px var(--pg-link);
+}
+.pg-page-tile[data-master-use]::after {
+  box-shadow: inset 0 0 0 2px var(--pg-warning-fg);
+}
+.pg-page-tile[aria-pressed="true"]::after {
+  box-shadow: inset 0 0 0 2px var(--pg-focus);
+}
+/* Its master's prefix, while the spread is under the pointer or holds the
+   focus (the tooltip names the master). */
+.pg-page-master {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: var(--pg-panel);
+  color: var(--pg-text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  opacity: 0;
+}
+.pg-spread:is(:hover, :focus-within) .pg-page-master,
+.pg-page-tile[data-master-use] .pg-page-master {
+  opacity: 1;
+}
+/* A spread's words: its folios, and in a row of its own its heading. */
+.pg-spread-words {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 24px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--dock-text-2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  cursor: pointer;
+}
+.pg-spread-heading {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--pg-text-primary);
+  font-size: var(--dock-text);
+  font-weight: 600;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.pg-panel-position {
+  padding-inline: 4px;
+  font-size: var(--dock-text-2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The page list's verbs: one row, and on a tall dock the study's form. */
+.pg-page-actions {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 4px 6px 4px var(--density-pad, 12px);
+  border-top: 1px solid var(--pg-group-perimeter);
+  background: var(--pg-panel-header);
+}
+.pg-page-verbs {
+  display: flex;
+  align-items: center;
+}
+.pg-page-verbs > .pg-panel-position {
+  margin-inline-end: auto;
+  padding-inline: 0;
+}
+@container pg-panel (min-height: 420.02px) {
+  .pg-page-actions {
+    padding: 10px var(--density-pad, 12px);
+  }
+  .pg-page-verbs {
+    justify-content: space-between;
+  }
+}
+@media (hover: none) {
+  .pg-page-master {
+    opacity: 1;
+  }
 }
 
 @media (forced-colors: active) {

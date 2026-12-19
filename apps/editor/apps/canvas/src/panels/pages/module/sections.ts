@@ -26,22 +26,31 @@ import type { Strings } from "@paged-media/strings";
 import { M } from "./messages";
 import type { MapSpread, PageMap } from "./page-map";
 
-/** "02  F": a section's place and its name (its prefix without the
- *  separator, else "Section 2"). */
+/** A section's place ("02") and its name: its prefix without the
+ *  separator, else "Section 2". */
+export function sectionWords(
+  strings: Strings,
+  map: PageMap,
+  index: number,
+): { order: string; name: string } {
+  const section = map.sections[index];
+  if (!section) return { order: "", name: "" };
+  return {
+    order: String(section.order).padStart(2, "0"),
+    name:
+      section.prefix.replace(/[-–\s]+$/, "") ||
+      strings.t(M.sectionName, { order: section.order }),
+  };
+}
+
+/** "02  F": a section's place and its name in one line. */
 export function sectionTitle(
   strings: Strings,
   map: PageMap,
   index: number,
 ): string {
-  const section = map.sections[index];
-  if (!section) return "";
-  const name =
-    section.prefix.replace(/[-–\s]+$/, "") ||
-    strings.t(M.sectionName, { order: section.order });
-  return strings.t(M.sectionHeading, {
-    order: String(section.order).padStart(2, "0"),
-    name,
-  });
+  if (!map.sections[index]) return "";
+  return strings.t(M.sectionHeading, sectionWords(strings, map, index));
 }
 
 /** `units` (spreads, or single pages) under the section each starts in. */

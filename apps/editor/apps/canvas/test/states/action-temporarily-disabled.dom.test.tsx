@@ -66,6 +66,7 @@ import {
 } from "../../src/commands/canvas-context-menu";
 import { PagesPanel } from "../../src/panels/pages/module/panels";
 import { mountPanel, unmountAll } from "../panels/harness";
+import { choosePanelMenu } from "../panels/support/panel-menu";
 import { routeShellEvents, withViewport } from "../panels/support/structure";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 import { TestShell } from "../support/test-shell";
@@ -312,7 +313,7 @@ describe("Temporarily disabled: a dialog", () => {
     });
     await h.settle();
     const both = ids();
-    await h.click(h.root.querySelector("[data-pages-delete]")!);
+    await choosePanelMenu(h, "[data-pages-delete]");
     const dialog = () =>
       document.querySelector<HTMLElement>("[data-delete-pages]");
     const del = () =>

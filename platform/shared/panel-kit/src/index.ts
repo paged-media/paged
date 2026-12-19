@@ -111,6 +111,7 @@ export {
   cellWidthFor,
   FieldGrid,
   fieldColumns,
+  useContainerHeight,
   useContainerWidth,
   type FieldGridProps,
 } from "./field-grid";

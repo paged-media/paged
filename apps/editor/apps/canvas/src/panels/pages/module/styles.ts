@@ -22,7 +22,7 @@
 
 import type { CSSProperties } from "react";
 
-import { color, font, radius } from "@paged-media/panel-kit";
+import { color } from "@paged-media/panel-kit";
 
 const selectedRef = "var(--pg-selected-ref, #2149d8)";
 const focus = "var(--pg-focus, #2149d8)";
@@ -32,41 +32,61 @@ export const root: CSSProperties = {
   flexDirection: "column",
   height: "100%",
   minHeight: 0,
-  font: `12px/1.4 ${font.sans}`,
   color: color.fg,
 };
 
-export const tabs: CSSProperties = {
+/** The header row's start: the section's name, cut before the switch. */
+export const headerStart: CSSProperties = {
   display: "flex",
-  gap: 2,
-  padding: "6px 8px 0",
-  overflowX: "auto",
-  flexShrink: 0,
+  flex: 1,
+  alignItems: "center",
+  minWidth: 0,
 };
 
-export const tab = (selected: boolean): CSSProperties => ({
-  font: `12px/1.4 ${font.sans}`,
-  padding: "4px 8px",
-  border: "none",
-  borderBottom: `2px solid ${selected ? focus : "transparent"}`,
-  background: "transparent",
-  color: selected ? color.fg : color.mutedFg,
-  cursor: "pointer",
+/** The section's name with its chevron at the panel's inset. */
+export const sectionToggle: CSSProperties = {
+  maxWidth: "100%",
+  marginInlineStart: -6,
+  fontWeight: 500,
+};
+
+export const sectionOrder: CSSProperties = {
+  marginInlineEnd: 8,
+  fontWeight: 600,
+};
+
+export const sectionWords: CSSProperties = {
+  overflow: "hidden",
+  textOverflow: "ellipsis",
   whiteSpace: "nowrap",
-});
+};
 
-export const searchRow: CSSProperties = { padding: "6px 8px", flexShrink: 0 };
+export const sectionName: CSSProperties = { minWidth: 0 };
 
-export const searchInput: CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  height: 28,
-  padding: "0 8px",
-  font: `12px/1.4 ${font.sans}`,
-  color: color.fg,
-  background: "var(--pg-field, transparent)",
-  border: `1px solid var(--pg-field-outline, ${color.border})`,
-  borderRadius: radius.sm,
+/** A later section's heading, in the list: between hairline and rows. */
+export const laterSection: CSSProperties = {
+  display: "flex",
+  minWidth: 0,
+  padding: "8px 0 2px",
+};
+
+export const viewSwitch: CSSProperties = {
+  display: "flex",
+  flexShrink: 0,
+  marginInlineEnd: -2,
+};
+
+export const searchRow: CSSProperties = {
+  flexShrink: 0,
+  padding: "0 var(--density-pad, 12px) 8px",
+};
+
+export const sizeRow: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  flexShrink: 0,
+  gap: 2,
+  padding: "0 var(--density-pad, 12px) 8px",
 };
 
 export const results: CSSProperties = {
@@ -78,15 +98,9 @@ export const results: CSSProperties = {
 };
 
 export const resultButton: CSSProperties = {
-  display: "block",
   width: "100%",
-  textAlign: "left",
-  padding: "3px 6px",
-  border: "none",
-  background: "transparent",
-  color: color.fg,
-  font: `12px/1.4 ${font.sans}`,
-  cursor: "pointer",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
 };
 
 export const viewColumn: CSSProperties = {
@@ -99,60 +113,46 @@ export const viewColumn: CSSProperties = {
 export const controlsRow: CSSProperties = {
   display: "flex",
   flexDirection: "column",
-  gap: 4,
-  padding: "4px 10px",
-  flexShrink: 0,
-};
-
-export const sliderLabel: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
   gap: 6,
-  color: color.mutedFg,
+  paddingBottom: 8,
 };
 
 export const scroller: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  overflowY: "auto",
-  padding: "2px 8px 8px",
+  position: "relative",
+  padding: "8px var(--density-pad, 12px) 12px",
 };
 
-export const section: CSSProperties = { marginBottom: 6 };
+/** The spreads of a section, `columns` beside each other. */
+export const spreadGrid = (columns: number, short: boolean): CSSProperties => ({
+  display: "grid",
+  gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+  gap: short ? "2px 12px" : "20px 12px",
+  alignItems: "start",
+});
 
-export const sectionHeader: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 4,
-  width: "100%",
-  padding: "4px 2px",
-  border: "none",
-  background: "transparent",
-  color: color.mutedFg,
-  font: `600 11px/1.4 ${font.sans}`,
-  letterSpacing: "0.02em",
-  cursor: "pointer",
-  textAlign: "left",
-  whiteSpace: "pre",
-};
-
-export const spreadRow: CSSProperties = {
+/** A spread in the grid: its miniature over its folios. */
+export const spreadCell: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
-  gap: 2,
-  padding: "6px 0",
+  gap: 4,
+  minWidth: 0,
 };
 
-export const spreadPages: CSSProperties = {
+/** A spread that has a row of its own: its words beside its miniature. */
+export const spreadRow = (short: boolean): CSSProperties => ({
   display: "flex",
-  gap: 0,
-  alignItems: "flex-start",
-};
+  gridColumn: "1 / -1",
+  alignItems: "center",
+  gap: 8,
+  minWidth: 0,
+  margin: "0 -6px",
+  padding: short ? "8px 6px" : "14px 6px",
+});
 
 export const tileWrap: CSSProperties = {
   position: "relative",
-  display: "flex",
+  display: "inline-flex",
   flexDirection: "column",
   alignItems: "center",
 };
@@ -186,119 +186,110 @@ export const tileImage: CSSProperties = {
   display: "block",
 };
 
-export const masterBadge: CSSProperties = {
-  position: "absolute",
-  top: 2,
-  left: 2,
-  minWidth: 12,
-  padding: "0 3px",
-  font: `600 10px/14px ${font.sans}`,
-  color: color.mutedFg,
-  background: color.bg,
-  borderRadius: 2,
-};
-
 export const tileFolio: CSSProperties = {
-  font: `11px/1.4 var(--font-value, ${font.sans})`,
+  fontSize: "var(--dock-text-2, 13px)",
   fontVariantNumeric: "tabular-nums",
   color: color.mutedFg,
 };
 
-export const insertLine = (h: number): CSSProperties => ({
+/** Where Insert after puts its pages: after the named page. */
+export const insertLine: CSSProperties = {
   position: "absolute",
-  right: -3,
-  top: 0,
-  width: 2,
-  height: h,
+  insetInlineEnd: -2,
+  insetBlock: -2,
+  zIndex: 1,
+  width: 3,
   background: focus,
   borderRadius: 1,
-});
+  pointerEvents: "none",
+};
 
-export const rangeLabel: CSSProperties = {
-  border: "none",
-  background: "transparent",
-  color: color.fg,
-  font: `11px/1.4 var(--font-value, ${font.sans})`,
-  fontVariantNumeric: "tabular-nums",
-  cursor: "pointer",
-  padding: "0 4px",
+export const footerHolder: CSSProperties = {
+  flexShrink: 0,
+  display: "flex",
+  flexDirection: "column",
+};
+
+export const insertForm: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 8,
+  padding: "10px var(--density-pad, 12px) 12px",
+  borderTop: "1px solid var(--pg-group-perimeter)",
 };
 
 export const footer: CSSProperties = {
   flexShrink: 0,
-  borderTop: `1px solid ${color.border}`,
-  padding: "6px 8px",
+  borderTop: "1px solid var(--pg-group-perimeter)",
+  background: "var(--pg-panel-header)",
+  padding: "8px var(--density-pad, 12px)",
   display: "flex",
   flexDirection: "column",
   gap: 6,
 };
 
-export const summary: CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  gap: 8,
-  cursor: "pointer",
-};
-
 export const optionsGrid: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "1fr 1fr",
-  gap: 8,
-  paddingTop: 6,
+  gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
+  gap: "var(--density-pair-gap, 10px)",
 };
 
 export const fieldLabel: CSSProperties = {
   display: "flex",
   flexDirection: "column",
-  gap: 2,
-  color: color.mutedFg,
+  gap: 4,
+  minWidth: 0,
+  color: "var(--pg-text-secondary)",
 };
 
 export const numberInput: CSSProperties = {
-  height: 26,
-  padding: "0 6px",
-  font: `12px/1.4 var(--font-value, ${font.sans})`,
+  height: "var(--density-control-h, 32px)",
+  padding: "0 8px",
+  font: "inherit",
   fontVariantNumeric: "tabular-nums",
   border: `1px solid var(--pg-field-outline, ${color.border})`,
-  borderRadius: radius.sm,
+  borderRadius: "var(--density-field-radius, 4px)",
   background: "var(--pg-field, transparent)",
   color: color.fg,
 };
 
 export const footerButtons: CSSProperties = {
   display: "flex",
+  flexWrap: "wrap",
   alignItems: "center",
+  justifyContent: "flex-end",
   gap: 6,
 };
 
 export const secondaryButton: CSSProperties = {
-  padding: "4px 10px",
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-  background: color.bg,
+  minHeight: "var(--target, 28px)",
+  padding: "0 10px",
+  border: "1px solid var(--pg-field-outline)",
+  borderRadius: "var(--density-field-radius, 4px)",
+  background: "transparent",
   color: color.fg,
-  font: `12px/1.4 ${font.sans}`,
+  font: "inherit",
   cursor: "pointer",
 };
 
 export const primaryButton: CSSProperties = {
   ...secondaryButton,
-  border: "none",
-  background: color.primary,
-  color: color.primaryFg,
+  borderColor: "transparent",
+  background: "var(--pg-tool-active)",
+  color: "var(--pg-tool-active-fg)",
 };
 
 export const iconButton: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  width: 26,
-  height: 26,
+  width: "var(--target, 28px)",
+  height: "var(--target, 28px)",
   padding: 0,
   border: "none",
   background: "transparent",
-  color: color.fg,
-  borderRadius: radius.sm,
+  color: "var(--pg-text-secondary)",
+  borderRadius: "var(--density-field-radius, 4px)",
   cursor: "pointer",
 };
 
@@ -306,20 +297,23 @@ export const row = (current: boolean): CSSProperties => ({
   display: "flex",
   alignItems: "center",
   gap: 6,
-  padding: "2px 4px",
-  borderRadius: radius.sm,
+  minHeight: "var(--density-control-h, 32px)",
+  margin: "0 -6px",
+  padding: "0 6px",
+  borderRadius: "var(--density-field-radius, 4px)",
   background: current ? "var(--pg-selected-ref)" : "transparent",
 });
 
 export const rowTitle: CSSProperties = {
   flex: 1,
   minWidth: 0,
-  textAlign: "left",
+  minHeight: "var(--target, 28px)",
+  textAlign: "start",
   border: "none",
   background: "transparent",
   color: color.fg,
-  font: `12px/1.4 ${font.sans}`,
-  padding: "2px 0",
+  font: "inherit",
+  padding: 0,
   cursor: "pointer",
   overflow: "hidden",
   textOverflow: "ellipsis",
@@ -330,22 +324,27 @@ export const rowTrail: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   gap: 4,
-  color: color.mutedFg,
-  font: `11px/1.4 ${font.sans}`,
+  color: "var(--pg-text-secondary)",
+  fontSize: "var(--dock-text-2, 13px)",
 };
 
 export const heading: CSSProperties = {
-  margin: "8px 0 4px",
-  color: color.mutedFg,
-  font: `600 11px/1.4 ${font.sans}`,
+  margin: "10px 0 4px",
+  color: color.fg,
+  fontSize: "var(--dock-text, 14px)",
+  fontWeight: 600,
 };
 
 export const note: CSSProperties = {
   margin: "4px 0",
-  color: color.mutedFg,
+  color: "var(--pg-text-secondary)",
+  fontSize: "var(--dock-text-2, 13px)",
 };
 
-export const empty: CSSProperties = { padding: 12, color: color.mutedFg };
+export const empty: CSSProperties = {
+  padding: "var(--density-pad, 12px)",
+  color: "var(--pg-text-secondary)",
+};
 
 /** The anchor a button's tooltip hangs from (Duplicate spread, 11.12). */
 export const tipAnchor: CSSProperties = {
@@ -360,19 +359,33 @@ export const tipAnchor: CSSProperties = {
 export const tip: CSSProperties = {
   position: "absolute",
   top: "100%",
-  right: 0,
+  insetInlineEnd: 0,
   zIndex: 2,
-  width: 220,
+  width: 210,
   display: "flex",
   flexDirection: "column",
   gap: 2,
-  padding: "6px 8px",
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-  background: color.bg,
+  padding: "8px 10px",
+  border: "1px solid var(--pg-group-perimeter)",
+  borderRadius: "var(--density-field-radius, 4px)",
+  background: "var(--elevated, var(--pg-panel))",
+  boxShadow: "var(--shadow-floating)",
   color: color.fg,
-  font: `400 11px/1.4 ${font.sans}`,
+  fontSize: "var(--dock-text-2, 13px)",
+  fontWeight: 400,
+  textAlign: "start",
   pointerEvents: "none",
 };
 
+/** The same tooltip over a button at the panel's foot, its end at the
+ *  panel's inset. */
+export const tipAbove: CSSProperties = {
+  top: "auto",
+  bottom: "calc(100% + 6px)",
+  insetInlineEnd: -28,
+};
+
 export const tipHead: CSSProperties = { fontWeight: 600 };
+
+/** A folio or a range of them. */
+export const folio: CSSProperties = { fontVariantNumeric: "tabular-nums" };

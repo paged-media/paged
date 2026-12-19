@@ -618,7 +618,7 @@ export function GroupHeader({
       title={collapseLabel}
       onClick={() => layout.setClosed(group.id, !collapsed)}
       className="pg-dock-tool"
-      data-quiet={collapsed ? undefined : ""}
+      data-quiet={collapsed ? undefined : "focus"}
     >
       <Icon
         name={collapsed ? "ui-chevron-right" : "ui-chevron-down"}
@@ -681,9 +681,9 @@ export function GroupHeader({
             title={strings.t(DL.keepOpen)}
             onClick={() => layout.togglePin(active)}
             className="pg-dock-tool"
-            data-quiet={pinned ? undefined : ""}
+            data-quiet={pinned ? undefined : "hover"}
           >
-            <Icon name="ui-pin" size={16} />
+            <Icon name="ui-pin" size={17} />
           </button>
         )}
         <button
@@ -695,7 +695,7 @@ export function GroupHeader({
           onClick={() => openPanelPicker(scope, group.id)}
           className="pg-dock-tool"
         >
-          <Icon name="ui-plus" size={16} />
+          <Icon name="ui-plus" size={18} />
         </button>
         {active !== null && (
           <DropdownMenu
@@ -709,7 +709,7 @@ export function GroupHeader({
               title={strings.t(DL.moreActions, { panel: title(active) })}
               className="pg-dock-tool"
             >
-              <Icon name="ui-dots" size={16} />
+              <Icon name="ui-dots" size={18} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={4}>
               {items.length > 0 && (

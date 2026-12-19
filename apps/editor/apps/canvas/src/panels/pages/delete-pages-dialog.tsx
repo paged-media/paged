@@ -58,7 +58,6 @@ import {
 
 export const DELETE_PAGES = defineMessages("app.deletePages", {
   open: "Delete pages…",
-  openFirst: "Delete pages (pick pages first)",
   title:
     "{count, plural, one {Delete page {range}?} other {Delete pages {range}?}}",
   body: "{count, plural, one {The page and everything on it are removed.} other {The # pages and everything on them are removed.}} Undo restores them in one step.",

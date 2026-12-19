@@ -212,8 +212,8 @@ decides what shows first.
   are classes of `packages/shell/src/styles/docks.css`; a panel names the part and gives no size.
 - **The group's header.** Tabs are 14 px and begin at the panel's 12 px inset; the shown one is
   primary text over a 2 px underline as wide as its words. "+" and "⋯" always show. The pin shows
-  while it holds; otherwise it and the collapse chevron come with the pointer or the focus, stay in
-  the tab order, and show always without hover. "⋯" has Collapse too. A group that is a labelled row
+  while it holds, else with the pointer or the focus; the collapse chevron is a command of "⋯" and a
+  button that shows with its own focus; both show always without hover. A group that is a labelled row
   begins with its chevron.
 - **A tab may be shorter than its panel's title** (`PanelContribution.tabTitle`): Styles, Masters,
   Library. The tooltip, the menus and the messages keep the title.
@@ -222,3 +222,13 @@ decides what shows first.
   hosts it (the cockpit, a drawer), the panel draws the same menu behind a "⋯" of its own.
 - **Shares.** While nobody sized a group, the dock's height is shared as in the reference
   (`DefaultGroup.share`), not evenly.
+- **Pages.** The section in view heads the panel, with Thumbnails and List beside it; the spreads are
+  facing miniatures two to a row over their folios, and the one in view is a tinted row of its own
+  with its heading. A low dock (a laptop's) shows every spread that way, one to a row. The footer
+  steps through the spreads, duplicates the one in view and opens Insert (its count, its master,
+  Append and Insert after). The Spreads, Artboards and Variants views, Find, the thumbnail size,
+  Group facing pages and Delete pages are in the panel's menu.
+
+Evidence: `apps/canvas/test/shell/direct-layout-dock-header.dom.test.tsx`,
+`apps/canvas/test/panels/pages-*.dom.test.tsx`, `apps/canvas/tests/batch-minted-pages.spec.ts` on both
+shells.
