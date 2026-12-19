@@ -159,6 +159,9 @@ export interface DocumentSessions {
    *  document still the active one. A switch waits for its promise; a
    *  `close` takes only what it does at once, as the document goes. */
   onLeave(listener: LeaveListener): () => void;
+  /** Finish what is under way in the document on screen, as before a
+   *  switch, and stay in it: what a close asks about is then all there. */
+  finish(): Promise<void>;
   /** Hear each switch, after it is made. */
   readonly switched: Emitter<DocumentSwitch>;
   /** Hear each session that begins, and each that went. */
@@ -354,6 +357,10 @@ const SESSIONS = scoped("documentSessions", (editor): Registry => {
       return () => {
         leaving.delete(listener);
       };
+    },
+    async finish() {
+      commitTypedField(editorRootOf(editor));
+      await leave("switch");
     },
     switched,
     began,

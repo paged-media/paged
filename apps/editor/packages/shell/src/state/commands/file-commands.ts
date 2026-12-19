@@ -38,8 +38,6 @@ import {
   type OpenOutcome,
   type OpenSinks,
 } from "../documents/open-target";
-import { commitTypedField } from "../editor-dom";
-import { editorRootOf } from "../editor-root";
 import {
   documentSessionOf,
   documentSessionsOf,
@@ -750,8 +748,9 @@ export async function closeDocumentTab(
   const handle = documentRecordOf(session.scope).handle();
   const shown = sessions.snapshot().active;
   if (handle !== null) {
-    // Closed with a key from a field: what was typed there is an edit too.
-    if (session === shown) commitTypedField(editorRootOf(editor.scope));
+    // What was typed and not entered yet, or is still with a plugin, is an
+    // edit too.
+    if (session === shown) await sessions.finish();
     const asks =
       hasUnfinishedContext(session.scope) ||
       (await documentDirty(session.scope, session.client));

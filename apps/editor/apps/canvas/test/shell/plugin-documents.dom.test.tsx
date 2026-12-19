@@ -34,6 +34,7 @@ import type {
 } from "@paged-media/plugin-api";
 import { createBundleHost } from "@paged-media/plugin-sdk";
 import {
+  closeDocumentTab,
   documentSessionsOf,
   editorShown,
   useOwnEditorScope,
@@ -194,6 +195,25 @@ describe("a plugin under several open documents", () => {
     expect(written).toEqual([[b, true]]);
     expect(await undoSteps(host.forDocument(b)!)).toBe(1);
     expect(await undoSteps(host.forDocument(a)!)).toBe(0);
+  });
+
+  test("what it still holds is an edit the close asks about", async () => {
+    const { s, host, b } = await both();
+    let held = true;
+    host.document.onWillSave(async (e) => {
+      if (!held) return;
+      held = false;
+      expect(e.switching).toBe(true);
+      await addFrame(host);
+    });
+    const sessions = documentSessionsOf(s.scope);
+    await act(async () => {
+      void closeDocumentTab(s.live(), sessions.snapshot().active.key);
+    });
+    await settle();
+    expect(s.dialog()).not.toBeNull();
+    await s.click("replace-document-keep");
+    expect(host.document.activeId()).toBe(b);
   });
 
   test("work begun in one document lands there, with its selection, while another is on screen", async () => {
