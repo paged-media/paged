@@ -80,6 +80,7 @@ import {
   quiesce,
   selectionChanges,
 } from "./panel-document";
+import { oneDocument } from "../one-document";
 
 export * from "./panel-document";
 
@@ -160,7 +161,7 @@ export function slowRecipeWrites(host: BundleHost, ms = 0): BundleHost {
       await host.parts.write(path, bytes);
     },
   );
-  return override(host, "parts", parts);
+  return oneDocument(override(host, "parts", parts));
 }
 
 // ----------------------------------------------------------------- the clock

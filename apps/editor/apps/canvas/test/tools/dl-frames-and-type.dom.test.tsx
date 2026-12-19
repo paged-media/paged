@@ -258,8 +258,8 @@ describe("Type tool (Direct Layout 09.28)", () => {
   });
 });
 
-describe("Frame tools: the fitting rule (Direct Layout 09.29, not claimed)", () => {
-  test("Fill and crop on the Rectangle Frame tool: the empty frame carries the rule and no picture; a picture placed later keeps it, and the Ellipse Frame tool can carry none", async () => {
+describe("Frame tools: the fitting rule (Direct Layout 09.29)", () => {
+  test("DL-09.29 — Fill and crop, an elliptical frame drawn and a photograph placed: the oval carries the rule and crops the picture by it, and its path stays elliptical; the Rectangle Frame tool's frame carries it too, one undo step with its frame", async () => {
     covers(
       "tool:paged.tool.rectangleFrame",
       "tool:paged.tool.ellipseFrame",
@@ -302,14 +302,25 @@ describe("Frame tools: the fitting rule (Direct Layout 09.29, not claimed)", () 
       "FillProportionally",
     );
 
-    // The Ellipse Frame tool keeps the ratio but writes no rule: an oval
-    // cannot hold one (`paged_model::Oval` has no `frame_fitting`).
+    // The Ellipse Frame tool's oval carries the rule as well (engine ADR
+    // 1398), and the photograph placed into it is cropped by the rule
+    // inside the ellipse: the oval stays an oval, its bounds as drawn.
     await m.g
       .tool("paged.tool.ellipseFrame")
       .drag({ from: on([440, 560]), to: on([540, 660]) })
       .settle();
     const oval = drawn(m);
     expect(oval.kind).toBe("oval");
-    expect(valueOf((await props(m, oval)).frameFittingType) ?? null).toBeNull();
+    expect(valueOf((await props(m, oval)).frameFittingType)).toBe(
+      "FillProportionally",
+    );
+    const drawnBounds = await m.bounds(oval);
+    await placePicture(m, oval);
+    expect(valueOf((await props(m, oval)).frameFittingType)).toBe(
+      "FillProportionally",
+    );
+    expect(drawn(m)).toEqual(oval);
+    expect(Object.keys((await m.dump()).elements)).toContain(key(oval));
+    expect(await m.bounds(oval)).toEqual(drawnBounds);
   });
 });

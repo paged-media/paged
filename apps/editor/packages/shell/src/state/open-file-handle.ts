@@ -62,7 +62,7 @@
 // was.
 
 import { noteFileWritten } from "./document-source";
-import { scoped, type EditorScope } from "./editor-scope";
+import { documentScoped, type EditorScope } from "./editor-scope";
 import { writesBackTo } from "./picker-types";
 
 /** The subset of FileSystemFileHandle this uses. Declared rather than
@@ -95,7 +95,7 @@ export interface FileRevision {
   readonly at: number;
 }
 
-const HANDLE = scoped("openFileHandle", () => ({
+const HANDLE = documentScoped("openFileHandle", () => ({
   current: null as WritableFileHandle | null,
   /** The name of the imported source the open document came from, while
    *  it has no `.paged` destination yet; null for every other document. */

@@ -63,6 +63,7 @@ import {
 } from "../tool-options";
 import { ellipseShape, tableShapes } from "./preview-shapes";
 import { serial } from "./serial";
+import { hostHere } from "../open-document";
 
 /** The dwell step interval (ms). */
 export const LIQUIFY_DWELL_MS = 60;
@@ -107,6 +108,11 @@ export function createLiquifyHandler(
   let targets: DistortTarget[] = [];
   let pageId: string | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
+  /** The document of the last press, and whether the tool was put away
+   *  since: a stroke the queue is still at work on lands in its own
+   *  document, and draws and dwells no more. */
+  let here = host;
+  let away = false;
 
   const stopTimer = () => {
     if (timer !== null) clearInterval(timer);
@@ -121,6 +127,7 @@ export function createLiquifyHandler(
   };
 
   const draw = (snap: LiquifySnapshot, page: string) => {
+    if (away) return;
     const shapes: ToolPreviewShape[] = [];
     if (snap.tables)
       for (const t of snap.tables) shapes.push(...tableShapes(page, t));
@@ -143,7 +150,7 @@ export function createLiquifyHandler(
       const owned = targets;
       reset();
       const applied = await writeDistorted(
-        host,
+        here,
         kind,
         commit.map((c) => ({ target: owned[c.index]!, page: c.table })),
       );
@@ -166,6 +173,7 @@ export function createLiquifyHandler(
 
   return {
     onActivate(paged) {
+      away = false;
       reader.attach(paged);
       // Boot the warp kernel (paged-warp, in the draw wasm) before the
       // first press needs it.
@@ -173,14 +181,16 @@ export function createLiquifyHandler(
     },
     onDeactivate(reason) {
       if (reason === "suspend") return;
+      away = true;
       reset();
     },
     onPointerDown(e) {
       if (e.button !== 0 || !e.pageId || !e.pagePoint) return;
+      here = hostHere(host);
       const page = e.pageId;
       const s = sample(e);
       queue.run(async () => {
-        targets = await distortTargetsOn(host, page, {
+        targets = await distortTargetsOn(here, page, {
           allWhenNoneSelected: true,
         });
         pageId = page;
@@ -191,7 +201,7 @@ export function createLiquifyHandler(
           kernel: await bootWarpKernel(),
         });
         await sync(machine.handle({ type: "down", ...s }));
-        if (kind !== "warp" && machine) {
+        if (kind !== "warp" && machine && !away) {
           stopTimer();
           timer = setInterval(() => {
             queue.run(async () => {
@@ -210,7 +220,7 @@ export function createLiquifyHandler(
           await sync(machine.handle({ type: "move", ...s }));
           return;
         }
-        if (machine) return;
+        if (machine || away) return;
         // Hover: just the brush.
         const o = liquifyOptionsOf(kind, reader);
         host.overlay.setToolPreviews([

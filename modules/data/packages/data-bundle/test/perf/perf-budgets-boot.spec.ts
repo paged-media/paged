@@ -276,10 +276,14 @@ describe.skipIf(!RUN_BUDGETS)(
     // The Data layout's bar (Direct Layout 09.65, 09.66): +9 —
     // supports("contribute.control@1"), contribute.controlGroup twice and
     // contribute.control six times; it reads the session only on a change.
+    // Several open documents (extensions ADR 1117): +3, +2 reads — the
+    // session asks which document it opens in (document.activeId) and takes
+    // that document's own doors (forDocument); the bar's record preview
+    // starts over with each document (document.onDidOpen).
     const W7: Measured = onLabelled(
       {
-        hostCalls: 47,
-        hostReads: 2,
+        hostCalls: 50,
+        hostReads: 4,
         mutates: 0,
         mutationOps: 0,
         undoSteps: null,
@@ -292,7 +296,7 @@ describe.skipIf(!RUN_BUDGETS)(
         fingerprints: 0,
         storeQueries: 0,
       },
-      { hostCalls: 46, hostReads: 4 },
+      { hostCalls: 49, hostReads: 6 },
     );
     it("W7 activates without booting either engine [data.perf.gates]", async () => {
       h = await openRealHost();

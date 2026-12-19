@@ -106,6 +106,37 @@ describe("arrangeRail", () => {
     ).toEqual(["select", "shape"]);
   });
 
+  test("inside a context a short rail keeps Direct Selection and the context's own tools before the rest; the pins are the user's", () => {
+    const rail = ["select", "directSelect", "type", "shape", "brush", "heal"];
+    const inside = {
+      slots: rail.map((g) => slot(tool(g, g))),
+      active: "select",
+      own: new Set(["brush", "heal"]),
+    };
+    expect(groups(arrangeRail({ ...inside, capacity: 4 }))).toEqual([
+      "select",
+      "directSelect",
+      "brush",
+      "heal",
+    ]);
+    expect(groups(arrangeRail({ ...inside, capacity: 5 }))).toEqual([
+      "select",
+      "directSelect",
+      "type",
+      "brush",
+      "heal",
+    ]);
+    expect(
+      groups(
+        arrangeRail({
+          ...inside,
+          pins: ["select", "type", "heal"],
+          capacity: 2,
+        }),
+      ),
+    ).toEqual(["select", "type"]);
+  });
+
   test("a tool pinned alone is a slot of its own beside its family's, stands for its family when in hand, and a short rail keeps it (Direct Layout 10.10)", () => {
     const liquify = slot(
       tool("warp", "liquify", { isGroupDefault: true }),

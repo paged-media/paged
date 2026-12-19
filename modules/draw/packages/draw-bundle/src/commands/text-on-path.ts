@@ -30,9 +30,10 @@
 //
 // It FLOWS AN EXISTING STORY. There is no "create an empty story" op on
 // the wire — `insertTextFrame` mints one, but it mints it BOUND to that
-// frame, and a story that flows into a frame is refused by attach (one
-// story, one flow). So the honest gesture is: pick a story that is not
-// flowing anywhere, and put it on a path. Where a free story comes from
+// frame. A story that flows into a frame moves onto the path when it is
+// named (engine ADR 1398: its frames keep an empty story of their own);
+// left to itself, the command picks only a story that is not flowing
+// anywhere. Where a free story comes from
 // is a real workflow, and the refusal below says it out loud: type into
 // an ordinary text frame, delete the FRAME (the story survives — core's
 // `RemoveNode` does not touch `doc.stories`), then attach. Detaching a
@@ -208,6 +209,7 @@ export function detachTextFromPathMutationFor(elementId: ElementId): Mutation {
 
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere, publishOnScreen } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.typeOnPath", {
@@ -250,9 +252,10 @@ export const TEXT_ON_PATH_KINDS = new Set([
  *  produces one) rather than degrade into "nothing happened". */
 export const NO_FREE_STORY_NOTE =
   "Type on a Path FLOWS AN EXISTING STORY — the wire has no create-story op, " +
-  "and a story that already flows into a text frame is refused (one story, " +
-  "one flow). To get one: type into an ordinary text frame, delete the FRAME " +
-  "(the story survives), then run this again — or detach another path";
+  "and only a free story is picked for you (a story in a text frame moves " +
+  "onto the path when you choose it). To get one: type into an ordinary text " +
+  "frame, delete the FRAME (the story survives), then run this again — or " +
+  "detach another path";
 
 // ---------------------------------------------------------- the model
 
@@ -451,6 +454,27 @@ export async function freeStories(
   return free;
 }
 
+/**
+ * Every story that can go onto a path: the free ones, then those that
+ * flow in text frames (engine ADR 1398: such a story moves onto the path
+ * with its id, and its frames keep an empty story of their own). A story
+ * a path already carries is never offered.
+ */
+export async function attachableStories(
+  host: BundleHost,
+): Promise<{ story: StorySummaryLike; framed: boolean }[]> {
+  const claimed = new Set(
+    (await textOnPathLinks(host)).map((link) => link.ref.story),
+  );
+  const out: { story: StorySummaryLike; framed: boolean }[] = [];
+  for (const story of await documentStories(host)) {
+    if (claimed.has(story.selfId)) continue;
+    const chain = await host.document.frameChain(story.selfId).catch(() => []);
+    out.push({ story, framed: chain.length > 0 });
+  }
+  return [...out.filter((s) => !s.framed), ...out.filter((s) => s.framed)];
+}
+
 const idOf = (raw: unknown): ElementId | null => {
   if (!raw || typeof raw !== "object") return null;
   const e = raw as { kind?: unknown; id?: unknown };
@@ -478,8 +502,8 @@ export async function resolveAttachStory(
 ): Promise<{ storyId: string } | { storyId: null; reason: string }> {
   const named = strOrNull(payload?.storyId);
   if (named) return { storyId: named };
-  const free = await freeStories(host);
   const pending = getTextOnPathStory();
+  const free = await freeStories(host);
   if (pending && free.some((s) => s.selfId === pending)) {
     return { storyId: pending };
   }
@@ -525,7 +549,7 @@ function reportRefusal(
     maskOrPathRefusalReason(error) ??
     "the engine refused the text-on-a-path operation";
   host.log.warn(`${label}: ${reason}`);
-  host.bindings.publish(BIND_TEXT_ON_PATH_STATUS, reason);
+  publishOnScreen(host, BIND_TEXT_ON_PATH_STATUS, reason);
   return reason;
 }
 
@@ -550,6 +574,7 @@ export async function applyAttachTextToPath(
     endBracket?: unknown;
   },
 ): Promise<TextOnPathRef | null> {
+  host = hostHere(host);
   const label = ATTACH_TEXT_TO_PATH_COMMAND_ID;
   const element = resolvePathHost(host, payload);
   if (!element) {
@@ -561,7 +586,7 @@ export async function applyAttachTextToPath(
   const story = await resolveAttachStory(host, payload);
   if (story.storyId === null) {
     host.log.warn(`${label}: ${story.reason}`);
-    host.bindings.publish(BIND_TEXT_ON_PATH_STATUS, story.reason);
+    publishOnScreen(host, BIND_TEXT_ON_PATH_STATUS, story.reason);
     return null;
   }
   const spec = textPathSpecOf(payload);
@@ -578,7 +603,7 @@ export async function applyAttachTextToPath(
     reportRefusal(host, label, outcome.error);
     return null;
   }
-  host.bindings.publish(BIND_TEXT_ON_PATH_STATUS, null);
+  publishOnScreen(host, BIND_TEXT_ON_PATH_STATUS, null);
   // The story just stopped being free; drop it as the pending pick so
   // the next click does not aim at a story the engine will refuse.
   if (pendingStory === story.storyId) setTextOnPathStory(null);
@@ -608,6 +633,7 @@ export async function applyDetachTextFromPath(
   host: BundleHost,
   payload?: { elementId?: unknown },
 ): Promise<boolean> {
+  host = hostHere(host);
   const label = DETACH_TEXT_FROM_PATH_COMMAND_ID;
   const element = resolvePathHost(host, payload);
   if (!element) {
@@ -624,7 +650,7 @@ export async function applyDetachTextFromPath(
     reportRefusal(host, label, outcome.error);
     return false;
   }
-  host.bindings.publish(BIND_TEXT_ON_PATH_STATUS, null);
+  publishOnScreen(host, BIND_TEXT_ON_PATH_STATUS, null);
   const freed = textOnPathOf(envelope)?.story ?? null;
   host.log.info(
     `${label}: ${element.kind} ${String((element as { id: unknown }).id)} no ` +

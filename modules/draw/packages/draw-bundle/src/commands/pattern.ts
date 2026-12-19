@@ -231,6 +231,8 @@ import {
   type RecipeHost,
 } from "../recipe-store";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
+import { payloadOf } from "./distort-shared";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.pattern", {
@@ -1540,6 +1542,7 @@ export async function applyMakePattern(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = MAKE_PATTERN_COMMAND_ID;
   const selection = host.selection.get();
   if (selection.length === 0) {
@@ -1604,11 +1607,9 @@ export async function applyEditPattern(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = EDIT_PATTERN_COMMAND_ID;
-  const p = (payload && typeof payload === "object" ? payload : {}) as Record<
-    string,
-    unknown
-  >;
+  const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);
   if (field === null) {
     host.log.warn(
@@ -1690,11 +1691,9 @@ export async function applySelectPatternTiles(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const label = SELECT_PATTERN_TILES_COMMAND_ID;
-  const p = (payload && typeof payload === "object" ? payload : {}) as Record<
-    string,
-    unknown
-  >;
+  const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);
   if (field === null) {
     host.log.warn(`${label}: no pattern field resolved — no-op`);
@@ -1720,11 +1719,9 @@ export async function applyDeletePatternTiles(
   host: BundleHost,
   payload?: unknown,
 ): Promise<number> {
+  host = hostHere(host);
   const label = DELETE_PATTERN_TILES_COMMAND_ID;
-  const p = (payload && typeof payload === "object" ? payload : {}) as Record<
-    string,
-    unknown
-  >;
+  const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);
   if (field === null) {
     host.log.warn(`${label}: no pattern field resolved — no-op`);
@@ -1781,11 +1778,9 @@ export async function applyReleasePattern(
   host: BundleHost,
   payload?: unknown,
 ): Promise<boolean> {
+  host = hostHere(host);
   const label = RELEASE_PATTERN_COMMAND_ID;
-  const p = (payload && typeof payload === "object" ? payload : {}) as Record<
-    string,
-    unknown
-  >;
+  const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);
   if (field === null) {
     host.log.warn(`${label}: no pattern field resolved — no-op`);
@@ -1955,11 +1950,9 @@ export async function applySavePatternSwatch(
   host: BundleHost,
   payload?: unknown,
 ): Promise<string | null> {
+  host = hostHere(host);
   const label = SAVE_PATTERN_SWATCH_COMMAND_ID;
-  const p = (payload && typeof payload === "object" ? payload : {}) as Record<
-    string,
-    unknown
-  >;
+  const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);
   if (field === null) {
     host.log.warn(

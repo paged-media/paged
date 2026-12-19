@@ -49,7 +49,7 @@ import {
   oneOf,
   printReadinessLabel,
   printStandardReason,
-  scoped,
+  documentScoped,
   storedSetting,
   useScoped,
   type EditorScope,
@@ -214,7 +214,7 @@ export function exportTargetById(id: string): ExportTarget {
 //    Outputs nav (left) writes; the Export inspector (right) and the
 //    Export Center (canvas) read. In the editor's scope (plan task E1),
 //    no provider plumbing. ─────────────────────────────────────────────
-const SELECTED = scoped("exportTarget", () =>
+const SELECTED = documentScoped("exportTarget", () =>
   createValueStore<ExportTargetId>("pdf-x4"),
 );
 export function setSelectedExportTarget(
@@ -315,7 +315,7 @@ export const EXPORT_IMAGE_SETTING = storedSetting<ImageSettings>(
 );
 
 /** The editor's image settings, read from storage when first used. */
-const IMAGE = scoped("exportImageSettings", (scope) =>
+const IMAGE = documentScoped("exportImageSettings", (scope) =>
   createValueStore<ImageSettings>(EXPORT_IMAGE_SETTING.read(scope)),
 );
 

@@ -32,6 +32,7 @@ use paged_canvas::channel::Mutation;
 
 mod edits;
 mod lookups;
+mod panel_gaps;
 
 fn json_string<T: serde::Serialize>(v: &T) -> JsValue {
     JsValue::from(js_string!(serde_json::to_string(v).unwrap_or_default()))
@@ -215,12 +216,13 @@ pub(crate) fn install(
         ("clearProperty", on_document(clear_property), 2),
         ("setTextDefaults", on_document(set_text_defaults), 1),
     ];
-    // Engine ADR 1390 — the lookups; engine ADR 1394 — the Direct Layout
-    // panels' edits.
+    // Engine ADR 1390 — the lookups; engine ADRs 1394 and 1398 — the
+    // Direct Layout panels' edits.
     for (name, native, length) in functions
         .into_iter()
         .chain(lookups::functions(on_document))
         .chain(edits::functions(on_document))
+        .chain(panel_gaps::functions(on_document))
     {
         let f = FunctionObjectBuilder::new(ctx.realm(), native)
             .name(js_string!(name))

@@ -62,6 +62,7 @@ pub(super) fn apply_insert_guide(
     position: f32,
     page_index: u32,
     _guide_id: Option<String>,
+    locked: bool,
 ) -> Result<AppliedOperation, OperationError> {
     let si = doc
         .spreads
@@ -72,6 +73,7 @@ pub(super) fn apply_insert_guide(
         orientation: orientation.to_parse(),
         location: position,
         page_index,
+        locked,
     };
     doc.spreads[si].spread.guides.push(guide);
     let gi = doc.spreads[si].spread.guides.len() - 1;
@@ -83,6 +85,7 @@ pub(super) fn apply_insert_guide(
             position,
             page_index,
             guide_id: Some(id.clone()),
+            locked,
         },
         inverse: Operation::DeleteGuide { guide_id: id },
         invalidation: InvalidationHint {
@@ -102,6 +105,11 @@ pub(super) fn apply_move_guide(
             collection: "guides".to_string(),
             id: guide_id.to_string(),
         })?;
+    if doc.spreads[si].spread.guides[gi].locked {
+        return Err(OperationError::GuideLocked {
+            guide_id: guide_id.to_string(),
+        });
+    }
     let prev = doc.spreads[si].spread.guides[gi].location;
     doc.spreads[si].spread.guides[gi].location = position;
     Ok(AppliedOperation {
@@ -145,7 +153,35 @@ pub(super) fn apply_delete_guide(
             position: removed.location,
             page_index: removed.page_index,
             guide_id: None,
+            locked: removed.locked,
         },
+        invalidation: InvalidationHint {
+            structural: true,
+            ..Default::default()
+        },
+    })
+}
+
+/// Engine ADR 1398 — lock or unlock a guide.
+pub(super) fn apply_set_guide_locked(
+    doc: &mut Document,
+    guide_id: &str,
+    locked: bool,
+) -> Result<AppliedOperation, OperationError> {
+    let (si, gi) =
+        resolve_guide(doc, guide_id).ok_or_else(|| OperationError::CollectionEntryNotFound {
+            collection: "guides".to_string(),
+            id: guide_id.to_string(),
+        })?;
+    let prev = std::mem::replace(&mut doc.spreads[si].spread.guides[gi].locked, locked);
+    let op = |locked| Operation::SetGuideLocked {
+        guide_id: guide_id.to_string(),
+        locked,
+    };
+    Ok(AppliedOperation {
+        op: op(locked),
+        inverse: op(prev),
+        // As the other guide edits: the spreads' guide lists are re-read.
         invalidation: InvalidationHint {
             structural: true,
             ..Default::default()

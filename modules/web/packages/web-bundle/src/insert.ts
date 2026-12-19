@@ -36,6 +36,7 @@ import {
 
 import { defineMessages, t } from "@paged-media/strings";
 
+import { hostHere, onScreen } from "./open-document";
 import { describeRefusal, prepareSourceLabel } from "./source-part";
 
 const M = defineMessages("web.insert", {
@@ -74,25 +75,27 @@ export async function insertWebFrame(
   // starter default.
   source: WebFrameSource = DEFAULT_SOURCE,
 ): Promise<string | null> {
+  const here = hostHere(host);
   // Resolves to null on success, or the refusal (also published to the
   // Problems lane) so a panel can show it inline.
   const refuse = (message: string, detail?: unknown): string => {
     host.log.warn(`insertWebFrame: ${message}`, detail);
     const text = t(M.notInserted, { reason: message });
-    host.diagnostics.set(INSERT_DIAG_KEY, [
-      { severity: "error", message: text, source: "insert" },
-    ]);
+    if (onScreen(here))
+      host.diagnostics.set(INSERT_DIAG_KEY, [
+        { severity: "error", message: text, source: "insert" },
+      ]);
     return text;
   };
-  const pageId = await activePageId(host);
+  const pageId = await activePageId(here);
   if (!pageId) {
     return refuse(t(M.noPage));
   }
-  const prepared = await prepareSourceLabel(host, source);
+  const prepared = await prepareSourceLabel(here, source);
   if ("refused" in prepared) {
     return refuse(prepared.refused);
   }
-  const outcome = await host.document.mutate({
+  const outcome = await here.document.mutate({
     op: "batch",
     args: {
       ops: [
@@ -120,8 +123,8 @@ export async function insertWebFrame(
   if (!asFrameTarget(outcome.createdId)) {
     return refuse(t(M.notAFrame));
   }
-  host.diagnostics.set(INSERT_DIAG_KEY, []);
-  await host.selection.set([outcome.createdId]);
-  host.shell.openPanel(panelId);
+  if (onScreen(here)) host.diagnostics.set(INSERT_DIAG_KEY, []);
+  await here.selection.set([outcome.createdId]);
+  if (onScreen(here)) host.shell.openPanel(panelId);
   return null;
 }

@@ -19,19 +19,33 @@
 
 import {
   createContext,
-  useCallback,
   useContext,
   useMemo,
-  useRef,
-  useState,
   useSyncExternalStore,
   type PropsWithChildren,
 } from "react";
 
-import { IDENTITY_CAMERA, type Camera } from "@paged-media/client";
+import {
+  IDENTITY_CAMERA,
+  type Camera,
+  type CanvasClient,
+} from "@paged-media/client";
 
-import { useInteractionCoordinator } from "../interaction/coordinator";
+import { interactionCoordinatorOf } from "../interaction/coordinator";
 import { useCanvasClient } from "./canvas-client-context";
+import {
+  createStateStore,
+  documentState,
+  useDocumentScope,
+  useDocumentState,
+  type StateStore,
+} from "./document-state";
+import {
+  documentScoped,
+  isActiveDocumentScope,
+  scoped,
+  type EditorScope,
+} from "./editor-scope";
 import {
   createNavigationHistory,
   type NavigationHistory,
@@ -72,7 +86,7 @@ interface CameraContextValue {
    *  that met the chrome coming back used to stop half way, where the
    *  anchor's write found it. */
   anchorShift: () => readonly [number, number];
-  /** This editor's Back / Forward places (`navigation-history.ts`). */
+  /** This document's Back / Forward places (`navigation-history.ts`). */
   navigation: NavigationHistory;
 }
 
@@ -95,110 +109,151 @@ export function cameraKeepingCentre(
   return { ...cam, tx: cam.tx + dx, ty: cam.ty + dy };
 }
 
-const Context = createContext<CameraContextValue | null>(null);
+/** The measured size of the canvas, per editor: every document is shown in
+ *  the one viewport. */
+const VIEWPORT = scoped("cameraViewport", () =>
+  createStateStore<ViewportSize>([0, 0]),
+);
 
-/**
- * Owns the viewport camera (scale + translation) and the measured
- * size of its host element. `setCamera` writes through to the
- * client's SAB so the worker sees the new transform on its next
- * frame; React state mirrors the value so the viewport's CSS
- * transform re-renders in the same tick. Every write is held inside the
- * one zoom range (`zoom-range.ts`, ADR 246).
- */
-export function CameraProvider({ children }: PropsWithChildren) {
-  const client = useCanvasClient();
-  const interactions = useInteractionCoordinator();
-  const [camera, setCameraState] = useState<Camera>(IDENTITY_CAMERA);
-  const [viewportSize, setViewportSizeState] = useState<ViewportSize>([0, 0]);
-  // The size the clamp zooms about, read inside `setCamera` without
-  // making the setter change identity on every resize.
-  const sizeRef = useRef<ViewportSize>([0, 0]);
-  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const setViewportSize = useCallback((size: ViewportSize) => {
-    sizeRef.current = size;
-    setViewportSizeState(size);
-  }, []);
+/** One open document's view (editor ADR 1250, rows 20 and 21). */
+interface DocumentCamera {
+  readonly camera: StateStore<Camera>;
+  readonly navigation: NavigationHistory;
+  /** Writes by someone who takes the camera, counted. */
+  revision: number;
+  /** The resize anchors' translations, summed. */
+  shift: readonly [number, number];
+  /** The viewport this view was last shown in. */
+  seen: ViewportSize;
+  /** The document the view was fitted for when it opened, so a switch back
+   *  to it keeps the view it had. */
+  fittedFor: string | null;
+}
 
-  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
+const CAMERA_STATE = documentState<Camera>("camera", () => IDENTITY_CAMERA);
+
+const CAMERA = documentScoped("documentCamera", (scope): DocumentCamera => ({
+  camera: scope.get(CAMERA_STATE),
+  navigation: createNavigationHistory(),
+  revision: 0,
+  shift: [0, 0],
+  seen: [0, 0],
+  fittedFor: null,
+}));
+
+/** Should the document `docId` of `scope` be fitted as it opens? True the
+ *  first time it is asked, never when the view comes back to it. */
+export function takeFirstFit(scope: EditorScope, docId: string): boolean {
+  const view = scope.get(CAMERA);
+  if (view.fittedFor === docId) return false;
+  view.fittedFor = docId;
+  return true;
+}
+
+/** Write the camera of `scope`'s document. The buffer the render worker
+ *  reads is one for all documents, so only the document on screen writes
+ *  it: a tween or a fit that ends after a switch moves its own document's
+ *  view, seen when that document is shown again. */
+function writeDocumentCamera(
+  scope: EditorScope,
+  client: Pick<CanvasClient, "setCamera">,
+  requested: Camera,
+  takesCamera: boolean,
+): void {
+  const view = scope.get(CAMERA);
+  const size = scope.get(VIEWPORT).get();
   // v77 (editor ADR 287) — a camera written without a rotation keeps the
   // view's: a pan or a zoom about a point is the same formula at any
   // rotation, so the writers that never heard of Rotate View stay right.
-  const rotationRef = useRef(0);
-  // The camera last written, for the resize anchor: `setCamera` is its one
-  // writer, so it is current without a render.
-  const cameraRef = useRef<Camera>(IDENTITY_CAMERA);
-  const revisionRef = useRef(0);
-  const shiftRef = useRef<readonly [number, number]>([0, 0]);
-  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const writeCamera = useCallback(
-    (requested: Camera, takesCamera: boolean) => {
-      const rotation = requested.rotation ?? rotationRef.current;
-      rotationRef.current = rotation;
-      const cam = { ...clampCamera(requested, sizeRef.current), rotation };
-      cameraRef.current = cam;
-      if (takesCamera) revisionRef.current += 1;
-      setCameraState(cam);
-      client.setCamera(cam);
-      interactions.cameraChanged();
-    },
-    [client, interactions],
-  );
-  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const setCamera = useCallback(
-    (requested: Camera) => writeCamera(requested, true),
-    [writeCamera],
-  );
+  const rotation = requested.rotation ?? view.camera.get().rotation ?? 0;
+  const cam = { ...clampCamera(requested, size), rotation };
+  if (takesCamera) view.revision += 1;
+  view.camera.set(cam);
+  if (!isActiveDocumentScope(scope)) return;
+  view.seen = size;
+  client.setCamera(cam);
+  interactionCoordinatorOf(scope).cameraChanged();
+}
 
-  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const anchorViewportResize = useCallback(
-    (from: ViewportSize, to: ViewportSize) => {
-      const cam = cameraRef.current;
-      const next = cameraKeepingCentre(cam, from, to);
-      if (next === cam) return;
-      const [sx, sy] = shiftRef.current;
-      shiftRef.current = [sx + next.tx - cam.tx, sy + next.ty - cam.ty];
-      writeCamera(next, false);
-    },
-    [writeCamera],
-  );
+/** Keep the document point at the viewport's centre from a size to another
+ *  (a resize anchor: it moves the view, nobody takes the camera). */
+function anchorDocumentCamera(
+  scope: EditorScope,
+  client: Pick<CanvasClient, "setCamera">,
+  from: ViewportSize,
+  to: ViewportSize,
+): void {
+  const view = scope.get(CAMERA);
+  const cam = view.camera.get();
+  const next = cameraKeepingCentre(cam, from, to);
+  if (next === cam) return;
+  const [sx, sy] = view.shift;
+  view.shift = [sx + next.tx - cam.tx, sy + next.ty - cam.ty];
+  writeDocumentCamera(scope, client, next, false);
+}
 
-  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const peekCamera = useCallback(() => cameraRef.current, []);
-  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const peekViewportSize = useCallback(() => sizeRef.current, []);
-  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const cameraRevision = useCallback(() => revisionRef.current, []);
-  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const anchorShift = useCallback(() => shiftRef.current, []);
-  // One history per editor, for the provider's lifetime.
-  const [navigation] = useState(createNavigationHistory);
+/** Show the view `scope`'s document was left in: its camera goes to the
+ *  render worker's buffer, kept about the same centre when the viewport
+ *  was resized meanwhile. Called as the document becomes the active one. */
+export function showDocumentCamera(
+  scope: EditorScope,
+  client: Pick<CanvasClient, "setCamera">,
+): void {
+  const view = scope.get(CAMERA);
+  const size = scope.get(VIEWPORT).get();
+  anchorDocumentCamera(scope, client, view.seen, size);
+  view.seen = size;
+  client.setCamera(view.camera.get());
+  interactionCoordinatorOf(scope).cameraChanged();
+}
+
+/** The camera's doors for `scope`'s document, the same functions for as
+ *  long as it is on screen. Made outside the component: in one, the React
+ *  Compiler keeps `() => view.revision` by the revision it read, and the
+ *  doors were new after every write (a running jump took that for another
+ *  document and ended). */
+function cameraDoors(
+  scope: EditorScope,
+  client: Pick<CanvasClient, "setCamera">,
+) {
+  const view = scope.get(CAMERA);
+  const viewport = scope.get(VIEWPORT);
+  return {
+    setCamera: (requested: Camera) =>
+      writeDocumentCamera(scope, client, requested, true),
+    anchorViewportResize: (from: ViewportSize, to: ViewportSize) =>
+      anchorDocumentCamera(scope, client, from, to),
+    peekCamera: () => view.camera.get(),
+    peekViewportSize: () => viewport.get(),
+    cameraRevision: () => view.revision,
+    anchorShift: () => view.shift,
+    navigation: view.navigation,
+  };
+}
+
+const Context = createContext<CameraContextValue | null>(null);
+
+/**
+ * Draws the viewport camera (scale + translation) of the document on
+ * screen and the measured size of its host element. `setCamera` writes
+ * through to the client's SAB so the worker sees the new transform on its
+ * next frame; the store mirrors the value so the viewport's CSS transform
+ * re-renders in the same tick. Every write is held inside the one zoom
+ * range (`zoom-range.ts`, ADR 246).
+ */
+export function CameraProvider({ children }: PropsWithChildren) {
+  const client = useCanvasClient();
+  const scope = useDocumentScope();
+  const [camera] = useDocumentState(scope, CAMERA_STATE);
+  const [viewportSize, setViewportSize] = useDocumentState(scope, VIEWPORT);
+
+  // eslint-disable-next-line no-restricted-syntax -- its members are effect dependencies of their consumers (ADR 229)
+  const doors = useMemo(() => cameraDoors(scope, client), [scope, client]);
 
   // eslint-disable-next-line no-restricted-syntax -- its type argument types the value (ADR 229)
   const value = useMemo<CameraContextValue>(
-    () => ({
-      camera,
-      setCamera,
-      viewportSize,
-      setViewportSize,
-      anchorViewportResize,
-      peekCamera,
-      peekViewportSize,
-      cameraRevision,
-      anchorShift,
-      navigation,
-    }),
-    [
-      camera,
-      setCamera,
-      viewportSize,
-      setViewportSize,
-      anchorViewportResize,
-      peekCamera,
-      peekViewportSize,
-      cameraRevision,
-      anchorShift,
-      navigation,
-    ],
+    () => ({ camera, viewportSize, setViewportSize, ...doors }),
+    [camera, viewportSize, setViewportSize, doors],
   );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;

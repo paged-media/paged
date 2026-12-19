@@ -11085,7 +11085,11 @@
             "removePicture",
             "fitFrame",
             "setHiddenTextView",
-            "duplicateSpread"
+            "duplicateSpread",
+            "setTargetEffectProperty",
+            "setGuideLocked",
+            "moveFrameToPage",
+            "applyFieldRemedy"
           ],
           "repeatable": false,
           "required": true,

@@ -75,7 +75,7 @@ function fontHost(options: {
   const parts = new Map<string, Uint8Array>();
   if (options.source) parts.set(SOURCE_PART, options.source);
   const diagnostics = new Map<string, Diagnostic[]>();
-  const opened: Array<() => void> = [];
+  const opened: Array<(e: { returning?: boolean }) => void> = [];
   const host = {
     log: { debug() {}, info() {}, warn() {}, error() {} },
     supports: (f: string) => features.has(f),
@@ -108,6 +108,7 @@ function fontHost(options: {
       },
     },
     document: inertSurface({
+      activeId: () => "doc-1",
       async mutate() {
         return { applied: true, createdId: null, pageIds: [] };
       },
@@ -117,7 +118,7 @@ function fontHost(options: {
       collection: async () => [],
       frameChain: async () => [],
       storyContent: async () => null,
-      onDidOpen(listener: () => void): Disposable {
+      onDidOpen(listener: (e: { returning?: boolean }) => void): Disposable {
         opened.push(listener);
         return { dispose() {} };
       },
@@ -143,7 +144,8 @@ function fontHost(options: {
     events,
     diagnostics,
     parts,
-    fireOpened: () => opened.forEach((l) => l()),
+    fireOpened: (e: { returning?: boolean } = {}) =>
+      opened.forEach((l) => l(e)),
   };
 }
 
@@ -217,6 +219,10 @@ describe("a deck's embedded fonts", () => {
     // And one opened later.
     r.fireOpened();
     await waitFor(() => expect(r.calls).toHaveLength(2 * STYLES.length));
+    // One come back to has kept its faces.
+    r.fireOpened({ returning: true });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(r.calls).toHaveLength(2 * STYLES.length);
   });
 
   it("are left alone for a document that is not a deck", async () => {

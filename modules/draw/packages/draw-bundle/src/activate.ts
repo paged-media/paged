@@ -206,6 +206,7 @@ import {
 } from "./commands/reverse-path";
 import { contributeCreateOutlinesCommands } from "./commands/create-outlines";
 import { contributeRasterizeCommand } from "./commands/rasterize";
+import { keepDocumentChoices } from "./document-choices";
 import { vectorGraphicEditContext } from "./edit-context";
 import { makeLayersBindingProvider } from "./binding-provider/layers-provider";
 import {
@@ -680,6 +681,9 @@ export function activate(host: BundleHost): BundleHandle {
   // anchor group borrows).
   const drawBarState = createDrawBar(host);
   const drawBarSub = contributeDrawBar(host, drawBarState);
+  // The bucket's swatch, the brushes' ink and the story to place are each
+  // document's own.
+  const choicesSub = keepDocumentChoices(host, drawBarState.region);
   // Interchange (K-2, draw ADR 364): `.svg` in and out through the
   // engine's paged-svg doors, `.dxf` in and out through the same doors
   // and the draw wasm's DXF reader/writer, `.ai` through paged.pdf's
@@ -761,6 +765,7 @@ export function activate(host: BundleHost): BundleHandle {
       // That separation is what makes phase D a migration with a
       // rollback point rather than a deletion.
       layersProviderHandle?.dispose();
+      choicesSub.dispose();
       drawBarSub.dispose();
       propertyListsSub.dispose();
       objectModelHandle.dispose();

@@ -37,7 +37,10 @@ function hostWith(
   { lagging = false } = {},
 ) {
   let selection: ElementId[] = [];
+  let document = "a";
+  let onScreen = files;
   const listeners = new Set<(ids: ElementId[]) => void>();
+  const opened = new Set<() => void>();
   const host = {
     selection: {
       get: () => selection,
@@ -47,16 +50,21 @@ function hostWith(
       },
     },
     document: {
+      activeId: () => document,
+      onDidOpen(l: () => void) {
+        opened.add(l);
+        return { dispose: () => opened.delete(l) };
+      },
       elementGeometry: async (ids: ElementId[]) =>
         ids.map((id) => ({
           id,
           pageId: "p1",
-          hasImage: files[String(id.id)] != null,
+          hasImage: onScreen[String(id.id)] != null,
         })),
     },
     assets: {
       getPlacedImage: async (id: string) =>
-        files[id] ? { bytes: files[id] } : null,
+        onScreen[id] ? { bytes: onScreen[id] } : null,
     },
   } as unknown as BundleHost;
   return {
@@ -67,6 +75,12 @@ function hostWith(
       selection = ids;
       // The document reads settle.
       await new Promise((r) => setTimeout(r, 0));
+    },
+    /** Put another document on screen, the same frame selected in it. */
+    async show(id: string, its: Record<string, Uint8Array | null>) {
+      document = id;
+      onScreen = its;
+      for (const l of opened) l();
     },
   };
 }
@@ -96,6 +110,23 @@ describe("Convert placed PDF to vectors: eligibility", () => {
       await select([frame(id)]);
       expect(e.applicability(), id).toEqual({ state: "disabled", reason: not });
     }
+    e.dispose();
+  });
+
+  it("asks each document of its own frame: a copy's holds its own picture", async () => {
+    const pdf = enc("%PDF-1.7\n…");
+    const { host, select, show } = hostWith({ f: null });
+    const e = convertEligibility(host);
+    await select([frame("f")]);
+    expect(e.applicability().state).toBe("disabled");
+    // The other one's answer is never this one's, before or after its own.
+    await show("b", { f: pdf });
+    expect(e.applicability()).toEqual({ state: "here" });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(e.applicability()).toEqual({ state: "here" });
+    await show("a", { f: null });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(e.applicability().state).toBe("disabled");
     e.dispose();
   });
 

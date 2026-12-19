@@ -855,7 +855,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "built-in-tools.ts:317",
       "delta": "Add shape switch, ratio, fitting rule (no stored default)."
     },
@@ -1464,7 +1464,7 @@
       "source": "apps/editor/packages/shell/src/profile/types.ts",
       "track": "EM",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`shell/src/profile/types.ts` (role/features); engine `template.rs` `max_length`",
       "delta": "Add Limit/Used/Fit readouts. Pins and shortcuts must pass the same gates."
     },
@@ -2997,7 +2997,7 @@
       "source": "apps/editor/apps/canvas/src/panels/template/template-panel.tsx",
       "track": "EM",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`panels/template/template-panel.tsx` FieldEditor: label, required, maxLength, maxLines, allowed styles, breaks, extra permissions (`item.move`, …)",
       "delta": "A field maps to one item (`TemplateFieldSummary.target_id`), so \"used on both sides · 2 places\" needs fields with several targets and a fit check per target. `OverflowRule` (`paged-template/src/policy.rs:95`) offers only Refuse, Shrink, AllowAndFlag: add remedies the author approves, such as two lines. The overflow rule is not editable in the panel."
     },
@@ -3010,7 +3010,7 @@
       "source": "apps/editor/apps/canvas/src/profiles/presets.ts",
       "track": "EM",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`template-panel.tsx:217` \"Preview as filler\" switches the role on the live document",
       "delta": "Mount a second instance (ADR 277) with the resolved customer profile on a copy made from `exportPaged()`. Add a test-width picker, a host test adapter that captures submit and save, and scenario injection (long name, camera declined). Restore the author's field and zoom on exit."
     },
@@ -3036,7 +3036,7 @@
       "source": "apps/editor/apps/canvas/src/panels/template/module-field.tsx",
       "track": "EM",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "form-panel picture input (camera or library, ADR 294)",
       "delta": "Crop sheet with keyboard nudge, zoom limits set by the template (new constraint), reset and a PPI readout (`Constraints.min_ppi` and `LinkFacts.effective_ppi` exist). Cancel restores the previous crop. Declined camera leads to the device picker without asking again."
     },
@@ -3049,7 +3049,7 @@
       "source": "apps/editor/apps/canvas/src/panels/template/progress.ts",
       "track": "EM",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "`progress.ts` overset flag per story",
       "delta": "Needs overset per target (front fits, back too wide) from the engine, the approved alternatives, Show on card (reveal the failing side), and keeping the full input when the last proof is older."
     },
@@ -3182,7 +3182,7 @@
       "reg": "paged.comments",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`comments-panel.tsx`, `comments-model.ts`",
       "delta": "Brief moves it to Review → Threads. Lead with Comment on this text / on page N. Thread rows show excerpt (`anchor_text`), page and state. Identity from the avatar (`SetPerson`). Reattach an orphaned thread with `SetCommentAnchor`, which exists but has no UI."
     },
@@ -3672,7 +3672,7 @@
       "reg": "paged.effects",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "effects-panel.tsx",
       "delta": "Replace the `†` on non-native blends (:460) with named support states. Pin the target above the stack. Show enabled effects first, with bypass, compare and reset."
     },
@@ -3686,7 +3686,7 @@
       "reg": "paged.frame-fitting",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "frame-fitting-panel.tsx, .composition.ts",
       "delta": "Before/after crops for Fit and Fill. Focal point on the image mapped to the nine-point picker. Split auto-fit rules from one-time fitting."
     },
@@ -3714,7 +3714,7 @@
       "reg": "paged.guides",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panels.tsx:737",
       "delta": "`insertGuide`/`moveGuide`/`deleteGuide` ops exist. Tell zero guides apart from unavailable data. Add guide, rows with coordinate and lock, highlight on focus."
     },
@@ -4064,7 +4064,7 @@
       "reg": "paged.swatches",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "swatches-panel.tsx",
       "delta": "One searchable list or grid with an active Fill/Stroke destination. Show swatch-type identity."
     },
@@ -4414,7 +4414,7 @@
       "reg": "paged.inspector",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "inspector-panel.tsx",
       "delta": "Rename \"All properties and bindings\". Values, source and inheritance first."
     },

@@ -333,10 +333,13 @@ test.describe("E2E edit-context spring-load (K-1 toolIds:[] × override lane)", 
     expect(await activeContextType(page)).toBe(CONTEXT_TYPE);
     await page.keyboard.up("Space");
 
-    // Released: back to the base tool, context STILL active.
+    // Released: back to the base tool, context STILL active. (A short rail
+    // holds the Hand's slot only while the Hand is in use.)
     await expect(
-      page.locator('[data-tool-rail="ready"] [data-tool="paged.tool.hand"]'),
-    ).toHaveAttribute("data-active", "false", { timeout: 5_000 });
+      page.locator(
+        '[data-tool-rail="ready"] [data-tool="paged.tool.hand"][data-active="true"]',
+      ),
+    ).toHaveCount(0, { timeout: 5_000 });
     await expect(breadcrumb).toBeVisible();
     expect(await activeContextType(page)).toBe(CONTEXT_TYPE);
 

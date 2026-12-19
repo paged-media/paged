@@ -2,11 +2,41 @@
 // engine it writes, the version history it keeps, and the placements its
 // writes refresh.
 
+import type { BundleHost } from "@paged-media/plugin-api";
+
 import type { SheetEngine } from "./engine";
 import type { PlacedChart } from "./lower-chart";
 import type { CellRegion } from "./session";
 
+/** The document label the workbook goes on from, and the stored version the
+ *  object model holds as loaded (null: none yet, an imported workbook). */
+export interface WorkbookBase {
+  label: string;
+  loaded: string | null;
+}
+
+/** What the object model knows of the document's workbook, kept with it. */
+export interface ModelKeeper {
+  /** What the workbook goes on from now: stored beside its bytes. */
+  base(): WorkbookBase | null;
+  /** The document is left; answers what {@link open} takes back. */
+  leave(): unknown;
+  /** Another document is open, or its workbook was restored: from `base`,
+   *  with `kept` where it is the one {@link leave} answered for. */
+  open(base: WorkbookBase | null, kept: unknown): void;
+  /** Load the version the document's label names, unless the workbook goes
+   *  on from it. Never rejects. */
+  follow(): Promise<void>;
+}
+
 export interface ObjectBridge {
+  /** The host, its document doors on the document the workbook belongs to
+   *  (`holdDocument`). */
+  readonly host: BundleHost;
+  /** Work in that document: the session stays in it until `work` ended. */
+  run<T>(work: Promise<T>): Promise<T>;
+  /** The object model's part of what is kept with the document. */
+  keep(model: ModelKeeper): void;
   engine(): SheetEngine | null;
   /** Bumps whenever the workbook is REPLACED (import, blank, CSV, dataset,
    *  document switch) — a version history belongs to one workbook. */

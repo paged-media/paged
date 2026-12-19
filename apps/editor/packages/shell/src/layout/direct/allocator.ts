@@ -150,11 +150,14 @@ export interface AllocatorInput {
     readonly allocate: BarAllocation | null;
   } | null;
   /** The document row: what its own controls need, and its file
-   *  switcher's full and condensed widths (0 and 0 with one document). */
+   *  switcher's full and condensed widths (0 and 0 with one document).
+   *  Full is every tab at its least width (`tab`); condensed is one tab
+   *  and the button that lists them all. */
   readonly documentRow: {
     readonly controls: number;
     readonly tabsFull: number;
     readonly tabsCondensed: number;
+    readonly tab?: number;
   };
 }
 
@@ -168,6 +171,8 @@ export interface Allocation {
   /** Docks shown as drawers. */
   readonly drawerDocks: readonly DockSide[];
   readonly documentTabs: "full" | "condensed";
+  /** How many tabs a condensed switcher draws (the list has them all). */
+  readonly documentTabsShown: number;
   /** Every dock and group id hidden, for `autoCollapsed` (memory only). */
   readonly autoCollapsed: readonly string[];
   /** What it would hide if the user kept nothing open: a keep that is not
@@ -183,6 +188,7 @@ export const NOTHING_HIDDEN: Allocation = {
   collapsedGroups: [],
   drawerDocks: [],
   documentTabs: "full",
+  documentTabsShown: 1,
   autoCollapsed: [],
   wanted: [],
 };
@@ -265,6 +271,11 @@ function allocate(input: AllocatorInput): Omit<Allocation, "wanted"> {
     dr.tabsFull > dr.tabsCondensed && dr.controls + dr.tabsFull > input.width
       ? "condensed"
       : "full";
+  const spare = input.width - dr.controls - dr.tabsCondensed;
+  const documentTabsShown =
+    documentTabs === "condensed" && dr.tab
+      ? 1 + Math.max(0, Math.floor(spare / dr.tab))
+      : 1;
 
   // 5: the canvas's width beside the docks.
   const drawerDocks = drawers(input, CANVAS_WORKING_MIN_PX);
@@ -275,6 +286,7 @@ function allocate(input: AllocatorInput): Omit<Allocation, "wanted"> {
     collapsedGroups,
     drawerDocks,
     documentTabs,
+    documentTabsShown,
     autoCollapsed: [
       ...drawerDocks.map((side) => `dock.${side}`),
       ...collapsedGroups,
@@ -330,6 +342,7 @@ export function sameAllocation(a: Allocation, b: Allocation): boolean {
     same(a.barMore, b.barMore) &&
     same(a.collapsedGroups, b.collapsedGroups) &&
     same(a.drawerDocks, b.drawerDocks) &&
-    a.documentTabs === b.documentTabs
+    a.documentTabs === b.documentTabs &&
+    a.documentTabsShown === b.documentTabsShown
   );
 }

@@ -11,6 +11,7 @@
       "readNative": true,
       "openNative": true
     },
+    "documents": { "export": true },
     "assets": ["fonts"],
     "rendering": ["hitTest"],
     "editContext": ["wordDocument"],

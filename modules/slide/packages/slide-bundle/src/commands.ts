@@ -38,6 +38,7 @@ import type {
   Disposable,
   MutationInput,
 } from "@paged-media/plugin-api";
+import { documentStays, hostHere } from "@paged-media/helpers";
 import { parseAddress } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
@@ -266,16 +267,20 @@ export function contributeSlideCommands(
       if (!slide) log(verb, "no slide is active");
       return slide;
     };
-    const mutate = async (verb: string, m: MutationInput | null) => {
+    const mutate = async (
+      verb: string,
+      m: MutationInput | null,
+      of: BundleHost,
+    ) => {
       if (!m) return false;
-      const out = await host.document.mutate(m);
+      const out = await of.document.mutate(m);
       if (!out.applied) log(verb, `the engine refused (${String(out.error)})`);
       return out.applied;
     };
     /** The page order as the document has it now (the store re-reads it
      *  after a change, so it can trail an edit that just landed). */
-    const order = async () =>
-      (await host.document.collection<{ selfId: string }>("pages")).map(
+    const order = async (of: BundleHost) =>
+      (await of.document.collection<{ selfId: string }>("pages")).map(
         (p) => p.selfId,
       );
     const goTo = async (pageId: string | null) => {
@@ -291,9 +296,11 @@ export function contributeSlideCommands(
           log(verb, "this host has no object model");
           return;
         }
+        const stays = documentStays(host);
         const out = (await host.objects.invoke(command, args(slide))) as {
           slide?: string;
         } | null;
+        if (!stays()) return;
         const made = out?.slide ? parseAddress(out.slide) : null;
         await goTo(made && "id" in made ? made.id : null);
       });
@@ -328,13 +335,16 @@ export function contributeSlideCommands(
         handler: guarded("deleteSlide", async () => {
           const slide = need("deleteSlide");
           if (!slide) return;
-          if ((await order()).length < 2) {
+          const here = hostHere(host);
+          const slides = store.list();
+          if ((await order(here)).length < 2) {
             log("deleteSlide", "the last slide cannot be deleted");
             return;
           }
           await mutate(
             "deleteSlide",
-            deleteMutation(slide.pageId, store.list()),
+            deleteMutation(slide.pageId, slides),
+            here,
           );
         }),
       }),
@@ -398,7 +408,9 @@ export function contributeSlideCommands(
       guarded(verb, async () => {
         const slide = need(verb);
         if (!slide) return;
-        const now = await order();
+        const here = hostHere(host);
+        const stays = documentStays(host);
+        const now = await order(here);
         const from = now.indexOf(slide.pageId);
         const to = from + by;
         if (from < 0 || to < 0 || to >= now.length) {
@@ -406,7 +418,8 @@ export function contributeSlideCommands(
           return;
         }
         // The viewport follows the slide to its new place.
-        if (await mutate(verb, moveMutation(now, slide.pageId, to)))
+        const moved = moveMutation(now, slide.pageId, to);
+        if ((await mutate(verb, moved, here)) && stays())
           await goTo(slide.pageId);
       });
     handles.push(

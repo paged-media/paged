@@ -394,3 +394,105 @@ is not part of it.
   template, with the same ids, kept apart. `paged-canvas-wasm`'s `tests/it/documents.rs` pins
   the table itself.
 
+
+## Amendment 2 (2026-12-19): the editor holds several documents
+
+Decisions 4, 6, 7, 8, 9 and 10 are implemented (track MD-1). `workspace.multipleDocuments` is on in
+the full editor and off in every other preset and for a host that names no preset; it takes effect
+in the Direct Layout shell only, whose document row has the tabs. The cockpit holds one document, as
+before. What the build adds or does otherwise:
+
+**Sessions** (`packages/shell/src/state/documents/`)
+
+- A key is `scoped` (the editor's) or `documentScoped` (one store per open document). The editor's
+  own scope answers a document key from the active document at the moment of the call; work that
+  crosses an await takes `documentScopeOf(scope)`, or the `DocumentSession`, first.
+- The editor's root client is the first document's. Each further one is a `DocumentClient` over it.
+  Closing the last document leaves one empty session.
+- An open begins a session behind the active one and shows it when its document lands; a load that
+  fails takes its tab with it. An open in an empty editor uses the empty session.
+- **A switch lets the document it leaves finish first** (row 23 kept an edit context per
+  document). The active edit context is left through its own question, the tool in hand starts over,
+  the plugins' `onWillSave` runs with `switching`, and then the next document shows. An edit
+  context owns tools, panels and keys of the whole workspace; kept open behind another document, its
+  modules would have had to run twice.
+- **A field is left before its document is.** A switch, or a close, by a key leaves the focus in the
+  field the user typed in, and a field that writes on blur says nothing when its view is taken
+  away. The switch takes the focus out first, as a click on the tab does, and gives it back to a
+  field that is still there (`commitTypedField`).
+- An importer and a batch hold the screen while they run: no other document takes it under them. A
+  batch opens its files one after another in one tab of its own.
+- The components that show a document are mounted again for each (`PerDocument`), overlays, panels
+  and the module view included. The canvas element, its surfaces and the worker are not.
+- The Find query is the editor's and its hits are the document's. Problems (row 58) is a document's
+  store over the editor's: a document's findings go with it, and what is about the editor stays (a
+  plugin that did not load is missing in every document).
+- The location trail is a document's (row 21), and so is the note a reveal leaves for it
+  (`revealing`): one still running when another document is shown says nothing about that one.
+- The session's role and the host's withheld permissions (engine ADR 1399) hold in every open
+  document and in each opened later; every document's client hears a change of them.
+- The sessions load with the editor. To keep its first load within budget, the forms of Transform
+  each, Create guides and Batch and the compare view now load when first opened.
+
+**The document row**
+
+- The tabs appear with the second document. They are a tab list with one tab stop: the arrows, Home
+  and End move the focus, Enter or Space shows, Delete closes. The keys act on the tab that has
+  the focus, however it got it: a screen reader's cursor sets it without an arrow. The cross is for
+  the pointer only; the list at the end of the row has every document, and Close, Close others and
+  Move for the one on screen. `Cmd/Ctrl+F6` goes round, Window ▸ Documents lists them.
+- Two documents of one name are numbered in the order they were opened. A long name loses its
+  middle, so its end (a date, a version) stays.
+- Closing a document with unsaved work shows it first and then asks: the question is about what the
+  user sees. Cancel keeps it and its place. What a plugin still holds for the document on screen
+  is written first (`onWillSave`): it is an edit the question is about.
+
+**Files and recovery**
+
+- A picked file binds its write-back handle to the session its load landed in (decision 6). A host's
+  `load`, a checkpoint and a layout variant replace the document in its own tab.
+- Opening what is open shows its tab and offers a second copy. Open recent says which of its rows are
+  open and shows them, also when the browser would ask for the file again.
+- Session continuity keeps the key `paged.session.lastDocument.v1`; its value gains `open`, the
+  list in tab order, and a value without it reads as a list of one.
+- The recovery journal has one session per document. The question after a crash is asked once per
+  orphan, and each answer opens a tab. The notice that the engine stopped names each open document's
+  last copy and last save.
+- **A trap does not restart the engine in place.** The page (or the host) starts the editor again,
+  as ADR 1204 has it; the journal and the continuity list bring the documents back. Documents that
+  were opened from a file and had no unsaved work are in Open recent.
+
+**The clipboard** (decision 7)
+
+- A snippet carries the container parts its items name, instead of the paste naming the open source
+  ([engine ADR 1502](../../../../engine/core/docs/adr/1502-a-copied-item-carries-the-container-parts-it-names.md)).
+  A copy so holds what was copied when its document changed or closed since, and pasting from
+  another window or the command line is the same path. What a module keeps once per document (a
+  sheet's workbook, a web frame's linked files) and linked pictures stay behind.
+- The page has one system clipboard, and one order of copies and pastes for all its documents
+  (`clipboard-order.ts`). A paste that waits for it lands in the document it was asked in, and a cut
+  deletes in the one it copied from, whichever is on screen by then.
+
+**Embedding** (decision 8)
+
+- A document's id is its tab's, stable over a `load` into it. `open` and `close` are refused with
+  `notPermitted` where the profile holds one document. `close(id, { discard })` closes without the
+  question. The `documents` event says what is open. `document` is on the events and on
+  `HostActions.save` only where several are allowed, so a host of one document gets what it got.
+- A job belongs to the document it was given with: `load` of a job's document replaces that one,
+  whichever is on screen.
+
+**Plugins** (decision 10)
+
+- [Extensions ADR 1117](../../../../platform/extensions/docs/adr/1117-a-bundle-under-several-open-documents.md):
+  `document.activeId()`, `onDidChangeActive`, `onDidOpen` for a switch too, `onWillSave` before one,
+  and `host.forDocument(id)`. A script that still runs in a document not on screen has no plugin
+  objects and no plugin data: those are the active document's.
+
+**Not built**
+
+- **The refusal near the memory ceiling.** The only figure the editor can read is the size of the
+  linear memory, which never shrinks: after a close it would refuse an open that fits. It needs the
+  engine's count of live bytes. Three large documents take about 240 MB of the 4 GB.
+- **The worker's restart when no document is open.** The client and its worker live as long as the
+  editor. The memory is reused by the next open.

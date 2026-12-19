@@ -28,6 +28,7 @@ export {
   type EditorHandle,
   type FieldValue,
 } from "./create-editor";
+export type { OpenDocument } from "./open-documents";
 export {
   isEditorError,
   type EditorError,

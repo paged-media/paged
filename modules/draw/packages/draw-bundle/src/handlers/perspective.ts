@@ -77,6 +77,7 @@ import {
 import { polyShape, squareShape, tableShapes } from "./preview-shapes";
 import { serial } from "./serial";
 import { resolveTargetPage } from "../target-page";
+import { hostHere, isOnScreen } from "../open-document";
 
 const PICK_PX = 7;
 const HANDLE_PX = 4;
@@ -125,12 +126,16 @@ export function widgetShapes(
   return out;
 }
 
-/** Shared by both tools: the page's grid (created and shown on demand). */
+/** Shared by both tools: the page's grid, created and shown on demand. A
+ *  tool that was in hand when another document came on screen (`asked`
+ *  false) writes nothing there: a grid that is shown is drawn. */
 async function shownGrid(
   host: BundleHost,
   pageId: string,
+  asked = true,
 ): Promise<PerspectiveGrid | null> {
-  const g = await gridFor(host, pageId, true);
+  const g = await gridFor(host, pageId, asked);
+  if (!asked) return g?.visible ? g : null;
   if (g && !g.visible) {
     const shown = { ...g, visible: true };
     await saveGrid(host, pageId, shown);
@@ -144,7 +149,8 @@ async function shownGrid(
 async function activePage(host: BundleHost): Promise<string | null> {
   let page: string | null = null;
   try {
-    page = host.viewport.activePage();
+    // The viewport is the editor's: it shows the document on screen.
+    if (isOnScreen(host)) page = host.viewport.activePage();
   } catch {
     page = null;
   }
@@ -160,6 +166,11 @@ export function createPerspectiveGridHandler(
   const queue = serial(host, "perspective grid");
   let machine: PerspectiveGridMachine | null = null;
   let pageId: string | null = null;
+  /** The document of the last event, and whether the tool was put away
+   *  since: what the queue is still at work on goes to its own document
+   *  and draws no more. */
+  let here = host;
+  let away = false;
 
   const draw = (page: string, grid: PerspectiveGrid) => {
     const r = host.viewport.pxToPt(HANDLE_PX);
@@ -171,38 +182,42 @@ export function createPerspectiveGridHandler(
     if (!grid.locked)
       for (const h of gridHandles(grid))
         shapes.push(squareShape(page, h.point, r));
-    host.overlay.setToolPreviews(shapes);
+    if (!away) host.overlay.setToolPreviews(shapes);
   };
 
-  const show = async (page: string) => {
-    const g = await shownGrid(host, page);
+  const show = async (page: string, asked = true) => {
+    const g = await shownGrid(here, page, asked);
     if (g) draw(page, g);
   };
 
   const commit = async (page: string, grid: PerspectiveGrid) => {
-    await saveGrid(host, page, grid);
+    await saveGrid(here, page, grid);
     draw(page, grid);
     hooks.onCommit?.(grid);
   };
 
   return {
-    onActivate() {
+    onActivate(_paged, reason) {
+      here = hostHere(host);
+      away = false;
       queue.run(async () => {
-        const page = await activePage(host);
-        if (page) await show(page);
+        const page = await activePage(here);
+        if (page) await show(page, reason !== "document");
       });
     },
     onDeactivate(reason) {
       if (reason === "suspend") return;
+      away = true;
       machine = null;
       host.overlay.setToolPreviews(null);
     },
     onPointerDown(e) {
       if (e.button !== 0 || !e.pageId || !e.pagePoint) return;
+      here = hostHere(host);
       const page = e.pageId;
       const point = e.pagePoint;
       queue.run(async () => {
-        const grid = await shownGrid(host, page);
+        const grid = await shownGrid(here, page);
         if (!grid) return;
         pageId = page;
         machine = new PerspectiveGridMachine({
@@ -224,7 +239,7 @@ export function createPerspectiveGridHandler(
         const snap = machine.handle({ type: "move", point });
         draw(page!, snap.grid);
         // The grid lines follow the drag live through the layer too.
-        await renderPerspectiveLayer(host, {
+        await renderPerspectiveLayer(here, {
           v: 1,
           grids: { [page!]: snap.grid },
         });
@@ -243,15 +258,16 @@ export function createPerspectiveGridHandler(
             : m.handle({ type: "key", key: "Escape" });
         if (snap.commit && pageId) await commit(pageId, snap.commit);
         else if (pageId) {
-          await renderPerspectiveLayer(host);
+          await renderPerspectiveLayer(here);
           draw(pageId, snap.grid);
         }
       });
     },
     onKey(e) {
+      here = hostHere(host);
       const key = e.key;
       queue.run(async () => {
-        const page = pageId ?? (await activePage(host));
+        const page = pageId ?? (await activePage(here));
         if (!page) return;
         if (key === "Escape" && machine) {
           machine.handle({ type: "key", key });
@@ -260,7 +276,7 @@ export function createPerspectiveGridHandler(
           return;
         }
         if (!planeForKey(key)) return;
-        const grid = await shownGrid(host, page);
+        const grid = await shownGrid(here, page);
         if (!grid) return;
         const snap = new PerspectiveGridMachine({ grid, tolerance: 0 }).handle({
           type: "key",
@@ -282,6 +298,11 @@ export function createPerspectiveSelectHandler(
   const queue = serial(host, "perspective selection");
   let machine: PerspectiveSelectMachine | null = null;
   let pageId: string | null = null;
+  /** The document of the last event, and whether the tool was put away
+   *  since: what the queue is still at work on goes to its own document
+   *  and draws no more. */
+  let here = host;
+  let away = false;
   let grid: PerspectiveGrid | null = null;
   let target: DistortTarget | null = null;
   let envelope: Awaited<ReturnType<typeof readPerspectiveLink>>["envelope"] =
@@ -290,27 +311,35 @@ export function createPerspectiveSelectHandler(
   const chrome = (page: string, g: PerspectiveGrid): ToolPreviewShape[] =>
     widgetShapes(page, widgetCells(host), g);
 
-  const show = async (page: string) => {
-    const g = await shownGrid(host, page);
-    if (g) host.overlay.setToolPreviews(chrome(page, g));
+  const draw = (shapes: ToolPreviewShape[]): void => {
+    if (!away) host.overlay.setToolPreviews(shapes);
+  };
+
+  const show = async (page: string, asked = true) => {
+    const g = await shownGrid(here, page, asked);
+    if (g) draw(chrome(page, g));
     return g;
   };
 
   return {
-    onActivate(paged) {
+    onActivate(paged, reason) {
+      here = hostHere(host);
+      away = false;
       reader.attach(paged);
       queue.run(async () => {
-        const page = await activePage(host);
-        if (page) await show(page);
+        const page = await activePage(here);
+        if (page) await show(page, reason !== "document");
       });
     },
     onDeactivate(reason) {
       if (reason === "suspend") return;
+      away = true;
       machine = null;
       host.overlay.setToolPreviews(null);
     },
     onPointerDown(e) {
       if (e.button !== 0 || !e.pageId || !e.pagePoint) return;
+      here = hostHere(host);
       const page = e.pageId;
       const point = e.pagePoint;
       queue.run(async () => {
@@ -327,15 +356,15 @@ export function createPerspectiveSelectHandler(
         if (cell) {
           if (cell.plane !== g.activePlane) {
             const next = { ...g, activePlane: cell.plane };
-            await saveGrid(host, page, next);
-            host.overlay.setToolPreviews(chrome(page, next));
+            await saveGrid(here, page, next);
+            draw(chrome(page, next));
           }
           return;
         }
         let id: ElementId | null = null;
         try {
           id =
-            (await host.document.hitTest(page, point, "any"))?.element ?? null;
+            (await here.document.hitTest(page, point, "any"))?.element ?? null;
         } catch {
           id = null;
         }
@@ -343,10 +372,10 @@ export function createPerspectiveSelectHandler(
         target = null;
         envelope = null;
         if (id && EDITABLE_PATH_KINDS.has(id.kind)) {
-          const [t] = await readDistortTargets(host, [id]);
+          const [t] = await readDistortTargets(here, [id]);
           if (t) {
             target = t;
-            const read = await readPerspectiveLink(host, id);
+            const read = await readPerspectiveLink(here, id);
             envelope = read.envelope;
             hit =
               read.link && read.link.page === page
@@ -356,7 +385,7 @@ export function createPerspectiveSelectHandler(
                     flat: read.link.flat,
                   }
                 : { kind: "free", table: t.page };
-            await host.selection.set([id]);
+            await here.selection.set([id]);
           }
         }
         pageId = page;
@@ -376,7 +405,7 @@ export function createPerspectiveSelectHandler(
         const snap = machine.handle({ type: "move", point });
         const shapes = chrome(page!, grid);
         if (snap.preview) shapes.push(...tableShapes(page!, snap.preview));
-        host.overlay.setToolPreviews(shapes);
+        draw(shapes);
       });
     },
     onPointerUp(e) {
@@ -390,39 +419,39 @@ export function createPerspectiveSelectHandler(
           point && page === pageId
             ? m.handle({ type: "up", point })
             : m.handle({ type: "key", key: "Escape" });
-        host.overlay.setToolPreviews(chrome(pageId, grid));
+        draw(chrome(pageId, grid));
         const c = snap.commit;
         if (!c) return;
         const link = { plane: c.plane, page: pageId, flat: c.flat };
         let applied = false;
         if (c.kind === "draw")
-          applied = (await insertOnPlane(host, pageId, c.page, link)) !== null;
+          applied = (await insertOnPlane(here, pageId, c.page, link)) !== null;
         else if (target)
-          applied = await writeOnPlane(host, `perspective ${c.kind}`, [
+          applied = await writeOnPlane(here, `perspective ${c.kind}`, [
             { target, page: c.page, link, envelope },
           ]);
         hooks.onCommit?.(c.kind, applied);
       });
     },
     onKey(e) {
+      here = hostHere(host);
       const key = e.key;
       queue.run(async () => {
         if (key === "Escape") {
           if (machine) machine.handle({ type: "key", key: "Escape" });
           machine = null;
-          if (pageId && grid)
-            host.overlay.setToolPreviews(chrome(pageId, grid));
+          if (pageId && grid) draw(chrome(pageId, grid));
           return;
         }
         const plane = planeForKey(key);
-        const page = pageId ?? (await activePage(host));
+        const page = pageId ?? (await activePage(here));
         if (!plane || !page) return;
-        const g = await gridFor(host, page, true);
+        const g = await gridFor(here, page, true);
         if (!g || g.activePlane === plane) return;
         const next = { ...g, activePlane: plane };
-        await saveGrid(host, page, next);
+        await saveGrid(here, page, next);
         grid = next;
-        host.overlay.setToolPreviews(chrome(page, next));
+        draw(chrome(page, next));
       });
     },
   };

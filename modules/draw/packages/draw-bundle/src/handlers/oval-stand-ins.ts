@@ -83,6 +83,7 @@ import {
   storedTransformOf,
   type PageOrigin,
 } from "../page-origin";
+import { hostHere } from "../open-document";
 
 /** A live stand-in probe: the ids to ask the arrangement about (the
  *  caller's order, each oval replaced by its stand-in), and the withdrawal
@@ -155,6 +156,7 @@ export async function ovalStandIns(
   ids: readonly ElementId[],
   label: string,
 ): Promise<StandInProbe | null> {
+  host = hostHere(host);
   const at = ids.flatMap((id, i) => (id.kind === "oval" ? [i] : []));
   if (at.length === 0) return { ids: [...ids], release: async () => {} };
   let geom: Awaited<ReturnType<BundleHost["document"]["elementGeometry"]>>;

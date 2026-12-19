@@ -23,6 +23,7 @@
 // document, its history and the query's records stay as they are. One store
 // per activation.
 
+import { hostHere } from "@paged-media/helpers";
 import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 
 import type { QueryResultRef } from "../result-ref";
@@ -110,6 +111,7 @@ export interface RecordView {
   inspect(): Promise<boolean>;
   /** Back to the template: the preview goes, the document never changed. */
   template(): void;
+  dispose(): void;
 }
 
 export function createRecordView(
@@ -118,14 +120,26 @@ export function createRecordView(
 ): RecordView {
   let state = EMPTY;
   const listeners = new Set<() => void>();
-  const set = (patch: Partial<RecordViewState>) => {
-    state = { ...state, ...patch };
-    for (const l of [...listeners]) l();
+  // A picture or a check begun in one document is nothing in the next, whose
+  // query and record may have the same names.
+  let visit = 0;
+  const writer = () => {
+    const at = visit;
+    return (patch: Partial<RecordViewState>) => {
+      if (at !== visit) return;
+      state = { ...state, ...patch };
+      for (const l of [...listeners]) l();
+    };
   };
+  const opened = host.document.onDidOpen(() => {
+    visit += 1;
+    writer()(EMPTY);
+  });
 
   /** Whether the records browsed are still the ones the reference names;
    *  says so when they are not. */
   async function current(): Promise<boolean> {
+    const set = writer();
     const { ref } = state;
     if (!ref || !session.refStatus) return true;
     const now = await session.refStatus(ref);
@@ -141,9 +155,11 @@ export function createRecordView(
   }
 
   async function tryRecord(record: number): Promise<void> {
-    if (!(await current())) return;
+    const set = writer();
+    const at = visit;
+    if (!(await current()) || at !== visit) return;
     const overset = await session.newlyOversetAt(record);
-    if (state.record !== record) return;
+    if (at !== visit || state.record !== record) return;
     set({ overset });
     if (!state.showing) return;
     const drawn = await session.pictureAt(record, PICTURE_WIDTH);
@@ -163,6 +179,7 @@ export function createRecordView(
     },
 
     async sync() {
+      const set = writer();
       const st = session.getState();
       const query = session.outputQuery?.() ?? st.queries[0] ?? null;
       if (query === null) {
@@ -205,6 +222,7 @@ export function createRecordView(
     async go(record) {
       const { query, total } = state;
       if (query === null || total === 0) return;
+      const set = writer();
       const at = Math.max(0, Math.min(total - 1, Math.floor(record)));
       session.setPreviewPosition(query, at);
       set({
@@ -225,6 +243,7 @@ export function createRecordView(
     step: (delta) => view.go(state.record + delta),
 
     async show() {
+      const set = writer();
       set({ showing: true, pictureFailed: false });
       set({ busy: true });
       try {
@@ -237,11 +256,14 @@ export function createRecordView(
     async nextIssue() {
       const { total, record } = state;
       if (state.query === null || total === 0) return;
+      const set = writer();
+      const visited = visit;
       set({ busy: true, note: null });
       try {
         for (let i = 1; i <= total; i++) {
           const at = (record + i) % total;
           const over = await session.newlyOversetAt(at);
+          if (visited !== visit) return;
           if (over && over.length > 0) {
             set({ showing: true });
             await view.go(at);
@@ -257,16 +279,19 @@ export function createRecordView(
     async inspect() {
       const story = state.overset?.[0];
       if (!story) return false;
-      const chain = await host.document.frameChain(story);
+      const here = hostHere(host);
+      const chain = await here.document.frameChain(story);
       const frame = chain[chain.length - 1]?.frameId;
       if (!frame) return false;
-      await host.selection.set([{ kind: "textFrame", id: frame } as ElementId]);
+      await here.selection.set([{ kind: "textFrame", id: frame } as ElementId]);
       return true;
     },
 
     template() {
-      set({ showing: false, picture: null, pictureFailed: false });
+      writer()({ showing: false, picture: null, pictureFailed: false });
     },
+
+    dispose: () => opened.dispose(),
   };
   return view;
 }

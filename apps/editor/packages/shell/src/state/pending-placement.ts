@@ -54,7 +54,7 @@
 // specific loses over most of the window and the copy cursor appears
 // only in the gaps.
 
-import { scoped, type EditorScope } from "./editor-scope";
+import { documentScoped, type EditorScope } from "./editor-scope";
 import { pressOnCanvas } from "./editor-dom";
 import { editorRootOf } from "./editor-root";
 import type { DropFile } from "./drop-intent";
@@ -126,7 +126,7 @@ export interface PlacementLoad {
 }
 
 /** The armed placement's cancel and load, per editor (null: none armed). */
-const ARMED = scoped("pendingPlacement", () => ({
+const ARMED = documentScoped("pendingPlacement", () => ({
   cancel: null as (() => void) | null,
   load: null as PlacementLoad | null,
   listeners: new Set<() => void>(),

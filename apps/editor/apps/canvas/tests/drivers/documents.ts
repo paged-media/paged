@@ -28,7 +28,7 @@
 // `open` loads a document the way a person does: File ▸ Open… and the
 // file chooser.
 
-import { expect } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 
 import { generatedFixture } from "../e2e/harness/fixtures";
 import * as menus from "./menus";
@@ -136,4 +136,15 @@ export async function open(
       { message: `${doc.title} opens`, timeout: 60_000 },
     )
     .toBe(doc.pageCount);
+}
+
+/** The part of the chrome that names the open document: the legacy
+ *  header's chip, the first entry of the Direct Layout document row. */
+export function named(target: Target, name: string): Locator {
+  const { root, names } = scopeOf(target);
+  return root
+    .getByRole("banner")
+    .or(root.getByRole("navigation", { name: names.location, exact: true }))
+    .getByText(name, { exact: true })
+    .first();
 }

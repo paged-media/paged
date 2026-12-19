@@ -257,6 +257,49 @@ describe("remote sources — inert until consent (data.source.remote / data.secu
   });
 });
 
+describe("a fetch that another document's tab overtakes [data.source.remote]", () => {
+  /** The fake host with two documents: `show` switches as the editor does. */
+  function tabs() {
+    const host = fakeHost(["https://api.test"]);
+    let active = "a";
+    let opened: ((e: { returning?: true }) => void) | null = null;
+    Object.assign(host.document, {
+      activeId: () => active,
+      onDidOpen: (l: typeof opened) => {
+        opened = l;
+        return { dispose() {} };
+      },
+    });
+    Object.assign(host, { forDocument: () => Object.create(host) as unknown });
+    const session = createSession(host, 0);
+    host.document.onDidOpen((e) => void session.documentOpened(e));
+    return {
+      session,
+      show(id: string) {
+        active = id;
+        opened!({});
+      },
+    };
+  }
+
+  it("the source is dropped: the other document gets neither its table nor its name", async () => {
+    const { session, show } = tabs();
+    let answer!: (r: Response) => void;
+    stubGlobal("fetch", () => new Promise<Response>((r) => (answer = r)));
+    session.addRemoteSource("feed", "https://api.test/feed.csv", "csv");
+    await session.requestConsentForRemote("feed");
+    const loading = session.loadRemoteSource("feed");
+    show("b");
+    answer(new Response("sku\nA\n"));
+    await loading;
+    await session.whenRestored();
+    expect(importCalls).toEqual([]);
+    expect(defineSourceCalls).toEqual([]);
+    expect(session.getState().sources).toEqual([]);
+    expect(session.getState().remote).toEqual([]);
+  });
+});
+
 describe("remote descriptors — credentialRef strings only (data.security.credentials-absent)", () => {
   it("rejects URLs with embedded credentials", () => {
     const session = createSession(fakeHost([]), 0);

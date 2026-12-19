@@ -76,6 +76,8 @@ function fakeHost(opts: { selection?: ElementId[] } = {}) {
       }),
     },
     document: {
+      activeId: () => "doc-1",
+      onDidOpen: () => ({ dispose() {} }),
       collection: async () => [{ selfId: "p1", sizePt: [960, 540] }],
       mutateWithBytes: async (m: unknown) => {
         mutations.push(m);

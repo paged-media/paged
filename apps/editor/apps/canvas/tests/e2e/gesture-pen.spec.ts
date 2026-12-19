@@ -36,7 +36,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { openCanvas } from "../fidelity/canvas-driver";
-import { loadViaReactPath, screenPoint } from "./harness/viewport";
+import {
+  activateTool,
+  loadViaReactPath,
+  screenPoint,
+} from "./harness/viewport";
 
 type ElementRef = { kind: string; id: string };
 
@@ -139,10 +143,7 @@ async function undo(page: Page): Promise<void> {
  *  `paged.tool.pen` is the slot's group default (seeded before the draw
  *  bundle loads), so the face IS the editor-native pen. */
 async function activatePen(page: Page): Promise<void> {
-  await page.locator('[data-tool-slot="pen"]').click();
-  await expect(
-    page.locator('[data-tool-slot="pen"][data-active="true"]'),
-  ).toBeVisible();
+  await activateTool(page, "pen");
 }
 
 /** A click (down → up, no travel) at a page-0-local pt coordinate. */

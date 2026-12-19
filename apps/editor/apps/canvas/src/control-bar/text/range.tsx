@@ -186,7 +186,13 @@ export function rangeContribution(): TextBarContribution {
         property: "appliedCharacterStyle",
         minWidth: 116,
         aliases: ["character style", "typing"],
-        availability: caretOnly(() => t(TEXT.caretOnly)),
+        // In a template field a filler keeps the author's style (09.76).
+        // Typing carries the held style in one step, so one the session
+        // may not write would refuse the typed text with it.
+        availability: (s) =>
+          s.contexts.includes(BAR_CONTEXT.field)
+            ? { available: false, reason: t(TEXT.templateStyle) }
+            : caretOnly(() => t(TEXT.caretOnly))(s),
         render: NextText,
       }),
       c(

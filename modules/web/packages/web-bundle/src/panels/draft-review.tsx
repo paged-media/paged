@@ -65,21 +65,24 @@ export interface DraftSave {
 
 /** The reconciled save of one editor session. */
 export function useDraftSave(opts: {
+  /** Kept on the document the draft is of: the save waits for the frame's
+   *  source, and lands there. */
   host: BundleHost;
   id: ElementId;
-  sourceKey: string;
+  /** The draft's key in `drafts`. */
+  draftKey: string;
   drafts: DraftStore;
   draft: WebFrameSource;
   persisted: WebFrameSource;
   /** Persist `next`, reconciled from the draft `from`. */
   write(next: WebFrameSource, from: WebFrameSource): void;
 }): DraftSave {
-  const { host, id, sourceKey, drafts, draft, persisted, write } = opts;
+  const { host, id, draftKey, drafts, draft, persisted, write } = opts;
   const [review, setReview] = useState<DraftReviewState | null>(null);
   const reconcile = async (
     choices: DraftReviewState["choices"] = {},
   ): Promise<ReturnType<typeof reconcileDraft>> => {
-    const base = drafts.base(sourceKey) ?? persisted;
+    const base = drafts.base(draftKey) ?? persisted;
     const frame = (await loadWebSource(host, id)) ?? persisted;
     return reconcileDraft(base, draft, frame, choices);
   };

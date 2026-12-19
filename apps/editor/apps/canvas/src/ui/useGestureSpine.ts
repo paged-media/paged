@@ -30,6 +30,7 @@ import {
 import {
   GestureSpine,
   canvasKeyYields,
+  documentSessionsOf,
   escapeKeyEvent,
   isEscapeKey,
   resolveCursorCss,
@@ -40,6 +41,7 @@ import {
   useRegistryView,
   type CanvasPointerEvent,
   useEditorKeys,
+  useOwnEditorScope,
 } from "@paged-media/shell";
 
 // Concept 1 (Phase 2) — mounts the gesture spine in the canvas app
@@ -119,6 +121,16 @@ export function useGestureSpine(): {
   useEffect(() => {
     activate(effectiveTool, lastReason);
   }, [effectiveTool, lastReason]);
+
+  // A tool works in one document (editor ADR 1250). What it was building
+  // ends there, before another is shown; then it starts over in that one.
+  const editorScope = useOwnEditorScope();
+  useEffect(
+    () => documentSessionsOf(editorScope).onLeave(() => spine.renew()),
+    [editorScope, spine],
+  );
+  const { client } = paged;
+  useEffect(() => spine.renew(), [spine, client]);
 
   // Keyboard → active handler (Enter commits a Pen path). Escape is the
   // arbiter's (below), except the press a dirty context defers to the tool

@@ -74,6 +74,8 @@ const M = defineMessages("app.openRecentDialog", {
   openLibrary: "Open library copy",
   openFile: "Open file",
   locate: "Locate file…",
+  openNow: "Open now",
+  show: "Show",
   locateCancelled: "{name} was not located. The open document has not changed.",
 });
 
@@ -85,6 +87,8 @@ function detailOf(
   strings: ReturnType<typeof useStrings>,
   today: boolean,
 ): string {
+  if (row.tab !== null)
+    return `${strings.t(row.kind === "library" ? M.library : M.file)} · ${strings.t(M.openNow)}`;
   const time =
     row.at > 0
       ? new Date(row.at).toLocaleString(
@@ -104,6 +108,13 @@ function detailOf(
     ? `${strings.t(M.file)} · ${strings.t(M.openedAt, { time })}`
     : strings.t(M.file);
 }
+
+/** A file that is not open and that the browser lets the editor read only
+ *  once it is selected again. */
+const needsLocating = (
+  row: RecentDocument,
+): row is RecentDocument & { kind: "file" } =>
+  row.tab === null && row.kind === "file" && row.access === "expired";
 
 /** The start of the day `now` falls in. */
 function startOfDay(now: number): number {
@@ -176,7 +187,7 @@ export function OpenRecentList({ onClose }: { onClose: () => void }) {
   const choose = (row: RecentDocument) => {
     if (busy) return;
     setNotice(null);
-    if (row.kind === "file" && row.access === "expired") {
+    if (needsLocating(row)) {
       // Locate file…: the browser's picker, in the file's folder. Nothing
       // changes until a file is chosen.
       setBusy(true);
@@ -226,11 +237,13 @@ export function OpenRecentList({ onClose }: { onClose: () => void }) {
   const primary =
     current === null
       ? strings.t(M.openFile)
-      : current.kind === "library"
-        ? strings.t(M.openLibrary)
-        : current.access === "expired"
-          ? strings.t(M.locate)
-          : strings.t(M.openFile);
+      : current.tab !== null
+        ? strings.t(M.show)
+        : current.kind === "library"
+          ? strings.t(M.openLibrary)
+          : needsLocating(current)
+            ? strings.t(M.locate)
+            : strings.t(M.openFile);
 
   const group = (title: string, list: RecentDocument[], attr: string) =>
     list.length === 0 ? null : (
@@ -253,6 +266,7 @@ export function OpenRecentList({ onClose }: { onClose: () => void }) {
               data-open-recent-access={
                 row.kind === "file" ? row.access : undefined
               }
+              data-open-recent-tab={row.tab ?? undefined}
               data-selected={on ? "" : undefined}
               onClick={() => setSelected(row.id)}
               onDoubleClick={() => choose(row)}
@@ -360,9 +374,11 @@ export function OpenRecentList({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           data-open-recent-primary={
-            current?.kind === "file" && current.access === "expired"
-              ? "locate"
-              : (current?.kind ?? "")
+            current?.tab
+              ? "show"
+              : current && needsLocating(current)
+                ? "locate"
+                : (current?.kind ?? "")
           }
           disabled={current === null || busy}
           onClick={() => {

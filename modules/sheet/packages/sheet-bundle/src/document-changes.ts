@@ -94,6 +94,8 @@ export interface DocumentChangesDeps {
   historyMoved(): Promise<void>;
   /** Resolves when the refresh in flight has finished. */
   idle(): Promise<void>;
+  /** What follows a change is work in the document (`holdDocument`). */
+  run<T>(work: Promise<T>): Promise<T>;
   /** Window frame `frameId` has a new box (the live grid follows). */
   rewindowed(frameId: string, boxPt: Box): void;
   /** How long a burst of changes settles before the checks run. */
@@ -106,8 +108,12 @@ export interface DocumentChanges {
   ownWrite<T>(write: () => Promise<T>): Promise<T>;
   /** P6 — continuation frame → the chain's head (a window frame). */
   readonly chainHeadOf: ReadonlyMap<string, string>;
+  /** Run the pending checks now (the document is about to be left). */
+  settle(): Promise<void>;
   /** Drop the pending checks (the placements were forgotten). */
   cancel(): void;
+  /** Another document is open: nothing is known of its frames. */
+  forget(): void;
   dispose(): void;
 }
 
@@ -159,13 +165,15 @@ export function followDocumentChanges(
           latest = HISTORY;
           const followed = deps.historyMoved();
           foreignChange();
-          resyncs = resyncs
-            .then(() => followed)
-            .then(() => deps.idle())
-            .then(resync)
-            .catch((err) => {
-              host.log.warn("document history: placements not followed", err);
-            });
+          resyncs = deps.run(
+            resyncs
+              .then(() => followed)
+              .then(() => deps.idle())
+              .then(resync)
+              .catch((err) => {
+                host.log.warn("document history: placements not followed", err);
+              }),
+          );
           return;
         }
         latest =
@@ -179,7 +187,8 @@ export function followDocumentChanges(
         // gesture that resized without saying which (several frames, an
         // older engine) re-reads the window frames' geometry.
         if (e.reflow) rewindow(e.reflow.frameId, boxOf(e.reflow.contentBox));
-        else if (e.kind === "gestureCommitted") void rereadWindowBoxes(latest);
+        else if (e.kind === "gestureCommitted")
+          void deps.run(rereadWindowBoxes(latest));
         scheduleChecks();
       });
 
@@ -189,13 +198,16 @@ export function followDocumentChanges(
    *  may leave a table taller than its box). */
   function scheduleChecks(): void {
     if (checkTimer !== null) clearTimeout(checkTimer);
-    checkTimer = setTimeout(() => {
-      checkTimer = null;
-      const join = latest;
-      void runChecks(join).catch((err) => {
+    checkTimer = setTimeout(() => void checkNow(), deps.debounceMs);
+  }
+
+  function checkNow(): Promise<void> {
+    checkTimer = null;
+    return deps.run(
+      runChecks(latest).catch((err) => {
         host.log.warn("document change: placements not checked", err);
-      });
-    }, deps.debounceMs);
+      }),
+    );
   }
 
   async function runChecks(join: typeof latest): Promise<void> {
@@ -425,9 +437,19 @@ export function followDocumentChanges(
       }
     },
     chainHeadOf,
+    async settle() {
+      if (checkTimer === null) return;
+      clearTimeout(checkTimer);
+      await checkNow();
+    },
     cancel() {
       if (checkTimer !== null) clearTimeout(checkTimer);
       checkTimer = null;
+    },
+    forget() {
+      latest = null;
+      chainHeadOf.clear();
+      resizedBoxes.clear();
     },
     dispose() {
       sub?.dispose();

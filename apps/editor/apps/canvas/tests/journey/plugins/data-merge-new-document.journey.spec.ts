@@ -42,6 +42,8 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { shell } from "../../drivers";
+import * as documentTabs from "../../drivers/document-tabs";
 import { Designer } from "../driver/designer";
 import { skipWithoutEngine } from "./data-engine-gate";
 import { openDataStep } from "./data-workspace";
@@ -184,6 +186,12 @@ async function mergeToNewDocument(page: Page): Promise<void> {
   await row.getByLabel("Keep template", { exact: true }).uncheck();
   await row.locator("[data-data-merge-new-doc]").check();
   await row.locator("[data-data-merge-run]").click();
+  if (shell() === "direct") {
+    // The merged document opens beside the template and is on screen, the
+    // panel with it: what the merge said was the template's panel's.
+    await documentTabs.expectOpenedBeside(page, 2);
+    return;
+  }
   await expect(page.locator("[data-data-merge-msg]")).toContainText(
     "Merged 57 records onto 3 pages",
     { timeout: 60_000 },

@@ -30,6 +30,7 @@ import type {
   TypedCommandContribution,
   ValueType,
 } from "@paged-media/plugin-api";
+import { hostHere } from "@paged-media/helpers";
 import { parseAddress } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
@@ -184,10 +185,11 @@ async function slideOf(
 
 /** Change Layout: `pageId` takes layout `ref`. */
 export async function changeLayout(
-  host: BundleHost,
+  on: BundleHost,
   pageId: string,
   ref: string,
 ): Promise<boolean> {
+  const host = hostHere(on);
   const { m } = await masterOf(host, ref);
   if (m.kind !== "layout")
     throw new Error(`failed: ${m.name} is a slide master, not a layout`);
@@ -197,9 +199,10 @@ export async function changeLayout(
 
 /** Reset Slide: `pageId`'s placeholders go back to their layout's places. */
 export async function resetSlide(
-  host: BundleHost,
+  on: BundleHost,
   pageId: string,
 ): Promise<boolean> {
+  const host = hostHere(on);
   const { master } = await slideOf(host, pageId);
   if (!master) throw new Error("failed: the slide has no layout");
   const { m } = await masterOf(host, master);
@@ -262,8 +265,9 @@ export function masterTypedCommands(
       renameArgs,
       appliedResult,
       async (a: { layout: string; name: string }) => {
-        const { m } = await masterOf(host, a.layout);
-        return { applied: await run(host, renameMutation(m.masterId, a.name)) };
+        const here = hostHere(host);
+        const { m } = await masterOf(here, a.layout);
+        return { applied: await run(here, renameMutation(m.masterId, a.name)) };
       },
     ),
     typed(
@@ -272,9 +276,10 @@ export function masterTypedCommands(
       preserveArgs,
       appliedResult,
       async (a: { layout: string; preserve: boolean }) => {
-        const { m } = await masterOf(host, a.layout);
+        const here = hostHere(host);
+        const { m } = await masterOf(here, a.layout);
         return {
-          applied: await run(host, preserveMutation(m, a.preserve === true)),
+          applied: await run(here, preserveMutation(m, a.preserve === true)),
         };
       },
     ),
@@ -284,10 +289,11 @@ export function masterTypedCommands(
       layoutRefArgs,
       appliedResult,
       async (a: { layout: string }) => {
-        const { m, all } = await masterOf(host, a.layout);
+        const here = hostHere(host);
+        const { m, all } = await masterOf(here, a.layout);
         const op = deleteLayoutMutation(m, all);
         if (typeof op === "string") throw new Error(`failed: ${op}`);
-        return { applied: await run(host, op) };
+        return { applied: await run(here, op) };
       },
     ),
     typed(
@@ -300,7 +306,8 @@ export function masterTypedCommands(
         type: string;
         box?: [number, number, number, number];
       }) => {
-        const { m } = await masterOf(host, a.layout);
+        const here = hostHere(host);
+        const { m } = await masterOf(here, a.layout);
         // `box` is bounds (top, left, bottom, right), as the host spells them.
         const box = a.box
           ? ([a.box[1], a.box[0], a.box[3] - a.box[1], a.box[2] - a.box[0]] as [
@@ -311,7 +318,7 @@ export function masterTypedCommands(
             ])
           : undefined;
         return {
-          applied: await run(host, insertPlaceholderMutation(m, a.type, box)),
+          applied: await run(here, insertPlaceholderMutation(m, a.type, box)),
         };
       },
     ),
@@ -327,7 +334,8 @@ export function masterTypedCommands(
         size?: number;
         fontStyle?: string;
       }) => {
-        const { m } = await masterOf(host, a.layout);
+        const here = hostHere(host);
+        const { m } = await masterOf(here, a.layout);
         const ph = m.placeholders.find(
           (p) => p.type === a.type && (a.idx === undefined || p.idx === a.idx),
         );
@@ -335,11 +343,11 @@ export function masterTypedCommands(
           throw new Error(
             `unknownAddress: ${m.name} has no ${a.type} placeholder`,
           );
-        const op = await placeholderStyleMutation(host, m, ph, {
+        const op = await placeholderStyleMutation(here, m, ph, {
           ...(a.size !== undefined ? { size: a.size } : {}),
           ...(a.fontStyle !== undefined ? { fontStyle: a.fontStyle } : {}),
         });
-        return { applied: op ? await run(host, op) : false };
+        return { applied: op ? await run(here, op) : false };
       },
     ),
     typed(

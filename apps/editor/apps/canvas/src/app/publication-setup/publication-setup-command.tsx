@@ -32,7 +32,7 @@ import {
   type EditorScope,
   lazyPart,
   PAGED_FILE_PUBLICATION_SETUP,
-  scoped,
+  documentScoped,
   scopeOf,
   useScoped,
   whenNeeds,
@@ -54,7 +54,7 @@ export const PAGED_LAYOUT_MARGINS_COLUMNS = "paged.layout.marginsColumns";
 /** The dialog's sections. */
 export type PublicationSection = "document" | "margins" | "color" | "theme";
 
-const OPEN = scoped("publicationSetup", () =>
+const OPEN = documentScoped("publicationSetup", () =>
   createValueStore<PublicationSection | null>(null),
 );
 

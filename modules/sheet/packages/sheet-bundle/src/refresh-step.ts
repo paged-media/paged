@@ -93,6 +93,8 @@ export interface RefreshSteps {
   /** The writes of one refresh: into the step `step` names, or, with none,
    *  into the step the refresh's first write makes. */
   begin(step?: number | NamedStep): StepWrites;
+  /** Another document is open: it counts its own steps. */
+  forget(): void;
   dispose(): void;
 }
 
@@ -197,6 +199,7 @@ export function createRefreshSteps(host: BundleHost): RefreshSteps {
     name: (seq) => ({ seq, moves }),
     moved: (step) => moves !== step.moves,
     begin,
+    forget: () => committed.clear(),
     dispose() {
       sub?.dispose();
     },

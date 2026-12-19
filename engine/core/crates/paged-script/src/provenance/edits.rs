@@ -265,6 +265,34 @@ pub(crate) fn release_anchored(
     }))
 }
 
+/// `paged.applyFieldRemedy(field, frameId, remedy?)` → `true` when the
+/// remedy the field's author approves (`{ kind: "lines", lines }`) is in
+/// force on the field's target `frameId`; no `remedy` takes the one there
+/// away (engine ADR 1399).
+pub(crate) fn apply_field_remedy(
+    _: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    let field = string_arg(args, 0, ctx)?;
+    let frame_id = string_arg(args, 1, ctx)?;
+    let remedy = match args.get(2) {
+        None => None,
+        Some(v) if v.is_null_or_undefined() => None,
+        Some(v) => Some(
+            crate::from_js::<paged_mutate::OverflowRemedy>(v, ctx).ok_or_else(|| {
+                boa_engine::JsNativeError::typ()
+                    .with_message("applyFieldRemedy: remedy is {kind: \"lines\", lines}")
+            })?,
+        ),
+    };
+    Ok(crate::apply_bool(&Mutation::ApplyFieldRemedy {
+        field,
+        frame_id,
+        remedy,
+    }))
+}
+
 /// The edits' table, defined by [`super::install`].
 /// `paged.removePicture(frame)` → `true` when the graphic frame `frame` (an
 /// address or id) no longer holds its picture: its link, bytes, image
@@ -325,5 +353,6 @@ pub(super) fn functions(
         ("removePicture", on_document(remove_picture), 1),
         ("setHiddenTextView", on_document(set_hidden_text_view), 1),
         ("duplicateSpread", on_document(duplicate_spread), 1),
+        ("applyFieldRemedy", on_document(apply_field_remedy), 3),
     ]
 }

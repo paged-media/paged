@@ -171,7 +171,11 @@ function ReplaceQuestion({
                       ),
                     },
                   )
-                : strings.t(REPLACE.replaces, { action: pending.action })}{" "}
+                : pending.closes
+                  ? null
+                  : strings.t(REPLACE.replaces, {
+                      action: pending.action,
+                    })}{" "}
             <span data-testid="replace-document-edits">
               {pending.edits !== null && pending.edits > 0
                 ? strings.t(REPLACE.editsUnsaved, { count: pending.edits })

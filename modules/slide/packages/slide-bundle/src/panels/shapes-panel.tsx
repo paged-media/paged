@@ -30,6 +30,7 @@
 // the slide previews where the next one lands. Width and height are typed
 // in the host's numeric field.
 
+import { documentStays, hostHere } from "@paged-media/helpers";
 import type {
   BundleHost,
   OverlayLayer,
@@ -83,6 +84,7 @@ export function makeShapesPanel(
   let cached: GalleryItem[] | null = null;
   // Consecutive inserts by slide: each steps from the one before.
   const cascade = new Map<string, number>();
+  host.document.onDidOpen(() => cascade.clear());
   // Where the next insert lands, on the slide (made on first use: a live
   // layer id may be asked for once).
   let preview: OverlayLayer | null = null;
@@ -145,14 +147,16 @@ export function makeShapesPanel(
       ]);
     };
     const insert = async (prst: string) => {
-      const id = await insertShape(host, await engine(), {
+      const here = hostHere(host);
+      const stays = documentStays(host);
+      const id = await insertShape(here, await engine(), {
         prst,
         pageId: slide.pageId,
         center: nextCenter(slide.pageId, sizePt),
         w: size[0],
         h: size[1],
       });
-      if (!id) return;
+      if (!id || !stays()) return;
       cascade.set(slide.pageId, (cascade.get(slide.pageId) ?? 0) + 1);
       setSaid(t(SHAPES.inserted, { name: shapeName(prst) }));
       showPreview();

@@ -452,9 +452,6 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
     // mount, not a push to a subscriber — so an unmounted panel cannot
     // error, cannot go stale, and cannot silently show core rows the user
     // reads as a broken retarget. It resolves the instant it is mounted.
-    // The panel draw's vectorGraphic context raises: "Draw settings" (it
-    // was the retired Vector stroke panel, merged into the host's Stroke).
-    const CONTEXT_TAB = `${DRAW_PLUGIN}.panel.properties`;
     await enterVectorGraphic(page);
     await expect(layers(page)).toHaveAttribute(
       "data-layers-source",
@@ -466,7 +463,7 @@ test.describe("E2E layers-retarget (ADR 023 — one panel, many providers)", () 
     // Take Layers off screen entirely (the tab stays; the panel stays
     // mounted, hidden, with its effects unmounted — ADR 240), then bring it
     // back.
-    await panels.tabById(page, CONTEXT_TAB).click();
+    await panels.cover(panels.tabById(page, PANEL_ID));
     await expect(layers(page)).toBeHidden();
     await panels.tabById(page, PANEL_ID).click();
     await expect(layers(page)).toBeVisible();

@@ -79,6 +79,25 @@ test.describe("Direct Layout · View menu", () => {
       .toBeGreaterThan(0);
     const before = await viewState(page);
 
+    // The menus move the focus after the key's event: read it once it has
+    // moved, or the next key goes one row too far.
+    const step = async (key: string) => {
+      const from = await page.evaluateHandle(() => document.activeElement);
+      await page.keyboard.press(key);
+      await page.waitForFunction(
+        (el) =>
+          document.activeElement !== el &&
+          document.activeElement !== document.body,
+        from,
+      );
+      await from.dispose();
+    };
+    const focusInMenu = () =>
+      page.evaluate(() => {
+        const open = [...document.querySelectorAll('[role="menu"]')].pop();
+        return open?.contains(document.activeElement) ?? false;
+      });
+
     // F10 enters the bar; ArrowRight walks it to View, or to More when
     // the enlarged German bar nests View there.
     const triggers = menus.bar(scope).locator("[data-menu-trigger]");
@@ -94,7 +113,7 @@ test.describe("Direct Layout · View menu", () => {
       i < 12 && !["View", "More", "Menu"].includes((await onTrigger()) ?? "");
       i++
     )
-      await page.keyboard.press("ArrowRight");
+      await step("ArrowRight");
     const top = await onTrigger();
     expect(["View", "More", "Menu"]).toContain(top);
 
@@ -103,14 +122,16 @@ test.describe("Direct Layout · View menu", () => {
     await page.keyboard.press("ArrowDown");
     const menu = page.getByRole("menu");
     await expect(menu).toHaveCount(1);
+    await expect.poll(focusInMenu).toBe(true);
     const focusedName = () =>
       page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
     if (top !== "View") {
       for (let i = 0; i < 20 && !/^Ansicht/u.test(await focusedName()); i++)
-        await page.keyboard.press("ArrowDown");
+        await step("ArrowDown");
       expect(await focusedName()).toMatch(/^Ansicht/u);
       await page.keyboard.press("ArrowRight");
       await expect(menu).toHaveCount(2);
+      await expect.poll(focusInMenu).toBe(true);
     }
     const isLast = () =>
       page.evaluate(() => {
@@ -121,8 +142,7 @@ test.describe("Direct Layout · View menu", () => {
         const last = rows?.[rows.length - 1];
         return last !== undefined && last === document.activeElement;
       });
-    for (let i = 0; i < 80 && !(await isLast()); i++)
-      await page.keyboard.press("ArrowDown");
+    for (let i = 0; i < 80 && !(await isLast()); i++) await step("ArrowDown");
     expect(await isLast()).toBe(true);
     const last = page.locator(":focus");
     await expect(last).toHaveText(/Fokus-Arbeitsbereich/u);

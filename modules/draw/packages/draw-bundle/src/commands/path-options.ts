@@ -119,6 +119,7 @@ import { applyWidthProfile, WIDTH_PROFILE_COMMAND_ID } from "./width-profile";
 
 import { registerCommand } from "../command-registry";
 import { defineMessages, t } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 export const PATH_OPTIONS_PANEL_ID = "media.paged.draw.panel.pathOptions";
 
 /** The section titles and the "…" commands' title, read in the editor's locale. */
@@ -533,6 +534,7 @@ export async function applyPathOptions<S extends PathOptionSection>(
   section: S,
   values: PathOptions[S],
 ): Promise<void> {
+  host = hostHere(host);
   rememberPathOptions(host, section, values);
   // `values` is `PathOptions[S]`; the switch below reads it back out of
   // a whole record so each arm gets its own section's type.
@@ -580,6 +582,7 @@ async function applyLastUsed(
   host: BundleHost,
   section: PathOptionSection,
 ): Promise<void> {
+  host = hostHere(host);
   switch (section) {
     case "offset":
       await applyOffsetPath(host, lastUsedPayload(host, "offset"));

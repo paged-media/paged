@@ -82,12 +82,10 @@ async function selectGridCell(
 ): Promise<void> {
   const svg = page.locator("[data-grid-svg-root]");
   await expect(svg).toBeVisible({ timeout: 10_000 });
-  const box = await svg.boundingBox();
-  if (!box) throw new Error("grid SVG has no bounding box");
-  await page.mouse.click(
-    box.x + GRID_X0 + col * GRID_COL,
-    box.y + GRID_Y0 + row * GRID_ROW,
-  );
+  // Through the element, which scrolls the cell into a short panel's view.
+  await svg.click({
+    position: { x: GRID_X0 + col * GRID_COL, y: GRID_Y0 + row * GRID_ROW },
+  });
 }
 
 test.describe("journey · paged.sheet edit ops", () => {

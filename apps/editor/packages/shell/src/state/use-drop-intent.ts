@@ -33,6 +33,7 @@ import {
   PAGED_FILE_OPEN_IDML,
   PLACE_DROPPED_COMMAND,
 } from "./commands/file-commands";
+import { documentSessionsOf } from "./documents/sessions";
 import {
   resolveDropIntent,
   revalidateDrop,
@@ -123,10 +124,12 @@ export function useDropIntent(
       ? await dropTargetAt(editor, x, y)
       : { target: { kind: "empty" as const }, frame: null };
     const importers = editor?.registries.importers ?? null;
+    const beside = documentSessionsOf(scope).multiple();
     const intent = resolveDropIntent({
       files,
       target,
-      needsSave: documentNeedsSave(scope),
+      beside,
+      needsSave: !beside && documentNeedsSave(scope),
       role,
       // The one permission check (editor ADR 1253): a drop asks what the
       // menus, shortcuts and search ask, whether the command is offered.

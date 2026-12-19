@@ -60,10 +60,25 @@ pub struct ItemSnippet {
     /// What the items reference, by id.
     #[serde(default)]
     pub resources: SnippetResources,
+    /// Engine ADR 1502 — the container parts the copied items name (a
+    /// movie's file, a module's source of its frame), so a paste into
+    /// another document has them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<SnippetPart>,
     /// The copied stories' text, frames back to front, one blank line
     /// between frames: the plain-text form of the copy.
     #[serde(default)]
     pub text: String,
+}
+
+/// One container part a snippet carries (engine ADR 1502).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SnippetPart {
+    /// Its full path in the container (`paged/…`).
+    pub path: String,
+    /// Its bytes (base64 in the JSON); `None` for one too large to carry.
+    #[serde(default, with = "paged_model::image_bytes")]
+    pub bytes: Option<Vec<u8>>,
 }
 
 /// The document resources a snippet's items reference, by `Self` id.

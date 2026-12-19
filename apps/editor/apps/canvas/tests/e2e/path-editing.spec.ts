@@ -757,6 +757,20 @@ test.describe("E2E path editing — anchors, handles and segments", () => {
     expect(fitted).toBeLessThan(1.3);
 
     await zoomInTo(page, 2);
+    // The zoom keeps the viewport's centre; bring the corner there.
+    const host = (await page
+      .locator('[data-testid="viewport-canvas-host"]')
+      .boundingBox())!;
+    const centre = [host.x + host.width / 2, host.y + host.height / 2] as const;
+    const corner = await screenPoint(page, 300, 300);
+    await page.mouse.move(...centre);
+    await page.mouse.wheel(corner.x - centre[0], corner.y - centre[1]);
+    await expect
+      .poll(async () => {
+        const at = await screenPoint(page, 300, 300);
+        return Math.hypot(at.x - centre[0], at.y - centre[1]);
+      })
+      .toBeLessThan(40);
 
     // GRAB SIZE. 4 pt off the corner, diagonally: at the fitted zoom
     // that is ~3 px — inside the dot's 5.5 px half-side, a press ON the

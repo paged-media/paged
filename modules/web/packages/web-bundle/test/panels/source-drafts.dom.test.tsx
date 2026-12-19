@@ -42,7 +42,7 @@ import {
   primeBlitz,
   requireBlitz,
 } from "../conformance/blitz";
-import { openHost } from "../conformance/host";
+import { openBehind, openHost } from "../conformance/host";
 import { W1_EMPTY_PAGE } from "../fixtures/corpus";
 import { drive, mount } from "./harness";
 
@@ -207,6 +207,60 @@ describe.skipIf(!blitzPresent)("the Web source panel's drafts", () => {
     expect(layerText(layers.get(idOf(a)))).toContain("Spring catalogue");
     expect(layerText(layers.get(idOf(a)))).not.toContain("Summer");
     expect(q(view.container, "[data-web-show-rendering]")).toBeNull();
+  });
+
+  it("a draft is its document's: a copy with the same frame ids shows and saves its own", async () => {
+    const a = h.documents.activeId()!;
+    const b = await openBehind(h, W1_EMPTY_PAGE.bytes());
+    const inB = host.forDocument(b)!;
+    const frame = await webFrame(A_SAVED, 40);
+    await h.documents.show(b);
+    expect(await webFrame(B_SAVED, 40)).toEqual(frame);
+    await h.documents.show(a);
+    await drive(idle);
+
+    await drive(() => host.selection.set([frame]));
+    const view = mount(h.panelsContributed().find((p) => p.id === PANEL)!);
+    const html = () =>
+      q<HTMLTextAreaElement>(
+        view.container,
+        '[data-web-editor-fallback="html"]',
+      );
+    const state = () =>
+      q(view.container, "[data-web-draft-state]")!.dataset.webDraftState;
+    await waitFor(() => expect(html()?.value).toBe(A_SAVED));
+    await drive(() =>
+      fireEvent.change(html()!, { target: { value: A_DRAFT } }),
+    );
+    await waitFor(() => expect(state()).toBe("draft"));
+
+    // The copy: the same frame, its own source, no draft.
+    await drive(async () => {
+      await h.documents.show(b);
+      host.selection.set([frame]);
+    });
+    await waitFor(() => expect(html()?.value).toBe(B_SAVED));
+    expect(state()).toBe("saved");
+
+    // Back: the draft is kept. Its save lands here although the copy comes
+    // on screen while it is on its way.
+    await drive(async () => {
+      await h.documents.show(a);
+      host.selection.set([frame]);
+    });
+    await waitFor(() => expect(html()?.value).toBe(A_DRAFT));
+    const inA = host.forDocument(a)!;
+    await drive(async () => {
+      fireEvent.click(q(view.container, "[data-web-commit]")!);
+      await h.documents.show(b);
+      host.selection.set([frame]);
+    });
+    await waitFor(async () =>
+      expect((await loadWebSource(inA, frame))?.html).toBe(A_DRAFT),
+    );
+    expect((await loadWebSource(inB, frame))?.html).toBe(B_SAVED);
+    await waitFor(() => expect(html()?.value).toBe(B_SAVED));
+    expect(state()).toBe("saved");
   });
 
   it("a save that goes through offers the publication result in Check: its overflow and its fonts", async () => {

@@ -291,7 +291,7 @@ describe("keyboard focus across the main chrome", () => {
   // regions in its reading order; the Direct Layout body's order is
   // direct-layout-focus.dom.test.tsx's.
   test("the tab order walks the chrome region by region; each toolbar is one stop and the canvas is a stop", async () => {
-    const s = await mountShell();
+    const s = await mountShell("legacy");
     const stops = tabbableElements(s.root);
     const regions = stops.map(regionOf);
     // The order the regions are met in (consecutive stops of one region

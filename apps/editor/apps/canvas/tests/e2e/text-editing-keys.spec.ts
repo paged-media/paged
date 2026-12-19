@@ -32,6 +32,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { docks } from "../drivers";
 import { Designer } from "../journey/driver/designer";
 import { screenPoint } from "./harness/viewport";
 
@@ -407,7 +408,13 @@ test.describe("Select All (film defect ED-14)", () => {
       ).__canvas.client.setElementSelection([], "replace");
     });
 
-    const field = page.locator("[data-document-map-search]").first();
+    // The search field of the left dock's first panel: the document map's
+    // on the cockpit, the Pages panel's on Direct Layout.
+    const left = docks.onSide(page, "left");
+    const field = left
+      .getByRole("searchbox")
+      .or(left.getByRole("textbox"))
+      .first();
     await field.click();
     await field.pressSequentially("cover");
     await page.keyboard.press("ControlOrMeta+A");

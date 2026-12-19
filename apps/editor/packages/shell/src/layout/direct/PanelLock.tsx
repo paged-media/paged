@@ -73,7 +73,7 @@ import { useOptionalCanvasClient } from "../../state/canvas-client-context";
 import { useOptionalDocument } from "../../state/document-context";
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   useEditorScope,
   useScoped,
   type EditorScope,
@@ -126,13 +126,13 @@ export interface PanelLock {
 
 type Locks = ReadonlyMap<string, PanelLock>;
 
-const LOCKS = scoped("panelLocks", (): ValueStore<Locks> =>
+const LOCKS = documentScoped("panelLocks", (): ValueStore<Locks> =>
   createValueStore<Locks>(new Map()),
 );
 
 /** What a mounted locked panel does on "Follow selection" (it may hold
  *  it back for an unfinished draft), by panel. */
-const FOLLOW_DOORS = scoped(
+const FOLLOW_DOORS = documentScoped(
   "panelLockFollow",
   () => new Map<string, () => void>(),
 );

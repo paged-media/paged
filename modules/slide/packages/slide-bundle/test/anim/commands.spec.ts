@@ -95,6 +95,7 @@ function fakes() {
     isDeck: () => true,
   } as unknown as SlidesStore;
   const authoring = {
+    here: () => null,
     presets: async () => GALLERY,
     add: async (pageId: string, el: ElementId, preset: unknown) => {
       calls.push(["add", pageId, el, preset]);
@@ -264,11 +265,16 @@ describe("the animations' palette commands (slide ADR 714) [plugin-slide.animati
     const menus: { path: string; command: string }[] = [];
     const opened: string[] = [];
     let selection: ElementId[] = [{ kind: "polygon", id: "u4" } as ElementId];
+    let activeId = "doc-a";
     const listeners = new Set<(ids: ElementId[]) => void>();
     const host = {
       supports: (f: string) =>
         f === "contribute.command@1" || f === "shell.openPanel@1",
       log: { info() {}, warn() {} },
+      document: {
+        activeId: () => activeId,
+        onDidOpen: () => ({ dispose() {} }),
+      },
       selection: {
         get: () => selection,
         onDidChange: (l: (ids: ElementId[]) => void) => {
@@ -318,9 +324,19 @@ describe("the animations' palette commands (slide ADR 714) [plugin-slide.animati
     selection = [{ kind: "polygon", id: "u9" } as ElementId];
     for (const l of listeners) l(selection);
     await Promise.resolve();
-    expect(painted).toEqual([
+    const once = [
       ["p1", { kind: "polygon", id: "u4" }, { kind: "polygon", id: "u9" }],
-    ]);
+    ];
+    expect(painted).toEqual(once);
+    // Armed in one document, it paints nothing in the next one shown, whose
+    // selection is heard first; coming back does not arm it again.
+    commands.get(ANIM_CMD.painter)!.handler();
+    activeId = "doc-b";
+    for (const l of listeners) l([{ kind: "polygon", id: "u4" } as ElementId]);
+    activeId = "doc-a";
+    for (const l of listeners) l([{ kind: "polygon", id: "u4" } as ElementId]);
+    await Promise.resolve();
+    expect(painted).toEqual(once);
     h.dispose();
     expect(commands.size).toBe(0);
     expect(menus).toEqual([]);

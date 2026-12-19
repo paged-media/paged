@@ -95,6 +95,7 @@ function recordingHost(features: string[]) {
       },
     },
     text: { caret: () => caret },
+    document: { activeId: () => "doc-1" },
     shell: {
       async present(r: PresentRequest) {
         presented.push(r);

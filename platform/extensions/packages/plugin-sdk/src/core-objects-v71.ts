@@ -349,11 +349,10 @@ export function createCoreObjectsV71(
 
   /** Tell the old seam a table's story (core's query knows containment:
    *  story → table), so a row core's catalog lacks still reads on cells. */
-  const tableStoriesFound = new Set<string>();
   async function noteStoryOf(a: ParsedAddress): Promise<void> {
     const table =
       a.kind === "table" ? a.id : a.kind === "cell" ? a.table : null;
-    if (table === null || tableStoriesFound.has(table)) return;
+    if (table === null || v70.knowsTableStory!(table)) return;
     for (const s of await collection<{ selfId: string }>("stories")) {
       const story = formatAddress({ kind: "story", id: s.selfId });
       const r = await send("requestQuery", { selector: `"${story}" > table` });
@@ -364,7 +363,6 @@ export function createCoreObjectsV71(
         );
       if (found) {
         v70.noteTableStory!(table, s.selfId);
-        tableStoriesFound.add(table);
         return;
       }
     }

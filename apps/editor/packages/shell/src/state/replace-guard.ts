@@ -46,7 +46,12 @@
 import { t } from "@paged-media/strings";
 import { REPLACE } from "./messages";
 import { cancelPendingPlacement } from "./pending-placement";
-import { scoped, type EditorScope } from "./editor-scope";
+import {
+  documentScoped,
+  documentScopeOf,
+  scoped,
+  type EditorScope,
+} from "./editor-scope";
 import { saveTargetOf, type SaveTarget } from "./save-dialogs";
 import { documentNeedsSave, saveStateOf } from "./save-status";
 
@@ -66,6 +71,9 @@ export interface ReplaceRequest {
   /** Where the request came from ("Open recent", "File ▸ Open…"), when
    *  the caller says (Direct Layout 13.14). */
   from?: string | null;
+  /** The document closes: nothing takes its place (File ▸ Close, a
+   *  tab's close). */
+  closes?: boolean;
 }
 
 /** A question waiting for its answer, as the prompt renders it. */
@@ -75,6 +83,8 @@ export interface PendingReplace {
   readonly requester: string | null;
   readonly documentName: string | null;
   readonly from: string | null;
+  /** The document closes and nothing takes its place. */
+  readonly closes: boolean;
   /** True when a save is registered: the prompt offers Save. */
   readonly canSave: boolean;
   /** The edits the open document would lose (null: not counted). */
@@ -93,9 +103,37 @@ export interface PendingReplace {
 /** Where the open document's dirty flag is read. */
 export interface DirtySource {
   documentMeta(): Promise<{ dirty: boolean }>;
-  /** Edits since the last save, when the source counts them (the engine
-   *  client does): the question names them. */
-  readonly unsavedEdits?: number;
+  /** The document's undo steps, when the source has them (the engine
+   *  client does): the question names the ones the last save does not
+   *  hold. */
+  undoLog?(): Promise<StepLog>;
+}
+
+interface StepLog {
+  readonly undo: readonly Step[];
+  readonly redo: readonly Step[];
+}
+
+/** When a step was made; one that does not say counts as unsaved. */
+interface Step {
+  readonly at?: number;
+}
+
+/**
+ * The steps a document would lose: those made since `savedAt` (every step
+ * when it was never saved), and those the save holds that were undone
+ * since. Null when the log has none to name: a document recovered after a
+ * crash has unsaved work and no steps.
+ */
+export function unsavedSteps(
+  log: StepLog,
+  savedAt: number | null,
+): number | null {
+  const since = savedAt ?? -Infinity;
+  const steps =
+    log.undo.filter((s) => (s.at ?? Infinity) > since).length +
+    log.redo.filter((s) => (s.at ?? Infinity) <= since).length;
+  return steps > 0 ? steps : null;
 }
 
 /** One editor's question queue, prompt surfaces and save (plan task E1:
@@ -104,16 +142,38 @@ interface GuardState {
   seq: number;
   surfaces: number;
   saver: (() => void | Promise<void>) | null;
-  /** Runs before an edited document may be replaced: the recovery
-   *  journal keeps a checkpoint (editor ADR 1204), since a load can fail
-   *  or take the tab down. */
-  beforeReplace: (() => Promise<unknown>) | null;
-  /** Resolves the open edit contexts before the question (editor ADR
-   *  1214, D-04): false keeps the document and the contexts. */
-  contexts: (() => Promise<boolean>) | null;
   readonly queue: PendingReplace[];
   readonly listeners: Set<() => void>;
   readonly prompts: ReplacePrompts;
+}
+
+/** What one open document has to settle before it goes (editor ADR 1250,
+ *  row 34): the question is asked for the document it closes or
+ *  replaces. */
+const OWN = documentScoped("replaceGuardDocument", () => ({
+  /** Runs before an edited document may be replaced: the recovery
+   *  journal keeps a checkpoint (editor ADR 1204), since a load can fail
+   *  or take the tab down. */
+  beforeReplace: null as (() => Promise<unknown>) | null,
+  /** Its open edit contexts. */
+  contexts: null as ContextResolver | null,
+}));
+
+/** A document's open edit contexts, as the guard settles them (editor ADR
+ *  1214, D-04). */
+export interface ContextResolver {
+  /** Resolve them before the question: false keeps the document and the
+   *  contexts. */
+  resolve(): Promise<boolean>;
+  /** Does one hold unfinished work? */
+  dirty(): boolean;
+  /** Is one entered at all? */
+  open(): boolean;
+  /** Leave them all, because another document comes on screen: false when
+   *  the user kept one. */
+  leave(): Promise<boolean>;
+  /** Drop them with the document that went. */
+  clear(): void;
 }
 
 /** The question queue a prompt renders. */
@@ -129,8 +189,6 @@ const GUARD = scoped("replaceGuard", (): GuardState => {
     seq: 0,
     surfaces: 0,
     saver: null,
-    beforeReplace: null,
-    contexts: null,
     queue,
     listeners,
     prompts: {
@@ -194,10 +252,10 @@ export function setBeforeReplace(
   scope: EditorScope,
   run: () => Promise<unknown>,
 ): () => void {
-  const g = scope.get(GUARD);
-  g.beforeReplace = run;
+  const own = scope.get(OWN);
+  own.beforeReplace = run;
   return () => {
-    if (g.beforeReplace === run) g.beforeReplace = null;
+    if (own.beforeReplace === run) own.beforeReplace = null;
   };
 }
 
@@ -208,20 +266,37 @@ export function setBeforeReplace(
  *  Returns the unregister. */
 export function setContextResolver(
   scope: EditorScope,
-  run: () => Promise<boolean>,
+  contexts: ContextResolver,
 ): () => void {
-  const g = scope.get(GUARD);
-  g.contexts = run;
+  const own = scope.get(OWN);
+  own.contexts = contexts;
   return () => {
-    if (g.contexts === run) g.contexts = null;
+    if (own.contexts === contexts) own.contexts = null;
   };
+}
+
+/** Does an edit context of `scope`'s document hold unfinished work? */
+export function hasUnfinishedContext(scope: EditorScope): boolean {
+  return scope.get(OWN).contexts?.dirty() ?? false;
+}
+
+/** Resolve the unfinished edit contexts of `scope`'s document (a clean one
+ *  stays): false when the user kept one. */
+export async function resolveContexts(scope: EditorScope): Promise<boolean> {
+  const contexts = documentScopeOf(scope).get(OWN).contexts;
+  return contexts ? contexts.resolve().catch(() => false) : true;
+}
+
+/** The contexts of `scope`'s document, for the documents' registry. */
+export function contextsOf(scope: EditorScope): ContextResolver | null {
+  return scope.get(OWN).contexts;
 }
 
 /** How long the question waits for the checkpoint before it is asked. */
 const BEFORE_REPLACE_WAIT_MS = 3_000;
 
-function runBeforeReplace(g: GuardState): Promise<unknown> {
-  const run = g.beforeReplace;
+function runBeforeReplace(scope: EditorScope): Promise<unknown> {
+  const run = scope.get(OWN).beforeReplace;
   if (!run) return Promise.resolve();
   return Promise.race([
     run().catch(() => undefined),
@@ -252,6 +327,7 @@ function ask(
       requester: request.requester ?? null,
       documentName: request.documentName ?? null,
       from: request.from ?? null,
+      closes: request.closes === true,
       canSave: g.saver !== null,
       edits,
       saveTo: saveTargetOf(scope),
@@ -288,6 +364,23 @@ export function replaceConfirmText(request: ReplaceRequest): string {
   );
 }
 
+/** Would `scope`'s document lose work if it went now? */
+export async function documentDirty(
+  scope: EditorScope,
+  client: DirtySource,
+): Promise<boolean> {
+  try {
+    if ((await client.documentMeta()).dirty) return true;
+  } catch {
+    // No document, or the worker is not answering — nothing to lose.
+    return false;
+  }
+  // A document restored from the recovery journal and not saved since is
+  // clean in the engine (it was just loaded) but saved nowhere: replacing
+  // it asks too (editor ADR 1204, UXI-MUT-010).
+  return documentNeedsSave(scope);
+}
+
 /**
  * Ask before `request` replaces the open document. Resolves `true` when it
  * is safe to go on: there is no document, it has no unsaved edits, the user
@@ -295,10 +388,12 @@ export function replaceConfirmText(request: ReplaceRequest): string {
  * the document; the caller must then change nothing.
  */
 export async function confirmReplace(
-  scope: EditorScope,
+  at: EditorScope,
   client: DirtySource,
   request: ReplaceRequest,
 ): Promise<boolean> {
+  // The document it is asked for, whichever is on screen by the answer.
+  const scope = documentScopeOf(at);
   const g = scope.get(GUARD);
   // A placement armed against the OUTGOING document must not resolve
   // into the incoming one. Clicking a menu already cancels it (a click
@@ -311,23 +406,14 @@ export async function confirmReplace(
   // not the document itself is dirty: typed source not yet committed is
   // no document edit, and would be lost with the document (UXI-T43).
   // Cancel there keeps the document and the context as they were.
-  if (g.contexts && !(await g.contexts().catch(() => false))) return false;
-  let dirty = false;
-  try {
-    dirty = (await client.documentMeta()).dirty;
-  } catch {
-    // No document, or the worker is not answering — nothing to lose.
-    return true;
-  }
-  // A document restored from the recovery journal and not saved since is
-  // clean in the engine (it was just loaded) but saved nowhere: replacing
-  // it asks too (editor ADR 1204, UXI-MUT-010).
-  if (!dirty) dirty = documentNeedsSave(scope);
-  if (!dirty) return true;
-  await runBeforeReplace(g);
+  if (!(await resolveContexts(scope))) return false;
+  if (!(await documentDirty(scope, client))) return true;
+  await runBeforeReplace(scope);
   if (g.surfaces === 0) return globalThis.confirm(replaceConfirmText(request));
-  const edits =
-    typeof client.unsavedEdits === "number" ? client.unsavedEdits : null;
+  const log = await Promise.resolve(client.undoLog?.()).catch(() => undefined);
+  const edits = log
+    ? unsavedSteps(log, saveStateOf(scope).get().saved?.at ?? null)
+    : null;
   const answer = await ask(scope, g, request, edits);
   if (answer === "discard") return true;
   if (answer === "cancel") return false;
@@ -356,6 +442,17 @@ export function confirmDiscard(
   what: string,
 ): Promise<boolean> {
   return confirmReplace(editor.scope, editor.client, { action: what });
+}
+
+/** `confirmReplace` for a document that closes: nothing takes its place. */
+export function confirmClose(
+  editor: { client: DirtySource; scope: EditorScope },
+  name: string,
+): Promise<boolean> {
+  return confirmReplace(editor.scope, editor.client, {
+    action: t(REPLACE.closing, { name }),
+    closes: true,
+  });
 }
 
 /** The error a plugin open rejects with when the user keeps the document:

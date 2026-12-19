@@ -33,7 +33,7 @@ import {
   type HeadlessHost,
 } from "@paged-media/plugin-sdk";
 import type { ValueType } from "@paged-media/plugin-api";
-import { covers } from "@paged-media/test-kit";
+import { buildFixtureIdml, covers } from "@paged-media/test-kit";
 
 import { publishBundle } from "../../src/activate";
 import {
@@ -342,6 +342,40 @@ describe("[plugin-publish.typed-commands] partial args: struct defaults and opti
     })) as ExportResult;
     expect(out.pageCount).toBe(1);
     expect(new TextDecoder("latin1").decode(out.bytes)).toContain("Partial");
+  }, 60_000);
+
+  it("an export names and counts the document it was asked of, though another is on screen when it ends", async () => {
+    const asked = h.documents.activeId()!;
+    const other = await h.documents.openBeside(
+      buildFixtureIdml({ name: "other", pages: [{ id: "p1", items: [] }] }),
+    );
+    expect(pageCount).not.toBe(1);
+    const client = h.host.editor.client as unknown as {
+      send(m: { kind: string }): Promise<unknown>;
+    };
+    const send = client.send;
+    for (const [command, first] of [
+      [EXPORT_IDML_COMMAND, "exportIdml"],
+      [EXPORT_PAGED_COMMAND, "exportPaged"],
+      [EXPORT_PDF_COMMAND, "exportPdfBegin"],
+    ] as const) {
+      await h.documents.show(asked);
+      const calm = (await h.objects.invoke(command, {})) as ExportResult;
+      expect(calm.pageCount).toBe(pageCount);
+      // The other document comes on screen while the engine writes.
+      client.send = async (m) => {
+        const reply = await send.call(client, m);
+        if (m.kind === first) await h.documents.show(other);
+        return reply;
+      };
+      const out = (await h.objects
+        .invoke(command, {})
+        .finally(() => (client.send = send))) as ExportResult;
+      expect(h.documents.activeId(), command).toBe(other);
+      expect(out.pageCount, command).toBe(pageCount);
+      expect(out.fileName, command).toBe(calm.fileName);
+      expect(out.bytes.length, command).toBe(calm.bytes.length);
+    }
   }, 60_000);
 
   it("importIdml with only the bytes (name defaults)", async () => {

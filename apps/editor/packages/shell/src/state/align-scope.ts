@@ -29,7 +29,11 @@
 
 import type { ElementId } from "@paged-media/client";
 
-import { createValueStore, scoped, type ValueStore } from "./editor-scope";
+import {
+  createValueStore,
+  documentScoped,
+  type ValueStore,
+} from "./editor-scope";
 
 /** What Align aligns against (`paged.align.objects`' `to`). */
 export type AlignTo = "selection" | "keyObject" | "margins" | "page" | "spread";
@@ -59,7 +63,7 @@ export interface AlignScopeState {
 }
 
 /** This editor's Align scope and key object. */
-export const ALIGN_SCOPE = scoped<ValueStore<AlignScopeState>>(
+export const ALIGN_SCOPE = documentScoped<ValueStore<AlignScopeState>>(
   "alignScope",
   () => createValueStore<AlignScopeState>({ to: "selection", key: null }),
 );

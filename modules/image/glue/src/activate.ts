@@ -2145,9 +2145,7 @@ export function activate(host: BundleHost): BundleHandle {
     [REMOVE_TOOL_ID]: "remove",
   });
   const willSave = host.supports("document.onWillSave@1")
-    ? host.document.onWillSave(async () => {
-        if (session.state().uncommitted) await session.commitToDocument();
-      })
+    ? host.document.onWillSave((e) => session.settleEdits(!!e?.switching))
     : null;
 
   // The context that edits a placed picture's pixels, as a draft

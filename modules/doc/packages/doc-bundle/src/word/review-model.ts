@@ -301,6 +301,9 @@ export interface ReviewStore {
   subscribe(listener: () => void): () => void;
   refresh(): Promise<void>;
   setEditing(id: string | null): void;
+  /** Another document came on screen: what is listed, and what is still
+   *  being read, is the one's before. */
+  forget(): void;
 }
 
 /** Read a document path through the object model (`doc` address). */
@@ -343,6 +346,10 @@ export function createReviewStore(host: BundleHost): ReviewStore {
     },
     setEditing(id) {
       set({ editing: id });
+    },
+    forget() {
+      ask++;
+      set(EMPTY_REVIEW);
     },
     async refresh() {
       const mine = ++ask;

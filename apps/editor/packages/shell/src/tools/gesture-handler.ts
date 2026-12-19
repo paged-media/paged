@@ -56,6 +56,10 @@ import type { CursorSpec } from "./cursor";
  */
 export type DeactivateReason = Api.DeactivateReason;
 
+/** Why a handler is activated: the user picked the tool, or had it in hand
+ *  when another document came on screen (extensions ADR 1117). */
+export type ActivateReason = Api.ActivateReason;
+
 /**
  * A pointer event on the canvas overlay, already page-resolved and
  * camera-inverted by the spine, so handlers never touch camera math.
@@ -88,7 +92,7 @@ export type OverlayContext = Api.OverlayContext;
  */
 export interface GestureHandler extends Api.GestureHandler {
   /** Tool became active. Receives the editor handle. */
-  onActivate(paged: PagedEditor): void;
+  onActivate(paged: PagedEditor, reason?: ActivateReason): void;
   /** Another tool takes over (or a spring-load suspend). */
   onDeactivate(reason: DeactivateReason): void;
 

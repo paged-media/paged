@@ -25,7 +25,7 @@
 // on purpose: the overlay's door sits in the main bundle, the panel and the
 // drawing load when used.
 
-import { createValueStore, scoped } from "@paged-media/shell";
+import { createValueStore, documentScoped } from "@paged-media/shell";
 
 /** One item's wrap, page-local pt. */
 export interface WrapOutline {
@@ -45,6 +45,6 @@ export interface WrapOutline {
 }
 
 /** This editor's contours; empty while no Text Wrap panel shows one. */
-export const wrapContourKey = scoped("paged.textWrap.contour", () =>
+export const wrapContourKey = documentScoped("paged.textWrap.contour", () =>
   createValueStore<readonly WrapOutline[]>([]),
 );

@@ -38,7 +38,8 @@ use super::helpers::{
 };
 use crate::error::OperationError;
 use crate::operation::{
-    AppliedOperation, EffectEntrySpec, InvalidationHint, NodeId, Operation, PropertyPath, Value,
+    AppliedOperation, EffectEntrySpec, EffectTargetName, InvalidationHint, NodeId, Operation,
+    PropertyPath, Value,
 };
 
 /// The target a stack path addresses.
@@ -233,28 +234,7 @@ pub(super) fn object_presence(doc: &mut Document, node: &NodeId) -> Option<Effec
 /// The InDesign effect an object-level per-field path edits, and whether
 /// it is that effect's on/off switch.
 fn object_effect_field(path: PropertyPath) -> Option<(IndesignEffect, bool)> {
-    let name = format!("{path:?}");
-    let rest = name.strip_prefix("Frame")?;
-    let table: [(&str, IndesignEffect); 9] = [
-        ("DropShadow", IndesignEffect::DropShadow),
-        ("InnerShadow", IndesignEffect::InnerShadow),
-        ("OuterGlow", IndesignEffect::OuterGlow),
-        ("InnerGlow", IndesignEffect::InnerGlow),
-        ("Bevel", IndesignEffect::BevelEmboss),
-        ("Satin", IndesignEffect::Satin),
-        ("DirectionalFeather", IndesignEffect::DirectionalFeather),
-        ("GradientFeather", IndesignEffect::GradientFeather),
-        ("Feather", IndesignEffect::Feather),
-    ];
-    let (kind, field) = table
-        .iter()
-        .find_map(|(p, k)| rest.strip_prefix(p).map(|f| (*k, f)))?;
-    let switch = match kind {
-        // `frameDropShadow` itself is the drop shadow's switch.
-        IndesignEffect::DropShadow => field.is_empty(),
-        _ => field == "Enabled",
-    };
-    Some((kind, switch))
+    path.indesign_effect_field()
 }
 
 /// Whether `node` stores an object-target stack.
@@ -326,4 +306,72 @@ fn merge(mut a: InvalidationHint, b: InvalidationHint) -> InvalidationHint {
         }
     }
     a
+}
+
+/// Engine ADR 1398 — one InDesign effect field on the fill, stroke or
+/// content target. The target's effects stand in the object's place while
+/// the object path's own setter writes them (a stored stack, parked
+/// parameters and a switch behave as on the object), then go back; the
+/// object's effects are untouched. Undone by the target's stack snapshot.
+pub(super) fn apply_target_effect_field(
+    doc: &mut Document,
+    node: &NodeId,
+    target: EffectTargetName,
+    path: PropertyPath,
+    value: &Value,
+) -> Result<AppliedOperation, OperationError> {
+    let refuse = |reason: String| OperationError::InvalidValue {
+        node: node.clone(),
+        path,
+        reason,
+    };
+    let Some((kind, _)) = path.indesign_effect_field() else {
+        return Err(refuse(format!(
+            "`{}` is not an effect field: a per-target write takes `frame{{Family}}{{Field}}`",
+            path.wire_name()
+        )));
+    };
+    let t = target.target();
+    let item =
+        find_bearing_mut(doc, node).ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
+    if !item.effect_slots(t).has_slot(kind) {
+        return Err(refuse(format!(
+            "the {} target of this item has no `{}`",
+            target.word().to_lowercase(),
+            kind.kind_name()
+        )));
+    }
+    let inverse = snapshot_value(item, t);
+    let held = item.effect_state(t);
+    let object = item.effect_state(EffectTarget::Object);
+    item.restore_effect_state(EffectTarget::Object, held);
+    let result = super::apply_inner(
+        doc,
+        &Operation::SetProperty {
+            node: node.clone(),
+            path,
+            value: value.clone(),
+        },
+    );
+    let item =
+        find_bearing_mut(doc, node).ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
+    let written = item.effect_state(EffectTarget::Object);
+    item.restore_effect_state(EffectTarget::Object, object);
+    let applied = result?;
+    item.restore_effect_state(t, written);
+    item.tidy_targets();
+    Ok(AppliedOperation {
+        op: Operation::SetTargetEffectProperty {
+            node: node.clone(),
+            target,
+            path,
+            value: value.clone(),
+        },
+        inverse: Operation::SetProperty {
+            node: node.clone(),
+            path: target.stack_path(),
+            value: inverse,
+        },
+        invalidation: merge(applied.invalidation, frame_style_hint(node)),
+    })
 }

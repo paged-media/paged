@@ -3,9 +3,9 @@
   "package": "@paged-media/client",
   "protocol": 93,
   "counts": {
-    "clientMembers": 132,
+    "clientMembers": 131,
     "wireKinds": 85,
-    "exports": 111
+    "exports": 114
   },
   "wireKinds": [
     "activateDocument",
@@ -424,12 +424,6 @@
           "kind": "property",
           "signature": "get editsSinceOpen(): number",
           "summary": "The open document's revision as the editor counts it: the replies that may have changed it since it was opened (see {@link markSaved} for what counts)."
-        },
-        {
-          "name": "CanvasClient.unsavedEdits",
-          "kind": "property",
-          "signature": "get unsavedEdits(): number",
-          "summary": "Edits since the last save, or since the document was opened when it was never saved (the replace question names them, 13.14)."
         },
         {
           "name": "CanvasClient.documentRevision",
@@ -3078,6 +3072,18 @@
       "summary": "Editor ADR 1250, engine ADR 1396 — a DocumentClient per open document over the editor's one CanvasClient and worker: it names its document on every request and hears only that document's replies and notices.",
       "members": [
         {
+          "name": "activateDocument",
+          "kind": "value",
+          "signature": "activateDocument",
+          "summary": null
+        },
+        {
+          "name": "closeDocument",
+          "kind": "value",
+          "signature": "closeDocument",
+          "summary": null
+        },
+        {
           "name": "DocumentClient",
           "kind": "type",
           "signature": "DocumentClient",
@@ -3093,6 +3099,12 @@
           "name": "listDocuments",
           "kind": "value",
           "signature": "listDocuments",
+          "summary": null
+        },
+        {
+          "name": "newDocumentClient",
+          "kind": "value",
+          "signature": "newDocumentClient",
           "summary": null
         },
         {

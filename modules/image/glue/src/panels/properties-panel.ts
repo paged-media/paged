@@ -723,6 +723,12 @@ export function publishPropertyLists(host: BundleHost): Disposable {
       if (name === BIND.layer) void derive();
     }),
     host.objects.onDidChange(() => void derive()),
+    // The layer picked may carry the same address in the next document:
+    // what is shown of it is read again there.
+    host.document.onDidOpen(() => {
+      shown = null;
+      void derive();
+    }),
   ];
   void derive();
   return {

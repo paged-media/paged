@@ -115,6 +115,13 @@ test("AB-02 — a corner handle resizes the board, the content staying put; one 
   await loadViaReactPath(page, "geometry");
   const before = await handle(page);
   const [w, h] = before.pageSizesPt[0];
+  // The import's notice lies over the fitted page's lower edge in a window
+  // this short: close it, as a person reaching for that corner does.
+  const closeNotice = page
+    .getByRole("region", { name: "Notifications", exact: true })
+    .getByRole("button", { name: "Close", exact: true });
+  await closeNotice.click();
+  await expect(closeNotice).toHaveCount(0);
   await pickArtboardTool(page);
   // Select the board, then grab its bottom-right handle.
   const inside = await screenPoint(page, 50, 50);

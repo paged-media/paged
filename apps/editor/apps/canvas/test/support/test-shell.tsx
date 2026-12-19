@@ -24,11 +24,13 @@
 // Design mode to start in), so a prop the shell gains or renames is met
 // here once instead of breaking every test.
 //
-// It also chooses the body: `shell="legacy"` (the default, the cockpit) or
-// `shell="direct"` (the Direct Layout body, ADR 1251, as a test build
-// mounts it for `?workspace=direct`). A test of something both bodies have
-// runs on each with `for (const body of SHELL_BODIES)`; one about a part of
-// the cockpit alone says so, and CL-3 deletes it with the cockpit.
+// It also chooses the body: `shell="legacy"` is the cockpit and
+// `shell="direct"` the Direct Layout body (ADR 1251), each whatever the
+// editor's default is; without `shell` the test follows the default, so the
+// day it changes moves no test that names its body. A test of something
+// both bodies have runs on each with `for (const body of SHELL_BODIES)`;
+// one about a part of the cockpit alone mounts "legacy", and CL-3 deletes
+// it with the cockpit.
 //
 //   const client = await testClient();
 //   render(<TestShell client={client} panels={[…]} modes={MODES} />);
@@ -39,6 +41,7 @@ import type { ReactNode } from "react";
 
 import { CanvasClient } from "@paged-media/client";
 import {
+  DIRECT_LAYOUT_FEATURE,
   PagedShell,
   type DirectLayoutRequest,
   type PagedShellProps,
@@ -64,7 +67,7 @@ export type TestShellProps = Omit<
   "panels" | "canvasComponent"
 > &
   Partial<Pick<PagedShellProps, "panels" | "canvasComponent">> & {
-    /** The body to mount (default: the legacy cockpit). */
+    /** The body to mount (absent: the editor's default). */
     shell?: ShellBody;
     /** One of several editors on the page: it neither owns the page's
      *  keys nor guards its unload (`ownsPage` and `guardUnload` false). */
@@ -75,7 +78,7 @@ export type TestShellProps = Omit<
 /** PagedShell with the tests' defaults: no panels, the stub canvas, the
  *  Design mode to start in. Every prop a test passes wins. */
 export function TestShell({
-  shell = "legacy",
+  shell,
   embedded = false,
   ...props
 }: TestShellProps) {
@@ -87,6 +90,12 @@ export function TestShell({
       {...(embedded ? { ownsPage: false, guardUnload: false } : {})}
       {...props}
       directLayout={shell === "direct" ? DIRECT_BODY : props.directLayout}
+      features={
+        // The profile's own switch wins over every other request.
+        shell === "legacy"
+          ? { ...props.features, [DIRECT_LAYOUT_FEATURE]: false }
+          : props.features
+      }
     />
   );
 }

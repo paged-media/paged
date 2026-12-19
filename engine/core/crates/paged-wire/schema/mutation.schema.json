@@ -2491,7 +2491,7 @@
           ]
         },
         {
-          "description": "v58 (C-29) — InDesign's **Type on a Path**: flow an existing\nstory along an existing path element. `element_id` must be a\nRectangle / GraphicLine / Polygon (the kinds the renderer's\ntext-path pass walks); the story must exist and must not\nalready flow into a text frame or onto another path. The\noptional knobs are the ones the renderer HONOURS:\n`path_type_alignment` (`BaselinePathType` default /\n`CenterPathType` / `AscenderPathType` / `DescenderPathType`),\n`flip_path_effect` (`Flipped` / `NotFlipped`), and the\n`start_bracket` / `end_bracket` arc-length window (text is\ncentred in the window when it fits; glyphs past the end are\ndropped and reported as overset). `PathEffect` is deliberately\nabsent — only `RainbowPathEffect` renders, so there is no knob\nto set. Rides `Operation::AttachTextToPath`.",
+          "description": "v58 (C-29) — InDesign's **Type on a Path**: flow an existing\nstory along an existing path element. `element_id` must be a\nRectangle / GraphicLine / Polygon (the kinds the renderer's\ntext-path pass walks); the story must exist and must not already\nflow onto another path. A story in text frames moves onto the path\n(v93, engine ADR 1398) with its id and comments; its frames take a\nnew, empty story; one undo step. The\noptional knobs are the ones the renderer HONOURS:\n`path_type_alignment` (`BaselinePathType` default /\n`CenterPathType` / `AscenderPathType` / `DescenderPathType`),\n`flip_path_effect` (`Flipped` / `NotFlipped`), and the\n`start_bracket` / `end_bracket` arc-length window (text is\ncentred in the window when it fits; glyphs past the end are\ndropped and reported as overset). `PathEffect` is deliberately\nabsent — only `RainbowPathEffect` renders, so there is no knob\nto set. Rides `Operation::AttachTextToPath`.",
           "type": "object",
           "properties": {
             "op": {
@@ -7849,6 +7849,151 @@
             "op",
             "args"
           ]
+        },
+        {
+          "description": "v93 (engine ADR 1398) — one InDesign effect field of page item\n`element_id`'s fill, stroke or content `target`: `path` is the object\npath (`frameDropShadowSize`, `frameInnerGlowEnabled`, …), so a drop\nshadow on the text or the stroke is set, and switched off, alone.\n`Set` reaches it by the twin's name (`frameContentDropShadowSize`).\nRefused for a target without the effect's slot (a polygon's stroke\nhas no drop shadow). Undoable in one step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setTargetEffectProperty"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "elementId": {
+                  "$ref": "#/$defs/ElementId"
+                },
+                "target": {
+                  "$ref": "#/$defs/EffectTargetName"
+                },
+                "path": {
+                  "$ref": "#/$defs/PropertyPath"
+                },
+                "value": {
+                  "$ref": "#/$defs/Value"
+                }
+              },
+              "required": [
+                "elementId",
+                "target",
+                "path",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1398) — lock or unlock ruler guide `guide_id` (its\n`Guide/<spread>/<n>` id): a locked guide stays where it is, a\n`moveGuide` on it is refused, and `GuideSummary.locked` says so.\nUndoable in one step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setGuideLocked"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "guideId": {
+                  "type": "string"
+                },
+                "locked": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "guideId",
+                "locked"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1398) — move page item `frame_id` onto page\n`page_id`, which may be on another spread, and place it there with\n`transform` in that page's space (its origin at `(0, 0)`, as\n`moveFrame` takes it). A move to another spread re-parents the item\nand keeps its id, so a comment on its text and its links follow it.\nOne undo step. Master pages and group members are refused.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "moveFrameToPage"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "frameId": {
+                  "type": "string"
+                },
+                "pageId": {
+                  "$ref": "#/$defs/PageId"
+                },
+                "transform": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "minItems": 6,
+                  "maxItems": 6
+                }
+              },
+              "required": [
+                "frameId",
+                "pageId",
+                "transform"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1399) — put a remedy the template's author approves\nin force on `frame_id`, a target of the text field `field` (its own\nframe or a further target), or with no `remedy` take the one in\nforce there away. A `lines` remedy lets the value take up to that\nmany lines there: the frame grows in height, the type keeps its\nsize. Refused for a remedy the field does not approve. A filler may:\nit is filling the field. Undoable in one step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "applyFieldRemedy"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "frameId": {
+                  "type": "string"
+                },
+                "remedy": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/OverflowRemedy"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "field",
+                "frameId"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
         }
       ]
     },
@@ -8541,6 +8686,16 @@
           "description": "SDK Phase 3 — character fill colour. Value is\n`Value::ColorRef(Some(swatch_id))` or `Value::ColorRef(None)`\nfor \"no fill\". Addressed against `NodeId::StoryRange`.",
           "type": "string",
           "const": "characterFillColor"
+        },
+        {
+          "description": "Engine ADR 1398 — the text's stroke colour (`StrokeColor` on a run\nor a text style): `Value::ColorRef(Some(swatch))`; `ColorRef(None)`\nclears the level's own value (inherit). On a `StoryRange`, or a\nparagraph / character style through `SetStyleProperty`. Paint-only.",
+          "type": "string",
+          "const": "characterStrokeColor"
+        },
+        {
+          "description": "Engine ADR 1398 — the text stroke's weight in points\n(`StrokeWeight`): `Value::Length`, `Length(None)` clears (a stroke\nwith no weight draws at 1 pt). Paint-only.",
+          "type": "string",
+          "const": "characterStrokeWeight"
         },
         {
           "description": "SDK Phase 3 — paragraph space-before in points. Value is\n`Value::Length`. Addressed against `NodeId::StoryRange`;\nthe apply layer rounds the range to paragraph boundaries\n(paragraphs are atomic — you can't half-apply space-before).",
@@ -15282,6 +15437,50 @@
         "row",
         "col",
         "width"
+      ]
+    },
+    "EffectTargetName": {
+      "description": "A transparency target other than the object: what a per-target effect\npath names after `frame`.",
+      "oneOf": [
+        {
+          "description": "The item's fill.",
+          "type": "string",
+          "const": "fill"
+        },
+        {
+          "description": "The item's stroke.",
+          "type": "string",
+          "const": "stroke"
+        },
+        {
+          "description": "The item's content: a text frame's text, a graphic frame's picture.",
+          "type": "string",
+          "const": "content"
+        }
+      ]
+    },
+    "OverflowRemedy": {
+      "description": "A remedy the author approves for a text field whose value does not fit\none of its targets (engine ADR 1399). Nothing applies one unasked: the\nfiller chooses it for the target that does not fit, and the value stays\nwhole.",
+      "oneOf": [
+        {
+          "description": "The value may take up to `lines` lines in the target: its frame\ngrows in height to hold them, and the type keeps its size.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "lines"
+            },
+            "lines": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "kind",
+            "lines"
+          ]
+        }
       ]
     }
   }

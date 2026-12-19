@@ -71,13 +71,13 @@ pub mod text_defaults;
 mod vector_effect_spec;
 
 pub use apply::apply;
-pub use apply::apply_checked;
 pub use apply::is_locked;
 pub use apply::review::{comment_story, next_change_id, next_comment_id, resolve_changes};
 pub use apply::theme_interchange::{
     flatten_theme_for_interchange, restore_theme_from_labels, THEME_LABEL,
 };
 pub use apply::threads::find as thread_comment;
+pub use apply::{apply_checked, check};
 pub use apply::{clone_page_ids, spread_copy};
 pub use apply::{duplicate_demand, duplicate_roots, DuplicateDemand};
 pub use apply::{
@@ -85,13 +85,14 @@ pub use apply::{
     symbol_break_root, SYMBOLS_LABEL, SYMBOL_INSTANCE_LABEL, SYMBOL_INSTANCE_LABELS_LABEL,
 };
 pub use apply::{
-    extract_snippet, parse_snippet, snippet_demand, snippet_roots, ItemSnippet, SnippetResources,
-    SNIPPET_FORMAT,
+    extract_snippet, parse_snippet, snippet_demand, snippet_roots, ItemSnippet, SnippetPart,
+    SnippetResources, SNIPPET_FORMAT,
 };
 pub use apply::{override_copy, OverrideCopy};
 pub use error::OperationError;
 pub use history::{History, DEFAULT_HISTORY_CAPACITY};
 pub use notify::Notifier;
+pub use operation::EffectTargetName;
 pub use operation::{
     AppliedOperation, ChangeSpec, ChangeSpecKind, ColorGroupSpec, CommentAnchorSpec, CommentSpec,
     CommentTaskSpec, FaceSelectMode, FieldKind, FreeformPointSpec, GradientSpec, GradientStopSpec,
@@ -104,6 +105,9 @@ pub use operation::{
     ThemeColorSpec, ThemeFontsSpec, ThemeRefSpec, ThemeSlotSwatchSpec, ThemeSpec, Value,
     ZOrderTarget,
 };
+/// Engine ADR 1399 — the remedy a template field's author approves, as
+/// the wire's `applyFieldRemedy` carries it.
+pub use paged_template::OverflowRemedy;
 pub use path_math::fit_polyline_to_anchors;
 
 /// The values the operation layer STORES but an authoring surface may not

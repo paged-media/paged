@@ -64,6 +64,7 @@ import {
 } from "../tool-options";
 import { ellipseShape, polyShape } from "./preview-shapes";
 import { serial } from "./serial";
+import { hostHere } from "../open-document";
 
 /** The dwell step interval (ms). */
 export const SYMBOLISM_DWELL_MS = 80;
@@ -112,6 +113,11 @@ export function createSymbolismHandler(
   let machine: SymbolismMachine | null = null;
   let scope: SymbolismScope | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
+  /** The document of the last press, and whether the tool was put away
+   *  since: a stroke the queue is still at work on lands in its own
+   *  document, and draws and dwells no more. */
+  let here = host;
+  let away = false;
 
   const stopTimer = () => {
     if (timer !== null) clearInterval(timer);
@@ -126,6 +132,7 @@ export function createSymbolismHandler(
   };
 
   const draw = (snap: SymbolismSnapshot, page: string) => {
+    if (away) return;
     const shapes: ToolPreviewShape[] = [];
     for (const q of snap.quads)
       shapes.push(polyShape(page, q, { close: true, dashed: true }));
@@ -152,7 +159,7 @@ export function createSymbolismHandler(
       // would be skipped whenever no hook is given (the live tool).
       const applied =
         commit && owned
-          ? await writeSymbolism(host, kind, owned, commit)
+          ? await writeSymbolism(here, kind, owned, commit)
           : false;
       hooks.onCommit?.(applied);
       return;
@@ -162,19 +169,22 @@ export function createSymbolismHandler(
 
   return {
     onActivate(paged) {
+      away = false;
       reader.attach(paged);
     },
     onDeactivate(reason) {
       if (reason === "suspend") return;
+      away = true;
       reset();
     },
     onPointerDown(e: CanvasPointerEvent) {
       if (e.button !== 0 || !e.pageId || !e.pagePoint) return;
+      here = hostHere(host);
       const page = e.pageId;
       const point = e.pagePoint;
       const alt = e.modifiers.alt;
       queue.run(async () => {
-        scope = await symbolismScope(host, page);
+        scope = await symbolismScope(here, page);
         if (kind === "sprayer" && !scope.symbol) {
           host.log.warn(
             "Symbol Sprayer: the document has no symbol — define one first",
@@ -188,7 +198,7 @@ export function createSymbolismHandler(
           ...(scope.symbol ? { sprayBox: symbolBox(scope.symbol) } : {}),
         });
         await sync(machine.handle({ type: "down", point, alt }));
-        if (DWELLS.has(kind) && machine && dwellMs > 0) {
+        if (DWELLS.has(kind) && machine && dwellMs > 0 && !away) {
           stopTimer();
           timer = setInterval(() => {
             queue.run(async () => {
@@ -208,7 +218,7 @@ export function createSymbolismHandler(
           await sync(machine.handle({ type: "move", point, alt }));
           return;
         }
-        if (machine) return;
+        if (machine || away) return;
         // Hover: just the brush.
         const d = reader.number("diameter");
         host.overlay.setToolPreviews([ellipseShape(page, point, d / 2, d / 2)]);

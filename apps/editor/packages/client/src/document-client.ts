@@ -63,16 +63,8 @@ export class DocumentClient extends CanvasClient {
 
   /** Make this document the active one: the one the screen shows, the
    *  gesture buffer moves and the editor's own client addresses. */
-  async activate(): Promise<void> {
-    const core = coreOf(this);
-    const doc = core.openDocId;
-    if (doc === null) throw core.closed ?? documentClosed(null);
-    const reply = await core.post({
-      kind: "activateDocument",
-      payload: { doc },
-    });
-    if (reply.kind !== "documentActivated")
-      throw new Error(`unexpected reply: ${reply.kind}`);
+  activate(): Promise<void> {
+    return activateDocument(this);
   }
 
   /**
@@ -84,14 +76,13 @@ export class DocumentClient extends CanvasClient {
   async close(): Promise<void> {
     const core = coreOf(this);
     const doc = core.openDocId;
-    if (core.closed || doc === null) return;
+    if (core.closed) return;
+    // A client whose document never opened holds nothing in the engine.
+    if (doc === null) return core.forget(documentClosed(null));
     // Sent by the editor's client: this one's requests are dropped next.
-    const root = core.shared.root;
-    const reply = root.post({ kind: "closeDocument", payload: { doc } });
+    const reply = closeInEngine(core.shared.root, doc);
     core.forget(documentClosed(doc));
-    const answer = await reply;
-    if (answer.kind !== "documentClosed")
-      throw new Error(`unexpected reply: ${answer.kind}`);
+    await reply;
   }
 
   /** Close the document ({@link close}); the editor's worker stays. */
@@ -128,6 +119,44 @@ function adopt(editor: CanvasClient, docId: string | null): DocumentClient {
   });
   cores.set(client, core);
   return client;
+}
+
+/** Close `doc` in the engine, asked by `core`. */
+async function closeInEngine(core: ClientCore, doc: string): Promise<void> {
+  const answer = await core.post({ kind: "closeDocument", payload: { doc } });
+  if (answer.kind !== "documentClosed")
+    throw new Error(`unexpected reply: ${answer.kind}`);
+}
+
+/** Make the document `client` holds the active one ({@link
+ *  DocumentClient.activate}), whichever client it is: the editor's own for
+ *  the document it opened, or a document's. The request is posted before
+ *  this returns, so what is posted next addresses that document. */
+export async function activateDocument(client: CanvasClient): Promise<void> {
+  const core = coreOf(client);
+  const doc = core.openDocId;
+  if (doc === null) throw core.closed ?? documentClosed(null);
+  const reply = await core.post({ kind: "activateDocument", payload: { doc } });
+  if (reply.kind !== "documentActivated")
+    throw new Error(`unexpected reply: ${reply.kind}`);
+}
+
+/** Close the document `client` holds without saving ({@link
+ *  DocumentClient.close}). The editor's own client stays usable: it holds
+ *  no document until it opens another. Nothing open: nothing happens. */
+export async function closeDocument(client: CanvasClient): Promise<void> {
+  if (client instanceof DocumentClient) return client.close();
+  const core = coreOf(client);
+  const doc = core.openDocId;
+  if (doc !== null) await closeInEngine(core, doc);
+}
+
+/** A client that opens its document next, beside the editor's open ones:
+ *  its `loadDocument` or `newBlankDocument` replaces none. One whose load
+ *  failed is let go with {@link DocumentClient.close}. {@link openDocument}
+ *  does both steps at once. */
+export function newDocumentClient(editor: CanvasClient): DocumentClient {
+  return adopt(editor, null);
 }
 
 /**

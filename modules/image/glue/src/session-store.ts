@@ -16,8 +16,13 @@
 // marker whose revision exists. The frame's placed image is the baked
 // composite — the page renders, prints and exports without this plugin.
 
-import type { PartsSurface } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  ElementId,
+  PartsSurface,
+} from "@paged-media/plugin-api";
 import { sha256Hex } from "@paged-media/helpers";
+import { refusalText } from "@paged-media/panel-kit";
 
 /** One stored revision (`f/<frameId>/r<rev>.json`). */
 export interface SessionRecord {
@@ -38,6 +43,61 @@ export interface CommittedMarker {
   rev: number;
   record: string;
   baked: string;
+}
+
+type MarkerHost = Pick<BundleHost, "document">;
+
+/** The committed session `ref`'s marker names. Null when it carries none,
+ *  and when it cannot be read. */
+export async function readMarker(
+  host: MarkerHost,
+  ref: ElementId,
+): Promise<Partial<CommittedMarker> | null> {
+  type Stored = { v?: number; data?: Partial<CommittedMarker> } | null;
+  const marker = (await host.document
+    .getMetadata(ref)
+    .catch(() => null)) as unknown as Stored;
+  return marker?.v === 2 ? (marker.data ?? {}) : null;
+}
+
+/** The revision the frame's marker names, or null when it carries no
+ *  committed session. A commit into a frame that already has one
+ *  continues its numbering: revision records are never rewritten, and
+ *  the document's undo can still land on the old one. */
+export async function markerRevision(
+  host: MarkerHost,
+  ref: ElementId,
+): Promise<number | null> {
+  const rev = (await readMarker(host, ref))?.rev;
+  return typeof rev === "number" ? rev : null;
+}
+
+/** True when the frame holds no placed image: an empty frame, or one
+ *  whose link no longer resolves. False when it holds one, and false
+ *  when the read fails — a frame we cannot read is never overwritten
+ *  on a guess. */
+export async function frameIsEmpty(
+  host: Pick<BundleHost, "assets">,
+  id: string,
+): Promise<boolean> {
+  try {
+    return (await host.assets.getPlacedImage(id)) === null;
+  } catch {
+    return false;
+  }
+}
+
+/** The stored revision a frame shows: its marker's record when the
+ *  frame's image is exactly what that revision baked (the object model's
+ *  and the reopen's rule), else null. */
+export async function frameRecordOf(
+  host: MarkerHost,
+  ref: ElementId,
+  placed: Uint8Array,
+): Promise<string | null> {
+  const marker = await readMarker(host, ref);
+  if (!marker?.record) return null;
+  return (await sha256Hex(placed)) === marker.baked ? marker.record : null;
 }
 
 export const blobPath = (sha: string) => `px/${sha}.bin`;
@@ -78,6 +138,70 @@ export async function writeSession(
   const path = recordPath(frameId, rev);
   await parts.write(path, new TextEncoder().encode(JSON.stringify(record)));
   return { path, written };
+}
+
+/** One revision as the engine held it when its commit began. */
+export interface Revision {
+  frameId: string;
+  /** The frame's element (its kind included), for the marker. */
+  ref: ElementId;
+  rev: number;
+  width: number;
+  height: number;
+  /** The baked composite. */
+  png: Uint8Array;
+  /** The engine's `layersExport()`. */
+  layers: Uint8Array[];
+}
+
+/** Store `r`, then move the frame's image and marker to it in one undo
+ *  step. Throws when the document refuses the step. */
+export async function commitRevision(
+  host: Pick<BundleHost, "document" | "parts">,
+  r: Revision,
+): Promise<{ path: string; written: number }> {
+  const baked = await sha256Hex(r.png);
+  const stored = await writeSession(
+    host.parts,
+    r.frameId,
+    r.rev,
+    r.layers,
+    { width: r.width, height: r.height },
+    baked,
+  );
+  const marker: CommittedMarker = {
+    owns: "pixels",
+    rev: r.rev,
+    record: stored.path,
+    baked,
+  };
+  // The PNG crosses as bytes where the host takes them, else as the
+  // JSON lane's number[] (the SDK's `mutateWithBytes` splices it in).
+  const outcome = await host.document.mutateWithBytes(
+    {
+      op: "batch",
+      args: {
+        ops: [
+          {
+            op: "replaceImageBytes",
+            args: { elementId: r.frameId, bytes: [] },
+          },
+          {
+            op: "setPluginMetadata",
+            args: {
+              elementId: r.ref,
+              key: "x-paged:media.paged.image",
+              value: JSON.stringify({ v: 2, data: marker }),
+              caller: "media.paged.image",
+            },
+          },
+        ],
+      },
+    },
+    r.png,
+  );
+  if (outcome.applied === false) throw new Error(refusalText(outcome.error));
+  return stored;
 }
 
 /** Read a session back: the record, the manifest and the buffers, each

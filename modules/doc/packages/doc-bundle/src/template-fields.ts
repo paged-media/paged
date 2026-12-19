@@ -51,7 +51,7 @@ import type {
 } from "@paged-media/plugin-api";
 import type { LoweredDoc, LoweredParagraph } from "@paged-media/doc-host-model";
 
-import { policyRefusal } from "@paged-media/helpers";
+import { documentStays, policyRefusal } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
 import { discoverDocs, readLowered } from "./doc-state.js";
@@ -291,12 +291,18 @@ async function tolerant<T>(read: () => Promise<T>): Promise<T | null> {
   }
 }
 
-/** A write that answers a refused definition as a problem. */
+/** A write that answers a refused definition as a problem. `unchanged`
+ *  refuses the write when another document came on screen since: the field
+ *  was looked up in the one before. */
 async function guarded(
-  write: () => Promise<TemplateFieldWrite>,
+  host: BundleHost,
+  write: (unchanged: () => void) => Promise<TemplateFieldWrite>,
 ): Promise<TemplateFieldWrite> {
+  const stays = documentStays(host);
   try {
-    return await write();
+    return await write(() => {
+      if (!stays()) throw new Problem(sentence(t(TEMPLATE.refused)));
+    });
   } catch (err) {
     if (err instanceof Problem) return refuse(err.message);
     throw err;
@@ -329,11 +335,12 @@ export function docTemplateFields(
         return typeof v === "string" ? v : null;
       }),
     write: (ctx, field, value) =>
-      guarded(async () => {
+      guarded(host, async (unchanged) => {
         const text = oneLine(value, t(TEMPLATE.paragraphText));
         const block = await anchoredBlock(host, field);
         if ((await readValue(ctx, block, "kind")) !== "paragraph")
           throw new Problem(t(TEMPLATE.anchorIsTable));
+        unchanged();
         return answer(await ctx.objects.set(block, "text", text));
       }),
   };
@@ -371,7 +378,7 @@ export function docTemplateFields(
         return typeof v === "string" ? v : null;
       }),
     write: (ctx, field, value) =>
-      guarded(async () => {
+      guarded(host, async (unchanged) => {
         const text = oneLine(value, t(TEMPLATE.mergeFieldValue));
         const all = await mergeFields(ctx, field);
         const writable: string[] = [];
@@ -379,6 +386,7 @@ export function docTemplateFields(
           if ((await readValue(ctx, a, "writable")) === true) writable.push(a);
         if (writable.length === 0)
           throw new Problem(t(TEMPLATE.mergeFieldUnwritable));
+        unchanged();
         // Every use of the name takes the value, as a Word merge does: one
         // batch, one undo step.
         return answer(
@@ -413,7 +421,7 @@ export function docTemplateFields(
         return Array.isArray(v) ? v.map((t) => [String(t)]) : null;
       }),
     write: (ctx, field, value) =>
-      guarded(async () => {
+      guarded(host, async (unchanged) => {
         if (
           !Array.isArray(value) ||
           value.some((row) => !Array.isArray(row) || typeof row[0] !== "string")
@@ -426,6 +434,7 @@ export function docTemplateFields(
         const block = await anchoredBlock(host, field);
         if ((await readValue(ctx, block, "listItems")) === null)
           throw new Problem(t(TEMPLATE.notListItem));
+        unchanged();
         return answer(await ctx.objects.set(block, "listItems", items));
       }),
   };

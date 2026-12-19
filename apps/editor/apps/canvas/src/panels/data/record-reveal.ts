@@ -25,7 +25,11 @@
 
 import { useSyncExternalStore } from "react";
 
-import { scoped, useScoped, type EditorScope } from "@paged-media/shell";
+import {
+  documentScoped,
+  useScoped,
+  type EditorScope,
+} from "@paged-media/shell";
 
 import type { RecordKey } from "./data-grid-model";
 
@@ -50,33 +54,36 @@ export interface RecordRevealStore {
   subscribe(listener: () => void): () => void;
 }
 
-const RECORD_REVEAL = scoped("dataRecordReveal", (): RecordRevealStore => {
-  let pending: RecordReveal | null = null;
-  let seq = 0;
-  const listeners = new Set<() => void>();
-  const changed = () => {
-    for (const l of [...listeners]) l();
-  };
-  return {
-    pending: () => pending,
-    ask(table, key) {
-      pending = { table, key, seq: ++seq };
-      changed();
-      return pending;
-    },
-    take(reveal) {
-      if (pending !== reveal) return;
-      pending = null;
-      changed();
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-  };
-});
+const RECORD_REVEAL = documentScoped(
+  "dataRecordReveal",
+  (): RecordRevealStore => {
+    let pending: RecordReveal | null = null;
+    let seq = 0;
+    const listeners = new Set<() => void>();
+    const changed = () => {
+      for (const l of [...listeners]) l();
+    };
+    return {
+      pending: () => pending,
+      ask(table, key) {
+        pending = { table, key, seq: ++seq };
+        changed();
+        return pending;
+      },
+      take(reveal) {
+        if (pending !== reveal) return;
+        pending = null;
+        changed();
+      },
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+    };
+  },
+);
 
 /** The editor's record-reveal store (a command, a test). */
 export function recordRevealOf(scope: EditorScope): RecordRevealStore {

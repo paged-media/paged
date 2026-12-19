@@ -237,10 +237,12 @@ fn catalog_resolves_and_is_complete() {
     // (`imageContentRotationAngle`).
     //
     // 295 -> 296: ADR 1397 — a run's fill tint (`characterFillTint`).
+    // 296 -> 298: ADR 1398 — a range's text stroke (`characterStrokeColor`,
+    // `characterStrokeWeight`).
     //
-    // 296 -> 297: ADR 1501 — the side a wrap keeps its text to
+    // 298 -> 299: ADR 1501 — the side a wrap keeps its text to
     // (`frameTextWrapSide`).
-    assert_eq!(cat.settable_paths.len(), 297, "settable path count drifted");
+    assert_eq!(cat.settable_paths.len(), 299, "settable path count drifted");
     assert!(cat.host_functions.len() >= 20);
     assert!(!cat.elements.is_empty(), "elements section is empty");
     // representative + alias mappings

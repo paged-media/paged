@@ -34,7 +34,11 @@ import {
 } from "@paged-media/repository";
 import { useSyncExternalStore } from "react";
 
-import { scoped, useEditorScope, type EditorScope } from "./editor-scope";
+import {
+  documentScoped,
+  useEditorScope,
+  type EditorScope,
+} from "./editor-scope";
 
 interface SaveStateSlot {
   readonly store: SaveStateStore;
@@ -43,7 +47,7 @@ interface SaveStateSlot {
   nextOrigin: DocumentOrigin | null;
 }
 
-const SAVE_STATE = scoped("saveState", (): SaveStateSlot => ({
+const SAVE_STATE = documentScoped("saveState", (): SaveStateSlot => ({
   store: createSaveStateStore(),
   nextOrigin: null,
 }));

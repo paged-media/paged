@@ -22,7 +22,9 @@
 // above these actions (`useWorkspaceChooserRows`); Find panel… heads the
 // panels' categories; Reset current workspace… is last. The panels' own
 // rows are a family the panels derive (`shell/registration/window-menu.ts`):
-// the eight direct panels, then a submenu per category. The Direct Layout
+// the eight direct panels, then a submenu per category. Window ▸ Documents
+// (editor ADR 1250) is there where the profile allows several documents;
+// its rows for the open ones are `useDocumentCommands`. The Direct Layout
 // body registers these rows while it is mounted.
 // Data only: the module that registers a row adds its behaviour
 // (`placed(command, { when, checked, labelFor })`, ./index.ts).
@@ -30,6 +32,22 @@
 import type { RoutePlacement } from "../../../registries/menu";
 
 export const WINDOW_ROUTES: readonly RoutePlacement[] = [
+  {
+    command: "paged.document.next",
+    path: "Window/Documents",
+    label: "Next document",
+    order: 1,
+    group: "step",
+    body: "direct",
+  },
+  {
+    command: "paged.document.previous",
+    path: "Window/Documents",
+    label: "Previous document",
+    order: 2,
+    group: "step",
+    body: "direct",
+  },
   {
     command: "paged.workspace.saveAs",
     path: "Window/Workspace",

@@ -128,6 +128,7 @@ import {
   bindCreatedMutationFor,
   handleElementId,
 } from "./batch-handles";
+import { hostHere } from "../open-document";
 
 /** The strip's width in pt — the narrowest the arrangement's 1/64 pt
  *  grid reliably resolves as a region (module header). */
@@ -548,6 +549,7 @@ export async function applyKnife(
   pageId: string,
   cutPage: readonly Vec2[],
 ): Promise<KnifeResult> {
+  host = hostHere(host);
   const result: KnifeResult = {
     cut: [],
     pieces: [],

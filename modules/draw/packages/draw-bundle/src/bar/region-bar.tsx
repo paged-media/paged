@@ -43,6 +43,7 @@ import {
   type LivePaintRecipe,
 } from "../commands/live-paint";
 import { getLivePaintFill, setLivePaintFill } from "../handlers/live-paint";
+import { hostHere } from "../open-document";
 import { BAR } from "./messages";
 import {
   createBarStore,
@@ -133,6 +134,7 @@ export async function selectFocusedRegion(
   const read = bar.target.get();
   const face = focusedRegion(bar);
   if (!read || !face) return false;
+  host = hostHere(host);
   const links = await livePaintLinks(host, read.group.id);
   const fill = links.fills.find((f) => f.ref.face === face.id);
   if (!fill) return false;

@@ -28,6 +28,7 @@
 // slide. Every action is one engine mutation, so one undo step. Display
 // glue only: what a slide is comes from SlidesStore.
 
+import { documentStays } from "@paged-media/helpers";
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
 import { subscribeOf, useLive, useNearViewport } from "@paged-media/react-live";
 import { useStrings } from "@paged-media/strings";
@@ -159,8 +160,11 @@ export function makeSlidesPanel(
           disabled={busy}
           onClick={() => {
             setBusy(true);
+            const stays = documentStays(host);
             void newSlide(host, layout, store.activePage())
-              .then((id) => (id ? host.viewport.goToPage(id) : false))
+              .then((id) =>
+                id && stays() ? host.viewport.goToPage(id) : false,
+              )
               .catch((e) => host.log.warn(`paged.slide: ${String(e)}`))
               .finally(() => setBusy(false));
           }}
@@ -238,9 +242,11 @@ export function makeSlidesPanel(
       setMoving(null);
       const m = moveMutation(order, slide.pageId, position - 1);
       if (!m) return;
+      const stays = documentStays(host);
       void host.document
         .mutate(m)
         .then((out) => {
+          if (!stays()) return;
           if (!out.applied) {
             setSaid(t(SLIDES.moveRefused));
             return;

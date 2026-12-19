@@ -125,6 +125,11 @@ export interface CoreObjects {
   /** Pre-71 only: remember a table's story (a `cell:` address carries
    *  none; the old wire's `TableCell` id needs it). A no-op at 71. */
   noteTableStory?(tableId: string, storyId: string): void;
+  /** What stands for the document these questions are put to now; another
+   *  value once another document is on screen (ADR 1117). */
+  shown?(): unknown;
+  /** Is the table's story noted, for the document on screen? */
+  knowsTableStory?(tableId: string): boolean;
   /** Engine changes (mutation / undo / redo / load). */
   onDidChange(listener: () => void): () => void;
   /** Drop derived caches (a host that loads without a broadcast). */
@@ -136,6 +141,9 @@ export interface CoreObjects {
 export interface CreateCoreObjectsOptions {
   /** The engine's protocol, when the caller knows it (skips the probe). */
   protocol?: number | (() => number | undefined);
+  /** The document on screen, for a host whose client does not say
+   *  (`openDocument`) and is the same for every document. */
+  shown?: () => unknown;
 }
 
 /** The first protocol with `Set` / `RequestGet` / `RequestQuery`. */
@@ -164,34 +172,39 @@ export function createCoreObjects(
     return protocol;
   };
 
+  const probe = async (): Promise<number> => {
+    try {
+      const reply = (await getEditor().client.send({
+        kind: "requestQuery",
+        payload: { selector: "doc" },
+      } as never)) as {
+        kind?: string;
+        protocol?: unknown;
+      };
+      const p =
+        typeof reply.protocol === "number"
+          ? reply.protocol
+          : reply.kind === "queryResult"
+            ? OBJECT_MODEL_PROTOCOL
+            : 70;
+      protocol = p;
+      return p;
+    } catch {
+      // No editor yet, or a client that throws on an unknown message:
+      // answer the old seam for now and probe again next time.
+      return 70;
+    }
+  };
+
   async function detect(): Promise<number> {
     const k = known();
     if (k !== null) return k;
-    probing ??= (async () => {
-      try {
-        const reply = (await getEditor().client.send({
-          kind: "requestQuery",
-          payload: { selector: "doc" },
-        } as never)) as {
-          kind?: string;
-          protocol?: unknown;
-        };
-        const p =
-          typeof reply.protocol === "number"
-            ? reply.protocol
-            : reply.kind === "queryResult"
-              ? OBJECT_MODEL_PROTOCOL
-              : 70;
-        protocol = p;
-        return p;
-      } catch {
-        // No editor yet, or a client that throws on an unknown message:
-        // answer the old seam for now and probe again next time.
-        return 70;
-      } finally {
-        probing = null;
-      }
-    })();
+    // Forgotten once it has settled, from outside the probe: with no editor
+    // mounted yet the probe is over before this assignment, and a reset of
+    // its own would come first and leave its answer here for good.
+    probing ??= probe().finally(() => {
+      probing = null;
+    });
     return probing;
   }
 
@@ -215,6 +228,14 @@ export function createCoreObjects(
     query: async (steps) => (await on()).query(steps),
     commit: (mutations, opts) => v70.commit(mutations, opts),
     noteTableStory: (tableId, storyId) => v70.noteTableStory!(tableId, storyId),
+    shown:
+      options.shown ??
+      (() => {
+        const { client } = getEditor();
+        return (
+          (client as { openDocument?: string | null }).openDocument ?? client
+        );
+      }),
     onDidChange: (listener) => v70.onDidChange(listener),
     invalidate: () => v70.invalidate(),
     dispose: () => v70.dispose(),

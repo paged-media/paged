@@ -33,6 +33,7 @@
 // the engine, current: read from the engine's `comments` collection after
 // every document change; written through the engine's comment mutations.
 
+import { documentStays, hostHere } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 
 import type { CommentReply, SlideComment, SlideReport } from "./engine.js";
@@ -293,6 +294,33 @@ export function fileFromRows(rows: readonly EngineCommentRow[]): CommentsFile {
   return { v: 1, byPage };
 }
 
+/** The engine's comments of `host`'s document. */
+async function rowsOf(host: BundleHost): Promise<EngineCommentRow[]> {
+  return (await host.document.collection(
+    "comments" as never,
+  )) as unknown as EngineCommentRow[];
+}
+
+async function apply(host: BundleHost, mutation: Mutation): Promise<void> {
+  const out = await host.document.mutate(mutation as never);
+  if (!out.applied) throw new Error(String(out.error ?? "comment refused"));
+}
+
+/** Move an older deck's comments from the container part into the document;
+ *  the part is emptied so this happens once. */
+async function migrate(host: BundleHost): Promise<boolean> {
+  const old = parseFile(await host.parts.read(COMMENTS_PART));
+  if (!old || Object.values(old.byPage).every((l) => l.length === 0))
+    return false;
+  const ops = commentMutations(old);
+  await apply(host, { op: "batch", args: { ops } });
+  await host.parts.write(
+    COMMENTS_PART,
+    new TextEncoder().encode(JSON.stringify({ v: 1, byPage: {} })),
+  );
+  return true;
+}
+
 /**
  * The deck's comments, kept current from the engine. Pages are addressed by
  * id, so a slide keeps its comments wherever it moves; a deleted slide's
@@ -303,12 +331,16 @@ export class CommentsStore {
   private readonly listeners = new Set<() => void>();
   private readonly disposers: Array<() => void> = [];
   private loading: Promise<void> | null = null;
-  /** Authors made this session, by name (an id once per name). */
+  /** Authors of the open document and those made this session, by name (an
+   *  id once per name; another deck's author of that name has its own). */
   private readonly authors = new Map<string, Author>();
 
   constructor(private readonly host: BundleHost) {
     this.disposers.push(
-      host.document.onDidOpen(() => void this.load()).dispose,
+      host.document.onDidOpen(() => {
+        this.authors.clear();
+        void this.load();
+      }).dispose,
       host.document.onDidChange(() => void this.load()).dispose,
     );
     void this.load();
@@ -337,15 +369,20 @@ export class CommentsStore {
   /** Read the engine's comments again (and, once, move an older deck's
    *  container part into the document). */
   load(): Promise<void> {
+    const here = hostHere(this.host);
+    const stays = documentStays(this.host);
     const job = (async () => {
+      let file: CommentsFile | null = null;
       try {
-        let rows = await this.rows();
-        if (rows.length === 0 && (await this.migrate()))
-          rows = await this.rows();
-        this.file = fileFromRows(rows);
+        let rows = await rowsOf(here);
+        if (rows.length === 0 && (await migrate(here)))
+          rows = await rowsOf(here);
+        file = fileFromRows(rows);
       } catch {
-        this.file = null; // no document open
+        file = null; // no document open
       }
+      if (!stays()) return;
+      this.file = file;
       this.emit();
     })();
     this.loading = job;
@@ -357,11 +394,29 @@ export class CommentsStore {
     await this.loading;
   }
 
+  /** The comments of the document `here` is kept on, whichever is on
+   *  screen by now (an export outlasts a switch). */
+  async of(here: BundleHost): Promise<CommentsFile | null> {
+    await this.ready();
+    return rowsOf(here).then(fileFromRows, () => null);
+  }
+
   /** Put the importer's comments into the document. */
-  async replace(file: CommentsFile): Promise<void> {
+  async replace(file: CommentsFile, here = this.host): Promise<void> {
     const ops = commentMutations(file);
-    if (ops.length > 0) await this.apply({ op: "batch", args: { ops } });
+    if (ops.length > 0) await apply(here, { op: "batch", args: { ops } });
     await this.load();
+  }
+
+  /** The host kept on the document on screen, once its comments are read;
+   *  refused when another one has come meanwhile: the comments and authors
+   *  held are that one's. */
+  private async settled(): Promise<BundleHost> {
+    const here = hostHere(this.host);
+    const stays = documentStays(this.host);
+    await this.ready();
+    if (!stays()) throw new Error("failed: another document is on screen");
+    return here;
   }
 
   /** The name new comments are written under (remembered per user). */
@@ -419,9 +474,9 @@ export class CommentsStore {
     name: string,
     at?: { x: number; y: number } | null,
   ): Promise<SlideComment> {
-    await this.ready();
+    const here = await this.settled();
     const comment = makeComment(this.author(name), text, at);
-    await this.apply({
+    await apply(here, {
       op: "batch",
       args: {
         ops: commentMutations({ v: 1, byPage: { [pageId]: [comment] } }),
@@ -441,10 +496,10 @@ export class CommentsStore {
     text: string,
     name: string,
   ): Promise<CommentReply | null> {
-    await this.ready();
+    const here = await this.settled();
     if (!this.forPage(pageId).some((c) => c.id === id)) return null;
     const author = this.author(name);
-    const made = await this.host.comments.reply(id, text, {
+    const made = await here.comments.reply(id, text, {
       id: author.id,
       name: author.name,
       initials: author.initials,
@@ -470,20 +525,20 @@ export class CommentsStore {
     id: string,
     resolved: boolean,
   ): Promise<boolean> {
-    await this.ready();
+    const here = await this.settled();
     if (!this.forPage(pageId).some((c) => c.id === id)) return false;
-    const done = await this.host.comments.resolve(id, resolved);
+    const done = await here.comments.resolve(id, resolved);
     if (!done.ok) throw new Error(`failed: ${done.reason}`);
     await this.load();
     return true;
   }
 
   async remove(pageId: string, id: string, replyId?: string): Promise<boolean> {
-    await this.ready();
+    const here = await this.settled();
     const c = this.forPage(pageId).find((x) => x.id === id);
     if (!c || (replyId && !c.replies.some((r) => r.id === replyId)))
       return false;
-    const done = await this.host.comments.remove(replyId ?? id);
+    const done = await here.comments.remove(replyId ?? id);
     if (!done.ok) throw new Error(`failed: ${done.reason}`);
     await this.load();
     return true;
@@ -492,32 +547,6 @@ export class CommentsStore {
   dispose(): void {
     for (const d of this.disposers.splice(0)) d();
     this.listeners.clear();
-  }
-
-  private async rows(): Promise<EngineCommentRow[]> {
-    return (await this.host.document.collection(
-      "comments" as never,
-    )) as unknown as EngineCommentRow[];
-  }
-
-  private async apply(mutation: Mutation): Promise<void> {
-    const out = await this.host.document.mutate(mutation as never);
-    if (!out.applied) throw new Error(String(out.error ?? "comment refused"));
-  }
-
-  /** Move an older deck's comments from the container part into the
-   *  document; the part is emptied so this happens once. */
-  private async migrate(): Promise<boolean> {
-    const old = parseFile(await this.host.parts.read(COMMENTS_PART));
-    if (!old || Object.values(old.byPage).every((l) => l.length === 0))
-      return false;
-    const ops = commentMutations(old);
-    await this.apply({ op: "batch", args: { ops } });
-    await this.host.parts.write(
-      COMMENTS_PART,
-      new TextEncoder().encode(JSON.stringify({ v: 1, byPage: {} })),
-    );
-    return true;
   }
 
   private emit(): void {

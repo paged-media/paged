@@ -40,6 +40,7 @@ import {
 
 import { graphicPaintFor, withGraphicPaint } from "./graphic-default";
 import { insertPathMutationFor } from "./insert-path";
+import { hostHere } from "../open-document";
 
 /** Screen-space radius for close-the-path / corner-toggle clicks. */
 const CLICK_TOLERANCE_PX = 8;
@@ -59,10 +60,11 @@ export function createCurvatureHandler(host: BundleHost): GestureHandler {
     const page = pageId;
     reset();
     if (!c || !page) return;
-    void graphicPaintFor(host)
+    const here = hostHere(host);
+    void graphicPaintFor(here)
       .catch(() => null)
       .then((paint) =>
-        host.document.mutate(
+        here.document.mutate(
           withGraphicPaint(
             insertPathMutationFor(page, c.anchors, c.open),
             paint,
@@ -76,7 +78,7 @@ export function createCurvatureHandler(host: BundleHost): GestureHandler {
           );
           return;
         }
-        if (outcome.createdId) await host.selection.set([outcome.createdId]);
+        if (outcome.createdId) await here.selection.set([outcome.createdId]);
       })
       .catch((err) => host.log.warn(`curvature commit failed: ${err}`));
   };

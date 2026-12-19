@@ -260,6 +260,8 @@ fn field_of(name: String, kind: TemplateFieldKind, attributes: &[(String, String
         },
         module: None,
         members: vec![],
+        targets: vec![],
+        place: None,
     }
 }
 

@@ -35,7 +35,7 @@ import {
   ModalDialogTitle,
   operationFeedbackOf,
   placed,
-  scoped,
+  documentScoped,
   scopeOf,
   useEditorScope,
   useEscapeHandler,
@@ -98,7 +98,7 @@ interface Draft {
   members: ElementId[];
 }
 
-const OPEN = scoped("addConstraintDialog", () =>
+const OPEN = documentScoped("addConstraintDialog", () =>
   createValueStore<Draft | null>(null),
 );
 

@@ -31,10 +31,10 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import {
   createValueStore,
+  documentScoped,
   Deferred,
   type EditorScope,
   lazyPart,
-  scoped,
   useEditorScope,
   useScoped,
 } from "@paged-media/shell";
@@ -59,7 +59,7 @@ interface Pending {
   readonly answer: (a: ReplacePictureAnswer) => void;
 }
 
-const ASK = scoped("replacePicture", () => ({
+const ASK = documentScoped("replacePicture", () => ({
   pending: createValueStore<Pending | null>(null),
   mounted: 0,
 }));

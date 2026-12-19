@@ -59,10 +59,18 @@
 // write is retried on the script's reply. A run that names no step (it
 // called `paged.undo()`, or an edit split it) is only fingerprinted.
 //
+// SEVERAL OPEN DOCUMENTS (extensions ADR 1117). Each has an update of its
+// own: its fingerprints, its step numbers (every document counts from zero)
+// and the changes still to handle, all worked on through the host kept on
+// that document. Before another document comes on screen the edits made in
+// this one are followed up; what does not finish in time goes on behind, in
+// the document it belongs to. A document come back to goes on from where it
+// was left.
+//
 // It is on by default; the bundle's storage key `recipes.autoUpdate` set
 // to `false` turns it off (`setRecipeAutoUpdate`).
 
-import { isNotAmendable } from "@paged-media/helpers";
+import { isNotAmendable, perDocument } from "@paged-media/helpers";
 import type {
   BundleHost,
   DocumentChangeEvent,
@@ -84,6 +92,7 @@ import {
 import { takeRecipesRebuiltIn } from "./recipe-steps";
 import { linkIndex, shareLinkIndex } from "../link-index";
 import { addressOf } from "../object-model/shared";
+import { hostHere } from "../open-document";
 
 /** The host feature the automatic update rides on (engine ADR 1004). */
 export const RECIPE_AUTO_UPDATE_FEATURE = "document.mutate.amend@1";
@@ -207,9 +216,10 @@ async function fingerprintOf(
  * A view of `host` whose `document.mutate` and `mutateWithBytes` amend the
  * step `seq` names (and follow the seq each amend answers), and whose
  * `selection.set` leaves the user's selection alone. Everything else is
- * `host`'s own. On a host whose `mutateWithBytes` cannot amend
- * (`document.mutate.amend@2` absent) that door is refused: a write that
- * could not amend must not land as a step of its own.
+ * `host`'s own; `host` is the one kept on the step's document, so whatever
+ * runs through the view stays on it too. On a host whose `mutateWithBytes`
+ * cannot amend (`document.mutate.amend@2` absent) that door is refused: a
+ * write that could not amend must not land as a step of its own.
  */
 function amendingHost(
   host: BundleHost,
@@ -283,7 +293,7 @@ export async function rebuildInStep(
   appliedSeq: number,
   own: Set<number> = new Set(),
 ): Promise<StepRebuild> {
-  const view = amendingHost(host, appliedSeq, own);
+  const view = amendingHost(hostHere(host), appliedSeq, own);
   const rebuilt: string[] = [];
   for (const recipe of recipes) {
     if (view.refused() !== null) break;
@@ -314,36 +324,76 @@ export async function runInStep<T>(
   work: (view: BundleHost) => Promise<T>,
   own: Set<number> = new Set(),
 ): Promise<{ result: T; appliedSeq: number; refused: unknown }> {
-  const view = amendingHost(host, appliedSeq, own);
+  const view = amendingHost(hostHere(host), appliedSeq, own);
   const result = await work(view.host);
   return { result, appliedSeq: view.seq(), refused: view.refused() };
 }
 
 export function contributeRecipeAutoUpdate(host: BundleHost): RecipeAutoUpdate {
-  let rebuilt: readonly string[] = [];
-  const handle = contributeRunning(host, {
-    setRebuilt: (r) => {
-      rebuilt = r;
-    },
-    rebuilt: () => rebuilt,
-  });
-  handles.set(host, handle);
-  return {
-    ...handle,
+  const updates = perDocument(
+    host,
+    () => documentUpdate(hostHere(host)),
+    (update) => update.stop(),
+  );
+  const changed = (change: Pending): void => updates.current.schedule(change);
+  const subs: Disposable[] = [];
+  subs.push(host.document.onDidChange(changed));
+  // A recipe part written (a make records its recipe after the artwork's
+  // commit), as the link index reports it beside the document's changes.
+  subs.push(linkIndex(host).onDidChange(() => changed("baseline")));
+  // Turned on again: take the fingerprints now, so the very next edit is
+  // compared against the document as it is (off, nothing was tracked).
+  subs.push(
+    onRecipeAutoUpdateChange(() => {
+      for (const update of updates.all()) update.schedule("setting");
+    }),
+  );
+  try {
+    subs.push(
+      // A document come back to keeps its fingerprints: only the recipes
+      // made there meanwhile are new.
+      host.document.onDidOpen((e) =>
+        changed(e.returning ? "baseline" : "open"),
+      ),
+    );
+  } catch {
+    /* no open event: the first change takes the baseline */
+  }
+  try {
+    subs.push(
+      host.document.onWillSave((e) =>
+        e.switching ? updates.current.idle() : undefined,
+      ),
+    );
+  } catch {
+    /* a host that announces no save switches no documents either */
+  }
+  changed("open");
+
+  const handle: RecipeAutoUpdate = {
     dispose() {
       handles.delete(host);
-      handle.dispose();
+      for (const s of subs) s.dispose();
+      updates.dispose();
     },
+    idle: () => updates.current.idle(),
+    lastRebuilt: () => updates.current.lastRebuilt(),
   };
+  handles.set(host, handle);
+  return handle;
 }
 
-function contributeRunning(
-  host: BundleHost,
-  out: {
-    setRebuilt: (r: readonly string[]) => void;
-    rebuilt: () => readonly string[];
-  },
-): RecipeAutoUpdate {
+/** The automatic update of one document. */
+interface DocumentUpdate {
+  schedule(change: Pending): void;
+  idle(): Promise<void>;
+  lastRebuilt(): readonly string[];
+  /** The document closed: nothing more is begun. */
+  stop(): void;
+}
+
+/** The automatic update of the document `host` is kept on. */
+function documentUpdate(host: BundleHost): DocumentUpdate {
   /** The fingerprint of each recipe's sources, as last seen. */
   const seen = new Map<string, string>();
   /** The seqs the rebuild's own amends answered. */
@@ -355,7 +405,8 @@ function contributeRunning(
   let queue: Pending[] = [];
   let running: Promise<void> = Promise.resolve();
   let scheduled = false;
-  let disposed = false;
+  let stopped = false;
+  let rebuilt: readonly string[] = [];
 
   const refingerprint = async (
     recipes: Map<string, { recipe: RecipeRef; sources: ElementId[] }>,
@@ -444,7 +495,7 @@ function contributeRunning(
       (a, b) => RECIPE_KINDS.indexOf(a.kind) - RECIPE_KINDS.indexOf(b.kind),
     );
     const step = await rebuildInStep(host, changed, seq, own);
-    out.setRebuilt(step.rebuilt);
+    rebuilt = step.rebuilt;
     if (step.refused !== null) {
       // Lost the race. A script's own host write is the usual case: the
       // script went on writing before the rebuild could join its commit,
@@ -476,7 +527,7 @@ function contributeRunning(
     own.has(change.appliedSeq);
 
   const drain = async (): Promise<void> => {
-    while (queue.length > 0 && !disposed) {
+    while (queue.length > 0 && !stopped) {
       // The rebuild's own commits are not edits — known by now, since the
       // amends that made them have answered. Of the rest, the last one
       // stands for the burst.
@@ -489,7 +540,7 @@ function contributeRunning(
       const rebuiltByCommand = new Set<string>();
       for (const c of changes)
         if (typeof c === "object" && typeof c.appliedSeq === "number")
-          for (const key of takeRecipesRebuiltIn(c.appliedSeq))
+          for (const key of takeRecipesRebuiltIn(host, c.appliedSeq))
             rebuiltByCommand.add(key);
       const edits = changes.filter((c) => typeof c === "object");
       const change =
@@ -508,7 +559,10 @@ function contributeRunning(
     }
   };
 
+  // A change that arrives while a rebuild runs waits for it; own commits
+  // are recognised once their amends have answered.
   const schedule = (change: Pending): void => {
+    if (stopped) return;
     queue.push(change);
     if (scheduled) return;
     scheduled = true;
@@ -525,40 +579,10 @@ function contributeRunning(
     );
   };
 
-  const subs: Disposable[] = [];
-  subs.push(
-    host.document.onDidChange((change) => {
-      if (disposed) return;
-      // A change that arrives while a rebuild runs waits for it; own
-      // commits are recognised once their amends have answered.
-      schedule(change);
-    }),
-  );
-  // A recipe part written (a make records its recipe after the artwork's
-  // commit), as the link index reports it beside the document's changes.
-  subs.push(
-    linkIndex(host).onDidChange(() => {
-      if (!disposed) schedule("baseline");
-    }),
-  );
-  // Turned on again: take the fingerprints now, so the very next edit is
-  // compared against the document as it is (off, nothing was tracked).
-  subs.push(
-    onRecipeAutoUpdateChange(() => {
-      if (!disposed) schedule("setting");
-    }),
-  );
-  try {
-    subs.push(host.document.onDidOpen(() => schedule("open")));
-  } catch {
-    /* no open event: the first change takes the baseline */
-  }
-  schedule("open");
-
   return {
-    dispose() {
-      disposed = true;
-      for (const s of subs) s.dispose();
+    schedule,
+    stop() {
+      stopped = true;
     },
     idle: async () => {
       // A schedule made while waiting extends the chain: wait it out.
@@ -568,6 +592,6 @@ function contributeRunning(
         await last;
       }
     },
-    lastRebuilt: out.rebuilt,
+    lastRebuilt: () => rebuilt,
   };
 }

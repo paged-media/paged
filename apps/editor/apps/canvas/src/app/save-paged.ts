@@ -57,6 +57,9 @@ import type { SaveStateStore } from "@paged-media/repository";
 import {
   askWorkingCopy,
   commitSave,
+  documentScopeOf,
+  documentSessionOf,
+  documentSessionsOf,
   getOpenFileHandle,
   importedSourceName,
   noteDownloadRequested,
@@ -66,6 +69,7 @@ import {
   saveStateOf,
   savesToLibraryOnly,
   setLibraryDestination,
+  showDocumentOf,
   writeBackToOpenFile,
   writeToChosenFile,
   type DestinationChoice,
@@ -129,6 +133,7 @@ export interface SavePagedContext {
     bytes: Uint8Array;
     name: string;
     revision: number;
+    document?: string;
   }) => unknown;
   sourceName: string | null | undefined;
   /** Hands the bytes to the browser as a download (a DOM `<a download>`
@@ -222,8 +227,16 @@ function fromAnswer(answer: WorkingCopyAnswer): Chosen | "cancelled" {
   }
 }
 
-/** The Activity entry of a file that did not take a save (13.12). */
+/** The Activity entry of a file that did not take a save (13.12), one for
+ *  each open document. */
 const CONFLICT_KEY = "paged.save|file-conflict";
+const conflictKeyOf = (scope: EditorScope): string => {
+  const sessions = documentSessionsOf(scope);
+  const key = documentSessionOf(scope)?.key;
+  return sessions.snapshot().open.length > 1 && key
+    ? `${CONFLICT_KEY}|${key}`
+    : CONFLICT_KEY;
+};
 
 /** Open Couldn't update file and keep the failure in Activity, with the
  *  dialog as its remedy. */
@@ -239,19 +252,24 @@ function reportFileConflict(
     reason: t(M.notWritten),
     document: "unchanged",
     source: "paged.save",
-    key: CONFLICT_KEY,
+    key: conflictKeyOf(scope),
     channel: "problem",
     persistent: true,
     remedy: {
       label: t(M.review),
-      run: () => openFileConflict(scope, revision),
+      // Over the document it is about (editor ADR 1250).
+      run: async () => {
+        if (await showDocumentOf(scope)) openFileConflict(scope, revision);
+      },
     },
   });
 }
 
 /** A save reached the file: the Activity entry is resolved. */
 function resolveFileConflict(scope: EditorScope): void {
-  operationFeedbackOf(scope).resolve(CONFLICT_KEY);
+  const feedback = operationFeedbackOf(scope);
+  feedback.resolve(CONFLICT_KEY);
+  feedback.resolve(conflictKeyOf(scope));
 }
 
 /** A save the person called off: said once, the document unchanged (the
@@ -277,10 +295,18 @@ async function baseNameOf(ctx: SavePagedContext): Promise<string> {
   );
 }
 
+/** The save of one document, whichever is on screen when a step of it
+ *  answers (editor ADR 1250, decision 6). */
+const ofItsDocument = (ctx: SavePagedContext): SavePagedContext => ({
+  ...ctx,
+  scope: documentScopeOf(ctx.scope),
+});
+
 /** Save the open document; resolves once every step has reported. A save
  *  of an imported source whose destination question was cancelled stores
  *  nothing and says so. */
-export async function savePagedFile(ctx: SavePagedContext): Promise<void> {
+export async function savePagedFile(asked: SavePagedContext): Promise<void> {
+  const ctx = ofItsDocument(asked);
   const { scope } = ctx;
   // Editor ADR 1248 (A5) — the first save of an imported source asks for a
   // `.paged` destination, which every later save writes to. An embedding
@@ -306,7 +332,8 @@ export async function savePagedFile(ctx: SavePagedContext): Promise<void> {
  * later saves is a save (the state says so); one that is not changes no
  * state and says where it went. The original file is never written.
  */
-export async function savePagedCopy(ctx: SavePagedContext): Promise<void> {
+export async function savePagedCopy(asked: SavePagedContext): Promise<void> {
+  const ctx = ofItsDocument(asked);
   const { scope } = ctx;
   const handle = getOpenFileHandle(scope);
   const base = await baseNameOf(ctx);
@@ -431,7 +458,14 @@ async function runSave(
   if (ctx.hostSave) {
     report.dispatch({ type: "sync-started", target: { kind: "host" } });
     try {
-      await ctx.hostSave({ bytes, name: baseName, revision: savedRevision });
+      const several = documentSessionsOf(scope).multiple();
+      const document = several ? documentSessionOf(scope)?.key : undefined;
+      await ctx.hostSave({
+        bytes,
+        name: baseName,
+        revision: savedRevision,
+        ...(document !== undefined ? { document } : {}),
+      });
     } catch (err) {
       report.dispatch({
         type: "sync-failed",

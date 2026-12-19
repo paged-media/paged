@@ -43,6 +43,7 @@ import { fixturePath } from "./harness/fixtures";
 
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { activateTool } from "./harness/viewport";
 
 const XLSX_FIXTURE = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -265,7 +266,7 @@ test.describe("E2E sheet modal session (K-1 live validation + ADR-012)", () => {
     // owned) table frame: the C-4 interception must route into the
     // sheet edit context instead of placing a caret into the compiled
     // table text.
-    await page.locator('[data-tool-slot="type"]').click();
+    await activateTool(page, "type");
     const at = await elementScreenCenter(page, frame);
     expect(at).not.toBeNull();
     await page.mouse.click(at!.x, at!.y);

@@ -58,6 +58,7 @@ import { useAdaptiveWorkspace } from "../../cockpit/workspace-class";
 import { useChromeRegions } from "../../state/chrome-regions";
 import { useCompactLayout, useEditorWidth } from "../../state/compact";
 import { useDensity } from "../../state/density";
+import { PerDocument } from "../../state/documents/per-document";
 import { useOptionalEditContextStack } from "../../state/edit-context-stack";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
@@ -232,7 +233,12 @@ export function DirectBody({
               display: shows("contextToolbar") ? undefined : "none",
             }}
           >
-            <DirectBar paged={paged} />
+            {/* A field of the bar that is being typed in, and what its
+             *   controls last read, are of the document they were drawn
+             *   for. */}
+            <PerDocument>
+              <DirectBar paged={paged} />
+            </PerDocument>
           </div>
         )}
 

@@ -62,6 +62,7 @@ import {
 } from "./preview-shapes";
 import { serial } from "./serial";
 import { bootWarpKernel } from "../warp-kernel";
+import { hostHere, isOnScreen } from "../open-document";
 
 const PICK_PX = 7;
 const PIN_PX = 4;
@@ -90,12 +91,15 @@ export function createPuppetWarpHandler(
   /** What the session last wrote (or read), to notice outside edits. */
   let expected = "";
   let pageId: string | null = null;
+  /** The document of the last press: the queue may still be at work on it
+   *  when the tool is put away. */
+  let here = host;
 
   const snapshotOfTargets = (ts: readonly DistortTarget[]) =>
     JSON.stringify(ts.map((t) => t.table.anchors));
 
   const draw = (snap: PuppetWarpSnapshot) => {
-    if (!pageId) return;
+    if (!pageId || !isOnScreen(here)) return;
     const page = pageId;
     const shapes: ToolPreviewShape[] = [];
     if (reader.select("showMesh") === "on")
@@ -121,19 +125,19 @@ export function createPuppetWarpHandler(
     sessionKey = "";
     expected = "";
     pageId = null;
-    host.overlay.setToolPreviews(null);
+    if (isOnScreen(here)) host.overlay.setToolPreviews(null);
   };
 
   /** Make sure the session matches the selection and the artwork. */
   const ensureSession = async (): Promise<boolean> => {
-    const ids = host.selection
+    const ids = here.selection
       .get()
       .filter((i) => EDITABLE_PATH_KINDS.has(i.kind));
     if (ids.length === 0) {
       clear();
       return false;
     }
-    const read = await readDistortTargets(host, ids);
+    const read = await readDistortTargets(here, ids);
     const onPage = read.filter((t) => t.pageId === read[0]?.pageId);
     const key = keyOf(onPage.map((t) => t.id));
     if (machine && key === sessionKey && snapshotOfTargets(onPage) === expected)
@@ -178,14 +182,14 @@ export function createPuppetWarpHandler(
     if (!snap.commit) return;
     const owned = targets;
     const applied = await writeDistorted(
-      host,
+      here,
       "puppet warp",
       snap.commit.map((page, i) => ({ target: owned[i]!, page })),
     );
     if (applied) {
       // The session's own write is not an outside edit.
       const after = await readDistortTargets(
-        host,
+        here,
         owned.map((t) => t.id),
       );
       expected = snapshotOfTargets(after);
@@ -199,6 +203,7 @@ export function createPuppetWarpHandler(
 
   return {
     onActivate(paged) {
+      here = hostHere(host);
       reader.attach(paged);
       queue.run(async () => {
         await ensureSession();
@@ -210,6 +215,7 @@ export function createPuppetWarpHandler(
     },
     onPointerDown(e) {
       if (e.button !== 0 || !e.pageId || !e.pagePoint) return;
+      here = hostHere(host);
       const point = e.pagePoint;
       const page = e.pageId;
       const alt = e.modifiers.alt;

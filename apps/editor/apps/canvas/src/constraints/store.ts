@@ -27,7 +27,7 @@ import { useSyncExternalStore } from "react";
 
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   useScoped,
   type EditorScope,
 } from "@paged-media/shell";
@@ -49,7 +49,7 @@ const EMPTY: ConstraintSnapshot = {
   pending: false,
 };
 
-const STATE = scoped("designConstraints", () =>
+const STATE = documentScoped("designConstraints", () =>
   createValueStore<ConstraintSnapshot>(EMPTY),
 );
 
@@ -60,7 +60,7 @@ export interface FixPreview {
   ghosts: ReadonlyArray<{ pageId: string; box: Box }>;
 }
 
-const PREVIEW = scoped("fixPreview", () =>
+const PREVIEW = documentScoped("fixPreview", () =>
   createValueStore<FixPreview | null>(null),
 );
 

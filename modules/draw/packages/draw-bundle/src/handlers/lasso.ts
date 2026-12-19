@@ -79,6 +79,7 @@ import {
 import { leafIdsOf } from "../commands/select-same";
 import { supportsPathOps } from "../commands/path-ops";
 import { LASSO_OPTIONS, createToolOptionsReader } from "../tool-options";
+import { hostHere } from "../open-document";
 
 /** Screen-space decimation floor between recorded lasso points. */
 const MIN_SAMPLE_PX = 3;
@@ -280,13 +281,14 @@ export function createLassoSelectHandler(host: BundleHost): GestureHandler {
     onPage: string,
     rule: LassoMode,
   ) => {
-    const roots = await host.document.tree();
+    const here = hostHere(host);
+    const roots = await here.document.tree();
     const leaves = leafIdsOf(roots);
     if (leaves.length === 0) {
-      await host.selection.set([]);
+      await here.selection.set([]);
       return;
     }
-    const items = (await host.document.elementGeometry(leaves)).filter(
+    const items = (await here.document.elementGeometry(leaves)).filter(
       (i) => i.pageId === onPage,
     );
     const matches =
@@ -294,11 +296,11 @@ export function createLassoSelectHandler(host: BundleHost): GestureHandler {
         ? lassoMatches(items, polygon)
         : lassoIntersections(
             items,
-            await readLassoOutlines(host, items),
+            await readLassoOutlines(here, items),
             polygon,
           );
     // Empty region ⇒ selection clears (the marquee convention).
-    await host.selection.set(matches);
+    await here.selection.set(matches);
   };
 
   return {

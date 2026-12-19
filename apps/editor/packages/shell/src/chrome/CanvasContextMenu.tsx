@@ -47,7 +47,7 @@ import {
 } from "../components/ui/dropdown-menu";
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   useEditorScope,
   type EditorScope,
 } from "../state/editor-scope";
@@ -86,7 +86,7 @@ export interface ContextMenuEntry {
 const CONTEXT_MENU_SURFACE = "canvasContextMenu";
 
 /** Where the menu is open (client space), per editor; null: closed. */
-const MENU_AT = scoped("canvasContextMenu", () =>
+const MENU_AT = documentScoped("canvasContextMenu", () =>
   createValueStore<ContextMenuAt | null>(null),
 );
 

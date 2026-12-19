@@ -88,6 +88,7 @@ import {
   undoStepsSince,
   type Workload,
 } from "./workload";
+import { oneDocument } from "../one-document";
 
 type MakeHandler = (host: BundleHost) => GestureHandler;
 
@@ -749,13 +750,15 @@ describe("perf budgets — the freehand tools", () => {
               : target.mutate(mutation);
         },
       });
-      return new Proxy(host, {
-        get(target, prop, receiver) {
-          return prop === "document"
-            ? document
-            : Reflect.get(target, prop, receiver);
-        },
-      });
+      return oneDocument(
+        new Proxy(host, {
+          get(target, prop, receiver) {
+            return prop === "document"
+              ? document
+              : Reflect.get(target, prop, receiver);
+          },
+        }),
+      );
     };
 
     /** The document is the workload again: every lift below ends here. */

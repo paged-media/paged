@@ -81,6 +81,7 @@ import {
 } from "../../src";
 import { openHost } from "../headless/host";
 import { F4_OVERLAP, type CorpusFixture } from "../fixtures/corpus";
+import { oneDocument } from "../one-document";
 
 // ------------------------------------------------------------- geometry
 
@@ -501,10 +502,12 @@ function withRecordedLog(host: BundleHost, sink: string[]): BundleHost {
     warn: (...args: unknown[]) => void sink.push(args.map(String).join(" ")),
     error: (...args: unknown[]) => void sink.push(args.map(String).join(" ")),
   };
-  return new Proxy(host, {
-    get: (target, prop, receiver) =>
-      prop === "log" ? log : (Reflect.get(target, prop, receiver) as unknown),
-  });
+  return oneDocument(
+    new Proxy(host, {
+      get: (target, prop, receiver) =>
+        prop === "log" ? log : (Reflect.get(target, prop, receiver) as unknown),
+    }),
+  );
 }
 
 /** The id of the record a command just appended to its library — read

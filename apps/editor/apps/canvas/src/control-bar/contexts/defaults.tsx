@@ -28,7 +28,7 @@
 
 import {
   createValueStore,
-  scoped,
+  documentScoped,
   useObjectModel,
   useObjectProperty,
   useRegistries,
@@ -63,7 +63,7 @@ export interface DefaultsTriple {
 }
 
 /** The defaults before the last change made on the bar (null: none). */
-const PREVIOUS_DEFAULTS = scoped<ValueStore<DefaultsTriple | null>>(
+const PREVIOUS_DEFAULTS = documentScoped<ValueStore<DefaultsTriple | null>>(
   "paged.objectBar.previousDefaults",
   () => createValueStore<DefaultsTriple | null>(null),
 );

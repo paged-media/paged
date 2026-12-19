@@ -30,6 +30,7 @@ import {
   createValueStore,
   ModalDialog,
   ModalDialogTitle,
+  documentScoped,
   scoped,
   scopeOf,
   useRegistries,
@@ -93,7 +94,7 @@ export function reflectPayloadFor(
 }
 
 /** The addresses the dialog acts on, or null when it is closed. */
-const OPEN = scoped("reflectDialog", () =>
+const OPEN = documentScoped("reflectDialog", () =>
   createValueStore<readonly string[] | null>(null),
 );
 

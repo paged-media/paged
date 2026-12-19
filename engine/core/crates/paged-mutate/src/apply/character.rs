@@ -264,6 +264,8 @@ pub(super) fn apply_character_property_in(
         PropertyPath::CharacterUnderline
             | PropertyPath::CharacterStrikethru
             | PropertyPath::CharacterHighlightColor
+            | PropertyPath::CharacterStrokeColor
+            | PropertyPath::CharacterStrokeWeight
             | PropertyPath::CharacterUnderlineType
             | PropertyPath::CharacterUnderlineColor
             | PropertyPath::CharacterDoubleStrikethrough

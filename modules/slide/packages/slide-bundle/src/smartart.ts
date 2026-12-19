@@ -33,6 +33,8 @@ import type {
   MutationInput,
 } from "@paged-media/plugin-api";
 
+import { hostHere } from "@paged-media/helpers";
+
 import { storiesOf } from "./format-painter.js";
 import { LABEL_KEY } from "./object-model.js";
 
@@ -290,6 +292,14 @@ export class SmartArtStore implements Disposable {
         this.host.selection.onDidChange((ids) => void this.refresh(ids)),
       );
       this.subs.push(this.host.document.onDidChange(again));
+      // Another document: its own selection, and its own diagram.
+      this.subs.push(
+        this.host.document.onDidOpen(() => {
+          this.selected = null;
+          this.art = null;
+          again();
+        }),
+      );
       again();
     }
     return () => {
@@ -316,7 +326,8 @@ export class SmartArtStore implements Disposable {
 
   async setText(pointId: string, text: string): Promise<boolean> {
     if (!this.art) return false;
-    const ok = await setPointText(this.host, this.art, pointId, text);
+    const here = hostHere(this.host);
+    const ok = await setPointText(here, this.art, pointId, text);
     await this.refresh();
     return ok;
   }

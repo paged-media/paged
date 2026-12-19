@@ -34,7 +34,7 @@ import {
   currentLibraryRef,
   getLibrary,
   libraryVersion,
-  scoped,
+  documentScoped,
   subscribeLibrary,
   useEditorScope,
   usePaged,
@@ -105,7 +105,7 @@ type LibrarySnapshot = {
   doc: ReturnType<typeof currentLibraryDocument>;
   openRef: string | null;
 };
-const LIBRARY_VIEW = scoped("variantsPanelView", (scope) => {
+const LIBRARY_VIEW = documentScoped("variantsPanelView", (scope) => {
   let snap: LibrarySnapshot | null = null;
   return {
     subscribe: (listener: () => void) => subscribeLibrary(scope, listener),

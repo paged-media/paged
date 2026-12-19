@@ -71,6 +71,7 @@ import {
   Icon,
   StatusPill,
   groupSpreads,
+  revealing,
   useDeclaredPageNoun,
   useSelection,
   printOutputFacts,
@@ -468,7 +469,7 @@ export function DocumentMapPanel(_props: PanelProps) {
   const lensActions: LensActions = {
     goToPage: (index) => jumpToIndices([index]),
     selectAndShow: (ids) => {
-      void (async () => {
+      void revealing(mapScope, async () => {
         const applied = await client.setElementSelection(ids, "replace");
         selection.setElementSelection(applied);
         const geometry = await client.elementGeometry(applied);
@@ -476,7 +477,7 @@ export function DocumentMapPanel(_props: PanelProps) {
         const pageId = geometry.find((g) => g.pageId != null)?.pageId;
         const index = pageId && handle ? handle.pageIds.indexOf(pageId) : -1;
         if (index >= 0) jumpToIndices([index]);
-      })().catch(() => {
+      }).catch(() => {
         /* the item went away meanwhile: nothing to show */
       });
     },

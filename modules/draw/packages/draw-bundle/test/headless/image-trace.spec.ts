@@ -125,6 +125,7 @@ import {
 } from "../fixtures/corpus";
 import { openHost } from "./host";
 import { runThrough, type LaneName } from "./one-batch";
+import { oneDocument } from "../one-document";
 
 const IMAGE = { kind: "rectangle", id: F7_PLACED_IMAGE.imageId } as ElementId;
 const poly = (id: string): ElementId => ({ kind: "polygon", id }) as ElementId;
@@ -1071,26 +1072,28 @@ function hostWith(
     (level: string) =>
     (...args: unknown[]): void =>
       void logs.push(`${level}: ${args.map(String).join(" ")}`);
-  return new Proxy(host, {
-    get(target, prop, receiver) {
-      if (prop === "log") {
-        return {
-          debug: note("debug"),
-          info: note("info"),
-          warn: note("warn"),
-          error: note("error"),
-        };
-      }
-      if (workers) {
-        if (prop === "workers") return workers;
-        if (prop === "supports") {
-          return (feature: string) =>
-            feature === "workers@1" ? true : target.supports(feature);
+  return oneDocument(
+    new Proxy(host, {
+      get(target, prop, receiver) {
+        if (prop === "log") {
+          return {
+            debug: note("debug"),
+            info: note("info"),
+            warn: note("warn"),
+            error: note("error"),
+          };
         }
-      }
-      return Reflect.get(target, prop, receiver);
-    },
-  });
+        if (workers) {
+          if (prop === "workers") return workers;
+          if (prop === "supports") {
+            return (feature: string) =>
+              feature === "workers@1" ? true : target.supports(feature);
+          }
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    }),
+  );
 }
 
 describe("draw conformance — IMAGE TRACE off the calling thread", () => {

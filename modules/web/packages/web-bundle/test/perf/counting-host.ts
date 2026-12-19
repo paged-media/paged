@@ -30,7 +30,10 @@
 // every function call by its dotted door name (`document.mutate`,
 // `storage.parts.read`, …) and forwards it untouched. A door that RETURNS a
 // surface (`contribute.sceneLayer()`) is wrapped too, so its methods count
-// as `contribute.sceneLayer().submit`. Nothing is mocked: the engine still
+// as `contribute.sceneLayer().submit`. `forDocument`'s host is the same doors
+// kept on one document: its calls count under the same names, and asking for
+// it (or for `document.activeId`) costs no round trip and is not counted.
+// Nothing is mocked: the engine still
 // answers, so a budget and a behaviour assertion share one command.
 //
 // Hand the WRAPPED host to the command under test. A bundle activated
@@ -74,6 +77,9 @@ export interface WorkLog {
   /** A frozen copy of the counts as they stand. */
   snapshot(): WorkLog;
 }
+
+/** Answered from what the host holds: no work to count. */
+const FREE = new Set(["forDocument", "document.activeId"]);
 
 const NOT_A_READ = new Set([
   "document.mutate",
@@ -123,6 +129,7 @@ export function countingHost(
   };
 
   const note = (door: string, args: unknown[]): void => {
+    if (FREE.has(door)) return;
     bump(door);
     if (capture.has(door)) (captured[door] ??= []).push(args);
     if (door === "document.collection") {
@@ -149,6 +156,8 @@ export function countingHost(
             note(door, args);
             const result = Reflect.apply(value, obj, args) as unknown;
             observe(door, args, result);
+            if (door === "forDocument" && result)
+              return wrap(result as object, "");
             // A door that hands back a SURFACE (not a promise): count its
             // methods too, as `<door>().<method>`.
             return isPlainObject(result) ? wrap(result, `${door}()`) : result;

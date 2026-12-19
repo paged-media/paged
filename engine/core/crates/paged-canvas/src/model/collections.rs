@@ -315,6 +315,7 @@ impl CanvasModel {
                         },
                         position: g.location,
                         page_index: g.page_index,
+                        locked: g.locked,
                     })
                     .collect();
                 // InDesign names no spread; its Pages panel labels one by
@@ -432,7 +433,7 @@ impl CanvasModel {
     /// Every built page's folio, by page id: its baked `Name`, else the
     /// label the section rules give it — the walk the renderer makes for
     /// page-number markers, so a page reads the number it prints.
-    pub(super) fn page_folios(&self) -> HashMap<String, String> {
+    pub(crate) fn page_folios(&self) -> HashMap<String, String> {
         let names: HashMap<&str, Option<&str>> = self
             .scene
             .spreads

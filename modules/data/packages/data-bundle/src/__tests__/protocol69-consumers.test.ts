@@ -657,13 +657,17 @@ describe("a variable placed at the caret is sent in the caret's unit (protocol 6
 // ── 3. merge to a new document ──────────────────────────────────────────────
 
 describe("merge to a new document (D-26) [data.lower.merge-writer]", () => {
-  function docsHost(docs?: { declined?: boolean }) {
+  function docsHost(docs?: { declined?: boolean; shows?: string }) {
     const calls: string[] = [];
     let opened: Uint8Array | null = null;
     // The editor announces the opened document (documentLoaded); here the
     // test plays that part.
     const announce: { to: (() => void) | null } = { to: null };
-    const host = {
+    // `shows`: an editor with tabs, and the one on screen once the copy
+    // ("copy") is open.
+    let active = "a";
+    const heard = new Set<(e: { docId: string }) => void>();
+    const host: BundleHost = {
       manifest: { id: "media.paged.data", version: "0.0.1" },
       log: silent,
       // Without `docs` the host wires no documents backend.
@@ -687,7 +691,17 @@ describe("merge to a new document (D-26) [data.lower.merge-writer]", () => {
         meta: async () => ({ activePage: "p1", documentName: "Catalog" }),
         collection: async () => [{ selfId: "p1" }],
         tree: async () => [],
+        ...(docs?.shows
+          ? {
+              activeId: () => active,
+              onDidOpen: (l: (e: { docId: string }) => void) => {
+                heard.add(l);
+                return { dispose: () => void heard.delete(l) };
+              },
+            }
+          : {}),
       },
+      ...(docs?.shows ? { forDocument: () => host } : {}),
       ...(docs
         ? {
             documents: {
@@ -699,6 +713,11 @@ describe("merge to a new document (D-26) [data.lower.merge-writer]", () => {
                 calls.push(`open:${o?.name}`);
                 opened = bytes;
                 if (docs.declined) return { opened: false, reason: "declined" };
+                if (docs.shows)
+                  for (const id of new Set(["copy", docs.shows])) {
+                    active = id;
+                    for (const l of [...heard]) l({ docId: id });
+                  }
                 setTimeout(() => announce.to?.(), 0);
                 return { opened: true, pageIds: ["p1"] };
               },
@@ -762,6 +781,36 @@ describe("merge to a new document (D-26) [data.lower.merge-writer]", () => {
     expect([...h.opened()!]).toEqual([1, 2, 3]);
     expect(r.ok).toBe(true);
     expect(merged.map((m) => m.template)).toEqual(["consume"]);
+  });
+
+  it("merges in the copy, or not at all where another document is on screen by then [data.lower.merge-writer]", async () => {
+    for (const shows of ["copy", "other"]) {
+      const h = docsHost({ shows });
+      const merged: unknown[] = [];
+      const s = await sessionWith(h.host, engine(), {
+        probeTemplate: async () => ({ ok: true, diagnostics: [] }),
+        mergeRecords: async (_h: unknown, _r: unknown, o: unknown) => {
+          merged.push(o);
+          return {
+            ok: true,
+            plan: null,
+            pages: [],
+            records: [],
+            overset: [],
+            mutateCalls: 1,
+            diagnostics: [],
+          };
+        },
+      });
+      s.addQuery("q", "SELECT 1", "recordStream");
+      h.host.document.onDidOpen((e) => void s.documentOpened(e));
+      const r = await s.mergeRecords({
+        query: "q",
+        destination: "newDocument",
+      });
+      expect(r.ok).toBe(shows === "copy");
+      expect(merged).toHaveLength(shows === "copy" ? 1 : 0);
+    }
   });
 
   it("the user keeps the current document: nothing merged [data.lower.merge-writer]", async () => {

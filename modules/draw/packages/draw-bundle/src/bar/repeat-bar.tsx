@@ -65,6 +65,7 @@ import {
   watchSelectionAndDocument,
   type LiveRead,
 } from "./store";
+import { hostHere } from "../open-document";
 
 /** The selected repeat, as the document has it. */
 export interface RepeatReading {
@@ -176,6 +177,7 @@ export async function updateSelectedRepeat(
   bar: RepeatBar,
   patch: Partial<RepeatParams>,
 ): Promise<void> {
+  host = hostHere(host);
   const reading = bar.get();
   if (!reading) return;
   const address = addressOf("repeat", reading.repeat);

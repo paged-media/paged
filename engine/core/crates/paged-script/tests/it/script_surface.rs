@@ -80,6 +80,7 @@ fn ops_the_bridge_names() -> BTreeSet<String> {
         include_str!("../../src/labels.rs"),
         include_str!("../../src/provenance.rs"),
         include_str!("../../src/provenance/edits.rs"),
+        include_str!("../../src/provenance/panel_gaps.rs"),
         include_str!("../../src/hyperlinks.rs"),
     ]
     .concat();
@@ -176,7 +177,7 @@ fn every_reason_is_a_reason() {
 /// The bridge's own count, so the headline number in the module doc
 /// cannot drift from the code without a failure.
 #[test]
-fn the_script_surface_reaches_214_of_215() {
+fn the_script_surface_reaches_219_of_220() {
     // 144 of 145: v0.71.13 added insertFootnote and deleteFootnote (ADR
     // 163), deleteHyperlink and editHyperlink (ADR 164) and
     // updateTableOfContents (ADR 165); v72 generateIndex (ADR 168),
@@ -207,9 +208,11 @@ fn the_script_surface_reaches_214_of_215() {
     // replaceFont, setBookmarkDestination, the six article edits,
     // anchorFrame and setStyleExportTag (engine ADR 1394); v93
     // removePicture, fitFrame, setHiddenTextView and duplicateSpread (engine
-    // ADR 1397) and releaseAnchoredFrame (engine ADR 1500).
-    assert_eq!(ops_the_bridge_names().len(), 215);
-    assert_eq!(paged_wire::MUTATION_NAMES.len(), 216);
+    // ADR 1397), setTargetEffectProperty, setGuideLocked and moveFrameToPage
+    // (engine ADR 1398), applyFieldRemedy (engine ADR 1399) and
+    // releaseAnchoredFrame (engine ADR 1500).
+    assert_eq!(ops_the_bridge_names().len(), 219);
+    assert_eq!(paged_wire::MUTATION_NAMES.len(), 220);
 }
 
 /// The names the bridge actually installs, read out of `install_bridge`
@@ -254,7 +257,7 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
     // fonts functions (engine ADRs 1330, 1331), `xml::install` the XML
     // structure's (engine ADRs 1002, 1358) and `labels::install` the
     // labels' (engine ADR 1343) and `provenance::install` the direct
-    // editor's reads and writes (engine ADRs 1389, 1390), each from its own table:
+    // editor's reads and writes (engine ADRs 1389, 1390, 1398), each from its own table:
     // `("name", function, length, …)`.
     let documents = include_str!("../../src/documents.rs");
     let xml = include_str!("../../src/xml.rs");
@@ -262,6 +265,7 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
     let provenance = include_str!("../../src/provenance.rs");
     let lookups = include_str!("../../src/provenance/lookups.rs");
     let edits = include_str!("../../src/provenance/edits.rs");
+    let panel_gaps = include_str!("../../src/provenance/panel_gaps.rs");
     for (docs, anchor) in [
         (documents, "pub(crate) fn install_jobs("),
         (documents, "pub(crate) fn install("),
@@ -270,6 +274,7 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
         (provenance, "pub(crate) fn install("),
         (lookups, "pub(super) fn functions("),
         (edits, "pub(super) fn functions("),
+        (panel_gaps, "pub(super) fn functions("),
     ] {
         let at = docs
             .find(anchor)

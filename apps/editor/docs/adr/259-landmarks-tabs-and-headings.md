@@ -23,7 +23,8 @@ headings (panel titles were styled text).
   ArrowRight (wrapping), Home and End move to a tab and open it, Delete closes it. The panel is
   the `tabpanel` its tab labels. With one tab open there is no strip and no tabpanel role.
 - **A panel's title is an `h2`** (the kit's `PanelHeader`), so a heading list names every open
-  panel.
+  panel. On Direct Layout the tab is the title a reader sees, and the group carries its active
+  panel's title as a visually hidden `h2` (2026-12-19).
 
 ## Consequences
 

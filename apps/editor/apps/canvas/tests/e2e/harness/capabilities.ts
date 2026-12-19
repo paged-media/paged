@@ -141,6 +141,16 @@
 // the bookmark ops on the `navigation` fixture (its cross-reference
 // source and its two bookmarks). None has an editor UI of its own yet.
 
+// 2026-12-18: protocol 93 (engine ADR 1398). AC-E2E-CAPS-COVER named three
+// new Mutation ops: setTargetEffectProperty, setGuideLocked and
+// moveFrameToPage. Each got a real-args probe on the geometry fixture: an
+// effect field on a scratch frame's stroke, a scratch guide locked, a
+// scratch frame moved onto a scratch page of another spread.
+// 2026-12-18: engine ADR 1399. applyFieldRemedy puts a remedy the
+// template's author approved in force on one of a field's targets; its
+// probe makes the `text` fixture's first frame a field that approves two
+// lines, then applies them to it.
+
 // 2026-12-19: protocol 93 (engine ADR 1397). AC-E2E-CAPS-COVER named four
 // new Mutation ops: removePicture and fitFrame (probed on a scratch frame
 // given PNG bytes), setHiddenTextView (view state, as setProofSetup) and
@@ -908,6 +918,27 @@ export const CAPABILITIES: Capability[] = [
     op: "duplicateSpread",
     status: "supported",
     note: "proto 93, ADR 1397; {spread}; probed on the first page's spread",
+  },
+  // Protocol 93, engine ADR 1398 (the last panels' edits): three Mutation ops.
+  {
+    op: "setTargetEffectProperty",
+    status: "supported",
+    note: "proto 93, ADR 1398; {elementId, target: fill|stroke|content, path, value}; probed with a drop shadow on a scratch frame's stroke",
+  },
+  {
+    op: "setGuideLocked",
+    status: "supported",
+    note: "proto 93, ADR 1398; {guideId, locked}; probed on a scratch guide",
+  },
+  {
+    op: "moveFrameToPage",
+    status: "supported",
+    note: "proto 93, ADR 1398; {frameId, pageId, transform}; probed with a scratch frame onto a scratch page of another spread",
+  },
+  {
+    op: "applyFieldRemedy",
+    status: "supported",
+    note: "engine ADR 1399; {field, frameId, remedy?}; probed on the text fixture's first frame made a field that approves two lines",
   },
   {
     op: "releaseAnchoredFrame",

@@ -1286,6 +1286,17 @@ export const HOST_MENU_ADDITIONS: readonly MenuMove[] = [
     "paged.view.focusWorkspaceOptions",
     "View/Focus workspace options…",
   ),
+  // Several documents in one window (editor ADR 1250).
+  row(
+    "Window/Documents/Next document",
+    "paged.document.next",
+    "Window/Documents/Next document",
+  ),
+  row(
+    "Window/Documents/Previous document",
+    "paged.document.previous",
+    "Window/Documents/Previous document",
+  ),
   // The rows chapter 08 adds beside the moves (08.01, 08.03, 08.04,
   // 08.06, 08.10): a second route to a panel or command already in the
   // menus, or a new action.

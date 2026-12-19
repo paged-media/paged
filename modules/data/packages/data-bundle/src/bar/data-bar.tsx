@@ -45,6 +45,7 @@ import type {
   ControlProps,
   Disposable,
 } from "@paged-media/plugin-api";
+import { documentStays } from "@paged-media/helpers";
 import { t, useStrings } from "@paged-media/strings";
 import {
   useRef,
@@ -115,9 +116,11 @@ export function makeDataBar(
       showStep("connect");
       return false;
     }
+    // The file is for the document it was picked in.
+    const stays = documentStays(host);
     const picked = await host.shell.pickFile({ accept: [...IMPORT_ACCEPT] });
     const file = picked[0];
-    if (!file) return false;
+    if (!file || !stays()) return false;
     await session.importFile(file.name, file.bytes);
     showStep("connect");
     return true;
@@ -615,6 +618,7 @@ export function contributeDataBar(
   const sub = session.onDidChange(update);
   return () => {
     sub.dispose();
+    view.dispose();
     for (const d of live) d.dispose();
     live = [];
   };

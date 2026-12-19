@@ -465,6 +465,9 @@ export const SELECTOR_KINDS = new Set<string>([
   // Placeholder fields (`field:<story>@<offset>`): core's selector kind;
   // without it `field` / `story > field` failed to parse and answered [].
   "field",
+  // A labelled run of text (engine ADR 1398): `storyRange[label.<key>…]`
+  // finds the text a binding's oid names wherever it now stands.
+  "storyRange",
 ]);
 
 /** Split a selector into step tokens and combinators, respecting brackets

@@ -98,6 +98,7 @@ import {
 } from "./bake-to-document";
 import { resolveBindings, resolveDocumentVars } from "./bindings";
 import { loadWebEngine } from "./engine-loader";
+import { hostHere, onScreen } from "./open-document";
 import { ingestHtml } from "./panels/ingest";
 import {
   DOCUMENT_VALUE_KEY,
@@ -769,6 +770,9 @@ async function planWebOps(
       }
     }
     if (values) extra.push(await documentValuesMutation(host, values));
+    // The registry commits into the document on screen.
+    if (!onScreen(host))
+      throw new Rejected("the document was left before the change was made");
     const labels: Array<{ id: ElementId; labelValue: string }> = [];
     const parts: PartChange[] = [];
     for (const [id, source] of planned) {
@@ -816,13 +820,22 @@ function typedCommands(
   host: BundleHost,
   options: WebObjectModelOptions = {},
 ): TypedCommandContribution[] {
+  // A handler's `host` is kept on the document the command began in.
   const cmd = <A, R>(
     id: string,
-    handler: TypedCommandContribution<A, R>["handler"],
-  ): TypedCommandContribution =>
-    ({ ...decl(id), handler }) as TypedCommandContribution;
+    handler: (
+      ctx: Parameters<TypedCommandContribution<A, R>["handler"]>[0],
+      args: A,
+      host: BundleHost,
+    ) => ReturnType<TypedCommandContribution<A, R>["handler"]>,
+  ): TypedCommandContribution => {
+    const inDocument: TypedCommandContribution<A, R>["handler"] = (ctx, args) =>
+      handler(ctx, args, hostHere(host));
+    return { ...decl(id), handler: inDocument } as TypedCommandContribution;
+  };
   /** Thread / unthread through `objects.set(webFrame.flow)`: one undo step. */
   const editFlow = async (
+    host: BundleHost,
     objects: {
       get: (a: Address, p: string) => Promise<ObjectValue>;
       set: (
@@ -872,6 +885,7 @@ function typedCommands(
   /** Insert a frame on `page` at `bounds` carrying `source`: ONE batch
    *  (insertFrame + the label on the frame it mints), one undo step. */
   const insertSource = async (
+    host: BundleHost,
     page: string,
     bounds: [number, number, number, number],
     source: WebFrameSource,
@@ -916,12 +930,13 @@ function typedCommands(
   return [
     cmd<{ page: string; bounds: number[]; html: string; css: string }, unknown>(
       "media.paged.web.command.insertWebFrame",
-      (_ctx, args) => {
+      (_ctx, args, host) => {
         const blank = args.html.length === 0 && args.css.length === 0;
         const source: WebFrameSource = blank
           ? DEFAULT_SOURCE
           : { ...DEFAULT_SOURCE, html: args.html, css: args.css };
         return insertSource(
+          host,
           args.page,
           args.bounds as [number, number, number, number],
           source,
@@ -931,7 +946,7 @@ function typedCommands(
     cmd<
       { html: string; css?: string; page: string; bounds: number[] },
       unknown
-    >("media.paged.web.command.importHtml", async (_ctx, args) => {
+    >("media.paged.web.command.importHtml", async (_ctx, args, host) => {
       // A whole file splits into its lanes (its style elements are the
       // css); with `css` given, `html` is the html lane. Either way the html
       // is sanitised on the way in, as a paste is (page JavaScript never
@@ -947,6 +962,7 @@ function typedCommands(
               };
             })();
       const made = await insertSource(
+        host,
         args.page,
         args.bounds as [number, number, number, number],
         imported.source,
@@ -955,7 +971,7 @@ function typedCommands(
     }),
     cmd<{ frame: string; template?: string }, unknown>(
       "media.paged.web.command.makeWebFrame",
-      async (_ctx, args) => {
+      async (_ctx, args, host) => {
         const { frames, items } = await webFrames(host);
         const e = resolveFrameRef(args.frame, items);
         if (!e)
@@ -982,7 +998,7 @@ function typedCommands(
     ),
     cmd<FrameArgs, unknown>(
       "media.paged.web.command.renderWebFrame",
-      async (_ctx, args) => {
+      async (_ctx, args, host) => {
         const { id } = await webFrameArg(host, args.frame);
         const out = await bakeWebFrame(host, id, await loadWebEngine(host));
         return {
@@ -994,7 +1010,7 @@ function typedCommands(
     ),
     cmd<FrameArgs, unknown>(
       "media.paged.web.command.renderWebFlow",
-      async (_ctx, args) => {
+      async (_ctx, args, host) => {
         const { id } = await webFrameArg(host, args.frame);
         const engine = await loadWebEngine(host);
         const source = await loadWebSource(host, id);
@@ -1011,34 +1027,44 @@ function typedCommands(
     ),
     cmd<TargetArgs & { flow: string }, unknown>(
       "media.paged.web.command.threadWebFlow",
-      async (ctx, args) => {
-        const added = await editFlow(ctx.objects, args, (flow, target) => {
-          if (
-            sameItem(target, args.frame) ||
-            flow.some((r) => sameItem(r.frame, target))
-          )
-            return false;
-          flow.push({ frame: target, flow: args.flow });
-          return true;
-        });
+      async (ctx, args, host) => {
+        const added = await editFlow(
+          host,
+          ctx.objects,
+          args,
+          (flow, target) => {
+            if (
+              sameItem(target, args.frame) ||
+              flow.some((r) => sameItem(r.frame, target))
+            )
+              return false;
+            flow.push({ frame: target, flow: args.flow });
+            return true;
+          },
+        );
         return { added };
       },
     ),
     cmd<TargetArgs, unknown>(
       "media.paged.web.command.unthreadWebFlow",
-      async (ctx, args) => {
-        const removed = await editFlow(ctx.objects, args, (flow, target) => {
-          const i = flow.findIndex((r) => sameItem(r.frame, target));
-          if (i < 0) return false;
-          flow.splice(i, 1);
-          return true;
-        });
+      async (ctx, args, host) => {
+        const removed = await editFlow(
+          host,
+          ctx.objects,
+          args,
+          (flow, target) => {
+            const i = flow.findIndex((r) => sameItem(r.frame, target));
+            if (i < 0) return false;
+            flow.splice(i, 1);
+            return true;
+          },
+        );
         return { removed };
       },
     ),
     cmd<TargetArgs, unknown>(
       "media.paged.web.command.threadWebFlowNamed",
-      async (ctx, args) => {
+      async (ctx, args, host) => {
         const { id } = await webFrameArg(host, args.frame);
         const source = await loadWebSource(host, id);
         const flows = source ? parseFlowInto(source.css) : [];
@@ -1047,21 +1073,26 @@ function typedCommands(
             "failed: the source declares no secondary named flow (a second flow-into rule)",
           );
         const name = flows[1]!.name;
-        const added = await editFlow(ctx.objects, args, (flow, target) => {
-          if (
-            sameItem(target, args.frame) ||
-            flow.some((r) => sameItem(r.frame, target))
-          )
-            return false;
-          flow.push({ frame: target, flow: name });
-          return true;
-        });
+        const added = await editFlow(
+          host,
+          ctx.objects,
+          args,
+          (flow, target) => {
+            if (
+              sameItem(target, args.frame) ||
+              flow.some((r) => sameItem(r.frame, target))
+            )
+              return false;
+            flow.push({ frame: target, flow: name });
+            return true;
+          },
+        );
         return { flow: name, added };
       },
     ),
     cmd<FrameArgs, unknown>(
       "media.paged.web.command.bakeWebFrame",
-      async (_ctx, args) => {
+      async (_ctx, args, host) => {
         const { id } = await webFrameArg(host, args.frame);
         const source = await loadWebSource(host, id);
         const recipients = source?.flow?.recipients ?? [];
@@ -1096,16 +1127,30 @@ function typedCommands(
 
 // ------------------------------------------------------------ entry
 
+/** A kind whose reads stay in the document they began in. */
+function heldKind(
+  host: BundleHost,
+  kind: (host: BundleHost) => ObjectKindContribution,
+): ObjectKindContribution {
+  return {
+    ...kind(host),
+    list: (query) => kind(hostHere(host)).list(query),
+    get: (address, path) => kind(hostHere(host)).get(address, path),
+  };
+}
+
 /** The bundle's object model, over `host` (headless). */
 export function createWebObjectModel(
   host: BundleHost,
   options: WebObjectModelOptions = {},
 ): ObjectModelContribution {
   return {
-    kinds: [webFrameKind(host), templateVarKind(host), cssVarKind(host)],
+    kinds: [webFrameKind, templateVarKind, cssVarKind].map((kind) =>
+      heldKind(host, kind),
+    ),
     commands: typedCommands(host, options),
     templateFields: webTemplateFields(host),
-    batch: (ops) => planWebOps(host, ops),
+    batch: (ops) => planWebOps(hostHere(host), ops),
   };
 }
 

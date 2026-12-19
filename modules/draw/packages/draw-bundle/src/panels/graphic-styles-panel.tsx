@@ -99,6 +99,7 @@ import {
 } from "@paged-media/panel-kit";
 import { ElementThumb } from "./element-thumb";
 import { PanelIntro, tokenLabel } from "./panel-parts";
+import { hostHere } from "../open-document";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("draw.graphicStylesPanel", {
@@ -374,13 +375,14 @@ export function makeGraphicStylesPanel(host: BundleHost): {
     };
 
     const startReview = async (styleId: string) => {
+      const here = hostHere(host);
       const origin: ReviewOrigin = {
         page: host.viewport.activePage(),
         selection: host.selection.get(),
       };
       const ids = await readOverrides(styleId);
       setReview({ styleId, ids, at: 0, origin });
-      if (ids.length > 0) await revealElement(host, ids[0]!);
+      if (ids.length > 0) await revealElement(here, ids[0]!);
     };
     const stepReview = async (by: number) => {
       if (!review || review.ids.length === 0) return;

@@ -55,6 +55,7 @@ import {
 import { mutateMinting, mintedIds } from "../commands/minted";
 import { resolveTargetPage } from "../target-page";
 import { importSvgFile } from "./svg";
+import { hostHere, isOnScreen } from "../open-document";
 
 const M = defineMessages("draw.vectorFiles", {
   aiTitle: "Illustrator (PDF-compatible .ai)",
@@ -87,7 +88,15 @@ export async function importAi(
     );
     return null;
   }
-  const pageId = await resolveTargetPage(host);
+  const here = hostHere(host);
+  const pageId = await resolveTargetPage(here);
+  // The shared registry places into the document on screen.
+  if (!isOnScreen(here)) {
+    host.log.warn(
+      `${AI_IMPORTER_ID}: ${file.name} not imported — another document came on screen`,
+    );
+    return null;
+  }
   let answer: PlaceVectorsAnswer;
   try {
     answer = (await host.objects.invoke(PDF_PLACE_VECTORS, {
@@ -192,6 +201,7 @@ export async function importEps(
   host: BundleHost,
   file: ImportRequest,
 ): Promise<ElementId[]> {
+  host = hostHere(host);
   const box = epsBoundingBox(file.bytes);
   if (!box) {
     host.log.warn(

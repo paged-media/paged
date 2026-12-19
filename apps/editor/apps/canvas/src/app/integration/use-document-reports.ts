@@ -19,7 +19,7 @@
 
 import { useEffect } from "react";
 import type { CanvasClient } from "@paged-media/client";
-import { onDocumentLoadLosses } from "@paged-media/shell";
+import { documentSessionOf, onDocumentLoadLosses } from "@paged-media/shell";
 import {
   recordDocumentImport,
   watchCompatibility,
@@ -40,8 +40,13 @@ export function useDocumentReports(
   // 22.04).
   useEffect(
     () =>
-      onDocumentLoadLosses(instance.scope, ({ name, losses }) => {
-        void recordDocumentImport(instance.scope, name, losses, client);
+      onDocumentLoadLosses(instance.scope, ({ name, losses, scope }) => {
+        void recordDocumentImport(
+          scope,
+          name,
+          losses,
+          documentSessionOf(scope)?.client ?? client,
+        );
       }),
     [instance.scope, client],
   );

@@ -41,6 +41,7 @@ import { applyScissorsAt } from "@paged-media/vector-tools";
 import { applyShapeBuild } from "../handlers/shape-builder";
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
+import { hostHere } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.cut", {
@@ -90,6 +91,7 @@ export async function runKnife(
   host: BundleHost,
   payload: unknown,
 ): Promise<{ cut: number; pieces: number }> {
+  host = hostHere(host);
   const p = payloadOf(payload);
   const cut = pointsOf(p.cut);
   if (cut.length < 2) failed("a cut is at least two points");
@@ -112,6 +114,7 @@ export async function runScissorsAt(
   host: BundleHost,
   payload: unknown,
 ): Promise<{ cut: string }> {
+  host = hostHere(host);
   const p = payloadOf(payload);
   const [point] = pointsOf([p.point]);
   if (!point) failed("a cut needs a point");
@@ -146,6 +149,7 @@ export async function runShapeBuild(
   host: BundleHost,
   payload: unknown,
 ): Promise<null> {
+  host = hostHere(host);
   const p = payloadOf(payload);
   const operands = await selectionTopToBottom(host);
   const page = operands[0] ? ((await pageOf(host, operands[0])) ?? "") : "";

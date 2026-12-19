@@ -284,3 +284,12 @@ Consequences:
 - The standard editor rig (`test/shell/support/standard-editor.tsx`) makes its blank document the
   shell's open document and can mount the Direct Layout workspace, so a tool's bar context is
   the one a designer sees.
+
+## Amendment (2026-12-19): a short rail keeps the tools of the context entered
+
+On Direct Layout's one column, a 1280 × 720 window holds about eight slots. Filled in rail order,
+they were the page's tools, so inside an image none of the image's was on the rail. Inside an edit
+context that declares tools (`toolIds`), a short rail now keeps Selection and the tool in hand,
+then Direct Selection and the slots whose face is one of the context's tools, then the others in
+their order. A pinned rail stays the user's. Evidence: `packages/shell/test/chrome/rail/arrangement.test.ts`
+and `apps/canvas/tests/e2e/edit-context-chrome.spec.ts` on both shells.

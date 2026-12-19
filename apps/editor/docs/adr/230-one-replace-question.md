@@ -80,3 +80,17 @@ Amended 2026-12-17 by Direct Layout track DG (13.14), see
 Tests: `apps/canvas/test/shell/save-dialogs.dom.test.tsx` (DL-13.14: a save that fails while B
 replaces A keeps A open with its zoom, selection, destination and seven edits; B never loads) and
 `apps/canvas/test/shell/document-replace.dom.test.tsx` (Cancel focused).
+
+## Amendment (2026-12-19): the question counts steps, and a close replaces nothing
+
+- **The edits it names are the undo steps the last save does not hold** (`unsavedSteps`,
+  `replace-guard.ts`): the steps made since the save, and the saved ones undone since. The client's
+  count of replies that may have changed the document named more than the user did: a script, a
+  plugin's part, an amended step. That count (`unsavedEdits`) is gone; the dirty flag still rests on
+  the replies, which err on the side of asking. A document recovered after a crash has no steps, and
+  the question then says only that there are unsaved edits.
+- **File ▸ Close and a tab's close say nothing about a replacement.** The question names the
+  document and its unsaved edits.
+
+Tests: `apps/canvas/test/shell/document-replace.dom.test.tsx`,
+`packages/shell/test/state/unsaved-steps.test.ts`.

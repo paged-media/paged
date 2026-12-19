@@ -18,8 +18,8 @@
  */
 
 // Editor ADR 303 — Find & Replace, the state and the actions: one store
-// per editor (the dialog, the results panel and the commands share it), and
-// the actions over the engine — `RequestFindText` for the hits,
+// per open document over the editor's one query (the dialog, the results
+// panel and the commands share it), and the actions over the engine — `RequestFindText` for the hits,
 // `findReplace` for Replace All (one undo step, engine ADR 1021), and one
 // batch (`deleteRange` + `insertText`, + `applyStyle`) for Replace on the
 // hit the selection stands on, so it is that hit and not the document's
@@ -34,6 +34,7 @@ import type {
 } from "@paged-media/client";
 import {
   createValueStore,
+  documentScoped,
   scoped,
   type EditorScope,
   type ValueStore,
@@ -105,9 +106,75 @@ export const INITIAL_FIND_STATE: FindState = {
   focusSearch: 0,
 };
 
-/** The editor's find store. */
-export const FIND_STATE = scoped("findReplace", () =>
-  createValueStore<FindState>(INITIAL_FIND_STATE),
+/** What the editor searches for, and which of its dialogs is open. */
+type FindQuery = Pick<
+  FindState,
+  "options" | "dialog" | "goTo" | "focusSearch" | "reviewAsked"
+>;
+/** What the search found in one document. */
+type FindAnswer = Omit<FindState, keyof FindQuery>;
+
+const queryOf = (s: FindState): FindQuery => ({
+  options: s.options,
+  dialog: s.dialog,
+  goTo: s.goTo,
+  focusSearch: s.focusSearch,
+  reviewAsked: s.reviewAsked,
+});
+
+const answerOf = (s: FindState): FindAnswer => ({
+  hits: s.hits,
+  current: s.current,
+  anchor: s.anchor,
+  searchedFor: s.searchedFor,
+  status: s.status,
+});
+
+const same = <T extends object>(a: T, b: T): boolean =>
+  (Object.keys(a) as (keyof T)[]).every((k) => Object.is(a[k], b[k]));
+
+const FIND_QUERY = scoped("findQuery", () =>
+  createValueStore<FindQuery>(queryOf(INITIAL_FIND_STATE)),
+);
+
+/** A document's find store (editor ADR 1250, row 45): the query and the
+ *  dialogs are the editor's, the hits are the document's. */
+export const FIND_STATE = documentScoped(
+  "findReplace",
+  (scope): ValueStore<FindState> => {
+    const query = scope.get(FIND_QUERY);
+    const answer = createValueStore<FindAnswer>(answerOf(INITIAL_FIND_STATE));
+    let state: FindState = { ...query.get(), ...answer.get() };
+    let writing = false;
+    const listeners = new Set<() => void>();
+    const changed = () => {
+      if (writing) return;
+      state = { ...query.get(), ...answer.get() };
+      for (const l of [...listeners]) l();
+    };
+    query.subscribe(changed);
+    answer.subscribe(changed);
+    return {
+      get: () => state,
+      set(next) {
+        if (Object.is(next, state)) return;
+        // One change for the listeners, whichever halves it touches.
+        writing = true;
+        const q = queryOf(next);
+        const a = answerOf(next);
+        if (!same(q, query.get())) query.set(q);
+        if (!same(a, answer.get())) answer.set(a);
+        writing = false;
+        changed();
+      },
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+    };
+  },
 );
 
 export function findStoreOf(scope: EditorScope): ValueStore<FindState> {

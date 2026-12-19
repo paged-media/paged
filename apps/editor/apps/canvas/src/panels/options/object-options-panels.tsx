@@ -21,7 +21,8 @@
 // schema-driven forms over their object-model addresses:
 //
 //   · Section Options  `section:<id>`       prefix, numbering style, start;
-//   · Guides           `guide:<id>`         position.
+//   · Guides           `guide:<id>`         position and lock (a locked
+//                                            guide stays put, engine ADR 1398).
 //
 // (Text Variables and Text Fields are the Type panels'
 // text-variables-panel.tsx and text-fields-panel.tsx, Direct Layout 17.17
@@ -49,7 +50,11 @@ import {
   useObjectModel,
 } from "@paged-media/shell";
 import { FieldSelect, LoadFailed } from "@paged-media/panel-kit";
-import type { GuideSummary, SpreadSummary } from "@paged-media/client";
+import type {
+  GuideSummary,
+  PageSummary,
+  SpreadSummary,
+} from "@paged-media/client";
 
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
@@ -59,7 +64,10 @@ import { sectionsIn } from "./section-strings";
 const M = defineMessages("app.objectOptionsPanels", {
   guide: "Guide",
   position: "Position",
+  locked: "Locked",
   verticalGuide: "Vertical guide at {at} pt, page {page}",
+  lockedVerticalGuide: "Vertical guide at {at} pt, page {page}, locked",
+  lockedHorizontalGuide: "Horizontal guide at {at} pt, page {page}, locked",
   horizontalGuide: "Horizontal guide at {at} pt, page {page}",
   guides: "Guides",
   noGuides: "No ruler guides (or this engine does not list them yet).",
@@ -320,27 +328,53 @@ function AddressListPanel({
 // --------------------------------------------------------------- guides
 
 const GUIDE_SECTIONS: readonly SectionSpec[] = [
-  { title: M.guide, fields: [{ path: "position", label: M.position }] },
+  {
+    title: M.guide,
+    fields: [
+      { path: "position", label: M.position },
+      { path: "locked", label: M.locked },
+    ],
+  },
 ];
 
 /** A guide has no name; it is described as InDesign's Guides dialog
- *  would place it ("Vertical guide at 100 pt, page 1"). */
-function guideLabel(strings: Strings, guide: GuideSummary): string {
+ *  would place it ("Vertical guide at 100 pt, page 1"), the page by its
+ *  folio in the document. */
+function guideLabel(
+  strings: Strings,
+  guide: GuideSummary,
+  page: string,
+): string {
   const at = Math.round(guide.position * 100) / 100;
+  const vertical = guide.orientation === "vertical";
   return strings.t(
-    guide.orientation === "vertical" ? M.verticalGuide : M.horizontalGuide,
-    { at, page: guide.pageIndex + 1 },
+    guide.locked
+      ? vertical
+        ? M.lockedVerticalGuide
+        : M.lockedHorizontalGuide
+      : vertical
+        ? M.verticalGuide
+        : M.horizontalGuide,
+    { at, page },
   );
 }
 
 export function GuidesPanel() {
   const strings = useStrings();
   const spreads = useCollection<SpreadSummary>("spreads");
+  const pages = useCollection<PageSummary>("pages");
+  // The page a guide sits on, by its folio (its index in the spread
+  // repeats from spread to spread).
+  const folio = (spread: SpreadSummary, guide: GuideSummary) => {
+    const id = spread.pageIds?.[guide.pageIndex];
+    const page = id ? pages?.find((p) => p.selfId === id) : undefined;
+    return page ? page.name || String(page.index) : String(guide.pageIndex + 1);
+  };
   const labelOf = (address: string) => {
     const id = idOf(address);
     for (const s of spreads ?? [])
       for (const g of s.guides ?? [])
-        if (g.id === id) return guideLabel(strings, g);
+        if (g.id === id) return guideLabel(strings, g, folio(s, g));
     return undefined;
   };
   return (
