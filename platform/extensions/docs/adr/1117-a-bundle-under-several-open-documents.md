@@ -8,7 +8,7 @@
   `host.ts` (`WillSaveEvent.switching`), `editor.ts` (`ActivateReason`); `packages/plugin-sdk/src/open-documents.ts` (new:
   `OpenDocumentsBackend`), `harness-documents.ts` (new: `HeadlessHost.documents`),
   `harness-stores.ts` (the in-memory backends, moved out of `harness.ts`). plugin-sdk and
-  plugin-api move to 0.74.3-canary.180, `API_VERSION` to 0.2.624. Additive.
+  plugin-api move to 0.74.3-canary.184, `API_VERSION` to 0.2.628. Additive.
 
 ## Context
 
