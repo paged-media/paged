@@ -1386,6 +1386,7 @@
   "shell.controlBar.resetUnavailable": "Zurücksetzen braucht clearProperty der Engine (Protokoll 91); diese Engine bietet es nicht",
   "shell.controlBar.failed": "Diese Steuerelemente funktionieren nicht mehr; das Dokument ist unverändert",
   "shell.controlBar.reload": "Steuerelemente neu laden",
+  "shell.controlBar.target": "Ziel",
   "shell.controlBar.targetFrame": "Rahmen",
   "shell.controlBar.targetText": "Text",
   "shell.controlBar.targetLevel": "Rahmen oder Text bearbeiten",

@@ -91,6 +91,11 @@ open document declares for its pages (extensions ADR 1111): in a deck "Slides" (
 lenses, "Slide 3" beside a slide on the canvas. A document without a declared noun reads as
 before.
 
+The Pages module says it too (2026-12-19): its tiles, rows, verbs and search read "Slide 4", "Go to
+slide 4", "Delete slide 4…". Its strings come from `usePageStrings` (`panels/pages/module/page-words.ts`),
+which fills the word for a page into a message; "spread", "section" and "facing pages" keep their
+names.
+
 ## Related
 
 - [ADR 263](263-ruler-labels-thin-as-you-zoom-out.md) — amended: minor ticks in detail.

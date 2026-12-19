@@ -27,15 +27,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 
-import {
-  bar,
-  cockpit,
-  docks,
-  failsOnDirect,
-  legacyOnly,
-  panels,
-  workspace,
-} from "./drivers";
+import { bar, cockpit, docks, legacyOnly, panels, workspace } from "./drivers";
 import { openCanvas } from "./fidelity/canvas-driver";
 import { openDataStep } from "./journey/plugins/data-workspace";
 
@@ -89,11 +81,6 @@ test.describe("Workflow modes — the workspaces", () => {
   test("switching workspaces swaps the panel set: Check shows the Output readiness inspector @feat:editor-shell.cockpit-modes @level:happy", async ({
     page,
   }) => {
-    failsOnDirect(
-      test,
-      "2026-12-19",
-      "a workflow mode's workspace opens with the docks of the one before; the mode's panel set (cockpit-modes.ts slots) does not seed it",
-    );
     await openCanvas(page);
     await workspace.choose(page, "Check");
     await expect(page.locator("[data-output-readiness-panel]")).toBeVisible();

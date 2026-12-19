@@ -73,6 +73,30 @@ export async function expectShownBehindDialog(
   ).toHaveAttribute("aria-selected", "true");
 }
 
+/** Expect that the file just opened took a tab of its own, the last of
+ *  `count`, and is on screen: nothing was asked, for the document that was
+ *  there is still open. Where an editor holds one document (the cockpit, a
+ *  host's profile) an open asks about unsaved work instead. */
+export async function expectOpenedBeside(
+  target: Target,
+  count: number,
+): Promise<void> {
+  await expect(tabs(target)).toHaveCount(count, { timeout: 45_000 });
+  await expect(tabs(target).last()).toHaveAttribute("aria-selected", "true");
+  await expect(
+    scopeOf(target).page.getByTestId("replace-document-dialog"),
+  ).toHaveCount(0);
+}
+
+/** Show the open document at `index` (from 0), whatever its name. */
+export async function showAt(target: Target, index: number): Promise<void> {
+  await tabs(target).nth(index).click();
+  await expect(tabs(target).nth(index)).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+}
+
 /** Show the document called `name`, as a click on its tab does. */
 export async function show(target: Target, name: string): Promise<void> {
   await tab(target, name).click();

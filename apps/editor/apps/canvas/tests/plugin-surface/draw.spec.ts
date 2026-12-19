@@ -55,6 +55,7 @@
 import { expect, test } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
 
+import { rail } from "../drivers";
 import { mutate } from "../e2e/harness/ui";
 import { dragMouse, screenPoint } from "../e2e/harness/viewport";
 import { Designer } from "../journey/driver/designer";
@@ -743,7 +744,11 @@ test.describe("plugin surface · paged.draw", () => {
     // REACHABLE — each tool is either the face of its slot or one
     // right-click away in that slot's flyout. A registered tool with no
     // rail entry is unreachable by pointer, which is the defect the rail
-    // shipped before: an affordance the user cannot find.
+    // shipped before: an affordance the user cannot find. In a window tall
+    // enough for every slot (a short rail leaves some to All tools, editor
+    // ADR 1255).
+    await page.setViewportSize({ width: 1280, height: 1800 });
+    await expect.poll(() => rail.hidden(page)).toBe(0);
     const unreachable: string[] = [];
     for (const id of TOOLS) {
       const slot = TOOL_SLOT[id];

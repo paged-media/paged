@@ -36,11 +36,11 @@ import {
   useDocument,
   useSelection,
 } from "@paged-media/shell";
-import { useStrings } from "@paged-media/strings";
 
 import { DuplicateSpreadButton } from "./duplicate-spread";
 import { useHighlightedMaster } from "./master-highlight";
 import { M } from "./messages";
+import { usePageStrings } from "./page-words";
 import { useMissingLinkHosts } from "./missing-links";
 import type { MapSpread } from "./page-map";
 import { groupBySection, sectionTitle } from "./sections";
@@ -48,7 +48,7 @@ import * as s from "./styles";
 import type { PagesModuleState } from "./use-pages-module";
 
 export function SpreadsView({ state }: { state: PagesModuleState }) {
-  const strings = useStrings();
+  const strings = usePageStrings();
   const client = useCanvasClient();
   const { snapshots } = useDocument();
   const { setElementSelection, setElementGeometry } = useSelection();

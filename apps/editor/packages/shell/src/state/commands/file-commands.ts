@@ -49,6 +49,7 @@ import { notifyImported } from "../import-hooks";
 import { operationFeedbackOf } from "../operation-feedback";
 import { pageForPicture, pictureSize } from "../picture-size";
 import {
+  confirmClose,
   confirmDiscard,
   confirmReplace,
   documentDirty,
@@ -730,8 +731,7 @@ export function buildNewFromBriefCommand(
 export async function closeDocument(editor: PagedEditor): Promise<boolean> {
   if (!hasDocument(editor)) return false;
   const name = editor.document.sourceName ?? t(REPLACE.aDocument);
-  if (!(await confirmDiscard(editor, t(REPLACE.closing, { name }))))
-    return false;
+  if (!(await confirmClose(editor, name))) return false;
   const sessions = documentSessionsOf(editor.scope);
   const session = documentSessionOf(editor.scope);
   // Where several documents may be open its engine document closes too;
@@ -799,8 +799,7 @@ export async function closeDocumentTab(
     if (asks && !(await sessions.activate(key))) return false;
     const name =
       documentRecordOf(session.scope).sourceName() ?? t(REPLACE.aDocument);
-    if (asks && !(await confirmDiscard(session, t(REPLACE.closing, { name }))))
-      return false;
+    if (asks && !(await confirmClose(session, name))) return false;
   }
   await sessions.drop(key);
   // The document the user was in is the one they come back to.

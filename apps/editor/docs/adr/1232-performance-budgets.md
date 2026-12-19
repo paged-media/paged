@@ -145,9 +145,8 @@ burst of 95 keys against 10,300 to 15,200. Four readers made it, none of them th
   itself now (`DocumentChange.typed`), and the panel reads the tree for it and no item.
 - The object model answered a text range through the pre-71 table, which lists the stories and
   reads a story's properties for each field. The Direct Layout chrome reads an object before
-  the editor has mounted, and the SDK's protocol probe settles on the old protocol when that
-  first read finds no editor. The editor tells the model the protocol it is built with
-  (`document/object-model.ts`), so nothing is probed.
+  the editor has mounted, and the SDK's protocol probe settled on the old protocol when that
+  first read found no editor. The probe asks again now (plugin-sdk 0.74.3-canary.183).
 - Slide's object model read each page's number and labels one by one, twice per change, in any
   document; it reads the list of pages once (both shells).
 - The bar's target chip asked for the caret's geometry and its frame's name on every key. It

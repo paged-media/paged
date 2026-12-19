@@ -72,6 +72,8 @@ export const COCKPIT_MODES: ModeContribution[] = [
     get blurb() {
       return t(M.designBlurb);
     },
+    // Direct Layout's reference docks are Design's own arrangement.
+    referenceDocks: true,
     slots: {
       left: "paged.document-map",
       // Layers, not the component library: the library is a "coming

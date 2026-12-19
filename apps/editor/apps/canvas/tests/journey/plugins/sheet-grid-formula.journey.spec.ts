@@ -186,11 +186,10 @@ async function enterFormula(
 ): Promise<void> {
   const svg = page.locator("[data-grid-svg-root]");
   await expect(svg).toBeVisible({ timeout: 10_000 });
-  const box = await svg.boundingBox();
-  if (!box) throw new Error("grid SVG has no bounding box");
-  const x = box.x + GRID_X0 + col * GRID_COL;
-  const y = box.y + GRID_Y0 + row * GRID_ROW;
-  await page.mouse.click(x, y);
+  // Through the element, which scrolls the cell into a short panel's view.
+  await svg.click({
+    position: { x: GRID_X0 + col * GRID_COL, y: GRID_Y0 + row * GRID_ROW },
+  });
   const fb = page.locator("[data-formula-input]");
   await expect(fb).toBeEnabled({ timeout: 8_000 });
   await fb.fill(formula);

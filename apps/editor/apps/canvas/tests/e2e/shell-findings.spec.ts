@@ -38,6 +38,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
+import { shell } from "../drivers";
+import * as documentTabs from "../drivers/document-tabs";
+
 import {
   SHELL,
   blurAll,
@@ -134,10 +137,11 @@ test.describe("SH-2 (UX F-49) — Tab in a dialog", () => {
     // The first stop is the menu bar's (one stop for all its menus).
     await expect(page.locator('[data-menu-trigger="File"]')).toBeFocused();
     const seen: Array<{ name: string; tools: boolean }> = [];
-    // Walk until the canvas, at most twenty stops: the header's stops come
+    // Walk until the canvas, at most sixty stops: the stops before it come
     // and go with the chrome (the save status, ADR 1203; the workspace
-    // controls), and what is asserted is the order, not their number.
-    for (let i = 0; i < 20; i++) {
+    // controls; Direct Layout's bar and left dock), and what is asserted is
+    // the order, not their number.
+    for (let i = 0; i < 60; i++) {
       await page.keyboard.press("Tab");
       const stop = await page.evaluate(() => {
         const el = document.activeElement;
@@ -321,6 +325,14 @@ test.describe("SH-10 (UX F-01) — a drop on an edited document asks first", () 
         "paged.file.new",
       ),
     );
+    if (shell() === "direct") {
+      // The new document opens beside: nothing to ask, the edit is kept.
+      await documentTabs.expectOpenedBeside(page, 2);
+      expect(await dirty(page)).toBe(false);
+      await documentTabs.showAt(page, 0);
+      await expect.poll(() => dirty(page)).toBe(true);
+      return;
+    }
     await expect(prompt(page)).toBeVisible();
     await expect(prompt(page)).toContainText("Creating a new document");
     await page.getByTestId("replace-document-keep").click();
@@ -340,6 +352,16 @@ test.describe("SH-10 (UX F-01) — a drop on an edited document asks first", () 
     await expect.poll(() => dirty(page)).toBe(true);
     const before = await itemCount(page);
     await drop(page);
+    if (shell() === "direct") {
+      // The dropped file opens beside, clean; the edited one keeps its edit.
+      await documentTabs.expectOpenedBeside(page, 2);
+      await expect.poll(() => dirty(page), { timeout: 10_000 }).toBe(false);
+      await expect.poll(() => itemCount(page)).toBe(before - 1);
+      await documentTabs.showAt(page, 0);
+      await expect.poll(() => dirty(page)).toBe(true);
+      expect(await itemCount(page)).toBe(before);
+      return;
+    }
     await expect(prompt(page)).toBeVisible({ timeout: 5_000 });
     await expect(prompt(page)).toContainText("Opening dropped.idml");
     // Cancel keeps the document and its edit; Escape is a Cancel too.

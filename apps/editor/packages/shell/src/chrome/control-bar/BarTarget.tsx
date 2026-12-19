@@ -342,10 +342,18 @@ function TextLevelSwitch() {
 
 /** The target chip, first on the bar. */
 export function BarTarget() {
+  const strings = useStrings();
   const text = useTargetText();
   return (
     <span data-bar-target="" style={chipStyle}>
-      <span data-bar-target-name="" style={nameStyle} title={text}>
+      <span
+        // Announced as it changes: what the controls after it edit.
+        role="status"
+        aria-label={strings.t(M.target)}
+        data-bar-target-name=""
+        style={nameStyle}
+        title={text}
+      >
         {text}
       </span>
       <TextLevelSwitch />

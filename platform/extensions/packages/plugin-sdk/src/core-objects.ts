@@ -172,34 +172,39 @@ export function createCoreObjects(
     return protocol;
   };
 
+  const probe = async (): Promise<number> => {
+    try {
+      const reply = (await getEditor().client.send({
+        kind: "requestQuery",
+        payload: { selector: "doc" },
+      } as never)) as {
+        kind?: string;
+        protocol?: unknown;
+      };
+      const p =
+        typeof reply.protocol === "number"
+          ? reply.protocol
+          : reply.kind === "queryResult"
+            ? OBJECT_MODEL_PROTOCOL
+            : 70;
+      protocol = p;
+      return p;
+    } catch {
+      // No editor yet, or a client that throws on an unknown message:
+      // answer the old seam for now and probe again next time.
+      return 70;
+    }
+  };
+
   async function detect(): Promise<number> {
     const k = known();
     if (k !== null) return k;
-    probing ??= (async () => {
-      try {
-        const reply = (await getEditor().client.send({
-          kind: "requestQuery",
-          payload: { selector: "doc" },
-        } as never)) as {
-          kind?: string;
-          protocol?: unknown;
-        };
-        const p =
-          typeof reply.protocol === "number"
-            ? reply.protocol
-            : reply.kind === "queryResult"
-              ? OBJECT_MODEL_PROTOCOL
-              : 70;
-        protocol = p;
-        return p;
-      } catch {
-        // No editor yet, or a client that throws on an unknown message:
-        // answer the old seam for now and probe again next time.
-        return 70;
-      } finally {
-        probing = null;
-      }
-    })();
+    // Forgotten once it has settled, from outside the probe: with no editor
+    // mounted yet the probe is over before this assignment, and a reset of
+    // its own would come first and leave its answer here for good.
+    probing ??= probe().finally(() => {
+      probing = null;
+    });
     return probing;
   }
 

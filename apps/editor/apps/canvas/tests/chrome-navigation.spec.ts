@@ -26,7 +26,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { menus } from "./drivers";
+import { bar, dialogs, documents, menus } from "./drivers";
 import { openCanvas } from "./fidelity/canvas-driver";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -62,10 +62,13 @@ async function selectKinds(page: Page, kinds: string[]): Promise<void> {
   }, kinds);
 }
 
-const triggers = (page: Page) =>
-  page.$$eval("[data-menu-trigger]", (els) =>
-    els.map((e) => e.getAttribute("data-menu-trigger") ?? ""),
-  );
+/** The menu bar's menus, left to right. */
+const topMenus = (page: Page) =>
+  menus.bar(page).getByRole("menuitem").allInnerTexts();
+
+/** The header's entry to the command palette, by its chord. */
+const search = (page: Page) =>
+  page.getByRole("banner").getByRole("button", { name: /(⌘|Ctrl\+)K/ });
 
 test.describe("Top navigation", () => {
   test.beforeEach(async ({ page }) => {
@@ -74,12 +77,9 @@ test.describe("Top navigation", () => {
     // worker directly and leaves the shell believing nothing is open —
     // and the navigation is all about what the shell believes).
     await page.setInputFiles('input[type="file"]', FIXTURE);
-    await expect(page.locator("[data-document-chip]")).toContainText(
-      "geometry-groups",
-      {
-        timeout: 30_000,
-      },
-    );
+    await expect(documents.named(page, "geometry-groups")).toBeVisible({
+      timeout: 30_000,
+    });
     // The header names a document from the load's first stage (editor ADR
     // 1208): the engine holds it once the viewport says "ready". A
     // selection made before that reached no document (NoDocument).
@@ -105,54 +105,46 @@ test.describe("Top navigation", () => {
     ];
     // A document is open and nothing is selected: no plugin menu, although
     // every plugin item reports "applies" whenever a document is open.
-    await expect.poll(() => triggers(page)).toEqual(core);
-    // A rectangle is something paged.draw's frame claims → Draw appears,
-    // marked as a context menu.
+    await expect.poll(() => topMenus(page)).toEqual(core);
+    // A rectangle is something paged.draw's frame claims → Draw appears.
     await selectKinds(page, ["rectangle"]);
-    await expect.poll(() => triggers(page)).toEqual([...core, "Draw"]);
-    await expect(page.locator('[data-menu-trigger="Draw"]')).toHaveAttribute(
-      "data-menu-context",
-      "true",
-    );
+    await expect.poll(() => topMenus(page)).toEqual([...core, "Draw"]);
     // A group is not → back to the core set.
     await selectKinds(page, ["group"]);
-    await expect.poll(() => triggers(page)).toEqual(core);
+    await expect.poll(() => topMenus(page)).toEqual(core);
   });
 
   test("every plugin has a home in Plugins: its commands and its panels @feat:editor-shell.menus @level:happy", async ({
     page,
   }) => {
-    await page.locator('[data-menu-trigger="Plugins"]').click();
-    const menu = page.getByRole("menu").first();
     // Each module's directory names what it makes (Direct Layout 08.08): a
     // deck module's is Presentations, a workbook module's Spreadsheets.
-    for (const name of [
-      "Data",
-      "Documents",
-      "Draw",
-      "Image",
-      "PDF",
-      "Presentations",
-      "Spreadsheets",
-      "Web",
-    ]) {
-      await expect(menu.locator(`[data-menu-submenu="${name}"]`)).toBeVisible();
-    }
+    const plugins = await menus.list(page, ["Plugins"]);
+    expect(plugins.submenus).toEqual(
+      expect.arrayContaining([
+        "Data",
+        "Documents",
+        "Draw",
+        "Image",
+        "PDF",
+        "Presentations",
+        "Spreadsheets",
+        "Web",
+      ]),
+    );
     // Plugins ▸ Draw holds draw's command submenus AND its panels.
-    await page.locator('[data-menu-submenu="Draw"]').click();
     // (Pathfinder is the host's now: Object ▸ Pathfinder.)
-    await expect(page.locator('[data-menu-submenu="Path"]')).toBeVisible();
+    const draw = await menus.list(page, ["Plugins", "Draw"]);
+    expect(draw.submenus).toContain("Path");
+    expect(draw.items).toContain("Symbols");
+    const symbols = await menus.reveal(page, ["Plugins", "Draw", "Symbols"]);
     await expect(
-      page.locator('[data-menu-group-label="Panels"]'),
+      page.getByRole("menu").last().getByText("Panels", { exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("menuitem", { name: "Symbols", exact: true }),
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
+    await expect(symbols).toBeVisible();
+    await menus.close(page);
     // …and plugin panels left Window, which lists the editor's own.
-    await page.locator('[data-menu-trigger="Window"]').click();
-    await expect(page.locator('[data-menu-submenu="Draw"]')).toHaveCount(0);
+    expect((await menus.list(page, ["Window"])).submenus).not.toContain("Draw");
   });
 
   test("groups never interleave, and nested paths are submenus @feat:editor-shell.menus @level:happy", async ({
@@ -160,11 +152,9 @@ test.describe("Top navigation", () => {
   }) => {
     // Edit leads with Undo / Redo even though bundles contribute items
     // at lower orders; separators fall only between groups.
-    await page.locator('[data-menu-trigger="Edit"]').click();
-    const items = page.getByRole("menu").first().getByRole("menuitem");
-    await expect(items.first()).toHaveText(/^Undo/);
-    await expect(items.nth(1)).toHaveText(/^Redo/);
-    await page.keyboard.press("Escape");
+    const edit = await menus.list(page, ["Edit"]);
+    expect(edit.items[0]).toMatch(/^Undo/);
+    expect(edit.items[1]).toMatch(/^Redo/);
 
     // Object ▸ Paths ▸ Path is a submenu, not "Path: insert point…" rows
     // (editor ADR 1218, chapter 33: the path verbs gather under Paths).
@@ -175,14 +165,10 @@ test.describe("Top navigation", () => {
 
     // Draw's 73 items collapse into submenus (Draw ▸ Pathfinder ▸ Unite).
     await selectKinds(page, ["rectangle"]);
-    await page.locator('[data-menu-trigger="Draw"]').click();
-    const draw = page.getByRole("menu").first();
-    await expect
-      .poll(() => draw.locator("[data-menu-submenu]").count())
-      .toBeGreaterThan(10);
-    await expect
-      .poll(() => draw.getByRole("menuitem").count())
-      .toBeLessThan(40);
+    await expect.poll(() => topMenus(page)).toContain("Draw");
+    const draw = await menus.list(page, ["Draw"]);
+    expect(draw.submenus.length).toBeGreaterThan(10);
+    expect(draw.items.length).toBeLessThan(40);
   });
 
   test("Insert gathers every insert verb, the core's and the plugins' @feat:editor-shell.menus @level:happy", async ({
@@ -202,32 +188,24 @@ test.describe("Top navigation", () => {
     }
     await menus.close(page);
     // …and they left Object.
-    await page.locator('[data-menu-trigger="Object"]').click();
-    await expect(
-      page
-        .getByRole("menu")
-        .first()
-        .getByRole("menuitem", { name: /^Insert / }),
-    ).toHaveCount(0);
+    const object = await menus.list(page, ["Object"]);
+    expect(object.items.filter((name) => /^Insert /.test(name))).toEqual([]);
   });
 
   test("accelerators use the platform's modifier; Help carries the version @feat:editor-shell.menus @level:happy", async ({
     page,
   }) => {
     const mac = await page.evaluate(() => /Mac/.test(navigator.platform));
-    await page.locator('[data-menu-trigger="File"]').click();
-    await expect(
-      page.locator('[data-menu-accelerator="paged.file.savePaged"]'),
-    ).toHaveText(mac ? "⌘S" : "Ctrl+S");
-    await page.keyboard.press("Escape");
-    await page.locator('[data-menu-trigger="Help"]').click();
-    await expect(
-      page.getByRole("menuitem", { name: "Documentation" }),
-    ).toBeVisible();
+    const { items } = await menus.list(page, ["File"]);
+    // A document not saved yet; afterwards the item is "Save".
+    expect(items).toContain(`Save as .paged… ${mac ? "⌘S" : "Ctrl+S"}`);
+    expect((await menus.list(page, ["Help"])).items).toContain(
+      "Documentation ↗",
+    );
     // About Paged… opens the version details (Help › Copy version details
     // copies the same lines).
-    await page.getByRole("menuitem", { name: "About Paged…" }).click();
-    await expect(page.locator("[data-help-about]")).toContainText(
+    await menus.run(page, ["Help", "About Paged…"]);
+    await expect(await dialogs.expectOpen(page, "About Paged")).toContainText(
       /Engine 0\.\d+\.\d+/,
     );
   });
@@ -239,38 +217,42 @@ test.describe("Top navigation", () => {
     await page.addStyleTag({
       content: "header select { display: none !important }",
     });
+    const searchWidth = async () => (await search(page).boundingBox())!.width;
+    const widths: number[] = [];
     for (const width of [1280, 1024, 960]) {
       await page.setViewportSize({ width, height: 800 });
       await expect
-        .poll(() => page.$eval("header", (h) => h.scrollWidth - h.clientWidth))
+        .poll(() =>
+          page
+            .getByRole("banner")
+            .evaluate((h) => h.scrollWidth - h.clientWidth),
+        )
         .toBeLessThanOrEqual(0);
+      widths.push(await searchWidth());
     }
     // At 960 the search field has given up its width to the menus.
-    await expect(page.locator("[data-command-trigger]")).toHaveAttribute(
-      "data-compact",
-      "true",
-    );
-    await expect(page.locator("[data-document-chip]")).toContainText(
-      "geometry-groups",
-    );
+    expect(widths[2]).toBeLessThan(widths[0]!);
+    await expect(documents.named(page, "geometry-groups")).toBeVisible();
   });
 
   test("the control bar follows the selection and writes through it @feat:editor-shell.context-toolbars @level:gesture", async ({
     page,
   }) => {
-    const bar = page.locator("[data-control-bar]");
-    await expect(bar).toHaveAttribute("data-control-bar", "document");
-    await expect(page.locator("[data-control-page]")).toContainText("/ ");
+    // Nothing selected: the bar is the document's, the page it shows first.
+    await expect(bar.region(page)).toContainText(/1 \/ \d/);
+    // Its stepper is one row: the arrows either side of the page's number.
+    const row = async (name: string) =>
+      (await bar.region(page).getByRole("button", { name }).boundingBox())!.y;
+    expect(await row("Previous page")).toBe(await row("Next page"));
 
     await selectKinds(page, ["rectangle"]);
-    await expect(bar).toHaveAttribute("data-control-bar", "object");
-    const w = page.locator('[data-control-field="w"] input');
-    await expect(w).not.toHaveValue("");
-    await w.fill("123");
-    await w.press("Enter");
-    await expect(w).toHaveValue("123");
+    await expect.poll(() => bar.target(page)).toBe("Rectangle");
+    const width = bar.field(page, "Width");
+    await expect(width).not.toHaveValue("");
+    await bar.write(page, "Width", "123");
+    await expect(width).toHaveValue("123");
     // One step on X moves the object by exactly one point.
-    const x = page.locator('[data-control-field="x"] input');
+    const x = bar.field(page, "X of the reference point");
     const before = Number(await x.inputValue());
     await x.focus();
     await x.press("ArrowUp");
@@ -282,7 +264,7 @@ test.describe("Top navigation", () => {
     // Two objects bring the align buttons.
     await selectKinds(page, ["rectangle", "textFrame"]);
     await expect(
-      page.locator('[data-cockpit-action="align-left"]'),
+      await bar.control(page, "button", /^Align left/),
     ).toBeVisible();
 
     // A text range switches the bar to type.
@@ -298,9 +280,6 @@ test.describe("Top navigation", () => {
       const stories = await c.client.collection("stories");
       c.setContentSelection({ storyId: stories[0].selfId, start: 0, end: 4 });
     });
-    await expect(bar).toHaveAttribute("data-control-bar", "text");
-    await expect(
-      page.locator('[data-control-field="font-family"]'),
-    ).not.toHaveValue("__none__");
+    await expect(bar.field(page, "Font")).not.toHaveValue("__none__");
   });
 });

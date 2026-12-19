@@ -116,6 +116,8 @@ export function railFaceOf(
 
 /** The slot of the Selection tool: a short rail keeps it. */
 export const SELECTION_GROUP = "select";
+/** Direct Selection's slot: inside a context a short rail keeps it too. */
+const DIRECT_SELECTION_GROUP = "directSelect";
 
 /** A pin that names one tool rather than its family's slot (Direct Layout
  *  10.10: a single liquify brush on the rail): the rail draws that tool
@@ -161,7 +163,9 @@ export interface RailArrangement {
  * temporary slot (never written into the pins). Not pinned: every slot.
  * When fewer slots fit than there are (`capacity`), the Selection slot,
  * the temporary slot and the tool in hand's slot stay, and the others
- * fill what is left in their order.
+ * fill what is left in their order. Inside an edit context with tools of
+ * its own (`own`, their slots), Direct Selection and those come before the
+ * rest: in an image, its brushes rather than the page's shapes.
  */
 export function arrangeRail(input: {
   slots: readonly SlotModel[];
@@ -174,6 +178,8 @@ export function arrangeRail(input: {
    *  for its family's slot (no temporary slot is added for it). */
   pickedTool?: string | null;
   activeTool?: string | null;
+  /** The slots of the tools the context entered declares. */
+  own?: ReadonlySet<string>;
   capacity?: number;
 }): RailArrangement {
   const byGroup = new Map(input.slots.map((s) => [s.group, s]));
@@ -206,7 +212,11 @@ export function arrangeRail(input: {
   ])
     if (group && keep.size < capacity && list.some((s) => s.group === group))
       keep.add(group);
-  for (const s of list) {
+  const own = input.pins ? undefined : input.own;
+  const first = own?.size
+    ? list.filter((s) => own.has(s.group) || s.group === DIRECT_SELECTION_GROUP)
+    : [];
+  for (const s of [...first, ...list]) {
     if (keep.size >= capacity) break;
     keep.add(s.group);
   }
