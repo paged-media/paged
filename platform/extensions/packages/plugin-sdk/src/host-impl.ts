@@ -3681,10 +3681,15 @@ export function createBundleHost(
       return applied;
     },
     onDidChange(listener) {
-      return documentEvents.subscribe((msg) => {
+      const heard = documentEvents.subscribe((msg) => {
         if (msg.kind === "elementSelectionApplied") {
           listener(msg.payload.ids);
         }
+      });
+      const next = documentEvents.onSelectionOfNext(listener);
+      return toDisposable(() => {
+        heard.dispose();
+        next.dispose();
       });
     },
   };

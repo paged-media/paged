@@ -40,10 +40,13 @@ which act on what the user sees. It left four gaps:
 3. **`document.onDidOpen` fires for a switch too.** Its contract already said "a document became
    the active one". A document that was active before comes with `returning: true`, so work done
    once per document (a migration, a notice) is not done again. A bundle that only resets there
-   is correct with several documents without a change.
+   is correct with several documents without a change. `selection.onDidChange` fires
+   after it, with what the document on screen has selected: what a bundle shows about the
+   selection is as stale after a switch as after a click.
 4. **`document.onWillSave` runs before a switch,** with the document being left still the one the
    doors address, and the switch waits for it as a save does. `switching: true` says that no
-   file is written.
+   file is written. The editor has taken the focus out of the field the user types in by then,
+   so a bundle's field that writes on blur needs nothing of its own.
 5. **`host.forDocument(id)`** (`document.forDocument@1`) is the bundle's host with its document
    doors kept on one open document, on screen or not. Work that outlasts an await takes it first
    and writes through it. Once that document is closed, a write answers `{ applied: false }` and

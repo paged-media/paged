@@ -30,6 +30,7 @@ import type {
   Disposable,
   DocumentOpenedEvent,
   DocumentSurface,
+  ElementId,
   PagedEditor,
   PluginLogger,
   ToolPreviewShape,
@@ -79,14 +80,18 @@ export function createDocumentEvents(deps: {
   surface: DocumentEvents;
   /** `listener` hears the client of the document on screen, whichever. */
   subscribe(listener: (msg: ClientMessage) => void): Disposable;
+  /** `listener` hears the selection another document brings on screen: what
+   *  it had selected, and nothing for one just opened. */
+  onSelectionOfNext(listener: (ids: ElementId[]) => void): Disposable;
 } {
   const { getEditor, backend, store, requireDocRead, log } = deps;
   // One registration for the bundle, so the order holds whatever order it
   // subscribed in: the subscriptions move first, then who keeps state by
-  // document, then who starts over with each.
+  // document, then who starts over with each, then who shows the selection.
   const moves = new Set<() => void>();
   const changed = new Set<(e: ActiveDocumentEvent) => void>();
   const opened = new Set<(e: DocumentOpenedEvent) => void>();
+  const selected = new Set<(ids: ElementId[]) => void>();
   let wired = false;
   const wire = () => {
     if (wired || !backend) return;
@@ -95,6 +100,11 @@ export function createDocumentEvents(deps: {
       for (const move of [...moves]) move();
       for (const l of [...changed]) l(e);
       if (e.opened) for (const l of [...opened]) l(e.opened);
+      if (e.previousId === null) return;
+      const ids = e.opened?.returning
+        ? getEditor().selection.elementSelection
+        : [];
+      for (const l of [...selected]) l([...ids]);
     });
     store.add(toDisposable(off));
   };
@@ -111,7 +121,7 @@ export function createDocumentEvents(deps: {
       try {
         listener(e);
       } catch (err) {
-        log.error(`document.${door} listener failed: ${String(err)}`);
+        log.error(`${door} listener failed: ${String(err)}`);
       }
     };
 
@@ -137,6 +147,8 @@ export function createDocumentEvents(deps: {
 
   return {
     subscribe,
+    onSelectionOfNext: (listener) =>
+      into(selected, contained("selection.onDidChange", listener)),
     surface: {
       onDidChange(listener) {
         requireDocRead("document.onDidChange");
@@ -153,7 +165,7 @@ export function createDocumentEvents(deps: {
       // stay host-side).
       onDidOpen(listener) {
         requireDocRead("document.onDidOpen");
-        const tell = contained("onDidOpen", listener);
+        const tell = contained("document.onDidOpen", listener);
         if (backend) return into(opened, (e) => tell(snapshotOf(e)));
         return subscribe((msg) => {
           if (msg.kind === "documentLoaded") tell(snapshotOf(msg.payload));
@@ -165,7 +177,7 @@ export function createDocumentEvents(deps: {
       },
       onDidChangeActive(listener) {
         requireDocRead("document.onDidChangeActive");
-        const tell = contained("onDidChangeActive", listener);
+        const tell = contained("document.onDidChangeActive", listener);
         return into(changed, ({ docId, previousId }) =>
           tell({ docId, previousId }),
         );

@@ -1222,6 +1222,8 @@ export interface SelectionSurface {
   /** Select as a click does: the host's selection AND the selection box
    *  drawn around it follow. Resolves the ids the engine applied. */
   set(ids: ElementId[], mode?: SelectionMode): Promise<ElementId[]>;
+  /** Hear each change of the selection, also the one another document
+   *  brings as it comes on screen (extensions ADR 1117). */
   onDidChange(listener: (ids: ElementId[]) => void): Disposable;
 }
 

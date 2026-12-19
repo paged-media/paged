@@ -131,6 +131,9 @@ describe("several open documents (ADR 1117)", () => {
     await withTwo(async (h, a, b) => {
       const inA = await addFrame(h.host);
       await h.host.selection.set([inA]);
+      // The selection changes for who shows it, too.
+      const heard: unknown[] = [];
+      h.host.selection.onDidChange((ids) => heard.push(ids));
       await h.documents.show(b);
       expect(h.host.selection.get()).toEqual([]);
       const before = await frames(h.host);
@@ -142,6 +145,7 @@ describe("several open documents (ADR 1117)", () => {
       expect(h.documents.list()).toEqual([a, b, c]);
       await h.documents.show(a);
       expect(h.host.selection.get()).toEqual([inA]);
+      expect(heard).toEqual([[], [], [], [inA]]);
     });
   });
 
