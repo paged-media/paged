@@ -818,6 +818,7 @@ export interface ModelFrameProperties {
   frameTextWrapOffsets: [number, number, number, number];
   frameTextWrapContourType: "BoundingBox" | "DetectEdges" | "AlphaChannel" | "PhotoshopPath" | "GraphicFrame" | "SameAsClipping" | "UserModifiedPath" | null;
   frameTextWrapContourIncludeInside: boolean;
+  frameTextWrapSide: "BothSides" | "LeftSide" | "RightSide" | "SideTowardsSpine" | "SideAwayFromSpine" | "LargestArea" | null;
   frameFittingCrops: [number, number, number, number];
   frameFittingType: "None" | "Proportionally" | "FillProportionally" | "ContentToFrame" | "CenterContent" | "FrameToContent" | "ContentAwareFit" | null;
   frameDropShadow: boolean;
@@ -1021,6 +1022,7 @@ export interface ModelFrameWrites {
   frameTextWrapOffsets: ModelBounds;
   frameTextWrapContourType: "BoundingBox" | "DetectEdges" | "AlphaChannel" | "PhotoshopPath" | "GraphicFrame" | "SameAsClipping" | "UserModifiedPath" | null;
   frameTextWrapContourIncludeInside: boolean;
+  frameTextWrapSide: "BothSides" | "LeftSide" | "RightSide" | "SideTowardsSpine" | "SideAwayFromSpine" | "LargestArea" | null;
   frameFittingCrops: ModelBounds;
   frameFittingType: "None" | "Proportionally" | "FillProportionally" | "ContentToFrame" | "CenterContent" | "FrameToContent" | "ContentAwareFit" | null;
   frameDropShadow: boolean;
