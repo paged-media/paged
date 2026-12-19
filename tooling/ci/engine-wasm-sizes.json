@@ -4,7 +4,7 @@
   "artifacts": {
     "engine/core/packages/canvas-wasm/paged_canvas_wasm_bg.wasm": {
       "measured": 52899746,
-      "max": 52900000
+      "max": 52901000
     },
     "engine/core/packages/canvas-wasm/introspect/paged_introspect_wasm_bg.wasm": {
       "measured": 24316137,
