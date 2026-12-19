@@ -18,6 +18,7 @@
  */
 
 import { defineConfig } from "vite";
+import { dynamicJsonImports } from "./scripts/dynamic-json-imports";
 import { buildModuleManifest, MODULE_HOST } from "./scripts/module-index.mjs";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import babel from "@rolldown/plugin-babel";
@@ -875,6 +876,7 @@ export default defineConfig(({ mode }) => ({
     // module bundles included: they resolve to their sources, so this build
     // compiles them. `PAGED_REACT_COMPILER=0` turns it off.
     ...reactCompiler({ reactCompilerPreset, babel }),
+    dynamicJsonImports(),
     crossOriginIsolation,
     networkConnectSrcPolicy,
     embedFrameAncestors,
