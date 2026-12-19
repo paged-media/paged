@@ -55,6 +55,15 @@ const workbookOpen = (env: SheetEnv) =>
     ) => boolean
   )(null);
 
+/** Hand the .xlsx importer bytes that are no workbook. */
+const openNoWorkbook = async (env: SheetEnv): Promise<void> => {
+  await env.importer("media.paged.sheet.importer.xlsx").import({
+    name: "x.xlsx",
+    bytes: enc.encode("nope"),
+    mimeType: XLSX,
+  });
+};
+
 describe.skipIf(!ENGINE_BUILT)(
   `paged.sheet importers and exporter${ENGINE_BUILT ? "" : " (unavailable: the sheet wasm, bash scripts/build-wasm.sh)"}`,
   () => {
@@ -137,9 +146,10 @@ describe.skipIf(!ENGINE_BUILT)(
 
     it("the .xlsx importer refuses bytes that are not a workbook, and says so", async () => {
       covers("importer:media.paged.sheet.importer.xlsx");
-      await env
-        .importer("media.paged.sheet.importer.xlsx")
-        .import({ name: "x.xlsx", bytes: enc.encode("nope"), mimeType: XLSX });
+      // The host hears a failure as a throw, and says these words.
+      await expect(openNoWorkbook(env)).rejects.toThrow(
+        "the file is damaged or is not a spreadsheet",
+      );
       await env.settle();
       expect(
         env.logs.some((l) => l.text.includes("workbook load failed")),
@@ -159,11 +169,7 @@ describe.skipIf(!ENGINE_BUILT)(
       // true and the palette offered Copy, Paste, Fill, … over an empty
       // default Sheet1 the user never opened. The gate now asks what the
       // handlers ask (an engine and an active sheet).
-      await env.importer("media.paged.sheet.importer.xlsx").import({
-        name: "x.xlsx",
-        bytes: enc.encode("nope"),
-        mimeType: XLSX,
-      });
+      await openNoWorkbook(env).catch(() => {});
       await env.settle();
       expect(workbookOpen(env)).toBe(false);
     });

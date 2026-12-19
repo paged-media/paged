@@ -1198,6 +1198,12 @@
         },
         {
           "fields": [
+            "articlesReadingOrder"
+          ],
+          "flag": "articles-reading-order"
+        },
+        {
+          "fields": [
             "comments"
           ],
           "flag": "comments"

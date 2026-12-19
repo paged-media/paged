@@ -21,6 +21,7 @@
 //! anchored Rectangles emit fills and deferred images via
 //! [`AnchoredImageEmit`], bounded by `MAX_ANCHORED_STORY_RECURSION`.
 
+use super::anchored_place::*;
 use super::*;
 
 /// One image-bearing anchored Rectangle captured during the body /
@@ -205,14 +206,16 @@ pub(super) fn with_style_anchoring(
 }
 
 /// The page-local baseline of the laid-out line that holds the anchor of
-/// `paragraph`'s `index`th anchored object, on the current frame's page.
-/// `None` when that line was not set there.
-fn anchor_line_baseline(
+/// `paragraph`'s `index`th anchored object, on the current frame's page,
+/// with the anchor's x on that line (the left edge of the character after
+/// the marker, or the line's end; engine ADR 1500). `None` when that line
+/// was not set there.
+fn anchor_line_place(
     em: &StoryEmitter,
     pages: &[BuiltPage],
     paragraph: &paged_model::Paragraph,
     index: usize,
-) -> Option<f32> {
+) -> Option<(f32, Option<f32>)> {
     let offset = paragraph.anchored_frame_offsets.get(index).copied()? as usize;
     let mut byte = 0usize;
     let mut chars = 0usize;
@@ -230,7 +233,7 @@ fn anchor_line_baseline(
     let lines = page.story_layout.iter().filter(|l| {
         l.story_id == em.current_story_id && l.cell.is_none() && l.paragraph_idx == em.paragraph_idx
     });
-    lines
+    let line = lines
         .filter(|l| l.byte_range.start <= byte)
         .min_by_key(|l| {
             if byte < l.byte_range.end {
@@ -238,8 +241,14 @@ fn anchor_line_baseline(
             } else {
                 1 + byte - l.byte_range.end
             }
-        })
-        .map(|l| l.baseline_y_pt)
+        })?;
+    let x = (line
+        .clusters
+        .iter()
+        .find(|c| c.byte >= byte)
+        .map(|c| c.x_pt))
+    .or_else(|| line.clusters.last().map(|c| c.x_pt + c.advance_pt));
+    Some((line.baseline_y_pt, x))
 }
 
 fn anchored_position(af: &paged_model::AnchoredFrame) -> &str {
@@ -734,6 +743,7 @@ pub(super) fn place_wrapping_objects(
             pages,
             target_page,
             baseline,
+            None,
             line_metrics,
             margin_box,
         );
@@ -799,57 +809,41 @@ fn float_wrap_shape(
 
 /// Where a custom-positioned object's top-left stands, page-local pt, in
 /// the current chain frame, its anchor line's baseline at `baseline_y_pt`
-/// with `line_metrics`.
+/// with `line_metrics` and its anchor at `anchor_x` on that line (the
+/// paragraph's origin when `None`).
+#[allow(clippy::too_many_arguments)]
 fn custom_top_left(
     em: &StoryEmitter,
     af: &paged_model::AnchoredFrame,
     pages: &[BuiltPage],
     target_page: usize,
     baseline_y_pt: f32,
+    anchor_x: Option<f32>,
     line_metrics: LineRefMetrics,
     margin_box: Option<PageMarginBox>,
 ) -> (f32, f32) {
     let frame = em.chain[em.frame_idx];
-    let (ox, oy) = pages[target_page].spread_origin;
+    let page = &pages[target_page];
+    let (ox, oy) = page.spread_origin;
     let frame_insets = frame.inset_spacing.unwrap_or([0.0; 4]);
     let (sx, sy) = frame_spread_top_left(frame.bounds, frame.item_transform);
     let para_origin_x = sx - ox + frame_insets[1] + em.column_x_shift_pt;
-    let para_origin_y = sy - oy;
     let setting = af.setting.as_ref();
-    let (offset_x, offset_y) = setting
-        .map(|s| (s.anchor_x_offset, s.anchor_y_offset))
-        .unwrap_or((0.0, 0.0));
-    let frame_w = af.bounds.map(|b| b.width()).unwrap_or(0.0);
-    let frame_h = af.bounds.map(|b| b.height()).unwrap_or(0.0);
-    let anchor_point = setting
-        .and_then(|s| s.anchor_point.as_deref())
-        .unwrap_or("BottomLeftAnchor");
-    let ref_x = horizontal_reference_x(
-        setting,
-        para_origin_x,
-        frame,
-        &pages[target_page],
-        em.column_x_shift_pt,
-        margin_box,
-    );
+    let place = Horizontal::of(setting, mirrors_on(em.document, page));
+    let offset_y = setting.map_or(0.0, |s| s.anchor_y_offset);
+    let (w, h) = af.bounds.map_or((0.0, 0.0), |b| (b.width(), b.height()));
+    let anchor_x = anchor_x.unwrap_or(para_origin_x);
+    let ref_x = horizontal_reference_x(&place, anchor_x, frame, page, margin_box);
     let ref_y = vertical_reference_y(
         setting,
         baseline_y_pt,
         frame,
-        &pages[target_page],
-        para_origin_y,
+        page,
+        sy - oy,
         line_metrics,
         margin_box,
     );
-    resolve_custom_anchor_pos(
-        ref_x,
-        ref_y,
-        anchor_point,
-        frame_w,
-        frame_h,
-        offset_x,
-        offset_y,
-    )
+    resolve_custom_anchor_pos(ref_x, ref_y, place.anchor_point, w, h, place.dx, offset_y)
 }
 
 impl StoryEmitter<'_> {
@@ -918,22 +912,14 @@ pub(super) fn emit_cell_floats(
             continue;
         }
         let setting = af.setting.as_ref();
-        let (w, h) = af
-            .bounds
-            .map(|b| (b.width(), b.height()))
-            .unwrap_or((0.0, 0.0));
-        let anchor_point = setting
-            .and_then(|s| s.anchor_point.as_deref())
-            .unwrap_or("BottomLeftAnchor");
-        let (near_x, far_x) = match setting.and_then(|s| s.horizontal_reference_point.as_deref()) {
-            Some("PageEdge") => (0.0, page_w),
-            Some("PageMargins") => page_margin_span_h(margin_box, page_w),
+        let (w, h) = af.bounds.map_or((0.0, 0.0), |b| (b.width(), b.height()));
+        let place = Horizontal::of(setting, mirrors_on(em.document, &pages[target_page]));
+        let (near_x, far_x) = match place.reference {
+            "PageEdge" => (0.0, page_w),
+            "PageMargins" => page_margin_span_h(margin_box, page_w),
             _ => (left, left + width),
         };
-        let h_align = setting
-            .and_then(|s| s.horizontal_alignment.as_deref())
-            .unwrap_or("LeftAlign");
-        let ref_x = align_in_span(near_x, far_x, h_align);
+        let ref_x = align_in_span(near_x, far_x, place.alignment);
         let ref_y = match setting.and_then(|s| s.vertical_reference_point.as_deref()) {
             Some("PageEdge") => align_in_span(
                 0.0,
@@ -958,11 +944,9 @@ pub(super) fn emit_cell_floats(
             Some("TopOfLeading") => line.top_of_leading_y,
             _ => baseline_y_pt,
         };
-        let (offset_x, offset_y) = setting
-            .map(|s| (s.anchor_x_offset, s.anchor_y_offset))
-            .unwrap_or((0.0, 0.0));
+        let offset_y = setting.map_or(0.0, |s| s.anchor_y_offset);
         let (x, y) =
-            resolve_custom_anchor_pos(ref_x, ref_y, anchor_point, w, h, offset_x, offset_y);
+            resolve_custom_anchor_pos(ref_x, ref_y, place.anchor_point, w, h, place.dx, offset_y);
         let before = pages[target_page].list.commands.len();
         emit_one_anchored_frame(em, af, target_page, x, y, pages);
         if af.layout.behind_text {
@@ -1017,8 +1001,8 @@ pub(super) fn emit_anchored_frames_for_paragraph(
                 // (`object-style-options` case 7, InDesign 20.0.1: its top at
                 // the first line's baseline + 6 pt in a two-line paragraph),
                 // not against where the paragraph ends.
-                let anchor_baseline =
-                    anchor_line_baseline(em, pages, paragraph, i).unwrap_or(baseline_y_pt);
+                let (anchor_baseline, anchor_x) =
+                    anchor_line_place(em, pages, paragraph, i).unwrap_or((baseline_y_pt, None));
                 let shift = anchor_baseline - baseline_y_pt;
                 let line_metrics = LineRefMetrics {
                     x_height_y: line_metrics.x_height_y + shift,
@@ -1036,6 +1020,7 @@ pub(super) fn emit_anchored_frames_for_paragraph(
                     pages,
                     target_page,
                     anchor_baseline,
+                    anchor_x,
                     line_metrics,
                     margin_box,
                 );
@@ -1058,228 +1043,6 @@ pub(super) fn emit_anchored_frames_for_paragraph(
     }
 }
 
-/// Phase 5 — resolve the horizontal reference x for a `Custom`-
-/// positioned anchored frame, accounting for `HorizontalReferencePoint`
-/// and `HorizontalAlignment`. Returns the page-local pt x that the
-/// frame's anchor corner attaches to BEFORE the AnchoredObjectSetting
-/// offset and the corner-of-frame correction are applied.
-///
-/// Supported references:
-/// - `AnchorLocation` (default): the anchor character's x. Today we
-///   approximate this as the paragraph origin x (the composer doesn't
-///   yet surface per-glyph advance; same limitation as InlinePosition).
-/// - `ColumnEdge`: the paragraph's column left edge.
-/// - `TextFrame`: the host text frame's spread-projected left edge,
-///   page-local.
-/// - `PageMargins`: the page's margin box left/right, from the W0.6
-///   `<MarginPreference>` side map. Falls back to the page edge when the
-///   host page declared no margins.
-/// - `PageEdge`: the page bounds.
-///
-/// `HorizontalAlignment` shifts the resolved x by the reference
-/// rectangle's width: `LeftAlign` keeps the left, `CenterAlign`
-/// centers, `RightAlign` snaps to the right.
-fn horizontal_reference_x(
-    setting: Option<&paged_model::AnchoredObjectSetting>,
-    para_origin_x: f32,
-    frame: &paged_model::TextFrame,
-    page: &BuiltPage,
-    column_x_shift_pt: f32,
-    margin_box: Option<PageMarginBox>,
-) -> f32 {
-    let _ = column_x_shift_pt;
-    let reference = setting
-        .and_then(|s| s.horizontal_reference_point.as_deref())
-        .unwrap_or("AnchorLocation");
-    let alignment = setting
-        .and_then(|s| s.horizontal_alignment.as_deref())
-        .unwrap_or("LeftAlign");
-    let frame_spread_bounds = transform_bounds(frame.bounds, frame.item_transform);
-    let (ref_left, ref_right) = match reference {
-        "AnchorLocation" => (para_origin_x, para_origin_x),
-        "ColumnEdge" => {
-            // Column edges = the paragraph's effective text box; for
-            // single-column frames that's the inset-adjusted frame.
-            let insets = frame.inset_spacing.unwrap_or([0.0; 4]);
-            let (sx, _sy) = (frame_spread_bounds.left, frame_spread_bounds.top);
-            let left_page = sx - page.spread_origin.0 + insets[1];
-            let width = (frame_spread_bounds.right - frame_spread_bounds.left).max(0.0)
-                - insets[1]
-                - insets[3];
-            (left_page, left_page + width)
-        }
-        "TextFrame" => {
-            let left = frame_spread_bounds.left - page.spread_origin.0;
-            let right = frame_spread_bounds.right - page.spread_origin.0;
-            (left, right)
-        }
-        // PageMargins resolves against the parsed margin box; absent
-        // margins degenerate to the page edge.
-        "PageMargins" => page_margin_span_h(margin_box, page.width_pt),
-        "PageEdge" => (0.0, page.width_pt),
-        _ => (para_origin_x, para_origin_x),
-    };
-    align_in_span(ref_left, ref_right, alignment)
-}
-
-/// Horizontal `[near, far]` span for the `PageMargins` reference: the
-/// margin box's left/right when the page declared margins, else the page
-/// edge `[0, page_width]`. Pure so the margins-vs-page-edge divergence is
-/// unit-testable without a `BuiltPage`.
-fn page_margin_span_h(margin_box: Option<PageMarginBox>, page_width: f32) -> (f32, f32) {
-    match margin_box {
-        Some(m) => (m.left, m.right),
-        None => (0.0, page_width),
-    }
-}
-
-/// Vertical analogue of [`page_margin_span_h`].
-fn page_margin_span_v(margin_box: Option<PageMarginBox>, page_height: f32) -> (f32, f32) {
-    match margin_box {
-        Some(m) => (m.top, m.bottom),
-        None => (0.0, page_height),
-    }
-}
-
-/// Pure alignment selection within a `[near, far]` reference span,
-/// shared by the horizontal and vertical reference resolvers. Maps an
-/// IDML `HorizontalAlignment` / `VerticalAlignment` token to the point
-/// in the span the frame's anchor corner attaches to:
-/// - `CenterAlign` ⇒ the span's midpoint,
-/// - `RightAlign` / `BottomAlign` / `AwayFromBindingSide` ⇒ the far edge,
-/// - everything else (`LeftAlign`, `TopAlign`, `TextAlign`,
-///   `ToBindingSide`, unknown) ⇒ the near edge.
-///
-/// `BottomAlign` and `RightAlign` are spelled differently in the two
-/// axes but both mean "far edge"; accepting both keeps this one
-/// function usable for either axis.
-fn align_in_span(near: f32, far: f32, alignment: &str) -> f32 {
-    match alignment {
-        "CenterAlign" => (near + far) * 0.5,
-        "RightAlign" | "BottomAlign" | "AwayFromBindingSide" => far,
-        _ => near,
-    }
-}
-
-/// Phase 5 — vertical analogue of [`horizontal_reference_x`]. Maps
-/// `VerticalReferencePoint` + `VerticalAlignment` to the y the frame's
-/// anchor corner sits against.
-///
-/// Supported references:
-/// - `LineBaseline` (default): the anchor line's baseline.
-/// - `LineXHeight`: the anchor line's x-height (top of the lowercase x).
-/// - `LineCapHeight`: the anchor line's cap-height (top of the capitals).
-/// - `TopOfLeading`: the top of the anchor line's leading slug.
-///   All three come from the head font's metrics threaded in as
-///   [`LineRefMetrics`]; each is a zero-width span at its y (anchoring
-///   against a horizontal text line, not a rectangle).
-/// - `Column`: the host text frame's top (≈ column top).
-/// - `TextFrame`: the host text frame's top.
-/// - `PageMargins`: the page's margin box top/bottom, from the W0.6
-///   `<MarginPreference>` side map; falls back to the page edge when the
-///   host page declared no margins.
-/// - `PageEdge`: page bounds.
-fn vertical_reference_y(
-    setting: Option<&paged_model::AnchoredObjectSetting>,
-    baseline_y_pt: f32,
-    frame: &paged_model::TextFrame,
-    page: &BuiltPage,
-    para_origin_y: f32,
-    line_metrics: LineRefMetrics,
-    margin_box: Option<PageMarginBox>,
-) -> f32 {
-    let _ = para_origin_y;
-    let reference = setting
-        .and_then(|s| s.vertical_reference_point.as_deref())
-        .unwrap_or("LineBaseline");
-    let alignment = setting
-        .and_then(|s| s.vertical_alignment.as_deref())
-        .unwrap_or("TopAlign");
-    let frame_spread_bounds = transform_bounds(frame.bounds, frame.item_transform);
-    let (ref_top, ref_bottom) = match reference {
-        "LineBaseline" => (baseline_y_pt, baseline_y_pt),
-        // The three line-relative references resolve against the anchor
-        // line's real metrics now (degenerate spans — a text line has no
-        // height to align within, so near == far).
-        "LineXHeight" => (line_metrics.x_height_y, line_metrics.x_height_y),
-        "LineCapHeight" => (line_metrics.cap_height_y, line_metrics.cap_height_y),
-        "TopOfLeading" => (line_metrics.top_of_leading_y, line_metrics.top_of_leading_y),
-        "Column" | "TextFrame" => {
-            let top = frame_spread_bounds.top - page.spread_origin.1;
-            let bottom = frame_spread_bounds.bottom - page.spread_origin.1;
-            (top, bottom)
-        }
-        // PageMargins resolves against the parsed margin box; absent
-        // margins degenerate to the page edge.
-        "PageMargins" => page_margin_span_v(margin_box, page.height_pt),
-        "PageEdge" => (0.0, page.height_pt),
-        _ => (baseline_y_pt, baseline_y_pt),
-    };
-    align_in_span(ref_top, ref_bottom, alignment)
-}
-
-/// Vertical offset from an anchored frame's top to the reference
-/// edge / center named by `anchor_point`. Returns `0` for any
-/// `Top*Anchor` (frame's top at the anchor's y), `h/2` for any
-/// `*CenterAnchor`, and `h` for any `Bottom*Anchor` / unknown values
-/// (frame's bottom at the anchor's y — the legacy default that
-/// matched the original anchored-frame placement).
-fn anchor_vertical_corner_offset(anchor_point: &str, h: f32) -> f32 {
-    match anchor_point {
-        "TopLeftAnchor" | "TopCenterAnchor" | "TopRightAnchor" => 0.0,
-        "LeftCenterAnchor" | "CenterAnchor" | "RightCenterAnchor" => h * 0.5,
-        // Bottom* and unknown values fall through to the legacy
-        // bottom-anchored placement (frame's bottom at the anchor y).
-        _ => h,
-    }
-}
-
-/// Horizontal analogue of [`anchor_vertical_corner_offset`]: the
-/// offset from an anchored frame's left edge to the column of the
-/// named `anchor_point`. `0` for any `*LeftAnchor` (frame's left at
-/// the anchor x), `w/2` for any `*CenterAnchor` / `CenterAnchor`, and
-/// `w` for any `*RightAnchor` (frame's right at the anchor x). Unknown
-/// values default to `0` (left-anchored) — the conservative choice
-/// that leaves the frame at the reference x rather than off to the
-/// left of it.
-fn anchor_horizontal_corner_offset(anchor_point: &str, w: f32) -> f32 {
-    match anchor_point {
-        "TopRightAnchor" | "RightCenterAnchor" | "BottomRightAnchor" => w,
-        "TopCenterAnchor" | "CenterAnchor" | "BottomCenterAnchor" => w * 0.5,
-        // Left* and unknown values keep the frame's left edge on the
-        // anchor x.
-        _ => 0.0,
-    }
-}
-
-/// Pure placement math for a `Custom` / `Anchored` frame: given a
-/// resolved reference rectangle (in page-local pt), the named anchor
-/// corner, the frame's size, and the X/Y offsets, return the frame's
-/// top-left. This is exactly the composition the Custom branch of
-/// [`emit_anchored_frames_for_paragraph`] performs once the reference
-/// rect has been projected and the alignment applied — factored out so
-/// the reference-point math is unit-testable without a `BuiltPage` /
-/// `TextFrame`.
-///
-/// `ref_x` / `ref_y` are the post-alignment reference point (the
-/// output of [`align_in_span`] on each axis); `anchor_point` selects
-/// which corner of the frame attaches there; `(w, h)` is the frame's
-/// size; `(offset_x, offset_y)` are the `AnchorXoffset` /
-/// `AnchorYoffset` nudges.
-fn resolve_custom_anchor_pos(
-    ref_x: f32,
-    ref_y: f32,
-    anchor_point: &str,
-    w: f32,
-    h: f32,
-    offset_x: f32,
-    offset_y: f32,
-) -> (f32, f32) {
-    let dx = anchor_horizontal_corner_offset(anchor_point, w);
-    let dy = anchor_vertical_corner_offset(anchor_point, h);
-    (ref_x + offset_x - dx, ref_y + offset_y - dy)
-}
-
 /// Emit a single anchored frame (or recurse through a Group). Splits
 /// out of `emit_anchored_frames_for_paragraph` so anchored Groups can
 /// reuse the same placement logic for each child without duplicating
@@ -1299,6 +1062,12 @@ pub(super) fn emit_one_anchored_frame(
 ) {
     let frame_w = af.bounds.map(|b| b.width()).unwrap_or(0.0);
     let frame_h = af.bounds.map(|b| b.height()).unwrap_or(0.0);
+    if let (Some(id), Some(page)) = (af.self_id.as_ref(), pages.get_mut(target_page)) {
+        page.anchored_boxes.push(AnchoredBox {
+            self_id: id.clone(),
+            rect: [place_x, place_y, frame_w, frame_h],
+        });
+    }
     match af.frame_kind {
         paged_model::AnchoredFrameKind::Rectangle | paged_model::AnchoredFrameKind::TextFrame => {
             // Rectangles AND TextFrames render the frame's box +

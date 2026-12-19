@@ -107,17 +107,16 @@ describe.skipIf(!ENGINE_BUILT)(
       });
       await env.settle();
       for (const kind of ["xlsx", "ods"]) {
-        const failure = await env
-          .importer(`media.paged.sheet.importer.${kind}`)
-          .import({
+        const failure = await Promise.resolve(
+          env.importer(`media.paged.sheet.importer.${kind}`).import({
             name: `damaged.${kind}`,
             bytes: new TextEncoder().encode("PK\u0003\u0004 cut short"),
             mimeType: "",
-          })
-          .then(
-            () => null,
-            (e: unknown) => (e as Error).message,
-          );
+          }),
+        ).then(
+          () => null,
+          (e: unknown) => (e as Error).message,
+        );
         expect(failure).toBe("the file is damaged or is not a spreadsheet");
       }
       await env.settle();

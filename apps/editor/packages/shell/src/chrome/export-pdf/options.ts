@@ -51,6 +51,8 @@ export interface PdfFormState {
   bookmarks: boolean;
   headingOutline: boolean;
   tagged: boolean;
+  /** A tagged PDF reads in the articles' order (engine ADR 1500). */
+  articlesReadingOrder: boolean;
   /** Write the comments as PDF annotations (engine ADR 1055). */
   comments: boolean;
 }
@@ -77,6 +79,7 @@ export const PDF_FORM_DEFAULTS: PdfFormState = {
   bookmarks: false,
   headingOutline: false,
   tagged: false,
+  articlesReadingOrder: false,
   comments: false,
 };
 

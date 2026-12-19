@@ -640,6 +640,7 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("pages", &["pageFrom", "pageTo"]),
             ("bookmarks", &["bookmarks"]),
             ("tagged", &["tagged"]),
+            ("articles-reading-order", &["articlesReadingOrder"]),
             ("comments", &["comments"]),
             ("bleed", &["bleed"]),
             ("downsample-ppi", &["downsamplePpi"]),

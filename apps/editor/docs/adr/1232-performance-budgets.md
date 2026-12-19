@@ -145,9 +145,8 @@ burst of 95 keys against 10,300 to 15,200. Four readers made it, none of them th
   itself now (`DocumentChange.typed`), and the panel reads the tree for it and no item.
 - The object model answered a text range through the pre-71 table, which lists the stories and
   reads a story's properties for each field. The Direct Layout chrome reads an object before
-  the editor has mounted, and the SDK's protocol probe settles on the old protocol when that
-  first read finds no editor. The editor tells the model the protocol it is built with
-  (`document/object-model.ts`), so nothing is probed.
+  the editor has mounted, and the SDK's protocol probe settled on the old protocol when that
+  first read found no editor. The probe asks again now (plugin-sdk 0.74.3-canary.183).
 - Slide's object model read each page's number and labels one by one, twice per change, in any
   document; it reads the list of pages once.
 - The bar's target chip asked for the caret's geometry and its frame's name on every key. It
@@ -156,7 +155,9 @@ burst of 95 keys against 10,300 to 15,200. Four readers made it, none of them th
 
 Afterwards, same machine and same turns, five runs each: 133 to 221 ms in the first shell
 (median 156) and 122 to 209 ms in Direct Layout (median 138), with some 2,000 to 2,250 requests
-in either. Evidence:
+in either. Once several documents could be open, eight runs each: 136 to 241 ms (median 164) and
+110 to 228 ms (median 154). A run has some 83 inserts, so its p95 is its fourth slowest; three
+runs are too few to compare the shells by. Evidence:
 `apps/canvas/test/unit/client/{typing-broadcast,objects-before-mount}.test.ts`,
 `apps/canvas/test/panels/layer-objects.dom.test.tsx`,
 `apps/canvas/test/control-bar/text-contexts.dom.test.tsx` ("the target chip while text is

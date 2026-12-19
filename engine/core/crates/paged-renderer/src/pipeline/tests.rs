@@ -239,6 +239,7 @@ fn frame_outer_transform_identity_spread_is_unchanged() {
         footnotes: Vec::new(),
         diagnostics: Vec::new(),
         cell_rects: Vec::new(),
+        anchored_boxes: Vec::new(),
         resource_tiles_needed: Vec::new(),
         scene_layer_frames: Vec::new(),
     };
@@ -267,6 +268,7 @@ fn frame_outer_transform_rotated_spread_rotates_about_page_origin() {
         footnotes: Vec::new(),
         diagnostics: Vec::new(),
         cell_rects: Vec::new(),
+        anchored_boxes: Vec::new(),
         resource_tiles_needed: Vec::new(),
         scene_layer_frames: Vec::new(),
     };

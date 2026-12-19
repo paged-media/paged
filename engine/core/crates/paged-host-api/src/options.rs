@@ -169,6 +169,10 @@ pub struct PdfExportOptions {
     pub bookmarks: bool,
     /// Tagged PDF: a structure tree of stories and paragraphs.
     pub tagged: bool,
+    /// Engine ADR 1500 — a tagged PDF's reading order follows the
+    /// document's articles (InDesign's "Use for Reading Order in Tagged
+    /// PDF").
+    pub articles_reading_order: bool,
     /// The document's comments as PDF annotations (engine ADR 1055).
     pub comments: bool,
     /// The bleed, `[top, inside or left, bottom, outside or right]` in
@@ -252,6 +256,7 @@ impl Default for PdfExportOptions {
             page_to: None,
             bookmarks: false,
             tagged: false,
+            articles_reading_order: false,
             comments: false,
             bleed: None,
             downsample_ppi: None,
@@ -315,6 +320,11 @@ impl PdfExportOptions {
             page_to: pick(&self.page_to, &d.page_to, &base.page_to),
             bookmarks: pick(&self.bookmarks, &d.bookmarks, &base.bookmarks),
             tagged: pick(&self.tagged, &d.tagged, &base.tagged),
+            articles_reading_order: pick(
+                &self.articles_reading_order,
+                &d.articles_reading_order,
+                &base.articles_reading_order,
+            ),
             comments: pick(&self.comments, &d.comments, &base.comments),
             bleed: pick(&self.bleed, &d.bleed, &base.bleed),
             downsample_ppi: pick(
@@ -401,6 +411,7 @@ impl PdfExportOptions {
             bookmarks: self.bookmarks,
             comments: self.comments,
             tagged: self.tagged,
+            articles_reading_order: self.articles_reading_order,
             bleed_override_pt: self.bleed,
             downsample_ppi: self.downsample_ppi,
             downsample_above_ppi: self.downsample_above_ppi,

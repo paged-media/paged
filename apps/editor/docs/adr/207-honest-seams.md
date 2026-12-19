@@ -330,3 +330,20 @@ Evidence: `apps/canvas/test/panels/articles-panel.dom.test.tsx` and
 `apps/canvas/test/panels/export-tagging-panel.dom.test.tsx` (the role map read from the
 exported PDF; both mappings kept through a `.paged` save and reopen);
 `apps/canvas/test/unit/panels/development-panels.dom.test.ts` for the gate.
+
+## Amendment 2026-12-19: export tagging is gated, and a guard holds the gate
+
+Amended 2026-12-19 by Direct Layout track EN-3d (the brief's 21.05), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **The gate.** Export tagging stays `unbacked` (amendment of 2026-12-18): a release build of
+  any profile registers no Export tagging panel, so it shows no mapping control, and neither the
+  menus, the command search nor Window name it. Development builds keep it, and its Locate
+  example now puts the text cursor in the first word set in the chosen style (the engine's find,
+  filtered by the style) and shows its page; for a style no text is set in it says so.
+- **The guard.** The panel may be registered as backed only once an export writes what a
+  character style's tag maps: the gate's test sets a character style's PDF tag, exports a tagged
+  PDF and fails if the panel is backed while the PDF does not carry the tag. Lifting the gate
+  therefore needs the exporter first, not a flag.
+
+Evidence: `DL-21.05` in `apps/canvas/test/panels/export-tagging-gate.dom.test.tsx`.

@@ -528,6 +528,7 @@ export const EXPORT_PDF = defineMessages("shell.exportPdf", {
   bookmarks: "Bookmarks",
   headingOutline: "Outline from headings",
   tagged: "Create Tagged PDF",
+  articlesReadingOrder: "Use articles for reading order",
   comments: "Comments as annotations",
   downsample: "Downsample images",
   downsampleOff: "Off (preserve)",

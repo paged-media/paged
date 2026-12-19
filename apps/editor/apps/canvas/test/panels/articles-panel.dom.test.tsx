@@ -21,12 +21,17 @@
 // with their member counts, each with its members under it (panel-kit's
 // VirtualTree). Choosing a member selects that item on the canvas.
 
+import { readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
+import { join } from "node:path";
+
 import { afterEach, describe, expect, test } from "bun:test";
 import { fireEvent } from "@testing-library/react";
 import { covers } from "@paged-media/test-kit";
-import type { ArticleSummary } from "@paged-media/client";
+import type { ArticleSummary, ElementId, Mutation } from "@paged-media/client";
 
 import { ArticlesPanel } from "../../src/panels/structure/articles-panel";
+import { apply, newestStory, type SceneBuilder } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { structureIdml, STRUCTURE } from "./support/structure";
 
@@ -327,3 +332,213 @@ describe("Articles panel", () => {
     expect(scene).toContain(STRUCTURE.textFrame.id);
   });
 });
+
+/** Direct Layout 20.01's page: "Main story" threaded over two columns
+ *  (a paragraph in each), a "Side caption" text frame and a graphic frame
+ *  "Paper fold"; the article "Feature" holds Main story's first column,
+ *  then Paper fold. */
+interface FeatureScene {
+  article: string;
+  main: string;
+  second: string;
+  caption: string;
+  fold: string;
+}
+
+const featureScene: SceneBuilder<FeatureScene> = async ({ client, handle }) => {
+  await client.registerFont(
+    "Inter",
+    new Uint8Array(
+      readFileSync(join(import.meta.dir, "../../public/fonts/Inter.ttf")),
+    ),
+  );
+  const pageId = handle.pageIds[0];
+  const insert = async (op: string, bounds: number[]) =>
+    (await apply(client, { op, args: { pageId, bounds } } as Mutation))
+      .createdId!;
+  const name = (id: ElementId, value: string) =>
+    apply(client, {
+      op: "setElementProperty",
+      args: { elementId: id, path: "itemName", value: { type: "text", value } },
+    } as Mutation);
+  const fill = async (body: string) => {
+    const storyId = await newestStory(client);
+    await apply(client, {
+      op: "insertText",
+      args: { storyId, offset: 0, text: body },
+    } as Mutation);
+    await apply(client, {
+      op: "setElementProperty",
+      args: {
+        elementId: {
+          kind: "storyRange",
+          id: { story_id: storyId, start: 0, end: body.length },
+        },
+        path: "characterFontFamily",
+        value: { type: "text", value: "Inter" },
+      },
+    } as Mutation);
+  };
+  const main = await insert("insertTextFrame", [72, 72, 300, 290]);
+  await fill(
+    "The first column of the main story. ".repeat(40) +
+      "\n" +
+      "The second column of the main story.",
+  );
+  const second = await insert("insertTextFrame", [72, 322, 300, 540]);
+  await apply(client, {
+    op: "linkFrames",
+    args: { from: String(main.id), to: String(second.id) },
+  } as Mutation);
+  const caption = await insert("insertTextFrame", [340, 72, 400, 290]);
+  await fill("A side caption.");
+  const fold = await insert("insertFrame", [340, 322, 520, 540]);
+  await name(main, "Main story");
+  await name(second, "Main story, column 2");
+  await name(caption, "Side caption");
+  await name(fold, "Paper fold");
+  const made = await apply(client, {
+    op: "createArticle",
+    args: { name: "Feature", members: [String(main.id), String(fold.id)] },
+  } as Mutation);
+  const articles = (await client.collection("articles")) as ArticleSummary[];
+  void made;
+  return {
+    article: articles[0]!.selfId,
+    main: String(main.id),
+    second: String(second.id),
+    caption: String(caption.id),
+    fold: String(fold.id),
+  };
+};
+
+/** A tagged PDF's reading order: each article's `/T` and what it holds
+ *  in order — `Story:<the columns its text stands in>` (`left` of x 300,
+ *  `right` of it, from the glyphs its paragraphs mark), or
+ *  `Figure:<its /Alt>`. */
+function readingOrder(bytes: Uint8Array): Array<[string, string[]]> {
+  const pdf = new TextDecoder("latin1").decode(bytes);
+  const object = (n: number) => {
+    const at = pdf.indexOf(`\n${n} 0 obj`);
+    if (at < 0) throw new Error(`no object ${n}`);
+    return pdf.slice(at, pdf.indexOf("endobj", at));
+  };
+  const refs = (dict: string) => {
+    const k = /\/K\s*(\[[^\]]*\]|\d+ 0 R)/.exec(dict)?.[1] ?? "";
+    return [...k.matchAll(/(\d+) 0 R/g)].map((m) => Number(m[1]));
+  };
+  const mcids = (dict: string) => {
+    const k = /\/K\s*(\[[^\]]*\]|\d+)/.exec(dict)?.[1] ?? "";
+    return [...k.replace(/\d+ 0 R/g, "").matchAll(/\d+/g)].map(Number);
+  };
+  const kind = (dict: string) => /\/S\s*\/(\w+)/.exec(dict)?.[1] ?? "";
+  const field = (dict: string, key: string) =>
+    new RegExp(`/${key}\\s*\\(([^)]*)\\)`).exec(dict)?.[1] ?? "";
+  // Each marked-content id's glyph origins (x) in the page streams.
+  const glyphs = new Map<number, number[]>();
+  for (const m of pdf.matchAll(/(?<!end)stream\r?\n/g)) {
+    const start = m.index + m[0].length;
+    const raw = bytes.subarray(start, pdf.indexOf("endstream", start));
+    let text: string;
+    try {
+      text = new TextDecoder("latin1").decode(inflateSync(raw));
+    } catch {
+      continue;
+    }
+    let mcid: number | null = null;
+    for (const t of text.matchAll(
+      /\/MCID (\d+)\s*>>\s*BDC|EMC|1 0 0 -1 ([-\d.]+) [-\d.]+ Tm/g,
+    )) {
+      if (t[1] !== undefined) mcid = Number(t[1]);
+      else if (t[0] === "EMC") mcid = null;
+      else if (mcid !== null)
+        glyphs.set(mcid, [...(glyphs.get(mcid) ?? []), Number(t[2])]);
+    }
+  }
+  const columns = (story: string) => {
+    const xs = refs(story).flatMap((p) =>
+      mcids(object(p)).flatMap((id) => glyphs.get(id) ?? []),
+    );
+    return [
+      ...(xs.some((x) => x < 300) ? ["left"] : []),
+      ...(xs.some((x) => x >= 300) ? ["right"] : []),
+    ].join("+");
+  };
+  const ids = [...pdf.matchAll(/\n(\d+) 0 obj/g)].map((m) => Number(m[1]));
+  const document = ids.find((n) => kind(object(n)) === "Document");
+  if (document === undefined) throw new Error("no Document element");
+  return refs(object(document)).map((a) => {
+    const article = object(a);
+    return [
+      field(article, "T"),
+      refs(article).map((k) => {
+        const e = object(k);
+        return kind(e) === "Figure"
+          ? `Figure:${field(e, "Alt")}`
+          : `${kind(e)}:${columns(e)}`;
+      }),
+    ];
+  });
+}
+
+describe("Direct Layout 20.01", () => {
+  test("DL-20.01 — Side caption goes in after Main story by the keyboard; in a tagged PDF that reads by the articles, both columns precede the caption and Paper fold follows it", async () => {
+    covers("panel:paged.articles");
+    const h = (await mountPanel(ArticlesPanel, {
+      id: "paged.articles",
+      scene: featureScene,
+    })) as PanelHarness<FeatureScene>;
+    const { article, main, caption, fold } = h.scene;
+    const outside = `${article}\u0000outside\u0000${caption}`;
+    for (let i = 0; i < 50 && !row(h, outside); i++) await h.settle();
+    const first = member(article, main);
+    await h.act(() => {
+      fireEvent.focus(tree(h));
+    });
+    if (active(h) !== article) await key(h, "Home");
+    while (active(h) !== first) await key(h, "ArrowDown");
+    await key(h, "Enter");
+    expect(row(h, first)!.hasAttribute("data-insertion-point")).toBe(true);
+    while (active(h) !== outside) await key(h, "ArrowDown");
+    await key(h, "Enter");
+    // The button names the member it adds after as the tree's row does.
+    const add = edit(h, "add")!;
+    const mainLabel = row(h, first)!.textContent!.split(" · ")[0]!.trim();
+    expect(add.textContent).toBe(`Add after ${mainLabel}`);
+    add.focus();
+    await h.user.keyboard("{Enter}");
+    await waitForMembers(h, [main, caption, fold]);
+
+    // The main story's two paragraphs stand one in each column.
+    const lines = (
+      await h.client.lineEvidence({ story: await storyOf(h, main) })
+    ).lines;
+    expect(new Set(lines.map((l) => l.frameId))).toEqual(
+      new Set([main, h.scene.second]),
+    );
+    expect(lines.at(-1)!.frameId).toBe(h.scene.second);
+
+    const pdf = await h.client.exportPdf({
+      tagged: true,
+      articlesReadingOrder: true,
+    } as never);
+    // Main story's text in both columns, then the caption, then the fold.
+    expect(readingOrder(pdf.bytes)).toEqual([
+      ["Feature", ["Story:left+right", "Story:left", "Figure:Paper fold"]],
+    ]);
+    // Off: one article of every story in the document's order.
+    const plain = await h.client.exportPdf({ tagged: true } as never);
+    expect(readingOrder(plain.bytes)).toEqual([
+      ["", ["Story:left+right", "Story:left"]],
+    ]);
+  });
+});
+
+/** The story a text frame holds. */
+async function storyOf(h: PanelHarness<unknown>, frame: string) {
+  const stories = (await h.client.collection("stories")) as Array<{
+    selfId: string;
+    frames?: string[];
+  }>;
+  return stories.find((s) => s.frames?.includes(frame))?.selfId ?? "";
+}

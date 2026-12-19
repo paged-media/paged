@@ -263,6 +263,7 @@ mutation_vocabulary! {
     RemoveArticleMember,
     MoveArticleMember,
     AnchorFrame,
+    ReleaseAnchoredFrame,
     SetStyleExportTag,
     RemovePicture,
     FitFrame,
