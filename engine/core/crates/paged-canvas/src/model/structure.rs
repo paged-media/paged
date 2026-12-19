@@ -500,15 +500,44 @@ impl CanvasModel {
     }
 
     /// The page story character `start` is laid out on and the caret's
-    /// top-left there; `None` for overset text or a story with no layout.
+    /// top-left there; for a story with no line laid out, the page of its
+    /// first frame at its top-left; `None` for overset text or a story in
+    /// no frame.
     fn text_page(&self, story_id: &str, start: u32) -> Option<(String, [f64; 2])> {
         let story = self.scene.stories.iter().find(|s| s.self_id == story_id)?;
         let offset = crate::mutate::char_to_content_offset(&story.story.paragraphs, start);
         let mut sel = crate::selection::ContentSelection::caret(story_id, offset);
         // A thread starting at a line's end is on the next line.
         sel.affinity = true;
-        let g = crate::geometry::caret_geometry(&self.built, &sel)?;
-        Some((g.page_id.0, [g.x_pt as f64, g.top_pt as f64]))
+        if let Some(g) = crate::geometry::caret_geometry(&self.built, &sel) {
+            return Some((g.page_id.0, [g.x_pt as f64, g.top_pt as f64]));
+        }
+        // Laid out, so the character is overset: on no page.
+        if crate::geometry::laid_out_end(&self.built, story_id).is_some() {
+            return None;
+        }
+        // No line of it laid out: the page of the first frame it flows in,
+        // the one no other frame of the story threads into.
+        let frames: Vec<_> = self
+            .scene
+            .spreads
+            .iter()
+            .flat_map(|p| p.spread.text_frames.iter())
+            .filter(|f| f.parent_story.as_deref() == Some(story_id))
+            .collect();
+        let frame = frames
+            .iter()
+            .find(|f| {
+                !frames
+                    .iter()
+                    .any(|o| o.next_text_frame.is_some() && o.next_text_frame == f.self_id)
+            })?
+            .self_id
+            .clone()?;
+        self.anchor_page(&paged_mutate::operation::CommentAnchorSpec::Item {
+            item: frame,
+            at: None,
+        })
     }
 
     /// Engine ADR 1055 — whether what a comment anchor names is still in the

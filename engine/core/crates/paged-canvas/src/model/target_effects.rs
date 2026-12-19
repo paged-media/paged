@@ -28,7 +28,7 @@ use super::property_entries::{
     drop_shadow_entries, effect_property_entries, gradient_feather_entry, target_property_entries,
 };
 use super::CanvasModel;
-use crate::virtual_set::ReadError;
+use super::virtual_set::ReadError;
 
 /// `path`'s value on `target` of `item`; `None` when the target has no
 /// slot for the path's effect (a polygon's stroke has no drop shadow).

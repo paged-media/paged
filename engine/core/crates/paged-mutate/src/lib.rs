@@ -91,6 +91,7 @@ pub use apply::{override_copy, OverrideCopy};
 pub use error::OperationError;
 pub use history::{History, DEFAULT_HISTORY_CAPACITY};
 pub use notify::Notifier;
+pub use operation::EffectTargetName;
 pub use operation::{
     AppliedOperation, ChangeSpec, ChangeSpecKind, ColorGroupSpec, CommentAnchorSpec, CommentSpec,
     CommentTaskSpec, FaceSelectMode, FieldKind, FreeformPointSpec, GradientSpec, GradientStopSpec,

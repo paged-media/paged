@@ -263,12 +263,29 @@ pub(crate) fn set_text_stroke_field(
     })
 }
 
+/// The two style families that carry a text stroke.
+pub(crate) trait StyleTextStroke {
+    fn text_stroke(&mut self) -> (&mut Option<String>, &mut Option<f32>);
+}
+
+impl StyleTextStroke for paged_model::ParagraphStyleDef {
+    fn text_stroke(&mut self) -> (&mut Option<String>, &mut Option<f32>) {
+        (&mut self.stroke_color, &mut self.stroke_weight)
+    }
+}
+
+impl StyleTextStroke for paged_model::CharacterStyleDef {
+    fn text_stroke(&mut self) -> (&mut Option<String>, &mut Option<f32>) {
+        (&mut self.stroke_color, &mut self.stroke_weight)
+    }
+}
+
 /// [`set_text_stroke_field`] on a style definition: the prior value.
 pub(crate) fn set_style_text_stroke(
-    stroke_color: &mut Option<String>,
-    stroke_weight: &mut Option<f32>,
+    def: &mut impl StyleTextStroke,
     path: PropertyPath,
     value: &Value,
 ) -> Option<Result<Value, OperationError>> {
-    set_text_stroke_field(stroke_color, stroke_weight, path, value).map(|r| r.map(|(prev, _)| prev))
+    let (color, weight) = def.text_stroke();
+    set_text_stroke_field(color, weight, path, value).map(|r| r.map(|(prev, _)| prev))
 }

@@ -10982,7 +10982,10 @@
             "removeArticleMember",
             "moveArticleMember",
             "anchorFrame",
-            "setStyleExportTag"
+            "setStyleExportTag",
+            "setTargetEffectProperty",
+            "setGuideLocked",
+            "moveFrameToPage"
           ],
           "repeatable": false,
           "required": true,

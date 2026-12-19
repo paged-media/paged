@@ -137,6 +137,17 @@ export const CORE_PATHS: Record<
     wire: "colorRef",
     type: { kind: "color" },
   },
+  // Engine ADR 1398 — the text stroke.
+  characterStrokeColor: {
+    scope: "story",
+    wire: "colorRef",
+    type: { kind: "color" },
+  },
+  characterStrokeWeight: {
+    scope: "story",
+    wire: "length",
+    type: { kind: "length" },
+  },
   paragraphSpaceBefore: {
     scope: "story",
     wire: "length",

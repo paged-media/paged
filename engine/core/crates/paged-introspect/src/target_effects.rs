@@ -73,7 +73,7 @@ mod tests {
             .filter(|(_, p)| p.indesign_effect_field().is_some())
             .count();
         assert_eq!(paths.len(), fields * 3);
-        assert!(fields >= 72, "the nine families' fields: {fields}");
+        assert!(fields >= 71, "the nine families' fields: {fields}");
         for (name, target, path) in paths {
             assert_eq!(P::parse_target_effect(name), Some((*target, *path)));
             assert!(

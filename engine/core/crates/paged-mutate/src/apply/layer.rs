@@ -2862,13 +2862,8 @@ pub(super) fn apply_set_style_property(
                 .paragraph_styles
                 .get_mut(style_id)
                 .ok_or_else(not_found)?;
-            super::word::set_style_text_stroke(
-                &mut def.stroke_color,
-                &mut def.stroke_weight,
-                path,
-                value,
-            )
-            .unwrap_or_else(|| set_paragraph_style_field(def, path, value, style_id))?
+            super::word::set_style_text_stroke(def, path, value)
+                .unwrap_or_else(|| set_paragraph_style_field(def, path, value, style_id))?
         }
         StyleCollection::Character => {
             let def = doc
@@ -2876,13 +2871,8 @@ pub(super) fn apply_set_style_property(
                 .character_styles
                 .get_mut(style_id)
                 .ok_or_else(not_found)?;
-            super::word::set_style_text_stroke(
-                &mut def.stroke_color,
-                &mut def.stroke_weight,
-                path,
-                value,
-            )
-            .unwrap_or_else(|| set_character_style_field(def, path, value, style_id))?
+            super::word::set_style_text_stroke(def, path, value)
+                .unwrap_or_else(|| set_character_style_field(def, path, value, style_id))?
         }
         // ADR 132 — object, cell and table style definitions, parsed with
         // every field and cascaded into the items that apply them.
