@@ -261,6 +261,7 @@ export type {
   BrokenThread,
   ConditionUse,
   CrossReferenceResult,
+  DeclaredFont,
   GlyphCoverage,
   LookupAnswer,
   LookupQuery,
