@@ -460,7 +460,7 @@
       "params": "(frameId, mode)",
       "returns": "bool",
       "kind": "write",
-      "summary": "Fit a graphic frame's picture to the frame (Proportionally, FillProportionally, ContentToFrame, CenterContent, ContentAwareFit) at its fitting reference point, or the frame to its picture (FrameToContent)."
+      "summary": "Fit a graphic frame's picture to the frame (Proportionally, FillProportionally, ContentToFrame, CenterContent, ContentAwareFit) at its fitting reference point, or the frame to its picture (FrameToContent). One mutation (Mutation::FitFrame): in a batch after the picture is placed, place and fit are one undo step."
     },
     {
       "name": "paged.linkFrames",
@@ -1976,10 +1976,10 @@
     },
     {
       "name": "paged.setTextDefaults",
-      "params": "({paragraphStyle?, characterStyle?, fontFamily?, fontStyle?, pointSize?})",
+      "params": "({paragraphStyle?, characterStyle?, fontFamily?, fontStyle?, pointSize?, leading?, textColumnCount?})",
       "returns": "bool",
       "kind": "write",
-      "summary": "Set the document's text defaults, whole: new text frames start in that paragraph and character style, face and size. Stored in the document, one undo step; {} clears them. paged.documentMeta().textDefaults reads them."
+      "summary": "Set the document's text defaults, whole: new text frames start in that paragraph and character style, face, size and leading (pt; absent is Auto), with that many text columns. Stored in the document, one undo step; {} clears them. paged.documentMeta().textDefaults reads them."
     },
     {
       "name": "paged.inkAt",
@@ -2007,7 +2007,7 @@
       "params": "(query)",
       "returns": "LookupAnswer JSON | null",
       "kind": "read",
-      "summary": "Ask one of the direct editor's lookups; query.kind names it, the answer ({ kind, answer }) says which. glyphCoverage { family, style?, text }: the characters the face sets in has no glyph for (missing), whether a face answered and whether it is a substitute. numbering { storyId, start?, end? }: per paragraph the range touches its list type, NumberingList, level and the label the page prints (a list continued across stories counts on from the stories before). table { tableId, storyId? }: rows, columns, header, footer and body rows, the table style, and per cell its span, cell style, the region cell style the table style gives it and the properties set on the cell itself, the paragraph and character styles its text holds as style: addresses, and its plain text. conditionUsage: per condition its runs, characters and stories. swatchUsage: per swatch and gradient its references from page items, text, styles and gradient stops. textFields { storyId? }: the text variables, Word fields and placeholders in the text, each with its field address, stored value and page, and printed: every page it prints on with the text it prints there (a master's running header, page by page). crossReferences { storyId? }: per cross-reference its source (story, start, end, page), format, destination (its story, page id and page name), the text it says now, outOfDate (Update would write other words) and unresolved. wrapContour { itemId }: a page item's text wrap in force (mode, side, offsets, invert) and the outline it keeps text out of in page coordinates (a box's corners or a contour's paths, with the reach past them). exportTags: each paragraph style's PDF tag and each character style's tags by export type, with an EPUB class. A read: the document is untouched."
+      "summary": "Ask one of the direct editor's lookups; query.kind names it, the answer ({ kind, answer }) says which. glyphCoverage { family, style?, text }: the characters the face sets in has no glyph for (missing), whether a face answered and whether it is a substitute. numbering { storyId, start?, end? }: per paragraph the range touches its list type, NumberingList, level and the label the page prints (a list continued across stories counts on from the stories before). table { tableId, storyId? }: rows, columns, header, footer and body rows, the table style, and per cell its span, cell style, the region cell style the table style gives it and the properties set on the cell itself, the paragraph and character styles its text holds as style: addresses, and its plain text. conditionUsage: per condition its runs, characters and stories. swatchUsage: per swatch and gradient its references from page items, text, styles and gradient stops. textFields { storyId? }: the text variables, Word fields and placeholders in the text, each with its field address, stored value and page, and printed: every page it prints on with the text it prints there (a master's running header, page by page). crossReferences { storyId? }: per cross-reference its source (story, start, end, page), format, destination (its story, page id and page name), the text it says now, outOfDate (Update would write other words) and unresolved. wrapContour { itemId }: a page item's text wrap in force (mode, side, offsets, invert) and the outline it keeps text out of in page coordinates (a box's corners or a contour's paths, with the reach past them). exportTags: each paragraph style's PDF tag and each character style's tags by export type, with an EPUB class. masterItems { pageId }: the master items a document page shows, each with its address on its master (master:<id> > rectangle:<id>, what an edit on the master names), its master, its box on the page and whether the page overrides it. A read: the document is untouched."
     },
     {
       "name": "paged.pageDeleteConsequences",
@@ -2085,6 +2085,27 @@
       "returns": "bool",
       "kind": "write",
       "summary": "Export Tagging: a style's tag for exportType PDF or EPUB (EPUB and HTML), with an EPUB/HTML class; neither removes the mapping. A paragraph style takes its PDF tag only; a character style both. Read with paged.lookup({kind: \"exportTags\"}) (Mutation::SetStyleExportTag)."
+    },
+    {
+      "name": "paged.removePicture",
+      "params": "(frameId)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Remove a graphic frame's picture and keep the frame: its link, bytes, image element and the picture's transform go, one undo step; false for a frame that shows no picture (Mutation::RemovePicture)."
+    },
+    {
+      "name": "paged.setHiddenTextView",
+      "params": "(show?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "The session's view of hidden text: true shows it, false hides it, no argument follows the document's preference (documentShowHiddenText); the layout honours it. View state: nothing to undo, never saved (Mutation::SetHiddenTextView)."
+    },
+    {
+      "name": "paged.duplicateSpread",
+      "params": "(spreadId)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Copy a whole spread (by its id or one of its pages' ids), every page and item of it, right after itself; text frames get copies of their stories. One undo step (Mutation::DuplicateSpread)."
     },
     {
       "name": "paged.documentLinks",
@@ -2545,6 +2566,7 @@
     "characterLigatures",
     "characterOtfFeatures",
     "characterHighlightColor",
+    "characterFillTint",
     "characterHidden",
     "characterUnderlineType",
     "characterUnderlineColor",
@@ -2825,7 +2847,11 @@
     "removeArticleMember",
     "moveArticleMember",
     "anchorFrame",
-    "setStyleExportTag"
+    "setStyleExportTag",
+    "removePicture",
+    "fitFrame",
+    "setHiddenTextView",
+    "duplicateSpread"
   ],
   "elements": [
     {
@@ -8902,6 +8928,29 @@
       "nullable": true,
       "access": "readWrite",
       "bindable": true
+    },
+    {
+      "addressKind": "storyRange",
+      "path": "characterFillTint",
+      "type": {
+        "kind": "number",
+        "unit": "percent"
+      },
+      "wire": "length",
+      "nullable": true,
+      "range": {
+        "min": 0.0,
+        "max": 100.0
+      },
+      "access": "readWrite",
+      "bindable": true,
+      "idml": [
+        {
+          "element": "CharacterStyleRange",
+          "attribute": "FillTint",
+          "kind": "attr"
+        }
+      ]
     },
     {
       "addressKind": "storyRange",
@@ -15533,6 +15582,21 @@
     },
     {
       "addressKind": "doc",
+      "path": "hiddenTextShown",
+      "type": {
+        "kind": "bool"
+      },
+      "wire": "bool",
+      "nullable": false,
+      "access": "readWrite",
+      "virtual": {
+        "op": "setHiddenTextView",
+        "field": "show"
+      },
+      "bindable": true
+    },
+    {
+      "addressKind": "doc",
       "path": "facingPages",
       "type": {
         "kind": "bool"
@@ -17168,6 +17232,34 @@
       },
       "wire": "text",
       "nullable": true,
+      "access": "readWrite",
+      "bindable": true
+    },
+    {
+      "addressKind": "frame",
+      "path": "frameTextFillColor",
+      "type": {
+        "kind": "color",
+        "to": "swatch"
+      },
+      "wire": "colorRef",
+      "nullable": true,
+      "access": "readWrite",
+      "bindable": true
+    },
+    {
+      "addressKind": "frame",
+      "path": "frameTextFillTint",
+      "type": {
+        "kind": "number",
+        "unit": "percent"
+      },
+      "wire": "length",
+      "nullable": true,
+      "range": {
+        "min": 0.0,
+        "max": 100.0
+      },
       "access": "readWrite",
       "bindable": true
     },
@@ -18915,6 +19007,21 @@
         },
         "bindable": true,
         "wire": "text"
+      },
+      {
+        "addressKind": "doc",
+        "path": "hiddenTextShown",
+        "type": {
+          "kind": "bool"
+        },
+        "nullable": false,
+        "access": "readWrite",
+        "virtual": {
+          "op": "setHiddenTextView",
+          "field": "show"
+        },
+        "bindable": true,
+        "wire": "bool"
       },
       {
         "addressKind": "doc",
@@ -24022,6 +24129,33 @@
       },
       {
         "addressKind": "frame",
+        "path": "frameTextFillColor",
+        "type": {
+          "kind": "color"
+        },
+        "nullable": true,
+        "access": "readWrite",
+        "bindable": true,
+        "wire": "colorRef"
+      },
+      {
+        "addressKind": "frame",
+        "path": "frameTextFillTint",
+        "type": {
+          "kind": "number",
+          "unit": "percent"
+        },
+        "nullable": true,
+        "range": {
+          "min": 0.0,
+          "max": 100.0
+        },
+        "access": "readWrite",
+        "bindable": true,
+        "wire": "length"
+      },
+      {
+        "addressKind": "frame",
         "path": "overflows",
         "type": {
           "kind": "bool"
@@ -25351,6 +25485,29 @@
         "access": "readWrite",
         "bindable": true,
         "wire": "colorRef"
+      },
+      {
+        "addressKind": "storyRange",
+        "path": "characterFillTint",
+        "type": {
+          "kind": "number",
+          "unit": "percent"
+        },
+        "nullable": true,
+        "range": {
+          "min": 0.0,
+          "max": 100.0
+        },
+        "access": "readWrite",
+        "bindable": true,
+        "wire": "length",
+        "idml": [
+          {
+            "element": "CharacterStyleRange",
+            "attribute": "FillTint",
+            "kind": "attr"
+          }
+        ]
       },
       {
         "addressKind": "storyRange",
