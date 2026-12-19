@@ -75,6 +75,8 @@ interface Probe {
   select: (ids: ElementId[]) => void;
   camera: Camera | null;
   setCamera: (c: Camera) => void;
+  /** Go there as a navigation does: the place left is recorded. */
+  navigate: (c: Camera) => void;
 }
 
 function Capture({
@@ -97,6 +99,10 @@ function Capture({
       select: selection.setElementSelection,
       camera: camera.camera,
       setCamera: camera.setCamera,
+      navigate: (to) => {
+        camera.navigation.record(camera.peekCamera(), to);
+        camera.setCamera(to);
+      },
     });
   });
   return null;
@@ -303,6 +309,7 @@ export async function mountFileShell(
     select: () => undefined,
     camera: null,
     setCamera: () => undefined,
+    navigate: () => undefined,
   };
   await act(async () => {
     view = render(

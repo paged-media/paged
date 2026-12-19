@@ -31,6 +31,7 @@ import {
   documentSessionsOf,
   getOpenFileHandle,
   openDocumentIn,
+  revealing,
   type PagedEditor,
 } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
@@ -159,6 +160,43 @@ describe("several documents: what a switch keeps apart", () => {
     expect(s.probe.camera).toEqual(left);
     await show("A");
     expect(s.probe.camera).toMatchObject({ scale: 0.5, tx: 10, ty: 12 });
+  });
+
+  test("Back in one document returns to its own place while a reveal in the other has not ended", async () => {
+    const s = await both();
+    // The second item: both files name their first one alike.
+    await s.edit();
+    const inB = await s.edit();
+    await show("A");
+    const inA = await s.edit();
+    expect(inB).not.toEqual(inA);
+    await act(async () => s.probe.select([inA!]));
+    let end = () => {};
+    const revealed = revealing(
+      sessionOf(s, "A").scope,
+      () => new Promise<void>((done) => (end = done)),
+    );
+    await show("B");
+    await act(async () => s.probe.select([inB!]));
+    // Past the moment in which a selection counts as a reveal's own.
+    await new Promise((done) => setTimeout(done, 500));
+    await act(async () => {
+      s.probe.navigate({ scale: 2, tx: -300, ty: -200, rotation: 0 });
+      s.probe.select([]);
+    });
+    await settle();
+    const locations = document.querySelector("[data-dl-locations]")!;
+    await act(async () => {
+      fireEvent.pointerDown(locations, { button: 0, pointerType: "mouse" });
+      fireEvent.click(locations);
+    });
+    await act(async () => {
+      fireEvent.click(document.querySelector("[data-dl-location-back-one]")!);
+    });
+    await settle();
+    expect(s.probe.selection).toEqual([inB!]);
+    end();
+    await revealed;
   });
 });
 
