@@ -443,6 +443,12 @@ before. What the build adds or does otherwise:
   Move for the one on screen. `Cmd/Ctrl+F6` goes round, Window ▸ Documents lists them.
 - Two documents of one name are numbered in the order they were opened. A long name loses its
   middle, so its end (a date, a version) stays.
+- **The document on screen keeps its name** (amended 2026-12-19). Its tab does not narrow (up to
+  220 px, where the middle gives way); the other tabs narrow, then go to the list. In a row of
+  720 px or less the breadcrumb goes while there are tabs, for it would say the name twice;
+  Publication setup, which that name opens, is in File. With one document open there is no tab,
+  and the breadcrumb's page and selection give way to the name instead. A coarse pointer's cross
+  and list button are 44 px (ADR 294), which the allocator counts.
 - Closing a document with unsaved work shows it first and then asks: the question is about what the
   user sees. Cancel keeps it and its place. What a plugin still holds for the document on screen
   is written first (`onWillSave`): it is an edit the question is about.

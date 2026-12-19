@@ -11,7 +11,7 @@
 
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 
 import type {
   ExporterContribution,
@@ -107,10 +107,12 @@ describe("the raster importer", () => {
 });
 
 describe("a picture that does not decode", () => {
-  it("fails the importer in words, the decoder's behind them, and the open picture stays", async () => {
+  it("fails the importer in words, the decoder's behind them; the open picture stays and no panel comes up", async () => {
     covers("importer:media.paged.image.importer.raster");
     const k = await host();
+    const raise = spyOn(k.h.host.shell, "openPanel");
     await k.open("two.png", await twoColourPng(), "image/png");
+    expect(raise).toHaveBeenCalledTimes(1);
     const failure = await k
       .open("damaged.png", new TextEncoder().encode("no picture"), "image/png")
       .then(
@@ -122,6 +124,7 @@ describe("a picture that does not decode", () => {
     );
     expect(String(failure?.cause)).toContain("Decode failed");
     expect(k.session.state().source?.name).toBe("two.png");
+    expect(raise).toHaveBeenCalledTimes(1);
     k.h.dispose();
   });
 });
