@@ -130,9 +130,17 @@ export function makeFakeEditor() {
   // The overlay signal sink (host.overlay.setToolPreview forwards here);
   // records the last published shape so a test can assert the crop frame.
   const overlayShapes: unknown[] = [];
+  /** Every list the multi-shape slot was given (null: cleared). The
+   *  single slot above records each list's first shape, the SDK's own
+   *  degradation, so a tool's first shape reads as it always did. */
+  const overlayLists: (readonly unknown[] | null)[] = [];
   const overlaySignals = {
     setToolPreview: (shape: unknown) => {
       overlayShapes.push(shape);
+    },
+    setToolPreviews: (list: readonly unknown[] | null) => {
+      overlayLists.push(list);
+      overlayShapes.push(list ? list[0] : null);
     },
   };
   const subscribers = new Set<(msg: unknown) => void>();
@@ -484,6 +492,7 @@ export function makeFakeEditor() {
     sceneLayers,
     images,
     overlayShapes,
+    overlayLists,
     geometry,
     imageClaims,
     imageReleases,
