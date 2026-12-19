@@ -143,6 +143,7 @@
   "doc.word.zoom": "{percent} %",
   "menu.Insert Word document…": "Word-Dokument einfügen…",
   "doc.files.odtImporter": "OpenDocument-Text (.odt)",
+  "doc.files.unreadable": "die Datei ist beschädigt oder kein Word-Dokument",
   "doc.files.newFromTemplate": "Ein neues Dokument aus der Vorlage {template}. Sie bearbeiten nicht die Vorlage: Speichern schreibt ein neues Word-Dokument ({name}).",
   "doc.word.pageBreak": "Seitenumbruch",
   "doc.word.sectionNextPage": "Abschnittsumbruch (nächste Seite)",

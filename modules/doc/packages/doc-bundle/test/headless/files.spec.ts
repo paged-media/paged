@@ -295,6 +295,27 @@ describe.skipIf(!docxPresent)(
       expect(notes[0]?.severity).toBe("error");
     }, 60_000);
 
+    it("a damaged .docx is refused in words, the archive reader's error behind them", async () => {
+      covers("importer:media.paged.doc.importer.docx");
+      await start();
+      const before = await h.host.document.collection("pages");
+      const error = await importer()!
+        .import({
+          name: "damaged.docx",
+          bytes: new TextEncoder().encode("PK\u0003\u0004 cut short"),
+          mimeType: "",
+        })
+        .then(
+          () => null,
+          (e: unknown) => e as Error,
+        );
+      expect(error?.message).toBe(
+        "the file is damaged or is not a Word document",
+      );
+      expect(String(error?.cause)).toContain("not a valid OPC");
+      expect(await h.host.document.collection("pages")).toEqual(before);
+    }, 60_000);
+
     it("a document not from Word saves as a .docx that reads back to the same paragraphs", async () => {
       covers(
         "exporter:media.paged.doc.exporter.docx",

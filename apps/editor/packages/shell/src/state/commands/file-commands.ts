@@ -22,16 +22,18 @@
 // contribution so there's a single load path.
 
 import { t } from "@paged-media/strings";
-import { COMMANDS, DROP, LOAD, REPLACE } from "../messages";
+import { COMMANDS, DROP, FEEDBACK_ACTIONS, LOAD, REPLACE } from "../messages";
 import type { DropIntent } from "../drop-intent";
 import { getAiAvailability } from "../../ai/availability";
 import {
   createBlankDocument,
   editedWhileLoading,
   loadDocumentFile,
+  openFailureKey,
 } from "../document-loader";
 import { importReplaceAllowed, setPendingImportSource } from "../import-source";
 import { notifyImported } from "../import-hooks";
+import { operationFeedbackOf } from "../operation-feedback";
 import { pageForPicture, pictureSize } from "../picture-size";
 import {
   confirmDiscard,
@@ -47,7 +49,6 @@ export { confirmDiscard };
 import type { DocumentHandle } from "@paged-media/client";
 import type { ImporterContribution } from "../../registries";
 import type { PagedEditor } from "../paged-editor";
-import type { EditorScope } from "../editor-scope";
 import type { CommandContribution } from "../../registries";
 
 export const PAGED_FILE_OPEN_IDML = "paged.file.openIdml";
@@ -207,6 +208,7 @@ export async function openFile(
     from?: string;
   },
 ): Promise<void> {
+  if (refusedEmpty(editor, file, FEEDBACK_ACTIONS.open, sinks)) return;
   const nothingOpen = !hasDocument(editor);
   // UX audit F-03 (ADR 262): a picture opened with nothing open becomes a
   // document, one page the picture's size with the picture placed on it,
@@ -218,7 +220,7 @@ export async function openFile(
   const importer = editor.registries.importers.resolve(file.name, file.type);
   if (importer) {
     const before = openDocumentOf(editor);
-    const ran = await runImporter(editor.scope, importer, file, sinks);
+    const ran = await runImporter(editor, importer, file, sinks);
     // An importer that "opened" without a new document failed to open it
     // (it said why, UXI-FIL-001): the open document is not marked saved
     // and nothing was imported.
@@ -260,7 +262,7 @@ export async function openFile(
       const handle = await mintBlankDocument(editor, LETTER_PT, sinks);
       if (!handle) return;
       await liveEditorWith(editor, handle);
-      const placed = await runImporter(editor.scope, importer, file, sinks, {
+      const placed = await runImporter(editor, importer, file, sinks, {
         newDocument: true,
       });
       // The blank document was minted for this file and holds nothing
@@ -385,6 +387,7 @@ export async function dropFile(
     editor.registries.commands.get(PLACE_DROPPED_COMMAND) &&
     (editor.registries.commands.offered?.(PLACE_DROPPED_COMMAND) ?? true)
   ) {
+    if (refusedEmpty(editor, file, FEEDBACK_ACTIONS.place, sinks)) return;
     const payload: PlaceDropPayload = {
       file: {
         name: file.name,
@@ -403,6 +406,28 @@ export async function dropFile(
     return;
   }
   await openFile(editor, file, sinks);
+}
+
+/** A file with nothing in it, refused at the door every file comes through:
+ *  each importer meets an empty file its own way (an empty workbook, a
+ *  decoder's or an archive reader's error), so here it is said once. */
+function refusedEmpty(
+  editor: PagedEditor,
+  file: File,
+  action: string,
+  sinks: { setStatus: (s: string) => void },
+): boolean {
+  if (file.size > 0) return false;
+  operationFeedbackOf(editor.scope).report({
+    action: t(action, { name: file.name }),
+    outcome: "invalid-input",
+    reason: t(FEEDBACK_ACTIONS.emptyReason),
+    document: "unchanged",
+    key: openFailureKey(file.name),
+    source: "paged.open",
+  });
+  sinks.setStatus(`open failed: ${file.name} is empty`);
+  return true;
 }
 
 /** A ZIP's first bytes: `.paged` and `.idml` are both ZIP packages. */
@@ -449,6 +474,7 @@ export async function dropFileAs(
         sinks.pushWarning(t(DROP.noPlace));
         return;
       }
+      if (refusedEmpty(editor, file, FEEDBACK_ACTIONS.place, sinks)) return;
       const payload: PlaceDropPayload = {
         file: {
           name: file.name,
@@ -499,15 +525,15 @@ function hasDocument(editor: PagedEditor): boolean {
  *  to whatever is open (`added`), failed, or the user kept the open
  *  document at the replace question (`declined`). */
 async function runImporter(
-  scope: EditorScope,
+  editor: PagedEditor,
   importer: ImporterContribution,
   file: File,
-  sinks: {
-    setStatus: (s: string) => void;
-    pushWarning: (w: string) => void;
-  },
+  sinks: { setStatus: (s: string) => void },
   extra: { newDocument?: boolean } = {},
 ): Promise<"opened" | "added" | "failed" | "declined"> {
+  const { scope, client } = editor;
+  // Absent with no document open (and on a host's stand-in for a client).
+  const before = client?.documentRevision ?? null;
   sinks.setStatus(`importing ${file.name} via ${importer.title}…`);
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -532,13 +558,23 @@ async function runImporter(
       sinks.setStatus(`kept the open document; ${file.name} not opened`);
       return "declined";
     }
-    sinks.pushWarning(
-      t(LOAD.importFailed, {
-        name: file.name,
-        importer: importer.title,
-        error: err instanceof Error ? err.message : String(err),
-      }),
-    );
+    // The importer's own words are the reason; the error it words, when it
+    // names one as the cause, stays behind Details (UXI-ASY-011). Nothing
+    // changed only if the engine's revision says so: an importer may fail
+    // after it placed something.
+    const { message, cause } =
+      err instanceof Error ? err : { message: String(err), cause: undefined };
+    operationFeedbackOf(scope).report({
+      action: t(FEEDBACK_ACTIONS.open, { name: file.name }),
+      outcome: "recoverable-failure",
+      reason: message || t(FEEDBACK_ACTIONS.openReason),
+      document:
+        before === null || client.isCurrent(before) ? "unchanged" : "unknown",
+      ...(cause === undefined ? {} : { detail: String(cause) }),
+      key: openFailureKey(file.name),
+      source: "paged.open",
+    });
+    sinks.setStatus(`import failed: ${file.name} via ${importer.title}`);
     return "failed";
   } finally {
     setPendingImportSource(scope, null);

@@ -204,9 +204,27 @@ test.describe("Direct Layout: stress", () => {
     await openCanvas(page, DIRECT);
     await loadViaFileInput(page, documents.path(documents.FIELDWORK));
     const before = await open(page);
-    for (const name of ["empty.idml", "empty.paged", "empty.pdf"]) {
+    // The loader's files, and a file of each module's importer.
+    for (const kind of "idml paged pdf csv xlsx docx pptx png svg".split(" ")) {
+      const name = `empty.${kind}`;
       await openBytes(page, name, Buffer.alloc(0));
-      await expect(toasts(page).filter({ hasText: name })).toBeVisible();
+      await expect(toasts(page).filter({ hasText: name })).toContainText(
+        "the file is empty. Nothing changed.",
+      );
+      expect(await open(page)).toEqual(before);
+    }
+    // Bytes that are none of it: the module's words, not its parser's.
+    for (const [kind, words] of [
+      ["xlsx", "is not a spreadsheet"],
+      ["docx", "is not a Word document"],
+      ["pptx", "is not a PowerPoint presentation"],
+      ["png", "is not a picture Paged can read"],
+    ] as const) {
+      const name = `damaged.${kind}`;
+      await openBytes(page, name, Buffer.from("PK\u0003\u0004 cut short"));
+      const toast = toasts(page).filter({ hasText: name });
+      await expect(toast).toContainText(`the file is damaged or ${words}.`);
+      await expect(toast).toContainText("Nothing changed.");
       expect(await open(page)).toEqual(before);
     }
     // An empty document is not an empty shell: nothing is out of place.

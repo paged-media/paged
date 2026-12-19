@@ -52,9 +52,9 @@ import { COMMANDS, FILES, PANELS } from "./messages";
 
 import {
   DELIMITED_MIMES,
-  importBytes,
   ODS_EXTENSIONS,
   ODS_MIMES,
+  openWorkbook,
   pickAndImport,
   placeIntoNewDocument,
   XLSM_MIME,
@@ -863,7 +863,7 @@ export function activate(host: BundleHost): BundleHandle {
     extensions: XLSX_FAMILY_EXTENSIONS,
     mimeTypes: XLSX_FAMILY_MIMES,
     import: async ({ name, bytes, newDocument }) => {
-      await session.import(bytes, name);
+      await openWorkbook(session, bytes, name);
       await placeIntoNewDocument(session, newDocument);
       host.shell.openPanel(PANEL_ID);
     },
@@ -876,7 +876,7 @@ export function activate(host: BundleHost): BundleHandle {
     extensions: [".csv", ".tsv"],
     mimeTypes: DELIMITED_MIMES,
     import: async ({ name, bytes, newDocument }) => {
-      await importBytes(session, bytes, name);
+      await openWorkbook(session, bytes, name);
       await placeIntoNewDocument(session, newDocument);
       host.shell.openPanel(PANEL_ID);
     },
@@ -888,7 +888,7 @@ export function activate(host: BundleHost): BundleHandle {
     extensions: ODS_EXTENSIONS,
     mimeTypes: ODS_MIMES,
     import: async ({ name, bytes, newDocument }) => {
-      await importBytes(session, bytes, name);
+      await openWorkbook(session, bytes, name);
       await placeIntoNewDocument(session, newDocument);
       host.shell.openPanel(PANEL_ID);
     },

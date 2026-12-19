@@ -112,13 +112,14 @@ export const FEEDBACK_ACTIONS = defineMessages("shell.feedbackActions", {
   engineReason: "the engine reported an error",
   open: "open {name}",
   openReason: "the file is damaged or uses something Paged cannot read",
+  place: "place {name}",
+  emptyReason: "the file is empty",
 });
 
 export const LOAD = defineMessages("shell.load", {
   initialFailed: "Could not create the initial document: {error}",
   fontUnavailable:
     "default font unavailable — text in documents with missing fonts will not render",
-  importFailed: "import of {name} via {importer} failed: {error}",
   notAPackage:
     "{name} was not opened: it is not a Paged or IDML document. The open document is unchanged.",
   openFailed:

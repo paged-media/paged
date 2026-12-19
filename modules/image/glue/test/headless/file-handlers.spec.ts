@@ -106,6 +106,26 @@ describe("the raster importer", () => {
   });
 });
 
+describe("a picture that does not decode", () => {
+  it("fails the importer in words, the decoder's behind them, and the open picture stays", async () => {
+    covers("importer:media.paged.image.importer.raster");
+    const k = await host();
+    await k.open("two.png", await twoColourPng(), "image/png");
+    const failure = await k
+      .open("damaged.png", new TextEncoder().encode("no picture"), "image/png")
+      .then(
+        () => null,
+        (e: unknown) => e as Error,
+      );
+    expect(failure?.message).toBe(
+      "the file is damaged or is not a picture Paged can read",
+    );
+    expect(String(failure?.cause)).toContain("Decode failed");
+    expect(k.session.state().source?.name).toBe("two.png");
+    k.h.dispose();
+  });
+});
+
 describe("the exporters", () => {
   it("PSD: null with no PSD open; a zero-edit export is byte-identical; an edited one carries the edit", async () => {
     covers("exporter:media.paged.image.exporter.psd");

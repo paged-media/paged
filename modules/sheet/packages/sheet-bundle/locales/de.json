@@ -88,6 +88,7 @@
   "sheet.datasets.editing": " · in Bearbeitung",
   "sheet.datasets.tablesHonesty": "Eine hier bearbeitete Tabelle sind die Daten des Dokuments: Eine geänderte Zelle wird in die Tabelle geschrieben, und Bindungen darüber aktualisieren sich beim nächsten Aktualisieren.",
   "sheet.files.csv": "Aktives Tabellenblatt als CSV (.csv)",
+  "sheet.files.unreadable": "die Datei ist beschädigt oder keine Tabellenkalkulation",
   "sheet.files.delimited": "Text mit Trennzeichen (CSV/TSV)",
   "sheet.files.ods": "OpenDocument-Tabelle (.ods)",
   "sheet.files.spreadsheet": "Tabelle",

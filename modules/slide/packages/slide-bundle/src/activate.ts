@@ -67,7 +67,12 @@ import {
   exportPlan,
   pageFingerprints,
 } from "./deck-export.js";
-import { readImportReport, slideEngine, type ImportReport } from "./engine.js";
+import {
+  readImportReport,
+  slideEngine,
+  type Imported,
+  type ImportReport,
+} from "./engine.js";
 import { lossLines, slideLossDiagnostics } from "./losses.js";
 import { giveDocumentEmbeddedFonts } from "./fonts.js";
 import { contributeMenu } from "./menu.js";
@@ -295,10 +300,15 @@ export function activate(host: BundleHost): BundleHandle {
     // ADR 720; editor ADR 293's "a template says so").
     const template = isTemplate(name);
     const docName = template ? t(DECK.untitled) : documentName(name);
-    const { paged, report, fonts, workbooks } = engine.importPptx(
-      bytes,
-      docName,
-    );
+    let deck: Imported;
+    try {
+      deck = engine.importPptx(bytes, docName);
+    } catch (err) {
+      // The package reader's error is technical; the host shows these words
+      // and keeps that behind Details.
+      throw new Error(t(DECK.unreadable), { cause: err });
+    }
+    const { paged, report, fonts, workbooks } = deck;
     importing = true;
     let fontDiagnostics: Diagnostic[] = [];
     try {

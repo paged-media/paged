@@ -51,6 +51,7 @@ import {
   takePendingImportSource,
 } from "../../src/state/import-source";
 import { createEditorScope } from "../../src/state/editor-scope";
+import { operationFeedbackOf } from "../../src/state/operation-feedback";
 import { replaceDeclinedError } from "../../src/state/replace-guard";
 
 const SFNT = new Uint8Array([0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9]);
@@ -321,7 +322,33 @@ describe("File ▸ Open… (paged.file.openIdml)", () => {
     ]);
   });
 
-  test("an importer's failure is a warning, and the parked name is cleared", async () => {
+  test("a file with nothing in it is refused at the door: no importer, no question, no document made for it", async () => {
+    covers("command:paged.file.openIdml");
+    for (const name of ["empty.csv", "empty.docx", "empty.png", "empty.idml"])
+      for (const noDocument of [false, true]) {
+        const h = harness({ dirty: true, noDocument });
+        const ran: string[] = [];
+        h.editor.registries.importers.register({
+          id: "t.any",
+          title: "Any",
+          extensions: [".csv", ".docx", ".png"],
+          async import(request: { name: string }) {
+            ran.push(request.name);
+          },
+        } as never);
+        h.pick(new File([], name));
+        await h.registry.invoke("paged.file.openIdml");
+        const { toasts } = operationFeedbackOf(h.editor.scope).snapshot();
+        expect(toasts.map((x) => x.text.sentence)).toEqual([
+          `Could not open ${name}: the file is empty. Nothing changed.`,
+        ]);
+        expect([ran, h.prompts, h.warnings]).toEqual([[], [], []]);
+        expect(h.calls.newBlankDocument).toBeUndefined();
+        expect(h.calls.loadDocument).toBeUndefined();
+      }
+  });
+
+  test("an importer's failure is said in its own words, the error behind Details, and the parked name is cleared", async () => {
     covers("command:paged.file.openIdml");
     const h = harness({});
     h.editor.registries.importers.register({
@@ -329,14 +356,28 @@ describe("File ▸ Open… (paged.file.openIdml)", () => {
       title: "Broken",
       extensions: [".bad"],
       async import() {
-        throw new Error("corrupt workbook");
+        throw new Error("the workbook is damaged.", {
+          cause: new Error("zip: no EOCD"),
+        });
       },
     } as never);
     h.pick(new File([new Uint8Array([1])], "x.bad"));
     await h.registry.invoke("paged.file.openIdml");
-    expect(h.warnings).toEqual([
-      "import of x.bad via Broken failed: corrupt workbook",
+    const { toasts } = operationFeedbackOf(h.editor.scope).snapshot();
+    expect(toasts.map((x) => x.text.sentence)).toEqual([
+      "Could not open x.bad: the workbook is damaged. Nothing changed.",
     ]);
+    expect(toasts[0]!.report.detail).toBe("Error: zip: no EOCD");
+    // One that had written something first is not said to have changed
+    // nothing.
+    Object.assign(h.editor.client, {
+      documentRevision: { docId: "d1", revision: 1 },
+      isCurrent: () => false,
+    });
+    await h.registry.invoke("paged.file.openIdml");
+    expect(
+      operationFeedbackOf(h.editor.scope).snapshot().toasts[0]!.text.change,
+    ).toBe("");
     expect(takePendingImportSource(h.editor.scope)).toBeNull();
   });
 
@@ -548,6 +589,31 @@ describe("a file dropped on the canvas (F-03)", () => {
     expect(payload.at).toEqual({ clientX: 30, clientY: 40 });
     expect(payload.file.name).toBe("photo.png");
     expect([...payload.file.bytes]).toEqual([1, 2, 3]);
+  });
+
+  test("a picture with nothing in it is not placed, and the refusal says so", async () => {
+    const { e, placed, imported } = editor(2);
+    const at = { clientX: 30, clientY: 40 };
+    const empty = new File([], "photo.png", { type: "image/png" });
+    await dropFile(e, empty, at, sinks);
+    await dropFileAs(
+      e,
+      empty,
+      at,
+      {
+        intent: "place",
+        label: "Place photo.png",
+        reason: null,
+        provisional: false,
+      },
+      sinks,
+    );
+    expect([placed, imported]).toEqual([[], []]);
+    const { scope } = e as { scope: ReturnType<typeof createEditorScope> };
+    const { toasts } = operationFeedbackOf(scope).snapshot();
+    expect(toasts.map((x) => [x.text.sentence, x.count])).toEqual([
+      ["Could not place photo.png: the file is empty. Nothing changed.", 2],
+    ]);
   });
 
   test("from the picker, with a document open, a picture opens through its importer", async () => {

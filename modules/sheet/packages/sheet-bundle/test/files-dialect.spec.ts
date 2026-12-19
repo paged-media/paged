@@ -95,6 +95,35 @@ describe.skipIf(!ENGINE_BUILT)(
       expect(await value(env, `${P}/cell/Fruit!B3`, "value")).toBe("24");
     });
 
+    it("a damaged spreadsheet fails its importer in words, and the open workbook stays", async () => {
+      covers(
+        "importer:media.paged.sheet.importer.xlsx",
+        "importer:media.paged.sheet.importer.ods",
+      );
+      await env.importer("media.paged.sheet.importer.ods").import({
+        name: "fruit.ods",
+        bytes: odsBytes(),
+        mimeType: "",
+      });
+      await env.settle();
+      for (const kind of ["xlsx", "ods"]) {
+        const failure = await env
+          .importer(`media.paged.sheet.importer.${kind}`)
+          .import({
+            name: `damaged.${kind}`,
+            bytes: new TextEncoder().encode("PK\u0003\u0004 cut short"),
+            mimeType: "",
+          })
+          .then(
+            () => null,
+            (e: unknown) => (e as Error).message,
+          );
+        expect(failure).toBe("the file is damaged or is not a spreadsheet");
+      }
+      await env.settle();
+      expect(await value(env, `${P}/cell/Fruit!A2`, "value")).toBe("Apples");
+    });
+
     it("importOds — the typed command takes the bytes; a document that is not a spreadsheet is refused", async () => {
       covers("command:media.paged.sheet.command.importOds");
       expect(

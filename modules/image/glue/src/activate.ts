@@ -313,6 +313,7 @@ const IO = defineMessages("image.io", {
   psdAdjustedPixelsEditedLayers: "PSD (adjusted pixels + edited layers)",
   pngAdjustedPixels: "PNG (adjusted pixels)",
   jpegAdjustedPixels: "JPEG (adjusted pixels)",
+  unreadable: "the file is damaged or is not a picture Paged can read",
 });
 
 /** The extensions the raster importer accepts: every format paged-raster
@@ -2039,7 +2040,10 @@ export function activate(host: BundleHost): BundleHandle {
     mimeTypes: [...RASTER_IMPORT_MIME_TYPES],
     import: async ({ name, bytes }) => {
       host.shell.openPanel(PANEL_ID);
-      await session.importBytes(name, bytes);
+      // The host hears a failure only as a throw; the session's status line
+      // says it in a panel that may not be on screen.
+      if (!(await session.importBytes(name, bytes)))
+        throw new Error(t(IO.unreadable), { cause: session.state().status });
     },
   });
   // SAVE-BACK exporters — the delivery lane for the adjusted pixels.
