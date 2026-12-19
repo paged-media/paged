@@ -1644,7 +1644,11 @@ export function NumericField(props: NumericFieldProps) {
           border: `1px solid var(${error ? "--status-error" : "--pg-field-outline"})`,
           minWidth: props.length ? 108 : 88,
           position: "relative",
-          opacity: value === null && !placeholder && !mixed ? 0.45 : 1,
+          // Nothing to read is said in the muted text colour (4.5:1 in every
+          // theme), never by fading the field.
+          ...(value === null && !placeholder && !mixed
+            ? { color: "var(--pg-muted-fg)" }
+            : {}),
           ...props.style,
         }}
         onBlur={onFocusOut}

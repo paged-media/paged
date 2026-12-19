@@ -228,7 +228,7 @@ describe("Paragraph panel: every control writes the paragraph", () => {
     ).value;
     const box = h
       .field("paragraphHyphenation")
-      .querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+      .querySelector<HTMLInputElement>("input[type=checkbox]")!;
     expect(box.checked).toBe(before);
     const from = h.mark();
     await h.click(box);

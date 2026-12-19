@@ -288,6 +288,21 @@ describe("Layers objects: the panel", () => {
     expect(objRows(h)).toEqual([]);
   });
 
+  test("a row's accessible name holds the words the row shows; its folio is drawn, not a word", async () => {
+    covers("panel:paged.layers");
+    const h = await mount();
+    await ready(h);
+    const key = elementKey(h.scene.oval);
+    const row = objRow(h, h.scene.oval)!;
+    const folio = row.querySelector<HTMLElement>("[data-folio]")!;
+    const name = treeItem(h, key).getAttribute("aria-label")!;
+    expect(folio.dataset.folio).not.toBe("");
+    expect(row.textContent).not.toContain(folio.dataset.folio!);
+    expect(row.textContent).not.toBe("");
+    expect(name).toContain(row.textContent!);
+    expect(name).toEndWith(`page ${folio.dataset.folio}`);
+  });
+
   test("a row click selects its item", async () => {
     covers("panel:paged.layers");
     const h = await mount();

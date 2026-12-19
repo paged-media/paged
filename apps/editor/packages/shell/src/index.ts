@@ -1161,12 +1161,7 @@ export {
 } from "./layout/direct/direct-layout-state";
 // What a panel puts in its group's "⋯", and a menu of the same entries
 // behind a button of its own.
-export {
-  PanelMenu,
-  PanelMenuButton,
-  usePanelMenuHosted,
-  type PanelMenuItem,
-} from "./layout/panel-menu";
+export * from "./layout/panel-menu";
 export {
   allocateWorkspace,
   groupMinHeight,

@@ -813,10 +813,15 @@ export function LayerTree(props: LayerTreeProps) {
           n,
           itemName(item),
           <>
+            {/* Drawn by the style sheet: the row's name says "page 6" after
+                its words, so a "6" alone is no part of its label (WCAG
+                2.5.3). */}
             {f?.page ? (
-              <span aria-hidden="true" className="pg-tree-note pg-tree-wide">
-                {ctx.folios.get(f.page) ?? f.page}
-              </span>
+              <span
+                aria-hidden="true"
+                className="pg-tree-note pg-tree-folio pg-tree-wide"
+                data-folio={ctx.folios.get(f.page) ?? f.page}
+              />
             ) : null}
             <button
               type="button"

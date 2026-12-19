@@ -701,6 +701,9 @@
   font-size: var(--dock-text-2);
   font-variant-numeric: tabular-nums;
 }
+.pg-tree-folio::after {
+  content: attr(data-folio);
+}
 .pg-tree-chip {
   width: 10px;
   height: 10px;
