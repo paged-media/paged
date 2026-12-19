@@ -54,8 +54,6 @@ const MENU_IDS = new Set(
 );
 /** The families the panels derive: their rows are not listed one by one. */
 const FAMILY = /^(Window|Plugins)\//;
-const today = (address: string) =>
-  MENU_IDS.has(address) || FAMILY.test(address);
 const placedAt = new Map(menuPlacements().map((p) => [routeAddress(p), p]));
 
 const en = createStrings("en");
@@ -73,15 +71,11 @@ describe("the table", () => {
     expect(new Set(froms).size).toBe(froms.length);
   });
 
-  test("every old row is a menu id of today, or its alias ran out and the row is where the table sends it; it runs the command it names", () => {
+  test("every old row is a menu id of today, and runs the command it names", () => {
     const strays: string[] = [];
     for (const m of MENU_MIGRATION) {
       if (m.kind !== "row") continue;
-      // The aliases of the 0.91 moves left in 0.93 (their `removeIn`,
-      // PM-0013 amendment 2): an old address is no id any more, and the
-      // row must be at its destination.
-      if (!today(m.from) && ![m.to, ...(m.also ?? [])].some(today))
-        strays.push(m.from);
+      if (!MENU_IDS.has(m.from) && !FAMILY.test(m.from)) strays.push(m.from);
       const placement = placedAt.get(m.from);
       if (placement && placement.command !== m.command)
         strays.push(`${m.from}: ${m.command} ≠ ${placement.command}`);
@@ -89,24 +83,14 @@ describe("the table", () => {
     expect(strays).toEqual([]);
   });
 
-  test("every old submenu has rows of today under it, or under where the table sends it", () => {
+  test("every old submenu has rows of today under it", () => {
     const ids = [...MENU_IDS];
-    const holds = (path: string) => ids.some((id) => id.startsWith(`${path}/`));
     const empty = MENU_MIGRATION.filter((m) => m.kind === "submenu")
-      .filter((m) => !holds(m.from) && !holds(m.to))
+      .filter((m) => !ids.some((id) => id.startsWith(`${m.from}/`)))
       .map((m) => m.from);
-    // Window's categories hold the panels' family rows. The modules' own
-    // menus (Doc, Slide, Slide Show, Animations, Design) offer panels and
-    // module rows only, none of them a host menu id; Draw ▸ Type became a
-    // row (Create outlines), not a submenu.
-    expect(empty.filter((from) => !FAMILY.test(from))).toEqual([
-      "Animations",
-      "Design",
-      "Doc",
-      "Slide",
-      "Slide Show",
-      "Draw/Type",
-    ]);
+    // Window's categories hold the panels' family rows; Doc and Pdf offer
+    // panels only (Plugins ▸ Doc, Plugins ▸ Pdf).
+    expect(empty.filter((from) => !FAMILY.test(from))).toEqual(["Doc", "Pdf"]);
   });
 
   test("every row the editor places has a destination", () => {

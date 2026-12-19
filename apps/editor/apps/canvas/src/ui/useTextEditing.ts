@@ -120,6 +120,7 @@ import {
   useRegistries,
 } from "@paged-media/shell";
 
+import { copying } from "../commands/clipboard-order";
 import { storyRangeOf, typedTextAddress } from "../document/story-range";
 import { textInputSurface } from "./TextInputSurface";
 import {
@@ -377,7 +378,7 @@ export function useTextEditing(ctx: TextEditingContext) {
           const text = await rangeText(c, s);
           if (text === null) return;
           try {
-            await navigator.clipboard.writeText(text);
+            await copying(navigator.clipboard.writeText(text));
           } catch {
             // Nothing reached the clipboard, so nothing may leave the
             // story either: a cut that lost the text would be data loss.

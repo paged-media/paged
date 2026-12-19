@@ -76,6 +76,7 @@ import type {
 import { viewportToDoc } from "@paged-media/client";
 import { placed, scoped, scopeOf } from "@paged-media/shell";
 
+import { copyDone, copying } from "./clipboard-order";
 import { objectVerbApplies, refusalOf } from "./object";
 import { currentPageTarget, TEXT_FRAME_SIZE_PT } from "./insert";
 import { defineMessages, t } from "@paged-media/strings";
@@ -305,7 +306,7 @@ export function clipboardTakes(type: string): boolean {
 
 /** The browser's async clipboard (where it exists and the user allows). */
 export function browserClipboard(): SystemClipboard {
-  return {
+  const system: SystemClipboard = {
     async write({ text, html, svg }) {
       const nav = globalThis.navigator as Navigator | undefined;
       const cb = nav?.clipboard;
@@ -344,6 +345,7 @@ export function browserClipboard(): SystemClipboard {
     async read() {
       const cb = (globalThis.navigator as Navigator | undefined)?.clipboard;
       if (!cb) return null;
+      await copyDone();
       try {
         if (cb.read) {
           const items = await cb.read();
@@ -369,6 +371,7 @@ export function browserClipboard(): SystemClipboard {
       }
     },
   };
+  return { ...system, write: (content) => copying(system.write(content)) };
 }
 
 /** The deps the clipboard runners need beyond the live editor. */
