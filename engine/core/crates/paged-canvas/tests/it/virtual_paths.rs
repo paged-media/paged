@@ -44,10 +44,11 @@ fn fixture(name: &str) -> Vec<u8> {
 }
 
 /// Rows whose op the engine keeps out of the undo log even through a
-/// `Set`. None since v71: the application-state lanes (colour management,
-/// proofing, inks, document defaults) log a reversible record when a `Set`
-/// resolves to them, so every row is probed for undo.
-const NOT_UNDOABLE_OPS: &[&str] = &[];
+/// `Set`. The application-state lanes (colour management, proofing, inks,
+/// document defaults) log a reversible record when a `Set` resolves to
+/// them (v71); the session's view of hidden text (engine ADR 1397) is a
+/// view, never saved and never undone, however it is set.
+const NOT_UNDOABLE_OPS: &[&str] = &["setHiddenTextView"];
 
 /// Every object kind a row can live on, minted or found in one document.
 struct Targets {
@@ -1347,6 +1348,19 @@ fn every_derived_row_reads_what_its_collection_reports() {
                     _ => None,
                 };
                 (target, want)
+            }
+            // Engine ADR 1397 — the paint of the text the story's head
+            // frame shows: read, and written back as it was.
+            ("frame", "frameTextFillColor" | "frameTextFillTint") => {
+                let head = m
+                    .frame_chain(&t.story)
+                    .into_iter()
+                    .next()
+                    .expect("the story has a frame");
+                let target = VirtualTarget::Element {
+                    element_id: paged_wire::ElementId::TextFrame(head.frame_id.clone()),
+                };
+                (target, None)
             }
             ("frame", "page") => {
                 let page = m

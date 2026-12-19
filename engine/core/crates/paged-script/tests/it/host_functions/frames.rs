@@ -732,6 +732,26 @@ fn transform_item() {
 }
 
 #[test]
+fn remove_picture() {
+    covers!("script:paged.removePicture");
+    let mut m = blank();
+    let pid = page_id(&mut m);
+    let f = ok(
+        &mut m,
+        &format!("paged.insertFrame({pid:?}, [72, 72, 200, 300])"),
+    );
+    // An empty frame has no picture to take away.
+    refuses(&mut m, &format!("paged.removePicture({f:?})"), "false");
+    assert_eq!(
+        ok(&mut m, &format!("paged.replaceImageBytes({f:?}, {PNG})")),
+        "true"
+    );
+    // Engine ADR 1397: the picture goes, the frame stays; one undo step.
+    writes(&mut m, &format!("paged.removePicture({f:?})"), "true");
+    refuses(&mut m, &format!("paged.removePicture({f:?})"), "false");
+}
+
+#[test]
 fn fit_frame() {
     covers!("script:paged.fitFrame");
     let mut m = blank();

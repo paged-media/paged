@@ -235,7 +235,9 @@ fn catalog_resolves_and_is_complete() {
     //
     // 294 -> 295: ADR 1393 — a picture's turn in its frame
     // (`imageContentRotationAngle`).
-    assert_eq!(cat.settable_paths.len(), 295, "settable path count drifted");
+    //
+    // 295 -> 296: ADR 1397 — a run's fill tint (`characterFillTint`).
+    assert_eq!(cat.settable_paths.len(), 296, "settable path count drifted");
     assert!(cat.host_functions.len() >= 20);
     assert!(!cat.elements.is_empty(), "elements section is empty");
     // representative + alias mappings
