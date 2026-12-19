@@ -74,6 +74,12 @@ export function toolOptionsProblem(
     }
     if (field.readout && field.preset && field.preset.length > 0)
       return `readout "${field.key}" cannot offer presets`;
+    if (
+      field.kind === "select" &&
+      field.default !== undefined &&
+      !field.options.some((o) => o.value === field.default)
+    )
+      return `option "${field.key}" defaults to "${field.default}", which it does not offer`;
     for (const preset of field.preset ?? []) {
       if (typeof preset.label !== "string" || preset.label.trim() === "")
         return `a preset of "${field.key}" needs a label`;

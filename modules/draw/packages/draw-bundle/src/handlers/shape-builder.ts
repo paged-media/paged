@@ -22,7 +22,7 @@
 //   hover    the pointer moves over the SELECTED overlapping set; the
 //            face under the cursor is resolved and HIGHLIGHTED through
 //            the overlay tool-preview (a `ToolPreviewPath` of the face
-//            outline, closed);
+//            outline, closed and filled with the region tint);
 //   collect  a drag appends every distinct face it crosses, in
 //            first-cross order (the pure machine owns that set);
 //   commit   pointer-up builds the result from the arrangement —
@@ -60,11 +60,10 @@
 // its first face.
 //
 // HONEST SURFACES:
-//   · The overlay channel is SINGLE-SLOT, so the preview shows the
-//     hovered FACE while there is one and the gesture polyline
-//     otherwise. Shading every collected face at once needs a
-//     multi-shape preview (or a retained scene layer) the v0 overlay
-//     does not have.
+//   · The preview fills (Direct Layout 10.09): the hovered face in the
+//     region tint, and during a drag every collected face in what the
+//     release does to it (merged, or removed under Alt), the gesture
+//     polyline on top — one list on the tool-preview slot.
 //   · A refusal (`found: false`) is never shown as "no regions": the
 //     engine's `reason` goes to WARN and onto the pathfinder status
 //     binding.
@@ -91,6 +90,8 @@ import type {
   Mutation,
   MutationInput,
   PathfinderKind,
+  ToolPreviewFill,
+  ToolPreviewShape,
 } from "@paged-media/plugin-api";
 import type { Affine } from "@paged-media/vector-geometry";
 
@@ -117,6 +118,7 @@ import {
 } from "../commands/shape-build";
 import { pageOriginOf, SPREAD_ORIGIN, type PageOrigin } from "../page-origin";
 import { hasOval, ovalStandIns } from "./oval-stand-ins";
+import { faceShape } from "./preview-shapes";
 import {
   createRegionCache,
   faceToPageSpace,
@@ -247,32 +249,31 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
       host.overlay.setToolPreview(null);
       return;
     }
-    // Single-slot channel: the hovered FACE outline wins (it is the cue
-    // that makes the tool legible); the gesture polyline stands in when
-    // the pointer is over no face.
-    const face = snapshot.hovered
-      ? cache.faces().find((f) => f.id === snapshot.hovered)
-      : undefined;
-    if (face && face.anchors.length >= 2) {
-      host.overlay.setToolPreview({
+    // Direct Layout 10.09: a hover fills the face under the pointer with
+    // the region tint; a drag fills every face it has collected with what
+    // the release does to them — merged into one shape (a plain drag) or
+    // removed (an Alt-drag) — under the gesture polyline.
+    const at = pageId;
+    const shapeOf = (id: string, fill: ToolPreviewFill) => {
+      const face = cache.faces().find((f) => f.id === id);
+      return face ? faceShape(at, face, fill) : null;
+    };
+    const outcome: ToolPreviewFill =
+      snapshot.mode === "subtract" ? "remove" : "merge";
+    const shapes = [
+      ...snapshot.collected.map((id) => shapeOf(id, outcome)),
+      snapshot.hovered && !snapshot.collected.includes(snapshot.hovered)
+        ? shapeOf(snapshot.hovered, "region")
+        : null,
+    ].filter((shape): shape is ToolPreviewShape => shape !== null);
+    if (snapshot.building && snapshot.path && snapshot.path.length >= 2)
+      shapes.push({
         pageId,
-        anchors: face.anchors.map((a) => ({
-          anchor: [a.anchor[0], a.anchor[1]] as [number, number],
-          left: [a.left[0], a.left[1]] as [number, number],
-          right: [a.right[0], a.right[1]] as [number, number],
-        })),
-        close: true,
+        points: snapshot.path.map((p) => [p[0], p[1]] as [number, number]),
       });
-      return;
-    }
-    if (!snapshot.path || snapshot.path.length < 2) {
-      host.overlay.setToolPreview(null);
-      return;
-    }
-    host.overlay.setToolPreview({
-      pageId,
-      points: snapshot.path.map((p) => [p[0], p[1]] as [number, number]),
-    });
+    if (shapes.length === 0) host.overlay.setToolPreview(null);
+    else if (shapes.length === 1) host.overlay.setToolPreview(shapes[0]!);
+    else host.overlay.setToolPreviews(shapes);
   };
 
   /** One pointer sample in the REGION lane: purely local while the

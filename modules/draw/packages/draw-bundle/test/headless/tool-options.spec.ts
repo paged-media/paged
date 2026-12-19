@@ -216,20 +216,22 @@ describe("tool options — the declarations", () => {
     for (const t of withOptions) expect(t.options!.toolId).toBe(t.id);
   });
 
-  it("every declared spec is the definition minus what the contract cannot carry", () => {
+  it("every declared spec is the definition, each field with its default (ADR 348, amendment 7)", () => {
     for (const def of TOOL_OPTIONS) {
       const tool = tools.find((t) => t.id === def.toolId);
       expect(tool?.options).toEqual(toolOptionsSpecOf(def));
-      for (const field of tool!.options!.fields) {
-        expect(field).not.toHaveProperty("default");
-      }
+      tool!.options!.fields.forEach((field, i) =>
+        expect((field as { default?: unknown }).default).toBe(
+          def.fields[i]!.default,
+        ),
+      );
     }
   });
 
   it("no option is a toggle, and every select lists its default FIRST — an unset field displays that", () => {
-    // `ToolOptionField` has no `default`; the editor's popover shows an
-    // unset select as its first option. A default anywhere else would be
-    // displayed as something the tool is not using.
+    // A host from before the field's `default` shows an unset select as
+    // its first option. A default anywhere else would be displayed there
+    // as something the tool is not using.
     for (const def of TOOL_OPTIONS) {
       for (const f of def.fields) {
         expect(["number", "select"]).toContain(f.kind);

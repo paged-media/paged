@@ -31,8 +31,14 @@
 //     selection so they can be restyled or deleted with the ordinary
 //     tools. A face that carries no paint has NO ELEMENT to select — v0
 //     has no face object — so the tool publishes the resolved face id on
-//     `media.paged.draw.livePaintFace` and says so, rather than looking
-//     like a dead click.
+//     `media.paged.draw.livePaintFace` and keeps the picked faces marked
+//     on an overlay layer while it is in hand, rather than looking like a
+//     dead click.
+//
+// THE PREVIEW FILLS (Direct Layout 10.09): the face under the pointer is
+// filled before the click — the Bucket shows the paint it will put there
+// (the swatch's display colour), the Selection the region tint — and a
+// paint drag fills every face it has collected.
 //
 // EVERY engine touch goes through the shared seam
 // (`handlers/planar-regions.ts`): one enumeration per gesture scope,
@@ -52,6 +58,9 @@ import type {
   Disposable,
   ElementId,
   GestureHandler,
+  OverlayLayer,
+  ToolPreviewFill,
+  ToolPreviewShape,
 } from "@paged-media/plugin-api";
 import {
   LivePaintMachine,
@@ -68,6 +77,7 @@ import {
   type LivePaintRecipe,
 } from "../commands/live-paint";
 import { createRegionCache, type RegionCache } from "./planar-regions";
+import { faceShape } from "./preview-shapes";
 
 /** What a finished gesture does. */
 export type LivePaintToolMode = "fill" | "select";
@@ -119,31 +129,62 @@ export function createLivePaintHandler(
     machine?.setRegions(null);
   };
 
+  /** The bucket's paint as the screen shows it (`#rrggbb`), for the
+   *  swatch it was resolved for; null until resolved, or for a swatch the
+   *  document cannot show (the face is then shown as the region). */
+  let paint: { swatch: string; hex: string | null } | null = null;
+  let last: LivePaintSnapshot | null = null;
+  const resolvePaint = (): void => {
+    const swatch = mode === "fill" ? activeFill : null;
+    if (!swatch || paint?.swatch === swatch) return;
+    paint = { swatch, hex: null };
+    void host.document
+      .swatchDisplay([swatch])
+      .then(([shown]) => {
+        if (paint?.swatch !== swatch) return;
+        paint = { swatch, hex: shown?.rgbHex ?? null };
+        if (last) render(last);
+      })
+      .catch(() => {});
+  };
+
+  /** What a face is filled with: the region it acts on (Selection), the
+   *  paint the click applies (Bucket), or the region when the paint is
+   *  none or not yet known. */
+  const faceFill = (): ToolPreviewFill => {
+    if (mode === "select" || !activeFill) return "region";
+    resolvePaint();
+    const hex = paint?.swatch === activeFill ? paint.hex : null;
+    return hex && /^#[0-9a-f]{6}$/i.test(hex)
+      ? (hex as ToolPreviewFill)
+      : "region";
+  };
+
   const render = (snapshot: LivePaintSnapshot) => {
+    last = snapshot;
     host.bindings.publish(BIND_LIVE_PAINT_FACE, snapshot.hovered);
     if (!pageId) {
       host.overlay.setToolPreview(null);
       return;
     }
-    const face = snapshot.hovered
-      ? cache.faces().find((f) => f.id === snapshot.hovered)
-      : undefined;
-    if (!face || face.anchors.length < 2) {
-      host.overlay.setToolPreview(null);
-      return;
-    }
-    // The face outline, closed — the same highlight the Shape Builder
-    // draws, because it is the same cue: "this is the region you are
-    // about to act on".
-    host.overlay.setToolPreview({
-      pageId,
-      anchors: face.anchors.map((a) => ({
-        anchor: [a.anchor[0], a.anchor[1]] as [number, number],
-        left: [a.left[0], a.left[1]] as [number, number],
-        right: [a.right[0], a.right[1]] as [number, number],
-      })),
-      close: true,
-    });
+    // Direct Layout 10.09: the face under the pointer, filled — with the
+    // paint the Bucket will put there, or the Selection's region tint —
+    // and, during a paint drag, every face the drag has collected.
+    const fill = faceFill();
+    const ids = [
+      ...snapshot.collected,
+      ...(snapshot.hovered && !snapshot.collected.includes(snapshot.hovered)
+        ? [snapshot.hovered]
+        : []),
+    ];
+    const at = pageId;
+    const shapes = ids
+      .map((id) => cache.faces().find((f) => f.id === id))
+      .map((face) => (face ? faceShape(at, face, fill) : null))
+      .filter((shape): shape is ToolPreviewShape => shape !== null);
+    if (shapes.length === 0) host.overlay.setToolPreview(null);
+    else if (shapes.length === 1) host.overlay.setToolPreview(shapes[0]!);
+    else host.overlay.setToolPreviews(shapes);
   };
 
   /** Re-resolve which recipe this scope paints. Costs one library read
@@ -197,26 +238,52 @@ export function createLivePaintHandler(
       (face) => !links.fills.some((f) => f.ref.face === face),
     );
     if (missing.length > 0) {
-      host.log.warn(
-        `${label}: face(s) ${missing.join(", ")} carry no paint, so there is ` +
-          "NOTHING TO SELECT — a face only becomes an element once it is " +
-          "filled",
+      host.log.debug(
+        `${label}: face(s) ${missing.join(", ")} carry no paint, so no ` +
+          "element is selected — the faces stay marked until the next pick",
       );
     }
     await host.selection.set(chosen.map((f) => f.id));
+    // The faces picked stay marked while the tool is in hand (Direct
+    // Layout 10.09), painted or not: an unpainted face is no element, so
+    // this mark is the only sign it was picked.
+    if (pageId) showPicked(pageId, faces);
   };
+
+  /** The faces the Selection last picked, kept on a layer of their own. */
+  let picked: OverlayLayer | null = null;
+  const showPicked = (at: string, faces: readonly string[]): void => {
+    const shapes = faces
+      .map((id) => cache.faces().find((f) => f.id === id))
+      .map((face) => (face ? faceShape(at, face, "region") : null))
+      .filter((shape): shape is ToolPreviewShape => shape !== null);
+    picked ??= host.overlay.layer();
+    picked.set(shapes);
+  };
+  const clearPicked = (): void => picked?.clear();
 
   return {
     onActivate() {
       machine = new LivePaintMachine();
+      paint = null;
+      last = null;
       group = null;
       inputs = [];
       dropCache();
       subs = [
         host.selection.onDidChange(() => void refreshGroup()),
-        host.document.onDidChange(() => dropCache()),
+        host.document.onDidChange(() => {
+          // A swatch's colour may have changed with the document, and the
+          // faces picked may be faces no more.
+          paint = null;
+          clearPicked();
+          resolvePaint();
+          dropCache();
+        }),
       ];
       void refreshGroup();
+      // The bucket's paint, read once before the first hover needs it.
+      resolvePaint();
     },
     onDeactivate(reason) {
       if (reason === "suspend") return;
@@ -226,13 +293,17 @@ export function createLivePaintHandler(
       pageId = null;
       group = null;
       inputs = [];
+      last = null;
       dropCache();
+      picked?.dispose();
+      picked = null;
       host.overlay.setToolPreview(null);
       host.bindings.publish(BIND_LIVE_PAINT_FACE, null);
     },
     onPointerDown(e: CanvasPointerEvent) {
       if (!machine || e.button !== 0 || !e.pageId || !e.pagePoint) return;
       pageId = e.pageId;
+      clearPicked();
       const snapshot = machine.handle({ type: "down", point: e.pagePoint });
       render(snapshot);
       sample(e.pagePoint, snapshot.painting);

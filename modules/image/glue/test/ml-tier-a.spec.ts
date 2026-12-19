@@ -72,12 +72,13 @@ describe("[image.ml.select-subject] Select Subject and Select Sky", () => {
     k.dispose();
   });
 
-  it("refuses with the registry's message and leaves the image alone", async () => {
+  it("with no model, says how to enable one and what selects by hand, and leaves the image alone", async () => {
     const { k } = await ingested(false);
     await k.run(`${C}.selectSubject`);
     expect(k.session.state().selection).toBeNull();
-    expect(k.session.state().status).toMatch(/Select Subject failed/);
-    expect(k.session.state().status).toMatch(/model/);
+    expect(k.session.state().status).toBe(
+      "Select Subject needs a local image model. Install one in Settings ▸ Models; until then, select by hand with Quick selection or the Lasso.",
+    );
     k.dispose();
   });
 
@@ -88,7 +89,8 @@ describe("[image.ml.select-subject] Select Subject and Select Sky", () => {
     const k = await bundleOnFake({ ml });
     await k.ingest();
     await k.run(`${C}.selectSubject`);
-    expect(k.session.state().status).toMatch(/failed/);
+    expect(k.session.state().status).toMatch(/needs a local image model/);
+    expect(fake.calls).toEqual([]);
     fake.setHealthy(true);
     await k.run(`${C}.selectSubject`);
     // The fake's brightness mask is empty on the dark test image: it

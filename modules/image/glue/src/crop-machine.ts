@@ -62,6 +62,9 @@ export interface CropState {
 
 export interface CropMachine {
   state(): CropState;
+  /** Hear every change of the rect, angle or preset; returns the
+   *  unlisten (the bar's output size follows it). */
+  onChange(listener: () => void): () => void;
   /** Reset the rect to the full image extent + identity angle/preset (for
    *  a freshly ingested image of `imageW`×`imageH`). */
   reset(imageW: number, imageH: number): void;
@@ -128,9 +131,16 @@ export function createCropMachine(
   let rectAtStart: CropRect = state.rect;
 
   const lock = () => presetLock(state.preset, imgW, imgH);
+  const listeners = new Set<() => void>();
+  const changed = () => listeners.forEach((l) => l());
 
   return {
     state: () => state,
+
+    onChange(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
 
     reset(w, h) {
       imgW = w;
@@ -140,6 +150,7 @@ export function createCropMachine(
       state.preset = "free";
       state.dragging = false;
       activeHandle = -1;
+      changed();
     },
 
     setPreset(preset) {
@@ -165,10 +176,12 @@ export function createCropMachine(
           imgH,
         );
       }
+      changed();
     },
 
     setAngle(degrees) {
       state.angle = degrees;
+      changed();
     },
 
     hitTest(point) {
@@ -196,6 +209,7 @@ export function createCropMachine(
         imgW,
         imgH,
       );
+      changed();
     },
 
     pointerUp() {
