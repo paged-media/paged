@@ -140,8 +140,8 @@ async function mount(): Promise<H> {
   return (await mountPanel(Bar, {
     id: "paged.test.tableTextBar",
     scene: tableScene,
-    // The table's own Select cell, wired to this editor's cell selection
-    // as the app wires it (`register-commands.ts`).
+    // The table's own Select cell and Edit cell text, wired to this
+    // editor's cell selection as the app wires it (`register-commands.ts`).
     registries: (r) => {
       for (const command of buildTableCommands({
         report: () => {},
@@ -157,7 +157,10 @@ async function mount(): Promise<H> {
             cellRect: null,
           }),
       }))
-        if (command.id === TABLE_COMMAND_IDS.selectCell)
+        if (
+          command.id === TABLE_COMMAND_IDS.selectCell ||
+          command.id === TABLE_COMMAND_IDS.editCellText
+        )
           r.commands.register(command);
     },
   })) as H;
@@ -287,5 +290,77 @@ describe("DL-09.21 — table text: Cell text, the cell's name, Select cell", () 
     expect(await style(6, 7)).toBe(EMPHASIS);
     expect(await style(5, 6)).not.toBe(EMPHASIS);
     expect(await style(7, 8)).not.toBe(EMPHASIS);
+  });
+
+  // The selection's offsets count bytes and paragraph breaks, the style's
+  // range characters: past an umlaut and a break they are not the same.
+  test("In B3's second paragraph, after umlauts, the held style still takes exactly the character typed", async () => {
+    const h = await mount();
+    const { storyId, tableId } = h.scene;
+    const cell = { tableId, row: 2, col: 1 };
+    await h.act(async () => {
+      await apply(h.client, {
+        op: "set",
+        args: {
+          address: cellAddress(h),
+          path: "cellText",
+          value: { type: "text", value: "Größe\nfür Käse" },
+        },
+      } as Mutation);
+    });
+    // After "fü": "Größe" is 7 bytes, its break 1, "fü" 3.
+    await inB3(h, 11, 11);
+    await h.choose(field(h, "next-text") as HTMLSelectElement, EMPHASIS);
+    await h.act(async () => {
+      await insertAt(h.client, selected!, "ß", setSelected);
+    });
+    await h.settle();
+    expect(await h.get(cellAddress(h), "cellText")).toEqual({
+      type: "text",
+      value: "Größe\nfüßr Käse",
+    });
+    const style = async (a: number, b: number) =>
+      (
+        (await h.get(cellText(h, 2, 1, a, b), "appliedCharacterStyle")) as {
+          value: string;
+        }
+      ).value;
+    // Characters without the break: "Größe" 0–5, "fü" 5–7, "ß" 7–8.
+    expect(await style(7, 8)).toBe(EMPHASIS);
+    expect(await style(6, 7)).not.toBe(EMPHASIS);
+    expect(await style(8, 9)).not.toBe(EMPHASIS);
+    expect(selected).toMatchObject({ storyId, start: 13, end: 13, cell });
+  });
+
+  test("Alignment at a caret in B3's second paragraph sets that paragraph alone", async () => {
+    const h = await mount();
+    await h.act(async () => {
+      await apply(h.client, {
+        op: "set",
+        args: {
+          address: cellAddress(h),
+          path: "cellText",
+          value: { type: "text", value: "Größe\nfür Käse" },
+        },
+      } as Mutation);
+    });
+    const before = await h.get(
+      cellText(h, 2, 1, 0, 5),
+      "paragraphJustification",
+    );
+    // The second paragraph's start: one character offset with the first's end.
+    await inB3(h, 8, 8);
+    await h.click(
+      control(h, "justification")!.querySelector(
+        '[data-cockpit-action="justify-CenterAlign"]',
+      )!,
+    );
+    await h.settle();
+    expect(
+      await h.get(cellText(h, 2, 1, 5, 13), "paragraphJustification"),
+    ).toEqual({ type: "text", value: "CenterAlign" });
+    expect(
+      await h.get(cellText(h, 2, 1, 0, 5), "paragraphJustification"),
+    ).toEqual(before);
   });
 });

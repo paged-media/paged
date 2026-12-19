@@ -44,6 +44,6 @@ Amended 2026-12-18 (Direct Layout 09.21): a caret in a table cell holds a style 
 style records the cell (`TypingStyle.cell`; one comparison, `heldStyleAt`), the bar and the
 Character Styles panel hold at a cell's caret, and `insertAt` sets the style on the characters
 typed in the cell's own text (`typedTextAddress`, the address grammar's cell part), in the
-insert's one undo step. The cell's offsets are the story range converter's for a cell, exact for
-a cell's first paragraph of plain ASCII text: the story's content read carries no cell text.
-Evidence: `table-text.dom.test.tsx` (DL-09.21).
+insert's one undo step. The cell's offsets become characters as the body's do, over the cell's
+own text (`cellText`, engine ADR 1348), so the style lands on the typed characters past an
+umlaut or a paragraph break too. Evidence: `table-text.dom.test.tsx` (DL-09.21).

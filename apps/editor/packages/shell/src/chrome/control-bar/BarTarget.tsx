@@ -39,8 +39,10 @@ import { CONTROL_BAR as M } from "./messages";
 
 type Client = NonNullable<ReturnType<typeof useOptionalCanvasClient>>;
 
-/** The table's "Select cell" (the host's table commands). */
+/** The host's table commands: the cell selected as a cell, and the caret
+ *  at the start of its text. */
 const SELECT_CELL = "paged.table.selectCell";
+const EDIT_CELL_TEXT = "paged.table.editCellText";
 
 interface StoryText {
   paragraphs: Array<{ runs: Array<{ text: string }> }>;
@@ -168,7 +170,7 @@ function useTargetText(): string {
             )
           : strings.t(M.textName);
         if (sel.cell) {
-          // The story's content read carries no cell text: no count (09.21).
+          // No count: the offsets are the cell's, not the story's (09.21).
           next = strings.t(M.targetInCell, { name });
         } else if (sel.end > sel.start) {
           const story = await readStory(client, sel.storyId);
@@ -200,9 +202,9 @@ function useTargetText(): string {
 }
 
 /** The Cell | Cell text switch (09.21), for a caret or text in a table
- *  cell, or one cell selected as a cell: up, the table's own "Select
- *  cell" (the caret leaves, the cell is selected); down, a caret at the
- *  start of the cell's text. */
+ *  cell, or one cell selected as a cell, through the table's own commands:
+ *  up, Select cell (the caret leaves, the cell is selected); down, Edit
+ *  cell text (a caret at the start of the cell's text). */
 function CellLevelSwitch() {
   const strings = useStrings();
   const registries = useOptionalRegistries();
@@ -216,24 +218,15 @@ function CellLevelSwitch() {
       (cell.focus.row === cell.row && cell.focus.col === cell.col));
   if (!contentCtx || !(content?.cell || (oneCell && !content))) return null;
   const level = content ? "text" : "cell";
-  const toCell = () =>
-    void registries?.commands.invoke(SELECT_CELL).catch(() => {});
-  const toText = () => {
-    if (!cell) return;
-    contentCtx.setContentSelection({
-      storyId: cell.storyId,
-      start: 0,
-      end: 0,
-      cell: { tableId: cell.tableId, row: cell.row, col: cell.col },
-    } as never);
-  };
+  const run = (id: string) => () =>
+    void registries?.commands.invoke(id).catch(() => {});
   return (
     <LevelSwitch
       label={strings.t(M.targetCellLevel)}
       level={level}
       levels={[
-        ["cell", strings.t(M.targetCell), toCell],
-        ["text", strings.t(M.targetCellText), toText],
+        ["cell", strings.t(M.targetCell), run(SELECT_CELL)],
+        ["text", strings.t(M.targetCellText), run(EDIT_CELL_TEXT)],
       ]}
     />
   );

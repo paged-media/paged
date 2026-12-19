@@ -354,17 +354,21 @@ Customize; the strip as the text bar); `packages/shell/test/chrome/control-bar/b
   the cell's A1 name (the table commands' `tableCellLabel`) and Select cell, the table's own
   `paged.table.selectCell` (the caret leaves, the cell is selected and the cell range's bar
   follows). Every text group applies in a cell, Next text included (ADR 236, amended). The
-  target chip's level switch reads Cell | Cell text there: Cell runs Select cell, Cell text puts
-  the caret at the start of the cell's text; with one cell selected as a cell it reads Cell.
-  The chip counts no words in a cell (the story's content read carries no cell text).
+  target chip's level switch reads Cell | Cell text there: Cell runs Select cell, Cell text
+  the table's Edit cell text (`paged.table.editCellText`, a caret at the start of the cell's
+  text); with one cell selected as a cell it reads Cell. The editor's story range conversion is
+  exact in a cell: it counts the cell's own text (`cellText`, engine ADR 1348), and a caret
+  there names its paragraph as one in the body does.
 - **Opening.** The loading state counts the font alerts of its own load and, while the
   composition runs, offers `cancelDocumentLoad`: the engine stops (`cancelLoad`) and the
   editor forgets the document; a step of another document is not the load's.
 - **A loaded thread's destination.** While loaded, the threading controller hit-tests the
   canvas under the pointer and publishes whether the frame there can take the story (not
   its source, not one that continues a story, not one with text of its own).
-- **Not built here.** Replacing a missing font waits for the engine's `replace_font` op;
-  Review uses opens Fonts. The engine names no fallback face for a document opened without
+- **Replacing a missing font** is the Fonts panel's: Review uses opens it, and its Replace…
+  names the pages it sets anew and any story it would leave overset before the one
+  `replaceFont`.
+- **Not built here.** The engine names no fallback face for a document opened without
   a default font (`FontFaceResolution.resolvedFamily` is null): the bar then says the
   fallback is not named. Preview — First spread on the opening bar is not built.
 
