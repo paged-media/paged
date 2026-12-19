@@ -316,6 +316,7 @@ impl App {
             font,
             pages: (spec.pages > 1).then_some(spec.pages),
             facing_pages: spec.facing,
+            open: None,
         })?;
         let handle = crate::expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h, "new blank document")?;
         apply_layout(&mut session, &handle, spec)?;

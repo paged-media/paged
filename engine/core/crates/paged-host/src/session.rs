@@ -172,6 +172,7 @@ impl DocSession {
         let msg = MainToWorker {
             seq: self.seq,
             protocol: PROTOCOL_VERSION,
+            doc: None,
             kind,
         };
         let started = self.started;

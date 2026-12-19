@@ -36,13 +36,13 @@ use paged_canvas_wasm::dispatch::{CacheEffect, WorkerCore};
 
 /// Deterministic clock: every call returns the same instant, so
 /// `rebuild_ms` is always 0.0 and replies are byte-stable.
-fn frozen_clock() -> f64 {
+pub(crate) fn frozen_clock() -> f64 {
     0.0
 }
 
 /// Run one message through the full envelope and parse the reply back
 /// into a `serde_json::Value` so cases can assert on wire fields.
-fn roundtrip(core: &mut WorkerCore, msg: &serde_json::Value) -> serde_json::Value {
+pub(crate) fn roundtrip(core: &mut WorkerCore, msg: &serde_json::Value) -> serde_json::Value {
     let input = serde_json::to_string(msg).unwrap();
     let (reply, _effect) = core.handle_message(&input, &frozen_clock);
     serde_json::from_str(&reply).expect("reply must be valid JSON")
@@ -50,7 +50,7 @@ fn roundtrip(core: &mut WorkerCore, msg: &serde_json::Value) -> serde_json::Valu
 
 /// Same as `roundtrip` but also returns the GPU cache effect so the
 /// scene-cache-scoping cases can assert on it.
-fn roundtrip_with_effect(
+pub(crate) fn roundtrip_with_effect(
     core: &mut WorkerCore,
     msg: &serde_json::Value,
 ) -> (serde_json::Value, CacheEffect) {
@@ -62,12 +62,12 @@ fn roundtrip_with_effect(
 /// A one-page, one-story IDML so mutate / caret / word-bounds /
 /// export-idml have real content to operate on. Story `story1` carries
 /// "Hello world" in frame `tf1` on page `p1`.
-fn small_idml() -> Vec<u8> {
+pub(crate) fn small_idml() -> Vec<u8> {
     small_idml_in(None)
 }
 
 /// `small_idml()` with its run asking for `font` (`AppliedFont`).
-fn small_idml_in(font: Option<&str>) -> Vec<u8> {
+pub(crate) fn small_idml_in(font: Option<&str>) -> Vec<u8> {
     let mut buf = Vec::new();
     {
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(&mut buf));
@@ -139,7 +139,7 @@ fn load_msg(seq: u64) -> serde_json::Value {
 /// The protocol version the dispatch stamps on every reply. Read it off
 /// a `Hello`/`Ready` round-trip so the test never hardcodes a stale
 /// number (it rides whatever `PROTOCOL_VERSION` the build carries).
-fn protocol() -> u64 {
+pub(crate) fn protocol() -> u64 {
     let mut core = WorkerCore::new();
     let reply = roundtrip(
         &mut core,

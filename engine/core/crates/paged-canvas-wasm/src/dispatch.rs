@@ -42,8 +42,11 @@ use paged_canvas::{
 };
 
 mod byte_lane;
+mod documents;
 mod reads;
+mod session;
 use byte_lane::detach_reply_bytes;
+pub use documents::Documents;
 mod package;
 use WorkerToMainKind as K;
 
@@ -95,6 +98,10 @@ pub const MAX_SCRIPT_SESSIONS: usize = 8;
 /// the wasm `CanvasWorker`; the shell composes one of these alongside
 /// its presenter + scene cache.
 pub struct WorkerCore {
+    /// The open documents by `docId` (editor ADR 1250, engine ADR 1396).
+    docs: Documents,
+    /// The model of the document the message in dispatch addresses, mounted
+    /// from [`Documents`]; between messages, the active document's.
     pub model: Option<CanvasModel>,
     /// Faces registered with `RegisterFont`; they survive loads, so a
     /// suite preloads its faces once per worker.
@@ -105,8 +112,9 @@ pub struct WorkerCore {
     /// Named ICC profiles registered via `RegisterColorProfile`. Same
     /// lifecycle as the font registry: survives across loads.
     pub color_profiles: Vec<ColorProfileEntry>,
-    /// In-flight PDF export sessions by their `ExportPdfBegun` id; a
-    /// `LoadDocument` clears them (they own the previous scene's build).
+    /// The mounted document's in-flight PDF export sessions by their
+    /// `ExportPdfBegun` id (unique across documents); a load that replaces
+    /// the document clears them (they own the previous scene's build).
     pub export_sessions: std::collections::HashMap<u32, paged_canvas::export::CanvasExportSession>,
     /// Monotone id source for export sessions.
     pub next_export_session: u32,
@@ -119,7 +127,7 @@ pub struct WorkerCore {
     /// v75 — the session's role and overrides; like the snap settings it
     /// survives document loads (engine ADR 1000).
     pub session_policy: paged_template::SessionPolicy,
-    /// v71 — scripts suspended on the host bridge (between their
+    /// v71 — the mounted document's scripts suspended on the host bridge (between their
     /// `RequestHostObjects` and the host's `HostObjectsResult`), by
     /// session id. Several may wait at once: the editor runs read-only
     /// helper scripts (`paged.stories()` for thread lines) whenever the
@@ -311,6 +319,7 @@ fn font_change_report(
 impl WorkerCore {
     pub fn new() -> Self {
         Self {
+            docs: Documents::default(),
             model: None,
             font_registry: Vec::new(),
             scene_font_registry: Vec::new(),
@@ -352,6 +361,7 @@ impl WorkerCore {
                 let err = WorkerToMain {
                     seq,
                     protocol: PROTOCOL_VERSION,
+                    doc: None,
                     kind: match seq {
                         Some(_) => WorkerToMainKind::MutationFailed {
                             error: WorkerError::NotImplemented {
@@ -438,6 +448,18 @@ impl WorkerCore {
         msg: MainToWorker,
         clock: &Clock<'_>,
     ) -> (WorkerToMain, CacheEffect) {
+        match self.docs.depth {
+            0 => self.dispatch_routed(msg, clock),
+            _ => self.dispatch_mounted(msg, clock),
+        }
+    }
+
+    /// [`Self::dispatch`] on the mounted document.
+    fn dispatch_mounted(
+        &mut self,
+        msg: MainToWorker,
+        clock: &Clock<'_>,
+    ) -> (WorkerToMain, CacheEffect) {
         let (mut reply, effect) = self.dispatch_message(msg, clock);
         self.stamp_revision(&mut reply.kind);
         (reply, effect)
@@ -484,6 +506,9 @@ impl WorkerCore {
     ) -> (WorkerToMain, CacheEffect) {
         let seq = Some(msg.seq);
         let msg_seq = msg.seq;
+        // Engine ADR 1396 — a registry or setting given with `doc` is that
+        // document's own.
+        let own = msg.doc.is_some();
         let mut effect = CacheEffect::None;
         // Helper to wrap an early-return reply with no cache effect.
         macro_rules! reply {
@@ -492,6 +517,7 @@ impl WorkerCore {
                     WorkerToMain {
                         seq,
                         protocol: PROTOCOL_VERSION,
+                        doc: None,
                         kind: $kind,
                     },
                     CacheEffect::None,
@@ -508,104 +534,43 @@ impl WorkerCore {
                 font,
                 cmyk_icc_profile,
                 first_pages,
+                open,
             } => {
-                let opts = CanvasOptions {
-                    fonts: font.map(|b| vec![b.into_vec()]).unwrap_or_default(),
-                    font_registry: self.font_registry.clone(),
-                    scene_font_registry: self.scene_font_registry.clone(),
-                    cmyk_icc_profile: cmyk_icc_profile.map(|b| b.into_vec()),
-                    color_profiles: self.color_profiles.clone(),
-                    asset_source: self.asset_source.clone(),
-                };
-                let doc_id = format!("doc-{}", msg.seq);
-                // v84 (engine ADR 1314) — `firstPages` composes those
-                // pages first; the rest comes with `ComposeNext`.
-                let loaded = match &first_pages {
-                    Some(first) => {
-                        let first: Vec<usize> = first.iter().map(|&i| i as usize).collect();
-                        CanvasModel::load_progressive(doc_id, bytes.as_slice(), opts, &first)
-                    }
-                    None => CanvasModel::load(doc_id, bytes.as_slice(), opts),
-                };
-                match loaded {
-                    Ok(mut model) => {
-                        model.set_snap_settings(self.snap_settings);
-                        // v81 — a build option the session holds rebuilds
-                        // the fresh document under it; a build that fails
-                        // under it keeps the load's.
-                        let _ = model.set_view_settings(self.view_settings.clone());
-                        model.set_session_policy(self.session_policy.clone());
-                        if let Some(depth) = self.history_depth {
-                            model.set_history_depth(depth);
-                        }
-                        let handle = model.handle();
-                        self.model = Some(model);
-                        // Engine ADR 1311 — the replaced document's
-                        // decoded pictures go with it.
-                        paged_canvas::clear_decoded_images();
-                        self.script_sessions.clear();
-                        // Export sessions hold a build of the PREVIOUS
-                        // document — drop them.
-                        self.export_sessions.clear();
-                        // The per-page Vello scene cache was keyed to
-                        // the previous model's BuiltPages.
-                        effect = CacheEffect::ClearAll;
-                        WorkerToMainKind::DocumentLoaded(handle)
-                    }
-                    Err(e) => WorkerToMainKind::LoadFailed { error: e },
-                }
+                // The scene cache was keyed to the replaced model's pages.
+                effect = CacheEffect::ClearAll;
+                let fonts = (
+                    font.map(|b| b.into_vec()),
+                    cmyk_icc_profile.map(|b| b.into_vec()),
+                );
+                // v84 (engine ADR 1314) — `firstPages` composes those pages
+                // first; the rest comes with `ComposeNext`.
+                let first = first_pages.as_deref();
+                self.load_document(
+                    msg.seq,
+                    bytes.as_slice(),
+                    fonts,
+                    first,
+                    open.unwrap_or_default(),
+                )
             }
+            // Same install and reply as `LoadDocument`; only the source
+            // differs (an engine-minted blank package).
             MainToWorkerKind::NewBlankDocument {
                 width_pt,
                 height_pt,
                 font,
                 pages,
                 facing_pages,
+                open,
             } => {
-                // Same install+reply contract as LoadDocument; only the
-                // source differs (an engine-minted blank package vs the
-                // caller's bytes).
-                let opts = CanvasOptions {
-                    fonts: font.map(|b| vec![b.into_vec()]).unwrap_or_default(),
-                    font_registry: self.font_registry.clone(),
-                    scene_font_registry: self.scene_font_registry.clone(),
-                    cmyk_icc_profile: None,
-                    color_profiles: self.color_profiles.clone(),
-                    asset_source: self.asset_source.clone(),
-                };
-                let doc_id = format!("doc-{}", msg.seq);
-                // v81 (engine ADR 1307) — the page count and the spreads.
-                let pages = pages.unwrap_or(1).clamp(1, 999);
-                match CanvasModel::new_blank_layout(
-                    doc_id,
-                    width_pt,
-                    height_pt,
-                    pages,
-                    facing_pages,
-                    opts,
-                ) {
-                    Ok(mut model) => {
-                        model.set_snap_settings(self.snap_settings);
-                        // v81 — a build option the session holds rebuilds
-                        // the fresh document under it; a build that fails
-                        // under it keeps the load's.
-                        let _ = model.set_view_settings(self.view_settings.clone());
-                        model.set_session_policy(self.session_policy.clone());
-                        if let Some(depth) = self.history_depth {
-                            model.set_history_depth(depth);
-                        }
-                        let handle = model.handle();
-                        self.model = Some(model);
-                        // Engine ADR 1311 — the replaced document's
-                        // decoded pictures go with it.
-                        paged_canvas::clear_decoded_images();
-                        self.script_sessions.clear();
-                        self.export_sessions.clear();
-                        effect = CacheEffect::ClearAll;
-                        WorkerToMainKind::DocumentLoaded(handle)
-                    }
-                    Err(e) => WorkerToMainKind::LoadFailed { error: e },
-                }
+                effect = CacheEffect::ClearAll;
+                self.new_blank_document(
+                    msg.seq,
+                    (width_pt, height_pt),
+                    (pages.unwrap_or(1), facing_pages),
+                    font.map(|b| b.into_vec()),
+                    open.unwrap_or_default(),
+                )
             }
             MainToWorkerKind::Mutate(m) => {
                 if self.model.is_none() {
@@ -723,16 +688,7 @@ impl WorkerCore {
                     evicted: log.evicted.min(u32::MAX as usize) as u32,
                 }
             }
-            MainToWorkerKind::SetHistoryDepth { depth } => {
-                let depth = (depth as usize).clamp(1, paged_canvas::MAX_APPLIED_LOG);
-                self.history_depth = Some(depth);
-                if let Some(model) = self.model.as_mut() {
-                    model.set_history_depth(depth);
-                }
-                WorkerToMainKind::HistoryDepthApplied {
-                    depth: depth as u32,
-                }
-            }
+            MainToWorkerKind::SetHistoryDepth { depth } => self.set_history_depth(depth),
             MainToWorkerKind::UndoTo { applied_seq } => {
                 let (kind, e) = self.history_jump(applied_seq, false, clock);
                 effect = e;
@@ -815,6 +771,7 @@ impl WorkerCore {
                     MainToWorker {
                         seq: msg_seq,
                         protocol: PROTOCOL_VERSION,
+                        doc: None,
                         kind: MainToWorkerKind::Mutate(mutation),
                     },
                     clock,
@@ -1117,66 +1074,20 @@ impl WorkerCore {
                 scope,
             } => {
                 let entry = FontEntry {
-                    family: family.clone(),
+                    family,
                     style,
                     bytes: bytes.into_vec().into(),
                 };
-                // The worker copy seeds future loads; the LIVE model gets
-                // the face too and re-lays out the stories it changes (it
-                // used to be ignored until the next load).
-                let report = match self.model.as_mut() {
-                    Some(model) => {
-                        let (report, e) = font_change_report(model, |m| {
-                            m.register_font_scoped(entry.clone(), scope)
-                        });
-                        effect = e;
-                        report
-                    }
-                    None => FontChangeReport::default(),
-                };
-                match scope {
-                    FontScope::Document => push_font_entry(&mut self.font_registry, entry),
-                    FontScope::SceneLayer => push_font_entry(&mut self.scene_font_registry, entry),
-                };
-                WorkerToMainKind::FontRegistered {
-                    family,
-                    page_ids: report.page_ids,
-                    page_structure_changed: report.page_structure_changed,
-                    page_sizes_pt: report.page_sizes_pt,
-                    page_origins_pt: report.page_origins_pt,
-                }
+                // The session copy seeds future loads; the open documents
+                // get the face too and re-lay out the stories it changes.
+                self.register_font(entry, scope, own, &mut effect)
             }
             MainToWorkerKind::ClearFontRegistry(payload) => {
                 let scope = payload.unwrap_or_default().scope;
-                match scope {
-                    FontScope::Document => self.font_registry.clear(),
-                    FontScope::SceneLayer => self.scene_font_registry.clear(),
-                }
-                let report = match self.model.as_mut() {
-                    Some(model) => {
-                        let (report, e) =
-                            font_change_report(model, |m| m.clear_font_registry_scoped(scope));
-                        effect = e;
-                        report
-                    }
-                    None => FontChangeReport::default(),
-                };
-                WorkerToMainKind::FontRegistryCleared {
-                    page_ids: report.page_ids,
-                    page_structure_changed: report.page_structure_changed,
-                    page_sizes_pt: report.page_sizes_pt,
-                    page_origins_pt: report.page_origins_pt,
-                }
+                self.clear_font_registry(scope, own, &mut effect)
             }
             MainToWorkerKind::RegisterColorProfile { name, bytes } => {
-                let bytes = bytes.into_vec();
-                push_color_profile(&mut self.color_profiles, name.clone(), bytes.clone());
-                // Keep the LIVE model's registry in sync so a profile
-                // registered after load is immediately resolvable by
-                // SetColorSettings (the worker copy seeds future loads).
-                if let Some(model) = self.model.as_mut() {
-                    model.register_color_profile(name.clone(), bytes);
-                }
+                self.register_color_profile(name.clone(), bytes.into_vec());
                 WorkerToMainKind::ColorProfileRegistered { name }
             }
             MainToWorkerKind::SetElementSelection { ids, mode } => {
@@ -1266,6 +1177,7 @@ impl WorkerCore {
                             MainToWorker {
                                 seq: msg_seq,
                                 protocol: PROTOCOL_VERSION,
+                                doc: None,
                                 kind: MainToWorkerKind::Mutate(mutation),
                             },
                             clock,
@@ -1308,6 +1220,7 @@ impl WorkerCore {
                             MainToWorker {
                                 seq: msg_seq,
                                 protocol: PROTOCOL_VERSION,
+                                doc: None,
                                 kind: MainToWorkerKind::Mutate(mutation),
                             },
                             clock,
@@ -1316,41 +1229,10 @@ impl WorkerCore {
                     Err(problems) => WorkerToMainKind::TemplateFieldsRefused { problems },
                 }
             }
-            MainToWorkerKind::SetSessionPolicy { policy } => {
-                self.session_policy = policy.clone();
-                if let Some(m) = self.model.as_mut() {
-                    m.set_session_policy(policy.clone());
-                }
-                WorkerToMainKind::SessionPolicyApplied { policy }
-            }
-            MainToWorkerKind::SetSnapSettings { settings } => {
-                self.snap_settings = settings;
-                if let Some(m) = self.model.as_mut() {
-                    m.set_snap_settings(settings);
-                }
-                WorkerToMainKind::SnapSettingsApplied { settings }
-            }
+            MainToWorkerKind::SetSessionPolicy { policy } => self.set_session_policy(policy, own),
+            MainToWorkerKind::SetSnapSettings { settings } => self.set_snap_settings(settings),
             MainToWorkerKind::SetViewSettings { settings } => {
-                self.view_settings = settings.clone();
-                let mut rebuilt = false;
-                if let Some(m) = self.model.as_mut() {
-                    // v81 (engine ADR 1306) — a build option changed:
-                    // every page was rebuilt, and every cached scene (the
-                    // page edge is in it too) is stale.
-                    match m.set_view_settings(settings.clone()) {
-                        Ok(true) => {
-                            rebuilt = true;
-                            effect = CacheEffect::ClearAll;
-                        }
-                        Ok(false) => {}
-                        Err(e) => reply!(WorkerToMainKind::MutationFailed {
-                            error: WorkerError::NotImplemented {
-                                what: format!("rebuild after SetViewSettings: {e}"),
-                            },
-                        }),
-                    }
-                }
-                WorkerToMainKind::ViewSettingsApplied { settings, rebuilt }
+                self.set_view_settings(settings, own, &mut effect)
             }
             // v81 (engine ADR 1306) — the hidden characters of the pages
             // in view.
@@ -1507,8 +1389,12 @@ impl WorkerCore {
                 // registered after LoadDocument). IDML packages carry no
                 // font binaries, so registered faces are the only bytes
                 // the engine can honestly serve.
-                match paged_canvas::font_face_lookup(&self.font_registry, &family, style.as_deref())
-                {
+                // v93 (engine ADR 1396) — the document's own faces first.
+                match paged_canvas::font_face_lookup(
+                    &self.readable_faces(),
+                    &family,
+                    style.as_deref(),
+                ) {
                     Some(entry) => WorkerToMainKind::FontFaceBytes {
                         found: true,
                         family: entry.family.clone(),
@@ -2242,6 +2128,16 @@ impl WorkerCore {
                 self.read(|m| K::StyleImpact(Box::new(m.style_impact(&q))))
             }
             MainToWorkerKind::RequestLookup(q) => self.read(|m| K::Lookup(Box::new(m.lookup(&q)))),
+            // v93 (engine ADR 1396) — the document table.
+            MainToWorkerKind::CloseDocument { .. } => {
+                let closed = self.close_document();
+                if matches!(closed, WorkerToMainKind::DocumentClosed { .. }) {
+                    effect = CacheEffect::ClearAll;
+                }
+                closed
+            }
+            MainToWorkerKind::ActivateDocument { .. } => self.activate_document(),
+            MainToWorkerKind::RequestDocuments => self.documents(),
             MainToWorkerKind::RequestPageDeleteConsequences { page_ids } => {
                 self.read(|m| K::PageDeleteConsequences(m.page_delete_consequences(&page_ids)))
             }
@@ -2254,15 +2150,12 @@ impl WorkerCore {
             // does. A final document is not a load in progress.
             MainToWorkerKind::CancelLoad => match self.model.as_ref() {
                 Some(model) if model.is_provisional() => {
-                    let doc_id = model.doc_id().to_string();
-                    self.model = None;
-                    paged_canvas::clear_decoded_images();
-                    self.script_sessions.clear();
-                    self.export_sessions.clear();
+                    // Every scene of the document goes (ADR 1396: the table
+                    // reports it under the closed document's key as well).
                     effect = CacheEffect::ClearAll;
                     WorkerToMainKind::LoadCancelled {
                         cancelled: true,
-                        doc_id: Some(doc_id),
+                        doc_id: self.close_mounted(),
                     }
                 }
                 _ => WorkerToMainKind::LoadCancelled {
@@ -2290,6 +2183,7 @@ impl WorkerCore {
                     MainToWorker {
                         seq: msg_seq,
                         protocol: PROTOCOL_VERSION,
+                        doc: None,
                         kind: MainToWorkerKind::Mutate(mutation),
                     },
                     clock,
@@ -2424,6 +2318,7 @@ impl WorkerCore {
             WorkerToMain {
                 seq,
                 protocol: PROTOCOL_VERSION,
+                doc: None,
                 kind,
             },
             effect,
@@ -2546,6 +2441,7 @@ impl WorkerCore {
         WorkerToMain {
             seq: Some(seq),
             protocol: PROTOCOL_VERSION,
+            doc: None,
             kind,
         }
     }
