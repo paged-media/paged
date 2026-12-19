@@ -54,6 +54,7 @@ import {
   IconButton,
   Slider as KitSlider,
   space,
+  StickyBar,
 } from "@paged-media/panel-kit";
 
 import manifest from "../../manifest.json";
@@ -161,6 +162,7 @@ import {
 } from "./sections/preset-manager";
 import type { PresetEntry, PresetKind } from "../preset-library";
 import {
+  actionBar,
   kicker,
   mono,
   note,
@@ -171,7 +173,6 @@ import {
 } from "./sections/styles";
 import { ImageWidgets, NumberField } from "./sections/number-field";
 import { LayerKindBadge } from "./sections/edit-kind-badge";
-import { CommitBar } from "./sections/commit-bar";
 import { PixelViewSection } from "./sections/pixel-view";
 
 interface SliderSpec {
@@ -2326,7 +2327,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
           {/* THE COMMIT BAR — sticky, so Apply, Reset and the status line
             (where every refusal is written) stay in view while the
             sections below scroll. */}
-          <CommitBar>
+          <StickyBar style={actionBar} data-image-action-bar>
             <div
               style={{
                 display: "flex",
@@ -2419,7 +2420,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
               zoom={zoom}
             />
             <ImageTaskChooser {...tasks.chooser} />
-          </CommitBar>
+          </StickyBar>
 
           {s.source ? (
             <div style={row}>

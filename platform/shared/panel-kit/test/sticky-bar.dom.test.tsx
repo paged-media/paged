@@ -16,14 +16,14 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Image panel's commit bar sticks while the panel has room for the bar
-// and as much again under it, and scrolls with the sections in a panel too
-// short for that (one of several in a Direct Layout dock).
+// A panel's bar sticks while the panel has room for it and as much again
+// under it, and scrolls with the sections in a panel too short for that (one
+// of several in a Direct Layout dock).
 
 import { afterEach, expect, it } from "bun:test";
 import { act, cleanup, render } from "@testing-library/react";
 
-import { CommitBar } from "../src/panels/sections/commit-bar";
+import { StickyBar } from "../src/sticky-bar";
 
 const observe = globalThis.ResizeObserver;
 afterEach(() => {
@@ -31,7 +31,7 @@ afterEach(() => {
   globalThis.ResizeObserver = observe;
 });
 
-it("the commit bar sticks only where the panel has room under it", () => {
+it("the bar sticks only where the panel has room under it", () => {
   let measure = () => {};
   globalThis.ResizeObserver = class {
     constructor(read: () => void) {
@@ -43,7 +43,7 @@ it("the commit bar sticks only where the panel has room under it", () => {
   } as unknown as typeof ResizeObserver;
   const { container } = render(
     <div style={{ overflowY: "auto" }}>
-      <CommitBar>Apply</CommitBar>
+      <StickyBar>Apply</StickyBar>
     </div>,
   );
   const scroller = container.firstElementChild as HTMLElement;

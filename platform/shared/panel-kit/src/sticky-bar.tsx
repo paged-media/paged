@@ -16,14 +16,18 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The panel's commit bar: Apply, Reset and the status line. It sticks to
-// the top of the panel, so a refusal is read where the hand is, unless the
-// panel is so short (one of several in a dock) that a stuck bar would leave
-// no room for the sections under it: there it scrolls with them.
+// A panel's header or commit bar: what must stay in sight while the sections
+// under it scroll (Apply and its refusal, the open file and its Save). It
+// sticks to the top of the panel, unless the panel is so short (one of
+// several in a dock) that a stuck bar would cover the fields under it: there
+// it scrolls with them.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-
-import { actionBar } from "./styles";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentPropsWithoutRef,
+} from "react";
 
 /** The nearest ancestor that scrolls `el` up and down. */
 function scrollerOf(el: HTMLElement): HTMLElement | null {
@@ -32,7 +36,12 @@ function scrollerOf(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-export function CommitBar({ children }: { children: ReactNode }) {
+/** A bar that sticks to the top of its scroller while at least as much of the
+ *  panel stays free under it. `style` gives it its ground and its spacing. */
+export function StickyBar({
+  style,
+  ...props
+}: ComponentPropsWithoutRef<"div">): React.JSX.Element {
   const bar = useRef<HTMLDivElement>(null);
   const [sticks, setSticks] = useState(true);
   useEffect(() => {
@@ -49,11 +58,14 @@ export function CommitBar({ children }: { children: ReactNode }) {
   }, []);
   return (
     <div
+      {...props}
       ref={bar}
-      style={sticks ? actionBar : { ...actionBar, position: "static" }}
-      data-image-action-bar
-    >
-      {children}
-    </div>
+      style={{
+        ...style,
+        position: sticks ? "sticky" : "static",
+        top: 0,
+        zIndex: 1,
+      }}
+    />
   );
 }

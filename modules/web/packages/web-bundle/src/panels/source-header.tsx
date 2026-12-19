@@ -25,7 +25,7 @@
 import { useEffect, useEffectEvent, useState, type ReactElement } from "react";
 
 import type { BundleHost, ElementId } from "@paged-media/plugin-api";
-import { font, radius, space } from "@paged-media/panel-kit";
+import { font, radius, space, StickyBar } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import {
@@ -132,12 +132,9 @@ export function SourceHeader({
   const { t } = useStrings();
   const name = frameNameOf(savedHtml) ?? t(S.webFrame);
   return (
-    <header
+    <StickyBar
       data-web-source-header
       style={{
-        position: "sticky",
-        top: 0,
-        zIndex: 1,
         background: "var(--pg-panel, var(--pg-bg))",
         padding: `${space[2]} 0`,
         borderBottom: "1px solid var(--pg-border)",
@@ -243,6 +240,6 @@ export function SourceHeader({
           </span>
         )}
       </div>
-    </header>
+    </StickyBar>
   );
 }
