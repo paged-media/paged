@@ -747,6 +747,19 @@ function commands(
         })),
       };
     }),
+    // Data ADR 572: the records in use, as Choose records' "Use N records"
+    // takes them; the merge, the batch plan and the check then read these
+    // records and refuse them once the data changed.
+    cmd<{ query?: string }>("media.paged.data.useRecords", async (a) => {
+      await session.whenRestored();
+      await session.refreshData();
+      const used = await session.chooseRecords?.(a.query);
+      if (!used)
+        throw new Error(
+          "invalidValue: no query's records to use (or this data engine cannot name them)",
+        );
+      return used;
+    }),
   ];
 }
 

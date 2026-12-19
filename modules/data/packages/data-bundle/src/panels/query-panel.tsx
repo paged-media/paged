@@ -446,6 +446,15 @@ export function makeQueryPanel(
             >
               {t(M.addFilter)}
             </button>
+            {filters.length > 0 ? (
+              <button
+                type="button"
+                data-data-query-reset-filter
+                onClick={() => setFilters([])}
+              >
+                {t(M.resetFilter)}
+              </button>
+            ) : null}
             <button
               type="button"
               data-data-query-add-sort

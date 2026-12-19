@@ -66,6 +66,7 @@ import {
 } from "../workflow";
 import { BAR } from "./messages";
 import { createRecordView, type RecordView } from "./record-view";
+import { makeStepsControl, STEPS_COMPACT_WIDTH } from "./steps-control";
 
 /** The host's context of the Data layout. */
 export const DATA_CONTEXT = "paged.layout.mode:data";
@@ -328,11 +329,34 @@ export function makeDataBar(
   function Record(_props: ControlProps): ReactElement {
     const { t: tr } = useStrings();
     const v = useView();
+    // Data ADR 572: the record's key, and a word when the records changed.
     return (
-      <span data-data-bar-record={v.record} style={readout}>
-        {v.total > 0
-          ? tr(BAR.recordOf, { n: v.record + 1, total: v.total })
-          : tr(BAR.noRecords)}
+      <span style={row}>
+        <span
+          data-data-bar-record={v.record}
+          data-data-bar-key={v.key ?? undefined}
+          title={
+            v.ref && v.key !== null
+              ? tr(BAR.recordKeyTitle, { key: v.key, revision: v.ref.revision })
+              : undefined
+          }
+          style={readout}
+        >
+          {v.total > 0
+            ? tr(BAR.recordOf, { n: v.record + 1, total: v.total })
+            : tr(BAR.noRecords)}
+        </span>
+        {v.stale ? (
+          <button
+            type="button"
+            data-data-bar-stale
+            title={tr(BAR.recordsChangedTitle, v.stale)}
+            onClick={() => showStep("records")}
+            style={warn}
+          >
+            {tr(BAR.recordsChanged)}
+          </button>
+        ) : null}
       </span>
     );
   }
@@ -525,6 +549,12 @@ export function makeDataBar(
       groups: [
         group("record", t(BAR.record), 10, { priority: 90, collapse: "never" }),
         group("check", t(BAR.issue), 20, { priority: 70 }),
+        // Direct Layout 30.01: the six steps where the bar is wide.
+        group("steps", t(BAR.steps), 30, {
+          priority: 40,
+          collapse: "label",
+          compact: { minWidth: STEPS_COMPACT_WIDTH },
+        }),
       ],
       controls: [
         control("record", "source", t(BAR.source), Source, { minWidth: 64 }),
@@ -540,6 +570,13 @@ export function makeDataBar(
         control("check", "template", t(BAR.return), Template, {
           minWidth: 72,
         }),
+        control(
+          "steps",
+          "all",
+          t(BAR.steps),
+          makeStepsControl(session, showStep),
+          { minWidth: 640 },
+        ),
       ],
     },
   };
