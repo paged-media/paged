@@ -79,8 +79,9 @@ past what prints well.
   embedded editor cannot route around the host's permission.
 - A remedy is a frame's auto-sizing: a frame that grows past its page's edge is the author's
   to prevent by approving only the lines the design has room for.
-- The zoom check reads the picture's pixel size from its link; a picture with no pixel size
-  cannot be checked and is not refused.
+- The zoom check reads the picture's pixel size: its embedded bytes, the render's decode, or
+  a `data:` link probed directly, so a headless session (a script, the CLI) checks a customer's
+  upload before any render. A picture with no pixel size cannot be checked and is not refused.
 
 ## Alternatives considered
 
