@@ -994,6 +994,7 @@ pub enum Mutation {
         intent: Option<String>,
         bpc: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
         output_intent_profile_name: Option<String>,
     },
     /// Concept 2 — soft-proofing (InDesign "Proof Colors" / "Proof
