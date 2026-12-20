@@ -170,15 +170,22 @@ test.describe("Styleguide — cockpit chrome", () => {
   test("the kit's semantic type classes are present on the frame", async ({
     page,
   }) => {
-    const present = await page.evaluate(() => {
-      const wanted = ["pg-label", "pg-value", "pg-ui-xs", "pg-wordmark"];
-      const found = new Set<string>();
-      for (const el of Array.from(document.querySelectorAll("[class]"))) {
-        for (const c of (el as HTMLElement).classList)
-          if (wanted.includes(c)) found.add(c);
-      }
-      return Array.from(found);
-    });
+    const classesOnFrame = () =>
+      page.evaluate(() => {
+        const wanted = ["pg-label", "pg-value", "pg-ui-xs", "pg-wordmark"];
+        const found = new Set<string>();
+        for (const el of Array.from(document.querySelectorAll("[class]"))) {
+          for (const c of (el as HTMLElement).classList)
+            if (wanted.includes(c)) found.add(c);
+        }
+        return Array.from(found);
+      });
+    // The docked panels draw their content after the frame: a kicker label
+    // comes with them.
+    await expect
+      .poll(async () => (await classesOnFrame()).includes("pg-label"))
+      .toBe(true);
+    const present = await classesOnFrame();
     // The wordmark + at least the uppercase kicker label + a mono value
     // are part of the always-present cockpit chrome.
     expect(present).toContain("pg-wordmark");
