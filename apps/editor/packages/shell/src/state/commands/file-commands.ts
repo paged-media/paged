@@ -322,8 +322,11 @@ async function openThroughImporter(
   // nothing open left the canvas empty: give it a document and run it
   // again, told the document is new so it places its content there
   // (F-03, ADR 262). One that opened a document, failed or was declined
-  // is done.
-  if (nothingOpen && outcome === "added") {
+  // is done. So is one that found a document after all: another file's
+  // load that was still running when this one was chosen landed first,
+  // and the content went there (it would be imported twice, the second
+  // time into an "Untitled document" of its own).
+  if (nothingOpen && outcome === "added" && !hasDocument(editor)) {
     const handle = await mintBlankDocument(editor, LETTER_PT, sinks);
     if (!handle) return;
     await editorWithDocument(editor, handle);

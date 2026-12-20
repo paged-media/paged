@@ -776,6 +776,31 @@ describe("a file opened with no document (F-03)", () => {
     expect(h.prompts).toEqual([]);
   });
 
+  test("a workbook chosen while another file still loads goes into that file once it lands, and only there", async () => {
+    const h = harness({ noDocument: true });
+    const runs: Array<string | null> = [];
+    h.editor.registries.importers.register({
+      id: "t.xlsx",
+      title: "Excel",
+      extensions: [".xlsx"],
+      async import() {
+        // The other file's load lands while the workbook imports.
+        h.editor.document.handle = {
+          ...(h.editor.document.handle ?? {}),
+          docId: "other",
+          pageCount: 1,
+          pageIds: ["p1"],
+          pageSizesPt: [[612, 792]],
+        } as typeof h.editor.document.handle;
+        runs.push(h.editor.document.handle?.docId ?? null);
+      },
+    } as never);
+    h.pick(new File([new Uint8Array([7])], "Budget.xlsx"));
+    await h.registry.invoke("paged.file.openIdml");
+    expect(runs).toEqual(["other"]);
+    expect(h.calls.newBlankDocument).toBeUndefined();
+  });
+
   test("an importer that opens its own document is not given a blank one", async () => {
     const h = harness({ noDocument: true });
     const runs = importerInto(h, ".docx", true);
