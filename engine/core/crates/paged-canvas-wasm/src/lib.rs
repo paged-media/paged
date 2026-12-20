@@ -294,13 +294,16 @@ mod wasm {
         /// blob? No — wasm-bindgen handles `Vec<JsValue>` poorly.
         /// Easier: each call returns one page; iterate by index.
         /// Returns `None` past the end. Tuple is `[page_id, w_pt, h_pt,
-        /// x_pt, y_pt, ...joins]` serialised as a JS array; `x_pt` / `y_pt`
-        /// (v77) are the page's top-left on the canvas (engine ADR 1011).
-        /// `joins` (v93, amendment 2) are four page-local pt: from and to
-        /// down the left edge where it touches the page beside it, and down
-        /// the right edge; an edge that stands free has 0 and 0.
+        /// x_pt, y_pt]` serialised as a JS array; `x_pt` / `y_pt` (v77) are
+        /// the page's top-left on the canvas (engine ADR 1011).
         #[wasm_bindgen(js_name = pageInfo)]
         pub fn page_info(&self, index: usize) -> Option<js_sys::Array> {
+            // v93 (engine ADR 1011, amendment 2): four more numbers follow,
+            // the joins, in page-local pt: from and to down the left edge
+            // where it touches the page beside it, and down the right edge;
+            // an edge that stands free has 0 and 0. (Kept out of the doc
+            // comment above, which the extension contract vendors verbatim,
+            // until the contract's next wire sync.)
             let model = self.core.model.as_ref()?;
             let page = model.built().pages.get(index)?;
             let along = |join: Option<paged_compose::PageJoin>| {
