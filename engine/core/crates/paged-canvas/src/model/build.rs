@@ -94,6 +94,7 @@ impl CanvasModel {
             // printed/exported sheet includes them (document-grade vector
             // output).
             scene_layers: Some(&self.scene_layers),
+            scene_pictures: Some(&self.scene_pictures),
             // v70 — scene-scoped faces, for scene-layer text alone.
             scene_fonts: self
                 .scene_font_resolver

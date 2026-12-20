@@ -372,7 +372,7 @@ fn a_claimed_picture_replaces_the_placed_one_once_it_is_all_there() {
     spread.rectangles.push(rect);
 
     // The widths, px, of the pictures a build draws.
-    let drawn = |claimed: bool, levels: (u32, u32), layer: bool| -> Vec<u32> {
+    let drawn_as = |claimed: bool, levels: (u32, u32), layer: bool, picture: bool| -> Vec<u32> {
         let provider = OneTile { revision: 1 };
         let mut providers = HashMap::new();
         if claimed {
@@ -407,11 +407,14 @@ fn a_claimed_picture_replaces_the_placed_one_once_it_is_all_there() {
                 },
             );
         }
+        let pictures: std::collections::HashSet<String> =
+            picture.then(|| "pic".to_string()).into_iter().collect();
         let built = pipeline::build_document(
             &doc,
             &PipelineOptions {
                 scene_layers: Some(&layers),
                 resource_providers: Some(&providers),
+                scene_pictures: Some(&pictures),
                 ..PipelineOptions::default()
             },
         )
@@ -428,6 +431,7 @@ fn a_claimed_picture_replaces_the_placed_one_once_it_is_all_there() {
             })
             .collect()
     };
+    let drawn = |claimed, levels, layer| drawn_as(claimed, levels, layer, false);
     const PLACED: u32 = 4;
     const TILE: u32 = 8;
     const LAYER: u32 = 2;
@@ -441,6 +445,10 @@ fn a_claimed_picture_replaces_the_placed_one_once_it_is_all_there() {
     assert_eq!(drawn(true, (16, 8), true), [LAYER]);
     // A layer on a frame nobody claimed lies over its picture, as before.
     assert_eq!(drawn(false, (8, 8), true), [PLACED, LAYER]);
+    // Unless the layer is the frame's picture (the scene-image door).
+    assert_eq!(drawn_as(false, (8, 8), true, true), [LAYER]);
+    // Marked, but with no image in it: the placed picture stays.
+    assert_eq!(drawn_as(false, (8, 8), false, true), [PLACED]);
 }
 
 // ---------------------------------------------------------------------------

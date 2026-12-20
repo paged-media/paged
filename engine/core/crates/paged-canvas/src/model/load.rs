@@ -321,6 +321,7 @@ impl CanvasModel {
             page_index,
             scene_layers: HashMap::new(),
             scene_layer_owner: HashMap::new(),
+            scene_pictures: std::collections::HashSet::new(),
             resource_tiles: crate::resource_tiles::ResourceTileStore::default(),
             resource_render_scale: 1.0,
             font_bytes,

@@ -457,6 +457,11 @@ pub struct PipelineOptions<'a> {
     /// emitted `ResourceTilesNeeded` carries.
     pub resource_providers:
         Option<&'a std::collections::HashMap<String, ResourceProviderEntry<'a>>>,
+    /// The frames whose scene layer is their picture as a module has it
+    /// (the binary scene-image door): the placed picture is not painted
+    /// under it (engine ADR 108). `None` (the default): a scene layer lies
+    /// over the frame's picture.
+    pub scene_pictures: Option<&'a std::collections::HashSet<String>>,
     /// C-6 — the rasteriser scale (px-per-content-pt) the assembled tiles
     /// will be drawn at, used only to pick the pyramid mip level
     /// ([`crate::resource_provider::mip_level_for_scale`]). Default `1.0`
@@ -658,6 +663,7 @@ impl Default for PipelineOptions<'_> {
             scene_layers: None,
             scene_fonts: None,
             resource_providers: None,
+            scene_pictures: None,
             render_scale: 1.0,
             symbol_cache: None,
         }

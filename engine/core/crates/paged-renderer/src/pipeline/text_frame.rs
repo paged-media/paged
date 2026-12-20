@@ -2047,12 +2047,18 @@ pub(super) fn emit_frame_module_content(
 /// or hid are then holes to the frame's fill, as they will be once the edit
 /// is in the document, and not the picture as it was. All of it is an image
 /// in the frame's scene layer, or every tile of the level drawn; until then
-/// the placed picture holds the place.
+/// the placed picture holds the place. A scene layer that is the frame's
+/// picture (`scene_pictures`) shows all of it without a claim.
 pub(super) fn module_shows_the_picture(
     self_id: Option<&str>,
     options: &PipelineOptions<'_>,
 ) -> bool {
     let Some(id) = self_id else { return false };
+    if options.scene_pictures.is_some_and(|p| p.contains(id))
+        && has_scene_image(id, options.scene_layers)
+    {
+        return true;
+    }
     let Some(entry) = options.resource_providers.and_then(|r| r.get(id)) else {
         return false;
     };

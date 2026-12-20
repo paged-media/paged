@@ -57,6 +57,18 @@ impl CanvasModel {
         element_id: String,
         layer: paged_compose::SceneLayer,
     ) -> Result<(), crate::channel::LoadError> {
+        self.put_scene_layer(caller, element_id, layer, false)
+    }
+
+    /// Store `layer` on `element_id` for `caller` and rebuild; `picture`
+    /// says the layer is the frame's picture (the scene-image door).
+    fn put_scene_layer(
+        &mut self,
+        caller: Option<&str>,
+        element_id: String,
+        layer: paged_compose::SceneLayer,
+        picture: bool,
+    ) -> Result<(), crate::channel::LoadError> {
         if let (Some(caller), Some(owner)) = (caller, self.scene_layer_owner.get(&element_id)) {
             if owner != caller {
                 return Err(crate::channel::LoadError::Scene(format!(
@@ -69,6 +81,12 @@ impl CanvasModel {
             self.scene_layer_owner
                 .insert(element_id.clone(), caller.to_string());
         }
+        // Any other layer lies over the frame's picture.
+        if picture {
+            self.scene_pictures.insert(element_id.clone());
+        } else {
+            self.scene_pictures.remove(&element_id);
+        }
         self.scene_layers.insert(element_id, layer);
         self.rebuild_after_mutation()
     }
@@ -80,6 +98,7 @@ impl CanvasModel {
             // The claim goes with the layer — a frame with no render has
             // no owner, so the next submitter starts clean.
             self.scene_layer_owner.remove(element_id);
+            self.scene_pictures.remove(element_id);
             self.rebuild_after_mutation()?;
         }
         Ok(())
@@ -175,7 +194,18 @@ impl CanvasModel {
                 h,
             }],
         };
-        self.set_scene_layer_as(caller, element_id, layer)
+        // The image is the frame's picture as the module has it: what it
+        // hides or erases shows what is behind the frame, not the picture
+        // as placed (engine ADR 108).
+        self.put_scene_layer(caller, element_id, layer, true)
+    }
+
+    /// The frames whose scene layer is their picture (the scene-image
+    /// door), sorted (test/introspection aid).
+    pub fn scene_picture_ids(&self) -> Vec<&str> {
+        let mut ids: Vec<&str> = self.scene_pictures.iter().map(String::as_str).collect();
+        ids.sort_unstable();
+        ids
     }
 
     /// v66 — patch rectangles of the frame's retained scene image in place
