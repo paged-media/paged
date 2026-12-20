@@ -118,6 +118,9 @@ describe.skipIf(!docxPresent)(
           '[data-story-paragraph="0"]',
         )!;
       await waitFor(() => expect(field()).not.toBeNull());
+      // Typing has the field's focus: a change of the document that lands
+      // meanwhile then leaves the words being typed alone.
+      await drive(() => field().focus());
       await drive(() =>
         fireEvent.input(field(), { target: { value: "Yearly letter" } }),
       );

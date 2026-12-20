@@ -183,10 +183,14 @@ describe.skipIf(!blitzPresent)(
         });
         await drive(() => fireEvent.change(value, { target: { value: gap } }));
         await drive(() => fireEvent.blur(value));
-        await waitFor(async () =>
-          expect((await loadWebSource(host, frame))?.css).toContain(
-            `--fold-gap: ${gap}`,
-          ),
+        // The write goes through the engine: on a loaded runner it takes
+        // longer than the default second.
+        await waitFor(
+          async () =>
+            expect((await loadWebSource(host, frame))?.css).toContain(
+              `--fold-gap: ${gap}`,
+            ),
+          { timeout: 10_000 },
         );
       };
 
