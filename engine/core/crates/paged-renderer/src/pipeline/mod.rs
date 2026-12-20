@@ -80,6 +80,9 @@ mod placed_svg;
 mod resume;
 mod review;
 mod ruby;
+/// What the build cached for a picture's link or inline key, under any
+/// rendering (`paged-canvas`'s doors read the original file through it).
+pub use images::cached_picture;
 /// C-26 — the inline-image cache key is shared with `paged-canvas`'s
 /// `placed_asset_bytes` door on purpose. Two copies of this format
 /// string that drift apart is exactly the bug C-26 was: the renderer

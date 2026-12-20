@@ -90,18 +90,18 @@ impl CanvasModel {
                 let bytes = bytes.as_ref().map(|b| b.0.clone());
                 let new_size = match &bytes {
                     Some(b) => paged_raster::probe(b).ok().map(|i| (i.width, i.height)),
-                    None => self
-                        .image_decode_cache
-                        .borrow()
-                        .get(uri)
-                        .map(|img| (img.width, img.height))
-                        // A link the host reads from disk (engine ADR 1330):
-                        // its size from the file.
-                        .or_else(|| {
-                            let bytes = self.asset_source.as_ref()?.link(uri)?;
-                            let info = paged_raster::probe(&bytes).ok()?;
-                            Some((info.width, info.height))
-                        }),
+                    None => paged_renderer::pipeline::cached_picture(
+                        &self.image_decode_cache.borrow(),
+                        uri,
+                    )
+                    .map(|img| (img.width, img.height))
+                    // A link the host reads from disk (engine ADR 1330):
+                    // its size from the file.
+                    .or_else(|| {
+                        let bytes = self.asset_source.as_ref()?.link(uri)?;
+                        let info = paged_raster::probe(&bytes).ok()?;
+                        Some((info.width, info.height))
+                    }),
                 };
                 Some(Operation::RelinkImage {
                     image_transform: self.relinked_image_transform(&id, new_size),

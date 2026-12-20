@@ -1044,7 +1044,9 @@ impl CanvasModel {
                     })
             })??;
         let cache = self.image_decode_cache.borrow();
-        paged_renderer::pipeline::placed_pdf_page_count(&cache.get(&link)?.encoded)
+        paged_renderer::pipeline::placed_pdf_page_count(
+            &paged_renderer::pipeline::cached_picture(&cache, &link)?.encoded,
+        )
     }
 
     /// The read twin of the v71 frame rows (`None`: not one of them).

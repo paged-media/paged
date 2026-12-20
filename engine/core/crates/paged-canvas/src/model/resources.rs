@@ -248,11 +248,11 @@ impl CanvasModel {
             // Shared key builder, not a second copy of the format
             // string — see the re-export's note in `pipeline/mod.rs`.
             let key = paged_renderer::pipeline::inline_image_cache_key(Some(element_id), &bytes);
-            let img = cache.get(&key)?;
+            let img = paged_renderer::pipeline::cached_picture(&cache, &key)?;
             return Some((uri.unwrap_or(key), img.width, img.height, bytes));
         }
         let uri = uri?;
-        let img = cache.get(&uri)?;
+        let img = paged_renderer::pipeline::cached_picture(&cache, &uri)?;
         if img.encoded.is_empty() {
             // Decoded-only image (e.g. a synthetic buffer) — no original
             // file to hand back; the door returns "not found" rather than
@@ -280,11 +280,9 @@ impl CanvasModel {
         let link = link?;
         // A linked picture the render decoded (a master's draws on the
         // pages that apply it).
-        let cached = self
-            .image_decode_cache
-            .borrow()
-            .get(link)
-            .map(|img| (img.width, img.height));
+        let cached =
+            paged_renderer::pipeline::cached_picture(&self.image_decode_cache.borrow(), link)
+                .map(|img| (img.width, img.height));
         // Engine ADR 1397 — or one a `data:` link carries, or the host
         // reads where it is (engine ADR 1330), that has not drawn yet: a
         // batch that places and fits.
@@ -304,11 +302,11 @@ impl CanvasModel {
             Some(bytes) => paged_raster::probe(bytes).ok().map(|i| (i.width, i.height)),
             None => {
                 let link = link?;
-                let cached = self
-                    .image_decode_cache
-                    .borrow()
-                    .get(link)
-                    .map(|img| (img.width, img.height));
+                let cached = paged_renderer::pipeline::cached_picture(
+                    &self.image_decode_cache.borrow(),
+                    link,
+                )
+                .map(|img| (img.width, img.height));
                 cached.or_else(|| data_uri_pixel_size(link))
             }
         }

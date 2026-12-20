@@ -834,6 +834,44 @@ fn c26_an_inline_embedded_image_is_reachable_through_the_door() {
     assert_eq!(got2, got, "same embedded payload, reached the same way");
 }
 
+/// A document whose Color Settings name an intent other than the engine's
+/// default has its pictures decoded under a `#rendering=` key. The door
+/// still serves the original file and its size: the trace, the image
+/// editor and the relink size all read through it (a saved `.paged` keeps
+/// the settings, so a reopened document draws this way from the start).
+#[test]
+fn a_picture_is_reachable_through_the_door_under_another_rendering_intent() {
+    let bytes = inline_image_idml_bytes();
+    let mut model = CanvasModel::load("doc-1", &bytes, CanvasOptions::default()).unwrap();
+    model
+        .apply_mutation(&crate::channel::Mutation::SetColorSettings {
+            cmyk_profile_name: None,
+            rgb_policy: None,
+            intent: Some("Perceptual".into()),
+            bpc: None,
+            output_intent_profile_name: None,
+        })
+        .expect("the intent");
+    // Only what the build decodes under the new intent is left.
+    model.image_decode_cache.borrow_mut().clear();
+    model
+        .rebuild_after_mutation()
+        .expect("a build under the new intent");
+    let keys: Vec<String> = model.image_decode_cache.borrow().keys().cloned().collect();
+    assert!(
+        !keys.is_empty() && keys.iter().all(|key| key.contains("#rendering=")),
+        "the build caches its pictures under the intent's key: {keys:?}"
+    );
+    let (name, w, h, got) = model
+        .placed_asset_bytes("r1")
+        .expect("a picture decoded under another intent is readable");
+    assert_eq!(name, "inline:r1");
+    assert_eq!((w, h), (4, 2));
+    assert_eq!(&got[..8], b"\x89PNG\r\n\x1a\n", "the ORIGINAL encoded file");
+    let (_, w2, h2, _) = model.placed_asset_bytes("r2").expect("embedded + linked");
+    assert_eq!((w2, h2), (4, 2));
+}
+
 /// Engine ADR 1036 — an inline-placed PDF (a frame whose bytes are a
 /// PDF, as `replaceImageBytes` writes one) is readable through the
 /// placed-asset door once a build has drawn it, as a linked one always

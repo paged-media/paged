@@ -54,6 +54,28 @@ fn rendering_key(base: &str, rendering: paged_color::cms::Rendering) -> std::bor
     }
 }
 
+/// The decoded picture the build cached for `base` (a link, or
+/// [`inline_image_cache_key`]'s key), whichever rendering it was decoded
+/// under: a document whose Color Settings name another intent caches it
+/// only under [`rendering_key`]'s suffixed key. The original file and the
+/// pixel size, what a reader outside the build asks for, are the same in
+/// every entry; the plain key wins, then the first suffixed one by name.
+pub fn cached_picture<'c>(
+    cache: &'c HashMap<String, paged_compose::DecodedImage>,
+    base: &str,
+) -> Option<&'c paged_compose::DecodedImage> {
+    cache.get(base).or_else(|| {
+        cache
+            .iter()
+            .filter(|(key, _)| {
+                key.strip_prefix(base)
+                    .is_some_and(|rest| rest.starts_with("#rendering="))
+            })
+            .min_by(|a, b| a.0.cmp(b.0))
+            .map(|(_, img)| img)
+    })
+}
+
 /// Record a render diagnostic for a placed image that didn't resolve.
 /// Shared by the rectangle / polygon / oval image emitters so the
 /// "missing link" / "decode failed" signals are reported consistently.
