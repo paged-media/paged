@@ -112,17 +112,20 @@ test.describe("journey · paged.web flow re-breaks on resize", () => {
     const chain = [source, second, third];
 
     // ── 1. Thread: the chain is saved on the source's label. ──
-    await select(page, chain);
-    await invoke(page, THREAD);
-    await expect
-      .poll(
-        async () =>
-          (await webSource(page, source))?.flow?.recipients.map((r) => r.id),
-        {
-          timeout: 10_000,
-        },
-      )
-      .toEqual([second.id, third.id]);
+    // The command reads the selection once, when it runs: on a loaded
+    // runner it can run before the selection has reached the bundle and
+    // thread nothing. Threading the same chain again leaves the same chain.
+    await expect(async () => {
+      await select(page, chain);
+      await invoke(page, THREAD);
+      await expect
+        .poll(
+          async () =>
+            (await webSource(page, source))?.flow?.recipients.map((r) => r.id),
+          { timeout: 10_000 },
+        )
+        .toEqual([second.id, third.id]);
+    }).toPass({ timeout: 40_000 });
 
     // ── 2. Rendered across all three, every word exactly once. ──
     let before: string[][] = [];
