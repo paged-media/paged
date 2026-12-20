@@ -143,8 +143,13 @@ impl Printer<'_> {
             saved
         };
         let needs = if parent == Prec::ATOM {
-            // A spill's operand: `#` follows an atom.
-            expr_prec(e) < Prec::ATOM
+            // A spill's operand: `#` follows an atom, or a `%` the parser
+            // takes in at this level. It applies postfix operators left to
+            // right, so `A1%#` is the spill of `A1%`.
+            match e {
+                Expr::Unary(UnOp::Percent, _) => BP_PERCENT < min_bp,
+                _ => expr_prec(e) < Prec::ATOM,
+            }
         } else {
             !self.reads_bare(e, min_bp, follow, in_group, parent, side)
         };
@@ -249,7 +254,8 @@ impl Printer<'_> {
                     self.expr(inner, out, Prec::TOP, Side::Whole);
                     out.push(')');
                 } else {
-                    self.expr(inner, out, Prec::ATOM, Side::Whole);
+                    // Read where the spill is read, with `#` after it.
+                    self.expr(inner, out, Prec::ATOM, Side::Left);
                     out.push('#');
                 }
             }

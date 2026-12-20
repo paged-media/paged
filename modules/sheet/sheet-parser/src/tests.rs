@@ -1525,6 +1525,39 @@ fn a_percent_left_of_a_reference_operator_prints_bare__feat__sheet_parser_dialec
     assert_eq!(p(&pr(&f)).root, f.root);
 }
 
+/// A postfix `%` left of a spill `#` prints bare where the parser takes the
+/// `%` in: it applies postfix operators left to right, so `A1%#` is the
+/// spill of `A1%`. Printed `(A1%)#`, a chain `G%#%%#…` nested a level a
+/// spill and printed past the parser's limit (found by the parse_formula
+/// fuzz target; the input is
+/// `fuzz/regressions/parse_formula-percent-left-of-a-spill-prints-too-deep.txt`).
+/// Where the parser reads tighter than `%` (after a prefix `-`, right of
+/// `:`) the `%` keeps its parentheses.
+#[test]
+fn a_percent_left_of_a_spill_prints_bare__feat__sheet_parser_dialect() {
+    for (input, canonical) in [
+        ("A1%#", "A1%#"),
+        ("(A1%)#", "A1%#"),
+        ("A1#%", "A1#%"),
+        ("-A1%#", "-A1%#"),
+        ("-(A1%)#", "-(A1%)#"),
+        ("A1:B1%#", "A1:B1%#"),
+        ("A1:(B1%)#", "A1:(B1%)#"),
+        ("SUM(A1%#,2)", "SUM(A1%#,2)"),
+    ] {
+        assert_eq!(roundtrip(input), canonical, "{input}");
+        assert_eq!(roundtrip(canonical), canonical, "{canonical}");
+        assert_eq!(p(canonical).root, p(input).root, "{input}");
+    }
+    let chain = format!("A1{}", "%#".repeat(200));
+    assert_eq!(roundtrip(&chain), chain);
+    let fuzz = include_str!(
+        "../../fuzz/regressions/parse_formula-percent-left-of-a-spill-prints-too-deep.txt"
+    );
+    let f = p(fuzz);
+    assert_eq!(p(&pr(&f)).root, f.root);
+}
+
 /// `-` and `+` right of `:` print bare as `@` does right of a space: after
 /// `:` their token can only start the operand. `Dtaa:---…Data!2:2` printed
 /// as `Dtaa:(---…)`, a nesting level more, so a formula just inside the
