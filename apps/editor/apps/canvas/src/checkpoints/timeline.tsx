@@ -33,12 +33,16 @@ import type {
   DocumentEntry,
   LibraryClient,
 } from "@paged-media/repository";
-import { useEditorScope, usePaged } from "@paged-media/shell";
+import { useEditorScope, usePaged, useScoped } from "@paged-media/shell";
 import { color, font, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { openCompare } from "../compare/compare-dialog";
-import { keepCheckpointReported, restoreCheckpointAsNew } from "./checkpoints";
+import {
+  CHECKPOINT_KEPT,
+  keepCheckpointReported,
+  restoreCheckpointAsNew,
+} from "./checkpoints";
 
 const M = defineMessages("app.checkpointTimeline", {
   timeline: "Timeline",
@@ -73,7 +77,8 @@ const KIND_WORD = {
   approved: M.approved,
 } as const;
 
-/** The timeline of `doc`, read again whenever `version` changes. */
+/** The timeline of `doc`, read again whenever `version` changes or a
+ *  checkpoint is kept. */
 export function CheckpointTimeline({
   library,
   doc,
@@ -92,6 +97,10 @@ export function CheckpointTimeline({
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const [confirming, setConfirming] = useState(false);
+  // A checkpoint kept elsewhere (an approval, an export) while the panel
+  // stays mounted, hidden in its group.
+  const kept = useScoped(CHECKPOINT_KEPT);
+  useEffect(() => kept.subscribe(() => setTick((n) => n + 1)), [kept]);
   useEffect(() => {
     let live = true;
     void library.checkpoints(doc.id).then(

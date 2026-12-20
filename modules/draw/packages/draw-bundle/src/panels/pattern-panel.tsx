@@ -617,8 +617,27 @@ export function makePatternPanel(host: BundleHost): {
                 </ChoiceRow>
               ))}
             </ChoiceGroup>
-            <div style={mutedStyle} data-draw-pattern-after-result>
-              {resultOf(pointed ?? after)}
+            {/* Both results take the same cell, the other one hidden: the
+                area keeps the taller one's height, so pointing at a choice
+                never moves the choices (a scrolled panel would shift them
+                under the pointer between press and release). */}
+            <div style={{ ...mutedStyle, display: "grid" }}>
+              {(["remove", "keep"] as const).map((choice) => {
+                const shown = (pointed ?? after) === choice;
+                return (
+                  <span
+                    key={choice}
+                    style={{
+                      gridArea: "1 / 1",
+                      visibility: shown ? "visible" : "hidden",
+                    }}
+                    aria-hidden={!shown}
+                    data-draw-pattern-after-result={shown ? "" : undefined}
+                  >
+                    {resultOf(choice)}
+                  </span>
+                );
+              })}
             </div>
             <div style={mutedStyle} data-draw-pattern-idml-note>
               {s.t(M.idmlNote)}

@@ -39,8 +39,10 @@ import { useEffect } from "react";
 
 import type { CheckpointEntry, CheckpointKind } from "@paged-media/repository";
 import {
+  createEmitter,
   currentLibraryDocument,
   getLibrary,
+  scoped,
   operationFeedbackOf,
   openLibraryDocument,
   useEditorScope,
@@ -77,6 +79,12 @@ export function checkpointRefusal(err: unknown): string {
   return message;
 }
 
+/** Says a checkpoint was kept, whoever kept it (Save checkpoint…, an export,
+ *  the contract's approval): a timeline on show reads its list again. */
+export const CHECKPOINT_KEPT = scoped("checkpointKept", () =>
+  createEmitter<void>(),
+);
+
 /** Keep the open document's state as a checkpoint named `name`. Throws a
  *  worded error when it cannot be kept. */
 export async function keepCheckpoint(
@@ -89,17 +97,19 @@ export async function keepCheckpoint(
   const doc = currentLibraryDocument(paged.scope);
   if (!doc) throw new Error(t(M.notInLibrary));
   const bytes = await paged.client.exportPaged();
-  try {
-    return await library.checkpoint(doc.id, bytes, {
+  const entry = await library
+    .checkpoint(doc.id, bytes, {
       name,
       kind,
       ...(paged.document.handle
         ? { pages: paged.document.handle.pageCount }
         : {}),
+    })
+    .catch((err: unknown) => {
+      throw new Error(checkpointRefusal(err));
     });
-  } catch (err) {
-    throw new Error(checkpointRefusal(err));
-  }
+  paged.scope.get(CHECKPOINT_KEPT).emit();
+  return entry;
 }
 
 /** Keep a checkpoint and say so (a named one), or say why not. */
