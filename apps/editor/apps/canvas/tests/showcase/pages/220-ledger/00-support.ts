@@ -268,16 +268,17 @@ export async function selectGridCell(
   await expect(svg, "the grid panel rendered its SVG").toBeVisible({
     timeout: 120_000,
   });
-  // In a short dock the Grid's group scrolls, and its grid can sit below
+  // In a short dock the Grid's group scrolls, and the grid is taller than
   // what the group shows: the drive gives the group the dock's height (its
-  // splitter's End key, as a keyboard user would) and brings the grid into
-  // view before it measures where to click.
+  // splitter's End key, as a keyboard user would), and each click is the
+  // grid's own at a point in it, which Playwright scrolls into view and
+  // checks the grid receives (a click at page coordinates landed on
+  // whatever covered the point).
   const splitter = page.getByRole("separator", { name: "Resize Grid" });
   if ((await splitter.count()) > 0) {
     await splitter.focus();
     await splitter.press("End");
   }
-  await svg.scrollIntoViewIfNeeded();
   const box = await svg.boundingBox();
   if (!box) throw new Error("grid SVG has no bounding box");
   const badge = page.locator("[data-formula-cellref]");
@@ -285,7 +286,7 @@ export async function selectGridCell(
     x: number,
     y: number,
   ): Promise<{ row: number; col: number } | null> => {
-    await page.mouse.click(box.x + x, box.y + y);
+    await svg.click({ position: { x, y } });
     await page.waitForTimeout(150);
     return parseCellRef(await badge.textContent());
   };
