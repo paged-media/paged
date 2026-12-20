@@ -177,5 +177,7 @@ describe("documents that open and close", () => {
     expect((await listDocuments(s.client)).docs).toHaveLength(1);
     expect(documentSessionsOf(s.scope).snapshot().open).toHaveLength(1);
     expect(await s.pageCount()).toBe(1);
-  });
+    // Twenty-five documents opened and closed: more than the default
+    // thirty seconds on a loaded runner.
+  }, 120_000);
 });

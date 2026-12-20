@@ -485,6 +485,7 @@ test.describe("UXI workspace and camera", () => {
 
   test("the header: the tab names the document, no Share without a service, the developer readout is off by default (F-21, F-24) @feat:editor-shell.document-title @level:happy", async ({
     page,
+    browser,
   }) => {
     await openCanvas(page, { adaptiveWorkspace: true });
     await loadViaReactPath(page, "geometry-groups");
@@ -505,8 +506,19 @@ test.describe("UXI workspace and camera", () => {
     ).not.toBe("separator");
     await page.keyboard.press("Escape");
 
-    await openCanvas(page, { search: "?debug=hud", adaptiveWorkspace: true });
-    await loadViaReactPath(page, "geometry-groups");
-    await expect(page.locator("[data-viewport-hud]")).toBeVisible();
+    // The readout on request, in a window of its own: a reload of this one
+    // can bring the library's copy of the document back while the fixture
+    // loads again, and the two loads race.
+    const context = await browser.newContext({
+      viewport: page.viewportSize() ?? undefined,
+    });
+    try {
+      const hud = await context.newPage();
+      await openCanvas(hud, { search: "?debug=hud", adaptiveWorkspace: true });
+      await loadViaReactPath(hud, "geometry-groups");
+      await expect(hud.locator("[data-viewport-hud]")).toBeVisible();
+    } finally {
+      await context.close();
+    }
   });
 });
