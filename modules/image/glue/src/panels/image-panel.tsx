@@ -33,7 +33,7 @@ import {
   StylesSection,
 } from "./sections/layer-style";
 import { styleOptionsFromBits } from "../layer-style";
-import { Fragment, useId, useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { BundleHost } from "@paged-media/plugin-api";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { WARP_STYLES, type TypeWarp, type WarpStyle } from "../type-layer";
@@ -173,55 +173,7 @@ import {
 import { ImageWidgets, NumberField } from "./sections/number-field";
 import { LayerKindBadge } from "./sections/edit-kind-badge";
 import { PixelViewSection } from "./sections/pixel-view";
-
-interface SliderSpec {
-  label: string;
-  min: number;
-  max: number;
-  step: number;
-  value: number;
-  onChange: (v: number) => void;
-  disabled: boolean;
-}
-
-function Slider({
-  label,
-  min,
-  max,
-  step,
-  value,
-  onChange,
-  disabled,
-}: SliderSpec) {
-  // The label names the slider (the matrix audit found every one of the
-  // Adjustments sliders without a name).
-  const id = useId();
-  return (
-    <div style={row}>
-      <label htmlFor={id}>{label}</label>
-      <span
-        style={{
-          display: "flex",
-          gap: space[1],
-          alignItems: "center",
-        }}
-      >
-        <KitSlider
-          id={id}
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          disabled={disabled}
-          onChange={onChange}
-        />
-        <span style={{ ...mono, minWidth: "3.5em", textAlign: "right" }}>
-          {value.toFixed(2)}
-        </span>
-      </span>
-    </div>
-  );
-}
+import { Slider } from "./sections/slider-row";
 
 /** A compact numeric cell — the Channel-Mixer / per-channel-Levels grid
  *  idiom (sliders would not fit three columns; the number IS the value). */
