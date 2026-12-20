@@ -1635,6 +1635,7 @@ impl WorkerCore {
                         rgb_policy: None,
                         rendering_intent: None,
                         black_point_compensation: None,
+                        document_cmyk_profile_name: None,
                         rgb_profile_name: None,
                         output_intent_profile_name: None,
                         output_intent_active: false,

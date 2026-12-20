@@ -1862,7 +1862,7 @@
           ]
         },
         {
-          "description": "Concept 2 — replace the document's colour-management\nsettings. WHOLE-STATE semantics like `SetDocumentDefaults`\n(the editor reads `DocumentMeta`, modifies, writes back the\nfull set). Not undoable (output/app configuration, not\ncontent), but unlike the defaults it FORCES a full rebuild —\nswitching the CMYK working space must visibly change the\ncanvas (AC-3).\n\n`cmyk_profile_name` resolves against the\n`RegisterColorProfile` registry; `None` restores the\nload-time profile (the `LoadDocument` `cmykIccProfile` bytes\nor a registry hit on the designmap's profile name). An\nunknown name fails the mutation. `intent` is one of the four\nICC rendering-intent names; `None` ⇒ Relative Colorimetric.\n`rgb_policy` is carried for Concept 3 (\"preserve\" |\n\"convertToWorkingSpace\" | \"off\"); display ignores it today.",
+          "description": "Concept 2 — replace the document's colour-management\nsettings. WHOLE-STATE semantics like `SetDocumentDefaults`\n(the editor reads `DocumentMeta`, modifies, writes back the\nfull set). Not undoable (output/app configuration, not\ncontent), but unlike the defaults it FORCES a full rebuild —\nswitching the CMYK working space must visibly change the\ncanvas (AC-3).\n\n`cmyk_profile_name` resolves against the\n`RegisterColorProfile` registry; `None` restores the\nload-time profile (the `LoadDocument` `cmykIccProfile` bytes\nor a registry hit on the designmap's profile name). An\nunknown name fails the mutation. `intent` is one of the four\nICC rendering-intent names; `None` ⇒ Relative Colorimetric.\n`rgb_policy` is carried for Concept 3 (\"preserve\" |\n\"convertToWorkingSpace\" | \"off\"); display ignores it today.\n\n`output_intent_profile_name` (v93, engine ADR 1398): the document's\noutput intent, a registered profile by name, which an export takes\nwhen it names none itself. Absent keeps the one the document has;\nan empty name clears it, and the output intent is the working space\nagain.",
           "type": "object",
           "properties": {
             "op": {
@@ -1895,6 +1895,12 @@
                     "boolean",
                     "null"
                   ]
+                },
+                "outputIntentProfileName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -1905,7 +1911,7 @@
           ]
         },
         {
-          "description": "Concept 2 — soft-proofing (InDesign \"Proof Colors\" / \"Proof\nSetup\"). `profile_name: Some` simulates the named output\ncondition on the canvas: CMYK content renders through the\nPROOF profile instead of the working space (the numbers go\nto the device unconverted — printing's native semantics);\n`simulate_paper_white` switches the proof transform to\nabsolute-colorimetric so CMYK 0/0/0/0 lands on the\ncondition's media white instead of display white.\n`profile_name: None` turns proofing off. Not undoable;\nforces a full rebuild. v1 scope: CMYK content proofs on both\ntargets; RGB/Lab content stays display-resolved (the full\ncross-space proofing transform is native-lcms2 territory and\nlands with Concept 3's export work).",
+          "description": "Concept 2 — soft-proofing (InDesign \"Proof Colors\" / \"Proof\nSetup\"). `profile_name: Some` simulates the named output\ncondition on the canvas: CMYK content renders through the\nPROOF profile instead of the working space (the numbers go\nto the device unconverted — printing's native semantics);\n`simulate_paper_white` switches the proof transform to\nabsolute-colorimetric so CMYK 0/0/0/0 lands on the\ncondition's media white instead of display white.\n`profile_name: None` turns proofing off and keeps the setup (the\ncondition, its intent and paper white) for the next time it is on;\nthe other two fields say nothing then. Not undoable;\nforces a full rebuild. v1 scope: CMYK content proofs on both\ntargets; RGB/Lab content stays display-resolved (the full\ncross-space proofing transform is native-lcms2 territory and\nlands with Concept 3's export work).",
           "type": "object",
           "properties": {
             "op": {

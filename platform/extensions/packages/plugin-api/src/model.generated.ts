@@ -60,6 +60,7 @@ export interface ModelDocumentProperties {
   rgbPolicy: "PreserveEmbedded" | "ConvertToWorking" | "Off" | null;
   renderingIntent: "Perceptual" | "Saturation" | "RelativeColorimetric" | "AbsoluteColorimetric" | null;
   blackPointCompensation: boolean;
+  outputIntentProfile: string | null;
   proofProfile: string | null;
   proofSimulatePaperWhite: boolean;
   proofIntent: "Perceptual" | "Saturation" | "RelativeColorimetric" | "AbsoluteColorimetric" | null;
@@ -113,6 +114,7 @@ export interface ModelDocumentWrites {
   rgbPolicy: "PreserveEmbedded" | "ConvertToWorking" | "Off" | null;
   renderingIntent: "Perceptual" | "Saturation" | "RelativeColorimetric" | "AbsoluteColorimetric" | null;
   blackPointCompensation: boolean;
+  outputIntentProfile: string | null;
   proofProfile: string | null;
   proofSimulatePaperWhite: boolean;
   proofIntent: "Perceptual" | "Saturation" | "RelativeColorimetric" | "AbsoluteColorimetric" | null;

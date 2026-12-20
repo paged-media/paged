@@ -3183,6 +3183,10 @@ pub struct DocumentMeta {
     pub rendering_intent: Option<String>,
     #[serde(default)]
     pub black_point_compensation: Option<bool>,
+    /// v93 (engine ADR 1398) — the CMYK profile the file declares, whatever
+    /// the working space is now.
+    #[serde(default)]
+    pub document_cmyk_profile_name: Option<String>,
     /// v93 (engine ADR 1398) — the RGB profile the file declares; `None`
     /// when it declares none. Either way RGB is read as sRGB.
     #[serde(default)]

@@ -334,6 +334,7 @@ fn the_documents_output_intent_outlives_the_preview() {
         output_intent_profile_name: output.map(str::to_string),
     };
     let mut m = model();
+    let declared = m.document_meta().document_cmyk_profile_name;
     assert_eq!(m.document_meta().output_intent_profile_name, None);
     m.apply_mutation(&settings(None, Some("Press")))
         .expect_err("a profile nobody registered");
@@ -365,6 +366,7 @@ fn the_documents_output_intent_outlives_the_preview() {
     assert_eq!(meta.output_intent_profile_name.as_deref(), Some("Press"));
     assert!(meta.output_intent_active);
     assert_eq!(meta.cmyk_profile_name.as_deref(), Some("Other"));
+    assert_eq!(meta.document_cmyk_profile_name, declared);
     assert_eq!(meta.rendering_intent.as_deref(), Some("Perceptual"));
     assert_eq!(meta.proof_profile_name, None);
     assert_eq!(meta.proof_device_name.as_deref(), Some("Other"));

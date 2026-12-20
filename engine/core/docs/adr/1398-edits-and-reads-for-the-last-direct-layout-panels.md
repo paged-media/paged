@@ -110,8 +110,9 @@ switching the soft proof off dropped its setup with it.
   same proof. `documentMeta.proofDeviceName` names the condition while proofing is off, and
   `doc.proofIntent` and `doc.proofSimulatePaperWhite` read it. Neither switching nor choosing a
   condition changes the working space or the output intent.
-- **The RGB profile** the file declares is reported (`documentMeta.rgbProfileName`). It cannot be
-  set: the engine reads every RGB value as sRGB.
+- **The file's own profiles** are reported whatever the working space is:
+  `documentMeta.documentCmykProfileName` and `documentMeta.rgbProfileName`. The RGB profile
+  cannot be set: the engine reads every RGB value as sRGB.
 
 All additive, in protocol 93. Held by `the_documents_output_intent_outlives_the_preview`
 (`crates/paged-canvas/tests/it/panel_gaps.rs`).

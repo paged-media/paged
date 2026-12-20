@@ -956,6 +956,7 @@ impl CanvasModel {
             cmyk_profile_active: self.icc_bytes.is_some(),
             rendering_intent: Some(self.color_settings.intent.name().to_string()),
             black_point_compensation: Some(self.color_settings.bpc),
+            document_cmyk_profile_name: self.scene.designmap.color_settings.cmyk_profile.clone(),
             rgb_profile_name: self.scene.designmap.color_settings.rgb_profile.clone(),
             output_intent_profile_name: self.color_settings.output_intent.clone(),
             output_intent_active: self

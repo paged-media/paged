@@ -1052,17 +1052,17 @@
     },
     {
       "name": "paged.setColorSettings",
-      "params": "({cmykProfileName?,rgbPolicy?,intent?,bpc?})",
+      "params": "({cmykProfileName?,rgbPolicy?,intent?,bpc?,outputIntentProfileName?})",
       "returns": "bool",
       "kind": "write",
-      "summary": "Replace the document colour-management settings."
+      "summary": "Replace the document colour-management settings (the output intent only when named; '' returns it to the working space)."
     },
     {
       "name": "paged.setProofSetup",
       "params": "({profileName?,simulatePaperWhite?,intent?})",
       "returns": "bool",
       "kind": "write",
-      "summary": "Soft-proofing configuration (profileName null turns proofing off)."
+      "summary": "Soft-proofing configuration (profileName null turns proofing off and keeps the setup)."
     },
     {
       "name": "paged.importSwatchLibrary",
@@ -15751,6 +15751,21 @@
     },
     {
       "addressKind": "doc",
+      "path": "outputIntentProfile",
+      "type": {
+        "kind": "text"
+      },
+      "wire": "text",
+      "nullable": true,
+      "access": "readWrite",
+      "virtual": {
+        "op": "setColorSettings",
+        "field": "outputIntentProfileName"
+      },
+      "bindable": true
+    },
+    {
+      "addressKind": "doc",
       "path": "proofProfile",
       "type": {
         "kind": "text"
@@ -23531,6 +23546,21 @@
         },
         "bindable": true,
         "wire": "bool"
+      },
+      {
+        "addressKind": "doc",
+        "path": "outputIntentProfile",
+        "type": {
+          "kind": "text"
+        },
+        "nullable": true,
+        "access": "readWrite",
+        "virtual": {
+          "op": "setColorSettings",
+          "field": "outputIntentProfileName"
+        },
+        "bindable": true,
+        "wire": "text"
       },
       {
         "addressKind": "doc",
