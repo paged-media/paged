@@ -80,6 +80,8 @@ describe("the contract is checked by the engine", () => {
         print: {
           profileName: null,
           profileActive: false,
+          documentIntent: null,
+          intentActive: false,
           outputIntent: null,
           standard: "pdf17",
         },
