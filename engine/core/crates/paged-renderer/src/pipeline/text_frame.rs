@@ -2027,7 +2027,8 @@ pub(super) fn emit_frame_module_content(
         item_transform,
         options.resource_providers,
         options.render_scale,
-        self_id.is_some_and(|id| has_scene_image(id, options.scene_layers)),
+        self_id
+            .is_some_and(|id| crate::resource_provider::has_scene_image(id, options.scene_layers)),
     );
     emit_frame_scene_layer(
         page,
@@ -2040,53 +2041,6 @@ pub(super) fn emit_frame_module_content(
         options.assets,
         options.scene_fonts,
     );
-}
-
-/// Whether the module that claimed this frame's picture shows all of it, so
-/// the placed picture is not painted under it: the pixels it erased, masked
-/// or hid are then holes to the frame's fill, as they will be once the edit
-/// is in the document, and not the picture as it was. All of it is an image
-/// in the frame's scene layer, or every tile of the level drawn; until then
-/// the placed picture holds the place. A scene layer that is the frame's
-/// picture (`scene_pictures`) shows all of it without a claim.
-pub(super) fn module_shows_the_picture(
-    self_id: Option<&str>,
-    options: &PipelineOptions<'_>,
-) -> bool {
-    let Some(id) = self_id else { return false };
-    if options.scene_pictures.is_some_and(|p| p.contains(id))
-        && has_scene_image(id, options.scene_layers)
-    {
-        return true;
-    }
-    let Some(entry) = options.resource_providers.and_then(|r| r.get(id)) else {
-        return false;
-    };
-    has_scene_image(id, options.scene_layers) || {
-        let level = crate::resource_provider::mip_level_for_scale(
-            options.render_scale,
-            entry.pyramid.max_level(),
-        );
-        crate::resource_provider::missing_tiles(
-            entry.provider,
-            entry.image_id,
-            &entry.pyramid,
-            level,
-        )
-        .is_empty()
-    }
-}
-
-/// Whether the frame's scene layer draws an image.
-fn has_scene_image(
-    id: &str,
-    layers: Option<&std::collections::HashMap<String, paged_compose::SceneLayer>>,
-) -> bool {
-    layers.and_then(|l| l.get(id)).is_some_and(|l| {
-        l.items
-            .iter()
-            .any(|i| matches!(i, paged_compose::SceneItem::Image { .. }))
-    })
 }
 
 /// C-6 (I-06) — assemble a claimed image resource's pyramid tiles into a
@@ -2160,38 +2114,6 @@ pub(super) fn emit_frame_resource_tiles(
                 tiles: missing,
                 generation: entry.provider.revision(entry.image_id),
             });
-    }
-}
-
-/// Axis-aligned bounding box of `rect` after `outer` is applied to its
-/// four corners. The corners may rotate / shear under non-uniform
-/// transforms, so we union all four projections rather than just the
-/// top-left + bottom-right.
-pub(super) fn rect_bounds_in_page(
-    rect: paged_compose::Rect,
-    outer: Transform,
-) -> paged_compose::Rect {
-    let pts = [
-        outer.apply(rect.x, rect.y),
-        outer.apply(rect.x + rect.w, rect.y),
-        outer.apply(rect.x + rect.w, rect.y + rect.h),
-        outer.apply(rect.x, rect.y + rect.h),
-    ];
-    let mut minx = pts[0].0;
-    let mut miny = pts[0].1;
-    let mut maxx = minx;
-    let mut maxy = miny;
-    for &(x, y) in &pts[1..] {
-        minx = minx.min(x);
-        miny = miny.min(y);
-        maxx = maxx.max(x);
-        maxy = maxy.max(y);
-    }
-    paged_compose::Rect {
-        x: minx,
-        y: miny,
-        w: (maxx - minx).max(0.0),
-        h: (maxy - miny).max(0.0),
     }
 }
 

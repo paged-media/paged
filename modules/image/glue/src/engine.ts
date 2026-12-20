@@ -49,8 +49,6 @@ import {
 } from "./vector-engine";
 import { type SmartEngine, type SmartWasm, wrapSmart } from "./smart-engine";
 import { type MlEngine, type MlWasm, wrapMl } from "./ml-engine";
-import type { HistorySource } from "./brush-dynamics";
-import type { EditRegion } from "./edit-region";
 import { isNodeRealm, wasmBindgenModule } from "@paged-media/wasm-boot";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -70,6 +68,7 @@ import {
   type WorkspaceWasm,
 } from "./workspace-engine";
 import { wrapWarps, type WarpEngine, type WarpWasm } from "./warp-engine";
+import { regions, type RegionEngine, type RegionWasm } from "./region-engine";
 
 /** Levels (the panel's black/white/gamma + output range), composite over
  *  all channels. Identity: in 0/1, gamma 1, out 0/1. */
@@ -849,13 +848,6 @@ export const DEFAULT_TONE: ToneOptions = {
  *  colour, and therefore need a source anchor before they deposit
  *  anything. */
 export const SAMPLING_TOOLS: readonly StrokeTool[] = ["clone", "heal"];
-/** The tools that paint an earlier state of the layer back (ADR 477). */
-export const HISTORY_TOOLS: readonly StrokeTool[] = ["history", "art-history"];
-/** The strokes that leave transparency behind. */
-export const ERASING_TOOLS: readonly StrokeTool[] = [
-  "eraser",
-  "background-eraser",
-];
 
 /** What a pen's pressure drives (mirrors the Rust `PressureTarget`). */
 export type PressureTarget = "none" | "size" | "opacity" | "both";
@@ -1390,7 +1382,8 @@ export interface ImageEngine
     VectorEngine<DecodedInfo>,
     WorkspaceEngine,
     SmartEngine<DecodedInfo>,
-    WarpEngine<DecodedInfo> {
+    WarpEngine<DecodedInfo>,
+    RegionEngine {
   abiVersion(): number;
   kernelCount(): number;
   /** Work counters since the last `perfCountersReset` (budgets only). */
@@ -1858,25 +1851,9 @@ export interface ImageEngine
   brushSetDualBitmap(tip: TipBitmapBytes | null): void;
   /** An engine-held image (the defined pattern) as the brush texture. */
   brushSetTextureImage(handle: number): void;
-  /** The history state the History / Art History stroke paints from. */
-  brushSetHistorySource(kind: HistorySource): void;
   /** Extend with a pen's full state (tilt in degrees, barrel rotation in
    *  degrees, the wheel 0..1). */
   brushExtendPen(sample: PenSample): Promise<Uint8Array>;
-  /** Where the active layer differs from history state `kind`, or null.
-   *  Throws when the state no longer fits. */
-  historyRegion(handle: number, kind: HistorySource): EditRegion | null;
-  /** The region a flood from image px `(x, y)` takes, in the selection:
-   *  of the edit `target` (layer or mask), the `layer`, or the
-   *  `composite`. Throws outside the image. */
-  floodRegion(
-    handle: number,
-    x: number,
-    y: number,
-    tolerance: number,
-    contiguous: boolean,
-    from: "target" | "layer" | "composite",
-  ): EditRegion | null;
   /** MAGIC ERASER at an image-px point: one undo step on the active
    *  layer. */
   magicErase(
@@ -2522,7 +2499,8 @@ export interface ImageWasmModule
     VectorWasm,
     WorkspaceWasm,
     SmartWasm,
-    WarpWasm {
+    WarpWasm,
+    RegionWasm {
   default(input?: unknown): Promise<unknown>;
   initSync(module: { module: BufferSource | WebAssembly.Module }): unknown;
   abi_version(): number;
@@ -2818,16 +2796,6 @@ export interface ImageWasmModule
   brush_stroke_set_tip_bitmap(w: number, h: number, alpha: Uint8Array): void;
   brush_stroke_set_dual_bitmap(w: number, h: number, alpha: Uint8Array): void;
   brush_stroke_set_texture_image(handle: number): void;
-  brush_stroke_set_history_source(kind: string): void;
-  history_region(handle: number, kind: string): string;
-  flood_region(
-    handle: number,
-    x: number,
-    y: number,
-    tolerance: number,
-    contiguous: boolean,
-    from: string,
-  ): string;
   brush_stroke_extend_pen(
     x: number,
     y: number,
@@ -3379,6 +3347,7 @@ export function wrapEngine(wasm: ImageWasmModule): ImageEngine {
     ...workspaceEngine(wasm),
     ...wrapSmart(wasm, decodedInfoOf),
     ...wrapWarps(wasm, decodedInfoOf),
+    ...regions(wasm),
     abiVersion: () => wasm.abi_version(),
     kernelCount: () => wasm.kernel_count(),
     perfCounters: () => JSON.parse(wasm.perf_counters()) as PerfCounters,
@@ -3880,20 +3849,6 @@ export function wrapEngine(wasm: ImageWasmModule): ImageEngine {
         : wasm.brush_stroke_set_dual_bitmap(0, 0, new Uint8Array(0)),
     brushSetTextureImage: (handle) =>
       wasm.brush_stroke_set_texture_image(handle),
-    brushSetHistorySource: (kind) => wasm.brush_stroke_set_history_source(kind),
-    historyRegion: (handle, kind) =>
-      JSON.parse(wasm.history_region(handle, kind)) as EditRegion | null,
-    floodRegion: (handle, x, y, tolerance, contiguous, from) =>
-      JSON.parse(
-        wasm.flood_region(
-          handle,
-          x,
-          y,
-          Math.max(0, Math.min(255, Math.round(tolerance))),
-          contiguous,
-          from,
-        ),
-      ) as EditRegion | null,
     brushExtendPen: (p) =>
       wasm.brush_stroke_extend_pen(
         p.x,

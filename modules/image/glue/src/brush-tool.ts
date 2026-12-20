@@ -51,7 +51,8 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { showRecoverable } from "./edit-region";
-import { HISTORY_TOOLS, SAMPLING_TOOLS, type StrokeTool } from "./engine";
+import { SAMPLING_TOOLS, type StrokeTool } from "./engine";
+import { HISTORY_TOOLS } from "./region-engine";
 import type { ImageSession } from "./session";
 import { tipOutline, type BrushPointerType } from "./brush-machine";
 import {

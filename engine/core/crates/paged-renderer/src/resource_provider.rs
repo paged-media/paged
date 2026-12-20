@@ -252,6 +252,44 @@ pub fn assemble_resource_tiles(
     missing
 }
 
+/// Whether the module that claimed this frame's picture shows all of it, so
+/// the placed picture is not painted under it: the pixels it erased, masked
+/// or hid are then holes to the frame's fill, as they will be once the edit
+/// is in the document, and not the picture as it was. All of it is an image
+/// in the frame's scene layer, or every tile of the level drawn; until then
+/// the placed picture holds the place. A scene layer that is the frame's
+/// picture (`scene_pictures`) shows all of it without a claim.
+pub(crate) fn module_shows_the_picture(
+    self_id: Option<&str>,
+    options: &crate::pipeline::PipelineOptions<'_>,
+) -> bool {
+    let Some(id) = self_id else { return false };
+    if options.scene_pictures.is_some_and(|p| p.contains(id))
+        && has_scene_image(id, options.scene_layers)
+    {
+        return true;
+    }
+    let Some(entry) = options.resource_providers.and_then(|r| r.get(id)) else {
+        return false;
+    };
+    has_scene_image(id, options.scene_layers) || {
+        let level = mip_level_for_scale(options.render_scale, entry.pyramid.max_level());
+        missing_tiles(entry.provider, entry.image_id, &entry.pyramid, level).is_empty()
+    }
+}
+
+/// Whether the frame's scene layer draws an image.
+pub(crate) fn has_scene_image(
+    id: &str,
+    layers: Option<&std::collections::HashMap<String, paged_compose::SceneLayer>>,
+) -> bool {
+    layers.and_then(|l| l.get(id)).is_some_and(|l| {
+        l.items
+            .iter()
+            .any(|i| matches!(i, paged_compose::SceneItem::Image { .. }))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

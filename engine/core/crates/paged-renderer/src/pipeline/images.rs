@@ -205,7 +205,7 @@ pub(super) fn emit_rectangle_image(
         rect.image_link.as_deref(),
         rect.self_id.as_deref(),
     );
-    if super::text_frame::module_shows_the_picture(rect.self_id.as_deref(), options) {
+    if crate::resource_provider::module_shows_the_picture(rect.self_id.as_deref(), options) {
         return;
     }
     let outer = frame_outer_transform(page, rect.item_transform);
@@ -508,7 +508,7 @@ pub(super) fn emit_polygon_image(
         poly.image_link.as_deref(),
         poly.self_id.as_deref(),
     );
-    if super::text_frame::module_shows_the_picture(poly.self_id.as_deref(), options) {
+    if crate::resource_provider::module_shows_the_picture(poly.self_id.as_deref(), options) {
         return;
     }
     let outer = frame_outer_transform(page, poly.item_transform);
@@ -732,7 +732,7 @@ pub(super) fn emit_oval_image(
         oval.image_link.as_deref(),
         oval.self_id.as_deref(),
     );
-    if super::text_frame::module_shows_the_picture(oval.self_id.as_deref(), options) {
+    if crate::resource_provider::module_shows_the_picture(oval.self_id.as_deref(), options) {
         return;
     }
     let outer = frame_outer_transform(page, oval.item_transform);
