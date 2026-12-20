@@ -268,6 +268,16 @@ export async function selectGridCell(
   await expect(svg, "the grid panel rendered its SVG").toBeVisible({
     timeout: 120_000,
   });
+  // In a short dock the Grid's group scrolls, and its grid can sit below
+  // what the group shows: the drive gives the group the dock's height (its
+  // splitter's End key, as a keyboard user would) and brings the grid into
+  // view before it measures where to click.
+  const splitter = page.getByRole("separator", { name: "Resize Grid" });
+  if ((await splitter.count()) > 0) {
+    await splitter.focus();
+    await splitter.press("End");
+  }
+  await svg.scrollIntoViewIfNeeded();
   const box = await svg.boundingBox();
   if (!box) throw new Error("grid SVG has no bounding box");
   const badge = page.locator("[data-formula-cellref]");
