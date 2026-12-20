@@ -74,6 +74,25 @@ fn set_then_clear_scene_layer_round_trips_through_a_rebuild() {
         .expect("clear absent is a no-op");
 }
 
+/// Engine ADR 108 — an image through the scene-image door is the frame's
+/// picture until another layer or a clear takes its place.
+#[test]
+fn the_scene_image_door_makes_the_layer_the_frames_picture() {
+    let mut m = CanvasModel::load("d", &doc_bytes(), CanvasOptions::default()).unwrap();
+    let f = "f1".to_string();
+    let image = || bytes::Bytes::from(vec![0u8; 2 * 2 * 4]);
+    m.set_scene_image_as(None, f.clone(), image(), 2, 2, (0.0, 0.0, 10.0, 10.0))
+        .expect("image door");
+    assert_eq!(m.scene_picture_ids(), vec!["f1"]);
+    m.set_scene_layer(f.clone(), a_layer())
+        .expect("a layer of its own");
+    assert!(m.scene_picture_ids().is_empty());
+    m.set_scene_image_as(None, f.clone(), image(), 2, 2, (0.0, 0.0, 10.0, 10.0))
+        .expect("image door again");
+    m.clear_scene_layer("f1").expect("clear");
+    assert!(m.scene_picture_ids().is_empty());
+}
+
 fn a_pixel_layer() -> PixelLayer {
     PixelLayer {
         tiles: vec![PixelTile {

@@ -4862,6 +4862,7 @@ fn document_cases(c: &mut Vec<Case>) {
             rgb_policy: None,
             intent: Some("Perceptual".into()),
             bpc: Some(true),
+            output_intent_profile_name: None,
         }
     }));
     c.push(paints("SetProofSetup", "geometry", |m| {

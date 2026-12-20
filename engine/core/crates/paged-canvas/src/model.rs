@@ -176,6 +176,9 @@ pub struct ColorSettingsState {
     pub rgb_policy: Option<String>,
     pub intent: paged_color::Intent,
     pub bpc: bool,
+    /// Engine ADR 1398 — the document's output intent by name; `None`
+    /// when it is the working space.
+    pub output_intent: Option<String>,
     /// Engine ADR 1398 — the settings the document was given (by
     /// `SetColorSettings`, or by the `.paged` it was loaded from), which
     /// its next `.paged` save keeps. `None`: never set, none saved.
@@ -191,9 +194,11 @@ pub struct InkSetting {
 
 /// Concept 2 — resolved soft-proof condition. The bytes are cloned
 /// out of the profile registry at SetProofSetup time so a later
-/// re-registration doesn't silently change the active proof.
+/// re-registration doesn't silently change the active proof. The setup
+/// stays while proofing is off, so on again is the same proof.
 #[derive(Debug, Clone)]
 struct ProofState {
+    on: bool,
     name: String,
     bytes: Vec<u8>,
     intent: paged_color::Intent,
@@ -207,6 +212,7 @@ impl Default for ColorSettingsState {
             rgb_policy: None,
             intent: paged_color::Intent::RelativeColorimetric,
             bpc: true,
+            output_intent: None,
             kept: None,
         }
     }
@@ -662,6 +668,10 @@ pub struct CanvasModel {
     /// next rebuild lowers it inside the matching frame. Survives gestures /
     /// undo (it's outside the mutation channel) but not a document reload.
     scene_layers: HashMap<String, paged_compose::SceneLayer>,
+    /// The frames whose scene layer came through the binary scene-image
+    /// door: one image that is the frame's picture as the module has it,
+    /// so the placed picture is not painted under it (engine ADR 108).
+    scene_pictures: std::collections::HashSet<String>,
     /// C-34 — which plugin submitted the scene layer on each frame, for
     /// the callers that name themselves. Populated only by
     /// `set_scene_layer_as`; a `None` caller records no ownership, so

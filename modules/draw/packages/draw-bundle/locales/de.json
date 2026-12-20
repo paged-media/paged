@@ -959,7 +959,7 @@
   "draw.tools.symbolSprayer": "Symbol-Sprühdose",
   "draw.tools.symbolStainer": "Symbol-Färben",
   "draw.tools.twirl": "Strudel",
-  "draw.tools.typeOnPath": "Pfadtext (Textabschnitt anhängen)",
+  "draw.tools.typeOnPath": "Text auf Pfad",
   "draw.tools.warp": "Verkrümmen",
   "draw.tools.width": "Breitenwerkzeug",
   "draw.tools.wrinkle": "Zerknittern",
@@ -1158,6 +1158,7 @@
   "draw.bar.presetNamed": "Pinsel {n}",
   "draw.bar.presetSavedAlready": "Diese Spitze ist bereits als Vorgabe gesichert.",
   "draw.bar.previewAttach": "Vorschau",
+  "draw.bar.previewWords": "„{text}“ · {count, plural, one {# Wort} other {# Wörter}}",
   "draw.bar.previousAnchor": "Vorheriger Anker",
   "draw.bar.previousRegion": "Vorheriger Bereich",
   "draw.bar.radial": "Radial",
@@ -1215,5 +1216,8 @@
   "draw.eligibility.blendNotPath": "Nur Pfade und Gruppen lassen sich angleichen, keine Ellipse und keine Symbolinstanz.",
   "draw.eligibility.repeatNothing": "Wählen Sie das Bildmaterial aus, das wiederholt werden soll.",
   "draw.eligibility.repeatNotArtwork": "Text lässt sich nicht wiederholen: Wählen Sie einen Pfad, eine Form oder eine Gruppe aus.",
-  "menu.Make blend": "Angleichung erstellen"
+  "menu.Make blend": "Angleichung erstellen",
+  "draw.anchorPreview.delete": "Punkt löschen",
+  "draw.anchorPreview.toCorner": "In Eckpunkt umwandeln",
+  "draw.anchorPreview.toSmooth": "In Kurvenpunkt umwandeln"
 }

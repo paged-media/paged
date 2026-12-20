@@ -82,7 +82,8 @@ pub struct ColorSettings {
 
 /// Engine ADR 1398 — the colour settings a document was last given in
 /// paged (InDesign's Color Settings dialog): the working CMYK profile, the
-/// RGB policy, the rendering intent and black-point compensation.
+/// RGB policy, the rendering intent, black-point compensation and the output
+/// intent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkingColorSettings {
     /// The registered CMYK profile made the working space, by name; `None`
@@ -98,4 +99,8 @@ pub struct WorkingColorSettings {
     pub intent: String,
     /// Black-point compensation.
     pub black_point_compensation: bool,
+    /// The document's output intent: the registered profile an export
+    /// takes when it names none, by name. `None`: the working CMYK space.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_intent: Option<String>,
 }

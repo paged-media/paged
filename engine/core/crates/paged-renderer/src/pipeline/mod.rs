@@ -135,8 +135,6 @@ use shapes::{
     emit_rectangle_missing_image_placeholder, emit_unrenderable_content_ghost_cross,
     unit_ellipse_path,
 };
-#[cfg(test)]
-use shapes::{PLACEHOLDER_FILL_RGB, PLACEHOLDER_X_RGB, PLACEHOLDER_X_STROKE_PT};
 use shapes::{SUBSTITUTED_HIGHLIGHT_B, SUBSTITUTED_HIGHLIGHT_G, SUBSTITUTED_HIGHLIGHT_R};
 
 pub(crate) use blend_shadow::{
@@ -156,8 +154,6 @@ pub use color_paint::{
     resolve_fill, resolve_rect_fill, resolve_rect_stroke, resolve_stroke, CmykTransformCache,
     ColorCtx, RunPaintPicker, RunStrokePicker,
 };
-#[cfg(test)]
-use color_paint::{color_lerp, linear_gradient_endpoints, midpoint_blend};
 use compose_opts::*;
 pub use compose_opts::{hyphenation_language, hyphenation_limits};
 use decorations::*;
@@ -172,21 +168,15 @@ pub(crate) use geom::{
 };
 use image_convert::{cmyk32_to_rgba, l16_to_rgba, l8_to_rgba, rgb24_to_rgba};
 use image_decode::decode_image_bytes;
-#[cfg(test)]
-use image_decode::decode_image_bytes_with_target_max;
 use metrics::map_tab_alignment;
 pub use metrics::*;
 pub use nested_styles::*;
 use numbering::{bullet_marker_character_style, list_prefix_with_levels, marker_run_attrs};
-#[cfg(test)]
-use numbering::{format_number, list_prefix, substitute_numbering_expression};
 pub use numbering::{printed_list_labels, story_list_labels};
 pub(crate) use pattern_paint::rebase_to_box as rebase_pattern_to_box;
 pub use resume::{EditSpan, StoryResume, StoryResumeStore};
 pub(crate) use text_frame::paint_as_solid_with_icc;
 use text_frame::*;
-#[cfg(test)]
-use text_path::polygon_path_from_anchors;
 pub(crate) use text_path::polygon_path_from_anchors_with_open;
 use text_path::{emit_polygon_into, emit_text_path_into};
 
@@ -458,6 +448,11 @@ pub struct PipelineOptions<'a> {
     /// emitted `ResourceTilesNeeded` carries.
     pub resource_providers:
         Option<&'a std::collections::HashMap<String, ResourceProviderEntry<'a>>>,
+    /// The frames whose scene layer is their picture as a module has it
+    /// (the binary scene-image door): the placed picture is not painted
+    /// under it (engine ADR 108). `None` (the default): a scene layer lies
+    /// over the frame's picture.
+    pub scene_pictures: Option<&'a std::collections::HashSet<String>>,
     /// C-6 — the rasteriser scale (px-per-content-pt) the assembled tiles
     /// will be drawn at, used only to pick the pyramid mip level
     /// ([`crate::resource_provider::mip_level_for_scale`]). Default `1.0`
@@ -659,6 +654,7 @@ impl Default for PipelineOptions<'_> {
             scene_layers: None,
             scene_fonts: None,
             resource_providers: None,
+            scene_pictures: None,
             render_scale: 1.0,
             symbol_cache: None,
         }

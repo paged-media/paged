@@ -297,3 +297,63 @@ describe("Image · Selections: every selection tool from the card and from searc
     await kept(`${IMG}quickSelect`);
   }, 120_000);
 });
+
+describe("DL-10.20 — Image · Shapes and type: the shape tools stay in the image and say what they draw into", () => {
+  test("DL-10.20 — Ellipse, Polygon, Line and Custom shape from the Shapes card in turn keep the image open on its layer; Shape, Path or Pixels is chosen on the bar before the drag, and the bar names the layer and, for pixels, the size", async () => {
+    const { editor, frame } = await openImage(true);
+    const frameBefore = await geometry(editor, frame);
+    const history = (await editor.client.undoLog(0)).undoLen;
+    const slotId = `${IMG}rectangleShape`;
+    const mode = () =>
+      [...document.querySelectorAll<HTMLSelectElement>("select")].find((s) =>
+        ["shape", "path", "pixels"].every((v) =>
+          [...s.options].some((o) => o.value === v),
+        ),
+      )!;
+    let layer: string | null = null;
+    for (const id of [
+      "ellipseShape",
+      "polygonShape",
+      "lineShape",
+      "customShape",
+    ]) {
+      const slot = q(`[data-tool-rail] [data-tool-slot="${slotId}"]`)!;
+      slot.focus();
+      await act(async () =>
+        fireEvent.keyDown(slot, { key: "F10", shiftKey: true }),
+      );
+      await settle();
+      const card = q(`[data-tool-flyout="${slotId}"]`)!;
+      expect(card.getAttribute("data-tool-family")).toBe(
+        "Image · Shapes and type",
+      );
+      await act(async () =>
+        fireEvent.click(
+          card.querySelector<HTMLElement>(`[data-tool="${IMG}${id}"]`)!,
+        ),
+      );
+      await settle();
+      expect(toolOf(editor)).toBe(`${IMG}${id}`);
+      expect(contextOf(editor)).toBe("rasterImage");
+      const choose = async (value: string) => {
+        await act(async () => fireEvent.change(mode(), { target: { value } }));
+        await settle();
+      };
+      await choose("pixels");
+      layer ??= readout("image.landing.layer");
+      expect(layer).toBeTruthy();
+      expect(readout("image.landing.layer")).toBe(layer);
+      expect(readout("image.landing.output")).toBe("8 × 4 px");
+      await choose("shape");
+      expect(readout("image.landing.layer")).toBe(`New layer above ${layer}`);
+      expect(readout("image.landing.output")).toBe("Vector");
+      expect(readout("image.path.destination")).toBe("Shape layer");
+    }
+    // The image's text tool is its own, on its own key.
+    await press({ key: "Z", code: "KeyZ", shiftKey: true });
+    expect(toolOf(editor)).toBe(`${IMG}type`);
+    expect(contextOf(editor)).toBe("rasterImage");
+    expect(await geometry(editor, frame)).toBe(frameBefore);
+    expect((await editor.client.undoLog(0)).undoLen).toBe(history);
+  }, 120_000);
+});

@@ -304,6 +304,7 @@ fn colour_settings_survive_a_paged_save_and_reopen() {
         rgb_policy: Some("convertToWorkingSpace".into()),
         intent: Some("Perceptual".into()),
         bpc: Some(false),
+        output_intent_profile_name: None,
     })
     .expect("settings");
     m.refresh_model_part().expect("refresh model part");
@@ -316,6 +317,106 @@ fn colour_settings_survive_a_paged_save_and_reopen() {
     assert_eq!(meta.rgb_policy.as_deref(), Some("convertToWorkingSpace"));
     assert_eq!(meta.rendering_intent.as_deref(), Some("Perceptual"));
     assert_eq!(meta.black_point_compensation, Some(false));
+}
+
+/// Direct Layout 19.04: the output intent belongs to the document. A
+/// change of the working space, of another setting or of the soft proof
+/// leaves it; a `.paged` save keeps it; an export that names none takes
+/// it, and says so when its profile is not there.
+#[test]
+fn the_documents_output_intent_outlives_the_preview() {
+    use paged_canvas::channel::ExportPdfWireOptions;
+    let settings = |cmyk: Option<&str>, output: Option<&str>| Mutation::SetColorSettings {
+        cmyk_profile_name: cmyk.map(str::to_string),
+        rgb_policy: None,
+        intent: Some("Perceptual".into()),
+        bpc: Some(true),
+        output_intent_profile_name: output.map(str::to_string),
+    };
+    let mut m = model();
+    let declared = m.document_meta().document_cmyk_profile_name;
+    assert_eq!(m.document_meta().output_intent_profile_name, None);
+    m.apply_mutation(&settings(None, Some("Press")))
+        .expect_err("a profile nobody registered");
+    // The engine resolves names and leaves the bytes to the CMM.
+    m.register_color_profile("Press".into(), b"press".to_vec());
+    m.register_color_profile("Other".into(), b"other".to_vec());
+    m.apply_mutation(&settings(None, Some("Press")))
+        .expect("set");
+
+    // The working space and the soft proof change; the output intent does
+    // not, and the proof's setup is back when proofing is on again.
+    m.apply_mutation(&settings(Some("Other"), None))
+        .expect("working space");
+    m.apply_mutation(&Mutation::SetProofSetup {
+        profile_name: Some("Other".into()),
+        simulate_paper_white: true,
+        intent: Some("Saturation".into()),
+    })
+    .expect("proof on");
+    let proof = |name: serde_json::Value| {
+        set(
+            "doc",
+            "proofProfile",
+            json!({ "type": "text", "value": name }),
+        )
+    };
+    m.apply_mutation(&proof(json!(null))).expect("proof off");
+    let meta = m.document_meta();
+    assert_eq!(meta.output_intent_profile_name.as_deref(), Some("Press"));
+    assert!(meta.output_intent_active);
+    assert_eq!(meta.cmyk_profile_name.as_deref(), Some("Other"));
+    assert_eq!(meta.document_cmyk_profile_name, declared);
+    assert_eq!(meta.rendering_intent.as_deref(), Some("Perceptual"));
+    assert_eq!(meta.proof_profile_name, None);
+    assert_eq!(meta.proof_device_name.as_deref(), Some("Other"));
+    assert_eq!(meta.proof_simulate_paper_white, Some(true));
+    m.apply_mutation(&proof(json!("Other")))
+        .expect("proof on again");
+    let meta = m.document_meta();
+    assert_eq!(meta.proof_profile_name.as_deref(), Some("Other"));
+    assert_eq!(meta.proof_simulate_paper_white, Some(true));
+
+    // Saved with the document; a host without the profile still knows its
+    // name, writes no other in its place and says so.
+    m.refresh_model_part().expect("refresh model part");
+    let bytes = m
+        .export_paged(paged_canvas::channel::PROTOCOL_VERSION.0)
+        .expect("export .paged");
+    let mut reopened =
+        CanvasModel::load("reopened", &bytes, paged_canvas::CanvasOptions::default())
+            .expect("reopen");
+    let meta = reopened.document_meta();
+    assert_eq!(meta.output_intent_profile_name.as_deref(), Some("Press"));
+    assert!(!meta.output_intent_active);
+    let export = |m: &CanvasModel, standard: &str| {
+        let (mut session, pages) = paged_canvas::export::CanvasExportSession::begin(
+            m,
+            &ExportPdfWireOptions {
+                standard: Some(standard.into()),
+                ..Default::default()
+            },
+        )?;
+        for _ in 0..pages {
+            session.export_next_page()?;
+        }
+        session.finish()
+    };
+    let done = export(&reopened, "pdf17").expect("a plain PDF");
+    assert!(
+        done.findings
+            .iter()
+            .any(|f| f.code == "output_intent_unavailable" && f.message.contains("\"Press\"")),
+        "{:?}",
+        done.findings
+    );
+    let refused = export(&reopened, "pdfx4").err().expect("PDF/X-4 needs it");
+    assert!(refused.contains("Press"), "{refused}");
+    // Cleared, the working space is the output intent again.
+    reopened
+        .apply_mutation(&settings(None, Some("")))
+        .expect("clear");
+    assert_eq!(reopened.document_meta().output_intent_profile_name, None);
 }
 
 // ───────────────────────────────────────────────── 19.10 text stroke

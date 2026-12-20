@@ -107,6 +107,10 @@ export interface SaveDoors {
   overwrite(): Promise<void>;
   /** Save a copy: the working copy question, then the write. */
   saveCopy(): Promise<void>;
+  /** Save a document that is in no library yet to this browser's library
+   *  as `name`, which later saves write to (18.10: a variant needs its
+   *  publication there). */
+  toLibrary(name: string): Promise<void>;
 }
 
 /** Where the work is when the file did not take it (13.12). */

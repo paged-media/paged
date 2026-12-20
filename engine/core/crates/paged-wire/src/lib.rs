@@ -982,11 +982,20 @@ pub enum Mutation {
     /// ICC rendering-intent names; `None` ⇒ Relative Colorimetric.
     /// `rgb_policy` is carried for Concept 3 ("preserve" |
     /// "convertToWorkingSpace" | "off"); display ignores it today.
+    ///
+    /// `output_intent_profile_name` (v93, engine ADR 1398): the document's
+    /// output intent, a registered profile by name, which an export takes
+    /// when it names none itself. Absent keeps the one the document has;
+    /// an empty name clears it, and the output intent is the working space
+    /// again.
     SetColorSettings {
         cmyk_profile_name: Option<String>,
         rgb_policy: Option<String>,
         intent: Option<String>,
         bpc: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
+        output_intent_profile_name: Option<String>,
     },
     /// Concept 2 — soft-proofing (InDesign "Proof Colors" / "Proof
     /// Setup"). `profile_name: Some` simulates the named output
@@ -996,7 +1005,9 @@ pub enum Mutation {
     /// `simulate_paper_white` switches the proof transform to
     /// absolute-colorimetric so CMYK 0/0/0/0 lands on the
     /// condition's media white instead of display white.
-    /// `profile_name: None` turns proofing off. Not undoable;
+    /// `profile_name: None` turns proofing off and keeps the setup (the
+    /// condition, its intent and paper white) for the next time it is on;
+    /// the other two fields say nothing then. Not undoable;
     /// forces a full rebuild. v1 scope: CMYK content proofs on both
     /// targets; RGB/Lab content stays display-resolved (the full
     /// cross-space proofing transform is native-lcms2 territory and

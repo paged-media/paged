@@ -17,85 +17,59 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Layout variants panel (editor ADR 1235; the UX strategy's Concept
-// D): the main layout and its variants, which one is open, New variant…
-// from the open layout, Open, Compare (two read-only renders side by side,
-// what changed boxed and listed), Make main (a new version of main, the
-// open layout kept first), Remove; and Apply shared changes to variants…,
-// which says per variant exactly which styles and pictures it will change
-// and which the variant changed itself and keeps, before anything runs.
+// The Layout variants panel (editor ADR 1235; Direct Layout 18.10): a
+// publication's layouts side by side — the main layout and its variants as
+// scaled previews with their page size and source version — with what main
+// changed since a variant was made. Nothing on main reaches a variant by
+// itself: its shared changes are picked, reviewed value by value and
+// applied, and what the variant decided itself (a crop, a picture, a style
+// property) is listed as what stays. A publication in no library yet gets
+// one action that saves it there and makes the variant.
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { CSSProperties } from "react";
 
-import type { VariantEntry } from "@paged-media/repository";
+import type { DocumentEntry, LibraryClient } from "@paged-media/repository";
 import {
+  CockpitBtn,
+  CockpitPanelHeader,
+  CockpitSection,
   currentLibraryDocument,
   currentLibraryRef,
+  documentScoped,
   getLibrary,
   libraryVersion,
-  documentScoped,
   subscribeLibrary,
   useEditorScope,
   usePaged,
   useScoped,
 } from "@paged-media/shell";
-import { color, FieldSelect, font, radius } from "@paged-media/panel-kit";
-import { defineMessages, useStrings } from "@paged-media/strings";
+import {
+  FieldInput,
+  FieldSelect,
+  LoadFailed,
+  Tab,
+  TabList,
+} from "@paged-media/panel-kit";
+import { useStrings } from "@paged-media/strings";
 
 import { openCompare } from "../../compare/compare-dialog";
 import {
+  layoutsOf,
+  type Layouts,
+  type VariantLayout,
+} from "../../variants/layouts";
+import { isEmptyPlan, pickShared } from "../../variants/shared-changes";
+import {
   applySharedChanges,
   createVariant,
-  isEmptyPlan,
-  openVariant,
-  planAllVariants,
-  promoteVariant,
-  type SharedPlan,
+  reviewSharedChanges,
+  type SharedReview,
 } from "../../variants/variants";
-
-const M = defineMessages("app.variantsPanel", {
-  intro:
-    "Alternatives of this layout kept side by side, sharing its history. Undo steps back in time; a variant is another layout.",
-  notInLibrary:
-    "Save the document first: variants are kept with its versions in the library.",
-  main: "Main layout",
-  open: "Open",
-  isOpen: "Open now",
-  compareMain: "Compare with main",
-  promote: "Make main",
-  promoteConfirm:
-    "Make {name} the main layout? Main's versions stay in its history; what is open now is kept as a checkpoint first.",
-  confirm: "Make main",
-  cancel: "Cancel",
-  remove: "Remove",
-  none: "No variants yet.",
-  newVariant: "New variant…",
-  name: "Variant name",
-  placeholder: "Compact",
-  create: "Make",
-  compareTwo: "Compare",
-  compareA: "First layout",
-  compareB: "Second layout",
-  shared: "Apply shared changes to variants…",
-  sharedTitle:
-    "Styles and pictures changed on main's saved version since a variant was made, and not changed by the variant itself",
-  sharedOnlyMain: "Open the main layout to apply its changes to the variants.",
-  planning: "Reading main and each variant…",
-  nothingShared:
-    "No shared change to apply: every variant has main's styles and pictures, or changed them itself.",
-  planStyles: "Styles: {names}",
-  planPictures: "Pictures: {list}",
-  planKept: "Kept as the variant's own: {names}",
-  planNothing: "Nothing to change.",
-  apply: "Apply to variants",
-  applying: "Applying…",
-});
-
-const fileName = (uri: string) => {
-  const name = uri.replace(/[?#].*$/, "");
-  return name.slice(name.lastIndexOf("/") + 1) || uri;
-};
+import { LayoutList } from "./variants/layout-list";
+import { M } from "./variants/messages";
+import { FIELD, MUTED, useLayoutCards } from "./variants/parts";
+import { SharedChanges, SharedReviewStep } from "./variants/shared-view";
+import { Unsaved } from "./variants/unsaved";
 
 // The library, the open document and its layout as one snapshot per
 // library version: the values, not only the version beside them (ADR 229).
@@ -125,410 +99,436 @@ const LIBRARY_VIEW = documentScoped("variantsPanelView", (scope) => {
 
 export function VariantsPanel() {
   const strings = useStrings();
-  const scope = useEditorScope();
-  const paged = usePaged();
   const view = useScoped(LIBRARY_VIEW);
   const { version, library, doc, openRef } = useSyncExternalStore(
     view.subscribe,
     view.read,
     view.read,
   );
-  const [variants, setVariants] = useState<VariantEntry[]>([]);
-  const [tick, setTick] = useState(0);
-  const [naming, setNaming] = useState(false);
-  const [name, setName] = useState("");
-  const [promoting, setPromoting] = useState<string | null>(null);
-  const [pair, setPair] = useState<[string, string]>(["main", ""]);
-  const [plans, setPlans] = useState<
-    Array<{ variant: VariantEntry; plan: SharedPlan }> | "planning" | null
-  >(null);
-  const [applying, setApplying] = useState(false);
-  useEffect(() => {
-    let live = true;
-    if (!library || !doc) return;
-    void library.variants(doc.id).then(
-      (v) => {
-        if (live) setVariants(v);
-      },
-      () => {
-        if (live) setVariants([]);
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [library, doc, version, tick]);
-  const refresh = () => setTick((n) => n + 1);
-  if (!library || !doc)
-    return (
-      <div data-variants-panel="" style={panelStyle}>
-        <p data-variants-unsaved="" style={mutedStyle}>
-          {strings.t(M.notInLibrary)}
-        </p>
-      </div>
-    );
-  const label = (ref: string) =>
-    ref === "main"
-      ? strings.t(M.main)
-      : (variants.find((v) => v.ref === ref)?.name ?? ref);
-  const compare = (a: string, b: string) =>
-    openCompare(scope, {
-      mode: "compare",
-      a: { kind: "library", docId: doc.id, target: a, label: label(a) },
-      b: { kind: "library", docId: doc.id, target: b, label: label(b) },
-    });
-  const rows: Array<{ ref: string; variant: VariantEntry | null }> = [
-    { ref: "main", variant: null },
-    ...variants.map((v) => ({ ref: v.ref, variant: v })),
-  ];
-  const isOpen = (ref: string) =>
-    ref === "main" ? openRef === null : openRef === ref;
   return (
-    <div data-variants-panel="" style={panelStyle}>
-      <p style={mutedStyle}>{strings.t(M.intro)}</p>
-      <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0 }}>
-        {rows.map(({ ref, variant }) => (
-          <li
-            key={ref}
-            data-variant-row={variant?.slug ?? "main"}
-            data-variant-open={isOpen(ref) ? "true" : undefined}
-            style={rowStyle}
-          >
-            <div style={{ display: "flex", gap: 6, alignItems: "baseline" }}>
-              <strong style={{ flex: 1 }}>{label(ref)}</strong>
-              {isOpen(ref) && (
-                <span style={{ ...mutedStyle, margin: 0 }}>
-                  {strings.t(M.isOpen)}
-                </span>
-              )}
-            </div>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {!isOpen(ref) && (
-                <button
-                  type="button"
-                  data-variant-open-button=""
-                  onClick={() => void openVariant(paged, variant).then(refresh)}
-                  style={buttonStyle}
-                >
-                  {strings.t(M.open)}
-                </button>
-              )}
-              {variant && (
-                <>
-                  <button
-                    type="button"
-                    data-variant-compare=""
-                    onClick={() => compare("main", variant.ref)}
-                    style={buttonStyle}
-                  >
-                    {strings.t(M.compareMain)}
-                  </button>
-                  <button
-                    type="button"
-                    data-variant-promote=""
-                    onClick={() => setPromoting(variant.slug)}
-                    style={buttonStyle}
-                  >
-                    {strings.t(M.promote)}
-                  </button>
-                  <button
-                    type="button"
-                    data-variant-remove=""
-                    onClick={() =>
-                      void library
-                        .removeVariant(doc.id, variant.slug)
-                        .then(refresh, refresh)
-                    }
-                    style={buttonStyle}
-                  >
-                    {strings.t(M.remove)}
-                  </button>
-                </>
-              )}
-            </div>
-            {variant && promoting === variant.slug && (
-              <div
-                data-variant-promote-confirm=""
-                style={{ display: "grid", gap: 4 }}
-              >
-                <span>
-                  {strings.t(M.promoteConfirm, { name: variant.name })}
-                </span>
-                <div style={{ display: "flex", gap: 6 }}>
-                  <button
-                    type="button"
-                    data-variant-promote-go=""
-                    onClick={() => {
-                      setPromoting(null);
-                      void promoteVariant(paged, variant).then(refresh);
-                    }}
-                    style={buttonStyle}
-                  >
-                    {strings.t(M.confirm)}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPromoting(null)}
-                    style={buttonStyle}
-                  >
-                    {strings.t(M.cancel)}
-                  </button>
-                </div>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      {variants.length === 0 && (
-        <p data-variants-none="" style={mutedStyle}>
-          {strings.t(M.none)}
-        </p>
-      )}
-
-      {naming ? (
-        <form
-          data-variant-name-form=""
-          onSubmit={(e) => {
-            e.preventDefault();
-            const clean = name.trim();
-            if (!clean) return;
-            setNaming(false);
-            setName("");
-            void createVariant(paged, clean).then(refresh);
-          }}
-          style={{ display: "flex", gap: 6, marginTop: 8 }}
-        >
-          <input
-            autoFocus
-            data-variant-name=""
-            aria-label={strings.t(M.name)}
-            placeholder={strings.t(M.placeholder)}
-            value={name}
-            maxLength={60}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setNaming(false);
-            }}
-            style={{ ...inputStyle, flex: 1 }}
-          />
-          <button
-            type="submit"
-            data-variant-create=""
-            disabled={!name.trim()}
-            style={buttonStyle}
-          >
-            {strings.t(M.create)}
-          </button>
-        </form>
+    <div data-variants-panel="" className="flex flex-col">
+      <CockpitPanelHeader title={strings.t(M.title)} />
+      {library && doc ? (
+        <Variants
+          key={doc.id}
+          library={library}
+          doc={doc}
+          openRef={openRef}
+          version={version}
+        />
       ) : (
-        <button
-          type="button"
-          data-variant-new=""
-          onClick={() => setNaming(true)}
-          style={{ ...buttonStyle, marginTop: 8 }}
-        >
-          {strings.t(M.newVariant)}
-        </button>
-      )}
-
-      {variants.length > 0 && (
-        <div
-          data-variant-compare-two=""
-          style={{ display: "grid", gap: 4, marginTop: 12 }}
-        >
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {(["a", "b"] as const).map((side, i) => (
-              <FieldSelect
-                key={side}
-                aria-label={strings.t(i === 0 ? M.compareA : M.compareB)}
-                data-variant-compare-pick={side}
-                value={pair[i]}
-                onChange={(e) =>
-                  setPair(
-                    i === 0
-                      ? [e.target.value, pair[1]]
-                      : [pair[0], e.target.value],
-                  )
-                }
-                style={inputStyle}
-              >
-                <option value="" />
-                {rows.map((r) => (
-                  <option key={r.ref} value={r.ref}>
-                    {label(r.ref)}
-                  </option>
-                ))}
-              </FieldSelect>
-            ))}
-            <button
-              type="button"
-              data-variant-compare-go=""
-              disabled={!pair[0] || !pair[1] || pair[0] === pair[1]}
-              onClick={() => compare(pair[0], pair[1])}
-              style={buttonStyle}
-            >
-              {strings.t(M.compareTwo)}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {variants.length > 0 && (
-        <div
-          data-variant-shared=""
-          style={{ display: "grid", gap: 6, marginTop: 12 }}
-        >
-          <button
-            type="button"
-            data-variant-shared-plan=""
-            title={strings.t(M.sharedTitle)}
-            disabled={openRef !== null || plans === "planning"}
-            onClick={() => {
-              setPlans("planning");
-              void planAllVariants(paged).then(setPlans, () => setPlans(null));
-            }}
-            style={buttonStyle}
-          >
-            {strings.t(M.shared)}
-          </button>
-          {openRef !== null && (
-            <span style={{ ...mutedStyle, margin: 0 }}>
-              {strings.t(M.sharedOnlyMain)}
-            </span>
-          )}
-          {plans === "planning" && (
-            <span style={{ ...mutedStyle, margin: 0 }}>
-              {strings.t(M.planning)}
-            </span>
-          )}
-          {Array.isArray(plans) && (
-            <div data-variant-shared-preview="" style={previewStyle}>
-              {plans.every((p) => isEmptyPlan(p.plan)) ? (
-                <span data-variant-shared-nothing="">
-                  {strings.t(M.nothingShared)}
-                </span>
-              ) : (
-                <>
-                  {plans.map(({ variant, plan }) => (
-                    <div
-                      key={variant.slug}
-                      data-variant-plan={variant.slug}
-                      data-variant-plan-styles={plan.styles.length}
-                      data-variant-plan-pictures={plan.pictures.length}
-                    >
-                      <strong>{variant.name}</strong>
-                      {isEmptyPlan(plan) && (
-                        <div style={mutedStyle}>{strings.t(M.planNothing)}</div>
-                      )}
-                      {plan.styles.length > 0 && (
-                        <div>
-                          {strings.t(M.planStyles, {
-                            names: plan.styles.map((s) => s.name).join(", "),
-                          })}
-                        </div>
-                      )}
-                      {plan.pictures.length > 0 && (
-                        <div>
-                          {strings.t(M.planPictures, {
-                            list: plan.pictures
-                              .map(
-                                (p) =>
-                                  `${fileName(p.from)} → ${fileName(p.to)}`,
-                              )
-                              .join(", "),
-                          })}
-                        </div>
-                      )}
-                      {plan.kept.length > 0 && (
-                        <div style={mutedStyle}>
-                          {strings.t(M.planKept, {
-                            names: plan.kept.join(", "),
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <button
-                      type="button"
-                      data-variant-shared-apply=""
-                      disabled={applying}
-                      onClick={() => {
-                        setApplying(true);
-                        void applySharedChanges(paged, plans).then(
-                          () => {
-                            setApplying(false);
-                            setPlans(null);
-                            refresh();
-                          },
-                          () => setApplying(false),
-                        );
-                      }}
-                      style={buttonStyle}
-                    >
-                      {strings.t(applying ? M.applying : M.apply)}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPlans(null)}
-                      style={buttonStyle}
-                    >
-                      {strings.t(M.cancel)}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-        </div>
+        <Unsaved canSave={library !== null} />
       )}
     </div>
   );
 }
 
-const panelStyle: CSSProperties = {
-  padding: 12,
-  font: `12px ${font.sans}`,
-  color: "var(--pg-fg)",
-};
+/** What main changed since `target` was made, read again when a version
+ *  is saved, when the open layout changes and when `round` grows. */
+function useSharedReview(
+  target: VariantLayout | null,
+  main: string | null,
+  openRef: string | null,
+  round: number,
+): { review: SharedReview | null; error: string | null } {
+  const paged = usePaged();
+  const [read, setRead] = useState<{
+    ref: string;
+    review: SharedReview | null;
+    error: string | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!target || !main) return;
+    let live = true;
+    const { variant } = target;
+    void reviewSharedChanges(paged, variant, main).then(
+      (review) => {
+        if (live) setRead({ ref: variant.ref, review, error: null });
+      },
+      (err: unknown) => {
+        if (live)
+          setRead({
+            ref: variant.ref,
+            review: null,
+            error: err instanceof Error ? err.message : String(err),
+          });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [paged, target, main, openRef, round]);
+  return target && main && read?.ref === target.variant.ref
+    ? read
+    : { review: null, error: null };
+}
 
-const mutedStyle: CSSProperties = {
-  margin: "6px 0 0",
-  color: "var(--pg-muted-fg)",
-  fontSize: 11,
-};
+function Variants({
+  library,
+  doc,
+  openRef,
+  version,
+}: {
+  library: LibraryClient;
+  doc: DocumentEntry;
+  openRef: string | null;
+  version: number;
+}) {
+  const strings = useStrings();
+  const scope = useEditorScope();
+  const paged = usePaged();
+  const [tick, setTick] = useState(0);
+  const refresh = () => setTick((n) => n + 1);
+  const [layouts, setLayouts] = useState<Layouts>({
+    doc,
+    main: null,
+    variants: [],
+  });
+  useEffect(() => {
+    let live = true;
+    void layoutsOf(library, doc).then(
+      (next) => {
+        if (live) setLayouts(next);
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [library, doc, version, tick]);
 
-const rowStyle: CSSProperties = {
-  display: "grid",
-  gap: 4,
-  padding: "6px 0",
-  borderTop: `1px solid ${color.border}`,
-};
+  const [tab, setTab] = useState<"layouts" | "compare">("layouts");
+  const [naming, setNaming] = useState(false);
+  // The chosen row, and the variant whose changes are listed: the one
+  // chosen last, else the open one, else the first.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [listed, setListed] = useState<string | null>(null);
+  const known = (ref: string | null) =>
+    layouts.variants.find((v) => v.variant.ref === ref) ?? null;
+  const row =
+    chosen === "main" || known(chosen) ? chosen! : (openRef ?? "main");
+  const target = known(listed) ?? known(openRef) ?? layouts.variants[0] ?? null;
+  const choose = (ref: string) => {
+    setChosen(ref);
+    if (ref !== "main") setListed(ref);
+  };
 
-const buttonStyle: CSSProperties = {
-  font: `11px ${font.sans}`,
-  cursor: "pointer",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-  padding: "2px 8px",
-};
+  const cards = useLayoutCards(doc.id, [
+    layouts.main?.commit ?? null,
+    ...layouts.variants.map((v) => v.commit),
+  ]);
+  const [round, setRound] = useState(0);
+  const { review, error } = useSharedReview(
+    target,
+    layouts.main?.commit ?? null,
+    openRef,
+    round,
+  );
+  // Every shared change is on until it is taken off.
+  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  const offKey = (key: string) => `${target?.variant.ref}|${key}`;
+  const [reviewing, setReviewing] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const picked = review
+    ? new Set(
+        [
+          ...review.plan.styles.map((s) => s.styleId),
+          ...review.plan.pictures.map((p) => p.frame),
+        ].filter((key) => !off.has(offKey(key))),
+      )
+    : new Set<string>();
+  const plan = review ? pickShared(review.plan, picked) : null;
+  const nothing = !plan || isEmptyPlan(plan);
+  // Nothing to review any more (set while rendering).
+  if (reviewing && (!target || (review && nothing && !applying)))
+    setReviewing(false);
 
-const inputStyle: CSSProperties = {
-  font: `12px ${font.sans}`,
-  background: "transparent",
-  color: "var(--pg-fg)",
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-  padding: "2px 6px",
-  minWidth: 0,
-};
+  const compare = (a: string, b: string) => {
+    const label = (ref: string) =>
+      known(ref)?.variant.name ?? strings.t(M.main);
+    openCompare(scope, {
+      mode: "compare",
+      a: { kind: "library", docId: doc.id, target: a, label: label(a) },
+      b: { kind: "library", docId: doc.id, target: b, label: label(b) },
+    });
+  };
+  const apply = async () => {
+    if (!target || !plan) return;
+    setApplying(true);
+    const applied = await applySharedChanges(paged, target.variant, plan);
+    setApplying(false);
+    if (applied) setReviewing(false);
+    refresh();
+    setRound((n) => n + 1);
+  };
 
-const previewStyle: CSSProperties = {
-  display: "grid",
-  gap: 6,
-  padding: 8,
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-};
+  return (
+    <>
+      <div
+        data-variants-of={doc.id}
+        className="truncate px-3.5 pb-2 text-[12px]"
+        style={MUTED}
+      >
+        {strings.t(M.place, { name: doc.name })}
+      </div>
+      <TabList
+        label={strings.t(M.view)}
+        className="mx-3.5 mb-2 flex gap-[2px] rounded-[6px] border border-input p-[2px]"
+      >
+        {(["layouts", "compare"] as const).map((id) => (
+          <Tab
+            key={id}
+            selected={tab === id}
+            data-variants-tab={id}
+            onClick={() => setTab(id)}
+            className="flex-1 rounded-[4px] border-0 px-2 py-1 text-[12px]"
+          >
+            {strings.t(id === "layouts" ? M.layouts : M.compare)}
+          </Tab>
+        ))}
+      </TabList>
+      {tab === "compare" ? (
+        <CompareTab layouts={layouts} onCompare={compare} />
+      ) : reviewing && review && plan ? (
+        <SharedReviewStep review={review} plan={plan} />
+      ) : (
+        <>
+          <LayoutList
+            layouts={layouts}
+            cards={cards}
+            target={target}
+            chosen={row}
+            openRef={openRef}
+            onChoose={choose}
+            onCompare={(ref) => compare("main", ref)}
+            onRemove={(variant) =>
+              void library
+                .removeVariant(doc.id, variant.slug)
+                .then(refresh, refresh)
+            }
+            onChanged={refresh}
+          />
+          {layouts.variants.length === 0 && (
+            <p
+              data-variants-none=""
+              className="m-0 px-3.5 pb-2 text-[11.5px]"
+              style={MUTED}
+            >
+              {strings.t(M.none)}
+            </p>
+          )}
+          {target && (
+            <CockpitSection
+              title={
+                target.from.n === null
+                  ? strings.t(M.changesOlder)
+                  : strings.t(M.changes, { n: target.from.n })
+              }
+            >
+              {review ? (
+                <SharedChanges
+                  review={review}
+                  chosen={picked}
+                  onToggle={(key, on) => {
+                    const next = new Set(off);
+                    if (on) next.delete(offKey(key));
+                    else next.add(offKey(key));
+                    setOff(next);
+                  }}
+                />
+              ) : error !== null ? (
+                <LoadFailed
+                  message={strings.t(M.reviewFailed, { reason: error })}
+                  onRetry={() => setRound((n) => n + 1)}
+                />
+              ) : (
+                <p
+                  role="status"
+                  data-variant-shared-reading=""
+                  className="m-0 pb-2 text-[11.5px]"
+                  style={MUTED}
+                >
+                  {strings.t(M.reading)}
+                </p>
+              )}
+            </CockpitSection>
+          )}
+          {naming && (
+            <NameForm
+              onCancel={() => setNaming(false)}
+              onCreate={(name) => {
+                setNaming(false);
+                void createVariant(paged, name).then((made) => {
+                  if (made) choose(made.ref);
+                  refresh();
+                });
+              }}
+            />
+          )}
+        </>
+      )}
+      {tab === "layouts" && (
+        <div
+          data-variants-footer=""
+          className="flex justify-end gap-2 border-t border-input px-3.5 py-2"
+        >
+          {reviewing && review ? (
+            <>
+              <CockpitBtn
+                sm
+                testId="variant-review-back"
+                disabled={applying}
+                onClick={() => setReviewing(false)}
+              >
+                {strings.t(M.back)}
+              </CockpitBtn>
+              <CockpitBtn
+                sm
+                primary
+                testId="variant-apply"
+                disabled={applying || nothing}
+                onClick={() => void apply()}
+              >
+                {strings.t(applying ? M.applying : M.apply, {
+                  name: review.variant.name,
+                })}
+              </CockpitBtn>
+            </>
+          ) : (
+            <>
+              <CockpitBtn
+                sm
+                testId="variant-new"
+                disabled={naming}
+                onClick={() => setNaming(true)}
+              >
+                {strings.t(M.newVariant)}
+              </CockpitBtn>
+              {target && (
+                <CockpitBtn
+                  sm
+                  primary
+                  testId="variant-review"
+                  disabled={nothing}
+                  onClick={() => {
+                    // An open variant may have been edited since it was read.
+                    setRound((n) => n + 1);
+                    setReviewing(true);
+                  }}
+                >
+                  {strings.t(M.review)}
+                </CockpitBtn>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function NameForm({
+  onCreate,
+  onCancel,
+}: {
+  onCreate: (name: string) => void;
+  onCancel: () => void;
+}) {
+  const strings = useStrings();
+  const [name, setName] = useState("");
+  const clean = name.trim();
+  return (
+    <form
+      data-variant-name-form=""
+      className="flex flex-col gap-2 border-t border-input px-3.5 py-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (clean) onCreate(clean);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+        onCancel();
+      }}
+    >
+      <FieldInput
+        autoFocus
+        data-variant-name=""
+        aria-label={strings.t(M.variant)}
+        placeholder={strings.t(M.placeholder)}
+        className={FIELD}
+        value={name}
+        maxLength={60}
+        onChange={(e) => setName(e.currentTarget.value)}
+      />
+      <div className="flex justify-end gap-2">
+        <CockpitBtn sm onClick={onCancel}>
+          {strings.t(M.cancel)}
+        </CockpitBtn>
+        <CockpitBtn sm submit testId="variant-create" disabled={!clean}>
+          {strings.t(M.create)}
+        </CockpitBtn>
+      </div>
+    </form>
+  );
+}
+
+/** Two layouts, chosen and opened side by side. */
+function CompareTab({
+  layouts,
+  onCompare,
+}: {
+  layouts: Layouts;
+  onCompare: (a: string, b: string) => void;
+}) {
+  const strings = useStrings();
+  const [a, setA] = useState("main");
+  const [b, setB] = useState(layouts.variants[0]?.variant.ref ?? "");
+  const pick = (
+    side: "a" | "b",
+    label: string,
+    value: string,
+    set: (ref: string) => void,
+  ) => (
+    <label className="flex flex-col gap-1 text-[11.5px]">
+      {label}
+      <FieldSelect
+        data-variant-compare-pick={side}
+        className={FIELD}
+        value={value}
+        onChange={(e) => set(e.currentTarget.value)}
+      >
+        <option value="" />
+        <option value="main">{strings.t(M.main)}</option>
+        {layouts.variants.map(({ variant }) => (
+          <option key={variant.ref} value={variant.ref}>
+            {variant.name}
+          </option>
+        ))}
+      </FieldSelect>
+    </label>
+  );
+  return (
+    <div
+      data-variant-compare-two=""
+      className="flex flex-col gap-2 px-3.5 pb-3"
+    >
+      {pick("a", strings.t(M.compareA), a, setA)}
+      {pick("b", strings.t(M.compareB), b, setB)}
+      <p className="m-0 text-[11.5px]" style={MUTED}>
+        {strings.t(M.compareNote)}
+      </p>
+      <div className="flex justify-end">
+        <CockpitBtn
+          sm
+          primary
+          testId="variant-compare-go"
+          disabled={!a || !b || a === b}
+          onClick={() => onCompare(a, b)}
+        >
+          {strings.t(M.compare)}
+        </CockpitBtn>
+      </div>
+    </div>
+  );
+}

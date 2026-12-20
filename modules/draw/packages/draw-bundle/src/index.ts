@@ -638,14 +638,14 @@ export {
   applyAttachTextToPath,
   applyDetachTextFromPath,
   contributeTextOnPathCommands,
+  pathHostRefusal,
   type TextOnPathRef,
   type StorySummaryLike,
 } from "./commands/text-on-path";
-// TYPE ON A PATH — the click tool (plain click attaches, alt+click
-// detaches) and the pure host-kind refusal reader it pre-explains with.
+// TYPE ON A PATH — the click tool: a click previews the story on the path,
+// a second one attaches it, alt+click detaches.
 export {
   createTypeOnPathHandler,
-  pathHostRefusal,
   TYPE_ON_PATH_LABEL,
 } from "./handlers/text-on-path";
 // Phase 9 (Tier B) — Live Corners: the per-corner wire-shape builders +

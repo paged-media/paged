@@ -36,16 +36,19 @@ import { follow, toolContext, useFollowed, type Followed } from "./kit";
 import { IMG_BAR } from "./messages";
 
 /** The image's vector tools (vector-contrib.ts). */
-export const PATH_TOOLS = [
-  "pen",
-  "freeformPen",
-  "pathSelect",
-  "directSelect",
+export const SHAPE_TOOLS = [
   "rectangleShape",
   "ellipseShape",
   "polygonShape",
   "lineShape",
   "customShape",
+] as const;
+export const PATH_TOOLS = [
+  "pen",
+  "freeformPen",
+  "pathSelect",
+  "directSelect",
+  ...SHAPE_TOOLS,
 ] as const;
 
 /** The tools that pick paths rather than draw them: no option of theirs

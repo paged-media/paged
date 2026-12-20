@@ -80,7 +80,12 @@ const HANDLE = {
 } as unknown as DocumentHandle;
 
 function fakeClient(
-  profile: { cmykProfileName: string | null; cmykProfileActive: boolean } = {
+  profile: {
+    cmykProfileName: string | null;
+    cmykProfileActive: boolean;
+    outputIntentProfileName?: string;
+    outputIntentActive?: boolean;
+  } = {
     cmykProfileName: null,
     cmykProfileActive: false,
   },
@@ -356,6 +361,47 @@ describe("Export PDF dialog: the print-output facts", () => {
     await waitFor(() =>
       expect(intentLabel()).toBe(
         "Document working space (Coated Test · not loaded)",
+      ),
+    );
+    expect(field<HTMLSelectElement>("select[data-export-standard]").value).toBe(
+      "pdf17",
+    );
+  });
+
+  // Direct Layout 19.04: the document's own output intent comes before its
+  // working space, loaded or not.
+  test("the document names its own output intent: the default writes it; its profile missing, the working space does not stand in", async () => {
+    covers("setting:paged.exportPdf.options.v1");
+    const meta = {
+      cmykProfileName: "Coated Test",
+      cmykProfileActive: true,
+      outputIntentProfileName: "Newsprint Test",
+    };
+    const { client, exports } = fakeClient({
+      ...meta,
+      outputIntentActive: true,
+    });
+    mount(client);
+    await waitFor(() =>
+      expect(intentLabel()).toBe("Document output intent (Newsprint Test)"),
+    );
+    const confirm = await waitFor(() => {
+      const b = field<HTMLButtonElement>("[data-export-confirm]");
+      if (b.disabled) throw new Error("export not ready");
+      return b;
+    });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(exports).toHaveLength(1));
+    expect(exports[0]).toMatchObject({
+      standard: "pdfx4",
+      outputCondition: "Newsprint Test",
+    });
+    cleanup();
+
+    mount(fakeClient({ ...meta, outputIntentActive: false }).client);
+    await waitFor(() =>
+      expect(intentLabel()).toBe(
+        "Document output intent (Newsprint Test · not loaded)",
       ),
     );
     expect(field<HTMLSelectElement>("select[data-export-standard]").value).toBe(

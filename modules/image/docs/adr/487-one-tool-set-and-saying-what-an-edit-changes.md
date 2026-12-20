@@ -71,3 +71,25 @@ at the layout's size, never at its own pixels.
   spelling are not part of this record.
 - A module whose tools the rail cannot show would have no way to pick them from the bar; every
   built-in context's tools are rail tools.
+
+## Amendment (2026-12-19): a fill lands on the target, and a click shows its region first
+
+The Target read "Mask" while Fill, the Paint bucket, the Gradient and a shape drawn as pixels wrote
+the layer's pixels: only strokes followed it. Two changes, for Direct Layout 10.15 and 10.16 (editor
+ADR 1255, amendment of the same day):
+
+1. **One landing rule for paint.** Every colour fill (`fill_solid`, `fill_gradient`,
+   `fill_gradient_line`, `fill_noise`, `bucket_fill`, `fill_geometry`) opens where a stroke opens
+   (`PaintFill`, `image-js/src/lib.rs`): the active layer's pixels, or its mask (or the chosen
+   alpha channel) as the grey plate, with each colour as its grey. The result is one undo step on
+   the mask. The bucket floods what it fills, so on a mask it reads the mask. A bucket click
+   outside the selection is refused instead of spending an undo step on nothing.
+2. **Regions before the click.** `flood_region` answers the pixels a Paint bucket or Magic eraser
+   click would take and `history_region` those a History brush could bring back, as bounds and
+   outlines in image pixels (`image-js/src/regions.rs`). Both only read: coverage the engine
+   already works out for the edit, traced by `paths::trace`. A region longer than 1024 px is traced
+   in cells, and the 48 largest outlines are kept, so a grainy picture stays readable. The glue asks
+   when the pointer rests, and not above 24 megapixels.
+
+Evidence: the tests of `regions.rs`, `glue/test/dl-image-families.dom.test.tsx` (DL-10.15, DL-10.16)
+and the editor's `tests/journey/plugins/image-families.journey.spec.ts` on the WebGPU lane.

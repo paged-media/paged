@@ -106,6 +106,35 @@ describe("paged.draw tools through the gesture DSL", () => {
     ]);
   });
 
+  it("DL-10.07 — before the click Add shows the point it would make, hollow; Delete the one it would take, filled and named; away from the path neither shows one @level:gesture", async () => {
+    const { fake, g } = drawHarness();
+    const shown = () => {
+      const p = fake.currentPreview();
+      return p === null ? [] : [p].flat();
+    };
+    await g.tool("addAnchor").move([200, 101]).settle();
+    expect(shown()).toEqual([
+      {
+        kind: "handle",
+        pageId: "page-1",
+        x: 200,
+        y: 100,
+        shape: "round",
+        sizePx: 10,
+      },
+    ]);
+    await g.move([200, 500]).settle();
+    expect(shown()).toEqual([]);
+    await g.tool("deleteAnchor").move([301, 301]).settle();
+    expect(shown()).toMatchObject([
+      { kind: "handle", x: 300, y: 300, active: true },
+      { kind: "text", text: "Delete point" },
+    ]);
+    await g.tool("convertAnchor").settle();
+    expect(shown()).toEqual([]);
+    expect(fake.mutations()).toEqual([]);
+  });
+
   it("the pick radius is screen-constant: 10 pt off an anchor removes it at 25% zoom, not at 100% @level:gesture", async () => {
     for (const [zoom, n] of [
       [0.25, 1],

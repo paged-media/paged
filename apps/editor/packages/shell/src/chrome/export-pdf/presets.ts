@@ -125,21 +125,20 @@ export function presetChoices(
 /** The user's presets as stored: an entry without a name, or with a field
  *  the dialog does not offer, keeps only what it may (ADR 247). */
 /** `form` with a preset's fields. A preset that asks for PDF/X-4 needs an
- *  output intent: when the document's working space has no profile and
- *  the form names no registered one, it takes the first profile the engine
+ *  output intent: when the document has none to write and the form names no registered one, it takes the first profile the engine
  *  holds, so the press preset exports a document that declares none (a
  *  new blank one) as soon as a profile is there. With none registered the
  *  check still says what is missing. */
 export function withPreset(
   form: PdfFormState,
   fields: Partial<PresetFields>,
-  print: { readonly profileActive: boolean },
+  print: { readonly intentActive: boolean },
   profiles: readonly string[],
 ): PdfFormState {
   const next = { ...form, ...fields };
   if (
     next.standard === "pdfx4" &&
-    !print.profileActive &&
+    !print.intentActive &&
     !profiles.includes(next.outputIntentProfile) &&
     profiles.length > 0
   )

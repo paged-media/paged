@@ -22,7 +22,7 @@
 // file duplicated); opened, a variant's saves commit to it and main stays
 // as it was; two layouts compare side by side with what changed listed;
 // Make main is a new version of main; a style main changed reaches the
-// variant only through Apply shared changes, after its preview.
+// variant only once it was reviewed and applied (Direct Layout 18.10).
 
 import { expect, test, type Page } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
@@ -125,12 +125,14 @@ test.describe("PX5 — layout variants", () => {
     await save(page);
 
     // Branch the open layout into "Compact", then open it.
-    await panel.locator("[data-variant-new]").click();
+    const act = (id: string) => panel.locator(`[data-cockpit-action="${id}"]`);
+    await act("variant-new").click();
     await panel.locator("[data-variant-name]").fill("Compact");
-    await panel.locator("[data-variant-create]").click();
+    await act("variant-create").click();
     const compact = panel.locator('[data-variant-row="compact"]');
     await expect(compact).toHaveCount(1);
-    await compact.locator("[data-variant-open-button]").click();
+    // Made, it is the chosen row, with its actions under it.
+    await act("variant-open").click();
     await expect(compact).toHaveAttribute("data-variant-open", "true");
 
     // Work on the variant and save it: the save commits to the variant.
@@ -147,7 +149,7 @@ test.describe("PX5 — layout variants", () => {
     await save(page);
 
     // Main and the variant side by side: the moved frame is listed.
-    await compact.locator("[data-variant-compare]").click();
+    await act("variant-compare").click();
     const dialog = page.locator("[data-compare-dialog]");
     await expect(dialog).toHaveAttribute("data-compare-status", "ready", {
       timeout: 60_000,
@@ -160,34 +162,29 @@ test.describe("PX5 — layout variants", () => {
     await dialog.locator("[data-compare-close]").click();
 
     // Make main: a new version of main, which opens with the variant's layout.
-    await compact.locator("[data-variant-promote]").click();
-    await compact.locator("[data-variant-promote-go]").click();
+    await act("variant-promote").click();
+    await act("variant-promote-go").click();
     await expect(mainRow).toHaveAttribute("data-variant-open", "true");
     await expect.poll(() => frontX(page)).toBeCloseTo(x0 + 40, 1);
 
     // A shared change on main reaches the variant only when applied.
     expect(await sizeSharedStyle(page, 18)).toBe("mutationApplied");
     await save(page);
-    await panel.locator("[data-variant-shared-plan]").click();
-    const plan = panel.locator('[data-variant-plan="compact"]');
-    await expect(plan).toHaveAttribute("data-variant-plan-styles", /[1-9]/, {
+    const shared = panel.locator('[data-variant-shared="compact"]');
+    const style = shared.locator('[data-variant-shared-style="Shared"]');
+    await expect(style).toBeChecked({ timeout: 60_000 });
+    await act("variant-review").click();
+    await expect(
+      panel.locator('[data-variant-review-style="Shared"]'),
+    ).toContainText("18 pt");
+    await act("variant-apply").click();
+    await expect(panel.locator("[data-variant-review]")).toHaveCount(0, {
       timeout: 60_000,
     });
-    await expect(plan).toContainText("Shared");
-    await panel.locator("[data-variant-shared-apply]").click();
-    await expect(panel.locator("[data-variant-shared-preview]")).toHaveCount(
-      0,
-      {
-        timeout: 60_000,
-      },
-    );
-    // Asked again, there is nothing left to apply.
-    await panel.locator("[data-variant-shared-plan]").click();
-    await expect(panel.locator("[data-variant-shared-nothing]")).toHaveCount(
+    // Read again, there is nothing left to take over.
+    await expect(shared.locator("[data-variant-shared-nothing]")).toHaveCount(
       1,
-      {
-        timeout: 60_000,
-      },
+      { timeout: 60_000 },
     );
   });
 });

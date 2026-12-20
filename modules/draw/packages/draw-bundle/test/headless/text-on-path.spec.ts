@@ -671,16 +671,26 @@ describe("draw conformance — type on a path (C-29, engine protocol v58)", () =
 
     // -------------------------------------------------------- the tool
 
-    it("the TOOL attaches on click and DETACHES on alt+click", async () => {
+    it("the TOOL previews on a click, attaches on the second and DETACHES on alt+click", async () => {
       const story = await mintFreeStory(h, "Tool driven");
-      const handler = createTypeOnPathHandler(h.host);
+      // The bundle's own tool: its preview is drawn by the bundle.
+      const handler = h
+        .toolsContributed()
+        .find((tool) => tool.id === TEXT_ON_PATH_TOOL_IDS[0])!.gesture!();
       handler.onActivate(undefined as never);
       // The readout publishes what a click would place.
       await until(
         async () => h.host.bindings.get(BIND_TEXT_ON_PATH_STORY) === story,
         "the pending-story readout",
       );
-      // (200, 200) is inside F1's rectangle (100..300 square).
+      // (200, 200) is inside F1's rectangle (100..300 square). The first
+      // click selects it and previews the story there, nothing written.
+      const previewed = () =>
+        h.overlayLayers().some((layer) => layer.shapes.length > 0);
+      handler.onPointerUp(click(F1_MULTI_SHAPE.pageId, [200, 200]));
+      await until(async () => previewed(), "the preview");
+      expect(h.host.selection.get()).toEqual([RECT]);
+      expect(await h.host.document.getMetadata(RECT)).toBeNull();
       handler.onPointerUp(click(F1_MULTI_SHAPE.pageId, [200, 200]));
       await until(
         async () =>

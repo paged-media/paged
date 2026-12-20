@@ -365,7 +365,7 @@ export function catalog(): Tool[] {
           output_intent: {
             type: "string",
             description:
-              "PDF only: the output-intent profile's name. Default: the document's working CMYK space.",
+              "PDF only: the output-intent profile's name. Default: the document's output intent, else its working CMYK space.",
           },
           marks: {
             type: "boolean",

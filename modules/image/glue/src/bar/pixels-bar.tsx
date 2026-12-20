@@ -35,7 +35,8 @@ import {
   type PerspectiveCropMachine,
 } from "../perspective-crop-tool";
 import type { ImageSession } from "../session";
-import { activeLayer, follow, toolContext, useFollowed } from "./kit";
+import { activeLayer } from "../landing";
+import { follow, toolContext, useFollowed } from "./kit";
 import { IMG_BAR } from "./messages";
 
 const GROUP = "media.paged.image.bar.pixels";

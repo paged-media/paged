@@ -75,7 +75,7 @@ import {
 } from "./perspective-crop-tool";
 import { beginLayerTransform, makeTransformGesture } from "./transform-tool";
 import { makeMoveGesture } from "./move-tool";
-import { makeBucketGesture } from "./bucket-tool";
+import { makeBucketGesture, makeMagicEraserGesture } from "./flood-tools";
 import { makeGradientGesture } from "./gradient-tool";
 import { makeRedEyeGesture } from "./red-eye-tool";
 import { makeColorSamplerGesture } from "./sampler-tools";
@@ -92,7 +92,6 @@ import {
 } from "./retouch-options";
 import { makeSelectionGesture } from "./selection-tool";
 import { makeBrushGesture, PAINT_CURSOR } from "./brush-tool";
-import { makeMagicEraserGesture } from "./magic-eraser-tool";
 import {
   BRUSH_SETTINGS_PANEL_ID,
   makeBrushSettingsPanel,

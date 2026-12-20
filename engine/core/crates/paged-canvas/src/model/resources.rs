@@ -956,7 +956,16 @@ impl CanvasModel {
             cmyk_profile_active: self.icc_bytes.is_some(),
             rendering_intent: Some(self.color_settings.intent.name().to_string()),
             black_point_compensation: Some(self.color_settings.bpc),
-            proof_profile_name: self.proof_state.as_ref().map(|p| p.name.clone()),
+            document_cmyk_profile_name: self.scene.designmap.color_settings.cmyk_profile.clone(),
+            rgb_profile_name: self.scene.designmap.color_settings.rgb_profile.clone(),
+            output_intent_profile_name: self.color_settings.output_intent.clone(),
+            output_intent_active: self
+                .color_settings
+                .output_intent
+                .as_ref()
+                .is_some_and(|name| self.color_profiles.contains_key(name)),
+            proof_profile_name: self.active_proof().map(|p| p.name.clone()),
+            proof_device_name: self.proof_state.as_ref().map(|p| p.name.clone()),
             proof_simulate_paper_white: self.proof_state.as_ref().map(|p| p.simulate_paper_white),
             use_standard_lab_for_spots: Some(self.use_standard_lab_for_spots),
             facing_pages: self.scene.designmap.document_preference.facing_pages,

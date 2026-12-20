@@ -349,6 +349,7 @@ export {
   printReadinessLabel,
   printStandardLabel,
   printStandardReason,
+  outputIntentLabel,
   workingProfileLabel,
   type PrintOutputFacts,
   type PrintStandard,

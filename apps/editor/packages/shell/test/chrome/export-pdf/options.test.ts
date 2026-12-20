@@ -206,7 +206,7 @@ describe("the presets", () => {
       (p) => p.id === "builtin:press",
     )!;
     const pdf17 = { ...PDF_FORM_DEFAULTS, standard: "pdf17" as const };
-    const none = { profileActive: false };
+    const none = { intentActive: false };
     // A blank document, a profile the engine holds: PDF/X-4 has one.
     expect(
       withPreset(pdf17, press.fields, none, ["Press CMYK"]).outputIntentProfile,
@@ -222,7 +222,7 @@ describe("the presets", () => {
     ).toBe("Coated");
     // The working space has a profile: it stays the output intent.
     expect(
-      withPreset(pdf17, press.fields, { profileActive: true }, ["Press CMYK"])
+      withPreset(pdf17, press.fields, { intentActive: true }, ["Press CMYK"])
         .outputIntentProfile,
     ).toBe("");
     // No profile anywhere: nothing to choose, the check says so.

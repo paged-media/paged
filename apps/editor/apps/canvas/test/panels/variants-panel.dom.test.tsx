@@ -17,9 +17,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Layout variants panel (editor ADR 1235): without a library document
-// it says to save first; with one it lists the main layout and its
-// variants, marks the open one, and New variant… branches the open layout.
+// The Layout variants panel (editor ADR 1235; Direct Layout 18.10): a
+// publication in no library gets the one action that saves it there and
+// makes the variant, or, with no library here, the reason there is none;
+// with one the panel lists the main layout and its variants, marks the open
+// one, and New variant branches the open layout. The shared changes are in
+// test/shell/dl-layout-variants.dom.test.tsx, over real engines.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
@@ -59,7 +62,15 @@ describe("Layout variants", () => {
       id: "paged.variants",
       document: "blank",
     });
-    expect(none.root.querySelector("[data-variants-unsaved]")).not.toBeNull();
+    const unsaved = none.root.querySelector("[data-variants-unsaved]")!;
+    expect(unsaved.textContent).toContain("no library here");
+    expect(unsaved.querySelector("button")).toBeNull();
+    await none.act(() => setLibrary(none.scope, {} as never));
+    expect(
+      none.root.querySelector(
+        '[data-cockpit-action="variants-save-and-create"]',
+      )?.textContent,
+    ).toBe("Save to Library and create variant…");
     unmountAll();
 
     const h = await mountPanel(VariantsPanel, {
@@ -74,6 +85,8 @@ describe("Layout variants", () => {
         // maps the stored list): the panel keeps what it was handed, and
         // a compiled panel re-renders only for a new list.
         variants: async () => [...list],
+        log: async () => [{ hash: doc.head }],
+        exportPaged: () => Promise.reject(new Error("not read here")),
         createVariant: async (_id: string, name: string, bytes: Uint8Array) => {
           made.push({ name, bytes: bytes.length });
           const v = variant("image-heavy", name);
@@ -100,18 +113,31 @@ describe("Layout variants", () => {
         .querySelector('[data-variant-row="compact"]')
         ?.getAttribute("data-variant-open"),
     ).toBe("true");
-    // Shared changes are applied from the main layout only.
     expect(
-      (h.root.querySelector("[data-variant-shared-plan]") as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+      h.root.querySelector('[data-variant-row="compact"] [data-variant-facts]')
+        ?.textContent,
+    ).toBe("From version 1");
+    // A version that cannot be read has no preview, and says so.
+    for (let i = 0; i < 20 && !h.root.querySelector("[role=alert]"); i++)
+      await h.settle();
+    expect(h.root.textContent).toContain("No preview");
+    expect(h.root.textContent).toContain("not read here");
+    // The open layout is not removed under its document.
+    expect(
+      h.root.querySelector('[data-cockpit-action="variant-compare"]'),
+    ).not.toBeNull();
+    expect(
+      h.root.querySelector('[data-cockpit-action="variant-remove"]'),
+    ).toBeNull();
 
-    await h.user.click(h.root.querySelector("[data-variant-new]")!);
+    await h.user.click(
+      h.root.querySelector('[data-cockpit-action="variant-new"]')!,
+    );
     await h.user.type(
       h.root.querySelector("[data-variant-name]")!,
       "Image heavy",
     );
-    await h.user.click(h.root.querySelector("[data-variant-create]")!);
+    await h.user.keyboard("{Enter}");
     for (
       let i = 0;
       i < 20 && !h.root.querySelector('[data-variant-row="image-heavy"]');

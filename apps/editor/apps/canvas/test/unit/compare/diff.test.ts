@@ -47,6 +47,7 @@ function state(
     links: more.links ?? new Map(),
     stories: more.stories ?? new Map(),
     styles: more.styles ?? new Map(),
+    crops: more.crops ?? new Map(),
   };
 }
 
@@ -111,6 +112,19 @@ describe("the items that differ", () => {
     ]);
     expect(d.styles).toEqual(["paragraph: Heading"]);
     expect(isEmptyDiff(diffStates(before, before))).toBe(true);
+  });
+
+  test("the same picture placed otherwise in the same frame is a new crop; a reshaped frame's is not", () => {
+    const links = new Map([["pic", "file:///photo-1.jpg"]]);
+    const at = (box: string, crop: string) =>
+      state([["pic", box]], { links, crops: new Map([["pic", crop]]) });
+    const before = at("0,0,100,50", "1,0,0,1,0,0");
+    expect(diffStates(before, at("0,0,100,50", "2,0,0,2,-50,0")).items).toEqual(
+      [{ id: "pic", kind: "rectangle", change: "recropped" }],
+    );
+    expect(diffStates(before, at("0,0,200,50", "2,0,0,2,0,0")).items).toEqual([
+      { id: "pic", kind: "rectangle", change: "reshaped" },
+    ]);
   });
 
   test("the facts are what the engine reports: boxes on the page through the item's transform", async () => {

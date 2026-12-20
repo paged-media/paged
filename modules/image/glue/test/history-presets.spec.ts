@@ -22,7 +22,7 @@ import {
   type PresetEntry,
 } from "../src/preset-library";
 import { clampHistoryPrefs } from "../src/preset-store";
-import { historySourceChoices } from "../src/panels/sections/history-section";
+import { historySourceChoices } from "../src/history-source";
 import { emptyStyle, setEffectEnabled } from "../src/layer-style";
 import { C, bundleOnFake, imageEngine, quiesce } from "./command-kit";
 

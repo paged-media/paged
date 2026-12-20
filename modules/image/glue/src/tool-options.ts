@@ -74,9 +74,6 @@ const M = defineMessages("image.toolOptions", {
   mix: "Mix",
   loadAfter: "Load after each stroke",
   cleanAfter: "Clean after each stroke",
-  historySource: "Source",
-  historyOpen: "As opened",
-  historyPrevious: "Before the last edit",
   style: "Style",
   area: "Area",
   sampling: "Sampling",
@@ -161,9 +158,6 @@ const mixerFields = (): ToolOptionField[] => [
 const historyFields = (): ToolOptionField[] => [
   size(),
   pct("opacity", t(M.opacity)),
-  choice("source", t(M.historySource), ["open", "previous"], (v) =>
-    t(v === "open" ? M.historyOpen : M.historyPrevious),
-  ),
 ];
 
 const artHistoryFields = (): ToolOptionField[] => [
@@ -338,7 +332,6 @@ export function applyPaintToolSettings(
   if (kind === "history" && typeof v.opacity === "number")
     session.setBrushParams({ opacity: v.opacity / 100 });
   const listed: Record<string, readonly string[]> = {
-    source: ["open", "previous"],
     style: ART_HISTORY_STYLES,
     sampling: SAMPLING_MODES,
     limits: LIMITS_MODES,

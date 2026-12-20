@@ -27,6 +27,7 @@ import type { Strings } from "@paged-media/strings";
 import { KitCheckbox, KitSelect } from "@paged-media/ui";
 import { Input } from "../../components/ui/input";
 import {
+  outputIntentLabel,
   workingProfileLabel,
   type PrintOutputFacts,
 } from "../../lib/print-output";
@@ -88,11 +89,15 @@ export function OutputSection({
           onChange={(e) => set("outputIntentProfile", e.target.value)}
         >
           <option value="">
-            {print.profileName
-              ? strings.t(EXPORT_PDF.workingSpaceNamed, {
-                  profile: workingProfileLabel(print),
+            {print.documentIntent !== null
+              ? strings.t(EXPORT_PDF.documentIntent, {
+                  profile: outputIntentLabel(print),
                 })
-              : strings.t(EXPORT_PDF.workingSpace)}
+              : print.profileName
+                ? strings.t(EXPORT_PDF.workingSpaceNamed, {
+                    profile: workingProfileLabel(print),
+                  })
+                : strings.t(EXPORT_PDF.workingSpace)}
           </option>
           {profiles.map((p) => (
             <option key={p} value={p}>

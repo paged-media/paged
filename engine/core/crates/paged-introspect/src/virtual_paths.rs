@@ -156,6 +156,13 @@ pub const VIRTUAL_PATHS: &[VirtualPath] = &[
     ),
     v(
         "doc",
+        "outputIntentProfile",
+        text(),
+        "setColorSettings",
+        "outputIntentProfileName",
+    ),
+    v(
+        "doc",
         "proofProfile",
         text(),
         "setProofSetup",

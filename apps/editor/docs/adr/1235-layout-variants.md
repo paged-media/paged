@@ -71,8 +71,38 @@ own overrides kept.
 
 Direct Layout PN-2 ([ADR 1248](1248-direct-layout-decisions.md), study 18.10) places the variants
 under Pages → Variants: `paged.variants` keeps its id and opens the Pages module at its Variants
-view, which is this panel unchanged. Still open of 18.10, and not offered until it is backed:
-"Save to Library and create variant…" for a publication the library does not hold yet (the panel
-keeps saying to save first), the source revision beside each variant, scaled previews with their
-differences (they wait for the engine's library version page diff, protocol 92), and a choice per
-shared change in the review.
+view.
+
+## Amendment 2026-12-19 — layouts side by side, and changes picked one by one
+
+Direct Layout 18.10. Decision 5's "Apply shared changes to variants…", which planned and wrote
+every variant at once from the main layout, is replaced; the rest of this record holds.
+
+- **From an unsaved publication.** "Save to Library and create variant…" shows where the
+  publication will be kept (this browser's library) and asks for its name and the variant's
+  before anything is saved. It is one save (`SaveDoors.toLibrary`, the save of
+  `save-paged.ts` with the library as the document's destination) and then the variant. In a
+  browser without a library the panel says that variants need one and offers no button.
+- **The layouts as they look.** The main layout and the variant under review are scaled previews
+  of their first pages, and every row names its page size and version: "Version 18" for main,
+  "From version 16" for a variant (the version of main it was made from, counted as the Versions
+  list counts). The interface says version, as everywhere else, where the brief says revision.
+  What is shown of a version is read in a second engine and kept, since a version never changes
+  (`variants/layouts.ts`).
+- **What main changed, and what the variant decided.** Under "Changes since version 16" each
+  style and picture main changed is a choice, on to begin with, with the properties it touches.
+  Beside them the variant's own decisions are listed as kept: a crop, a picture, a style's
+  properties, frames, words (`localDecisions`). A picture moved or scaled in an unchanged frame
+  is a change of its own in every comparison ("recropped", `compare/diff.ts`).
+- **Review, then apply.** Review changes lists the chosen ones property by property with the
+  value before and after, what stays, and where they go. Nothing on main reaches a variant
+  without it, from whichever layout is open. A variant that is closed gets a new version; one
+  that is open here takes the changes as one undo step of its document. If the variant changed
+  since it was read, nothing is written and the panel says to review again.
+- **The main layout is compared as saved.** When it is open with unsaved edits the panel says
+  they are not in the list yet.
+- A variant that is open cannot be removed under its document.
+
+Held by `test/shell/dl-layout-variants.dom.test.tsx` (the study's acceptance test, over real
+engines and a real library), `test/unit/variants/plan.test.ts` and
+`tests/e2e/px-variants.spec.ts`.

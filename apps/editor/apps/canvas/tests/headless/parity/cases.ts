@@ -1154,9 +1154,11 @@ export const PARITY_CASES: readonly ParityCase[] = [
       rgbPolicy: null,
       intent: "Perceptual",
       bpc: false,
+      // Engine ADR 1398 — "" is the working space's own.
+      outputIntentProfileName: "",
     },
     boa: (a) =>
-      `paged.setColorSettings({ intent: ${q(a.intent)}, bpc: ${a.bpc} })`,
+      `paged.setColorSettings({ intent: ${q(a.intent)}, bpc: ${a.bpc}, outputIntentProfileName: ${q(a.outputIntentProfileName)} })`,
   },
   {
     op: "setProofSetup",

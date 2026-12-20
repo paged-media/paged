@@ -43,9 +43,15 @@ export interface PrintOutputFacts {
    *  given at load, a registry hit for the declared name, or one chosen
    *  in Color settings). THE fact for "CMYK working space active". */
   profileActive: boolean;
+  /** The document's own output intent (Publication setup ▸ Color ▸
+   *  Output), by name; null when it is the working space. */
+  documentIntent: string | null;
+  /** True when there is a profile to embed as the output intent: the
+   *  document's own when it names one, else the working space's. */
+  intentActive: boolean;
   /** What a Print PDF embeds as its output intent unless the export
-   *  dialog picks another registered profile: the active working space,
-   *  else nothing. */
+   *  dialog picks another registered profile: the document's own, else the
+   *  active working space, else nothing. Proofing never changes it. */
   outputIntent: string | null;
   /** The strictest standard the document can meet, which is what the
    *  Print PDF exports by default (finding PN-305): PDF/X-4 with an
@@ -53,7 +59,8 @@ export interface PrintOutputFacts {
   standard: PrintStandard;
 }
 
-type MetaFacts = Pick<DocumentMeta, "cmykProfileName" | "cmykProfileActive">;
+type MetaFacts = Pick<DocumentMeta, "cmykProfileName" | "cmykProfileActive"> &
+  Partial<Pick<DocumentMeta, "outputIntentProfileName" | "outputIntentActive">>;
 
 /** Derive the facts. `null` meta (no document) reads as no profile. */
 export function printOutputFacts(
@@ -61,12 +68,30 @@ export function printOutputFacts(
 ): PrintOutputFacts {
   const profileName = meta?.cmykProfileName ?? null;
   const profileActive = meta?.cmykProfileActive ?? false;
+  // A named one whose profile is missing is never replaced by another
+  // (engine ADR 1398).
+  const documentIntent = meta?.outputIntentProfileName || null;
+  const intentActive =
+    documentIntent === null
+      ? profileActive
+      : (meta?.outputIntentActive ?? false);
   return {
     profileName,
     profileActive,
-    outputIntent: profileActive ? profileName : null,
-    standard: profileActive ? "pdfx4" : "pdf17",
+    documentIntent,
+    intentActive,
+    outputIntent: intentActive ? (documentIntent ?? profileName) : null,
+    standard: intentActive ? "pdfx4" : "pdf17",
   };
+}
+
+/** The output intent in words: the document's own, marked "not loaded"
+ *  when its profile is missing, else the working profile. */
+export function outputIntentLabel(facts: PrintOutputFacts): string {
+  if (facts.documentIntent === null) return workingProfileLabel(facts);
+  return facts.intentActive
+    ? facts.documentIntent
+    : t(PRINT.notLoaded, { profile: facts.documentIntent });
 }
 
 /** The working profile in words: the name when it is active, the name
@@ -94,7 +119,8 @@ export function printReadinessLabel(facts: PrintOutputFacts): string {
 /** Why the print PDF is not PDF/X-4, for a tooltip; `null` when it is. */
 export function printStandardReason(facts: PrintOutputFacts): string | null {
   if (facts.standard === "pdfx4") return null;
-  return facts.profileName == null
+  const missing = facts.documentIntent ?? facts.profileName;
+  return missing == null
     ? t(PRINT.noIntentNoProfile)
-    : t(PRINT.noIntentNotLoaded, { profile: facts.profileName });
+    : t(PRINT.noIntentNotLoaded, { profile: missing });
 }

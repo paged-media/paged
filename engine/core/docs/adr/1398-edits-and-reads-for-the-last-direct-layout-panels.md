@@ -89,3 +89,30 @@ written on one. Type on a path (09.43) refused a story that flows in a frame.
   variants' previews with differences, Direct Layout 15.08 and 18.10), and a `.paged` container
   part written inside the mutation batch (the Draw libraries). Each needs a second document or a
   part store beside the model on every door; their own change.
+
+## Amendment (2026-12-19): the output intent is the document's
+
+Colour settings (19.04) still had two holes. The output intent was a choice of each export, and
+switching the soft proof off dropped its setup with it.
+
+- **Output intent.** `WorkingColorSettings.outputIntent` names the document's output intent, kept
+  by a `.paged` save beside the working settings. `setColorSettings` takes
+  `outputIntentProfileName`: a registered profile sets it, an empty name clears it, and leaving
+  it out keeps the one the document has, so a caller that sets the working space or the rendering
+  intent cannot drop it. `doc.outputIntentProfile` reads and sets it; `documentMeta` reports
+  `outputIntentProfileName` and `outputIntentActive` (its profile is registered).
+- **Exports take it.** An export that names no output intent takes the document's, then the
+  working CMYK space. When the document's profile is not registered no other is written in its
+  place: the PDF has no output intent and the finding `output_intent_unavailable` says so, and
+  PDF/X is refused with the profile's name.
+- **The proof keeps its setup.** Proofing off (`setProofSetup` without a profile,
+  `doc.proofProfile` null) keeps the condition, the intent and the paper white; on again is the
+  same proof. `documentMeta.proofDeviceName` names the condition while proofing is off, and
+  `doc.proofIntent` and `doc.proofSimulatePaperWhite` read it. Neither switching nor choosing a
+  condition changes the working space or the output intent.
+- **The file's own profiles** are reported whatever the working space is:
+  `documentMeta.documentCmykProfileName` and `documentMeta.rgbProfileName`. The RGB profile
+  cannot be set: the engine reads every RGB value as sRGB.
+
+All additive, in protocol 93. Held by `the_documents_output_intent_outlives_the_preview`
+(`crates/paged-canvas/tests/it/panel_gaps.rs`).

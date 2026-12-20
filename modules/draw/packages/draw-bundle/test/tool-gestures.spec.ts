@@ -407,13 +407,15 @@ describe("paged.draw tools through the gesture DSL — reading and selecting", (
     expect(r.sent()).toEqual([]);
   });
 
-  it("Type on a Path: a click on a line flows the one free story along it, as one undo step", async () => {
+  it("Type on a Path: a click on a line previews the one free story on it, a second click flows it along, as one undo step", async () => {
     covers("tool:media.paged.draw.tool.typeOnPath");
     const { r, g } = rig([], {
       collections: { stories: [{ selfId: "st1", characterCount: 4 }] },
     });
     await arm(r, g, `${T}.typeOnPath`);
     const before = r.picture();
+    await g.click([500, 250]).settle();
+    expect(r.sent()).toEqual([]);
     await g.click([500, 250]).settle();
     expect(r.leaves()[0]).toMatchObject({
       op: "attachTextToPath",

@@ -189,6 +189,7 @@ export function Btn({
   onClick,
   tone,
   testId,
+  submit,
 }: {
   children: ReactNode;
   primary?: boolean;
@@ -198,10 +199,12 @@ export function Btn({
   onClick?: () => void;
   tone?: "soft";
   testId?: string;
+  /** The button of the form it stands in: it submits it, as Enter does. */
+  submit?: boolean;
 }) {
   return (
     <button
-      type="button"
+      type={submit ? "submit" : "button"}
       disabled={disabled}
       data-cockpit-action={testId}
       onClick={onClick}

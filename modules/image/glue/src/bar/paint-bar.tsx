@@ -41,10 +41,10 @@ import { BarButton, BarReadout, BarSegments } from "@paged-media/panel-kit";
 import { t } from "@paged-media/strings";
 
 import type { ToneRange } from "../engine";
+import { maskEffect } from "../landing";
 import { CLONE_SOURCE_COUNT } from "../retouch";
 import type { ImageSession } from "../session";
 import {
-  activeLayer,
   follow,
   type Followed,
   Percent,
@@ -118,24 +118,7 @@ function PresetChooser({
 
 // ───────────────────────────────────────────────────────── 09.52 mask
 
-/** The gray level the mask receives from the foreground (its luma). */
-export function maskGray(fg: readonly number[]): number {
-  const [r = 0, g = 0, b = 0] = fg;
-  // Weights in thousandths, so an even gray is its own level exactly.
-  return Math.round(((299 * r + 587 * g + 114 * b) / 1000) * 255);
-}
-
 const hex2 = (n: number) => n.toString(16).padStart(2, "0").toUpperCase();
-
-export function maskEffect(session: ImageSession): {
-  onMask: boolean;
-  gray: number;
-} {
-  const layers = session.state().layers;
-  const onMask =
-    layers.editTarget === "mask" && !!activeLayer(session)?.hasMask;
-  return { onMask, gray: maskGray(session.state().colors.fg) };
-}
 
 function MaskEffect({
   session,

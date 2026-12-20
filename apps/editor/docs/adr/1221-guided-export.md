@@ -186,3 +186,25 @@ Amended 2026-12-18 by Direct Layout track DG-3 (13.19), see
 Test: `apps/canvas/test/shell/export-review.dom.test.tsx` (a 96-page print job with comments
 switched to the two-page screen proof and exported once: two PDF pages, no annotations, the
 file Review names; then the same proof written to a chosen file).
+
+## Amendment (2026-12-19): three colour choices in Publication setup
+
+Direct Layout 19.04. The Color section of Publication setup shows one of three related choices at
+a time, with the other two's values folded under their names:
+
+- **Working spaces.** The CMYK profile is named, never "document default": "Use document profile ·
+  {name}" when the file declares one, "No profile · approximate preview" when it does not, with
+  its source (Document, Chosen here, None) and a line when the preview is approximate. The RGB
+  profile is a reading: the engine calculates RGB as sRGB, so the section says what the file
+  declares and, when that is another profile, how it is read. A select that changes nothing would
+  promise more.
+- **Proof.** The condition simulated on screen, with its device, intent and paper white. It is a
+  view: each control acts at once, off keeps the setup for the next time
+  ([engine ADR 1398](../../../../engine/core/docs/adr/1398-edits-and-reads-for-the-last-direct-layout-panels.md)),
+  and nothing of it reaches output. The proof switch of the tool rail and the Zoom bar sets the
+  same one value and remembers nothing of its own.
+- **Output.** The document's own output intent, "Same as working CMYK" until one is chosen.
+
+Working spaces and Output are staged, as the Document section is, and written by Apply settings as
+one batch of only what changed. A profile added under the name the document was missing is staged
+at once.

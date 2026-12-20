@@ -42,6 +42,7 @@ import {
   type FitTransform,
 } from "./frame-fit";
 import type { ImageSession } from "./session";
+import type { ImageGesture } from "./tool-families";
 
 /** The corners of the selection's box moved by `(dx, dy)` and turned by
  *  `angle`° at `scale`% about its centre — the move's preview outline. */
@@ -185,7 +186,7 @@ export function flatPoints(points: [number, number][]): number[] {
 export function makeRemoveGesture(
   host: BundleHost,
   session: ImageSession,
-): GestureHandler {
+): ImageGesture {
   let fit: FitTransform | null = null;
   let points: [number, number][] | null = null;
 
@@ -223,6 +224,7 @@ export function makeRemoveGesture(
       fit = null;
       points = null;
     },
+    onSuspend: () => host.overlay.setToolPreview(null),
     onPointerDown(e: CanvasPointerEvent) {
       if (!fit || !e.pagePoint || !session.state().source) return;
       points = [pageToImage(fit, e.pagePoint)];
@@ -255,7 +257,7 @@ export function makeRemoveGesture(
 export function makeCafSamplingGesture(
   host: BundleHost,
   session: ImageSession,
-): GestureHandler {
+): ImageGesture {
   let fit: FitTransform | null = null;
   let erase = false;
   let painting = false;
@@ -284,6 +286,7 @@ export function makeCafSamplingGesture(
       fit = null;
       painting = false;
     },
+    onSuspend: () => host.overlay.setToolPreview(null),
     onPointerDown(e: CanvasPointerEvent) {
       if (!fit || !e.pagePoint) return;
       if (!session.state().retouch.caf) {

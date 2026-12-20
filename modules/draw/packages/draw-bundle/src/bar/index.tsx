@@ -69,12 +69,8 @@ import {
   symbolControls,
   type SymbolBar,
 } from "./symbol-bar";
-import {
-  TYPE_PATH_GROUP,
-  createTypePathBar,
-  typePathControls,
-  type TypePathBar,
-} from "./type-path-bar";
+import { typePathState, type TypePathState } from "../type-path";
+import { TYPE_PATH_GROUP, typePathControls } from "./type-path-bar";
 
 /** The host's context of a tool in hand. */
 export const toolContext = (toolId: string): string =>
@@ -86,7 +82,7 @@ export interface DrawBar {
   repeat: RepeatBar;
   symbol: SymbolBar;
   region: RegionBar;
-  typePath: TypePathBar;
+  typePath: TypePathState;
 }
 
 export function createDrawBar(host: BundleHost): DrawBar {
@@ -95,7 +91,7 @@ export function createDrawBar(host: BundleHost): DrawBar {
     repeat: createRepeatBar(host),
     symbol: createSymbolBar(host),
     region: createRegionBar(host),
-    typePath: createTypePathBar(host),
+    typePath: typePathState(host),
   };
 }
 

@@ -507,6 +507,7 @@ export const EXPORT_PDF = defineMessages("shell.exportPdf", {
   workingSpace: "Document working space",
   // Split before ")": the strings guard reads "})" as the end of the call.
   workingSpaceNamed: "Document working space ({profile}" + ")",
+  documentIntent: "Document output intent ({profile}" + ")",
   color: "Color",
   preserveNumbers: "Preserve numbers",
   convertToDestination: "Convert to destination",

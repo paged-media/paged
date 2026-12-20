@@ -240,6 +240,7 @@ import { contributeDxfIo } from "./io/dxf";
 import { contributeVectorFileImporters } from "./io/vector-files";
 import { registerDrawActions } from "./actions";
 import { contributeDrawBar, createDrawBar } from "./bar";
+import { followTypePathPreview } from "./type-path";
 import { contributeDrawObjectModel } from "./object-model";
 import {
   drawPropertiesPanel,
@@ -681,6 +682,9 @@ export function activate(host: BundleHost): BundleHandle {
   // anchor group borrows).
   const drawBarState = createDrawBar(host);
   const drawBarSub = contributeDrawBar(host, drawBarState);
+  // 10.07 — the story previewed on a path, whether the tool or the bar
+  // asked for it.
+  const typePathSub = followTypePathPreview(host, drawBarState.typePath);
   // The bucket's swatch, the brushes' ink and the story to place are each
   // document's own.
   const choicesSub = keepDocumentChoices(host, drawBarState.region);
@@ -766,6 +770,7 @@ export function activate(host: BundleHost): BundleHandle {
       // rollback point rather than a deletion.
       layersProviderHandle?.dispose();
       choicesSub.dispose();
+      typePathSub.dispose();
       drawBarSub.dispose();
       propertyListsSub.dispose();
       objectModelHandle.dispose();

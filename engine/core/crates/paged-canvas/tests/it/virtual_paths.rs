@@ -516,7 +516,9 @@ fn sample(row: &SchemaRow, current: &Value, t: &Targets) -> Value {
     // Rows whose value is a document object or a vocabulary the schema
     // cannot know.
     match (row.address_kind, row.path) {
-        ("doc", "cmykProfile" | "proofProfile") => return Value::Text(PROFILE.into()),
+        ("doc", "cmykProfile" | "outputIntentProfile" | "proofProfile") => {
+            return Value::Text(PROFILE.into())
+        }
         ("doc", "proofSimulatePaperWhite" | "proofIntent") => {
             // meaningful only with proofing on; the build turns it on.
         }

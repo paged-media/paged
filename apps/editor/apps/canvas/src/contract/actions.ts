@@ -90,11 +90,11 @@ export async function contractFromDocument(
       ? { page: { widthPt: first.sizePt[0], heightPt: first.sizePt[1] } }
       : {}),
     ...(bleed > 0 ? { bleedPt: bleed } : {}),
-    ...(print.profileActive
+    ...(print.intentActive
       ? {
           outputIntent: {
             required: true,
-            ...(print.profileName ? { profile: print.profileName } : {}),
+            ...(print.outputIntent ? { profile: print.outputIntent } : {}),
           },
         }
       : {}),

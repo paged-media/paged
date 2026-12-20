@@ -38,6 +38,7 @@ import {
   chooseSaveDestination,
   savePagedCopy,
   savePagedFile,
+  savePagedToLibrary,
   type SaveMode,
   type SavePagedContext,
 } from "./save-paged";
@@ -116,6 +117,10 @@ export function registerSaveDoors(
   const unregister = setSaveDoors(c.instance.scope, {
     retry: run("retry"),
     overwrite: run("overwrite"),
+    toLibrary: (name) =>
+      savePagedToLibrary(savePagedContext(c), name).catch((err: unknown) =>
+        c.failed(t(M.save), err),
+      ),
     saveCopy: () =>
       registries.commands.invoke(PAGED_FILE_SAVE_COPY).then(() => undefined),
   });

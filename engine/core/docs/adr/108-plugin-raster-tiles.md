@@ -82,6 +82,30 @@ Three parts of the pull lane are less complete than the comments say:
   posts it; the missing tiles travel in the `needed` field of the `ResourceClaimApplied`
   reply to a claim or a submit (`crates/paged-canvas-wasm/src/dispatch.rs:862-955`).
 
+## Amendment (2026-12-19): the module's picture replaces the placed one
+
+A frame a module claims showed its placed picture under the module's tiles and under its scene
+layer. Pixels the module made transparent (a mask stroke, an erased area, a hidden mask) then
+showed the picture as it was placed, so painting on a layer mask changed nothing on the page.
+
+- Once the module shows all of a claimed frame's picture, the placed picture is not painted:
+  the holes in the module's picture are holes to the frame's fill, as they are after the edit is
+  written into the document. All of it is an image in the frame's scene layer
+  (`SceneItem::Image`), or every tile of the chosen level (`module_shows_the_picture`).
+- Until then the placed picture holds the place, so first paint and a missing tile look as
+  before. A scene layer on a frame nobody claimed still lies over the frame's picture.
+- An image submitted through the binary scene-image door (`set_scene_image_as`, the image
+  module's in-frame composite) is the frame's picture without a claim: the door makes the
+  frame's layer one image, so it shows all of the picture (`PipelineOptions::scene_pictures`).
+  A layer submitted any other way, or a clear, returns the frame to the rule above.
+- With an image in the scene layer the tiles are not painted under it; the missing ones are
+  still asked for, so clearing the layer does not flash the placed picture.
+- The link's diagnostics (missing, undecoded, resolution) are reported as before.
+
+Held by `a_claimed_picture_replaces_the_placed_one_once_it_is_all_there`
+(`crates/paged-renderer/tests/it/scene_layer.rs`) and
+`the_scene_image_door_makes_the_layer_the_frames_picture` (`crates/paged-canvas/tests/it/scene_layer.rs`).
+
 ## Related
 
 - [ADR 013](013-in-frame-scenelayer.md) — the scene layer these lanes extend

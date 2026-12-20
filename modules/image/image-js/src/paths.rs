@@ -114,7 +114,7 @@ pub fn trace(
 
 /// Twice the signed area of a closed polygon (shoelace). The SIGN is
 /// what this is for — the magnitude is never used.
-fn signed_area(points: &[(f32, f32)]) -> f32 {
+pub(crate) fn signed_area(points: &[(f32, f32)]) -> f32 {
     let n = points.len();
     let mut acc = 0.0f32;
     for i in 0..n {

@@ -60,8 +60,10 @@ const box = (t: number, l: number, b: number, r: number) =>
     .join("") +
   `</PathPointArray></GeometryPathType></PathGeometry></Properties>`;
 
-/** Two US Letter pages; page 2 carries the text frame "Final frame". */
-export function checksDocument(): Uint8Array {
+/** Two US Letter pages; page 2 carries the text frame "Final frame".
+ *  `attributes` are written on the designmap's Document, as the colour
+ *  profiles a file declares are. */
+export function checksDocument(attributes = ""): Uint8Array {
   const bounds = "0 0 792 612";
   const c = CHECKS;
   const spread = (page: string, items: string) =>
@@ -73,7 +75,7 @@ export function checksDocument(): Uint8Array {
   const designmap =
     XML +
     `<?aid style="50" type="document" readerVersion="6.0" featureSet="257" product="20.0(32)"?>\n` +
-    `<Document ${NS} Self="d" StoryList="${c.story}" Name="checks.indd">\n` +
+    `<Document ${NS} Self="d" StoryList="${c.story}" Name="checks.indd" ${attributes}>\n` +
     `<idPkg:Graphic src="Resources/Graphic.xml"/>\n<idPkg:Fonts src="Resources/Fonts.xml"/>\n` +
     `<idPkg:Styles src="Resources/Styles.xml"/>\n<idPkg:Preferences src="Resources/Preferences.xml"/>\n` +
     `<idPkg:MasterSpread src="MasterSpreads/MasterSpread_um.xml"/>\n` +

@@ -189,6 +189,7 @@ const COLOR_PATHS = [
   "renderingIntent",
   "blackPointCompensation",
   "useStandardLabForSpots",
+  "outputIntentProfile",
   "proofProfile",
   "proofIntent",
   "proofSimulatePaperWhite",

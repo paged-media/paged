@@ -11,6 +11,7 @@ import { FieldSelect, space } from "@paged-media/panel-kit";
 
 import type { HistorySource } from "../../brush-dynamics";
 import type { LayerHistory } from "../../engine";
+import { historySourceChoices } from "../../history-source";
 import { note, row } from "./styles";
 
 const M = defineMessages("image.historySection", {
@@ -24,39 +25,8 @@ const M = defineMessages("image.historySection", {
   delete: "Delete",
   deleteTitle: "Delete the snapshot {name}",
   source: "History brush source",
-  sourceOpen: "As opened",
-  sourcePrevious: "Before the last edit",
-  sourceStep: "After: {label}",
-  sourceSnapshot: "Snapshot: {name}",
   memory: "Snapshots hold {mb} MB of their own.",
 });
-
-/** The History brush's choices for this history. */
-export function historySourceChoices(
-  history: LayerHistory | null,
-): Array<{ value: HistorySource; label: string }> {
-  const out: Array<{ value: HistorySource; label: string }> = [
-    { value: "open", label: t(M.sourceOpen) },
-    { value: "previous", label: t(M.sourcePrevious) },
-  ];
-  if (!history) return out;
-  for (const s of history.snapshots)
-    out.push({
-      value: `snapshot:${s.id}`,
-      label: t(M.sourceSnapshot, { name: s.name }),
-    });
-  history.undoSteps.forEach((label, i) => {
-    const id = history.undoIds[i];
-    if (id !== undefined)
-      out.push({ value: `step:${id}`, label: t(M.sourceStep, { label }) });
-  });
-  history.redoSteps.forEach((label, i) => {
-    const id = history.redoIds[i];
-    if (id !== undefined)
-      out.push({ value: `step:${id}`, label: t(M.sourceStep, { label }) });
-  });
-  return out;
-}
 
 export function HistorySection({
   history,

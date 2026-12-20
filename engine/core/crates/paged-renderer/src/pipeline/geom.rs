@@ -1845,3 +1845,35 @@ fn push_table_segment(
     });
     *current_opens = false;
 }
+
+/// Axis-aligned bounding box of `rect` after `outer` is applied to its
+/// four corners. The corners may rotate / shear under non-uniform
+/// transforms, so we union all four projections rather than just the
+/// top-left + bottom-right.
+pub(super) fn rect_bounds_in_page(
+    rect: paged_compose::Rect,
+    outer: Transform,
+) -> paged_compose::Rect {
+    let pts = [
+        outer.apply(rect.x, rect.y),
+        outer.apply(rect.x + rect.w, rect.y),
+        outer.apply(rect.x + rect.w, rect.y + rect.h),
+        outer.apply(rect.x, rect.y + rect.h),
+    ];
+    let mut minx = pts[0].0;
+    let mut miny = pts[0].1;
+    let mut maxx = minx;
+    let mut maxy = miny;
+    for &(x, y) in &pts[1..] {
+        minx = minx.min(x);
+        miny = miny.min(y);
+        maxx = maxx.max(x);
+        maxy = maxy.max(y);
+    }
+    paged_compose::Rect {
+        x: minx,
+        y: miny,
+        w: (maxx - minx).max(0.0),
+        h: (maxy - miny).max(0.0),
+    }
+}

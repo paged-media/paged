@@ -1019,6 +1019,14 @@
         },
         {
           "access": "readWrite",
+          "name": "outputIntentProfile",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
           "name": "proofProfile",
           "nullable": true,
           "type": {

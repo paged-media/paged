@@ -50,7 +50,7 @@ import {
 } from "@paged-media/panel-kit";
 
 import type { BrushParams, LayerHistory } from "../engine";
-import { historySourceChoices } from "./sections/history-section";
+import { historySourceChoices } from "../history-source";
 import {
   ART_HISTORY_STYLES,
   BRUSH_CONTROLS,

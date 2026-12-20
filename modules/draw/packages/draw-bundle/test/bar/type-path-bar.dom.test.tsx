@@ -17,8 +17,8 @@
  */
 
 // DIRECT LAYOUT 09.43 — type on a path from the bar: Story, Destination,
-// Text, Position and direction, Preview (an outline and the reading
-// direction, nothing written), Cancel (the story where it was, the path
+// Text, Position and direction, Preview (an outline, the reading
+// direction and the first words, nothing written), Cancel (the story where it was, the path
 // as it was) and Attach (one undo step), for a free story or one in its
 // frame (engine ADR 1398); an ineligible path says why.
 
@@ -98,13 +98,17 @@ describe("DL-09.43 — Type on a path from the bar", () => {
       "9 words",
     );
 
-    // Preview: the arc outlined and an arrow the way the text reads;
-    // nothing written.
+    // Preview: the arc outlined, an arrow the way the text reads and the
+    // first words; nothing written.
     await bar.click('[data-bar-segment="center"]');
     await bar.click('[data-bar-action="typePath.preview"]');
     await settle();
     const shapes = h.overlayLayers().flatMap((l) => l.shapes);
-    expect(shapes).toHaveLength(2);
+    expect(shapes).toHaveLength(3);
+    expect(shapes[2]).toMatchObject({
+      kind: "text",
+      text: "“The fold caption reads along the…” · 9 words",
+    });
     expect(await arcAnchors()).toBe(path);
     expect(textOnPathOf(await h.host.document.getMetadata(ARC))).toBeNull();
 
@@ -161,7 +165,7 @@ describe("DL-09.43 — Type on a path from the bar", () => {
     // Preview, then cancel: nothing written.
     await bar.click('[data-bar-action="typePath.preview"]');
     await settle();
-    expect(h.overlayLayers().flatMap((l) => l.shapes)).toHaveLength(2);
+    expect(h.overlayLayers().flatMap((l) => l.shapes)).toHaveLength(3);
     await bar.click('[data-bar-action="typePath.cancel"]');
     await settle();
     expect(h.overlayLayers().flatMap((l) => l.shapes)).toHaveLength(0);

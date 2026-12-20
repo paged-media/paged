@@ -73,7 +73,7 @@ Options:
           [default: pdf17]
 
       --output-intent <OUTPUT_INTENT>
-          Output-intent profile NAME, resolved against what this run registered. Defaults to the working space
+          Output-intent profile NAME, resolved against what this run registered. Defaults to the document's, else the working space
 
       --output-condition <OUTPUT_CONDITION>
           Human-readable output condition for the OutputIntent dict

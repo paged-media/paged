@@ -28,21 +28,26 @@ const LOCKS = defineMessages("image.layerOps", {
   positionLocked: "Layer “{name}” has its position locked.",
   pixelsLocked:
     "Layer “{name}” is locked: unlock it in Layers to change its pixels.",
+  transparencyLocked:
+    "Layer “{name}” keeps its transparency: unlock it in Layers to erase.",
 });
+
+/** `erase` is an edit that leaves transparency behind: the pixels' lock
+ *  and the transparency's keep it out, but a mask has neither to lose. */
+export type LockedEdit = "position" | "pixels" | "erase";
 
 /** What the active layer's locks keep from `edit`, or null. */
 export function lockReason(
   layers: LayerStackInfo,
-  edit: "position" | "pixels",
+  edit: LockedEdit,
 ): string | null {
   const row = layers.layers[layers.active];
   if (!row) return null;
-  const locked =
-    edit === "position"
-      ? row.locks.position || row.locks.all
-      : row.locked || row.locks.all;
-  if (!locked) return null;
-  return t(edit === "position" ? LOCKS.positionLocked : LOCKS.pixelsLocked, {
-    name: row.name,
-  });
+  const { position, transparency, all } = row.locks;
+  if (edit === "position")
+    return position || all ? t(LOCKS.positionLocked, { name: row.name }) : null;
+  if (row.locked || all) return t(LOCKS.pixelsLocked, { name: row.name });
+  if (edit === "erase" && transparency && layers.editTarget !== "mask")
+    return t(LOCKS.transparencyLocked, { name: row.name });
+  return null;
 }

@@ -16,6 +16,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
+use super::color_paint::{color_lerp, linear_gradient_endpoints, midpoint_blend};
+use super::image_decode::decode_image_bytes_with_target_max;
+use super::numbering::{format_number, list_prefix, substitute_numbering_expression};
+use super::shapes::{PLACEHOLDER_FILL_RGB, PLACEHOLDER_X_RGB, PLACEHOLDER_X_STROKE_PT};
+use super::text_path::polygon_path_from_anchors;
 use super::*;
 
 #[test]

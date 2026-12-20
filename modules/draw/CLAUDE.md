@@ -243,16 +243,15 @@ One honesty fact this row carries, and it may not be softened:
 
 - **Type on a Path FLOWS AN EXISTING STORY.** No wire op mints a bare
   story (`insertTextFrame` mints one BOUND to its frame, and a flowed
-  story is refused), so the attach resolves a FREE story — empty frame
+  story is refused), so left to itself the attach resolves a FREE story — empty frame
   chain AND unclaimed by a path stamp, because a path-attached story
   reports an empty frame chain exactly like an unflowed one — and its
   refusal names the workflow that produces one (type into a frame,
   delete the FRAME). A "seed a story" command is deliberately NOT built.
   `PathEffect` is likewise not offered: only `RainbowPathEffect` renders.
-  NOTE the editor USED to ship an INERT built-in `paged.tool.typePath`
-  (a rail entry with no `gesture`, holding `shift+t`); a bundle cannot
-  attach behaviour to a built-in id, so this tool joins the same `type`
-  group beside it under `shift+h`.
+  The tool (`shift+h`) previews before it writes (ADR 370, amendment of
+  2026-12-19): a selected text frame names the story, a click previews it
+  on a path, a second click, Enter or the bar's Attach writes.
 
 **SHORTCUT REGISTERS — the note above is out of date and this is the
 correction.** "`shift+z` is now the ONLY free shift key" was true until
