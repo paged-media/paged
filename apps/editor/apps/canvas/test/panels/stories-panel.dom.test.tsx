@@ -78,6 +78,18 @@ async function until(h: H, ok: () => boolean, what: string) {
   }
   throw new Error(`never: ${what}`);
 }
+/** Click the story's row until its detail opens: a search draws the rows
+ *  again, and a click on a row drawn before it is lost. */
+async function openDetail(h: H) {
+  for (let i = 0; i < 20 && detail(h) === null; i++) {
+    await h.click(storyRow(h.root));
+    for (let j = 0; j < 20 && detail(h) === null; j++) {
+      await h.settle();
+      await h.act(() => new Promise((r) => setTimeout(r, 20)));
+    }
+  }
+  await until(h, () => detail(h) !== null, "the detail");
+}
 const rowRead = (h: H) =>
   until(
     h,
@@ -251,9 +263,7 @@ describe("Stories panel: a story's detail", () => {
       "word",
     );
     // The search re-renders the rows: click the row it leaves.
-    await h.settle();
-    await h.click(storyRow(h.root));
-    await until(h, () => detail(h) !== null, "the detail");
+    await openDetail(h);
     expect(h.root.querySelector("[data-story-list]")).toBeNull();
     await h.click(h.root.querySelector("[data-story-back]")!);
     expect(detail(h)).toBeNull();

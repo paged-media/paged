@@ -88,10 +88,14 @@ async function toggleObjectTree(
   }
   focusReturn.open(OBJECT_TREE_SURFACE);
   if (!open) await showPanel(OBJECT_TREE_PANEL);
-  // The panel mounts on a later frame when it was not open.
-  for (let i = 0; i < 30; i++) {
+  // The panel mounts on a later frame when it was not open. From a menu row
+  // the command runs while its menu is still on screen, whose focus trap
+  // takes the focus back, and the menu then hands it to where it was: the
+  // tree takes the focus once no menu is open.
+  const menuOpen = () => document.querySelector('[role="menu"]') !== null;
+  for (let i = 0; i < 60; i++) {
     const tree = find();
-    if (tree) {
+    if (tree && (!menuOpen() || i === 59)) {
       tree.focus({ preventScroll: true });
       return;
     }
