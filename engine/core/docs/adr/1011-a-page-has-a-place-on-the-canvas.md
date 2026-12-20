@@ -159,8 +159,9 @@ the other as their default, since hosts scroll by it. A host that wants spreads 
 **A snap meets the page the item is on.** The pages of every spread share one space, so a place alone
 does not name a page. A snap now looks at the pages of the item's own spread that the item meets at
 its moved place: an item dragged over the spine snaps to the facing page's edges, margins, guides and
-items, and never to another spread's. A drag from one spread to another stays what it was, an item of
-its own spread.
+items, and never to another spread's. An item that hangs off the page snaps to that page's lines while
+any of it lies on the page, as InDesign's smart guides do (before, one whose centre was off every page
+snapped to nothing). A drag from one spread to another stays what it was, an item of its own spread.
 
 **Guides at the IDML boundary.** With the pages side by side a guide's count matters. InDesign counts
 the `Location` of a vertical guide from the left edge of the SPREAD and `PageIndex` from the spine
