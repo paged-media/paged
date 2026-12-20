@@ -65,7 +65,8 @@ selects as it does at any zoom.
 **Page names stay off the pages.** A page's caption ("Page 3", translated) sits under the page
 while there are 18 px of pasteboard below it, else beside its top-left corner, outside the page,
 so at no zoom does it cover the next page's content (F-57). Its anchor (`data-caption-place`) says
-which.
+which. Where a facing page touches its left side (since 2026-12-19) the caption goes to its right
+side; a page between two others has none at that zoom.
 
 ## Consequences
 

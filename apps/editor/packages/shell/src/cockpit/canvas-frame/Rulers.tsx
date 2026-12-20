@@ -29,78 +29,64 @@
 // captures the pointer-down before it reaches the viewport / tool
 // spine. The controller (GuideDragController) tracks the rest of the
 // drag and commits on release; here we only START it.
-
 //
-// Extensions ADR 340 — while an edit context supplies a WORKSPACE (a
-// raster image), the rulers measure IT: zero at its origin, counting in
-// its unit (pixels, inches, …), and a guide dragged out lands in the
-// context instead of on the spread.
+// What they count from and in is `ruler-frame.ts`: the spread in view, in
+// the display unit, or the active edit context's workspace.
 
 import type { CSSProperties } from "react";
 
-import { useContextWorkspace } from "../../catalog/binding-providers";
+import { useStrings } from "@paged-media/strings";
+import { decimalSeparator } from "@paged-media/ui";
+
 import { useCamera } from "../../state/camera-context";
-import { ptPerRulerUnit } from "../../state/context-workspace";
-import { useOptionalDocument } from "../../state/document-context";
 import { useOptionalGuideDrag } from "../../state/guide-drag-context";
-import { layoutPageRects } from "./page-layout";
 import { zoomTier } from "../../state/semantic-zoom";
-import { RULER_LABEL_INSET, rulerMarks, rulerMinorTicks } from "./ruler-marks";
+import { runsOf, useRulerFrame } from "./ruler-frame";
+import {
+  RULER_LABEL_INSET,
+  rulerRunMarks,
+  rulerRunTicks,
+  type RulerMark,
+} from "./ruler-marks";
 
-/** The frame the rulers count in: document pt per ruler unit and the
- *  document coordinate of the zero, per axis — the page's (pt from the
- *  document origin) or the active context's workspace. */
-interface RulerFrame {
-  unit: string | null;
-  ptPerUnit: number;
-  zero: [number, number];
-}
-
-const PAGE_FRAME: RulerFrame = { unit: null, ptPerUnit: 1, zero: [0, 0] };
-
-function useRulerFrame(): RulerFrame {
-  const ctx = useContextWorkspace();
-  const handle = useOptionalDocument()?.handle ?? null;
-  if (!ctx || !handle) return PAGE_FRAME;
-  const ws = ctx.workspace;
-  const index = handle.pageIds.indexOf(ws.pageId);
-  const page = index >= 0 ? layoutPageRects(handle.pageSizesPt)[index] : null;
-  if (!page) return PAGE_FRAME;
+/** Both rulers' marks and ticks, through the live camera. */
+function useRuler(axis: "x" | "y"): {
+  marks: RulerMark[];
+  ticks: number[];
+  fine: boolean;
+  unitName: string;
+  workspace: boolean;
+} {
+  const { camera, viewportSize } = useCamera();
+  const decimal = decimalSeparator(useStrings().locale);
+  const frame = useRulerFrame();
+  const runs = runsOf(frame, camera, viewportSize)[axis];
+  const scale = camera.scale * frame.ptPerUnit;
+  // Semantic zoom: zoomed in to detail, the ticks between the labelled
+  // marks are finer (editor ADR "Page lenses and semantic zoom").
+  const fine = zoomTier(camera.scale) === "detail";
   return {
-    unit: ws.unit.label,
-    ptPerUnit: ptPerRulerUnit(ws),
-    zero: [page.x + ws.origin[0], page.y + ws.origin[1]],
+    // Labels thinned so the widest one in view fits between two marks
+    // (UX audit F-31, ADR 263).
+    marks: rulerRunMarks(scale, runs, frame.unit, decimal),
+    ticks: rulerRunTicks(scale, runs, fine, frame.unit),
+    fine,
+    unitName: frame.unitName,
+    workspace: frame.unit === null,
   };
 }
 
 export function HRuler() {
-  const { camera, viewportSize } = useCamera();
   const guideDrag = useOptionalGuideDrag();
-  const frame = useRulerFrame();
-  // Labels thinned so the widest one in view fits between two marks
-  // (UX audit F-31, ADR 263).
-  const marks = rulerMarks(
-    camera.scale * frame.ptPerUnit,
-    camera.tx + frame.zero[0] * camera.scale,
-    viewportSize[0] || 0,
-  );
-  // Semantic zoom: zoomed in to detail, the ticks between the labelled
-  // marks are finer (editor ADR "Page lenses and semantic zoom").
-  const fine = zoomTier(camera.scale) === "detail";
-  const minor = rulerMinorTicks(
-    camera.scale * frame.ptPerUnit,
-    camera.tx + frame.zero[0] * camera.scale,
-    viewportSize[0] || 0,
-    fine,
-  );
+  const { marks, ticks, fine, unitName, workspace } = useRuler("x");
   return (
     <div style={topRowStyle}>
       <span data-ruler-corner="" style={cornerStyle}>
-        {frame.unit ?? "pt"}
+        {unitName}
       </span>
       <div
         data-h-ruler
-        data-ruler-unit={frame.unit ?? undefined}
+        data-ruler-unit={workspace ? unitName : undefined}
         onPointerDown={
           guideDrag
             ? (e) => {
@@ -109,7 +95,7 @@ export function HRuler() {
                 e.preventDefault();
                 guideDrag.beginCreate(
                   "horizontal",
-                  frame.unit !== null ? "workspace" : "page",
+                  workspace ? "workspace" : "page",
                 );
               }
             : undefined
@@ -122,7 +108,7 @@ export function HRuler() {
           cursor: guideDrag ? "ns-resize" : undefined,
         }}
       >
-        {minor.map((px) => (
+        {ticks.map((px) => (
           <div
             key={`minor:${px}`}
             data-ruler-minor={fine ? "fine" : ""}
@@ -165,25 +151,12 @@ export function HRuler() {
 /** The 22px vertical strip down the canvas's left edge, its numbers turned
  *  along it. */
 export function VRulerStrip() {
-  const { camera, viewportSize } = useCamera();
   const guideDrag = useOptionalGuideDrag();
-  const frame = useRulerFrame();
-  const marks = rulerMarks(
-    camera.scale * frame.ptPerUnit,
-    camera.ty + frame.zero[1] * camera.scale,
-    viewportSize[1] || 0,
-  );
-  const fine = zoomTier(camera.scale) === "detail";
-  const minor = rulerMinorTicks(
-    camera.scale * frame.ptPerUnit,
-    camera.ty + frame.zero[1] * camera.scale,
-    viewportSize[1] || 0,
-    fine,
-  );
+  const { marks, ticks, fine, unitName, workspace } = useRuler("y");
   return (
     <div
       data-v-ruler
-      data-ruler-unit={frame.unit ?? undefined}
+      data-ruler-unit={workspace ? unitName : undefined}
       onPointerDown={
         guideDrag
           ? (e) => {
@@ -192,7 +165,7 @@ export function VRulerStrip() {
               e.preventDefault();
               guideDrag.beginCreate(
                 "vertical",
-                frame.unit !== null ? "workspace" : "page",
+                workspace ? "workspace" : "page",
               );
             }
           : undefined
@@ -207,7 +180,7 @@ export function VRulerStrip() {
         cursor: guideDrag ? "ew-resize" : undefined,
       }}
     >
-      {minor.map((px) => (
+      {ticks.map((px) => (
         <div
           key={`minor:${px}`}
           data-ruler-minor={fine ? "fine" : ""}
@@ -222,7 +195,8 @@ export function VRulerStrip() {
       ))}
       {marks.map((m) => (
         <div
-          key={m.value}
+          key={`${m.run}:${m.value}`}
+          data-ruler-mark={m.value}
           style={{
             position: "absolute",
             top: m.px,

@@ -226,15 +226,18 @@ test.describe("chrome on the pasteboard", () => {
         expect.closeTo(860 + 30 / k, 0),
       ]);
 
-    // A press on the part below the page drags the item.
+    // A press on the part below the page drags the item. Down, so that it
+    // leaves the page: while its top lies on the page it snaps to that
+    // page's lines (the centre line among them, a sideways drag's likely
+    // landing), as smart guides do for an item hanging off the page.
     const before = box(await geometry(page, rect));
     const from = await screenPoint(page, 150, 840);
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
-    await page.mouse.move(from.x + 50, from.y, { steps: 8 });
+    await page.mouse.move(from.x, from.y + 50, { steps: 8 });
     await page.mouse.up();
     await expect
-      .poll(async () => box(await geometry(page, rect))[0])
-      .toBeCloseTo(before[0] + 50 / k, 0);
+      .poll(async () => box(await geometry(page, rect))[1])
+      .toBeCloseTo(before[1] + 50 / k, 0);
   });
 });

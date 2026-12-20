@@ -31,7 +31,7 @@ await viewer.load("/files/brochure.idml"); // URL | ArrayBuffer | Uint8Array | B
   `scrollBy`. Zooming about an anchor keeps the document point under it
   fixed.
 - **Pages** — `pageCount`, `currentPage`, `goToPage(n)`,
-  `layoutMode("single" | "continuous")`,
+  `layoutMode("single" | "continuous" | "spreads")`,
   `renderPageThumbnail(n, { width })` (RGBA8 readback).
 - **Events** — `on("loaded" | "pageChanged" | "zoomChanged" |
 "scrollChanged" | "error", cb)` → unsubscribe function.
@@ -50,8 +50,12 @@ Fonts: register faces before `load` with
 `viewer.registerFont(family, style, bytes)` — same contract as
 `paged-inspect --font-family`.
 
-Pages are drawn where the document places them: a vertical stack by
-default, the pages of a spread side by side (`SessionPageRect.xPt`).
+Pages are drawn where the document places them, else in one column, one
+page under the other. With `layoutMode: "spreads"` (a `createViewer` option
+too) the pages of a spread sit side by side and the spreads make the
+column: in a document with facing pages, page 1 alone on the right, then
+left and right pages in pairs (`SessionPageRect.xPt` is negative for a
+left-hand page).
 
 ## Embedding your own session
 

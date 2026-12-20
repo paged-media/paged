@@ -138,7 +138,7 @@ fn both_is_keep_their_stem_on_the_cpu_lane() {
 #[cfg(feature = "vello-backend")]
 #[test]
 fn both_is_keep_their_stem_in_the_screen_scene() {
-    use paged_gpu::vello_rs::VelloRasterizer;
+    use paged_gpu::vello_rs::{ScreenPage, VelloRasterizer};
     use paged_test_resources::{skip, Resource};
 
     if paged_test_resources::gpu_forced_off() {
@@ -148,7 +148,12 @@ fn both_is_keep_their_stem_in_the_screen_scene() {
     let gpu = VelloRasterizer::new();
     for px_per_pt in SCALES {
         let opts = options(px_per_pt);
-        let rgba = gpu.rasterize_screen_region(&list, PAGE, (0.0, 0.0), false, &opts);
+        let rgba = gpu.rasterize_screen_region(
+            &[ScreenPage::alone(&list, PAGE)],
+            (0.0, 0.0),
+            false,
+            &opts,
+        );
         if rgba.iter().all(|b| *b == 0) {
             skip!(
                 Resource::Gpu,

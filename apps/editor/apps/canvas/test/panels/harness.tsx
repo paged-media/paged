@@ -404,7 +404,11 @@ function FollowPages() {
   useEffect(() => {
     const reread = () => {
       void client
-        .collection<{ selfId: string; sizePt: [number, number] }>("pages")
+        .collection<{
+          selfId: string;
+          sizePt: [number, number];
+          canvasOriginPt: [number, number];
+        }>("pages")
         .then((pages) => {
           const now = handleRef.current;
           if (!now) return;
@@ -414,7 +418,9 @@ function FollowPages() {
               (p, i) =>
                 p.selfId === now.pageIds[i] &&
                 p.sizePt[0] === now.pageSizesPt?.[i]?.[0] &&
-                p.sizePt[1] === now.pageSizesPt?.[i]?.[1],
+                p.sizePt[1] === now.pageSizesPt?.[i]?.[1] &&
+                p.canvasOriginPt[0] === now.pageOriginsPt?.[i]?.[0] &&
+                p.canvasOriginPt[1] === now.pageOriginsPt?.[i]?.[1],
             );
           if (same) return;
           setHandle({
@@ -422,6 +428,9 @@ function FollowPages() {
             pageCount: pages.length,
             pageIds: pages.map((p) => p.selfId) as typeof now.pageIds,
             pageSizesPt: pages.map((p) => p.sizePt) as typeof now.pageSizesPt,
+            pageOriginsPt: pages.map(
+              (p) => p.canvasOriginPt,
+            ) as typeof now.pageOriginsPt,
           });
         })
         .catch(() => undefined);

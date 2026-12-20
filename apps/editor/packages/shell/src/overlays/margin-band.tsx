@@ -18,7 +18,8 @@
  */
 
 // Editor ADR 300 — the markup margin band (extensions ADR 349 amendment 1,
-// C5): a column beside each page holding a bundle's balloons (Word's
+// C5): a column beside each page (beside its spread, where pages touch:
+// the left page's on the left) holding a bundle's balloons (Word's
 // tracked-change balloons and comment threads), each level with the first
 // line of the text it is anchored to. The host owns the geometry: anchors
 // are read from the engine's selection geometry (the rects the selection
@@ -39,6 +40,11 @@ import type {
 import { onDocumentChange } from "@paged-media/client";
 import type * as Api from "@paged-media/plugin-api";
 
+import {
+  pageNeighbours,
+  spreadOnCanvas,
+  spreadRectOnCanvas,
+} from "../cockpit/canvas-frame/page-layout";
 import { activeScopeContext } from "../registries/context-bar";
 import type { MarginBandContribution } from "../registries/context-bar";
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
@@ -63,6 +69,30 @@ export interface AnchorBox {
   topPt: number;
   widthPt: number;
   heightPt: number;
+}
+
+/** Where a page's balloons go: their column, shared by the pages of its
+ *  spread that use the same side, and the edge of the spread it is beside. */
+interface BandPlace {
+  column: string;
+  side: "left" | "right";
+  edgePt: number;
+}
+
+function bandPlaces(pageRects: OverlayProps["pageRects"]) {
+  const rects = [...pageRects.values()];
+  const out = new Map<string, BandPlace>();
+  [...pageRects.keys()].forEach((id, i) => {
+    const beside = pageNeighbours(rects, i);
+    const spread = spreadRectOnCanvas(rects, i)!;
+    const side = beside.right && !beside.left ? "left" : "right";
+    out.set(String(id), {
+      column: `${spreadOnCanvas(rects, i)[0]}:${side}`,
+      side,
+      edgePt: side === "left" ? spread.x : spread.x + spread.w,
+    });
+  });
+  return out;
 }
 
 /** One balloon to lay out. */
@@ -341,13 +371,20 @@ export function MarginBandView(
     columns.set(band.id, x);
     x += (band.width ?? BALLOON_WIDTH_PX) * inv + gapPt;
   }
+  const places = bandPlaces(props.pageRects);
   const inputs: BalloonInput[] = [];
   for (const it of items) {
     const anchor = anchors.get(it.key);
-    if (!anchor || !props.pageRects.has(anchor.pageId as Api.PageId)) continue;
+    const pr = props.pageRects.get(anchor?.pageId as Api.PageId);
+    if (!anchor || !pr) continue;
     inputs.push({
       key: it.key,
-      anchor,
+      // Level in the column it goes to, down the canvas.
+      anchor: {
+        ...anchor,
+        pageId: places.get(anchor.pageId)!.column,
+        topPt: pr.y + anchor.topPt,
+      },
       heightPt: (heights.get(it.key) ?? BALLOON_HEIGHT_PX) * inv,
     });
   }
@@ -360,25 +397,36 @@ export function MarginBandView(
         const pr = anchor
           ? props.pageRects.get(anchor.pageId as Api.PageId)
           : undefined;
-        if (!anchor || top === undefined || !pr) return null;
+        const place = anchor ? places.get(anchor.pageId) : undefined;
+        if (!anchor || top === undefined || !pr || !place) return null;
         const widthPx = it.band.width ?? BALLOON_WIDTH_PX;
-        const beside = pr.x + pr.w + (columns.get(it.band.id) ?? gapPt);
-        // The rightmost place on screen, in page space.
+        const off = columns.get(it.band.id) ?? gapPt;
+        const onLeft = place.side === "left";
+        // The last place on screen on its side, in page space.
+        const minX = (BALLOON_GAP_PX - props.camera.tx) * inv;
         const maxX =
           viewWidthPx === null
             ? Infinity
             : (viewWidthPx - widthPx - BALLOON_GAP_PX - props.camera.tx) * inv;
-        const bx = Math.max(pr.x, Math.min(beside, maxX));
-        const by = pr.y + top;
+        const widthPt = widthPx * inv;
+        const bx = onLeft
+          ? Math.min(
+              pr.x + pr.w - widthPt,
+              viewWidthPx === null
+                ? place.edgePt - off - widthPt
+                : Math.max(place.edgePt - off - widthPt, minX),
+            )
+          : Math.max(pr.x, Math.min(place.edgePt + off, maxX));
+        const by = top;
         const hPx = heights.get(it.key) ?? BALLOON_HEIGHT_PX;
-        const ax = pr.x + anchor.leftPt + anchor.widthPt;
+        const ax = pr.x + anchor.leftPt + (onLeft ? 0 : anchor.widthPt);
         const ay = pr.y + anchor.topPt + anchor.heightPt;
         const active = anchorTouched(contentSelection, it.item.anchor);
         const color = it.item.color ?? "var(--overlay-selection)";
         return (
           <g key={it.key}>
             <polyline
-              points={`${ax},${ay} ${pr.x + pr.w},${ay} ${bx},${by + 10 * inv}`}
+              points={`${ax},${ay} ${place.edgePt},${ay} ${onLeft ? bx + widthPt : bx},${by + 10 * inv}`}
               fill="none"
               stroke={color}
               strokeWidth={(active ? 1.5 : 1) * inv}
@@ -389,7 +437,7 @@ export function MarginBandView(
             <foreignObject
               x={bx}
               y={by}
-              width={widthPx * inv}
+              width={widthPt}
               height={(hPx + 2) * inv}
               pointerEvents="auto"
             >

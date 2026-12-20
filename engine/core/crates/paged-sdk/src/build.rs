@@ -22,12 +22,15 @@
 //! scene"). Any viewer-specific divergence from the engine's stock
 //! `build_document` must happen here, where the test will see it.
 
+use paged_model::PageArrangement;
 use paged_renderer::{pipeline, BuiltDocument, BytesResolver, Document, PipelineOptions};
 
 /// Parse-and-build as the viewer does it: stock `PipelineOptions`
 /// plus the session's font fallback + registered-face resolver. No
 /// exporter side-channels (`collect_glyph_runs` /
-/// `collect_link_regions` stay off — the viewer only paints).
+/// `collect_link_regions` stay off — the viewer only paints). The pages
+/// stack, the viewer's published layout; a host that wants spreads side by
+/// side arranges the built document again (engine ADR 1011, amendment 2).
 pub fn viewer_build(
     document: &Document,
     font: Option<&[u8]>,
@@ -38,5 +41,7 @@ pub fn viewer_build(
         assets: Some(fonts),
         ..PipelineOptions::default()
     };
-    pipeline::build_document(document, &opts).map_err(|e| format!("build: {e}"))
+    let mut built = pipeline::build_document(document, &opts).map_err(|e| format!("build: {e}"))?;
+    built.arrange_pages(PageArrangement::Stack);
+    Ok(built)
 }

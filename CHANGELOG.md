@@ -20,6 +20,8 @@ repeated here.
   `viewer.resize()` and `viewer.registerFont()`; `contentBounds`; a camelCase session
   surface (`ViewerSessionApi`, `adaptSession`), which `createViewer` accepts beside the
   wasm's own names.
+- **Viewer:** the layout `"spreads"` lays the pages of a spread side by side. The default
+  stays one page under the other.
 - **Extension SDK:** a README for `@paged-media/plugin-sdk`; `explainApiMismatch` and
   `API_GENERATION_RANGE`; the API version reference
   (`platform/extensions/docs/reference/api-version.md`).
@@ -47,6 +49,9 @@ repeated here.
   Saves are atomic, and JSON output carries no stack traces.
 - **Viewer:** the viewer follows the canvas's size and the device pixel ratio and presents
   again; pages are placed at their x origin, so the pages of a spread sit side by side.
+- **Editor:** the pages of a spread sit side by side on the canvas and meet at the spine. The
+  rulers count from the spread in view, in the unit chosen in Settings, and a guide dragged
+  out of one lands where the ruler says.
 - **Editor:** keyboard shortcuts resolve by keyboard layout; the locale follows the
   browser; a panel or dialog that fails no longer takes the editor with it; a refused
   mutation is reported.
@@ -71,7 +76,7 @@ repeated here.
   sweep (table lines, layer removal, sections, text on a path, endnotes, flags and effect
   bags).
 - **IDML:** references are decoded once on import and escaped once on export; edited
-  swatches are written.
+  swatches are written; a vertical guide on a right-hand page lies where InDesign has it.
 - **Editor:** a restored checkpoint is discarded only after the new one is written;
   library saves hold a lock across tabs; an engine trap is fatal instead of leaving a
   half-working editor.

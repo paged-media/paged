@@ -25,16 +25,27 @@
 //! width and height past the trim on each side, so the CPU lane's tile
 //! stays a bounded raster. The paper is the trim alone.
 //!
+//! Where a page touches the page beside it in its spread ([`PageJoins`],
+//! engine ADR 1011, amendment 2) the neighbour draws its own part of what
+//! crosses the spine, so a page is cut there: [`JOIN_OVERLAP_PT`] past the
+//! trim, under (or over) the neighbour, which a lane then cuts at the trim
+//! itself for the page drawn last. The overlap leaves no pasteboard showing
+//! between two antialiased edges at any zoom.
+//!
 //! The CPU lane draws exactly [`screen_extent`] as its tile; the GPU lane
 //! draws the whole display list over the paper and clips it to the same
 //! rect when the artwork reaches past it ([`ScreenExtent::clipped`]). The
 //! proof views (editor ADR 1212) mask the pasteboard over either.
 
-use paged_compose::{DisplayList, Rect};
+use paged_compose::{DisplayList, PageJoins, Rect};
 
 /// Padding (pt) around what the display list reports it paints: the
 /// extent walk rounds antialiasing and caps off.
 const PAINT_PAD_PT: f32 = 1.0;
+
+/// How far past an edge it shares with its neighbour a page still draws, pt:
+/// more than a device pixel at the smallest zoom (5 %).
+pub const JOIN_OVERLAP_PT: f32 = 24.0;
 
 /// Where a page draws on screen, page-local pt (`(0, 0)` = the trim's
 /// top-left).
@@ -69,10 +80,21 @@ pub fn pasteboard_reach(width_pt: f32, height_pt: f32) -> Rect {
 
 /// The part of the canvas a page with `list` draws on screen (see the
 /// module docs).
-pub fn screen_extent(list: &DisplayList, width_pt: f32, height_pt: f32) -> ScreenExtent {
+pub fn screen_extent(
+    list: &DisplayList,
+    width_pt: f32,
+    height_pt: f32,
+    joins: PageJoins,
+) -> ScreenExtent {
     let trim = [0.0, 0.0, width_pt.max(0.0), height_pt.max(0.0)];
     let reach = pasteboard_reach(width_pt.max(0.0), height_pt.max(0.0));
-    let reach = [reach.x, reach.y, reach.x + reach.w, reach.y + reach.h];
+    let mut reach = [reach.x, reach.y, reach.x + reach.w, reach.y + reach.h];
+    if joins.left.is_some() {
+        reach[0] = -JOIN_OVERLAP_PT;
+    }
+    if joins.right.is_some() {
+        reach[2] = trim[2] + JOIN_OVERLAP_PT;
+    }
     let painted = paged_compose::extent::painted_bounds(list)
         .filter(|b| b.x.is_finite() && b.y.is_finite() && b.w.is_finite() && b.h.is_finite());
     let Some(p) = painted else {
@@ -136,26 +158,59 @@ mod tests {
 
     #[test]
     fn a_page_that_stays_inside_its_trim_draws_its_trim() {
-        let e = screen_extent(&page_with(&[[10.0, 10.0, 50.0, 50.0]]), 200.0, 300.0);
+        let e = screen_extent(
+            &page_with(&[[10.0, 10.0, 50.0, 50.0]]),
+            200.0,
+            300.0,
+            PageJoins::default(),
+        );
         assert_eq!(e.edges(), [0.0, 0.0, 200.0, 300.0]);
         assert!(!e.clipped);
         // A blank page too.
-        let e = screen_extent(&DisplayList::new(), 200.0, 300.0);
+        let e = screen_extent(&DisplayList::new(), 200.0, 300.0, PageJoins::default());
         assert_eq!(e.edges(), [0.0, 0.0, 200.0, 300.0]);
     }
 
     #[test]
     fn bleed_artwork_grows_the_extent_by_what_it_paints() {
         // A background that bleeds 9 pt on every side.
-        let e = screen_extent(&page_with(&[[-9.0, -9.0, 218.0, 318.0]]), 200.0, 300.0);
+        let e = screen_extent(
+            &page_with(&[[-9.0, -9.0, 218.0, 318.0]]),
+            200.0,
+            300.0,
+            PageJoins::default(),
+        );
         assert_eq!(e.edges(), [-10.0, -10.0, 210.0, 310.0]);
         assert!(!e.clipped);
     }
 
     #[test]
     fn the_pasteboard_reach_cuts_what_lies_further_out() {
-        let e = screen_extent(&page_with(&[[-500.0, 20.0, 50.0, 50.0]]), 200.0, 300.0);
+        let e = screen_extent(
+            &page_with(&[[-500.0, 20.0, 50.0, 50.0]]),
+            200.0,
+            300.0,
+            PageJoins::default(),
+        );
         assert_eq!(e.edges(), [-200.0, 0.0, 200.0, 300.0]);
+        assert!(e.clipped);
+    }
+
+    #[test]
+    fn a_page_beside_another_is_cut_at_the_spine() {
+        // A picture across the spine, half a page into the neighbour, and
+        // bleeding off the outer edge.
+        let joins = PageJoins {
+            right: Some(paged_compose::PageJoin {
+                top: 0.0,
+                bottom: 300.0,
+                over: false,
+            }),
+            left: None,
+        };
+        let list = page_with(&[[-9.0, 20.0, 309.0, 50.0]]);
+        let e = screen_extent(&list, 200.0, 300.0, joins);
+        assert_eq!(e.edges(), [-10.0, 0.0, 200.0 + JOIN_OVERLAP_PT, 300.0]);
         assert!(e.clipped);
     }
 }

@@ -26,7 +26,11 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { CameraBuffer } from "@paged-media/client";
 
-import { WorkerRenderer, type RendererWasm } from "../../src/worker/render";
+import {
+  WorkerRenderer,
+  type PageInfo,
+  type RendererWasm,
+} from "../../src/worker/render";
 
 type Call = [string, ...unknown[]];
 
@@ -65,12 +69,20 @@ function wasm(extent: number[] | undefined): RendererWasm {
 
 const camera = { scale: 1, tx: 0, ty: 0, rotation: 0 };
 
+/** The tiles are asked for at 2 px per pt, unless a test says otherwise. */
+const TILE_PX = 200;
+/** As the engine makes a tile: its extent, rounded up to whole pixels. */
+const bitmapOf = (wPt: number, hPt: number, perPt = TILE_PX / 100) => ({
+  width: Math.ceil(wPt * perPt),
+  height: Math.ceil(hPt * perPt),
+});
+
+let bitmap = bitmapOf(100, 80);
 let restore: typeof globalThis.createImageBitmap | undefined;
 beforeEach(() => {
   restore = globalThis.createImageBitmap;
   globalThis.createImageBitmap = (async () => ({
-    width: 110,
-    height: 90,
+    ...bitmap,
     close() {},
   })) as unknown as typeof globalThis.createImageBitmap;
 });
@@ -78,7 +90,8 @@ afterEach(() => {
   globalThis.createImageBitmap = restore!;
 });
 
-async function rendered(extent: number[] | undefined) {
+async function rendered(extent: number[] | undefined, tilePx = TILE_PX) {
+  bitmap = bitmapOf(extent?.[2] ?? 100, extent?.[3] ?? 80, tilePx / 100);
   const { canvas, calls } = fakeCanvas();
   const r = new WorkerRenderer(
     canvas,
@@ -87,13 +100,14 @@ async function rendered(extent: number[] | undefined) {
     1,
     400,
     300,
+    { snapshotWidthPx: tilePx },
   );
   r.refreshLayout();
   const internals = r as unknown as {
     draw(c: typeof camera): void;
     loadTile(pageId: string, widthPx: number): Promise<void>;
   };
-  await internals.loadTile("p1", 256);
+  await internals.loadTile("p1", tilePx);
   calls.length = 0;
   return { r, calls, draw: () => internals.draw(camera) };
 }
@@ -108,6 +122,19 @@ describe("the CPU lane's page", () => {
     const image = calls.find((c) => c[0] === "drawImage");
     expect(image?.slice(2)).toEqual([-10, -10, 110, 90]);
     expect(calls.some((c) => c[0] === "strokeRect")).toBe(true);
+  });
+
+  test("a tile rounded up to whole pixels is not squeezed into its extent", async () => {
+    // 256 px across the trim: 110 × 90 pt are 281.6 × 230.4 px, so the tile
+    // is 282 × 231, and one of its pixels stays 100/256 pt.
+    const { calls, draw } = await rendered([-10, -10, 110, 90], 256);
+    draw();
+    const [x, y, w, h] = calls
+      .find((c) => c[0] === "drawImage")!
+      .slice(2) as number[];
+    expect([x, y]).toEqual([-10, -10]);
+    expect(w).toBeCloseTo((282 * 100) / 256, 9);
+    expect(h).toBeCloseTo((231 * 100) / 256, 9);
   });
 
   test("an engine that reports no extent draws its tile over the trim", async () => {
@@ -126,5 +153,125 @@ describe("the CPU lane's page", () => {
     calls.length = 0;
     draw();
     expect(calls.some((c) => c[0] === "strokeRect")).toBe(true);
+  });
+});
+
+/** Engine ADR 1011, amendment 2 — two facing 100 × 80 pt pages that touch
+ *  at x = 100: the right one is shorter and starts 10 pt down. */
+function facing(): RendererWasm {
+  const info = [
+    ["left", 100, 80, 0, 0, 0, 0, 10, 70],
+    ["right", 100, 60, 100, 10, 0, 60, 0, 0],
+  ] as const;
+  return {
+    pageCount: () => 2,
+    pageInfo: (i) => [...info[i]!] as unknown as PageInfo,
+    renderTilePng: () => new Uint8Array([1]),
+    // What crosses the spine: 24 pt past the shared edge on both pages.
+    screenExtent: (id) => (id === "left" ? [0, 0, 124, 80] : [-24, 0, 124, 60]),
+  };
+}
+
+describe("two pages that meet at the spine", () => {
+  async function spread(scale: number, tx = 0) {
+    const { canvas, calls } = fakeCanvas();
+    const r = new WorkerRenderer(
+      canvas,
+      facing(),
+      CameraBuffer.allocate(),
+      1,
+      900,
+      300,
+      { snapshotWidthPx: TILE_PX },
+    );
+    r.refreshLayout();
+    const internals = r as unknown as {
+      draw(c: typeof camera): void;
+      loadTile(pageId: string, widthPx: number): Promise<void>;
+    };
+    bitmap = bitmapOf(124, 80);
+    await internals.loadTile("left", TILE_PX);
+    bitmap = bitmapOf(124, 60);
+    await internals.loadTile("right", TILE_PX);
+    calls.length = 0;
+    internals.draw({ scale, tx, ty: 0, rotation: 0 });
+    return calls;
+  }
+
+  test("the second page starts on a whole device pixel, its tile cut there", async () => {
+    // The spine at 100 pt falls at 133.5 px: the meeting edge is 134.
+    const scale = 1.33;
+    const calls = await spread(scale, 0.5);
+    const edge = (134 - 0.5) / scale;
+    const [left, right] = calls.filter((c) => c[0] === "drawImage");
+    // The first page runs on under the second with its whole tile.
+    expect(left!.slice(2)).toEqual([0, 0, 124, 80]);
+    const [, , sx, , sw, , dx, dy, dw, dh] = right as number[];
+    expect(dx).toBeCloseTo(edge, 9);
+    expect([dy, dh]).toEqual([10, 60]);
+    expect(dx! + dw!).toBeCloseTo(200, 9);
+    // 2 px of bitmap a point, from the meeting edge on.
+    expect(sx).toBeCloseTo((edge - 76) * 2, 9);
+    expect(sx! + sw!).toBeCloseTo(248, 9);
+    // Under the edge there is paper, along the part they share.
+    const papers = calls.filter((c) => c[0] === "fillRect").slice(1);
+    expect(papers).toHaveLength(3);
+    const [x, y, w, h] = papers[1]!.slice(1) as number[];
+    expect([y, h]).toEqual([10, 60]);
+    expect(x! + w!).toBeCloseTo(edge + 1 / scale, 9);
+  });
+
+  test("a page that moved without the reply saying so is drawn where it stands now", () => {
+    // Bound on the right, the first page stands right of the spine.
+    const { canvas, calls } = fakeCanvas();
+    const book = facing();
+    const r = new WorkerRenderer(
+      canvas,
+      book,
+      CameraBuffer.allocate(),
+      1,
+      900,
+      300,
+    );
+    r.refreshLayout();
+    const { draw } = r as unknown as { draw(c: typeof camera): void };
+    const papers = () => {
+      calls.length = 0;
+      draw.call(r, camera);
+      return calls.filter((c) => c[0] === "strokeRect" || c[0] === "moveTo");
+    };
+    const before = papers();
+    r.followLayout();
+    expect(papers()).toEqual(before);
+    const info = book.pageInfo;
+    book.pageInfo = (i) => {
+      const [id, w, h, , y] = info(i)!;
+      return [id, w, h, i === 0 ? 500 : 300, y];
+    };
+    r.followLayout();
+    expect(papers().map((c) => c.slice(1))).toEqual([
+      [500, 0, 100, 80],
+      [300, 10, 100, 60],
+    ]);
+  });
+
+  test("no edge is drawn between them; what sticks out keeps its own", async () => {
+    const calls = await spread(1);
+    expect(calls.some((c) => c[0] === "strokeRect")).toBe(false);
+    const lines = calls
+      .filter((c) => c[0] === "moveTo" || c[0] === "lineTo")
+      .map((c) => c.slice(1) as [number, number]);
+    const segments = lines.flatMap((p, i) =>
+      i % 2 === 0 ? [[p, lines[i + 1]!] as const] : [],
+    );
+    const atSpine = segments
+      .filter(([a, b]) => a[0] === 100 && b[0] === 100)
+      .map(([a, b]) => [a[1], b[1]]);
+    // The left page above and below the shorter right page; nothing of the
+    // right page's own left side.
+    expect(atSpine).toEqual([
+      [0, 10],
+      [70, 80],
+    ]);
   });
 });

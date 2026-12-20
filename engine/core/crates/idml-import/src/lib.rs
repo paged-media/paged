@@ -40,6 +40,7 @@ mod effect_xml;
 pub mod fonts_xml;
 mod frame_fitting;
 pub mod graphic;
+pub mod ruler_guide;
 pub mod spread;
 pub mod story;
 pub mod style_lists;

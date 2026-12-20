@@ -35,3 +35,8 @@ never a percentage (UXI-PRF-003, UX audit F-53). The fit is unchanged: page 1, f
 canvas attaches; a later change of the canvas's size keeps the document point at the centre
 instead of fitting again
 ([ADR 1208](1208-docks-are-resizable-and-the-workspace-adapts.md)).
+
+## Amendment 2026-12-19
+
+The open fits the first SPREAD: page 1 alone in a document with facing pages, as before, and the
+whole spread where the first one has several pages (engine ADR 1011, amendment 2).

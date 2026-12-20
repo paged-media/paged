@@ -23,30 +23,15 @@
 // through the editor's location trail exactly as Layout ▸ Go back does.
 
 import {
+  pagesRect,
   useCamera,
   useDocument,
   useNavigationHistoryState,
   type ZoomStrategy,
 } from "@paged-media/shell";
 
-import { fitCamera, layoutPages, type PageRect } from "../../../ui/layout";
+import { fitCamera, layoutPages } from "../../../ui/layout";
 import { useAnimatedCamera } from "../../../ui/useAnimatedCamera";
-
-/** The rect around `rects` (every edge of every page in it). */
-export function unionRect(rects: readonly PageRect[]): PageRect | null {
-  if (rects.length === 0) return null;
-  let x0 = Infinity;
-  let y0 = Infinity;
-  let x1 = -Infinity;
-  let y1 = -Infinity;
-  for (const r of rects) {
-    x0 = Math.min(x0, r.x);
-    y0 = Math.min(y0, r.y);
-    x1 = Math.max(x1, r.x + r.w);
-    y1 = Math.max(y1, r.y + r.h);
-  }
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-}
 
 export interface PageCamera {
   /** Fit the pages `ids` whole (one page, or a spread's), recorded as a
@@ -71,10 +56,9 @@ export function usePageCamera(): PageCamera {
       if (vw < 10 || vh < 10) return false;
       const rects = layoutPages(handle.pageSizesPt, handle.pageOriginsPt);
       const order = handle.pageIds.map(String);
-      const box = unionRect(
-        ids
-          .map((id) => rects[order.indexOf(id)])
-          .filter((r): r is PageRect => r !== undefined),
+      const box = pagesRect(
+        rects,
+        ids.map((id) => order.indexOf(id)),
       );
       if (!box) return false;
       animate(fitCamera(vw, vh, box, 40, peekCamera().rotation ?? 0), {

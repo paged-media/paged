@@ -10,6 +10,7 @@
     "./control-bar-ui": "./src/control-bar-ui.ts",
     "./ai-assistant-ui": "./src/ai-assistant-ui.ts",
     "./rail": "./src/chrome/rail/ToolRail.tsx",
+    "./page-layout": "./src/cockpit/canvas-frame/page-layout.ts",
     "./state/*": "./src/state/*.ts",
     "./state/*.tsx": "./src/state/*.tsx",
     "./tailwind.config": "./tailwind.config.ts",

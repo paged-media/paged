@@ -227,6 +227,29 @@ describe("pages", () => {
     const last = session.presents.at(-1);
     expect(last?.onlyPage).toBe(1);
     expect(viewer.layoutMode()).toBe("single");
+    expect(session.spreads).toBe(false);
+  });
+
+  it("stacks the pages unless the host asks for spreads", async () => {
+    const { viewer, session } = await makeViewer();
+    await viewer.load(IDML);
+    expect(viewer.layoutMode()).toBe("continuous");
+    expect(session.spreads).toBe(false);
+
+    viewer.layoutMode("spreads");
+    expect(session.spreads).toBe(true);
+    // Page 3 is the right-hand page beside page 2: the camera goes across.
+    viewer.setZoom(2);
+    viewer.goToPage(1);
+    const left = viewer.scroll;
+    viewer.goToPage(2);
+    expect(viewer.scroll.y).toBeCloseTo(left.y);
+    expect(viewer.scroll.x).toBeCloseTo(left.x - 612 * viewer.zoom);
+    expect(viewer.currentPage).toBe(2);
+    expect(session.presents.at(-1)?.onlyPage).toBeNull();
+
+    viewer.layoutMode("continuous");
+    expect(session.spreads).toBe(false);
   });
 
   it("renderPageThumbnail delegates with the requested width", async () => {

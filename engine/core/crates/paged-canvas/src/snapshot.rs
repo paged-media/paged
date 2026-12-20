@@ -908,7 +908,7 @@ pub fn render_screen_tile_png(
         return Err(SnapshotError::InvalidWidth(0));
     }
     let dpi = target_width_px as f32 / page.width_pt.max(1e-3) * 72.0;
-    let extent = paged_gpu::screen::screen_extent(&page.list, page.width_pt, page.height_pt).rect;
+    let extent = crate::view::page_extent(page).rect;
     let list = page.list.translated_for_raster(-extent.x, -extent.y);
     // v92 (engine ADR 1391) — the plate view when the screen shows plates.
     let list = model.screen_list(

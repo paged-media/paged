@@ -76,14 +76,13 @@ import {
   type OptimisticGuide,
 } from "../../state/guide-drag-context";
 import { layoutPageRects, type ShellPageRect } from "./page-layout";
+import { snapToRuler, useRulerFrame } from "./ruler-frame";
 import { queryEditor, useEditorRoot } from "../../state/editor-root";
 import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import { useInteractionCoordinator } from "../../interaction/coordinator";
 
-/** Whole-pt snap (GD spec: release snaps to whole pt). */
-function snapPt(v: number): number {
-  return Math.round(v);
-}
+/** Whether two positions are the same place (the engine keeps f32s). */
+const samePlace = (a: number, b: number): boolean => Math.abs(a - b) < 1e-3;
 
 /** Re-derive the positional `Guide/<spread>/<index>` id for every
  *  guide from its per-spread order, matching how the engine addresses
@@ -117,23 +116,36 @@ function pageForDoc(
   return null;
 }
 
+/** A spread and its pages, in the order a guide's `pageIndex` counts. */
+interface SpreadPages {
+  id: string;
+  pageIds: readonly PageId[];
+}
+
 /** The guides mirror rebuilt from each spread's live `guides` set
- *  (`pageIndex` is spread-local: mapped to a document page id through each
- *  spread's running page offset). Null when the read fails. Outside the
- *  component: the React Compiler does not compile a conditional inside a
- *  `try` (ADR 229). */
+ *  (`pageIndex` counts the spread's own pages), and the pages of every
+ *  spread. Null when the read fails. Outside the component: the React
+ *  Compiler does not compile a conditional inside a `try` (ADR 229). */
 async function guidesFromSpreads(
   client: ReturnType<typeof useCanvasClient>,
   handle: { pageIds: string[] } | null,
-): Promise<{ spreadIds: string[]; mirror: OptimisticGuide[] } | null> {
+): Promise<{ spreads: SpreadPages[]; mirror: OptimisticGuide[] } | null> {
   try {
-    const spreads = await client.collection<SpreadSummary>("spreads");
+    const summaries = await client.collection<SpreadSummary>("spreads");
     const pages = handle?.pageIds ?? [];
+    const spreads: SpreadPages[] = [];
     const mirror: OptimisticGuide[] = [];
     let pageOffset = 0;
-    for (const sp of spreads) {
+    for (const sp of summaries) {
+      const pageIds = (
+        sp.pageIds?.length
+          ? sp.pageIds
+          : pages.slice(pageOffset, pageOffset + sp.pageCount)
+      ) as PageId[];
+      spreads.push({ id: sp.selfId, pageIds });
       for (const g of (sp.guides ?? []) as GuideSummary[]) {
-        const pageId = pages[pageOffset + (g.pageIndex ?? 0)] ?? pages[0];
+        const pageId =
+          pageIds[Math.min(g.pageIndex ?? 0, pageIds.length - 1)] ?? pages[0];
         if (!pageId) continue;
         mirror.push({
           id: g.id,
@@ -141,15 +153,17 @@ async function guidesFromSpreads(
           orientation: g.orientation,
           pageId,
           position: g.position,
+          locked: g.locked,
         });
       }
       pageOffset += sp.pageCount;
     }
-    return { spreadIds: spreads.map((s) => s.selfId), mirror };
+    return { spreads, mirror };
   } catch {
     return null;
   }
 }
+
 /** Is the client point over a ruler strip? Used to cancel a create
  *  / delete a moved guide. */
 function overRulerAt(clientX: number, clientY: number): boolean {
@@ -160,7 +174,7 @@ function overRulerAt(clientX: number, clientY: number): boolean {
 export function GuideDragController() {
   const root = useEditorRoot();
   const client = useCanvasClient();
-  const { camera } = useCamera();
+  const { camera, viewportSize } = useCamera();
   const { handle } = useDocument();
   const { drag, updateDrag, clearDrag, setGuides } = useGuideDrag();
   // Extensions ADR 340 — a guide of the active context's WORKSPACE goes to
@@ -173,29 +187,24 @@ export function GuideDragController() {
   // re-subscribing every preview tick.
   const currentDrag = useEffectEvent(() => drag);
 
-  // Spread ids for the loaded document, document order. Guides are
-  // spread-scoped; a created guide lands on the spread that owns the
-  // page under the pointer. Most fixtures are single-spread.
-  const spreadIdsRef = useRef<string[]>([]);
+  // The document's spreads with their pages. A guide is its spread's and
+  // names its page by its index there: one dropped on a right-hand page
+  // is the second page's of that spread.
+  const spreadsRef = useRef<SpreadPages[]>([]);
 
-  /** Map a page id to the spread that owns it. Without a page→spread
-   *  wire map we approximate by page order (one-spread-per-page is the
-   *  common multi-spread shape); single-spread docs always return the
-   *  first spread. Part of the documented wire gap. */
-  const spreadForPageId = (pageId: PageId | null): string | null => {
-    const ids = spreadIdsRef.current;
-    if (ids.length === 0) return null;
-    if (ids.length === 1 || !pageId) return ids[0];
-    const pages = handle?.pageIds ?? [];
-    const pageIdx = pages.indexOf(pageId);
-    if (pageIdx < 0) return ids[0];
-    return ids[Math.min(pageIdx, ids.length - 1)];
+  /** Where a guide on page `pageId` belongs. */
+  const placeOfPage = (
+    pageId: PageId,
+  ): { spreadId: string; pageIndex: number } | null => {
+    for (const s of spreadsRef.current) {
+      const pageIndex = s.pageIds.indexOf(pageId);
+      if (pageIndex >= 0) return { spreadId: s.id, pageIndex };
+    }
+    return null;
   };
 
   // ── engine-truth re-sync from `collection("spreads")` (W3.A2) ─────
-  // Rebuild the mirror from each spread's live `guides` set. `pageIndex`
-  // is spread-local; map it to a document page id via each spread's
-  // running page offset (spreads carry their pageCount). The
+  // Rebuild the mirror from each spread's live `guides` set. The
   // GuideSummary already carries the engine's positional id, so we use
   // it directly (no reindex needed). Skipped while a drag is live so a
   // mid-drag Operation push never clobbers the preview.
@@ -203,7 +212,7 @@ export function GuideDragController() {
     if (drag) return;
     const read = await guidesFromSpreads(client, handle);
     if (!read) return; // worker reload / disconnect — keep the current mirror
-    spreadIdsRef.current = read.spreadIds;
+    spreadsRef.current = read.spreads;
     setGuides(read.mirror);
   });
 
@@ -242,12 +251,17 @@ export function GuideDragController() {
     },
   );
 
+  // What the rulers count from and in: a guide lands on what they name.
+  const rulers = useRulerFrame();
+
   /** Resolve a client pointer position to the preview fields for a
    *  drag of the given orientation: which page + page-local coordinate
    *  on the perpendicular axis, and whether the pointer is over a
-   *  ruler. Pure read — both the live preview (onMove) and the commit
-   *  (onUp) call it, so the release uses the freshest position rather
-   *  than a possibly-stale React state snapshot. */
+   *  ruler. The line the preview shows is the place the ruler names
+   *  nearest to the pointer, which is where a release puts the guide.
+   *  Pure read — both the live preview (onMove) and the commit (onUp)
+   *  call it, so the release uses the freshest position rather than a
+   *  possibly-stale React state snapshot. */
   const resolvePreview = useEffectEvent(
     (
       orientation: "horizontal" | "vertical",
@@ -272,20 +286,32 @@ export function GuideDragController() {
         handle?.pageOriginsPt,
       );
       const pageIds = handle?.pageIds ?? [];
-      const hit = pageForDoc(rects, pageIds, doc[0], doc[1]);
-      if (orientation === "horizontal") {
-        return {
-          overRuler,
-          previewDocCoord: doc[1],
-          previewPageId: hit?.pageId ?? null,
-          previewPosition: hit ? doc[1] - hit.rect.y : null,
-        };
+      const horizontal = orientation === "horizontal";
+      const under = pageForDoc(rects, pageIds, doc[0], doc[1]);
+      let at = snapToRuler(
+        rulers,
+        camera,
+        viewportSize,
+        horizontal ? "y" : "x",
+        horizontal ? doc[1] : doc[0],
+      );
+      // That place may lie across the spine, on the facing page; past the
+      // page's edge with no page there, the guide stays on the edge.
+      const hit = under
+        ? ((horizontal
+            ? pageForDoc(rects, pageIds, doc[0], at)
+            : pageForDoc(rects, pageIds, at, doc[1])) ?? under)
+        : null;
+      const from = hit ? (horizontal ? hit.rect.y : hit.rect.x) : 0;
+      if (hit) {
+        const size = horizontal ? hit.rect.h : hit.rect.w;
+        at = Math.min(Math.max(at, from), from + size);
       }
       return {
         overRuler,
-        previewDocCoord: doc[0],
+        previewDocCoord: at,
         previewPageId: hit?.pageId ?? null,
-        previewPosition: hit ? doc[0] - hit.rect.x : null,
+        previewPosition: hit ? at - from : null,
       };
     },
   );
@@ -341,13 +367,14 @@ export function GuideDragController() {
       if (onRuler || d.previewPageId == null || d.previewPosition == null) {
         return;
       }
-      const spreadId = spreadForPageId(d.previewPageId);
-      if (!spreadId) return;
-      const position = snapPt(d.previewPosition);
       const pageId = d.previewPageId;
+      const place = placeOfPage(pageId);
+      if (!place) return;
+      const { spreadId } = place;
+      const position = d.previewPosition;
       const ok = await dispatch({
         op: "insertGuide",
-        args: { spreadId, orientation: d.orientation, position },
+        args: { ...place, orientation: d.orientation, position },
       });
       if (!ok) return;
       setGuides((prev) =>
@@ -371,21 +398,45 @@ export function GuideDragController() {
       setGuides((prev) => reindex(prev.filter((g) => g.id !== target.id)));
       return;
     }
-    // Over a page → moveGuide to the snapped position. Off every
-    // page (pasteboard) or unchanged → no-op (zero mutation).
-    if (d.previewPosition == null) return;
-    const position = snapPt(d.previewPosition);
-    if (position === target.position) return;
-    const movedPage = d.previewPageId ?? target.pageId;
+    // Over a page → the guide goes there. Off every page (pasteboard)
+    // or unchanged → no-op (zero mutation).
+    if (d.previewPosition == null || d.previewPageId == null) return;
+    const position = d.previewPosition;
+    const pageId = d.previewPageId;
+    const place = pageId === target.pageId ? null : placeOfPage(pageId);
+    // Onto another page (over the spine, or down to the next spread): a
+    // guide belongs to its page, so it is made there and taken away here,
+    // in one step. A locked one stays, as moveGuide says.
+    if (place && !target.locked) {
+      const ok = await dispatch({
+        op: "batch",
+        args: {
+          ops: [
+            {
+              op: "insertGuide",
+              args: { ...place, orientation: target.orientation, position },
+            },
+            { op: "deleteGuide", args: { guideId: target.id } },
+          ],
+        },
+      });
+      if (!ok) return;
+      setGuides((prev) =>
+        reindex([
+          ...prev.filter((g) => g.id !== target.id),
+          { ...target, spreadId: place.spreadId, pageId, position },
+        ]),
+      );
+      return;
+    }
+    if (samePlace(position, target.position)) return;
     const ok = await dispatch({
       op: "moveGuide",
       args: { guideId: target.id, position },
     });
     if (!ok) return;
     setGuides((prev) =>
-      prev.map((g) =>
-        g.id === target.id ? { ...g, position, pageId: movedPage } : g,
-      ),
+      prev.map((g) => (g.id === target.id ? { ...g, position } : g)),
     );
   });
 

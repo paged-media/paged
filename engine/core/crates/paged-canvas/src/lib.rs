@@ -86,6 +86,7 @@ pub mod review;
 pub mod scope;
 pub mod selection;
 pub mod snap;
+mod snap_pages;
 pub mod snap_point;
 pub mod snapshot;
 mod snapshot_story;

@@ -167,8 +167,8 @@ export function createPageHandler(): GestureHandler {
       ),
     ];
     if (hover?.insert && hover.pageId === id && !state?.editing) {
-      // The new page comes next in the page order: in the canvas's stack,
-      // in the gap under this one.
+      // The new page comes next in the page order; the mark lies under
+      // this one, where no page of its spread can be.
       const y = h + ARTBOARD_GAP_PT / 2;
       shapes.push({
         pageId: id,

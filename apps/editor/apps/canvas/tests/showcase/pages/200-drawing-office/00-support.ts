@@ -268,31 +268,27 @@ export async function spreadOffset(
 //
 // MEASURED, not assumed (the first draft wrote the SAB camera directly
 // and every click missed): the VIEWPORT'S document space is the app's
-// own `layoutPages` — every page stacked vertically with a 24 pt gap —
+// own `layoutPages` — every page at its place, spreads side by side —
 // and pointer mapping rides the REACT camera, which only `setCamera`
 // (pan/zoom/navigation) writes through to the SAB. So the kit derives
-// a page's layout origin from the live handle's page sizes, pans there
+// a page's layout origin from the live handle, pans there
 // with REAL wheel events (the viewport's own pan lane), and only then
 // maps page-local points through the camera the input handlers use.
-
-const LAYOUT_GAP_PT = 24;
 
 /** The viewport-layout origin of a page (0-based index). */
 export async function layoutOrigin(
   ctx: PageContext,
   pageIndex: number,
 ): Promise<[number, number]> {
-  const sizes = (await ctx.page.evaluate(
-    () =>
+  return ctx.page.evaluate(
+    (i) =>
       (
         globalThis as unknown as {
-          __canvas: { handle: { pageSizesPt: Array<[number, number]> } };
+          __canvas: { handle: { pageOriginsPt: Array<[number, number]> } };
         }
-      ).__canvas.handle.pageSizesPt,
-  )) as Array<[number, number]>;
-  let y = 0;
-  for (let i = 0; i < pageIndex; i += 1) y += sizes[i][1] + LAYOUT_GAP_PT;
-  return [0, y];
+      ).__canvas.handle.pageOriginsPt[i],
+    pageIndex,
+  );
 }
 
 interface WrapAndCamera {

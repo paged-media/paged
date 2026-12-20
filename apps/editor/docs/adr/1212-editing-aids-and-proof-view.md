@@ -156,3 +156,11 @@ a frame's own grid; Proof view sets `proof` and hides nonprinting items, and lea
 both; the document and the history unchanged), `apps/canvas/test/unit/worker-render-extent.test.ts`
 (the tile at its extent, no page edge in a proof), `packages/shell/test/overlays/editing-aids.test.ts`
 (the marks' runs, the pages in view, a frame's grid lines), `apps/canvas/test/unit/commands/view-commands.test.ts`.
+
+## Amendment 2026-12-19 — a proof of a spread is one sheet
+
+The pages of a spread that touch (engine ADR 1011, amendment 2) are proofed as one: the mask leaves
+no bleed at the spine, where the facing page's content is, and the crop marks stand at the corners of
+the spread, none at the spine; the dashed trim of Bleed and Slug has no line there. In the Normal
+view the corners of the spread's bleed are drawn with the page names (`bleedCorners` in
+`page-decorations.tsx`), when the document has a bleed and the view is no overview.

@@ -92,8 +92,10 @@ See [ADR 202](adr/202-render-worker-owns-the-canvas.md); the engine's side is
   redraws only when the camera generation changed or a page was marked dirty. The GPU path
   calls the engine's `presentFrame`. The CPU path asks the engine for one PNG tile per
   visible page (256 px wide by default), caches it and blits it under the camera transform.
-- Page positions are computed in TypeScript (`apps/canvas/src/ui/layout.ts`, shared by
-  both threads): pages are stacked vertically; spreads are not laid side by side.
+- Page positions come from the engine (`DocumentHandle.pageOriginsPt`, engine ADR 1011): the pages
+  of a spread side by side, the spreads down the canvas, a placed page where it was put.
+  `packages/shell/src/cockpit/canvas-frame/page-layout.ts` turns them into rectangles for both
+  threads (`apps/canvas/src/ui/layout.ts` hands them on).
 
 ## Input: pointer, gestures, text
 

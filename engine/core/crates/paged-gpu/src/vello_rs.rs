@@ -103,7 +103,7 @@ use std::sync::Arc;
 #[cfg(test)]
 use paged_compose::Color as ComposeColor;
 use paged_compose::{
-    BlendMode as ComposeBlendMode, DisplayCommand, DisplayList, LayerEffect, Paint,
+    BlendMode as ComposeBlendMode, DisplayCommand, DisplayList, LayerEffect, PageJoins, Paint,
 };
 use vello::kurbo;
 use vello::peniko::{
@@ -437,7 +437,8 @@ fn build_scene(list: &DisplayList, options: &RasterOptions) -> Scene {
 /// page's artwork over them, clipped to the page's
 /// [`crate::screen::screen_extent`] when it reaches past it — the rect the
 /// CPU lane's tile covers, so the two lanes show the same bleed and the
-/// same pasteboard.
+/// same pasteboard. `joins` is where the page touches its neighbours
+/// (engine ADR 1011, amendment 2; see `vello_page`).
 ///
 /// `image_px_per_pt` is the device scale the placed pictures are decoded
 /// for (engine ADR 1311; `None`: at their recorded size).
@@ -451,27 +452,10 @@ pub fn screen_page_scene(
     list: &DisplayList,
     width_pt: f32,
     height_pt: f32,
+    joins: PageJoins,
     border: bool,
     image_px_per_pt: Option<f32>,
 ) -> Scene {
-    let mut scene = Scene::new();
-    let trim = kurbo::Rect::new(0.0, 0.0, width_pt as f64, height_pt as f64);
-    scene.fill(
-        Fill::NonZero,
-        kurbo::Affine::IDENTITY,
-        PenikoColor::from_rgba8(255, 255, 255, 255),
-        None,
-        &trim,
-    );
-    if border {
-        scene.stroke(
-            &kurbo::Stroke::new(1.0),
-            kurbo::Affine::IDENTITY,
-            PenikoColor::from_rgba8(180, 180, 180, 255),
-            None,
-            &trim,
-        );
-    }
     let content = build_scene_with_transform_filtered(
         list,
         kurbo::Affine::IDENTITY,
@@ -480,32 +464,40 @@ pub fn screen_page_scene(
         None,
         image_px_per_pt.map(f64::from),
     );
-    let extent = crate::screen::screen_extent(list, width_pt, height_pt);
-    if extent.clipped {
-        let [x0, y0, x1, y1] = extent.edges();
-        scene.push_clip_layer(
-            Fill::NonZero,
-            kurbo::Affine::IDENTITY,
-            &kurbo::Rect::new(x0 as f64, y0 as f64, x1 as f64, y1 as f64),
-        );
-        scene.append(&content, None);
-        scene.pop_layer();
-    } else {
-        scene.append(&content, None);
+    let extent = crate::screen::screen_extent(list, width_pt, height_pt, joins);
+    crate::vello_page::screen_page(width_pt, height_pt, joins, border, extent, &content)
+}
+
+/// One page of [`VelloRasterizer::rasterize_screen_region`].
+pub struct ScreenPage<'a> {
+    pub list: &'a DisplayList,
+    pub size_pt: (f32, f32),
+    /// Where it sits on the canvas, pt.
+    pub origin_pt: (f32, f32),
+    pub joins: PageJoins,
+}
+
+impl<'a> ScreenPage<'a> {
+    /// A page with no neighbour, at the canvas's origin.
+    pub fn alone(list: &'a DisplayList, size_pt: (f32, f32)) -> Self {
+        ScreenPage {
+            list,
+            size_pt,
+            origin_pt: (0.0, 0.0),
+            joins: PageJoins::default(),
+        }
     }
-    scene
 }
 
 impl VelloRasterizer {
-    /// Engine ADR 1306 — render the GPU lane's screen scene of a page
+    /// Engine ADR 1306 — render the GPU lane's screen scenes of `pages`
     /// ([`screen_page_scene`]) over the region `origin_pt` + `options`'
     /// page size at `options.dpi`, onto `options.background`: what the
     /// editor's screen shows of that region, for the screen parity test
     /// against the CPU lane's tile. Empty when no GPU device is available.
     pub fn rasterize_screen_region(
         &self,
-        list: &DisplayList,
-        page_size_pt: (f32, f32),
+        pages: &[ScreenPage<'_>],
         origin_pt: (f32, f32),
         border: bool,
         options: &RasterOptions,
@@ -523,21 +515,18 @@ impl VelloRasterizer {
         }
         let state = state_borrow.as_mut().unwrap();
         let scale = (options.dpi / 72.0) as f64;
-        let page = screen_page_scene(
-            list,
-            page_size_pt.0,
-            page_size_pt.1,
-            border,
-            Some(scale as f32),
-        );
         let mut scene = Scene::new();
-        scene.append(
-            &page,
-            Some(
-                kurbo::Affine::scale(scale)
-                    * kurbo::Affine::translate((-origin_pt.0 as f64, -origin_pt.1 as f64)),
-            ),
-        );
+        for page in pages {
+            let (w, h) = page.size_pt;
+            let at = kurbo::Vec2::new(
+                (page.origin_pt.0 - origin_pt.0) as f64,
+                (page.origin_pt.1 - origin_pt.1) as f64,
+            );
+            scene.append(
+                &screen_page_scene(page.list, w, h, page.joins, border, Some(scale as f32)),
+                Some(kurbo::Affine::scale(scale) * kurbo::Affine::translate(at)),
+            );
+        }
         render_scene_to_buffer(state, &scene, options)
             .unwrap_or_else(|_| vec![0; (px_w * px_h * 4) as usize])
     }

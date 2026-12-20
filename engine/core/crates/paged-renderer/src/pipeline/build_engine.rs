@@ -947,6 +947,7 @@ pub(super) fn build_document_inner(
                 spread_transform,
                 // Resolved for every page once the loop has sized them all.
                 canvas_origin: (0.0, 0.0),
+                joins: Default::default(),
                 list: page_list,
                 layout_generation: 0,
                 numbering_generation: 0,
@@ -963,21 +964,9 @@ pub(super) fn build_document_inner(
         spread_page_ranges.push(start..pages.len());
     }
     // Engine ADR 1011 — each page's place on the canvas: its own
-    // `canvas_origin`, else its slot in the default vertical stack.
-    let origins = paged_model::canvas_layout(
-        pages
-            .iter()
-            .zip(
-                document
-                    .spreads
-                    .iter()
-                    .flat_map(|parsed| parsed.spread.pages.iter()),
-            )
-            .map(|(built, page)| ((built.width_pt, built.height_pt), page.canvas_origin)),
-    );
-    for (built, origin) in pages.iter_mut().zip(origins) {
-        built.canvas_origin = origin;
-    }
+    // `canvas_origin`, else its slot beside the pages of its spread.
+    let canvas = built_pages::CanvasPlan::of(document, &pages);
+    canvas.arrange(&mut pages, paged_model::PageArrangement::default());
     total_stats.pages = pages.len();
     // Surface that one or more page labels were computed rather than
     // read from a baked `<Page Name>` — an honest signal that numbering
@@ -1003,6 +992,7 @@ pub(super) fn build_document_inner(
             spread_origin: (0.0, 0.0),
             spread_transform: Transform::IDENTITY,
             canvas_origin: (0.0, 0.0),
+            joins: Default::default(),
             list: DisplayList::new(),
             layout_generation: 0,
             numbering_generation: 0,
@@ -4216,6 +4206,7 @@ pub(super) fn build_document_inner(
         grow_passes: 1,
         fresh_pages: fresh,
         fitted_bounds: auto_sized_bounds,
+        canvas,
     })
 }
 

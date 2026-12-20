@@ -212,3 +212,52 @@ fn a_minted_spread_carries_its_guides() {
     assert_eq!(re.spreads[1].spread.guides.len(), 1);
     assert_eq!(re.spreads[1].spread.guides[0].location, 72.0);
 }
+
+/// A facing spread as InDesign writes it: 612 pt pages either side of the
+/// spine, guides counted from the spread's left edge, `PageIndex` from the
+/// spine.
+const FACING_SPREAD: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<idPkg:Spread xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging" DOMVersion="20.0">
+<Spread Self="s1" PageCount="2" BindingLocation="1">
+<Page Self="p1" Name="2" GeometricBounds="0 0 792 612" ItemTransform="1 0 0 1 -612 -396"><Guide Self="u1" Orientation="Vertical" Location="99.35" PageIndex="-1"/></Page>
+<Page Self="p2" Name="3" GeometricBounds="0 0 792 612" ItemTransform="1 0 0 1 0 -396"><Guide Self="u2" Orientation="Vertical" Location="711.35" PageIndex="1"/><Guide Self="u3" Orientation="Horizontal" Location="50" PageIndex="1"/></Page>
+<TextFrame Self="tf1" ParentStory="st1" GeometricBounds="100 100 400 400" ItemTransform="1 0 0 1 0 -396"/>
+</Spread></idPkg:Spread>"#;
+
+#[test]
+fn a_right_pages_guides_are_counted_from_the_spread_in_the_file() {
+    let source = pkg::package(&[
+        ("designmap.xml", &pkg::designmap("")),
+        ("Resources/Styles.xml", pkg::STYLES),
+        ("Spreads/Spread_s1.xml", FACING_SPREAD),
+        ("Stories/Story_st1.xml", &pkg::story(pkg::STORY_BODY)),
+    ]);
+    let mut doc = pkg::open(&source);
+    let at = |doc: &paged_scene::Document| -> Vec<(f32, u32)> {
+        guides_of(doc)
+            .iter()
+            .map(|(_, l, p)| ((l * 100.0).round() / 100.0, *p))
+            .collect()
+    };
+    assert_eq!(at(&doc), [(99.35, 0), (99.35, 1), (50.0, 1)]);
+    assert_eq!(source, write_idml(&doc, &source).expect("write"));
+
+    // The left page's guide goes to the right page, and a new one joins it.
+    let guides = &mut doc.spreads[0].spread.guides;
+    guides[0].page_index = 1;
+    guides.push(RulerGuide {
+        orientation: GuideOrientation::Vertical,
+        location: 36.0,
+        page_index: 0,
+        locked: false,
+    });
+    let out = write_idml(&doc, &source).expect("write");
+    let xml = pkg::entry(&out, "Spreads/Spread_s1.xml").expect("spread");
+    assert!(!xml.contains("Self=\"u1\""), "left its page:\n{xml}");
+    let pages = xml.split("<Page ").collect::<Vec<_>>();
+    assert!(pages[1].contains(r#"Location="36" "#) && pages[1].contains(r#"PageIndex="-1""#));
+    assert!(pages[2].contains(r#"Location="711.35" FitToPage"#), "{xml}");
+    let re = pkg::open(&out);
+    assert_eq!(at(&re), [(36.0, 0), (99.35, 1), (50.0, 1), (99.35, 1)]);
+    assert_eq!(out, write_idml(&re, &out).expect("re-write"));
+}

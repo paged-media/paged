@@ -528,6 +528,7 @@ impl<'a> Measurer<'a> {
             spread_origin: (0.0, 0.0),
             spread_transform: Transform::IDENTITY,
             canvas_origin: (0.0, 0.0),
+            joins: Default::default(),
             list: DisplayList::new(),
             layout_generation: 0,
             numbering_generation: 0,

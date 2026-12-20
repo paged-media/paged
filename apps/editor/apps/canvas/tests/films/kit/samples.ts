@@ -346,24 +346,23 @@ export function pageLocal(b: number[], n: number, width: number): number[] {
 }
 
 /** A rect on page `n` (`[x0, y0, x1, y1]`, page pt) in the coordinates a
- *  zoom (`k.focus`) is aimed in: the first page's, the pages standing
- *  24 pt apart one under the other (as `pagePoint` reads them). */
+ *  zoom (`k.focus`) is aimed in: the canvas's, where page `n` stands
+ *  beside or under the others (as `pagePoint` reads them). */
 export async function pageRect(
   k: Kit,
   n: number,
   r: [number, number, number, number],
 ): Promise<[number, number, number, number]> {
-  const top = await k.page.evaluate((n) => {
-    const sizes = (
-      globalThis as unknown as {
-        __canvas: { handle: { pageSizesPt: [number, number][] } };
-      }
-    ).__canvas.handle.pageSizesPt;
-    let top = 0;
-    for (let j = 0; j < n - 1; j++) top += sizes[j][1] + 24;
-    return top;
-  }, n);
-  return [r[0], r[1] + top, r[2], r[3] + top];
+  const [left, top] = await k.page.evaluate(
+    (n) =>
+      (
+        globalThis as unknown as {
+          __canvas: { handle: { pageOriginsPt: [number, number][] } };
+        }
+      ).__canvas.handle.pageOriginsPt[n - 1],
+    n,
+  );
+  return [r[0] + left, r[1] + top, r[2] + left, r[3] + top];
 }
 
 /** Select, off camera, the largest frame of `kind` on page `label` — the
@@ -425,8 +424,8 @@ export async function sizeTo(k: Kit, w: number, h: number): Promise<void> {
   await retype(k, k.page.getByLabel(/^Height/).first(), String(h));
 }
 
-/** The screen point of a point on page `n` (pt, page-local): pages stack
- *  24 pt apart under one another (the stills kit's pagePt). */
+/** The screen point of a point on page `n` (pt, page-local), at the
+ *  page's place on the canvas (the stills kit's pagePt). */
 export async function pagePoint(
   k: Kit,
   n: number,
@@ -438,16 +437,14 @@ export async function pagePoint(
       const c = (
         globalThis as unknown as {
           __canvas: {
-            handle: { pageSizesPt: [number, number][] };
+            handle: { pageOriginsPt: [number, number][] };
             client: {
               camera: { read(): { scale: number; tx: number; ty: number } };
             };
           };
         }
       ).__canvas;
-      const sizes = c.handle.pageSizesPt;
-      let top = 0;
-      for (let j = 0; j < a.n - 1; j++) top += sizes[j][1] + 24;
+      const [left, top] = c.handle.pageOriginsPt[a.n - 1];
       let best: Element | null = null;
       let area = 0;
       for (const cv of Array.from(document.querySelectorAll("canvas"))) {
@@ -461,7 +458,7 @@ export async function pagePoint(
       const wrap = (el.parentElement ?? el).getBoundingClientRect();
       const cam = c.client.camera.read();
       return {
-        x: wrap.left + a.x * cam.scale + cam.tx,
+        x: wrap.left + (left + a.x) * cam.scale + cam.tx,
         y: wrap.top + (top + a.y) * cam.scale + cam.ty,
       };
     },

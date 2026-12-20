@@ -533,3 +533,78 @@ fn a_one_page_master_stays_one_page_and_shows_alike_on_both_sides() {
     .expect("no master");
     assert_ne!(png(&m, &p[2]), left);
 }
+
+/// Engine ADR 1011, amendment 2 — on the canvas a facing document is a
+/// column of spreads: page 1 right of the spine, then left and right pages
+/// that touch at it. The handle and the pages collection say the same, and
+/// turning Facing Pages off gives the stack back.
+#[test]
+#[allow(non_snake_case)]
+fn the_pages_of_a_spread_sit_side_by_side_on_the_canvas__feat__layout_model_artboards() {
+    let (mut m, frames) = single_pages(4);
+    let stack: Vec<(f32, f32)> = (0..4).map(|i| (0.0, i as f32 * 624.0)).collect();
+    assert_eq!(m.handle().page_origins_pt, stack);
+
+    m.apply_mutation(&Mutation::SetFacingPages { facing: true })
+        .expect("facing pages");
+    let spreads = vec![(0.0, 0.0), (-400.0, 624.0), (0.0, 624.0), (-400.0, 1248.0)];
+    assert_eq!(m.handle().page_origins_pt, spreads);
+    for (p, at) in m.pages().iter().zip(&spreads) {
+        assert_eq!(p.canvas_origin_pt, Some([at.0, at.1]));
+    }
+    let joins: Vec<(bool, bool)> = m
+        .built()
+        .pages
+        .iter()
+        .map(|p| (p.joins.left.is_some(), p.joins.right.is_some()))
+        .collect();
+    assert_eq!(
+        joins,
+        [(false, false), (false, true), (true, false), (false, false)]
+    );
+
+    // A marquee from page 2 over the spine takes page 3's frame too; one
+    // that stays left of the spine does not.
+    let page_2 = PageId(m.pages()[1].self_id.clone());
+    let mut both = m.marquee_hits(&page_2, [10.0, 10.0, 200.0, 500.0]);
+    both.sort_by_key(|id| frames.iter().position(|f| f == id));
+    assert_eq!(both, frames[1..3]);
+    assert_eq!(
+        m.marquee_hits(&page_2, [10.0, 10.0, 200.0, 399.0]),
+        frames[1..2]
+    );
+
+    // A page inserted after page 1 is the new left-hand page; undo puts
+    // every page back where it was.
+    m.apply_mutation(&Mutation::InsertPage {
+        after_page_id: Some(PageId(m.pages()[0].self_id.clone())),
+        master_id: None,
+    })
+    .expect("insert");
+    let five = [
+        (0.0, 0.0),
+        (-400.0, 624.0),
+        (0.0, 624.0),
+        (-400.0, 1248.0),
+        (0.0, 1248.0),
+    ];
+    assert_eq!(m.handle().page_origins_pt, five);
+    m.undo().expect("undo");
+    assert_eq!(m.handle().page_origins_pt, spreads);
+
+    // One page placed by hand moves alone.
+    let page_3 = PageId(m.pages()[2].self_id.clone());
+    m.apply_mutation(&Mutation::PlacePage {
+        page: page_3,
+        origin_pt: Some((900.0, 40.0)),
+    })
+    .expect("place");
+    let placed = [(0.0, 0.0), (-400.0, 624.0), (900.0, 40.0), (-400.0, 1248.0)];
+    assert_eq!(m.handle().page_origins_pt, placed);
+    assert!(m.built().pages[1].joins.right.is_none(), "page 2 is alone");
+    m.undo().expect("undo");
+
+    m.apply_mutation(&Mutation::SetFacingPages { facing: false })
+        .expect("single pages");
+    assert_eq!(m.handle().page_origins_pt, stack);
+}

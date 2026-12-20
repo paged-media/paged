@@ -40,7 +40,7 @@
         { "name": "Viewer.pageCount", "kind": "property", "signature": "readonly pageCount: number", "returns": "number", "summary": "Number of pages in the loaded document." },
         { "name": "Viewer.currentPage", "kind": "property", "signature": "readonly currentPage: number", "returns": "number", "summary": "The zero-based index of the page currently in view." },
         { "name": "Viewer.goToPage", "kind": "method", "signature": "goToPage(index: number): void", "returns": "void", "summary": "Scroll the given page into view and make it current. Emits `pageChanged`." },
-        { "name": "Viewer.layoutMode", "kind": "method", "signature": "layoutMode(mode?: LayoutMode): LayoutMode", "returns": "LayoutMode", "summary": "Get or set the layout mode — 'single' (one page) or 'continuous' (a scroll of stacked pages)." }
+        { "name": "Viewer.layoutMode", "kind": "method", "signature": "layoutMode(mode?: LayoutMode): LayoutMode", "returns": "LayoutMode", "summary": "Get or set the layout mode — 'single' (one page), 'continuous' (a scroll of stacked pages) or 'spreads' (a scroll of spreads, their pages side by side)." }
       ]
     },
     {
@@ -94,7 +94,7 @@
       "summary": "The exported TypeScript types you compose against.",
       "members": [
         { "name": "CreateViewerOptions", "kind": "type", "signature": "interface CreateViewerOptions { canvas: HTMLCanvasElement | OffscreenCanvas; session?; layoutMode?: LayoutMode; input?: InputOptions }", "returns": "—", "summary": "Options for createViewer — the target canvas, an optional session factory, the initial layout mode, and input behaviour." },
-        { "name": "LayoutMode", "kind": "type", "signature": "type LayoutMode = 'single' | 'continuous'", "returns": "—", "summary": "Single-page or continuous-scroll page layout." },
+        { "name": "LayoutMode", "kind": "type", "signature": "type LayoutMode = 'single' | 'continuous' | 'spreads'", "returns": "—", "summary": "One page at a time, a column of pages, or a column of spreads with their pages side by side." },
         { "name": "InputOptions", "kind": "type", "signature": "interface InputOptions { wheelZoom?: boolean; dragPan?: boolean; pinchZoom?: boolean; doubleClickZoom?: boolean; keyboard?: boolean }", "returns": "—", "summary": "Which built-in input gestures the viewer handles. Each defaults to enabled; pinchZoom is the two-finger zoom of touch screens." },
         { "name": "ViewerEvents", "kind": "type", "signature": "interface ViewerEvents { loaded; pageChanged; zoomChanged; scrollChanged; error }", "returns": "—", "summary": "The event map the `on` method is typed against." },
         { "name": "Camera", "kind": "type", "signature": "interface Camera { zoom: number; scroll: { x: number; y: number } }", "returns": "—", "summary": "A view transform — zoom plus scroll offset." },

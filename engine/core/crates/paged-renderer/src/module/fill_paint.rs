@@ -570,6 +570,7 @@ mod tests {
             spread_origin: (0.0, 0.0),
             spread_transform: paged_compose::Transform::IDENTITY,
             canvas_origin: (0.0, 0.0),
+            joins: Default::default(),
             list,
             layout_generation: 0,
             numbering_generation: 0,

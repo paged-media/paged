@@ -5207,6 +5207,7 @@ dependencies = [
  "idml-import",
  "js-sys",
  "paged-compose",
+ "paged-gen",
  "paged-gpu",
  "paged-model",
  "paged-renderer",

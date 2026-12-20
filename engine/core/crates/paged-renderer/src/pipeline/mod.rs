@@ -51,6 +51,7 @@ mod baseline_grid;
 pub use baseline_grid::frame_custom_grid;
 mod blend_shadow;
 mod build_engine;
+mod built_pages;
 mod color_paint;
 mod compose_opts;
 mod composition;
@@ -712,10 +713,15 @@ pub struct BuiltPage {
     pub spread_transform: Transform,
     /// Engine ADR 1011 — the page's top-left on the canvas (the editor's
     /// pasteboard), pt: its [`paged_model::Page::canvas_origin`], else its
-    /// default slot in [`paged_model::canvas_layout`]'s vertical stack.
+    /// default slot in [`paged_model::canvas_layout`], beside the pages of
+    /// its spread.
     /// Presentation only: the display list stays page-relative, and every
     /// presenter (the canvas, the viewer session) places the page here.
     pub canvas_origin: (f32, f32),
+    /// Engine ADR 1011, amendment 2 — where the page touches the pages
+    /// beside it on the canvas; a presenter draws no edge there and cuts
+    /// the page's artwork at it ([`paged_gpu::screen`]).
+    pub joins: paged_model::PageJoins,
     pub list: DisplayList,
     /// Bumped whenever any frame on this page is re-laid-out. The
     /// canvas combines `(id, layout_generation, numbering_generation)`
@@ -1042,6 +1048,8 @@ pub struct BuiltDocument {
     pub fresh_pages: Vec<bool>,
     /// Auto-sizing text frames' fitted inner-coord bounds, where they differ (ADR 1385).
     pub fitted_bounds: HashMap<String, paged_model::Bounds>,
+    /// Engine ADR 1011 — what the pages' places on the canvas follow from.
+    pub(crate) canvas: built_pages::CanvasPlan,
 }
 
 /// A body story's overset, measured by the pass that dropped it.
@@ -1062,31 +1070,6 @@ impl BuiltDocument {
             .get(story_id)?
             .get(paragraph_idx as usize)
             .copied()
-    }
-
-    /// Look up a page by stable id. Linear scan — `pages` typically
-    /// fits in cache, and the canvas worker calls this once per
-    /// viewport-visible page per dirty event. If a future profile
-    /// shows this in hot paths, swap to an `IndexMap` keyed by
-    /// `PageId` without changing the public signature.
-    pub fn page(&self, id: &PageId) -> Option<&BuiltPage> {
-        self.pages.iter().find(|p| &p.id == id)
-    }
-
-    /// Convenience for the canvas Tier 4: hand back just the slice
-    /// of render commands for one page. Mirrors the
-    /// `display_list_for_page(page_id)` accessor named in the
-    /// canvas concept (`docs/design/canvas.md` §4.4).
-    pub fn display_list_for_page(&self, id: &PageId) -> Option<&DisplayList> {
-        self.page(id).map(|p| &p.list)
-    }
-
-    /// All page ids in document order. The canvas's page navigator
-    /// and minimap consume this to drive the snapshot atlas. Returns
-    /// an iterator so callers don't pay for the `Vec` allocation when
-    /// they only want a count or a prefix.
-    pub fn page_ids(&self) -> impl Iterator<Item = &PageId> {
-        self.pages.iter().map(|p| &p.id)
     }
 
     /// Where each body paragraph was laid out: per story, paragraph
@@ -1991,6 +1974,7 @@ pub fn build(document: &Document, options: &PipelineOptions) -> anyhow::Result<B
         spread_origin: (0.0, 0.0),
         spread_transform: Transform::IDENTITY,
         canvas_origin: (0.0, 0.0),
+        joins: Default::default(),
         list,
         layout_generation: 0,
         numbering_generation: 0,

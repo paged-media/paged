@@ -110,6 +110,8 @@ pub mod vcpu;
 #[cfg(any(feature = "cpu", feature = "vello-backend"))]
 pub(crate) mod vello_map;
 #[cfg(feature = "vello-backend")]
+mod vello_page;
+#[cfg(feature = "vello-backend")]
 pub mod vello_rs;
 pub mod view;
 

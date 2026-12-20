@@ -1,6 +1,6 @@
 # ADR 257 — InDesign's fit commands and page keys, in the registry
 
-- **Status:** Accepted 2026-10-20.
+- **Status:** Accepted 2026-10-20; amended 2026-11-13 (ADR 1211) and 2026-12-19 (whole spreads).
 - **Scope:** `apps/canvas/src/app-commands.ts` (the `paged.view.fit*` and page commands, their
   menu entries and `APP_KEYBINDINGS`), `apps/canvas/src/ui/fit-views.ts`, the handlers in
   `apps/canvas/src/main.tsx`, `packages/shell/src/chrome/ZoomControl.tsx` and
@@ -53,3 +53,13 @@ document order; the control bar, the fits, the page keys, the insert verbs and t
 agree. The fits and the page keys are explicit navigations: each records the place it leaves for
 Layout ▸ Go back (Cmd/Ctrl+PageUp) and Go forward (Cmd/Ctrl+PageDown). The zoom drop-down is the
 zoom field's menu, with Actual size and Calibrated size beside Zoom to 100 %.
+
+## Amendment 2026-12-19: a spread is framed whole
+
+The pages of a spread sit side by side on the canvas (engine ADR 1011, amendment 2), so Fit spread
+frames them as one. What jumps to a spread does the same, where it used to fit the spread's first
+page to stay off the gap between two stacked pages: the page thumbnails, the document map and a
+spread named by its range. A jump to one page still fits that page. The opening view is the first
+spread ([ADR 237](237-a-document-opens-on-its-first-page.md)). With a spread framed the viewport's
+centre is on the spine; the current page is then the left one, within a rounding of a few
+thousandths of a point.

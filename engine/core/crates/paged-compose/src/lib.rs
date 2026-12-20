@@ -65,6 +65,9 @@ pub use mesh::{
     ShadePatch,
 };
 pub use overprint_black::{draws_overprint, overprint_black, OverprintBlack};
+/// Engine ADR 1011, amendment 2 — how a page meets its neighbours, for the
+/// rasterizers that draw the screen.
+pub use paged_model::{PageJoin, PageJoins};
 pub use pattern::{PatternId, PatternPaint, PatternShape, PatternTile};
 pub use pixel_layer::{PixelLayer, PixelTile};
 pub use primitives::{

@@ -1,7 +1,9 @@
 # ADR 263 — Ruler labels thin as you zoom out
 
-- **Status:** Accepted 2026-10-20.
-- **Scope:** `packages/shell/src/cockpit/canvas-frame/ruler-marks.ts` and `Rulers.tsx`.
+- **Status:** Accepted 2026-10-20; amended 2026-11-13 (ADR 1213) and 2026-12-19 (amendment 2: the
+  spread in view, the display unit).
+- **Scope:** `packages/shell/src/cockpit/canvas-frame/ruler-marks.ts`, `ruler-frame.ts` and
+  `Rulers.tsx`; `GuideDragController.tsx`.
 
 ## Context
 
@@ -31,3 +33,45 @@ wide the numbers are. InDesign thins its ruler numbers as you zoom out so they n
 rulers draw minor ticks between the labelled marks (a tenth, a fifth or a quarter of the step for
 steps of 1, 5 and 2), and the page captions move beside a page when the gap under it is too small
 to hold them (the rest of F-57).
+
+## Amendment 2 (2026-12-19): the rulers count from the spread in view, in the display unit
+
+Direct Layout, track SP; engine [ADR 1011](../../../../engine/core/docs/adr/1011-a-page-has-a-place-on-the-canvas.md),
+amendment 2 (the pages of a spread sit side by side).
+
+The rulers counted canvas points: on page 7 of a document the vertical ruler read some five
+thousand, in points whatever Settings ▸ Units said. They count what a layout is measured by now, as
+InDesign's spread rulers do.
+
+- **Zero is the top left corner of the spread in view** (`ruler-frame.ts`, `spreadZeros`). Across,
+  the ruler counts from the left edge of the viewed spread (the one the current page is on) over
+  both its pages, so the spine of a facing A4 spread reads 210 mm and its right edge 420. Page 1 of
+  a facing document counts from its own left edge. Down, the ruler starts again at the top of every
+  spread in view, each number true for the page beside it. A page somebody placed away from its
+  spread (an artboard) counts as a spread of its own; of two that lie beside each other the viewed
+  one's zero holds.
+- **The unit is the display unit of Settings ▸ Units** (mm, cm, in, pt, pc, px), named in the
+  corner and followed at once when it changes. The labelled steps are round in it: 1-2-5 for points,
+  pixels and centimetres; 1, 2, 5, 10, 25, 50, 100, 250 and so on for millimetres, as the design
+  draws them; eighths, quarters and halves of an inch, then 1-2-5; points and dozens of picas (a
+  part of a pica reads `1p6`). A decimal takes the reader's separator. The
+  minor ticks divide the step the same way, at every zoom where 4 px fit between them.
+- **An edit context's rulers stay its own** (extensions ADR 340): zero at the picture's corner, in
+  its unit. Their page is found at its place on the canvas, which the side-by-side pages needed.
+- **A guide lands where the ruler says.** A guide dragged out of a ruler, or moved, goes to the
+  nearest place the ruler names at this zoom (whole millimetres, points and pixels, tenths of a
+  centimetre, sixteenths of an inch, points of a pica; finer once the ruler draws finer ticks), on
+  the page under the pointer: dropped on the right page it is that page's guide, at the reading less
+  the spine's. Moved over the spine or onto another spread it changes pages in one undo step. Past
+  the edge of the last page it stops at the edge. Create guides and scripts place a guide exactly.
+- **What was considered.** Counting from each page (InDesign's other origin) would give the right
+  page a zero at the spine and leave a guide across both pages with two readings; it can become a
+  choice when somebody asks. A draggable zero point waits for the same.
+
+The decorations that met a neighbour for the first time: a page's caption beside it (zoomed out)
+keeps to the outside of the spread (ADR 1213); Proof view shows one sheet, with no bleed and no crop
+marks at the spine (ADR 1212); the corners of the spread's bleed are drawn around its outline while
+the document has one; the markup balloons of a left page stand on its left (ADR 300).
+
+Tests: `packages/shell/test/chrome/rulers.test.ts` and `spread-rulers.dom.test.tsx`,
+`packages/shell/test/state/spread-view.test.ts`, `apps/canvas/tests/e2e/direct-layout/spreads.spec.ts`.

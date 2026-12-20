@@ -47,7 +47,6 @@ import { fileURLToPath } from "node:url";
 
 import { screenPoint } from "../../../e2e/harness/viewport";
 import { captureDownload } from "../../plugin-support";
-import { TRIM_H_PT } from "../../names-annual";
 import type { PageContext } from "../../types";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -411,10 +410,6 @@ export async function exportDownload(
 
 // ── the gesture lane (camera + pointer, for the tool pages) ─────────
 
-/** Vertical page stacking in document space (`layoutPages`): every
- *  annual page is 720 pt tall with the layout's fixed 24 pt gap. */
-const PAGE_GAP_PT = 24;
-
 /**
  * Put the REAL camera on one page: the Navigator panel's thumbnail
  * click (its `title` names the 1-based page), then wait for the
@@ -472,19 +467,24 @@ export async function fitPageForGesture(
   await ctx.doc.designer.openPanel(ADJ_PANEL);
 }
 
-/** Page-local pt → absolute screen px, through the live camera. Page N
- *  sits at document-space y = N × (720 + 24). */
+/** Page-local pt → absolute screen px, through the live camera, at the
+ *  page's place on the canvas. */
 export async function pointOnPage(
   ctx: PageContext,
   pageIndex: number,
   x: number,
   y: number,
 ): Promise<{ x: number; y: number }> {
-  const p = await screenPoint(
-    ctx.page,
-    x,
-    y + pageIndex * (TRIM_H_PT + PAGE_GAP_PT),
+  const [left, top] = await ctx.page.evaluate(
+    (i) =>
+      (
+        globalThis as unknown as {
+          __canvas: { handle: { pageOriginsPt: Array<[number, number]> } };
+        }
+      ).__canvas.handle.pageOriginsPt[i],
+    pageIndex,
   );
+  const p = await screenPoint(ctx.page, left + x, top + y);
   return { x: p.x, y: p.y };
 }
 

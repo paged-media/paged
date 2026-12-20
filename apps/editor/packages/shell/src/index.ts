@@ -504,6 +504,7 @@ export { GestureSpine } from "./tools/gesture-spine";
 export * from "./tools/lazy-gesture";
 export {
   layoutPageRects,
+  pagesRect,
   type ShellPageRect,
 } from "./cockpit/canvas-frame/page-layout";
 export type {

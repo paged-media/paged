@@ -1,6 +1,6 @@
 # ADR 1011 — A page has a place on the canvas (artboards)
 
-- **Status:** Accepted 2026-10-25; amendment 1 2026-11-13 (a marquee is a rectangle on the canvas).
+- **Status:** Accepted 2026-10-25; amendment 1 2026-11-13 (a marquee is a rectangle on the canvas); amendment 2 2026-12-19 (the pages of a spread sit side by side).
 - **Scope:** protocol v77 (one new Mutation kind, rides v77 — see Consequences).
   `paged-model` (`Page::canvas_origin`, `canvas_layout`, `CANVAS_PAGE_GAP_PT`);
   `paged-mutate` (`PropertyPath::PageCanvasOrigin`, the copy of a placed page in
@@ -111,3 +111,71 @@ on the pasteboard nor reach another page.
   `contain` mode a group is taken when every member the marquee may take lies inside.
 - The gates are a click's: a hidden or locked layer, and what the session may not select, are
   never taken (`UXI-SEL-009`).
+
+## Amendment 2 (2026-12-19): the pages of a spread sit side by side
+
+Protocol 93 (no new message; `pageInfo` answers four more numbers); editor ADR 263, amendment 2
+(the rulers) and ADR 257 (the fits); Direct Layout, track SP. The default slot above drew one page
+under the other, so a facing document never showed a spread: a picture across the spine came in two
+halves one above the other, and "Fit spread" framed a column.
+
+**The default slot is the page's place in its spread.** `paged_model::canvas_layout` stays the one
+function that decides where a page lies; every reader (the GPU and CPU lanes, `pageInfo`, the
+handle and the replies, the pages collection, scripts, the CLI and MCP server, hit testing,
+marquees and snapping) takes what it says. What it says now:
+
+- Spreads stack down the canvas with `CANVAS_PAGE_GAP_PT` between them. The pages of a spread touch
+  side by side, their tops where the file has them (equal in almost every file).
+- **Facing** (`DocumentPreference@FacingPages`; a file that does not say faces when it has a spread
+  of several pages): the spine is the canvas's `x = 0`. Page 1 stands to its right, pages 2 and 3
+  meet at it, a left page alone at the end stands to its left.
+- **Not facing:** a spread starts at `x = 0`, whatever its place on InDesign's pasteboard. A document
+  of one-page spreads has exactly the slots it always had (a test compares the two layouts).
+- **The file's placement wins** where it has one that keeps the pages apart: an object across the
+  spine is drawn by each page from spread space, so the pages have to lie where that space puts
+  them. A spread without one (a native document, a slide) sets its pages in their order; a
+  right-to-left binding mirrors the pair. Pages a document grows by composition take the side their
+  template page has.
+- **Placing a page moves no other.** A placed page leaves its slot empty; its neighbour keeps its own.
+
+**Where two pages touch there is one sheet.** `PageJoins` names the stretch of a page's left and
+right edge another page of its spread runs along. There the page has no edge line and no shadow, and
+it draws at most `JOIN_OVERLAP_PT` past the edge, cut at the edge by the page drawn over it. Without
+the cut, artwork bled over the spine by one page would lie on the other; without the overlap, two
+antialiased edges at a fractional zoom would let the pasteboard through as a hairline.
+
+- The GPU lane clips each page's scene to that shape. The CPU lane sets the meeting edge on a whole
+  device pixel and runs the lower page's paper one pixel under the upper one; in a turned view it
+  has no whole pixel to meet on and may show the hairline a turned page edge always had there.
+- Pages of unequal height keep an edge line where nothing stands beside them.
+- Exports, thumbnails, tiles of one page and the fidelity renders are per page and have no joins:
+  they are unchanged.
+
+**The viewer asks for it.** `@paged-media/viewer` and `paged-sdk`'s `page_layout` keep one page under
+the other as their default, since hosts scroll by it. A host that wants spreads asks for the layout
+`"spreads"` (`setPageArrangement(true)` on the session); both end in the same function with
+`PageArrangement`.
+
+**A snap meets the page the item is on.** The pages of every spread share one space, so a place alone
+does not name a page. A snap now looks at the pages of the item's own spread that the item meets at
+its moved place: an item dragged over the spine snaps to the facing page's edges, margins, guides and
+items, and never to another spread's. An item that hangs off the page snaps to that page's lines while
+any of it lies on the page, as InDesign's smart guides do (before, one whose centre was off every page
+snapped to nothing). A drag from one spread to another stays what it was, an item of its own spread.
+
+**Guides at the IDML boundary.** With the pages side by side a guide's count matters. InDesign counts
+the `Location` of a vertical guide from the left edge of the SPREAD and `PageIndex` from the spine
+(-1 left of it, 1 right of it), with the `<Guide>` inside its `<Page>`; the importer read both as if
+they were the page's, so a guide of a right-hand page lay a page width too far right. The model keeps
+the page and the place on it; `idml_import::ruler_guide` translates on the way in and out, and a guide
+that did not move keeps its bytes. A guide an older Paged wrote (its `Self` is `Guide/…`) is still
+read as that version counted. Guides for a whole spread (`FitToPage="false"`) are drawn on the page
+they stand in, as before: the model has no guide of a spread.
+
+### Considered
+
+- **Deciding the spreads in the editor.** The engine draws, hits and snaps by the origins; two owners
+  would have to agree to a fraction of a point at every edit.
+- **A gap or a line at the spine.** It would cut every picture across it, and the reference has none.
+- **One layout for the viewer too.** A published default is a contract; a page column is also what a
+  reader on a narrow screen wants.

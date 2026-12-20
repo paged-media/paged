@@ -33,9 +33,11 @@
 //      viewport of no size): page 0, the page a document opens on.
 //   3. The point judged is the viewport's centre, mapped through the
 //      camera into document points, the view's rotation included.
-//   4. The page whose rectangle contains that point (edges included).
-//      When several do (two pages touching at a spine, artboards that
-//      overlap), the first in document order.
+//   4. The page whose rectangle contains that point (edges included, and
+//      a few thousandths of a point past them: a fitted spread puts the
+//      point on its spine, give or take a rounding). When several do (two
+//      pages touching at a spine, artboards that overlap), the first in
+//      document order: of a spread seen whole, its left page.
 //   5. Else the page nearest to it (distance to the rectangle's edge,
 //      not to its centre: a tall page beside a short one is judged by
 //      where its paper is). On equal distances, the first in document
@@ -68,6 +70,9 @@ export function viewportCentreInDocument(
   return [x, y];
 }
 
+/** How far past a page's edge a point still counts as on it, pt. */
+const ON_EDGE_PT = 0.005;
+
 /** The page judged current at document point (`x`, `y`): rules 4 and 5. */
 export function pageAtDocumentPoint(
   rects: ReadonlyArray<PageBox>,
@@ -81,7 +86,7 @@ export function pageAtDocumentPoint(
     const dx = Math.max(r.x - x, 0, x - (r.x + r.w));
     const dy = Math.max(r.y - y, 0, y - (r.y + r.h));
     const d = dx * dx + dy * dy;
-    if (d === 0) return i;
+    if (d <= ON_EDGE_PT * ON_EDGE_PT) return i;
     // Strictly nearer: on a tie the earlier page keeps it.
     if (d < nearestD) {
       nearestD = d;

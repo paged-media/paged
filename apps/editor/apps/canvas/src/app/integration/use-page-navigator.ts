@@ -18,7 +18,7 @@
  */
 
 import { useEffect } from "react";
-import { setCockpitPageNavigator } from "@paged-media/shell";
+import { pagesRect, setCockpitPageNavigator } from "@paged-media/shell";
 import { fitCamera, layoutPages } from "../../ui/layout";
 import type { EditorInstance } from "../instance";
 import type {
@@ -49,19 +49,15 @@ export function usePageNavigator({
       const pageSizes = handle?.pageSizesPt ?? [];
       if (pageSizes.length === 0 || pageIndices.length === 0) return;
       const rects = layoutPages(pageSizes, handle?.pageOriginsPt);
-      // The default layout stacks ALL pages vertically (spreads are not
-      // side-by-side), so fitting the union rect of a multi-page
-      // spread lands the camera on the inter-page GAP. Fit the
-      // spread's FIRST page instead; a spread-aware default layout
-      // (pages of one spread side by side) is the structural fix
-      // (follow-up).
-      const target = rects[pageIndices[0]];
+      // A page, or a spread whole: its pages sit side by side (engine ADR
+      // 1011, amendment 2).
+      const target = pagesRect(rects, pageIndices);
       if (!target) return;
       const [vw, vh] = viewportSize;
       navigateCamera(
         fitCamera(vw, vh, target, 40, cameraDestination().rotation ?? 0),
         {
-          strategy: "fitPage",
+          strategy: pageIndices.length > 1 ? "fitSpread" : "fitPage",
           pageIds: pageIndices
             .map((i) => handle?.pageIds[i])
             .filter((id): id is NonNullable<typeof id> => id != null)

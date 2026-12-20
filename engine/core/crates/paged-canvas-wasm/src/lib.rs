@@ -298,15 +298,34 @@ mod wasm {
         /// the page's top-left on the canvas (engine ADR 1011).
         #[wasm_bindgen(js_name = pageInfo)]
         pub fn page_info(&self, index: usize) -> Option<js_sys::Array> {
+            // v93 (engine ADR 1011, amendment 2): four more numbers follow,
+            // the joins, in page-local pt: from and to down the left edge
+            // where it touches the page beside it, and down the right edge;
+            // an edge that stands free has 0 and 0. (Kept out of the doc
+            // comment above, which the extension contract vendors verbatim,
+            // until the contract's next wire sync.)
             let model = self.core.model.as_ref()?;
             let page = model.built().pages.get(index)?;
-            let arr = js_sys::Array::new_with_length(5);
-            arr.set(0, JsValue::from_str(page.id.as_str()));
-            arr.set(1, JsValue::from_f64(page.width_pt as f64));
-            arr.set(2, JsValue::from_f64(page.height_pt as f64));
-            // v77 (engine ADR 1011) — the page's top-left on the canvas.
-            arr.set(3, JsValue::from_f64(page.canvas_origin.0 as f64));
-            arr.set(4, JsValue::from_f64(page.canvas_origin.1 as f64));
+            let along = |join: Option<paged_compose::PageJoin>| {
+                join.map_or([0.0; 2], |j| [j.top, j.bottom])
+            };
+            let [left_from, left_to] = along(page.joins.left);
+            let [right_from, right_to] = along(page.joins.right);
+            let numbers = [
+                page.width_pt,
+                page.height_pt,
+                // v77 (engine ADR 1011) — the page's top-left on the canvas.
+                page.canvas_origin.0,
+                page.canvas_origin.1,
+                left_from,
+                left_to,
+                right_from,
+                right_to,
+            ];
+            let arr = js_sys::Array::of1(&JsValue::from_str(page.id.as_str()));
+            for n in numbers {
+                arr.push(&JsValue::from_f64(n as f64));
+            }
             Some(arr)
         }
 
@@ -760,8 +779,8 @@ mod wasm {
 
             // Document space (pt) → surface (device px). Each page sits at
             // its place on the canvas (engine ADR 1011:
-            // `BuiltPage::canvas_origin`, the default vertical stack unless
-            // the page was placed); the camera adds its pan, scale and
+            // `BuiltPage::canvas_origin`, beside the pages of its spread
+            // unless the page was placed); the camera adds its pan, scale and
             // rotation; dpr brings CSS px → device px.
             let k = scale * dpr;
             let rotation = if rotation.is_finite() { rotation } else { 0.0 };
@@ -1238,14 +1257,13 @@ mod wasm {
         match view {
             // Engine ADR 1391 — the plate view of the page's screen extent.
             SceneView::Plates(..) => {
-                let extent =
-                    paged_gpu::screen::screen_extent(&page.list, page.width_pt, page.height_pt)
-                        .rect;
+                let extent = paged_canvas::view::page_extent(page).rect;
                 let list = model.screen_list(&page.list, extent);
                 paged_gpu::SurfacePresenter::build_page_scene_framed(
                     &list,
                     page.width_pt,
                     page.height_pt,
+                    page.joins,
                     border,
                     view.scale(),
                 )
@@ -1255,6 +1273,7 @@ mod wasm {
                     &page.list,
                     page.width_pt,
                     page.height_pt,
+                    page.joins,
                     border,
                     view.scale(),
                 )
@@ -1263,6 +1282,7 @@ mod wasm {
                 &page.list,
                 page.width_pt,
                 page.height_pt,
+                page.joins,
                 paged_gpu::RasterView::Outline,
                 view.scale().unwrap_or(1.0),
                 border,
@@ -1274,9 +1294,8 @@ mod wasm {
                 // zoom does not ask for a giant page, on a transparent
                 // ground over the paper.
                 const MAX_SIDE_PX: f32 = 4096.0;
-                let extent =
-                    paged_gpu::screen::screen_extent(&page.list, page.width_pt, page.height_pt)
-                        .rect;
+                let screen = paged_canvas::view::page_extent(page);
+                let extent = screen.rect;
                 let longest = extent.w.max(extent.h).max(1.0);
                 let px_per_pt = view.scale().unwrap_or(1.0).min(MAX_SIDE_PX / longest);
                 let mut opts = paged_gpu::RasterOptions::new(extent.w, extent.h);
@@ -1295,9 +1314,10 @@ mod wasm {
                     img.into_raw(),
                     w,
                     h,
-                    extent,
+                    screen,
                     page.width_pt,
                     page.height_pt,
+                    page.joins,
                     border,
                 )
             }

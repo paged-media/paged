@@ -620,16 +620,11 @@ pub(crate) fn write_package(
                     entry: spread.src.clone(),
                     source,
                 })?;
-            let with_guides = guides::rewrite_guides(
-                &with_prefs,
-                &spread.spread.guides,
-                spread.spread.self_id.as_deref(),
-                default_layer,
-            )
-            .map_err(|source| WriteError::Rewrite {
-                entry: spread.src.clone(),
-                source,
-            })?;
+            let with_guides = guides::rewrite_guides(&with_prefs, &spread.spread, default_layer)
+                .map_err(|source| WriteError::Rewrite {
+                    entry: spread.src.clone(),
+                    source,
+                })?;
             let rewritten =
                 rewrite::rewrite_spread(&with_guides, &spread.spread).map_err(|source| {
                     WriteError::Rewrite {
@@ -764,16 +759,11 @@ pub(crate) fn write_package(
                     entry: master.src.clone(),
                     source,
                 })?;
-            let with_guides = guides::rewrite_guides(
-                &with_prefs,
-                &master.spread.guides,
-                master.spread.self_id.as_deref(),
-                default_layer,
-            )
-            .map_err(|source| WriteError::Rewrite {
-                entry: master.src.clone(),
-                source,
-            })?;
+            let with_guides = guides::rewrite_guides(&with_prefs, &master.spread, default_layer)
+                .map_err(|source| WriteError::Rewrite {
+                    entry: master.src.clone(),
+                    source,
+                })?;
             let rewritten =
                 rewrite::rewrite_spread(&with_guides, &master.spread).map_err(|source| {
                     WriteError::Rewrite {
