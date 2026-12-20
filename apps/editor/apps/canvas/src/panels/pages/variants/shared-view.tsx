@@ -38,7 +38,7 @@ import type {
 import { useSchemaRows } from "../../options/schema-sections";
 import { sectionsIn } from "../../options/section-strings";
 import { draftValueText, labelOfPath } from "../../styles/style-draft-lines";
-import { STYLE_SECTIONS } from "../../styles/style-options-panel";
+import { STYLE_SECTIONS } from "../../styles/style-sections";
 import { M, pictureName } from "./messages";
 import { MUTED, Note } from "./parts";
 
