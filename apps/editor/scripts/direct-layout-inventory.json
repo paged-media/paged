@@ -1672,7 +1672,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "brush{brush, bucket, gradient, mixer, colorReplace}, raster pencil, history{2}",
       "delta": "Move bucket and gradient to 10.16. Add source-state picker and pixel/mask header."
     },
@@ -1685,7 +1685,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "eraser{3}",
       "delta": "Add bucket and gradient as \"Fill a region\". Locked-layer reason: verify."
     },
@@ -1737,7 +1737,7 @@
       "source": "modules/image/glue/src/vector-contrib.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "rectShape{rect, ellipse, polygon, line, custom}, image Type shift+z (`activate.ts:1994`), `ShapeMode`",
       "delta": "4 shapes missing from `toolIds`. Show output mode before the drag."
     },
@@ -3728,7 +3728,7 @@
       "reg": "paged.variants",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "variants-panel.tsx",
       "delta": "`notInLibrary` dead end (:60). Add \"Save to Library and create variant…\" and scaled previews with differences."
     },
@@ -3980,7 +3980,7 @@
       "reg": "paged.color-settings",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "color-settings-panel.tsx",
       "delta": "Replace \"(document default / naive)\" (:48) with the real profile name. Separate Working, Simulate and Output intent. Show the effective profile. A write must keep sibling settings."
     },
