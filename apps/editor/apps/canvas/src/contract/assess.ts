@@ -30,7 +30,7 @@ import type { ElementId } from "@paged-media/client";
 import {
   PAGED_FILE_PUBLICATION_SETUP,
   pdfReadiness,
-  workingProfileLabel,
+  outputIntentLabel,
   type PrintOutputFacts,
   type ReadinessFix,
 } from "@paged-media/shell";
@@ -270,7 +270,7 @@ function engineChecks(
         ? {
             id: "output-intent",
             level: "ok",
-            text: t(W.intentOk, { have: workingProfileLabel(facts.print) }),
+            text: t(W.intentOk, { have: outputIntentLabel(facts.print) }),
           }
         : typeof have === "string"
           ? {

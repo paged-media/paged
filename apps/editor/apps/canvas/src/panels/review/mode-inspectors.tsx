@@ -44,7 +44,7 @@ import {
   useOutputJob,
   usePaged,
   useScreenMode,
-  workingProfileLabel,
+  outputIntentLabel,
 } from "@paged-media/shell";
 import type { ElementId, FontSummary, LinkSummary } from "@paged-media/client";
 import { KitSelect, formatLength, useDocumentUnit } from "@paged-media/ui";
@@ -224,22 +224,22 @@ export function OutputReadinessPanel(_props: PanelProps) {
   };
   const bleedOn = screenMode.screenMode === "bleed";
 
-  const cmykDetail = workingProfileLabel(print);
+  const cmykDetail = outputIntentLabel(print);
   const checks: ReadinessCheck[] = [
     {
       key: "cmyk",
       label: strings.t(M.cmyk),
-      pass: loaded ? print.profileActive : null,
+      pass: loaded ? print.intentActive : null,
       required: x4,
       detail: !loaded
         ? undefined
-        : x4 || print.profileActive
+        : x4 || print.intentActive
           ? cmykDetail
           : strings.t(M.notRequired, { detail: cmykDetail, standard }),
       action:
         loaded &&
         x4 &&
-        !print.profileActive &&
+        !print.intentActive &&
         job.form.outputIntentProfile === ""
           ? {
               label: strings.t(M.choose),

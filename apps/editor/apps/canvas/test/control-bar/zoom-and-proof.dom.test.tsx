@@ -79,7 +79,7 @@ async function mount() {
   })) as PanelHarness;
   // The proof's device, with the paper simulated and Relative Colorimetric.
   pickOnClick(new File([iccBytes()], "Proof.icc"));
-  await h.click(h.root.querySelector('[data-action="add-profile"]')!);
+  await h.click(h.root.querySelector('[data-cockpit-action="add-profile"]')!);
   await h.mutate({
     op: "setProofSetup",
     args: {

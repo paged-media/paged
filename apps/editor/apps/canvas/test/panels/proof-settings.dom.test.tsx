@@ -72,7 +72,7 @@ function ProofControls() {
  *  settings panel and Document setup set them. */
 async function proofWithPaperWhite(h: Awaited<ReturnType<typeof mountProof>>) {
   pickOnClick(new File([iccBytes()], "Proof.icc"));
-  await h.click(h.root.querySelector('[data-action="add-profile"]')!);
+  await h.click(h.root.querySelector('[data-cockpit-action="add-profile"]')!);
   await h.choose(
     h.root.querySelector<HTMLElement>('[data-setting="proof-profile"]')!,
     "Proof",
@@ -164,7 +164,7 @@ describe("Settings ▸ Page display and Proof settings", () => {
 
     // A file that is not a profile is refused; the simulation stays.
     pickOnClick(new File([new Uint8Array([1, 2, 3, 4])], "broken.icc"));
-    await h.click(h.root.querySelector('[data-action="add-profile"]')!);
+    await h.click(h.root.querySelector('[data-cockpit-action="add-profile"]')!);
     expect(h.root.querySelector("[data-profile-error]")?.textContent).toBe(
       "broken.icc is not an ICC color profile.",
     );

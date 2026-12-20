@@ -77,3 +77,13 @@ Amended 2026-12-17 by Direct Layout track PN (the brief's 21.06, 21.07, 09.71–
   format the job requires and its verdict is "{standard} ready", "Not ready" or "Unverified".
   The output intent row is not required for PDF 1.7. The bleed row states the bleed the job
   writes as a fact and leaves artwork coverage to the eye (Inspect shows the bleed).
+
+## Amendment (2026-12-19): the document's own output intent comes first
+
+A document can name its output intent apart from the working space (Direct Layout 19.04, engine
+ADR 1398). `printOutputFacts` then reads it: `outputIntent` is the document's own when its profile
+is there, and the active working profile only when the document names none. A named one whose
+profile is missing is never replaced by the working space: the Print PDF is PDF 1.7 and the reason
+names that profile. `intentActive` is what a PDF/X-4 check asks; `profileActive` stays the working
+space's. The export dialog's first choice is called "Document output intent ({profile})" or
+"Document working space ({profile})", after which of the two it is.

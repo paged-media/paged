@@ -43,7 +43,7 @@ import { PAGED_FILE_PUBLICATION_SETUP } from "../state/commands/new-document";
 
 import {
   printStandardLabel,
-  workingProfileLabel,
+  outputIntentLabel,
   type PrintOutputFacts,
 } from "./print-output";
 
@@ -242,7 +242,7 @@ export function standardBlocked(
   return (
     plan.standard === "pdfx4" &&
     plan.outputIntentProfile === "" &&
-    !print.profileActive
+    !print.intentActive
   );
 }
 
@@ -272,8 +272,7 @@ export function pdfReadiness(
       text:
         plan.standard === "pdfx4"
           ? t(M.x4Ready, {
-              profile:
-                plan.outputIntentProfile || workingProfileLabel(doc.print),
+              profile: plan.outputIntentProfile || outputIntentLabel(doc.print),
             })
           : t(M.pdf17Ready),
     });
@@ -423,7 +422,7 @@ export function pdfPreviewFacts(
       plan.standard === "pdfx4"
         ? t(M.colorX4, {
             standard: printStandardLabel("pdfx4"),
-            profile: plan.outputIntentProfile || workingProfileLabel(doc.print),
+            profile: plan.outputIntentProfile || outputIntentLabel(doc.print),
             policy,
           })
         : t(M.colorPdf17, { standard: printStandardLabel("pdf17"), policy }),

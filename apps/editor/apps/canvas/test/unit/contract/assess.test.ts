@@ -46,6 +46,8 @@ import { contractIssues } from "../../../src/contract/source";
 const print = (profileActive: boolean): PrintOutputFacts => ({
   profileName: profileActive ? "ISO Coated v2" : null,
   profileActive,
+  documentIntent: null,
+  intentActive: profileActive,
   outputIntent: profileActive ? "ISO Coated v2" : null,
   standard: profileActive ? "pdfx4" : "pdf17",
 });

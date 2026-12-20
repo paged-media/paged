@@ -514,6 +514,7 @@
   "shell.exportPdf.title": "PDF exportieren",
   "shell.exportPdf.workingSpace": "Arbeitsfarbraum des Dokuments",
   "shell.exportPdf.workingSpaceNamed": "Arbeitsfarbraum des Dokuments ({profile})",
+  "shell.exportPdf.documentIntent": "Ausgabebedingung des Dokuments ({profile})",
   "shell.exportPdf.currentPage": "Aktuelle Seite",
   "shell.exportPdf.range": "Bereich",
   "shell.exportPdf.fromPage": "Von Seite",

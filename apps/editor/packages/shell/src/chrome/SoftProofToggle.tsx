@@ -20,86 +20,47 @@
 // Concept 2 — the soft-proof toggle (InDesign "Proof Colors"): a
 // view-state control at the foot of the tool rail, sibling to the
 // screen-mode selector. Flips the output-condition simulation on/off
-// via `setProofSetup`; the proof PROFILE + paper-white detail live
-// in the Color settings panel — this is the one-click switch. The
-// last-used (else first-registered) profile is the toggle's target;
-// with no registered profile the toggle stays disabled. Off and on again
-// brings back the paper white and the intent the proof had (the brief's
-// 12.26): the engine keeps no proof setup while it is off, so the toggle
-// remembers them.
+// (`doc.proofProfile`); the device, intent and paper white live in
+// Publication setup ▸ Color — this is the one-click switch. Off and on
+// again brings back the proof as it was (the brief's 12.26): the engine
+// keeps its setup while it is off (engine ADR 1398). Its target is that
+// device, else the first registered profile; with neither the toggle
+// stays disabled.
 
 import { useEffect, useState, type CSSProperties } from "react";
 
 import { useStrings } from "@paged-media/strings";
 
-import { changesTheDocument } from "@paged-media/client";
-
 import { useObjectModel } from "../catalog/object-model";
+import { useDocumentMeta } from "../catalog/use-collection";
 import { useCanvasClient } from "../state/canvas-client-context";
 import { SOFT_PROOF } from "./messages";
 
 export function SoftProofToggle() {
   const strings = useStrings();
   const client = useCanvasClient();
-  const [proofOn, setProofOn] = useState(false);
-  const [profiles, setProfiles] = useState<string[]>([]);
-  // The profile last proofed with, as state (read while rendering).
-  const [lastProfile, setLastProfile] = useState<string | null>(null);
-  // The proof's paper white and intent while it was last on.
-  const [lastSetup, setLastSetup] = useState<{
-    paperWhite: boolean;
-    intent: string | null;
-  }>({ paperWhite: false, intent: null });
   const model = useObjectModel();
-  const objects = model?.objects ?? null;
+  const meta = useDocumentMeta();
+  const [profiles, setProfiles] = useState<string[]>([]);
 
-  useEffect(() => {
-    const refresh = () =>
-      void client
-        .documentMeta()
-        .then(async (m) => {
-          setProofOn(m.proofProfileName != null);
-          if (!m.proofProfileName) return;
-          setLastProfile(m.proofProfileName);
-          const read = await objects?.get("doc", "proofIntent");
-          setLastSetup({
-            paperWhite: m.proofSimulatePaperWhite ?? false,
-            intent:
-              read?.kind === "value" && typeof read.value === "string"
-                ? read.value
-                : null,
-          });
-        })
-        .catch(() => {});
-    refresh();
-    const off = client.subscribe((msg) => {
-      if (changesTheDocument(msg)) refresh();
-      if (msg.kind === "colorProfileRegistered") {
-        setProfiles((prev) =>
-          prev.includes(msg.payload.name) ? prev : [...prev, msg.payload.name],
-        );
-      }
-    });
-    return off;
-  }, [client, objects]);
+  useEffect(
+    () =>
+      client.subscribe((msg) => {
+        if (msg.kind !== "colorProfileRegistered") return;
+        const { name } = msg.payload;
+        setProfiles((prev) => (prev.includes(name) ? prev : [...prev, name]));
+      }),
+    [client],
+  );
 
-  const target = lastProfile ?? profiles[0] ?? null;
+  const proofOn = meta?.proofProfileName != null;
+  const target = meta?.proofDeviceName ?? profiles[0] ?? null;
   const disabled = !proofOn && target === null;
 
-  const toggle = () => {
-    void client
-      .mutate({
-        op: "setProofSetup",
-        args: proofOn
-          ? { profileName: null, simulatePaperWhite: false, intent: null }
-          : {
-              profileName: target,
-              simulatePaperWhite: lastSetup.paperWhite,
-              intent: lastSetup.intent,
-            },
-      })
+  const toggle = () =>
+    void model?.objects
+      .set("doc", "proofProfile", proofOn ? null : target)
       .catch(() => {});
-  };
 
   return (
     <button

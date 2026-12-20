@@ -349,13 +349,16 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
     page,
   }) => {
     // (Core 71 final: a `Set` that lowers to setColorSettings is one undo
-    // step that restores the previous settings.)
+    // step that restores the previous settings.) Staged until Apply
+    // settings (Direct Layout 19.04).
     await openLayout(page);
     await openSetup(page, "color");
     const intent = page.locator('[data-setting="intent"]');
     const was = await objGet(page, "doc", "renderingIntent");
     const pick = was === "Saturation" ? "Perceptual" : "Saturation";
     await intent.selectOption(pick);
+    expect(await objGet(page, "doc", "renderingIntent")).toEqual(was);
+    await page.locator('[data-cockpit-action="apply-color-settings"]').click();
     await expect.poll(() => objGet(page, "doc", "renderingIntent")).toBe(pick);
     await undoOnce(page);
     await expect

@@ -22,6 +22,7 @@
 // sections beside each other, and the Ink manager one link away.
 
 import { afterEach, describe, expect, test } from "bun:test";
+import { printOutputFacts } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
 import {
@@ -32,6 +33,7 @@ import {
 import { fitCamera, layoutPages } from "../../src/ui/layout";
 import type { SceneBuilder } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
+import { checksDocument } from "./support/checks";
 import { pagesScene } from "./support/pages-module";
 import { withViewport } from "./support/structure";
 import { settleTimers } from "./support/styles";
@@ -254,43 +256,111 @@ describe("Publication setup", () => {
     );
   });
 
-  // Direct Layout 19.04, not claimed: the settings survive every edit
-  // here, but the engine's saved .paged does not carry the colour
-  // settings yet (the RGB policy and the rendering intent read their
-  // defaults after a reopen), so the acceptance's reopen waits for it.
-  test("the working CMYK profile changed and proofing turned on and off: the RGB policy, rendering intent and black-point compensation are unchanged", async () => {
+  test("DL-19.04 — the working CMYK profile changed and proof simulation turned on and off: reopened, the settings show the original RGB profile, rendering intent and output intent, and so does the saved document", async () => {
     covers("command:paged.file.publicationSetup");
-    const h = await open();
-    await h.client.registerColorProfile("Coated Test", iccBytes());
-    await h.client.registerColorProfile("Proof", iccBytes());
-    const setDoc = (path: string, value: unknown) =>
-      h.mutate({ op: "set", args: { address: "doc", path, value } } as never);
-    await setDoc("rgbPolicy", {
-      type: "text",
-      value: "PreserveEmbeddedProfiles",
+    // A file that declares its profiles, opened where its CMYK one is.
+    const h = await mountPanel(PublicationSetupDialog, {
+      id: "paged.file.publicationSetupDialog",
+      document: checksDocument(
+        'CMYKProfile="Press A" RGBProfile="Adobe RGB (1998)"',
+      ),
+      scene: async ({ client }) => {
+        for (const name of ["Press A", "Press B", "Newsprint"])
+          await client.registerColorProfile(name, iccBytes());
+      },
     });
-    await setDoc("renderingIntent", { type: "text", value: "Perceptual" });
-    await setDoc("blackPointCompensation", { type: "bool", value: false });
-    const before = {
-      rgb: await h.get("doc", "rgbPolicy"),
-      intent: await h.get("doc", "renderingIntent"),
-      bpc: await h.get("doc", "blackPointCompensation"),
+    for (const c of buildPublicationSetupCommands())
+      if (!h.registries.commands.get(c.id)) h.registries.commands.register(c);
+    const openColor = async () => {
+      await h.act(() =>
+        h.registries.commands.invoke(PAGED_FILE_PUBLICATION_SETUP, {
+          section: "color",
+        }),
+      );
+      await settleTimers(h);
     };
-    await section(h, "color");
-    await h.choose(q('[data-setting="cmyk-profile"]')!, "Coated Test");
-    await h.choose(q('[data-setting="proof-profile"]')!, "Proof");
+    const setting = <T extends HTMLElement = HTMLSelectElement>(name: string) =>
+      q<T>(`[data-setting="${name}"]`)!;
+    const tab = (id: string) =>
+      h.click(q(`[data-color-settings-view="${id}"]`)!);
+    const applySettings = async () => {
+      await h.click(q('[data-cockpit-action="apply-color-settings"]')!);
+      await settleTimers(h);
+    };
+    await openColor();
+
+    // The document's profile by its name and source, and its output
+    // intent chosen: the press it is made for.
+    expect(setting("cmyk-profile").selectedOptions[0]!.textContent).toBe(
+      "Use document profile · Press A",
+    );
+    expect(q("[data-profile-source]")!.textContent).toBe("Document");
+    await h.choose(setting("intent"), "Perceptual");
+    await tab("output");
+    await h.choose(setting("output-intent"), "Press A");
+    await applySettings();
+    const shown = () => ({
+      rgb: setting<HTMLElement>("rgb-profile").textContent,
+      intent: setting("intent").value,
+      bpc: setting<HTMLInputElement>("bpc").checked,
+      output: setting("output-intent").value,
+    });
+    const before = shown();
+    expect(before).toEqual({
+      rgb: "Adobe RGB (1998)",
+      intent: "Perceptual",
+      bpc: true,
+      output: "Press A",
+    });
+
+    // Another working CMYK profile; the proof on, then off.
+    await tab("spaces");
+    await h.choose(setting("cmyk-profile"), "Press B");
+    await applySettings();
+    expect(q("[data-profile-source]")!.textContent).toBe("Chosen here");
+    await tab("proof");
+    await h.choose(setting("proof-profile"), "Newsprint");
     await settleTimers(h);
-    expect(q<HTMLInputElement>('[data-setting="proof-on"]')!.checked).toBe(
+    const proofOn = () => setting<HTMLInputElement>("proof-on").checked;
+    expect(proofOn()).toBe(true);
+    expect((await h.client.documentMeta()).proofProfileName).toBe("Newsprint");
+    await h.click(setting("proof-on"));
+    await settleTimers(h);
+    expect(proofOn()).toBe(false);
+    expect(setting("proof-profile").value).toBe("Newsprint");
+
+    // Reopened.
+    await h.click(q("[data-publication-done]")!);
+    expect(q("[data-color-settings]")).toBeNull();
+    await openColor();
+    expect(setting("cmyk-profile").value).toBe("Press B");
+    expect(shown()).toEqual(before);
+    expect(
+      q('[data-color-settings-section="output"] [data-color-settings-value]')!
+        .textContent,
+    ).toBe("Press A");
+    const facts = printOutputFacts(await h.client.documentMeta());
+    expect([facts.outputIntent, facts.standard]).toEqual(["Press A", "pdfx4"]);
+
+    // And saved, then opened again.
+    await h.client.loadDocument(await h.client.exportPaged());
+    const meta = await h.client.documentMeta();
+    expect([
+      meta.cmykProfileName,
+      meta.rgbProfileName,
+      meta.renderingIntent,
+      meta.blackPointCompensation,
+      meta.outputIntentProfileName,
+      meta.outputIntentActive,
+      meta.proofProfileName ?? null,
+    ]).toEqual([
+      "Press B",
+      "Adobe RGB (1998)",
+      "Perceptual",
       true,
-    );
-    await h.click(q('[data-setting="proof-on"]')!);
-    await settleTimers(h);
-    expect(q<HTMLInputElement>('[data-setting="proof-on"]')!.checked).toBe(
-      false,
-    );
-    expect((await h.client.documentMeta()).cmykProfileName).toBe("Coated Test");
-    expect(await h.get("doc", "rgbPolicy")).toEqual(before.rgb);
-    expect(await h.get("doc", "renderingIntent")).toEqual(before.intent);
-    expect(await h.get("doc", "blackPointCompensation")).toEqual(before.bpc);
+      "Press A",
+      true,
+      null,
+    ]);
   });
 });
