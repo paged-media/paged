@@ -80,14 +80,11 @@ mod placed_svg;
 mod resume;
 mod review;
 mod ruby;
-/// What the build cached for a picture's link or inline key, under any
-/// rendering (`paged-canvas`'s doors read the original file through it).
-pub use images::cached_picture;
-/// C-26 — the inline-image cache key is shared with `paged-canvas`'s
-/// `placed_asset_bytes` door on purpose. Two copies of this format
-/// string that drift apart is exactly the bug C-26 was: the renderer
-/// caching an embedded payload under a name no reader could produce.
-pub use images::inline_image_cache_key;
+/// C-26 — the inline-image cache key, and the lookup of a cached picture
+/// under any rendering, are shared with `paged-canvas`'s doors on purpose.
+/// Two copies of this format that drift apart is exactly the bug C-26 was:
+/// the renderer caching an embedded payload under a name no reader could produce.
+pub use images::{cached_picture, inline_image_cache_key};
 /// The page count of a placed PDF's bytes (`None`: not a PDF), what the
 /// object model's derived `pdfPageCount` answers (engine ADR 1003).
 pub use placed_pdf::page_count as placed_pdf_page_count;
