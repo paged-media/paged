@@ -300,7 +300,7 @@ describe("Image · Selections: every selection tool from the card and from searc
 
 describe("DL-10.20 — Image · Shapes and type: the shape tools stay in the image and say what they draw into", () => {
   test("DL-10.20 — Ellipse, Polygon, Line and Custom shape from the Shapes card in turn keep the image open on its layer; Shape, Path or Pixels is chosen on the bar before the drag, and the bar names the layer and, for pixels, the size", async () => {
-    const { editor, frame } = await openImage(true);
+    const { editor, frame } = await openImage();
     const frameBefore = await geometry(editor, frame);
     const history = (await editor.client.undoLog(0)).undoLen;
     const slotId = `${IMG}rectangleShape`;
