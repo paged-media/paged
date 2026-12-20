@@ -4,7 +4,7 @@
 // layer keeps. The raster type lane itself is type.spec.ts.
 
 import { afterEach, describe, expect, it } from "bun:test";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 
 import { TypeSection } from "../src/panels/image-panel";
 
@@ -52,6 +52,12 @@ describe("the panel's Type section", () => {
     expect(t).toContain("fonts the document already");
     expect(t).toContain("nothing is fetched from the network");
     expect(t).toContain("left undrawn rather than replaced with a box");
+  });
+
+  it("names its size slider by its label, as every slider of the panel's helper", () => {
+    text();
+    const slider = screen.getByRole("slider", { name: "Size (px)" });
+    expect(slider.getAttribute("type")).toBe("range");
   });
 
   it("says what a type layer keeps and how to make pixels of it", () => {

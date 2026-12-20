@@ -33,7 +33,7 @@ import {
   StylesSection,
 } from "./sections/layer-style";
 import { styleOptionsFromBits } from "../layer-style";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useId, useState, type ReactNode } from "react";
 import type { BundleHost } from "@paged-media/plugin-api";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { WARP_STYLES, type TypeWarp, type WarpStyle } from "../type-layer";
@@ -193,9 +193,12 @@ function Slider({
   onChange,
   disabled,
 }: SliderSpec) {
+  // The label names the slider (the matrix audit found every one of the
+  // Adjustments sliders without a name).
+  const id = useId();
   return (
     <div style={row}>
-      <label>{label}</label>
+      <label htmlFor={id}>{label}</label>
       <span
         style={{
           display: "flex",
@@ -204,6 +207,7 @@ function Slider({
         }}
       >
         <KitSlider
+          id={id}
           min={min}
           max={max}
           step={step}
