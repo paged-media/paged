@@ -47,13 +47,11 @@ const invoke = (page: Page, id: string) =>
 const openPanel = (page: Page, id: string) =>
   invoke(page, `paged.panel.show.${id}`);
 
-/** The search field of the left dock's first panel. */
-const leftSearch = (page: Page) =>
-  docks
-    .onSide(page, "left")
-    .getByRole("searchbox")
-    .or(docks.onSide(page, "left").getByRole("textbox"))
-    .first();
+/** The Layers panel's filter in the left dock, shown from its menu. */
+async function leftSearch(page: Page) {
+  await panels.choose(page, "paged.layers", "[data-layers-filter-toggle]");
+  return docks.onSide(page, "left").locator("input[data-layers-filter]");
+}
 
 test.describe("hidden panels stay mounted (ADR 240)", () => {
   test("a query typed in the left panel survives the chrome toggle hiding the panels", async ({
@@ -61,7 +59,7 @@ test.describe("hidden panels stay mounted (ADR 240)", () => {
   }) => {
     covers("command:paged.view.toggleChrome");
     await openShell(page, { doc: true });
-    const search = leftSearch(page);
+    const search = await leftSearch(page);
     await expect(search).toBeVisible();
     await search.fill("2");
     await blurAll(page);
@@ -76,7 +74,7 @@ test.describe("hidden panels stay mounted (ADR 240)", () => {
     page,
   }) => {
     await openShell(page, { doc: true });
-    const search = leftSearch(page);
+    const search = await leftSearch(page);
     await search.fill("2");
     await setMode(page, "content");
     await setMode(page, "design");

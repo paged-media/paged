@@ -470,7 +470,7 @@ test.describe("Concept 2 — colour engine + panels", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-libraries-menu]")).toHaveCount(0);
     // Soft proofing is on the Zoom tool's bar, off by default.
-    await rail.tool(page, "Zoom").click();
+    await rail.select(page, "Zoom");
     await expect(page.locator('[data-soft-proof="off"]')).toBeVisible();
   });
 });

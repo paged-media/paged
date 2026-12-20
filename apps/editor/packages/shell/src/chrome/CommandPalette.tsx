@@ -1285,7 +1285,9 @@ function greyed(hintId: string): Record<string, string> {
 function PaletteChord({ chord }: { chord: string | null }) {
   if (!chord) return null;
   return (
-    <span className="ml-auto text-xs opacity-50" data-palette-chord>
+    // The secondary text role, not a faded one: a half-transparent chord
+    // fell under 4.5:1 on the light theme's selected row.
+    <span className="ml-auto text-xs text-muted-foreground" data-palette-chord>
       {chord}
     </span>
   );

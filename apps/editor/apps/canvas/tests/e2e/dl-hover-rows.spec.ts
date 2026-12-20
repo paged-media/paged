@@ -25,6 +25,7 @@
 
 import { expect, test, type Locator } from "@playwright/test";
 
+import { panels } from "../drivers";
 import { fitFirstPage, openCanvas, openPanel } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
 
@@ -67,6 +68,8 @@ test("DL-S-hover — a swatch row shows its definition action on hover and on ke
     .toBe(true);
   await fitFirstPage(page);
   await openPanel(page, "paged.swatches");
+  // The rows of the list view (the panel opens on its chips).
+  await panels.choose(page, "paged.swatches", '[data-swatch-menu="list"]');
   const rows = page.locator(
     '[data-swatch-collection="ready"] [data-reveal-row]:has([data-row-secondary] button)',
   );

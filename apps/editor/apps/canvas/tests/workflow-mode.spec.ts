@@ -94,7 +94,13 @@ test.describe("Workflow modes — the workspaces", () => {
     await expect(
       panels.tabById(page, "paged.object-styles", { selected: true }),
     ).toBeVisible();
-    expect(await docks.sideOf(page, "Object styles")).toBe("right");
+    // Its tab says "Styles" (the panel's short tab title): found by id.
+    await expect(
+      docks
+        .onSide(page, "right")
+        .getByRole("tab")
+        .and(panels.tabById(page, "paged.object-styles")),
+    ).toHaveCount(1);
 
     // Leave and come back: the customisation survives (each workspace
     // keeps its own panels).

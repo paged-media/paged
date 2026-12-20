@@ -120,8 +120,8 @@
 
 /* A tool of the strip that is not always needed leaves its place to the
    tabs: the pin of a group that is not pinned comes with the pointer or the
-   focus, the collapse chevron (a command of "⋯" too) with its own focus.
-   Both stay in the tab order. */
+   focus, the collapse chevron with its own focus. Both are commands of "⋯"
+   too, and both stay in the tab order. */
 .pg-dock-tool[data-quiet] {
   width: 0;
   opacity: 0;
@@ -133,12 +133,10 @@
   width: 24px;
   opacity: 1;
 }
-@media (hover: none) {
-  .pg-dock-tool[data-quiet] {
-    width: var(--target, 28px);
-    opacity: 1;
-  }
-}
+/* Without hover (a touch screen) the collapse chevron and the pin that does
+   not hold stay out of the header: both are commands of "⋯", and at a
+   coarse pointer's target size four tools left the tabs too little room.
+   The pin that holds still shows. */
 
 /* ── buttons that show a glyph ───────────────────────────────────── */
 

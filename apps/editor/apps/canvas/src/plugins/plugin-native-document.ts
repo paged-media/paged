@@ -139,6 +139,9 @@ export function createEditorNativeDocumentBackend(
         const name = currentImportName(scope);
         const proceed = await confirmOpen(scope, client, {
           action: name ? t(M.opening, { name }) : t(M.openingImported),
+          // The question names what opens next (Direct Layout 13.14), as
+          // File ▸ Open's own does.
+          documentName: name ?? null,
         });
         if (!proceed) throw replaceDeclinedError();
         allowImportReplace(scope);

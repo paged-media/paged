@@ -31,7 +31,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
-import { locations } from "../drivers";
+import { locations, panels } from "../drivers";
 import { openPanel } from "../fidelity/canvas-driver";
 import { selectElements } from "./harness/gesture-kit";
 import { expectHistoryUnchanged } from "./harness/history";
@@ -53,9 +53,12 @@ interface CanvasGlobal {
 const lens = (page: Page, id: string) =>
   page.locator(`[data-page-lens="${id}"]`);
 const row = (page: Page, id: string) => page.locator(`[data-lens-row="${id}"]`);
-/** A page item's row in the Layers lens (the Layers tree). */
+/** A page item's row in the Layers lens (the Layers tree), not the one the
+ *  Layers panel in the left dock draws for it. */
 const item = (page: Page, id: { kind: string; id: string }) =>
-  page.locator(`[data-object-row="${id.kind}:${id.id}"]`);
+  panels
+    .contentById(page, "paged.document-map")
+    .locator(`[data-object-row="${id.kind}:${id.id}"]`);
 const camera = (page: Page) =>
   page.evaluate(() =>
     (globalThis as unknown as CanvasGlobal).__canvas.client.camera.read(),
@@ -136,7 +139,9 @@ test.describe("page lenses", () => {
       // location: editor ADR 1211, amended 2026-12-17).
       await locations.go(page, "back");
       await expect.poll(() => camera(page)).toEqual(before);
-      expect((await selectionSnapshot(page)).elements).toEqual(leftThere);
+      await expect
+        .poll(async () => (await selectionSnapshot(page)).elements)
+        .toEqual(leftThere);
     });
     expect(await modelSnapshot(page)).toBe(model);
   });

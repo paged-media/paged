@@ -82,8 +82,12 @@ test.describe("Phase 3 — Paragraph panel (declarative composition)", () => {
     // W2.1: with the layout paths live, the mixed-control count grew
     // past the pre-flip 4 (alignment + L/R/1st indents + space ×2 +
     // drop caps ×2 all render the sentinel). Assert presence rather
-    // than a brittle exact count.
-    const mixed = page.locator('[data-paragraph-panel="ready"] [data-mixed]');
+    // than a brittle exact count. A low dock has the alignment in a menu
+    // and the closed sections hide their fields: Indents and spacing,
+    // open, shows its four.
+    const mixed = page
+      .locator('[data-paragraph-panel="ready"] [data-mixed]')
+      .filter({ visible: true });
     await expect(mixed.first()).toBeVisible();
     expect(await mixed.count()).toBeGreaterThanOrEqual(4);
   });

@@ -89,8 +89,9 @@ test.describe("Phase 5 — Wave 1 structural panels", () => {
     await expect.poll(() => rows.count()).toBe(before + 1);
     await expect(selected).toHaveCount(1);
     const made = await selected.getAttribute("data-page-row");
-    // Duplicate copies the picked page; the copy is picked now.
-    await page.locator("[data-page-duplicate]").click();
+    // Duplicate copies the picked page; the copy is picked now. (The
+    // footer's labelled Duplicate shows only in a tall dock.)
+    await page.locator('[data-page-verb="duplicate"]').click();
     await expect.poll(() => rows.count()).toBe(before + 2);
     await expect(selected).toHaveCount(1);
     const copy = await selected.getAttribute("data-page-row");

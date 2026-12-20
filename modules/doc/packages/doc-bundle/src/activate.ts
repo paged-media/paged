@@ -198,7 +198,10 @@ function activateDoc(
           : said;
         reportRefusal(into.host, message);
         into.store.setNotice({ severity: "error", message });
-        if (into.stays()) host.shell.openPanel(PANEL_ID);
+        // A file that did not open leaves the workspace as it was: the
+        // refusal says "Nothing changed", and a new tab would say otherwise.
+        // A placement, asked for from the panel, keeps its notice there.
+        if (mode !== "open" && into.stays()) host.shell.openPanel(PANEL_ID);
         throw new Error(message, { cause: said === message ? undefined : err });
       }
       // Said of the document the file becomes, once that is open, or of the

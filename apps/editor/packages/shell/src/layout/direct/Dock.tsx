@@ -67,6 +67,7 @@ import { DockSplitter } from "../../cockpit/DockSplitter";
 import { PanelHost } from "../../cockpit/PanelHost";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -748,6 +749,17 @@ export function GroupHeader({
               >
                 {collapseLabel}
               </DropdownMenuItem>
+              {/* The pin's command too: under a coarse pointer the header
+                  keeps only "+" and "⋯", so the tabs keep their room. */}
+              {!collapsed && (
+                <DropdownMenuCheckboxItem
+                  data-dl-pin-item={active}
+                  checked={pinned}
+                  onSelect={() => layout.togglePin(active)}
+                >
+                  {strings.t(DL.keepOpen)}
+                </DropdownMenuCheckboxItem>
+              )}
               <DropdownMenuItem
                 data-dl-hide-dock={dockSide}
                 onSelect={() =>
@@ -839,11 +851,12 @@ const stripStyle: CSSProperties = {
 
 const rowStripStyle: CSSProperties = { ...stripStyle, paddingInlineStart: 0 };
 
+// No overlap with the first tab: a tab over its edge left less than a
+// target's 24 px of it to press (WCAG 2.5.8, axe's target-size).
 const rowChevronStyle: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   paddingInlineStart: 6,
-  marginInlineEnd: -6,
 };
 
 const toolsStyle: CSSProperties = {

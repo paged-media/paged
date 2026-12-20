@@ -95,9 +95,11 @@ async function setStrokeWeight(
 }
 
 async function handleCentre(page: Page): Promise<{ x: number; y: number }> {
-  const box = (await page
-    .locator(`${WEIGHT} [data-scrub-handle]`)
-    .boundingBox())!;
+  // The Stroke panel may stand in a low group: its field scrolls into view
+  // first, or the press lands on whatever covers it.
+  const handle = page.locator(`${WEIGHT} [data-scrub-handle]`);
+  await handle.scrollIntoViewIfNeeded();
+  const box = (await handle.boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
