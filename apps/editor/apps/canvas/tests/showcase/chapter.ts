@@ -469,7 +469,35 @@ export function chapterTest(spec: ChapterSpec): void {
       // finishes unattended and the log says which chapters took it —
       // instead of a run stopping on the first module that cannot be
       // deferred.
-      await runChapter(page, spec, testInfo.retry === 0);
+      const batched = testInfo.retry === 0;
+      // A macOS runner's network can change under the page: Chrome then
+      // fails the requests in flight with net::ERR_NETWORK_CHANGED, even
+      // those to 127.0.0.1, and a module whose files were cut off stays
+      // unloaded until the page loads again (as the editor tells its
+      // user). A chapter that fails after such a cut runs once more from
+      // the same checkpoint; every other failure stays a failure.
+      const cut: string[] = [];
+      page.on("requestfailed", (request) => {
+        if (request.failure()?.errorText.includes("ERR_NETWORK_CHANGED")) {
+          cut.push(request.url());
+        }
+      });
+      try {
+        await runChapter(page, spec, batched);
+      } catch (err) {
+        if (cut.length === 0) throw err;
+        // eslint-disable-next-line no-console
+        console.log(
+          `[${spec.id}] the runner's network changed under the page ` +
+            `(${cut.length} requests cut, the first ${cut[0]}); the chapter ` +
+            `runs once more: ${String(err).slice(0, 200)}`,
+        );
+        cut.length = 0;
+        testInfo.setTimeout(
+          testInfo.timeout + (spec.budgetMinutes ?? 40) * 60 * 1000,
+        );
+        await runChapter(page, spec, batched);
+      }
     });
   });
 }
