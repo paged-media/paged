@@ -35,6 +35,7 @@ import {
   addTab,
   carryUnrecorded,
   closeTab,
+  replaceTab,
   createWorkspaceHistory,
   defaultLayout,
   defaultWorkspace,
@@ -467,6 +468,22 @@ describe("tab operations", () => {
       ["paged.color", 0],
       ["paged.stroke", 1],
     ]);
+  });
+
+  test("a panel shown in another's place takes its tab, height and pin, and the other returns to that group", () => {
+    const before = setPinned(defaultWorkspace(), "paged.swatches", true);
+    const ws = replaceTab(before, "paged.swatches", "test.other");
+    const at = locate(ws, "test.other")!;
+    expect(at.group.id).toBe("right.swatches");
+    expect(at.index).toBe(0);
+    expect(at.group.active).toBe("test.other");
+    expect(at.group.tabs[0]!.pinned).toBe(true);
+    expect(locate(ws, "paged.swatches")).toBeNull();
+    expect(ws.lastGroup["paged.swatches"]).toBe("right.swatches");
+    // Open elsewhere already: it moves here, one tab per panel.
+    const moved = replaceTab(before, "paged.swatches", "paged.text-wrap");
+    expect(locate(moved, "paged.text-wrap")!.group.id).toBe("right.swatches");
+    expect(moved.lastGroup["paged.text-wrap"]).toBeUndefined();
   });
 
   test("a panel opened anywhere is one tab: adding it again shows it", () => {

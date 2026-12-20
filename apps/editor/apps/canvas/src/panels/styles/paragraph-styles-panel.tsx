@@ -19,17 +19,16 @@
 
 // SDK Phase 5 / panel-gallery pass — Paragraph Styles panel.
 //
-// The shared style-manager surface (style-apply.tsx → shell ApplyList):
-// style rows apply through the `(StoryRange, AppliedParagraphStyle)` arm;
+// The shared face of the style panels (style-apply.tsx): style rows apply through the `(StoryRange, AppliedParagraphStyle)` arm;
 // New/Delete ride createParagraphStyle / deleteParagraphStyle. Redefine
 // takes the selected words' local values into the style ("Apply style
 // changes?", 13.15).
 //
-// Direct Layout, the Styles browser (the brief's 16.05): the family tabs,
-// a search, the applied style with its use count and its "+" when the
-// selection differs locally, the next style, and "Only this selection":
-// each local value beside the style's, reset one value at a time
-// (local-differences.tsx). "Edit style…" reviews the shared definition.
+// Direct Layout, the Styles browser (the brief's 16.05): the applied style
+// with its use count and its "+" when the selection differs locally, the
+// next style, and under the list "Only this selection": each local value
+// beside the style's, reset one value at a time (local-differences.tsx).
+// "Edit style…" in the footer reviews the shared definition.
 
 import {
   useObjectField,
@@ -41,14 +40,15 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { storyRangeAddress } from "../../document/story-range";
 import { useRedefineStyle } from "../../style-review/redefine-style";
-import { EditStyleSection } from "../../style-review/edit-style";
+import {
+  EditStyleButton,
+  useStyleReviewPanel,
+} from "../../style-review/edit-style";
 import { LocalDifferences, useLocalDifferences } from "./local-differences";
 import { StyleApplyPanel } from "./style-apply";
-import { StylesBrowserTabs, useStyleUses } from "./styles-browser";
 
 const M = defineMessages("app.paragraphStylesPanel", {
   newStyle: "New paragraph style",
-  uses: "{uses} · {pages, plural, one {# page} other {# pages}}",
 });
 
 export function ParagraphStylesPanel() {
@@ -62,7 +62,7 @@ export function ParagraphStylesPanel() {
   const appliedId =
     applied.value?.type === "text" ? (applied.value.value as string) : "";
   const style = appliedId ? `style:paragraph/${appliedId}` : null;
-  const uses = useStyleUses(style);
+  const review = useStyleReviewPanel();
   const local = useLocalDifferences();
   // Redefine from the selected words (13.15): "Apply style changes?".
   const redefine = useRedefineStyle();
@@ -72,26 +72,21 @@ export function ParagraphStylesPanel() {
     useStoryRange(words && words.end > words.start ? words : null),
   );
   return (
-    <div className="p-0" data-paragraph-styles-panel="ready">
-      <StylesBrowserTabs family="paragraph" />
-      <EditStyleSection style={style} />
-      <LocalDifferences read={local} />
+    <div className="pg-panel" data-paragraph-styles-panel="ready">
       <StyleApplyPanel
         collection="paragraphStyles"
         applied={applied}
         family="paragraph"
-        itemIcon="panel-paragraph-styles"
+        glyph="¶"
         testId="paragraph-styles"
         createOp="createParagraphStyle"
         deleteOp="deleteParagraphStyle"
         newName={strings.t(M.newStyle)}
         appliedOverride={(local.differences?.length ?? 0) > 0}
-        appliedDetail={
-          uses
-            ? strings.t(M.uses, { uses: uses.uses, pages: uses.pages })
-            : undefined
-        }
         onRedefine={range ? () => void redefine(range) : null}
+        local={<LocalDifferences read={local} />}
+        action={<EditStyleButton style={style} />}
+        instead={review}
       />
     </div>
   );

@@ -47,6 +47,9 @@ describe("Swatch reference (DL-11.26)", () => {
         .getAttribute("data-color-destination"),
     );
 
+  const asList = (h: PanelHarness<unknown>) =>
+    h.click(h.root.querySelector<HTMLElement>('[data-swatch-layout="list"]')!);
+
   test("DL-11.26 — a spot swatch chosen for the text fill and then renamed is still the text's fill, spot and at its tint (a frame's fill keeps its 60 %); the check marks Fill while the focus is on Stroke, and None differs from Black by name and symbol", async () => {
     const h = (await mountPanel(SwatchesPanel, {
       id: "paged.swatches",
@@ -58,6 +61,7 @@ describe("Swatch reference (DL-11.26)", () => {
     await h.selectText(s.storyId, 0, 5);
     await settleTimers(h);
     const strokeBefore = await h.get(frame, "frameStrokeColor");
+    await asList(h);
 
     // The destination is the text's fill: the check marks Fill.
     await h.click(destination(h, "text"));
@@ -70,9 +74,8 @@ describe("Swatch reference (DL-11.26)", () => {
     expect(await h.get(headline, "characterFillColor")).toMatchObject({
       value: s.spot,
     });
-    // A text fill carries no tint of its own in the engine (no
-    // `characterFillTint` path); the frame's fill does: the same swatch at
-    // 60 % there is the use whose tint the rename must keep.
+    // The frame's fill holds the same swatch at 60 %: the use whose tint
+    // the rename must keep.
     await h.mutate({
       op: "batch",
       args: {

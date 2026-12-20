@@ -33,10 +33,8 @@ import type { Mutation } from "@paged-media/client";
 import { covers } from "@paged-media/test-kit";
 
 import { installSourceReveal } from "../../src/panels/inspector/source-reveal";
-import {
-  STYLE_OPTIONS_PANEL,
-  StyleOptionsPanel,
-} from "../../src/panels/styles/style-options-panel";
+import { StyleOptionsPanel } from "../../src/panels/styles/style-options-panel";
+import { STYLE_OPTIONS_PANEL } from "../../src/panels/styles/style-options-target";
 import { CharacterPanel } from "../../src/panels/type/character-panel";
 import {
   apply,

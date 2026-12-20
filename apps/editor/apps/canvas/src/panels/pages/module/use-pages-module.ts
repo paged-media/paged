@@ -32,7 +32,7 @@ import {
   type PagePick,
 } from "@paged-media/shell";
 
-import { headingsOf } from "../page-lenses";
+import { headingsOf } from "../page-headings";
 import { usePageCamera, type PageCamera } from "./page-camera";
 import type { MapPage, MapSpread, PageMap } from "./page-map";
 import { namedTarget } from "./page-verbs";

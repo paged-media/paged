@@ -18,7 +18,8 @@
  */
 
 // Duplicate spread (Direct Layout 11.12; engine ADR 1397): an icon button
-// on a spread's row in Pages → Spreads that copies the whole spread, every
+// in the Thumbnails' footer (the spread in view) and on a spread's row in
+// Pages → Spreads that copies the whole spread, every
 // page with its frames, right after it, in one undo step. Its name is a
 // verb and an object ("Duplicate spread 6–7"), announced once; the
 // tooltip, which shows on hover and on keyboard focus, adds the scope (how
@@ -53,9 +54,12 @@ export function copyPositions(spread: MapSpread): string {
 export function DuplicateSpreadButton({
   spread,
   order,
+  above = false,
 }: {
   spread: MapSpread;
   order: readonly string[];
+  /** The button stands at the panel's foot: its tooltip opens upwards. */
+  above?: boolean;
 }) {
   const strings = useStrings();
   const client = useCanvasClient();
@@ -106,15 +110,15 @@ export function DuplicateSpreadButton({
         onPointerEnter={() => setTip(true)}
         onPointerLeave={() => setTip(false)}
         onClick={() => void run()}
-        style={s.iconButton}
+        className="pg-icon-button"
       >
-        <Icon name="ui-copy" size={14} />
+        <Icon name="ui-duplicate" size={18} />
       </button>
       {tip ? (
         <span
           role="tooltip"
           data-spread-duplicate-tip={spread.id}
-          style={s.tip}
+          style={above ? { ...s.tip, ...s.tipAbove } : s.tip}
         >
           <span aria-hidden="true" style={s.tipHead}>
             {strings.t(M.duplicateSpreadScope, { count })}
@@ -123,7 +127,11 @@ export function DuplicateSpreadButton({
         </span>
       ) : null}
       {refusal ? (
-        <span data-spread-refusal role="alert">
+        <span
+          data-spread-refusal
+          role="alert"
+          style={above ? { ...s.tip, ...s.tipAbove } : undefined}
+        >
           <StatusLine tone="error">{refusal}</StatusLine>
         </span>
       ) : null}

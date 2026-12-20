@@ -104,6 +104,34 @@ export async function open(target: Target, name: string): Promise<void> {
     .toBe(true);
 }
 
+/** Choose an entry of the own menu of the panel registered as `id`, named
+ *  by the entry's hook (`[data-pages-view-item="spreads"]`). A Direct
+ *  Layout dock has a panel's entries in its group's "⋯"; elsewhere the
+ *  panel draws its own "⋯". */
+export async function choose(
+  target: Target,
+  id: string,
+  entry: string,
+): Promise<void> {
+  await openMenu(target, id);
+  const row = scopeOf(target).page.locator(entry);
+  await row.click();
+  // A press while the menu still closes would not open it again.
+  await expect(row).toHaveCount(0);
+}
+
+/** Open that menu and choose nothing. */
+export async function openMenu(target: Target, id: string): Promise<void> {
+  const { root } = scopeOf(target);
+  const content = contentById(target, id);
+  const own = content.locator("[data-panel-menu]");
+  const group = root
+    .locator("[data-dl-group]")
+    .filter({ has: content })
+    .locator("[data-dl-group-more]");
+  await own.or(group).first().click();
+}
+
 /** Put another panel of the same group on screen, so the one at `shown` (its
  *  dock tab) is behind it. */
 export async function cover(shown: Locator): Promise<void> {

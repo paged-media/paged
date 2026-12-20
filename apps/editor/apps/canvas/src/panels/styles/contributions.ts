@@ -22,14 +22,15 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { CharacterStylesPanel } from "./character-styles-panel";
 import { ParagraphStylesPanel } from "./paragraph-styles-panel";
-import { STYLE_OPTIONS_PANEL, StyleOptionsPanel } from "./style-options-panel";
+import { STYLE_OPTIONS_PANEL } from "./style-options-target";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 import {
   CellStylesPanel,
+  CharacterStylesPanel,
   ObjectStylesPanel,
+  StyleOptionsPanel,
   TableStylesPanel,
 } from "../lazy-panels";
 
@@ -48,6 +49,9 @@ export const STYLES_PANELS = {
     get title() {
       return t(M.cellStyles);
     },
+    get tabTitle() {
+      return t(M.stylesTab);
+    },
     component: CellStylesPanel,
     defaultDock: "right",
     defaultGroup: "styles",
@@ -56,6 +60,9 @@ export const STYLES_PANELS = {
     id: "paged.table-styles",
     get title() {
       return t(M.tableStyles);
+    },
+    get tabTitle() {
+      return t(M.stylesTab);
     },
     component: TableStylesPanel,
     defaultDock: "right",
@@ -69,6 +76,10 @@ export const STYLES_PANELS = {
     id: "paged.paragraph-styles",
     get title() {
       return t(M.paragraphStyles);
+    },
+    // One browser of every kind of style: its tab says so for each.
+    get tabTitle() {
+      return t(M.stylesTab);
     },
     component: ParagraphStylesPanel,
     defaultDock: "right",
@@ -84,6 +95,9 @@ export const STYLES_PANELS = {
     get title() {
       return t(M.characterStyles);
     },
+    get tabTitle() {
+      return t(M.stylesTab);
+    },
     component: CharacterStylesPanel,
     defaultDock: "right",
     defaultGroup: "styles",
@@ -96,6 +110,9 @@ export const STYLES_PANELS = {
     id: "paged.object-styles",
     get title() {
       return t(M.objectStyles);
+    },
+    get tabTitle() {
+      return t(M.stylesTab);
     },
     component: ObjectStylesPanel,
     defaultDock: "right",

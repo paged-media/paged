@@ -1,0 +1,1397 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+/* The docks of the Direct Layout workspace and what their panels share
+ * (editor ADR 1251, amendment of 2026-12-19): the brief's geometry (§04)
+ * once, so a panel names a part (a section header, a footer, a row) and
+ * never guesses its sizes. Text is 14 / 18 px, a secondary label 13 px; a
+ * target is --target (28 px, 44 where the pointer is coarse); the inset is
+ * 12 px. Colours are theme roles only. */
+
+[data-paged-editor] {
+  /* A dock's text and its secondary text; the interface's text size
+     (state/text-size.ts) raises both with the rows. */
+  --dock-text: 14px;
+  --dock-line: 18px;
+  --dock-text-2: 13px;
+  /* The line between a panel's parts. */
+  --dock-rule: var(--pg-border);
+  /* A switch's track and the raised thumb on it. */
+  --dock-track: color-mix(in srgb, var(--pg-text-secondary) 10%, #ffffff);
+  --dock-thumb: var(--pg-panel);
+  /* The ground of what belongs to the selection alone. */
+  --dock-local: color-mix(
+    in srgb,
+    var(--pg-selected-ref) 40%,
+    var(--pg-panel-header)
+  );
+}
+[data-paged-editor].dark {
+  --dock-rule: var(--pg-group-perimeter);
+  --dock-track: var(--pg-field);
+  --dock-thumb: color-mix(in srgb, var(--pg-text-primary) 20%, var(--pg-field));
+  --dock-local: color-mix(
+    in srgb,
+    var(--pg-selected-ref) 24%,
+    var(--pg-panel-header)
+  );
+}
+[data-paged-editor][data-text-size="14"] {
+  --dock-text: 15px;
+  --dock-line: 20px;
+  --dock-text-2: 14px;
+}
+[data-paged-editor][data-text-size="15"] {
+  --dock-text: 16px;
+  --dock-line: 21px;
+  --dock-text-2: 15px;
+}
+
+/* ── the group's tab strip ───────────────────────────────────────── */
+
+.pg-dock-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 140px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--pg-text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--dock-text);
+  font-weight: 400;
+  line-height: var(--dock-line);
+  cursor: pointer;
+  touch-action: none;
+}
+.pg-dock-tab:hover {
+  color: var(--pg-text-primary);
+}
+/* The shown panel's tab: its words in the primary role over a 2 px
+   underline as wide as they are. */
+.pg-dock-tab[aria-selected="true"] {
+  flex-shrink: 0;
+  max-width: none;
+  color: var(--pg-text-primary);
+  font-weight: 600;
+}
+.pg-dock-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.pg-dock-tab[aria-selected="true"] .pg-dock-tab-label {
+  box-shadow: inset 0 -2px 0 var(--pg-text-primary);
+}
+/* A labelled row shows no panel: its first words are its name. */
+[data-dl-collapsed] .pg-dock-tab[aria-selected] .pg-dock-tab-label {
+  box-shadow: none;
+}
+.pg-dock-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The moving tab alone carries the floating shadow (07.02). */
+.pg-dock-tab[data-dl-moving] {
+  background: var(--pg-panel);
+  box-shadow: var(--shadow-floating);
+}
+
+/* A tool of the strip that is not always needed leaves its place to the
+   tabs: the pin of a group that is not pinned comes with the pointer or the
+   focus, the collapse chevron (a command of "⋯" too) with its own focus.
+   Both stay in the tab order. */
+.pg-dock-tool[data-quiet] {
+  width: 0;
+  opacity: 0;
+  overflow: hidden;
+}
+[data-dl-group-header]:hover .pg-dock-tool[data-quiet="hover"],
+[data-dl-group-header]:focus-within .pg-dock-tool[data-quiet="hover"],
+.pg-dock-tool[data-quiet]:focus-visible {
+  width: 24px;
+  opacity: 1;
+}
+@media (hover: none) {
+  .pg-dock-tool[data-quiet] {
+    width: var(--target, 28px);
+    opacity: 1;
+  }
+}
+
+/* ── buttons that show a glyph ───────────────────────────────────── */
+
+.pg-dock-tool,
+.pg-icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--target, 28px);
+  height: var(--target, 28px);
+  padding: 0;
+  border: none;
+  border-radius: var(--density-field-radius, 4px);
+  background: transparent;
+  color: var(--pg-text-secondary);
+  cursor: pointer;
+}
+.pg-dock-tool {
+  width: 25px;
+}
+:is(.pg-dock-tool, .pg-icon-button):hover:not(
+    :disabled,
+    [aria-disabled="true"]
+  ),
+:is(.pg-dock-tool, .pg-icon-button)[data-state="open"] {
+  background: var(--hover);
+  color: var(--pg-text-primary);
+}
+.pg-dock-tool[aria-pressed="true"] {
+  color: var(--pg-text-primary);
+}
+.pg-icon-button[aria-pressed="true"],
+.pg-icon-button[aria-selected="true"] {
+  color: var(--pg-link);
+}
+.pg-icon-button:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .pg-dock-tool {
+    width: var(--target, 44px);
+  }
+}
+
+/* ── a panel: what stays put round what scrolls ──────────────────── */
+
+.pg-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  color: var(--pg-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--dock-text);
+  line-height: var(--dock-line);
+}
+.pg-panel-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+/* A control that only a tall dock has room for (its short form stands in
+   for it otherwise). */
+.pg-panel {
+  container: pg-panel / size;
+}
+@container pg-panel (max-height: 420px) {
+  .pg-tall-only {
+    display: none !important;
+  }
+}
+@container pg-panel (min-height: 420.02px) {
+  .pg-short-only {
+    display: none !important;
+  }
+}
+/* Outside such a panel (the inspector, a popover) there is room. */
+.pg-short-only:not(.pg-panel .pg-short-only) {
+  display: none !important;
+}
+/* The row at a panel's foot: what the list shows at its start, what acts
+   on it at its end. */
+.pg-panel-foot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  min-height: 37px;
+  padding-inline: 6px;
+  border-top: 1px solid var(--pg-group-perimeter);
+  background: var(--pg-panel-header);
+}
+.pg-panel-foot-end {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+/* A heading of part of a panel: its disclosure, its words, and at its end
+   what belongs to it. */
+.pg-panel-section {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding-inline: var(--density-pad, 12px) 8px;
+}
+.pg-panel-heading {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--dock-text);
+  font-weight: 600;
+  line-height: var(--dock-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-panel-note {
+  color: var(--pg-text-secondary);
+  font-size: var(--dock-text-2);
+  line-height: 17px;
+}
+
+/* ── a section of fields: its heading, and what it holds ──────────── */
+
+/* From edge to edge of a panel that pads its content. */
+.pg-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  margin-inline: calc(-1 * var(--density-pad, 12px));
+  border-top: 1px solid var(--dock-rule, var(--pg-border));
+  color: var(--pg-text-primary);
+  font-family: var(--font-sans);
+}
+.pg-section:first-child {
+  border-top: none;
+}
+.pg-section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: max(36px, var(--target, 28px));
+  padding: 0 var(--density-pad, 12px);
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.pg-section-toggle:hover {
+  background: var(--hover);
+}
+.pg-section-toggle:focus-visible {
+  outline: 2px solid var(--pg-focus);
+  outline-offset: -2px;
+}
+.pg-section-chevron {
+  flex-shrink: 0;
+  color: var(--pg-text-secondary);
+}
+[dir="rtl"] .pg-section-toggle[aria-expanded="false"] > .pg-section-chevron {
+  transform: scaleX(-1);
+}
+.pg-section-title {
+  overflow: hidden;
+  flex-shrink: 0;
+  max-width: 100%;
+  font-size: var(--dock-text, 13px);
+  font-weight: 600;
+  line-height: var(--dock-line, 18px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A closed section says what it holds, at the end of its heading. */
+.pg-section-summary {
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+  color: var(--pg-text-secondary);
+  font-size: var(--dock-text-2, 12px);
+  line-height: var(--dock-line, 18px);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-section-summary[hidden] {
+  display: none;
+}
+.pg-section-aside {
+  display: inline-flex;
+  align-items: center;
+  padding-inline-end: 6px;
+}
+.pg-section-heading {
+  padding: 9px var(--density-pad, 12px) 5px;
+}
+.pg-section-body {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 3px var(--density-pad, 12px) 13px;
+}
+/* A checkbox's row has room of its own above and below its words. */
+.pg-section-body > :has(.pg-check-row):not(:first-child, :has(.pg-section)) {
+  margin-top: -5px;
+}
+.pg-section-body > :has(.pg-check-row):last-child:not(:has(.pg-section)) {
+  margin-bottom: -5px;
+}
+.pg-section-body[hidden] {
+  display: none;
+}
+/* A checkbox, and beside it what belongs to the same line. */
+.pg-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--target, 28px);
+}
+/* Checkboxes under one another stand as a list. */
+.pg-section-body
+  > :has(.pg-check-row)
+  + :has(.pg-check-row):not(:has(.pg-section)) {
+  margin-top: -12px;
+}
+
+/* ── words that act ──────────────────────────────────────────────── */
+
+.pg-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--target, 28px);
+  min-width: 0;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--density-field-radius, 4px);
+  background: transparent;
+  color: var(--pg-text-primary);
+  font: inherit;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pg-text-button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.pg-text-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pg-link-button {
+  color: var(--pg-link);
+  font-size: var(--dock-text-2);
+  font-weight: 500;
+}
+.pg-outline-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: max(var(--density-control-h, 32px), var(--target, 28px));
+  padding: 0 12px;
+  border: 1px solid var(--pg-field-outline);
+  border-radius: var(--density-field-radius, 4px);
+  background: transparent;
+  color: var(--pg-text-primary);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pg-outline-button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.pg-outline-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* The one a form is for. */
+.pg-primary-button {
+  border-color: transparent;
+  background: var(--pg-tool-active);
+  color: var(--pg-tool-active-fg);
+}
+.pg-primary-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pg-tool-active) 88%, #000000);
+}
+
+/* ── a switch between a few views of one thing ───────────────────── */
+
+.pg-switch {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 3px;
+  border-radius: calc(var(--density-field-radius, 4px) + 1px);
+  background: var(--dock-track);
+  font-size: var(--dock-text-2);
+}
+.pg-switch > button {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: max(26px, calc(var(--target, 28px) - 2px));
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--density-field-radius, 4px);
+  background: transparent;
+  color: var(--pg-text-secondary);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pg-switch > button:hover {
+  color: var(--pg-text-primary);
+}
+.pg-switch > button:is([aria-selected="true"], [aria-pressed="true"]) {
+  background: var(--dock-thumb);
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--pg-group-perimeter) 60%, transparent);
+  color: var(--pg-text-primary);
+  font-weight: 500;
+}
+
+/* ── one row of a list ───────────────────────────────────────────── */
+
+.pg-panel-row {
+  border-radius: var(--density-field-radius, 4px);
+}
+.pg-panel-row:hover {
+  background: var(--hover);
+}
+.pg-panel-row:is(
+  [data-applied="true"],
+  [data-viewed="true"],
+  [aria-selected="true"]
+) {
+  background: var(--pg-selected-ref);
+  color: var(--pg-selected-ref-fg);
+}
+
+/* ── a field the panel draws: its name over it ───────────────────── */
+
+.pg-field-name {
+  overflow: hidden;
+  color: var(--pg-text-secondary);
+  font-size: var(--dock-text-2, 12px);
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Over the field it names. */
+.pg-field-over {
+  display: block;
+  margin-bottom: 4px;
+}
+.pg-panel-find {
+  flex-shrink: 0;
+  padding: 0 var(--density-pad, 12px) 8px;
+}
+.pg-panel > .pg-panel-find:first-child {
+  padding-top: 10px;
+}
+.pg-panel-search {
+  box-sizing: border-box;
+  width: 100%;
+  height: max(var(--density-control-h, 32px), var(--target, 28px));
+  padding: 0 8px;
+  border: 1px solid var(--pg-field-outline);
+  border-radius: var(--density-field-radius, 4px);
+  background: var(--pg-field);
+  color: var(--pg-text-primary);
+  font: inherit;
+}
+.pg-panel-search-box {
+  position: relative;
+  display: block;
+}
+.pg-panel-search-box > svg {
+  position: absolute;
+  inset-block-start: calc(50% - 8px);
+  inset-inline-start: 9px;
+  color: var(--pg-text-secondary);
+  pointer-events: none;
+}
+.pg-panel-search-box > .pg-panel-search {
+  padding-inline-start: 32px;
+}
+.pg-panel-search::placeholder {
+  color: var(--pg-text-secondary);
+}
+
+.pg-panel-drawer > .pg-panel-section > .pg-panel-heading {
+  flex: 1;
+}
+/* Something a panel opens over its footer (a layer's options): as high as
+   it needs, up to half the panel. */
+.pg-panel-drawer {
+  flex-shrink: 0;
+  max-height: 55%;
+  overflow-y: auto;
+  border-top: 1px solid var(--pg-group-perimeter);
+}
+/* A footer's menu: a glyph, the choice and a chevron. */
+.pg-foot-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-inline-start: -2px;
+  padding-inline: 4px;
+}
+.pg-foot-menu > svg {
+  flex-shrink: 0;
+}
+.pg-foot-menu-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── a tree in a dock (panel-kit's VirtualTree, look "dock") ─────── */
+
+.pg-tree[aria-activedescendant]:focus-visible {
+  outline: none;
+}
+.pg-tree-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  inset-inline: 6px;
+  padding-inline-end: 2px;
+  cursor: default;
+}
+/* The focus stays on the tree: the active row wears its ring. */
+.pg-tree:focus-visible .pg-tree-row[data-active="true"] {
+  outline: 2px solid var(--pg-focus);
+  outline-offset: -2px;
+}
+.pg-tree-eye,
+.pg-tree-toggle,
+.pg-tree-tool {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--pg-text-secondary);
+}
+.pg-tree-eye {
+  width: 28px;
+  margin-inline: 2px 0;
+}
+.pg-tree-toggle {
+  width: 20px;
+  margin-inline-end: 4px;
+}
+.pg-tree-toggle[data-tree-toggle] {
+  color: var(--pg-text-primary);
+}
+.pg-tree-tool {
+  width: 26px;
+}
+:is(button.pg-tree-eye, .pg-tree-tool, .pg-tree-toggle[data-tree-toggle]) {
+  cursor: pointer;
+}
+:is(button.pg-tree-eye, .pg-tree-tool):hover:not(:disabled) {
+  color: var(--pg-text-primary);
+}
+:is(button.pg-tree-eye, .pg-tree-tool):disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.pg-tree-row[aria-selected="true"]
+  :is(.pg-tree-eye, .pg-tree-tool, .pg-tree-toggle, .pg-tree-note) {
+  color: inherit;
+}
+/* What fills the rest of the row: its glyph, its name and its end. */
+.pg-tree-row > :has(> .pg-tree-content) {
+  align-self: stretch;
+}
+.pg-tree-content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  min-width: 0;
+}
+.pg-tree-glyph {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.pg-tree-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-tree-name[data-strong],
+.pg-tree-row[aria-selected="true"] .pg-tree-name {
+  font-weight: 600;
+}
+.pg-tree-content[data-hidden] :is(.pg-tree-name, .pg-tree-glyph),
+.pg-tree-row[data-hidden] :is(.pg-tree-name, .pg-tree-glyph) {
+  opacity: 0.6;
+}
+.pg-tree-rename {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--pg-field-outline);
+  border-radius: var(--density-field-radius, 4px);
+  background: var(--pg-field);
+  color: var(--pg-text-primary);
+  font: inherit;
+}
+.pg-tree-end {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  align-self: stretch;
+}
+.pg-tree-late {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+}
+.pg-tree-note {
+  padding-inline: 4px;
+  color: var(--pg-text-secondary);
+  font-size: var(--dock-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.pg-tree-folio::after {
+  content: attr(data-folio);
+}
+.pg-tree-chip {
+  width: 10px;
+  height: 10px;
+  margin-inline: 4px;
+  border-radius: 2px;
+}
+.pg-tree-target {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+}
+[data-appearance="filled"] > .pg-tree-target {
+  background: currentcolor;
+}
+.pg-tree-selected {
+  width: 7px;
+  height: 7px;
+  margin-inline: 8px 10px;
+  background: var(--pg-link);
+}
+/* What a row keeps for the pointer, the focus or the active row: it takes
+   no room from the name until then. */
+@media (hover: hover) {
+  .pg-tree-row:not(:hover, :focus-within) .pg-tree-late {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 100%;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .pg-tree:focus-visible .pg-tree-row[data-active="true"] .pg-tree-late {
+    position: static;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+/* In a dock of the narrowest width the name keeps its room: the
+   appearance target is in the row's menu, a layer's colour in its
+   options. */
+@container pg-panel (max-width: 260px) {
+  .pg-tree-wide {
+    display: none;
+  }
+}
+
+/* ── styles ──────────────────────────────────────────────────────── */
+
+.pg-style-families {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 11px var(--density-pad, 12px) 7px;
+}
+.pg-style-families > .pg-switch {
+  flex: 1;
+  min-width: 0;
+}
+.pg-style-families > .pg-switch > button {
+  flex: 1 1 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pg-style-list {
+  padding-block-end: 6px;
+}
+.pg-style-list:focus-visible {
+  outline: 2px solid var(--pg-focus);
+  outline-offset: -2px;
+}
+.pg-style-mixed {
+  padding: 4px var(--density-pad, 12px) 6px;
+}
+.pg-style-row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: calc(100% - 15px);
+  min-height: max(37px, var(--target, 28px));
+  margin-inline: 7.5px;
+  padding: 3px 10px 3px 11px;
+  border: none;
+  background: transparent;
+  color: var(--pg-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.pg-style-row:disabled {
+  cursor: default;
+}
+.pg-style-row:disabled:hover:not([data-applied="true"]) {
+  background: transparent;
+}
+.pg-style-row[data-applied="true"] {
+  min-height: max(43px, var(--target, 28px));
+}
+.pg-style-glyph {
+  display: inline-flex;
+  flex: 0 0 16px;
+  justify-content: center;
+  margin-inline-end: 8px;
+  color: var(--pg-text-secondary);
+  font-size: 16px;
+  font-weight: 600;
+}
+.pg-style-row[data-applied="true"] > :is(.pg-style-glyph, .pg-style-detail) {
+  color: inherit;
+}
+/* A name in its style's face: as high as its row, never wider. */
+.pg-style-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-style-plus {
+  flex-shrink: 0;
+  margin-inline-start: 5px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.pg-style-detail {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  padding-inline-start: 8px;
+  color: var(--pg-text-secondary);
+  font-size: calc(var(--dock-text-2) - 1px);
+  font-variant-numeric: tabular-nums;
+}
+.pg-style-notes {
+  padding: 2px var(--density-pad, 12px) 8px;
+}
+.pg-style-notes ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pg-style-notes li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pg-style-notes li > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-style-tables {
+  padding: 4px var(--density-pad, 12px) 12px;
+}
+.pg-style-foot {
+  min-height: 51px;
+  padding-inline: var(--density-pad, 12px);
+  background: transparent;
+  font-size: var(--dock-text-2);
+}
+.pg-style-foot .pg-outline-button {
+  min-height: max(30px, var(--target, 28px));
+  padding-inline: 10px;
+}
+.pg-style-uses {
+  flex: 0 1 auto;
+  margin-inline-start: -6px;
+  overflow: hidden;
+}
+.pg-style-hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* What the selection alone has, between the list and the footer: tinted,
+   so a local value is never taken for the style's. */
+.pg-local {
+  flex-shrink: 0;
+  max-height: 45%;
+  padding: 6px var(--density-pad, 12px) 11px;
+  overflow-y: auto;
+  font-size: var(--dock-text-2);
+  border-top: 1px solid var(--pg-group-perimeter);
+  background: var(--dock-local);
+}
+.pg-local + .pg-panel-foot {
+  border-top-color: var(--pg-group-perimeter);
+}
+.pg-local-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--target, 28px);
+}
+.pg-local-head > .pg-panel-heading {
+  flex: 1;
+  font-size: inherit;
+}
+.pg-local-head > .pg-link-button {
+  margin-inline-end: -6px;
+}
+.pg-local-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.pg-local-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--target, 28px);
+}
+.pg-local-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-local-row > .pg-icon-button {
+  margin-inline-end: -6px;
+}
+.pg-local :is([data-style-value], [data-local-value]) {
+  color: var(--pg-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pg-local [data-style-value] > b {
+  margin-inline-start: 4px;
+  color: var(--pg-text-primary);
+  font-weight: 400;
+}
+.pg-local [data-local-value] > b {
+  margin-inline-start: 4px;
+  color: var(--pg-link);
+  font-weight: 600;
+}
+/* On a laptop the list keeps its rows: everything round it is closer. */
+@container pg-panel (max-height: 300px) {
+  .pg-style-families {
+    padding-block: 7px 4px;
+  }
+  .pg-style-row {
+    min-height: max(30px, var(--target, 28px));
+    padding-block: 1px;
+  }
+  .pg-style-row[data-applied="true"] {
+    min-height: max(35px, var(--target, 28px));
+  }
+  .pg-style-foot {
+    min-height: 41px;
+  }
+  .pg-local {
+    padding-block: 1px 6px;
+  }
+}
+
+/* ── pages ───────────────────────────────────────────────────────── */
+
+.pg-spread-pages {
+  display: inline-flex;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px var(--pg-group-perimeter);
+}
+/* The spread in view: a ring round the whole of it, off its edge. */
+.pg-spread-pages[data-ringed] {
+  box-shadow:
+    0 0 0 1px var(--pg-selected-ref),
+    0 0 0 3px var(--pg-link);
+}
+.pg-page-tile {
+  position: relative;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: var(--paper, #ffffff);
+  cursor: pointer;
+}
+.pg-page-tile::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+}
+.pg-page-tile:hover::after {
+  box-shadow: inset 0 0 0 1px var(--pg-link);
+}
+.pg-page-tile[data-master-use]::after {
+  box-shadow: inset 0 0 0 2px var(--pg-warning-fg);
+}
+.pg-page-tile[aria-pressed="true"]::after {
+  box-shadow: inset 0 0 0 2px var(--pg-focus);
+}
+/* Its master's prefix, while the spread is under the pointer or holds the
+   focus (the tooltip names the master). */
+.pg-page-master {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: var(--pg-panel);
+  color: var(--pg-text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  opacity: 0;
+}
+.pg-spread:is(:hover, :focus-within) .pg-page-master,
+.pg-page-tile[data-master-use] .pg-page-master {
+  opacity: 1;
+}
+/* A spread's words: its folios, and in a row of its own its heading. */
+.pg-spread-words {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 24px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--dock-text-2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  cursor: pointer;
+}
+.pg-spread-heading {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--pg-text-primary);
+  font-size: var(--dock-text);
+  font-weight: 600;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.pg-panel-position {
+  padding-inline: 4px;
+  font-size: var(--dock-text-2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The page list's verbs: one row, and on a tall dock the study's form. */
+.pg-page-actions {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 4px 6px 4px var(--density-pad, 12px);
+  border-top: 1px solid var(--pg-group-perimeter);
+  background: var(--pg-panel-header);
+}
+.pg-page-verbs {
+  display: flex;
+  align-items: center;
+}
+.pg-page-verbs > .pg-panel-position {
+  margin-inline-end: auto;
+  padding-inline: 0;
+}
+@container pg-panel (min-height: 420.02px) {
+  .pg-page-actions {
+    padding: 10px var(--density-pad, 12px);
+  }
+  .pg-page-verbs {
+    justify-content: space-between;
+  }
+}
+@media (hover: none) {
+  .pg-page-master {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .pg-switch {
+    outline: 1px solid ButtonBorder;
+  }
+  .pg-switch > button:is([aria-selected="true"], [aria-pressed="true"]),
+  .pg-panel-row:is(
+    [data-applied="true"],
+    [data-viewed="true"],
+    [aria-selected="true"]
+  ) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* ── Paragraph ───────────────────────────────────────────────────── */
+
+.pg-paragraph-body {
+  padding: 0 var(--density-pad, 12px);
+}
+.pg-paragraph-style {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline: calc(-1 * var(--density-pad, 12px));
+  padding: 9px var(--density-pad, 12px);
+  border-bottom: 1px solid var(--dock-rule, var(--pg-border));
+  color: var(--pg-text-secondary);
+  font-size: var(--dock-text);
+  line-height: var(--dock-line);
+}
+.pg-paragraph-mark {
+  color: var(--pg-link);
+  font-weight: 600;
+}
+.pg-paragraph-style-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-paragraph-align {
+  padding: 12px 0;
+}
+.pg-paragraph-align ~ [data-section="Paragraph"] > .pg-section:first-child {
+  border-top: 1px solid var(--dock-rule, var(--pg-border));
+}
+@container pg-panel (max-height: 420px) {
+  .pg-paragraph-align ~ [data-section="Paragraph"] > .pg-section:first-child {
+    border-top: none;
+  }
+}
+/* The least a group gets on a laptop holds "Indents and spacing" whole. */
+@container pg-panel (max-height: 240px) {
+  .pg-paragraph-body .pg-section-toggle {
+    min-height: max(32px, var(--target, 28px));
+  }
+  .pg-paragraph-body .pg-section-body {
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+}
+.pg-paragraph-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pg-paragraph-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 0 4px;
+}
+.pg-paragraph-foot {
+  gap: 8px;
+  padding: 6px;
+}
+.pg-indent-diagram {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 160px;
+}
+.pg-indent-edges {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* ── Swatches ────────────────────────────────────────────────────── */
+
+.pg-swatch-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 12px var(--density-pad, 12px) 0;
+}
+.pg-swatch-head:not(:has(*)) {
+  display: none;
+}
+/* The destination's colour: a chip in a frame of its own. */
+.pg-swatch-now {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.pg-swatch-now-chip {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 2px;
+  border: 1px solid var(--pg-field-outline);
+  border-radius: 3px;
+}
+.pg-swatch-now-chip > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 1px;
+}
+.pg-swatch-now-name {
+  overflow: hidden;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--pg-text-primary);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.pg-swatch-now-name {
+  min-height: var(--target, 28px);
+  cursor: pointer;
+}
+button.pg-swatch-now-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pg-swatch-tint {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+.pg-swatch-tint > :last-child {
+  width: 76px;
+}
+/* Where a press goes, in words. */
+.pg-swatch-targets {
+  flex-shrink: 0;
+  padding: 4px var(--density-pad, 12px) 2px;
+}
+.pg-quiet-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  margin-inline-start: -4px;
+}
+.pg-quiet-choices > span {
+  display: inline-flex;
+}
+.pg-quiet-choices > span + span::before {
+  align-self: center;
+  width: 1px;
+  height: 14px;
+  margin-inline-end: 8px;
+  background: var(--dock-rule, var(--pg-border));
+  content: "";
+}
+.pg-quiet-segment {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target, 28px);
+  padding: 0 6px 0 4px;
+  border: none;
+  border-radius: var(--density-field-radius, 4px);
+  background: transparent;
+  color: var(--pg-text-secondary);
+  font: inherit;
+  font-size: var(--dock-text-2, 12px);
+  cursor: pointer;
+}
+.pg-quiet-segment:hover {
+  background: var(--hover);
+}
+.pg-quiet-segment[aria-pressed="true"] {
+  color: var(--pg-link);
+  font-weight: 500;
+}
+.pg-swatch-find {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 4px var(--density-pad, 12px) 8px;
+}
+.pg-swatch-find > .pg-panel-find {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+.pg-swatch-views {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+/* Room for the current swatch's ring. */
+.pg-swatch-list {
+  padding: 6px var(--density-pad, 12px) 8px;
+}
+.pg-swatch-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+.pg-swatch-picked {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px var(--density-pad, 12px);
+  border-top: 1px solid var(--dock-rule, var(--pg-border));
+  font-size: var(--dock-text-2, 12px);
+}
+
+/* The chips of a swatch grid: as many a row as fit, twelve in a dock of
+   the default width. */
+.pg-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(19px, 1fr));
+  gap: 5px 4px;
+}
+@media (pointer: coarse) {
+  .pg-swatch-grid {
+    grid-template-columns: repeat(auto-fill, minmax(var(--target, 44px), 1fr));
+  }
+}
+.pg-swatch-part {
+  display: contents;
+}
+.pg-swatch-grid > :not(.pg-swatch-part, .pg-swatch-cell),
+.pg-swatch-title {
+  grid-column: 1 / -1;
+}
+.pg-swatch-cell {
+  display: block;
+  height: 18px;
+  border-radius: 2px;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .pg-swatch-cell {
+    height: var(--target, 44px);
+  }
+}
+.pg-swatch-cell > [data-swatch-chip] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1px solid color-mix(in srgb, var(--pg-text-primary) 26%, transparent);
+  border-radius: 2px;
+}
+.pg-swatch-cell:hover > [data-swatch-chip] {
+  border-color: var(--pg-text-secondary);
+}
+/* The one the destination holds: a ring round the chip. The keyboard's
+   focus is an outline outside it. */
+.pg-swatch-cell[aria-current="true"] {
+  box-shadow:
+    0 0 0 1px var(--pg-panel),
+    0 0 0 3px var(--pg-link);
+}
+/* Picked for Move, New group or Delete. */
+.pg-swatch-cell[aria-selected="true"]:not([aria-current="true"]) {
+  box-shadow:
+    0 0 0 1px var(--pg-panel),
+    0 0 0 2px var(--pg-text-primary);
+}
+.pg-swatch-cell:focus-visible {
+  outline: 2px solid var(--pg-focus);
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  .pg-swatch-cell > [data-swatch-chip],
+  .pg-swatch-now-chip {
+    forced-color-adjust: none;
+  }
+  .pg-swatch-cell[aria-current="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}

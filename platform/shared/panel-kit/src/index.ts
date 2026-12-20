@@ -54,6 +54,7 @@ export {
   SectionValues,
   SectionValuesScope,
   useDisclosure,
+  useSectionBrief,
   useSectionSummary,
   useSectionValues,
   type DisclosureProps,
@@ -111,6 +112,7 @@ export {
   cellWidthFor,
   FieldGrid,
   fieldColumns,
+  useContainerHeight,
   useContainerWidth,
   type FieldGridProps,
 } from "./field-grid";

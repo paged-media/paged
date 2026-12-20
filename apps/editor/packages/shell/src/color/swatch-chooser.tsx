@@ -211,6 +211,8 @@ export interface SwatchChooserProps {
   /** The rows picked for a group action. */
   selected?: ReadonlySet<string>;
   onSelect?: (id: string, how: ChooserSelect) => void;
+  /** A double press opens a swatch (its definition). */
+  onOpen?: (id: string) => void;
   /** Controls at the end of a list row (the browser's details ↗). */
   rowEnd?: (id: string) => ReactNode;
   /** Controls at the end of a group's header (its drawer). */
@@ -371,9 +373,17 @@ export function SwatchChooser(props: SwatchChooserProps) {
     const id = key === "\u0000none" ? null : key;
     const at = order.indexOf(key);
     let next: string | undefined;
-    if (e.key === "ArrowDown" || e.key === "ArrowRight") next = order[at + 1];
-    else if (e.key === "ArrowUp" || e.key === "ArrowLeft") next = order[at - 1];
-    else if (e.key === "Home") next = order[0];
+    const back = e.key === "ArrowUp" || e.key === "ArrowLeft";
+    if (view === "grid" && (e.key === "ArrowDown" || e.key === "ArrowUp"))
+      next =
+        chipAcross(e.currentTarget, target, back ? -1 : 1) ??
+        order[at + (back ? -1 : 1)];
+    else if (back || e.key === "ArrowDown" || e.key === "ArrowRight") {
+      // Left is the next chip where the chips run from the right.
+      const mirrored =
+        view === "grid" && getComputedStyle(target).direction === "rtl";
+      next = order[at + (back !== mirrored ? -1 : 1)];
+    } else if (e.key === "Home") next = order[0];
     else if (e.key === "End") next = order[order.length - 1];
     else if (e.key === "Enter") {
       e.preventDefault();
@@ -432,7 +442,7 @@ export function SwatchChooser(props: SwatchChooserProps) {
         data-swatch-symbol={RESERVED_SYMBOL[row.kind] ? row.kind : undefined}
         title={resolved ? undefined : strings.t(COLOR.unresolved)}
         style={{
-          ...chipStyle(view === "grid" ? 20 : 16),
+          ...(view === "grid" ? null : chipStyle),
           background: paint,
           borderStyle: resolved ? "solid" : "dashed",
         }}
@@ -455,15 +465,19 @@ export function SwatchChooser(props: SwatchChooserProps) {
         data-swatch-current={isCurrent || undefined}
         data-reveal-row={view === "list" && rowEnd ? "" : undefined}
         title={view === "grid" ? row.name : undefined}
+        className={view === "grid" ? "pg-swatch-cell" : undefined}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest("button")) return;
           press(row.id, e);
         }}
+        onDoubleClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+          if ((e.target as HTMLElement).closest("button")) return;
+          props.onOpen?.(row.id);
+        }}
         style={
           view === "grid"
-            ? isCurrent
-              ? { ...gridCell, boxShadow: CURRENT_CELL }
-              : gridCell
+            ? undefined
             : {
                 ...listRow,
                 background: isSelected ? "var(--pg-selected-ref)" : undefined,
@@ -522,7 +536,12 @@ export function SwatchChooser(props: SwatchChooserProps) {
       aria-multiselectable={onSelect && total > 0 ? true : undefined}
       data-swatch-chooser={view}
       onKeyDown={onKeyDown}
-      style={{ display: "flex", flexDirection: "column", gap: 2 }}
+      className={view === "grid" ? "pg-swatch-grid" : undefined}
+      style={
+        view === "grid"
+          ? undefined
+          : { display: "flex", flexDirection: "column", gap: 2 }
+      }
     >
       {showNone && (
         <div role={line} style={{ display: "contents" }}>
@@ -536,7 +555,8 @@ export function SwatchChooser(props: SwatchChooserProps) {
             data-swatch-none=""
             title={strings.t(COLOR.none)}
             onClick={(e) => press(null, e)}
-            style={view === "grid" ? gridCell : listRow}
+            className={view === "grid" ? "pg-swatch-cell" : undefined}
+            style={view === "grid" ? undefined : listRow}
           >
             {content(
               <>
@@ -545,7 +565,7 @@ export function SwatchChooser(props: SwatchChooserProps) {
                   data-swatch-chip=""
                   data-swatch-symbol="none"
                   style={{
-                    ...chipStyle(view === "grid" ? 20 : 16),
+                    ...(view === "grid" ? null : chipStyle),
                     background: "var(--pg-panel)",
                   }}
                 >
@@ -582,11 +602,14 @@ export function SwatchChooser(props: SwatchChooserProps) {
             }
             data-swatch-group={s.group ? s.key : undefined}
             data-swatch-group-count={s.group ? count : undefined}
+            className={view === "grid" ? "pg-swatch-part" : undefined}
           >
-            {(groups.length > 0 || s.key === "gradients") && (
+            {(groups.length > 0 ||
+              (s.key === "gradients" && view === "list")) && (
               <div
                 role={controls ? "row" : undefined}
                 data-swatch-group-header=""
+                className={view === "grid" ? "pg-swatch-title" : undefined}
                 style={headerStyle}
               >
                 <span
@@ -632,14 +655,10 @@ export function SwatchChooser(props: SwatchChooserProps) {
             {open && (
               <div
                 role={s.rows.length > 0 ? line : undefined}
+                className={view === "grid" ? "pg-swatch-part" : undefined}
                 style={
                   view === "grid"
-                    ? {
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: 4,
-                        padding: "2px 0",
-                      }
+                    ? undefined
                     : { display: "flex", flexDirection: "column" }
                 }
               >
@@ -668,6 +687,31 @@ export function SwatchChooser(props: SwatchChooserProps) {
       ) : null}
     </div>
   );
+}
+
+/** The chip above (-1) or below (1) one, the nearest across; none past the
+ *  first and the last line, where the keys go to the chip beside it. */
+function chipAcross(
+  root: HTMLElement,
+  from: HTMLElement,
+  dir: 1 | -1,
+): string | undefined {
+  const at = from.getBoundingClientRect();
+  const half = at.height / 2;
+  let best: { key: string; line: number; off: number } | undefined;
+  for (const cell of root.querySelectorAll("[data-chooser-option]")) {
+    const r = cell.getBoundingClientRect();
+    const line = (r.top - at.top) * dir;
+    if (line <= half) continue;
+    const off = Math.abs(r.left - at.left);
+    if (
+      !best ||
+      line < best.line - half ||
+      (line < best.line + half && off < best.off)
+    )
+      best = { key: cell.getAttribute("data-chooser-option")!, line, off };
+  }
+  return best?.key;
 }
 
 /** The mark of the swatch the destination holds (Direct Layout 11.26): a
@@ -719,10 +763,6 @@ function ReservedSymbol({ kind }: { kind: string }) {
   );
 }
 
-/** A grid cell's mark for the destination's swatch: a ring in the
- *  caption's colour, outside the chip, never the focus colour. */
-const CURRENT_CELL = "0 0 0 1.5px var(--pg-text-primary)";
-
 function NoneMark() {
   return (
     <svg viewBox="0 0 16 16" width="100%" height="100%" aria-hidden>
@@ -738,29 +778,23 @@ function NoneMark() {
   );
 }
 
-const chipStyle = (size: number): CSSProperties => ({
+/** A list row's chip; the grid's is its cell's (`.pg-swatch-cell`). */
+const chipStyle: CSSProperties = {
   display: "inline-block",
   flexShrink: 0,
-  width: size,
-  height: size,
+  width: 16,
+  height: 16,
   borderRadius: 3,
   border: "1px solid var(--pg-field-outline)",
-});
-
-const gridCell: CSSProperties = {
-  display: "inline-flex",
-  padding: 1,
-  borderRadius: 4,
-  cursor: "pointer",
 };
 
 const listRow: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 8,
-  minHeight: 26,
+  minHeight: "max(var(--density-row-h, 28px), var(--target, 28px))",
   padding: "0 6px",
-  borderRadius: 4,
+  borderRadius: "var(--density-field-radius, 4px)",
   cursor: "pointer",
 };
 
@@ -789,12 +823,12 @@ const nameStyle: CSSProperties = {
 
 const identityStyle: CSSProperties = {
   flexShrink: 0,
-  fontSize: 11,
+  fontSize: 12,
   color: "var(--pg-text-secondary)",
 };
 
 const mutedStyle: CSSProperties = {
-  fontSize: 11,
+  fontSize: 12,
   color: "var(--pg-text-secondary)",
 };
 
@@ -822,7 +856,7 @@ const toggleStyle: CSSProperties = {
   border: "none",
   background: "transparent",
   color: "var(--pg-text-secondary)",
-  fontSize: 11,
+  fontSize: 12,
   fontWeight: 600,
   cursor: "pointer",
 };

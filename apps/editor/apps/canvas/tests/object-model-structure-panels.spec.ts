@@ -283,7 +283,7 @@ test.describe("ADR 323 — structure panels over host.objects", () => {
     expect(await objGet(page, address, "layerVisible")).toBe(true);
     await page
       .locator(
-        `[data-list-row="${id}"] [data-list-action="paged.layers.toggleVisible"]`,
+        `[data-layer-tree-row="layer:${id}"] [data-list-action="paged.layers.toggleVisible"]`,
       )
       .click();
     await expect.poll(() => objGet(page, address, "layerVisible")).toBe(false);

@@ -273,6 +273,21 @@ describe("UXI-PNL-008 — mixed, empty and zero are different states @uxi:UXI-SE
     ).toBe("Auto");
   });
 
+  test("a bar's field without a value is muted by its text's colour, never faded", () => {
+    const field = (value: number | null) => {
+      const { container } = render(
+        <NumericField variant="bar" value={value} suffix="pt" />,
+      );
+      return container.querySelector<HTMLElement>("label")!;
+    };
+    const empty = field(null);
+    expect(empty.style.color).toBe("var(--pg-muted-fg)");
+    expect(empty.style.opacity).toBe("");
+    const whole = field(12);
+    expect(whole.style.color).toBe("var(--pg-text-primary)");
+    expect(whole.style.opacity).toBe("");
+  });
+
   test("the field reads Gemischt in German", () => {
     const { container } = render(
       <StringsProvider strings={createStrings("de", BUILT_IN_LOCALES.de)}>

@@ -74,7 +74,7 @@ import { revealItems } from "../../issues/reveal-targets";
 import {
   openStyleOptions,
   type StyleFamily,
-} from "../styles/style-options-panel";
+} from "../styles/style-options-target";
 import { xrayReturnOf, type XRayReturn } from "./xray-return";
 
 const M = defineMessages("app.xrayPanel", {

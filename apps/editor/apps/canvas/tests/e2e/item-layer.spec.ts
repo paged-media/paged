@@ -226,6 +226,8 @@ test.describe("itemLayer — protocol 62 layer assignment", () => {
     await openPanel(page, "paged.layers");
     const row = page.locator(`[data-list-row="${target}"]`);
     await expect(row).toBeVisible();
+    // The button comes with the pointer.
+    await row.hover();
     await row.locator("[data-row-menu-button]").click();
     const move = page.locator('[data-row-menu] [data-row-menu-item="assign"]');
     await expect(move).not.toHaveAttribute("aria-disabled", "true");
@@ -256,8 +258,9 @@ test.describe("itemLayer — protocol 62 layer assignment", () => {
     const row = page.locator(`[data-list-row="${target}"]`);
     await expect(row).toBeVisible();
 
-    const visToggle = row.locator(
-      '[data-list-action="paged.layers.toggleVisible"]',
+    // The eye stands in a column of its own, before the row's name.
+    const visToggle = page.locator(
+      `[data-layer-tree-row="layer:${target}"] [data-list-action="paged.layers.toggleVisible"]`,
     );
     // A visible layer offers to Hide it, and says its state in the DOM
     // (pressed: hidden) so this asserts the decision rather than the

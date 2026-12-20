@@ -22,6 +22,7 @@
 // command form, and the waits the colour surfaces need.
 
 import type { PanelHarness } from "../harness";
+import { choosePanelMenu, closePanelMenu, panelMenuItem } from "./panel-menu";
 
 type AnyHarness = PanelHarness<unknown>;
 
@@ -49,13 +50,33 @@ export function applyItem(h: AnyHarness, selfId: string): HTMLButtonElement {
   return el;
 }
 
-/** A footer action of the ApplyList: new, redefine, delete, clear-override. */
-export function applyAction(h: AnyHarness, action: string): HTMLButtonElement {
-  const el = h.root.querySelector<HTMLButtonElement>(
-    `[data-apply-action="${action}"]`,
+/** The words of a row: its style's display name. */
+export function rowName(row: Element): string {
+  return row.querySelector("[data-apply-name]")?.textContent ?? "";
+}
+
+/** The entries of the panel's menu that act on the styles, by action: new,
+ *  redefine, delete. */
+export async function styleActions(h: AnyHarness): Promise<string[]> {
+  await panelMenuItem(h, '[data-apply-action="new"]');
+  const actions = [
+    ...document.querySelectorAll<HTMLElement>("[data-apply-action]"),
+  ].map((el) => el.getAttribute("data-apply-action") ?? "");
+  await closePanelMenu(h);
+  return actions;
+}
+
+/** Choose one of them. */
+export const chooseStyleAction = (h: AnyHarness, action: string) =>
+  choosePanelMenu(h, `[data-apply-action="${action}"]`);
+
+/** Style Options…: the footer's button, or the menu's entry. */
+export async function openOptions(h: AnyHarness): Promise<void> {
+  const button = h.root.querySelector<HTMLButtonElement>(
+    '[data-cockpit-action$="-options"]',
   );
-  if (!el) throw new Error(`no ApplyList action ${action}`);
-  return el;
+  if (button) await h.click(button);
+  else await choosePanelMenu(h, '[data-cockpit-action$="-options"]');
 }
 
 /** The style the list marks as applied, or null. */

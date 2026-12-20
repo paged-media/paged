@@ -55,6 +55,8 @@ const CockpitStateContext = createContext<CockpitState | null>(null);
 export interface CockpitActions {
   openPanel: ((id: string, options?: { activate?: boolean }) => void) | null;
   closeTab: ((id: string) => void) | null;
+  /** Show the panel `to` where `from` is and close `from`, in one change. */
+  replaceTab: ((from: string, to: string) => void) | null;
   /** The tab shown last, or null. Read by the edit-context controller to
    *  decide whether raising a context's own panels would displace a panel
    *  it serves. */
@@ -73,6 +75,7 @@ export interface CockpitActions {
 const COCKPIT_ACTIONS = scoped("cockpitActions", (): CockpitActions => ({
   openPanel: null,
   closeTab: null,
+  replaceTab: null,
   activeTab: null,
   tabSnapshot: null,
   restoreTabs: null,
@@ -90,6 +93,7 @@ export function bindCockpitActions(
   live: {
     openPanel: NonNullable<CockpitActions["openPanel"]>;
     closeTab: NonNullable<CockpitActions["closeTab"]>;
+    replaceTab: NonNullable<CockpitActions["replaceTab"]>;
     activeTab: NonNullable<CockpitActions["activeTab"]>;
     tabSnapshot?: CockpitActions["tabSnapshot"];
     restoreTabs?: CockpitActions["restoreTabs"];
@@ -104,6 +108,7 @@ export function bindCockpitActions(
   return () => {
     actions.openPanel = null;
     actions.closeTab = null;
+    actions.replaceTab = null;
     actions.activeTab = null;
     actions.tabSnapshot = null;
     actions.restoreTabs = null;

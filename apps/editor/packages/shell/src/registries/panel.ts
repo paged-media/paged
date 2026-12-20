@@ -84,6 +84,11 @@ export interface PanelContribution extends Api.PanelContribution {
    *  as keywords, so the command palette and the panel picker both find
    *  "Page list" as Pages. */
   aliases?: readonly string[];
+  /** Its name on a dock's tab, where the group and the tabs beside it say
+   *  the rest ("Styles" beside "Library"; the Direct Layout brief's §03).
+   *  The tab's tooltip, the menus and every message keep `title`. Absent:
+   *  `title`. */
+  tabTitle?: string;
 }
 
 /** The Window menu's sections, in their order: the direct panels, then a

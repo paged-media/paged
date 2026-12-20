@@ -26,15 +26,21 @@
 // and Swatch options were retired into this one by id
 // (`deprecated-ids.json`).
 //
-//   · The destination comes first (`ColorDestinationBar`, the shell's,
+//   · The destination's colour heads the panel: its chip and its name
+//     (which opens its definition) and the tint, and under them one quiet
+//     line says where a press goes (`ColorDestinationBar`, the shell's,
 //     shared with the Fill and stroke picker and the rail): Text or Frame,
 //     Fill or Stroke, and with nothing selected an explicit New object
-//     default. A press applies the swatch there and nowhere else.
-//   · The list is the shell's one swatch chooser (the rail's picker is
-//     the same component): each row says what the swatch is beyond its
-//     colour (process and its space, spot, tint, gradient, registration).
-//     Cmd or Ctrl and Shift pick rows for Move… and New group without
-//     applying them.
+//     default.
+//   · The swatches are the shell's one swatch chooser (the rail's picker
+//     is the same component): chips, or a list whose rows say what each is
+//     beyond its colour (process and its space, spot, tint, gradient,
+//     registration). Cmd or Ctrl and Shift pick swatches for Move…, New
+//     group and Delete without applying them.
+//   · The footer narrows the list to colors, gradients or one group, makes
+//     a group and a swatch, and deletes. Find and the view stand over the
+//     swatches in a tall panel; a low dock has them in the panel's menu,
+//     with the swatch's options and the libraries (editor ADR 1251).
 //
 // ADR 023, unchanged in substance: the rows come through the provider-first
 // collection read, an edit context may serve them, every write offers
@@ -42,24 +48,20 @@
 // a boolean question (`useCollectionOpOffered`). A write that does not
 // land says what failed and why.
 
-import {
-  Suspense,
-  useRef,
-  useState,
-  useTransition,
-  type CSSProperties,
-} from "react";
+import { Suspense, useId, useRef, useState, useTransition } from "react";
 
 import {
-  asPropertyFields,
   CatalogRegistryProvider,
   type ChooserSelect,
   ColorDestinationBar,
-  CompositionRenderer,
+  type ColorTarget,
   Icon,
+  isReservedSwatch,
   lazyPart,
-  PAGED_INPUT_NUMERIC_SCRUB,
-  PAGED_LAYOUT_SECTION,
+  PanelMenu,
+  PanelMenuButton,
+  type PanelMenuItem,
+  PropertyField,
   SwatchChooser,
   swatchIdentity,
   useActiveBindingProviders,
@@ -76,8 +78,10 @@ import {
   writeSelectionProperty,
 } from "@paged-media/shell";
 import {
+  ConfirmButton,
   FieldSelect,
   IconButton,
+  LabelledBy,
   LoadFailed,
   Refusal,
   refusalText,
@@ -88,8 +92,9 @@ import type {
   Mutation,
   SwatchSummary,
 } from "@paged-media/client";
-import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
+import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { PanelSearch } from "../../ui/panel-search";
 import { appCatalogRegistry } from "../catalog-registry";
 import {
   moveToGroup,
@@ -98,10 +103,9 @@ import {
   type SwatchWrite,
 } from "./swatch-model";
 
-// The swatch libraries menu loads after the panel paints: it is a menu the
-// panel offers, not part of the first paint.
-const LibrariesMenu = lazyPart(() =>
-  import("./swatch-libraries").then((m) => ({ default: m.LibrariesMenu })),
+// The swatch libraries load when the menu asks for them.
+const SwatchLibraries = lazyPart(() =>
+  import("./swatch-libraries").then((m) => ({ default: m.SwatchLibraries })),
 );
 
 const M = defineMessages("app.swatchesBrowser", {
@@ -124,11 +128,28 @@ const M = defineMessages("app.swatchesBrowser", {
   noGroup: "No group",
   clearSelection: "Clear selection",
   definition: "Definition of {name}",
+  options: "Options for Swatches",
+  swatchOptions: "Swatch Options…",
+  pickOne: "Choose one swatch first.",
+  showing: "Shown: {what}",
+  allSwatches: "All swatches",
+  colors: "Colors",
+  gradients: "Gradients",
+  colorGroups: "Color groups",
+  libraries: "Libraries and import…",
+  cannotImport:
+    "The active content type does not own the document swatch library",
+  deleteSwatch: "Delete swatch",
+  deleteQuestion:
+    "{count, plural, one {Delete the swatch {name}?} other {Delete # swatches?}}",
+  deleteDetails:
+    "{count, plural, one {Objects that use it lose this color. Undo brings it back.} other {Objects that use them lose these colors. Undo brings them back.}}",
+  noDeletion: "The active content type does not serve swatch deletion",
+  reserved: "{name} belongs to every document and cannot be deleted.",
   groupDetails: "Details of {name}",
   loadFailed: "The document's swatches could not be read.",
   writeFailed: "{what} was not changed: {reason}",
   tint: "Tint",
-  swatches: "Swatches",
 });
 
 export const SWATCHES_PANEL_ID = "paged.swatches";
@@ -146,9 +167,26 @@ const ColorGroupDrawer = lazyPart(() =>
  *  it). */
 const SELECTION = { kind: "selection", scope: "element" } as const;
 
+/** Which swatches the panel lists: all, one kind, or one group. */
+type Shown = "all" | "colors" | "gradients" | { readonly group: string };
+
+/** How the panel lists them. It outlives a swatch's definition, which
+ *  shows in the list's place. */
+interface Browsing {
+  layout: "list" | "grid";
+  shown: Shown;
+  /** The menu asked for the search (a tall panel always has it). */
+  finding: boolean;
+}
+
 export function SwatchesPanel() {
   const strings = useStrings();
   const [view, setView] = useState<SwatchView>({ kind: "list" });
+  const [browsing, setBrowsing] = useState<Browsing>({
+    layout: "grid",
+    shown: "all",
+    finding: false,
+  });
   const [, startTransition] = useTransition();
   const open = (next: SwatchView) => startTransition(() => setView(next));
 
@@ -215,20 +253,31 @@ export function SwatchesPanel() {
         loadError={swatchRead.error ?? null}
         retry={swatchRead.retry}
         loaded={swatchRead.rows !== null}
+        browsing={browsing}
+        browse={(next) => setBrowsing((was) => ({ ...was, ...next }))}
+        failure={failure}
       />
     );
 
   return (
     <CatalogRegistryProvider registry={appCatalogRegistry()}>
       <div
-        className="p-3 flex flex-col gap-3"
+        className="pg-panel"
         data-swatches-panel="ready"
         data-swatches-view={view.kind}
       >
         <Suspense fallback={<div data-panel-loading="" aria-busy="true" />}>
-          {body}
+          {view.kind === "list" ? (
+            body
+          ) : (
+            <div className="pg-panel-scroll">
+              <div className="pg-swatch-drawer">
+                {body}
+                <Refusal text={failure} attr="data-swatch-write-error" />
+              </div>
+            </div>
+          )}
         </Suspense>
-        <Refusal text={failure} attr="data-swatch-write-error" />
       </div>
     </CatalogRegistryProvider>
   );
@@ -241,6 +290,9 @@ function SwatchBrowser({
   loadError,
   retry,
   loaded,
+  browsing,
+  browse,
+  failure,
 }: {
   ctx: SwatchContext;
   gradients: readonly GradientSummary[];
@@ -248,6 +300,9 @@ function SwatchBrowser({
   loadError: string | null;
   retry?: () => void;
   loaded: boolean;
+  browsing: Browsing;
+  browse: (next: Partial<Browsing>) => void;
+  failure: string | null;
 }) {
   const strings = useStrings();
   const client = useCanvasClient();
@@ -256,7 +311,9 @@ function SwatchBrowser({
   const { swatches, groups, write } = ctx;
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
-  const [layout, setLayout] = useState<"list" | "grid">("list");
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [libraries, setLibraries] = useState<DOMRect | null>(null);
+  const { layout, finding } = browsing;
   const [picked, setPicked] = useState<{
     ids: ReadonlySet<string>;
     anchor: string | null;
@@ -398,68 +455,196 @@ function SwatchBrowser({
   const nameOf = (id: string) =>
     swatches.find((s) => s.selfId === id)?.name ?? id;
 
+  // What the footer's filter leaves. A group that is gone shows all again.
+  const group =
+    typeof browsing.shown === "object"
+      ? groups.find(
+          (g) => g.selfId === (browsing.shown as { group: string }).group,
+        )
+      : undefined;
+  const kind =
+    browsing.shown === "colors" || browsing.shown === "gradients"
+      ? browsing.shown
+      : "all";
+  const members = group ? new Set(group.members) : null;
+  const listed =
+    kind === "gradients"
+      ? []
+      : members
+        ? swatches.filter((s) => members.has(s.selfId))
+        : swatches;
+  const shownName = group
+    ? group.name
+    : strings.t(
+        kind === "colors"
+          ? M.colors
+          : kind === "gradients"
+            ? M.gradients
+            : M.allSwatches,
+      );
+  const show = (shown: Shown) => browse({ shown });
+  const showItems: PanelMenuItem[] = [
+    ...(["all", "colors", "gradients"] as const).map((v) => ({
+      id: v,
+      label: strings.t(
+        v === "all" ? M.allSwatches : v === "colors" ? M.colors : M.gradients,
+      ),
+      radio: true,
+      checked: !group && kind === v,
+      onSelect: () => show(v),
+      data: { "data-swatch-show": v } as const,
+    })),
+    ...groups.map((g, i) => ({
+      id: g.selfId,
+      label: g.name,
+      radio: true,
+      checked: group?.selfId === g.selfId,
+      onSelect: () => show({ group: g.selfId }),
+      ...(i === 0 ? { heading: strings.t(M.colorGroups) } : {}),
+      data: { "data-swatch-show": "group" } as const,
+    })),
+  ];
+
+  // Delete and the options act on the picked swatches, else on the one the
+  // destination holds.
+  const acted =
+    selected.size > 0
+      ? swatches.filter((s) => selected.has(s.selfId))
+      : swatches.filter((s) => s.selfId === destination.value);
+  const only = acted.length === 1 ? acted[0]! : null;
+  const kept = acted.find((s) => isReservedSwatch(s.kind));
+  const deleteWhy = !ctx.canDelete
+    ? strings.t(M.noDeletion)
+    : acted.length === 0
+      ? strings.t(M.pickOne)
+      : kept
+        ? strings.t(M.reserved, { name: kept.name })
+        : null;
+  const remove = () => {
+    const ops = acted.map(
+      (s) => ({ op: "deleteSwatch", args: { swatchId: s.selfId } }) as Mutation,
+    );
+    void write(
+      ops.length === 1 ? ops[0]! : ({ op: "batch", args: { ops } } as Mutation),
+      strings.t(M.deleteSwatch),
+    ).then((out) => {
+      if (out.applied) clear();
+    });
+  };
+
+  const menu: PanelMenuItem[] = [
+    {
+      id: "options",
+      label: strings.t(M.swatchOptions),
+      unavailable: only ? null : strings.t(M.pickOne),
+      onSelect: () => {
+        if (only) ctx.open({ kind: "definition", id: only.selfId });
+      },
+      data: { "data-swatch-menu": "options" },
+    },
+    {
+      id: "find",
+      label: strings.t(M.find),
+      separator: true,
+      checked: finding,
+      onSelect: () => {
+        if (finding) setQuery("");
+        browse({ finding: !finding });
+      },
+      data: { "data-swatch-menu": "find" },
+    },
+    ...(["grid", "list"] as const).map((v) => ({
+      id: v,
+      label: strings.t(v === "list" ? M.list : M.grid),
+      radio: true,
+      checked: layout === v,
+      onSelect: () => browse({ layout: v }),
+      ...(v === "grid" ? { heading: strings.t(M.showAs) } : {}),
+      data: { "data-swatch-menu": v } as const,
+    })),
+    {
+      id: "libraries",
+      label: strings.t(M.libraries),
+      separator: true,
+      unavailable: canImport ? null : strings.t(M.cannotImport),
+      onSelect: () =>
+        setLibraries(panelRef.current?.getBoundingClientRect() ?? null),
+      data: { "data-action": "open-libraries" },
+    },
+  ];
+
   return (
     <>
-      <ColorDestinationBar destination={destination} />
-      <CurrentColour
-        swatches={swatches}
-        gradients={gradients}
-        value={destination.value}
-        mixed={destination.mixed}
-        shown={destination.target !== null && destination.blocked === null}
-      />
-      {destination.target === "frameFill" && (
-        <CompositionRenderer composition={tintComposition(strings)} />
-      )}
-      <div className="flex items-center gap-2">
-        <input
-          ref={searchRef}
-          type="search"
-          value={query}
-          placeholder={strings.t(M.find)}
-          aria-label={strings.t(M.find)}
-          data-swatch-search=""
-          onChange={(e) => setQuery(e.target.value)}
-          style={searchStyle}
+      <div className="pg-swatch-head">
+        <CurrentColour
+          swatches={swatches}
+          gradients={gradients}
+          value={destination.value}
+          mixed={destination.mixed}
+          shown={destination.target !== null && destination.blocked === null}
+          onOpen={(id) => ctx.open({ kind: "definition", id })}
         />
-        <span role="group" aria-label={strings.t(M.showAs)} style={toggleGroup}>
-          {(["list", "grid"] as const).map((v) => (
+        <Tint target={destination.target} />
+      </div>
+      <div className="pg-swatch-targets" ref={panelRef}>
+        <ColorDestinationBar destination={destination} quiet />
+      </div>
+      <div
+        className={finding ? "pg-swatch-find" : "pg-swatch-find pg-tall-only"}
+      >
+        <PanelSearch
+          label={strings.t(M.find)}
+          value={query}
+          onChange={setQuery}
+          asked={finding}
+          onClose={finding ? () => browse({ finding: false }) : undefined}
+          inputRef={searchRef}
+          data={{ "data-swatch-search": "" }}
+        />
+        <span
+          role="group"
+          aria-label={strings.t(M.showAs)}
+          className="pg-swatch-views"
+        >
+          {(["grid", "list"] as const).map((v) => (
             <IconButton
               key={v}
               label={strings.t(v === "list" ? M.list : M.grid)}
+              className="pg-icon-button"
               aria-pressed={layout === v}
               data-swatch-layout={v}
-              onClick={() => setLayout(v)}
-              style={{
-                ...toggleButton,
-                background:
-                  layout === v ? "var(--pg-selected-ref)" : "transparent",
-              }}
+              onClick={() => browse({ layout: v })}
             >
-              <Icon name={v === "list" ? "ui-list" : "ui-grid"} size={14} />
+              <Icon name={v === "list" ? "ui-list" : "ui-grid"} size={16} />
             </IconButton>
           ))}
         </span>
       </div>
       <div
+        className="pg-panel-scroll pg-swatch-list"
         data-swatch-collection={loaded ? "ready" : "loading"}
         data-swatches-provider={provider ?? "core"}
       >
         {ownerNote && (
-          <div className="text-xs" data-swatches-source style={muted}>
+          <p className="pg-panel-note" data-swatches-source>
             {ownerNote}
-          </div>
+          </p>
         )}
         <SwatchChooser
           view={layout}
-          swatches={swatches}
-          gradients={gradients}
-          groups={groups}
+          swatches={listed}
+          gradients={kind === "colors" || group ? [] : gradients}
+          groups={kind === "gradients" ? [] : group ? [group] : groups}
           query={query}
-          onClearQuery={() => setQuery("")}
+          onClearQuery={() => {
+            setQuery("");
+            show("all");
+          }}
           searchRef={searchRef}
           current={destination.value}
           none={
+            kind === "all" &&
+            !group &&
             destination.target !== null &&
             !destination.target.startsWith("text")
           }
@@ -467,35 +652,36 @@ function SwatchBrowser({
           pickBlocked={owner ? null : destination.blocked}
           selected={selected}
           onSelect={onSelect}
+          onOpen={(id) => {
+            if (swatchIds.has(id)) ctx.open({ kind: "definition", id });
+          }}
           rowEnd={(id) =>
             swatchIds.has(id) ? (
               <IconButton
                 label={strings.t(M.definition, { name: nameOf(id) })}
+                className="pg-icon-button"
                 data-action="edit-swatch"
                 onClick={() => ctx.open({ kind: "definition", id })}
-                style={rowButton}
               >
-                <Icon name="ui-detail" size={12} />
+                <Icon name="ui-detail" size={14} />
               </IconButton>
             ) : null
           }
           groupEnd={(g) => (
             <IconButton
               label={strings.t(M.groupDetails, { name: g.name })}
+              className="pg-icon-button"
               data-action="open-group"
               onClick={() => ctx.open({ kind: "group", id: g.selfId })}
-              style={rowButton}
             >
-              <Icon name="ui-detail" size={12} />
+              <Icon name="ui-detail" size={14} />
             </IconButton>
           )}
         />
+        <Refusal text={failure} attr="data-swatch-write-error" />
       </div>
       {selected.size > 0 && (
-        <div
-          className="flex flex-wrap items-center gap-2 text-xs"
-          data-swatch-selection={selected.size}
-        >
+        <div className="pg-swatch-picked" data-swatch-selection={selected.size}>
           <span>{strings.t(M.selected, { count: selected.size })}</span>
           {groups.length > 0 && (
             <FieldSelect
@@ -507,7 +693,6 @@ function SwatchBrowser({
               onChange={(e) =>
                 move(e.target.value === "\u0000" ? null : e.target.value)
               }
-              style={selectStyle}
             >
               <option value="" disabled>
                 {strings.t(M.moveTo)}
@@ -522,60 +707,103 @@ function SwatchBrowser({
           )}
           <button
             type="button"
-            data-action="new-group"
-            disabled={!ctx.canGroup}
-            title={
-              ctx.canGroup ? strings.t(M.newGroupHint) : strings.t(M.noGroups)
-            }
-            onClick={() => void newGroup()}
-            style={buttonStyle}
-          >
-            {strings.t(M.newGroup)}
-          </button>
-          <button
-            type="button"
+            className="pg-link-button"
             data-action="clear-selection"
             onClick={clear}
-            style={buttonStyle}
           >
             {strings.t(M.clearSelection)}
           </button>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          data-action="add-swatch"
-          disabled={!ctx.canCreate}
-          title={
-            ctx.canCreate ? strings.t(M.newSwatch) : strings.t(M.cannotCreate)
-          }
-          onClick={() => void newSwatch()}
-          style={buttonStyle}
+      <div className="pg-panel-foot" data-swatches-footer="">
+        <PanelMenuButton
+          label={strings.t(M.showing, { what: shownName })}
+          items={showItems}
+          align="start"
+          side="top"
+          className="pg-text-button pg-foot-menu"
+          data={{ "data-swatch-show-menu": group ? "group" : kind }}
         >
-          {strings.t(M.newSwatch)}
-        </button>
-        <Suspense fallback={null}>
-          <LibrariesMenu enabled={canImport} />
-        </Suspense>
+          <Icon name="ui-filter-lines" size={16} />
+          <span className="pg-foot-menu-words">{shownName}</span>
+          <Icon name="ui-chevron-down" size={14} />
+        </PanelMenuButton>
+        <span className="pg-panel-foot-end">
+          <IconButton
+            label={strings.t(M.newGroup)}
+            title={
+              ctx.canGroup
+                ? selected.size > 0
+                  ? strings.t(M.newGroupHint)
+                  : strings.t(M.newGroup)
+                : strings.t(M.noGroups)
+            }
+            className="pg-icon-button"
+            data-action="new-group"
+            disabled={!ctx.canGroup}
+            onClick={() => void newGroup()}
+          >
+            <Icon name="ui-folder-add" size={18} />
+          </IconButton>
+          <IconButton
+            label={strings.t(M.newSwatch)}
+            title={
+              ctx.canCreate ? strings.t(M.newSwatch) : strings.t(M.cannotCreate)
+            }
+            className="pg-icon-button"
+            data-action="add-swatch"
+            disabled={!ctx.canCreate}
+            onClick={() => void newSwatch()}
+          >
+            <Icon name="ui-plus" size={18} />
+          </IconButton>
+          <ConfirmButton
+            label={<Icon name="ui-trash" size={18} />}
+            aria-label={strings.t(M.deleteSwatch)}
+            title={deleteWhy ?? strings.t(M.deleteSwatch)}
+            className="pg-icon-button"
+            data-action="delete-swatches"
+            unavailable={deleteWhy}
+            target={acted.map((s) => s.selfId).join(" ")}
+            confirmLabel={strings.t(M.deleteSwatch)}
+            question={strings.t(M.deleteQuestion, {
+              count: acted.length,
+              name: only?.name ?? "",
+            })}
+            details={strings.t(M.deleteDetails, { count: acted.length })}
+            onConfirm={remove}
+          />
+          <PanelMenu label={strings.t(M.options)} items={menu} />
+        </span>
       </div>
+      {libraries && (
+        <Suspense fallback={null}>
+          <SwatchLibraries
+            panel={libraries}
+            onClose={() => setLibraries(null)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
 
-/** The destination's colour: its chip, name and what it is. */
+/** The destination's colour: its chip and its name, which opens its
+ *  definition. */
 function CurrentColour({
   swatches,
   gradients,
   value,
   mixed,
   shown,
+  onOpen,
 }: {
   swatches: readonly SwatchSummary[];
   gradients: readonly GradientSummary[];
   value: string | null;
   mixed: boolean;
   shown: boolean;
+  onOpen: (id: string) => void;
 }) {
   const strings = useStrings();
   const swatch = value ? swatches.find((s) => s.selfId === value) : undefined;
@@ -587,123 +815,85 @@ function CurrentColour({
     gradient ? [gradient.selfId] : [],
   );
   if (!shown) return null;
-  const words = mixed
+  const name = mixed
     ? strings.t(M.mixed)
+    : (swatch?.name ?? gradient?.name ?? strings.t(M.none));
+  const identity = mixed
+    ? null
     : swatch
-      ? `${swatch.name} · ${swatchIdentity(strings, swatch)}`
+      ? swatchIdentity(strings, swatch)
       : gradient
-        ? `${gradient.name} · ${swatchIdentity(strings, { kind: "gradient" })}`
-        : strings.t(M.none);
+        ? swatchIdentity(strings, { kind: "gradient" })
+        : null;
+  const words = identity === null ? name : `${name} · ${identity}`;
   const paint = swatch
     ? (previews.get(swatch.selfId)?.rgbHex ?? "var(--pg-muted)")
     : gradient
       ? (ramps.get(gradient.selfId) ?? "var(--pg-muted)")
       : "var(--pg-panel)";
   return (
-    <div
-      className="flex items-center gap-2 text-xs"
-      data-swatch-current-value={value ?? ""}
-    >
-      <span
-        aria-hidden
-        style={{
-          width: 18,
-          height: 18,
-          borderRadius: 3,
-          border: "1px solid var(--pg-field-outline)",
-          background: mixed
-            ? "linear-gradient(135deg, var(--pg-panel) 47%, var(--pg-field-outline) 47%, var(--pg-field-outline) 53%, var(--pg-panel) 53%)"
-            : paint,
-        }}
-      />
-      <span data-swatch-current="">{words}</span>
-    </div>
+    <span className="pg-swatch-now" data-swatch-current-value={value ?? ""}>
+      <span className="pg-swatch-now-chip" aria-hidden>
+        <span
+          style={{
+            background: mixed
+              ? "linear-gradient(135deg, var(--pg-panel) 47%, var(--pg-field-outline) 47%, var(--pg-field-outline) 53%, var(--pg-panel) 53%)"
+              : paint,
+          }}
+        />
+      </span>
+      {swatch && !mixed ? (
+        <button
+          type="button"
+          className="pg-swatch-now-name"
+          data-swatch-current=""
+          title={words}
+          aria-label={strings.t(M.definition, { name: words })}
+          onClick={() => onOpen(swatch.selfId)}
+        >
+          {name}
+        </button>
+      ) : (
+        <span
+          className="pg-swatch-now-name"
+          data-swatch-current=""
+          title={words}
+        >
+          {name}
+        </span>
+      )}
+    </span>
   );
 }
 
-/** The frame fill's tint, the one tint the engine sets per object. */
-function tintComposition(strings: Strings) {
-  return asPropertyFields({
-    catalogId: PAGED_LAYOUT_SECTION,
-    props: {},
-    bindings: {},
-    children: [
-      {
-        catalogId: PAGED_INPUT_NUMERIC_SCRUB,
-        props: { label: strings.t(M.tint), suffix: "%" },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "element",
-            path: "frameFillTint",
-          },
-        },
-      },
-    ],
-  });
+/** The tints the engine sets per object or text: the fill's. */
+const TINTS: Partial<
+  Record<ColorTarget, { path: string; scope: "element" | "content" }>
+> = {
+  frameFill: { path: "frameFillTint", scope: "element" },
+  textFill: { path: "characterFillTint", scope: "content" },
+};
+
+function Tint({ target }: { target: ColorTarget | null }) {
+  const strings = useStrings();
+  const id = useId();
+  const tint = target === null ? undefined : TINTS[target];
+  if (!tint) return null;
+  const words = strings.t(M.tint);
+  return (
+    <span className="pg-swatch-tint" data-swatch-tint={tint.path}>
+      <span className="pg-field-name" id={id}>
+        {words}
+      </span>
+      <LabelledBy id={id} text={words}>
+        <PropertyField
+          key={tint.path}
+          path={tint.path}
+          scope={tint.scope}
+          // No tint is the swatch at full strength.
+          chrome={{ suffix: "%", unsetValue: 100 }}
+        />
+      </LabelledBy>
+    </span>
+  );
 }
-
-const muted: CSSProperties = { color: "var(--pg-text-secondary)" };
-
-const searchStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  height: 28,
-  padding: "0 8px",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-  fontSize: 12,
-};
-
-const toggleGroup: CSSProperties = {
-  display: "inline-flex",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  overflow: "hidden",
-};
-
-const toggleButton: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: 28,
-  height: 26,
-  border: "none",
-  color: "var(--pg-text-primary)",
-  cursor: "pointer",
-};
-
-const rowButton: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: 22,
-  height: 22,
-  border: "none",
-  borderRadius: 4,
-  background: "transparent",
-  color: "var(--pg-text-secondary)",
-  cursor: "pointer",
-};
-
-const buttonStyle: CSSProperties = {
-  height: 26,
-  padding: "0 10px",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  background: "transparent",
-  color: "var(--pg-text-primary)",
-  fontSize: 12,
-  cursor: "pointer",
-};
-
-const selectStyle: CSSProperties = {
-  height: 26,
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-  fontSize: 12,
-};

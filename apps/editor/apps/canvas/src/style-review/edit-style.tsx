@@ -21,10 +21,15 @@
 // state/style-edit-review.ts) from where the user is, and shows it where
 // the style was chosen. The review drafts; only Update style writes.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import {
-  CockpitBtn,
   StyleReviewPanel,
   openStyleEditReview,
   setActiveStyleReview,
@@ -127,27 +132,35 @@ function useStyleValues(style: string | null): Record<string, number | null> {
   return values;
 }
 
-/** "Edit style…" for the applied style, and the open review. */
-export function EditStyleSection({ style }: { style: string | null }) {
+/** The open review, for where the style was chosen; null while none is. */
+export function useStyleReviewPanel(): ReactNode {
   const strings = useStrings();
-  const edit = useEditStyle();
   const active = useActiveStyleReview();
   const open = active?.state.status === "open" ? active.state : null;
   const values = useStyleValues(open?.style ?? null);
-  if (open) {
-    const fields: StyleReviewField[] = FIELDS.map((f) => ({
-      path: f.path,
-      label: strings.t(f.word),
-      value: values[f.path] ?? null,
-    }));
-    return <StyleReviewPanel fields={fields} />;
-  }
+  if (!open) return null;
+  const fields: StyleReviewField[] = FIELDS.map((f) => ({
+    path: f.path,
+    label: strings.t(f.word),
+    value: values[f.path] ?? null,
+  }));
+  return <StyleReviewPanel fields={fields} />;
+}
+
+/** "Edit style…" for the applied style. */
+export function EditStyleButton({ style }: { style: string | null }) {
+  const strings = useStrings();
+  const edit = useEditStyle();
   if (!style) return null;
   return (
-    <div style={{ padding: "6px 12px" }} title={strings.t(M.editStyleTitle)}>
-      <CockpitBtn sm testId="edit-style" onClick={() => void edit(style)}>
-        {strings.t(M.editStyle)}
-      </CockpitBtn>
-    </div>
+    <button
+      type="button"
+      className="pg-outline-button"
+      data-cockpit-action="edit-style"
+      title={strings.t(M.editStyleTitle)}
+      onClick={() => void edit(style)}
+    >
+      {strings.t(M.editStyle)}
+    </button>
   );
 }

@@ -42,8 +42,14 @@ import { color, font } from "./tokens";
 // ------------------------------------------------------------ values
 
 /** What a field reports: its label's words (empty when it has none),
- *  its shown value, and the text its cell shows (with a prefix). */
-type Reported = { words: string; text: string; cell: string } | null;
+ *  its shown value, the text its cell shows (with a prefix), and its part
+ *  of the short form (empty while it rests: a switch off, a zero). */
+type Reported = {
+  words: string;
+  text: string;
+  cell: string;
+  brief: string;
+} | null;
 
 /** The values the fields of one section report, in the order they first
  *  did. A grid of fields inside a section collects its own and passes
@@ -52,6 +58,7 @@ export class SectionValues {
   private readonly entries = new Map<string, Reported>();
   private readonly listeners = new Set<() => void>();
   private text = "";
+  private short: string | null = null;
   private longest = 0;
 
   constructor(private readonly parent: SectionValues | null = null) {}
@@ -63,7 +70,8 @@ export class SectionValues {
       this.entries.has(key) &&
       was?.words === entry?.words &&
       was?.text === entry?.text &&
-      was?.cell === entry?.cell
+      was?.cell === entry?.cell &&
+      was?.brief === entry?.brief
     )
       return;
     this.entries.set(key, entry);
@@ -79,6 +87,10 @@ export class SectionValues {
    *  reported). */
   summary = (): string => this.text;
 
+  /** What the fields say beyond their resting values ("With next 2
+   *  lines"; empty when all rest), or null when nothing is reported. */
+  brief = (): string | null => this.short;
+
   /** The characters of the longest cell text reported. */
   widest = (): number => this.longest;
 
@@ -91,13 +103,18 @@ export class SectionValues {
 
   private changed(): void {
     const parts: string[] = [];
+    const brief: string[] = [];
+    let told = false;
     let longest = 0;
     for (const e of this.entries.values()) {
       if (!e) continue;
+      told = true;
       if (e.words) parts.push(`${e.words} ${e.text}`);
+      if (e.brief) brief.push(e.brief);
       longest = Math.max(longest, e.cell.length);
     }
     this.text = parts.join(" · ");
+    this.short = told ? brief.join(" · ") : null;
     this.longest = longest;
     for (const l of [...this.listeners]) l();
   }
@@ -137,15 +154,29 @@ export function useSectionSummary(values: SectionValues): string {
   );
 }
 
+/** The short form of `values` (null: nothing reported), the same way. */
+export function useSectionBrief(values: SectionValues): string | null {
+  return React.useSyncExternalStore(
+    values.subscribe,
+    values.brief,
+    values.brief,
+  );
+}
+
 /** Report a field's shown value ("12 pt") to the section it is in, named
  *  by `words` or else by the label that names the field, and the text its
  *  cell shows (`cell`, with a prefix: "X -12.35 mm"; the value by
  *  default) to the grid it is in. Nothing for `text` null (no value to
- *  tell). Renders nothing. */
+ *  tell). In the section's short form it says `brief` after
+ *  `briefWords` (the value after its words by default), and nothing while
+ *  it is `resting`. Renders nothing. */
 export function SectionValue(props: {
   text: string | null;
   words?: string;
   cell?: string;
+  brief?: string;
+  briefWords?: string;
+  resting?: boolean;
 }): null {
   const values = React.useContext(SectionValuesContext);
   const own = useFieldWords();
@@ -158,14 +189,24 @@ export function SectionValue(props: {
     return () => values.delete(key);
   }, [values, key]);
   const cell = props.cell ?? props.text;
+  const brief = props.resting
+    ? ""
+    : [props.briefWords ?? words, props.brief ?? props.text]
+        .filter(Boolean)
+        .join(" ");
   React.useEffect(() => {
     values?.set(
       key,
       props.text
-        ? { words: words ?? "", text: props.text, cell: cell ?? props.text }
+        ? {
+            words: words ?? "",
+            text: props.text,
+            cell: cell ?? props.text,
+            brief,
+          }
         : null,
     );
-  }, [values, key, words, props.text, cell]);
+  }, [values, key, words, props.text, cell, brief]);
   return null;
 }
 

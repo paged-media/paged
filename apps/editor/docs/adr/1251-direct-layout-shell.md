@@ -201,6 +201,87 @@ Evidence: `packages/shell/test/direct-layout/layout-model.test.ts` ("what a work
 workspace opens with"), `apps/canvas/test/shell/direct-layout-mode-docks.dom.test.tsx` and
 `apps/canvas/tests/workflow-mode.spec.ts`.
 
+## Amendment (2026-12-19): the docks in the brief's geometry
+
+The docks had the right panels and the wrong hierarchy: every control stood in the first view, and a
+panel without a size of its own drew at the page's 16 px. The brief's reference workspace (§03, §04)
+decides what shows first.
+
+- **One base.** A dock's panel body sets the type once: 14 / 18 px (`--dock-text`, `--dock-line`),
+  a secondary label 13 px (`--dock-text-2`), raised with the interface's text size. The parts panels
+  share (a section heading, a footer, a switch, a row, a field's name, a button that shows a glyph)
+  are classes of `packages/shell/src/styles/docks.css`; a panel names the part and gives no size.
+- **The group's header.** Tabs are 14 px and begin at the panel's 12 px inset; the shown one is
+  primary text over a 2 px underline as wide as its words. "+" and "⋯" always show. The pin shows
+  while it holds, else with the pointer or the focus; the collapse chevron is a command of "⋯" and a
+  button that shows with its own focus; both show always without hover. A group that is a labelled row
+  begins with its chevron.
+- **A tab may be shorter than its panel's title** (`PanelContribution.tabTitle`): Styles, Masters,
+  Library. The tooltip, the menus and the messages keep the title.
+- **A panel's own menu.** What a panel keeps out of its first view goes into its group's "⋯", above
+  the group's own entries (`PanelMenu`, `packages/shell/src/layout/panel-menu.tsx`). Where no group
+  hosts it (a drawer), the panel draws the same menu behind a "⋯" of its own.
+- **Room.** While nobody sized a group it has its own height (`DefaultGroup.height`), and what the
+  dock has over or under is shared as in the reference (`share`): a list takes the room and gives
+  it, a page of fields keeps what it shows. Styles and Paragraph also say the least they are worth
+  showing open (`min`: two styles with the footer, Indents and spacing whole). The allocator folds
+  the lowest group where those do not fit, so on a laptop Swatches is a labelled row and Styles
+  keeps its list; in a low dock the panels' rows stand closer.
+- **Pages.** The section in view heads the panel, with Thumbnails and List beside it; the spreads are
+  facing miniatures two to a row over their folios, and the one in view is a tinted row of its own
+  with its heading. A low dock (a laptop's) shows every spread that way, one to a row. The footer
+  steps through the spreads, duplicates the one in view and opens Insert (its count, its master,
+  Append and Insert after). The Spreads, Artboards and Variants views, Find, the thumbnail size,
+  Group facing pages and Delete pages are in the panel's menu.
+- **Layers.** A row is an eye, its disclosure, the glyph of its kind and its name; the layer of the
+  selection is bold and the selected object is tinted with a square at its end. The layer's colour
+  and count, an item's folio and appearance target, the open lock and the row's menu come with the
+  pointer or the focus; a lock that holds stays. The row's menu hides, shows, locks and unlocks too.
+  The footer names what the tree lists (all layers, this spread, text, pictures, locked or hidden
+  objects), groups the selected objects, makes a layer and deletes. Filter by name and Layer options
+  are in the panel's menu; the options open over the footer.
+- **Styles.** One browser of every kind of style: Paragraph, Character and Object are a switch, Table
+  and Cell styles are in the panel's menu, and each kind shows in the tab of the one before it
+  (`replaceTab`: same place, height and pin; `FamilyTabs` use it too). A row is the kind's glyph, the
+  name in the style's own face, weight and slant (its size kept within 14 to 23 px, the interface's
+  face when the font is missing), a "+" where the text differs from it, and its uses; the applied one
+  is tinted. Under the list "Only this selection" says the style's value and the local one, with its
+  reset; the footer goes to the pages the style is used on and edits it. New, Redefine, Delete, Clear
+  and Style Options are in the panel's menu, Find too while the list is short or the dock is low.
+- **Paragraph.** Sections in sentence case, one open: Indents and spacing holds the two indents, the
+  two spaces and Hyphenate, its labels over the fields, two fields a row, and a pin that keeps the
+  four on the control bar. Keep options, First and last line, Rules and drop caps, Span columns and
+  Justification are closed and say in the heading what differs from the usual ("With next 2 lines",
+  else Off, None, Standard); the full list of values is the heading's description. A low dock has the
+  alignment as a menu beside Hyphenate, a tall one the row of four under the style's name, the first
+  and last line's indents drawn, and a footer with Check breaks and Edit style; both are in the
+  panel's menu always. Align to baseline grid has no path on the wire and is not shown.
+- **Swatches.** The destination's colour heads the panel: its chip, its name (which opens its
+  definition) and the tint of a frame's or a text's fill, 100 % while there is none. Under it one line
+  of words says where a press goes (Text or Frame, Fill or Stroke, New object default). The swatches
+  are chips, as many a row as fit, the current one ringed, with the arrow keys going to the chip
+  beside, above and below; a double press opens a chip's definition. The footer narrows them to
+  colors, gradients or one color group, makes a group and a swatch, and deletes what is picked after
+  asking. Find and the choice of chips or list stand over them in a tall dock; a low one has both in
+  the panel's menu, with Swatch Options and Libraries and import.
+- **Fields.** A panel's number field has the control bar's geometry: the number with its unit at the
+  start, the steppers (which also take the scrub) at the end, and no other face for an inherited
+  value. A field too narrow for both leaves the steppers out; the way to the definition an inherited
+  value comes from shows on hover and focus. A field with nothing to read is muted by its text's
+  colour, which keeps 4.5:1 in every theme, never faded.
+- **What a first view does not show loads when it is asked for:** the insert form, the page search,
+  the Delete pages confirmation, the layer options, the local differences, the Style Options form and
+  every kind of style but Paragraph. The editor's entry stays within its JavaScript budget.
+
+Evidence: `apps/canvas/test/shell/direct-layout-dock-header.dom.test.tsx`,
+`apps/canvas/test/panels/pages-*.dom.test.tsx`, `apps/canvas/test/panels/layers-panel.dom.test.tsx`,
+`apps/canvas/test/panels/*-styles-browser.dom.test.tsx`,
+`apps/canvas/test/panels/paragraph-section.dom.test.tsx`,
+`apps/canvas/test/panels/swatches-panel.dom.test.tsx`,
+`packages/shell/test/direct-layout/allocator.test.ts`,
+`packages/shell/test/components/apply-list.dom.test.tsx`,
+`apps/canvas/tests/batch-minted-pages.spec.ts` and `apps/canvas/tests/e2e/layers-retarget.spec.ts`.
+
 ## Amendment 2026-12-19: Direct Layout is the workspace, and the cockpit is deleted
 
 The reference scene, the stop-release tests R01 to R10 and the release checks pass, so the

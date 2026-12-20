@@ -25,7 +25,7 @@
 // the Swatches panel's test over the real engine (apps/canvas,
 // dl-swatch-reference.dom.test.tsx): a new document carries Black only.
 
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import type { CanvasClient, SwatchSummary } from "@paged-media/client";
@@ -50,6 +50,44 @@ const client = {
   gradientDetail: async () => null,
   subscribe: () => () => {},
 } as unknown as CanvasClient;
+
+describe("Chips by keyboard", () => {
+  test("the arrow keys go to the chip beside, below and above; past the last line to the next one; a double press opens", async () => {
+    const opened: string[] = [];
+    const ids = ["a", "b", "c", "d", "e"];
+    const view = render(
+      <CanvasClientProvider client={client}>
+        <SwatchChooser
+          view="grid"
+          swatches={ids.map((id) => swatch(id, id.toUpperCase(), "process"))}
+          onOpen={(id) => opened.push(id)}
+        />
+      </CanvasClientProvider>,
+    );
+    await act(async () => {});
+    const chip = (id: string) =>
+      view.container.querySelector<HTMLElement>(`[data-swatch-id="${id}"]`)!;
+    // Three a line: a b c over d e.
+    ids.forEach((id, i) => {
+      chip(id).getBoundingClientRect = () =>
+        new DOMRect((i % 3) * 23, Math.floor(i / 3) * 23, 19, 18);
+    });
+    const key = (k: string) => {
+      fireEvent.keyDown(document.activeElement!, { key: k });
+      return document.activeElement!.getAttribute("data-swatch-id");
+    };
+    act(() => chip("b").focus());
+    expect(key("ArrowDown")).toBe("e");
+    expect(key("ArrowUp")).toBe("b");
+    expect(key("ArrowRight")).toBe("c");
+    expect(key("ArrowDown")).toBe("e");
+    expect(key("ArrowLeft")).toBe("d");
+    expect(key("ArrowDown")).toBe("e");
+    expect(key("ArrowDown")).toBe("e");
+    fireEvent.doubleClick(chip("c"));
+    expect(opened).toEqual(["c"]);
+  });
+});
 
 describe("Swatch reference: the reserved swatches", () => {
   test("None, Paper, Registration and Black each have their own name, words and chip; the current one has a check", async () => {

@@ -35,6 +35,7 @@ import { ApplyStyleChangesDialog } from "../../src/style-review/redefine-style";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { withInter } from "./support/checks";
 import { FEATURE, featureTitleDocument } from "./support/feature-title";
+import { chooseStyleAction } from "./support/styles";
 
 afterEach(() => unmountAll());
 
@@ -104,11 +105,7 @@ const leading = async (h: H, address: string) =>
 /** Redefine the style from the selection; the dialog, once its dry run
  *  answered. */
 async function redefine(h: H): Promise<HTMLElement> {
-  const button = h.root.querySelector<HTMLButtonElement>(
-    '[data-apply-action="redefine"]',
-  )!;
-  expect(button.disabled).toBe(false);
-  await h.click(button);
+  await chooseStyleAction(h, "redefine");
   for (let i = 0; i < 100; i++) {
     if (
       q("[data-apply-style-changes=ready], [data-apply-style-changes=nothing]")
@@ -255,12 +252,9 @@ describe("Modal decisions (Direct Layout 11.38)", () => {
     await tightenedHeadline(h);
     const undoBefore = (await h.client.undoLog()).undoLen;
     const revision = h.client.documentRevision!.revision;
-    const invoker = h.root.querySelector<HTMLButtonElement>(
-      '[data-apply-action="redefine"]',
-    )!;
-    // Opened from the keyboard: the button has the focus.
-    invoker.focus();
-    expect(document.activeElement).toBe(invoker);
+    // Opened from the panel's menu: its button gets the focus back.
+    const invoker =
+      h.root.querySelector<HTMLButtonElement>("[data-panel-menu]")!;
     await redefine(h);
     expect(
       q("[data-apply-style-changes]")!.getAttribute("data-apply-style-changes"),

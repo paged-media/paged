@@ -17,24 +17,23 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Gallery pixel-parity — the style-manager surface (deep1
-// `styleManager`): optional "Next: …" line, group kickers, h28 style
-// rows (check / panel glyph at .35, override "+", a detail such as the
-// use count, mono shortcut), and the icon footer — `+` new, `✓`
-// redefine, `✕` delete right-aligned — above a full-bleed hairline.
+// The style list of the Styles browser (the brief's 16.02 and 16.05): one
+// row a style, a glyph, its name set the way the style sets text (a face and
+// a size the panel gives), the "+" of local differences right after it and
+// its use count at the end. The list IS the applied style, marked in place;
+// a mixed selection says so in a line and marks no row (PN-153). What acts
+// on a style is the panel's (its footer and its menu).
 // Raw IDML names display through `displayName` ("$ID/…" stripped).
-//
-// Direct Layout (the brief's 16.02 and 16.05, editor ADR 1248 DL-D6): the
-// list IS the applied style, marked in place, so no applied-style select
-// repeats it above; a mixed selection says so in a line. An action without
-// a handler is left out, never shown disabled: the always-disabled clear
-// override button and the redefine seam are gone.
 
-import type { ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 
 import { useStrings } from "@paged-media/strings";
 
-import { Icon } from "../../icons";
 import { displayName } from "../../catalog/leaves";
 import { APPLY_LIST as M } from "../messages";
 
@@ -44,31 +43,23 @@ export interface ApplyStyleItem {
   name: string;
   /** Local overrides on top of the applied style ("+" marker). */
   override?: boolean;
-  /** Keyboard shortcut chip, e.g. "⌥1". */
-  shortcut?: string;
-  /** A short detail at the row's end (the applied style's use count). */
+  /** A short detail at the row's end (its use count). */
   detail?: string;
-}
-
-export interface ApplyStyleGroup {
-  /** Kicker label; omit for a single unnamed group. */
-  name?: string;
-  items: ApplyStyleItem[];
+  /** The detail in words. */
+  detailWords?: string;
+  /** How the name is set; absent: as the interface's text. */
+  look?: CSSProperties;
 }
 
 export function ApplyList({
   appliedId,
   mixed = false,
-  groups,
-  itemIcon,
+  items,
+  glyph,
   next,
   collection,
+  label,
   onApply,
-  onNew,
-  onRedefine,
-  onDelete,
-  readonly = false,
-  readonlyNote,
   testId,
 }: {
   /** Currently applied style's selfId ("" = [None] / unresolved). */
@@ -76,210 +67,109 @@ export function ApplyList({
   /** The selection carries more than one style (PN-153): a line says so,
    *  and no row is marked applied. */
   mixed?: boolean;
-  groups: ApplyStyleGroup[];
-  /** Glyph for unselected rows (the panel's own glyph). */
-  itemIcon: string;
+  items: readonly ApplyStyleItem[];
+  /** The mark every row begins with. */
+  glyph: ReactNode;
   /** Next-style display line ("Next: Body") — paragraph styles. */
   next?: string;
   /** Source collection name — stamped as `data-collection` on the list
    *  (the stable spec hook). */
   collection?: string;
+  /** What the list is, for a reader that stops at it. */
+  label?: string;
+  /** Absent: nothing is selected that takes a style. */
   onApply?: (selfId: string) => void;
-  onNew?: () => void;
-  onRedefine?: () => void;
-  onDelete?: () => void;
-  /** Readonly variant (cell/table styles until table selection
-   *  lands): rows render without apply affordance + a note. */
-  readonly?: boolean;
-  readonlyNote?: ReactNode;
   testId?: string;
 }) {
   const strings = useStrings();
+  const list = useRef<HTMLDivElement>(null);
+  const marked = mixed ? "" : appliedId;
+  // The applied style is in view when the selection names another, and when
+  // the list comes: the list alone scrolls, never what it stands in. A list
+  // that gets lower (the dock, or what stands under it) shows it again,
+  // unless the user has scrolled since.
+  const known = items.some((it) => it.selfId === marked);
+  useLayoutEffect(() => {
+    const row = list.current?.querySelector<HTMLElement>("[data-applied]");
+    const box = list.current?.parentElement;
+    if (!known || !row || !box) return;
+    const reveal = () => {
+      const at = row.getBoundingClientRect();
+      const view = box.getBoundingClientRect();
+      if (at.top < view.top || at.bottom > view.bottom)
+        box.scrollTop += at.top - view.top;
+      return box.scrollTop;
+    };
+    let shownAt = reveal();
+    if (typeof ResizeObserver === "undefined") return;
+    const lower = new ResizeObserver(() => {
+      if (box.scrollTop === shownAt) shownAt = reveal();
+    });
+    lower.observe(box);
+    return () => lower.disconnect();
+  }, [marked, known]);
   return (
-    <div data-apply-list={testId} data-collection={collection}>
-      <div className="px-3 pb-1 pt-2">
-        {mixed && (
-          <div
-            className="text-[11px]"
-            data-apply-mixed=""
-            style={{ color: "var(--pg-muted-fg)" }}
-          >
-            {strings.t(M.mixed)}
-          </div>
-        )}
-        {next && (
-          <div
-            className="mt-2 flex items-center gap-[6px] text-[11px]"
-            style={{ color: "var(--pg-muted-fg)" }}
-          >
-            {strings.t(M.next)}{" "}
-            <span style={{ color: "var(--pg-fg)" }}>{next}</span>
-          </div>
-        )}
-      </div>
-      <div className="px-2 pb-[6px]">
-        {groups.map((g, gi) => (
-          <div key={g.name ?? gi}>
-            {g.name && (
-              <div
-                className="px-2 pb-[3px] pt-[6px] text-[10px] font-bold uppercase"
-                style={{
-                  letterSpacing: "0.08em",
-                  color: "var(--pg-muted-fg)",
-                }}
-              >
-                {g.name}
-              </div>
-            )}
-            {g.items.map((it) => {
-              const on = !mixed && it.selfId === appliedId;
-              const interactive = !readonly && onApply != null;
-              return (
-                <button
-                  key={it.selfId}
-                  type="button"
-                  disabled={!interactive}
-                  data-apply-item={it.selfId}
-                  data-applied={on ? "true" : undefined}
-                  data-override={it.override ? "true" : undefined}
-                  onClick={() => onApply?.(it.selfId)}
-                  onMouseEnter={(e) => {
-                    if (!on && interactive)
-                      e.currentTarget.style.background = "var(--hover)";
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!on) e.currentTarget.style.background = "transparent";
-                  }}
-                  className="flex h-[28px] w-full items-center gap-2 rounded-[6px] border-0 px-2 text-left"
-                  style={{
-                    cursor: interactive ? "pointer" : "default",
-                    background: on ? "var(--selected-bg)" : "transparent",
-                    color: on ? "var(--pg-primary)" : "var(--pg-fg)",
-                  }}
-                >
-                  <Icon
-                    name={on ? "ui-check" : itemIcon}
-                    size={12}
-                    style={{ opacity: on ? 1 : 0.35, flexShrink: 0 }}
-                  />
-                  <span
-                    className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-xs"
-                    style={{ fontFamily: "var(--font-sans)" }}
-                    title={displayName(it.name)}
-                  >
-                    {displayName(it.name)}
-                  </span>
-                  {it.detail && (
-                    <span
-                      className="pg-value shrink-0 text-[11px]"
-                      data-apply-detail=""
-                      style={{ color: "var(--pg-muted-fg)" }}
-                    >
-                      {it.detail}
-                    </span>
-                  )}
-                  {it.override && (
-                    <span
-                      title={strings.t(M.overrides)}
-                      className="shrink-0 text-[10px] font-bold"
-                      style={{ color: "var(--status-review)" }}
-                    >
-                      +
-                    </span>
-                  )}
-                  {it.shortcut && (
-                    <span
-                      className="shrink-0 text-[10px]"
-                      style={{
-                        fontFamily: "var(--font-mono)",
-                        color: "var(--pg-muted-fg)",
-                      }}
-                    >
-                      {it.shortcut}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-        {readonly && readonlyNote != null && (
-          <div
-            className="px-2 pt-2 text-[10.5px] italic"
-            style={{ color: "var(--pg-muted-fg)" }}
-          >
-            {readonlyNote}
-          </div>
-        )}
-      </div>
-      {!readonly && (onNew || onRedefine || onDelete) && (
-        <div className="flex gap-[5px] border-t border-input px-3 pb-3 pt-[6px]">
-          {onNew && (
-            <FooterIconBtn
-              icon="ui-plus"
-              label={strings.t(M.newStyle)}
-              action="new"
-              onClick={onNew}
-            />
-          )}
-          {onRedefine && (
-            <FooterIconBtn
-              icon="ui-check"
-              label={strings.t(M.redefineFromSelection)}
-              action="redefine"
-              onClick={onRedefine}
-            />
-          )}
-          {onDelete && (
-            <FooterIconBtn
-              icon="ui-x"
-              label={strings.t(M.deleteStyle)}
-              action="delete"
-              onClick={onDelete}
-              className="ml-auto"
-            />
-          )}
+    <div
+      ref={list}
+      className="pg-style-list"
+      // Without a row to press the list itself takes the focus, so that the
+      // keyboard still scrolls it.
+      {...(onApply || items.length === 0
+        ? {}
+        : { role: "group", "aria-label": label, tabIndex: 0 })}
+      data-apply-list={testId}
+      data-collection={collection}
+    >
+      {mixed && (
+        <div className="pg-panel-note pg-style-mixed" data-apply-mixed="">
+          {strings.t(M.mixed)}
         </div>
       )}
+      {items.map((it) => {
+        const on = marked !== "" && it.selfId === marked;
+        const name = displayName(it.name);
+        const follows = on && next ? strings.t(M.next, { next }) : null;
+        return (
+          <button
+            key={it.selfId}
+            type="button"
+            disabled={!onApply}
+            data-apply-item={it.selfId}
+            data-applied={on ? "true" : undefined}
+            data-override={it.override ? "true" : undefined}
+            aria-current={on ? "true" : undefined}
+            title={follows ? `${name} · ${follows}` : name}
+            onClick={() => onApply?.(it.selfId)}
+            className="pg-panel-row pg-style-row"
+          >
+            <span aria-hidden="true" className="pg-style-glyph">
+              {glyph}
+            </span>
+            <span className="pg-style-name" data-apply-name="" style={it.look}>
+              {name}
+            </span>
+            {it.override && (
+              <span
+                role="img"
+                aria-label={strings.t(M.overrides)}
+                title={strings.t(M.overrides)}
+                className="pg-style-plus"
+              >
+                +
+              </span>
+            )}
+            {it.detail && (
+              <span
+                className="pg-style-detail"
+                data-apply-detail=""
+                title={it.detailWords}
+              >
+                {it.detail}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
-  );
-}
-
-/** 28px icon footer button. */
-function FooterIconBtn({
-  icon,
-  label,
-  action,
-  onClick,
-  className = "",
-}: {
-  icon: string;
-  label: string;
-  action: string;
-  onClick: () => void;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      data-apply-action={action}
-      onClick={onClick}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.background = "var(--hover)";
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.background = "var(--pg-bg)";
-      }}
-      className={`flex h-[28px] w-[28px] items-center justify-center rounded-[6px] border border-input ${className}`}
-      style={{
-        background: "var(--pg-bg)",
-        color: "var(--chrome-icon)",
-        cursor: "pointer",
-      }}
-    >
-      <Icon name={icon} size={14} />
-    </button>
   );
 }

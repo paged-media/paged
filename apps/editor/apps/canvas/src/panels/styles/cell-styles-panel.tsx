@@ -60,7 +60,7 @@ import type { CellStyleSummary, Mutation, Value } from "@paged-media/client";
 import { useAddressOfElement } from "../../document/object-model";
 import { useLookup } from "../../document/use-engine-read";
 import { CoreCommandButton } from "../../commands/core-command-dialog";
-import { StyleOptionsButton } from "./style-options-panel";
+import { StyleOptionsButton } from "./style-options-button";
 import { StylesBrowserTabs } from "./styles-browser";
 
 const M = defineMessages("app.cellStylesPanel", {
@@ -312,9 +312,9 @@ export function CellStylesPanel() {
         ? strings.t(M.applyToBoth)
         : strings.t(M.applyToAll, { count: picked.length });
   return (
-    <div className="p-0" data-cell-styles-panel="ready">
+    <div className="pg-panel" data-cell-styles-panel="ready">
       <StylesBrowserTabs family="cell" />
-      <div className="p-3">
+      <div className="pg-panel-scroll pg-style-tables">
         {/* ADR 323 §4 — create / delete through the typed core commands
             (core.createCellStyle / core.deleteCellStyle), one undo step. */}
         <div className="mb-2 flex gap-[5px]" data-cell-style-actions="">
@@ -329,12 +329,12 @@ export function CellStylesPanel() {
           />
         </div>
         <section
-          className="mb-2 flex flex-col gap-1 text-[11px]"
+          className="mb-2 flex flex-col gap-1"
           data-cell-style-target={cell ? `${cell.row + 1},${cell.col + 1}` : ""}
         >
           {cell ? (
             <>
-              <div className="pg-label">
+              <div className="pg-panel-heading">
                 {strings.t(M.cell, { row: cell.row + 1, col: cell.col + 1 })}
               </div>
               <div data-cell-style-source={appliedId}>
@@ -345,7 +345,7 @@ export function CellStylesPanel() {
                 })}
               </div>
               <div
-                className="pg-label pt-1"
+                className="pg-panel-heading pt-1"
                 data-cell-set-count={picked.length}
               >
                 {strings.t(M.cells, { count: picked.length })}
@@ -400,7 +400,7 @@ export function CellStylesPanel() {
                           aria-label={strings.t(M.pickCell, { name: n })}
                           disabled={k === here}
                           onClick={() => togglePick(k)}
-                          className={`rounded-[3px] border px-1 text-[10px] ${picked.includes(k) ? "border-primary" : "border-input"}`}
+                          className={`rounded-[3px] border px-1 ${picked.includes(k) ? "border-primary" : "border-input"}`}
                           style={{
                             gridColumn: `${f.column + 1} / span ${f.columnSpan}`,
                           }}
@@ -422,7 +422,7 @@ export function CellStylesPanel() {
                         data-create-from-cell-source=""
                         value={source ?? ""}
                         onChange={(e) => setSourcePick(e.target.value)}
-                        className="h-6 flex-1 rounded-[4px] border border-input px-1"
+                        className="h-8 min-w-0 flex-1 rounded-[4px] border border-input px-1"
                       >
                         {picked.map((k) => {
                           const [r, c] = cellOfKey(k);
@@ -449,7 +449,7 @@ export function CellStylesPanel() {
                       data-create-from-cell-name=""
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="h-6 flex-1 rounded-[4px] border border-input px-1.5"
+                      className="h-8 min-w-0 flex-1 rounded-[4px] border border-input px-1.5"
                     />
                   </label>
                   <Checkbox
@@ -462,7 +462,7 @@ export function CellStylesPanel() {
                     type="button"
                     data-cockpit-action="create-cell-style-from-cell"
                     onClick={() => void createFromCell()}
-                    className="self-start rounded-[4px] border border-input px-2 py-0.5"
+                    className="pg-outline-button self-start"
                   >
                     {strings.t(M.create)}
                   </button>
@@ -483,7 +483,7 @@ export function CellStylesPanel() {
             attr="data-cell-styles-failed"
           />
         ) : !items || items.length === 0 ? (
-          <div className="text-xs text-muted-foreground" data-empty-cell-styles>
+          <div className="pg-panel-note" data-empty-cell-styles>
             {strings.t(M.empty)}
           </div>
         ) : (
@@ -504,19 +504,13 @@ export function CellStylesPanel() {
                   }}
                 >
                   <span
-                    className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-xs"
+                    className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
                     style={{ color: "var(--pg-fg)" }}
                   >
                     {displayName(s.name)}
                   </span>
                   {s.basedOn ? (
-                    <span
-                      className="shrink-0 text-[9px]"
-                      style={{
-                        fontFamily: "var(--font-mono)",
-                        color: "var(--pg-muted-fg)",
-                      }}
-                    >
+                    <span className="pg-panel-note shrink-0">
                       ← {displayName(s.basedOn)}
                     </span>
                   ) : null}
@@ -531,7 +525,7 @@ export function CellStylesPanel() {
                           value: s.selfId,
                         } as Value)
                       }
-                      className="shrink-0 rounded-[4px] px-1.5 text-[10px] hover:bg-[var(--pg-muted)]"
+                      className="pg-text-button pg-link-button shrink-0"
                     >
                       {strings.t(on ? M.applied : M.apply)}
                     </button>

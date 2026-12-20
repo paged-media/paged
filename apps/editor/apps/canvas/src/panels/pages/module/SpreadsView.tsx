@@ -43,11 +43,17 @@ import { M } from "./messages";
 import { usePageStrings } from "./page-words";
 import { useMissingLinkHosts } from "./missing-links";
 import type { MapSpread } from "./page-map";
-import { groupBySection, sectionTitle } from "./sections";
+import { SectionedList, type SectionsState } from "./sectioned-list";
 import * as s from "./styles";
 import type { PagesModuleState } from "./use-pages-module";
 
-export function SpreadsView({ state }: { state: PagesModuleState }) {
+export function SpreadsView({
+  state,
+  sections,
+}: {
+  state: PagesModuleState;
+  sections: SectionsState;
+}) {
   const strings = usePageStrings();
   const client = useCanvasClient();
   const { snapshots } = useDocument();
@@ -96,7 +102,7 @@ export function SpreadsView({ state }: { state: PagesModuleState }) {
           ...s.row(viewed),
           flexDirection: "column",
           alignItems: "stretch",
-          padding: "6px 4px",
+          padding: "6px",
         }}
       >
         <div style={{ display: "flex", alignItems: "flex-start" }}>
@@ -107,7 +113,7 @@ export function SpreadsView({ state }: { state: PagesModuleState }) {
             onClick={() => fitWhole(spread)}
             style={s.rowTitle}
           >
-            <span className="pg-value">{spread.folios}</span>
+            <span style={s.folio}>{spread.folios}</span>
             {" · "}
             {arrangement(spread)}
           </button>
@@ -153,9 +159,7 @@ export function SpreadsView({ state }: { state: PagesModuleState }) {
                     />
                   ) : null}
                 </button>
-                <span className="pg-value" style={s.tileFolio}>
-                  {page.folio}
-                </span>
+                <span style={s.tileFolio}>{page.folio}</span>
                 {hosts.length > 0 ? (
                   <button
                     type="button"
@@ -185,11 +189,7 @@ export function SpreadsView({ state }: { state: PagesModuleState }) {
           })}
         </div>
         {counts ? (
-          <span
-            data-spread-objects={spread.id}
-            className="pg-value"
-            style={s.note}
-          >
+          <span data-spread-objects={spread.id} style={s.note}>
             {spread.items === null
               ? "–"
               : strings.t(M.objectsCount, { count: spread.items })}
@@ -201,38 +201,39 @@ export function SpreadsView({ state }: { state: PagesModuleState }) {
 
   return (
     <div data-pages-spreads style={s.viewColumn}>
-      <div style={s.controlsRow}>
-        <Checkbox
-          checked={fitSpread}
-          onChange={setFitSpread}
-          label={strings.t(M.fitOnNavigation)}
-        />
-        <Checkbox
-          checked={counts}
-          onChange={setCounts}
-          label={strings.t(M.showCounts)}
-        />
-        <div style={s.footerButtons}>
-          <button
-            type="button"
-            data-previous-view
-            disabled={!camera.canGoBack}
-            onClick={() => camera.previousView()}
-            style={s.secondaryButton}
-          >
-            {strings.t(M.previousView)}
-          </button>
-        </div>
-      </div>
-      <div data-spreads-map style={s.scroller}>
-        {groupBySection(map.spreads).map(({ section, spreads }) => (
-          <section key={section} data-page-section={section} style={s.section}>
-            {map.sections.length > 1 || map.sections[0]?.id ? (
-              <h4 style={s.heading}>{sectionTitle(strings, map, section)}</h4>
-            ) : null}
-            {spreads.map(spreadRow)}
-          </section>
-        ))}
+      <SectionedList
+        map={map}
+        units={map.spreads}
+        sections={sections}
+        data={{ "data-spreads-map": "" }}
+        before={
+          <div style={s.controlsRow}>
+            <Checkbox
+              checked={fitSpread}
+              onChange={setFitSpread}
+              label={strings.t(M.fitOnNavigation)}
+            />
+            <Checkbox
+              checked={counts}
+              onChange={setCounts}
+              label={strings.t(M.showCounts)}
+            />
+          </div>
+        }
+      >
+        {(spreads) => spreads.map(spreadRow)}
+      </SectionedList>
+      <div className="pg-panel-foot">
+        <button
+          type="button"
+          data-previous-view
+          disabled={!camera.canGoBack}
+          onClick={() => camera.previousView()}
+          className="pg-text-button"
+        >
+          <Icon name="ui-arrow-left" size={16} />
+          {strings.t(M.previousView)}
+        </button>
       </div>
     </div>
   );

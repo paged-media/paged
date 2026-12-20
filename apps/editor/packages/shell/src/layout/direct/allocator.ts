@@ -41,7 +41,7 @@
 //   2. the bar's own groups to More: the bar's allocation decides which
 //      (CB-1's `chrome/control-bar/bar-layout.ts`, handed in as `bar`);
 //   3. the least essential open group of a dock whose groups do not fit
-//      its height becomes a labelled row: the lowest one first, never a
+//      its height (each with what it needs to be worth showing) becomes a labelled row: the lowest one first, never a
 //      group whose shown panel is pinned, holds the focus or was opened by
 //      the user over the allocator's wish (`keep`); at least one group of
 //      a dock stays open;
@@ -71,6 +71,9 @@ export const GROUP_HEADER_PX = 38;
  *  five rows of 32 px (a short list of styles or swatches, a few fields). */
 export const GROUP_CONTENT_MIN_PX = 160;
 
+/** The least an open group needs at Standard density, header and content. */
+export const GROUP_MIN_PX = GROUP_HEADER_PX + GROUP_CONTENT_MIN_PX;
+
 /** The dock bed's gutter at Standard density (`--density-dock-gutter`). */
 export const DOCK_GUTTER_PX = 6;
 
@@ -85,10 +88,15 @@ export const CANVAS_FLOOR_PX = 320;
 /** A collapsed dock's strip (the drawer's button). */
 export const DOCK_STRIP_PX = 32;
 
-/** The working minimum height of an open group (header and content). */
-export function groupMinHeight(density = 1, fontScale = 1): number {
+/** The working minimum height of an open group (header and content), of one
+ *  that needs `min` CSS px at Standard density. */
+export function groupMinHeight(
+  density = 1,
+  fontScale = 1,
+  min = GROUP_MIN_PX,
+): number {
   return Math.round(
-    GROUP_HEADER_PX * density + GROUP_CONTENT_MIN_PX * density * fontScale,
+    GROUP_HEADER_PX * density + (min - GROUP_HEADER_PX) * density * fontScale,
   );
 }
 
@@ -106,6 +114,9 @@ export interface AllocatorGroup {
   /** It holds the focus or the active edit, or the user opened it over the
    *  allocator's wish: it never collapses for want of room. */
   readonly keep: boolean;
+  /** What it needs to be worth showing open, header and content (CSS px at
+   *  Standard density; GROUP_MIN_PX without one). */
+  readonly min?: number;
 }
 
 export interface AllocatorDock {
@@ -245,7 +256,6 @@ function allocate(input: AllocatorInput): Omit<Allocation, "wanted"> {
   const collapsedGroups: string[] = [];
   const { rows } = input;
   const gutter = DOCK_GUTTER_PX * input.density;
-  const open = groupMinHeight(input.density, input.fontScale);
   const row = Math.round(GROUP_HEADER_PX * input.density);
   for (const dock of input.docks) {
     const groups = [...dock.groups];
@@ -254,19 +264,21 @@ function allocate(input: AllocatorInput): Omit<Allocation, "wanted"> {
       rows.header -
       rows.bar -
       (dock.side === "right" ? rows.shelf : 0);
-    const need = (collapsed: number) =>
-      (groups.length - collapsed) * open +
-      collapsed * row +
-      (groups.length + 1) * gutter;
+    const open = groups.map((g) =>
+      groupMinHeight(input.density, input.fontScale, g.min),
+    );
+    let need =
+      open.reduce((sum, h) => sum + h, 0) + (groups.length + 1) * gutter;
     let collapsed = 0;
     // The lowest group yields first; a pinned or kept one never does.
     for (let i = groups.length - 1; i >= 0; i--) {
-      if (need(collapsed) <= column) break;
+      if (need <= column) break;
       if (groups.length - collapsed <= 1) break;
       const g = groups[i]!;
       if (g.pinned || g.keep) continue;
       collapsedGroups.push(g.id);
       collapsed += 1;
+      need += row - open[i]!;
     }
   }
 

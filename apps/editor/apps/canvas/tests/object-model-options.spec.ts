@@ -36,6 +36,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { panels } from "./drivers";
 import {
   loadIdml,
   loadViaFileInput,
@@ -208,9 +209,11 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
   }) => {
     await loadIdml(page, fixture("styles-cascade"));
     await openPanel(page, "paged.paragraph-styles");
-    await page
-      .locator('[data-cockpit-action="paragraph-styles-options"]')
-      .click();
+    await panels.choose(
+      page,
+      "paged.paragraph-styles",
+      '[data-cockpit-action="paragraph-styles-options"]',
+    );
     const panel = page.locator('[data-style-options-panel="ready"]');
     await expect(panel).toBeVisible();
     await expect(panel).toHaveAttribute("data-style-family", "paragraph");
@@ -413,6 +416,7 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
     const id = "Color/InkFull";
     const address = `swatch:${id}`;
     const panel = page.locator('[data-swatches-panel="ready"]');
+    await panels.choose(page, "paged.swatches", '[data-swatch-menu="list"]');
     await panel
       .locator(`[data-swatch-id="${id}"]`)
       .locator('[data-action="edit-swatch"]')
@@ -521,7 +525,7 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
     await loadIdml(page, fixture("layers-z"));
     await openPanel(page, "paged.layers");
     const panel = page.locator('[data-layers="ready"]');
-    await panel.getByRole("button", { name: "Layer Options" }).click();
+    await panels.choose(page, "paged.layers", "[data-layer-options-open]");
     const opts = panel.locator("[data-layer-options]");
     const address = (await opts.getAttribute("data-layer-options"))!;
     await roundTrip(page, opts, address, "layerName", "Renamed");

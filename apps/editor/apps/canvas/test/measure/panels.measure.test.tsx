@@ -165,6 +165,10 @@ test("pages", async () => {
           label: `tile ${n + 1}`,
           run: () => h.click(tiles()[i]!),
         })),
+        {
+          label: "open Insert",
+          run: () => h.click(h.root.querySelector("[data-pages-add]")!),
+        },
         { label: "add page 1", run: () => h.click(addPage()) },
         { label: "add page 2", run: () => h.click(addPage()) },
       ];

@@ -30,6 +30,7 @@ import { covers, stubGlobal, unstubAllGlobals } from "@paged-media/test-kit";
 import { SwatchesPanel } from "../../src/panels/color/swatches-panel";
 import { apply, richScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
+import { choosePanelMenu } from "./support/panel-menu";
 import { rowsByName, settleTimers } from "./support/styles";
 
 afterEach(() => {
@@ -66,7 +67,11 @@ const pick = async (h: PanelHarness<unknown>, selfId: string) => {
   await h.user.keyboard("{/Meta}");
   await h.settle();
 };
+/** The swatches as a list: its rows have the words and the ↗. */
+const asList = (h: PanelHarness<unknown>) =>
+  h.click(q(h, '[data-swatch-layout="list"]')!);
 const openDefinition = async (h: PanelHarness<unknown>, selfId: string) => {
+  await asList(h);
   await h.click(row(h, selfId).querySelector('[data-action="edit-swatch"]')!);
   await settleTimers(h);
   expect(
@@ -157,6 +162,7 @@ describe("Swatches browser: states", () => {
       ),
     ).not.toBeNull();
     // Each row says what it is beyond its colour.
+    await asList(h);
     const identity = (id: string) =>
       row(h, id).querySelector("[data-swatch-identity]")?.textContent;
     expect(identity(h.scene.red)).toBe("Process · CMYK");
@@ -168,13 +174,44 @@ describe("Swatches browser: states", () => {
     expect(hasRow(h, h.scene.red)).toBe(false);
   });
 
-  test("the list or the grid; the grid names each chip", async () => {
+  test("chips first, each with its name; the list from the panel's menu, and it is still there after a definition", async () => {
     covers("panel:paged.swatches");
     const h = await mount();
-    expect(q(h, '[data-swatch-chooser="list"]')).not.toBeNull();
-    await h.click(q(h, '[data-swatch-layout="grid"]')!);
     expect(q(h, '[data-swatch-chooser="grid"]')).not.toBeNull();
     expect(row(h, h.scene.red).getAttribute("title")).toBe("Red");
+    await choosePanelMenu(h, '[data-swatch-menu="list"]');
+    expect(q(h, '[data-swatch-chooser="list"]')).not.toBeNull();
+    await openDefinition(h, h.scene.red);
+    await back(h);
+    await settleTimers(h);
+    expect(q(h, '[data-swatch-chooser="list"]')).not.toBeNull();
+  });
+
+  test("the footer's filter: colors, gradients, one group, and all again", async () => {
+    covers("panel:paged.swatches");
+    const h = await mount();
+    const show = async (what: string) => {
+      await h.click(q(h, "[data-swatch-show-menu]")!);
+      await h.settle();
+      await h.click(
+        document.querySelector<HTMLElement>(`[data-swatch-show="${what}"]`)!,
+      );
+      await h.settle();
+    };
+    const words = () => q(h, "[data-swatch-show-menu]")?.textContent;
+    expect(words()).toBe("All swatches");
+    await show("gradients");
+    expect(hasRow(h, h.scene.gradient)).toBe(true);
+    expect(hasRow(h, h.scene.red)).toBe(false);
+    await show("colors");
+    expect(hasRow(h, h.scene.gradient)).toBe(false);
+    expect(hasRow(h, h.scene.spot)).toBe(true);
+    await show("group");
+    expect(words()).toBe("Brand");
+    expect(hasRow(h, h.scene.red)).toBe(true);
+    expect(hasRow(h, h.scene.spot)).toBe(false);
+    await show("all");
+    expect(hasRow(h, h.scene.spot)).toBe(true);
   });
 
   test("search narrows the list by name; a group's name finds the group", async () => {
@@ -234,12 +271,59 @@ describe("Swatches browser: the destination", () => {
       value: h.scene.red,
     });
     await settleTimers(h);
-    expect(q(h, "[data-swatch-current]")?.textContent).toBe(
-      "Red · Process · CMYK",
-    );
+    const now = q(h, "[data-swatch-current]")!;
+    expect(now.textContent).toBe("Red");
+    expect(now.getAttribute("title")).toBe("Red · Process · CMYK");
     expect(row(h, h.scene.red).getAttribute("data-swatch-current")).toBe(
       "true",
     );
+  });
+
+  test("the tint stands beside the colour: a frame's fill, 100 % while there is none; a stroke has none", async () => {
+    covers("panel:paged.swatches");
+    const h = await mount();
+    await h.select([h.scene.rect]);
+    const address = `rectangle:${String(h.scene.rect.id)}`;
+    await h.click(row(h, h.scene.red));
+    await settleTimers(h);
+    const tint = () =>
+      q<HTMLInputElement>(h, '[data-swatch-tint="frameFillTint"] input')!;
+    expect(tint().value).toBe("100 %");
+    await h.typeInto(tint(), "40");
+    expect(await h.get(address, "frameFillTint")).toMatchObject({ value: 40 });
+    await h.click(q(h, '[data-color-destination="stroke"]')!);
+    expect(q(h, "[data-swatch-tint]")).toBeNull();
+  });
+
+  test("a text's fill has its tint too, written over the selected words", async () => {
+    covers("panel:paged.swatches");
+    const h = await mount();
+    await h.selectText(h.scene.storyId, 0, 5);
+    await settleTimers(h);
+    await h.click(row(h, h.scene.red));
+    await settleTimers(h);
+    const tint = q<HTMLInputElement>(
+      h,
+      '[data-swatch-tint="characterFillTint"] input',
+    )!;
+    expect(tint.value).toBe("100 %");
+    await h.typeInto(tint, "30");
+    expect(
+      await h.get(`storyRange:${h.scene.storyId}@0..5`, "characterFillTint"),
+    ).toMatchObject({ value: 30 });
+  });
+
+  test("the colour's name opens its definition", async () => {
+    covers("panel:paged.swatches");
+    const h = await mount();
+    await h.select([h.scene.rect]);
+    await h.click(row(h, h.scene.red));
+    await settleTimers(h);
+    await h.click(q(h, "[data-swatch-current]")!);
+    await settleTimers(h);
+    expect(
+      q(h, `[data-swatch-definition="${CSS.escape(h.scene.red)}"]`),
+    ).not.toBeNull();
   });
 
   test("two frames are one batch; Stroke sets the stroke and leaves the fill", async () => {
@@ -401,6 +485,36 @@ describe("Swatches browser: swatches and groups", () => {
         "data-swatch-group-count",
       ),
     ).toBe("2");
+  });
+
+  test("the footer deletes what is picked, after asking; a swatch every document has stays", async () => {
+    covers("panel:paged.swatches");
+    const h = await mount();
+    await newSwatch(h, "Sand", [0, 10, 30, 5]);
+    await settleTimers(h);
+    const sand = (await rowsByName(h, "swatches")).get("Sand")!;
+    const remove = () => q(h, '[data-action="delete-swatches"]')!;
+    expect(remove().getAttribute("aria-disabled")).toBe("true");
+    await pick(h, "Color/Black");
+    expect(remove().getAttribute("title")).toBe(
+      "Black belongs to every document and cannot be deleted.",
+    );
+    await pick(h, "Color/Black");
+    await pick(h, sand);
+    await pick(h, h.scene.spot);
+    const from = h.mark();
+    await h.click(remove());
+    const dialog = document.querySelector<HTMLElement>(
+      "[data-confirm-dialog]",
+    )!;
+    expect(dialog.textContent).toContain("Delete 2 swatches?");
+    expect(h.mutations(from)).toEqual([]);
+    await h.click(dialog.querySelector("[data-confirm-action]")!);
+    await settleTimers(h);
+    const left = await rowsByName(h, "swatches");
+    expect(left.has("Sand")).toBe(false);
+    expect(left.has("Red")).toBe(true);
+    expect(h.mutations(from)).toHaveLength(1);
   });
 
   test("DL-19.03 — three picked colours become a group; renamed Coastal highlights and reopened, a search for a member reveals the group with its count of 3", async () => {
@@ -794,8 +908,12 @@ describe("Swatches browser: libraries", () => {
       };
     });
     const h = await mount();
-    await h.click(q(h, '[data-action="open-libraries"]')!);
-    const menu = document.querySelector<HTMLElement>("[data-libraries-menu]")!;
+    await choosePanelMenu(h, '[data-action="open-libraries"]');
+    // The libraries are their own chunk.
+    const open = () =>
+      document.querySelector<HTMLElement>("[data-libraries-menu]");
+    for (let i = 0; i < 40 && open() === null; i++) await settleTimers(h, 50);
+    const menu = open()!;
     expect(menu.querySelectorAll("[data-library-id]").length).toBeGreaterThan(
       10,
     );

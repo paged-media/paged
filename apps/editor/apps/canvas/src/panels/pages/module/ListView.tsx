@@ -43,23 +43,25 @@ import {
 import { KitCheckbox } from "@paged-media/ui";
 
 import { PAGED_INSERT_NEW_PAGE } from "../../../commands/insert/ids";
-import {
-  DELETE_PAGES,
-  DeletePagesDialog,
-  pinPages,
-  type PagesPin,
-} from "../delete-pages-dialog";
+import { DeletePagesDialog } from "../delete-pages-dialog";
+import { DELETE_PAGES, pinPages, type PagesPin } from "../delete-pages-pin";
 import { useHighlightedMaster } from "./master-highlight";
 import { M } from "./messages";
 import { usePageStrings } from "./page-words";
 import type { MapPage } from "./page-map";
 import { duplicatePage, movePageBy, type VerbOutcome } from "./page-verbs";
 import { SectionForm } from "./SectionForm";
-import { groupBySection, sectionTitle } from "./sections";
+import { SectionedList, type SectionsState } from "./sectioned-list";
 import * as s from "./styles";
 import type { PagesModuleState } from "./use-pages-module";
 
-export function ListView({ state }: { state: PagesModuleState }) {
+export function ListView({
+  state,
+  sections,
+}: {
+  state: PagesModuleState;
+  sections: SectionsState;
+}) {
   const strings = usePageStrings();
   const client = useCanvasClient();
   const scope = useEditorScope();
@@ -109,6 +111,8 @@ export function ListView({ state }: { state: PagesModuleState }) {
               ? ""
               : undefined
           }
+          data-reveal-row
+          aria-current={isViewed ? "page" : undefined}
           style={s.row(isPicked)}
         >
           <KitCheckbox
@@ -124,13 +128,13 @@ export function ListView({ state }: { state: PagesModuleState }) {
             onClick={() => state.camera.fit([page.id], "fitPage")}
             style={s.rowTitle}
           >
-            <span className="pg-value">{page.folio}</span>
+            <span style={s.folio}>{page.folio}</span>
             {title ? ` · ${title}` : ""}
           </button>
           <span style={s.rowTrail}>
             {isViewed ? (
               <span data-viewing-mark title={strings.t(M.viewing)}>
-                <Icon name="ui-eye" size={12} />
+                <Icon name="ui-eye" size={14} />
               </span>
             ) : null}
             {isPicked ? (
@@ -152,9 +156,10 @@ export function ListView({ state }: { state: PagesModuleState }) {
             )}
             aria-expanded={sectionAt === page.id}
             onClick={() => setSectionAt(sectionAt === page.id ? null : page.id)}
-            style={s.iconButton}
+            data-row-secondary
+            className="pg-icon-button"
           >
-            <Icon name="ui-list-ordered" size={12} />
+            <Icon name="ui-list-ordered" size={16} />
           </button>
         </div>
         {sectionAt === page.id ? (
@@ -194,46 +199,47 @@ export function ListView({ state }: { state: PagesModuleState }) {
 
   return (
     <div data-pages-list-view style={s.viewColumn}>
-      <div data-pages-list style={s.scroller}>
-        {groupBySection(units).map(({ section, spreads }) => (
-          <section key={section} data-page-section={section} style={s.section}>
-            {map.sections.length > 1 || map.sections[0]?.id ? (
-              <h4 style={s.heading}>{sectionTitle(strings, map, section)}</h4>
-            ) : null}
-            {spreads.map((u) => row(u.pages[0]!))}
-          </section>
-        ))}
-      </div>
+      <SectionedList
+        map={map}
+        units={units}
+        sections={sections}
+        data={{ "data-pages-list": "" }}
+      >
+        {(pages) => pages.map((u) => row(u.pages[0]!))}
+      </SectionedList>
       {t ? (
-        <div data-page-actions={t.id} style={s.footer}>
-          <h4 style={{ ...s.heading, margin: 0 }}>
+        <div data-page-actions={t.id} className="pg-page-actions">
+          <h4 className="pg-panel-heading pg-tall-only">
             {strings.t(M.actionsOn, { folio: t.folio })}
           </h4>
-          <span className="pg-value" style={s.note}>
+          <span className="pg-panel-note pg-tall-only">
             {strings.t(M.insertAfterTarget, { folio: t.folio })}
           </span>
           <div
-            style={s.footerButtons}
+            className="pg-page-verbs"
             role="toolbar"
             aria-label={strings.t(M.actionsOn, { folio: t.folio })}
           >
+            <span className="pg-short-only pg-panel-position">
+              {strings.t(M.pageTile, { folio: t.folio })}
+            </span>
             <button
               type="button"
               data-page-verb="insert"
               aria-label={strings.t(M.insertAfterPage, { folio: t.folio })}
               onClick={() => void commands.invoke(PAGED_INSERT_NEW_PAGE)}
-              style={s.iconButton}
+              className="pg-icon-button"
             >
-              <Icon name="ui-plus" size={14} />
+              <Icon name="ui-plus" size={16} />
             </button>
             <button
               type="button"
               data-page-verb="duplicate"
               aria-label={strings.t(M.duplicatePage, { folio: t.folio })}
               onClick={duplicate}
-              style={s.iconButton}
+              className="pg-icon-button"
             >
-              <Icon name="ui-copy" size={14} />
+              <Icon name="ui-duplicate" size={16} />
             </button>
             <button
               type="button"
@@ -246,9 +252,9 @@ export function ListView({ state }: { state: PagesModuleState }) {
                   : undefined
               }
               onClick={() => move(-1)}
-              style={s.iconButton}
+              className="pg-icon-button"
             >
-              <Icon name="ui-arrow-up" size={14} />
+              <Icon name="ui-arrow-up" size={16} />
             </button>
             <button
               type="button"
@@ -259,9 +265,9 @@ export function ListView({ state }: { state: PagesModuleState }) {
                 atEnd ? strings.t(M.lastAlready, { folio: t.folio }) : undefined
               }
               onClick={() => move(1)}
-              style={s.iconButton}
+              className="pg-icon-button"
             >
-              <Icon name="ui-arrow-down" size={14} />
+              <Icon name="ui-arrow-down" size={16} />
             </button>
             <button
               type="button"
@@ -270,9 +276,9 @@ export function ListView({ state }: { state: PagesModuleState }) {
               aria-label={strings.t(M.deletePage, { folio: t.folio })}
               title={onePage ? strings.t(DELETE_PAGES.keepOne) : undefined}
               onClick={() => setPin(pinPages(toDelete, order))}
-              style={s.iconButton}
+              className="pg-icon-button"
             >
-              <Icon name="ui-trash" size={14} />
+              <Icon name="ui-trash" size={16} />
             </button>
           </div>
           {onePage ? (
@@ -285,13 +291,12 @@ export function ListView({ state }: { state: PagesModuleState }) {
               <StatusLine tone="error">{refusal}</StatusLine>
             </div>
           ) : null}
-          <div style={s.footerButtons}>
-            <span style={{ flex: 1 }} />
+          <div className="pg-tall-only" style={s.footerButtons}>
             <button
               type="button"
               data-page-goto={t.id}
               onClick={() => state.camera.fit([t.id], "fitPage")}
-              style={s.secondaryButton}
+              className="pg-outline-button"
             >
               {strings.t(M.goTo, { folio: t.folio })}
             </button>
@@ -299,7 +304,7 @@ export function ListView({ state }: { state: PagesModuleState }) {
               type="button"
               data-page-duplicate={t.id}
               onClick={duplicate}
-              style={s.primaryButton}
+              className="pg-outline-button pg-primary-button"
             >
               {strings.t(M.duplicatePage, { folio: t.folio })}
             </button>

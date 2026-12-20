@@ -59,7 +59,7 @@ import { M as PANEL_TITLES } from "../panel-titles";
 
 import { pageDoorsOf } from "../../plugins/plugin-pages";
 import { FamilyTabs } from "../panel-family";
-import { headingsOf } from "../pages/page-lenses";
+import { headingsOf } from "../pages/page-headings";
 import { REFERENCE_PANELS, REFERENCES_FAMILY } from "./references/family";
 import { byteLength, type TextSpan } from "./references/selected-words";
 import {

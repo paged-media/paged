@@ -596,6 +596,27 @@ export function closeTab(ws: WorkspaceLayout, tabId: string): WorkspaceLayout {
   return { ...next, lastGroup: { ...next.lastGroup, [tabId]: at.group.id } };
 }
 
+/** Show the panel `to` where `from` is and close `from`: the tab keeps its
+ *  place, its height and its pin. `to` open elsewhere moves here. */
+export function replaceTab(
+  ws: WorkspaceLayout,
+  from: string,
+  to: string,
+): WorkspaceLayout {
+  if (from === to || !locate(ws, from)) return ws;
+  const cleared = locate(ws, to) ? closeTab(ws, to) : ws;
+  const at = locate(cleared, from)!;
+  const next = mapGroup(cleared, at.group.id, (g) => ({
+    ...g,
+    active: to,
+    tabs: g.tabs.map((t) => (t.id === from ? { ...t, id: to } : t)),
+  }));
+  const lastGroup = Object.fromEntries(
+    Object.entries(next.lastGroup).filter(([id]) => id !== to),
+  );
+  return { ...next, lastGroup: { ...lastGroup, [from]: at.group.id } };
+}
+
 /** Move a tab into a group at `index` (clamped; the end when omitted) and
  *  show it there. The group it left shows its neighbour. */
 export function moveTab(

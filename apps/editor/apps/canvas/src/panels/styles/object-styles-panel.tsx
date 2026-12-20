@@ -19,8 +19,8 @@
 
 // SDK Phase 5 / panel-gallery pass — Object Styles panel.
 //
-// The shared style-manager surface (style-apply.tsx → shell
-// ApplyList). Element-scope binding to appliedObjectStyle — the
+// The shared face of the style panels (style-apply.tsx).
+// Element-scope binding to appliedObjectStyle — the
 // apply arm (Track A's Task G) routes the Value::Text(selfId)
 // commit to the page item's `applied_object_style` field; the
 // style cascade resolves on the next rebuild. New/Delete ride
@@ -35,6 +35,7 @@
 // definition.
 
 import {
+  Icon,
   useCanvasClient,
   useObjectField,
   useSelection,
@@ -44,7 +45,6 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { useAddressOfElement } from "../../document/object-model";
 import { StyleApplyPanel } from "./style-apply";
-import { StylesBrowserTabs } from "./styles-browser";
 
 const M = defineMessages("app.objectStylesPanel", {
   newStyle: "New object style",
@@ -92,58 +92,55 @@ export function ObjectStylesPanel() {
     setElementGeometry(await client.elementGeometry(ids).catch(() => []));
   };
   return (
-    <div className="p-0" data-object-styles-panel="ready">
-      <StylesBrowserTabs family="object" />
-      {locked.length > 0 && (
-        <section
-          className="flex flex-col gap-1 border-b border-input px-3 py-2 text-[11px]"
-          data-object-style-targets={eligible}
-        >
-          <div>
-            {strings.t(M.eligible, {
-              eligible,
-              total: applied.targets.length,
-            })}{" "}
-            {strings.t(M.keepsLocal)}
-          </div>
-          <details data-object-style-excluded={locked.length}>
-            <summary style={{ color: "var(--pg-muted-fg)" }}>
-              {strings.t(M.excluded, { count: locked.length })}
-            </summary>
-            <ul className="mt-1 flex flex-col gap-0.5">
-              {locked.map((t, i) => (
-                <li
-                  key={t.address}
-                  className="flex items-center gap-2"
-                  data-excluded-object={t.address}
-                >
-                  <span className="flex-1 truncate">
-                    {t.name ?? strings.t(M.unnamed, { n: i + 1 })}
-                  </span>
-                  <button
-                    type="button"
-                    data-locate-object={t.address}
-                    onClick={() => void locate(t.address)}
-                    className="rounded-[4px] border border-input px-1.5 text-[11px]"
-                  >
-                    {strings.t(M.locate)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </details>
-        </section>
-      )}
+    <div className="pg-panel" data-object-styles-panel="ready">
       <StyleApplyPanel
         collection="objectStyles"
         applied={applied}
         family="object"
-        itemIcon="panel-object-styles"
+        glyph={<Icon name="ui-frame" size={16} />}
         testId="object-styles"
         createOp="createObjectStyle"
         deleteOp="deleteObjectStyle"
         newName={strings.t(M.newStyle)}
         onApply={onApply}
+        notes={
+          locked.length > 0 ? (
+            <section
+              className="pg-style-notes"
+              data-object-style-targets={eligible}
+            >
+              <div className="pg-panel-note">
+                {strings.t(M.eligible, {
+                  eligible,
+                  total: applied.targets.length,
+                })}{" "}
+                {strings.t(M.keepsLocal)}
+              </div>
+              <details data-object-style-excluded={locked.length}>
+                <summary className="pg-panel-note">
+                  {strings.t(M.excluded, { count: locked.length })}
+                </summary>
+                <ul>
+                  {locked.map((t, i) => (
+                    <li key={t.address} data-excluded-object={t.address}>
+                      <span>
+                        {t.name ?? strings.t(M.unnamed, { n: i + 1 })}
+                      </span>
+                      <button
+                        type="button"
+                        data-locate-object={t.address}
+                        onClick={() => void locate(t.address)}
+                        className="pg-text-button pg-link-button"
+                      >
+                        {strings.t(M.locate)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </section>
+          ) : null
+        }
       />
     </div>
   );

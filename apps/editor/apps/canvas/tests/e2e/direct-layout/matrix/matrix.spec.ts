@@ -160,7 +160,8 @@ async function tabRound(page: Page) {
       marks.__stops.add(el);
       const r = el.getBoundingClientRect();
       const region = el.closest("[data-dl-region]");
-      // The ring is the element's own, or that of the box it fills.
+      // The ring is the element's own, that of the box it fills, or that of
+      // the row the focus is on (a tree keeps it and names its active row).
       const ringed = (n: HTMLElement | null) => {
         if (!n) return false;
         const s = getComputedStyle(n);
@@ -184,6 +185,11 @@ async function tabRound(page: Page) {
           r.top < innerHeight,
         ring:
           ringed(el) ||
+          ringed(
+            document.getElementById(
+              el.getAttribute("aria-activedescendant") ?? "",
+            ),
+          ) ||
           ringed(
             el.closest("[data-numeric-field], [data-zoom-control], label"),
           ),

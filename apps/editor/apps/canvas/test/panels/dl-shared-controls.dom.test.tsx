@@ -369,6 +369,7 @@ describe("Color channels (DL-11.27)", () => {
     });
     const red = (h.scene as RichScene).red;
     await settleTimers(h);
+    await h.click(h.root.querySelector('[data-swatch-layout="list"]')!);
     await h.click(editButton(h, red));
     await settleTimers(h);
     expect(channels()).toEqual(["0", "100", "100", "0"]);
@@ -427,6 +428,7 @@ describe("Color channels (DL-11.27)", () => {
       document: saved,
     });
     await settleTimers(again);
+    await again.click(again.root.querySelector('[data-swatch-layout="list"]')!);
     await again.click(editButton(again, red));
     await settleTimers(again);
     expect(channels()).toEqual(["0", "78", "100", "0"]);

@@ -134,9 +134,26 @@ export async function fillMetric(
   await input.press("Enter");
 }
 
-/** Fill the metric in a label-left kit row ("Weight", "Opacity" …)
- *  — the composition leaves don't carry aria-labels, so address the
- *  row by its 84px label text. */
+/** Open a panel's collapsible section by its title. */
+export async function openSection(
+  page: Page,
+  rootSelector: string,
+  title: string,
+): Promise<void> {
+  const toggle = page
+    .locator(
+      `${rootSelector} [data-section="${title}"] > [data-section-toggle]`,
+    )
+    .first();
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute("aria-expanded")) !== "true")
+    await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+}
+
+/** Fill the metric of a kit row ("Weight", "Opacity" …), its label
+ *  beside the field or over it — the composition leaves don't carry
+ *  aria-labels, so address the row by its label text. */
 export async function fillRowMetric(
   page: Page,
   rootSelector: string,
@@ -145,7 +162,7 @@ export async function fillRowMetric(
 ): Promise<void> {
   const input = page
     .locator(
-      `${rootSelector} div.grid:has(> span:text-is("${rowLabel}")) input`,
+      `${rootSelector} :is(div.grid:has(> span:text-is("${rowLabel}")), div.mb-px:has(> div:text-is("${rowLabel}"))) input`,
     )
     .first();
   await expect(input).toBeVisible();
@@ -175,13 +192,15 @@ export async function clickSegment(
     .click();
 }
 
-/** Toggle a kit check-row pill by its label. */
+/** Toggle a kit check row, a switch or a checkbox, by its label. */
 export async function togglePill(
   page: Page,
   rootSelector: string,
   label: string,
 ): Promise<void> {
   await page
-    .locator(`${rootSelector} [data-check-row="${label}"] [role="switch"]`)
+    .locator(
+      `${rootSelector} [data-check-row="${label}"] :is([role="switch"], [role="checkbox"], input[type="checkbox"])`,
+    )
     .click();
 }

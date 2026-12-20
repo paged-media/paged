@@ -107,6 +107,7 @@ import {
   useTextEditFromTree,
   type RowMenuItem,
 } from "./object-tree-actions";
+import { OBJECT_TREE_SURFACE } from "./object-tree-surface";
 import { usePageCamera } from "../panels/pages/module/page-camera";
 
 export {
@@ -121,9 +122,6 @@ export {
 export const OBJECT_TREE_ROW_PX = 24;
 /** Rows drawn above and below the window. */
 const OVERSCAN = 8;
-
-/** The focus-return surface the tree registers as (ADR 1206). */
-export const OBJECT_TREE_SURFACE = "object-tree";
 
 /** One node of the tree: a spread (no id) or a page item. */
 export interface ObjectTreeNode {
@@ -673,6 +671,12 @@ export function A11yObjectTree() {
         <RowMenu
           name={menuRow.label}
           items={menuItems(menuFor)}
+          row={() =>
+            treeBox.current?.querySelector(
+              `[data-tree-row="${CSS.escape(menuFor)}"]`,
+            )
+          }
+          onLeave={() => setMenuFor(null)}
           onClose={() => {
             setMenuFor(null);
             treeBox.current

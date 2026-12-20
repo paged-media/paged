@@ -80,11 +80,7 @@ export function FamilyTabs({
   if (members.length < 2) return null;
   const choose =
     onChoose ??
-    ((panel: string) => {
-      const actions = cockpitActionsOf(scope);
-      actions.openPanel?.(panel);
-      actions.closeTab?.(current);
-    });
+    ((panel: string) => cockpitActionsOf(scope).replaceTab?.(current, panel));
   return (
     <TabList
       label={strings.t(family.label)}

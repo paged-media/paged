@@ -31,6 +31,11 @@ import { PagesPanel } from "../../src/panels/pages/module/panels";
 import { fitCamera, layoutPages } from "../../src/ui/layout";
 import { mountPanel, unmountAll } from "./harness";
 import {
+  choosePanelMenu,
+  closePanelMenu,
+  panelMenuItem,
+} from "./support/panel-menu";
+import {
   cameraLandsOn,
   routeShellEvents,
   withViewport,
@@ -68,8 +73,9 @@ const pressed = (h: H) =>
   ids(h)
     .map((_, i) => i + 1)
     .filter((n) => tile(h, n).getAttribute("aria-pressed") === "true");
-const deleteButton = (h: H) =>
-  h.root.querySelector<HTMLButtonElement>("[data-pages-delete]")!;
+/** Delete pages… in the panel's menu. */
+const DELETE = "[data-pages-delete]";
+const askDelete = (h: H) => choosePanelMenu(h, DELETE);
 const dialog = () => document.querySelector<HTMLElement>("[data-delete-pages]");
 const modified = async (h: H, el: Element, init: MouseEventInit) => {
   await h.act(() => {
@@ -109,15 +115,17 @@ describe("Pages panel: the page selection", () => {
     expect(h.paged.camera.camera).toEqual(viewed);
     expect(getPageSelection(h.scope)).toEqual([ids(h)[5], ids(h)[6]]);
     expect(h.mutations(from)).toEqual([]);
-    expect(deleteButton(h).disabled).toBe(false);
+    expect(
+      (await panelMenuItem(h, DELETE)).getAttribute("aria-disabled"),
+    ).toBeNull();
+    await closePanelMenu(h);
   });
 
   test("Delete pages is off until pages are picked", async () => {
     const h = await nine();
-    expect(deleteButton(h).disabled).toBe(true);
-    expect(deleteButton(h).getAttribute("aria-label")).toBe(
-      "Delete pages (pick pages first)",
-    );
+    const item = await panelMenuItem(h, DELETE);
+    expect(item.getAttribute("aria-disabled")).toBe("true");
+    expect(item.textContent).toBe("Delete pages…Pick the pages first");
   });
 });
 
@@ -130,7 +138,7 @@ describe("Pages panel: Delete pages pins its range", () => {
     const pinned = [before[5], before[6]];
     const undo = (await h.client.undoLog()).undoLen;
 
-    await h.click(deleteButton(h));
+    await askDelete(h);
     expect(dialog()?.getAttribute("data-delete-pages")).toBe(pinned.join(" "));
     expect(
       dialog()?.querySelector("#delete-pages-title, h2, [id]")?.textContent,
@@ -181,7 +189,7 @@ describe("Pages panel: Delete pages pins its range", () => {
     const h = await nine();
     await pickSixSeven(h);
     const seven = ids(h)[6]!;
-    await h.click(deleteButton(h));
+    await askDelete(h);
     expect(dialog()).not.toBeNull();
     // Page 7 goes some other way while the question is open.
     await h.mutate({ op: "deletePage", args: { pageId: seven } } as never);
@@ -206,7 +214,7 @@ describe("Pages panel: Delete pages pins its range", () => {
   test("Cancel deletes nothing and keeps the selection", async () => {
     const h = await nine();
     await pickSixSeven(h);
-    await h.click(deleteButton(h));
+    await askDelete(h);
     const from = h.mark();
     await h.click(
       dialog()!.querySelector<HTMLButtonElement>("[data-delete-pages-cancel]")!,

@@ -31,6 +31,7 @@ import { covers } from "@paged-media/test-kit";
 
 import { PagesPanel } from "../../src/panels/pages/module/panels";
 import { mountPanel, unmountAll } from "./harness";
+import { choosePanelMenu } from "./support/panel-menu";
 import { routeShellEvents, withViewport } from "./support/structure";
 
 afterEach(unmountAll);
@@ -104,9 +105,7 @@ async function asked(h: H, reads: string[][]) {
     fireEvent.click(tile(h, 3), { shiftKey: true });
   });
   await h.settle();
-  await h.click(
-    h.root.querySelector<HTMLButtonElement>("[data-pages-delete]")!,
-  );
+  await choosePanelMenu(h, "[data-pages-delete]");
   for (
     let i = 0;
     i < 20 && !dialog()?.hasAttribute("data-delete-pages-step");

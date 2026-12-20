@@ -121,7 +121,7 @@ test.describe("Swatches — colour groups", () => {
     );
 
     // New group: one group of the two, its drawer open on the name.
-    await selection.locator('[data-action="new-group"]').click();
+    await panel(page).locator('[data-action="new-group"]').click();
     await expect
       .poll(async () => (await groups(page)).length)
       .toBe(before.length + 1);

@@ -74,6 +74,7 @@ import type {
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 import { elementKey } from "../structure/layer-objects";
+import { headingsOf } from "./page-headings";
 import { paragraphStart, readStoryText } from "../../ui/story-text";
 import type { StoryFacts } from "../structure/story-facts";
 
@@ -367,40 +368,6 @@ export function pageLabel(
 }
 
 // ───────────────────────────────────────────────────── Structure
-
-/** The headings the resolver numbered, in document order: text, level
- *  and page. */
-export function headingsOf(
-  numbering: Record<
-    string,
-    {
-      text?: string | null;
-      level?: number | null;
-      pageId?: string | null;
-      pageNumber: number;
-    }
-  >,
-  pageIds: ReadonlyArray<string>,
-): Array<{ id: string; text: string; level: number; pageIndex: number }> {
-  const out: Array<{
-    id: string;
-    text: string;
-    level: number;
-    pageIndex: number;
-  }> = [];
-  for (const [id, pos] of Object.entries(numbering)) {
-    const level = pos.level ?? 0;
-    if (level <= 0 || !pos.pageId) continue;
-    const pageIndex = pageIds.indexOf(pos.pageId);
-    if (pageIndex < 0) continue;
-    out.push({ id, text: pos.text ?? "", level, pageIndex });
-  }
-  return out.sort(
-    (a, b) =>
-      a.pageIndex - b.pageIndex ||
-      a.id.localeCompare(b.id, undefined, { numeric: true }),
-  );
-}
 
 /** A heading anchor's story and paragraph (`h:<story>:<paragraph>`, the
  *  resolver's heading anchors); null for any other anchor. */

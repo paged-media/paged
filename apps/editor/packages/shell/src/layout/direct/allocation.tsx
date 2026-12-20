@@ -57,8 +57,9 @@ import {
   type Allocation,
   type AllocatorInput,
 } from "./allocator";
+import { groupRoom } from "./composition";
 import { useDirectLayout } from "./direct-layout-state";
-import { dockCollapseId, dockWidth } from "./layout-model";
+import { dockCollapseId, dockWidth, groupHeight } from "./layout-model";
 
 /** The density presets' factors (ADR 1209, amendment of 2026-12-17). */
 export const DENSITY_FACTOR: Readonly<Record<Density, number>> = {
@@ -198,6 +199,8 @@ export function useAllocator(root: HTMLElement | null): void {
               keep:
                 live.keptOpen.includes(g.id) ||
                 (focused !== null && el?.contains(focused) === true),
+              // A group the user sized may be as low as any.
+              min: groupHeight(g) === null ? groupRoom(g.id).min : undefined,
             };
           }),
       }));

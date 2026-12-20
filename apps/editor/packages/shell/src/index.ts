@@ -1132,6 +1132,9 @@ export {
   WORKSPACE_REDO_COMMAND,
   WORKSPACE_UNDO_COMMAND,
 } from "./layout/direct/direct-layout-state";
+// What a panel puts in its group's "⋯", and a menu of the same entries
+// behind a button of its own.
+export * from "./layout/panel-menu";
 export {
   allocateWorkspace,
   groupMinHeight,
@@ -1565,7 +1568,6 @@ export {
 export {
   ApplyList,
   type ApplyStyleItem,
-  type ApplyStyleGroup,
 } from "./components/cockpit/apply-list";
 export { ReferencePointGrid } from "./components/cockpit/reference-point-grid";
 export {

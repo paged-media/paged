@@ -216,6 +216,20 @@ export function pageItems(
   return out;
 }
 
+/** The containers (`ObjectNode.parent`) of each spread's top-level items,
+ *  in spread order, counted as `pageItems` counts them. */
+export function spreadContainers(
+  roots: ReadonlyArray<SceneTreeNode>,
+): ReadonlySet<string>[] {
+  let pageNo = 0;
+  return roots.map((spread) => {
+    const pages =
+      (spread.kind === "Page" ? 1 : 0) +
+      (spread.children ?? []).filter((c) => c.kind === "Page").length;
+    return new Set(Array.from({ length: pages }, () => `page:${pageNo++}`));
+  });
+}
+
 /** Every item node of the scene tree with an id, depth first (what the
  *  property reads are asked for). */
 export function itemIds(roots: ReadonlyArray<SceneTreeNode>): ElementId[] {
@@ -326,6 +340,43 @@ export function dropMutation(
     } as Mutation);
   }
   if (ops.length === 0) return null;
+  return ops.length === 1
+    ? ops[0]!
+    : ({ op: "batch", args: { ops } } as Mutation);
+}
+
+/** Whether an item is locked or hidden by itself: a group when each of its
+ *  members is (a group's own flags are not what Object ▸ Lock and Hide
+ *  write). */
+export function itemFlag(
+  n: ObjectNode,
+  flag: "locked" | "hidden",
+  facts: Facts | undefined,
+): boolean {
+  const leaves = leavesOf(n);
+  return (
+    leaves.length > 0 &&
+    leaves.every((id) => facts?.get(elementKey(id))?.[flag] === true)
+  );
+}
+
+/** Lock or hide an item, or undo it; a group's members, in one step. */
+export function flagMutation(
+  n: ObjectNode,
+  flag: "locked" | "hidden",
+  on: boolean,
+): Mutation {
+  const ops = leavesOf(n).map(
+    (elementId) =>
+      ({
+        op: "setElementProperty",
+        args: {
+          elementId,
+          path: flag === "locked" ? "elementLocked" : "elementVisible",
+          value: { type: "bool", value: flag === "locked" ? on : !on },
+        },
+      }) as Mutation,
+  );
   return ops.length === 1
     ? ops[0]!
     : ({ op: "batch", args: { ops } } as Mutation);

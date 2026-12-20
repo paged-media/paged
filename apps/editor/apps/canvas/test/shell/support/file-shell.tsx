@@ -322,7 +322,6 @@ export async function mountFileShell(
         modes={MODES}
         {...(options.several
           ? {
-              shell: "direct" as const,
               features: { [MULTIPLE_DOCUMENTS_FEATURE]: true },
             }
           : {})}

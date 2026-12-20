@@ -32,7 +32,15 @@ import { cockpitActionsOf } from "@paged-media/shell";
 import { StyleOptionsPanel } from "../../../src/panels/styles/style-options-panel";
 import { richScene, type RichScene } from "../fixtures";
 import { mountPanel, type PanelHarness } from "../harness";
-import { applyAction, applyItem, appliedItem, rowsByName } from "./styles";
+import {
+  applyItem,
+  appliedItem,
+  chooseStyleAction,
+  openOptions,
+  rowName,
+  rowsByName,
+  styleActions,
+} from "./styles";
 
 type H = PanelHarness<RichScene>;
 
@@ -82,7 +90,7 @@ export function styleApplySuite(c: StyleApplyCase): void {
       const h = await mountPanel(c.panel, { id: c.id, document: "none" });
       expect(h.root.querySelectorAll("[data-apply-item]")).toHaveLength(0);
       // Delete is left out, never shown disabled (ADR 1248, DL-D6).
-      expect(h.root.querySelector('[data-apply-action="delete"]')).toBeNull();
+      expect(await styleActions(h)).toEqual(["new"]);
       expect(h.engine.errors).toEqual([]);
     });
 
@@ -92,12 +100,11 @@ export function styleApplySuite(c: StyleApplyCase): void {
       const rows = [
         ...h.root.querySelectorAll<HTMLButtonElement>("[data-apply-item]"),
       ];
-      const labels = rows.map((r) => r.textContent ?? "");
+      const labels = rows.map(rowName);
       expect(labels).toContain(c.rootLabel);
       expect(labels.some((l) => l.startsWith("$ID/"))).toBe(false);
       for (const row of rows) expect(row.disabled).toBe(true);
-      expect(applyAction(h, "new").disabled).toBe(false);
-      expect(h.root.querySelector('[data-apply-action="delete"]')).toBeNull();
+      expect(await styleActions(h)).toEqual(["new"]);
     });
 
     test("with a target: the rows apply, and the applied style is marked", async () => {
@@ -141,7 +148,7 @@ export function styleApplySuite(c: StyleApplyCase): void {
       c.tag();
       const h = await mount();
       const style = c.styleOf(h.scene);
-      const name = applyItem(h, style).textContent ?? "";
+      const name = rowName(applyItem(h, style));
       const search = h.root.querySelector<HTMLInputElement>(
         "[data-style-search]",
       )!;
@@ -173,7 +180,7 @@ export function styleApplySuite(c: StyleApplyCase): void {
       c.tag();
       const h = await mount();
       const from = h.mark();
-      await h.click(applyAction(h, "new"));
+      await chooseStyleAction(h, "new");
       expect(h.mutations(from)).toEqual([
         { op: c.createOp, args: { name: c.newName } },
       ] as never);
@@ -190,7 +197,7 @@ export function styleApplySuite(c: StyleApplyCase): void {
       const style = c.styleOf(h.scene);
       await h.click(applyItem(h, style));
       const from = h.mark();
-      await h.click(applyAction(h, "delete"));
+      await chooseStyleAction(h, "delete");
       expect(h.mutations(from)).toEqual([
         { op: c.deleteOp, args: { styleId: style } },
       ] as never);
@@ -205,14 +212,10 @@ export function styleApplySuite(c: StyleApplyCase): void {
       c.tag();
       const h = await mount();
       await target(c, h);
-      for (const action of ["redefine", "clear-override"])
-        expect(
-          h.root.querySelector(`[data-apply-action="${action}"]`),
-        ).toBeNull();
+      const actions = await styleActions(h);
+      expect(actions).not.toContain("redefine");
+      expect(actions).not.toContain("clear-override");
       expect(h.root.querySelector("[data-apply-select]")).toBeNull();
-      expect(
-        h.root.querySelector("button[disabled][data-apply-action]"),
-      ).toBeNull();
     });
 
     test("Style Options… brings up the Style Options panel on the applied style", async () => {
@@ -221,17 +224,13 @@ export function styleApplySuite(c: StyleApplyCase): void {
       await target(c, h);
       const style = c.styleOf(h.scene);
       await h.click(applyItem(h, style));
-      const button = h.root.querySelector<HTMLButtonElement>(
-        '[data-cockpit-action$="-options"]',
-      )!;
-      expect(button.disabled).toBe(false);
       // The cockpit opens registered panels only; the app registers it.
       h.registries.panels.register({
         id: "paged.style-options",
         title: "Style Options",
         component: StyleOptionsPanel,
       });
-      await h.click(button);
+      await openOptions(h);
       expect(cockpitActionsOf(h.scope).activeTab?.()).toBe(
         "paged.style-options",
       );

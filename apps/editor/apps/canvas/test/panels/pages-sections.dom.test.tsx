@@ -30,6 +30,7 @@ import { pageSpan } from "@paged-media/shell";
 import { PagesSectionsPanel } from "../../src/panels/pages/module/panels";
 import { fitCamera, layoutPages } from "../../src/ui/layout";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
+import { choosePanelMenu } from "./support/panel-menu";
 import { pagesOf, pagesScene, settleCamera } from "./support/pages-module";
 import { routeShellEvents, withViewport } from "./support/structure";
 
@@ -150,6 +151,7 @@ describe("Pages → List: sections (18.15)", () => {
     expect(h.root.querySelector(`[data-section-form]`)).toBeNull();
 
     // Search: F–1 is page 6.
+    await choosePanelMenu(h, "[data-pages-search-toggle]");
     await h.act(() => {
       fireEvent.change(need(h, "[data-pages-search]"), {
         target: { value: "F–1" },

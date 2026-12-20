@@ -313,6 +313,23 @@ describe("the Direct Layout workspace (SH-1)", () => {
         ?.getAttribute("aria-selected"),
     ).toBe("false");
     expect(opened?.getAttribute("aria-selected")).toBe("true");
+    // One panel in another's place: its tab, no second one.
+    const tabs = () =>
+      [...document.querySelectorAll("[role='tab'][data-dl-id]")].map((t) =>
+        t.getAttribute("data-dl-id"),
+      );
+    const before = tabs();
+    await act(async () => {
+      cockpitActionsOf(shell.scope).replaceTab?.(
+        "paged.paragraph-styles",
+        "test.extra",
+      );
+    });
+    expect(tabs()).toEqual(
+      before
+        .filter((id) => id !== "test.extra")
+        .map((id) => (id === "paged.paragraph-styles" ? "test.extra" : id)),
+    );
     await act(async () => {
       cockpitActionsOf(shell.scope).closeTab?.("test.extra");
     });

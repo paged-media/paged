@@ -34,6 +34,7 @@ import { PagesPanel } from "../../src/panels/pages/module/panels";
 import { LayersPanel } from "../../src/panels/structure/layers-panel";
 import { richScene } from "../panels/fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "../panels/harness";
+import { choosePanelMenu } from "../panels/support/panel-menu";
 import { addr, text } from "../panels/support/frames";
 import { routeShellEvents, withViewport } from "../panels/support/structure";
 
@@ -241,8 +242,6 @@ describe("Destructive: a dialog", () => {
       h.root.querySelector<HTMLButtonElement>(
         `button[data-page-tile="${ids()[page - 1]}"]`,
       )!;
-    const deleteButton = () =>
-      h.root.querySelector<HTMLButtonElement>("[data-pages-delete]")!;
     const dialog = () =>
       document.querySelector<HTMLElement>("[data-delete-pages]");
     const inDialog = (sel: string) =>
@@ -254,7 +253,7 @@ describe("Destructive: a dialog", () => {
     });
     await h.settle();
     const pinned = [ids()[2]!, ids()[3]!];
-    await h.click(deleteButton());
+    await choosePanelMenu(h, "[data-pages-delete]");
     expect(dialog()?.getAttribute("data-delete-pages")).toBe(pinned.join(" "));
     expect(dialog()!.textContent).toContain("Delete pages 3–4?");
     expect(dialog()!.textContent).toContain(
@@ -287,7 +286,7 @@ describe("Destructive: a dialog", () => {
     // Asked again for page 3 alone: exactly it goes, in one undo step.
     const undo = (await h.client.undoLog()).undoLen;
     await h.click(tile(3));
-    await h.click(deleteButton());
+    await choosePanelMenu(h, "[data-pages-delete]");
     expect(dialog()!.textContent).toContain("Delete page 3?");
     const again = h.mark();
     await h.act(() => {

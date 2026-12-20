@@ -70,11 +70,8 @@ export const PANEL_STATUS_TEXT = defineMessages("shell.panelStatus", {
 
 export const APPLY_LIST = defineMessages("shell.applyList", {
   mixed: "The selection has more than one style.",
-  next: "Next:",
+  next: "Next: {next}",
   overrides: "Local differences from the style",
-  newStyle: "New style",
-  redefineFromSelection: "Redefine style from selection…",
-  deleteStyle: "Delete style",
 });
 
 export const LIST_ROWS = defineMessages("shell.listRows", {

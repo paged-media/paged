@@ -224,4 +224,43 @@ export const UI_GRAMMAR_GLYPHS: Record<string, ReactNode> = {
       strokeWidth={1.7}
     />
   ),
+  // ── The docks' footers: a new group, a duplicate, what a list shows ──
+  // A folder with a plus in it: a new group.
+  "ui-folder-add": (
+    <>
+      <path
+        d="M3.5 6.5 a1 1 0 0 1 1 -1 H9.5 L11.5 7.5 H19.5 a1 1 0 0 1 1 1 V18 a1 1 0 0 1 -1 1 H4.5 a1 1 0 0 1 -1 -1 Z"
+        {...LINE}
+      />
+      <path d="M12 10.5 V16 M9.25 13.25 H14.75" {...LINE} />
+    </>
+  ),
+  // A copy with a plus on its front sheet: duplicate.
+  "ui-duplicate": (
+    <>
+      <path
+        d="M15.5 8.5 V5.5 a1 1 0 0 0 -1 -1 H5.5 a1 1 0 0 0 -1 1 V14.5 a1 1 0 0 0 1 1 H8.5"
+        {...LINE}
+      />
+      <rect x={8.5} y={8.5} width={11.5} height={11.5} rx={1.5} {...LINE} />
+      <path d="M14.25 11.75 V16.75 M11.75 14.25 H16.75" {...LINE} />
+    </>
+  ),
+  // Three lines that shorten: what a list shows.
+  // Text as an object's type: a "T" with its serifs, as light as the other
+  // type glyphs (`tool-type` is the tool's, filled).
+  "ui-text": (
+    <path
+      d="M4.5 8 V5 H19.5 V8 M12 5 V19 M8.8 19 H15.2"
+      {...LINE}
+      strokeWidth={1.7}
+    />
+  ),
+  "ui-filter-lines": (
+    <path
+      d="M3.5 7 H20.5 M7 12 H17 M10.5 17 H13.5"
+      {...LINE}
+      strokeWidth={1.7}
+    />
+  ),
 };

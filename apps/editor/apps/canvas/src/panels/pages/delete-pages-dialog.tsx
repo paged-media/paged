@@ -38,71 +38,23 @@ import {
   clearPageSelection,
   ModalDialog,
   ModalDialogTitle,
-  pageRange,
   useCanvasClient,
   useEditorScope,
   useDocument,
   useEscapeHandler,
 } from "@paged-media/shell";
-import { defineMessages, useStrings } from "@paged-media/strings";
+import { useStrings } from "@paged-media/strings";
 import { useEffect, useId, useState, type CSSProperties } from "react";
 
 import type { Mutation } from "@paged-media/client";
 
 import { refusalOf } from "../../commands/object/report";
+import { DELETE_PAGES, type PagesPin } from "./delete-pages-pin";
 import {
   hasConsequences,
   pageDeleteConsequenceRead,
   type PageDeleteConsequences,
 } from "./page-delete-consequences";
-
-export const DELETE_PAGES = defineMessages("app.deletePages", {
-  open: "Delete pages…",
-  openFirst: "Delete pages (pick pages first)",
-  title:
-    "{count, plural, one {Delete page {range}?} other {Delete pages {range}?}}",
-  body: "{count, plural, one {The page and everything on it are removed.} other {The # pages and everything on them are removed.}} Undo restores them in one step.",
-  delete: "Delete",
-  cancel: "Cancel",
-  changed: "The pages changed since this was opened. Nothing was deleted.",
-  keepOne: "A document keeps at least one page.",
-  refused: "Not deleted: {reason}",
-  lead: "{count, plural, one {Removing this page} other {Removing these # pages}} would leave {left, plural, one {# page} other {# pages}}.",
-  leadThread:
-    "{count, plural, one {Removing this page} other {Removing these # pages}} would leave {left, plural, one {# page} other {# pages}} and interrupt a threaded story.",
-  affected: "Affected content",
-  textFrames: "Text frames · {count}",
-  pictures:
-    "{count, plural, one {Placed picture} other {Placed pictures}} · {names}",
-  bookmarks:
-    "{count, plural, one {Bookmark · # destination} other {Bookmarks · # destinations}}",
-  hyperlinks:
-    "{count, plural, one {Hyperlink · # destination} other {Hyperlinks · # destinations}}",
-  continues: "Story continues · Page {page}",
-  storyEnds: "Story ends on these pages",
-  inspect:
-    "Inspect the story before removing these pages. Linked source files will stay on disk.",
-  sourcesStay: "Linked source files will stay on disk.",
-  resumes: "The story resumes on page {page}: “{excerpt}”",
-  nothingLeft: "No frame of the story stays: its text goes with these pages.",
-  review: "Review story",
-  back: "Back",
-  remove: "{count, plural, one {Remove # page} other {Remove # pages}}",
-});
-
-/** The pages a confirmation is about, as they were when it opened. */
-export interface PagesPin {
-  ids: readonly string[];
-  /** Their numbers then ("6–7"). */
-  range: string;
-}
-
-export function pinPages(
-  ids: readonly string[],
-  order: readonly string[],
-): PagesPin {
-  return { ids: [...ids], range: pageRange(ids, order) };
-}
 
 type Phase = "ready" | "busy" | "changed" | { refused: string };
 

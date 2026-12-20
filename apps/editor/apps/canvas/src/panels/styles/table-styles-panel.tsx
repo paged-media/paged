@@ -46,7 +46,7 @@ import type { TableStyleSummary, Value } from "@paged-media/client";
 
 import { useAddressOfElement } from "../../document/object-model";
 import { CoreCommandButton } from "../../commands/core-command-dialog";
-import { StyleOptionsButton } from "./style-options-panel";
+import { StyleOptionsButton } from "./style-options-button";
 import { StylesBrowserTabs } from "./styles-browser";
 import { TableStyleApply } from "./table-style-apply";
 
@@ -112,9 +112,9 @@ export function TableStylesPanel() {
   const names = new Map((items ?? []).map((s) => [s.selfId, s.name]));
   const counted = rows !== null && header !== null && footer !== null;
   return (
-    <div className="p-0" data-table-styles-panel="ready">
+    <div className="pg-panel" data-table-styles-panel="ready">
       <StylesBrowserTabs family="table" />
-      <div className="p-3">
+      <div className="pg-panel-scroll pg-style-tables">
         {/* ADR 323 §4 — create / delete through the typed core commands
             (core.createTableStyle / core.deleteTableStyle), one undo step. */}
         <div className="mb-2 flex gap-[5px]" data-table-style-actions="">
@@ -129,12 +129,12 @@ export function TableStylesPanel() {
           />
         </div>
         <section
-          className="mb-2 flex flex-col gap-1 text-[11px]"
+          className="mb-2 flex flex-col gap-1"
           data-table-style-target={address ?? ""}
         >
           {address ? (
             <>
-              <div className="pg-label">{strings.t(M.table)}</div>
+              <div className="pg-panel-heading">{strings.t(M.table)}</div>
               <div data-table-style-source={appliedId}>
                 {strings.t(M.source, {
                   style: appliedId
@@ -178,10 +178,7 @@ export function TableStylesPanel() {
             attr="data-table-styles-failed"
           />
         ) : !items || items.length === 0 ? (
-          <div
-            className="text-xs text-muted-foreground"
-            data-empty-table-styles
-          >
+          <div className="pg-panel-note" data-empty-table-styles>
             {strings.t(M.empty)}
           </div>
         ) : (
@@ -196,7 +193,7 @@ export function TableStylesPanel() {
                   key={s.selfId}
                   data-style-id={s.selfId}
                   data-applied={on ? "true" : undefined}
-                  className="flex items-center px-[10px] py-[6px] text-[11px]"
+                  className="flex items-center px-[10px] py-[4px]"
                   style={{
                     borderTop: i ? "1px solid var(--pg-border)" : "none",
                     color: "var(--pg-fg)",
@@ -214,7 +211,7 @@ export function TableStylesPanel() {
                           value: s.selfId,
                         } as Value)
                       }
-                      className="shrink-0 rounded-[4px] px-1.5 text-[10px] hover:bg-[var(--pg-muted)]"
+                      className="pg-text-button pg-link-button shrink-0"
                     >
                       {strings.t(on ? M.assigned : M.assign)}
                     </button>
