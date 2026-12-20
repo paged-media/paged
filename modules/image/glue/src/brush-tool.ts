@@ -45,12 +45,13 @@ import type {
   CanvasPointerEvent,
   CursorSpec,
   DeactivateReason,
-  GestureHandler,
+  Disposable,
   PagedEditor,
   ToolPreviewPolyline,
 } from "@paged-media/plugin-api";
 
-import { SAMPLING_TOOLS, type StrokeTool } from "./engine";
+import { showRecoverable } from "./edit-region";
+import { HISTORY_TOOLS, SAMPLING_TOOLS, type StrokeTool } from "./engine";
 import type { ImageSession } from "./session";
 import { tipOutline, type BrushPointerType } from "./brush-machine";
 import {
@@ -59,6 +60,7 @@ import {
   resolveFrameFit,
   type FitTransform,
 } from "./frame-fit";
+import type { ImageGesture } from "./tool-families";
 
 /** The paint tools' cursor: a crosshair under the tip ring (the ring is
  *  the size affordance, the crosshair marks the dab centre). */
@@ -79,8 +81,10 @@ export function makeBrushGesture(
   host: BundleHost,
   session: ImageSession,
   tool: StrokeTool,
-): GestureHandler {
+): ImageGesture {
   let fit: FitTransform | null = null;
+  /** What a History brush could bring back, outlined while it is in hand. */
+  let recoverable: Disposable | null = null;
   /** Single-flight guard for the drain loop (see the header note). */
   let pumping = false;
   /** The ENGINE has an open stroke. `brushBegin` is async, and a fast
@@ -197,22 +201,46 @@ export function makeBrushGesture(
     }
   };
 
+  let inHand = false;
   const ensureFit = async () => {
-    fit = await resolveFrameFit(host, session.state().source, `${tool} tool`);
+    const f = await resolveFrameFit(
+      host,
+      session.state().source,
+      `${tool} tool`,
+    );
+    if (!inHand) return;
+    fit = f;
+    recoverable?.dispose();
+    recoverable =
+      f && HISTORY_TOOLS.includes(tool)
+        ? showRecoverable(host, session, f)
+        : null;
+  };
+  /** Off the canvas: the ring and the Clone Source overlay. */
+  const clearHover = () => {
+    if (OVERLAY_TOOLS.has(tool)) void session.cloneOverlayAt(null, 0);
+    host.overlay.setToolPreview(null);
   };
 
   return {
     onActivate(_paged: PagedEditor) {
+      inHand = true;
       void ensureFit();
     },
 
     onDeactivate(_reason: DeactivateReason) {
       // A tool switch mid-drag abandons the stroke.
       abandon();
-      if (OVERLAY_TOOLS.has(tool)) void session.cloneOverlayAt(null, 0);
-      host.overlay.setToolPreview(null);
+      clearHover();
+      recoverable?.dispose();
+      recoverable = null;
+      inHand = false;
       fit = null;
     },
+
+    // The Hand, held with Space: the ring leaves the canvas, the brush, its
+    // target and a stroke still landing stay.
+    onSuspend: clearHover,
 
     onPointerDown(e: CanvasPointerEvent) {
       const machine = session.brushMachine();

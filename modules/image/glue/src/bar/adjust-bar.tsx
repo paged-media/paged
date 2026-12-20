@@ -31,9 +31,9 @@ import { BarButton, BarReadout, BarSegments } from "@paged-media/panel-kit";
 import { t } from "@paged-media/strings";
 import { useRef } from "react";
 
+import { activeLayer } from "../landing";
 import type { ImageSession } from "../session";
 import {
-  activeLayer,
   follow,
   RASTER_CONTEXT,
   useFollowed,

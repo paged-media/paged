@@ -30,7 +30,7 @@ import { createBundleHost } from "@paged-media/plugin-sdk";
 import { covers, createFakeEditor, gestures } from "@paged-media/test-kit";
 import manifestJson from "@paged-media/image-manifest/manifest.json";
 
-import { makeBucketGesture } from "../src/bucket-tool";
+import { makeBucketGesture } from "../src/flood-tools";
 import { makeGradientGesture } from "../src/gradient-tool";
 import { makeMoveGesture } from "../src/move-tool";
 import { makeRedEyeGesture } from "../src/red-eye-tool";

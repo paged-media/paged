@@ -264,8 +264,26 @@ previews, in `modules/image/glue`:
 - **Pixels and crop (10.14).** Move, Transform, Crop and Perspective crop lead with a header after
   the Target: the layer, the selected bounds and the output size in image pixels (the crop rect,
   the quad's upright size, else the canvas). The crop machine reports its changes for it.
-- **Erasers and fills (10.16).** Magic eraser on a locked layer names the lock and asks the engine
-  for nothing, ahead of any other refusal.
+- **Where it lands (10.15, 10.16, 10.20).** The painting, erasing, filling and shape tools and the
+  image's Type lead with one header after the Target (`glue/src/bar/landing-bar.tsx`): the active
+  layer, and that it is locked; then what the family adds.
+- **Brushes and history (10.15).** The History brushes' source is chosen on the bar from the
+  opened state, the state before the last edit, every snapshot and every kept step (the tool
+  option offered the first two). Beside it stands what that state can bring back, as bounds, and
+  the same pixels are outlined on the image while the brush is in hand. On a mask, on a layer
+  without pixels, or with the state no longer kept or of another size, the bar says why and the
+  press paints nothing. A tool held over an image tool (Space for the Hand) hands back the same
+  handler and activates nothing, so an image tool now keeps its place on the frame, its outline in
+  progress and its open crop through it; before, the brush came back unable to paint.
+- **Erasers and fills (10.16).** A locked layer says so before the engine is asked for anything,
+  for every stroke and fill. A layer whose transparency is locked refuses the erasers with that
+  reason. With the pointer at rest the Magic eraser outlines the pixels a click clears and the
+  Paint bucket shows its region in the image's colour, both inside the selection. The bar shows
+  the colours a fill lays down and the area it takes. A fill lands where the Target says: on a
+  mask, in the mask (image ADR 487, amendment of the same day).
+- **Shapes and type (10.20).** Shape, Path or Pixels is a tool option on the bar before the drag;
+  the header reads "New layer above …" for Shape and the image's size (and its resolution, when it
+  declares one) for Pixels. The image's own text field takes every key typed in it.
 - **Image paths (10.19).** Path selection and Direct selection read the work path's operation.
 - **Inspect and slice (10.21).** The Slice tool previews the next slice's outline, name and bounds
   before the release (`setToolPreviews`), and the overlay labels each slice with both; the name is
@@ -274,15 +292,12 @@ previews, in `modules/image/glue`:
 Consequences:
 
 - Painting, toning, filling and moving pixels are the engine's WebGPU kernels and have no CPU
-  path. 10.13 (the unsaved stroke), 10.14 and 10.18 are claimed by
+  path. 10.13 (the unsaved stroke), 10.14, 10.15, 10.16, 10.18 and 10.20 run in
   `tests/journey/plugins/image-families.journey.spec.ts` on the local `journeys-gpu` lane (real
   Chrome), which gates nothing and skips elsewhere; the DOM rigs cover the bars, the cards, search
-  and the keys around them.
-- **Open.** 10.15 needs a source-state picker for the history brushes and a header naming the
-  active layer and its pixel or mask target, and its mask stroke is GPU-only. 10.16's gradient
-  over a selection is GPU-only and wants a check of the pixels outside it. 10.20 needs the shape
-  tools' label to name the image layer (with the resolution for Pixels output), and its Shape
-  output is GPU-only.
+  and the keys around them. The refusals, the source's reading, the region previews and the
+  handler kept through the Hand need no device: `modules/image/glue/test/dl-image-families.dom.test.tsx`
+  and `test/shell/dl-image-families.dom.test.tsx` check them in CI.
 - The standard editor rig (`test/shell/support/standard-editor.tsx`) makes its blank document the
   shell's open document and can mount the Direct Layout workspace, so a tool's bar context is
   the one a designer sees.

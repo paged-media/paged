@@ -24,6 +24,8 @@
 //   · selection-bar  09.48 selection tools, 09.49 Move
 //   · pixels-bar     10.14 the Pixels and crop header (layer, selected
 //                    bounds, output size)
+//   · landing-bar    10.15, 10.16, 10.20 what the painting, erasing, filling
+//                    and shape tools land on (layer, history source, colour)
 //   · crop-bar       09.50 Perspective Crop
 //   · paint-bar      09.51 preset, 09.52 mask, 09.54 clone, 09.55 retouching
 //   · adjust-bar     09.53 a Curves layer
@@ -43,6 +45,7 @@ import type { PerspectiveCropMachine } from "../perspective-crop-tool";
 import type { ImageSession } from "../session";
 import { adjustBar } from "./adjust-bar";
 import { cropBar } from "./crop-bar";
+import { landingBar } from "./landing-bar";
 import { paintBar } from "./paint-bar";
 import { pathBar } from "./path-bar";
 import { pixelsBar } from "./pixels-bar";
@@ -58,6 +61,7 @@ export function imageBar(
   const parts = [
     selectionBar(host, session, panelId),
     pixelsBar(session, crop),
+    landingBar(host, session),
     cropBar(session, crop),
     paintBar(host, session),
     adjustBar(host, session),

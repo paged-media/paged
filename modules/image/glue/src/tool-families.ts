@@ -28,6 +28,7 @@
 import type {
   BundleHost,
   Disposable,
+  GestureHandler,
   ToolContribution,
   ToolSectionId,
 } from "@paged-media/plugin-api";
@@ -247,10 +248,38 @@ export function placeImageTool(spec: ImageToolSpec): ToolContribution {
   throw new Error(`paged.image: ${spec.id} is in no tool family`);
 }
 
+/** An image tool's gesture that says what it takes off the canvas while
+ *  another tool is held over it; without `onSuspend`, nothing. */
+export type ImageGesture = GestureHandler & { onSuspend?(): void };
+
+/** A spring-load (Space for the Hand) hands this same handler back on
+ *  release and activates nothing, so a tool keeps all it holds through one:
+ *  its place on the frame, an outline in progress, an open crop (Direct
+ *  Layout 10.15). A handler that dropped them on every deactivation came
+ *  back unable to paint. */
+function keptWhileSuspended(make: () => ImageGesture): () => GestureHandler {
+  return () => {
+    const g = make();
+    return {
+      ...g,
+      onDeactivate(reason) {
+        if (reason === "suspend") g.onSuspend?.();
+        else g.onDeactivate(reason);
+      },
+    };
+  };
+}
+
 /** Contribute an image tool, placed in its family. */
 export function contributeTool(
   host: BundleHost,
   spec: ImageToolSpec,
 ): Disposable {
-  return sdkContributeTool(host, placeImageTool(spec));
+  const { gesture } = spec;
+  return sdkContributeTool(
+    host,
+    placeImageTool(
+      gesture ? { ...spec, gesture: keptWhileSuspended(gesture) } : spec,
+    ),
+  );
 }

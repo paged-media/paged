@@ -72,8 +72,6 @@ const COVER_SETTING: Record<string, () => void> = {
     covers("setting:media.paged.image.tool.historyBrush.size"),
   "historyBrush.opacity": () =>
     covers("setting:media.paged.image.tool.historyBrush.opacity"),
-  "historyBrush.source": () =>
-    covers("setting:media.paged.image.tool.historyBrush.source"),
   "artHistoryBrush.size": () =>
     covers("setting:media.paged.image.tool.artHistoryBrush.size"),
   "artHistoryBrush.style": () =>
@@ -347,13 +345,6 @@ describe("brush engine tool options", () => {
     ],
     ["historyBrush", "size", 12, (s) => s.brush.size, 12],
     ["historyBrush", "opacity", 50, (s) => s.brush.opacity, 0.5],
-    [
-      "historyBrush",
-      "source",
-      "previous",
-      (s) => s.paintTools.history.source,
-      "previous",
-    ],
     ["artHistoryBrush", "size", 9, (s) => s.brush.size, 9],
     [
       "artHistoryBrush",

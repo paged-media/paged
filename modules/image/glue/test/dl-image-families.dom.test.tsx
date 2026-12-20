@@ -35,8 +35,17 @@ import { gestures } from "@paged-media/test-kit";
 import { cleanup } from "@testing-library/react";
 
 import { selectionCombine } from "../src/bar/state";
+import { REST_MS } from "../src/flood-tools";
 import type { Geometry } from "../src/vector-engine";
-import { bundleOnFake, C, imageShape, quiesce } from "./command-kit";
+import {
+  bundleOnFake,
+  C,
+  imageShape,
+  quiesce,
+  sourcePixels,
+  spyOn,
+  twoColourPng,
+} from "./command-kit";
 import { controlsOf, mountBar, T } from "./bar/harness";
 import { scripted } from "./ml-kit";
 import { withNodeEngine } from "./node-engine";
@@ -45,7 +54,7 @@ afterEach(() => cleanup());
 
 type Saved = { suggestedName: string };
 
-const ingested = (saved: Saved[] = []) =>
+const ingested = (saved: Saved[] = [], size?: [number, number]) =>
   withNodeEngine(async () => {
     const k = await bundleOnFake({
       toolSettings: inMemoryToolSettings(),
@@ -56,6 +65,7 @@ const ingested = (saved: Saved[] = []) =>
         },
       },
     });
+    if (size) k.fake.placed.set("u1", await twoColourPng(...size));
     await k.ingest();
     return k;
   });
@@ -336,27 +346,326 @@ describe("Image · Pixels and crop: the header names the layer, the selected bou
   });
 });
 
-describe("Image · Erasers and fills: a locked layer says why before any pixel is asked for (Direct Layout 10.16)", () => {
-  it("Magic eraser on a locked layer names the lock and changes nothing; unlocked, the reason is gone", async () => {
+/** Another tool held over this one (Space for the Hand), as the editor's
+ *  gesture spine does it: the same handler is told it is suspended and
+ *  handed back on release, and nothing activates it again. */
+function inHand(k: K, tool: string) {
+  const spec = k.fake.tools.get(`${T}.${tool}`) as unknown as ToolContribution;
+  const g = spec.gesture!();
+  const at = (x: number, y: number) =>
+    ({
+      pagePoint: [x, y],
+      clientPoint: [x, y],
+      modifiers: { alt: false, shift: false, meta: false, ctrl: false },
+      pressure: 0.5,
+      pointerType: "mouse",
+      button: 0,
+      buttons: 1,
+    }) as never;
+  return {
+    async take() {
+      g.onActivate(k.fake.editor as never);
+      await new Promise((r) => setTimeout(r, 5));
+    },
+    async hand() {
+      g.onDeactivate("suspend");
+    },
+    async putDown() {
+      g.onDeactivate("switch");
+    },
+    hover: (x: number, y: number) => g.onPointerMove(at(x, y)),
+    async stroke(...points: [number, number][]) {
+      const [first, ...rest] = points;
+      g.onPointerDown(at(...first!));
+      for (const p of rest) g.onPointerMove(at(...p));
+      g.onPointerUp(at(...points.at(-1)!));
+      await new Promise((r) => setTimeout(r, 5));
+      await quiesce(k.session);
+    },
+  };
+}
+
+/** What the retained overlay layers show. */
+const overlay = (k: K) => [...k.fake.overlayLayers.values()].flat();
+
+describe("DL-10.15 — Image · Brushes and history: the brush lands where the bar says and comes back from the Hand as it was", () => {
+  it("DL-10.15 — with a layer mask the target, the bar leads with the layer and the Mask; the Hand held with Space and released, the next stroke is the same brush at the same size on the same mask, and the ring is off the canvas while the Hand pans", async () => {
+    const k = await ingested();
+    const frame = frameBounds(k);
+    const name = k.session.state().layers.layers[0]!.name;
+    await k.run(`${C}.addLayerMask`);
+    k.session.setBrushParams({ size: 37, hardness: 0.4 });
+    const bar = mountBar(k, "brush");
+    expect(bar.fields()[1]).toBe("media.paged.image.bar.landing.layer");
+    expect(bar.text('[data-bar-readout="image.landing.layer"]')).toBe(name);
+    expect(bar.has('[data-image-target="mask"]')).toBe(true);
+
+    // Painting itself is the GPU journey's; what reaches the engine is the
+    // gesture's, stroke by stroke.
+    const calls = spyOn(k.session, {
+      brushBegin: true,
+      brushExtend: true,
+      brushCommit: true,
+    });
+    const begins = () => calls.filter((c) => c.startsWith("brushBegin"));
+    const b = inHand(k, "brush");
+    await b.take();
+    await b.stroke([50, 50], [100, 50]);
+    expect(begins()).toEqual(['brushBegin("brush")']);
+    b.hover(120, 50);
+    expect(k.fake.overlayShapes.at(-1)).not.toBeNull();
+    const held = () => {
+      const s = k.session.state();
+      return {
+        size: s.brush.size,
+        hardness: s.brush.hardness,
+        target: s.layers.editTarget,
+        layer: s.layers.active,
+      };
+    };
+    const before = held();
+    expect(before).toEqual({
+      size: 37,
+      hardness: 0.4,
+      target: "mask",
+      layer: 0,
+    });
+
+    await b.hand();
+    expect(k.fake.overlayShapes.at(-1)).toBeNull();
+    // Released: the same handler paints on, at the place under the pointer.
+    calls.length = 0;
+    await b.stroke([100, 50], [150, 50]);
+    expect(begins()).toEqual(['brushBegin("brush")']);
+    expect(calls.filter((c) => c.startsWith("brushExtend"))[0]).toMatch(
+      /"x":2,"y":1/,
+    );
+    expect(calls.at(-1)).toBe("brushCommit()");
+    expect(held()).toEqual(before);
+
+    // One undo inside the image takes back the mask's step; the page has
+    // recorded nothing and the frame is where it was.
+    await k.run(`${C}.undo`);
+    expect(k.session.state().layers.layers[0]!.hasMask).toBe(false);
+    expect(frameBounds(k)).toEqual(frame);
+    expect(k.docOps()).toEqual([]);
+    await b.putDown();
+    k.dispose();
+  });
+
+  it("DL-10.15 — a History brush names the state it restores from and outlines what that state brings back; on a mask, or with the state no longer kept, it says why and paints nothing", async () => {
+    // 32 × 16 px, so a content-aware fill (no GPU) has a patch to copy.
+    const k = await ingested([], [32, 16]);
+    k.session.takeSnapshot();
+    await quiesce(k.session);
+    const snap = k.session.state().history!.snapshots.at(-1)!;
+    const bar = mountBar(k, "historyBrush");
+    const recovers = () =>
+      bar.text('[data-bar-readout="image.landing.recovers"]');
+    const choices = () =>
+      [
+        ...bar
+          .q('[data-image-bar-field="landing.source"]')
+          .querySelectorAll("option"),
+      ].map((o) => o.textContent);
+    expect(choices()).toEqual([
+      "As opened",
+      "Before the last edit",
+      "Snapshot: Opened",
+      `Snapshot: ${snap.name}`,
+    ]);
+    expect(recovers()).toBe("Nothing: the layer is the same");
+
+    // An edit in the middle: the snapshot can bring back what it changed.
+    const was = (await sourcePixels(k.session)).px;
+    const g = gestures(k.toolTarget);
+    await g.tool(`${T}.marqueeRect`).settle();
+    await g.drag({ from: [76, 26], to: [124, 74], steps: 2 }).settle();
+    await k.run(`${C}.contentAwareFill`);
+    const now = (await sourcePixels(k.session)).px;
+    const changed = Array.from({ length: 32 * 16 }, (_, i) => i).filter((i) =>
+      [0, 1, 2, 3].some((c) => was[i * 4 + c] !== now[i * 4 + c]),
+    );
+    expect(changed.length).toBeGreaterThan(0);
+    const xs = changed.map((i) => i % 32);
+    const ys = changed.map((i) => Math.floor(i / 32));
+    const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+    const [x1, y1] = [Math.max(...xs) + 1, Math.max(...ys) + 1];
+    const region = `${x1 - x0} × ${y1 - y0} px at ${x0}, ${y0}`;
+    bar.choose(
+      '[data-image-bar-field="landing.source"]',
+      `snapshot:${snap.id}`,
+    );
+    expect(recovers()).toBe(region);
+    // In hand, the same pixels are outlined on the page (6.25 pt each).
+    const b = inHand(k, "historyBrush");
+    await b.take();
+    const outline = overlay(k)[0] as {
+      dashed: boolean;
+      anchors: { anchor: [number, number] }[];
+    };
+    expect(outline.dashed).toBe(true);
+    const px = outline.anchors.map((p) => p.anchor.map((v) => v / 6.25));
+    expect(Math.min(...px.map((p) => p[0]!))).toBe(x0);
+    expect(Math.max(...px.map((p) => p[0]!))).toBe(x1);
+    expect(Math.min(...px.map((p) => p[1]!))).toBe(y0);
+    expect(Math.max(...px.map((p) => p[1]!))).toBe(y1);
+
+    // On the mask: the reason, and no stroke.
+    await k.run(`${C}.addLayerMask`);
+    expect(recovers()).toBe(
+      "History brushes restore a layer's pixels. Set the target to Pixels.",
+    );
+    const before = imageShape(k.session);
+    await b.stroke([150, 50], [160, 50]);
+    expect(k.session.state().status).toBe(recovers());
+    expect(imageShape(k.session)).toEqual(before);
+    k.session.setEditTarget(0, "pixels");
+    await quiesce(k.session);
+    expect(recovers()).toBe(region);
+
+    // The image turned: the state is another size now, so it says so.
+    await k.run(`${C}.rotateCw`);
+    expect(recovers()).toBe(
+      "This source is no longer kept, or the image changed size since. Choose another source.",
+    );
+    await b.stroke([150, 50], [160, 50]);
+    expect(k.session.state().status).toBe(recovers());
+    expect(k.session.state().strokeActive).toBe(false);
+    await b.putDown();
+    expect(overlay(k)).toEqual([]);
+    expect(k.docOps()).toEqual([]);
+    k.dispose();
+  });
+});
+
+const landing = (bar: ReturnType<typeof mountBar>, id: string) =>
+  bar.text(`[data-bar-readout="image.landing.${id}"]`);
+
+/** The bounds, in image px (50 pt each), of the preview's outlines. */
+function previewed(k: K) {
+  const p = k.fake.overlayShapes.at(-1) as {
+    fill?: string;
+    anchors: { anchor: [number, number] }[];
+  } | null;
+  if (!p) return null;
+  const xs = p.anchors.map((a) => a.anchor[0] / 50);
+  const ys = p.anchors.map((a) => a.anchor[1] / 50);
+  return {
+    fill: p.fill,
+    box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+  };
+}
+const rest = () => new Promise((r) => setTimeout(r, REST_MS + 40));
+
+describe("DL-10.16 — Image · Erasers and fills: what goes or is filled is shown first, and a locked layer says why", () => {
+  it("DL-10.16 — Magic eraser on a locked layer gives the reason and changes no pixel, and so do the Eraser, the Paint bucket and the Gradient; unlocked, the reason is gone", async () => {
     const k = await ingested();
     const name = k.session.state().layers.layers[0]!.name;
+    const pixels = async () => (await sourcePixels(k.session)).px;
     k.session.setLayerLocked(0, true);
     await quiesce(k.session);
-    const before = imageShape(k.session);
+    const before = { shape: imageShape(k.session), px: await pixels() };
+    const why = `Layer “${name}” is locked: unlock it in Layers to change its pixels.`;
     const g = gestures(k.toolTarget);
-    await g.tool(`${T}.magicEraser`).settle().click([75, 25]).settle();
-    await quiesce(k.session);
-    expect(k.session.state().status).toBe(
-      `Layer “${name}” is locked: unlock it in Layers to change its pixels.`,
-    );
-    expect(imageShape(k.session)).toEqual(before);
+    for (const [tool, go] of [
+      ["magicEraser", () => g.click([75, 25])],
+      ["eraser", () => g.drag({ from: [25, 25], to: [75, 25] })],
+      ["bucket", () => g.click([75, 25])],
+      ["gradient", () => g.drag({ from: [10, 25], to: [150, 25] })],
+    ] as const) {
+      k.session.setBrushParams({ size: 2 });
+      await g.tool(`${T}.${tool}`).settle();
+      await go().settle();
+      await quiesce(k.session);
+      expect([tool, k.session.state().status]).toEqual([tool, why]);
+      const bar = mountBar(k, tool);
+      expect(landing(bar, "layer")).toBe(`${name} · locked`);
+      bar.view.unmount();
+      expect({ shape: imageShape(k.session), px: await pixels() }).toEqual(
+        before,
+      );
+      // Nothing to preview either: the click would be refused.
+      if (tool === "eraser" || tool === "gradient") continue;
+      await g.hover([75, 25]).settle();
+      await rest();
+      expect(previewed(k)).toBeNull();
+    }
     expect(k.docOps()).toEqual([]);
 
     k.session.setLayerLocked(0, false);
     await quiesce(k.session);
-    await g.click([75, 25]).settle();
+    await g.tool(`${T}.magicEraser`).settle().click([75, 25]).settle();
     await quiesce(k.session);
     expect(k.session.state().status).not.toMatch(/is locked/);
+
+    // Only the transparency locked: an eraser says so, a fill may land.
+    k.session.setLayerLocks(0, { transparency: true });
+    await quiesce(k.session);
+    const bar = mountBar(k, "eraser");
+    expect(landing(bar, "erases")).toBe("Transparency is locked");
+    await g.click([75, 25]).settle();
+    expect(k.session.state().status).toBe(
+      `Layer “${name}” keeps its transparency: unlock it in Layers to erase.`,
+    );
+    await g.tool(`${T}.bucket`).settle().click([75, 25]).settle();
+    await quiesce(k.session);
+    expect(k.session.state().status).not.toMatch(/locked|unlock/);
+    k.dispose();
+  });
+
+  it("DL-10.16 — at rest over the image the Magic eraser outlines what goes and the Paint bucket shows the region in the image's colour, inside the selection; the bar names the layer or mask, the colour and the area", async () => {
+    const k = await ingested();
+    const name = k.session.state().layers.layers[0]!.name;
+    k.session.setForeground([0, 0.5, 0, 1]);
+    const g = gestures(k.toolTarget);
+
+    await g.tool(`${T}.magicEraser`).settle().hover([75, 25]).settle();
+    expect(previewed(k)).toBeNull();
+    await rest();
+    // The red half: what one click clears.
+    expect(previewed(k)).toMatchObject({ box: [0, 0, 2, 2] });
+    const erase = mountBar(k, "magicEraser");
+    expect(landing(erase, "layer")).toBe(name);
+    expect(landing(erase, "erases")).toBe("Transparency");
+    erase.view.unmount();
+
+    await g.tool(`${T}.bucket`).settle().hover([125, 25]).settle();
+    await rest();
+    expect(previewed(k)).toMatchObject({ box: [2, 0, 4, 2] });
+    const fill = mountBar(k, "bucket");
+    const paint = () =>
+      fill
+        .q('[data-image-bar-field="landing.paint"]')
+        .getAttribute("data-paint");
+    expect(paint()).toBe("#008000");
+    expect(landing(fill, "area")).toBe("Similar pixels");
+    await g.hover([125, 26]).settle();
+    expect(previewed(k)).toBeNull();
+
+    // Inside a selection, and a gradient's two ends.
+    await g.tool(`${T}.marqueeRect`).settle();
+    await g.drag({ from: [100, 0], to: [150, 50], steps: 2 }).settle();
+    await quiesce(k.session);
+    expect(landing(fill, "area")).toBe("Similar pixels in the selection");
+    await g.tool(`${T}.bucket`).settle().hover([125, 25]).settle();
+    await rest();
+    expect(previewed(k)).toMatchObject({ box: [2, 0, 3, 1] });
+    const ramp = mountBar(k, "gradient");
+    expect(landing(ramp, "area")).toBe("The selection");
+    expect(
+      ramp
+        .q('[data-image-bar-field="landing.paint"]')
+        .getAttribute("data-paint"),
+    ).toBe("#008000 #ffffff");
+
+    // On the mask the colours are the grays it takes, and erasing reveals.
+    await k.run(`${C}.addLayerMask`);
+    expect(ramp.has('[data-image-target="mask"]')).toBe(true);
+    expect(paint()).toBe("#4b4b4b");
+    const onMask = mountBar(k, "eraser");
+    expect(landing(onMask, "erases")).toBe("White, which reveals");
+    expect(k.docOps()).toEqual([]);
     k.dispose();
   });
 });

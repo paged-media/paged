@@ -50,6 +50,7 @@ import {
 import { type SmartEngine, type SmartWasm, wrapSmart } from "./smart-engine";
 import { type MlEngine, type MlWasm, wrapMl } from "./ml-engine";
 import type { HistorySource } from "./brush-dynamics";
+import type { EditRegion } from "./edit-region";
 import { isNodeRealm, wasmBindgenModule } from "@paged-media/wasm-boot";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -848,6 +849,13 @@ export const DEFAULT_TONE: ToneOptions = {
  *  colour, and therefore need a source anchor before they deposit
  *  anything. */
 export const SAMPLING_TOOLS: readonly StrokeTool[] = ["clone", "heal"];
+/** The tools that paint an earlier state of the layer back (ADR 477). */
+export const HISTORY_TOOLS: readonly StrokeTool[] = ["history", "art-history"];
+/** The strokes that leave transparency behind. */
+export const ERASING_TOOLS: readonly StrokeTool[] = [
+  "eraser",
+  "background-eraser",
+];
 
 /** What a pen's pressure drives (mirrors the Rust `PressureTarget`). */
 export type PressureTarget = "none" | "size" | "opacity" | "both";
@@ -1855,6 +1863,20 @@ export interface ImageEngine
   /** Extend with a pen's full state (tilt in degrees, barrel rotation in
    *  degrees, the wheel 0..1). */
   brushExtendPen(sample: PenSample): Promise<Uint8Array>;
+  /** Where the active layer differs from history state `kind`, or null.
+   *  Throws when the state no longer fits. */
+  historyRegion(handle: number, kind: HistorySource): EditRegion | null;
+  /** The region a flood from image px `(x, y)` takes, in the selection:
+   *  of the edit `target` (layer or mask), the `layer`, or the
+   *  `composite`. Throws outside the image. */
+  floodRegion(
+    handle: number,
+    x: number,
+    y: number,
+    tolerance: number,
+    contiguous: boolean,
+    from: "target" | "layer" | "composite",
+  ): EditRegion | null;
   /** MAGIC ERASER at an image-px point: one undo step on the active
    *  layer. */
   magicErase(
@@ -2797,6 +2819,15 @@ export interface ImageWasmModule
   brush_stroke_set_dual_bitmap(w: number, h: number, alpha: Uint8Array): void;
   brush_stroke_set_texture_image(handle: number): void;
   brush_stroke_set_history_source(kind: string): void;
+  history_region(handle: number, kind: string): string;
+  flood_region(
+    handle: number,
+    x: number,
+    y: number,
+    tolerance: number,
+    contiguous: boolean,
+    from: string,
+  ): string;
   brush_stroke_extend_pen(
     x: number,
     y: number,
@@ -3850,6 +3881,19 @@ export function wrapEngine(wasm: ImageWasmModule): ImageEngine {
     brushSetTextureImage: (handle) =>
       wasm.brush_stroke_set_texture_image(handle),
     brushSetHistorySource: (kind) => wasm.brush_stroke_set_history_source(kind),
+    historyRegion: (handle, kind) =>
+      JSON.parse(wasm.history_region(handle, kind)) as EditRegion | null,
+    floodRegion: (handle, x, y, tolerance, contiguous, from) =>
+      JSON.parse(
+        wasm.flood_region(
+          handle,
+          x,
+          y,
+          Math.max(0, Math.min(255, Math.round(tolerance))),
+          contiguous,
+          from,
+        ),
+      ) as EditRegion | null,
     brushExtendPen: (p) =>
       wasm.brush_stroke_extend_pen(
         p.x,

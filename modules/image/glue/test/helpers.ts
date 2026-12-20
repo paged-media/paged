@@ -134,7 +134,15 @@ export function makeFakeEditor() {
    *  single slot above records each list's first shape, the SDK's own
    *  degradation, so a tool's first shape reads as it always did. */
   const overlayLists: (readonly unknown[] | null)[] = [];
+  /** The retained overlay layers, by key: what each shows now. */
+  const overlayLayers = new Map<string, readonly unknown[]>();
   const overlaySignals = {
+    setOverlayLayer: (key: string, shapes: readonly unknown[]) => {
+      overlayLayers.set(key, shapes);
+    },
+    removeOverlayLayer: (key: string) => {
+      overlayLayers.delete(key);
+    },
     setToolPreview: (shape: unknown) => {
       overlayShapes.push(shape);
     },
@@ -493,6 +501,7 @@ export function makeFakeEditor() {
     images,
     overlayShapes,
     overlayLists,
+    overlayLayers,
     geometry,
     imageClaims,
     imageReleases,

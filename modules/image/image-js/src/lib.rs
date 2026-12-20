@@ -77,6 +77,7 @@ pub mod psd_write_smart;
 pub mod readouts;
 pub mod refine;
 pub mod region_filter;
+pub mod regions;
 pub mod retouch;
 pub mod saveback;
 pub mod selection;
@@ -2472,26 +2473,17 @@ mod wasm {
         color: Vec<f32>,
         shape: bool,
     ) -> Result<DecodedHandle, JsValue> {
-        if color.len() != 4 {
-            return Err(JsValue::from_str(
-                "fill colour must be 4 floats (straight RGBA in [0,1])",
-            ));
-        }
         let g = geometry(&closed, &lens, &anchors, &ops)?;
         crate::vectors::check(&g).map_err(|e| JsValue::from_str(&e))?;
-        let (img, ctx, _sel, layered) = fill_prelude(handle)?;
-        let cov = crate::vectors::coverage(&g, img.width, img.height);
-        let Some(damage) = cov.bounds() else {
+        let to = PaintFill::open(handle)?;
+        let color = to.ink(&color)?;
+        let cov = crate::vectors::coverage(&g, to.img.width, to.img.height);
+        if cov.bounds().is_none() {
             return Err(JsValue::from_str("the path encloses no pixel"));
-        };
-        let spec = FillSpec::Solid {
-            color: [color[0], color[1], color[2], color[3]],
-        };
-        let out = fill_rgba8(&ctx, &img, &spec, Some(Arc::new(cov)))
-            .await
-            .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        }
         let label = if shape { "Shape (pixels)" } else { "Fill path" };
-        land_fill_in(label, img.width, img.height, out, layered, damage).await
+        to.land(label, FillSpec::Solid { color }, Some(Arc::new(cov)))
+            .await
     }
 
     /// ADD A VECTOR MASK to layer `index`: `start` 0 reveal all, 1 hide
@@ -3454,6 +3446,83 @@ mod wasm {
         .await
     }
 
+    /// Where a COLOUR fill lands: as a stroke does, in the layer's MASK (or
+    /// the alpha channel) when that is the edit target, its grey plate the
+    /// backdrop; else as [`fill_prelude`] says.
+    struct PaintFill {
+        img: DecodedImage,
+        ctx: Rc<GpuContext>,
+        sel: Option<Arc<SelectionCoverage>>,
+        layered: bool,
+        on_mask: bool,
+    }
+
+    impl PaintFill {
+        fn open(handle: u32) -> Result<Self, JsValue> {
+            let (mut img, ctx, sel, layered) = fill_prelude(handle)?;
+            let plate = mask_plate(handle);
+            let on_mask = plate.is_some();
+            if let Some(grey) = plate {
+                img.rgba = grey.into();
+            }
+            Ok(Self {
+                img,
+                ctx,
+                sel,
+                layered,
+                on_mask,
+            })
+        }
+
+        /// A straight RGBA colour as this target takes it (a mask: its grey).
+        fn ink(&self, c: &[f32]) -> Result<[f32; 4], JsValue> {
+            let c: [f32; 4] = c.try_into().map_err(|_| {
+                JsValue::from_str("a fill colour is 4 floats (straight RGBA in [0,1])")
+            })?;
+            Ok(if self.on_mask {
+                crate::stroke::grey_of(c)
+            } else {
+                c
+            })
+        }
+
+        /// Draw `spec` through `cov` and land it as one undo step.
+        async fn land(
+            self,
+            label: &'static str,
+            spec: FillSpec,
+            cov: Option<Arc<SelectionCoverage>>,
+        ) -> Result<DecodedHandle, JsValue> {
+            let (w, h) = (self.img.width, self.img.height);
+            let damage = cov
+                .as_ref()
+                .and_then(|c| c.bounds())
+                .unwrap_or(image_core::Region::new(0, 0, w, h));
+            let out = fill_rgba8(&self.ctx, &self.img, &spec, cov)
+                .await
+                .map_err(|e| JsValue::from_str(&e.to_string()))?;
+            if !self.on_mask {
+                return land_fill_in(label, w, h, out, self.layered, damage).await;
+            }
+            with_stack_async(|mut doc| async move {
+                let done = commit_mask(&mut doc, Some(&self.ctx), label, damage, &out).await;
+                (doc, done)
+            })
+            .await
+        }
+    }
+
+    /// The grey plate of the mask (or alpha channel) that is `handle`'s
+    /// edit target; `None` when its pixels are.
+    fn mask_plate(handle: u32) -> Option<Arc<[u8]>> {
+        LAYERS.with(|l| {
+            l.borrow()
+                .as_ref()
+                .filter(|d| d.handle == handle && d.stack.edit_target_is_mask())
+                .and_then(|d| d.stack.active_mask_as_grey())
+        })
+    }
+
     /// FILL the current selection (the whole image when none) with a
     /// fixed TWO-STOP gradient. `kind` ∈ `linear | radial | angular |
     /// reflected | diamond`; `c0`/`c1` are straight RGBA in `[0, 1]`
@@ -3474,21 +3543,14 @@ mod wasm {
                  reflected | diamond)"
             ))
         })?;
-        if c0.len() != 4 || c1.len() != 4 {
-            return Err(JsValue::from_str(
-                "gradient stops must be 4 floats each (straight RGBA in [0,1])",
-            ));
-        }
-        let (img, ctx, sel, layered) = fill_prelude(handle)?;
+        let to = PaintFill::open(handle)?;
         let spec = FillSpec::Gradient {
             kind,
-            c0: [c0[0], c0[1], c0[2], c0[3]],
-            c1: [c1[0], c1[1], c1[2], c1[3]],
+            c0: to.ink(&c0)?,
+            c1: to.ink(&c1)?,
         };
-        let out = fill_rgba8(&ctx, &img, &spec, sel)
-            .await
-            .map_err(|e| JsValue::from_str(&e.to_string()))?;
-        land_fill(img.width, img.height, out, layered).await
+        let sel = to.sel.clone();
+        to.land("Fill", spec, sel).await
     }
 
     /// The GRADIENT TOOL: fill the selection (the whole image when none)
@@ -3511,23 +3573,16 @@ mod wasm {
                 "unknown gradient kind \"{kind}\" (linear | radial | angular | reflected | diamond)"
             ))
         })?;
-        if c0.len() != 4 || c1.len() != 4 {
-            return Err(JsValue::from_str(
-                "gradient stops must be 4 floats each (straight RGBA in [0,1])",
-            ));
-        }
-        let (img, ctx, sel, layered) = fill_prelude(handle)?;
+        let to = PaintFill::open(handle)?;
         let spec = FillSpec::GradientLine {
             kind,
-            c0: [c0[0], c0[1], c0[2], c0[3]],
-            c1: [c1[0], c1[1], c1[2], c1[3]],
+            c0: to.ink(&c0)?,
+            c1: to.ink(&c1)?,
             from: (x0, y0),
             to: (x1, y1),
         };
-        let out = fill_rgba8(&ctx, &img, &spec, sel)
-            .await
-            .map_err(|e| JsValue::from_str(&e.to_string()))?;
-        land_fill(img.width, img.height, out, layered).await
+        let sel = to.sel.clone();
+        to.land("Fill", spec, sel).await
     }
 
     /// FILL the current selection (the whole image when none) with
@@ -3536,11 +3591,9 @@ mod wasm {
     /// engine-held image's handle.
     #[wasm_bindgen]
     pub async fn fill_noise(handle: u32, amount: f32, seed: u32) -> Result<DecodedHandle, JsValue> {
-        let (img, ctx, sel, layered) = fill_prelude(handle)?;
-        let out = fill_rgba8(&ctx, &img, &FillSpec::Noise { amount, seed }, sel)
-            .await
-            .map_err(|e| JsValue::from_str(&e.to_string()))?;
-        land_fill(img.width, img.height, out, layered).await
+        let to = PaintFill::open(handle)?;
+        let sel = to.sel.clone();
+        to.land("Fill", FillSpec::Noise { amount, seed }, sel).await
     }
 
     /// FILL the current selection (the whole image when none) with ONE
@@ -3548,26 +3601,17 @@ mod wasm {
     /// in `[0, 1]`. Returns the engine-held image's handle.
     #[wasm_bindgen]
     pub async fn fill_solid(handle: u32, color: Vec<f32>) -> Result<DecodedHandle, JsValue> {
-        if color.len() != 4 {
-            return Err(JsValue::from_str(
-                "fill colour must be 4 floats (straight RGBA in [0,1])",
-            ));
-        }
-        let (img, ctx, sel, layered) = fill_prelude(handle)?;
-        let spec = FillSpec::Solid {
-            color: [color[0], color[1], color[2], color[3]],
-        };
-        let out = fill_rgba8(&ctx, &img, &spec, sel)
-            .await
-            .map_err(|e| JsValue::from_str(&e.to_string()))?;
-        land_fill(img.width, img.height, out, layered).await
+        let to = PaintFill::open(handle)?;
+        let color = to.ink(&color)?;
+        let sel = to.sel.clone();
+        to.land("Fill", FillSpec::Solid { color }, sel).await
     }
 
     /// The PAINT BUCKET: flood from image pixel `(x, y)` over pixels within
     /// `tolerance` of it (connected ones only when `contiguous`), within
     /// the selection when there is one, and fill that with `color`
-    /// (straight RGBA in `[0, 1]`). The flood samples the COMPOSITE —
-    /// Photoshop's "sample all layers" — and paints the active layer.
+    /// (straight RGBA in `[0, 1]`). The flood samples what it fills: the
+    /// active layer, or its mask when that is the edit target.
     #[wasm_bindgen]
     pub async fn bucket_fill(
         handle: u32,
@@ -3577,36 +3621,108 @@ mod wasm {
         contiguous: bool,
         color: Vec<f32>,
     ) -> Result<DecodedHandle, JsValue> {
-        if color.len() != 4 {
-            return Err(JsValue::from_str(
-                "fill colour must be 4 floats (straight RGBA in [0,1])",
-            ));
-        }
-        let (img, ctx, sel, layered) = fill_prelude(handle)?;
-        if x >= img.width || y >= img.height {
-            return Err(JsValue::from_str(
-                "the paint bucket was clicked outside the image",
-            ));
-        }
-        let mut flood = SelectionCoverage::magic_wand(
-            img.width,
-            img.height,
-            &img.rgba.to_rgba8(),
-            x,
-            y,
+        let to = PaintFill::open(handle)?;
+        let color = to.ink(&color)?;
+        let flood = flood(
+            to.img.width,
+            to.img.height,
+            &to.img.rgba.to_rgba8(),
+            (x, y),
             tolerance,
             contiguous,
-        );
-        if let Some(sel) = &sel {
-            flood.combine(sel, CombineMode::Intersect);
+            to.sel.as_deref(),
+        )?;
+        if flood.bounds().is_none() {
+            return Err(JsValue::from_str(
+                "the paint bucket was clicked outside the selection",
+            ));
         }
-        let spec = FillSpec::Solid {
-            color: [color[0], color[1], color[2], color[3]],
-        };
-        let out = fill_rgba8(&ctx, &img, &spec, Some(Arc::new(flood)))
+        to.land("Fill", FillSpec::Solid { color }, Some(Arc::new(flood)))
             .await
-            .map_err(|e| JsValue::from_str(&e.to_string()))?;
-        land_fill(img.width, img.height, out, layered).await
+    }
+
+    /// The magic wand's region at `at`, inside `sel` when there is one.
+    fn flood(
+        w: u32,
+        h: u32,
+        px: &[u8],
+        at: (u32, u32),
+        tolerance: u8,
+        contiguous: bool,
+        sel: Option<&SelectionCoverage>,
+    ) -> Result<SelectionCoverage, JsValue> {
+        if at.0 >= w || at.1 >= h {
+            return Err(JsValue::from_str("clicked outside the image"));
+        }
+        let mut out = SelectionCoverage::magic_wand(w, h, px, at.0, at.1, tolerance, contiguous);
+        if let Some(sel) = sel {
+            out.combine(sel, CombineMode::Intersect);
+        }
+        Ok(out)
+    }
+
+    /// The active layer's pixels at canvas extent, when a stack is bound to
+    /// `handle`.
+    fn active_layer_rgba8(handle: u32) -> Option<Vec<u8>> {
+        LAYERS.with(|l| {
+            l.borrow()
+                .as_ref()
+                .filter(|d| d.handle == handle)
+                .map(|d| d.stack.active().rgba.canvas().to_rgba8().into_owned())
+        })
+    }
+
+    /// The region a click at `(x, y)` would change, before it happens
+    /// (`regions::region_json`): the flood of [`bucket_fill`] (`from`
+    /// `target`: the layer or the mask it paints) or of [`magic_erase`]
+    /// (`layer`, or `composite` for Sample All Layers), in the selection.
+    #[wasm_bindgen]
+    pub fn flood_region(
+        handle: u32,
+        x: u32,
+        y: u32,
+        tolerance: u8,
+        contiguous: bool,
+        from: &str,
+    ) -> Result<String, JsValue> {
+        let img = IMAGES
+            .with(|m| m.borrow().get(&handle).cloned())
+            .ok_or_else(|| JsValue::from_str(&format!("unknown image handle {handle}")))?;
+        let plate = (from == "target").then(|| mask_plate(handle)).flatten();
+        let layer = || {
+            (from != "composite")
+                .then(|| active_layer_rgba8(handle))
+                .flatten()
+        };
+        let px = plate
+            .map(|p| p.to_vec())
+            .or_else(layer)
+            .unwrap_or_else(|| img.rgba.to_rgba8().into_owned());
+        let sel = SELECTION.with(|s| s.borrow().mask_for(handle));
+        let at = (x, y);
+        let cov = flood(
+            img.width,
+            img.height,
+            &px,
+            at,
+            tolerance,
+            contiguous,
+            sel.as_deref(),
+        )?;
+        Ok(crate::regions::region_json(&cov))
+    }
+
+    /// Where the active layer differs from the history state `kind`
+    /// (`brush_stroke_set_history_source`'s): what a History brush could
+    /// bring back (`regions::region_json`; `null` when nothing differs).
+    /// Errors as that door does when the state no longer fits.
+    #[wasm_bindgen]
+    pub fn history_region(handle: u32, kind: &str) -> Result<String, JsValue> {
+        let was = history_pixels(handle, kind)?;
+        let now = active_layer_rgba8(handle).unwrap_or_default();
+        let (w, h) = with_stack(|d| Ok((d.stack.width(), d.stack.height())))?;
+        Ok(crate::regions::differing(w, h, &was, &now)
+            .map_or("null".into(), |c| crate::regions::region_json(&c)))
     }
 
     /// RASTER TYPE: shape `text` with `font_bytes`, rasterize it, and
@@ -7545,11 +7661,6 @@ mod wasm {
     /// step no longer held, a layer that did not exist then).
     #[wasm_bindgen]
     pub fn brush_stroke_set_history_source(kind: &str) -> Result<(), JsValue> {
-        let kind = crate::layers::HistoryKind::from_wire(kind).ok_or_else(|| {
-            JsValue::from_str(&format!(
-                "unknown history state \"{kind}\" (open | previous | step:<id> | snapshot:<id>)"
-            ))
-        })?;
         let handle = with_stroke(|session| {
             if !session.params().tool.reads_history() {
                 return Err(JsValue::from_str(
@@ -7558,26 +7669,34 @@ mod wasm {
             }
             Ok(session.handle())
         })?;
-        let src = LAYERS.with(|l| {
-            l.borrow()
-                .as_ref()
-                .filter(|d| d.handle == handle)
-                .map(|d| d.stack.history_source(kind))
-        });
-        let src = match src {
-            None => {
-                return Err(JsValue::from_str(
-                    "the history brush paints a layer's earlier state, and this image has no layer stack",
-                ))
-            }
-            Some(None) => {
-                return Err(JsValue::from_str(
-                    "that history state no longer fits: the canvas changed size, the step is no longer held, or the active layer has no pixels in it",
-                ))
-            }
-            Some(Some(px)) => px,
-        };
+        let src = history_pixels(handle, kind)?;
         with_stroke(|session| session.set_alt_source(src).map_err(ingest_err))
+    }
+
+    /// The active layer's pixels in history state `kind`, or why not.
+    fn history_pixels(handle: u32, kind: &str) -> Result<Arc<[u8]>, JsValue> {
+        let kind = crate::layers::HistoryKind::from_wire(kind).ok_or_else(|| {
+            JsValue::from_str(&format!(
+                "unknown history state \"{kind}\" (open | previous | step:<id> | snapshot:<id>)"
+            ))
+        })?;
+        LAYERS
+            .with(|l| {
+                l.borrow()
+                    .as_ref()
+                    .filter(|d| d.handle == handle)
+                    .map(|d| d.stack.history_source(kind))
+            })
+            .ok_or_else(|| {
+                JsValue::from_str(
+                    "the history brush paints a layer's earlier state, and this image has no layer stack",
+                )
+            })?
+            .ok_or_else(|| {
+                JsValue::from_str(
+                    "that history state no longer fits: the canvas changed size, the step is no longer held, or the active layer has no pixels in it",
+                )
+            })
     }
 
     /// MAGIC ERASER: erase the colour region at `(x, y)` to transparency
@@ -7604,25 +7723,20 @@ mod wasm {
         let img = IMAGES
             .with(|m| m.borrow().get(&handle).cloned())
             .ok_or_else(|| JsValue::from_str(&format!("unknown image handle {handle}")))?;
-        if x >= img.width || y >= img.height {
-            return Err(JsValue::from_str(&format!(
-                "magic eraser click ({x},{y}) outside {}×{}",
-                img.width, img.height
-            )));
-        }
-        let layer = LAYERS.with(|l| {
-            l.borrow()
-                .as_ref()
-                .filter(|d| d.handle == handle)
-                .map(|d| d.stack.active().rgba.canvas().to_rgba8().into_owned())
-        });
-        let source = match (sample_all, layer) {
+        let source = match (sample_all, active_layer_rgba8(handle)) {
             (false, Some(px)) => px,
             _ => img.rgba.to_rgba8().into_owned(),
         };
-        let mut field = SelectionCoverage::magic_wand(
-            img.width, img.height, &source, x, y, tolerance, contiguous,
-        );
+        // The stroke below keeps to the selection.
+        let mut field = flood(
+            img.width,
+            img.height,
+            &source,
+            (x, y),
+            tolerance,
+            contiguous,
+            None,
+        )?;
         if antialias {
             field.feather(0.6);
         }
@@ -8063,7 +8177,7 @@ mod wasm {
         let pixels: Arc<[u8]> = Arc::from(painted.into_boxed_slice());
         with_stack_async(|mut doc| async move {
             let result = if on_mask {
-                commit_mask_stroke(&mut doc, ctx.as_deref(), damage, &pixels).await
+                commit_mask(&mut doc, ctx.as_deref(), "Paint mask", damage, &pixels).await
             } else {
                 commit_stroke_into_active(&mut doc, ctx.as_deref(), damage, pixels, label).await
             };
@@ -8099,20 +8213,21 @@ mod wasm {
         })
     }
 
-    /// [`commit_stroke_into_active`] for a MASK stroke: the painted grey
-    /// plate becomes the active layer's mask, journaled under the mask's
+    /// [`commit_stroke_into_active`] for a MASK stroke or fill: the painted
+    /// grey plate becomes the active layer's mask, journaled under the mask's
     /// scope (one undo step, on the same undo list as everything else).
-    async fn commit_mask_stroke(
+    async fn commit_mask(
         doc: &mut LayerDoc,
         ctx: Option<&GpuContext>,
+        label: &str,
         damage: image_core::Region,
         grey: &[u8],
     ) -> Result<DecodedHandle, JsValue> {
         let (w, h) = (doc.stack.width(), doc.stack.height());
         let mask = crate::layers::mask_from_grey(w, h, grey)
-            .ok_or_else(|| JsValue::from_str("internal: mask stroke is mis-sized"))?;
+            .ok_or_else(|| JsValue::from_str("internal: the mask's plate is mis-sized"))?;
         doc.stack
-            .edit_active_mask("Paint mask", damage, mask)
+            .edit_active_mask(label, damage, mask)
             .map_err(ingest_err)?;
         let rgba = doc
             .stack

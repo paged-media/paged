@@ -22,7 +22,6 @@
 import type { BundleHost } from "@paged-media/plugin-api";
 import { useSyncExternalStore } from "react";
 
-import type { LayerInfo } from "../engine";
 import type { ImageSession } from "../session";
 import type { BarValue } from "./state";
 
@@ -65,12 +64,6 @@ export const useFollowed = <T,>(f: Followed<T>): T =>
 
 export const useValue = <T,>(v: BarValue<T>): T =>
   useSyncExternalStore(v.subscribe, v.get, v.get);
-
-/** The layer edits land in, or null. */
-export function activeLayer(session: ImageSession): LayerInfo | null {
-  const s = session.state().layers;
-  return s.layers.find((l) => l.index === s.active) ?? null;
-}
 
 /** A 0…1 value as a percent field. */
 export function Percent({

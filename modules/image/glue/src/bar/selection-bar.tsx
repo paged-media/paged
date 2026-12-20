@@ -43,7 +43,8 @@ import { OBJECT_MODEL, objectModelReady } from "../ml-contrib";
 import { segmentModelMissing } from "../ml-features";
 import { movePixels } from "../move-tool";
 import type { ImageSession } from "../session";
-import { activeLayer, follow, toolContext, useFollowed, useValue } from "./kit";
+import { activeLayer } from "../landing";
+import { follow, toolContext, useFollowed, useValue } from "./kit";
 import { IMG_BAR } from "./messages";
 import {
   bumpSelection,

@@ -28,10 +28,13 @@ import type { ReactElement } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import type { OverlayProps } from "@paged-media/plugin-api";
 import { FieldTextarea } from "@paged-media/panel-kit";
+import { defineMessages, t } from "@paged-media/strings";
 
 import { imageToPage } from "./frame-fit";
 import type { ImageSession } from "./session";
 import { layoutBox } from "./type-layer";
+
+const M = defineMessages("image.tool", { imageText: "Image text" });
 
 export function makeTypeOverlay(session: ImageSession) {
   function TypeOverlay(props: OverlayProps): ReactElement | null {
@@ -74,7 +77,7 @@ export function makeTypeOverlay(session: ImageSession) {
         >
           <FieldTextarea
             data-image-type-editor
-            aria-label="Type"
+            aria-label={t(M.imageText)}
             autoFocus
             spellCheck={false}
             value={edit.text}

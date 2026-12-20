@@ -161,6 +161,8 @@ import {
   type TrimBy,
   type SelectionModifyOp,
   type Rgba01,
+  ERASING_TOOLS,
+  HISTORY_TOOLS,
   SAMPLING_TOOLS,
   TONE_TOOLS,
   DEFAULT_TONE,
@@ -170,7 +172,9 @@ import {
   type StrokeTool,
 } from "./engine";
 import { isPsd, sniffFormat } from "./source-format";
-import { lockReason } from "./layer-locks";
+import { lockReason, type LockedEdit } from "./layer-locks";
+import type { EditRegion } from "./edit-region";
+import { historyReader, type HistoryReading } from "./history-source";
 import {
   imageToPage,
   pageToImage,
@@ -1488,6 +1492,14 @@ export interface ImageSession extends RetouchApi, HistoryOps, PresetOps {
   exportBrushPresets(format: "abr" | "json"): Promise<boolean>;
   /** MAGIC ERASER at an image-px point (one undo step). */
   magicErase(point: [number, number]): Promise<boolean>;
+  /** What the History brushes paint from and could bring back. */
+  historyReading(): HistoryReading;
+  /** The pixels a click at image px `at` would change; null outside the
+   *  image or the selection, and where the click would be refused. */
+  clickRegion(
+    tool: "bucket" | "magicEraser",
+    at: [number, number],
+  ): EditRegion | null;
   /** OPEN a stroke on the engine-held source with the current brush
    *  params + the bound selection (both frozen for its duration).
    *  GPU-only: false with an honest status when there is no device,
@@ -2879,11 +2891,16 @@ export function createImageSession(host: BundleHost): ImageSession {
     state.layers.layers[state.layers.active]?.name ?? "";
 
   /** A tool's refusal on a locked layer: the reason said, true. */
-  const refuseLocked = (edit: "position" | "pixels"): boolean => {
+  const refuseLocked = (edit: LockedEdit): boolean => {
     const why = lockReason(state.layers, edit);
     if (why) setStatus(why);
     return why !== null;
   };
+
+  const readHistory = historyReader(
+    () => state,
+    () => engine,
+  );
 
   /** Undo/redo one journaled PIXEL edit. An empty label means the
    *  journal had nothing — said plainly rather than as a silent no-op,
@@ -5550,6 +5567,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     },
 
     async fillGradientLine(from, to) {
+      if (refuseLocked("pixels")) return false;
       const { fg, bg } = state.colors;
       const kind = state.gradientKind;
       return api.applyEffect(E.gradient, (h) =>
@@ -5563,6 +5581,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     },
 
     async fillForeground() {
+      if (refuseLocked("pixels")) return false;
       const fg = state.colors.fg;
       return api.applyEffect(E.fill, (h) => engine!.fillSolid(h, fg));
     },
@@ -5575,6 +5594,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       }
       const [x, y] = [Math.floor(at[0]), Math.floor(at[1])];
       if (x < 0 || y < 0 || x >= src.width || y >= src.height) return false;
+      if (refuseLocked("pixels")) return false;
       const { tolerance, contiguous } = state.wand;
       const fg = state.colors.fg;
       return api.applyEffect(E.paintBucket, (h) =>
@@ -7430,7 +7450,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         setStatus(t(S.nothingToPaintOnIngestA));
         return false;
       }
-      if (refuseLocked("pixels")) return false;
+      if (refuseLocked("erase")) return false;
       if (!state.gpu) {
         setStatus(t(S.webgpuUnavailablePaintingIsGpuOnly));
         return false;
@@ -7453,11 +7473,37 @@ export function createImageSession(host: BundleHost): ImageSession {
       return true;
     },
 
+    historyReading: readHistory,
+
+    clickRegion(tool, at) {
+      const src = state.source;
+      const [x, y] = [Math.floor(at[0]), Math.floor(at[1])];
+      if (!src || !engine || x < 0 || y < 0) return null;
+      if (x >= src.width || y >= src.height) return null;
+      const erase = tool === "magicEraser";
+      if (lockReason(state.layers, erase ? "erase" : "pixels")) return null;
+      const o = state.paintTools.magicEraser;
+      const { tolerance, contiguous } = erase ? o : state.wand;
+      const from = !erase ? "target" : o.sampleAll ? "composite" : "layer";
+      return engine.floodRegion(src.handle, x, y, tolerance, contiguous, from);
+    },
+
     async brushBegin(tool, opts) {
       const src = state.source;
       if (!src || !engine) {
         setStatus(t(S.nothingToPaintOnIngestA));
         return false;
+      }
+      // Refused with the reason before anything is asked of the engine: a
+      // locked layer, and a History brush with nothing to paint from.
+      if (refuseLocked(ERASING_TOOLS.includes(tool) ? "erase" : "pixels"))
+        return false;
+      if (HISTORY_TOOLS.includes(tool)) {
+        const { refusal } = readHistory();
+        if (refusal) {
+          setStatus(refusal);
+          return false;
+        }
       }
       if (!state.gpu) {
         // No CPU blend path ships (spec §6) — the dab composite IS a

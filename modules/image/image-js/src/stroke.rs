@@ -311,6 +311,12 @@ pub struct StrokeParams {
     pub pressure: PressureTarget,
 }
 
+/// A straight RGBA colour as a mask takes it: its opaque grey (Rec. 601).
+pub fn grey_of([r, g, b, _]: [f32; 4]) -> [f32; 4] {
+    let l = (0.299 * r + 0.587 * g + 0.114 * b).clamp(0.0, 1.0);
+    [l, l, l, 1.0]
+}
+
 impl StrokeParams {
     /// The v0 defaults the panel starts from: a 24 px half-hard round
     /// brush at full opacity and flow, quarter-diameter spacing, normal
@@ -369,11 +375,7 @@ impl StrokeParams {
                 self.tool = StrokeTool::Brush;
                 self.color = [1.0, 1.0, 1.0, 1.0];
             }
-            StrokeTool::Brush | StrokeTool::Pencil => {
-                let [r, g, b, _] = self.color;
-                let l = (0.299 * r + 0.587 * g + 0.114 * b).clamp(0.0, 1.0);
-                self.color = [l, l, l, 1.0];
-            }
+            StrokeTool::Brush | StrokeTool::Pencil => self.color = grey_of(self.color),
             _ => {}
         }
         self
