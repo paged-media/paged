@@ -386,10 +386,15 @@ describe("Document map: one host for its views (Direct Layout 15.04)", () => {
   test("a view chosen by hand drops the way back: the story's Back returns to the list of stories", async () => {
     covers("panel:paged.document-map");
     const h = await mountIssue();
+    // The row with its facts: it is drawn again when they come in, and a
+    // click on the row that was there before can be lost.
     await until(
       h,
-      () => lensRow(h, `story:${OVERSET}`) !== null,
-      "the overset story",
+      () =>
+        /words? overset · Last frame p\. 3$/.test(
+          lensRow(h, `story:${OVERSET}`)?.textContent ?? "",
+        ),
+      "the overset story with its facts",
     );
     await h.click(lensRow(h, `story:${OVERSET}`)!);
     await until(
