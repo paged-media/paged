@@ -81,9 +81,12 @@ let bitmap = bitmapOf(100, 80);
 let restore: typeof globalThis.createImageBitmap | undefined;
 beforeEach(() => {
   restore = globalThis.createImageBitmap;
+  // A closed bitmap has no size left, as a browser's.
   globalThis.createImageBitmap = (async () => ({
     ...bitmap,
-    close() {},
+    close() {
+      Object.assign(this, { width: 0, height: 0 });
+    },
   })) as unknown as typeof globalThis.createImageBitmap;
 });
 afterEach(() => {
@@ -174,6 +177,41 @@ function facing(): RendererWasm {
 }
 
 describe("two pages that meet at the spine", () => {
+  test("the later page lies over the earlier one, never over a page of another spread", () => {
+    // Before them, a page alone in the spread above, right of the spine.
+    const info = [
+      ["first", 100, 80, 100, -200, 0, 0, 0, 0],
+      ["left", 100, 80, 0, 0, 0, 0, 10, 70],
+      ["right", 100, 60, 100, 10, 0, 60, 0, 0],
+    ] as const;
+    const { canvas } = fakeCanvas();
+    const r = new WorkerRenderer(
+      canvas,
+      {
+        ...facing(),
+        pageCount: () => 3,
+        pageInfo: (i) => [...info[i]!] as unknown as PageInfo,
+      },
+      CameraBuffer.allocate(),
+      1,
+      900,
+      300,
+    );
+    r.refreshLayout();
+    const pages = (
+      r as unknown as {
+        pages: { pageId: string; left: unknown; right: unknown }[];
+      }
+    ).pages;
+    const joins = Object.fromEntries(
+      pages.map((p) => [p.pageId, [p.left, p.right]]),
+    );
+    // The page before the left one stands right of it, but a spread up.
+    expect(joins.left).toEqual([null, { from: 10, to: 70, over: false }]);
+    expect(joins.right).toEqual([{ from: 0, to: 60, over: true }, null]);
+    expect(joins.first).toEqual([null, null]);
+  });
+
   async function spread(scale: number, tx = 0) {
     const { canvas, calls } = fakeCanvas();
     const r = new WorkerRenderer(

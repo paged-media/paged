@@ -124,8 +124,12 @@ interface CanvasWorkerInstance {
   ): { advance: number; ascender: number; descender: number } | null;
   renderTilePng(pageId: string, targetWidthPx: number): Uint8Array | undefined;
   /** v81 (engine ADR 1306) — where a page's tile goes, page-local pt
-   *  `[x, y, w, h]`: the trim grown to its bleed and pasteboard artwork. */
-  screenExtent?(pageId: string): Float32Array | undefined;
+   *  `[x, y, w, h]`: the trim grown to its bleed and pasteboard artwork;
+   *  with the tile's width, that tile's (engine ADR 1011, amendment 3). */
+  screenExtent?(
+    pageId: string,
+    targetWidthPx?: number,
+  ): Float32Array | undefined;
   /** v84 (engine ADR 1314) — whether page `index` is composed yet. */
   pageComposed?(index: number): boolean;
   /** The engine's work counters and, since engine ADR 1311, its
@@ -1539,7 +1543,7 @@ async function attachRenderer(
     pageInfo: (index) =>
       worker!.pageInfo(index) as unknown as PageInfo | undefined,
     renderTilePng: (pageId, widthPx) => worker!.renderTilePng(pageId, widthPx),
-    screenExtent: (pageId) => worker!.screenExtent?.(pageId),
+    screenExtent: (pageId, widthPx) => worker!.screenExtent?.(pageId, widthPx),
     pageComposed: (index) => worker!.pageComposed?.(index) ?? true,
     presentFrame:
       gpuActive && worker.presentFrame

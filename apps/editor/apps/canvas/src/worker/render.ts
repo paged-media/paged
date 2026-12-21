@@ -126,6 +126,9 @@ interface PageJoin {
   over: boolean;
 }
 
+/** How close two page edges are to touch, pt. */
+const TOUCH_PT = 0.5;
+
 function joinOf(
   from: number | undefined,
   to: number | undefined,
@@ -358,11 +361,18 @@ export class WorkerRenderer {
     const rects = layoutPages(sizes, origins);
     this.pages = infos.map((info, i) => {
       const rect = rects[i];
-      // The pages of a spread follow each other: one touches the page
-      // before it on the side that page lies on.
+      // The pages of a spread follow each other: a page is drawn over the
+      // page before it where that one touches it, on the side it lies on
+      // (the page before may end the spread above, which touches nothing).
       const before = rects[i - 1];
-      const afterOnLeft = before !== undefined && before.x < rect.x;
-      const afterOnRight = before !== undefined && before.x > rect.x;
+      const beside =
+        before !== undefined &&
+        before.y < rect.y + rect.h &&
+        rect.y < before.y + before.h;
+      const afterOnLeft =
+        beside && Math.abs(before.x + before.w - rect.x) < TOUCH_PT;
+      const afterOnRight =
+        beside && Math.abs(rect.x + rect.w - before.x) < TOUCH_PT;
       return {
         pageId: info[0],
         rect,
@@ -956,7 +966,10 @@ function papered(
   page: PageGeometry,
   at: readonly [number, number],
   trimPx: number,
-): Pick<CachedTile, "bitmap" | "widthPx" | "heightPx" | "at" | "papered"> | null {
+): Pick<
+  CachedTile,
+  "bitmap" | "widthPx" | "heightPx" | "at" | "papered"
+> | null {
   const { left, right, rect } = page;
   if (!left?.over && !right?.over) return null;
   if (typeof OffscreenCanvas === "undefined") return null;
@@ -977,11 +990,12 @@ function papered(
     rect.h * perPt,
   );
   g.drawImage(tile, -from, 0);
+  const heightPx = tile.height;
   tile.close();
   return {
     bitmap: canvas.transferToImageBitmap(),
     widthPx: to - from,
-    heightPx: tile.height,
+    heightPx,
     at: [at[0] + from / perPt, at[1]],
     papered: true,
   };
