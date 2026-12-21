@@ -196,6 +196,7 @@ import {
   type DataBackend,
 } from "./doors-data-actions.js";
 import { documentReads } from "./document-reads.js";
+import { createDocumentOpening } from "./document-opening.js";
 import { HOST_FEATURES } from "./host-features.js";
 import { controlBarFeatures, createControlDoors } from "./control-doors.js";
 import {
@@ -244,9 +245,6 @@ import {
   stringsSurface,
   type StringsBacking,
 } from "./strings.js";
-
-/** The reply envelope `client.mutate` resolves with. */
-type MutateReply = Awaited<ReturnType<PagedEditor["client"]["mutate"]>>;
 
 /** Is `bytes: []` a slot? The engine fills a `replaceImageBytes` whose
  *  `bytes` is PRESENT and empty — an absent `bytes` is not a slot. */
@@ -2908,35 +2906,10 @@ export function createBundleHost(
     }
     return null;
   };
-  /** A `Mutate` reply envelope as the bundle-facing outcome. */
-  const mutateOutcome = (reply: MutateReply): MutationOutcome => {
-    if (reply.kind === "mutationApplied") {
-      // `minted` is copied through when the engine sent it (additive on
-      // the wire): a batch's `createdId` is only its LAST creation, so
-      // without the list a bundle could not learn what its batch made.
-      // `createdPages` likewise: pages are not elements, so `minted`
-      // never names one.
-      const minted = reply.payload.minted;
-      const createdPages = reply.payload.createdPages;
-      return {
-        applied: true,
-        createdId: reply.payload.createdId ?? null,
-        pageIds: reply.payload.pageIds,
-        ...(minted !== undefined ? { minted } : {}),
-        ...(createdPages !== undefined ? { createdPages } : {}),
-        ...(typeof reply.payload.appliedSeq === "number"
-          ? { appliedSeq: reply.payload.appliedSeq }
-          : {}),
-      };
-    }
-    return {
-      applied: false,
-      error:
-        reply.kind === "mutationFailed"
-          ? (reply as { payload?: unknown }).payload
-          : reply,
-    };
-  };
+  // Editor ADR 1203, amendment 3 — writes made as part of opening the
+  // document; a `Mutate` reply envelope as the bundle-facing outcome.
+  const opening = createDocumentOpening(() => getEditor().client);
+  const mutateOutcome = opening.outcome;
 
   /** Engine ADR 1030 — name the step a write just made (`labelStep`).
    *  Best effort: a step that is no longer the top keeps its default, and
@@ -2976,6 +2949,7 @@ export function createBundleHost(
     log,
   });
   const document: DocumentSurface = {
+    whileOpening: (writes) => opening.run(writes),
     async mutate(
       mutation: MutationInput,
       options?: MutateOptions,
@@ -5471,7 +5445,7 @@ export function createBundleHost(
         } catch (err) {
           throw new Error(`host.parts.write("${path}"): ${String(err)}`);
         }
-        return;
+        return opening.landed();
       }
       const reply = await getEditor().client.send({
         kind: "writePagedPart",
@@ -5500,6 +5474,7 @@ export function createBundleHost(
             : `unexpected ${reply.kind}`;
         throw new Error(`host.parts.write("${path}"): ${err}`);
       }
+      opening.landed();
     },
     async read(path) {
       const full = partsFull(path);
@@ -5535,7 +5510,9 @@ export function createBundleHost(
       const binary = getEditor().parts;
       if (binary) {
         try {
-          return await binary.delete(full, manifest.id);
+          const existed = await binary.delete(full, manifest.id);
+          opening.landed();
+          return existed;
         } catch (err) {
           throw new Error(`host.parts.delete("${path}"): ${String(err)}`);
         }
@@ -5544,7 +5521,10 @@ export function createBundleHost(
         kind: "deletePagedPart",
         payload: { path: full, caller: manifest.id },
       });
-      if (reply.kind === "pagedPartDeleted") return reply.payload.existed;
+      if (reply.kind === "pagedPartDeleted") {
+        opening.landed();
+        return reply.payload.existed;
+      }
       const err =
         reply.kind === "pagedPartFailed"
           ? reply.payload.error

@@ -91,6 +91,11 @@ export const HOST_FEATURES: readonly string[] = [
   // STATIC like @1: the same pinned protocol answers both.
   "document.mutate.amend@2",
   "document.undo@1",
+  // Editor ADR 1203, amendment 3 — `host.document.whileOpening`: writes made
+  // as part of opening a document leave it reading as its file. STATIC: the
+  // door is always there; on a client without a save point the writes are
+  // plain writes.
+  "document.opening@1",
   // Engine ADR 1030 (protocol 77) — the named undo timeline: `undoLog`,
   // `undoTo` / `redoTo` (several steps, one round trip), and `label` on
   // `mutate` and `host.objects.set/batch`. STATIC: the worker handshake

@@ -176,6 +176,26 @@ jobs:
           path: apps/editor/apps/canvas/test-results/
           retention-days: 7
 
+      # paged.image's tool families whose kernels are GPU-only (Direct Layout
+      # 10.13 to 10.16, 10.18 and 10.20): GATED. PAGED_REQUIRE_GPU=1 turns a
+      # test that finds no WebGPU into a failure, so this step cannot pass
+      # by skipping. It runs whatever the showcase did, after its traces were
+      # uploaded (a Playwright run clears test-results/).
+      - name: paged.image GPU-only tool families (gated)
+        if: always()
+        env:
+          PAGED_REQUIRE_GPU: "1"
+        run: npx playwright test --project=journeys-gpu tests/journey/plugins/image-families.journey.spec.ts --retries=0
+        working-directory: apps/editor/apps/canvas
+
+      - name: upload image families traces
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: image-families-traces-${{ github.run_number }}
+          path: apps/editor/apps/canvas/test-results/
+          retention-days: 7
+
       # paged.image's performance trend lane: a 200-sample stroke, an Apply
       # and a 20-step opacity drag on a 4000x3000 image, printed to this log
       # and written to test-results/image-perf.json. REPORTED, NOT GATED

@@ -140,6 +140,65 @@ describe("draw appearance on the engine's native appearance (draw ADR 367) [fram
     expect(JSON.stringify(await h.host.document.tree())).toContain('"group"');
   });
 
+  it("the migration runs as part of opening the document", async () => {
+    await commitAppearance(
+      h.host,
+      RECT,
+      STACK,
+      await h.host.document.getMetadata(RECT),
+    );
+    // Editor ADR 1203, amendment 3: its writes run inside whileOpening, so
+    // a document that read as its file still does after it. The flow writes
+    // through the host kept on the document on screen (`hostHere`).
+    let scopes = 0;
+    let writesInside = 0;
+    const restore: (() => void)[] = [];
+    const spy = (doc: typeof h.host.document) => {
+      const own = Object.getOwnPropertyDescriptor(doc, "whileOpening");
+      if (own?.value?.spied) return;
+      const door = doc.whileOpening!.bind(doc);
+      restore.push(() =>
+        own
+          ? Object.defineProperty(doc, "whileOpening", own)
+          : delete (doc as { whileOpening?: unknown }).whileOpening,
+      );
+      doc.whileOpening = Object.assign(
+        async <T>(writes: () => Promise<T>) => {
+          scopes += 1;
+          try {
+            return await door(writes);
+          } finally {
+            scopes -= 1;
+          }
+        },
+        { spied: true },
+      );
+    };
+    spy(h.host.document);
+    const forDocument = h.host.forDocument!;
+    restore.push(() => (h.host.forDocument = forDocument));
+    h.host.forDocument = (id) => {
+      const kept = forDocument.call(h.host, id);
+      if (kept) spy(kept.document);
+      return kept;
+    };
+    const off = h.host.document.onDidChange(() => {
+      if (scopes > 0) writesInside += 1;
+    });
+    const m = installAppearanceMigration(h.host);
+    await m.idle();
+    m.dispose();
+    off.dispose();
+    for (const undo of restore.reverse()) undo();
+    expect(writesInside).toBeGreaterThan(0);
+    expect(await kinds(h)).toEqual([
+      "fill",
+      "frameFill",
+      "stroke",
+      "frameStroke",
+    ]);
+  });
+
   it("the migration runs when a document opens", async () => {
     await commitAppearance(
       h.host,

@@ -78,6 +78,7 @@ import { batchChildrenOf, batchMutationFor } from "./batch-handles";
 import { parentGroupOf } from "./parentage";
 import { linkIndex } from "../link-index";
 import { hostHere } from "../open-document";
+import { asPartOfOpening } from "./opening";
 
 /** What a migration moved. */
 export interface AppearanceMigration {
@@ -219,7 +220,7 @@ export function installAppearanceMigration(host: BundleHost): {
   const run = () => {
     const here = hostHere(host);
     chain = chain
-      .then(() => migrateAppearanceStacks(here))
+      .then(() => asPartOfOpening(here, () => migrateAppearanceStacks(here)))
       .then(
         () => undefined,
         (e) => host.log.warn(`Migrate appearances: ${String(e)}`),

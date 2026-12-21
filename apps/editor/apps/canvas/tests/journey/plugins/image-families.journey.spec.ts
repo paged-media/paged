@@ -21,8 +21,9 @@
 // 10.16, 10.18 and 10.20; editor ADR 1255, amendment of 2026-12-19).
 // Strokes, fills, toning, shape layers and moving pixels are the engine's
 // WebGPU kernels: there is no CPU path, so
-// these run on the local `journeys-gpu` lane (real Chrome, WebGPU) and
-// skip, saying so, everywhere else. The image is opened as a designer
+// these run on the `journeys-gpu` lane (real Chrome, WebGPU: locally, and
+// every night on the showcase's macOS job, where `PAGED_REQUIRE_GPU=1`
+// fails a test that finds no WebGPU) and skip, saying so, everywhere else. The image is opened as a designer
 // opens it (its edit context) and edited with the mouse; what changed is
 // read from the page render, the image's own history and the document's.
 
@@ -36,6 +37,7 @@ import {
   compositeBaseline,
   dragPt,
   FRAME,
+  gpuOrSkip,
   ingest,
   primeStatus,
   settledRender,
@@ -206,12 +208,10 @@ test.describe("journey · paged.image families on the GPU", () => {
       "tone-families.png",
       "blocks",
     );
-    if (!(await designer.gpuActive())) {
-      test.skip(
-        true,
-        "toning strokes are WebGPU dabs (no CPU path); run `bun run --filter paged-canvas test:journeys:gpu`",
-      );
-    }
+    await gpuOrSkip(
+      designer,
+      "toning strokes are WebGPU dabs (no CPU path); run `bun run --filter paged-canvas test:journeys:gpu`",
+    );
     await open(designer, page, frame);
     const original = await compositeBaseline(designer, page, empty);
     const recorded = await pageState(page, frame);
@@ -258,12 +258,10 @@ test.describe("journey · paged.image families on the GPU", () => {
       "pixels-families.png",
       "blocks",
     );
-    if (!(await designer.gpuActive())) {
-      test.skip(
-        true,
-        "moving pixels is a WebGPU kernel (no CPU path); run `bun run --filter paged-canvas test:journeys:gpu`",
-      );
-    }
+    await gpuOrSkip(
+      designer,
+      "moving pixels is a WebGPU kernel (no CPU path); run `bun run --filter paged-canvas test:journeys:gpu`",
+    );
     await open(designer, page, frame);
     await compositeBaseline(designer, page, empty);
     const recorded = await pageState(page, frame);
@@ -323,12 +321,10 @@ test.describe("journey · paged.image families on the GPU", () => {
       "selection-families.png",
       "blocks",
     );
-    if (!(await designer.gpuActive())) {
-      test.skip(
-        true,
-        "a brush stroke is WebGPU dabs (no CPU path); run `bun run --filter paged-canvas test:journeys:gpu`",
-      );
-    }
+    await gpuOrSkip(
+      designer,
+      "a brush stroke is WebGPU dabs (no CPU path); run `bun run --filter paged-canvas test:journeys:gpu`",
+    );
     await open(designer, page, frame);
     const original = await compositeBaseline(designer, page, empty);
     const recorded = await pageState(page, frame);
@@ -411,12 +407,10 @@ test.describe("journey · paged.image families on the GPU", () => {
       "brush-families.png",
       "blocks",
     );
-    if (!(await designer.gpuActive())) {
-      test.skip(
-        true,
-        "a brush stroke is WebGPU dabs (no CPU path); run `bun run --filter paged-canvas test:journeys:gpu`",
-      );
-    }
+    await gpuOrSkip(
+      designer,
+      "a brush stroke is WebGPU dabs (no CPU path); run `bun run --filter paged-canvas test:journeys:gpu`",
+    );
     await open(designer, page, frame);
     const original = await compositeBaseline(designer, page, empty);
     const recorded = await pageState(page, frame);
@@ -509,12 +503,10 @@ test.describe("journey · paged.image families on the GPU", () => {
       "fill-families.png",
       "blocks",
     );
-    if (!(await designer.gpuActive())) {
-      test.skip(
-        true,
-        "erasing and filling are WebGPU kernels (no CPU path); run `bun run --filter paged-canvas test:journeys:gpu`",
-      );
-    }
+    await gpuOrSkip(
+      designer,
+      "erasing and filling are WebGPU kernels (no CPU path); run `bun run --filter paged-canvas test:journeys:gpu`",
+    );
     await open(designer, page, frame);
     const original = await compositeBaseline(designer, page, empty);
     const recorded = await pageState(page, frame);
@@ -596,12 +588,10 @@ test.describe("journey · paged.image families on the GPU", () => {
       "shape-families.png",
       "blocks",
     );
-    if (!(await designer.gpuActive())) {
-      test.skip(
-        true,
-        "a shape layer is drawn by WebGPU kernels (no CPU path); run `bun run --filter paged-canvas test:journeys:gpu`",
-      );
-    }
+    await gpuOrSkip(
+      designer,
+      "a shape layer is drawn by WebGPU kernels (no CPU path); run `bun run --filter paged-canvas test:journeys:gpu`",
+    );
     await open(designer, page, frame);
     const original = await compositeBaseline(designer, page, empty);
     const recorded = await pageState(page, frame);

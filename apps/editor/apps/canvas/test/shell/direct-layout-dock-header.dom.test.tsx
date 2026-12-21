@@ -170,3 +170,16 @@ test("a tab shows its panel's short name, and says the title", async () => {
   expect(tab?.textContent).toBe("Masters");
   expect(tab?.title).toBe("Master pages");
 });
+
+test("the group's collapse button names the panel it shows", async () => {
+  const { root, click } = await mount();
+  const group = () =>
+    root.querySelector('[data-dl-group="left.pages"]') as HTMLElement;
+  const collapse = () =>
+    group().querySelector<HTMLElement>("[data-dl-collapse-group]")!;
+  expect(collapse().getAttribute("aria-label")).toBe("Collapse Pages");
+  await click(
+    group().querySelector('[role="tab"][data-dl-id="paged.master-pages"]')!,
+  );
+  expect(collapse().getAttribute("aria-label")).toBe("Collapse Master pages");
+});

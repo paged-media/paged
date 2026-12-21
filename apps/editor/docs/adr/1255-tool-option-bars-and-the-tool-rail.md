@@ -330,3 +330,19 @@ well says the colors affect the text.
 
 Screen mode and soft proof are no longer in the rail. Proof ▾ of the document row has them, says by
 its color when the mode is not Normal, and the Zoom tool's bar has them as before.
+
+## Amendment (2026-12-21): what this record still said was waiting
+
+Three statements above no longer hold; they stay as written, and this says what changed.
+
+- **The module families (10.07–10.21) are no longer a later track's.** Draw's and Image's own
+  families came with the amendments of 2026-12-18 and 2026-12-19, and 10.07 (the point and the
+  story before the click) with the engine moving a framed story (engine ADR 1398).
+- **The tool preview vocabulary has a fill.** A closed preview path may carry one since extensions
+  ADR 348, amendment 6 (10.09), and 09.29 is claimed: an oval or polygon frame carries the fitting
+  rule and crops the picture by it (`test/tools/dl-frames-and-type.dom.test.tsx`, after engine ADR
+  1398). The ramps are still named rather than painted.
+- **Image's GPU-only families are gated.** 10.13 to 10.16, 10.18 and 10.20 run every night in the
+  showcase's macOS job (`editor-showcase-nightly.yml`, real Chrome with WebGPU) with
+  `PAGED_REQUIRE_GPU=1`, which fails a test that finds no WebGPU instead of skipping it
+  (`gpuOrSkip`, `tests/journey/plugins/image-helpers.ts`). Elsewhere they still skip, saying so.
