@@ -1,6 +1,6 @@
 # ADR 1011 — A page has a place on the canvas (artboards)
 
-- **Status:** Accepted 2026-10-25; amendment 1 2026-11-13 (a marquee is a rectangle on the canvas); amendment 2 2026-12-19 (the pages of a spread sit side by side).
+- **Status:** Accepted 2026-10-25; amendment 1 2026-11-13 (a marquee is a rectangle on the canvas); amendment 2 2026-12-19 (the pages of a spread sit side by side); amendment 3 2026-12-21 (across the spreads: a drag moves an item to another, a guide of the spread, the CPU lane's spine).
 - **Scope:** protocol v77 (one new Mutation kind, rides v77 — see Consequences).
   `paged-model` (`Page::canvas_origin`, `canvas_layout`, `CANVAS_PAGE_GAP_PT`);
   `paged-mutate` (`PropertyPath::PageCanvasOrigin`, the copy of a placed page in
@@ -179,3 +179,51 @@ they stand in, as before: the model has no guide of a spread.
 - **A gap or a line at the spine.** It would cut every picture across it, and the reference has none.
 - **One layout for the viewer too.** A published default is a contract; a page column is also what a
   reader on a narrow screen wants.
+
+## Amendment 3 (2026-12-21): across the spreads
+
+Direct Layout, track SP, the ends amendment 2 left open; editor ADR 263, amendment 3. No new message
+and no new protocol: `insertGuide` takes an optional `spread`, the guide summaries report it, and
+`screenExtent` takes an optional tile width.
+
+**A drag onto another spread moves the item there.** Amendment 2 kept a dragged item on its own
+spread. Now a drag (or an Alt-drag copy) let go over a page of another spread, or nearest one when it
+is let go on the pasteboard, hands the item to that spread: `CanvasModel::drop_target` names the page
+under the pointer, and the commit moves the item by the drag plus the difference of the two pages'
+places, then re-parents it with `MoveNode` at the top of the new spread's order. It is one undo step,
+and the item stays where it was let go. Across the spine of one spread nothing changes, and a page
+turned by its own transform keeps the old behaviour.
+
+- `MoveNode` of a group, or of an item that holds others (pasted-in content, an opacity mask), moves
+  the whole unit with its members (`apply::move_group`); its inverse restores the spreads it touched
+  exactly. A group member, a pasted-in item or a mask alone is refused, as `Duplicate` refuses them.
+- One undo puts an item back exactly: a lone item's inverse now restores its place in the order too.
+- A selection moves when all of it is on one spread and every held item's holder moves with it. A
+  threaded frame keeps its thread, whose links name frames and stories, not spreads.
+
+**A guide of the spread.** `RulerGuide.spread` marks a guide of the whole spread: InDesign's
+`FitToPage="false"`, read and written back, or one made with `insertGuide { spread: true }` (the
+editor's Cmd-drag from a ruler, `paged.insertGuide(…, true)` in a script). It keeps a home page and a
+place on it, as every guide does; `RulerGuide::on_pages` gives its place on each page of the spread,
+so a snap meets it on both pages. The editor draws it across the spread and out onto the pasteboard.
+Amendment 2's "drawn on the page they stand in" holds for page guides only.
+
+**The CPU lane meets at the spine without a seam.** The page drawn over its neighbour used to lay its
+paper and then its tile, each antialiased against the page under it at a spine that seldom falls on a
+pixel edge. That let the page under show through as a 1 px blur, and the whole-pixel snap meant
+against it had no pixel to snap to in a turned view. Now the engine cuts that page's tile at the trim
+on its joined side, on the tile's own pixel grid counted from the trim (`paged_gpu::screen::tile_extent`,
+which `screenExtent(page, width)` reports). The worker lays the paper under the tile into one bitmap
+and draws it whole, so the spine is antialiased once, level or turned, and there is no snap. The page
+under still runs its paper one device pixel on. The worker also took the page before in the document
+for the neighbour, so the first page of a spread below a single page counted as "over" too and
+neither page ran on under the other; it now takes the page that touches it. The GPU lane is
+unchanged. Measured on the CPU lane (a black frame across the spine of a facing A4 spread, the
+largest stray of the 9 device pixels across the spine from black on it and from white on the paper
+below it, 0 to 255): level, at four zooms each panned off the pixel grid, 0 before and after; turned
+15°, 30° and 45°, 44, 59 and 65 before, 0, 0 and 1 after.
+
+Tests: `paged-mutate` `tests/it/move_to_spread.rs`; `paged-canvas` `tests/it/drag_to_spread.rs`; the
+guide tests in `paged-model` and `idml-export` (`guide_roundtrip.rs`); `paged-gpu`'s screen tests;
+the editor's `test/unit/worker-render-extent.test.ts` and
+`tests/e2e/direct-layout/across-spreads.spec.ts`, which also measures the spine.
