@@ -148,6 +148,7 @@ fn spreads_collection_carries_guides_after_insert_guide() {
             orientation: GuideOrientationSpec::Vertical,
             position: 144.0,
             page_index: 0,
+            spread: false,
         })
         .expect("insert guide applies");
     assert!(out.applied_seq > 0);

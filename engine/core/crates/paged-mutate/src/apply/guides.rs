@@ -58,11 +58,10 @@ pub(super) fn guide_id_for(doc: &Document, si: usize, gi: usize) -> String {
 pub(super) fn apply_insert_guide(
     doc: &mut Document,
     spread_id: &str,
-    orientation: GuideOrientationSpec,
-    position: f32,
-    page_index: u32,
+    (orientation, position, page_index): (GuideOrientationSpec, f32, u32),
     _guide_id: Option<String>,
     locked: bool,
+    spread: bool,
 ) -> Result<AppliedOperation, OperationError> {
     let si = doc
         .spreads
@@ -74,6 +73,7 @@ pub(super) fn apply_insert_guide(
         location: position,
         page_index,
         locked,
+        spread,
     };
     doc.spreads[si].spread.guides.push(guide);
     let gi = doc.spreads[si].spread.guides.len() - 1;
@@ -86,6 +86,7 @@ pub(super) fn apply_insert_guide(
             page_index,
             guide_id: Some(id.clone()),
             locked,
+            spread,
         },
         inverse: Operation::DeleteGuide { guide_id: id },
         invalidation: InvalidationHint {
@@ -154,6 +155,7 @@ pub(super) fn apply_delete_guide(
             page_index: removed.page_index,
             guide_id: None,
             locked: removed.locked,
+            spread: removed.spread,
         },
         invalidation: InvalidationHint {
             structural: true,

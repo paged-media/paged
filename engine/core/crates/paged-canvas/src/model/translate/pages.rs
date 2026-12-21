@@ -109,6 +109,7 @@ impl CanvasModel {
                 orientation,
                 position,
                 page_index,
+                spread,
             } => Some(Operation::InsertGuide {
                 spread_id: spread_id.clone(),
                 orientation: *orientation,
@@ -116,6 +117,7 @@ impl CanvasModel {
                 page_index: *page_index,
                 guide_id: None,
                 locked: false,
+                spread: *spread,
             }),
             Mutation::MoveGuide { guide_id, position } => Some(Operation::MoveGuide {
                 guide_id: guide_id.clone(),

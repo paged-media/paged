@@ -75,7 +75,12 @@ import {
   type GuideDragState,
   type OptimisticGuide,
 } from "../../state/guide-drag-context";
-import { layoutPageRects, type ShellPageRect } from "./page-layout";
+import {
+  boxAround,
+  layoutPageRects,
+  spreadOnCanvas,
+  type ShellPageRect,
+} from "./page-layout";
 import { snapToRuler, useRulerFrame } from "./ruler-frame";
 import { queryEditor, useEditorRoot } from "../../state/editor-root";
 import { useEscapeHandler } from "../../interaction/escape-arbiter";
@@ -154,6 +159,7 @@ async function guidesFromSpreads(
           pageId,
           position: g.position,
           locked: g.locked,
+          spread: g.spread,
         });
       }
       pageOffset += sp.pageCount;
@@ -302,6 +308,29 @@ export function GuideDragController() {
             ? pageForDoc(rects, pageIds, doc[0], at)
             : pageForDoc(rects, pageIds, at, doc[1])) ?? under)
         : null;
+      // A guide of the spread moves along its spread, within it, and stays
+      // measured from its page (engine ADR 1011, amendment 3).
+      const moving = currentDrag();
+      const homeAt = moving?.guide ? pageIds.indexOf(moving.guide.pageId) : -1;
+      const home =
+        moving?.kind === "move" && moving.guide?.spread
+          ? rects[homeAt]
+          : undefined;
+      if (home && moving?.guide && under) {
+        const box = boxAround(
+          spreadOnCanvas(rects, homeAt).map((i) => rects[i]!),
+        )!;
+        const [lo, hi] = horizontal
+          ? [box.y, box.y + box.h]
+          : [box.x, box.x + box.w];
+        const on = Math.min(Math.max(at, lo), hi);
+        return {
+          overRuler,
+          previewDocCoord: on,
+          previewPageId: moving.guide.pageId,
+          previewPosition: on - (horizontal ? home.y : home.x),
+        };
+      }
       const from = hit ? (horizontal ? hit.rect.y : hit.rect.x) : 0;
       if (hit) {
         const size = horizontal ? hit.rect.h : hit.rect.w;
@@ -372,15 +401,29 @@ export function GuideDragController() {
       if (!place) return;
       const { spreadId } = place;
       const position = d.previewPosition;
+      // With Cmd (Ctrl) held, a guide of the whole spread.
+      const spread = d.spread === true;
       const ok = await dispatch({
         op: "insertGuide",
-        args: { ...place, orientation: d.orientation, position },
+        args: {
+          ...place,
+          orientation: d.orientation,
+          position,
+          ...(spread ? { spread } : {}),
+        },
       });
       if (!ok) return;
       setGuides((prev) =>
         reindex([
           ...prev,
-          { id: "", spreadId, orientation: d.orientation, pageId, position },
+          {
+            id: "",
+            spreadId,
+            orientation: d.orientation,
+            pageId,
+            position,
+            spread,
+          },
         ]),
       );
       return;
@@ -403,7 +446,8 @@ export function GuideDragController() {
     if (d.previewPosition == null || d.previewPageId == null) return;
     const position = d.previewPosition;
     const pageId = d.previewPageId;
-    const place = pageId === target.pageId ? null : placeOfPage(pageId);
+    const place =
+      pageId === target.pageId || target.spread ? null : placeOfPage(pageId);
     // Onto another page (over the spine, or down to the next spread): a
     // guide belongs to its page, so it is made there and taken away here,
     // in one step. A locked one stays, as moveGuide says.
@@ -460,7 +504,10 @@ export function GuideDragController() {
     const onMove = (e: PointerEvent) => {
       const d = currentDrag();
       if (!d) return;
-      updateDrag(resolvePreview(d.orientation, e.clientX, e.clientY));
+      updateDrag({
+        ...resolvePreview(d.orientation, e.clientX, e.clientY),
+        spread: e.metaKey || e.ctrlKey,
+      });
     };
 
     const onUp = (e: PointerEvent) => {
@@ -472,7 +519,8 @@ export function GuideDragController() {
       // never rides a stale preview (the last move may not have
       // re-rendered yet). Carry it into settle.
       const resolved = resolvePreview(d.orientation, e.clientX, e.clientY);
-      void settle({ ...d, ...resolved }, resolved.overRuler);
+      const spread = e.metaKey || e.ctrlKey;
+      void settle({ ...d, ...resolved, spread }, resolved.overRuler);
     };
 
     window.addEventListener("pointermove", onMove);

@@ -44,4 +44,9 @@ pub struct GuideSummary {
     /// `moveGuide` on it is refused.
     #[serde(default)]
     pub locked: bool,
+    /// v93 (engine ADR 1011, amendment 3) — a guide of the whole spread
+    /// (IDML `FitToPage="false"`), drawn across all its pages; `position`
+    /// is measured from the page `pageIndex` names. Additive.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub spread: bool,
 }

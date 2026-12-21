@@ -35,6 +35,7 @@
 // that only display guides (the viewer).
 
 import { useContextWorkspace } from "../catalog/binding-providers";
+import { guideSpan } from "../cockpit/canvas-frame/page-layout";
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import { baseToPage, workspaceDocRect } from "../state/context-workspace";
 import { useOptionalGuideDrag } from "../state/guide-drag-context";
@@ -142,69 +143,51 @@ function GuideOverlayRender(props: OverlayProps) {
       {guides.map((guide) => {
         if (guide.id === movingId) return null;
         const pr = props.pageRects.get(guide.pageId);
-        if (!pr) return null;
-        if (guide.orientation === "vertical") {
-          const x = pr.x + guide.position;
-          return (
-            <g key={guide.id}>
-              <line
-                data-guide-overlay="vertical"
-                x1={x}
-                y1={pr.y}
-                x2={x}
-                y2={pr.y + pr.h}
-                stroke="var(--overlay-guide)"
-                strokeWidth={1 * inv}
-                strokeOpacity={0.8}
-                vectorEffect="non-scaling-stroke"
-                pointerEvents="none"
-              />
-              {/* wider transparent grab line — starts a move drag.
-                  `pointerEvents: stroke` re-enables hit-testing on
-                  this line only (the host SVG is pointer-events:none),
-                  same affordance pattern as the resize handles. */}
-              <line
-                data-guide-hit="vertical"
-                x1={x}
-                y1={pr.y}
-                x2={x}
-                y2={pr.y + pr.h}
-                stroke="transparent"
-                strokeWidth={grab * 2}
-                style={{ pointerEvents: "stroke", cursor: "ew-resize" }}
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  beginMove(guide);
-                }}
-              />
-            </g>
-          );
-        }
-        const y = pr.y + guide.position;
+        // Across its page, or its whole spread and the pasteboard for a
+        // guide of the spread (engine ADR 1011, amendment 3).
+        const span = guideSpan(
+          props.pageRects,
+          guide.pageId,
+          guide.orientation,
+          guide.spread,
+        );
+        if (!pr || !span) return null;
+        const vertical = guide.orientation === "vertical";
+        const at = (vertical ? pr.x : pr.y) + guide.position;
+        const [x1, y1, x2, y2] = vertical
+          ? [at, span.from, at, span.to]
+          : [span.from, at, span.to, at];
         return (
           <g key={guide.id}>
             <line
-              data-guide-overlay="horizontal"
-              x1={pr.x}
-              y1={y}
-              x2={pr.x + pr.w}
-              y2={y}
+              data-guide-overlay={guide.orientation}
+              data-guide-spread={guide.spread ? "" : undefined}
+              x1={x1}
+              y1={y1}
+              x2={x2}
+              y2={y2}
               stroke="var(--overlay-guide)"
               strokeWidth={1 * inv}
               strokeOpacity={0.8}
               vectorEffect="non-scaling-stroke"
               pointerEvents="none"
             />
+            {/* wider transparent grab line — starts a move drag.
+                `pointerEvents: stroke` re-enables hit-testing on
+                this line only (the host SVG is pointer-events:none),
+                same affordance pattern as the resize handles. */}
             <line
-              data-guide-hit="horizontal"
-              x1={pr.x}
-              y1={y}
-              x2={pr.x + pr.w}
-              y2={y}
+              data-guide-hit={guide.orientation}
+              x1={x1}
+              y1={y1}
+              x2={x2}
+              y2={y2}
               stroke="transparent"
               strokeWidth={grab * 2}
-              style={{ pointerEvents: "stroke", cursor: "ns-resize" }}
+              style={{
+                pointerEvents: "stroke",
+                cursor: vertical ? "ew-resize" : "ns-resize",
+              }}
               onPointerDown={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -233,37 +216,27 @@ function renderPreview(
     return null;
   }
   const pr = props.pageRects.get(drag.previewPageId);
-  if (!pr) return null;
+  // A guide of the spread, moved or being made, previews across it.
+  const span = guideSpan(
+    props.pageRects,
+    drag.previewPageId,
+    drag.orientation,
+    drag.kind === "move" ? drag.guide?.spread === true : drag.spread === true,
+  );
+  if (!pr || !span) return null;
   const inv = 1 / (props.camera.scale || 1);
   const willCancel = drag.overRuler;
   const dash = willCancel ? `${4 * inv} ${3 * inv}` : undefined;
-  if (drag.orientation === "vertical") {
-    const x = pr.x + drag.previewPosition;
-    return (
-      <line
-        data-guide-preview="vertical"
-        data-gesture-preview="guide"
-        x1={x}
-        y1={pr.y}
-        x2={x}
-        y2={pr.y + pr.h}
-        stroke="var(--overlay-guide)"
-        strokeWidth={1 * inv}
-        strokeDasharray={dash}
-        vectorEffect="non-scaling-stroke"
-        pointerEvents="none"
-      />
-    );
-  }
-  const y = pr.y + drag.previewPosition;
+  const vertical = drag.orientation === "vertical";
+  const at = (vertical ? pr.x : pr.y) + drag.previewPosition;
   return (
     <line
-      data-guide-preview="horizontal"
+      data-guide-preview={drag.orientation}
       data-gesture-preview="guide"
-      x1={pr.x}
-      y1={y}
-      x2={pr.x + pr.w}
-      y2={y}
+      x1={vertical ? at : span.from}
+      y1={vertical ? span.from : at}
+      x2={vertical ? at : span.to}
+      y2={vertical ? span.to : at}
       stroke="var(--overlay-guide)"
       strokeWidth={1 * inv}
       strokeDasharray={dash}

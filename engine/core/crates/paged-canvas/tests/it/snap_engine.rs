@@ -93,6 +93,7 @@ fn model() -> CanvasModel {
         orientation: GuideOrientationSpec::Vertical,
         position: 300.0,
         page_index: 0,
+        spread: false,
     })
     .expect("guide");
     m

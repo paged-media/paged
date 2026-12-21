@@ -24,6 +24,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  guideSpan,
   layoutPageRects,
   pageNeighbours,
   spreadOnCanvas,
@@ -218,5 +219,39 @@ describe("the steps of a ruler in millimetres", () => {
     expect(rulerRunTicks(2.3, [run], false, "mm")).toEqual(
       [5, 10, 15, 20, 30, 35, 40, 45].map((mm) => expect.closeTo(mm * 2.3, 6)),
     );
+  });
+});
+
+describe("a guide's stretch on the canvas (engine ADR 1011, amendment 3)", () => {
+  const rects = new Map(facing.map((r, i) => [`p${i + 1}`, r] as const));
+
+  test("a page guide is drawn across its page only", () => {
+    expect(guideSpan(rects, "p3", "vertical")).toEqual({
+      from: H + 24,
+      to: 2 * H + 24,
+    });
+    expect(guideSpan(rects, "p3", "horizontal")).toEqual({
+      from: W,
+      to: 2 * W,
+    });
+  });
+
+  test("a guide of the spread across both pages and out onto the pasteboard", () => {
+    // Pages 2 and 3 meet at the spine: a horizontal guide of their spread
+    // runs a page's width out beyond each, whichever page it is measured from.
+    const across = { from: -W, to: 3 * W };
+    expect(guideSpan(rects, "p2", "horizontal", true)).toEqual(across);
+    expect(guideSpan(rects, "p3", "horizontal", true)).toEqual(across);
+    // A vertical one runs half the gap between spreads above and below.
+    expect(guideSpan(rects, "p2", "vertical", true)).toEqual({
+      from: H + 12,
+      to: 2 * H + 36,
+    });
+    // A page alone in its spread: the page and the pasteboard beside it.
+    expect(guideSpan(rects, "p1", "horizontal", true)).toEqual({
+      from: 0,
+      to: 3 * W,
+    });
+    expect(guideSpan(rects, "nope", "horizontal", true)).toBeNull();
   });
 });

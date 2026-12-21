@@ -282,6 +282,7 @@ fn build() -> (CanvasModel, Targets) {
             orientation: paged_mutate::operation::GuideOrientationSpec::Vertical,
             position: 50.0,
             page_index: 0,
+            spread: false,
         },
     );
     let gi = m.scene().spreads[0].spread.guides.len() - 1;

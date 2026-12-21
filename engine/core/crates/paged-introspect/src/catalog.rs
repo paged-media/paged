@@ -514,7 +514,7 @@ fn host_functions() -> Vec<HostFn> {
         f!("paged.layerRemove", "(layerId)", "bool", "author", "Remove a layer and every page item on it, as InDesign does; one undo restores both."),
         f!("paged.layerMove", "(layerId, newIndex)", "bool", "write", "Reorder a layer to a new zero-based index."),
         // --- guides ---
-        f!("paged.insertGuide", "(spreadId, orientation, position, pageIndex?)", "bool", "author", "Insert a ruler guide (orientation = vertical|horizontal)."),
+        f!("paged.insertGuide", "(spreadId, orientation, position, pageIndex?, spread?)", "bool", "author", "Insert a ruler guide (orientation = vertical|horizontal; spread: true for a guide of the whole spread)."),
         f!("paged.moveGuide", "(guideId, position)", "bool", "write", "Move a guide along its perpendicular axis."),
         f!("paged.deleteGuide", "(guideId)", "bool", "author", "Delete a guide."),
         // --- document defaults & colour management ---

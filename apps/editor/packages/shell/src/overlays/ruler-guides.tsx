@@ -29,6 +29,7 @@
 // without `<Guide>` elements (most synthetic fixtures); real
 // InDesign exports often ship a handful per page.
 
+import { guideSpan } from "../cockpit/canvas-frame/page-layout";
 import { useDocument } from "../state/document-context";
 
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
@@ -44,34 +45,27 @@ function RulerGuidesRender(props: OverlayProps) {
     <g pointerEvents="none">
       {guides.map((g, i) => {
         const pr = props.pageRects.get(g.pageId);
-        if (!pr) return null;
-        if (g.orientation === "vertical") {
-          // Vertical guide: vertical line at page-local x = location,
-          // spanning the page's height in document space.
-          const x = pr.x + g.location;
-          return (
-            <line
-              key={i}
-              x1={x}
-              y1={pr.y}
-              x2={x}
-              y2={pr.y + pr.h}
-              stroke="var(--overlay-guide)"
-              strokeWidth={1 * inv}
-              strokeOpacity={0.6}
-              vectorEffect="non-scaling-stroke"
-            />
-          );
-        }
-        // Horizontal guide.
-        const y = pr.y + g.location;
+        // At page-local `location` on its page, across the page — or the
+        // whole spread and its pasteboard for a guide of the spread
+        // (engine ADR 1011, amendment 3).
+        const span = guideSpan(
+          props.pageRects,
+          g.pageId,
+          g.orientation,
+          g.spread,
+        );
+        if (!pr || !span) return null;
+        const vertical = g.orientation === "vertical";
+        const at = (vertical ? pr.x : pr.y) + g.location;
         return (
           <line
             key={i}
-            x1={pr.x}
-            y1={y}
-            x2={pr.x + pr.w}
-            y2={y}
+            data-ruler-guide={g.orientation}
+            data-guide-spread={g.spread ? "" : undefined}
+            x1={vertical ? at : span.from}
+            y1={vertical ? span.from : at}
+            x2={vertical ? at : span.to}
+            y2={vertical ? span.to : at}
             stroke="var(--overlay-guide)"
             strokeWidth={1 * inv}
             strokeOpacity={0.6}

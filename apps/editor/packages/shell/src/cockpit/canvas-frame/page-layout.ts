@@ -116,6 +116,39 @@ export function spreadRectOnCanvas(
   return pagesRect(rects, spreadOnCanvas(rects, index));
 }
 
+/**
+ * The stretch a guide is drawn across, along its line, in document points
+ * (engine ADR 1011, amendment 3): its page for a page guide; for a guide of
+ * the whole spread (InDesign's spread guide, IDML `FitToPage="false"`)
+ * every page of the spread its page is seen in, and the pasteboard beside
+ * them — a page's width to either side, and half the gap to the next
+ * spread above and below. Null for a page not on the canvas.
+ */
+export function guideSpan<K>(
+  pageRects: ReadonlyMap<K, ShellPageRect>,
+  pageId: K,
+  orientation: "horizontal" | "vertical",
+  spread = false,
+): { from: number; to: number } | null {
+  const page = pageRects.get(pageId);
+  if (!page) return null;
+  const vertical = orientation === "vertical";
+  if (!spread) {
+    return vertical
+      ? { from: page.y, to: page.y + page.h }
+      : { from: page.x, to: page.x + page.w };
+  }
+  const rects = [...pageRects.values()];
+  const pages = spreadOnCanvas(rects, [...pageRects.keys()].indexOf(pageId));
+  const box = pagesRect(rects, pages) ?? page;
+  if (vertical) {
+    const reach = PAGE_GAP_PT / 2;
+    return { from: box.y - reach, to: box.y + box.h + reach };
+  }
+  const reach = Math.max(page.w, ...pages.map((i) => rects[i]!.w));
+  return { from: box.x - reach, to: box.x + box.w + reach };
+}
+
 /** Whether another page touches page `index` on its left and its right:
  *  there the page has no pasteboard of its own. */
 export function pageNeighbours(

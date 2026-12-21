@@ -293,6 +293,7 @@ fn w05_mutations_round_trip_through_the_mutate_envelope() {
             orientation: paged_mutate::operation::GuideOrientationSpec::Horizontal,
             position: 50.0,
             page_index: 0,
+            spread: false,
         },
         Mutation::MoveGuide {
             guide_id: "Guide/Spread/u1/0".into(),

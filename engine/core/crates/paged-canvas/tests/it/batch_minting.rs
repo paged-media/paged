@@ -484,6 +484,7 @@ fn two_sections_and_two_guides_in_one_batch_mint_distinct_ids() {
         orientation: GuideOrientationSpec::Vertical,
         position,
         page_index: 0,
+        spread: false,
     };
     model
         .apply_mutation(&Mutation::Batch {

@@ -147,6 +147,7 @@ fn author() -> Authored {
             orientation: GuideOrientationSpec::Vertical,
             position: 100.0,
             page_index: 0,
+            spread: false,
         })
         .expect("guide");
     // A minted text frame (and so a minted story) carrying a 2×3 table.

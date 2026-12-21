@@ -383,8 +383,7 @@ pub enum Operation {
     DissolveGroup {
         group_id: String,
         /// Snapshot-inverse data (cf. `prev_anchors`): the members'
-        /// `frames_in_order` indices before grouping. Wire callers
-        /// omit it.
+        /// `frames_in_order` indices before grouping. Wire callers omit it.
         #[serde(default)]
         restore_slots: Option<Vec<u32>>,
     },
@@ -927,8 +926,7 @@ pub enum Operation {
         mask_type: OpacityMaskMode,
         #[serde(default)]
         invert: bool,
-        /// Illustrator's Clip (`paged_model::OpacityMask::clip`); on by
-        /// default.
+        /// Illustrator's Clip (`paged_model::OpacityMask::clip`); on by default.
         #[serde(default = "crate::operation::default_true")]
         clip: bool,
     },
@@ -1117,8 +1115,7 @@ pub enum Operation {
         #[serde(default)]
         restore: Option<String>,
         /// Engine ADR 1050 — the table cell whose paragraphs `paragraph`
-        /// and `offset` address (a picture in a cell); `None`: the story's
-        /// body.
+        /// and `offset` address (a picture in a cell); `None`: the story's body.
         #[serde(default)]
         cell: Option<CellAddr>,
     },
@@ -1753,6 +1750,9 @@ pub enum Operation {
         /// Engine ADR 1398 — a restored guide keeps its lock.
         #[serde(default)]
         locked: bool,
+        /// Engine ADR 1011, amendment 3 — a guide of the whole spread (`FitToPage="false"`).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        spread: bool,
     },
     /// W0.5 — move an existing guide to a new perpendicular-axis
     /// position. Inverse carries the prior position.

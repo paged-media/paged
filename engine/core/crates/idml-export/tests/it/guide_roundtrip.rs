@@ -44,12 +44,14 @@ fn an_inserted_guide_lands_inside_its_page_and_reparses() {
         location: 100.0,
         page_index: 0,
         locked: false,
+        spread: false,
     });
     doc.spreads[0].spread.guides.push(RulerGuide {
         orientation: GuideOrientation::Horizontal,
         location: 240.5,
         page_index: 0,
         locked: true,
+        spread: false,
     });
 
     let out = write_idml(&doc, &source).expect("write");
@@ -95,6 +97,31 @@ fn an_inserted_guide_lands_inside_its_page_and_reparses() {
         .collect();
     assert_eq!(locks, [false, true]);
     // Second save of the reopened document: byte-identical.
+    assert_eq!(out, write_idml(&re, &out).expect("re-write"));
+}
+
+/// Engine ADR 1011, amendment 3 — a guide of the whole spread is IDML's
+/// `FitToPage="false"`, written and read back as one.
+#[test]
+fn a_spread_guide_is_fit_to_page_false_and_reads_back() {
+    let source = pkg::simple("", pkg::STORY_BODY, pkg::STYLES);
+    let mut doc = pkg::open(&source);
+    doc.spreads[0].spread.guides.push(RulerGuide {
+        orientation: GuideOrientation::Horizontal,
+        location: 300.0,
+        page_index: 0,
+        locked: false,
+        spread: true,
+    });
+    let out = write_idml(&doc, &source).expect("write");
+    let xml = pkg::entry(&out, "Spreads/Spread_s1.xml").expect("spread");
+    assert!(
+        xml.contains(r#"Location="300" FitToPage="false""#),
+        "{xml}"
+    );
+    let re = pkg::open(&out);
+    let spread: Vec<bool> = re.spreads[0].spread.guides.iter().map(|g| g.spread).collect();
+    assert_eq!(spread, [true]);
     assert_eq!(out, write_idml(&re, &out).expect("re-write"));
 }
 
@@ -194,6 +221,7 @@ fn a_minted_spread_carries_its_guides() {
         location: 72.0,
         page_index: 0,
         locked: false,
+        spread: false,
     });
     doc.spreads.push(paged_scene::ParsedSpread {
         src: "Spreads/Spread_s2.xml".into(),
@@ -250,6 +278,7 @@ fn a_right_pages_guides_are_counted_from_the_spread_in_the_file() {
         location: 36.0,
         page_index: 0,
         locked: false,
+        spread: false,
     });
     let out = write_idml(&doc, &source).expect("write");
     let xml = pkg::entry(&out, "Spreads/Spread_s1.xml").expect("spread");

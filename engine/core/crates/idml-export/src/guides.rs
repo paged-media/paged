@@ -192,7 +192,8 @@ pub(crate) fn write_guide(
         ("OverriddenPageItemProps", String::new()),
         ("Orientation", orientation_idml(g.orientation).to_string()),
         ("Location", format_f32(location)),
-        ("FitToPage", "true".to_string()),
+        // Engine ADR 1011, amendment 3 — `false` for a guide of the spread.
+        ("FitToPage", (!g.spread).to_string()),
         ("ViewThreshold", "5".to_string()),
         ("Locked", g.locked.to_string()),
     ];

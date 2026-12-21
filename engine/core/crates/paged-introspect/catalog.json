@@ -1024,10 +1024,10 @@
     },
     {
       "name": "paged.insertGuide",
-      "params": "(spreadId, orientation, position, pageIndex?)",
+      "params": "(spreadId, orientation, position, pageIndex?, spread?)",
       "returns": "bool",
       "kind": "author",
-      "summary": "Insert a ruler guide (orientation = vertical|horizontal)."
+      "summary": "Insert a ruler guide (orientation = vertical|horizontal; spread: true for a guide of the whole spread)."
     },
     {
       "name": "paged.moveGuide",

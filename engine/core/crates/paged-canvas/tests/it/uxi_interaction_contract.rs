@@ -453,6 +453,7 @@ fn uxi_t12_targets_at_the_same_distance_rank_by_kind() {
             orientation: GuideOrientationSpec::Vertical,
             position: 502.0,
             page_index: 0,
+            spread: false,
         })
         .expect("guide");
         let h = m

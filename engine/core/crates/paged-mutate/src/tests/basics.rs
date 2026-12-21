@@ -546,6 +546,7 @@ fn serde_round_trip_for_every_variant() {
             page_index: 0,
             guide_id: None,
             locked: false,
+            spread: false,
         },
         Operation::MoveGuide {
             guide_id: "Guide/Spread/u_main/0".to_string(),

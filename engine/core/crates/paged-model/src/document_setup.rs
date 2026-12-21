@@ -38,12 +38,45 @@ pub struct RulerGuide {
     /// move is refused) until it is unlocked (`setGuideLocked`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub locked: bool,
+    /// Engine ADR 1011, amendment 3 — a guide of the whole spread (IDML's
+    /// `FitToPage="false"`, InDesign's spread guide): drawn across every
+    /// page of its spread and the pasteboard beside them, and a snap target
+    /// on each of those pages. `location` stays measured from the page
+    /// `page_index` names. A page guide (`false`) is its page's only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub spread: bool,
 }
 
 impl RulerGuide {
     /// The page the guide lies on, of its spread's `pages`.
     pub fn page_of<'a>(&self, pages: &'a [crate::Page]) -> Option<&'a crate::Page> {
         pages.get((self.page_index as usize).min(pages.len().checked_sub(1)?))
+    }
+
+    /// Engine ADR 1011, amendment 3 — the pages of its spread the guide
+    /// stands on, each with the guide's location measured from that page:
+    /// its own page for a page guide, every page for a guide of the spread.
+    pub fn on_pages(&self, pages: &[crate::Page]) -> Vec<(usize, f32)> {
+        let Some(last) = pages.len().checked_sub(1) else {
+            return Vec::new();
+        };
+        let home = (self.page_index as usize).min(last);
+        if !self.spread {
+            return vec![(home, self.location)];
+        }
+        let start = |p: &crate::Page| {
+            let b = crate::group_bounds::transformed_aabb(p.bounds, p.item_transform);
+            match self.orientation {
+                GuideOrientation::Vertical => b.left,
+                GuideOrientation::Horizontal => b.top,
+            }
+        };
+        let at = self.location + start(&pages[home]);
+        pages
+            .iter()
+            .enumerate()
+            .map(|(i, p)| (i, at - start(p)))
+            .collect()
     }
 }
 

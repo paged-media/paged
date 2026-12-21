@@ -353,6 +353,12 @@ pub struct RulerGuideWire {
     /// v93 (engine ADR 1398) — the guide is locked.
     #[serde(default)]
     pub locked: bool,
+    /// v93 (engine ADR 1011, amendment 3) — a guide of the whole spread
+    /// (IDML `FitToPage="false"`): drawn across every page of its spread
+    /// and the pasteboard beside them; `pageId` is the page `location` is
+    /// measured from. Additive; an older worker omits it (a page guide).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub spread: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Tsify, PartialEq, Eq)]

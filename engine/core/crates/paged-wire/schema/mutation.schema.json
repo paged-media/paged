@@ -5338,7 +5338,7 @@
           ]
         },
         {
-          "description": "Engine ADR 1057 — make a theme from swatches: each of `slots` takes\nits (plain RGB) swatch's colour and the swatch follows it; with\n`relink`, every other plain RGB swatch that is an exact Office tint\nof a slot follows it. Refused when the document has a theme.\nUndoable.",
+          "description": "Engine ADR 1057 — make a theme from swatches: each of `slots` takes\nits (plain RGB) swatch's colour and the swatch follows it; with\n`relink`, every other plain RGB swatch that is an exact Office tint\nof a slot follows it. Refused when the document has a theme. Undoable.",
           "type": "object",
           "properties": {
             "op": {
@@ -5374,7 +5374,7 @@
           ]
         },
         {
-          "description": "Engine ADR 1057 — make a paragraph or character style follow the\ntheme's `major` or `minor` font (`which` absent: stop following).\nUndoable.",
+          "description": "Engine ADR 1057 — make a paragraph or character style follow the\ntheme's `major` or `minor` font (`which` absent: stop following). Undoable.",
           "type": "object",
           "properties": {
             "op": {
@@ -5459,7 +5459,7 @@
           ]
         },
         {
-          "description": "W0.5 — insert a ruler guide. `position` is page-local on the\nperpendicular axis. Routes to `Operation::InsertGuide`.",
+          "description": "W0.5 — insert a ruler guide. `position` is page-local on the\nperpendicular axis. Routes to `Operation::InsertGuide`. `spread`\n(engine ADR 1011, amendment 3): a guide of the whole spread.",
           "type": "object",
           "properties": {
             "op": {
@@ -5484,6 +5484,9 @@
                   "format": "uint32",
                   "minimum": 0,
                   "default": 0
+                },
+                "spread": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -5616,7 +5619,7 @@
                   "default": null
                 },
                 "master": {
-                  "description": "Engine ADR 1022 — the master every page of the chain takes\n(Word's section header and footer; the odd pages' when\n`evenMaster` is set). Absent: generated pages copy the page\nbefore (ADR 026).",
+                  "description": "Engine ADR 1022 — the master every page of the chain takes\n(Word's section header and footer; the odd pages' when\n`evenMaster` is set). Absent: generated pages copy the page before (ADR 026).",
                   "type": [
                     "string",
                     "null"

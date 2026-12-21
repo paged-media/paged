@@ -1,7 +1,7 @@
 # ADR 263 — Ruler labels thin as you zoom out
 
 - **Status:** Accepted 2026-10-20; amended 2026-11-13 (ADR 1213) and 2026-12-19 (amendment 2: the
-  spread in view, the display unit).
+  spread in view, the display unit) and 2026-12-21 (amendment 3: guides of the spread).
 - **Scope:** `packages/shell/src/cockpit/canvas-frame/ruler-marks.ts`, `ruler-frame.ts` and
   `Rulers.tsx`; `GuideDragController.tsx`.
 
@@ -75,3 +75,19 @@ the document has one; the markup balloons of a left page stand on its left (ADR 
 
 Tests: `packages/shell/test/chrome/rulers.test.ts` and `spread-rulers.dom.test.tsx`,
 `packages/shell/test/state/spread-view.test.ts`, `apps/canvas/tests/e2e/direct-layout/spreads.spec.ts`.
+
+## Amendment 3 (2026-12-21): guides of the spread
+
+Engine ADR 1011, amendment 3. A guide of the spread (InDesign's `FitToPage="false"`) used to be drawn
+on its home page only, the same as a page guide.
+
+- **It is drawn across its spread:** over every page and out onto the pasteboard, by half the gap
+  between spreads for a vertical guide and by a page's width on each side for a horizontal one. A
+  page guide is drawn on its page only. One rule, `guideSpan` in `page-layout.ts`, decides the
+  stretch for the ruler guides, the guide overlay and its hit lines, and the drag preview.
+- **It is made with Cmd (Ctrl) held,** as in InDesign: a guide dragged out of a ruler with the key
+  down when it is let go is a guide of the spread (`insertGuide` with `spread: true`).
+- **Moved, it stays one:** it moves along its own spread, held within the spread's pages, and keeps
+  its home page; a page guide still changes page or spread where it is let go.
+
+Tests: `apps/canvas/tests/e2e/direct-layout/across-spreads.spec.ts`.

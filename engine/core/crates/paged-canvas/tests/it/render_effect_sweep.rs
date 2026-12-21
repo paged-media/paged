@@ -733,6 +733,7 @@ fn seed_guide(m: &mut CanvasModel) -> String {
         orientation: GuideOrientationSpec::Horizontal,
         position: 100.0,
         page_index: 0,
+        spread: false,
     })
     .expect("seed a guide");
     let index = m.scene().spreads[0].spread.guides.len() - 1;
@@ -2959,6 +2960,7 @@ fn page_cases(c: &mut Vec<Case>) {
             orientation: GuideOrientationSpec::Vertical,
             position: 120.0,
             page_index: 0,
+            spread: false,
         },
     ));
     c.push(inert(

@@ -81,6 +81,10 @@ export interface OptimisticGuide {
   position: number;
   /** The guide is locked (`setGuideLocked`): a move is refused. */
   locked?: boolean;
+  /** A guide of the whole spread (engine ADR 1011, amendment 3): drawn
+   *  across every page of its spread; `position` stays measured from
+   *  `pageId`, and a move keeps it there. */
+  spread?: boolean;
 }
 
 /**
@@ -117,6 +121,9 @@ export interface GuideDragState {
   /** true while the pointer is over a ruler strip — a release here
    *  cancels a create or deletes a moved guide (GD-01 / GD-02). */
   overRuler: boolean;
+  /** A creation with Cmd (Ctrl) held makes a guide of the whole spread,
+   *  as InDesign's does (engine ADR 1011, amendment 3). */
+  spread?: boolean;
 }
 
 interface GuideDragContextValue {

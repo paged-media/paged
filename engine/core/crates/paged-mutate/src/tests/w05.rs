@@ -440,6 +440,7 @@ fn guide_insert_move_delete_round_trip() {
             page_index: 0,
             guide_id: None,
             locked: false,
+            spread: false,
         })
         .expect("insert guide");
     assert_eq!(p.document().spreads[0].spread.guides.len(), 1);

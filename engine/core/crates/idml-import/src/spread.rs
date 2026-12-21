@@ -1167,11 +1167,9 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
                     });
                 }
                 b"Guide" => {
-                    // Plan-2 §8.3 ruler guides. Both `<Guide>`
-                    // and `<Empty Guide />` variants surface here.
-                    // The `Orientation` + `Location` attributes
-                    // are required for the guide to mean anything;
-                    // unparseable entries get dropped.
+                    // Plan-2 §8.3 ruler guides, `<Guide>` and `<Empty Guide />`.
+                    // `Orientation` + `Location` are required for the guide to
+                    // mean anything; unparseable entries get dropped.
                     let orientation = attr(&e, b"Orientation");
                     let location = attr(&e, b"Location").and_then(|s| s.parse::<f32>().ok());
                     if let (Some(orient), Some(loc)) = (orientation, location) {
@@ -1194,6 +1192,8 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
                                 location: loc,
                                 page_index,
                                 locked: attr(&e, b"Locked").as_deref() == Some("true"),
+                                // Engine ADR 1011, amendment 3 — a spread guide.
+                                spread: attr(&e, b"FitToPage").as_deref() == Some("false"),
                             });
                         }
                     }

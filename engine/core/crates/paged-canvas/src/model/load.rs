@@ -509,6 +509,7 @@ impl CanvasModel {
                     },
                     location: g.location,
                     locked: g.locked,
+                    spread: g.spread,
                 });
             }
         }

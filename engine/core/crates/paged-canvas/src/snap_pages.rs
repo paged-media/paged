@@ -36,15 +36,18 @@ impl CanvasModel {
         let mut guides_by_page: std::collections::HashMap<String, (Vec<f32>, Vec<f32>)> =
             std::collections::HashMap::new();
         for parsed in &self.scene.spreads {
+            let pages = &parsed.spread.pages;
             for g in &parsed.spread.guides {
-                let page = g.page_of(&parsed.spread.pages);
-                let Some(sid) = page.and_then(|p| p.self_id.clone()) else {
-                    continue;
-                };
-                let entry = guides_by_page.entry(sid).or_default();
-                match g.orientation {
-                    paged_model::GuideOrientation::Vertical => entry.0.push(g.location),
-                    paged_model::GuideOrientation::Horizontal => entry.1.push(g.location),
+                // A guide of the spread snaps on each of its pages.
+                for (i, at) in g.on_pages(pages) {
+                    let Some(sid) = pages[i].self_id.clone() else {
+                        continue;
+                    };
+                    let entry = guides_by_page.entry(sid).or_default();
+                    match g.orientation {
+                        paged_model::GuideOrientation::Vertical => entry.0.push(at),
+                        paged_model::GuideOrientation::Horizontal => entry.1.push(at),
+                    }
                 }
             }
         }

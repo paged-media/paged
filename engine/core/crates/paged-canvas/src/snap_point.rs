@@ -757,16 +757,16 @@ pub(crate) fn build_index(
                 });
         }
         for g in &spread.guides {
-            let page = g.page_of(&spread.pages);
-            let Some(pid) = page.and_then(|p| p.self_id.as_deref()) else {
-                continue;
-            };
-            let Some(pt) = pages.get_mut(pid) else {
-                continue;
-            };
-            match g.orientation {
-                paged_model::GuideOrientation::Vertical => pt.vertical_guides.push(g.location),
-                paged_model::GuideOrientation::Horizontal => pt.horizontal_guides.push(g.location),
+            // A guide of the spread snaps on each of its pages.
+            for (i, at) in g.on_pages(&spread.pages) {
+                let pid = spread.pages[i].self_id.as_deref();
+                let Some(pt) = pid.and_then(|pid| pages.get_mut(pid)) else {
+                    continue;
+                };
+                match g.orientation {
+                    paged_model::GuideOrientation::Vertical => pt.vertical_guides.push(at),
+                    paged_model::GuideOrientation::Horizontal => pt.horizontal_guides.push(at),
+                }
             }
         }
         for leaf in leaves_of(spread) {

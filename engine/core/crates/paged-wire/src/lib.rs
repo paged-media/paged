@@ -2043,8 +2043,7 @@ pub enum Mutation {
     /// Engine ADR 1057 — make a theme from swatches: each of `slots` takes
     /// its (plain RGB) swatch's colour and the swatch follows it; with
     /// `relink`, every other plain RGB swatch that is an exact Office tint
-    /// of a slot follows it. Refused when the document has a theme.
-    /// Undoable.
+    /// of a slot follows it. Refused when the document has a theme. Undoable.
     CreateThemeFromSwatches {
         #[serde(default)]
         name: String,
@@ -2053,8 +2052,7 @@ pub enum Mutation {
         relink: bool,
     },
     /// Engine ADR 1057 — make a paragraph or character style follow the
-    /// theme's `major` or `minor` font (`which` absent: stop following).
-    /// Undoable.
+    /// theme's `major` or `minor` font (`which` absent: stop following). Undoable.
     SetStyleThemeFont {
         collection: paged_mutate::StyleCollection,
         style_id: String,
@@ -2070,13 +2068,16 @@ pub enum Mutation {
         bounds: (f32, f32, f32, f32),
     },
     /// W0.5 — insert a ruler guide. `position` is page-local on the
-    /// perpendicular axis. Routes to `Operation::InsertGuide`.
+    /// perpendicular axis. Routes to `Operation::InsertGuide`. `spread`
+    /// (engine ADR 1011, amendment 3): a guide of the whole spread.
     InsertGuide {
         spread_id: String,
         orientation: paged_mutate::operation::GuideOrientationSpec,
         position: f32,
         #[serde(default)]
         page_index: u32,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        spread: bool,
     },
     /// W0.5 — move a guide by its `Operation::InsertGuide`-minted id.
     MoveGuide {
@@ -2108,8 +2109,7 @@ pub enum Mutation {
         copy_frame_options: Option<bool>,
         /// Engine ADR 1022 — the master every page of the chain takes
         /// (Word's section header and footer; the odd pages' when
-        /// `evenMaster` is set). Absent: generated pages copy the page
-        /// before (ADR 026).
+        /// `evenMaster` is set). Absent: generated pages copy the page before (ADR 026).
         #[serde(default)]
         master: Option<String>,
         /// Engine ADR 1022 — the chain's first page's master (Word's
