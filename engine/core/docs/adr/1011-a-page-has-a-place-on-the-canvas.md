@@ -223,7 +223,8 @@ largest stray of the 9 device pixels across the spine from black on it and from 
 below it, 0 to 255): level, at four zooms each panned off the pixel grid, 0 before and after; turned
 15°, 30° and 45°, 44, 59 and 65 before, 0, 0 and 1 after.
 
-Tests: `paged-mutate` `tests/it/move_to_spread.rs`; `paged-canvas` `tests/it/drag_to_spread.rs`; the
-guide tests in `paged-model` and `idml-export` (`guide_roundtrip.rs`); `paged-gpu`'s screen tests;
+Tests: `paged-mutate` `tests/it/move_to_spread.rs`; `paged-canvas` `tests/it/drag_to_spread.rs` and
+`spread_guides.rs`; `paged-model` `tests/it/guides_on_pages.rs`; `idml-export` `guide_roundtrip.rs`;
+`paged-gpu`'s screen tests;
 the editor's `test/unit/worker-render-extent.test.ts` and
 `tests/e2e/direct-layout/across-spreads.spec.ts`, which also measures the spine.
