@@ -42,6 +42,7 @@ import {
   primeStatus,
   settledRender,
   statusText,
+  toolOption,
   undoDepth,
 } from "./image-helpers";
 
@@ -160,6 +161,9 @@ async function toolInHand(page: Page): Promise<string | null> {
 
 /** The active layer, the target and the brush size, as they read now. */
 async function brushState(page: Page) {
+  const size = await toolOption(page, "size");
+  const value = await size.field.inputValue();
+  await size.close();
   return {
     layer: await page
       .locator("[data-image-active-layer-strip]")
@@ -169,10 +173,7 @@ async function brushState(page: Page) {
       .locator("[data-image-target]")
       .first()
       .getAttribute("data-image-target"),
-    size: await page
-      .locator('input[data-tool-option="size"]')
-      .first()
-      .inputValue(),
+    size: value,
     tool: await toolInHand(page),
   };
 }
@@ -416,9 +417,10 @@ test.describe("journey · paged.image families on the GPU", () => {
     const recorded = await pageState(page, frame);
     await designer.runCommand(`${C}.addLayerMask`);
     await armTool(designer, `${T}.brush`);
-    const size = page.locator('input[data-tool-option="size"]').first();
-    await size.fill("17");
-    await size.press("Enter");
+    const size = await toolOption(page, "size");
+    await size.field.fill("17");
+    await size.field.press("Enter");
+    await size.close();
     const before = await brushState(page);
     expect(before).toMatchObject({
       target: "mask",
@@ -605,10 +607,9 @@ test.describe("journey · paged.image families on the GPU", () => {
       expect(await editContext(page)).toBe("rasterImage");
       expect(await toolInHand(page)).toBe(`${T}.${id}`);
     }
-    await page
-      .locator('select[data-tool-option="mode"]')
-      .first()
-      .selectOption("shape");
+    const mode = await toolOption(page, "mode", "select");
+    await mode.field.selectOption("shape");
+    await mode.close();
     const layers = await layerNames(page);
     const depth = await undoDepth(page);
     await dragPt(page, [
