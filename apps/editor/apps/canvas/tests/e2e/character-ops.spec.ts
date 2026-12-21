@@ -455,18 +455,30 @@ test.describe("E2E character ops", () => {
         expect((v as { value: string }).value).toBe("$ID/[No Language]"),
     });
   });
-  // The tags of characterOtfFeatures are kept with the run; the renderer
-  // reads the typed OTF attributes instead (2026-12-19), so no pixel moves.
-  // `renderGap` fails the day it reads them.
-  test("AC-E2E-CHAR-otf — characterOtfFeatures round-trips its tags @feat:editor-shell.panels.character @level:happy", async ({
+  // characterOtfFeatures sets the run's OpenType features, the ones the
+  // shaper reads (engine ADR 134, amendment 2026-12-21). Page "text ·
+  // ordinals" (idx 14): "E = mc2 and 1st 2nd 3rd" in Open Sans, registered
+  // here (the harness default, Inter, has no oldstyle figures), so the
+  // figures repaint. The tags read back in the engine's order.
+  test("AC-E2E-CHAR-otf — characterOtfFeatures sets the features the text is shaped with @feat:editor-shell.panels.character @level:happy", async ({
     page,
   }) => {
+    const story = await storyAtPage(page, 14);
+    range = storyRange(story.selfId, 0, story.characterCount);
+    const frame = fx.frames.find((f) => f.pageIndex === 14)!;
+    pageInfo = fx.pages[14]!;
+    region = (await elementPageRectPt(page, frame.ref))!;
+    await preloadFonts(page, [
+      {
+        family: "Open Sans",
+        ttfPath: `${REPO_ROOT}/corpus/fonts/OpenSans.ttf`,
+      },
+    ]);
     await charSandwich(page, {
       path: "characterOtfFeatures",
-      value: { type: "text", value: "onum frac" },
+      value: { type: "text", value: "onum ordn" },
       assertValue: (v) =>
-        expect((v as { value: string }).value).toBe("onum frac"),
-      renderGap: true,
+        expect((v as { value: string }).value).toBe("ordn onum"),
     });
   });
 });

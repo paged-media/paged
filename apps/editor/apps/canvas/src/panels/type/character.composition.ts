@@ -38,8 +38,8 @@
 // Family (rendered bespoke in character-panel.tsx — the `fonts`
 // collection rows key on `family`, not the `{selfId,name}` shape
 // the catalog CollectionSelect leaf expects) and the OpenType chip
-// row (the opaque `characterOtfFeatures` tag string has no chip
-// mapping — see character-panel.tsx). Content-scope bindings; the
+// row (one chip per tag of `characterOtfFeatures`, which no catalog
+// leaf renders — see character-panel.tsx). Content-scope bindings; the
 // binding hook maps the selection to a StoryRange.
 
 import type { CompositionNode } from "@paged-media/catalog";

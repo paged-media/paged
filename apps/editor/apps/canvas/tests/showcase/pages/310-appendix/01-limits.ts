@@ -30,7 +30,7 @@
 // Entry face, compacted to their first clause with the full wording
 // left in the margins they came from.
 //
-// A·4 closes with the campaign's ENGINE-FINDING roll: the ten deeper
+// A·4 closes with the campaign's ENGINE-FINDING roll: the nine deeper
 // seams the margin notes point at, one line each.
 
 import { expect } from "@playwright/test";
@@ -56,7 +56,7 @@ function compact(text: string, max = 108): string {
   return `${cut.slice(0, cut.lastIndexOf(" "))} …`;
 }
 
-/** The ten deeper seams — the campaign's engine findings, each one
+/** The nine deeper seams — the campaign's engine findings, each one
  *  the root the surface notes point at. One line each, Specimen-style. */
 const ENGINE_FINDINGS: string[] = [
   "facing-spread coordinate seam — inserts re-base page-local anchors by the spread origin; transforms speak stored coords.",
@@ -64,7 +64,6 @@ const ENGINE_FINDINGS: string[] = [
   "paragraph-granularity cross-frame flow — a split paragraph carries one line over and scatters the rest one line per frame.",
   "no ignore-text-wrap door — a wrap contour excludes every intersecting frame; the self-seated pull quote is inexpressible.",
   "position-keyed line-breaker sliver — certain exact rects compose character-wrapped while an identical rect a row down sets clean.",
-  "characterOtfFeatures is authoring-only — the tag list stores and round-trips; the shaper never reads it.",
   "in-chain mutation cost scaling — ~3.8 s per op against the full book vs ~1 s solo; recompose scales with content.",
   "Date-ingest refusal — the provider's serde refuses any result set carrying a DATE column, whole.",
   "unstyled DOCX pour paint — synthesized styles apply over the story but the paint shows one face and size.",
@@ -264,7 +263,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     [
       { text: "The engine findings", style: STYLE.head2 },
       {
-        text: "Ten of the notes above are surface readings of deeper seams. The campaign's own roll:",
+        text: "Nine of the notes above are surface readings of deeper seams. The campaign's own roll:",
         style: STYLE.bodySmall,
       },
     ],

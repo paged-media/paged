@@ -20,10 +20,12 @@
 // The OpenType features the editor names, one table for every surface
 // that toggles them: the Character panel's chips (W2.4, Direct Layout
 // 17.02) and the control bar's OpenType controls (editor ADR 1254, 07.05
-// and 07.06). Each is one tag in the run's `characterOtfFeatures`, an
-// opaque space-separated tag string; turning one on or off keeps the
-// others, in this table's order, then any tag it does not name
-// (forward-compatible), so a round trip reads the same.
+// and 07.06). Each is one tag of `characterOtfFeatures`, the engine's tag
+// view onto the run's discrete OpenType features (engine ADR 134,
+// amendment 2026-12-21): a read lists the features on, a write of
+// `+tag` / `-tag` turns that one feature on or off and leaves every other
+// as it is, so a toggle over a mixed range or text whose style sets
+// other features changes only its own.
 
 /** Standard 4-char OT feature tags: Liga = standard ligatures, Frac =
  *  fractions, Ordn = ordinals, OldS = oldstyle figures (`onum`). `label`
@@ -45,18 +47,8 @@ export function featureTags(value: unknown): Set<string> {
   return new Set(text.split(/\s+/).filter(Boolean));
 }
 
-/** The tag string with `tag` turned on or off, the others kept. */
-export function withFeature(
-  tags: ReadonlySet<string>,
-  tag: string,
-  on: boolean,
-): string {
-  const next = new Set(tags);
-  if (on) next.add(tag);
-  else next.delete(tag);
-  const ordered: string[] = OPENTYPE_FEATURES.map((f) => f.tag).filter((t) =>
-    next.has(t),
-  );
-  for (const t of next) if (!ordered.includes(t)) ordered.push(t);
-  return ordered.join(" ");
+/** The `characterOtfFeatures` edit that turns `tag` on or off and leaves
+ *  every other feature of the text as it is. */
+export function featureEdit(tag: string, on: boolean): string {
+  return `${on ? "+" : "-"}${tag}`;
 }

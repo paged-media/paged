@@ -20,18 +20,12 @@
 // The feature specimen — one OpenType feature per row, both states
 // side by side, every row labelled with the property path it used.
 //
-// The honest core of this spread, established by reading the engine
-// rather than the wishlist: the shaper receives OpenType features ONLY
-// from the discrete OTF toggles a run or a character style carries
-// (paged-text ShapingFeatures), and no wire door writes those discrete
-// toggles — `characterOtfFeatures` stores an opaque authoring tag
-// list the shaper never reads, `setStyleProperty` on a character
-// style carries size/tracking/fill only, and a paragraph style's
-// OTFFigureStyle is not merged into run resolution at all
-// (paged-scene `merge_below_paragraph` has no otf arm). So the rows
-// that truly toggle are the ones the composer itself drives —
-// ligatures on/off, case, position — and every GSUB-only row is
-// printed twice, identically, and says so.
+// The shaper receives OpenType features from the discrete OTF toggles
+// of a run, its character style and its paragraph style (paged-text
+// ShapingFeatures). `characterOtfFeatures` is the wire door onto a
+// run's toggles (engine ADR 134, amendment 2026-12-21): each GSUB row
+// writes `+tag` on its right half, which turns that one feature on and
+// leaves the rest, and the face applies it where it has the feature.
 //
 // Geometry is page-space (x0, y0, x1, y1) per the driver helpers.
 
@@ -154,19 +148,19 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     await set(r.storyId, offStart, offEnd, "characterLigatures", flag(false));
   }
 
-  // ── Row 2 · discretionary ligatures — authoring metadata ────────
+  // ── Row 2 · discretionary ligatures ─────────────────────────────
   {
     const sample = "distinct strategist acts | distinct strategist acts";
     const r = await row(
       p(20),
       vRow(1),
-      'dlig · characterOtfFeatures="dlig" — authoring metadata; both halves print identically',
+      'dlig · characterOtfFeatures="+dlig" on the right half — discretionary ligatures',
       [{ text: sample, style: STYLE.body }],
     );
     const s = r.starts[1];
     await face(r.storyId, s, s + sample.length, "EB Garamond", 15);
     const [dStart, dEnd] = seg(s, sample, 1);
-    await set(r.storyId, dStart, dEnd, "characterOtfFeatures", txt("dlig"));
+    await set(r.storyId, dStart, dEnd, "characterOtfFeatures", txt("+dlig"));
   }
 
   // ── Row 3 · case — style, path, and the one that renders ────────
@@ -194,7 +188,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     await set(r.storyId, cStart, cEnd, "characterCase", txt("AllCaps"));
   }
 
-  // ── Row 4 · figure styles — carried by styles, not by the shaper ─
+  // ── Row 4 · figure styles — the styles', and one run's own ───────
   {
     const sampleA =
       "0123456789 · 31,556,952 — Annual Body, ProportionalOldStyle";
@@ -202,29 +196,29 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     const r = await row(
       p(20),
       vRow(3),
-      "figures · OTFFigureStyle rides these paragraph styles' definitions; run resolution never reads it — and onum via characterOtfFeatures is metadata",
+      "figures · each paragraph style's OTFFigureStyle — and +onum via characterOtfFeatures on the first ten table figures: tabular oldstyle",
       [
         { text: sampleA, style: STYLE.body },
         { text: sampleB, style: STYLE.tableNumber },
       ],
     );
-    const s = r.starts[1];
-    await set(r.storyId, s, s + 10, "characterOtfFeatures", txt("onum"));
+    const t = r.starts[2];
+    await set(r.storyId, t, t + 10, "characterOtfFeatures", txt("+onum"));
   }
 
-  // ── Row 5 · fractions — authoring metadata ──────────────────────
+  // ── Row 5 · fractions ───────────────────────────────────────────
   {
     const sample = "1/2 3/4 7/8 22/7 | 1/2 3/4 7/8 22/7";
     const r = await row(
       p(20),
       vRow(4),
-      'frac · characterOtfFeatures="frac" · JetBrains Mono — authoring metadata',
+      'frac · characterOtfFeatures="+frac" on the right half · JetBrains Mono',
       [{ text: sample, style: STYLE.body }],
     );
     const s = r.starts[1];
     await face(r.storyId, s, s + sample.length, "JetBrains Mono", 13);
     const [fStart, fEnd] = seg(s, sample, 1);
-    await set(r.storyId, fStart, fEnd, "characterOtfFeatures", txt("frac"));
+    await set(r.storyId, fStart, fEnd, "characterOtfFeatures", txt("+frac"));
   }
 
   // ── recto ───────────────────────────────────────────────────────
@@ -236,19 +230,19 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   );
   elements.push(rHead.frameId);
 
-  // ── Row 6 · ordinals — GSUB metadata vs the metric alternative ──
+  // ── Row 6 · ordinals — GSUB vs the metric alternative ───────────
   {
     const sample = "1st 2nd 3rd 4th | 1st 2nd 3rd 4th | 1st 2nd 3rd 4th";
     const r = await row(
       p(21),
       rRow(0),
-      'ordn · plain | characterOtfFeatures="ordn" (metadata) | characterPosition="OTSuperscript" on the suffixes (rendered, metric)',
+      'ordn · plain | characterOtfFeatures="+ordn" | characterPosition="OTSuperscript" on the suffixes',
       [{ text: sample, style: STYLE.body }],
     );
     const s = r.starts[1];
     await face(r.storyId, s, s + sample.length, "EB Garamond", 15);
     const [mStart, mEnd] = seg(s, sample, 1);
-    await set(r.storyId, mStart, mEnd, "characterOtfFeatures", txt("ordn"));
+    await set(r.storyId, mStart, mEnd, "characterOtfFeatures", txt("+ordn"));
     const [pStart] = seg(s, sample, 2);
     const third = sample.split(" | ")[2];
     for (const m of third.matchAll(/(\d+)(st|nd|rd|th)/g)) {
@@ -296,78 +290,78 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     await sub(sample.indexOf("log2") + 3, 1);
   }
 
-  // ── Row 8 · swash — authoring metadata ──────────────────────────
+  // ── Row 8 · swash ───────────────────────────────────────────────
   {
     const sample = "Rare Kingdoms Answer | Rare Kingdoms Answer";
     const r = await row(
       p(21),
       rRow(2),
-      'swsh · EB Garamond Italic · characterOtfFeatures="swsh" — authoring metadata',
+      'swsh · EB Garamond Italic · characterOtfFeatures="+swsh" on the right half',
       [{ text: sample, style: STYLE.body }],
     );
     const s = r.starts[1];
     await face(r.storyId, s, s + sample.length, "EB Garamond", 15, "Italic");
     const [wStart, wEnd] = seg(s, sample, 1);
-    await set(r.storyId, wStart, wEnd, "characterOtfFeatures", txt("swsh"));
+    await set(r.storyId, wStart, wEnd, "characterOtfFeatures", txt("+swsh"));
   }
 
-  // ── Row 9 · stylistic sets — authoring metadata ─────────────────
+  // ── Row 9 · stylistic sets ──────────────────────────────────────
   {
     const sample = "Quirky Regard gently | Quirky Regard gently";
     const r = await row(
       p(21),
       rRow(3),
-      'ss01 · characterOtfFeatures="ss01" — authoring metadata',
+      'ss01 · characterOtfFeatures="+ss01" on the right half',
       [{ text: sample, style: STYLE.body }],
     );
     const s = r.starts[1];
     await face(r.storyId, s, s + sample.length, "EB Garamond", 15);
     const [xStart, xEnd] = seg(s, sample, 1);
-    await set(r.storyId, xStart, xEnd, "characterOtfFeatures", txt("ss01"));
+    await set(r.storyId, xStart, xEnd, "characterOtfFeatures", txt("+ss01"));
   }
 
-  // ── Row 10 · slashed zero — authoring metadata ──────────────────
+  // ── Row 10 · slashed zero ───────────────────────────────────────
   {
     const sample = "0 100 2026 0x0F | 0 100 2026 0x0F";
     const r = await row(
       p(21),
       rRow(4),
-      'zero · JetBrains Mono (its zero is slashed by design) · characterOtfFeatures="zero" — authoring metadata',
+      'zero · JetBrains Mono (its zero is slashed by design) · characterOtfFeatures="+zero" on the right half',
       [{ text: sample, style: STYLE.body }],
     );
     const s = r.starts[1];
     await face(r.storyId, s, s + sample.length, "JetBrains Mono", 13);
     const [zStart, zEnd] = seg(s, sample, 1);
-    await set(r.storyId, zStart, zEnd, "characterOtfFeatures", txt("zero"));
+    await set(r.storyId, zStart, zEnd, "characterOtfFeatures", txt("+zero"));
   }
 
-  // ── Row 11 · historical forms — not even a discrete toggle ──────
+  // ── Row 11 · historical forms ───────────────────────────────────
   {
     const sample = "his historic listens | his historic listens";
     const r = await row(
       p(21),
       rRow(5),
-      'hist · characterOtfFeatures="hist" — metadata; the discrete OTF lane carries no hist flag at all',
+      'hist · characterOtfFeatures="+hist" on the right half — OTFHistorical',
       [{ text: sample, style: STYLE.body }],
     );
     const s = r.starts[1];
     await face(r.storyId, s, s + sample.length, "EB Garamond", 15);
     const [hStart, hEnd] = seg(s, sample, 1);
-    await set(r.storyId, hStart, hEnd, "characterOtfFeatures", txt("hist"));
+    await set(r.storyId, hStart, hEnd, "characterOtfFeatures", txt("+hist"));
   }
 
   elements.push(
     await marginNote(
       ctx,
       p(20),
-      "characterOtfFeatures stores a tag list the shaper never reads; the raster obeys only the discrete OTF toggles of runs and styles, which no wire door writes. Rows so marked print both states alike → Appendix A.",
+      "characterOtfFeatures writes a run's discrete OTF toggles, the fields IDML's OTF* attributes and the styles set: +tag turns one feature on and keeps the rest. A face without the feature prints the plain glyphs.",
     ),
   );
   elements.push(
     await marginNote(
       ctx,
       p(21),
-      "The GSUB rows here demonstrate the authoring surface, not the substitution: the tag list persists, exports and reads back unchanged. The ordinal and position rows are metric transforms the composer does perform → Appendix A.",
+      "Each GSUB row asks the face for its feature on the right half; the toggles export as OTF* attributes and read back as tags. The position row is the metric alternative to ordinals.",
     ),
   );
 
@@ -383,9 +377,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   );
 
   notes.push(
-    "characterOtfFeatures is authoring metadata only — the shaper consumes discrete OTF toggles (run/character-style), and no wire door writes those discrete flags",
     "characterCase SmallCaps passes text through unchanged (smcp not driven, P-12); AllCaps renders",
-    "paragraph-style OTFFigureStyle never reaches run resolution (paged-scene merge_below_paragraph has no otf arm) — figure-style rows rely on the style definitions only",
   );
 
   return {

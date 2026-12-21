@@ -162,9 +162,10 @@ test.describe("Phase 3 — Character panel (declarative composition)", () => {
   test("AC-CHAR-5 — OpenType chips write characterOtfFeatures over a story range; round-trips @feat:editor-shell.panels.character @feat:typography.font-selection @level:happy", async ({
     page,
   }) => {
-    // W2.4 — the OTF chip row writes the opaque `characterOtfFeatures`
-    // tag string. Drive the underlying path over a homogeneous story
-    // range via `paged.set`; read back via `paged.inspect`; undo.
+    // W2.4 — the OTF chip row writes `characterOtfFeatures`, the tag
+    // view onto the run's discrete OpenType features (engine ADR 134,
+    // amendment 2026-12-21). Drive the underlying path over a
+    // homogeneous story range; read back via `paged.inspect`; undo.
     const result = await page.evaluate(async () => {
       type DebugCanvas = {
         client?: {
@@ -216,10 +217,16 @@ test.describe("Phase 3 — Character panel (declarative composition)", () => {
         );
       };
 
+      const get = async (path: string) =>
+        await dbg
+          .client!.executeScript(
+            `paged.get(${JSON.stringify(addr)}, ${JSON.stringify(path)});`,
+          )
+          .then((r) => JSON.parse(r.output[0] ?? "null")?.value ?? null);
+
       const before = await readOtf();
-      // Write the tag string the chip row produces (Frac + Ordn →
-      // "frac ordn") through the same setElementProperty op the chip's
-      // onCommit takes.
+      // Write a whole feature set (Frac + Ordn, nothing else) through the
+      // same setElementProperty op the chip's onCommit takes.
       await dbg.client.mutate({
         op: "setElementProperty",
         args: {
@@ -230,16 +237,79 @@ test.describe("Phase 3 — Character panel (declarative composition)", () => {
       });
       await new Promise((r) => setTimeout(r, 30));
       const after = await readOtf();
+      // Not a string of its own: the set turned the run's ligatures off,
+      // the field `characterLigatures` reads.
+      const ligaturesAfter = await get("characterLigatures");
 
       await dbg.client.undo();
       await new Promise((r) => setTimeout(r, 30));
       const restored = await readOtf();
+      const ligaturesRestored = await get("characterLigatures");
 
-      return { before, after, restored };
+      return { before, after, ligaturesAfter, restored, ligaturesRestored };
     });
 
     expect(result).not.toBeNull();
     expect(result!.after).toBe("frac ordn");
+    expect(result!.ligaturesAfter).toBe(false);
     expect(result!.restored).toBe(result!.before);
+    expect(result!.ligaturesRestored).toBe(true);
+  });
+
+  test("AC-CHAR-6 — an OpenType chip turns its feature on in the text and leaves the others @feat:editor-shell.panels.character @feat:typography.font-selection @level:happy", async ({
+    page,
+  }) => {
+    // Engine ADR 134, amendment 2026-12-21: the Frac chip writes `+frac`;
+    // the engine answers from the discrete model the shaper uses, so the
+    // feature reads back on while ligatures, which the chip did not name,
+    // stay on.
+    type Dbg = {
+      client: {
+        executeScript(src: string): Promise<{ output: string[] }>;
+      };
+      setContentSelection(
+        sel: { storyId: string; start: number; end: number } | null,
+      ): void;
+    };
+    const addr = await page.evaluate(async () => {
+      const dbg = (window as unknown as { __canvas: Dbg }).__canvas;
+      const stories = await dbg.client
+        .executeScript("paged.stories()")
+        .then((r) => JSON.parse(r.output[0] ?? "[]"));
+      const story = stories.find(
+        (s: { characterCount: number }) => s.characterCount > 0,
+      ) as { selfId: string; characterCount: number } | undefined;
+      if (!story) return null;
+      const end = Math.min(story.characterCount, 4);
+      dbg.setContentSelection({ storyId: story.selfId, start: 0, end });
+      return `storyRange:${story.selfId}@0..${end}`;
+    });
+    expect(addr).not.toBeNull();
+    const get = (path: string) =>
+      page.evaluate(
+        async ([a, p]) => {
+          const dbg = (window as unknown as { __canvas: Dbg }).__canvas;
+          const r = await dbg.client.executeScript(
+            `paged.get(${JSON.stringify(a)}, ${JSON.stringify(p)});`,
+          );
+          return JSON.parse(r.output[0] ?? "null")?.value ?? null;
+        },
+        [addr!, path] as const,
+      );
+    const frac = page.locator(
+      '[data-character-panel="ready"] [data-opentype-chip="Frac"]',
+    );
+    await expect(frac).toBeEnabled();
+    await expect(frac).toHaveAttribute("aria-pressed", "false");
+    await frac.click();
+    await expect
+      .poll(async () => String(await get("characterOtfFeatures")))
+      .toContain("frac");
+    await expect(frac).toHaveAttribute("aria-pressed", "true");
+    expect(await get("characterLigatures")).toBe(true);
+    await frac.click();
+    await expect
+      .poll(async () => String(await get("characterOtfFeatures")))
+      .not.toContain("frac");
   });
 });
