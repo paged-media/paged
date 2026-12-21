@@ -28,6 +28,11 @@ on:
     # 03:17 UTC — off the top of the hour, after the day's merges.
     - cron: "17 3 * * *"
   workflow_dispatch:
+    inputs:
+      gpu_only:
+        description: "Only paged.image's GPU journeys, without the showcase (to check a fix to them)"
+        type: boolean
+        default: false
 
 concurrency:
   group: editor-showcase-${{ github.event_name == 'schedule' && 'nightly' || github.run_id }}
@@ -132,6 +137,7 @@ jobs:
       # 404 for it), the step warns and the assembly reports the axis
       # UNAVAILABLE — never a pass, never a red build for a missing secret.
       - name: fetch the capability record
+        if: ${{ !inputs.gpu_only }}
         working-directory: .
         env:
           GH_TOKEN: ${{ secrets.DOCS_SOURCES_TOKEN || secrets.STATE_DISPATCH_TOKEN || github.token }}
@@ -152,11 +158,12 @@ jobs:
       # No retries: a chapter failure is deterministic, and its retry
       # re-ran a 30-minute chapter only to fail the same way.
       - name: build the document (chaptered)
+        if: ${{ !inputs.gpu_only }}
         run: npx playwright test --project=showcase --retries=0
         working-directory: apps/editor/apps/canvas
 
       - name: upload artifacts
-        if: always()
+        if: ${{ always() && !inputs.gpu_only }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: annual-${{ github.run_number }}
