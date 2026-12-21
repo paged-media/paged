@@ -19,13 +19,13 @@
     "rows": 1720,
     "elements": 144,
     "attributes": 772,
-    "imported": 1497,
+    "imported": 1498,
     "exported": 1244,
-    "importedAndExported": 1021,
+    "importedAndExported": 1022,
     "importOnly": 476,
-    "exportOnly": 223,
+    "exportOnly": 222,
     "propertiesChild": 61,
-    "importerReadSites": 1123,
+    "importerReadSites": 1124,
     "exporterWriteSites": 1229,
     "unresolved": 0,
     "partRows": 4150,
@@ -34,14 +34,14 @@
   },
   "metrics": {
     "weightedImport": {
-      "covered": 138230,
+      "covered": 138495,
       "total": 633952,
-      "value": 0.218045
+      "value": 0.218463
     },
     "impactImport": {
-      "covered": 28789,
+      "covered": 28792,
       "total": 54667,
-      "value": 0.526625
+      "value": 0.52668
     },
     "weightedExport": {
       "covered": 99800,
@@ -14037,22 +14037,25 @@
       "element": "Guide",
       "attribute": "FitToPage",
       "kind": "attr",
-      "importerField": null,
-      "coarseType": null,
-      "imported": false,
+      "importerField": "RulerGuide.spread",
+      "coarseType": "string",
+      "imported": true,
       "exported": true,
-      "importParts": [],
+      "importParts": [
+        "MasterSpreads",
+        "Spreads"
+      ],
       "exportParts": [
         "MasterSpreads",
         "Spreads"
       ],
       "source": {
-        "file": "crates/idml-export/src/guides.rs",
-        "line": 195
+        "file": "crates/idml-import/src/spread.rs",
+        "line": 1196
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 195
+        "line": 196
       }
     },
     {
@@ -14070,11 +14073,11 @@
       ],
       "source": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 203
+        "line": 204
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 203
+        "line": 204
       }
     },
     {
@@ -14092,11 +14095,11 @@
       ],
       "source": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 204
+        "line": 205
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 204
+        "line": 205
       }
     },
     {
@@ -14114,11 +14117,11 @@
       ],
       "source": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 200
+        "line": 201
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 200
+        "line": 201
       }
     },
     {
@@ -14139,7 +14142,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1176
+        "line": 1174
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
@@ -14164,7 +14167,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1196
+        "line": 1194
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
@@ -14189,7 +14192,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1175
+        "line": 1173
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
@@ -14236,7 +14239,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1183
+        "line": 1181
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
@@ -14261,7 +14264,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/spread.rs",
-        "line": 1189
+        "line": 1187
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
@@ -14283,11 +14286,11 @@
       ],
       "source": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 196
+        "line": 197
       },
       "exportSource": {
         "file": "crates/idml-export/src/guides.rs",
-        "line": 196
+        "line": 197
       }
     },
     {
@@ -43159,8 +43162,8 @@
     {"part":"MasterSpreads","element":"Group","attribute":"Visible","kind":"attr","docCount":164,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Spreads","element":"Group","attribute":"Visible","kind":"attr","docCount":67,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Stories","element":"Group","attribute":"Visible","kind":"attr","docCount":1,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
-    {"part":"MasterSpreads","element":"Guide","attribute":"FitToPage","kind":"attr","docCount":202,"nonModalDocs":2,"imported":false,"exported":true,"readElsewhere":false},
-    {"part":"Spreads","element":"Guide","attribute":"FitToPage","kind":"attr","docCount":63,"nonModalDocs":1,"imported":false,"exported":true,"readElsewhere":false},
+    {"part":"MasterSpreads","element":"Guide","attribute":"FitToPage","kind":"attr","docCount":202,"nonModalDocs":2,"imported":true,"exported":true,"readElsewhere":false},
+    {"part":"Spreads","element":"Guide","attribute":"FitToPage","kind":"attr","docCount":63,"nonModalDocs":1,"imported":true,"exported":true,"readElsewhere":false},
     {"part":"MasterSpreads","element":"Guide","attribute":"GuideColor","kind":"properties-child","docCount":202,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Spreads","element":"Guide","attribute":"GuideColor","kind":"properties-child","docCount":63,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"MasterSpreads","element":"Guide","attribute":"GuideType","kind":"attr","docCount":201,"nonModalDocs":0,"imported":false,"exported":true,"readElsewhere":false},
