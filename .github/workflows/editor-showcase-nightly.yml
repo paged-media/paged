@@ -51,7 +51,10 @@ jobs:
   build-annual:
     name: build the reference document (macOS, WebGPU)
     runs-on: macos-latest
-    timeout-minutes: 180
+    # A cold run (the engine and module wasm built here, about 75 minutes)
+    # plus the build (about 90) and the image GPU and perf steps (about 10)
+    # comes to just over three hours; a warm one to under two.
+    timeout-minutes: 210
     steps:
       # One checkout of the repository: editor (apps/editor) and engine
       # (engine/core) are both in it.
