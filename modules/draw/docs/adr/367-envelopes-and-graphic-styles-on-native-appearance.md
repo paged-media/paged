@@ -114,3 +114,9 @@ says about the migration: the stack model, `appearance-native.ts`'s conversion a
 `appearance-migrate.ts`, which move a document's old metadata stacks onto the native appearance
 when it opens, the group bake and its release, and the graphic styles that read and write the
 native list.
+
+## Amendment (2026-12-21): the migrations are part of opening
+
+The appearance and symbol migrations run inside `host.document.whileOpening` (editor ADR 1203,
+amendment 3; `commands/opening.ts`): a document that read as its file before they ran still
+reads so after them, instead of opening as "Unsaved changes". Their undo steps stay.

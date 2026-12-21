@@ -60,6 +60,7 @@ import {
 
 import { insertPathMutationFor } from "../handlers/insert-path";
 import { hostHere } from "../open-document";
+import { asPartOfOpening } from "./opening";
 import { resolveTargetPage } from "../target-page";
 import { batchMutationFor, bindCreatedMutationFor } from "./batch-handles";
 import { bindMinted, mutateMinting } from "./minted";
@@ -342,7 +343,7 @@ export function installSymbolMigration(host: BundleHost): {
   const run = () => {
     const here = hostHere(host);
     chain = chain
-      .then(() => migrateSymbolLibrary(here))
+      .then(() => asPartOfOpening(here, () => migrateSymbolLibrary(here)))
       .then(
         () => undefined,
         (e) => host.log.warn(`Migrate symbols: ${String(e)}`),

@@ -34,7 +34,7 @@
 // height and centred, so it spans x 125–325 pt, y 120–320 pt, and the
 // image centre sits at the frame centre (225, 220).
 
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { screenPoint } from "../../e2e/harness/viewport";
 import { Designer } from "../driver/designer";
@@ -292,4 +292,20 @@ export async function primeStatus(
   await expect
     .poll(() => statusText(page), { timeout: 10_000 })
     .toContain("No pattern defined");
+}
+
+/** Skip a step that only WebGPU kernels can take when the canvas runs on
+ *  the CPU, saying why. A lane that must have WebGPU (`PAGED_REQUIRE_GPU=1`:
+ *  the showcase's nightly macOS job) fails instead, so it never reads green
+ *  for having skipped. */
+export async function gpuOrSkip(
+  designer: Designer,
+  reason: string,
+): Promise<void> {
+  if (await designer.gpuActive()) return;
+  if (process.env.PAGED_REQUIRE_GPU === "1")
+    throw new Error(
+      `PAGED_REQUIRE_GPU=1, but the canvas runs on the CPU: ${reason}`,
+    );
+  test.skip(true, reason);
 }

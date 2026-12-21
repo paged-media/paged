@@ -19,13 +19,14 @@
 
 // Proof view's badge over the canvas (editor ADR "Editing aids and Proof
 // view"; the redesign strategy's §4.5): what the proof shows and what it
-// cannot promise. The current page's trim and bleed, which of them the
-// mask lets through (Proof view: the trim; Bleed: the bleed), and that
+// cannot promise. The current page's trim and bleed in the editor's unit
+// and the locale's decimal mark (as the rulers and fields show them), which of them the mask lets through (Proof view: the trim; Bleed: the bleed), and that
 // screen colours are not a colour-managed proof unless Proof colors is on.
 // Leaving Proof view is one click; the selection is never touched.
 
 import type { CSSProperties } from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { decimalSeparator, lengthIn, useDocumentUnit } from "@paged-media/ui";
 
 import { useCollection } from "../../catalog/use-collection";
 import { isProofMode } from "../../state/editing-aids";
@@ -34,8 +35,8 @@ import { useCurrentPage } from "../../state/use-current-page";
 
 const M = defineMessages("shell.proofBadge", {
   title: "Proof view",
-  trim: "Trim {w} × {h} pt",
-  bleed: "Bleed {b} pt",
+  trim: "Trim {size}",
+  bleed: "Bleed {b}",
   noBleed: "No bleed",
   showsTrim: "shows the trim",
   showsBleed: "shows the bleed",
@@ -52,10 +53,11 @@ interface PageFacts {
   bleedRightPt?: number;
 }
 
-const pt = (v: number) => String(Math.round(v * 100) / 100);
-
 export function ProofBadge() {
   const strings = useStrings();
+  const unit = useDocumentUnit();
+  const decimal = decimalSeparator(strings.locale);
+  const len = (pt: number) => String(lengthIn(pt, unit)).replace(".", decimal);
   const screen = useOptionalScreenMode();
   const current = useCurrentPage();
   const pages = useCollection<PageFacts>("pages");
@@ -77,12 +79,14 @@ export function ProofBadge() {
       <strong>{strings.t(M.title)}</strong>
       {page?.sizePt && (
         <span data-proof-trim-size="">
-          {strings.t(M.trim, { w: pt(page.sizePt[0]), h: pt(page.sizePt[1]) })}
+          {strings.t(M.trim, {
+            size: `${len(page.sizePt[0])} × ${len(page.sizePt[1])} ${unit}`,
+          })}
         </span>
       )}
       <span data-proof-bleed="">
         {bleed > 0
-          ? strings.t(M.bleed, { b: pt(bleed) })
+          ? strings.t(M.bleed, { b: `${len(bleed)} ${unit}` })
           : strings.t(M.noBleed)}
         {" · "}
         {strings.t(withBleed ? M.showsBleed : M.showsTrim)}

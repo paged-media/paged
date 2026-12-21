@@ -231,20 +231,19 @@ export default defineConfig({
       // (WebGPU/Vello) — proving every workflow runs on GPU, not just the CPU
       // fallback the bundled-Chromium `journeys` lane exercises.
       //
-      // LOCAL LANE, GATING NOTHING — say so plainly, because the specs that
-      // defer to it used to read as though it were a CI gate. It needs real
-      // Chrome (`channel: "chrome"`) and `--use-angle=metal`, so it cannot
-      // run on the Linux CI runners, and no workflow invokes it. Anything
-      // that skips with "verified on journeys-gpu" is therefore verified
-      // only when a human runs it on a Mac:
+      // It needs real Chrome (`channel: "chrome"`) and `--use-angle=metal`,
+      // so it cannot run on the Linux CI runners. The showcase's nightly
+      // macOS job (`editor-showcase-nightly.yml`) runs the image families
+      // journey here with `PAGED_REQUIRE_GPU=1`, which fails a GPU-only test
+      // that finds no WebGPU instead of skipping it; that gates the
+      // Direct Layout claims of paged.image's GPU-only kernels (10.13 to
+      // 10.16, 10.18, 10.20) every night. Everything else that defers here
+      // is verified only when someone runs the lane on a Mac:
       //
       //     bun run --filter paged-canvas test:journeys:gpu
       //
-      // Keep it — it works, and it is the only place paged.image's GPU-only
-      // kernels are render-verified end-to-end — but do not treat a green
-      // `journeys` run as covering anything that defers here. Standing up a
-      // GPU-capable CI lane (scheduled macOS runner, or Linux + a software
-      // adapter) is the open follow-up.
+      // Do not treat a green `journeys` run as covering anything that
+      // defers here.
       testMatch: "**/*.journey.spec.ts",
       snapshotPathTemplate:
         "{testDir}/__screenshots__/{testFileName}/{arg}-{projectName}-{platform}{ext}",

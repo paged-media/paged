@@ -617,7 +617,8 @@ export function GroupHeader({
     e.preventDefault();
     focusTab(next);
   };
-  const groupName = title(tabs[0] ?? "");
+  // The group is named by the panel it shows, as its splitter and "⋯" are.
+  const groupName = title(active ?? tabs[0] ?? "");
   const dockSide =
     (Object.entries(layout.workspace.docks).find(([, d]) =>
       d.groups.some((g) => g.id === group.id),
