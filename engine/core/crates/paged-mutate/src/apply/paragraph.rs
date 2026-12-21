@@ -1347,9 +1347,15 @@ pub(super) fn apply_character_field_on_run(
         PropertyPath::CharacterLanguage => {
             set_run_text_field(run, path, value, |r| &mut r.applied_language)
         }
-        PropertyPath::CharacterOtfFeatures => {
-            set_run_text_field(run, path, value, |r| &mut r.otf_features)
-        }
+        // Engine ADR 134 (amendment 2026-12-21) — the tag view onto the
+        // run's discrete features; with no document at hand, over the
+        // cascade's bottom (a range write passes the run's styles).
+        PropertyPath::CharacterOtfFeatures => super::otf_features::set_run_otf_features(
+            run,
+            path,
+            value,
+            &paged_model::otf_tags::OtfSettings::default(),
+        ),
         // W0.1 — numeric character properties. `Value::Length(None)`
         // clears the per-run override (inherit from the cascade);
         // the captured prior `Option<f32>` round-trips bytewise.

@@ -276,7 +276,11 @@ describe("Character panel: every control writes the selected text", () => {
     expect(select.value).toBe("Courier");
   });
 
-  test("OpenType chips toggle their tag in the feature string, in chip order", async () => {
+  // Engine ADR 134 (amendment 2026-12-21): `characterOtfFeatures` is the
+  // tag view onto the run's discrete OpenType features. A chip writes one
+  // edit (`+frac` / `-frac`); what it reads back comes from the model the
+  // shaper uses, the same field `characterLigatures` reads.
+  test("OpenType chips turn their feature on and off in the text, the others kept", async () => {
     covers("panel:paged.character");
     const h = await mount();
     await h.selectText(h.scene.storyId, 0, 5);
@@ -284,28 +288,80 @@ describe("Character panel: every control writes the selected text", () => {
       h.root.querySelector<HTMLButtonElement>(
         `[data-opentype-chip="${label}"]`,
       )!;
+    const otf = (value: string) => ({ type: "text", value });
+    // Ligatures and contextual alternates are on until something turns
+    // them off: the Liga chip says so.
+    expect(await h.get(range(h), "characterOtfFeatures")).toEqual(
+      otf("liga calt"),
+    );
+    expect(chip("Liga").getAttribute("aria-pressed")).toBe("true");
+    expect(chip("Frac").getAttribute("aria-pressed")).toBe("false");
     let from = h.mark();
     await h.click(chip("Frac"));
     expect(h.mutations(from)).toEqual([
-      set(range(h), "characterOtfFeatures", { type: "text", value: "frac" }),
+      set(range(h), "characterOtfFeatures", otf("+frac")),
     ] as never);
     expect(chip("Frac").getAttribute("aria-pressed")).toBe("true");
     from = h.mark();
     await h.click(chip("Liga"));
     expect(h.mutations(from)).toEqual([
-      set(range(h), "characterOtfFeatures", {
-        type: "text",
-        value: "liga frac",
-      }),
+      set(range(h), "characterOtfFeatures", otf("-liga")),
     ] as never);
+    expect(chip("Liga").getAttribute("aria-pressed")).toBe("false");
+    expect(await h.get(range(h), "characterOtfFeatures")).toEqual(
+      otf("calt frac"),
+    );
+    // One field, two doors: the chip turned the run's ligatures off.
+    expect(await h.get(range(h), "characterLigatures")).toEqual({
+      type: "bool",
+      value: false,
+    });
     from = h.mark();
     await h.click(chip("Frac"));
     expect(h.mutations(from)).toEqual([
-      set(range(h), "characterOtfFeatures", { type: "text", value: "liga" }),
+      set(range(h), "characterOtfFeatures", otf("-frac")),
     ] as never);
-    expect(await h.get(range(h), "characterOtfFeatures")).toEqual({
+    expect(await h.get(range(h), "characterOtfFeatures")).toEqual(otf("calt"));
+    // And back through the other door: the Liga chip follows.
+    await h.mutate(
+      set(range(h), "characterLigatures", {
+        type: "bool",
+        value: true,
+      }) as never,
+    );
+    await h.selectText(h.scene.storyId, 0, 5);
+    expect(chip("Liga").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  test("an OpenType chip over mixed text turns its feature on and leaves the others", async () => {
+    covers("panel:paged.character");
+    const h = await mount();
+    await h.mutate(
+      set(range(h), "characterOtfFeatures", {
+        type: "text",
+        value: "+frac",
+      }) as never,
+    );
+    await h.selectText(h.scene.storyId, 0, 11);
+    const ordn = h.root.querySelector<HTMLButtonElement>(
+      '[data-opentype-chip="Ordn"]',
+    )!;
+    const from = h.mark();
+    await h.click(ordn);
+    expect(h.mutations(from)).toEqual([
+      set(range(h, 0, 11), "characterOtfFeatures", {
+        type: "text",
+        value: "+ordn",
+      }),
+    ] as never);
+    // "Hello" keeps its fractions; both words gain ordinals.
+    expect(await h.get(range(h, 0, 5), "characterOtfFeatures")).toEqual({
       type: "text",
-      value: "liga",
+      value: "liga calt frac ordn",
+    });
+    expect(await h.get(range(h, 6, 11), "characterOtfFeatures")).toEqual({
+      type: "text",
+      value: "liga calt ordn",
     });
   });
 

@@ -77,6 +77,9 @@ repeated here.
   bags).
 - **IDML:** references are decoded once on import and escaped once on export; edited
   swatches are written; a vertical guide on a right-hand page lies where InDesign has it.
+- **Engine and editor:** the OpenType chips and controls (`characterOtfFeatures`) set the
+  run's OpenType features, which print and export as `OTF*` attributes; they were stored and
+  changed nothing. A value of `+tag` / `-tag` changes one feature and keeps the rest.
 - **Editor:** a restored checkpoint is discarded only after the new one is written;
   library saves hold a lock across tabs; an engine trap is fatal instead of leaving a
   half-working editor.

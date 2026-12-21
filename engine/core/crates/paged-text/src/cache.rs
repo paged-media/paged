@@ -605,6 +605,8 @@ fn figure_style_tag(f: FigureStyle) -> u32 {
         FigureStyle::ProportionalLining => 4,
         FigureStyle::TabularOldstyle => 5,
         FigureStyle::ProportionalOldstyle => 6,
+        FigureStyle::Tabular => 7,
+        FigureStyle::Proportional => 8,
     }
 }
 

@@ -27,6 +27,7 @@ mod mesh_fill;
 mod move_to_spread;
 mod object_style_corners;
 mod offset_compound_oracle;
+mod otf_features_render;
 mod oval_bounds;
 mod page_canvas_origin;
 mod page_ids;

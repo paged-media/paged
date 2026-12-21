@@ -30,10 +30,11 @@
 //     select is hand-wired here, committing `characterFontFamily`
 //     (W2.1, 2026-06-06).
 //   • OpenType — the deep1 card's OPENTYPE chip row. W2.4
-//     (2026-06-07): each chip now WRITES the run's
-//     `characterOtfFeatures` — an opaque space-separated tag string
-//     owned by the mutate API. A chip toggles the presence of its tag
-//     (e.g. Frac ⇒ `frac`) in that string, preserving any other tags.
+//     (2026-06-07): each chip WRITES the run's `characterOtfFeatures`,
+//     the engine's tag view onto its discrete OpenType features (engine
+//     ADR 134, amendment 2026-12-21). A chip shows whether its tag
+//     (e.g. Frac ⇒ `frac`) is on and writes `+frac` / `-frac`, which
+//     leaves every other feature as it is.
 //
 // ADR 023 phase C/D — THE VALUE AXIS. This panel is REWIRED, not
 // rewritten, and the rewiring is not in this file: `useBindings`
@@ -56,8 +57,8 @@
 // ADR 323 — every field is an object-model field. The 16 composition
 // fields are migrated `PropertyField`s (character.composition.ts); the two
 // bespoke surfaces keep their widgets (a family select over the `fonts`
-// collection; chips that toggle one tag inside the `characterOtfFeatures`
-// string) but read/write through `host.objects` (`useObjectBinding`)
+// collection; chips that toggle one tag of `characterOtfFeatures`)
+// but read/write through `host.objects` (`useObjectBinding`)
 // inside an `ObjectFieldFrame` ("Bind to data…" + badges). The ADR 023
 // provider claim still answers first, inside `useObjectProperty`.
 
@@ -83,9 +84,9 @@ import type { ElementId, FontSummary, Value } from "@paged-media/client";
 import { appCatalogRegistry } from "../catalog-registry";
 import { characterComposition } from "./character.composition";
 import {
+  featureEdit,
   featureTags,
   OPENTYPE_FEATURES,
-  withFeature,
 } from "./opentype-features";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -102,8 +103,8 @@ const M = defineMessages("app.characterPanel", {
   selectFrameText: "Select text in frame",
 });
 
-// W2.4 — each chip toggles its OpenType feature's tag in the
-// `characterOtfFeatures` string (`./opentype-features.ts`, the table the
+// W2.4 — each chip toggles its OpenType feature through its tag of
+// `characterOtfFeatures` (`./opentype-features.ts`, the table the
 // control bar's OpenType controls share). Each chip names its feature
 // beside an example of what it sets (Direct Layout 17.02).
 
@@ -111,8 +112,8 @@ const OTF_BINDING = {
   otf: { scope: "content" as const, path: "characterOtfFeatures" },
 };
 
-/** OpenType feature chips — each toggles its tag in the run's
- *  `characterOtfFeatures` string, preserving the other tags (W2.4). */
+/** OpenType feature chips — each turns its feature on or off in the
+ *  text (`+tag` / `-tag` of `characterOtfFeatures`), the others kept. */
 function OpenTypeChips() {
   const strings = useStrings();
   const otf = useObjectBinding(OTF_BINDING.otf);
@@ -123,7 +124,7 @@ function OpenTypeChips() {
     if (disabled) return;
     otf.onCommit?.({
       type: "text",
-      value: withFeature(active, tag, !active.has(tag)),
+      value: featureEdit(tag, !active.has(tag)),
     } as Value);
   };
   return (

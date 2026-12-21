@@ -49,8 +49,8 @@ fn push_bools(out: &mut Vec<(&'static str, String)>, attrs: &[(&'static str, Opt
 }
 
 /// The discrete `OTF*` toggles, as attributes (InDesign spells them so on
-/// a `<ParagraphStyle>` as on a `<CharacterStyle>`).
-fn push_otf(out: &mut Vec<(&'static str, String)>, otf: &idml_import::OtfFeatures) {
+/// a `<ParagraphStyle>` and a `<CharacterStyle>` as on a range).
+pub(crate) fn push_otf(out: &mut Vec<(&'static str, String)>, otf: &idml_import::OtfFeatures) {
     push_bools(
         out,
         &[
@@ -66,9 +66,57 @@ fn push_otf(out: &mut Vec<(&'static str, String)>, otf: &idml_import::OtfFeature
             ("OTFProportionalMetrics", otf.proportional_metrics),
         ],
     );
-    push_strs(out, &[("OTFFigureStyle", &otf.figure_style)]);
+    if let Some(s) = &otf.figure_style {
+        out.push(("OTFFigureStyle", idml_figure_style(s).to_string()));
+    }
     if let Some(n) = otf.stylistic_sets {
         out.push(("OTFStylisticSets", n.to_string()));
+    }
+}
+
+/// A figure style as IDML spells it. The model's one-axis styles
+/// (`paged_model::otf_tags::FIGURE_STYLES`, which the tag view of a run's
+/// features writes) have no IDML value; each is written as its nearest:
+/// a face's own lining figures are mostly tabular, its oldstyle ones
+/// proportional.
+fn idml_figure_style(s: &str) -> &str {
+    match s {
+        "Lining" | "Tabular" => "TabularLining",
+        "OldStyle" | "Oldstyle" => "ProportionalOldstyle",
+        "Proportional" => "ProportionalLining",
+        idml => idml,
+    }
+}
+
+/// A range's discrete `OTF*` attribute against the model (engine ADR 134,
+/// amendment 2026-12-21): `characterOtfFeatures` writes them, so a source
+/// range's attribute follows an edit; a source spelling of the model's
+/// value keeps its bytes.
+pub(crate) fn otf_patch(
+    key: &[u8],
+    raw: Option<&str>,
+    otf: &idml_import::OtfFeatures,
+) -> Option<Patch> {
+    let flag = |v: Option<bool>| Some(preserving_bool_patch(raw, v));
+    match key {
+        b"OTFFraction" => flag(otf.fraction),
+        b"OTFOrdinal" => flag(otf.ordinal),
+        b"OTFSwash" => flag(otf.swash),
+        b"OTFDiscretionaryLigature" => flag(otf.discretionary_ligatures),
+        b"OTFSlashedZero" => flag(otf.slashed_zero),
+        b"OTFTitling" => flag(otf.titling),
+        b"OTFContextualAlternate" => flag(otf.contextual_alternates),
+        b"OTFStylisticAlternate" => flag(otf.stylistic_alternate),
+        b"OTFHistorical" => flag(otf.historical),
+        b"OTFProportionalMetrics" => flag(otf.proportional_metrics),
+        // The source's own spelling of the model's value stays as it is.
+        b"OTFFigureStyle" => Some(match otf.figure_style.as_deref() {
+            Some(s) if raw == Some(s) => Patch::Keep,
+            Some(s) => Patch::Set(idml_figure_style(s).to_string()),
+            None => Patch::Remove,
+        }),
+        b"OTFStylisticSets" => Some(opt_i32_patch(raw, otf.stylistic_sets)),
+        _ => None,
     }
 }
 

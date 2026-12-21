@@ -44,9 +44,9 @@ import { t, useStrings } from "@paged-media/strings";
 
 import { JustificationButtons } from "./justification";
 import {
+  featureEdit,
   featureTags,
   OPENTYPE_FEATURES,
-  withFeature,
 } from "../../panels/type/opentype-features";
 import { FontFace, FontFamily } from "./font";
 import { Ink } from "./ink";
@@ -63,8 +63,9 @@ import { PICK } from "./picker-messages";
 import { CharacterStyle, NextText, ParagraphStyle } from "./styles";
 
 /** One OpenType feature of the selected text, on or off (07.05, 07.06):
- *  its tag in the runs' `characterOtfFeatures`, the other tags kept, as
- *  the Character panel's chips write it. One commit, one undo step. */
+ *  its tag of `characterOtfFeatures` (`+tag` / `-tag`, every other
+ *  feature kept), as the Character panel's chips write it. Over mixed
+ *  text it turns the feature on. One commit, one undo step. */
 function OpenTypeFeature({ tag }: { tag: "frac" | "ordn" }) {
   const strings = useStrings();
   const field = useObjectProperty({
@@ -84,7 +85,7 @@ function OpenTypeFeature({ tag }: { tag: "frac" | "ordn" }) {
       aria-pressed={mixed ? "mixed" : on}
       title={feature.example}
       disabled={!commit}
-      onClick={() => void commit?.(withFeature(tags, tag, !on))}
+      onClick={() => void commit?.(featureEdit(tag, !on))}
       className="pg-bar-button"
     >
       <span aria-hidden="true" style={{ fontFamily: "var(--font-mono)" }}>

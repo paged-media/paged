@@ -380,6 +380,43 @@ describe("More, Customize and the boundary", () => {
     ).toEqual(["paged.layout.ligatures"]);
   });
 
+  test("a group the bar shows as its label opens in More with its fields, and More's search finds them", async () => {
+    const h = await mount();
+    await h.select([h.scene.rect]);
+    // Narrow the window until a group folds to its label and summary.
+    let label: HTMLElement | null = null;
+    for (let w = 1680; w >= 400 && !label; w -= 40) {
+      await h.act(() => width.set(w));
+      label = bar(h).querySelector<HTMLElement>('[data-bar-mode="label"]');
+    }
+    expect(label).not.toBeNull();
+    const id = label!.getAttribute("data-bar-entry")!;
+    await press(h, label!.querySelector("[data-bar-label-open]"));
+    const pop = () => bar(h).querySelector("[data-more-popover]")!;
+    const section = pop().querySelector(
+      `[data-more-entry="${CSS.escape(id)}"]`,
+    );
+    expect(section).not.toBeNull();
+    const fields = [...section!.querySelectorAll("[data-bar-field]")].map((f) =>
+      f.getAttribute("data-bar-field")!,
+    );
+    expect(fields.length).toBeGreaterThan(0);
+    // Searched by a field's own name from an empty query, it is found too.
+    const search = pop().querySelector<HTMLInputElement>("[data-more-search]")!;
+    await h.user.clear(search);
+    const name = section!
+      .querySelector(`[data-bar-field="${CSS.escape(fields[0]!)}"]`)!
+      .closest("[data-bar-field]")!
+      .querySelector(".pg-bar-label-name")!.textContent!;
+    await h.user.type(search, name);
+    await h.settle();
+    expect(
+      [...pop().querySelectorAll("[data-bar-field]")].map((f) =>
+        f.getAttribute("data-bar-field"),
+      ),
+    ).toContain(fields[0]);
+  });
+
   test("DL-07.05 — tracking typed on the bar moves into More with its draft and focus; Escape reverts it to −20, the words stay selected, no undo step", async () => {
     const h = await mount();
     await h.selectText(h.scene.storyId, 0, 11);

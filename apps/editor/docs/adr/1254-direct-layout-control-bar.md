@@ -418,3 +418,14 @@ The bar is drawn as the brief's reference scene and its 77 toolbar pictures show
   together could be wider than the group they stood for.
 - **Room freed by a later step goes to the highest-ranked group in More**, and no further than the
   first that fits in no form, so narrowing the bar never brings a group back.
+
+## Amendment 2026-12-21: the OpenType controls write one feature
+
+`characterOtfFeatures` became the engine's tag view onto a run's discrete OpenType features
+(engine ADR 134, amendment 2026-12-21): what Fractions, Ordinals and the Character panel's chips
+set now prints and exports. Each control writes one edit, `+frac` or `-frac`
+(`featureEdit` in `panels/type/opentype-features.ts`), not the tag list with its tag added or
+taken out, so a control over mixed text turns its feature on and leaves the text's other features
+as they are, and one over text whose style sets other features does not spell those on the run.
+A read lists the features on, ligatures and contextual alternates included, so the Ligatures chip
+shows plain text as set with ligatures.

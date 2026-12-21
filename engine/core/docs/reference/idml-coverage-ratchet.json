@@ -18,9 +18,9 @@
       "value": 0.526625
     },
     "weightedExport": {
-      "covered": 99788,
+      "covered": 99800,
       "total": 633952,
-      "value": 0.157406
+      "value": 0.157425
     },
     "misplacedReads": 30,
     "unseenReads": 438,
@@ -2082,6 +2082,10 @@
     "Stories|CharacterStyleRange@HorizontalScale|attr",
     "Stories|CharacterStyleRange@KerningMethod|attr",
     "Stories|CharacterStyleRange@Ligatures|attr",
+    "Stories|CharacterStyleRange@OTFContextualAlternate|attr",
+    "Stories|CharacterStyleRange@OTFFigureStyle|attr",
+    "Stories|CharacterStyleRange@OTFFraction|attr",
+    "Stories|CharacterStyleRange@OTFOrdinal|attr",
     "Stories|CharacterStyleRange@PageNumberType|attr",
     "Stories|CharacterStyleRange@PointSize|attr",
     "Stories|CharacterStyleRange@Position|attr",

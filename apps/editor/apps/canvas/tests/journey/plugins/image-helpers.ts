@@ -34,8 +34,10 @@
 // height and centred, so it spans x 125–325 pt, y 120–320 pt, and the
 // image centre sits at the frame centre (225, 220).
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { region } from "../../drivers/bar";
+import { scopeOf } from "../../drivers/scope";
 import { screenPoint } from "../../e2e/harness/viewport";
 import { Designer } from "../driver/designer";
 
@@ -308,4 +310,43 @@ export async function gpuOrSkip(
       `PAGED_REQUIRE_GPU=1, but the canvas runs on the CPU: ${reason}`,
     );
   test.skip(true, reason);
+}
+
+/** A tool option of the tool in hand (`input[data-tool-option="size"]`),
+ *  where the bar shows it: on the bar, or in More when the window's width
+ *  folds its group (a 1280-wide window folds the image's brush and shape
+ *  groups to their labels). More is searched for the option's `name`,
+ *  which finds a field of a folded group too. `close` shuts More again
+ *  with its Done button: Escape would also reach the image context. */
+export async function toolOption(
+  page: Page,
+  key: string,
+  name: string,
+  tag: "input" | "select" = "input",
+): Promise<{ field: Locator; close(): Promise<void> }> {
+  const selector = `${tag}[data-tool-option="${key}"]`;
+  const scope = scopeOf(page);
+  const bar = region(scope);
+  const onBar = bar.locator(`${selector}:visible`).first();
+  const opener = bar
+    .getByRole("button", { name: scope.names.more })
+    .or(bar.locator("[data-bar-label-open]"))
+    .first();
+  await expect(onBar.or(opener).first(), `${key} or More`).toBeVisible();
+  if (await onBar.isVisible()) return { field: onBar, close: async () => {} };
+  const panel = page.getByRole("dialog", {
+    name: scope.names.moreControls,
+    exact: true,
+  });
+  if (!(await panel.isVisible())) await opener.click();
+  await panel.locator("[data-more-search]").fill(name);
+  const field = panel.locator(selector).first();
+  await expect(field, `${key} in More`).toBeVisible();
+  return {
+    field,
+    close: async () => {
+      await panel.locator("[data-more-done]").click();
+      await expect(panel).toBeHidden();
+    },
+  };
 }

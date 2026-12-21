@@ -93,6 +93,16 @@ pub(super) fn apply(
                     });
                 }
             }
+            // Contradictory OpenType tags too (engine ADR 134, amendment).
+            if let (PropertyPath::CharacterOtfFeatures, Value::Text(t)) = (path, value) {
+                if let Err(reason) = paged_model::otf_tags::parse(t) {
+                    return Err(OperationError::InvalidValue {
+                        node: node.clone(),
+                        path,
+                        reason,
+                    });
+                }
+            }
             // An unknown underline kind is refused before any run splits.
             if let (PropertyPath::CharacterUnderlineType, Value::Text(t)) = (path, value) {
                 if let Err(reason) = super::word::parse_underline_type(t) {

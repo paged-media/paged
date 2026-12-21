@@ -76,7 +76,9 @@ const CASES = [
   ['characterCase', 'SmallCaps'],
   ['characterPosition', 'Superscript'],
   ['characterLanguage', 'en_GB'],
-  ['characterOtfFeatures', 'liga'],
+  // The whole feature set (engine ADR 134, amendment): `liga` would read
+  // back off once `characterLigatures` below turns ligatures off.
+  ['characterOtfFeatures', 'frac'],
   ['characterBaselineShift', 2],
   ['characterHorizontalScale', 110],
   ['characterVerticalScale', 90],

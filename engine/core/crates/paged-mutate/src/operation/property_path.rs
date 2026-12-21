@@ -543,13 +543,15 @@ pub enum PropertyPath {
     /// against a `NodeId::StoryRange`. Same `None`→default undo note
     /// as `CharacterUnderline` (the ligatures default is `true`).
     CharacterLigatures,
-    /// W0.1 — OpenType feature tags as an opaque, space-separated
-    /// list (e.g. `"frac ordn ss01"`). `Value::Text`; empty clears
-    /// the override. IDML has no single tag-list attribute, so the
-    /// value is owned by the mutate API as a free-form authoring
-    /// string and written verbatim onto the run's `otf_features`.
-    /// Reflow-affecting (feature substitution changes glyph runs).
-    /// Addressed against a `NodeId::StoryRange`.
+    /// W0.1 — OpenType features as a space-separated tag list
+    /// (`Value::Text`), a view onto the run's discrete features (the
+    /// `OTF*` toggles and `Ligatures`; engine ADR 134, amendment
+    /// 2026-12-21). A read lists the features on. Bare tags
+    /// (`"frac ordn ss01"`) write the whole set; signed tags
+    /// (`"+frac -liga"`) turn those features on or off and keep the
+    /// rest; empty clears the run's own settings. Tags the model cannot
+    /// hold are kept as written. Reflow-affecting. Addressed against a
+    /// `NodeId::StoryRange`.
     CharacterOtfFeatures,
     /// W0.2 — paragraph left indent (`LeftIndent`) in points.
     /// `Value::Length`; `None` clears the per-paragraph override
