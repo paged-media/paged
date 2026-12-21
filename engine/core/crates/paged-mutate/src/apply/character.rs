@@ -75,6 +75,17 @@ pub(super) fn apply_character_property_in(
         .iter()
         .position(|s| s.self_id == story_id)
         .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
+    // Engine ADR 134 (amendment 2026-12-21) — the OpenType tag view
+    // settles each feature against what the run's styles give it.
+    let inherited = (path == PropertyPath::CharacterOtfFeatures)
+        .then(|| super::otf_features::inherited_by_run(doc, story_idx, cell));
+    let apply_on = |run: &mut paged_model::CharacterRun, para: usize, index: usize| match inherited
+        .as_ref()
+        .and_then(|by| by.get(para)?.get(index))
+    {
+        Some(inh) => super::otf_features::set_run_otf_features(run, path, value, inh),
+        None => apply_character_field_on_run(run, path, value),
+    };
 
     let paragraphs = super::cell_paragraphs_mut(&mut doc.stories[story_idx].story, cell)
         .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
@@ -90,7 +101,7 @@ pub(super) fn apply_character_property_in(
     // A future "merge consecutive runs with identical properties"
     // pass can canonicalize the document; today's correctness is
     // bytewise even with extra boundaries.
-    for para in paragraphs.iter_mut() {
+    for (para_index, para) in paragraphs.iter_mut().enumerate() {
         let para_chars: u32 = para
             .runs
             .iter()
@@ -111,7 +122,7 @@ pub(super) fn apply_character_property_in(
             Vec::with_capacity(original_runs.len() * 2);
         let mut local_offset: u32 = 0;
 
-        for run in original_runs {
+        for (run_index, run) in original_runs.into_iter().enumerate() {
             let run_len = run.text.chars().count() as u32;
             let run_start = para_start + local_offset;
             let run_end = run_start + run_len;
@@ -144,8 +155,7 @@ pub(super) fn apply_character_property_in(
                 (None, None) => {
                     // Whole run in range. Mutate in place.
                     let mut mutated = run;
-                    let (prev_value, _new_set) =
-                        apply_character_field_on_run(&mut mutated, path, value)?;
+                    let (prev_value, _new_set) = apply_on(&mut mutated, para_index, run_index)?;
                     inverse_ops.push(Operation::SetProperty {
                         node: NodeId::StoryRange {
                             story_id: story_id.to_string(),
@@ -166,7 +176,7 @@ pub(super) fn apply_character_property_in(
                     let (left, mut right) = split_run_at(run, split_at);
                     let mid_start = run_start + split_at;
                     let mid_end = run_end;
-                    let (prev_value, _) = apply_character_field_on_run(&mut right, path, value)?;
+                    let (prev_value, _) = apply_on(&mut right, para_index, run_index)?;
                     inverse_ops.push(Operation::SetProperty {
                         node: NodeId::StoryRange {
                             story_id: story_id.to_string(),
@@ -187,7 +197,7 @@ pub(super) fn apply_character_property_in(
                     let (mut left, right) = split_run_at(run, split_at);
                     let mid_start = run_start;
                     let mid_end = run_start + split_at;
-                    let (prev_value, _) = apply_character_field_on_run(&mut left, path, value)?;
+                    let (prev_value, _) = apply_on(&mut left, para_index, run_index)?;
                     inverse_ops.push(Operation::SetProperty {
                         node: NodeId::StoryRange {
                             story_id: story_id.to_string(),
@@ -209,7 +219,7 @@ pub(super) fn apply_character_property_in(
                     let (mut mid, right) = split_run_at(rest, right_at - left_at);
                     let mid_start = run_start + left_at;
                     let mid_end = run_start + right_at;
-                    let (prev_value, _) = apply_character_field_on_run(&mut mid, path, value)?;
+                    let (prev_value, _) = apply_on(&mut mid, para_index, run_index)?;
                     inverse_ops.push(Operation::SetProperty {
                         node: NodeId::StoryRange {
                             story_id: story_id.to_string(),

@@ -91,3 +91,50 @@ they set the same attribute, and a nested style beats a GREP style.
 - An inline graphic ends a range only at the placeholder the anchored-object pass inserts. Indent
   to Here (`<?ACE 7?>`) is not kept.
 - `cswh` has no IDML attribute and no corpus face to ask with. InDesign's `OTFSwash` is `swsh`.
+
+## Amendment — 2026-12-21: `characterOtfFeatures` is a door onto the discrete model
+
+The property path `characterOtfFeatures` stored its tag list in a string of its own
+(`CharacterRun::otf_features`) that nothing shaped and nothing exported: a chip in the Character
+panel or the control bar was stored and changed nothing on the page. The path is now a view onto
+the model this ADR describes; it keeps no feature state of its own.
+
+**Tags.** `paged_model::otf_tags` maps `liga` to `Ligatures`, and `calt`, `dlig`, `frac`, `ordn`,
+`swsh`, `salt`, `titl`, `hist`, `zero`, `palt` and `ss01`–`ss20` to the `OTF*` toggles. The figure
+tags `lnum`/`onum` and `pnum`/`tnum` are the two axes of `OTFFigureStyle`; a run can set one axis
+alone (`Lining`, `OldStyle`, `Tabular`, `Proportional`, which `paged_text::FigureStyle` shapes),
+and an IDML export writes those four as their nearest IDML value (`TabularLining`,
+`ProportionalOldstyle`, `TabularLining`, `ProportionalLining`). A tag the model cannot hold
+(`kern`, `smcp`, `cv01`, … — other paths own the first ones) is kept in `otf_features` as written,
+read back after the known ones, never shaped and not written to IDML.
+
+**Read.** A read lists the features on, then the kept tags, from the same attributes as the
+other character reads (ADR 206): `paged.get` / `RequestGet` over the run's cascade, the snapshot
+over the run's own fields with the bottom of the cascade under them (`liga` and `calt` on, the
+rest off), as `characterLigatures` reads.
+
+**Write.** Bare tags are the whole set: each feature is on exactly when listed. Signed tags
+(`+frac -liga`) are an edit: those features go on or off, every other stays, and a figure or
+stylistic-set edit starts from the text's effective value. `""` clears the run's own OpenType
+settings, ligatures and kept tags included. Two figure (or width) tags on at once are refused
+before any run splits. Each feature is written only where a read would otherwise differ: it is
+left when the run's own reading and its effective reading both already give the wanted value,
+cleared when its styles and the default both give it, and spelled on the run otherwise. So
+turning off a feature a character style turns on writes an explicit off, turning it on again an
+explicit on (the snapshot does not see the style), a set of what `paged.get` reported changes no
+rendering, and an edit on then off on a plain run leaves it as it was. The range write's inverse
+restores the touched paragraphs whole, so undo is byte-exact. The editor's chips and control-bar
+controls write edits, so a toggle over mixed text, or over text whose style sets other features,
+changes only its own feature.
+
+**Export.** A `<CharacterStyleRange>` now carries its run's `OTF*` attributes: written for a
+minted range, patched in place (a source spelling of the model's value keeps its bytes) and
+appended when absent for a source range. Character styles have no `characterOtfFeatures` path;
+their `OTF*` toggles come from IDML as before. A style property's inverse is the prior value,
+and a tag list cannot spell a style's unset toggles (the tri-state of each field), so its undo
+would not be exact; a style door, when one is wanted, writes the toggles one by one. A run's
+feature that a style turns on reads as on and a chip turns it off on the run.
+
+The wire is unchanged (`Value::Text`, no protocol bump). Tests: `paged-model` `otf_tags`,
+`paged-mutate` `src/tests/otf_features.rs` and `tests/it/otf_features_render.rs` (the path's features
+print as the fixture's `OTF*` attributes do), `idml-export` `tests/it/run_opentype_roundtrip.rs`.

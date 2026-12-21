@@ -26,6 +26,7 @@ mod masters_based_on;
 mod mesh_fill;
 mod object_style_corners;
 mod offset_compound_oracle;
+mod otf_features_render;
 mod oval_bounds;
 mod page_canvas_origin;
 mod page_ids;

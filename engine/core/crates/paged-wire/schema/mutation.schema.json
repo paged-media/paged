@@ -9033,7 +9033,7 @@
           "const": "characterLigatures"
         },
         {
-          "description": "W0.1 — OpenType feature tags as an opaque, space-separated\nlist (e.g. `\"frac ordn ss01\"`). `Value::Text`; empty clears\nthe override. IDML has no single tag-list attribute, so the\nvalue is owned by the mutate API as a free-form authoring\nstring and written verbatim onto the run's `otf_features`.\nReflow-affecting (feature substitution changes glyph runs).\nAddressed against a `NodeId::StoryRange`.",
+          "description": "W0.1 — OpenType features as a space-separated tag list\n(`Value::Text`), a view onto the run's discrete features (the\n`OTF*` toggles and `Ligatures`; engine ADR 134, amendment\n2026-12-21). A read lists the features on. Bare tags\n(`\"frac ordn ss01\"`) write the whole set; signed tags\n(`\"+frac -liga\"`) turn those features on or off and keep the\nrest; empty clears the run's own settings. Tags the model cannot\nhold are kept as written. Reflow-affecting. Addressed against a\n`NodeId::StoryRange`.",
           "type": "string",
           "const": "characterOtfFeatures"
         },

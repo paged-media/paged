@@ -73,6 +73,7 @@ mod pure_idml_export;
 mod rewritten_paragraphs;
 mod run_alignment_roundtrip;
 mod run_conditions_roundtrip;
+mod run_opentype_roundtrip;
 mod section_roundtrip;
 mod shape_shadow_roundtrip;
 mod story_precision;

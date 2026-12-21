@@ -600,8 +600,6 @@ pub(crate) fn emit_applied_font(
     Ok(())
 }
 
-/// The `<CharacterStyleRange>` attributes for one run — the same key
-/// set `rewrite::character_attr_patch` owns, emitted only when set.
 /// The `RuleAbove*` / `RuleBelow*` attribute names, InDesign's
 /// spelling (`…LineWeight`, not `…Weight`; the importer reads both).
 pub(crate) struct RuleKeys {
@@ -1407,6 +1405,8 @@ pub(crate) fn character_run_attrs(r: &CharacterRun) -> Vec<(&'static str, String
         r.point_size,
     );
     character_direction_attrs(&mut out, &r.script);
+    // Engine ADR 134 (amendment 2026-12-21) — the discrete OpenType toggles.
+    crate::style_attrs::push_otf(&mut out, &r.otf);
     // A text variable instance sits in a range of its own marked
     // `PageNumberType="TextVariable"` — InDesign's own spelling.
     if r.text_variable.is_some() {

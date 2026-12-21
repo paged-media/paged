@@ -8607,14 +8607,14 @@ fn character_attr_patch(key: &[u8], raw: &[u8], r: &CharacterRun) -> Option<Patc
         b"Ligatures" => Some(opt_bool_patch(r.ligatures_on)),
         b"NoBreak" => Some(opt_bool_patch(r.no_break)),
         _ => crate::emit::decoration_patch(key, raw, &r.decorations, r.underline)
-            .or_else(|| crate::emit::direction_patch(key, raw, None, Some(&r.script))),
+            .or_else(|| crate::emit::direction_patch(key, raw, None, Some(&r.script)))
+            .or_else(|| crate::style_attrs::otf_patch(key, raw, &r.otf)),
     }
 }
 
-/// Newly-set character attributes to append when absent from the source.
-/// Only the high-frequency authoring fields are appended; the rest patch
-/// in place when present but aren't invented (keeps unmutated round-trips
-/// byte-identical and avoids spraying defaults).
+/// Newly-set character attributes to append when absent from the source:
+/// the authoring fields a mutation sets. The rest patch in place when
+/// present and aren't invented (unmutated round-trips stay byte-identical).
 fn character_extras(r: &CharacterRun) -> Vec<(&'static str, String)> {
     let mut out = Vec::new();
     if let Some(s) = &r.fill_color {
@@ -8629,8 +8629,7 @@ fn character_extras(r: &CharacterRun) -> Vec<(&'static str, String)> {
     if let Some(v) = crate::emit::applied_conditions_attr(&r.applied_conditions) {
         out.push(("AppliedConditions", v));
     }
-    // A property path sets it (core ADR 153); InDesign writes it only
-    // where it is on.
+    // A property path sets it (core ADR 153); InDesign writes it where on.
     if let Some(b) = r.no_break {
         out.push(("NoBreak", b.to_string()));
     }
@@ -8644,6 +8643,7 @@ fn character_extras(r: &CharacterRun) -> Vec<(&'static str, String)> {
     );
     // Engine ADR 1051 — appended only where the source has none.
     crate::emit::character_direction_attrs(&mut out, &r.script);
+    crate::style_attrs::push_otf(&mut out, &r.otf); // engine ADR 134, amendment
     out
 }
 

@@ -375,6 +375,12 @@ pub enum FigureStyle {
     Lining,
     /// Oldstyle figures (`onum`), width unspecified.
     OldStyle,
+    /// Tabular figures (`tnum`), the font's own figure style. Like
+    /// `Lining` and `OldStyle` not an IDML value: the tag view of a run's
+    /// features can set one axis alone (`paged_model::otf_tags`).
+    Tabular,
+    /// Proportional figures (`pnum`), the font's own figure style.
+    Proportional,
     /// Tabular (fixed-width) lining figures (`lnum` + `tnum`).
     TabularLining,
     /// Proportional lining figures (`lnum` + `pnum`).
@@ -392,6 +398,8 @@ impl FigureStyle {
         match s {
             Some("Lining") => FigureStyle::Lining,
             Some("OldStyle") | Some("Oldstyle") => FigureStyle::OldStyle,
+            Some("Tabular") => FigureStyle::Tabular,
+            Some("Proportional") => FigureStyle::Proportional,
             Some("TabularLining") => FigureStyle::TabularLining,
             Some("ProportionalLining") => FigureStyle::ProportionalLining,
             Some("TabularOldstyle") | Some("TabularOldStyle") => FigureStyle::TabularOldstyle,
@@ -410,6 +418,8 @@ impl FigureStyle {
             FigureStyle::Default => (None, None),
             FigureStyle::Lining => (Some(b"lnum"), None),
             FigureStyle::OldStyle => (Some(b"onum"), None),
+            FigureStyle::Tabular => (None, Some(b"tnum")),
+            FigureStyle::Proportional => (None, Some(b"pnum")),
             FigureStyle::TabularLining => (Some(b"lnum"), Some(b"tnum")),
             FigureStyle::ProportionalLining => (Some(b"lnum"), Some(b"pnum")),
             FigureStyle::TabularOldstyle => (Some(b"onum"), Some(b"tnum")),
@@ -1332,6 +1342,13 @@ mod tests {
             FigureStyle::from_idml(Some("TabularLining")),
             FigureStyle::TabularLining
         );
+        // One axis alone: the width, the font's own figures.
+        assert_eq!(
+            FigureStyle::from_idml(Some("Tabular")),
+            FigureStyle::Tabular
+        );
+        assert_eq!(FigureStyle::Tabular.tags(), (None, Some(b"tnum")));
+        assert_eq!(FigureStyle::Proportional.tags(), (None, Some(b"pnum")));
         // Unknown / Default / absent ⇒ Default (font's own digits).
         assert_eq!(
             FigureStyle::from_idml(Some("Default")),

@@ -53,6 +53,7 @@ pub mod live_shape;
 pub mod media;
 pub mod mesh;
 mod order;
+pub mod otf_tags;
 pub mod pattern;
 pub mod preferences;
 pub use preferences::{CompositingSpace, TransparencyPreference, ViewPreference};
@@ -5600,9 +5601,9 @@ pub struct OtfFeatures {
     /// defaults this on; we treat `None` as "inherit", and only the
     /// explicit `false` disables `calt`.
     pub contextual_alternates: Option<bool>,
-    /// `OTFFigureStyle` raw string — one of `Default`, `Lining`,
-    /// `OldStyle`, `TabularLining`, `ProportionalLining`,
-    /// `TabularOldstyle`, `ProportionalOldstyle`. Drives the figure
+    /// `OTFFigureStyle` raw string — `Default`, `TabularLining`,
+    /// `ProportionalLining`, `TabularOldstyle`, `ProportionalOldstyle`, or
+    /// one axis only (`otf_tags::FIGURE_STYLES`). Drives the figure
     /// (digit) features `lnum`/`onum` (lining vs oldstyle) and
     /// `pnum`/`tnum` (proportional vs tabular). `None`/`Default` ⇒ the
     /// font's own default digits (no figure feature forced).
@@ -9511,10 +9512,9 @@ pub struct CharacterRun {
     /// (parser-only today), but the mutate API surfaces it so the
     /// editor can author the value.
     pub applied_language: Option<String>,
-    /// OpenType feature toggles as an opaque, space-separated tag
-    /// list (e.g. `"frac ordn ss01"`). The mutate API owns this as a
-    /// free-form authoring override string (parser leaves it `None`);
-    /// the *parsed* discrete IDML attributes live in [`Self::otf`].
+    /// The OpenType tags `characterOtfFeatures` was given that the model
+    /// cannot hold (`otf_tags`), kept as written; never shaped. The
+    /// features themselves live in [`Self::otf`] and `ligatures_on`.
     pub otf_features: Option<String>,
     /// Discrete OpenType feature toggles (`OTFFraction`, `OTFOrdinal`,
     /// `OTFSwash`, `OTFDiscretionaryLigature`, `OTFFigureStyle`,

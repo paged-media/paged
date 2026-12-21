@@ -1685,6 +1685,7 @@ pub use master::{override_copy, OverrideCopy};
 mod move_node;
 mod nested;
 mod opacity_mask;
+mod otf_features;
 mod page_layout;
 mod paragraph;
 pub(crate) use helpers::CORNER_OPTION_NAMES;

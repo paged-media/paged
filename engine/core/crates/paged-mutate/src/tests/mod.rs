@@ -41,6 +41,7 @@ mod frame_props;
 mod frame_scope;
 mod insert_remove;
 mod layers;
+mod otf_features;
 mod paragraph;
 mod path_topology;
 mod tables;

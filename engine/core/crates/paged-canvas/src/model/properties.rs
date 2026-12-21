@@ -932,7 +932,16 @@ impl CanvasModel {
                 capitalizations.push(rr.capitalization.clone());
                 positions.push(rr.position.clone());
                 languages.push(rr.applied_language.clone());
-                otf_features.push(run.otf_features.clone());
+                // Engine ADR 134 (amendment 2026-12-21) — the tags of
+                // the discrete features, the run's own or the cascade's
+                // as above, then the tags the model cannot hold.
+                otf_features.push(Some(paged_model::otf_tags::tags(
+                    &paged_model::otf_tags::OtfSettings {
+                        ligatures: rr.ligatures_on,
+                        otf: rr.otf.clone(),
+                    },
+                    run.otf_features.as_deref(),
+                )));
                 baseline_shifts.push(rr.baseline_shift);
                 horizontal_scales.push(rr.horizontal_scale);
                 vertical_scales.push(rr.vertical_scale);
