@@ -419,6 +419,11 @@ const matches = (c: ControlContribution, q: string) => {
   );
 };
 
+const groupNamed = (view: BarGroupView, q: string) => {
+  const needle = q.trim().toLowerCase();
+  return needle !== "" && view.label.toLowerCase().includes(needle);
+};
+
 function MorePopover({
   layout,
   views,
@@ -439,11 +444,31 @@ function MorePopover({
   const strings = useStrings();
   const items: Array<{ view: BarGroupView; ids: string[]; whole: boolean }> =
     [];
-  for (const m of layout.more) {
+  // What left the bar, and, once there is a query, the groups the bar
+  // shows as their label: a label's summary opens More on the group's
+  // name, and More's search finds their fields. In the bar's order.
+  const labelled =
+    query.trim() === ""
+      ? []
+      : layout.shown
+          .filter((s) => s.mode === "label")
+          .map((s) => ({
+            id: s.id,
+            controls:
+              views.find((v) => v.id === s.id)?.controls.map((c) => c.id) ?? [],
+            whole: true,
+          }));
+  const rank = (id: string) => views.findIndex((v) => v.id === id);
+  const entries = [...layout.more, ...labelled].sort(
+    (a, b) => rank(a.id) - rank(b.id),
+  );
+  for (const m of entries) {
     const view = views.find((v) => v.id === m.id);
     if (!view) continue;
+    // A query that names the group finds all of it.
+    const named = groupNamed(view, query);
     const ids = view.controls
-      .filter((c) => m.controls.includes(c.id) && matches(c, query))
+      .filter((c) => m.controls.includes(c.id) && (named || matches(c, query)))
       .map((c) => c.id);
     if (ids.length === 0) continue;
     // A group's offered controls (priority 0) join the group's own

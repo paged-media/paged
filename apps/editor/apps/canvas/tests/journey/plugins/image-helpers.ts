@@ -314,31 +314,38 @@ export async function gpuOrSkip(
 
 /** A tool option of the tool in hand (`input[data-tool-option="size"]`),
  *  where the bar shows it: on the bar, or in More when the window's width
- *  folds its group away (a 1280-wide window folds the image's brush and
- *  shape groups). `close` shuts More again if it was opened for it, with
- *  More's own button: Escape would also reach the image context. */
+ *  folds its group (a 1280-wide window folds the image's brush and shape
+ *  groups to their labels). More is searched for the option's `name`,
+ *  which finds a field of a folded group too. `close` shuts More again
+ *  with its Done button: Escape would also reach the image context. */
 export async function toolOption(
   page: Page,
   key: string,
+  name: string,
   tag: "input" | "select" = "input",
 ): Promise<{ field: Locator; close(): Promise<void> }> {
   const selector = `${tag}[data-tool-option="${key}"]`;
   const scope = scopeOf(page);
-  const onBar = region(scope).locator(`${selector}:visible`).first();
-  const more = region(scope).getByRole("button", { name: scope.names.more });
-  await expect(onBar.or(more).first(), `${key} or More`).toBeVisible();
+  const bar = region(scope);
+  const onBar = bar.locator(`${selector}:visible`).first();
+  const opener = bar
+    .getByRole("button", { name: scope.names.more })
+    .or(bar.locator("[data-bar-label-open]"))
+    .first();
+  await expect(onBar.or(opener).first(), `${key} or More`).toBeVisible();
   if (await onBar.isVisible()) return { field: onBar, close: async () => {} };
   const panel = page.getByRole("dialog", {
     name: scope.names.moreControls,
     exact: true,
   });
-  if (!(await panel.isVisible())) await more.click();
+  if (!(await panel.isVisible())) await opener.click();
+  await panel.locator("[data-more-search]").fill(name);
   const field = panel.locator(selector).first();
   await expect(field, `${key} in More`).toBeVisible();
   return {
     field,
     close: async () => {
-      if (await panel.isVisible()) await more.click();
+      await panel.locator("[data-more-done]").click();
       await expect(panel).toBeHidden();
     },
   };
