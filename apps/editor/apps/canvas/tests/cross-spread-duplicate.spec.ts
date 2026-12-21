@@ -27,8 +27,8 @@
 // AC-K-4  Single Cmd-Z removes the duplicate regardless of spread.
 //
 // AC-K-3 (preview live) isn't asserted explicitly because today's
-// gesture-preview already moves the frame to the world pointer
-// position before commit — there's no separate "ghost on
+// gesture-preview already moves the frame to the pointer's place on
+// the canvas before commit — there's no separate "ghost on
 // destination spread" affordance to assert against. If a follow-up
 // adds a literal ghost, extend this spec.
 //
@@ -41,9 +41,8 @@
 // the duplicate's `pageId` — same as source's = AC-K-1, different
 // = AC-K-2.
 //
-// Fixture: `corpus/idml/generated/layout.idml` (6 single-page spreads;
-// the last two carry non-identity spread ItemTransforms, so their
-// pages occupy distinct world-space rects — see the FIXTURE note).
+// Fixture: `corpus/idml/generated/layout.idml` (6 single-page spreads,
+// one under the other on the canvas — see the FIXTURE note).
 
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,32 +55,18 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const REPO_ROOT = pathResolve(__dirname, "..", "..", "..");
 
-// License-clear generated fixture (runs in lean CI). Most generated
-// fixtures use identity spread transforms (every spread overlaps at
-// world (0,0)), which would make cross-spread routing untestable
-// through the gesture spine's world-pointer reconstruction — but
-// `layout.idml`'s two spread-transform variant spreads have real
-// translation origins, giving them distinct world rects:
-//
-//   spreads 1–4  identity        → pages at world x 0..595.276,
-//                                  y 0..841.89 (overlapping)
-//   spread 5     rotate-15       → origin (238.1104, 336.756);
-//                                  page world rect x 238.11..833.39,
-//                                  y 336.76..1178.65 (the spine's
-//                                  containment test uses only the
-//                                  spread's translation origin)
-//   spread 6     scale-1p25      → origin (178.5828, 252.567)
-//
-// A world pointer at y > 841.89 escapes every identity spread; if it
-// also lands inside spread 5's rect, `resolve_destination_spread`
-// (first match in document order) routes there deterministically.
+// License-clear generated fixture (runs in lean CI). Its spreads stand
+// one under the other on the canvas (engine ADR 1011): page 1 at
+// y 0..841.89, page 2 from below it and the gap between spreads. The
+// commit hands a drag to the spread whose page is under the pointer
+// on the canvas (`CanvasModel::drop_target`, engine ADR 1011,
+// amendment 3).
 const FIXTURE = `${REPO_ROOT}/corpus/idml/generated/layout.idml`;
 
-// World-space target for the cross-spread drags: below the identity
-// spreads' shared page rect (y > 841.89) and inside the rotate-15
-// spread's world rect. Deltas are derived per-test from the picked
-// frame's measured centre, so the pointer lands here exactly.
-const CROSS_SPREAD_WORLD_TARGET: [number, number] = [450, 950];
+// The canvas place of the cross-spread drags: below page 1 (y > 841.89),
+// on page 2. Deltas are derived per-test from the picked frame's
+// measured centre, so the pointer lands here exactly.
+const CROSS_SPREAD_TARGET: [number, number] = [450, 950];
 
 type ElementId =
   | { kind: "textFrame"; id: string }
@@ -271,7 +256,7 @@ test.describe("Track K — cross-spread Alt-duplicate", () => {
     //   - `cross_spread_clone_undo_removes_from_dest`
     //     proves the inverse removes from the same destination spread.
     // This test exercises the GESTURE-SPINE half: when the Alt-drag
-    // carries the world pointer into a different spread, the
+    // carries the pointer onto a page of a different spread, the
     // commit emits a `CloneTranslate` whose `destination_spread_id`
     // is `Some(...)` rather than `None`. We confirm via captured
     // worker console logs — the spine emits a
@@ -291,19 +276,17 @@ test.describe("Track K — cross-spread Alt-duplicate", () => {
     const src = await pickFrame(page, pageAId, pageAW, pageAH);
     const ids = await idsOfKind(page, src.id.kind);
 
-    // The source spread is identity, so world pointer = anchor
-    // (the frame's centre, page-local == spread-local here) +
-    // delta. Derive the delta that lands the pointer exactly on
-    // CROSS_SPREAD_WORLD_TARGET — below every identity spread's
-    // page rect and inside the rotate-15 spread's world rect, so
-    // the spine routes the clone to that spread.
+    // Page 1 stands at the canvas origin, so the pointer's canvas
+    // place = anchor (the frame's centre, page-local) + delta. Derive
+    // the delta that lands the pointer exactly on CROSS_SPREAD_TARGET,
+    // on page 2, so the spine routes the clone to its spread.
     const anchorPoint: [number, number] = [
       (src.bounds[1] + src.bounds[3]) / 2,
       (src.bounds[0] + src.bounds[2]) / 2,
     ];
     const delta: [number, number] = [
-      CROSS_SPREAD_WORLD_TARGET[0] - anchorPoint[0],
-      CROSS_SPREAD_WORLD_TARGET[1] - anchorPoint[1],
+      CROSS_SPREAD_TARGET[0] - anchorPoint[0],
+      CROSS_SPREAD_TARGET[1] - anchorPoint[1],
     ];
     await page.evaluate(
       async ({ id, delta, pageAId, anchorPoint }) => {
@@ -312,12 +295,9 @@ test.describe("Track K — cross-spread Alt-duplicate", () => {
         const h = await c.client.beginGesture(
           [id],
           { kind: "translate" },
-          // Anchor at the source's centre (page-local). Required
-          // for the gesture spine's world-pointer reconstruction
-          // in `resolve_destination_spread` — without an anchor it
-          // can't compute the world pointer, falls back to None,
-          // and the apply takes the source-spread (no-op cross)
-          // path.
+          // Anchor at the source's centre (page-local): the drop
+          // place is the anchor moved by the drag
+          // (`CanvasModel::drop_target`).
           { pageId: pageAId, pointInPage: anchorPoint },
         );
         await c.client.updateGesture(h, delta, { shift: false, alt: true });
@@ -369,10 +349,10 @@ test.describe("Track K — cross-spread Alt-duplicate", () => {
       (src.bounds[0] + src.bounds[2]) / 2,
     ];
     // Same cross-spread targeting as AC-K-2 — the pointer lands on
-    // the rotate-15 spread's page (see AC-K-2's rationale).
+    // page 2 (see AC-K-2's rationale).
     const delta: [number, number] = [
-      CROSS_SPREAD_WORLD_TARGET[0] - anchorPoint[0],
-      CROSS_SPREAD_WORLD_TARGET[1] - anchorPoint[1],
+      CROSS_SPREAD_TARGET[0] - anchorPoint[0],
+      CROSS_SPREAD_TARGET[1] - anchorPoint[1],
     ];
     await page.evaluate(
       async ({ id, delta, pageAId, anchorPoint }) => {

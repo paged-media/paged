@@ -1004,8 +1004,8 @@ impl CanvasModel {
         session: &GestureSession,
         delta: (f32, f32),
     ) -> Result<Vec<Operation>, DuplicateRefusal> {
-        let destination = self.resolve_destination_spread(session, delta);
-        let ops = self.alt_duplicate_ops(&session.snapshots, delta, destination)?;
+        let destination = self.drop_target(session, delta);
+        let ops = self.alt_duplicate_ops(&session.snapshots, delta, destination.as_ref())?;
         let mut inverses = Vec::with_capacity(ops.len());
         for op in &ops {
             match paged_mutate::apply_checked(&mut self.scene, op, &self.session_policy) {
@@ -1098,33 +1098,24 @@ impl CanvasModel {
             && matches!(session.gesture, GestureType::Translate)
             && !matches!(session.duplicate_check, Some(Some(_)));
         let ops: Vec<Operation> = if duplicate {
-            // Track K — resolve destination spread from the world
-            // pointer position. World pointer = source spread
-            // origin + anchor in spread-local coords + delta.
-            // When the pointer is over a page on a different
-            // spread, route the clone there with a corrected
-            // delta accounting for the spread-origin offset.
-            // Falls back to source-spread behaviour (None) when
-            // the pointer landed in the pasteboard between spreads.
-            let dest_spread_id = self.resolve_destination_spread(&session, delta);
+            // Track K, engine ADR 1011 amendment 3 — the copy lands on the
+            // spread the pointer let go over (`gesture_drop`).
+            let destination = self.drop_target(&session, delta);
             // K-spec hook: when crossing into a different spread,
             // the JS spec captures this console line to confirm
             // the gesture-spine half of cross-spread routing fired.
             #[cfg(target_arch = "wasm32")]
-            if dest_spread_id.is_some() {
+            if destination.is_some() {
                 web_sys::console::log_1(&"[K-debug] dest spread origin = (resolved)".into());
             }
-            self.alt_duplicate_ops(&session.snapshots, delta, dest_spread_id)
+            self.alt_duplicate_ops(&session.snapshots, delta, destination.as_ref())
                 .map_err(GestureError::DuplicateRefused)?
+        } else if let Some(ops) = self.moved_onto_drop(&session, delta) {
+            // Engine ADR 1011, amendment 3 — a move let go over another
+            // spread hands its items to that spread.
+            ops
         } else {
-            session
-                .snapshots
-                .iter()
-                .flat_map(|snap| {
-                    let mutation = compute_node_mutation(snap, &session, delta);
-                    build_ops_from_mutation(snap, mutation)
-                })
-                .collect()
+            gesture_ops(&session, delta)
         };
         let op = if ops.len() == 1 {
             ops.into_iter().next().unwrap()
@@ -1150,68 +1141,6 @@ impl CanvasModel {
                 })
         });
         Ok(outcome)
-    }
-
-    /// Track K — resolve which spread the gesture's pointer is
-    /// currently over. World pointer position is reconstructed as
-    /// `source_spread_origin + anchor_spread + delta`; we then walk
-    /// every spread's pages (composing page item_transform on
-    /// page.bounds → spread coords, then adding the spread's own
-    /// translation origin to reach world) and report the spread
-    /// whose page contains the point. Returns `None` when the
-    /// pointer landed on the pasteboard (between spreads) — the
-    /// apply layer falls back to source-spread behaviour, which
-    /// matches the typical "drop into nothing" UX.
-    fn resolve_destination_spread(
-        &self,
-        session: &GestureSession,
-        delta: (f32, f32),
-    ) -> Option<String> {
-        // We need an anchor + a source spread. Without these we
-        // can't compute the world pointer; the gesture must have
-        // been entered without the begin_gesture path's anchor
-        // resolution (unusual). Bail to None.
-        let anchor_spread = session.anchor_spread?;
-        // The source spread is the one hosting snapshots[0]. We
-        // index by raw_id across all spreads. Snapshots can't be
-        // empty here (caller ensures it before invoking this).
-        let snap_raw = session.snapshots.first()?.id.raw_id().to_string();
-        let source_spread = self
-            .scene
-            .spreads
-            .iter()
-            .find(|s| spread_contains_frame(&s.spread, &snap_raw))?;
-        let src_origin = match &source_spread.spread.item_transform {
-            Some(m) => (m[4], m[5]),
-            None => (0.0, 0.0),
-        };
-        // World pointer position.
-        let world = (
-            src_origin.0 + anchor_spread.0 + delta.0,
-            src_origin.1 + anchor_spread.1 + delta.1,
-        );
-        // Walk every spread; for each page, compute its world
-        // AABB (item_transform-mapped page.bounds plus the
-        // spread's origin) and test containment.
-        for parsed in &self.scene.spreads {
-            let s = &parsed.spread;
-            let spread_origin = match &s.item_transform {
-                Some(m) => (m[4], m[5]),
-                None => (0.0, 0.0),
-            };
-            for page in &s.pages {
-                let aabb = transformed_aabb(page.bounds, page.item_transform);
-                // aabb = [top, left, bottom, right] in spread coords.
-                let wl = spread_origin.0 + aabb[1];
-                let wr = spread_origin.0 + aabb[3];
-                let wt = spread_origin.1 + aabb[0];
-                let wb = spread_origin.1 + aabb[2];
-                if world.0 >= wl && world.0 <= wr && world.1 >= wt && world.1 <= wb {
-                    return s.self_id.clone();
-                }
-            }
-        }
-        None
     }
 
     /// Drop the in-flight gesture. Restores the snapshot, rebuilds,
@@ -1619,9 +1548,9 @@ impl CanvasModel {
     ///
     /// The snapshots are the selection with every group's members added
     /// (Track L); the copy is of the ROOTS, the items no snapshot group
-    /// holds. Track K — `destination_spread_id` is the spread under the
-    /// pointer at commit; the offset then carries the two spreads' origin
-    /// difference, so the copy lands where the pointer is.
+    /// holds. Track K — `destination` is the spread under the pointer
+    /// (engine ADR 1011, amendment 3); its offset carries the copy to where
+    /// the pointer is on the canvas.
     ///
     /// v80 (engine ADR 1302) — a selection on several spreads is copied
     /// spread by spread: one snippet per spread, each pasted on the spread
@@ -1634,7 +1563,7 @@ impl CanvasModel {
         &self,
         snapshots: &[NodeSnapshot],
         delta: (f32, f32),
-        destination_spread_id: Option<String>,
+        destination: Option<&crate::gesture_drop::DropTarget>,
     ) -> Result<Vec<Operation>, DuplicateRefusal> {
         let Some(first) = snapshots.first() else {
             return Err(DuplicateRefusal {
@@ -1682,10 +1611,7 @@ impl CanvasModel {
         }
         // One spread: the pointer may carry the copy to another. Several:
         // each copy stays on its own spread.
-        let destination = match by_spread.len() {
-            1 => destination_spread_id,
-            _ => None,
-        };
+        let destination = destination.filter(|_| by_spread.len() == 1);
         let mut ops = Vec::with_capacity(by_spread.len());
         let mut item_offset = 0u64;
         let mut story_offset = 0u64;
@@ -1694,7 +1620,7 @@ impl CanvasModel {
                 *si,
                 roots,
                 delta,
-                destination.as_deref(),
+                destination,
                 &mut item_offset,
                 &mut story_offset,
             )?);
@@ -1711,12 +1637,14 @@ impl CanvasModel {
         source_index: usize,
         roots: &[&NodeSnapshot],
         delta: (f32, f32),
-        destination_spread_id: Option<&str>,
+        destination: Option<&crate::gesture_drop::DropTarget>,
         item_offset: &mut u64,
         story_offset: &mut u64,
     ) -> Result<Vec<Operation>, DuplicateRefusal> {
         let sources: Vec<NodeId> = roots.iter().map(|s| s.node_id.clone()).collect();
         let source_spread = &self.scene.spreads[source_index];
+        let destination = destination.filter(|d| d.index != source_index);
+        let (dx, dy) = destination.map_or(delta, |d| (delta.0 + d.offset.0, delta.1 + d.offset.1));
         let snippet = match paged_mutate::extract_snippet(&self.scene, &sources) {
             Ok(s) => s,
             // A copy the snippet refuses (a threaded text frame: a copy of
@@ -1729,6 +1657,17 @@ impl CanvasModel {
                     .iter()
                     .all(|n| matches!(n, NodeId::TextFrame(_) | NodeId::Rectangle(_))) =>
             {
+                // The clone adds the two spreads' pasteboard origins; the
+                // canvas places them apart by the offset instead.
+                let origin = |i: usize| match &self.scene.spreads[i].spread.item_transform {
+                    Some(m) => (m[4], m[5]),
+                    None => (0.0, 0.0),
+                };
+                let (so, d) = (
+                    origin(source_index),
+                    destination.map_or((0.0, 0.0), |d| origin(d.index)),
+                );
+                let lift = destination.map_or((0.0, 0.0), |_| (so.0 - d.0, so.1 - d.1));
                 return Ok(sources
                     .iter()
                     .map(|source| Operation::InsertNode {
@@ -1737,9 +1676,9 @@ impl CanvasModel {
                         node: paged_mutate::NodeSpec::CloneTranslate {
                             self_id: self.mint_page_item_id_with_offset(item_offset),
                             source: source.clone(),
-                            dx: delta.0,
-                            dy: delta.1,
-                            destination_spread_id: destination_spread_id.map(str::to_string),
+                            dx: dx - lift.0,
+                            dy: dy - lift.1,
+                            destination_spread_id: destination.map(|d| d.spread_id.clone()),
                         },
                         z_slot: None,
                     })
@@ -1747,28 +1686,13 @@ impl CanvasModel {
             }
             Err(e) => return Err(refusal_of_nodes(roots, &e)),
         };
-        let spread_id_of = |p: &paged_scene::ParsedSpread| {
-            p.spread.self_id.clone().unwrap_or_else(|| p.src.clone())
-        };
-        let origin = |p: &paged_scene::ParsedSpread| match &p.spread.item_transform {
-            Some(m) => (m[4], m[5]),
-            None => (0.0, 0.0),
-        };
-        let (spread, dx, dy) = match destination_spread_id.and_then(|id| {
-            self.scene
-                .spreads
-                .iter()
-                .find(|p| p.spread.self_id.as_deref() == Some(id))
-        }) {
-            Some(dest) if !std::ptr::eq(dest, source_spread) => {
-                let (so, d) = (origin(source_spread), origin(dest));
-                (
-                    spread_id_of(dest),
-                    delta.0 + so.0 - d.0,
-                    delta.1 + so.1 - d.1,
-                )
-            }
-            _ => (spread_id_of(source_spread), delta.0, delta.1),
+        let spread = match destination {
+            Some(d) => d.spread_id.clone(),
+            None => source_spread
+                .spread
+                .self_id
+                .clone()
+                .unwrap_or_else(|| source_spread.src.clone()),
         };
         let demand = paged_mutate::snippet_demand(&snippet);
         let ids = (0..demand.items)
@@ -2200,7 +2124,7 @@ fn path_edit_snap(
 /// |dx| ≥ |dy|, drop the y component; otherwise drop the x. Equal
 /// magnitudes break toward the x axis (matches industry convention —
 /// horizontal lock dominates for the same-distance edge case).
-fn constrain_to_dominant_axis(delta: (f32, f32)) -> (f32, f32) {
+pub(crate) fn constrain_to_dominant_axis(delta: (f32, f32)) -> (f32, f32) {
     if delta.0.abs() >= delta.1.abs() {
         (delta.0, 0.0)
     } else {
@@ -2496,40 +2420,6 @@ fn spread_contains_frame(spread: &paged_model::Spread, raw_id: &str) -> bool {
         return true;
     }
     false
-}
-
-fn transformed_aabb(b: Bounds, m: Option<[f32; 6]>) -> [f32; 4] {
-    let m = m.unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
-    let corners = [
-        (
-            m[0] * b.left + m[2] * b.top + m[4],
-            m[1] * b.left + m[3] * b.top + m[5],
-        ),
-        (
-            m[0] * b.right + m[2] * b.top + m[4],
-            m[1] * b.right + m[3] * b.top + m[5],
-        ),
-        (
-            m[0] * b.right + m[2] * b.bottom + m[4],
-            m[1] * b.right + m[3] * b.bottom + m[5],
-        ),
-        (
-            m[0] * b.left + m[2] * b.bottom + m[4],
-            m[1] * b.left + m[3] * b.bottom + m[5],
-        ),
-    ];
-    let mut min_x = f32::INFINITY;
-    let mut max_x = f32::NEG_INFINITY;
-    let mut min_y = f32::INFINITY;
-    let mut max_y = f32::NEG_INFINITY;
-    for (x, y) in corners {
-        min_x = min_x.min(x);
-        max_x = max_x.max(x);
-        min_y = min_y.min(y);
-        max_y = max_y.max(y);
-    }
-    // Return [top, left, bottom, right] in SPREAD coords.
-    [min_y, min_x, max_y, max_x]
 }
 
 /// Phase D — average of every snapshot's transformed centroid in
@@ -2994,6 +2884,14 @@ pub(crate) fn compute_new_bounds(
         | NodeMutation::ImageTransform(_)
         | NodeMutation::PathPoint { .. } => snapshot,
     }
+}
+
+/// The ops that write every snapshot where the gesture's `delta` takes it.
+pub(crate) fn gesture_ops(session: &GestureSession, delta: (f32, f32)) -> Vec<Operation> {
+    let ops = session.snapshots.iter().flat_map(|snap| {
+        build_ops_from_mutation(snap, compute_node_mutation(snap, session, delta))
+    });
+    ops.collect()
 }
 
 fn build_ops_from_mutation(snap: &NodeSnapshot, mutation: NodeMutation) -> Vec<Operation> {

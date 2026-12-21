@@ -334,7 +334,10 @@ pub(super) fn refuse_if_locked(doc: &Document, op: &Operation) -> Result<(), Ope
             NodeId::Group(gid) => check_group(doc, gid, "move or reshape the group that holds it"),
             _ => check_leaf(doc, node, "move or reshape it"),
         },
-        Operation::MoveNode { node, .. } => check_leaf(doc, node, "move it to another spread"),
+        Operation::MoveNode { node, .. } => match node {
+            NodeId::Group(gid) => check_group(doc, gid, "move the group that holds it"),
+            _ => check_leaf(doc, node, "move it to another spread"),
+        },
         // The drag-a-copy gesture: InDesign does not drag a locked item at
         // all. (The copy would carry the lock, and its undo — removing
         // it — would then be refused.) `DuplicateNodes` stays allowed, as

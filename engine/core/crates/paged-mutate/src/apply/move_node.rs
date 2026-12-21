@@ -33,6 +33,11 @@ pub(super) fn apply_move_node(
     new_parent: &NodeId,
     position: usize,
 ) -> Result<AppliedOperation, OperationError> {
+    // Engine ADR 1011, amendment 3 — a group, a frame with pasted-in
+    // content or a masked item goes whole.
+    if let Some(applied) = super::move_group::move_whole(doc, node, new_parent, position)? {
+        return Ok(applied);
+    }
     let new_parent_id = match new_parent {
         NodeId::Spread(id) => id.clone(),
         _ => {
@@ -187,7 +192,21 @@ pub(super) fn apply_move_node(
     // origin slot only matters for the undo path (restore_capture).
     insert_captured(doc, &new_parent_id, position, captured, None)?;
 
-    let inverse = invert_move_node(node.clone(), previous_parent, previous_position);
+    // Moved back, the item lands on top again: the undo restacks it to the
+    // slot it had (engine ADR 1011, amendment 3), so it is exact.
+    let back = invert_move_node(node.clone(), previous_parent, previous_position);
+    let inverse = match previous_z_slot {
+        Some(slot) => Operation::Batch {
+            ops: vec![
+                back,
+                Operation::ReorderNode {
+                    node: node.clone(),
+                    target: crate::operation::ZOrderTarget::Index(slot),
+                },
+            ],
+        },
+        None => back,
+    };
     Ok(AppliedOperation {
         op: Operation::MoveNode {
             node: node.clone(),

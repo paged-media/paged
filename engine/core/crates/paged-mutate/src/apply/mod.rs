@@ -1682,6 +1682,7 @@ pub use layer::{
 pub use lock::is_locked;
 mod master;
 pub use master::{override_copy, OverrideCopy};
+mod move_group;
 mod move_node;
 mod nested;
 mod opacity_mask;

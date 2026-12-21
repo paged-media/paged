@@ -64,6 +64,7 @@ pub mod find;
 pub mod frame_grids;
 pub mod geometry;
 pub mod gesture;
+mod gesture_drop;
 mod group_box;
 pub mod hit;
 mod import_losses;

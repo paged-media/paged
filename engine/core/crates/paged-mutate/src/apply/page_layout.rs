@@ -518,6 +518,14 @@ fn inner_refs(s: &Spread, r: FrameRef, out: &mut Vec<FrameRef>, depth: usize) {
     }
 }
 
+/// Whether moving `r` takes other items with it (engine ADR 1011,
+/// amendment 3).
+pub(super) fn brings_others(s: &Spread, r: FrameRef) -> bool {
+    let mut v = Vec::new();
+    inner_refs(s, r, &mut v, 0);
+    !v.is_empty()
+}
+
 /// The box of a page item on its spread (a group's: its members').
 fn ref_box(s: &Spread, r: FrameRef, depth: usize) -> Option<Bounds> {
     let leaf = |b: Bounds, m: Option<[f32; 6]>| Some(transform_box(b, m));
@@ -623,14 +631,8 @@ fn split(mut s: Spread) -> Vec<Spread> {
             id_page.insert(id.clone(), i);
         }
     }
-    for r in &refs {
-        if let Some(id) = ref_self_id(&s, *r) {
-            id_page.insert(id.to_string(), owner[r]);
-        }
-    }
-    let page_of_id = |id: &str| id_page.get(id).copied().unwrap_or(0);
 
-    let mut out: Vec<Spread> = (0..n)
+    let out: Vec<Spread> = (0..n)
         .map(|i| Spread {
             self_id: s.self_id.clone(),
             item_transform: s.item_transform,
@@ -639,6 +641,64 @@ fn split(mut s: Spread) -> Vec<Spread> {
             ..Spread::default()
         })
         .collect();
+    let guides = std::mem::take(&mut s.guides);
+    let mut out = partition(s, &owner, id_page, out);
+    for mut guide in guides {
+        let p = (guide.page_index as usize).min(n - 1);
+        guide.page_index = 0;
+        out[p].guides.push(guide);
+    }
+    out
+}
+
+/// Engine ADR 1011, amendment 3 — cut `roots` (page items no other item
+/// brings with it) out of `s` with everything they bring: group members,
+/// pasted-in children, mask items and their side-map entries. Returns them
+/// as a spread of no pages, in their z order, ready for [`append`]; the
+/// pages, guides and the other items stay in `s`.
+pub(super) fn cut_out(s: &mut Spread, roots: &[FrameRef]) -> Spread {
+    ensure_frames_in_order(s);
+    let refs = all_refs(s);
+    let mut owner: HashMap<FrameRef, usize> = refs.iter().map(|r| (*r, 0)).collect();
+    for root in roots {
+        owner.insert(*root, 1);
+        let mut v = Vec::new();
+        inner_refs(s, *root, &mut v, 0);
+        for c in v {
+            owner.insert(c, 1);
+        }
+    }
+    let kept = Spread {
+        self_id: s.self_id.take(),
+        item_transform: s.item_transform,
+        pages: std::mem::take(&mut s.pages),
+        guides: std::mem::take(&mut s.guides),
+        skipped_nested_frames: s.skipped_nested_frames,
+        ..Spread::default()
+    };
+    let whole = std::mem::replace(s, Spread::default());
+    let mut out = partition(whole, &owner, HashMap::new(), vec![kept, Spread::default()]);
+    let cut = out.pop().unwrap_or_default();
+    *s = out.pop().unwrap_or_default();
+    cut
+}
+
+/// Move the items of `s` into `out[owner[item]]`, kind by kind in their
+/// order, with their z order, groups, pasted-in children and side maps; a
+/// side-map entry keyed by an id no item has goes where `id_unit` says
+/// (unit 0 when it says nothing). Pages and guides are the caller's.
+fn partition(
+    mut s: Spread,
+    owner: &HashMap<FrameRef, usize>,
+    mut id_unit: HashMap<String, usize>,
+    mut out: Vec<Spread>,
+) -> Vec<Spread> {
+    for r in all_refs(&s) {
+        if let Some(id) = ref_self_id(&s, r) {
+            id_unit.insert(id.to_string(), owner.get(&r).copied().unwrap_or(0));
+        }
+    }
+    let unit_of_id = |id: &str| id_unit.get(id).copied().unwrap_or(0);
 
     // The items, kind by kind in their order, and the map of old refs to
     // new ones.
@@ -683,7 +743,7 @@ fn split(mut s: Spread) -> Vec<Spread> {
         }
     }
     for (host, children) in std::mem::take(&mut s.nested_children) {
-        let p = page_of_id(&host);
+        let p = unit_of_id(&host);
         let kept: Vec<FrameRef> = children
             .iter()
             .filter(|c| owner.get(c).copied().unwrap_or(0) == p)
@@ -692,34 +752,29 @@ fn split(mut s: Spread) -> Vec<Spread> {
         out[p].nested_children.insert(host, kept);
     }
     for (id, mask) in std::mem::take(&mut s.opacity_masks) {
-        out[page_of_id(&id)].opacity_masks.insert(id, mask);
+        out[unit_of_id(&id)].opacity_masks.insert(id, mask);
     }
     for (id, meta) in std::mem::take(&mut s.image_metadata) {
-        out[page_of_id(&id)].image_metadata.insert(id, meta);
+        out[unit_of_id(&id)].image_metadata.insert(id, meta);
     }
     for (id, labels) in std::mem::take(&mut s.labels) {
-        out[page_of_id(&id)].labels.insert(id, labels);
+        out[unit_of_id(&id)].labels.insert(id, labels);
     }
     for (id, name) in std::mem::take(&mut s.item_names) {
-        out[page_of_id(&id)].item_names.insert(id, name);
+        out[unit_of_id(&id)].item_names.insert(id, name);
     }
     for (id, margins) in std::mem::take(&mut s.page_margins) {
-        out[page_of_id(&id)].page_margins.insert(id, margins);
+        out[unit_of_id(&id)].page_margins.insert(id, margins);
     }
     for id in std::mem::take(&mut s.endnote_frames) {
-        out[page_of_id(&id)].endnote_frames.push(id);
-    }
-    for mut guide in std::mem::take(&mut s.guides) {
-        let p = (guide.page_index as usize).min(n - 1);
-        guide.page_index = 0;
-        out[p].guides.push(guide);
+        out[unit_of_id(&id)].endnote_frames.push(id);
     }
     out
 }
 
 /// Append `src`'s pages and items to `dst`, every index shifted past what
 /// `dst` holds.
-fn append(dst: &mut Spread, mut src: Spread) {
+pub(super) fn append(dst: &mut Spread, mut src: Spread) {
     let base = (
         dst.text_frames.len(),
         dst.rectangles.len(),

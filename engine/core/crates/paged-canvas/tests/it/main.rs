@@ -49,6 +49,7 @@ mod direct_layout_lookups;
 mod direct_layout_reads;
 mod document_metadata;
 mod document_xray;
+mod drag_to_spread;
 mod dry_run;
 mod duplicate_wire;
 mod effect_stack;
