@@ -182,5 +182,6 @@ such a migration produces is the file the user opened.
 - A data source refreshed on open (data's `onOpen` policy) is not a migration: the document took
   in newer data, and it reads edited.
 
-Tests: `platform/extensions/packages/plugin-sdk/test/document-opening.test.ts` and Draw's
-`appearance-migrate` tests.
+Tests: `platform/extensions/packages/plugin-sdk/test/document-opening.spec.ts`,
+`apps/canvas/test/shell/draw-migration-on-open.dom.test.tsx` (a legacy Draw file opened in the
+editor reads as its file) and Draw's `test/headless/appearance-native-commands.spec.ts`.
