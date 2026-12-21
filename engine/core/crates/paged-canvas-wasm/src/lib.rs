@@ -289,21 +289,18 @@ mod wasm {
                 .is_some_and(|m| m.page_composed(index))
         }
 
-        /// Per-page dimensions for the worker's render loop. Returns
-        /// a flat `[page_id_len, ...page_id_utf8, w_pt, h_pt]`-style
-        /// blob? No — wasm-bindgen handles `Vec<JsValue>` poorly.
-        /// Easier: each call returns one page; iterate by index.
-        /// Returns `None` past the end. Tuple is `[page_id, w_pt, h_pt,
-        /// x_pt, y_pt]` serialised as a JS array; `x_pt` / `y_pt` (v77) are
-        /// the page's top-left on the canvas (engine ADR 1011).
+        /// One page for the worker's render loop, by index (wasm-bindgen
+        /// carries a `Vec<JsValue>` poorly, so the loop iterates); `None`
+        /// past the end. The JS array is `[page_id, w_pt, h_pt, x_pt, y_pt,
+        /// left_from, left_to, right_from, right_to]`. `x_pt` / `y_pt` (v77)
+        /// are the page's top-left on the canvas (engine ADR 1011): the
+        /// pages of a spread side by side, the spreads stacked down the
+        /// canvas. The four joins (v93, amendment 2) are page-local pt:
+        /// from and to down the left edge where it meets the page beside it
+        /// in its spread, then down the right edge; an edge that stands free
+        /// has 0 and 0. The worker draws no paper edge along a join.
         #[wasm_bindgen(js_name = pageInfo)]
         pub fn page_info(&self, index: usize) -> Option<js_sys::Array> {
-            // v93 (engine ADR 1011, amendment 2): four more numbers follow,
-            // the joins, in page-local pt: from and to down the left edge
-            // where it touches the page beside it, and down the right edge;
-            // an edge that stands free has 0 and 0. (Kept out of the doc
-            // comment above, which the extension contract vendors verbatim,
-            // until the contract's next wire sync.)
             let model = self.core.model.as_ref()?;
             let page = model.built().pages.get(index)?;
             let along = |join: Option<paged_compose::PageJoin>| {

@@ -1723,8 +1723,8 @@ pub enum WorkerToMainKind {
         page_sizes_pt: Option<Vec<(f32, f32)>>,
         /// v77 (engine ADR 1011) — each page's top-left on the canvas,
         /// pt, ordered like `page_sizes_pt` and present exactly when it
-        /// is: the editor places its page grid here instead of stacking.
-        /// Additive; an older worker omits it (the default stack).
+        /// is: the editor places its pages here (a spread's side by side).
+        /// Additive; an older worker omits it (the host lays them out).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         page_origins_pt: Option<Vec<(f32, f32)>>,
         /// v38 (Wave 2, C-2 / S-05) — content-box reflow, populated ONLY
@@ -1836,8 +1836,8 @@ pub enum WorkerToMainKind {
         page_sizes_pt: Option<Vec<(f32, f32)>>,
         /// v77 (engine ADR 1011) — each page's top-left on the canvas,
         /// pt, ordered like `page_sizes_pt` and present exactly when it
-        /// is: the editor places its page grid here instead of stacking.
-        /// Additive; an older worker omits it (the default stack).
+        /// is: the editor places its pages here (a spread's side by side).
+        /// Additive; an older worker omits it (the host lays them out).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         page_origins_pt: Option<Vec<(f32, f32)>>,
     },
@@ -1887,8 +1887,8 @@ pub enum WorkerToMainKind {
         page_sizes_pt: Option<Vec<(f32, f32)>>,
         /// v77 (engine ADR 1011) — each page's top-left on the canvas,
         /// pt, ordered like `page_sizes_pt` and present exactly when it
-        /// is: the editor places its page grid here instead of stacking.
-        /// Additive; an older worker omits it (the default stack).
+        /// is: the editor places its pages here (a spread's side by side).
+        /// Additive; an older worker omits it (the host lays them out).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         page_origins_pt: Option<Vec<(f32, f32)>>,
     },
@@ -1912,8 +1912,8 @@ pub enum WorkerToMainKind {
         page_sizes_pt: Option<Vec<(f32, f32)>>,
         /// v77 (engine ADR 1011) — each page's top-left on the canvas,
         /// pt, ordered like `page_sizes_pt` and present exactly when it
-        /// is: the editor places its page grid here instead of stacking.
-        /// Additive; an older worker omits it (the default stack).
+        /// is: the editor places its pages here (a spread's side by side).
+        /// Additive; an older worker omits it (the host lays them out).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         page_origins_pt: Option<Vec<(f32, f32)>>,
         /// v93 (engine ADR 1396) — a session face: what each open document re-laid out.
@@ -1932,8 +1932,8 @@ pub enum WorkerToMainKind {
         page_sizes_pt: Option<Vec<(f32, f32)>>,
         /// v77 (engine ADR 1011) — each page's top-left on the canvas,
         /// pt, ordered like `page_sizes_pt` and present exactly when it
-        /// is: the editor places its page grid here instead of stacking.
-        /// Additive; an older worker omits it (the default stack).
+        /// is: the editor places its pages here (a spread's side by side).
+        /// Additive; an older worker omits it (the host lays them out).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         page_origins_pt: Option<Vec<(f32, f32)>>,
         /// v93 (engine ADR 1396) — as on `FontRegistered`.
@@ -3502,8 +3502,8 @@ pub struct PageSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub applied_master: Option<String>,
     /// v77 (engine ADR 1011) — the page's top-left on the canvas (its
-    /// artboard position), `[x, y]` pt: where it was placed, else its
-    /// slot in the default vertical stack. `DocumentHandle.pageOriginsPt`
+    /// artboard position), `[x, y]` pt: where it was placed, else its slot
+    /// beside its spread's pages, spreads stacked. `DocumentHandle.pageOriginsPt`
     /// carries the same values. Older workers omit it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub canvas_origin_pt: Option<[f32; 2]>,

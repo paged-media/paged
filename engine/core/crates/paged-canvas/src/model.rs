@@ -295,8 +295,8 @@ pub struct DocumentHandle {
     pub page_sizes_pt: Vec<(f32, f32)>,
     /// v77 (engine ADR 1011) — each page's top-left on the canvas (its
     /// artboard position), pt; same length as `page_ids`. A page nobody
-    /// placed has its slot in the default vertical stack. Additive: an
-    /// older worker omits it and the host stacks the pages itself.
+    /// placed has its default slot: its spread's pages side by side, the
+    /// spreads stacked down the canvas. Additive: an older worker omits it.
     #[serde(default)]
     pub page_origins_pt: Vec<(f32, f32)>,
     /// Aggregate counts for debugging / UI badges.

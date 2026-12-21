@@ -104,7 +104,7 @@ pub(crate) fn diff(scene: &Document, twin: &Document, ctx: &LossContext) -> Vec<
 
 // ---- canvas placement (engine ADR 1011) -----------------------------------
 
-/// A page placed on the canvas (an artboard moved off the default stack)
+/// A page placed on the canvas (an artboard moved off its default slot)
 /// has no IDML spelling: InDesign stacks its spreads and keeps a spread's
 /// pages side by side. The export keeps the page order and every spread
 /// as it is — an artboard alone in its spread stays its own spread, pages

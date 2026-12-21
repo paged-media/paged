@@ -2285,11 +2285,11 @@ pub enum Mutation {
     },
     /// v77 (engine ADR 1011) — put a page (an artboard) at `origin_pt`
     /// on the canvas: its top-left in document points. Absent returns the
-    /// page to its default slot, the vertical stack the canvas always
-    /// showed. The page's content keeps its page coordinates and moves
-    /// with it; no other page moves; the page ORDER is `movePage`'s. One
-    /// undo step (a `batch` of them, e.g. rearranging every artboard, is
-    /// one too). Lowers to `set(page, page.canvasOrigin)`.
+    /// page to its default slot: beside the other pages of its spread, the
+    /// spreads stacked down the canvas. The page's content keeps its page
+    /// coordinates and moves with it; no other page moves; the page ORDER is
+    /// `movePage`'s. One undo step (a `batch` of them, e.g. rearranging every
+    /// artboard, is one too). Lowers to `set(page, page.canvasOrigin)`.
     PlacePage {
         page: PageId,
         #[serde(default)]
