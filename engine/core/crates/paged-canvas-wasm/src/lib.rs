@@ -268,14 +268,20 @@ mod wasm {
         }
 
         /// v81 (engine ADR 1306) — where a page draws on screen, page-local
-        /// pt `[x, y, w, h]` (`(0, 0)` = the trim's top-left): the rect
-        /// `renderTilePng`'s tile covers and the GPU lane clips to.
+        /// pt `[x, y, w, h]` (`(0, 0)` = the trim's top-left): the rect the
+        /// GPU lane clips to. With `target_width_px` (engine ADR 1011,
+        /// amendment 3), the rect `renderTilePng`'s tile of that width
+        /// covers: cut at the trim where the page lies over the page beside
+        /// it, on whole tile pixels counted from the trim's corner.
         /// `undefined` for an unknown page or no document.
         #[wasm_bindgen(js_name = screenExtent)]
-        pub fn screen_extent(&self, page_id: &str) -> Option<Vec<f32>> {
+        pub fn screen_extent(&self, page_id: &str, target_width_px: Option<u32>) -> Option<Vec<f32>> {
             let model = self.core.model.as_ref()?;
             let page = model.page(&paged_canvas::PageId(page_id.to_string()))?;
-            Some(paged_canvas::view::screen_extent(page).to_vec())
+            Some(match target_width_px {
+                Some(w) if w > 0 => paged_canvas::view::tile_extent(page, w).to_vec(),
+                _ => paged_canvas::view::screen_extent(page).to_vec(),
+            })
         }
 
         /// v84 (engine ADR 1314) — whether page `index` is composed: a page

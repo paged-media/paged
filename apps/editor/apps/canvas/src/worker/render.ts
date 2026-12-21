@@ -29,11 +29,15 @@
 // ground, the rect the GPU lane clips to (engine ADR 1306). Composition is
 // the paper over the trim, then `ctx.drawImage` of the tile at its extent,
 // then the page edge (not in a proof). Two pages of a spread that touch
-// (engine ADR 1011, amendment 2) meet on a whole device pixel: the first
-// one's paper and artwork run on under the second, whose tile is cut
-// there, and no edge is drawn between them. Per spec AC-V-7 no rendering
-// happens on the main thread; the main thread only writes the camera
-// SAB and posts attach/resize messages.
+// (engine ADR 1011, amendment 2) meet at the spine with no edge between
+// them: the first one's paper and artwork run on under the second, whose
+// tile the engine cuts at the trim there (engine ADR 1011, amendment 3).
+// The second page lays its paper and artwork down as ONE picture, so the
+// spine's antialiased column blends that picture with what runs on under
+// it, once — paper and artwork drawn one after the other there would each
+// let the page under them through, a seam at every zoom and every turn.
+// Per spec AC-V-7 no rendering happens on the main thread; the main
+// thread only writes the camera SAB and posts attach/resize messages.
 //
 // Sub-phases B/C/D layer in WebGPU + Vello underneath the same render
 // loop.
@@ -73,8 +77,13 @@ export interface RendererWasm {
   pageInfo(index: number): PageInfo | undefined;
   renderTilePng(pageId: string, targetWidthPx: number): Uint8Array | undefined;
   /** v81 (engine ADR 1306) — the rect a page's tile covers, page-local pt
-   *  `[x, y, w, h]`; an older engine has none, and its tile is the trim. */
-  screenExtent?(pageId: string): ArrayLike<number> | undefined;
+   *  `[x, y, w, h]`; an older engine has none, and its tile is the trim.
+   *  With the tile's width (engine ADR 1011, amendment 3) the rect of the
+   *  tile `renderTilePng` makes at that width. */
+  screenExtent?(
+    pageId: string,
+    targetWidthPx?: number,
+  ): ArrayLike<number> | undefined;
   /** v84 (engine ADR 1314) — whether page `index` is composed; false only
    *  while a progressive load has not laid it out yet. */
   pageComposed?(index: number): boolean;
@@ -146,6 +155,8 @@ interface CachedTile {
   /** Its pixels across the trim: its scale. The engine rounds a tile up to
    *  whole pixels, so its size in points is its pixels over this. */
   trimPx: number;
+  /** The paper is in it (a page drawn over the one beside it). */
+  papered?: boolean;
 }
 
 interface RendererOptions {
@@ -243,7 +254,7 @@ export class WorkerRenderer {
 
   /** The draw's document-to-device mapping along x, and whether the view
    *  is level (not turned). */
-  private toDevicePx = { k: 1, tx: 0, level: true };
+  private toDevicePx = { k: 1 };
 
   /** What `readLayout` last read, to tell whether a page moved since. */
   private layoutRead = "";
@@ -601,7 +612,7 @@ export class WorkerRenderer {
     const c = Math.cos(r) * k;
     const sn = Math.sin(r) * k;
     ctx.setTransform(c, sn, -sn, c, camera.tx * this.dpr, camera.ty * this.dpr);
-    this.toDevicePx = { k, tx: camera.tx * this.dpr, level: r === 0 };
+    this.toDevicePx = { k };
     // Pixel Preview's 72 ppi tiles are enlarged as blocks.
     ctx.imageSmoothingEnabled = this.viewMode !== "pixelPreview";
 
@@ -728,13 +739,6 @@ export class WorkerRenderer {
     ctx.stroke();
   }
 
-  /** `x` (document pt) moved to the nearest whole device pixel, where two
-   *  pages meet without an antialiased seam; as it is in a turned view. */
-  private onPixel(x: number): number {
-    const { k, tx, level } = this.toDevicePx;
-    return level && k > 0 ? (Math.round(x * k + tx) - tx) / k : x;
-  }
-
   /** The first page that shows after a layout: journaled once (the
    *  perf probe's first visible paint, from the worker's own clock). */
   private notePainted(gpu: boolean): void {
@@ -805,17 +809,17 @@ export class WorkerRenderer {
     // to the page's screen extent, engine ADR 1306), then a thin border
     // unless the screen is a proof. The browser device-pixel-rounds 1px
     // strokes so they stay visible at any camera scale.
-    ctx.fillStyle = "#ffffff";
-    // A page over its neighbour starts where they meet; one under it runs a
-    // device pixel on, so no background shows through the meeting edge.
     const { left, right } = page;
-    const x0 = left?.over ? this.onPixel(r.x) : r.x;
-    const x1 = right?.over ? this.onPixel(r.x + r.w) : r.x + r.w;
-    ctx.fillRect(x0, r.y, x1 - x0, r.h);
+    const tile = this.bestTileFor(page);
+    // A page over its neighbour has its paper in its picture (`papered`).
+    ctx.fillStyle = "#ffffff";
+    if (!tile?.papered) ctx.fillRect(r.x, r.y, r.w, r.h);
+    // One under it runs its paper a device pixel on, so no background shows
+    // through the antialiased edge of the page over it, in any turn.
     const on = 1 / (this.toDevicePx.k || 1);
     for (const [join, from, to] of [
-      [left, this.onPixel(r.x) - on, r.x + r.w / 2],
-      [right, r.x + r.w / 2, this.onPixel(r.x + r.w) + on],
+      [left, r.x - on, r.x + r.w / 2],
+      [right, r.x + r.w / 2, r.x + r.w + on],
     ] as const) {
       if (join && !join.over)
         ctx.fillRect(from, r.y + join.from, to - from, join.to - join.from);
@@ -824,31 +828,12 @@ export class WorkerRenderer {
     // Bind a tile to this page. Sub-phase A only has one tile size
     // (snapshot). Sub-phase B introduces mid-res; this method is
     // where the tier decision lives.
-    const tile = this.bestTileFor(page);
     if (tile) {
       const [ex, ey] = tile.at;
       const perPt = tile.trimPx / r.w;
       const ew = tile.widthPx / perPt;
       const eh = tile.heightPx / perPt;
-      if (!left?.over && !right?.over) {
-        ctx.drawImage(tile.bitmap, r.x + ex, r.y + ey, ew, eh);
-      } else {
-        // Cut where it meets the page under it: that page draws its own
-        // part of what crosses the spine.
-        const from = left?.over ? Math.max(x0, r.x + ex) : r.x + ex;
-        const to = right?.over ? Math.min(x1, r.x + ex + ew) : r.x + ex + ew;
-        ctx.drawImage(
-          tile.bitmap,
-          (from - r.x - ex) * perPt,
-          0,
-          (to - from) * perPt,
-          tile.heightPx,
-          from,
-          r.y + ey,
-          to - from,
-          eh,
-        );
-      }
+      ctx.drawImage(tile.bitmap, r.x + ex, r.y + ey, ew, eh);
     }
 
     // Border drawn last so it sits on top of the tile.
@@ -891,26 +876,32 @@ export class WorkerRenderer {
         return;
       }
       // Read in the same turn as the tile, so both describe one build.
-      const e = this.wasm.screenExtent?.(pageId);
+      const e = this.wasm.screenExtent?.(pageId, widthPx);
       const at =
         e && e.length >= 2 ? ([e[0], e[1]] as const) : ([0, 0] as const);
       // ImageBitmap is the fastest decode path in workers — the
       // browser does the PNG decode + GPU upload in parallel and
       // returns a transferable handle.
       const blob = new Blob([new Uint8Array(bytes)], { type: "image/png" });
-      const bitmap = await createImageBitmap(blob);
+      const decoded = await createImageBitmap(blob);
       if (!current()) {
         // Its page, document or view changed during the decode: stale. A
         // newer load may have the key already; it stays that load's.
-        bitmap.close();
+        decoded.close();
         return;
       }
+      const page = this.pages.find((p) => p.pageId === pageId);
+      const tile =
+        (page && papered(decoded, page, at, widthPx)) ??
+        ({
+          bitmap: decoded,
+          widthPx: decoded.width,
+          heightPx: decoded.height,
+          at,
+        } as const);
       this.tiles.set(key, {
-        bitmap,
-        widthPx: bitmap.width,
-        heightPx: bitmap.height,
+        ...tile,
         usedAt: this.tickNo,
-        at,
         trimPx: widthPx,
       });
       this.evictOverBudget(this.visibleNow);
@@ -951,6 +942,49 @@ export class WorkerRenderer {
     const y = Math.min(...ys);
     return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
   }
+}
+
+/**
+ * Engine ADR 1011, amendment 3 — the tile of a page drawn over the page
+ * beside it, with its paper under its artwork, as one picture: cut at the
+ * trim on the side it lies over (an engine before amendment 3 hands that
+ * side out past the trim). Null for a page under no other, or where no
+ * OffscreenCanvas draws (the picture then goes over a paper of its own).
+ */
+function papered(
+  tile: ImageBitmap,
+  page: PageGeometry,
+  at: readonly [number, number],
+  trimPx: number,
+): Pick<CachedTile, "bitmap" | "widthPx" | "heightPx" | "at" | "papered"> | null {
+  const { left, right, rect } = page;
+  if (!left?.over && !right?.over) return null;
+  if (typeof OffscreenCanvas === "undefined") return null;
+  const perPt = trimPx / rect.w;
+  const from = left?.over ? Math.max(0, Math.round(-at[0] * perPt)) : 0;
+  const to = right?.over
+    ? Math.min(tile.width, Math.round((rect.w - at[0]) * perPt))
+    : tile.width;
+  if (to <= from) return null;
+  const canvas = new OffscreenCanvas(to - from, tile.height);
+  const g = canvas.getContext("2d");
+  if (!g) return null;
+  g.fillStyle = "#ffffff";
+  g.fillRect(
+    (0 - at[0]) * perPt - from,
+    (0 - at[1]) * perPt,
+    rect.w * perPt,
+    rect.h * perPt,
+  );
+  g.drawImage(tile, -from, 0);
+  tile.close();
+  return {
+    bitmap: canvas.transferToImageBitmap(),
+    widthPx: to - from,
+    heightPx: tile.height,
+    at: [at[0] + from / perPt, at[1]],
+    papered: true,
+  };
 }
 
 /** The page whose centre is nearest `at`, or null. */

@@ -908,7 +908,10 @@ pub fn render_screen_tile_png(
         return Err(SnapshotError::InvalidWidth(0));
     }
     let dpi = target_width_px as f32 / page.width_pt.max(1e-3) * 72.0;
-    let extent = crate::view::page_extent(page).rect;
+    // Engine ADR 1011, amendment 3 — cut at the trim where the page lies
+    // over its neighbour, on whole pixels counted from the trim.
+    let [x, y, w, h] = crate::view::tile_extent(page, target_width_px);
+    let extent = paged_compose::Rect { x, y, w, h };
     let list = page.list.translated_for_raster(-extent.x, -extent.y);
     // v92 (engine ADR 1391) — the plate view when the screen shows plates.
     let list = model.screen_list(

@@ -212,6 +212,20 @@ pub fn page_extent(page: &paged_renderer::BuiltPage) -> paged_gpu::screen::Scree
     paged_gpu::screen::screen_extent(&page.list, page.width_pt, page.height_pt, page.joins)
 }
 
+/// Engine ADR 1011, amendment 3 — the rect `page`'s CPU tile covers at
+/// `target_width_px` across its trim, `[x, y, w, h]` page-local pt
+/// ([`paged_gpu::screen::tile_extent`]): where the render loop draws it.
+pub fn tile_extent(page: &paged_renderer::BuiltPage, target_width_px: u32) -> [f32; 4] {
+    let r = paged_gpu::screen::tile_extent(
+        &page.list,
+        page.width_pt,
+        page.height_pt,
+        page.joins,
+        target_width_px as f32 / page.width_pt.max(1e-3),
+    );
+    [r.x, r.y, r.w, r.h]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -167,7 +167,8 @@ function facing(): RendererWasm {
     pageCount: () => 2,
     pageInfo: (i) => [...info[i]!] as unknown as PageInfo,
     renderTilePng: () => new Uint8Array([1]),
-    // What crosses the spine: 24 pt past the shared edge on both pages.
+    // What crosses the spine: 24 pt past the shared edge on both pages (an
+    // engine before amendment 3 cut neither at the trim).
     screenExtent: (id) => (id === "left" ? [0, 0, 124, 80] : [-24, 0, 124, 60]),
   };
 }
@@ -198,27 +199,71 @@ describe("two pages that meet at the spine", () => {
     return calls;
   }
 
-  test("the second page starts on a whole device pixel, its tile cut there", async () => {
-    // The spine at 100 pt falls at 133.5 px: the meeting edge is 134.
+  test("the second page lays its paper and artwork over the first as one picture, cut at the spine", async () => {
+    // Engine ADR 1011, amendment 3: no whole-pixel snap. The spine at
+    // 100 pt falls at 133.5 px, inside a pixel; the second page's picture
+    // meets the first page's run-on there, in one antialiased column.
     const scale = 1.33;
-    const calls = await spread(scale, 0.5);
-    const edge = (134 - 0.5) / scale;
+    const made: Call[] = [];
+    const restoreCanvas = globalThis.OffscreenCanvas;
+    globalThis.OffscreenCanvas = class {
+      constructor(
+        readonly width: number,
+        readonly height: number,
+      ) {
+        made.push(["canvas", width, height]);
+      }
+      getContext() {
+        return new Proxy(
+          {},
+          {
+            get: (_, prop) =>
+              prop === "fillStyle"
+                ? "#ffffff"
+                : (...args: unknown[]) => made.push([String(prop), ...args]),
+            set: () => true,
+          },
+        );
+      }
+      transferToImageBitmap() {
+        return { width: this.width, height: this.height, close() {} };
+      }
+    } as unknown as typeof OffscreenCanvas;
+    let calls: Call[];
+    try {
+      calls = await spread(scale, 0.5);
+    } finally {
+      globalThis.OffscreenCanvas = restoreCanvas;
+    }
+    // The right page's tile reaches 24 pt past its trim (an engine before
+    // amendment 3): its picture starts at the spine, 48 px in, with the
+    // paper over the trim under the artwork.
+    expect(made).toEqual([
+      ["canvas", 200, 120],
+      ["fillRect", 0, 0, 200, 120],
+      ["drawImage", expect.anything(), -48, 0],
+    ]);
     const [left, right] = calls.filter((c) => c[0] === "drawImage");
     // The first page runs on under the second with its whole tile.
     expect(left!.slice(2)).toEqual([0, 0, 124, 80]);
-    const [, , sx, , sw, , dx, dy, dw, dh] = right as number[];
-    expect(dx).toBeCloseTo(edge, 9);
-    expect([dy, dh]).toEqual([10, 60]);
-    expect(dx! + dw!).toBeCloseTo(200, 9);
-    // 2 px of bitmap a point, from the meeting edge on.
-    expect(sx).toBeCloseTo((edge - 76) * 2, 9);
-    expect(sx! + sw!).toBeCloseTo(248, 9);
-    // Under the edge there is paper, along the part they share.
+    // The second page: its picture whole, from the spine, no cut.
+    expect(right!.slice(2)).toEqual([100, 10, 100, 60]);
+    // Paper: the first page's trim and its run-on under the shared part of
+    // the edge, a device pixel past the spine; none of the second's own.
     const papers = calls.filter((c) => c[0] === "fillRect").slice(1);
-    expect(papers).toHaveLength(3);
+    expect(papers).toHaveLength(2);
+    expect(papers[0]!.slice(1)).toEqual([0, 0, 100, 80]);
     const [x, y, w, h] = papers[1]!.slice(1) as number[];
-    expect([y, h]).toEqual([10, 60]);
-    expect(x! + w!).toBeCloseTo(edge + 1 / scale, 9);
+    expect([x, y, h]).toEqual([50, 10, 60]);
+    expect(x! + w!).toBeCloseTo(100 + 1 / scale, 9);
+  });
+
+  test("without an OffscreenCanvas the second page draws its paper and its tile", async () => {
+    const calls = await spread(1);
+    const papers = calls.filter((c) => c[0] === "fillRect").slice(1);
+    expect(papers.map((c) => c.slice(1))).toContainEqual([100, 10, 100, 60]);
+    const [, right] = calls.filter((c) => c[0] === "drawImage");
+    expect(right!.slice(2)).toEqual([76, 10, 124, 60]);
   });
 
   test("a page that moved without the reply saying so is drawn where it stands now", () => {

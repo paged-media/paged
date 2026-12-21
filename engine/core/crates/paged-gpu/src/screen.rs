@@ -123,6 +123,50 @@ pub fn screen_extent(
     }
 }
 
+/// Engine ADR 1011, amendment 3 — the rect the CPU lane's tile of a page
+/// covers when it is drawn at `px_per_pt`: [`screen_extent`], cut at the
+/// trim on a side where the page is drawn over the page beside it (that
+/// page draws its own part of what crosses the spine, and the render loop
+/// lays this page's paper and artwork over it as one picture), and grown
+/// to whole tile pixels counted from the trim's corner, so the trim's left
+/// and right edges, the spine among them, fall between two pixels.
+pub fn tile_extent(
+    list: &DisplayList,
+    width_pt: f32,
+    height_pt: f32,
+    joins: PageJoins,
+    px_per_pt: f32,
+) -> Rect {
+    let [mut x0, y0, mut x1, y1] = screen_extent(list, width_pt, height_pt, joins).edges();
+    if joins.left.is_some_and(|j| j.over) {
+        x0 = x0.max(0.0);
+    }
+    if joins.right.is_some_and(|j| j.over) {
+        x1 = x1.min(width_pt.max(0.0));
+    }
+    let on_grid = |v: f32, up: bool| {
+        if !(px_per_pt.is_finite() && px_per_pt > 0.0) {
+            return v;
+        }
+        let px = v * px_per_pt;
+        // An edge a rounding off a whole pixel stays on it.
+        let n = if (px - px.round()).abs() < 1e-3 {
+            px.round()
+        } else if up {
+            px.ceil()
+        } else {
+            px.floor()
+        };
+        n / px_per_pt
+    };
+    rect_of([
+        on_grid(x0, false),
+        on_grid(y0, false),
+        on_grid(x1, true),
+        on_grid(y1, true),
+    ])
+}
+
 fn rect_of([x0, y0, x1, y1]: [f32; 4]) -> Rect {
     Rect {
         x: x0,
@@ -212,5 +256,73 @@ mod tests {
         let e = screen_extent(&list, 200.0, 300.0, joins);
         assert_eq!(e.edges(), [-10.0, 0.0, 200.0 + JOIN_OVERLAP_PT, 300.0]);
         assert!(e.clipped);
+    }
+
+    fn edges(r: Rect) -> [f32; 4] {
+        [r.x, r.y, r.x + r.w, r.y + r.h]
+    }
+
+    #[test]
+    fn the_tile_of_a_page_over_its_neighbour_is_cut_at_the_spine_on_whole_pixels() {
+        // A picture across the spine, 24 pt into the page on the left,
+        // bleeding off the outer (right) edge.
+        let over = PageJoins {
+            left: Some(paged_compose::PageJoin {
+                top: 0.0,
+                bottom: 300.0,
+                over: true,
+            }),
+            right: None,
+        };
+        let list = page_with(&[[-24.0, 20.0, 233.0, 50.0]]);
+        // What it paints reaches past the spine; its tile does not.
+        let painted = screen_extent(&list, 200.0, 300.0, over).edges();
+        assert!(painted[0] < 0.0);
+        for k in [1.0_f32, 1.33, 2.0, 0.37, 3.141_59] {
+            let [x0, y0, x1, y1] = edges(tile_extent(&list, 200.0, 300.0, over, k));
+            // The spine is the tile's first pixel edge.
+            assert_eq!(x0, 0.0, "k = {k}");
+            // Every edge is a whole tile pixel from the trim's corner.
+            for v in [x0, y0, x1, y1] {
+                let px = v * k;
+                assert!((px - px.round()).abs() < 1e-3, "k = {k}: {v} pt is {px} px");
+            }
+            // It holds all the page paints on its own side, and less than
+            // a pixel more.
+            let px = 1.0 / k + 1e-3;
+            assert!(
+                x1 >= painted[2] - 1e-3 && x1 < painted[2] + px,
+                "k = {k}: {x1}"
+            );
+            assert!(
+                y0 <= painted[1] + 1e-3 && y0 > painted[1] - px,
+                "k = {k}: {y0}"
+            );
+            assert!(
+                y1 >= painted[3] - 1e-3 && y1 < painted[3] + px,
+                "k = {k}: {y1}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_tile_of_a_page_under_its_neighbour_keeps_its_run_on() {
+        let under = PageJoins {
+            right: Some(paged_compose::PageJoin {
+                top: 0.0,
+                bottom: 300.0,
+                over: false,
+            }),
+            left: None,
+        };
+        let list = page_with(&[[-9.0, 20.0, 309.0, 50.0]]);
+        let t = edges(tile_extent(&list, 200.0, 300.0, under, 2.0));
+        assert_eq!(t, [-10.0, 0.0, 200.0 + JOIN_OVERLAP_PT, 300.0]);
+        // A page alone: its screen extent (whole points are whole pixels).
+        let alone = edges(tile_extent(&list, 200.0, 300.0, PageJoins::default(), 1.0));
+        assert_eq!(
+            alone,
+            screen_extent(&list, 200.0, 300.0, PageJoins::default()).edges()
+        );
     }
 }
