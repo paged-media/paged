@@ -162,7 +162,7 @@ export const CORE_WIRE_OPS: Readonly<Record<string, CoreWireOpRow>> = {
   "createThemeFromSwatches": { args: {"kind":"struct","fields":{"name":{"kind":"text","optional":true},"slots":{"kind":"list","of":{"kind":"struct","fields":{"slot":{"kind":"text"},"swatch":{"kind":"text"}},"shape":"ThemeSlotSwatchSpec","open":true}},"relink":{"kind":"bool","optional":true}}}, nullFill: [] },
   "setStyleThemeFont": { args: {"kind":"struct","fields":{"collection":{"kind":"enum","members":["paragraph","character","object","cell","table"]},"styleId":{"kind":"ref","to":"style"},"which":{"kind":"text","optional":true}}}, nullFill: [] },
   "insertOval": { args: {"kind":"struct","fields":{"pageId":{"kind":"ref","to":"page"},"bounds":{"kind":"bounds"}}}, nullFill: [] },
-  "insertGuide": { args: {"kind":"struct","fields":{"spreadId":{"kind":"ref","to":"spread"},"orientation":{"kind":"enum","members":["vertical","horizontal"]},"position":{"kind":"number"},"pageIndex":{"kind":"number","optional":true}}}, nullFill: [] },
+  "insertGuide": { args: {"kind":"struct","fields":{"spreadId":{"kind":"ref","to":"spread"},"orientation":{"kind":"enum","members":["vertical","horizontal"]},"position":{"kind":"number"},"pageIndex":{"kind":"number","optional":true},"spread":{"kind":"bool","optional":true}}}, nullFill: [] },
   "moveGuide": { args: {"kind":"struct","fields":{"guideId":{"kind":"ref","to":"guide"},"position":{"kind":"number"}}}, nullFill: [] },
   "deleteGuide": { args: {"kind":"struct","fields":{"guideId":{"kind":"ref","to":"guide"}}}, nullFill: [] },
   "setConditionVisible": { args: {"kind":"struct","fields":{"condition":{"kind":"ref","to":"condition"},"visible":{"kind":"bool"}}}, nullFill: [] },

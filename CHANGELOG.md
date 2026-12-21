@@ -80,6 +80,10 @@ repeated here.
 - **Engine and editor:** the OpenType chips and controls (`characterOtfFeatures`) set the
   run's OpenType features, which print and export as `OTF*` attributes; they were stored and
   changed nothing. A value of `+tag` / `-tag` changes one feature and keeps the rest.
+- **Engine and editor:** an item dragged onto another spread belongs to that spread, one undo
+  back; a guide of the spread (IDML `FitToPage="false"`) is read, written, drawn and snapped
+  to across the spread, and Cmd/Ctrl at the drop makes one; on the CPU lane the pages of a
+  spread meet at the spine without a seam, in a turned view too.
 - **Editor:** a restored checkpoint is discarded only after the new one is written;
   library saves hold a lock across tabs; an engine trap is fatal instead of leaving a
   half-working editor.
