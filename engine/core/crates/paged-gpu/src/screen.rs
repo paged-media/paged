@@ -278,7 +278,7 @@ mod tests {
         // What it paints reaches past the spine; its tile does not.
         let painted = screen_extent(&list, 200.0, 300.0, over).edges();
         assert!(painted[0] < 0.0);
-        for k in [1.0_f32, 1.33, 2.0, 0.37, 3.141_59] {
+        for k in [1.0_f32, 1.33, 2.0, 0.37, 3.017] {
             let [x0, y0, x1, y1] = edges(tile_extent(&list, 200.0, 300.0, over, k));
             // The spine is the tile's first pixel edge.
             assert_eq!(x0, 0.0, "k = {k}");

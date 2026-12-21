@@ -115,12 +115,14 @@ fn a_spread_guide_is_fit_to_page_false_and_reads_back() {
     });
     let out = write_idml(&doc, &source).expect("write");
     let xml = pkg::entry(&out, "Spreads/Spread_s1.xml").expect("spread");
-    assert!(
-        xml.contains(r#"Location="300" FitToPage="false""#),
-        "{xml}"
-    );
+    assert!(xml.contains(r#"Location="300" FitToPage="false""#), "{xml}");
     let re = pkg::open(&out);
-    let spread: Vec<bool> = re.spreads[0].spread.guides.iter().map(|g| g.spread).collect();
+    let spread: Vec<bool> = re.spreads[0]
+        .spread
+        .guides
+        .iter()
+        .map(|g| g.spread)
+        .collect();
     assert_eq!(spread, [true]);
     assert_eq!(out, write_idml(&re, &out).expect("re-write"));
 }

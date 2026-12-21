@@ -275,7 +275,11 @@ mod wasm {
         /// it, on whole tile pixels counted from the trim's corner.
         /// `undefined` for an unknown page or no document.
         #[wasm_bindgen(js_name = screenExtent)]
-        pub fn screen_extent(&self, page_id: &str, target_width_px: Option<u32>) -> Option<Vec<f32>> {
+        pub fn screen_extent(
+            &self,
+            page_id: &str,
+            target_width_px: Option<u32>,
+        ) -> Option<Vec<f32>> {
             let model = self.core.model.as_ref()?;
             let page = model.page(&paged_canvas::PageId(page_id.to_string()))?;
             Some(match target_width_px {

@@ -676,7 +676,7 @@ pub(super) fn cut_out(s: &mut Spread, roots: &[FrameRef]) -> Spread {
         skipped_nested_frames: s.skipped_nested_frames,
         ..Spread::default()
     };
-    let whole = std::mem::replace(s, Spread::default());
+    let whole = std::mem::take(s);
     let mut out = partition(whole, &owner, HashMap::new(), vec![kept, Spread::default()]);
     let cut = out.pop().unwrap_or_default();
     *s = out.pop().unwrap_or_default();
