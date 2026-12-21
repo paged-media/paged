@@ -162,3 +162,25 @@ Tests: `apps/canvas/test/shell/save-dialogs.dom.test.tsx` (DL-13.11, DL-13.12, t
 destination, Save a copy, a file changed on disk),
 `apps/canvas/test/shell/write-back-destination.dom.test.tsx`,
 `apps/canvas/test/unit/app/save-paged.test.ts` and `packages/repository/test/save-state.test.ts`.
+
+## Amendment 3 (2026-12-21): a module's migration on open is part of opening
+
+A module that brings what an older version saved up to date when a document opens (Draw moves
+metadata appearance stacks and v0 symbols onto the engine, draw ADR 367) wrote through the
+ordinary write doors, so a file read "Unsaved changes" the moment it opened, before the user did
+anything (the sample publications did). As with an importer's build (amendment 2), the document
+such a migration produces is the file the user opened.
+
+- The contract has `host.document.whileOpening(writes)` (`supports("document.opening@1")`,
+  plugin-sdk `document-opening.ts`). The writes a bundle's host lands while one of its scopes runs
+  (mutations, amends, writes with bytes, part writes and deletes) are counted; scopes of several
+  bundles on one document share the count. When the last scope ends, the document is marked saved
+  (`CanvasClient.markSaved`) only if it read as its file when the first began and the edit mark
+  moved by exactly the counted writes. An edit of the user's in the meantime, or another bundle's
+  write outside a scope, leaves it reading edited: the flag still errs on the side of asking.
+- The migration's steps stay in the undo history; undoing one is an edit.
+- A data source refreshed on open (data's `onOpen` policy) is not a migration: the document took
+  in newer data, and it reads edited.
+
+Tests: `platform/extensions/packages/plugin-sdk/test/document-opening.test.ts` and Draw's
+`appearance-migrate` tests.

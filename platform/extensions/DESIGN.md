@@ -3465,3 +3465,16 @@ the host's `PublicationBackend` asks the person, signs through the engine's rule
 and makes the release. A plug-in suggests (`release`, `note`, `dataErrors`) and never names who
 signs. `supports("publication.signOff@1")` is false where there is no one to ask, and the call
 rejects.
+
+## 36. Writes made while a document opens (editor ADR 1203, amendment 3 — `document.opening@1`)
+
+`host.document.whileOpening(writes)` runs a module's migration of what an older version saved as
+part of opening the document. The editor counts every reply that can change a document as an edit,
+so before this a file a module migrated read "Unsaved changes" as it opened. The SDK
+(`document-opening.ts`) counts the writes the bundle's host lands while one of its scopes runs;
+scopes of several bundles on one client share the count. When the last ends, the client's save
+point moves (`PagedClient.markSaved`) only if the document read as its file when the first began
+and its edit mark (`PagedClient.editMark`) moved by exactly the counted writes, so an edit of the
+user's in the meantime still reads as one. The steps stay in the undo history. Both client members
+are optional: a headless host has no save state, and the writes are plain writes there. The door
+is static (always present); a module calls it through the host kept on its document.

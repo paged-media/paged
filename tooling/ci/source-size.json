@@ -9,7 +9,7 @@
     "modules/image/glue/src/session.ts": 8422,
     "modules/sheet/packages/sheet-bundle/src/session.ts": 7688,
     "modules/image/image-js/src/layers.rs": 7662,
-    "platform/extensions/packages/plugin-sdk/src/host-impl.ts": 6539,
+    "platform/extensions/packages/plugin-sdk/src/host-impl.ts": 6519,
     "engine/core/crates/paged-gpu/src/vcpu.rs": 6297,
     "engine/core/crates/paged-gpu/src/vello_rs.rs": 6127,
     "engine/core/crates/paged-script/src/lib.rs": 6056,

@@ -1587,6 +1587,15 @@ export interface PagedClient {
     bytes: Uint8Array,
     style: string | null,
   ): Promise<WorkerToMain>;
+  /**
+   * Editor ADR 1203, amendment 3 — the editor's count of replies that may
+   * have changed the open document, and its save point: a document that a
+   * module's writes while opening it changed (`host.document.whileOpening`)
+   * is marked saved again. Optional: a client without them (a headless
+   * host) has no save state to keep, and those writes are plain writes.
+   */
+  readonly editMark?: number;
+  markSaved?(mark?: number): void;
 }
 
 // -------------------------------------------------------- PagedEditor

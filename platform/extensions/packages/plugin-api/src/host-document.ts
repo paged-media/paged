@@ -121,6 +121,18 @@ export interface DocumentSurface
     bytes: Uint8Array,
     options?: MutateWithBytesOptions,
   ): Promise<MutationOutcome>;
+  /**
+   * Editor ADR 1203, amendment 3 — run `writes` as part of opening the
+   * document: a module bringing what an older version saved up to date (a
+   * migration), not an edit. When the document read as its file before,
+   * and only this bundle's writes during `writes` changed it, it still
+   * reads as its file afterwards: the editor does not say "Unsaved changes"
+   * for it. Its steps stay in the undo history, and undoing one is an edit.
+   * Scopes of several bundles that overlap count together. Resolves or
+   * rejects as `writes` does. Probe `supports("document.opening@1")`; an
+   * older host has no such member: run the writes plainly.
+   */
+  whileOpening?<T>(writes: () => Promise<T>): Promise<T>;
   undo(): Promise<void>;
   redo(): Promise<void>;
   /**
