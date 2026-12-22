@@ -30,7 +30,7 @@
 //     naming the stored revision). The layers are written as container
 //     parts FIRST, so the marker never names a revision that is missing.
 //   · UNDO — the batch is one document step: Edit ▸ Undo puts the original
-//     image and the v1 marker back; Redo re-applies the commit.
+//     image back and takes the marker away; Redo re-applies the commit.
 //   · WILL-SAVE — Save (.paged) waits for the plugin, which commits edits
 //     it has not given the document yet, so the file holds what the frame
 //     shows.
@@ -302,26 +302,26 @@ test.describe("journey · paged.image persistence", () => {
     expect(original, "the frame holds encoded bytes").not.toBeNull();
 
     // ── 1. INGEST + CONTEXT (both lanes). "Adjust image" reads the placed
-    //    bytes, stamps the v1 ownership marker, and — protocol 66 — enters
-    //    the rasterImage edit context through `shell.enterEditContext`. ──
+    //    bytes and — protocol 66 — enters the rasterImage edit context
+    //    through `shell.enterEditContext`. Taking the picture in writes
+    //    nothing: the marker comes with the commit (image ADR 462,
+    //    amendment 2026-12-22). ──
     await adjust(designer, page, frame);
-    await expect
-      .poll(async () => (await marker(page, frame))?.v ?? null, {
-        timeout: 15_000,
-        message: "ingest stamps the v1 ownership marker",
-      })
-      .toBe(1);
     await expect
       .poll(() => editContextType(page), {
         timeout: 15_000,
         message: "Adjust image enters the rasterImage edit context",
       })
       .toBe("rasterImage");
+    expect(
+      await marker(page, frame),
+      "taking the picture in writes no marker",
+    ).toBeNull();
 
     if (!(await designer.gpuActive())) {
       test.skip(
         true,
-        "a commit bakes the GPU composite and every pixel edit is a WGSL dispatch (no CPU path). Ingest, the marker and the edit-context entry ran on this lane; run `bun run --filter paged-canvas test:integration:gpu` for commit / undo / will-save / reopen",
+        "a commit bakes the GPU composite and every pixel edit is a WGSL dispatch (no CPU path). Ingest (no marker) and the edit-context entry ran on this lane; run `bun run --filter paged-canvas test:integration:gpu` for commit / undo / will-save / reopen",
       );
     }
 
@@ -412,7 +412,7 @@ test.describe("journey · paged.image persistence", () => {
         message: "document undo puts the original image back",
       })
       .toBe(original);
-    expect((await marker(page, frame))?.v, "…and the v1 marker").toBe(1);
+    expect(await marker(page, frame), "…and no marker").toBeNull();
     await designer.runCommand(CMD.redo);
     await expect
       .poll(() => placedSha(page, frame), {

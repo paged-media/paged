@@ -192,8 +192,8 @@ test.describe("Direct Layout 08 — File and Edit", () => {
     await page.locator("body").focus();
     await page.keyboard.press("Escape");
     await expect.poll(context).toBe(null);
-    // Outside again, Undo names the document's step: the last one is the
-    // image's ownership marker, written when the photo was taken in.
-    await expect.poll(() => undoRow(page)).toBe("Undo Change plugin data");
+    // Outside again, Undo names the document's step: still the one that
+    // put the picture in. Taking the photo in and leaving it added none.
+    await expect.poll(() => undoRow(page)).toBe("Undo Edit image");
   });
 });

@@ -162,8 +162,9 @@ test.describe.serial(
       page = await context.newPage();
       await enterRasterContext(page);
       await installMenuProbe(page);
-      // Entering writes the frame's ownership marker; let every write the
-      // entry started land before the rows' "document unchanged" checks.
+      // Entering takes the picture in, which writes nothing to the
+      // document; settle anyway before the rows' "document unchanged"
+      // checks, so no write the setup started is still landing.
       await settleDocument(page);
     });
     // Every row compares the document before and after its click: start
