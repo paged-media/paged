@@ -187,9 +187,10 @@ async function enter(page: Page, type: string, ref: Ref): Promise<void> {
   );
   expect(entered, `entered ${type}`).toBe(true);
   await expect.poll(() => contextType(page)).toBe(type);
-  // paged.image takes the picture in on entry (editor ADR 1215), which
-  // lands as a document step of its own a moment later: wait for the
-  // history to settle, so the steps counted after this are the test's.
+  // paged.image takes the picture in on entry (editor ADR 1215), a moment
+  // later. It writes nothing to the document (image ADR 462, amendment
+  // 2026-12-22), but wait for the history to settle anyway, so the steps
+  // counted after this are the test's.
   if (type === "rasterImage") {
     let last = -1;
     await expect

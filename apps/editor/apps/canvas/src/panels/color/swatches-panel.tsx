@@ -64,7 +64,6 @@ import {
   PropertyField,
   SwatchChooser,
   swatchIdentity,
-  useActiveBindingProviders,
   useBindingProviderHost,
   useCanvasClient,
   useChipPaint,
@@ -74,6 +73,7 @@ import {
   useFormattingAffects,
   useProvidedCollection,
   useProviderFirstMutate,
+  useProviderName,
   useProviderProperty,
   writeSelectionProperty,
 } from "@paged-media/shell";
@@ -109,6 +109,8 @@ const SwatchLibraries = lazyPart(() =>
 );
 
 const M = defineMessages("app.swatchesBrowser", {
+  /** The note over a list a module's edit context serves ("Image swatches"). */
+  providedBy: "{name} swatches",
   find: "Find a swatch",
   showAs: "Show as",
   list: "List",
@@ -429,14 +431,9 @@ function SwatchBrowser({
 
   // "Provided by": which content type the list is, DISPLAY ONLY (ADR
   // 023: no code reads it).
-  const active = useActiveBindingProviders();
-  const ownerEntry = provider
-    ? active.find((p) => p.plugin === provider)
-    : undefined;
-  const ownerNote = provider
-    ? ownerEntry
-      ? `${provider} · ${ownerEntry.contextType}`
-      : provider
+  const providerName = useProviderName(provider);
+  const ownerNote = providerName
+    ? strings.t(M.providedBy, { name: providerName })
     : null;
   const canImport = useCollectionOpOffered("swatches", "importSwatchLibrary");
 

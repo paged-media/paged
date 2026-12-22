@@ -77,18 +77,19 @@ describe("panel, ingest and readouts", () => {
     k.dispose();
   });
 
-  it("adjustSelected reads the frame's placed image out of the engine and marks the frame as the plugin's", async () => {
+  it("adjustSelected reads the frame's placed image out of the engine and writes nothing to the document", async () => {
     covers("command:media.paged.image.command.adjustSelected");
     const k = await bundleOnHeadless();
-    let marker = 0;
-    const sub = k.h.host.document.onDidChange(() => void marker++);
+    let writes = 0;
+    const sub = k.h.host.document.onDidChange(() => void writes++);
     await k.ingest();
     sub.dispose();
     const s = k.session.state().source!;
     expect([s.width, s.height, s.elementId]).toEqual([4, 2, FRAME]);
     expect(at(await sourcePixels(k.session), 0, 0)).toEqual([...RED]);
-    // The ownership marker is the one document write of an ingest.
-    expect(marker).toBe(1);
+    // Taking a picture in is not an edit: no document write, so the
+    // document stays clean (the marker comes with applied pixels).
+    expect(writes).toBe(0);
     expect(await k.h.objects.get(IMAGE, "layerCount")).toEqual(value(1));
     k.dispose();
   });

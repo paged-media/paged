@@ -84,6 +84,10 @@ repeated here.
   back; a guide of the spread (IDML `FitToPage="false"`) is read, written, drawn and snapped
   to across the spread, and Cmd/Ctrl at the drop makes one; on the CPU lane the pages of a
   spread meet at the spine without a seam, in a turned view too.
+- **Image and editor:** entering a picture's image editor ("Edit image", "Edit pixels") no
+  longer marks the document as changed or adds an undo step; the frame is marked as the
+  image editor's only when its pixels are applied. The Layers and Swatches panels name the
+  context whose list they show ("Image layers"), not the module's id.
 - **Editor:** a restored checkpoint is discarded only after the new one is written;
   library saves hold a lock across tabs; an engine trap is fatal instead of leaving a
   half-working editor.

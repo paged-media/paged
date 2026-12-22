@@ -76,6 +76,9 @@ import type {
 import { useObjectModel } from "./object-model";
 import type { ShellObjectOp } from "./object-model-types";
 import { useCanvasClient } from "../state/canvas-client-context";
+import { contextLabel, titleCaseType } from "../state/edit-context-store";
+import { useRegistryView } from "../state/live";
+import { useRegistries } from "../state/registries-context";
 import { useCollectionRead } from "./use-collection";
 import { useReportBindingSurface } from "./panel-binding-surface";
 import { onDidChangeOf, useLive, type Listen } from "../state/live";
@@ -299,6 +302,25 @@ export function useActiveBindingProviders(): readonly ShellActiveBindingProvider
     host ?? NO_PROVIDER_HOST,
     onDidChangeOf as Listen<ProviderStack>,
   ).activeProviders();
+}
+
+/**
+ * What a host panel's "provided by" note says: the name of the content a
+ * provider serves, the edit context's own label ("Image"), else its type
+ * in words. Null when nothing provides the collection, or the provider is
+ * not on the active stack: a plugin id is never shown.
+ */
+export function useProviderName(
+  provider: string | null | undefined,
+): string | null {
+  const active = useActiveBindingProviders();
+  const editContexts = useRegistryView(useRegistries().editContexts);
+  const owner = provider ? active.find((p) => p.plugin === provider) : null;
+  if (!owner) return null;
+  const contribution = editContexts.get(owner.contextType);
+  return contribution
+    ? contextLabel(contribution)
+    : titleCaseType(owner.contextType);
 }
 
 /** The slice of the registry the active stack is read from. */

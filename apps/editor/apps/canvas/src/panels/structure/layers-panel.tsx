@@ -69,7 +69,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -80,9 +79,9 @@ import {
   lazyPart,
   PanelMenu,
   PanelMenuButton,
-  useActiveBindingProviders,
   useCollectionPathOffered,
   useProvidedCollection,
+  useProviderName,
   useObjectModel,
   useOperationFeedback,
   useOptionalCanvasClient,
@@ -140,6 +139,8 @@ const LayerOptions = lazyPart(() =>
 
 const M = defineMessages("app.layersPanel", {
   title: "Layers",
+  /** The note over a list a module's edit context serves ("Image layers"). */
+  providedBy: "{name} layers",
   moveLayer: "Move layer",
   renameLayer: "Rename layer",
   showOrHide: "Show or hide layer",
@@ -287,7 +288,7 @@ export function LayersView(props: { query?: string }) {
   const canRename = useCollectionPathOffered("layers", "layerName");
   const canToggleVisible = useCollectionPathOffered("layers", "layerVisible");
   const canToggleLocked = useCollectionPathOffered("layers", "layerLocked");
-  const active = useActiveBindingProviders();
+  const providerName = useProviderName(provider);
   const selection = useSelection();
   const selectedElements = selection.elementSelection;
   // The current layer: the layer row selected (Layer Options follow it),
@@ -696,12 +697,9 @@ export function LayersView(props: { query?: string }) {
   };
   const armed = confirmRemoval.armed;
 
-  // eslint-disable-next-line no-restricted-syntax -- a computed block, not a single expression (ADR 229)
-  const ownerNote = useMemo(() => {
-    if (!provider) return null;
-    const owner = active.find((p) => p.plugin === provider);
-    return owner ? `${provider} · ${owner.contextType}` : provider;
-  }, [provider, active]);
+  const ownerNote = providerName
+    ? strings.t(M.providedBy, { name: providerName })
+    : null;
 
   const shown = rows ?? [];
   const front = [...shown].sort((a, b) => b.z - a.z)[0] ?? null;

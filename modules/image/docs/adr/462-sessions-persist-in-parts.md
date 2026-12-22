@@ -77,6 +77,17 @@ work; Save a copy writes the composite as a PNG through `shell.saveFile`; Discar
 frame's picture in again. Entering arms no tool (inspect first). A host without drafts keeps
 `commit-if-safe`, and leaving commits as before. The context moved to `glue/src/raster-context.ts`.
 
+## Amendment 2026-12-22 — taking a picture in writes nothing
+
+Taking a frame's picture in (the frame's "Edit image" level, "Adjust image", the panel's Use
+selected frame) no longer writes the `{v: 1, data: {owns: "pixels"}}` marker. That write was
+a document mutation, so entering the image's context left the document reading "Unsaved
+changes" with an undo step the person never made, and a Discard left the marker behind. The
+frame gets its marker only with applied pixels, in the commit's batch (`v: 2`, above). The
+host's "Edit image" level enters the context by type and needs no marker; a double-click
+enters it on a frame whose pixels were applied. A `v: 1` marker an older session wrote is
+still read and still claims its frame.
+
 ## Related
 
 - [ADR 460](460-document-is-not-the-store.md) — superseded

@@ -3298,31 +3298,6 @@ export function createImageSession(host: BundleHost): ImageSession {
     emit();
   };
 
-  /**
-   * The `x-paged:media.paged.image` marker that makes a frame
-   * double-click-enterable (ADR-023 / K-13). Version 1; `data`
-   * deliberately carries NO state — the marker says who owns the
-   * frame's pixels and nothing else, so it can never disagree with the
-   * engine about them.
-   *
-   * Takes the real `ElementId`, not the string id the session stores:
-   * `ElementId` is a discriminated union over element KIND, so a bare
-   * id cannot reconstruct one, and inventing a kind here would be a
-   * guess the document would have to live with.
-   */
-  const stampOwnership = async (id: ElementId): Promise<void> => {
-    try {
-      // Already marked — do NOT write. A no-op write is still a
-      // MUTATION, so re-selecting the same frame would push an undo
-      // step for something the user never did.
-      const { document } = home;
-      if (await document.getMetadata(id)) return;
-      await document.setMetadata(id, { v: 1, data: { owns: "pixels" } });
-    } catch (err) {
-      host.log.debug("ownership marker not written", err);
-    }
-  };
-
   const decodeInto = async (
     name: string,
     bytes: Uint8Array,
@@ -4495,33 +4470,17 @@ export function createImageSession(host: BundleHost): ImageSession {
           ids[0] as ElementId,
         );
         if (ok) {
-          // ADR-023 / K-13 — MARK THE FRAME AS OURS, so double-clicking
-          // it enters the `rasterImage` context and the host Layers /
-          // Character panels retarget here.
-          //
-          // The context matcher is a PURE PREDICATE over a snapshot
-          // carrying only id / kind / groupChain / this plugin's own
-          // metadata. It cannot ask the document "does this rectangle
-          // hold placed raster bytes?" — which is the condition we
-          // actually claim on — and matching by KIND instead would
-          // claim every rectangle in the document and hijack a gesture
-          // that belongs to the host. So we do what the contract
-          // intends and paged.web already does: a bundle matches on the
-          // namespace it owns.
-          //
-          // FIRE-AND-FORGET, and after the `ok` gate rather than before
-          // it: a marker on a frame we failed to read would claim a
-          // context that then has nothing to show. This is a
-          // convenience marker and not part of the ingest contract — a
-          // host with no metadata door, or an engine that refuses the
-          // write, leaves the image fully editable through the panel
-          // exactly as before. It only ever costs the double-click.
+          // Taking a picture in writes NOTHING to the document: it is not
+          // an edit, so the document stays as clean as it was and its undo
+          // list gains no step (Direct Layout: a draft never touches the
+          // document before it is applied). The frame's ownership marker,
+          // which the `rasterImage` context's double-click matches on, is
+          // written with the pixels when they are applied
+          // (`commitRevision`, v2); the host's "Edit image" enters by type
+          // and needs none (image ADR 462, amendment 2026-12-22).
           sourceRef = ids[0] as ElementId;
           // A frame committed by an earlier session: reopen its layers.
-          // Before the marker write, which must not replace a v2 marker
-          // (stampOwnership writes only where there is none).
           await reopenFromDocument(sourceRef, asset.bytes);
-          if (began === left) void stampOwnership(ids[0]);
         }
         return ok && began === left;
       } finally {

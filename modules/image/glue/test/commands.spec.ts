@@ -84,7 +84,7 @@ describe("panel and ingest", () => {
     k.dispose();
   });
 
-  it("adjustSelected ingests the selected frame's placed image and marks the frame", async () => {
+  it("adjustSelected ingests the selected frame's placed image and writes nothing to the document", async () => {
     covers("command:media.paged.image.command.adjustSelected");
     // Disabled: nothing selected — it says so and reads nothing.
     const none = await bundleOnFake({ select: false });
@@ -104,13 +104,10 @@ describe("panel and ingest", () => {
     expect(k.session.state().layers.layers.map((l) => l.name)).toEqual([
       "Background",
     ]);
-    // The ONE thing ingest writes: the frame's ownership marker, which is
-    // what the rasterImage edit context matches on.
-    expect(k.fake.mutations).toHaveLength(1);
-    expect(k.fake.mutations[0]).toMatchObject({
-      op: "setPluginMetadata",
-      args: { key: "x-paged:media.paged.image" },
-    });
+    // Taking the picture in is not an edit: the document gets no write,
+    // so it stays clean and its undo list gains no step. The ownership
+    // marker comes with the pixels when they are applied.
+    expect(k.fake.mutations).toEqual([]);
     // Not a pixel edit: nothing to undo.
     expect(k.session.state().history?.depth).toBe(0);
     k.dispose();

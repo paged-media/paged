@@ -190,7 +190,7 @@ export async function bundleOnFake(
     });
     await quiesce(session);
   };
-  /** The mutations sent to the document, the ingest's ownership marker
+  /** The mutations sent to the document, ownership markers
    *  (`setPluginMetadata`) excluded. */
   const docOps = () =>
     fake.mutations.filter(

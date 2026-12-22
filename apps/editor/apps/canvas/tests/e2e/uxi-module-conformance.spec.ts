@@ -569,6 +569,8 @@ test.describe("UXI module conformance (G2)", () => {
     const [t, l, b, r] = UXI_E.image.box;
     const centre: [number, number] = [(l + r) / 2, (t + b) / 2];
     const before = await stage(page);
+    const model = await modelSnapshot(page);
+    const depth = await undoDepth(page);
     await dblclickAt(page, centre);
     await expect.poll(() => activeEditContext(page)).toBe("paged.imageContent");
     expect(await stage(page)).toEqual(before);
@@ -580,6 +582,19 @@ test.describe("UXI module conformance (G2)", () => {
       .poll(() => activeEditContext(page), { timeout: 20_000 })
       .toBe("rasterImage");
     expect(await stage(page), "Edit image moves nothing").toEqual(before);
+    // The picture is taken in (the image panel says it decoded it, or why
+    // it could not), and that is not an edit: the document and its undo
+    // list are as they were, so it does not read "Unsaved changes".
+    await expect
+      .poll(
+        async () =>
+          (await page.locator("[data-image-status]").first().textContent()) ??
+          "",
+        { timeout: 30_000 },
+      )
+      .toMatch(/decoded|Engine unavailable/);
+    expect(await modelSnapshot(page), "taking the picture in").toBe(model);
+    expect(await undoDepth(page), "no undo step for entering").toBe(depth);
     await expect(page.locator("[data-frame-levels]")).toHaveAttribute(
       "data-frame-level-current",
       "edit",
@@ -591,6 +606,9 @@ test.describe("UXI module conformance (G2)", () => {
     await expect.poll(() => activeEditContext(page)).toBe(null);
     expect(await selectedIds(page)).toEqual([img.id]);
     expect(await stage(page)).toEqual(before);
+    expect(await modelSnapshot(page), "nothing applied on the way out").toBe(
+      model,
+    );
   });
 
   test("UXI-T37 — Direct Selection double-click on a grouped path selects it inside its group; the breadcrumb shows the group, the next level enters the path @feat:editor-tools.select.group-descent @level:edge", async ({

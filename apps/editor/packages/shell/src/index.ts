@@ -1432,6 +1432,7 @@ export {
   BindingProviderProvider,
   useBindingProviderHost,
   useActiveBindingProviders,
+  useProviderName,
   useCollectionPathOffered,
   useCollectionOpOffered,
   useProvidedCollection,

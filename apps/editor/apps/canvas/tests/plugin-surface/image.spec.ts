@@ -46,10 +46,10 @@
 //      (.png/.jpg/.psd) but only fires from File ▸ Open… / drag-drop. Same
 //      intention, two doors, and only one boots the image engine.
 //   2. AND THE FRAME IT MAKES IS UNCLAIMED. paged.image's `rasterImage`
-//      edit context matches on its OWN metadata envelope, stamped only by
-//      `ingestSelection`. A Place'd frame carries none, so double-clicking
-//      it cannot enter the raster context — no raster tool set, no
-//      restricted rail.
+//      edit context matches on its OWN metadata envelope, written with the
+//      pixels when an edit is applied (taking a picture in writes nothing,
+//      image ADR 462). A Place'd frame carries none, so double-clicking it
+//      cannot enter the raster context; the frame's "Edit image" level can.
 //   3. THE `j` COLLISION. The healing brush declares shortcut `j`; the
 //      shell's fill/stroke cluster already binds `j` to
 //      `paged.fillStroke.toggleAffects`. Both guards are the same
@@ -697,7 +697,7 @@ test.describe("plugin surface · paged.image", () => {
       const base = { id: "u1", kind: "rectangle", groupChain: [] };
       return {
         placed: ec.matches({ ...base, metadata: null }),
-        ingested: ec.matches({
+        owned: ec.matches({
           ...base,
           metadata: { v: 1, data: { owns: "pixels" } },
         }),
@@ -709,8 +709,8 @@ test.describe("plugin surface · paged.image", () => {
       "a Place'd frame carries no paged.image envelope → double-click cannot enter rasterImage",
     ).toBe(false);
     expect(
-      verdict?.ingested,
-      "an ingested frame IS claimed — so the gap is the stamp, not the matcher",
+      verdict?.owned,
+      "a frame carrying the envelope IS claimed — the gap is the envelope, not the matcher",
     ).toBe(true);
 
     // ── 6. THE RECOVERY EXISTS, but only if the designer knows to ask

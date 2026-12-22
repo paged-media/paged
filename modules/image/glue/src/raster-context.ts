@@ -148,8 +148,9 @@ export function rasterImageContext(options: RasterContextOptions): {
     // as a picture frame's explicit "Edit image" level (D-05).
     editsPlacedImages: true,
     // Claimed by OUR OWN METADATA, never by kind: matching on kind would
-    // claim every rectangle in the document. The marker is written at
-    // ingest (session `stampOwnership`).
+    // claim every rectangle in the document. The marker is written with
+    // the pixels when they are applied (`commitRevision`), never on entry:
+    // a frame never applied is entered through "Edit image" instead.
     matches: (c) => c.metadata !== null,
     // The surface follows the context: inside a raster frame the tools,
     // the panel and (through the binding providers) the layers are the

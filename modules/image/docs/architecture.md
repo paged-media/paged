@@ -220,9 +220,11 @@ is cleared when the next image is ingested. A COMMIT (ADR 462) writes the layer 
 the plugin's container parts (`px/<sha256>.bin` buffers, shared across revisions, and
 `f/<frame>/r<n>.json` records; `glue/src/session-store.ts`), replaces the frame's placed
 image with the composite, and sets the frame's marker to
-`{ v: 2, data: { owns: "pixels", rev, record, baked } }`. Before a commit the marker is
-`{ v: 1, data: { owns: "pixels" } }`, written at ingest so the `rasterImage` edit context
-matches. "Selection to path" inserts paths. The undo history is not stored.
+`{ v: 2, data: { owns: "pixels", rev, record, baked } }`. Before a commit the frame carries
+no marker: taking a picture in writes nothing to the document (ADR 462, amendment
+2026-12-22), and the frame's "Edit image" level enters the `rasterImage` context without
+one. A `{ v: 1, data: { owns: "pixels" } }` marker from an older session is still read.
+"Selection to path" inserts paths. The undo history is not stored.
 
 ## Host doors
 
@@ -236,7 +238,7 @@ matches. "Selection to path" inserts paths. The undo history is not stored.
 | `host.images.claimImageResource`                                                       | serve 256-pixel tiles of level 0 to the renderer, on the "claim tiles" command                                                                                        |
 | `host.overlay.setToolPreview`                                                          | the crop frame, the selection outline, the brush tip ring                                                                                                             |
 | `host.document.elementGeometry`, `host.selection.get` / `onDidChange`                  | the frame's box; the target frame; clearing the layer on deselect                                                                                                     |
-| `host.document.getMetadata` / `setMetadata`                                            | the ownership marker                                                                                                                                                  |
+| `host.document.getMetadata`                                                            | reading the ownership marker (a commit writes it)                                                                                                                     |
 | `host.document.mutate` (`insertPath`), `host.document.pathAnchors`                     | selection to path and path to selection                                                                                                                               |
 | `host.shell.saveFile`, `host.shell.pickFile`, `host.shell.openPanel`                   | deliver save-back bytes; open an `.abr` file; raise the panel                                                                                                         |
 | `host.workers.concurrency` / `spawn`                                                   | the decode worker pool                                                                                                                                                |
