@@ -110,8 +110,9 @@ use paged_model::PathAnchor;
 
 use crate::bezier_conv::{flo_to_idml_path, idml_path_to_flo_on_grid, BOOLEAN_GRID};
 use crate::planar_dcel::{AxisLine, Dcel, DcelError, P, UNBOUNDED};
+pub use crate::planar_edges::PlanarEdge;
 pub use crate::planar_gaps::PlanarGap;
-use crate::planar_gaps::{detect_gaps, edge_ids, open_chords};
+use crate::planar_gaps::{detect_gaps, edge_ids, open_chords, undrawn_edges};
 
 /// Subdivision accuracy handed to `flo_curves`, AND the grid every input
 /// path is snapped onto first. Matches [`crate::pathfinder`]'s constant —
@@ -324,9 +325,30 @@ pub struct PlanarArrangement {
     graph: Arc<Dcel>,
     /// Elementary DCEL faces per entry of `faces`.
     members: Vec<Vec<u32>>,
+    /// The walk's edges no input draws.
+    undrawn: Vec<bool>,
 }
 
 impl PlanarArrangement {
+    /// The edges between the places where paths meet, each with its curve
+    /// and the faces beside it ([`crate::planar_edges`]).
+    pub fn edges(&self) -> Vec<PlanarEdge> {
+        let mut face_of = vec![None; self.graph.faces.len()];
+        for (i, members) in self.members.iter().enumerate() {
+            for m in members {
+                face_of[*m as usize] = Some(i);
+            }
+        }
+        let ids: Vec<String> = self.faces.iter().map(|f| f.id.clone()).collect();
+        crate::planar_edges::drawn_edges(
+            &self.graph,
+            &edge_ids(&self.graph),
+            &self.undrawn,
+            &face_of,
+            &ids,
+        )
+    }
+
     /// Look a face up by its stable id.
     pub fn face(&self, id: &str) -> Option<&PlanarFace> {
         self.faces.iter().find(|f| f.id == id)
@@ -686,6 +708,7 @@ fn build(
         complete,
         stats,
         gaps,
+        undrawn: undrawn_edges(&dcel, &chords),
         graph: Arc::new(dcel),
         members: sorted_members,
     })

@@ -52,13 +52,11 @@
 //     says so once.
 //
 // -------------------------------------------------------- the space
-// The engine's arrangement runs in RAW path space — per-element
-// `ItemTransform`s are NOT composed in (the limitation `pathfinderBoolean`
-// already ships with, named in core). So a page-space pointer is mapped
-// through the inverse of the FRONTMOST input's itemTransform on the way
-// in, and face outlines back through it on the way out. Exact when the
-// inputs share a transform (the ordinary case, and identity for anything
-// the editor authors); approximate — and named here — when they do not.
+// The engine's arrangement runs in the FIRST input's own path space, every
+// other input mapped into it (engine ADR 1504). So a page-space pointer is
+// mapped through the inverse of the first input's itemTransform on the way
+// in, and face outlines back through it on the way out: exact whatever the
+// inputs' transforms are.
 //
 // That matrix is read ONCE per gesture scope and dropped with the cache
 // (`frontmostTransform` below) — it costs the frontmost input's whole
@@ -70,13 +68,16 @@
 import type {
   BundleHost,
   ElementId,
+  PlanarEdge,
   PlanarFace,
   PlanarGap,
   PlanarRegionsResult,
 } from "@paged-media/plugin-api";
 import {
   applyAffine,
+  flattenAnchorRun,
   inverseApplyAffine,
+  nearestOnPolyline,
   type Affine,
 } from "@paged-media/vector-geometry";
 import type { RegionFace } from "@paged-media/vector-tools";
@@ -127,11 +128,13 @@ export async function readPlanarRegions(
   host: BundleHost,
   ids: readonly ElementId[],
   point?: readonly [number, number],
+  edges = false,
 ): Promise<PlanarRegionsWire | null> {
   try {
     return await host.document.planarRegions(
       ids as ElementId[],
       point ? [point[0], point[1]] : undefined,
+      ...(edges ? [{ edges: true }] : []),
     );
   } catch {
     return null;
@@ -185,6 +188,9 @@ export function faceToPageSpace(
  *  segment from `from` to `to`, which nobody drew. */
 export interface PageGap {
   id: string;
+  /** Which member is open there, and which of its subpaths. */
+  input: number;
+  subpath: number;
   from: [number, number];
   to: [number, number];
   /** Whether `from` / `to` meet no other edge. */
@@ -202,11 +208,81 @@ export function gapToPageSpace(gap: PlanarGap, matrix: Affine | null): PageGap {
   };
   return {
     id: gap.id,
+    input: gap.input,
+    subpath: gap.subpath,
     from: at(gap.from),
     to: at(gap.to),
     dangling: [gap.dangling[0], gap.dangling[1]],
     faceIds: [...gap.faceIds],
   };
+}
+
+/** An EDGE of the arrangement (engine ADR 1508) in PAGE space: the part of
+ *  a path between two places where paths meet. */
+export interface PageEdge {
+  id: string;
+  /** Indices into the member list. */
+  inputs: number[];
+  anchors: {
+    anchor: [number, number];
+    left: [number, number];
+    right: [number, number];
+  }[];
+  closed: boolean;
+  /** `false`: it only closes an open path, and nobody drew it. */
+  drawn: boolean;
+  faceIds: string[];
+}
+
+/** Map an edge into PAGE space, as {@link faceToPageSpace} maps a face. */
+export function edgeToPageSpace(
+  edge: PlanarEdge,
+  matrix: Affine | null,
+): PageEdge {
+  const at = (p: readonly [number, number]): [number, number] => {
+    const q = applyAffine(matrix, p[0], p[1]);
+    return [q[0], q[1]];
+  };
+  return {
+    id: edge.id,
+    inputs: [...edge.inputs],
+    anchors: edge.anchors.map((a) => ({
+      anchor: at(a.anchor),
+      left: at(a.left),
+      right: at(a.right),
+    })),
+    closed: edge.closed,
+    drawn: edge.drawn,
+    faceIds: [...edge.faceIds],
+  };
+}
+
+const polylines = new WeakMap<PageEdge, [number, number][]>();
+
+/** `edge` as a polyline, flattened once. */
+export function edgePolyline(edge: PageEdge): [number, number][] {
+  let line = polylines.get(edge);
+  if (!line) {
+    line = flattenAnchorRun(edge.anchors, { close: edge.closed });
+    polylines.set(edge, line);
+  }
+  return line;
+}
+
+/** The drawn edge nearest `point`, within `reach` pt. */
+export function nearestEdge(
+  edges: readonly PageEdge[],
+  point: readonly [number, number],
+  reach: number,
+): PageEdge | null {
+  let best: { edge: PageEdge; distance: number } | null = null;
+  for (const edge of edges) {
+    if (!edge.drawn) continue;
+    const near = nearestOnPolyline(point, edgePolyline(edge));
+    if (near && near.distance <= (best?.distance ?? reach))
+      best = { edge, distance: near.distance };
+  }
+  return best?.edge ?? null;
 }
 
 /** What a cache hands back to its owner as answers land. */
@@ -224,6 +300,8 @@ export interface RegionCacheHooks {
    *  its owner resolves it at commit through stand-ins of the real curve
    *  (`oval-stand-ins.ts`). Absent: every set is asked (Live Paint). */
   unanswerable?(ids: readonly ElementId[]): boolean;
+  /** Ask for the arrangement's edges too ({@link RegionCache.edges}). */
+  edges?: boolean;
 }
 
 /** What a sample's answer is FOR — which decides whether a point query
@@ -251,6 +329,9 @@ export interface RegionCache {
    *  with each face's signature — or `[]` while cold. What a commit that
    *  builds its result from the faces reads. */
   rawFaces(): readonly PlanarFaceWire[];
+  /** Every edge in page space, when the hooks ask for them; `[]` while
+   *  cold. */
+  edges(): readonly PageEdge[];
   /** The frontmost input's itemTransform (null = identity / unread). */
   matrix(): Affine | null;
   /** The origin of the frontmost input's page in its spread, from the
@@ -281,6 +362,7 @@ export function createRegionCache(
   let cached: RegionFace[] = [];
   /** The full enumeration as answered (raw space, signatures). */
   let raw: PlanarFaceWire[] = [];
+  let pageEdges: PageEdge[] = [];
   /** `planarInputKey(ids)` the full enumeration was built for; null = cold. */
   let key: string | null = null;
   let transform: Affine | null = null;
@@ -352,7 +434,12 @@ export function createRegionCache(
         // The frontmost input's transform maps raw ↔ page space (module
         // header). Read it with the arrangement so both land together.
         const front = await frontmostRead(ids[0]);
-        const result = await readPlanarRegions(here, ids);
+        const result = await readPlanarRegions(
+          here,
+          ids,
+          undefined,
+          hooks.edges === true,
+        );
         if (!result) return;
         if (!result.found) {
           reportPlanarRefusal(here, hooks.label, result);
@@ -371,6 +458,9 @@ export function createRegionCache(
         transform = front.matrix;
         origin = front.origin;
         raw = [...result.faces];
+        pageEdges = (result.edges ?? []).map((e) =>
+          edgeToPageSpace(e, transform),
+        );
         cached = result.faces.map((f) => faceToPageSpace(f, transform));
         key = next;
         hooks.onFaces(cached);
@@ -471,6 +561,7 @@ export function createRegionCache(
   return {
     faces: () => cached,
     rawFaces: () => (key === null ? [] : raw),
+    edges: () => (key === null ? [] : pageEdges),
     matrix: () => transform,
     pageOrigin: () => origin,
     warm: isWarm,
@@ -490,6 +581,7 @@ export function createRegionCache(
       frontmost = null;
       cached = [];
       raw = [];
+      pageEdges = [];
       pointQueryOnly = false;
       warnedPointOnly = false;
       pendingLatest = null;

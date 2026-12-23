@@ -357,3 +357,8 @@ export {
   type SymbolismToolOptions,
   type SymbolismUpdate,
 } from "./symbolism-machine";
+export {
+  prepareRegions,
+  regionAt,
+  type PreparedRegions,
+} from "./region-lookup";

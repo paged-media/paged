@@ -193,6 +193,9 @@ const COMMANDS = [
   "media.paged.draw.command.selectLivePaintFaces",
   "media.paged.draw.command.deleteLivePaintFace",
   "media.paged.draw.command.releaseLivePaint",
+  "media.paged.draw.command.paintLivePaintEdge",
+  "media.paged.draw.command.setLivePaintGapSize",
+  "media.paged.draw.command.closeLivePaintGap",
   "media.paged.draw.command.attachTextToPath",
   "media.paged.draw.command.detachTextFromPath",
   "media.paged.draw.command.selectSameFill",
@@ -607,6 +610,10 @@ async function runWithPayload(
     { id, payload },
   );
 }
+
+/** The copies made of the rectangle `seed`: they keep its kind. */
+const copiesOf = async (page: Page, seed: string) =>
+  (await idsOfKind(page, "rectangle")).filter((id) => id !== seed);
 
 /** All element ids of one kind, in document order. */
 async function idsOfKind(page: Page, kind: string): Promise<string[]> {
@@ -1559,6 +1566,10 @@ test.describe("plugin surface · paged.draw", () => {
       .toBeGreaterThan(0);
     await designer.runCommand("media.paged.draw.command.regenerateLivePaint");
     await designer.runCommand("media.paged.draw.command.selectLivePaintFaces");
+    // These need an edge, a size and a gap: with none they change nothing.
+    await designer.runCommand("media.paged.draw.command.paintLivePaintEdge");
+    await designer.runCommand("media.paged.draw.command.setLivePaintGapSize");
+    await designer.runCommand("media.paged.draw.command.closeLivePaintGap");
     await designer.runCommand("media.paged.draw.command.releaseLivePaint");
   });
 
@@ -1580,13 +1591,13 @@ test.describe("plugin surface · paged.draw", () => {
     await designer.selectElement("rectangle", seed);
     await designer.runCommand("media.paged.draw.command.makeRadialRepeat");
     await expect
-      .poll(async () => (await idsOfKind(page, "polygon")).length, {
+      .poll(async () => (await copiesOf(page, seed)).length, {
         timeout: 12_000,
       })
       .toBeGreaterThan(0);
     // Let the update take its first look at the new recipe.
     await page.waitForTimeout(500);
-    const made = (await idsOfKind(page, "polygon")).join(",");
+    const made = (await copiesOf(page, seed)).join(",");
 
     const client = async (verb: "undo" | "redo") =>
       page.evaluate(async (v) => {
@@ -1622,16 +1633,16 @@ test.describe("plugin surface · paged.draw", () => {
     // An edit of the source: the instances are rebuilt (new ids)…
     await opacity(40);
     await expect
-      .poll(async () => (await idsOfKind(page, "polygon")).join(","), {
+      .poll(async () => (await copiesOf(page, seed)).join(","), {
         timeout: 12_000,
       })
       .not.toBe(made);
-    const rebuilt = (await idsOfKind(page, "polygon")).join(",");
+    const rebuilt = (await copiesOf(page, seed)).join(",");
 
     // …and ONE undo brings back the old instances with the old source.
     await client("undo");
     await expect
-      .poll(async () => (await idsOfKind(page, "polygon")).join(","), {
+      .poll(async () => (await copiesOf(page, seed)).join(","), {
         timeout: 8_000,
       })
       .toBe(made);
@@ -1639,7 +1650,7 @@ test.describe("plugin surface · paged.draw", () => {
     await page.waitForTimeout(500);
     await client("redo");
     await expect
-      .poll(async () => (await idsOfKind(page, "polygon")).join(","), {
+      .poll(async () => (await copiesOf(page, seed)).join(","), {
         timeout: 8_000,
       })
       .toBe(rebuilt);
@@ -1663,12 +1674,12 @@ test.describe("plugin surface · paged.draw", () => {
     await designer.selectElement("rectangle", seed);
     await designer.runCommand("media.paged.draw.command.makeRadialRepeat");
     await expect
-      .poll(async () => (await idsOfKind(page, "polygon")).length, {
+      .poll(async () => (await copiesOf(page, seed)).length, {
         timeout: 12_000,
       })
       .toBeGreaterThan(0);
     await page.waitForTimeout(500);
-    const made = (await idsOfKind(page, "polygon")).join(",");
+    const made = (await copiesOf(page, seed)).join(",");
 
     await designer.openPanel("media.paged.draw.panel.repeat");
     const box = page.locator('[data-draw-recipe-auto-update="repeat"]');
@@ -1702,14 +1713,14 @@ test.describe("plugin surface · paged.draw", () => {
     // Off: an edit of the source leaves the copies as they were.
     await opacity(40);
     await page.waitForTimeout(1_000);
-    expect((await idsOfKind(page, "polygon")).join(",")).toBe(made);
+    expect((await copiesOf(page, seed)).join(",")).toBe(made);
 
     // On again: the next edit rebuilds them.
     await box.check();
     await expect(box).toBeChecked();
     await opacity(60);
     await expect
-      .poll(async () => (await idsOfKind(page, "polygon")).join(","), {
+      .poll(async () => (await copiesOf(page, seed)).join(","), {
         timeout: 12_000,
       })
       .not.toBe(made);

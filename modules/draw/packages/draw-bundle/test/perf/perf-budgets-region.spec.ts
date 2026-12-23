@@ -391,8 +391,9 @@ describe("perf budgets — the tools that read as they move", () => {
 
       // Insert, bind, fill, stroke, face link: ONE batch since the fill
       // lane names what it inserts (`livePaintBatchFor`). As found: TWO
-      // batches (1, then 3) and 2 undo steps.
-      expect(counted.mutations).toEqual([{ op: "batch", ops: 5 }]);
+      // batches (1, then 3) and 2 undo steps. The sixth puts the fill under
+      // the group's strokes (draw ADR 378).
+      expect(counted.mutations).toEqual([{ op: "batch", ops: 6 }]);
       expect(undoSteps).toBe(1);
       // LINK DISCOVERY: one metadata read for every leaf of the document
       // — 518 of them, 12 of which belong to this group — looking for a

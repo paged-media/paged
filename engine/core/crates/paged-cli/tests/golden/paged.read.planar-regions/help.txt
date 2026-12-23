@@ -52,6 +52,9 @@ Options:
       --point <X> <Y>
           Answer only the face under this page point
 
+      --edges
+          List the edges too: the parts of the paths between the places where they meet
+
   -h, --help
           Print help (see a summary with '-h')
 --- stderr

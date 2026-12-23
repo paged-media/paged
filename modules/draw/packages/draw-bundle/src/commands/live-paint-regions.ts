@@ -32,7 +32,11 @@
 import type { BundleHost } from "@paged-media/plugin-api";
 import type { RegionFace } from "@paged-media/vector-tools";
 
-import { planarInputKey, type PageGap } from "../handlers/planar-regions";
+import {
+  planarInputKey,
+  type PageEdge,
+  type PageGap,
+} from "../handlers/planar-regions";
 import { linkIndex } from "../link-index";
 import {
   livePaintArrangement,
@@ -73,12 +77,16 @@ export interface LivePaintRegionList {
   pageId: string;
   regions: LivePaintRegion[];
   counts: Record<LivePaintRegionFilter, number>;
+  /** The arrangement's edges, and the gaps the group's size bridges. */
+  edges?: readonly PageEdge[];
+  bridged?: readonly PageGap[];
 }
 
 /** The regions of `group` over its arrangement (pure). */
 export function livePaintRegionsOf(
   group: LivePaintRecipe,
-  arrangement: Pick<LivePaintArrangement, "faces" | "gaps" | "pageId">,
+  arrangement: Pick<LivePaintArrangement, "faces" | "gaps" | "pageId"> &
+    Partial<Pick<LivePaintArrangement, "edges" | "bridged">>,
 ): LivePaintRegionList {
   const recorded = new Map(group.faces.map((f) => [f.face, f]));
   const regions: LivePaintRegion[] = arrangement.faces.map((f, i) => ({
@@ -106,6 +114,8 @@ export function livePaintRegionsOf(
     pageId: arrangement.pageId,
     regions,
     counts: { all: regions.length, filled, empty: regions.length - filled },
+    ...(arrangement.edges ? { edges: arrangement.edges } : {}),
+    ...(arrangement.bridged ? { bridged: arrangement.bridged } : {}),
   };
 }
 
@@ -132,7 +142,7 @@ export async function readLivePaintRegions(
   host: BundleHost,
   group: LivePaintRecipe,
 ): Promise<LivePaintRegionList | null> {
-  const key = `live-paint-arrangement:${planarInputKey(livePaintInputs(group))}`;
+  const key = `live-paint-arrangement:${group.gapSize ?? 0}:${planarInputKey(livePaintInputs(group))}`;
   const arrangement = await linkIndex(host).cached(key, () =>
     livePaintArrangement(host, group, "Live paint panel", { quiet: true }),
   );

@@ -60,29 +60,15 @@
 // (which is a different shape: a face's outline is a closed loop through
 // several members, not one edge).
 //
-// GAP OPTIONS ARE NOT REACHABLE — checked, not assumed. The wire door is
-// `RequestPlanarRegions { elementIds, point? }`; the kernel entry points
-// are `build_arrangement(inputs)` and `face_at_point(inputs, point)`.
-// Neither carries a tolerance argument, and `paged_mutate::planar`'s own
-// header lists Live Paint's "persistent face/edge graph WITH GAP
-// DETECTION" as explicitly out of its scope. The private
-// `PLANAR_ACCURACY` constant is a numerical-robustness grid (the C-21
-// driftsort mitigation), not a gap-closing tolerance — raising it would
-// change boolean output everywhere, not bridge gaps. Worse for the
-// catalog claim: every input SUBPATH is converted to a CLOSED
-// `SimpleBezierPath` (`idml_path_to_flo` takes anchors + subpath starts
-// and no `subpathOpen`), so an OPEN member is implicitly closed by a
-// straight chord from its last anchor to its first — that is a different
-// arrangement, not gap bridging. v0 therefore says plainly: THERE IS NO
-// GAP HANDLING. Two paths that do not meet do not bound a face.
+// GAPS (engine ADR 1395, draw ADR 371 and 378). An open member is arranged
+// closed by the segment from its last anchor to its first. Where no member
+// draws that segment and an end meets nothing there is a GAP, and a face it
+// opens is not paintable: the update removes a fill it has. A group may name
+// a GAP SIZE: a gap no wider than it counts as closed
+// (`live-paint-closure.ts`), and `live-paint-gaps.ts` closes one for good.
 //
-// GAPS ARE REPORTED (engine ADR 1395, draw ADR 371). The engine still
-// closes an open member with that chord, but it now says where the chord
-// is undrawn and an end meets nothing (a GAP), and which faces it opens:
-// their outline is closed only by a segment nobody drew. Such a face is
-// not paintable: a fill on it survives until the group is updated, and
-// the update removes it, as for a face an edit retired. Gaps are still
-// never CLOSED for the user (no gap tolerance).
+// EDGES (engine ADR 1508, draw ADR 378) are painted as open stroked paths
+// over the members (`live-paint-edges.ts`).
 //
 // ---------------------------------------------------------- the caps
 // 1000 inputs, 100 000 faces and a work budget (engine ADR 1019), and the
@@ -134,13 +120,9 @@
 // engine's reply (`commands/minted.ts`), not a tree diff.
 //
 // ------------------------------------------------------------- limits
-// · Z-ORDER: an inserted item lands at the TOP of the page's z-order —
-//   `insertPath` carries no position argument and the vendored
-//   `Mutation` union has no reorder op at all (`layerMove` moves LAYERS
-//   and nothing assigns an element to one). So a face fill paints ABOVE
-//   the members that bound it, covering the inner half of their strokes,
-//   where Illustrator paints faces BELOW edges. Measured, pinned by a
-//   test, and folded into C-30 — an insert-at-z door is what closes it.
+// · Z-ORDER: a face's fill goes under the backmost member, so the strokes
+//   round it stay whole; where a member is itself filled, over it, since a
+//   fill beneath would not be seen. Edges go on top of the page.
 // · REGENERATE MINTS NEW ELEMENT IDS for every fill it rebuilds, so any
 //   other plugin's metadata on a fill does not survive one.
 // · A member edit does not notify anything. There is no "this group is
@@ -149,11 +131,11 @@
 
 import type {
   BundleHost,
-  Disposable,
   ElementId,
   Mutation,
   MutationInput,
   PluginMetadataEnvelope,
+  SceneTreeNode,
 } from "@paged-media/plugin-api";
 import {
   inverseApplyAffine,
@@ -183,37 +165,53 @@ import {
   type PageOrigin,
 } from "../page-origin";
 import {
+  edgeToPageSpace,
   faceToPageSpace,
   gapToPageSpace,
   readPlanarRegions,
   reportPlanarRefusal,
   MAX_PLANAR_INPUTS,
+  type PageEdge,
   type PageGap,
   type PlanarRegionsWire,
 } from "../handlers/planar-regions";
 import { resolveTargetPage } from "../target-page";
 import { announceRecipeChange, linkIndex } from "../link-index";
 
-import { registerCommand } from "../command-registry";
 import {
   readRecipeBytes,
   writeRecipeBytes,
   type RecipeHost,
 } from "../recipe-store";
-import { defineMessages } from "@paged-media/strings";
 import { publishOnScreen } from "../open-document";
 import { oneStep } from "../step-host";
+import { gapClosure } from "./live-paint-closure";
+import {
+  emptyLibrary,
+  findLivePaintGroup,
+  livePaintEdgeOf,
+  livePaintFillOf,
+  livePaintMemberOf,
+  mintLivePaintId,
+  parseLivePaintLibrary,
+  removeLivePaintGroupFrom,
+  serializeLivePaintLibrary,
+  upsertLivePaintGroup,
+  withLivePaintFace,
+  withLivePaintKey,
+  withoutLivePaintFace,
+  type LivePaintEdgeRecord,
+  type LivePaintEdgeRef,
+  type LivePaintFaceRecord,
+  type LivePaintFillRef,
+  type LivePaintKey,
+  type LivePaintLibrary,
+  type LivePaintMemberRef,
+  type LivePaintRecipe,
+} from "./live-paint-recipe";
 
-/** Command titles, message keys `registerCommand` reads in the editor's locale. */
-const M = defineMessages("draw.livePaint", {
-  make: "Live Paint: Make group from selection (a REGENERABLE recipe — not a live object)",
-  fill: "Live Paint: Fill face (inserts artwork over the region)",
-  regenerate:
-    "Live Paint: Regenerate faces (re-derive after a member edit; ids may not survive)",
-  select: "Live Paint: Select painted faces",
-  delete: "Live Paint: Delete painted face",
-  release: "Live Paint: Release group (keep the artwork, drop the recipe)",
-});
+export * from "./live-paint-recipe";
+
 export const LIVE_PAINT_COMMAND_CATEGORY = "Live Paint";
 
 export const MAKE_LIVE_PAINT_GROUP_COMMAND_ID =
@@ -229,23 +227,9 @@ export const DELETE_LIVE_PAINT_FACE_COMMAND_ID =
 export const RELEASE_LIVE_PAINT_COMMAND_ID =
   "media.paged.draw.command.releaseLivePaint";
 
-/** The contributed command ids, in registration order. */
-export const LIVE_PAINT_COMMAND_IDS = [
-  MAKE_LIVE_PAINT_GROUP_COMMAND_ID,
-  FILL_LIVE_PAINT_FACE_COMMAND_ID,
-  REGENERATE_LIVE_PAINT_COMMAND_ID,
-  SELECT_LIVE_PAINT_FACES_COMMAND_ID,
-  DELETE_LIVE_PAINT_FACE_COMMAND_ID,
-  RELEASE_LIVE_PAINT_COMMAND_ID,
-];
-
 /** The container part the recipes live in, RELATIVE to this plugin's
  *  `paged/media.paged.draw/` namespace (the host prepends it). */
 export const LIVE_PAINT_PART = "live-paint.json";
-
-/** The recipe envelope version (an unknown version reads as an EMPTY
- *  library rather than a crash — the graphic-styles convention). */
-export const LIVE_PAINT_LIBRARY_VERSION = 1;
 
 /** The binding the last RESOLVED face id is published on, so the panel
  *  (and the face-selection tool) can name what the pointer is over —
@@ -266,234 +250,6 @@ export const LIVE_PAINT_KINDS = new Set([
 /** The fill a bucket click uses when no payload names one. */
 export const LIVE_PAINT_DEFAULT_FILL = "Color/Black";
 
-// ---------------------------------------------------------------- model
-
-/** One painted face of a recipe. */
-export interface LivePaintFaceRecord {
-  /** The engine's face id (`"<signature>#<component>"`). */
-  face: string;
-  /** A swatch reference (`colorRef`), or null for "no fill". */
-  fill: string | null;
-}
-
-/** One Live Paint group — a RECIPE, not an object. */
-export interface LivePaintRecipe {
-  /** Stable, library-local id (`lp-1`, `lp-2`, …). */
-  id: string;
-  name: string;
-  /** The ORDERED member ids, top-to-bottom. THE ORDER IS THE SIGNATURE
-   *  BASIS — see the module header. */
-  inputs: { kind: string; id: string }[];
-  /** The painted faces, in paint order. */
-  faces: LivePaintFaceRecord[];
-}
-
-/** Every recipe — one container part. */
-export interface LivePaintLibrary {
-  v: number;
-  groups: LivePaintRecipe[];
-}
-
-/** The link a MEMBER leaf carries. */
-export interface LivePaintMemberRef {
-  group: string;
-  /** Its position in `inputs` — recorded so a reopened document can
-   *  rebuild the ordered basis from the leaves alone. */
-  index: number;
-}
-
-/** The link a materialised FACE FILL leaf carries. */
-export interface LivePaintFillRef {
-  group: string;
-  face: string;
-}
-
-const emptyLibrary = (): LivePaintLibrary => ({
-  v: LIVE_PAINT_LIBRARY_VERSION,
-  groups: [],
-});
-
-// ------------------------------------------------------- pure: parsing
-
-const strOrNull = (v: unknown): string | null =>
-  typeof v === "string" && v.length > 0 ? v : null;
-
-/** Parse the recipe part's bytes. Anything unreadable — absent bytes,
- *  invalid JSON, a future `v` — reads as an EMPTY library: a recipe that
- *  fails to parse must never take the document with it. */
-export function parseLivePaintLibrary(
-  bytes: Uint8Array | null,
-): LivePaintLibrary {
-  if (!bytes || bytes.byteLength === 0) return emptyLibrary();
-  let raw: unknown;
-  try {
-    raw = JSON.parse(new TextDecoder().decode(bytes));
-  } catch {
-    return emptyLibrary();
-  }
-  const lib = raw as Partial<LivePaintLibrary> | null;
-  if (!lib || typeof lib !== "object") return emptyLibrary();
-  if (lib.v !== LIVE_PAINT_LIBRARY_VERSION) return emptyLibrary();
-  const groups: LivePaintRecipe[] = [];
-  for (const entry of Array.isArray(lib.groups) ? lib.groups : []) {
-    const g = (entry ?? {}) as Partial<LivePaintRecipe>;
-    if (typeof g.id !== "string" || g.id.length === 0) continue;
-    const inputs: { kind: string; id: string }[] = [];
-    for (const raw of Array.isArray(g.inputs) ? g.inputs : []) {
-      const i = (raw ?? {}) as { kind?: unknown; id?: unknown };
-      const kind = strOrNull(i.kind);
-      const id = strOrNull(i.id);
-      if (kind && id) inputs.push({ kind, id });
-    }
-    const faces: LivePaintFaceRecord[] = [];
-    for (const raw of Array.isArray(g.faces) ? g.faces : []) {
-      const f = (raw ?? {}) as { face?: unknown; fill?: unknown };
-      const face = strOrNull(f.face);
-      if (face) faces.push({ face, fill: strOrNull(f.fill) });
-    }
-    groups.push({
-      id: g.id,
-      name: typeof g.name === "string" && g.name.length > 0 ? g.name : g.id,
-      inputs,
-      faces,
-    });
-  }
-  return { v: LIVE_PAINT_LIBRARY_VERSION, groups };
-}
-
-/** Serialize the library — indented, because the `spec` role's whole
- *  point is that it stays small and DIFFABLE. */
-export function serializeLivePaintLibrary(
-  library: LivePaintLibrary,
-): Uint8Array {
-  return new TextEncoder().encode(
-    `${JSON.stringify(
-      { v: LIVE_PAINT_LIBRARY_VERSION, groups: library.groups },
-      null,
-      2,
-    )}\n`,
-  );
-}
-
-// ------------------------------------------------- pure: library edits
-
-/** The next free `lp-N` id. Deterministic (no randomness — the part is
- *  diffable and the tests are exact). */
-export function mintLivePaintId(library: LivePaintLibrary): string {
-  let max = 0;
-  for (const g of library.groups) {
-    const m = /^lp-(\d+)$/.exec(g.id);
-    if (m) max = Math.max(max, Number(m[1]));
-  }
-  return `lp-${max + 1}`;
-}
-
-export function findLivePaintGroup(
-  library: LivePaintLibrary,
-  id: string,
-): LivePaintRecipe | null {
-  return library.groups.find((g) => g.id === id) ?? null;
-}
-
-/** Insert or replace a recipe (by id), preserving order. Pure. */
-export function upsertLivePaintGroup(
-  library: LivePaintLibrary,
-  group: LivePaintRecipe,
-): LivePaintLibrary {
-  const groups = library.groups.slice();
-  const at = groups.findIndex((g) => g.id === group.id);
-  if (at >= 0) groups[at] = group;
-  else groups.push(group);
-  return { v: LIVE_PAINT_LIBRARY_VERSION, groups };
-}
-
-/** Drop a recipe. An unknown id is a no-op. Pure. */
-export function removeLivePaintGroupFrom(
-  library: LivePaintLibrary,
-  id: string,
-): LivePaintLibrary {
-  return {
-    v: LIVE_PAINT_LIBRARY_VERSION,
-    groups: library.groups.filter((g) => g.id !== id),
-  };
-}
-
-/** Record a face's paint (upsert by face id, order-stable). Pure. */
-export function withLivePaintFace(
-  group: LivePaintRecipe,
-  face: string,
-  fill: string | null,
-): LivePaintRecipe {
-  const faces = group.faces.slice();
-  const at = faces.findIndex((f) => f.face === face);
-  if (at >= 0) faces[at] = { face, fill };
-  else faces.push({ face, fill });
-  return { ...group, faces };
-}
-
-/** Forget a face's paint. An unknown id is a no-op. Pure. */
-export function withoutLivePaintFace(
-  group: LivePaintRecipe,
-  face: string,
-): LivePaintRecipe {
-  return { ...group, faces: group.faces.filter((f) => f.face !== face) };
-}
-
-// ----------------------------------------------- pure: the element links
-
-/** Read the member link out of an envelope, or null. Tolerant of
- *  partial/foreign shapes (the `appearanceBakeOf` convention). */
-export function livePaintMemberOf(
-  env: PluginMetadataEnvelope | null,
-): LivePaintMemberRef | null {
-  const raw = (env?.data as { livePaintMember?: unknown } | undefined)
-    ?.livePaintMember;
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Partial<LivePaintMemberRef>;
-  if (typeof r.group !== "string" || r.group.length === 0) return null;
-  return {
-    group: r.group,
-    index:
-      typeof r.index === "number" && Number.isFinite(r.index) ? r.index : 0,
-  };
-}
-
-/** Read the fill link out of an envelope, or null. */
-export function livePaintFillOf(
-  env: PluginMetadataEnvelope | null,
-): LivePaintFillRef | null {
-  const raw = (env?.data as { livePaintFill?: unknown } | undefined)
-    ?.livePaintFill;
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Partial<LivePaintFillRef>;
-  if (typeof r.group !== "string" || r.group.length === 0) return null;
-  if (typeof r.face !== "string" || r.face.length === 0) return null;
-  return { group: r.group, face: r.face };
-}
-
-/** Merge (or, with `null`, DROP) a live-paint key in an envelope,
- *  preserving every other draw metadata key — releasing a group must
- *  leave appearance / graphic-style / symbol records exactly as they
- *  are. */
-export function withLivePaintKey(
-  prev: PluginMetadataEnvelope | null,
-  key: "livePaintMember" | "livePaintFill",
-  ref: LivePaintMemberRef | LivePaintFillRef | null,
-): PluginMetadataEnvelope | null {
-  const data: Record<string, unknown> = { ...(prev?.data ?? {}) };
-  if (ref === null) {
-    delete data[key];
-    if (Object.keys(data).length === 0) return null;
-  } else {
-    data[key] = ref;
-  }
-  return {
-    v: prev?.v ?? 1,
-    data,
-    ...(prev?.engine ? { engine: prev.engine } : {}),
-  };
-}
-
 // ------------------------------------------------------- pure: the plan
 
 /** One face this plan materialises. */
@@ -502,6 +258,16 @@ export interface LivePaintFacePlan {
   fill: string | null;
   /** PAGE-space contours of the face outline (holes included). */
   table: AnchorTable;
+}
+
+/** One edge this plan materialises: an open stroked path over the members. */
+export interface LivePaintEdgePlan {
+  edge: string;
+  stroke: string;
+  weight: number;
+  /** The PAGE-space curve. */
+  anchors: AnchorTable["anchors"];
+  closed: boolean;
 }
 
 /** Everything the two batches need, resolved once. Pure data — the
@@ -514,7 +280,12 @@ export interface LivePaintFillPlan {
   groupId: string;
   /** The faces to (re)materialise, in paint order. */
   faces: LivePaintFacePlan[];
-  /** Fill elements this plan REPLACES — deleted in batch 2 (never batch
+  /** The edges to (re)materialise, in paint order. */
+  edges?: LivePaintEdgePlan[];
+  /** Where the fills go among the page's objects, counted once `stale` is
+   *  gone ({@link livePaintFillSlot}); absent: they stay on top. */
+  slot?: number;
+  /** Fill and edge elements this plan REPLACES — deleted in batch 2 (never batch
    *  1, see {@link livePaintFinishBatchFor}). */
   stale: ElementId[];
 }
@@ -588,6 +359,9 @@ export function livePaintInsertBatchFor(plan: LivePaintFillPlan): Mutation {
       ops.push(insertPathMutationFor(plan.pageId, contour.anchors, false));
     }
   }
+  for (const edge of plan.edges ?? []) {
+    ops.push(insertPathMutationFor(plan.pageId, edge.anchors, !edge.closed));
+  }
   return { op: "batch", args: { ops } };
 }
 
@@ -604,12 +378,14 @@ const colorRef = (
  *  multi-contour face through the SAME `framePath` door Make Compound
  *  Path uses, paint each survivor, and stamp the face link on it. The
  *  fill carries NO stroke: an edge belongs to the member path that bounds
- *  it, and v0 cannot stroke edges at all (module header). In the stepwise
+ *  it, or to a painted edge. In the stepwise
  *  lane this is batch 2 over real ids; {@link livePaintBatchFor} puts the
  *  SAME ops, over handle bindings, behind its inserts. */
 export function livePaintFinishBatchFor(args: {
   plan: LivePaintFillPlan;
   bindings: readonly LivePaintFaceBinding[];
+  /** The element of each planned edge, in the plan's order. */
+  edges?: readonly ElementId[];
 }): Mutation {
   const ops: Mutation[] = [];
   for (const id of args.plan.stale) {
@@ -648,7 +424,41 @@ export function livePaintFinishBatchFor(args: {
         },
       }),
     );
+    if (args.plan.slot !== undefined) {
+      ops.push({
+        op: "reorderElement",
+        args: {
+          elementId: binding.keep,
+          to: { index: args.plan.slot + binding.faceIndex },
+        },
+      });
+    }
   }
+  (args.edges ?? []).forEach((id, i) => {
+    const edge = args.plan.edges?.[i];
+    if (!edge) return;
+    ops.push(
+      colorRef(id, "frameFillColor", null),
+      colorRef(id, "frameStrokeColor", edge.stroke),
+      {
+        op: "setElementProperty",
+        args: {
+          elementId: id,
+          path: "frameStrokeWeight",
+          value: { type: "length", value: edge.weight },
+        },
+      },
+      stampDrawMetadata(id, {
+        v: 1,
+        data: {
+          livePaintEdge: {
+            group: args.plan.groupId,
+            edge: edge.edge,
+          } satisfies LivePaintEdgeRef,
+        },
+      }),
+    );
+  });
   return { op: "batch", args: { ops } };
 }
 
@@ -656,6 +466,9 @@ export function livePaintFinishBatchFor(args: {
  *  Deterministic, so the conformance spec asserts the exact wire. Pure. */
 export const livePaintHandle = (face: number, contour: number): string =>
   `lp${face}_${contour}`;
+
+/** The batch-local handle of edge `edge`. Pure. */
+export const livePaintEdgeHandle = (edge: number): string => `lpe${edge}`;
 
 /** What the one batch resolves each face to: its first contour's handle
  *  survives, the rest are absorbed into it. Pure. */
@@ -685,9 +498,17 @@ export function livePaintBatchFor(plan: LivePaintFillPlan): MutationInput {
       );
     });
   });
+  const edges = plan.edges ?? [];
+  edges.forEach((edge, e) => {
+    ops.push(
+      insertPathMutationFor(plan.pageId, edge.anchors, !edge.closed),
+      bindCreatedMutationFor(livePaintEdgeHandle(e)),
+    );
+  });
   const finish = livePaintFinishBatchFor({
     plan,
     bindings: livePaintHandleBindings(plan),
+    edges: edges.map((_, e) => handleElementId(livePaintEdgeHandle(e))),
   }) as Extract<Mutation, { op: "batch" }>;
   ops.push(...finish.args.ops);
   return batchMutationFor(ops);
@@ -725,7 +546,7 @@ export function livePaintReleaseBatchFor(
   leaves: readonly {
     id: ElementId;
     envelope: PluginMetadataEnvelope | null;
-    key: "livePaintMember" | "livePaintFill";
+    key: LivePaintKey;
   }[],
 ): Mutation {
   return {
@@ -812,9 +633,11 @@ export async function livePaintLinks(
 ): Promise<{
   members: { id: ElementId; ref: LivePaintMemberRef }[];
   fills: { id: ElementId; ref: LivePaintFillRef }[];
+  edges: { id: ElementId; ref: LivePaintEdgeRef }[];
 }> {
   const members: { id: ElementId; ref: LivePaintMemberRef }[] = [];
   const fills: { id: ElementId; ref: LivePaintFillRef }[] = [];
+  const edges: { id: ElementId; ref: LivePaintEdgeRef }[] = [];
   const { linked } = await linkIndex(host).snapshot();
   for (const { id, envelope: env } of linked) {
     const member = livePaintMemberOf(env);
@@ -825,9 +648,13 @@ export async function livePaintLinks(
     if (fill && (groupId === undefined || fill.group === groupId)) {
       fills.push({ id, ref: fill });
     }
+    const edge = livePaintEdgeOf(env);
+    if (edge && (groupId === undefined || edge.group === groupId)) {
+      edges.push({ id, ref: edge });
+    }
   }
   members.sort((a, b) => a.ref.index - b.ref.index);
-  return { members, fills };
+  return { members, fills, edges };
 }
 
 /** The recipe the current selection belongs to — a member, a fill, or
@@ -844,7 +671,10 @@ export async function selectedLivePaintGroup(
   for (const id of host.selection.get()) {
     const env = await index.envelopeOf(id);
     const group =
-      livePaintMemberOf(env)?.group ?? livePaintFillOf(env)?.group ?? null;
+      livePaintMemberOf(env)?.group ??
+      livePaintFillOf(env)?.group ??
+      livePaintEdgeOf(env)?.group ??
+      null;
     if (group) {
       const found = findLivePaintGroup(library, group);
       if (found) return found;
@@ -872,10 +702,15 @@ export interface LivePaintArrangement {
   pageOrigin: PageOrigin;
   complete: boolean;
   /** The faces a gap opens (engine ADR 1395): closed only by a segment
-   *  no member draws, so not paintable. Empty from an engine before it. */
+   *  no member draws, so not paintable. A gap the group's gap size closes
+   *  opens none. */
   opened: ReadonlySet<string>;
-  /** The gaps, in PAGE space (engine ADR 1395). */
+  /** The gaps that open a face, in PAGE space (engine ADR 1395). */
   gaps: PageGap[];
+  /** The gaps no wider than the group's gap size, treated as closed. */
+  bridged: PageGap[];
+  /** Every edge, in PAGE space (engine ADR 1508). */
+  edges: PageEdge[];
 }
 
 /** The live arrangement of a recipe's members, in PAGE space. Returns
@@ -901,7 +736,7 @@ export async function livePaintArrangement(
     return null;
   }
   const read = await host.document.pathAnchors(inputs[0]!).catch(() => null);
-  const result = await readPlanarRegions(host, inputs);
+  const result = await readPlanarRegions(host, inputs, undefined, true);
   if (!result || !result.found) {
     if (!quiet) reportPlanarRefusal(host, label, result);
     return null;
@@ -921,15 +756,23 @@ export async function livePaintArrangement(
   }
   const matrix = read?.itemTransform ?? null;
   if (!quiet) publishOnScreen(host, BIND_PATHFINDER_STATUS, null);
+  const edges = (result.edges ?? []).map((e) => edgeToPageSpace(e, matrix));
+  const all = (result.gaps ?? []).map((g) => gapToPageSpace(g, matrix));
+  const bridged = all.filter((g) => gapClosure(g, edges, group.gapSize ?? 0));
+  const shut = new Set(bridged.map((g) => g.id));
   return {
     faces: result.faces.map((f) => faceToPageSpace(f, matrix)),
     pageId,
     pageOrigin: pageOriginOf(read),
     complete: result.complete,
     opened: new Set(
-      result.faces.filter((f) => (f.gapIds?.length ?? 0) > 0).map((f) => f.id),
+      result.faces
+        .filter((f) => f.gapIds?.some((g) => !shut.has(g)))
+        .map((f) => f.id),
     ),
-    gaps: (result.gaps ?? []).map((g) => gapToPageSpace(g, matrix)),
+    gaps: all.filter((g) => !shut.has(g.id)),
+    bridged,
+    edges,
   };
 }
 
@@ -965,27 +808,104 @@ export async function livePaintFaceAt(
 
 // ------------------------------------------------------------- appliers
 
-/** Emit (or re-emit) `faces` as real artwork for `group`. ONE batch ⇒
- *  1 undo step (module header). Returns the face ids actually
- *  materialised. */
-export async function emitLivePaintFills(
+/** What a paint did: the faces and edges on the page now, the ones that
+ *  resolve to nothing, and the elements made (fills, then edges). */
+export interface LivePaintEmission {
+  painted: string[];
+  unresolved: string[];
+  paintedEdges: string[];
+  unresolvedEdges: string[];
+  created: ElementId[];
+}
+
+const nothingEmitted = (): LivePaintEmission => ({
+  painted: [],
+  unresolved: [],
+  paintedEdges: [],
+  unresolvedEdges: [],
+  created: [],
+});
+
+/** Where a group's fills go among the page's objects, once `stale` is gone:
+ *  under the backmost member, so every stroke stays whole, or, when a member
+ *  is itself filled, over the frontmost filled one, which would hide them.
+ *  Undefined (on top) when the members are not on the page. */
+export async function livePaintFillSlot(
+  host: BundleHost,
+  members: readonly ElementId[],
+  stale: readonly ElementId[],
+): Promise<number | undefined> {
+  const keyOf = (id: { kind: string; id?: unknown }) =>
+    `${id.kind}:${String(id.id)}`;
+  const wanted = new Set(members.map(keyOf));
+  // The page items beside each other: the first list whose nodes have ids.
+  const holds = (node: SceneTreeNode): string[] => [
+    ...(node.id ? [keyOf(node.id)] : []),
+    ...(node.children ?? []).flatMap(holds),
+  ];
+  let items: SceneTreeNode[] = [];
+  for (const spread of await linkIndex(host).tree()) {
+    const found = (spread.children ?? []).flatMap(
+      (page) => page.children ?? [],
+    );
+    if (found.some((n) => holds(n).some((k) => wanted.has(k)))) items = found;
+  }
+  if (items.length === 0) return undefined;
+  const filled = new Set<string>();
+  await Promise.all(
+    members.map(async (id) => {
+      const read = await host.document.elementProperties(id).catch(() => null);
+      const fill = read?.entries.find(
+        (e) => e.path === "frameFillColor",
+      )?.value;
+      if (fill?.type === "colorRef" && fill.value && !NO_INK.has(fill.value))
+        filled.add(keyOf(id));
+    }),
+  );
+  let lowest = Infinity;
+  let over = -1;
+  items.forEach((node, i) => {
+    for (const key of holds(node)) {
+      if (!wanted.has(key)) continue;
+      lowest = Math.min(lowest, i);
+      if (filled.has(key)) over = i;
+    }
+  });
+  const slot = over >= 0 ? over + 1 : lowest;
+  const gone = new Set(stale.map(keyOf));
+  const before = items
+    .slice(0, slot)
+    .filter((n) => n.id && gone.has(keyOf(n.id))).length;
+  return slot - before;
+}
+
+const NO_INK = new Set(["Swatch/None", "Color/None"]);
+
+/** Emit (or re-emit) `faces` and `edges` as real artwork for `group`. ONE
+ *  batch ⇒ 1 undo step (module header). */
+export async function emitLivePaint(
   host: BundleHost,
   args: {
     group: LivePaintRecipe;
     /** The faces to paint, in order. */
     wanted: readonly LivePaintFaceRecord[];
-    /** Existing fill elements to replace (deleted in batch 2). */
+    /** The edges to paint, in order. */
+    edges?: readonly LivePaintEdgeRecord[];
+    /** Existing fill and edge elements to replace. */
     stale: readonly ElementId[];
     /** The face each `stale` fill paints, when the caller replaces only
      *  the faces it names (the fill command): the fill of a face that is
      *  refused here stays where it is. */
     staleFaces?: readonly string[];
+    /** The arrangement, when the caller has just read it. */
+    arrangement?: LivePaintArrangement;
     label: string;
   },
-): Promise<{ painted: string[]; unresolved: string[]; created: ElementId[] }> {
+): Promise<LivePaintEmission> {
   const { group, label } = args;
-  const arrangement = await livePaintArrangement(host, group, label);
-  if (!arrangement) return { painted: [], unresolved: [], created: [] };
+  const arrangement =
+    args.arrangement ?? (await livePaintArrangement(host, group, label));
+  if (!arrangement) return nothingEmitted();
 
   const byId = new Map(arrangement.faces.map((f) => [f.id, f]));
   const faces: LivePaintFacePlan[] = [];
@@ -1000,6 +920,22 @@ export async function emitLivePaintFills(
     }
     faces.push({ face: want.face, fill: want.fill, table: faceTableOf(face) });
   }
+  const edges: LivePaintEdgePlan[] = [];
+  const unresolvedEdges: string[] = [];
+  for (const want of args.edges ?? []) {
+    const edge = arrangement.edges.find((e) => e.id === want.edge && e.drawn);
+    if (!edge) {
+      unresolvedEdges.push(want.edge);
+      continue;
+    }
+    edges.push({
+      edge: want.edge,
+      stroke: want.stroke,
+      weight: want.weight,
+      anchors: edge.anchors,
+      closed: edge.closed,
+    });
+  }
   if (opened.length > 0) {
     host.log.warn(
       `${label}: ${opened.length} face(s) are open (${opened.join(", ")}): ` +
@@ -1008,14 +944,17 @@ export async function emitLivePaintFills(
         "painted, and the next update removes a fill it has",
     );
   }
-  const retired = unresolved.filter((f) => !opened.includes(f));
+  const retired = [
+    ...unresolved.filter((f) => !opened.includes(f)),
+    ...unresolvedEdges,
+  ];
   if (retired.length > 0) {
     host.log.warn(
-      `${label}: ${retired.length} recorded face id(s) no longer resolve ` +
-        `against the current members (${retired.join(", ")}). A face id is ` +
-        "the signature of the ORDERED member list plus a component index, so " +
+      `${label}: ${retired.length} recorded id(s) no longer resolve ` +
+        `against the current members (${retired.join(", ")}). A face or edge ` +
+        "id is worked out from the ORDERED member list, so " +
         "editing a member can retire or renumber one — this is regenerable " +
-        "paint, not a live face object. Their artwork is removed " +
+        "paint, not a live object. Their artwork is removed " +
         "rather than left bounded by geometry that no longer exists",
     );
   }
@@ -1024,38 +963,57 @@ export async function emitLivePaintFills(
   const stale = staleFaces
     ? args.stale.filter((_, i) => !unresolved.includes(staleFaces[i] ?? ""))
     : args.stale;
-  if (faces.length === 0 && stale.length === 0) {
-    return { painted: [], unresolved, created: [] };
+  if (faces.length === 0 && edges.length === 0 && stale.length === 0) {
+    return { ...nothingEmitted(), unresolved, unresolvedEdges };
   }
 
+  const slot =
+    faces.length > 0
+      ? await livePaintFillSlot(host, livePaintInputs(group), stale)
+      : undefined;
   const plan: LivePaintFillPlan = {
     pageId: arrangement.pageId,
     pageOrigin: arrangement.pageOrigin,
     groupId: group.id,
     faces,
+    ...(edges.length > 0 ? { edges } : {}),
+    ...(slot !== undefined ? { slot } : {}),
     stale: [...stale],
+  };
+  const done = {
+    painted: faces.map((f) => f.face),
+    unresolved,
+    paintedEdges: edges.map((e) => e.edge),
+    unresolvedEdges,
   };
 
   const batch = livePaintBatchFor(plan);
   const built = await mutateMinting(host, batch);
   if (built.outcome.applied) {
     const bound = bindMinted(built, batch);
-    let created = faces.map((_, f) =>
-      bound?.byHandle.get(livePaintHandle(f, 0)),
-    );
+    let created = [
+      ...faces.map((_, f) => bound?.byHandle.get(livePaintHandle(f, 0))),
+      ...edges.map((_, e) => bound?.byHandle.get(livePaintEdgeHandle(e))),
+    ];
     if (created.some((id) => id === undefined)) {
-      // The fills ARE painted, and the engine's account does not match
-      // the batch. Each fill carries its face link: ask the document.
+      // The paint IS on the page, and the engine's account does not match
+      // the batch. Each element carries its link: ask the document.
       host.log.debug(
-        `${label}: the batch applied but did not account for its fills — ` +
-          "reading them back by their links",
+        `${label}: the batch applied but did not account for its paint — ` +
+          "reading it back by its links",
       );
-      const linked = (await livePaintLinks(host, group.id)).fills;
-      created = faces.map((f) => linked.find((l) => l.ref.face === f.face)?.id);
+      const linked = await livePaintLinks(host, group.id);
+      created = [
+        ...faces.map(
+          (f) => linked.fills.find((l) => l.ref.face === f.face)?.id,
+        ),
+        ...edges.map(
+          (e) => linked.edges.find((l) => l.ref.edge === e.edge)?.id,
+        ),
+      ];
     }
     return {
-      painted: faces.map((f) => f.face),
-      unresolved,
+      ...done,
       created: created.filter((id): id is ElementId => id !== undefined),
     };
   }
@@ -1064,65 +1022,67 @@ export async function emitLivePaintFills(
       `(${JSON.stringify(built.outcome.error)}) — falling back to the ` +
       "stepwise lane (insert, then finish)",
   );
-  return emitLivePaintFillsStepwise(host, plan, unresolved, label);
+  return emitLivePaintStepwise(host, plan, done, label);
 }
 
 /** THE STEPWISE LANE — batch 1 inserts, batch 2 finishes: TWO batches ⇒
  *  2 undo steps (ONE when there is nothing to insert and the finish is
  *  deletes only). The flow as it was before `bindCreated` reached the
  *  contract, kept as the fallback. */
-async function emitLivePaintFillsStepwise(
+async function emitLivePaintStepwise(
   host: BundleHost,
   plan: LivePaintFillPlan,
-  unresolved: string[],
+  done: Omit<LivePaintEmission, "created">,
   label: string,
-): Promise<{ painted: string[]; unresolved: string[]; created: ElementId[] }> {
-  const { faces } = plan;
+): Promise<LivePaintEmission> {
+  const failed = (created: ElementId[]): LivePaintEmission => ({
+    ...done,
+    painted: [],
+    paintedEdges: [],
+    created,
+  });
+  const edgeCount = plan.edges?.length ?? 0;
   let bindings: LivePaintFaceBinding[] = [];
-  if (faces.length > 0) {
+  let edges: ElementId[] = [];
+  if (plan.faces.length + edgeCount > 0) {
     const inserted = await mutateMinting(host, livePaintInsertBatchFor(plan));
     if (!inserted.outcome.applied) {
       host.log.warn(
-        `${label}: face insert rejected by engine: ${JSON.stringify(
+        `${label}: paint insert rejected by engine: ${JSON.stringify(
           inserted.outcome.error,
         )}`,
       );
-      return { painted: [], unresolved, created: [] };
+      return failed([]);
     }
     const minted = mintedLeaves(inserted);
-    const bound = bindLivePaintFaces(plan, minted);
+    const fills = minted.length - edgeCount;
+    const bound = bindLivePaintFaces(plan, minted.slice(0, fills));
     if (!bound) {
       host.log.warn(
         `${label}: expected ${livePaintContourCounts(plan).reduce(
           (n, c) => n + c,
-          0,
+          edgeCount,
         )} inserted contours, found ${minted.length} — leaving the insert in ` +
           "place, not linking it",
       );
-      return { painted: [], unresolved, created: minted };
+      return failed(minted);
     }
     bindings = bound;
+    edges = minted.slice(fills);
   }
+  const created = [...bindings.map((b) => b.keep), ...edges];
   const finished = await host.document.mutate(
-    livePaintFinishBatchFor({ plan, bindings }),
+    livePaintFinishBatchFor({ plan, bindings, edges }),
   );
   if (!finished.applied) {
     host.log.warn(
-      `${label}: face paint/link batch rejected by engine: ${JSON.stringify(
+      `${label}: paint/link batch rejected by engine: ${JSON.stringify(
         finished.error,
       )}`,
     );
-    return {
-      painted: [],
-      unresolved,
-      created: bindings.map((b) => b.keep),
-    };
+    return failed(created);
   }
-  return {
-    painted: faces.map((f) => f.face),
-    unresolved,
-    created: bindings.map((b) => b.keep),
-  };
+  return { ...done, created };
 }
 
 /** MAKE GROUP — record the selection as a Live Paint recipe.
@@ -1277,7 +1237,7 @@ export async function fillLivePaintFaces(
   host = oneStep(host);
   const links = await livePaintLinks(host, group.id);
   const replaced = links.fills.filter((f) => faces.includes(f.ref.face));
-  const result = await emitLivePaintFills(host, {
+  const result = await emitLivePaint(host, {
     group,
     wanted: faces.map((face) => ({ face, fill })),
     stale: replaced.map((f) => f.id),
@@ -1292,43 +1252,6 @@ export async function fillLivePaintFaces(
   return result.painted;
 }
 
-/** REGENERATE — re-derive the arrangement and rebuild every recorded
- *  face. Every existing fill of the group is replaced, so a face id that
- *  no longer resolves loses its stale artwork (and is reported, and is
- *  dropped from the recipe). ONE batch ⇒ 1 undo step for the whole
- *  group. */
-export async function applyRegenerateLivePaint(
-  host: BundleHost,
-  payload?: { groupId?: unknown },
-): Promise<{ rebuilt: number; dropped: string[] }> {
-  host = oneStep(host);
-  const label = REGENERATE_LIVE_PAINT_COMMAND_ID;
-  const group = await resolveLivePaintGroup(host, payload?.groupId);
-  if (!group) {
-    host.log.warn(`${label}: no Live Paint group resolved — no-op`);
-    return { rebuilt: 0, dropped: [] };
-  }
-  if (group.faces.length === 0) {
-    host.log.debug(`${label}: "${group.name}" has no painted faces — no-op`);
-    return { rebuilt: 0, dropped: [] };
-  }
-  const links = await livePaintLinks(host, group.id);
-  const result = await emitLivePaintFills(host, {
-    group,
-    wanted: group.faces,
-    stale: links.fills.map((f) => f.id),
-    label,
-  });
-  if (result.painted.length === 0 && result.unresolved.length === 0) {
-    return { rebuilt: 0, dropped: [] };
-  }
-  let next = group;
-  for (const face of result.unresolved) next = withoutLivePaintFace(next, face);
-  const library = await readLivePaintLibrary(host);
-  await writeLivePaintLibrary(host, upsertLivePaintGroup(library, next));
-  return { rebuilt: result.painted.length, dropped: result.unresolved };
-}
-
 /** SELECT FACES — put the materialised fills of the named faces (or of
  *  every painted face) on the selection, so they can be restyled or
  *  deleted with the ordinary tools. A face with NO paint has no element
@@ -1336,7 +1259,12 @@ export async function applyRegenerateLivePaint(
  *  rather than silently returning nothing. */
 export async function applySelectLivePaintFaces(
   host: BundleHost,
-  payload?: { groupId?: unknown; faces?: unknown; face?: unknown },
+  payload?: {
+    groupId?: unknown;
+    faces?: unknown;
+    face?: unknown;
+    edges?: unknown;
+  },
 ): Promise<ElementId[]> {
   host = oneStep(host);
   const label = SELECT_LIVE_PAINT_FACES_COMMAND_ID;
@@ -1350,7 +1278,8 @@ export async function applySelectLivePaintFaces(
     wanted = payload.faces.filter((f): f is string => typeof f === "string");
   } else if (typeof payload?.face === "string") {
     wanted = [payload.face];
-  }
+  } else if (Array.isArray(payload?.edges)) wanted = [];
+  const edges = Array.isArray(payload?.edges) ? payload.edges : [];
   const links = await livePaintLinks(host, group.id);
   const chosen = links.fills.filter(
     (f) => wanted === null || wanted.includes(f.ref.face),
@@ -1365,7 +1294,10 @@ export async function applySelectLivePaintFaces(
         "face has nothing to select yet. Fill it first",
     );
   }
-  const ids = chosen.map((f) => f.id);
+  const ids = [
+    ...chosen.map((f) => f.id),
+    ...links.edges.filter((e) => edges.includes(e.ref.edge)).map((e) => e.id),
+  ];
   await host.selection.set(ids);
   return ids;
 }
@@ -1433,7 +1365,7 @@ export async function applyReleaseLivePaint(
   const leaves: {
     id: ElementId;
     envelope: PluginMetadataEnvelope | null;
-    key: "livePaintMember" | "livePaintFill";
+    key: LivePaintKey;
   }[] = [];
   for (const m of links.members) {
     leaves.push({
@@ -1447,6 +1379,13 @@ export async function applyReleaseLivePaint(
       id: f.id,
       envelope: await index.envelopeOf(f.id),
       key: "livePaintFill",
+    });
+  }
+  for (const e of links.edges) {
+    leaves.push({
+      id: e.id,
+      envelope: await index.envelopeOf(e.id),
+      key: "livePaintEdge",
     });
   }
   if (leaves.length > 0) {
@@ -1463,80 +1402,12 @@ export async function applyReleaseLivePaint(
   const library = await readLivePaintLibrary(host);
   host.log.info(
     `${label}: "${group.name}" released — ${links.members.length} member(s) ` +
-      `and ${links.fills.length} painted face(s) keep their artwork; nothing ` +
+      `and ${links.fills.length + links.edges.length} painted face(s) and edge(s) ` +
+      "keep their artwork; nothing " +
       "can be regenerated from it any more",
   );
   return writeLivePaintLibrary(
     host,
     removeLivePaintGroupFrom(library, group.id),
   );
-}
-
-// ------------------------------------------------------------- commands
-
-const payloadOf = (payload: unknown): Record<string, unknown> =>
-  payload && typeof payload === "object"
-    ? (payload as Record<string, unknown>)
-    : {};
-
-/** Register the six Live Paint commands. Payloads:
- *  make `{ name? }`, fill `{ groupId?, face? | faces? | x,y, fill? }`,
- *  regenerate / release `{ groupId? }`, select `{ groupId?, face? |
- *  faces? }`, delete `{ groupId?, face? | faces? }`. */
-export function contributeLivePaintCommands(host: BundleHost): Disposable {
-  const disposers = [
-    registerCommand(host, {
-      id: MAKE_LIVE_PAINT_GROUP_COMMAND_ID,
-      title: M.make,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applyMakeLivePaintGroup(host, payloadOf(payload)).then(() => undefined),
-    }),
-    registerCommand(host, {
-      id: FILL_LIVE_PAINT_FACE_COMMAND_ID,
-      title: M.fill,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applyFillLivePaintFace(host, payloadOf(payload)).then(() => undefined),
-    }),
-    registerCommand(host, {
-      id: REGENERATE_LIVE_PAINT_COMMAND_ID,
-      title: M.regenerate,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applyRegenerateLivePaint(host, payloadOf(payload)).then(
-          () => undefined,
-        ),
-    }),
-    registerCommand(host, {
-      id: SELECT_LIVE_PAINT_FACES_COMMAND_ID,
-      title: M.select,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applySelectLivePaintFaces(host, payloadOf(payload)).then(
-          () => undefined,
-        ),
-    }),
-    registerCommand(host, {
-      id: DELETE_LIVE_PAINT_FACE_COMMAND_ID,
-      title: M.delete,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applyDeleteLivePaintFace(host, payloadOf(payload)).then(
-          () => undefined,
-        ),
-    }),
-    registerCommand(host, {
-      id: RELEASE_LIVE_PAINT_COMMAND_ID,
-      title: M.release,
-      category: LIVE_PAINT_COMMAND_CATEGORY,
-      handler: (_paged, payload) =>
-        applyReleaseLivePaint(host, payloadOf(payload)).then(() => undefined),
-    }),
-  ];
-  return {
-    dispose() {
-      for (const d of disposers) d.dispose();
-    },
-  };
 }

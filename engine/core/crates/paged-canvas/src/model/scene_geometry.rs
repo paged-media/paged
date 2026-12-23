@@ -1072,8 +1072,19 @@ impl CanvasModel {
         ids: &[crate::element_selection::ElementId],
         point: Option<[f32; 2]>,
     ) -> crate::channel::PlanarRegionsResult {
+        self.planar_regions_with(ids, point, false)
+    }
+
+    /// [`Self::planar_regions`], with the edges when `edges` (engine ADR
+    /// 1508; a point query answers one face and lists none).
+    pub fn planar_regions_with(
+        &self,
+        ids: &[crate::element_selection::ElementId],
+        point: Option<[f32; 2]>,
+        edges: bool,
+    ) -> crate::channel::PlanarRegionsResult {
         use crate::channel::{
-            PathAnchorTriple, PlanarFaceWire, PlanarGapWire, PlanarRegionsResult,
+            PathAnchorTriple, PlanarEdgeWire, PlanarFaceWire, PlanarGapWire, PlanarRegionsResult,
         };
 
         let refuse = PlanarRegionsResult::refused;
@@ -1089,18 +1100,20 @@ impl CanvasModel {
             .into_iter()
             .map(|(anchors, starts, open)| ((anchors, starts), open))
             .unzip();
-        let to_wire = |face: paged_mutate::planar::PlanarFace| PlanarFaceWire {
-            id: face.id,
-            signature: face.signature.iter().map(|i| *i as u32).collect(),
-            anchors: face
-                .anchors
+        let triples = |anchors: &[paged_model::PathAnchor]| -> Vec<PathAnchorTriple> {
+            anchors
                 .iter()
                 .map(|a| PathAnchorTriple {
                     anchor: [a.anchor.0, a.anchor.1],
                     left: [a.left.0, a.left.1],
                     right: [a.right.0, a.right.1],
                 })
-                .collect(),
+                .collect()
+        };
+        let to_wire = |face: paged_mutate::planar::PlanarFace| PlanarFaceWire {
+            id: face.id,
+            signature: face.signature.iter().map(|i| *i as u32).collect(),
+            anchors: triples(&face.anchors),
             subpath_starts: face.subpath_starts.iter().map(|s| *s as u32).collect(),
             area: face.area as f32,
             inside: [face.inside.0, face.inside.1],
@@ -1117,6 +1130,15 @@ impl CanvasModel {
             edge_ids: gap.edge_ids,
             chord_edge_ids: gap.chord_edge_ids,
             face_ids: gap.face_ids,
+        };
+        let edge_wire = |edge: paged_mutate::planar::PlanarEdge| PlanarEdgeWire {
+            id: edge.id,
+            inputs: edge.inputs.iter().map(|i| *i as u32).collect(),
+            anchors: triples(&edge.anchors),
+            closed: edge.closed,
+            drawn: edge.drawn,
+            edge_ids: edge.pieces,
+            face_ids: edge.face_ids,
         };
         match point {
             Some(p) => match paged_mutate::planar::face_at_point_open(&inputs, &open, (p[0], p[1]))
@@ -1135,12 +1157,18 @@ impl CanvasModel {
                         complete: true,
                         reason: None,
                         gaps: gaps.into_iter().map(gap_wire).collect(),
+                        edges: Vec::new(),
                     }
                 }
                 Err(e) => refuse(e.to_string()),
             },
             None => match paged_mutate::planar::build_arrangement_open(&inputs, &open) {
                 Ok(arrangement) => PlanarRegionsResult {
+                    edges: if edges {
+                        arrangement.edges().into_iter().map(edge_wire).collect()
+                    } else {
+                        Vec::new()
+                    },
                     found: true,
                     complete: arrangement.complete,
                     input_count: arrangement.input_count as u32,

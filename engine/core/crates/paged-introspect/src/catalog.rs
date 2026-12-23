@@ -563,8 +563,8 @@ fn host_functions() -> Vec<HostFn> {
            "Subtract the shapes behind from the frontmost one."),
         f!("paged.pathfinderFaces", "([id, ...], [faceId, ...], mode)", "bool", "author",
            "Build ONE element from faces of the planar arrangement, united: mode keep = the named faces, remove = every other face (none named: every face, so the inputs unite). The result goes onto the topmost input covering a selected face; every other input is removed, so faces outside the selection are not kept. Face ids come from paged.planarRegions."),
-        f!("paged.planarRegions", "([id, ...], [x, y]?)", "PlanarRegionsResult JSON", "read",
-           "The planar arrangement of the named paths: found, faces (each with an id), inputCount, complete, reason. With a point, only the face under it. This is how a script names a face for pathfinderFaces."),
+        f!("paged.planarRegions", "([id, ...], [x, y]?, {edges?}?)", "PlanarRegionsResult JSON", "read",
+           "The planar arrangement of the named paths: found, faces (each with an id), inputCount, complete, reason. With a point, only the face under it. With edges: true, also the edges between the places where paths meet: the curve, the faces beside it, and whether a path draws it. This is how a script names a face for pathfinderFaces."),
         // --- opacity masks & text on a path ---
         f!("paged.applyOpacityMask", "(targetId, maskId, {maskType?, invert?}?)", "bool", "author",
            "Mask one element with another."),

@@ -48,6 +48,7 @@ pub mod orientation;
 pub mod pathfinder;
 pub mod planar;
 mod planar_dcel;
+mod planar_edges;
 mod planar_gaps;
 pub mod stroke_kernel;
 pub mod trim;

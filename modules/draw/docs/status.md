@@ -435,17 +435,15 @@ Recolouring a raster is pixel work and is not registered.
   its items new ids. With them, an instance carries a transform, opacity, blend mode and tint
   only (no Symbol Styler); the Stainer stains with the colour in its own options; migrating a
   v0 library drops what an instance changed on its own items and its stacking order.
-- **Live paint** closes no gap and cannot stroke edges (WP6.6 leaves both to the engine's
-  arrangement work, WP2.4). It does report gaps (engine ADR 1395, ADR 371): a region an open
-  path leaves undrawn is not painted, the panel shows where with Show edge, and the next update
-  removes its fill. The panel lists every region of the arrangement (All, Filled, Empty), and
-  a test feeds it the engine's gap answer until the editor's engine wasm carries it. The
-  engine's arrangement (engine ADR 1019) takes up to
-  1000 inputs and 100 000 faces, and refuses an input past its work budget with a sentence
-  that names the stage rather than running on. A fill is inserted above the paths that
-  bound it.
-- **Region tools** work in raw path space: results are exact only when the inputs share one
-  item transform. An element moved far enough off its page cannot be measured.
+- **Live paint** (ADR 378) paints an edge over its path, so it cannot hide that path's own stroke. A
+  gap wider than the group's gap size keeps its region open: it is not painted, the panel shows where
+  with Show edge and repairs it with Close gap, and the next update removes its fill. An update asks
+  about a region that was split and about differently painted regions that were joined; a painted edge
+  on a path that moved and gained a crossing is lost. The engine's arrangement (engine ADR 1019) takes
+  up to 1000 inputs and 100 000 faces, and refuses an input past its work budget with a sentence that
+  names the stage rather than running on. A fill goes under the paths that bound it, or over a filled
+  one.
+- **Region tools.** An element moved far enough off its page cannot be measured.
 - **Shape Builder.** A drag merges the faces it crosses into one path and an Alt-drag deletes
   them; every other face of a shape the gesture touched stays, as a piece in the paint of the
   shape on top of it there (an input keeps one piece in place, further pieces are new paths

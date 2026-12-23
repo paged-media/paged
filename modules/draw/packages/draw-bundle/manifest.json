@@ -147,6 +147,9 @@
       "media.paged.draw.command.selectLivePaintFaces",
       "media.paged.draw.command.deleteLivePaintFace",
       "media.paged.draw.command.releaseLivePaint",
+      "media.paged.draw.command.paintLivePaintEdge",
+      "media.paged.draw.command.setLivePaintGapSize",
+      "media.paged.draw.command.closeLivePaintGap",
       "media.paged.draw.command.attachTextToPath",
       "media.paged.draw.command.detachTextFromPath",
       "media.paged.draw.command.knife",
@@ -1429,6 +1432,36 @@
               },
               "access": "derived",
               "summary": "How many faces carry a paint."
+            },
+            {
+              "path": "edges",
+              "type": {
+                "kind": "list",
+                "of": {
+                  "kind": "struct",
+                  "fields": {
+                    "edge": {
+                      "kind": "text"
+                    },
+                    "stroke": {
+                      "kind": "text"
+                    },
+                    "weight": {
+                      "kind": "length"
+                    }
+                  }
+                }
+              },
+              "access": "readOnly",
+              "summary": "Each painted edge id, its swatch and its weight. Paint through paintLivePaintEdge."
+            },
+            {
+              "path": "gapSize",
+              "type": {
+                "kind": "length"
+              },
+              "access": "readOnly",
+              "summary": "A gap no wider than this counts as closed (0: none does). Set through setLivePaintGapSize."
             }
           ]
         },
@@ -2160,6 +2193,12 @@
                 "of": {
                   "kind": "text"
                 }
+              },
+              "edges": {
+                "kind": "list",
+                "of": {
+                  "kind": "text"
+                }
               }
             }
           },
@@ -2196,6 +2235,60 @@
             "kind": "struct",
             "fields": {
               "group": {
+                "kind": "text"
+              }
+            }
+          }
+        },
+        {
+          "id": "media.paged.draw.command.paintLivePaintEdge",
+          "title": "Paint live paint edge",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "group": {
+                "kind": "text"
+              },
+              "edges": {
+                "kind": "list",
+                "of": {
+                  "kind": "text"
+                }
+              },
+              "stroke": {
+                "kind": "color"
+              },
+              "weight": {
+                "kind": "length"
+              }
+            }
+          }
+        },
+        {
+          "id": "media.paged.draw.command.setLivePaintGapSize",
+          "title": "Set live paint gap size",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "group": {
+                "kind": "text"
+              },
+              "size": {
+                "kind": "length"
+              }
+            }
+          }
+        },
+        {
+          "id": "media.paged.draw.command.closeLivePaintGap",
+          "title": "Close live paint gap",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "group": {
+                "kind": "text"
+              },
+              "gap": {
                 "kind": "text"
               }
             }

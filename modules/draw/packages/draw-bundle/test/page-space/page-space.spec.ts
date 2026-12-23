@@ -604,7 +604,8 @@ describe.each(SHAPES)("page space on the %s-space engine", (shape) => {
       const face = arrangement!.faces[0]!;
       const out = engine.mutate(
         livePaintBatchFor({
-          ...arrangement!,
+          pageId: arrangement!.pageId,
+          pageOrigin: arrangement!.pageOrigin,
           groupId: group.id,
           faces: [{ face: face.id, fill: null, table: faceTableOf(face) }],
           stale: [],

@@ -242,7 +242,7 @@ const nonEmpty = (b: Uint8Array | null): Uint8Array | null =>
 export const RECIPE_VERSIONS: Readonly<Record<string, number>> = {
   "graphic-styles.json": 2,
   "symbols.json": 1,
-  "live-paint.json": 1,
+  "live-paint.json": 2,
   "pattern.json": 1,
   "repeat.json": 1,
   "blend.json": 1,

@@ -492,11 +492,9 @@ export {
 // persistent face/edge ids — only a per-call planar query whose ids
 // index into the ORDERED member list — so a group here is a recipe in a
 // document container part and a painted face is real inserted artwork.
-// Gap tolerance and edge stroking are NOT built and commands/live-paint.ts
-// says exactly why. Pure model + the exact wire builders exported for the
-// conformance spec (the no-second-copy rule).
+// Pure model + the exact wire builders exported for the conformance spec
+// (the no-second-copy rule).
 export {
-  LIVE_PAINT_COMMAND_IDS,
   LIVE_PAINT_COMMAND_CATEGORY,
   LIVE_PAINT_PART,
   LIVE_PAINT_LIBRARY_VERSION,
@@ -536,15 +534,13 @@ export {
   resolveLivePaintGroup,
   livePaintArrangement,
   livePaintFaceAt,
-  emitLivePaintFills,
+  emitLivePaint,
   fillLivePaintFaces,
   applyMakeLivePaintGroup,
   applyFillLivePaintFace,
-  applyRegenerateLivePaint,
   applySelectLivePaintFaces,
   applyDeleteLivePaintFace,
   applyReleaseLivePaint,
-  contributeLivePaintCommands,
   type LivePaintFaceRecord,
   type LivePaintRecipe,
   type LivePaintLibrary,
@@ -554,6 +550,24 @@ export {
   type LivePaintFillPlan,
   type LivePaintFaceBinding,
 } from "./commands/live-paint";
+export {
+  LIVE_PAINT_COMMAND_IDS,
+  contributeLivePaintCommands,
+} from "./commands/live-paint-commands";
+export {
+  applyRegenerateLivePaint,
+  planLivePaintUpdate,
+} from "./commands/live-paint-update";
+export {
+  applyPaintLivePaintEdge,
+  PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
+} from "./commands/live-paint-edges";
+export {
+  applyCloseLivePaintGap,
+  applySetLivePaintGapSize,
+  CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
+  SET_LIVE_PAINT_GAP_SIZE_COMMAND_ID,
+} from "./commands/live-paint-gaps";
 export {
   livePaintFaceOutline,
   livePaintFillOutline,

@@ -75,6 +75,16 @@ repeated here.
 
 ### Fixed
 
+- **Image:** the PSD and layered TIFF exporters work for every image, not only one opened from a PSD,
+  and refuse with the reason instead of flattening the layers.
+- **Image:** exports with pending adjustments keep 16 bits, HDR images keep their values above white,
+  and a PSD's own RGB profile stays with its pixels in every file written from it.
+- **Image:** a CMYK picture stays CMYK in its frame after an edit, with its own inks, profile and
+  resolution, and again after reopening. A commit with nothing edited leaves the placed file alone.
+- **Draw:** Live Paint paints edges (Shift with the Bucket), fills a region despite small gaps (Close gaps
+  up to) and closes a gap for good (Close gap). A fill goes under the strokes round it. After an edit
+  each color moves to what its region became; where a region was split or two colors were joined, the
+  panel asks and changes nothing before you answer.
 - **Draw:** a traced image that was edited by hand is replaced only when you say so, also when its
   picture changes or the command runs. The Image trace panel offers Replace, Trace as copy and
   Keep edited, and shows the size the picture was traced at. A cropped picture is traced at the

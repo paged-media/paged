@@ -223,6 +223,9 @@ pub enum ReadCommand {
         /// Answer only the face under this page point.
         #[arg(long, num_args = 2, value_names = ["X", "Y"])]
         point: Option<Vec<f32>>,
+        /// List the edges too: the parts of the paths between the places where they meet.
+        #[arg(long, conflicts_with = "point")]
+        edges: bool,
     },
     /// Measure a string in a registered face.
     MeasureText {
@@ -651,7 +654,9 @@ pub fn run(what: &ReadCommand) -> Result<()> {
             )?;
             emit(&reply, compact)
         }
-        ReadCommand::PlanarRegions { ids, point, .. } => {
+        ReadCommand::PlanarRegions {
+            ids, point, edges, ..
+        } => {
             // clap's `num_args = 2` gives a Vec; the wire wants a pair.
             let point = point.as_ref().map(|xy| [xy[0], xy[1]]);
             let reply = paged_host::reads::read(
@@ -659,6 +664,7 @@ pub fn run(what: &ReadCommand) -> Result<()> {
                 MainToWorkerKind::RequestPlanarRegions {
                     element_ids: addresses(ids)?,
                     point,
+                    edges: *edges,
                 },
             )?;
             emit(&reply, compact)

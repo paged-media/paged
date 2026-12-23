@@ -59,6 +59,7 @@ import type {
   MutateOptions,
   MutateWithBytesOptions,
   MutationOutcome,
+  PlanarRegionsOptions,
   PlanarRegionsResult,
   PluginMetadataEnvelope,
   PsdLayersPlaceRequest,
@@ -189,7 +190,8 @@ export interface DocumentSurface
    * "requestPlanarRegions" })` escape hatch paged.draw's Shape Builder
    * used.
    *
-   * With `point` (in the RAW path space `pathAnchors` reports) it answers
+   * With `point` (in the first element's own path space, the one
+   * `pathAnchors` reports for it) it answers
    * ONLY the face under it — the hover query, which costs N
    * point-in-path tests plus one region materialisation instead of a
    * full enumeration. Without it, every face comes back.
@@ -203,6 +205,9 @@ export interface DocumentSurface
    * gap (`gaps`) and the faces it opens (a face's `gapIds`). An engine
    * before it leaves those fields out.
    *
+   * Engine ADR 1508: `options.edges` lists the edges too (`edges`), the
+   * parts of the paths between the places where they meet.
+   *
    * Answers the FULL {@link PlanarRegionsResult} — never a bare face
    * array — because a refusal (`found: false` + `reason`: input cap,
    * unresolvable id, or a host whose engine predates the door) must not
@@ -215,6 +220,7 @@ export interface DocumentSurface
   planarRegions(
     elementIds: ElementId[],
     point?: [number, number],
+    options?: PlanarRegionsOptions,
   ): Promise<PlanarRegionsResult>;
   /**
    * v67 (RFI C-68) — snap one page-local point the way the host's own

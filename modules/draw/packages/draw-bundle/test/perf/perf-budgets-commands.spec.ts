@@ -690,8 +690,9 @@ describe("perf budgets — commands over a busy document", () => {
       );
       expect(result).toHaveLength(1);
       // insert, bind, fill, stroke, face link. As found: TWO batches (1,
-      // then 3) and 2 undo steps.
-      expect(work.mutations).toEqual([{ op: "batch", ops: 5 }]);
+      // then 3) and 2 undo steps. The sixth puts the fill under the
+      // group's strokes (draw ADR 378).
+      expect(work.mutations).toEqual([{ op: "batch", ops: 6 }]);
       expect(undoSteps).toBe(1);
       expect(added).toEqual(["polygon"]);
       expect(restored).toBe(true);
@@ -713,10 +714,11 @@ describe("perf budgets — commands over a busy document", () => {
         (host) =>
           applyRegenerateLivePaint(host, { groupId: recordOf("livePaint") }),
       );
-      expect(result).toEqual({ rebuilt: 1, dropped: [] });
-      // insert, bind, the old fill deleted, fill, stroke, face link. As
-      // found: TWO batches (1, then 4) and 2 undo steps.
-      expect(work.mutations).toEqual([{ op: "batch", ops: 6 }]);
+      expect(result).toEqual({ rebuilt: 1, dropped: [], asked: [] });
+      // insert, put under the strokes, bind, the old fill deleted, fill,
+      // stroke, face link. As found: TWO batches (1, then 4) and 2 undo
+      // steps.
+      expect(work.mutations).toEqual([{ op: "batch", ops: 7 }]);
       expect(undoSteps).toBe(1);
       // One fill out, one in.
       expect(added).toEqual(["polygon"]);

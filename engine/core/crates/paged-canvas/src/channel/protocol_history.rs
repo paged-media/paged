@@ -1043,6 +1043,8 @@
 //     place in its spread, no longer one page under the other. No message changes.
 //   - The wasm's `pageInfo` answers `[id, w, h, x, y, leftFrom, leftTo, rightFrom, rightTo]`:
 //     the stretch of each side that another page of the spread touches (both 0: none).
+// v93 — an arrangement lists its edges (engine ADR 1508), riding the v93 bump:
+//   - `RequestPlanarRegions.edges` asks for `PlanarRegionsResult.edges`. Additive.
 // v93 — a cut keeps the appearance (engine ADR 1506), riding the v93 bump:
 //   - Mutation `splitPath { elementId, pieces }`. `expandAppearance` takes an oval without
 //     vector effects: it becomes its ellipse as a path.

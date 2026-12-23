@@ -307,6 +307,7 @@ is not written yet.
 | [1505](1505-a-part-an-item-names-is-not-deleted.md) | A container part an item names is not deleted | Accepted 2026-12-23 (extends 1502) |
 | [1506](1506-a-path-is-cut-into-complete-copies.md) | A path is cut into complete copies of itself | Accepted 2026-12-23 |
 | [1507](1507-siblings-in-a-group-are-grouped-inside-it.md) | Siblings in a group are grouped inside it | Accepted 2026-12-23 (extends 1010) |
+| [1508](1508-an-arrangement-lists-its-edges.md) | An arrangement lists its edges | Accepted 2026-12-23 (extends 1395) |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

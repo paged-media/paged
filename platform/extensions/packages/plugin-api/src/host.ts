@@ -1101,7 +1101,7 @@ export interface RunContent {
 
 // B-22 (protocol v57) — the planar-region read door's result shapes, and
 // (engine ADR 1395) its edge ids and gaps, live in planar.ts.
-export type { PlanarFace, PlanarGap, PlanarRegionsResult } from "./planar.js";
+export type * from "./planar.js";
 
 /** One swatch's on-screen colour (`DocumentSurface.swatchDisplay`). */
 export interface SwatchDisplay {

@@ -5714,19 +5714,19 @@ fn paged_layers(_this: &JsValue, _args: &[JsValue], _ctx: &mut Context) -> JsRes
     Ok(JsValue::from(js_string!(s)))
 }
 
-/// `paged.planarRegions([id, ...], point?)` — the planar arrangement of
-/// the named paths as a JSON `PlanarRegionsResult` (`found`, `faces`,
-/// `inputCount`, `complete`, `reason`). With `point` it answers only the
-/// face under it.
-///
-/// This is the READ half of `pathfinderFaces`: a face is addressed by
-/// the `id` this returns, so without it the verb ships with no way to
-/// name its argument.
+/// `paged.planarRegions([id, ...], point?, {edges?}?)` — the planar arrangement of the named
+/// paths as a JSON `PlanarRegionsResult`. With `point` it answers only the face under it;
+/// `edges: true` lists the edges between the places where paths meet.
+/// `pathfinderFaces` names a face by the `id` this returns.
 fn paged_planar_regions(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let ids = parse_element_id_array(args.get_or_undefined(0), ctx);
     let point = read_pair(args.get_or_undefined(1), ctx).map(|(x, y)| [x, y]);
-    let s =
-        with_model(|m| serde_json::to_string(&m.planar_regions(&ids, point)).unwrap_or_default());
+    let edges = args
+        .get_or_undefined(2)
+        .as_object()
+        .and_then(|o| prop_bool(&o, "edges", ctx));
+    let answer = |m: &CanvasModel| m.planar_regions_with(&ids, point, edges == Some(true));
+    let s = with_model(|m| serde_json::to_string(&answer(m)).unwrap_or_default());
     Ok(JsValue::from(js_string!(s)))
 }
 

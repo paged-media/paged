@@ -1234,10 +1234,10 @@
     },
     {
       "name": "paged.planarRegions",
-      "params": "([id, ...], [x, y]?)",
+      "params": "([id, ...], [x, y]?, {edges?}?)",
       "returns": "PlanarRegionsResult JSON",
       "kind": "read",
-      "summary": "The planar arrangement of the named paths: found, faces (each with an id), inputCount, complete, reason. With a point, only the face under it. This is how a script names a face for pathfinderFaces."
+      "summary": "The planar arrangement of the named paths: found, faces (each with an id), inputCount, complete, reason. With a point, only the face under it. With edges: true, also the edges between the places where paths meet: the curve, the faces beside it, and whether a path draws it. This is how a script names a face for pathfinderFaces."
     },
     {
       "name": "paged.applyOpacityMask",

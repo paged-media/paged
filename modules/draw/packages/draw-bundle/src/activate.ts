@@ -117,7 +117,7 @@ import {
 import {
   contributeLivePaintCommands,
   LIVE_PAINT_COMMAND_IDS,
-} from "./commands/live-paint";
+} from "./commands/live-paint-commands";
 import {
   contributeTextOnPathCommands,
   TEXT_ON_PATH_COMMAND_IDS,

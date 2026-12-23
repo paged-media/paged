@@ -405,6 +405,31 @@ describe("paged.draw commands — recipes (real engine)", () => {
       });
     });
 
+    it("Paint edge strokes an edge; with no group it is refused", async () => {
+      covers("command:media.paged.draw.command.paintLivePaintEdge");
+      await withLivePaint();
+      await expectApplies(rig, `${C}.paintLivePaintEdge`, {
+        groupId: "lp-1",
+        x: 201,
+        y: 250,
+      });
+      await expectRefuses(rig, F4(), [A], `${C}.paintLivePaintEdge`, {
+        groupId: "lp-1",
+        x: 201,
+        y: 250,
+      });
+    });
+
+    it("Set gap size and Close gap change nothing in a group with no gap to close", async () => {
+      covers("command:media.paged.draw.command.setLivePaintGapSize");
+      covers("command:media.paged.draw.command.closeLivePaintGap");
+      await withLivePaint();
+      await rig.run(`${C}.setLivePaintGapSize`, { groupId: "lp-1", size: 3 });
+      await expectRefuses(rig, F4(), [A], `${C}.closeLivePaintGap`, {
+        groupId: "lp-1",
+      });
+    });
+
     it("Release live paint keeps the paths and drops the group; with no group it is refused", async () => {
       covers("command:media.paged.draw.command.releaseLivePaint");
       await withLivePaint();

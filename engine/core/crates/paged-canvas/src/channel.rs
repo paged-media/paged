@@ -63,7 +63,7 @@ pub use documents::{DocumentEntry, DocumentRelayout, OpenMode};
 mod host_objects;
 pub use host_objects::{HostObjectAnswer, HostObjectCall, HostObjectError};
 mod planar;
-pub use planar::{PlanarFaceWire, PlanarGapWire, PlanarRegionsResult};
+pub use planar::{PlanarEdgeWire, PlanarFaceWire, PlanarGapWire, PlanarRegionsResult};
 
 // MainToWorker / WorkerToMain are `#[serde(flatten)]`-style structs
 // over a discriminated union (`MainToWorkerKind` / `WorkerToMainKind`).
@@ -847,18 +847,18 @@ pub enum MainToWorkerKind {
     ///
     /// With `point` (element-local / raw path space, the space
     /// `PathAnchors` reports) it answers ONLY the face under that point
-    /// — Shape Builder's hover query, which costs N point-in-path tests
-    /// plus one region materialisation instead of a full enumeration.
-    /// Without it, every face comes back.
-    ///
-    /// Pure READ. Face ids are stable for the same inputs, so a hovered
-    /// id can be handed straight to the `pathfinderFaces` mutation.
+    /// — Shape Builder's hover query; without it, every face comes back.
+    /// Face ids are stable for the same inputs, so a hovered id can be
+    /// handed straight to the `pathfinderFaces` mutation.
     /// More than `paged_mutate::planar::MAX_PLANAR_INPUTS` ids is
     /// refused (`found: false`), never truncated.
     RequestPlanarRegions {
         element_ids: Vec<crate::element_selection::ElementId>,
         #[serde(default)]
         point: Option<[f32; 2]>,
+        /// Engine ADR 1508 — list the edges too (`edges`). Not with `point`.
+        #[serde(default)]
+        edges: bool,
     },
     /// Track M — list every `<Layer>` from the loaded document's
     /// designmap. Reply: `Layers`. The Layers panel polls this on

@@ -188,7 +188,7 @@ colours.
 - **Page items.** Paths, groups and swatches the plugin creates are native document content.
 - **Element metadata.** Plugin state on an element is one envelope, `{ v, data, engine? }`,
   under the key `x-paged:media.paged.draw`. Features share it by key inside `data`
-  (`appearance`, `appearanceBake`, `graphicStyle`, `symbolInstance`, `livePaintMember`,
+  (`appearance`, `appearanceBake`, `graphicStyle`, `symbolInstance`, `livePaintMember`, `livePaintEdge`,
   `patternTile`, `repeatInstance`, `opacityMask`, `textOnPath`, `imageTrace` and others),
   and every writer merges into the existing envelope. When the envelope must change in the
   same undo step as the paint it describes, the bundle puts a raw `setPluginMetadata`
