@@ -24,9 +24,15 @@
 // requestAnimationFrame; spec §3.1 accepts this).
 //
 // The CPU path: every tile is a `vello_cpu` raster of the page's screen
-// extent, 256 px across the trim (via `renderTilePng`): the trim grown to
-// the bleed and the pasteboard artwork the page paints, on a transparent
-// ground, the rect the GPU lane clips to (engine ADR 1306). Composition is
+// extent (via `renderTilePng`): the trim grown to the bleed and the
+// pasteboard artwork the page paints, on a transparent ground, the rect
+// the GPU lane clips to (engine ADR 1306). A page is first drawn from a
+// tile 256 px across the trim, which is quick; the tile it keeps is as wide
+// as the page is on screen, in device pixels, to the next step of a √2
+// ladder from 256 px (`tileWidthAt`), so its text is as sharp as the GPU
+// lane's. A zoom keeps the tile there is on screen, stretched, until the
+// scale has held still for `SETTLE_MS`; an edit keeps the old tile on
+// screen until the new one is decoded. Composition is
 // the paper over the trim, then `ctx.drawImage` of the tile at its extent,
 // then the page edge (not in a proof). Two pages of a spread that touch
 // (engine ADR 1011, amendment 2) meet at the spine with no edge between
@@ -160,11 +166,17 @@ interface CachedTile {
   trimPx: number;
   /** The paper is in it (a page drawn over the one beside it). */
   papered?: boolean;
+  /** Drawn before the page last changed: shown until its new tile is
+   *  decoded, so an edit never blanks the page in between. */
+  stale?: boolean;
 }
 
 interface RendererOptions {
-  /** Width of the snapshot tile in device pixels. Per spec 256–512. */
+  /** Width of the first tile of a page in device pixels, and the
+   *  narrowest tile (the floor of `tileWidthAt`'s ladder). */
   snapshotWidthPx?: number;
+  /** The clock `SETTLE_MS` is measured on (tests); `performance.now`. */
+  now?: () => number;
   /** Background fill drawn beneath pages. Defaults to spec-grey. */
   background?: string;
   /**
@@ -201,6 +213,36 @@ export const PREFETCH_NEIGHBOURS = 2;
 const DEFAULT_SNAPSHOT_WIDTH_PX = 256;
 const DEFAULT_BACKGROUND = "#e5e7eb";
 
+/** The most pixels one tile may have (24 MB decoded): a Letter page at
+ *  2048 px, so a tall page gets a narrower tile, not a huge one. */
+export const MAX_TILE_PIXELS = 6_000_000;
+
+/** How long the scale holds still before the pages in view are drawn
+ *  again at its tile width: a pinch or a zoom key held down renders once,
+ *  at the end, not at every step. */
+export const SETTLE_MS = 200;
+
+/**
+ * The tile width for a page `devicePx` device pixels across on screen: the
+ * first step of the ladder `floorPx · √2ⁿ` that covers it, never past
+ * `capPx` (but never under `floorPx`). √2 steps keep a tile within 41 % of
+ * the page's width, so a tile costs at most twice the pixels it shows, and
+ * a small change of zoom keeps the tile it has.
+ */
+export function tileWidthAt(
+  devicePx: number,
+  floorPx: number,
+  capPx: number,
+): number {
+  let width = floorPx;
+  for (let n = 1; width < devicePx; n++) {
+    const next = Math.round(floorPx * Math.SQRT2 ** n);
+    if (next > capPx) break;
+    width = next;
+  }
+  return width;
+}
+
 export class WorkerRenderer {
   private readonly canvas: OffscreenCanvas;
   /**
@@ -213,6 +255,10 @@ export class WorkerRenderer {
   private readonly wasm: RendererWasm;
   private readonly cameraBuffer: CameraBuffer;
   private readonly snapshotWidthPx: number;
+  private readonly now: () => number;
+  /** The document-to-device scale of the last draw, and when it last
+   *  changed: a page is drawn at a new tile width once it has held. */
+  private settledScale = { k: 0, since: 0 };
   private background: string;
   private readonly gpuActive: boolean;
   private readonly onPresentFailed: (() => void) | undefined;
@@ -298,6 +344,7 @@ export class WorkerRenderer {
     this.wasm = wasm;
     this.cameraBuffer = cameraBuffer;
     this.snapshotWidthPx = opts.snapshotWidthPx ?? DEFAULT_SNAPSHOT_WIDTH_PX;
+    this.now = opts.now ?? (() => performance.now());
     this.tileBudgetBytes = opts.tileBudgetBytes ?? TILE_BUDGET_BYTES;
     this.background = opts.background ?? DEFAULT_BACKGROUND;
     this.applySize(dpr, cssWidth, cssHeight);
@@ -464,37 +511,53 @@ export class WorkerRenderer {
     this.dropAllTiles();
   }
 
-  /** The tile width for `page`: the fixed snapshot width, or the page's
+  /** The width of `page`'s first tile: the snapshot width, or the page's
    *  own width in points in Pixel Preview (72 ppi). */
-  private tileWidthFor(page: PageGeometry): number {
+  private firstWidthFor(page: PageGeometry): number {
     if (this.viewMode === "pixelPreview") {
       return Math.max(1, Math.round(page.rect.w));
     }
     return this.snapshotWidthPx;
   }
 
+  /** The width of the tile `page` keeps at the last draw's scale: as wide
+   *  as the page is on screen (`tileWidthAt`), within `MAX_TILE_PIXELS`;
+   *  Pixel Preview's stays 72 ppi. */
+  private keptWidthFor(page: PageGeometry): number {
+    if (this.viewMode === "pixelPreview") return this.firstWidthFor(page);
+    const { w, h } = page.rect;
+    const cap = h > 0 ? Math.floor(Math.sqrt((MAX_TILE_PIXELS * w) / h)) : 0;
+    return tileWidthAt(w * this.toDevicePx.k, this.snapshotWidthPx, cap);
+  }
+
   /**
    * Mark the next tick as dirty so it redraws even if the camera
    * generation hasn't changed. Called by worker.ts after the wasm
    * reports `mutationApplied` / `undoApplied` / `redoApplied`. On the
-   * CPU path it also drops cached tiles for the affected pages so
-   * the next draw fetches fresh PNG bytes instead of blitting stale
-   * snapshots; on the GPU path the worker already cleared its
-   * scene_cache so presentFrame rebuilds.
+   * CPU path it also marks the affected pages' tiles stale, so the next
+   * draw renders them again and shows the old picture until the new one
+   * is decoded (a load still running for them is forgotten); on the GPU
+   * path the worker already cleared its scene_cache so presentFrame
+   * rebuilds.
    */
   markDirty(pageIds: ReadonlyArray<PageId> = [], doc = this.doc): void {
     if (doc === this.doc) this.dirty = true;
-    this.dropTiles(doc, pageIds);
+    const hit = tilesOf(doc, pageIds);
+    for (const key of [...this.failedTiles]) {
+      if (hit(key)) this.failedTiles.delete(key);
+    }
+    for (const key of [...this.pendingTiles.keys()]) {
+      if (hit(key)) this.pendingTiles.delete(key);
+    }
+    for (const [key, cached] of this.tiles) {
+      if (hit(key)) cached.stale = true;
+    }
   }
 
   /** Drop document `doc`'s tiles of `pageIds`, every width (Pixel
    *  Preview's 72 ppi tile too); all of its tiles when `pageIds` is empty. */
   private dropTiles(doc: string, pageIds: ReadonlyArray<PageId>): void {
-    const prefixes =
-      pageIds.length === 0
-        ? [docPrefix(doc)]
-        : pageIds.map((pageId) => pagePrefix(doc, pageId));
-    const hit = (key: string) => prefixes.some((p) => key.startsWith(p));
+    const hit = tilesOf(doc, pageIds);
     for (const key of [...this.failedTiles]) {
       if (hit(key)) this.failedTiles.delete(key);
     }
@@ -503,6 +566,17 @@ export class WorkerRenderer {
     }
     for (const [key, cached] of [...this.tiles]) {
       if (!hit(key)) continue;
+      cached.bitmap.close();
+      this.tiles.delete(key);
+    }
+  }
+
+  /** Drop `pageId`'s stale tiles: a picture of the page as it was is
+   *  not shown once its new one cannot be made. */
+  private dropStale(doc: string, pageId: PageId): void {
+    const prefix = pagePrefix(doc, pageId);
+    for (const [key, cached] of [...this.tiles]) {
+      if (!key.startsWith(prefix) || !cached.stale) continue;
       cached.bitmap.close();
       this.tiles.delete(key);
     }
@@ -632,6 +706,8 @@ export class WorkerRenderer {
     // the inverse camera mapping of the device viewport.
     const docViewport = this.docSpaceViewport(camera);
     this.tickNo += 1;
+    if (k !== this.settledScale.k) this.settledScale = { k, since: this.now() };
+    const settled = this.now() - this.settledScale.since >= SETTLE_MS;
 
     // PROGRESSIVE (editor ADR "Performance budgets", UXI-PRF-001/005):
     // the visible pages draw what they have; of those still missing a
@@ -639,9 +715,14 @@ export class WorkerRenderer {
     // centre — and the next tick asks again from the camera it then
     // has. A page that scrolled out before its turn is never rendered:
     // nothing is queued that the camera could make stale. With every
-    // visible page drawn, one neighbour per tick is rendered ahead.
+    // visible page drawn, one per tick is drawn again at the width it
+    // keeps (sharpened) where its tile is stale or, once the scale has
+    // held, of another width; then one neighbour per tick is rendered
+    // ahead.
     const visible: PageGeometry[] = [];
     const missing: PageGeometry[] = [];
+    const sharpen: PageGeometry[] = [];
+    let unsettled = false;
     let shown = 0;
     for (const page of this.pages) {
       if (!intersects(page.rect, docViewport)) continue;
@@ -653,33 +734,41 @@ export class WorkerRenderer {
         this.drawUncomposed(page);
         continue;
       }
-      if (this.drawPage(page)) shown += 1;
-      else missing.push(page);
+      const tile = this.drawPage(page);
+      if (!tile) {
+        missing.push(page);
+        continue;
+      }
+      shown += 1;
+      if (!tile.stale && tile.trimPx === this.keptWidthFor(page)) continue;
+      if (tile.stale || settled) sharpen.push(page);
+      else unsettled = true;
     }
     this.visibleCentre = {
       x: docViewport.x + docViewport.w / 2,
       y: docViewport.y + docViewport.h / 2,
     };
     const centre = this.visibleCentre;
-    const waiting = (p: PageGeometry) => {
-      const key = tileKey({
-        doc: this.doc,
-        pageId: p.pageId,
-        widthPx: this.tileWidthFor(p),
-      });
-      return this.pendingTiles.has(key) || this.failedTiles.has(key);
-    };
-    const next =
-      nearest(
-        missing.filter((p) => !waiting(p)),
-        centre,
-      ) ??
-      (missing.length === 0 ? this.neighbourToPrefetch(visible, centre) : null);
+    const ready = (widthOf: (p: PageGeometry) => number) => (p: PageGeometry) =>
+      !this.waiting(p, widthOf(p));
+    const first = (p: PageGeometry) => this.firstWidthFor(p);
+    const kept = (p: PageGeometry) => this.keptWidthFor(p);
+    let next: [PageGeometry, number] | null = null;
+    const quick = nearest(missing.filter(ready(first)), centre);
+    if (quick) next = [quick, first(quick)];
+    else if (missing.length === 0) {
+      const sharper = nearest(sharpen.filter(ready(kept)), centre);
+      const ahead = sharper ? null : this.neighbourToPrefetch(visible, centre);
+      if (sharper) next = [sharper, kept(sharper)];
+      else if (ahead) next = [ahead, first(ahead)];
+    }
     if (next) {
       // Rendered now, shown next tick (the decode is asynchronous).
-      void this.loadTile(next.pageId, this.tileWidthFor(next));
+      void this.loadTile(next[0].pageId, next[1]);
       this.dirty = true;
     }
+    // A page waits for the scale to hold: look again next tick.
+    if (unsettled) this.dirty = true;
     // The first visible paint: the first page that shows its content.
     if (!this.painted && shown > 0) {
       this.notePainted(false);
@@ -774,22 +863,36 @@ export class WorkerRenderer {
         (p.index < lo && p.index >= lo - PREFETCH_NEIGHBOURS) ||
         (p.index > hi && p.index <= hi + PREFETCH_NEIGHBOURS),
     );
+    // Only into room the budget has: a tile rendered ahead and evicted at
+    // once would be rendered again every tick.
+    const room = this.tileBudgetBytes - this.tileBytes();
     return nearest(
       around.filter((p) => {
-        const key = tileKey({
-          doc: this.doc,
-          pageId: p.pageId,
-          widthPx: this.tileWidthFor(p),
-        });
+        const widthPx = this.firstWidthFor(p);
+        const bytes = widthPx * Math.ceil((widthPx * p.rect.h) / p.rect.w) * 4;
         return (
           this.wasm.pageComposed?.(p.index) !== false &&
-          !this.tiles.has(key) &&
-          !this.pendingTiles.has(key) &&
-          !this.failedTiles.has(key)
+          bytes <= room &&
+          !this.hasTile(p) &&
+          !this.waiting(p, widthPx)
         );
       }),
       centre,
     );
+  }
+
+  /** Whether `page` has a tile of any width, stale or not. */
+  private hasTile(page: PageGeometry): boolean {
+    const prefix = pagePrefix(this.doc, page.pageId);
+    for (const key of this.tiles.keys())
+      if (key.startsWith(prefix)) return true;
+    return false;
+  }
+
+  /** Whether `page`'s tile of `widthPx` is being made, or cannot be. */
+  private waiting(page: PageGeometry, widthPx: number): boolean {
+    const key = tileKey({ doc: this.doc, pageId: page.pageId, widthPx });
+    return this.pendingTiles.has(key) || this.failedTiles.has(key);
   }
 
   /** Drop the tiles drawn longest ago until the cache is in budget; the
@@ -809,10 +912,10 @@ export class WorkerRenderer {
     }
   }
 
-  /** Draw `page`; false when its tile is not there yet. */
-  private drawPage(page: PageGeometry): boolean {
+  /** Draw `page`; the tile it drew, undefined when it has none yet. */
+  private drawPage(page: PageGeometry): CachedTile | undefined {
     const ctx = this.ctx;
-    if (!ctx) return true;
+    if (!ctx) return undefined;
     const r = page.rect;
 
     // Page chrome: the paper over the trim, then the tile (the artwork out
@@ -852,18 +955,29 @@ export class WorkerRenderer {
       ctx.strokeStyle = "#cccccc";
       this.strokeEdge(page);
     }
-    return tile !== undefined;
+    return tile;
   }
 
   /** The page's tile, or undefined: the draw plans the render (`draw`),
-   *  so a miss here asks for nothing. */
+   *  so a miss here asks for nothing. The tile of the width the page
+   *  keeps, else the best it has meanwhile: a current one before a stale
+   *  one, the sharper of two. */
   private bestTileFor(page: PageGeometry): CachedTile | undefined {
-    const widthPx = this.tileWidthFor(page);
-    const cached = this.tiles.get(
+    const widthPx = this.keptWidthFor(page);
+    const exact = this.tiles.get(
       tileKey({ doc: this.doc, pageId: page.pageId, widthPx }),
     );
-    if (cached) cached.usedAt = this.tickNo;
-    return cached;
+    let best = exact && !exact.stale ? exact : undefined;
+    if (!best) {
+      const prefix = pagePrefix(this.doc, page.pageId);
+      const rank = (t: CachedTile) => (t.stale ? 0 : 1e6) + t.trimPx;
+      for (const [key, tile] of this.tiles) {
+        if (key.startsWith(prefix) && (!best || rank(tile) > rank(best)))
+          best = tile;
+      }
+    }
+    if (best) best.usedAt = this.tickNo;
+    return best;
   }
 
   /**
@@ -872,8 +986,10 @@ export class WorkerRenderer {
    * Deduplicates concurrent requests for the same key.
    */
   private async loadTile(pageId: PageId, widthPx: number): Promise<void> {
-    const key = tileKey({ doc: this.doc, pageId, widthPx });
-    if (this.pendingTiles.has(key) || this.tiles.has(key)) return;
+    const doc = this.doc;
+    const key = tileKey({ doc, pageId, widthPx });
+    if (this.pendingTiles.has(key)) return;
+    if (this.tiles.has(key) && !this.tiles.get(key)!.stale) return;
     const load = ++this.loadNo;
     this.pendingTiles.set(key, load);
     /** Whether the tile is still this load's to answer for. */
@@ -883,6 +999,7 @@ export class WorkerRenderer {
       if (!bytes) {
         // Unknown page or no document — drop, and do not ask again.
         this.failedTiles.add(key);
+        this.dropStale(doc, pageId);
         return;
       }
       // Read in the same turn as the tile, so both describe one build.
@@ -909,6 +1026,13 @@ export class WorkerRenderer {
           heightPx: decoded.height,
           at,
         } as const);
+      // The page's other tiles go: narrower, stale, or of another zoom.
+      const prefix = pagePrefix(doc, pageId);
+      for (const [other, old] of [...this.tiles]) {
+        if (!other.startsWith(prefix)) continue;
+        old.bitmap.close();
+        this.tiles.delete(other);
+      }
       this.tiles.set(key, {
         ...tile,
         usedAt: this.tickNo,
@@ -918,8 +1042,12 @@ export class WorkerRenderer {
       this.dirty = true;
     } catch {
       // The engine threw or the decode failed: the page shows its outline
-      // (the chrome border) until it changes, and the loop goes on.
-      if (current()) this.failedTiles.add(key);
+      // (the chrome border), or a current tile it has, until it changes,
+      // and the loop goes on.
+      if (current()) {
+        this.failedTiles.add(key);
+        this.dropStale(doc, pageId);
+      }
     } finally {
       if (current()) this.pendingTiles.delete(key);
     }
@@ -1022,6 +1150,19 @@ function nearest(
 
 function tileKey(k: TileKey): string {
   return `${pagePrefix(k.doc, k.pageId)}${k.widthPx}`;
+}
+
+/** Whether a tile key is one of document `doc`'s tiles of `pageIds`, any
+ *  width; of any of its pages when `pageIds` is empty. */
+function tilesOf(
+  doc: string,
+  pageIds: ReadonlyArray<PageId>,
+): (key: string) => boolean {
+  const prefixes =
+    pageIds.length === 0
+      ? [docPrefix(doc)]
+      : pageIds.map((pageId) => pagePrefix(doc, pageId));
+  return (key) => prefixes.some((p) => key.startsWith(p));
 }
 
 /** The start of every key of document `doc`'s tiles. */

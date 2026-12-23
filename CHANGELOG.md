@@ -69,6 +69,12 @@ repeated here.
 
 ### Fixed
 
+- **Editor:** without WebGPU the canvas draws text as sharply as with it. Each page is drawn
+  as wide as it is on screen, after a quick first picture, once the zoom has held. An edit
+  keeps the old picture until the new one is ready, so the page never blanks. Page names on
+  the canvas sit close to their own page and no longer read as the next spread's. With
+  objects selected, the breadcrumb names the page they are on ("Page 7 › 1 object"), not the
+  page in view.
 - **Viewer:** a `load` that resolves after `dispose()`, or after a later `load` started, no
   longer touches the session; overlapping loads bind the canvas once.
 - **Engine:** a native part that cannot be read is refused or reported, never silently

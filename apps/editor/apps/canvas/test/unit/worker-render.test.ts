@@ -21,13 +21,21 @@
 // UXI-PRF-001, PRF-004, PRF-005): one tile per draw, the page nearest the
 // viewport's centre first, the neighbours after the visible pages, nothing
 // rendered for a page the camera left before its turn, and the tile cache
-// held to its byte budget without ever dropping a tile on screen.
+// held to its byte budget without ever dropping a tile on screen. A page's
+// first tile is narrow and quick; the one it keeps is as wide as the page
+// shows on screen, drawn once the zoom has held.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { CameraBuffer } from "@paged-media/client";
 
-import { WorkerRenderer, type RendererWasm } from "../../src/worker/render";
+import {
+  MAX_TILE_PIXELS,
+  SETTLE_MS,
+  tileWidthAt,
+  WorkerRenderer,
+  type RendererWasm,
+} from "../../src/worker/render";
 
 const PAGE: [number, number] = [612, 792];
 
@@ -57,14 +65,20 @@ function rig(
   budget?: number,
   failing: string[] = [],
   composed?: Set<number>,
+  dpr = 1,
 ) {
   const rendered: string[] = [];
+  /** Each render asked for: the page and the tile's width. */
+  const asked: string[] = [];
+  /** The renderer's clock: still unless a test moves it. */
+  const clock = { t: 0 };
   const wasm: RendererWasm = {
     ...(composed ? { pageComposed: (i: number) => composed.has(i) } : {}),
     pageCount: () => pages,
     pageInfo: (i) => (i < pages ? [`p${i}`, PAGE[0], PAGE[1]] : undefined),
     renderTilePng: (pageId, width) => {
       rendered.push(pageId);
+      asked.push(`${pageId}@${width}`);
       if (failing.includes(pageId)) throw new Error("cannot render");
       // Not a PNG: the stub decode above reads the width back.
       return new TextEncoder().encode(`${pageId}:${width}`);
@@ -80,8 +94,9 @@ function rig(
     getContext: () => ctx,
   } as unknown as OffscreenCanvas;
   const camera = CameraBuffer.allocate();
-  const r = new WorkerRenderer(canvas, wasm, camera, 1, 800, 900, {
+  const r = new WorkerRenderer(canvas, wasm, camera, dpr, 800, 900, {
     tileBudgetBytes: budget,
+    now: () => clock.t,
   });
   r.refreshLayout();
   /** Point the camera at page `i`'s centre, at `scale`. */
@@ -97,7 +112,7 @@ function rig(
     for (let i = 0; i < 5; i++) await Promise.resolve();
     await new Promise((res) => setTimeout(res, 0));
   };
-  return { r, rendered, lookAt, frame };
+  return { r, rendered, asked, clock, lookAt, frame };
 }
 
 describe("the worker's CPU render schedule", () => {
@@ -177,6 +192,76 @@ describe("the worker's CPU render schedule", () => {
   });
 });
 
+describe("the width of a page's tile", () => {
+  test("a √2 ladder from the first tile's width, to the step that covers the page", () => {
+    expect(tileWidthAt(100, 256, 2048)).toBe(256);
+    expect(tileWidthAt(300, 256, 2048)).toBe(362);
+    expect(tileWidthAt(990, 256, 2048)).toBe(1024);
+    expect(tileWidthAt(1224, 256, 2048)).toBe(1448);
+    // Never past the cap, never under the first width.
+    expect(tileWidthAt(9792, 256, 2048)).toBe(2048);
+    expect(tileWidthAt(9792, 256, 2000)).toBe(1448);
+    expect(tileWidthAt(5000, 256, 100)).toBe(256);
+    // A Letter page's cap is 2048 px: 24 MB decoded.
+    const cap = Math.floor(Math.sqrt((MAX_TILE_PIXELS * PAGE[0]) / PAGE[1]));
+    expect(tileWidthAt(Infinity, 256, cap)).toBe(2048);
+  });
+
+  test("the first tile is quick; the one a page keeps is as wide as it shows, once the zoom has held", async () => {
+    const { asked, clock, lookAt, frame } = rig(10);
+    // At 100 % page 4 fills the view, with the edges of 3 and 5.
+    lookAt(4, 1);
+    for (let i = 0; i < 3; i++) await frame();
+    expect(asked.slice(0, 3).sort()).toEqual(["p3@256", "p4@256", "p5@256"]);
+    // Nothing wider while the scale has not held.
+    for (let i = 0; i < 4; i++) await frame();
+    expect(asked.filter((a) => !a.endsWith("@256"))).toEqual([]);
+    // Held: 612 pt at 1 px a pt are drawn 724 px across, the centre first.
+    clock.t += SETTLE_MS;
+    for (let i = 0; i < 3; i++) await frame();
+    const sharp = asked.filter((a) => a.endsWith("@724"));
+    expect(sharp[0]).toBe("p4@724");
+    expect(sharp.slice(1).sort()).toEqual(["p3@724", "p5@724"]);
+    // Kept: nothing on screen is drawn again.
+    for (let i = 0; i < 6; i++) await frame();
+    expect(asked.filter((a) => /^p[345]@/.test(a))).toHaveLength(6);
+  });
+
+  test("on a 2× screen the tile is twice as wide", async () => {
+    const { asked, clock, lookAt, frame } = rig(1, undefined, [], undefined, 2);
+    lookAt(0, 1);
+    await frame();
+    clock.t += SETTLE_MS;
+    await frame();
+    expect(asked).toEqual(["p0@256", "p0@1448"]);
+  });
+
+  test("a zoom shows the tile there is until the scale holds, then the sharper one replaces it", async () => {
+    const { r, asked, clock, lookAt, frame } = rig(1);
+    lookAt(0, 0.3);
+    await frame();
+    expect(asked).toEqual(["p0@256"]);
+    clock.t += 1000;
+    // A pinch: the scale moves on each draw, and nothing is rendered.
+    for (const scale of [0.5, 0.7, 0.9, 1]) {
+      lookAt(0, scale);
+      clock.t += SETTLE_MS / 2;
+      await frame();
+    }
+    expect(asked).toEqual(["p0@256"]);
+    // The scale has stood at 100 % since the last of those draws.
+    clock.t += SETTLE_MS / 2;
+    await frame();
+    expect(asked).toEqual(["p0@256"]);
+    clock.t += SETTLE_MS / 2;
+    await frame();
+    expect(asked).toEqual(["p0@256", "p0@724"]);
+    // The narrow tile went when the sharp one came.
+    expect(r.tileCount()).toBe(1);
+    expect(r.tileBytes()).toBe(724 * Math.round((724 * 792) / 612) * 4);
+  });
+});
+
 /** One page whose picture is `art.now` when its tile is rendered, with
  *  decodes the test ends itself, in any order. */
 function slowDecodes() {
@@ -226,6 +311,7 @@ function slowDecodes() {
     1,
     800,
     900,
+    { now: () => 0 },
   );
   r.refreshLayout();
   const draw = async () => {
@@ -271,6 +357,27 @@ describe("a page that changes while its tile still decodes", () => {
         s.restore();
       }
     });
+
+  test("an edit keeps the page's picture on screen until the new one is decoded", async () => {
+    const s = slowDecodes();
+    try {
+      s.art.now = "before";
+      await s.draw();
+      await s.decodes[0]!.end();
+      expect(await s.onScreen()).toBe("before");
+      s.art.now = "after";
+      s.r.markDirty(["p0"]);
+      // Rendered again at once (an edit does not wait for the zoom), and
+      // the old picture stays meanwhile: the page never shows blank.
+      expect(await s.onScreen()).toBe("before");
+      expect(s.decodes.map((d) => d.art)).toEqual(["before", "after"]);
+      await s.decodes[1]!.end();
+      expect(await s.onScreen()).toBe("after");
+      expect(s.r.tileCount()).toBe(1);
+    } finally {
+      s.restore();
+    }
+  });
 
   test("a view mode chosen meanwhile is the one shown", async () => {
     const s = slowDecodes();
