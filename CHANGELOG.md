@@ -16,6 +16,10 @@ repeated here.
 
 ### Added
 
+- **Image:** Insert ▸ Documents and embeds ▸ New image… makes an image to paint in, with its size,
+  resolution, color mode, depth and background.
+- **Extension SDK:** `ImportRequest.intent` and `target` tell an importer what the person asked
+  for; a rejected `document.onWillSave` listener reaches the host.
 - **Viewer:** two-finger pinch zoom and one-finger pan on touch screens (`input.pinchZoom`);
   `viewer.resize()` and `viewer.registerFont()`; `contentBounds`; a camelCase session
   surface (`ViewerSessionApi`, `adaptSession`), which `createViewer` accepts beside the
@@ -81,6 +85,10 @@ repeated here.
 - **Editor:** when a module cannot put its open work into the document (an image being edited,
   cells just typed), Save, Save a copy, the embedding API's `save()` and a switch to another
   tab ask what to do. They used to go on without it, and the header said "Saved".
+- **Editor and Image:** a picture opened with a document open becomes a document of its own; it
+  went into the image panel and nowhere else. Replacing a picture with a Photoshop file
+  replaces it; it was only previewed. A picture the document does not take leaves no empty
+  frame and says so.
 - **Draw:** an SVG, DXF, Illustrator or EPS file that cannot be imported says so, with the
   reason; it was reported as imported.
 - **Engine:** a native part that cannot be read is refused or reported, never silently

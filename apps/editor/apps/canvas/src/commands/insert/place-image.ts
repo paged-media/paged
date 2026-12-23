@@ -236,8 +236,8 @@ async function selectedEmptyFrame(
  * browser's decoder failed, so Place stopped with a message in a panel
  * nobody had open. Now a file an importer claims (paged.image claims
  * .psd / .psb) is sized from its header, the frame is minted and selected
- * as for any image, and the bytes go to that importer, which reads the
- * frame selection to know where the layers belong. Errors reach the user:
+ * as for any image, and the bytes go to that importer with the frame as
+ * their target. Errors reach the user:
  * the host's report opens the Problems panel.
  *
  * A click that misses every page still places — page-local bounds may
@@ -305,14 +305,17 @@ async function placeFile(
     return REFUSED;
   }
 
-  /** Put the file into `frame` (selected). False when that refused. */
-  const fill = async (frame: ElementId): Promise<boolean> => {
+  /** Put the file into `frame`, in the place of what it holds when
+   *  `replaces`. False when that refused. */
+  const fill = async (frame: ElementId, replaces = false): Promise<boolean> => {
     if (importer) {
       try {
         await importer.import({
           name: file.name,
           bytes: file.bytes,
           mimeType: file.mimeType,
+          intent: replaces ? "replace" : "place",
+          target: frame,
         });
         return true;
       } catch (err) {
@@ -387,13 +390,17 @@ async function placeFile(
     return frame;
   };
 
-  /** Fill `frame`, selected afterwards as a minted one is (an importer
-   *  reads the selection to know where to go). */
-  const fillSelected = async (frame: ElementId): Promise<InsertOutcome> => {
+  /** Fill `frame`, selected afterwards as a minted one is. */
+  const fillSelected = async (
+    frame: ElementId,
+    replaces: boolean,
+  ): Promise<InsertOutcome> => {
     const ids = await paged.client.setElementSelection([frame], "replace");
     paged.selection.setElementSelection(ids);
     paged.selection.setElementGeometry(await paged.client.elementGeometry(ids));
-    return (await fill(frame)) ? { applied: true, createdId: frame } : REFUSED;
+    return (await fill(frame, replaces))
+      ? { applied: true, createdId: frame }
+      : REFUSED;
   };
 
   // A picture opened with nothing open (F-03, ADR 262) fills the page
@@ -424,8 +431,8 @@ async function placeFile(
   }
   if (into) {
     // The frame that takes the picture is the selection afterwards, as
-    // a minted one is; an importer reads it to know where to go.
-    if (dropped) return fillSelected(into);
+    // a minted one is.
+    if (dropped) return fillSelected(into, dropped.replaces === true);
     return (await fill(into)) ? { applied: true, createdId: into } : REFUSED;
   }
 
@@ -486,14 +493,14 @@ async function placeFile(
     ).catch(() => ({ destination: null }));
     const frame = destination?.intent.frame as ElementId | undefined;
     if (frame && destination?.intent.intent === "place-in-frame")
-      return fillSelected(frame);
+      return fillSelected(frame, false);
     if (frame && destination?.intent.intent === "replace-frame-content") {
       const answer = await askReplacePicture(
         scopeOf(paged),
         await replaceFacts(paged, frame, file.name),
       );
       if (answer === "cancel") return CANCELLED;
-      if (answer === "replace") return fillSelected(frame);
+      if (answer === "replace") return fillSelected(frame, true);
     }
   }
 

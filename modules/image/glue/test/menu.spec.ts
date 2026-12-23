@@ -81,9 +81,9 @@ function topLevel(): { label: string; group: string }[] {
   return [...seen].map(([label, group]) => ({ label, group }));
 }
 
-/** The rows `contributeMenu` registers on a host that does or does not
+/** The rows of `menu` that `contributeMenu` registers on a host that does or does not
  *  support leaving a context from a command. */
-function registered(canLeave: boolean): MenuContribution[] {
+function registered(canLeave: boolean, menu = "Image/"): MenuContribution[] {
   const rows: MenuContribution[] = [];
   const host = {
     supports: (feature: string) =>
@@ -97,7 +97,7 @@ function registered(canLeave: boolean): MenuContribution[] {
     log: { info() {} },
   } as unknown as BundleHost;
   contributeMenu(host, () => ({ dispose() {} }));
-  return rows;
+  return rows.filter((r) => r.path.startsWith(menu));
 }
 
 describe("the Direct Layout routes (editor ADR 1248)", () => {
@@ -133,6 +133,18 @@ describe("the Direct Layout routes (editor ADR 1248)", () => {
       ...["paint", "paint", "paint", "paint"],
       ...["workspace", "workspace", "workspace"],
       "export",
+    ]);
+  });
+
+  it("New image… is Insert ▸ Documents and embeds, after the other modules' inserts", () => {
+    covers("menu:Insert/Documents and embeds/New image…");
+    expect(registered(true, "Insert/")).toMatchObject([
+      {
+        path: "Insert/Documents and embeds/New image…",
+        command: "media.paged.image.command.newImage",
+        group: "content",
+        order: 53,
+      },
     ]);
   });
 

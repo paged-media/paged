@@ -56,3 +56,16 @@ Place runs, so the Place command's `when` sees the document it is placing onto.
 - A workbook opened with nothing open is imported twice: once into its panel, once into the
   new document. The second import replaces the first in the sheet session.
 - The contract grows by one optional field; importers that ignore it behave as before.
+
+## Amendment — 2026-12-23
+
+**A picture that is opened becomes a document with one open, too.** Until now its importer took it into
+the image panel and nothing reached the page: "imported", and an unchanged document. It opens beside
+the others (ADR 1250), and where one document is open at a time the replace question is asked first,
+as for any file that is opened. Putting a picture into the open document is File ▸ Place and a drop.
+
+`ImportRequest` says what the person asked for: `intent` (`open`, `place`, `replace`) and, for the last
+two, the `target`. Place used to select the frame and let the importer read the selection; an importer
+that found a picture there previewed the new one instead of replacing it, after the person had answered
+Replace. An importer that is given an intent resolves only when the content is in the document
+([image ADR 490](../../../../modules/image/docs/adr/490-a-picture-goes-where-it-was-asked-to.md)).

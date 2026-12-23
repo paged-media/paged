@@ -63,7 +63,7 @@ import { applyDocumentSetup } from "./new-document";
 
 export { confirmDiscard };
 import type { DocumentHandle } from "@paged-media/client";
-import type { ImporterContribution } from "../../registries";
+import type { ImporterContribution, ImportRequest } from "../../registries";
 import type { PagedEditor } from "../paged-editor";
 import type { CommandContribution } from "../../registries";
 
@@ -232,10 +232,11 @@ export async function openFile(
     });
     return;
   }
-  // UX audit F-03 (ADR 262): a picture opened with nothing open becomes a
-  // document, one page the picture's size with the picture placed on it,
-  // rather than a panel beside an empty canvas.
-  if (nothingOpen && (await openPictureAsDocument(editor, file, sinks))) {
+  // UX audit F-03 (ADR 262, amended 2026-12-23): a picture that is opened
+  // becomes a document, one page the picture's size with the picture placed
+  // on it, beside whatever is open. (Placing it into an open document is
+  // File ▸ Place and a drop.)
+  if (await openPictureAsDocument(editor, file, sinks, nothingOpen)) {
     await notifyImported(liveDocumentOf(editor).scope, {
       name: file.name,
       via: "picture",
@@ -293,7 +294,9 @@ async function openThroughImporter(
   sinks: OpenSinks,
   nothingOpen: boolean,
 ): Promise<void> {
-  const outcome = await runImporter(editor, importer, file, sinks);
+  const outcome = await runImporter(editor, importer, file, sinks, {
+    intent: "open",
+  });
   // UX audit F-08: an importer that opened a document builds it with
   // mutations after the open (paged.doc applies its styles, grow rules
   // and the pour), so the engine's flag, which counts every mutation
@@ -332,6 +335,7 @@ async function openThroughImporter(
     await editorWithDocument(editor, handle);
     const placed = await runImporter(editor, importer, file, sinks, {
       newDocument: true,
+      intent: "open",
     });
     // The blank document was minted for this file and holds nothing
     // else: what the importer placed in it is the file, not an edit.
@@ -557,7 +561,7 @@ async function runImporter(
   importer: ImporterContribution,
   file: File,
   sinks: { setStatus: (s: string) => void },
-  extra: { newDocument?: boolean } = {},
+  extra: Pick<ImportRequest, "newDocument" | "intent"> = {},
 ): Promise<"opened" | "added" | "failed" | "declined"> {
   const { scope } = editor;
   // The document on screen as the import finds it. The revision is absent
@@ -684,13 +688,26 @@ async function openPictureAsDocument(
   sinks: {
     setStatus: (s: string) => void;
     pushWarning: (w: string) => void;
+    from?: string;
   },
+  nothingOpen: boolean,
 ): Promise<boolean> {
   if (!dropPlaces(file)) return false;
   if (!editor.registries.commands.get(PLACE_DROPPED_COMMAND)) return false;
   const bytes = new Uint8Array(await file.arrayBuffer());
   const size = await pictureSize(bytes, file.type);
   if (!size) return false;
+  // Where one document is open at a time, it is asked about first, as for
+  // any file that is opened.
+  if (
+    !nothingOpen &&
+    !(await confirmOpen(editor.scope, editor.client, {
+      action: t(REPLACE.opening, { name: file.name }),
+      documentName: file.name,
+      from: sinks.from ?? null,
+    }))
+  )
+    return true;
   const [widthPt, heightPt] = pageForPicture(size);
   const handle = await mintBlankDocument(editor, [widthPt, heightPt], sinks);
   const pageId = handle?.pageIds[0];

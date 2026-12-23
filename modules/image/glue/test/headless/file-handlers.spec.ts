@@ -21,6 +21,7 @@ import { createHeadlessHost } from "@paged-media/plugin-sdk";
 import { covers } from "@paged-media/test-kit";
 
 import { imageBundle } from "../../src";
+import { bootEngine } from "../../src/engine";
 import { RASTER_IMPORT_EXTENSIONS } from "../../src/activate";
 import { lastSession } from "../bundle-session";
 import {
@@ -102,6 +103,169 @@ describe("the raster importer", () => {
     expect(at(await decoded(placed!.bytes), 3, 0)).toEqual([...BLUE]);
     await k.h.host.document.undo();
     expect(await k.h.host.assets.getPlacedImage(FRAME)).toBeNull();
+    k.h.dispose();
+  });
+});
+
+describe("what the person asked for (image ADR 490)", () => {
+  const frame = { kind: "rectangle", id: FRAME } as never;
+  const frames = async (k: Awaited<ReturnType<typeof host>>) =>
+    (await k.h.host.document.collection<{ hostSelfId?: string }>("links")).map(
+      (l) => l.hostSelfId,
+    );
+
+  it("open: with nothing selected the picture lands in a frame of its own", async () => {
+    const k = await host();
+    await k.importer.import({
+      name: "two.png",
+      bytes: await twoColourPng(),
+      mimeType: "image/png",
+      intent: "open",
+    });
+    const id = k.session.state().source?.elementId;
+    expect(id).toBeTruthy();
+    expect(id).not.toBe(FRAME);
+    expect(await frames(k)).toContain(id!);
+    expect(k.session.state().uncommitted).toBe(false);
+    k.h.dispose();
+  });
+
+  it("place: into its target, whatever is selected", async () => {
+    const k = await host();
+    await k.h.host.selection.set([]);
+    await k.importer.import({
+      name: "two.png",
+      bytes: await twoColourPng(),
+      mimeType: "image/png",
+      intent: "place",
+      target: frame,
+    });
+    const placed = await k.h.host.assets.getPlacedImage(FRAME);
+    expect(at(await decoded(placed!.bytes), 0, 0)).toEqual([...RED]);
+    k.h.dispose();
+  });
+
+  it("replace: the frame shows the new picture, in one undo step, its box as it was", async () => {
+    const k = await host();
+    const place = (
+      name: string,
+      bytes: Uint8Array,
+      intent: "place" | "replace",
+    ) =>
+      k.importer.import({ name, bytes, mimeType: "", intent, target: frame });
+    await place("two.png", await twoColourPng(), "place");
+    const box = await k.h.host.document.elementGeometry([frame]);
+    const steps = (await k.h.host.document.undoLog()).undoLen;
+    await place("tiny.psd", psdBytes(), "replace");
+    const pixels = async () => {
+      const e = await bootEngine();
+      const placed = await k.h.host.assets.getPlacedImage(FRAME);
+      const { handle, width, height } = e.decode(placed!.bytes);
+      e.freeImage(handle);
+      return [width, height];
+    };
+    expect(await pixels()).toEqual([2, 1]);
+    expect(
+      (await k.h.host.document.elementGeometry([frame]))[0]?.bounds,
+    ).toEqual(box[0]?.bounds);
+    expect((await k.h.host.document.undoLog()).undoLen).toBe(steps + 1);
+    await k.h.host.document.undo();
+    expect(await pixels()).toEqual([4, 2]);
+    k.h.dispose();
+  });
+
+  it("a document that does not take the picture: the import fails, no frame is left, the image is still open", async () => {
+    const k = await host();
+    const before = (await k.h.host.document.tree()) as unknown;
+    const commit = k.session.commitToDocument;
+    k.session.commitToDocument = async () => false;
+    await expect(
+      k.importer.import({
+        name: "two.png",
+        bytes: await twoColourPng(),
+        mimeType: "image/png",
+        intent: "open",
+      }),
+    ).rejects.toThrow(/could not be put into the document/);
+    expect(await k.h.host.document.tree()).toEqual(before as never);
+    expect(k.session.state().source?.width).toBe(4);
+    expect(k.session.state().source?.elementId).toBeNull();
+    k.session.commitToDocument = commit;
+    k.h.dispose();
+  });
+});
+
+describe("Image ▸ New image… (image ADR 490)", () => {
+  it("makes an image to paint in, placed at its printed size", async () => {
+    covers("command:media.paged.image.command.newImage");
+    const k = await host();
+    await k.run(`${C}.newImage`);
+    expect(k.session.state().dialog).toEqual({ kind: "newImage" });
+    expect(
+      await k.session.newImage({
+        width: 300,
+        height: 150,
+        ppi: 300,
+        color: "rgb",
+        bits: 8,
+        background: "white",
+      }),
+    ).toBe(true);
+    const s = k.session.state();
+    expect(s.dialog).toBeNull();
+    expect([s.source?.width, s.source?.height, s.ppi]).toEqual([300, 150, 300]);
+    expect(s.layers.layers.map((l) => [l.kind, l.locked])).toEqual([
+      ["pixels", false],
+    ]);
+    expect(s.uncommitted).toBe(false);
+    const id = { kind: "rectangle", id: s.source!.elementId! } as never;
+    const [g] = await k.h.host.document.elementGeometry([id]);
+    const [top, left, bottom, right] = g!.bounds as number[];
+    expect(right! - left!).toBeCloseTo(72, 3);
+    expect(bottom! - top!).toBeCloseTo(36, 3);
+    expect(at(await sourcePixels(k.session), 0, 0)).toEqual([
+      255, 255, 255, 255,
+    ]);
+    k.h.dispose();
+  });
+
+  it("takes the depth, the colour mode and a transparent background", async () => {
+    const k = await host();
+    expect(
+      await k.session.newImage({
+        width: 8,
+        height: 4,
+        ppi: 72,
+        color: "cmyk",
+        bits: 16,
+        background: "transparent",
+      }),
+    ).toBe(true);
+    expect(k.session.state().mode).toMatchObject({ bits: 16, color: "cmyk" });
+    expect(at(await sourcePixels(k.session), 0, 0)[3]).toBe(0);
+    k.h.dispose();
+  });
+
+  it("refuses a size no image has, and changes nothing", async () => {
+    const k = await host();
+    const before = (await k.h.host.document.undoLog()).undoLen;
+    for (const [width, height] of [
+      [0, 10],
+      [30001, 10],
+      [30000, 30000],
+    ] as const)
+      expect(
+        await k.session.newImage({
+          width,
+          height,
+          ppi: 72,
+          color: "rgb",
+          bits: 8,
+          background: "white",
+        }),
+      ).toBe(false);
+    expect(k.session.state().source).toBeNull();
+    expect((await k.h.host.document.undoLog()).undoLen).toBe(before);
     k.h.dispose();
   });
 });

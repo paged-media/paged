@@ -170,6 +170,8 @@ import { isPsd, sniffFormat } from "./source-format";
 import { lockReason, type LockedEdit } from "./layer-locks";
 import { S } from "./session-status";
 import { createFileOutput } from "./file-output";
+import { createModeVerbs } from "./mode-verbs";
+import { createNewImage, type NewImageOptions } from "./new-image";
 import { createRevisions, type EditKind, type RevisionMark } from "./revisions";
 import { ERASING_TOOLS, HISTORY_TOOLS } from "./region-engine";
 import type { EditRegion } from "./edit-region";
@@ -418,6 +420,7 @@ export type ImageDialog =
   | { kind: "contentAwareFill" }
   | { kind: "filter"; filter: FilterDialogState }
   | { kind: "imageSize" }
+  | { kind: "newImage" }
   | { kind: "trim" }
   | { kind: "rotate" }
   /** Image ▸ Color mode and proof ▸ Indexed Color… (image ADR 484). */
@@ -767,8 +770,21 @@ export interface ImageSession extends RetouchApi, HistoryOps, PresetOps {
   /** The host's colour picker widget, or null (the panel then uses the
    *  browser's colour input). */
   colorPicker(): import("react").ComponentType<ColorPickerProps> | null;
-  /** Ingest opened/dropped file bytes (the K-2 importer path). */
-  importBytes(name: string, bytes: Uint8Array): Promise<boolean>;
+  /** Ingest opened/dropped file bytes (the K-2 importer path). With
+   *  `loose` it is bound to no frame, whatever is selected; `placeInto`
+   *  then says where it goes. */
+  importBytes(
+    name: string,
+    bytes: Uint8Array,
+    loose?: boolean,
+  ): Promise<boolean>;
+  /** Commit the open image into `frame`, in the place of what it holds, as
+   *  one undo step. False, with the reason as the status, when the document
+   *  did not take it: the frame is then as it was, and the image is still
+   *  open here. */
+  placeInto(frame: ElementId): Promise<boolean>;
+  /** FILE ▸ NEW IMAGE: an image to paint in, in a frame of its own. */
+  newImage(options: NewImageOptions): Promise<boolean>;
   /** IMAGE SIZE: resample every layer and mask of the engine-held source
    *  to a new pixel size (GPU-only — rejects honestly without a device),
    *  in place, as one undo step. Document unchanged until Apply
@@ -1022,6 +1038,7 @@ export interface ImageSession extends RetouchApi, HistoryOps, PresetOps {
   openDialog(
     kind:
       | "imageSize"
+      | "newImage"
       | "trim"
       | "rotate"
       | "indexedColor"
@@ -1882,18 +1899,6 @@ const L = defineMessages("image.layerOps", {
   noPatternForFill: "No pattern defined — use Define pattern first.",
   compApplied: "Layer comp “{name}” applied.",
 });
-
-/** Each colour mode's name, as the status line says it. */
-const MODE_NAME: Record<ColorModeName, string> = {
-  gray: S.modeNameGray,
-  rgb: S.modeNameRgb,
-  cmyk: S.modeNameCmyk,
-  lab: S.modeNameLab,
-  indexed: S.modeNameIndexed,
-  multichannel: S.modeNameMultichannel,
-  duotone: S.modeNameDuotone,
-};
-const modeLabel = (m: ColorModeName): string => t(MODE_NAME[m]);
 
 /** Each selection modification's outcome. */
 const MODIFIED: Record<SelectionModifyOp, string> = {
@@ -4430,6 +4435,23 @@ export function createImageSession(host: BundleHost): ImageSession {
     ...presetOps,
     ...retouch,
     ...output.verbs,
+    ...createModeVerbs({
+      state,
+      emit: () => emit(),
+      setStatus,
+      engine: () => engine,
+      isOpen,
+      discardStroke: () => discardStroke(),
+      refreshLayers,
+      pixelsChanged() {
+        markPixelsEdited();
+        bumpTiles();
+      },
+      redisplay: () => api.apply(),
+      profileBytes: () => exportProfileBytes,
+    }),
+    newImage: (options) =>
+      createNewImage(host, api, ensureEngine, setStatus, options),
     masking: () => masking,
     ml: () => mlFeatures,
     vectors: () => vectors,
@@ -4525,7 +4547,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       }
     },
 
-    async importBytes(name, bytes) {
+    async importBytes(name, bytes, loose) {
       const began = left;
       if (!(await ensureEngine())) {
         setStatus(
@@ -4554,7 +4576,8 @@ export function createImageSession(host: BundleHost): ImageSession {
         // and the status line keeps asking for a frame — exactly as
         // before.
         const selected = host.selection.get();
-        const boundTo = selected.length === 1 ? elementIdOf(selected[0]) : null;
+        const boundTo =
+          !loose && selected.length === 1 ? elementIdOf(selected[0]) : null;
         const ok = await decodeInto(name, bytes, "import", boundTo);
         if (!ok) return false;
         const size = {
@@ -4575,31 +4598,10 @@ export function createImageSession(host: BundleHost): ImageSession {
         // vanished with the selection. A frame that already holds an
         // image keeps it; the file is only previewed there.
         const empty = await frameIsEmpty(home, boundTo);
-        const rev =
-          empty && (await markerRevision(home, selected[0] as ElementId));
         if (began !== left) return false;
+        // Not placed: it stays a preview, and the status says why.
         if (empty) {
-          sourceRef = selected[0] as ElementId;
-          state.committedRev = rev || null;
-          const placed = await api.commitToDocument();
-          if (began !== left) return placed;
-          if (placed) {
-            const n = state.layers.layers.length;
-            setStatus(
-              t(S.importedPlaced, {
-                ...size,
-                count: n,
-                rev: state.committedRev ?? 0,
-              }),
-            );
-            return true;
-          }
-          // Not placed (the host keeps no plugin data, or refused the
-          // write): the commit's reason, and the import stays a preview.
-          const reason = state.status;
-          sourceRef = null;
-          state.committedRev = null;
-          setStatus(t(S.importedNotPlaced, { ...size, reason }));
+          await api.placeInto(selected[0] as ElementId);
           return true;
         }
         setStatus(t(S.importedPreview, size));
@@ -4608,6 +4610,33 @@ export function createImageSession(host: BundleHost): ImageSession {
         if (began === left) state.busy = false;
         emit();
       }
+    },
+
+    async placeInto(frame) {
+      const src = state.source;
+      const elementId = elementIdOf(frame);
+      if (!src || !elementId) return false;
+      const rev = await markerRevision(home, frame);
+      if (!isOpen(src)) return false;
+      src.elementId = elementId;
+      sourceRef = frame;
+      state.committedRev = rev || null;
+      const ok = await api.commitToDocument();
+      const { name, width, height } = src;
+      if (!ok) {
+        const reason = state.status;
+        src.elementId = null;
+        sourceRef = null;
+        state.committedRev = null;
+        setStatus(t(S.importedNotPlaced, { name, width, height, reason }));
+      } else if (isOpen(src)) {
+        const count = state.layers.layers.length;
+        const now = state.committedRev ?? 0;
+        setStatus(
+          t(S.importedPlaced, { name, width, height, count, rev: now }),
+        );
+      }
+      return ok;
     },
 
     setParams(p) {
@@ -5012,7 +5041,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     },
 
     openDialog(kind) {
-      if (!state.source) {
+      if (!state.source && kind !== "newImage") {
         setStatus(t(S.nothingIngestedIngestAPlacedImage));
         return false;
       }
@@ -5284,113 +5313,6 @@ export function createImageSession(host: BundleHost): ImageSession {
       );
       emit();
       return true;
-    },
-
-    async setBits(bits) {
-      const src = state.source;
-      if (!src || !engine) {
-        setStatus(t(S.nothingIngestedIngestAPlacedImage));
-        return false;
-      }
-      discardStroke();
-      let changed: boolean;
-      try {
-        engine.layersOpen(src.handle);
-        changed = await engine.imageSetBits(src.handle, bits);
-      } catch (err) {
-        setStatus(
-          t(S.whatFailed, { what: `${bits} bits`, error: errText(err) }),
-        );
-        emit();
-        return false;
-      }
-      if (!isOpen(src)) return false;
-      refreshLayers();
-      if (changed) {
-        markPixelsEdited();
-        bumpTiles();
-        if (src.elementId) await api.apply();
-      }
-      setStatus(t(changed ? S.modeBitsSet : S.modeBitsAlready, { bits }));
-      emit();
-      return changed;
-    },
-
-    async setIndexedColor(palette, colours = 256) {
-      const src = state.source;
-      if (!src || !engine) {
-        setStatus(t(S.nothingIngestedIngestAPlacedImage));
-        return false;
-      }
-      discardStroke();
-      let changed: boolean;
-      try {
-        engine.layersOpen(src.handle);
-        changed = await engine.imageSetIndexed(src.handle, palette, colours);
-      } catch (err) {
-        setStatus(
-          t(S.whatFailed, {
-            what: modeLabel("indexed"),
-            error: errText(err),
-          }),
-        );
-        emit();
-        return false;
-      }
-      if (!isOpen(src)) return false;
-      refreshLayers();
-      if (changed) {
-        markPixelsEdited();
-        bumpTiles();
-        if (src.elementId) await api.apply();
-      }
-      if (state.dialog?.kind === "indexedColor") state.dialog = null;
-      const count =
-        palette === "web" ? 216 : palette === "adaptive" ? colours : null;
-      setStatus(
-        changed
-          ? t(S.modeIndexedSet, { count: count ?? "≤ 256" })
-          : t(S.modeColorAlready, { mode: modeLabel("indexed") }),
-      );
-      emit();
-      return changed;
-    },
-
-    async setColorMode(mode) {
-      const src = state.source;
-      if (!src || !engine) {
-        setStatus(t(S.nothingIngestedIngestAPlacedImage));
-        return false;
-      }
-      discardStroke();
-      const profile = mode === "cmyk" ? exportProfileBytes : null;
-      let changed: boolean;
-      try {
-        engine.layersOpen(src.handle);
-        changed = await engine.imageSetMode(src.handle, mode, profile);
-      } catch (err) {
-        setStatus(
-          t(S.whatFailed, { what: modeLabel(mode), error: errText(err) }),
-        );
-        emit();
-        return false;
-      }
-      if (!isOpen(src)) return false;
-      refreshLayers();
-      if (changed) {
-        markPixelsEdited();
-        bumpTiles();
-        if (src.elementId) await api.apply();
-      }
-      setStatus(
-        mode === "cmyk" && !profile
-          ? t(S.modeCmykNoProfile)
-          : t(changed ? S.modeColorSet : S.modeColorAlready, {
-              mode: modeLabel(mode),
-            }),
-      );
-      emit();
-      return changed;
     },
 
     async setProof(p) {

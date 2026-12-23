@@ -206,6 +206,7 @@ describe("imageBundle.activate", () => {
       "media.paged.image.command.curvesTarget",
       "media.paged.image.command.average",
       "media.paged.image.command.imageSize",
+      "media.paged.image.command.newImage",
       "media.paged.image.command.trim",
       "media.paged.image.command.rotateArbitrary",
       // Photoshop's Layer menu (WP5.3).

@@ -53,6 +53,7 @@ stood, for decisions made earlier; their status says so.
 | [487](487-one-tool-set-and-saying-what-an-edit-changes.md) | One tool set; saying what an edit changes; a before/after split, draft and progress for filters; the pixels at 100 % | Accepted 2026-11-14 |
 | [488](488-refused-gpu-work-is-never-a-picture.md) | GPU work the device refuses is never a picture, and every shader compiles in a real browser | Accepted 2026-12-23 (amends 450 and 480) |
 | [489](489-the-session-says-what-it-holds.md) | What the session says about an image is what it holds: edits, pending adjustments, staged files, Cancel | Accepted 2026-12-23 (builds on 458 and 463) |
+| [490](490-a-picture-goes-where-it-was-asked-to.md) | A picture goes where it was asked to (open, place, replace), and New image… | Accepted 2026-12-23 |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

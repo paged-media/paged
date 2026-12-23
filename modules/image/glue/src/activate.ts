@@ -188,6 +188,7 @@ const CMD = defineMessages("image.command", {
   curvesTarget: "Curves: targeted adjustment on the image",
   averageBlur: "Average (fill the selection with its average color)",
   imageSize: "Image size…",
+  newImage: "New image…",
   trim: "Trim…",
   rotateArbitrary: "Rotate canvas by an arbitrary angle…",
   newFillSolid: "New fill layer: solid color",
@@ -1362,6 +1363,7 @@ export function activate(host: BundleHost): BundleHandle {
   // top of the Image panel.
   for (const [suffix, title, kind] of [
     ["imageSize", CMD.imageSize, "imageSize"],
+    ["newImage", CMD.newImage, "newImage"],
     ["trim", CMD.trim, "trim"],
     ["rotateArbitrary", CMD.rotateArbitrary, "rotate"],
   ] as const) {
@@ -2028,9 +2030,7 @@ export function activate(host: BundleHost): BundleHandle {
   // the image's guides and rulers, the persistent marks overlay.
   const workspaceSub = contributeWorkspace(host, session, command, PANEL_ID);
 
-  // K-2 — the raster importer: opening/dropping a raster file routes
-  // its bytes HERE (decode into the session, raise the panel; it does
-  // NOT replace the document).
+  // K-2 — the raster importer (`open-picture.ts`).
   host.contribute.importer({
     id: "media.paged.image.importer.raster",
     title: t(IO.imagePsdPngJpeg),
