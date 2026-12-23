@@ -1138,6 +1138,27 @@ pub fn blank_psb(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     b
 }
 
+/// The largest side a PSD can have; a larger document is a PSB.
+const PSD_MAX_SIDE: u32 = 30_000;
+
+/// An empty document for a layer stack that came from no Photoshop file
+/// (image ADR 492): a PSD, or a PSB when a side is over 30 000 px. The
+/// layered save writes its layers, mode, depth and merged image into it.
+pub fn new_document(width: u32, height: u32) -> Result<PsdFile, IngestError> {
+    let blank = vec![0u8; width as usize * height as usize * 4];
+    let mut file = PsdFile::parse(&blank_psb(width, height, &blank))
+        .map_err(|e| IngestError::Decode(e.to_string()))?;
+    if width.max(height) <= PSD_MAX_SIDE {
+        file.container = image_psd::Container::Psd;
+    }
+    // An RGB stack's values are sRGB; another mode brings its own profile.
+    file.resources.set_data(
+        crate::psd_write::ICC_PROFILE_ID,
+        &paged_color::cms::srgb_icc(),
+    );
+    Ok(file)
+}
+
 /// The bytes a nested document is saved back as: the layered save into
 /// the PSD/PSB it was opened from, or into a new PSB.
 pub fn contents_bytes(

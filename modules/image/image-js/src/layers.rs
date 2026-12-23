@@ -1662,7 +1662,7 @@ impl LayerStack {
             mode: if import.converted_from_cmyk {
                 crate::color_mode::DocMode {
                     mode: crate::color_mode::ColorMode::Cmyk,
-                    cmyk_profile: None,
+                    profile: None,
                     table: None,
                 }
             } else {
@@ -3744,14 +3744,6 @@ impl LayerStack {
         kept
     }
 
-    /// Take the mode a document was OPENED in (a CMYK, Grayscale or Lab
-    /// file): its pixels already are that mode's colours, so nothing is
-    /// projected and nothing is recorded — the layered save then writes
-    /// the file's own mode back (image ADR 481).
-    pub fn adopt_mode(&mut self, mode: crate::color_mode::DocMode) {
-        self.mode = mode;
-    }
-
     /// Image ▸ Mode ▸ Grayscale / RGB Color / CMYK Color / Lab Color:
     /// every layer's pixels (each at its bounds, its alpha kept) put
     /// through the new mode's space and back ([`crate::color_mode`]), and
@@ -3760,7 +3752,8 @@ impl LayerStack {
     /// object's source and a fill layer's settings are not converted
     /// (their render is; a re-render shows the source's colours).
     pub fn set_mode(&mut self, mode: crate::color_mode::DocMode) -> Result<bool, IngestError> {
-        if self.mode == mode {
+        let rgb = crate::color_mode::ColorMode::Rgb;
+        if self.mode == mode || (self.mode.mode == rgb && mode.mode == rgb) {
             return Ok(false);
         }
         if matches!(
@@ -3786,7 +3779,7 @@ impl LayerStack {
                 mode.mode.label()
             )));
         }
-        let t = crate::color_mode::ModeTransform::new(&mode)?;
+        let t = crate::color_mode::ModeTransform::between(&self.mode, &mode)?;
         let w = self.width;
         self.recorded(mode.mode.label(), None, |s| {
             if let Some(t) = &t {
@@ -3860,6 +3853,9 @@ impl LayerStack {
             })
             .collect();
         let mut px = crate::pixels::Pixels::from_rgba16(&flat).at_depth(depth);
+        if let Some(p) = self.mode.rgb_profile() {
+            px = crate::color_mode::ModeTransform::to_srgb(p)?.project_pixels(&px, w, None);
+        }
         if let Some(t) = crate::color_mode::ModeTransform::new(&mode)? {
             px = t.project_pixels(&px, w, None);
         }

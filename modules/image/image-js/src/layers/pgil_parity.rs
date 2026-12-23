@@ -288,9 +288,15 @@ fn document() -> LayerStack {
     }));
     s.mode = DocMode {
         mode: ColorMode::Cmyk,
-        cmyk_profile: Some(Arc::from(b"an ICC profile".to_vec().into_boxed_slice())),
+        profile: Some(Arc::from(b"an ICC profile".to_vec().into_boxed_slice())),
         table: None,
     };
+    // The inks its file gave one layer, at 8 bits.
+    let stored: Vec<u8> = std::iter::once(8)
+        .chain((0..s.layers[0].rgba.canvas().pixel_count() * 4).map(|i| (i * 7) as u8))
+        .collect();
+    let inks = crate::planes::InkPlanes::from_stored(&s.layers[0].rgba, &stored).expect("inks");
+    s.layers[0].ext.inks = super::super::InkCell(Some(Arc::new(inks)));
     s.save_selection("Sky", Some(&cov(|i| (i * 50) as u8)))
         .expect("channel");
     s.add_path(
@@ -316,7 +322,7 @@ fn indexed() -> LayerStack {
     let mut s = base();
     s.mode = DocMode {
         mode: ColorMode::Indexed,
-        cmyk_profile: None,
+        profile: None,
         table: Some(Arc::new(ModeTable::Palette {
             colours: vec![[0, 0, 0], [255, 255, 255], [255, 0, 0]],
             transparent: Some(2),
@@ -468,7 +474,7 @@ fn decoded(s: &LayerStack) -> Value {
         },
         "mode": {
             "color": s.mode.mode.code(),
-            "profile": s.mode.cmyk_profile.as_deref().map(hex),
+            "profile": s.mode.profile.as_deref().map(hex),
             "table": s.mode.table.as_deref().map(|t| hex(&encode_mode_table(t))),
         },
         "trailer": trailer,
@@ -587,6 +593,7 @@ fn layer(l: &super::super::Layer) -> Value {
         "fill": fill,
         "smart": smart,
         "type": type_layer,
+        "inks": l.ext.inks.0.as_ref().and_then(|k| k.stored(&l.rgba)).map(|b| hex(&b)),
         "ext": {
             "fillOpacity": f(l.ext.fill_opacity),
             "knockout": l.ext.knockout.code(),

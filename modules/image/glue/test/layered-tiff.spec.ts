@@ -45,7 +45,7 @@ describe("[images-graphics.codecs-long-tail] layered TIFF and the small encoders
     expect(contains(out!.bytes, SIGNATURE)).toBe(true);
     expect(contains(out!.bytes, "8BIMLayr")).toBe(true);
     expect(contains(out!.bytes, "Notes")).toBe(true);
-    expect(k.session.state().status).toMatch(/TIFF with the PSD's layers/);
+    expect(k.session.state().status).toMatch(/TIFF with the image's layers/);
     // Every TIFF reader sees the composite.
     const e = await imageEngine();
     const d = e.decode(out!.bytes);
@@ -54,14 +54,16 @@ describe("[images-graphics.codecs-long-tail] layered TIFF and the small encoders
     k.dispose();
   });
 
-  it("a session not opened from a PSD has no layers to write, and says so", async () => {
+  it("a session not opened from a PSD writes its layers too", async () => {
     const k = await bundleOnFake();
     await k.ingest();
     const exporter = k.fake.exporters.get(
       "media.paged.image.exporter.tiffLayers",
     ) as unknown as Exporter;
-    expect(await exporter.export()).toBeNull();
-    expect(k.session.state().status).toMatch(/written from a PSD/);
+    expect(await k.session.addLayer("Notes")).toBe(true);
+    const out = await exporter.export();
+    expect(contains(out!.bytes, "8BIMLayr")).toBe(true);
+    expect(contains(out!.bytes, "Notes")).toBe(true);
     k.dispose();
   });
 

@@ -35,6 +35,8 @@ bytemuck = { workspace = true }
 paged-test-resources = { workspace = true }
 
 [dev-dependencies]
+# Reads back the CMYK TIFF a commit puts in the frame (image ADR 493).
+paged-raster = { workspace = true }
 paged-geom = { path = "../../../engine/core/crates/paged-geom" }
 proptest = { workspace = true }
 # The oracle lanes (PSD composite, Photoshop replay, journal properties)

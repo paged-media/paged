@@ -104,7 +104,7 @@ fn mode_32_bits_is_one_undo_step_and_round_trips_8bit_pixels__feat__image_io_dep
     // Modes without a float encoding refuse 32 bits, and the reverse.
     s.set_mode(crate::color_mode::DocMode {
         mode: crate::color_mode::ColorMode::Lab,
-        cmyk_profile: None,
+        profile: None,
         table: None,
     })
     .expect("lab");
@@ -147,7 +147,7 @@ fn a_float_grayscale_document_keeps_linear_luminance__feat__image_io_depth_color
     let mut s = LayerStack::from_image_px(2, 1, solid(2, 1, [2.0, 0.0, 0.0, 1.0])).expect("open");
     s.set_mode(crate::color_mode::DocMode {
         mode: crate::color_mode::ColorMode::Gray,
-        cmyk_profile: None,
+        profile: None,
         table: None,
     })
     .expect("gray");

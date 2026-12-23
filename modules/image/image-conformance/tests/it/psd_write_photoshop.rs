@@ -322,7 +322,7 @@ fn converted(
             .set_depth(image_core::SampleDepth::U16)
             .expect("16 bits");
     }
-    let cmyk_profile = (mode == M::Cmyk).then(|| {
+    let profile = (mode == M::Cmyk).then(|| {
         Arc::from(
             fixture("mode-conversions/cmyk-8.cmyk.psd")
                 .resources
@@ -333,7 +333,7 @@ fn converted(
     stack
         .set_mode(DocMode {
             mode,
-            cmyk_profile,
+            profile,
             table: None,
         })
         .expect("mode");

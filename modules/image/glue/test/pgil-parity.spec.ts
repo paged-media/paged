@@ -114,6 +114,7 @@ function decoded(s: PgilStack) {
             },
           }
         : null,
+      inks: opt(l.inks?.data ?? null),
       type: l.typeLayer ? { ...l.typeLayer, psd: opt(l.typeLayer.psd) } : null,
       ext: {
         fillOpacity: l.ext.fillOpacity,

@@ -72,7 +72,7 @@ impl LayerStack {
 
     /// Drop every cached plate, checkpoint and result of the fold: they were
     /// made by work the device refused.
-    fn forget_fold(&self) {
+    pub(super) fn forget_fold(&self) {
         *self.fold.lock().expect("fold cache lock") = Default::default();
     }
 }

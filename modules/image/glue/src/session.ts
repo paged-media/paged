@@ -135,7 +135,6 @@ import {
   type DecodedInfo,
   type DisplayTreatment,
   type WarpKindName,
-  displayTreatmentOf,
   type GradientKind,
   type ImageEngine,
   type ImageHistogram,
@@ -171,6 +170,7 @@ import { isPsd, sniffFormat } from "./source-format";
 import { lockReason, type LockedEdit } from "./layer-locks";
 import { S } from "./session-status";
 import { createFileOutput } from "./file-output";
+import { adoptInks, framePicture, registerDecoded } from "./output-engine";
 import { createModeVerbs } from "./mode-verbs";
 import { createNewImage, type NewImageOptions } from "./new-image";
 import { createRevisions, type EditKind, type RevisionMark } from "./revisions";
@@ -2315,17 +2315,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       // The pool transfers the input buffer — copy first so the caller's
       // bytes survive (the importer may reuse them).
       const copy = bytes.slice();
-      const decoded = await pool.decode(copy);
-      // A 16-bit source crosses as its samples, so the document keeps the
-      // depth the main-thread decode would have (image ADR 479).
-      const info = decoded.samples16
-        ? engine.ingestRgba16(decoded.width, decoded.height, decoded.samples16)
-        : engine.ingestRgba8(decoded.width, decoded.height, decoded.rgba);
-      // The worker already ran the display transform inside its own
-      // `decode_image`; `ingestRgba8` takes raw pixels and so reports
-      // "sRGB assumed". Restore the treatment the worker measured, or the
-      // panel would understate what happened on the K-3 fast path.
-      return { ...info, display: displayTreatmentOf(decoded.display) };
+      return registerDecoded(engine, await pool.decode(copy));
     }
     return engine.decode(bytes);
   };
@@ -3341,6 +3331,9 @@ export function createImageSession(host: BundleHost): ImageSession {
       // Compute the levels/curves histogram, bind the stack + selection,
       // and build the crop machine.
       refreshSourceReadout();
+      if (!psdInStack && adoptInks(engine, src, bytes, host.log)) {
+        refreshLayers();
+      }
       // The file's ruler guides (resource 1032) are where the image's
       // workspace starts — not an undo step (image ADR 475).
       if (psdHandle !== null && engine) {
@@ -4272,6 +4265,11 @@ export function createImageSession(host: BundleHost): ImageSession {
       emit();
       return false;
     }
+    if (!state.uncommitted) {
+      setStatus(t(S.nothingToCommit));
+      emit();
+      return true;
+    }
     state.busy = true;
     setStatus(t(S.committingTheImageToTheDocument));
     emit();
@@ -4279,11 +4277,14 @@ export function createImageSession(host: BundleHost): ImageSession {
       // The STACK's composite — what the layers show. Pending panel
       // adjustments that were never applied are not part of it. All of it
       // is read before the first wait: the engine may hold another picture
-      // after one.
-      const rgba = engine.tile(src.handle, 0, 0, src.width, src.height);
-      const plain = engine.encode(rgba, src.width, src.height, "png");
-      const png =
-        state.ppi === null ? plain : engine.stampPpi(plain, state.ppi);
+      // after one, and lends the stack out while it makes the picture.
+      const layers = engine.layersExport();
+      const edits = revisions.document;
+      const frameId = src.elementId;
+      const ref = sourceRef;
+      const rev = (state.committedRev ?? 0) + 1;
+      const { png, own } = await framePicture(engine, src, state.ppi);
+      const inRgb = !own && src.display === "cmyk-uncalibrated";
       if (
         png.length > MAX_BAKED_BYTES &&
         !host.supports("document.mutateBinary@1")
@@ -4293,17 +4294,14 @@ export function createImageSession(host: BundleHost): ImageSession {
         );
         return false;
       }
-      const edits = revisions.document;
-      const frameId = src.elementId;
-      const rev = (state.committedRev ?? 0) + 1;
       const { path, written } = await commitRevision(here, {
         frameId,
-        ref: sourceRef,
+        ref,
         rev,
         width: src.width,
         height: src.height,
         png,
-        layers: engine.layersExport(),
+        layers,
       });
       if (isOpen(src)) {
         state.committedRev = rev;
@@ -4324,7 +4322,7 @@ export function createImageSession(host: BundleHost): ImageSession {
             rev,
             count: state.layers.layers.length,
             pieces: t(S.pieces, { count: written }),
-          }),
+          }) + (inRgb ? ` ${t(S.committedInRgb)}` : ""),
         );
       return true;
     } catch (err) {
@@ -4613,6 +4611,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       src.elementId = elementId;
       sourceRef = frame;
       state.committedRev = rev || null;
+      state.uncommitted = true; // Not in the frame yet, edited or not.
       const ok = await api.commitToDocument();
       const { name, width, height } = src;
       if (!ok) {
@@ -4620,6 +4619,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         src.elementId = null;
         sourceRef = null;
         state.committedRev = null;
+        state.uncommitted = revisions.uncommitted;
         setStatus(t(S.importedNotPlaced, { name, width, height, reason }));
       } else if (isOpen(src)) {
         const count = state.layers.layers.length;

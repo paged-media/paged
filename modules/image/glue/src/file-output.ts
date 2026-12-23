@@ -126,6 +126,9 @@ const SAVE_BACK_NOTE: Record<SaveBackFormat, (typeof S)[keyof typeof S]> = {
   webp: S.webpSaveBack,
 };
 
+/** The largest side a PSD can have; a larger image is a PSB. */
+const PSD_MAX_SIDE = 30_000;
+
 export function createFileOutput(ctx: FileOutputCtx): {
   /** The session's own verbs. */
   verbs: Output;
@@ -139,8 +142,8 @@ export function createFileOutput(ctx: FileOutputCtx): {
   const exportNoteText = (): string =>
     (ctx.engine()?.exportNotes() ?? []).map((n) => t(NOTE_TEXT[n])).join(" ");
 
-  /** Encode the image with `options`. With no pending adjustment the
-   *  engine reads its own image, so a 16-bit session keeps 16 bits. */
+  /** Encode the image with `options`, at the image's own depth: the
+   *  adjusted one is made as an engine-held image first (ADR 492). */
   const encodeExport = async (
     src: SourceImage,
     options: ExportOptions,
@@ -153,19 +156,17 @@ export function createFileOutput(ctx: FileOutputCtx): {
     const params = ctx.pending();
     if (isIdentity(params))
       return engine.exportImageHandle(src.handle, spec, source, profile);
-    const rgba = await engine.adjust(src.handle, params);
-    return engine.exportImage(
-      rgba,
-      src.width,
-      src.height,
-      spec,
-      source,
-      profile,
-    );
+    const { handle } = await engine.adjustHandle(src.handle, params);
+    try {
+      return engine.exportImageHandle(handle, spec, source, profile);
+    } finally {
+      engine.freeImage(handle);
+    }
   };
 
   /** The save-back's options: the format at its default quality, the
-   *  source's metadata kept, sRGB embedded, the image's resolution. */
+   *  source's metadata kept, its RGB profile embedded, the image's
+   *  resolution, and its depth where the format holds 16 bits. */
   const saveBackOptions = (format: RasterFormat): ExportOptions => ({
     format,
     quality: 90,
@@ -173,7 +174,8 @@ export function createFileOutput(ctx: FileOutputCtx): {
     keepMetadata: true,
     embedProfile: true,
     mode: "rgb",
-    bits: 8,
+    bits:
+      (format === "png" || format === "tiff") && state.mode.bits > 8 ? 16 : 8,
     compression: "lzw",
     intent: "relativeColorimetric",
   });
@@ -250,28 +252,38 @@ export function createFileOutput(ctx: FileOutputCtx): {
 
   /** Write what lies beside the layers into `psd`. Unchanged values leave
    *  the file's bytes alone (the preservation rule). */
-  const writeResources = (engine: ImageEngine, psd: number) => {
+  const writeResources = (engine: ImageEngine, psd: number, isNew = false) => {
     engine.psdWriteGuides(psd);
-    if (state.ppi !== null && state.ppi !== ctx.file().ppi)
+    if (state.ppi !== null && (isNew || state.ppi !== ctx.file().ppi))
       engine.psdWritePpi(psd, state.ppi);
   };
 
   /** Write into a COPY of the retained PSD: the original stays what a
-   *  later export starts from, whatever this one had to flatten. */
+   *  later export starts from, whatever this one had to flatten. An image
+   *  that came from no PSD is written into a new one (ADR 492). */
   const intoCopy = (
     engine: ImageEngine,
-    psd: number,
+    psd: number | null,
     write: (copy: number) => string,
   ): { bytes: Uint8Array; shape: string } => {
-    const copy = engine.psdOpen(engine.psdSave(psd));
+    const copy =
+      psd === null
+        ? engine.psdNew(state.source?.width ?? 0, state.source?.height ?? 0)
+        : engine.psdOpen(engine.psdSave(psd));
     try {
       const shape = write(copy);
-      writeResources(engine, copy);
+      writeResources(engine, copy, psd === null);
       return { bytes: engine.psdSave(copy), shape };
     } finally {
       engine.psdClose(copy);
     }
   };
+
+  /** A layered file's name: the PSD's own, or the image's with the
+   *  extension its size calls for. */
+  const psdName = (src: SourceImage): string =>
+    state.psd?.name ??
+    `${baseName(src.name)}${Math.max(src.width, src.height) > PSD_MAX_SIDE ? ".psb" : ".psd"}`;
 
   const out: Output = {
     psdSetLayerOpacity(index, opacity) {
@@ -462,52 +474,53 @@ export function createFileOutput(ctx: FileOutputCtx): {
 
     async psdExportBytes() {
       const engine = ctx.engine();
-      const { psd, psdInStack } = ctx.file();
-      if (psd === null || !engine || !state.psd) return null;
+      const src = state.source;
+      const { format, psd, psdInStack } = ctx.file();
+      if (!engine || !src) return null;
+      if (format === "psd" && psd === null) {
+        setStatus(t(S.psdSaveBackUnavailableTheStructural));
+        emit();
+        return null;
+      }
       // The retained PSD is the parent's: open contents close first.
       if (state.smartNested !== null && !(await ctx.closeContents()))
         return null;
       await ctx.folded();
+      const refuse = (reason: (typeof S)[keyof typeof S], error?: string) => {
+        setStatus(t(reason, error === undefined ? {} : { reason: error }));
+        emit();
+        return null;
+      };
       // PRESERVATION FIRST: an unedited export stays byte-identical. Any
       // edit of the stack — a stroke, a crop, and just as well a name or
       // a lock — is missing from the retained parse, so re-emitting it is
       // only right while there is none.
       const { pixels, structure } = ctx.revisions;
       const identity = isIdentity(ctx.pending());
-      if (identity && pixels === 0 && structure === 0) return out.psdExport();
-      // LAYERED save when there are layers to keep and no pending panel
-      // adjustment (that exists only as a chain over the composite, which
-      // only the flattened save can apply).
-      let refusal: string | null = null;
-      if (
-        identity &&
-        (state.layers.layers.length > 1 || psdInStack || structure !== 0)
-      ) {
+      const edited = pixels !== 0 || structure !== 0;
+      if (psd !== null && state.psd && identity && !edited)
+        return out.psdExport();
+      // The panel's adjustments are in no layer: writing them needs the
+      // flattened image, which one layer is anyway and several are not.
+      const single = state.layers.layers.length <= 1 && !psdInStack;
+      if (!identity) {
+        if (!single || psd === null) return refuse(S.psdExportPending);
+      } else if (psd === null || !single || structure !== 0) {
+        if (!ctx.isOpen(src)) return null;
         try {
+          // The stack on this image; one with no layers yet is one layer.
+          engine.layersOpen(src.handle);
           const { bytes, shape } = intoCopy(engine, psd, (copy) =>
             engine.psdSaveLayers(copy),
           );
           setStatus(t(S.psdExport, { note: shape }));
           emit();
-          return { bytes, fileName: state.psd.name };
+          return { bytes, fileName: psdName(src) };
         } catch (err) {
-          refusal = errText(err);
+          return refuse(S.psdExportRefused, errText(err));
         }
       }
-      if (refusal !== null && pixels === 0) {
-        // Only names, locks or paths changed: flattening the file for
-        // them would cost every layer and still lose the change.
-        setStatus(t(S.psdExportRefused, { reason: refusal }));
-        emit();
-        return null;
-      }
       const back = await out.applyToFile();
-      if (back && refusal) {
-        setStatus(
-          `${t(S.psdExportFlattened, { reason: refusal })} ${state.status}`,
-        );
-        emit();
-      }
       // The save-back lane may decline (unsupported mode or size; its
       // reason is already the status). Exporting the original instead
       // would look like success and drop the edits, so export nothing.
@@ -517,14 +530,9 @@ export function createFileOutput(ctx: FileOutputCtx): {
     },
 
     async layeredTiffExportBytes() {
-      const engine = ctx.engine();
-      if (ctx.file().psd === null || !engine || !state.psd) {
-        setStatus(t(S.layeredTiffNeedsPsd));
-        emit();
-        return null;
-      }
       const psd = await out.psdExportBytes();
-      if (!psd) return null;
+      const engine = ctx.engine();
+      if (!psd || !engine) return null;
       try {
         const bytes = engine.psdToLayeredTiff(psd.bytes, "lzw");
         const fileName = `${baseName(psd.fileName)}.tif`;

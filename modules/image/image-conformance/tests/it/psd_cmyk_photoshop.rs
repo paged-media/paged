@@ -873,3 +873,118 @@ fn the_cmyk_gates_follow_the_ink_fold__feat__image_io_depth_color_modes() {
         println!("{id}: {:.2}% off, max {}", a.pct_off, a.max);
     }
 }
+
+/// What a commit puts in the frame (image ADR 493): the folded inks are
+/// Photoshop's own merged plates, the CMYK TIFF holds those numbers, its
+/// alpha and the profile, and a session stored and read back folds to the
+/// same ones.
+#[test]
+fn a_committed_cmyk_picture_holds_photoshops_inks() {
+    for (id, stated) in [
+        ("opaque-stack", 1u16),
+        ("normal-stack", 1),
+        ("transparent-soft", 1),
+    ] {
+        let file = psd(id);
+        let stack = ink_stack(&file);
+        let ctx = image_conformance::device::test_device();
+        let inks = pollster::block_on(stack.composite_cmyk(ctx))
+            .expect("folds")
+            .expect("a CMYK document");
+        let theirs = file.composite_cmyk8().expect("merged");
+        let max = inks
+            .as_chunks::<5>()
+            .0
+            .iter()
+            .zip(theirs.cmyk.as_chunks::<4>().0)
+            .enumerate()
+            // What a transparent pixel's ink is, nobody sees.
+            .filter(|(i, _)| theirs.alpha.as_ref().is_none_or(|a| a[*i] == 255))
+            .flat_map(|(_, (a, b))| (0..4).map(|c| ((a[c] + 128) / 257).abs_diff(b[c].into())))
+            .max()
+            .unwrap_or(0);
+        println!("{id}: at most {max} of 255 from Photoshop's plates");
+        assert!(max <= stated, "{id}: {max}, stated {stated}");
+
+        let size = (stack.width(), stack.height());
+        let profile = stack.mode().profile.as_deref().expect("a profile");
+        let tiff = image_js::export::cmyk_tiff(&inks, size, false, Some(profile), Some(300.0))
+            .expect("encodes");
+        assert_eq!(
+            paged_raster::extract_icc_any(&tiff).as_deref(),
+            Some(profile)
+        );
+        let read = paged_raster::decode(&tiff, Default::default()).expect("decodes");
+        assert_eq!(read.model, paged_raster::ColorModel::Cmyk);
+        let paged_raster::Samples::U8(v) = &read.data else {
+            panic!("8 bits")
+        };
+        let n = v.len() / (size.0 * size.1) as usize;
+        for (a, b) in v.chunks(n).zip(inks.as_chunks::<5>().0) {
+            for c in 0..n {
+                assert_eq!(u16::from(a[c]), ((u32::from(b[c]) + 128) / 257) as u16);
+            }
+        }
+
+        let (manifest, buffers) = stack.export();
+        let back = LayerStack::import(&manifest, &buffers).expect("reopens");
+        let again = pollster::block_on(back.composite_cmyk(ctx))
+            .expect("folds")
+            .expect("CMYK");
+        assert!(
+            again == inks,
+            "{id}: the stored session folds to other inks"
+        );
+    }
+}
+
+/// A flat CMYK file, a PSD without layers or a TIFF, opens with its inks:
+/// what a commit writes is the file's own numbers, not a round trip
+/// through RGB (image ADR 493).
+#[test]
+fn a_flat_cmyk_picture_keeps_its_inks() {
+    let psd_bytes = std::fs::read(dir().join("patches.psd")).expect("fixture");
+    let file = psd("patches");
+    let theirs = file.composite_cmyk8().expect("merged");
+    let size = (theirs.width, theirs.height);
+    let five: Vec<u16> = theirs
+        .cmyk
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|p| p.map(|v| u16::from(v) * 257).into_iter().chain([u16::MAX]))
+        .collect();
+    let profile = file.resources.icc_profile().expect("a profile");
+    let tiff = image_js::export::cmyk_tiff(&five, size, false, Some(profile), Some(300.0))
+        .expect("encodes");
+    assert_eq!(image_js::readouts::read_ppi(&tiff), Some(300.0));
+    let ctx = image_conformance::device::test_device();
+    for (what, bytes) in [("PSD", psd_bytes), ("TIFF", tiff)] {
+        let img = image_js::ingest::decode_rgba8(&bytes).expect("opens");
+        let inks = image_js::flat_inks::flat_inks(&bytes)
+            .expect("reads")
+            .expect("CMYK with a profile");
+        let mut stack =
+            LayerStack::from_image_px(img.width, img.height, img.rgba).expect("a stack");
+        assert!(stack.adopt_flat_inks(&inks), "{what}");
+        let ours = pollster::block_on(stack.composite_cmyk(ctx))
+            .expect("folds")
+            .expect("CMYK");
+        // At the file's depth: the fold's half floats round below it.
+        let at8 = |v: &u16| ((u32::from(*v) + 128) / 257) as u8;
+        let off = ours
+            .iter()
+            .map(at8)
+            .zip(five.iter().map(at8))
+            .enumerate()
+            .filter(|(_, (a, b))| a != b)
+            .map(|(i, (a, b))| (i % 5, a, b))
+            .collect::<Vec<_>>();
+        assert!(
+            off.is_empty(),
+            "{what}: {} samples are not the file's, the first {:?}",
+            off.len(),
+            &off[..off.len().min(6)]
+        );
+    }
+}

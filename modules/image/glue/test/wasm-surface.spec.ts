@@ -37,6 +37,9 @@ const MASKING_TS = fileURLToPath(
 const MODE_TS = fileURLToPath(
   new URL("../src/mode-engine.ts", import.meta.url),
 );
+const OUTPUT_TS = fileURLToPath(
+  new URL("../src/output-engine.ts", import.meta.url),
+);
 const RETOUCH_TS = fileURLToPath(
   new URL("../src/retouch-engine.ts", import.meta.url),
 );
@@ -119,6 +122,7 @@ function declaredInTs(): string[] {
     ...declaredIn(ENGINE_TS, "ImageWasmModule"),
     ...declaredIn(MASKING_TS, "MaskingWasm"),
     ...declaredIn(MODE_TS, "ModeWasm"),
+    ...declaredIn(OUTPUT_TS, "OutputWasm"),
     ...declaredIn(RETOUCH_TS, "RetouchWasm"),
     ...declaredIn(FILTERS_TS, "FilterWasm"),
     ...declaredIn(VECTOR_TS, "VectorWasm"),

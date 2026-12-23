@@ -224,6 +224,10 @@ pub fn read_ppi(bytes: &[u8]) -> Option<f32> {
             };
         }
     }
+    if paged_raster::is_tiff(bytes) {
+        let (x, _) = paged_raster::probe(bytes).ok()?.resolution?;
+        return (x > 0.0).then_some(x as f32);
+    }
     None
 }
 

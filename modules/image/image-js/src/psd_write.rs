@@ -68,7 +68,7 @@ use crate::psd_write_smart::{is_smart, SmartDoc, SMART_KEYS};
 use crate::saveback::PsdSaveBackShape;
 
 /// The image resource that holds the document's ICC profile.
-const ICC_PROFILE_ID: u16 = 1039;
+pub(crate) const ICC_PROFILE_ID: u16 = 1039;
 /// The image resource that marks a document UNTAGGED (its profile ignored).
 const ICC_UNTAGGED_ID: u16 = 1041;
 
@@ -1159,7 +1159,7 @@ pub fn psd_write_stack_px(
             Kind::Rgb => Some(paged_color::cms::srgb_icc()),
             Kind::Cmyk(p) => p.clone(),
             Kind::Device(crate::color_mode::ColorMode::Cmyk, _) => {
-                stack.mode().cmyk_profile.as_deref().map(<[u8]>::to_vec)
+                stack.mode().profile.as_deref().map(<[u8]>::to_vec)
             }
             Kind::Device(crate::color_mode::ColorMode::Gray, _) => {
                 Some(paged_color::cms::gray_gamma_2_2_icc())
@@ -1170,6 +1170,21 @@ pub fn psd_write_stack_px(
         if let Some(icc) = icc {
             // A file that was UNTAGGED says so (1041); the converted one
             // is tagged with the profile its values are in.
+            file.resources.blocks.retain(|b| b.id != ICC_UNTAGGED_ID);
+            file.resources.set_data(ICC_PROFILE_ID, &icc);
+        }
+    }
+    if matches!(store.kind, Kind::Rgb) && !store.remode && !store.float {
+        // The file says the space the numbers are in: the document's own,
+        // or sRGB once it was converted out of the one the file names.
+        let own = stack.mode().rgb_profile().map(|p| p.to_vec());
+        let named = file.resources.icc_profile();
+        let want = own.or_else(|| {
+            named
+                .is_some_and(crate::display::is_another_rgb)
+                .then(paged_color::cms::srgb_icc)
+        });
+        if let Some(icc) = want.filter(|w| named != Some(&w[..])) {
             file.resources.blocks.retain(|b| b.id != ICC_UNTAGGED_ID);
             file.resources.set_data(ICC_PROFILE_ID, &icc);
         }

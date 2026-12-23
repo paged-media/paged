@@ -2841,6 +2841,7 @@ dependencies = [
  "paged-pixel",
  "paged-psd",
  "paged-psd-fx",
+ "paged-raster",
  "paged-resample",
  "paged-test-resources",
  "paged-warp",

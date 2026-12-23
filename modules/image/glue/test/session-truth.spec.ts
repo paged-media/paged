@@ -295,6 +295,145 @@ describe("a file describes the image as it is now", () => {
   });
 });
 
+/** Two 16-bit pixels that differ only below the eighth bit. */
+const PNG16 = png16(2, 1, [30000, 200, 300, 65535]);
+
+describe("a layered export needs no PSD to start from", () => {
+  const names = (bytes: Uint8Array) => records(bytes).map((l) => l.name);
+
+  it("a PNG with an added layer is written as a PSD and as a layered TIFF", async () => {
+    const k = open();
+    expect(await k.session.importBytes("shot.png", PNG16)).toBe(true);
+    k.session.setResolution(144);
+    expect(await k.session.addLayer("Notes")).toBe(true);
+    const psd = (await k.session.psdExportBytes())!;
+    expect(psd.fileName).toBe("shot.psd");
+    expect(names(psd.bytes)).toEqual(["Background", "Notes"]);
+    expect(engine.readPpi(psd.bytes)).toBe(144);
+    // The layered TIFF writer takes 8-bit documents: refused, not reduced.
+    expect(await k.session.layeredTiffExportBytes()).toBeNull();
+    expect(k.session.state().status).toContain("16-bit");
+    k.dispose();
+  });
+
+  it("a picture reopened from its frame keeps its layers in the PSD", async () => {
+    const fake = placed(await layeredPsdBytes(["Notes"]));
+    const a = open(fake);
+    expect(await a.session.ingestSelection()).toBe(true);
+    expect(a.session.setLayerName(1, "Ink")).toBe(true);
+    expect(await a.session.commitToDocument()).toBe(true);
+    a.dispose();
+    const b = open(fake);
+    expect(await b.session.ingestSelection()).toBe(true);
+    const out = (await b.session.psdExportBytes())!;
+    expect(names(out.bytes)).toEqual(["Background", "Ink"]);
+    b.dispose();
+  });
+
+  it("a 16-bit PNG is saved back with 16 bits", async () => {
+    const k = open();
+    expect(await k.session.importBytes("deep.png", PNG16)).toBe(true);
+    const back = (await k.session.applyToFile())!;
+    // IHDR's bit depth.
+    expect(back.bytes[24]).toBe(16);
+    const { handle } = engine.decode(back.bytes);
+    expect([...engine.imageSamples16(handle)].slice(0, 3)).toEqual([
+      30000, 200, 300,
+    ]);
+    engine.freeImage(handle);
+    k.dispose();
+  });
+
+  it("panel values that are in no layer refuse the export and flatten nothing", async () => {
+    const k = open();
+    const bytes = await layeredPsdBytes(["Notes"]);
+    expect(await k.session.importBytes("a.psd", bytes)).toBe(true);
+    k.session.setParams({ invert: true });
+    expect(await k.session.psdExportBytes()).toBeNull();
+    expect(k.session.state().status).toMatch(/in no layer yet/);
+    k.dispose();
+  });
+});
+
+describe("a commit keeps the print intent (image ADR 493)", () => {
+  const cmyk = new Uint8Array(
+    readFileSync(
+      new URL(
+        "../../image-conformance/fixtures/photoshop/cmyk-stacks/normal-stack.psd",
+        import.meta.url,
+      ),
+    ),
+  );
+  /** The frame's picture: a TIFF, separated (tag 262 = 5), with how many
+   *  samples a pixel (tag 277). */
+  const tiffTags = (b: Uint8Array) => {
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    const le = b[0] === 0x49;
+    const ifd = v.getUint32(4, le);
+    const tags = new Map<number, number>();
+    for (let i = 0; i < v.getUint16(ifd, le); i++) {
+      const at = ifd + 2 + i * 12;
+      tags.set(v.getUint16(at, le), v.getUint16(at + 8, le));
+    }
+    return { photometric: tags.get(262), samples: tags.get(277) };
+  };
+
+  it("with nothing edited it writes nothing: the frame keeps the file", async () => {
+    const fake = placed(cmyk);
+    const k = open(fake);
+    expect(await k.session.ingestSelection()).toBe(true);
+    expect(await k.session.commitToDocument()).toBe(true);
+    expect(k.session.state().status).toMatch(/Nothing has changed/);
+    expect(fake.placed.get("u1")).toBe(cmyk);
+    k.dispose();
+  });
+
+  it("a flat CMYK picture stays CMYK when it is edited", async () => {
+    const fake = placed(
+      new Uint8Array(
+        readFileSync(
+          new URL(
+            "../../image-conformance/fixtures/photoshop/cmyk-stacks/patches.psd",
+            import.meta.url,
+          ),
+        ),
+      ),
+    );
+    const k = open(fake);
+    expect(await k.session.ingestSelection()).toBe(true);
+    expect(k.session.state().mode.color).toBe("cmyk");
+    expect(k.session.setLayerName(0, "Ink")).toBe(true);
+    expect(await k.session.commitToDocument()).toBe(true);
+    k.dispose();
+    const out = fake.placed.get("u1")!;
+    expect(tiffTags(out)).toEqual({ photometric: 5, samples: 4 });
+    expect(engine.readPpi(out)).toBe(72);
+  });
+
+  it("an edited CMYK picture is a CMYK TIFF in its frame, and again after reopening", async () => {
+    const fake = placed(cmyk);
+    const a = open(fake);
+    expect(await a.session.ingestSelection()).toBe(true);
+    const layers = a.session.state().layers.layers.length;
+    expect(a.session.setLayerName(1, "Ink")).toBe(true);
+    expect(await a.session.commitToDocument()).toBe(true);
+    a.dispose();
+    const first = fake.placed.get("u1")!;
+    expect(tiffTags(first)).toEqual({ photometric: 5, samples: 4 });
+
+    const b = open(fake);
+    expect(await b.session.ingestSelection()).toBe(true);
+    expect(b.session.state().layers.layers).toHaveLength(layers);
+    expect(b.session.setLayerName(1, "Ink again")).toBe(true);
+    expect(await b.session.commitToDocument()).toBe(true);
+    b.dispose();
+    // Only a name changed: the inks are the same, byte for byte.
+    expect(Buffer.from(fake.placed.get("u1")!).equals(Buffer.from(first))).toBe(
+      true,
+    );
+  });
+});
+
 describe("Photoshop's own files", () => {
   const dir = fileURLToPath(
     new URL("../../image-conformance/fixtures/photoshop/", import.meta.url),

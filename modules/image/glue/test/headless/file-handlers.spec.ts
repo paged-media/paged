@@ -294,15 +294,19 @@ describe("a picture that does not decode", () => {
 });
 
 describe("the exporters", () => {
-  it("PSD: null with no PSD open; a zero-edit export is byte-identical; an edited one carries the edit", async () => {
+  it("PSD: null with nothing open; a PNG gets a new PSD; a zero-edit export is byte-identical; an edited one carries the edit", async () => {
     covers("exporter:media.paged.image.exporter.psd");
     const k = await host();
     const psd = k.exporter("psd");
     expect(psd.extension).toBe(".psd");
     expect(await psd.export()).toBeNull();
-    // A PNG is open: still no PSD to re-emit.
+    // A PNG is open: it is written into a new PSD (image ADR 492).
     await k.open("two.png", await twoColourPng(), "image/png");
-    expect(await psd.export()).toBeNull();
+    const made = (await psd.export())!;
+    expect(made.fileName).toBe("two.psd");
+    expect(at(await decoded(made.bytes), 0, 0)).toEqual(
+      at(await decoded(await twoColourPng()), 0, 0),
+    );
     await k.open("tiny.psd", psdBytes(), "image/vnd.adobe.photoshop");
     const untouched = (await psd.export())!;
     expect(untouched.fileName).toBe("tiny.psd");

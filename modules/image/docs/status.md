@@ -339,7 +339,9 @@ depend on whether the realm has a device. They wait for a CPU resample from the 
   2026-11-30). Without
   a profile, CMYK is converted by the plain ink formula, and the panel says so ("CMYK, converted
   to sRGB without a profile"); a converted CMYK source is stated as converted, not as managed
-  RGB. The profile of an RGB PSD and of a PNG kept at 16 bits is not applied ("sRGB assumed").
+  RGB. A 16-bit PNG or TIFF is converted at 16 bits. An RGB PSD in a space of its own keeps its
+  numbers and its profile: the preview shows them as sRGB, the files written from it carry the
+  profile ([ADR 492](adr/492-an-export-keeps-the-layers-and-the-samples.md)).
   There is no rendering-intent control. Kernels receive encoded values.
 - **Depth.** A 16-bit RGB or RGBA source (PNG, TIFF, a 16-bit RGB PSD's layers) is held at 16
   bits, through the decode worker too ([ADR 479](adr/479-depth-and-colour-modes.md)). The layer
@@ -363,7 +365,10 @@ depend on whether the realm has a device. They wait for a CPU resample from the 
   file's own inks — so the separable blends and Hue, Saturation, Color and Luminosity (ADR 484)
   agree with Photoshop's CMYK composite within 0.7 ΔE00 at the 95th percentile, where blending
   the RGB conversions was 10–50 off; Darker/Lighter Color, Blend If, an adjustment layer or a
-  style composites in RGB ([ADR 481](adr/481-n-channel-planes-and-the-ink-fold.md)). Grayscale and Lab documents fold in
+  style composites in RGB ([ADR 481](adr/481-n-channel-planes-and-the-ink-fold.md)). A commit puts a
+  CMYK TIFF with the document's profile in the frame, so the inks reach the PDF; a flat CMYK file
+  with a profile opens in its inks, one without a profile becomes RGB in its frame and the status
+  says so ([ADR 493](adr/493-a-commit-keeps-the-print-intent.md)). Grayscale and Lab documents fold in
   their stored numbers, Lab with Photoshop's chroma rule (ADR 484): within 1.9 ΔE p95 of
   Photoshop's merged Lab composite at 8 bits and 0.25 at 16 (the RGB fold was up to 43), grey
   within 1.1 and 0.1; Hue and Saturation fold a Lab document in RGB. Image ▸ Color mode and proof ▸ Indexed
@@ -376,7 +381,7 @@ depend on whether the realm has a device. They wait for a CPU resample from the 
   (Gray Gamma 2.2 or the CMYK profile) on the preview without touching the document. The layered PSD
   save writes the document's mode and depth (ADR 481): Photoshop reopens a converted Grayscale,
   Lab, CMYK or 16-bit document with live layers; an adjustment layer or Blend If in a document
-  converted to another mode makes the save flatten, saying why.
+  converted to another mode makes the layered save refuse, saying why.
 - **PSD.** The composite decode takes every mode but Bitmap at 8, 16 and 32 bits, raw or RLE (not
   16-bit RLE; Lab and grey through the CMS, Indexed through its table, Multichannel through its
   inks, Duotone as its grey), and a transparent document's white-matted
@@ -430,16 +435,18 @@ depend on whether the realm has a device. They wait for a CPU resample from the 
   Photoshop has a layer for (not Color Lookup or Develop), fill layers and styles — Photoshop
   reopens them as live layers ([ADR 478](adr/478-psd-write-depth.md)). "Apply to file" and
   the PNG and JPEG exporters encode the composite. The PSD exporter returns the retained file
-  byte for byte only when the parameters are the identity and the pixels have not been edited since ingest; otherwise it
-  runs the save-back, and when the save-back declines (a size change, a non-RGB or non-8-bit file) it exports nothing
-  and says why (`glue/src/session.ts`, `psdExportBytes`; [ADR 460](adr/460-document-is-not-the-store.md)).
+  byte for byte while nothing was edited. Otherwise it writes the stack's layers, into a new PSD (or
+  PSB) when the image came from none; the layered TIFF is made from the same file. It never flattens:
+  panel adjustments that are in no layer, and layers that cannot be written, refuse it with the
+  reason (`glue/src/file-output.ts`, `psdExportBytes`;
+  [ADR 492](adr/492-an-export-keeps-the-layers-and-the-samples.md)).
 - **Layer parity limits.** Blend If is not offered on adjustment layers; knockout on a clipped
   layer is ignored; a clipping base's blending options apply only to the base; a gradient fill
   is aligned with the canvas (Photoshop's "Align with layer") and has no transparency stops; a
   layer comp's position is the layer's pixels, so applying it puts back the pixels as recorded,
   and a canvas operation drops the recorded positions. The layered PSD save writes colour and gradient fills, Curves, Levels, Exposure,
   Invert and Hue/Saturation adjustment layers and the blending properties; a pattern fill is
-  written as its render, and any other adjustment kind makes the save flatten, naming the layer.
+  written as its render, and any other adjustment kind makes the layered save refuse, naming the layer.
 - **Layers and undo.** A layer is canvas-sized once edited (an imported layer keeps its bounds
   until then); past the device's texture limit (16384 px on Apple silicon, 8192 on many
   others) or its readback buffer the fold runs tile by tile, byte-equal to the whole fold, and

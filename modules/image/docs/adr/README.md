@@ -55,6 +55,8 @@ stood, for decisions made earlier; their status says so.
 | [489](489-the-session-says-what-it-holds.md) | What the session says about an image is what it holds: edits, pending adjustments, staged files, Cancel | Accepted 2026-12-23 (builds on 458 and 463) |
 | [490](490-a-picture-goes-where-it-was-asked-to.md) | A picture goes where it was asked to (open, place, replace), and New image… | Accepted 2026-12-23 |
 | [491](491-a-revision-stays-while-something-names-it.md) | A stored revision stays while something names it; history has a byte budget | Accepted 2026-12-23 (amends 462) |
+| [492](492-an-export-keeps-the-layers-and-the-samples.md) | An export keeps the layers and the samples: layered PSD and TIFF from any stack, native depth, the own RGB profile | Accepted 2026-12-23 (amends 460, 468, 479) |
+| [493](493-a-commit-keeps-the-print-intent.md) | A commit keeps the print intent: a CMYK picture is a CMYK TIFF in its frame, layer inks are stored, nothing edited writes nothing | Accepted 2026-12-23 (amends 462, 481) |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).
