@@ -91,7 +91,6 @@ import {
   smoothColorSteps,
   upsertBlendRecord,
   withBlendKey,
-  writeBlendLibrary,
   BLEND_COMMAND_ID,
   BLEND_COMMAND_IDS,
   BLEND_DEFAULTS,
@@ -115,7 +114,7 @@ import {
 } from "../../src";
 import { measureSegment } from "@paged-media/vector-geometry";
 import { F1_MULTI_SHAPE, F4_OVERLAP } from "../fixtures/corpus";
-import { openHost } from "./host";
+import { openHost, resetLibrary } from "./host";
 import { runThrough, type LaneName } from "./one-batch";
 
 const UA = { kind: "polygon", id: "ua" } as ElementId;
@@ -719,7 +718,10 @@ describe("draw conformance — BLENDS v1 (§16.2)", () => {
 
     beforeEach(async () => {
       await h.host.selection.set([]);
-      await writeBlendLibrary(h.host, { v: BLEND_LIBRARY_VERSION, blends: [] });
+      await resetLibrary(h.host, "blend.json", {
+        v: BLEND_LIBRARY_VERSION,
+        blends: [],
+      });
     });
 
     it("MAKE = ONE batch ⇒ ONE undo step (v0 needed two, and said so)", async () => {
@@ -778,7 +780,10 @@ describe("draw conformance — BLENDS v1 (§16.2)", () => {
       await undoTo(h, 1);
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
 
-      await writeBlendLibrary(h.host, { v: BLEND_LIBRARY_VERSION, blends: [] });
+      await resetLibrary(h.host, "blend.json", {
+        v: BLEND_LIBRARY_VERSION,
+        blends: [],
+      });
       await h.host.selection.set([UA, UB]);
       // The spine is the centre-to-centre line: (200,200)→(300,300) =
       // 141.42 pt. At 35 pt that is 4 gaps ⇒ 3 intermediates.
@@ -944,7 +949,10 @@ describe("draw conformance — BLENDS v1 (§16.2)", () => {
       await undoTo(h, 2); // the expand, then the make
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
 
-      await writeBlendLibrary(h.host, { v: BLEND_LIBRARY_VERSION, blends: [] });
+      await resetLibrary(h.host, "blend.json", {
+        v: BLEND_LIBRARY_VERSION,
+        blends: [],
+      });
       await h.host.selection.set([UA, UB]);
       const again = await applyMakeBlend(h.host, { steps: 2 });
       expect(await applyReleaseBlend(h.host, {})).toBe(2);

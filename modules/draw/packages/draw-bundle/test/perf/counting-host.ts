@@ -141,6 +141,9 @@ export function countingHost(host: BundleHost): {
       if (Array.isArray(args[0])) geometryIdsAsked += args[0].length;
     } else if (door === "document.mutate") {
       const m = args[0] as { op?: string; args?: { ops?: unknown[] } };
+      // A recipe library's write into the document's label (draw ADR 375)
+      // rebuilds nothing and joins the step before it; it counts as a call.
+      if (m?.op === "setDocumentMetadata") return;
       mutations.push({
         op: m?.op ?? "?",
         ops: m?.op === "batch" ? (m.args?.ops?.length ?? 0) : 1,

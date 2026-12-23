@@ -96,6 +96,10 @@ repeated here.
   went into the image panel and nowhere else. Replacing a picture with a Photoshop file
   replaces it; it was only previewed. A picture the document does not take leaves no empty
   frame and says so.
+- **Draw:** undo takes the settings of a repeat, blend, pattern, live paint group, path
+  arrangement or graphic style back with the artwork, also after saving and reopening.
+  Settings saved by a newer version of Paged, or damaged ones, are never written over; Problems
+  names them.
 - **Draw:** an SVG, DXF, Illustrator or EPS file that cannot be imported says so, with the
   reason; it was reported as imported.
 - **Engine:** a native part that cannot be read is refused or reported, never silently

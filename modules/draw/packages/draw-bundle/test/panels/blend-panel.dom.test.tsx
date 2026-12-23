@@ -222,8 +222,9 @@ describe("Blend options panel — rendered against the engine", () => {
       // ONE reload for the click. As found it was three: the batch's
       // document event, the selection the command sets, and the button's
       // own trailing reload each started one. They are still three
-      // requests (four with the recipe write's) — and one reload.
-      expect(panel.cost().events).toBe(2);
+      // requests (four with the recipe write's, an event of its own since
+      // it is part of the step) — and one reload.
+      expect(panel.cost().events).toBe(3);
       expect(panel.cost().reloads).toBe(1);
     });
 
@@ -527,14 +528,14 @@ describe("Blend options panel — rendered against the engine", () => {
       expect(walksByRecords).toEqual([1, 1, 1, 1, 1, 1]);
     });
 
-    it("ONE reload = 1 walk = 56 reads", async () => {
+    it("ONE reload = 1 walk = 57 reads", async () => {
       const panel = await mountPanel(h, makeBlendPanel);
       // The mount reload and an event-driven one cost the same.
       expect(panel.cost()).toEqual({
         events: 0,
         reloads: 1,
         walks: 1,
-        reads: 1 + leafReads(),
+        reads: 2 + leafReads(),
         partReads: 1,
       });
 
@@ -545,17 +546,17 @@ describe("Blend options panel — rendered against the engine", () => {
         // One walk per document REVISION, shared by every panel and every
         // command on this host. As found: 6 — (R + 1) per reload.
         walks: 1,
-        // 1 tree + 55 getMetadata: one read per leaf, in parallel. As
+        // The label that names the library's state, 1 tree + 55 getMetadata: one read per leaf, in parallel. As
         // found: 336. TARGET 2 — a tree and ONE bulk metadata read; the
         // 55 are the engine gap (RFI C-65), not the panel's.
-        reads: 1 + leafReads(),
+        reads: 2 + leafReads(),
         // As found: 2 (the panel, then `resolveBlend`).
         partReads: 1,
       });
       expect(panel.work.count("document.getMetadata")).toBe(leafReads());
     });
 
-    it("a burst of 20 document changes = ONE reload = 56 reads", async () => {
+    it("a burst of 20 document changes = ONE reload = 57 reads", async () => {
       const panel = await mountPanel(h, makeBlendPanel);
       expect(await documentBurst(h, panel)).toEqual({
         events: 20,
@@ -566,7 +567,7 @@ describe("Blend options panel — rendered against the engine", () => {
         // As found: 120.
         walks: 1,
         // One walk, of the revision the burst ends on. As found: 6 720.
-        reads: 1 + leafReads(),
+        reads: 2 + leafReads(),
         // As found: 40.
         partReads: 1,
       });

@@ -533,13 +533,13 @@ describe("Live paint panel — rendered against the engine", () => {
       expect(walksByRecords).toEqual([1, 1, 1, 1, 1, 1]);
     });
 
-    it("ONE reload = 1 walk = 52 reads", async () => {
+    it("ONE reload = 1 walk = 53 reads", async () => {
       const panel = await mountPanel(h, makeLivePaintPanel);
       expect(panel.cost()).toEqual({
         events: 0,
         reloads: 1,
         walks: 1,
-        reads: 2 + leafReads(),
+        reads: 3 + leafReads(),
         partReads: 1,
       });
 
@@ -550,17 +550,17 @@ describe("Live paint panel — rendered against the engine", () => {
         // One walk per document REVISION, shared by every panel and
         // every command on this host.
         walks: 1,
-        // 1 tree + 50 getMetadata (in parallel) + the swatch collection.
+        // The label that names the library's state, 1 tree + 50 getMetadata (in parallel) + the swatch collection.
         // TARGET 3 — a tree, ONE bulk metadata read (RFI C-65) and the
         // collection.
-        reads: 2 + leafReads(),
+        reads: 3 + leafReads(),
         // As found: 2 (the panel, then `selectedLivePaintGroup`).
         partReads: 1,
       });
       expect(panel.work.count("document.collection")).toBe(1);
     });
 
-    it("a burst of 20 document changes = ONE reload = 52 reads", async () => {
+    it("a burst of 20 document changes = ONE reload = 53 reads", async () => {
       const panel = await mountPanel(h, makeLivePaintPanel);
       expect(await documentBurst(h, panel)).toEqual({
         events: 20,
@@ -569,7 +569,7 @@ describe("Live paint panel — rendered against the engine", () => {
         // As found: 20.
         walks: 1,
         // One walk, of the revision the burst ends on. As found: 1 040.
-        reads: 2 + leafReads(),
+        reads: 3 + leafReads(),
         // As found: 40.
         partReads: 1,
       });

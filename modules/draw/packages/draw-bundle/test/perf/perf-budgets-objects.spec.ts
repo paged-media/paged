@@ -165,8 +165,8 @@ describe("perf budget — a 10-op object-model batch", () => {
     //     and the element's vocabulary, which filters the bake);
     //   · draw `path` — 1 `pathAnchors`: both path writes fold onto ONE
     //     table and ONE framePath;
-    //   · draw `graphicStyle` (the label-hash lane) — 3 `documentMeta`
-    //     (the label: library read, origin read, plan), 2 `readPagedPart`
+    //   · draw `graphicStyle` (the label-hash lane) — no `documentMeta`
+    //     (the label was read at this revision already), 2 `readPagedPart`
     //     (the fixed-name part, twice), 3 `writePagedPart` (origin, the
     //     content-addressed state, the stamped fixed-name part — written
     //     by the REGISTRY from the `state` write's parts);
@@ -179,7 +179,7 @@ describe("perf budget — a 10-op object-model batch", () => {
       "send:requestElementProperties": 2,
       pathAnchors: 1,
       "send:readPagedPart": 2,
-      documentMeta: 4,
+      documentMeta: 1,
       "send:writePagedPart": 3,
       mutate: 1,
     });

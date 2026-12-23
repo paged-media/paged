@@ -44,6 +44,7 @@
 import type {
   BundleHost,
   ElementId,
+  MutateOptions,
   MutationInput,
   MutationOutcome,
   SceneTreeNode,
@@ -61,13 +62,14 @@ function withMutate(
     real: BundleHost["document"]["mutate"],
   ) => Promise<MutationOutcome>,
 ): BundleHost {
-  const real: BundleHost["document"]["mutate"] = (mutation) =>
-    host.document.mutate(mutation);
+  const real: BundleHost["document"]["mutate"] = (mutation, options) =>
+    host.document.mutate(mutation, options);
   const document = new Proxy(host.document, {
     get(target, prop, receiver) {
       if (prop !== "mutate")
         return Reflect.get(target, prop, receiver) as unknown;
-      return (mutation: MutationInput) => mutate(mutation, real);
+      return (mutation: MutationInput, options?: MutateOptions) =>
+        mutate(mutation, (m) => real(m, options));
     },
   });
   return oneDocument(

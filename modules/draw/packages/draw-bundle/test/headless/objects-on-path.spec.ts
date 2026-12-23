@@ -82,7 +82,6 @@ import {
   serializeObjectsOnPathLibrary,
   upsertObjectsOnPathRecord,
   withOnPathKey,
-  writeObjectsOnPathLibrary,
   EXPAND_OBJECTS_ON_PATH_COMMAND_ID,
   MAKE_OBJECTS_ON_PATH_COMMAND_ID,
   OBJECTS_ON_PATH_COMMAND_IDS,
@@ -100,7 +99,7 @@ import {
 } from "../../src";
 import { IDENTITY_AFFINE, measureSegment } from "@paged-media/vector-geometry";
 import { F6_RING_PAIR } from "../fixtures/corpus";
-import { openHost } from "./host";
+import { openHost, resetLibrary } from "./host";
 
 const poly = (id: string): ElementId => ({ kind: "polygon", id }) as ElementId;
 
@@ -561,7 +560,7 @@ describe("draw conformance — OBJECTS ON A PATH (§16.3)", () => {
     // poison every one after it.
     beforeEach(async () => {
       await h.host.selection.set([]);
-      await writeObjectsOnPathLibrary(h.host, {
+      await resetLibrary(h.host, "objects-on-path.json", {
         v: OBJECTS_ON_PATH_LIBRARY_VERSION,
         associations: [],
       });
@@ -781,7 +780,7 @@ describe("draw conformance — OBJECTS ON A PATH (§16.3)", () => {
       expect(turned![1]).toBeCloseTo(Math.SQRT1_2, 5);
       await h.host.document.undo();
 
-      await writeObjectsOnPathLibrary(h.host, {
+      await resetLibrary(h.host, "objects-on-path.json", {
         v: OBJECTS_ON_PATH_LIBRARY_VERSION,
         associations: [],
       });
@@ -928,7 +927,7 @@ describe("draw conformance — OBJECTS ON A PATH (§16.3)", () => {
 
       // EXPAND
       await h.host.document.undo(); // …and one more unwinds the make
-      await writeObjectsOnPathLibrary(h.host, {
+      await resetLibrary(h.host, "objects-on-path.json", {
         v: OBJECTS_ON_PATH_LIBRARY_VERSION,
         associations: [],
       });

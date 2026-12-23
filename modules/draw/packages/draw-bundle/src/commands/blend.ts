@@ -215,8 +215,8 @@ import {
   type RecipeHost,
 } from "../recipe-store";
 import { defineMessages } from "@paged-media/strings";
-import { hostHere } from "../open-document";
 import { isElementId, payloadOf } from "./distort-shared";
+import { oneStep } from "../step-host";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.blend", {
@@ -2053,7 +2053,7 @@ export async function applyMakeBlend(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = BLEND_COMMAND_ID;
   const p = payloadOf(payload);
   const selection = host.selection.get();
@@ -2107,7 +2107,7 @@ export async function applyUpdateBlend(
   payload?: unknown,
   labelOverride?: string,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = labelOverride ?? UPDATE_BLEND_COMMAND_ID;
   const p = payloadOf(payload);
   const blend = await resolveBlend(host, p.blendId);
@@ -2212,7 +2212,7 @@ export async function applyReplaceBlendSpine(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = REPLACE_BLEND_SPINE_COMMAND_ID;
   const p = payloadOf(payload);
   if (p.spineId === null) {
@@ -2251,7 +2251,7 @@ export async function applyReverseBlendSpine(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = REVERSE_BLEND_SPINE_COMMAND_ID;
   const p = payloadOf(payload);
   const blend = await resolveBlend(host, p.blendId);
@@ -2276,7 +2276,7 @@ export async function applyReverseBlendOrder(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = REVERSE_BLEND_ORDER_COMMAND_ID;
   const p = payloadOf(payload);
   const blend = await resolveBlend(host, p.blendId);
@@ -2301,7 +2301,7 @@ export async function applySelectBlendObjects(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = SELECT_BLEND_OBJECTS_COMMAND_ID;
   const p = payloadOf(payload);
   const blend = await resolveBlend(host, p.blendId);
@@ -2365,13 +2365,12 @@ async function linkLeavesOf(
 }
 
 /** **EXPAND** — stop tracking, keep EVERYTHING as ordinary artwork. ONE
- *  batch ⇒ 1 undo step (the recipe removal is a container write and is
- *  not undoable). */
+ *  batch ⇒ 1 undo step, the recipe's removal included. */
 export async function applyExpandBlend(
   host: BundleHost,
   payload?: unknown,
 ): Promise<boolean> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = EXPAND_BLEND_COMMAND_ID;
   const p = payloadOf(payload);
   const blend = await resolveBlend(host, p.blendId);
@@ -2410,7 +2409,7 @@ export async function applyReleaseBlend(
   host: BundleHost,
   payload?: unknown,
 ): Promise<number> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = RELEASE_BLEND_COMMAND_ID;
   const p = payloadOf(payload);
   const blend = await resolveBlend(host, p.blendId);

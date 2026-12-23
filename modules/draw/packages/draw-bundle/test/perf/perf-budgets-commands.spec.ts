@@ -345,9 +345,10 @@ describe("perf budgets — commands over a busy document", () => {
         (host) => SELECT.livePaint(host),
       );
       expect(result).toEqual([]);
-      // The same no-op, for zero document reads. This is the target the
-      // other four are held to.
-      expect(work.reads()).toBe(0);
+      // The same no-op, for one read, the document's label that names the
+      // library's state (draw ADR 375). This is the target the other four
+      // are held to.
+      expect(work.reads()).toBe(1);
     });
 
     it("symbols: enumerating 50 instances reads every leaf", async () => {
@@ -401,8 +402,8 @@ describe("perf budgets — commands over a busy document", () => {
       expect(work.count("document.getMetadata")).toBe(0);
       // What is left is not a document read: the two features that
       // consult their recipe to answer (repeat for its clipped
-      // instances, live paint for its group).
-      expect(work.reads()).toBe(0);
+      // instances, live paint for its group), and the label they share.
+      expect(work.reads()).toBe(1);
       expect(work.count("parts.read")).toBe(2);
       report("five features on a warm index", work.snapshot());
 
@@ -616,8 +617,9 @@ describe("perf budgets — commands over a busy document", () => {
       // The index's one tree. As found: 6, then 4. TARGET 0.
       expect(work.count("document.tree")).toBe(1);
       // As found: 4 — the command, both `repeatLinks` and the
-      // generation each read the recipe for themselves.
-      expect(work.count("parts.read")).toBe(1);
+      // generation each read the recipe for themselves. The second is the
+      // write's: it never writes over a library it cannot read.
+      expect(work.count("parts.read")).toBe(2);
     });
 
     it("pattern, re-plan: one walk, ONE batch, one undo step", async () => {

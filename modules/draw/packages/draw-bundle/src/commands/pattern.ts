@@ -133,7 +133,7 @@
 //                   old group dissolved and the old tiles deleted
 //                   between the inserts and the finish.
 //   · Release     = ONE batch ⇒ 1 undo step (every link dropped
-//                   together; the recipe removal is not undoable).
+//                   together, and the recipe with them).
 //   · Delete tiles= ONE batch ⇒ 1 undo step.
 //   · Select tiles= no mutation.
 // Make and Re-plan were TWO batches and 2 undo steps each until the
@@ -182,8 +182,6 @@
 //   stand-in for "edit the tile in place".
 // · Z-ORDER: everything inserted lands at the TOP of the page's
 //   z-order. See `overlap` above for what that costs.
-// · THE RECIPE IS NOT UNDOABLE. `host.parts.write` is a container
-//   write, not an engine `Mutation` (probed in the graphic-styles spec).
 // · RE-PLAN MINTS NEW ELEMENT IDS for every tile, so another plugin's
 //   metadata on a tile does not survive one.
 // · COMPOUND SOURCES ARE SUPPORTED: `insertPath` carries ONE contour,
@@ -231,8 +229,8 @@ import {
   type RecipeHost,
 } from "../recipe-store";
 import { defineMessages } from "@paged-media/strings";
-import { hostHere } from "../open-document";
 import { payloadOf } from "./distort-shared";
+import { oneStep } from "../step-host";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.pattern", {
@@ -1536,13 +1534,13 @@ async function emitPatternFieldStepwise(
  * Payload: any subset of {@link PatternParams} plus `{ name? }`. ONE
  * batch ⇒ 1 undo step. The result is ARTWORK, not a swatch
  * ({@link PATTERN_SWATCH_NOTE}); the recipe that makes it re-plannable
- * is a container part and is NOT on the undo stack.
+ * is part of that step (draw ADR 375).
  */
 export async function applyMakePattern(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = MAKE_PATTERN_COMMAND_ID;
   const selection = host.selection.get();
   if (selection.length === 0) {
@@ -1567,6 +1565,8 @@ export async function applyMakePattern(
     (payload as { name: string }).name.trim().length > 0
       ? (payload as { name: string }).name.trim()
       : `Pattern ${library.fields.length + 1}`;
+  const tiles = await emitPatternField(host, { plan, label });
+  if (tiles.length === 0) return [];
   const saved = await writePatternLibrary(
     host,
     upsertPatternField(library, {
@@ -1579,8 +1579,6 @@ export async function applyMakePattern(
       })),
     }),
   );
-  const tiles = await emitPatternField(host, { plan, label });
-  if (tiles.length === 0) return [];
   host.log.info(
     `${label}: "${name}" placed ${tiles.length} tile(s) in a ${params.layout} ` +
       `layout${plan.dropped.length > 0 ? ` (${plan.dropped.length} dropped off-page)` : ""}. ` +
@@ -1607,7 +1605,7 @@ export async function applyEditPattern(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = EDIT_PATTERN_COMMAND_ID;
   const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);
@@ -1691,7 +1689,7 @@ export async function applySelectPatternTiles(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = SELECT_PATTERN_TILES_COMMAND_ID;
   const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);
@@ -1713,13 +1711,13 @@ export async function applySelectPatternTiles(
 
 /** **DELETE TILES** — the un-bake v0 did not have: remove every copy,
  *  dissolve the group, unlink the sources and forget the recipe. The
- *  SOURCES keep their artwork untouched. ONE batch ⇒ 1 undo step (the
- *  recipe removal itself is not undoable). */
+ *  SOURCES keep their artwork untouched. ONE batch ⇒ 1 undo step, the
+ *  recipe's removal included. */
 export async function applyDeletePatternTiles(
   host: BundleHost,
   payload?: unknown,
 ): Promise<number> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = DELETE_PATTERN_TILES_COMMAND_ID;
   const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);
@@ -1772,13 +1770,13 @@ export async function applyDeletePatternTiles(
 
 /** **RELEASE** — drop the recipe and every link, keeping ALL the artwork
  *  and the group: the tiles become ordinary paths nothing tracks. ONE
- *  batch ⇒ 1 undo step for every link together (the recipe removal is
- *  not undoable). */
+ *  batch ⇒ 1 undo step for every link together, the recipe's removal
+ *  included. */
 export async function applyReleasePattern(
   host: BundleHost,
   payload?: unknown,
 ): Promise<boolean> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = RELEASE_PATTERN_COMMAND_ID;
   const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);
@@ -1950,7 +1948,7 @@ export async function applySavePatternSwatch(
   host: BundleHost,
   payload?: unknown,
 ): Promise<string | null> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = SAVE_PATTERN_SWATCH_COMMAND_ID;
   const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);

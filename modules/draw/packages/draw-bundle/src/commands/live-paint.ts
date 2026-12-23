@@ -115,8 +115,8 @@
 //
 // MUTATION / UNDO SHAPE (probed against the booted engine; the RFI C-15
 // rule — assert the real count, never claim "one"):
-//   · make group      = ONE batch ⇒ 1 undo step (the member stamps). The
-//                       recipe part itself is not on the undo stack.
+//   · make group      = ONE batch ⇒ 1 undo step (the member stamps and
+//                       the recipe, draw ADR 375).
 //   · fill face(s)    = ONE batch ⇒ 1 undo step, however many faces the
 //                       gesture painted (they share one plan).
 //   · regenerate      = ONE batch ⇒ 1 undo step for the whole group.
@@ -141,14 +141,8 @@
 //   the members that bound it, covering the inner half of their strokes,
 //   where Illustrator paints faces BELOW edges. Measured, pinned by a
 //   test, and folded into C-30 — an insert-at-z door is what closes it.
-// · THE RECIPE IS NOT UNDOABLE. `host.parts.write` is a container write,
-//   not an engine `Mutation` (probed in the graphic-styles spec).
 // · REGENERATE MINTS NEW ELEMENT IDS for every fill it rebuilds, so any
 //   other plugin's metadata on a fill does not survive one.
-// · RAW PATH SPACE: the arrangement does not compose per-element
-//   `ItemTransform`s (the `pathfinderBoolean` residual). Face outlines
-//   are mapped through the FRONTMOST member's transform on the way out —
-//   exact when the members share one, approximate when they do not.
 // · A member edit does not notify anything. There is no "this group is
 //   out of date" detector, because detecting it would mean re-running
 //   the arrangement on every document change; Regenerate is manual.
@@ -207,7 +201,8 @@ import {
   type RecipeHost,
 } from "../recipe-store";
 import { defineMessages } from "@paged-media/strings";
-import { hostHere, publishOnScreen } from "../open-document";
+import { publishOnScreen } from "../open-document";
+import { oneStep } from "../step-host";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.livePaint", {
@@ -1142,7 +1137,7 @@ export async function applyMakeLivePaintGroup(
   host: BundleHost,
   payload?: { name?: unknown },
 ): Promise<LivePaintRecipe | null> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = MAKE_LIVE_PAINT_GROUP_COMMAND_ID;
   const ordered = (await selectionTopToBottom(host)).filter((id) =>
     LIVE_PAINT_KINDS.has(id.kind),
@@ -1188,12 +1183,6 @@ export async function applyMakeLivePaintGroup(
     inputs: ordered.map((e) => ({ kind: e.kind, id: String(e.id) })),
     faces: [],
   };
-  if (
-    !(await writeLivePaintLibrary(host, upsertLivePaintGroup(library, group)))
-  ) {
-    return null;
-  }
-
   const members: { id: ElementId; envelope: PluginMetadataEnvelope | null }[] =
     [];
   for (const element of ordered) {
@@ -1211,6 +1200,11 @@ export async function applyMakeLivePaintGroup(
         outcome.error,
       )} — the recipe is written, but the members carry no link`,
     );
+  }
+  if (
+    !(await writeLivePaintLibrary(host, upsertLivePaintGroup(library, group)))
+  ) {
+    return null;
   }
   host.log.info(
     `${label}: "${name}" records ${ordered.length} member(s) and resolves ` +
@@ -1233,7 +1227,7 @@ export async function applyFillLivePaintFace(
     y?: unknown;
   },
 ): Promise<string[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = FILL_LIVE_PAINT_FACE_COMMAND_ID;
   const group = await resolveLivePaintGroup(host, payload?.groupId);
   if (!group) {
@@ -1280,7 +1274,7 @@ export async function fillLivePaintFaces(
   fill: string | null,
   label: string,
 ): Promise<string[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const links = await livePaintLinks(host, group.id);
   const replaced = links.fills.filter((f) => faces.includes(f.ref.face));
   const result = await emitLivePaintFills(host, {
@@ -1307,7 +1301,7 @@ export async function applyRegenerateLivePaint(
   host: BundleHost,
   payload?: { groupId?: unknown },
 ): Promise<{ rebuilt: number; dropped: string[] }> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = REGENERATE_LIVE_PAINT_COMMAND_ID;
   const group = await resolveLivePaintGroup(host, payload?.groupId);
   if (!group) {
@@ -1344,7 +1338,7 @@ export async function applySelectLivePaintFaces(
   host: BundleHost,
   payload?: { groupId?: unknown; faces?: unknown; face?: unknown },
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = SELECT_LIVE_PAINT_FACES_COMMAND_ID;
   const group = await resolveLivePaintGroup(host, payload?.groupId);
   if (!group) {
@@ -1382,7 +1376,7 @@ export async function applyDeleteLivePaintFace(
   host: BundleHost,
   payload?: { groupId?: unknown; face?: unknown; faces?: unknown },
 ): Promise<string[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = DELETE_LIVE_PAINT_FACE_COMMAND_ID;
   const group = await resolveLivePaintGroup(host, payload?.groupId);
   if (!group) {
@@ -1420,13 +1414,13 @@ export async function applyDeleteLivePaintFace(
 
 /** RELEASE — drop the recipe and every link, keeping ALL the artwork:
  *  the members stay members and the painted faces stay as ordinary
- *  filled paths. ONE batch ⇒ 1 undo step for every link together (the
- *  recipe removal itself is not undoable). */
+ *  filled paths. ONE batch ⇒ 1 undo step for every link together, the
+ *  recipe's removal included. */
 export async function applyReleaseLivePaint(
   host: BundleHost,
   payload?: { groupId?: unknown },
 ): Promise<boolean> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = RELEASE_LIVE_PAINT_COMMAND_ID;
   const group = await resolveLivePaintGroup(host, payload?.groupId);
   if (!group) {

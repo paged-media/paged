@@ -208,22 +208,33 @@ async function partsOf(rig: CommandRig): Promise<string> {
   return JSON.stringify(out);
 }
 
-/** The command's whole effect is a LIBRARY in a container part (a
- *  symbol or style definition): the part changes, the model does not,
- *  and nothing goes on the undo stack — a library is not undoable by
- *  design (`one-batch.ts`). Returns the parts after, for an assertion. */
+/** `dump` without the text of this bundle's labels: a library lives in the
+ *  document's (draw ADR 375). */
+const withoutLabels = (dump: string): string =>
+  dump.replace(
+    /("key":"x-paged:media\.paged\.draw","value":)"(?:[^"\\]|\\.)*"/g,
+    '$1""',
+  );
+
+/** The command's whole effect is a LIBRARY (a symbol or style definition):
+ *  the part changes, no element of the model does, and one undo step, the
+ *  library's own, takes it back (draw ADR 375). Returns the parts after,
+ *  for an assertion. */
 export async function expectLibraryOnly(
   rig: CommandRig,
   id: string,
   payload?: unknown,
 ): Promise<string> {
-  const model = await rig.channel.dump();
+  const model = withoutLabels(await rig.channel.dump());
   const parts = await partsOf(rig);
   const writes = await writesDuring(rig, () => rig.run(id, payload));
-  expect(await rig.channel.dump(), `${id} changed the model`).toBe(model);
+  expect(
+    withoutLabels(await rig.channel.dump()),
+    `${id} changed the model`,
+  ).toBe(model);
   const after = await partsOf(rig);
   expect(after, `${id} left the library as it was`).not.toBe(parts);
-  expect(writes, `${id} wrote to the document`).toBe(0);
+  expect(writes, `${id} wrote more than its library`).toBe(1);
   return after;
 }
 

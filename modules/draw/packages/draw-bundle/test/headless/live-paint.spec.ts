@@ -583,7 +583,9 @@ describe("draw conformance — LIVE PAINT v0 (the recipe, pure)", () => {
       expect(t(LIVE_PAINT_NOTE)).toContain(
         "placed on top of the other objects",
       );
-      expect(t(LIVE_PAINT_NOTE)).toContain("outside undo");
+      expect(t(LIVE_PAINT_NOTE)).toContain(
+        "Undo takes the group's record back with the artwork",
+      );
     });
 
     it("the command titles carry the honest verbs", () => {
@@ -917,7 +919,8 @@ describe("draw conformance — LIVE PAINT v0 (against the real engine, F4)", () 
           "batch", // insert
           "batch", // finish
         ]);
-        expect(stepwise.undoSteps).toBe(2);
+        // The command's step is one, however many batches it took.
+        expect(stepwise.undoSteps).toBe(1);
         expect(stepwise.restored).toBe(true);
       });
     }

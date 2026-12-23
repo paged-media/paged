@@ -99,7 +99,6 @@ import {
   serializePatternLibrary,
   upsertPatternField,
   withPatternKey,
-  writePatternLibrary,
   EDIT_PATTERN_COMMAND_ID,
   DELETE_PATTERN_TILES_COMMAND_ID,
   HEX_ROW_FACTOR,
@@ -126,7 +125,7 @@ import {
 } from "../../src/commands/pattern";
 import { F6_RING_PAIR } from "../fixtures/corpus";
 import { countingHost } from "../perf/counting-host";
-import { openHost } from "./host";
+import { openHost, resetLibrary } from "./host";
 import {
   NO_BIND_CREATED,
   refusingBindCreated,
@@ -867,7 +866,7 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
 
     beforeEach(async () => {
       await h.host.selection.set([]);
-      await writePatternLibrary(h.host, {
+      await resetLibrary(h.host, "pattern.json", {
         v: PATTERN_LIBRARY_VERSION,
         fields: [],
       });
@@ -1634,7 +1633,8 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
             "batch", // insert
             "batch", // finish
           ]);
-          expect(stepwise.undoSteps).toBe(2);
+          // The command's step is one, however many batches it took.
+          expect(stepwise.undoSteps).toBe(1);
           expect(stepwise.restored).toBe(true);
 
           expect(await sortedLeafIds(h)).toEqual(PRISTINE);
@@ -1664,7 +1664,7 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
         expect(tiles).toHaveLength(1);
         expect(logged.join("\n")).toContain("the one-batch build was refused");
         expect(logged.join("\n")).toContain(NO_BIND_CREATED);
-        await undoTo(h, 2);
+        await undoTo(h, 1);
         expect(await sortedLeafIds(h)).toEqual(PRISTINE);
       });
 

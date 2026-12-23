@@ -598,9 +598,10 @@ export async function readSymbolLibrary(
 export async function writeSymbolLibrary(
   host: PartsHost,
   library: SymbolLibrary,
+  write = writeRecipeBytes,
 ): Promise<boolean> {
   try {
-    await writeRecipeBytes(host, SYMBOLS_PART, serializeSymbolLibrary(library));
+    await write(host, SYMBOLS_PART, serializeSymbolLibrary(library));
     // A part write is not a document event — and Define and Rename write
     // NOTHING else, so without this an open panel hears nothing at all.
     announceRecipeChange(host);

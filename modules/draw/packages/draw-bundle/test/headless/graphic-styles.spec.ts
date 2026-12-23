@@ -76,7 +76,6 @@ import {
   serializeGraphicStyleLibrary,
   upsertGraphicStyle,
   withGraphicStyleRef,
-  writeGraphicStyleLibrary,
   APPLY_GRAPHIC_STYLE_COMMAND_ID,
   BREAK_GRAPHIC_STYLE_LINK_COMMAND_ID,
   DELETE_GRAPHIC_STYLE_COMMAND_ID,
@@ -94,7 +93,7 @@ import {
   type GraphicStyleLibrary,
 } from "../../src";
 import { F1_MULTI_SHAPE } from "../fixtures/corpus";
-import { openHost } from "./host";
+import { openHost, resetLibrary } from "./host";
 
 const RECT = {
   kind: "rectangle",
@@ -767,7 +766,7 @@ describe("draw conformance — GRAPHIC STYLES (Illustrator Phase 2)", () => {
       // undo unwinds the MUTATION and leaves the part exactly as written.
       const beforeStack = appearanceOf(await h.host.document.getMetadata(RECT));
       await h.host.document.setMetadata(RECT, null);
-      await writeGraphicStyleLibrary(h.host, {
+      await resetLibrary(h.host, "graphic-styles.json", {
         v: 1,
         styles: [{ ...STYLE, id: "gs-9", name: "probe" }],
       });

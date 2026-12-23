@@ -104,7 +104,6 @@ import {
   serializeRepeatLibrary,
   upsertRepeatRecord,
   withRepeatKey,
-  writeRepeatLibrary,
   EXPAND_REPEAT_COMMAND_ID,
   MAKE_GRID_REPEAT_COMMAND_ID,
   MAKE_MIRROR_REPEAT_COMMAND_ID,
@@ -128,7 +127,7 @@ import {
   type RepeatPlan,
 } from "../../src";
 import { F6_RING_PAIR } from "../fixtures/corpus";
-import { openHost } from "./host";
+import { openHost, resetLibrary } from "./host";
 import { runThrough, type LaneName } from "./one-batch";
 
 const poly = (id: string): ElementId => ({ kind: "polygon", id }) as ElementId;
@@ -557,7 +556,7 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
 
     beforeEach(async () => {
       await h.host.selection.set([]);
-      await writeRepeatLibrary(h.host, {
+      await resetLibrary(h.host, "repeat.json", {
         v: REPEAT_LIBRARY_VERSION,
         repeats: [],
       });
@@ -682,7 +681,7 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
       await h.host.document.undo();
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
 
-      await writeRepeatLibrary(h.host, {
+      await resetLibrary(h.host, "repeat.json", {
         v: REPEAT_LIBRARY_VERSION,
         repeats: [],
       });
@@ -822,7 +821,7 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
 
       // RELEASE
-      await writeRepeatLibrary(h.host, {
+      await resetLibrary(h.host, "repeat.json", {
         v: REPEAT_LIBRARY_VERSION,
         repeats: [],
       });
@@ -1002,7 +1001,7 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
 
       // …and with the fit OFF, the off-page instances ARE created and
       // answer NOTHING. That is the residual, still pinned on purpose.
-      await writeRepeatLibrary(h.host, {
+      await resetLibrary(h.host, "repeat.json", {
         v: REPEAT_LIBRARY_VERSION,
         repeats: [],
       });
@@ -1136,11 +1135,10 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
         { kind: "polygon", id: "uinner" },
       ]);
       expect(library.repeats[0].instances).toHaveLength(1);
-      // The recipe is a CONTAINER write, not an engine mutation — so
-      // undoing the build leaves it behind, and every reader tolerates
-      // the dangling ids.
+      // The record joins the build's undo step (draw ADR 375): one undo
+      // takes both back, and one redo brings both.
       await undoTo(h, 1);
-      expect((await readRepeatLibrary(h.host)).repeats).toHaveLength(1);
+      expect((await readRepeatLibrary(h.host)).repeats).toEqual([]);
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
       expect((await repeatLinks(h.host, "rep-1")).instances).toEqual([]);
     });

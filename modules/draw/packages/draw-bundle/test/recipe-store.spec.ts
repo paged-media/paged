@@ -34,6 +34,7 @@ import {
   recipeEntriesOf,
   withRecipeEntry,
   writeRecipeBytes,
+  writeRecipeInPlace,
   type RecipeHost,
 } from "../src/recipe-store";
 
@@ -97,13 +98,14 @@ function fakeHost() {
 const LEGACY = "repeat.json";
 
 describe("recipe store — one read over two write lanes", () => {
-  it("a document only commands wrote reads its part and never asks the label", async () => {
+  it("a document only an older version wrote reads its part and never asks the label", async () => {
     const f = fakeHost();
-    await writeRecipeBytes(f.host, LEGACY, enc('{"v":1,"repeats":[]}'));
+    await writeRecipeInPlace(f.host, LEGACY, enc('{"v":1,"repeats":[]}'));
+    const before = f.reads();
     expect(dec(await readRecipeBytes(f.host, LEGACY))).toBe(
       '{"v":1,"repeats":[]}',
     );
-    expect(f.reads()).toBe(0);
+    expect(f.reads()).toBe(before);
   });
 
   it("an object-model write is undone by its label, the first one back to the origin", async () => {

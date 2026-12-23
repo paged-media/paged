@@ -93,7 +93,9 @@ export interface UnitRig {
   host: BundleHost;
   /** Run a command through its registered handler and let it settle. */
   run(id: string, payload?: unknown): Promise<void>;
-  /** The mutations sent since the rig was built (or `reset`). */
+  /** The mutations sent since the rig was built (or `reset`), but not the
+   *  writes of a recipe library into the document's label,
+   *  which join the artwork's undo step (draw ADR 375). */
   sent(): Mutation[];
   /** `sent()`, every batch flattened into its leaves. */
   leaves(): Mutation[];
@@ -234,11 +236,15 @@ export function unitRig(
     doc: FakeElement[];
     parent: Map<string, string>;
     meta: Map<string, PluginMetadataEnvelope | null>;
+    label: string | null;
   };
+  /** The document's own label (`setDocumentMetadata`). */
+  let label: string | null = null;
   const snapshot = (): Snapshot => ({
     doc: doc.map((e) => structuredClone(e)),
     parent: new Map(parent),
     meta: new Map([...meta].map(([k, v]) => [k, structuredClone(v)])),
+    label,
   });
   const restore = (snap: Snapshot) => {
     doc.splice(0, doc.length, ...snap.doc);
@@ -246,6 +252,7 @@ export function unitRig(
     for (const [k, v] of snap.parent) parent.set(k, v);
     meta.clear();
     for (const [k, v] of snap.meta) meta.set(k, v);
+    label = snap.label;
   };
   const undoStack: Snapshot[] = [];
   const redoStack: Snapshot[] = [];
@@ -294,7 +301,7 @@ export function unitRig(
   /** Apply one mutation (a batch is one undo step); answer what the
    *  engine would: `createdId` (the last mint) and `minted` (every mint,
    *  with the `bindCreated` handle that named it). */
-  const mutate = (m: Mutation): WorkerToMainKindLike => {
+  const mutate = (m: Mutation, amends = false): WorkerToMainKindLike => {
     if (m.op.startsWith("mediaPagedDraw")) {
       return {
         kind: "mutationFailed",
@@ -306,7 +313,7 @@ export function unitRig(
         },
       };
     }
-    undoStack.push(snapshot());
+    if (!amends) undoStack.push(snapshot());
     redoStack.length = 0;
     const handles = new Map<string, ElementId>();
     const made: { handle: string | null; element: ElementId; storyId: null }[] =
@@ -392,6 +399,9 @@ export function unitRig(
           }
           break;
         }
+        case "setDocumentMetadata":
+          label = (args.value as string | null) ?? null;
+          break;
         case "setPluginMetadata": {
           const e = resolve(args.elementId);
           if (e) {
@@ -420,7 +430,7 @@ export function unitRig(
           break;
       }
     }
-    steps++;
+    if (!amends) steps += 1;
     return {
       kind: "mutationApplied",
       payload: {
@@ -459,6 +469,8 @@ export function unitRig(
     switch (message.kind) {
       case "mutate":
         return mutate(message.payload as Mutation);
+      case "amendMutation":
+        return mutate(p.mutation as Mutation, true);
       case "undo":
       case "redo":
         return history(message.kind);
@@ -542,6 +554,11 @@ export function unitRig(
       return e ? anchorTable(e) : null;
     },
     reply: reply as never,
+    documentMeta: {
+      get pluginMetadata() {
+        return label ? [{ key: META_KEY, value: label }] : [];
+      },
+    },
     // The topmost element whose bounds hold the point (page space).
     hitTest: (_page, [x, y]) => {
       const hit = [...doc]
@@ -647,8 +664,17 @@ export function unitRig(
       await fake.invokeCommand(id, payload);
       await fake.settle();
     },
-    sent: () => fake.mutations().slice(mark),
-    leaves: () => fake.mutations().slice(mark).flatMap(flattenMutation),
+    sent: () =>
+      fake
+        .mutations()
+        .slice(mark)
+        .filter((m) => m.op !== "setDocumentMetadata"),
+    leaves: () =>
+      fake
+        .mutations()
+        .slice(mark)
+        .flatMap(flattenMutation)
+        .filter((m) => m.op !== "setDocumentMetadata"),
     steps: () => steps - depth,
     reset() {
       mark = fake.mutations().length;

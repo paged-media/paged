@@ -25,6 +25,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import type { BundleHost } from "@paged-media/plugin-api";
 import {
   createHeadlessHost,
   type HeadlessHost,
@@ -34,6 +35,7 @@ import {
 
 import { forgetAllLinks } from "../../src/link-index";
 import { hostHere } from "../../src/open-document";
+import { writeRecipeInPlace } from "../../src/recipe-store";
 
 export { mapBacking, silent };
 
@@ -136,3 +138,16 @@ export function withoutAppearanceMigration(h: HeadlessHost): HeadlessHost {
       : mutate(mutation, options);
   return h;
 }
+
+/** Set a recipe library between two tests, as a part and not as an undo step
+ *  of the document under test. */
+export const resetLibrary = (
+  host: BundleHost,
+  part: string,
+  library: object,
+): Promise<void> =>
+  writeRecipeInPlace(
+    host,
+    part,
+    new TextEncoder().encode(JSON.stringify(library)),
+  );

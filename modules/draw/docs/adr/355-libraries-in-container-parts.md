@@ -1,6 +1,8 @@
 # ADR 355 — Document-level libraries and recipes live in container parts
 
 - **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `0d12bf8`.
+  Amended 2026-12-23 by ADR 375: a command writes the library as part of its undo step, and only an
+  absent library reads as an empty one.
 - **Scope:** `packages/draw-bundle/manifest.json` (`contributes.partTypes`) and the seven command
   modules in `packages/draw-bundle/src/commands/` that read and write a part
 

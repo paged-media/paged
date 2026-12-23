@@ -38,6 +38,7 @@ their status says so.
 | [372](372-an-importer-that-returns-has-imported.md) | An importer that returns has imported: refusals reach the host | Accepted 2026-12-23 |
 | [373](373-outlines-take-all-of-the-text-or-none.md) | Create Outlines takes all of the text or none | Accepted 2026-12-23 |
 | [374](374-recolor-changes-colours-and-nothing-else.md) | Recolor changes colours and nothing else; a spot keeps its plate | Accepted 2026-12-23 |
+| [375](375-a-recipe-is-part-of-the-step-that-draws-it.md) | A recipe is part of the step that draws it; a library this version cannot read is left alone | Accepted 2026-12-23 (amends 355) |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

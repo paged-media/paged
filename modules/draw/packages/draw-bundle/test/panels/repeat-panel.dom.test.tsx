@@ -349,13 +349,13 @@ describe("Repeat options panel — rendered against the engine", () => {
       expect(walksByRecords).toEqual([1, 1, 1, 1, 1, 1]);
     });
 
-    it("ONE reload = 1 walk = 51 reads + 1 part read", async () => {
+    it("ONE reload = 1 walk = 52 reads + 1 part read", async () => {
       const panel = await mountPanel(h, makeRepeatPanel);
       expect(panel.cost()).toEqual({
         events: 0,
         reloads: 1,
         walks: 1,
-        reads: 1 + leafReads(),
+        reads: 2 + leafReads(),
         partReads: 1,
       });
 
@@ -365,9 +365,9 @@ describe("Repeat options panel — rendered against the engine", () => {
         reloads: 1,
         // One walk per document REVISION, shared. As found: 6 — (R + 1).
         walks: 1,
-        // 1 tree + 50 getMetadata, in parallel. As found: 306. TARGET 2 —
+        // The label that names the library's state, 1 tree + 50 getMetadata, in parallel. As found: 306. TARGET 2 —
         // a tree and ONE bulk metadata read (RFI C-65).
-        reads: 1 + leafReads(),
+        reads: 2 + leafReads(),
         // As found: 8 — the panel, `resolveRepeat`, and EVERY
         // `repeatLinks` call (the recipe is the only index of a clipped
         // instance) each read it: 2 + (R + 1).
@@ -376,7 +376,7 @@ describe("Repeat options panel — rendered against the engine", () => {
       expect(panel.work.count("document.getMetadata")).toBe(leafReads());
     });
 
-    it("a burst of 20 document changes = ONE reload = 51 reads", async () => {
+    it("a burst of 20 document changes = ONE reload = 52 reads", async () => {
       const panel = await mountPanel(h, makeRepeatPanel);
       expect(await documentBurst(h, panel)).toEqual({
         events: 20,
@@ -385,7 +385,7 @@ describe("Repeat options panel — rendered against the engine", () => {
         // As found: 120.
         walks: 1,
         // One walk, of the revision the burst ends on. As found: 6 120.
-        reads: 1 + leafReads(),
+        reads: 2 + leafReads(),
         // As found: 160.
         partReads: 1,
       });

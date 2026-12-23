@@ -45,7 +45,6 @@ import {
   patternSwatchIdFor,
   patternSwatchSpecFor,
   readPatternLibrary,
-  writePatternLibrary,
   HEX_ROW_FACTOR,
   PATTERN_DEFAULTS,
   PATTERN_LIBRARY_VERSION,
@@ -54,7 +53,7 @@ import {
   type PatternPlan,
 } from "../../src";
 import { F6_RING_PAIR } from "../fixtures/corpus";
-import { openHost } from "./host";
+import { openHost, resetLibrary } from "./host";
 
 const poly = (id: string): ElementId => ({ kind: "polygon", id }) as ElementId;
 const OUTER = poly(F6_RING_PAIR.ids.polygon!);
@@ -165,7 +164,7 @@ describe("[plugin-draw.pattern-bake] WP6.9 — Save swatch through the real engi
 
   beforeEach(async () => {
     await h.host.selection.set([]);
-    await writePatternLibrary(h.host, {
+    await resetLibrary(h.host, "pattern.json", {
       v: PATTERN_LIBRARY_VERSION,
       fields: [],
     });
