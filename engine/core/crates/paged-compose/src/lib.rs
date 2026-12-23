@@ -28,6 +28,7 @@ pub mod dash_fit;
 pub mod display_list;
 pub mod extent;
 pub mod glyph;
+mod glyph_owner;
 pub mod gradient_sample;
 pub mod ink_routing;
 pub mod layer_fx;

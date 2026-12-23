@@ -62,6 +62,10 @@ const BACKGROUND = {
   transparent: M.transparent,
 } as const;
 
+/** The attribute a test finds a field by. */
+const hook = (key: string): Record<string, true> =>
+  Object.fromEntries([[`data-new-image-${key}`, true as const]]);
+
 export function NewImageDialog({
   session,
   busy,
@@ -84,7 +88,7 @@ export function NewImageDialog({
         value={o[key]}
         onChange={(v) => set({ [key]: Math.max(1, Math.round(v)) })}
         ariaLabel={label}
-        hook={{ [`data-new-image-${key}`]: true }}
+        hook={hook(key)}
       />
       <span style={mono}>{unit}</span>
     </div>
@@ -102,7 +106,7 @@ export function NewImageDialog({
       <span>{label}</span>
       <select
         aria-label={label}
-        {...{ [`data-new-image-${key}`]: true }}
+        {...hook(key)}
         value={o[key]}
         onChange={(e) => set({ [key]: e.target.value })}
       >

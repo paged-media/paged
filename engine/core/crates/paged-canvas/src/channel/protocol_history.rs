@@ -1043,3 +1043,7 @@
 //     place in its spread, no longer one page under the other. No message changes.
 //   - The wasm's `pageInfo` answers `[id, w, h, x, y, leftFrom, leftTo, rightFrom, rightTo]`:
 //     the stretch of each side that another page of the spread touches (both 0: none).
+// v93 — a text frame's outlines are its own (engine ADR 1503), riding the v93 bump:
+//   - `TextOutlinesResult.overset` and `thread`: text the frame's story has that the
+//     outlines do not. `runs` holds the frame's glyphs by ownership, not by position.
+//   Additive.

@@ -853,22 +853,23 @@ export interface GroupSpec {
 /**
  * B-06 — `RequestNearestPathPoint` reply payload. Coordinates are
  * in the element\'s local space (the `PathAnchors` space).
- * v66 (RFI C-69) — `RequestTextOutlines` reply payload: the frame\'s
- * composed glyphs as closed outlines, in PAGE space (the space
- * `insertPath` takes), grouped into one run per fill colour so each
- * becomes one compound path. Outlines are exactly the shapes the
- * renderer fills (the same `FillPath` commands), so what is inserted
- * looks like what was on screen. Stroked text, gradients on text and
- * overset text are not included.
  */
-export interface TextOutlinesResult {
-    id: ElementId;
-    pageId: PageId;
-    runs: TextOutlineRun[];
+export interface NearestPathPointResult {
     /**
-     * Glyphs left out (stroked, or a non-solid paint).
+     * Flat index of the segment\'s START anchor.
      */
-    skippedGlyphs?: number;
+    segStart: number;
+    /**
+     * Flat index of the segment\'s END anchor (wraps to the subpath
+     * start on a closing segment).
+     */
+    segEnd: number;
+    /**
+     * Curve parameter on that segment, 0..=1.
+     */
+    t: number;
+    point: [number, number];
+    distance: number;
 }
 
 /**
@@ -913,9 +914,9 @@ export interface PlanarRegionsResult {
  * B-22 (protocol v57) — one face of a planar arrangement: a connected
  * region of the plane whose containment signature is constant.
  *
- * Coordinates are in the same RAW path space `PathAnchors` reports
- * (per-element `ItemTransform`s are not composed in — the arrangement
- * runs on the anchors as stored, exactly like `pathfinderBoolean`).
+ * Coordinates are in the FIRST named element\'s own space, the one
+ * `PathAnchors` reports for it; the others are brought into it through
+ * their transforms (engine ADR 1504), as `pathfinderBoolean` does.
  */
 export interface PlanarFaceWire {
     /**
@@ -7524,6 +7525,33 @@ export interface StyleProperties {
 }
 
 /**
+ * v66 (RFI C-69) — `RequestTextOutlines` reply payload: the frame\'s
+ * composed glyphs as closed outlines, in PAGE space (the space
+ * `insertPath` takes), grouped into one run per fill colour so each
+ * becomes one compound path. Outlines are exactly the shapes the
+ * renderer fills (the same `FillPath` commands), so what is inserted
+ * looks like what was on screen. Stroked text, gradients on text and
+ * overset text are not included; `skipped_glyphs` and `overset` say so.
+ */
+export interface TextOutlinesResult {
+    id: ElementId;
+    pageId: PageId;
+    runs: TextOutlineRun[];
+    /**
+     * Glyphs left out (stroked, or a non-solid paint).
+     */
+    skippedGlyphs?: number;
+    /**
+     * The frame\'s story has text no frame shows.
+     */
+    overset?: boolean;
+    /**
+     * The other frames of its thread: what they show is not in `runs`.
+     */
+    thread?: ElementId[];
+}
+
+/**
  * v70 — `ClearFontRegistry`\'s optional payload.
  */
 export interface ClearFontRegistryPayload {
@@ -8210,24 +8238,6 @@ export interface FrameBounds {
     bottom: number;
 }
 
-export interface NearestPathPointResult {
-    /**
-     * Flat index of the segment\'s START anchor.
-     */
-    segStart: number;
-    /**
-     * Flat index of the segment\'s END anchor (wraps to the subpath
-     * start on a closing segment).
-     */
-    segEnd: number;
-    /**
-     * Curve parameter on that segment, 0..=1.
-     */
-    t: number;
-    point: [number, number];
-    distance: number;
-}
-
 export interface NumberingListSummary {
     selfId: string;
     name: string;
@@ -8738,12 +8748,12 @@ export interface InitOutput {
     readonly dav1d_version: () => number;
     readonly dav1d_version_api: () => number;
     readonly dav1d_set_cpu_flags_mask: (a: number) => void;
-    readonly wasm_bindgen_2e35521b6c202407___convert__closures_____invoke___js_sys_f14cd77ae230e8f7___Function_fn_wasm_bindgen_2e35521b6c202407___JsValue_____wasm_bindgen_2e35521b6c202407___sys__Undefined___js_sys_f14cd77ae230e8f7___Function_fn_wasm_bindgen_2e35521b6c202407___JsValue_____wasm_bindgen_2e35521b6c202407___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
-    readonly wasm_bindgen_2e35521b6c202407___convert__closures_____invoke___wasm_bindgen_2e35521b6c202407___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_2e35521b6c202407___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_2e35521b6c202407___convert__closures_____invoke___wasm_bindgen_2e35521b6c202407___sys__JsNullable_wgpu_460244d0a76a1cc3___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_2e35521b6c202407___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_2e35521b6c202407___convert__closures_____invoke___wasm_bindgen_2e35521b6c202407___sys__JsNullable_wgpu_460244d0a76a1cc3___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_2e35521b6c202407___JsError___true__49: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_2e35521b6c202407___convert__closures_____invoke___wasm_bindgen_2e35521b6c202407___sys__JsNullable_wgpu_460244d0a76a1cc3___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_2e35521b6c202407___JsError___true__50: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_2e35521b6c202407___convert__closures_____invoke___wgpu_460244d0a76a1cc3___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___js_sys_1fdef4cfb0b6ff54___Function_fn_wasm_bindgen_37b72a91dce759de___JsValue_____wasm_bindgen_37b72a91dce759de___sys__Undefined___js_sys_1fdef4cfb0b6ff54___Function_fn_wasm_bindgen_37b72a91dce759de___JsValue_____wasm_bindgen_37b72a91dce759de___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wasm_bindgen_37b72a91dce759de___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_37b72a91dce759de___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wasm_bindgen_37b72a91dce759de___sys__JsNullable_wgpu_c6675951321f6433___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_37b72a91dce759de___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wasm_bindgen_37b72a91dce759de___sys__JsNullable_wgpu_c6675951321f6433___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_37b72a91dce759de___JsError___true__49: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wasm_bindgen_37b72a91dce759de___sys__JsNullable_wgpu_c6675951321f6433___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_37b72a91dce759de___JsError___true__50: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wgpu_c6675951321f6433___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_exn_store: (a: number) => void;

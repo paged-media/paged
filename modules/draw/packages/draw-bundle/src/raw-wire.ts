@@ -145,6 +145,10 @@ export interface TextOutlinesWire {
     glyphs: number;
   }[];
   skippedGlyphs: number;
+  /** The frame's story has text no frame shows, and the other frames of
+   *  its thread (engine ADR 1503; absent before it). */
+  overset?: boolean;
+  thread?: ElementId[];
 }
 
 /** `id`'s glyph outlines, or null (not a text frame, or an engine older

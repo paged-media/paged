@@ -531,6 +531,7 @@ export const TWINS: readonly TwinSpec[] = [
     base: TEXT,
     rotate: DEG,
     recolorNeutrals: BOOL,
+    convertSpots: BOOL,
     count: INT,
     colorGroup: TEXT,
     map: {

@@ -3586,6 +3586,9 @@
               "recolorNeutrals": {
                 "kind": "bool"
               },
+              "convertSpots": {
+                "kind": "bool"
+              },
               "count": {
                 "kind": "number",
                 "integer": true

@@ -117,10 +117,12 @@ import {
   type CompoundPaint,
 } from "./compound-path";
 import { bindMinted, mutateMinting } from "./minted";
+import { insertRawPathOps } from "./shape-build";
 import {
   pageOriginOf,
   SPREAD_ORIGIN,
   spreadTableOf,
+  storedTransformOf,
   type PageOrigin,
 } from "../page-origin";
 import {
@@ -258,33 +260,28 @@ export function knifePiecesFrom(
     });
 }
 
-/** The PROBE batch: one strip per target, inserted in the target's own
- *  inner coordinates and pinned there with `framePath` (the arrangement
- *  compares RAW anchors, so the strip has to share the target's raw
- *  frame, whatever `insertPath` does with a page origin). */
+/** The PROBE batch: one strip per target, in the target's own inner
+ *  coordinates and with its stored transform, so it lies on the target
+ *  where the cut was drawn. (The arrangement is in the target's space, the
+ *  first item's: engine ADR 1504.) */
 export function knifeStripBatchFor(
-  targets: readonly Pick<KnifeTarget, "pageId" | "cutInner">[],
+  targets: readonly Pick<
+    KnifeTarget,
+    "pageId" | "cutInner" | "transform" | "pageOrigin"
+  >[],
 ): MutationInput | null {
   const ops: MutationInput[] = [];
   for (let i = 0; i < targets.length; i++) {
-    const strip = sliverAround(targets[i]!.cutInner, KNIFE_STRIP_WIDTH_PT);
+    const { pageId, cutInner, transform, pageOrigin } = targets[i]!;
+    const strip = sliverAround(cutInner, KNIFE_STRIP_WIDTH_PT);
     if (!strip) return null;
-    const table: AnchorTable = {
-      anchors: strip,
-      subpathStarts: [0],
-      subpathOpen: [false],
-    };
     ops.push(
-      {
-        op: "insertPath",
-        args: {
-          pageId: targets[i]!.pageId,
-          anchors: strip.map(triple),
-          open: false,
-        },
-      },
-      bindCreatedMutationFor(knifeStripHandle(i)),
-      framePathMutationFor(handleElementId(knifeStripHandle(i)), table),
+      ...insertRawPathOps(
+        pageId,
+        { anchors: strip, subpathStarts: [0], subpathOpen: [false] },
+        knifeStripHandle(i),
+        storedTransformOf(transform, pageOrigin ?? SPREAD_ORIGIN),
+      ),
     );
   }
   return ops.length > 0 ? batchMutationFor(ops) : null;

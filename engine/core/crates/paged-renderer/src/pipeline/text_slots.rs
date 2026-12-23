@@ -47,7 +47,13 @@
 //! sequential scan. The one absolute-index side channel is
 //! `GlyphRunEntry::command_index`, which this pass remaps.
 
+use std::collections::HashMap;
+
 use paged_compose::DisplayList;
+use paged_model::TextFrame;
+use paged_scene::Document;
+
+use super::{is_layer_visible, BuiltPage};
 
 /// One contiguous run of commands to relocate, and where it goes.
 #[derive(Debug, Clone, Copy)]
@@ -63,6 +69,98 @@ pub(crate) struct TextBlock {
     /// a hidden layer): it is laid out, so the thread flows through the
     /// frame as InDesign flows it, and removed here instead of moved.
     pub drop: bool,
+}
+
+/// Queue one contiguous command block for the z-slot of the text frame
+/// `frame_id` on `page_idx`. A frame with no recorded slot (no `Self`
+/// id, or a page the walk never gave it) keeps the block where it is.
+pub(super) fn record_text_block(
+    pages: &mut [BuiltPage],
+    pending: &mut [Vec<TextBlock>],
+    slots: &HashMap<(usize, String), crate::module::TextSlot>,
+    frame_id: Option<&str>,
+    page_idx: usize,
+    start: usize,
+    end: usize,
+) {
+    record_text_block_of(pages, pending, slots, frame_id, false, page_idx, start, end);
+}
+
+/// [`record_text_block`] for a frame that may be hidden: a hidden frame's
+/// block is queued to be dropped (its text is laid out, so the thread
+/// flows through it, but it does not paint).
+fn record_text_block_of(
+    pages: &mut [BuiltPage],
+    pending: &mut [Vec<TextBlock>],
+    slots: &HashMap<(usize, String), crate::module::TextSlot>,
+    frame_id: Option<&str>,
+    hidden: bool,
+    page_idx: usize,
+    start: usize,
+    end: usize,
+) {
+    if start >= end || page_idx >= pending.len() {
+        return;
+    }
+    if hidden {
+        pending[page_idx].push(TextBlock {
+            start,
+            end,
+            slot: start,
+            z_seq: 0,
+            drop: true,
+        });
+        return;
+    }
+    let Some(id) = frame_id else { return };
+    if let Some(runs) = pages
+        .get_mut(page_idx)
+        .and_then(|p| p.list.glyph_runs.as_mut())
+    {
+        runs.own(start..end, id);
+    }
+    let Some(slot) = slots.get(&(page_idx, id.to_string())) else {
+        return;
+    };
+    if slot.slot > start {
+        // The slot is inside or after the block — the text already sits
+        // where it belongs (a frame with nothing above it).
+        return;
+    }
+    pending[page_idx].push(TextBlock {
+        start,
+        end,
+        slot: slot.slot,
+        z_seq: slot.z_seq,
+        drop: false,
+    });
+}
+
+/// Queue one block per chain frame, given the block's per-frame cut
+/// points (see [`segment_story_block`]) and where the whole
+/// block ends.
+pub(super) fn record_story_blocks(
+    pages: &mut [BuiltPage],
+    pending: &mut [Vec<TextBlock>],
+    slots: &HashMap<(usize, String), crate::module::TextSlot>,
+    document: &Document,
+    chain: &[&TextFrame],
+    page_idx: usize,
+    segments: &[(usize, usize)],
+    block_end: usize,
+) {
+    for (n, (chain_idx, start)) in segments.iter().enumerate() {
+        let end = segments.get(n + 1).map(|(_, s)| *s).unwrap_or(block_end);
+        let frame = chain.get(*chain_idx);
+        let frame_id = frame.and_then(|f| f.self_id.as_deref());
+        // W2.5 — a hidden frame (`Visible="false"`, or on a hidden layer)
+        // keeps its part of the thread but paints none of it.
+        let hidden = frame
+            .is_some_and(|f| !f.visible || !is_layer_visible(document, f.item_layer.as_deref()));
+        record_text_block_of(
+            pages, pending, slots, frame_id, hidden, page_idx, *start, end,
+        );
+    }
 }
 
 /// Rebuild `list.commands` so every block sits at its slot.
@@ -282,6 +380,7 @@ mod tests {
                 paint: Paint::Solid(Color::BLACK),
                 is_stroke: false,
                 structure: runs.current,
+                owner: None,
                 unicode: None,
                 text: None,
             });
@@ -363,6 +462,7 @@ mod tests {
                 paint: Paint::Solid(Color::BLACK),
                 is_stroke: false,
                 structure: runs.current,
+                owner: None,
                 unicode: None,
                 text: None,
             });

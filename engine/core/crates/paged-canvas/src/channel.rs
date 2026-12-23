@@ -49,7 +49,9 @@ pub use prepress::{
     InkAtPlate, InkAtReading, InkCoverageSummary, InkSummary, PlateCoverageSummary,
 };
 pub mod protocol_history;
+mod text_outlines;
 pub use fonts::{FontAlert, FontFaceResolution, FontSummary, FontUse};
+pub use text_outlines::{TextOutlineRun, TextOutlinesResult};
 mod stories;
 pub use stories::{OversetAt, OversetCellAt, StorySummary};
 mod links;
@@ -4403,40 +4405,6 @@ pub struct PathAnchorsResult {
 
 /// B-06 — `RequestNearestPathPoint` reply payload. Coordinates are
 /// in the element's local space (the `PathAnchors` space).
-/// v66 (RFI C-69) — `RequestTextOutlines` reply payload: the frame's
-/// composed glyphs as closed outlines, in PAGE space (the space
-/// `insertPath` takes), grouped into one run per fill colour so each
-/// becomes one compound path. Outlines are exactly the shapes the
-/// renderer fills (the same `FillPath` commands), so what is inserted
-/// looks like what was on screen. Stroked text, gradients on text and
-/// overset text are not included.
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct TextOutlinesResult {
-    pub id: crate::element_selection::ElementId,
-    pub page_id: PageId,
-    pub runs: Vec<TextOutlineRun>,
-    /// Glyphs left out (stroked, or a non-solid paint).
-    #[serde(default)]
-    pub skipped_glyphs: u32,
-}
-
-/// One fill colour's glyph outlines (see [`TextOutlinesResult`]).
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct TextOutlineRun {
-    /// sRGB, 0..1 — the colour the renderer filled with.
-    pub rgb: [f32; 3],
-    /// The CMYK the paint carried, 0..1, when it was a process colour.
-    #[serde(default)]
-    pub cmyk: Option<[f32; 4]>,
-    pub anchors: Vec<PathAnchorTriple>,
-    pub subpath_starts: Vec<u32>,
-    pub glyphs: u32,
-}
-
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
 #[serde(rename_all = "camelCase")]

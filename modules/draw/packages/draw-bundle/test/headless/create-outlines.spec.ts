@@ -325,5 +325,66 @@ describe("draw conformance — create outlines (C-69, protocol 66)", () => {
       await h.host.document.undo();
       expect(await leafKinds()).toEqual(before);
     });
+
+    /** A frame of `text` in Lora over the first one, at `bounds`. */
+    const addFrame = async (
+      bounds: [number, number, number, number],
+      text: string,
+    ): Promise<ElementId> => {
+      const made = await h.host.document.mutate({
+        op: "insertTextFrame",
+        args: { pageId: "p", bounds },
+      });
+      if (!made.applied) throw new Error(JSON.stringify(made.error));
+      const id = made.createdId!;
+      const stories = await h.host.document.collection<{ selfId: string }>(
+        "stories",
+      );
+      const storyId = stories.find((x) => x.selfId !== "st")!.selfId;
+      const typed = await h.host.document.mutate({
+        op: "insertText",
+        args: { storyId, offset: 0, text },
+      } as never);
+      if (!typed.applied) throw new Error(JSON.stringify(typed.error));
+      return id;
+    };
+
+    it("a frame that lies over another converts its own text only (draw ADR 373)", async () => {
+      const over = await addFrame([300, 40, 380, 400], "Hoo");
+      const own = async (id: ElementId) =>
+        (await rawTextOutlines(h.host, id))!.runs.reduce(
+          (n, r) => n + r.glyphs,
+          0,
+        );
+      // The first frame's three letters stay three with a frame over it.
+      expect(await own(frame)).toBe(3);
+      expect(await own(over)).toBeLessThanOrEqual(3);
+    });
+
+    it("refuses, with nothing written, when some of the text would be lost", async () => {
+      // Words of 36 pt letters in a frame that shows one line of them.
+      const typed = await h.host.document.mutate({
+        op: "insertText",
+        args: { storyId: "st", offset: 0, text: "Ho Ho Ho Ho Ho Ho " },
+      } as never);
+      expect(typed.applied).toBe(true);
+      await h.host.document.mutate({
+        op: "setElementProperty",
+        args: {
+          elementId: frame,
+          path: "frameBounds",
+          value: { type: "bounds", value: [300, 40, 345, 110] },
+        },
+      } as never);
+      expect((await rawTextOutlines(h.host, frame))!.overset).toBe(true);
+      const before = await leafKinds();
+      await h.host.selection.set([frame]);
+      const counted = countingHost(h.host);
+      await expect(applyCreateOutlines(counted.host)).rejects.toThrow(
+        /does not fit its frame/,
+      );
+      expect(counted.work.mutations).toHaveLength(0);
+      expect(await leafKinds()).toEqual(before);
+    });
   });
 });

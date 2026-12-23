@@ -73,6 +73,13 @@ repeated here.
 
 ### Fixed
 
+- **Engine and Draw:** Pathfinder, Shape Builder, Live Paint and the region query combine moved,
+  turned and scaled shapes where they are drawn; they used the stored paths and ignored the
+  transforms.
+- **Draw:** Create outlines converts a frame's own letters, also when frames lie over each other,
+  and converts nothing when overset, stroked or threaded text would be lost.
+- **Draw:** Recolor keeps a gradient's kind, midpoints and opacity, reaches every appearance
+  layer, and leaves spot colors on their plates unless conversion is asked for.
 - **Viewer:** a `load` that resolves after `dispose()`, or after a later `load` started, no
   longer touches the session; overlapping loads bind the canvas once.
 - **Image:** a picture with a drop shadow, a glow, an overlay, a stroke or a satin effect no

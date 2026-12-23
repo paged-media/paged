@@ -30,9 +30,9 @@ use super::PathAnchorTriple;
 /// B-22 (protocol v57) — one face of a planar arrangement: a connected
 /// region of the plane whose containment signature is constant.
 ///
-/// Coordinates are in the same RAW path space `PathAnchors` reports
-/// (per-element `ItemTransform`s are not composed in — the arrangement
-/// runs on the anchors as stored, exactly like `pathfinderBoolean`).
+/// Coordinates are in the FIRST named element's own space, the one
+/// `PathAnchors` reports for it; the others are brought into it through
+/// their transforms (engine ADR 1504), as `pathfinderBoolean` does.
 #[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
 #[serde(rename_all = "camelCase")]

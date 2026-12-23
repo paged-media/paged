@@ -704,9 +704,10 @@ impl CanvasModel {
     /// build's glyph side-channel: each `GlyphRunEntry` names the exact
     /// `FillPath` command that draws the glyph, so the outline is that
     /// command's path through that command's transform — no second font
-    /// pass. A glyph belongs to the frame when its origin lies inside the
-    /// frame's page-space box (a threaded story's other frames, and
-    /// overset text, are excluded by construction).
+    /// pass. A glyph is the frame's when the build recorded it as that
+    /// frame's text (engine ADR 1503), wherever it was drawn: beside, above
+    /// or below another frame's. Overset text and the thread's other frames
+    /// are not in it, and the answer says that there are some.
     pub fn text_outlines(
         &self,
         id: &crate::element_selection::ElementId,
@@ -718,41 +719,43 @@ impl CanvasModel {
         let ElementId::TextFrame(raw) = id else {
             return None;
         };
-        let (bounds, item_transform, page_self) =
-            self.scene().spreads.iter().find_map(|parsed| {
-                let f = parsed
-                    .spread
-                    .text_frames
-                    .iter()
-                    .find(|f| f.self_id.as_deref() == Some(raw.as_str()))?;
-                let aabb = crate::hit::transform_bbox(f.bounds, f.item_transform);
-                let (cx, cy) = (
-                    (aabb.left + aabb.right) * 0.5,
-                    (aabb.top + aabb.bottom) * 0.5,
-                );
-                let page = parsed.spread.pages.iter().find(|p| {
-                    let pb = crate::hit::transform_bbox(p.bounds, p.item_transform);
-                    cx >= pb.left && cx <= pb.right && cy >= pb.top && cy <= pb.bottom
-                })?;
-                Some((f.bounds, f.item_transform, page.self_id.clone()?))
+        let (story, page_self) = self.scene().spreads.iter().find_map(|parsed| {
+            let f = parsed
+                .spread
+                .text_frames
+                .iter()
+                .find(|f| f.self_id.as_deref() == Some(raw.as_str()))?;
+            let aabb = crate::hit::transform_bbox(f.bounds, f.item_transform);
+            let (cx, cy) = (
+                (aabb.left + aabb.right) * 0.5,
+                (aabb.top + aabb.bottom) * 0.5,
+            );
+            let page = parsed.spread.pages.iter().find(|p| {
+                let pb = crate::hit::transform_bbox(p.bounds, p.item_transform);
+                cx >= pb.left && cx <= pb.right && cy >= pb.top && cy <= pb.bottom
             })?;
+            Some((f.parent_story.clone(), page.self_id.clone()?))
+        })?;
+        let thread = self
+            .scene()
+            .spreads
+            .iter()
+            .flat_map(|s| &s.spread.text_frames)
+            .filter(|f| story.is_some() && f.parent_story == story)
+            .filter_map(|f| f.self_id.clone())
+            .filter(|other| other != raw)
+            .map(ElementId::TextFrame)
+            .collect();
         let built = self.build_for_export().ok()?;
+        let overset = story
+            .as_deref()
+            .is_some_and(|id| built.diagnostics.overset_story_ids().contains(id));
         let bp = built.pages.iter().find(|p| p.id.as_str() == page_self)?;
-        let spread_box = crate::hit::transform_bbox(bounds, item_transform);
-        let (ox, oy) = bp.spread_origin;
-        let slack = 0.5;
-        let (l, t, r, b) = (
-            spread_box.left - ox - slack,
-            spread_box.top - oy - slack,
-            spread_box.right - ox + slack,
-            spread_box.bottom - oy + slack,
-        );
         let table = bp.list.glyph_runs.as_ref()?;
         let mut runs: Vec<TextOutlineRun> = Vec::new();
         let mut skipped = 0u32;
         for entry in &table.entries {
-            let (gx, gy) = (entry.transform.0[4], entry.transform.0[5]);
-            if !(gx >= l && gx <= r && gy >= t && gy <= b) {
+            if entry.owner.as_deref() != Some(raw.as_str()) {
                 continue;
             }
             let (rgb, cmyk) = match &entry.paint {
@@ -879,6 +882,8 @@ impl CanvasModel {
             page_id: bp.id.clone(),
             runs,
             skipped_glyphs: skipped,
+            overset,
+            thread,
         })
     }
 
@@ -1052,12 +1057,13 @@ impl CanvasModel {
     /// B-22 (v57) — `RequestPlanarRegions` accessor: the faces of the
     /// planar arrangement `ids` forms.
     ///
-    /// With `point` (raw path space, the `path_anchors` space) this
+    /// With `point` (the first id's own space, the one `path_anchors`
+    /// answers for it; engine ADR 1504, faces and gaps are in it too) this
     /// answers only the face under it — the Shape Builder hover query,
     /// which costs N point-in-path tests plus one materialisation
     /// instead of a full enumeration. Without it, every face comes back.
     ///
-    /// Geometry comes from `paged_mutate::apply::element_path_open`, the
+    /// Geometry comes from `paged_mutate::apply::arrangement_paths`, the
     /// very outline the region verbs read, so a face id reported here
     /// addresses exactly the face `pathfinderFaces` will build. Its open
     /// flags give each face its gaps (engine ADR 1395).
@@ -1074,19 +1080,15 @@ impl CanvasModel {
         if ids.is_empty() {
             return refuse("no elements named".to_string());
         }
-        let mut inputs: Vec<(Vec<paged_model::PathAnchor>, Vec<usize>)> =
-            Vec::with_capacity(ids.len());
-        let mut open: Vec<Vec<bool>> = Vec::with_capacity(ids.len());
-        for id in ids {
-            let node = element_to_node_id(id);
-            match paged_mutate::apply::element_path_open(self.scene(), &node) {
-                Some((anchors, starts, flags)) => {
-                    inputs.push((anchors, starts));
-                    open.push(flags);
-                }
-                None => return refuse(format!("{id:?} carries no path geometry")),
-            }
-        }
+        let nodes: Vec<_> = ids.iter().map(element_to_node_id).collect();
+        let paths = match paged_mutate::apply::arrangement_paths(self.scene(), &nodes) {
+            Ok(paths) => paths,
+            Err((i, why)) => return refuse(format!("{:?}: {why}", ids[i])),
+        };
+        let (inputs, open): (Vec<_>, Vec<_>) = paths
+            .into_iter()
+            .map(|(anchors, starts, open)| ((anchors, starts), open))
+            .unzip();
         let to_wire = |face: paged_mutate::planar::PlanarFace| PlanarFaceWire {
             id: face.id,
             signature: face.signature.iter().map(|i| *i as u32).collect(),

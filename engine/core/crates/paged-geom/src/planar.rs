@@ -77,10 +77,9 @@
 //!
 //! # Coordinate space
 //!
-//! Paths are combined in RAW path space (the anchors as stored), exactly
-//! like [`crate::pathfinder`] — per-element `ItemTransform`s are not
-//! composed in. Inputs with different transforms therefore arrange
-//! approximately; that is the same residual `pathfinderBoolean` carries.
+//! The paths are combined as given, exactly like [`crate::pathfinder`]:
+//! the caller brings them into one space (`paged-mutate`'s verbs and the
+//! planar query use the first item's own, engine ADR 1504).
 //!
 //! # Residuals
 //!

@@ -1390,7 +1390,8 @@ fn apply_pathfinder(
         Vec::with_capacity(1 + others.len());
     for node in std::iter::once(kept).chain(others.iter()) {
         let (anchors, starts) = read_path(doc, node)?;
-        inputs.push((anchors, starts));
+        let way = planar_ops::way_between(doc, kept, node)?;
+        inputs.push((shared_space::into_shared(way, anchors), starts));
     }
     // 2. Run the boolean.
     let internal_kind = match kind {
@@ -1696,12 +1697,13 @@ mod field_runs;
 mod path_topology;
 mod place_image;
 mod planar_ops;
+mod shared_space;
 
 /// `NodeSpec::Table::to_parse_table` mints its cells through the same
 /// helper the row / column inserts use, so a table's first cells and
 /// every cell added to it later wear the same InDesign defaults.
 pub(crate) use path_topology::new_table_cell;
-pub use planar_ops::{element_path, element_path_open};
+pub use planar_ops::{arrangement_paths, ArrangementPath};
 mod relink_image;
 mod remove_node;
 mod reorder;

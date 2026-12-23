@@ -86,6 +86,10 @@ fn two_squares() -> (Document, Vec<NodeId>) {
     let b = NodeId::Rectangle(ids[1].clone());
     set_rect_path(&mut doc, &a, 0.0, 0.0, 20.0, 20.0);
     set_rect_path(&mut doc, &b, 10.0, 10.0, 30.0, 30.0);
+    // The fixture turns one and moves the other: here they lie as stored.
+    for r in &mut doc.spreads[0].spread.rectangles {
+        r.item_transform = None;
+    }
     (doc, vec![a, b])
 }
 
@@ -344,6 +348,9 @@ fn trim_deletes_an_object_that_is_completely_hidden() {
     let b = NodeId::Rectangle(ids[1].clone());
     set_rect_path(&mut doc, &a, 0.0, 0.0, 40.0, 40.0);
     set_rect_path(&mut doc, &b, 10.0, 10.0, 20.0, 20.0);
+    for r in &mut doc.spreads[0].spread.rectangles {
+        r.item_transform = None;
+    }
     let after = assert_one_undo_restores(
         &mut doc,
         Operation::PathfinderRegion {
@@ -640,4 +647,147 @@ fn divide_redo_reproduces_the_result() {
     let undone = apply(&mut doc, &applied.inverse).expect("undo");
     apply(&mut doc, &undone.inverse).expect("redo");
     assert_eq!(snapshot(&doc), after, "redo reproduces the result exactly");
+}
+
+// ---------------------------------------------------------------------------
+// Transforms (engine ADR 1504)
+// ---------------------------------------------------------------------------
+
+fn set_transform(doc: &mut Document, node: &NodeId, m: [f32; 6]) {
+    let raw = node.self_id().to_string();
+    let rect = doc.spreads[0]
+        .spread
+        .rectangles
+        .iter_mut()
+        .find(|r| r.self_id.as_deref() == Some(raw.as_str()))
+        .expect("rectangle");
+    rect.item_transform = Some(m);
+}
+
+fn drawn_area(anchors: &[paged_model::PathAnchor], m: Option<[f32; 6]>) -> f32 {
+    let m = m.unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+    let at = |p: (f32, f32)| {
+        (
+            m[0] * p.0 + m[2] * p.1 + m[4],
+            m[1] * p.0 + m[3] * p.1 + m[5],
+        )
+    };
+    let pts: Vec<_> = anchors.iter().map(|a| at(a.anchor)).collect();
+    (0..pts.len())
+        .map(|i| {
+            let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+            a.0 * b.1 - b.0 * a.1
+        })
+        .sum::<f32>()
+        .abs()
+        * 0.5
+}
+
+/// Every filled item of spread 0 that carries an anchor table, as drawn.
+fn drawn(doc: &Document) -> Vec<f32> {
+    let s = &doc.spreads[0].spread;
+    let mut areas: Vec<f32> = s
+        .rectangles
+        .iter()
+        .filter(|r| !r.anchors.is_empty())
+        .map(|r| drawn_area(&r.anchors, r.item_transform))
+        .chain(
+            s.polygons
+                .iter()
+                .map(|p| drawn_area(&p.anchors, p.item_transform)),
+        )
+        .collect();
+    areas.sort_by(f32::total_cmp);
+    areas
+}
+
+/// Two 60 pt squares with the same stored path, the second moved 30 pt by
+/// its transform: they are drawn half over each other.
+fn two_moved_squares() -> (Document, Vec<NodeId>) {
+    let (mut doc, ids) = two_squares();
+    for id in &ids {
+        set_rect_path(&mut doc, id, 0.0, 0.0, 60.0, 60.0);
+    }
+    set_transform(&mut doc, &ids[1], [1.0, 0.0, 0.0, 1.0, 30.0, 0.0]);
+    (doc, ids)
+}
+
+#[test]
+fn divide_cuts_items_where_their_transforms_draw_them() {
+    let (mut doc, ids) = two_moved_squares();
+    assert_one_undo_restores(
+        &mut doc,
+        Operation::PathfinderRegion {
+            elements: ids,
+            verb: PathfinderRegionVerb::Divide,
+        },
+    );
+}
+
+#[test]
+fn divide_of_moved_squares_draws_three_equal_faces() {
+    for (first, second) in [
+        // The second moved, the first moved, and both turned with it.
+        (None, [1.0, 0.0, 0.0, 1.0, 30.0, 0.0]),
+        (
+            Some([1.0, 0.0, 0.0, 1.0, -30.0, 0.0]),
+            [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+        ),
+        (
+            Some([0.0, 1.0, -1.0, 0.0, 5.0, 7.0]),
+            [0.0, 1.0, -1.0, 0.0, 5.0, 37.0],
+        ),
+    ] {
+        let (mut doc, ids) = two_moved_squares();
+        if let Some(m) = first {
+            set_transform(&mut doc, &ids[0], m);
+        }
+        set_transform(&mut doc, &ids[1], second);
+        apply(
+            &mut doc,
+            &Operation::PathfinderRegion {
+                elements: ids,
+                verb: PathfinderRegionVerb::Divide,
+            },
+        )
+        .expect("divide");
+        let areas = drawn(&doc);
+        assert_eq!(areas.len(), 3, "{first:?}: {areas:?}");
+        assert!(
+            areas.iter().all(|a| (a - 1800.0).abs() < 1.0),
+            "{first:?}: {areas:?}"
+        );
+    }
+}
+
+#[test]
+fn a_union_of_moved_squares_is_the_shape_they_draw() {
+    let (mut doc, ids) = two_moved_squares();
+    apply(
+        &mut doc,
+        &Operation::PathfinderBoolean {
+            kept: ids[0].clone(),
+            others: vec![ids[1].clone()],
+            op_kind: paged_mutate::PathfinderKind::Union,
+        },
+    )
+    .expect("union");
+    let areas = drawn(&doc);
+    assert_eq!(areas.len(), 1);
+    assert!((areas[0] - 5400.0).abs() < 1.0, "{areas:?}");
+}
+
+#[test]
+fn an_item_a_transform_flattens_is_refused_by_name() {
+    let (mut doc, ids) = two_moved_squares();
+    set_transform(&mut doc, &ids[1], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+    let err = apply(
+        &mut doc,
+        &Operation::PathfinderRegion {
+            elements: ids,
+            verb: PathfinderRegionVerb::Divide,
+        },
+    )
+    .expect_err("refused");
+    assert!(err.to_string().contains("flattens"), "{err}");
 }

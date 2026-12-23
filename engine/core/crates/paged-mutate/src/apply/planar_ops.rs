@@ -68,6 +68,7 @@ use crate::planar::{
 
 use super::apply_inner;
 use super::helpers::spread_parent_id;
+use super::shared_space::{into_own, into_shared, to_shared, ToShared};
 
 /// IDML's "no paint" swatch. Trim / Merge / Crop drop strokes (that is
 /// Illustrator's documented behaviour for all three), and this is the
@@ -420,6 +421,8 @@ fn materialize(
     let mut children: Vec<Operation> = Vec::new();
     for result in &plan.results {
         let owner = &inputs[result.owner.min(inputs.len() - 1)];
+        // Back from the shared space into the keeper's, once.
+        let anchors = into_own(owner.way, &result.anchors);
         let reuse = plan.reuse_inputs && owner.writable && !carried[result.owner];
         if reuse {
             carried[result.owner] = true;
@@ -428,13 +431,7 @@ fn materialize(
                 path: PropertyPath::ClosePath,
                 value: Value::ClosePath {
                     subpath: None,
-                    prev_anchors: Some(
-                        result
-                            .anchors
-                            .iter()
-                            .map(PathAnchorSpec::from_parse)
-                            .collect(),
-                    ),
+                    prev_anchors: Some(anchors.iter().map(PathAnchorSpec::from_parse).collect()),
                     prev_subpath_starts: Some(result.subpath_starts.clone()),
                     prev_subpath_open: Some(result.subpath_open.clone()),
                 },
@@ -442,7 +439,7 @@ fn materialize(
             children.push(Operation::SetProperty {
                 node: owner.node.clone(),
                 path: PropertyPath::FrameBounds,
-                value: Value::Bounds(bounds_of(&result.anchors)),
+                value: Value::Bounds(bounds_of(&anchors)),
             });
             if plan.drop_stroke {
                 children.push(Operation::SetProperty {
@@ -462,12 +459,8 @@ fn materialize(
                     position,
                     NodeSpec::Polygon {
                         self_id,
-                        bounds: bounds_of(&result.anchors),
-                        anchors: result
-                            .anchors
-                            .iter()
-                            .map(PathAnchorSpec::from_parse)
-                            .collect(),
+                        bounds: bounds_of(&anchors),
+                        anchors: anchors.iter().map(PathAnchorSpec::from_parse).collect(),
                         subpath_starts: result.subpath_starts.clone(),
                         subpath_open: result.subpath_open.clone(),
                         fill_color: owner.fill.clone(),
@@ -488,12 +481,8 @@ fn materialize(
                     position,
                     NodeSpec::GraphicLine {
                         self_id,
-                        bounds: bounds_of(&result.anchors),
-                        anchors: result
-                            .anchors
-                            .iter()
-                            .map(PathAnchorSpec::from_parse)
-                            .collect(),
+                        bounds: bounds_of(&anchors),
+                        anchors: anchors.iter().map(PathAnchorSpec::from_parse).collect(),
                         subpath_starts: result.subpath_starts.clone(),
                         subpath_open: result.subpath_open.clone(),
                         // "Converts fills to strokes": the segment is
@@ -567,6 +556,9 @@ struct ElementInfo {
     stroke: Option<String>,
     weight: Option<f32>,
     transform: Option<[f32; 6]>,
+    /// The way into the space the inputs share (engine ADR 1504); `path` is
+    /// in it once [`gather`] or [`arrangement_paths`] has run.
+    way: Option<ToShared>,
     /// Per-subpath open flags of the stored anchors (empty: all closed).
     open: Vec<bool>,
     /// Whether the kind can be rewritten in place — the four kinds
@@ -602,6 +594,7 @@ fn gather(doc: &Document, elements: &[NodeId]) -> Result<Vec<ElementInfo>, Opera
         let info = locate(doc, node).ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
         out.push(info);
     }
+    share_space(&mut out).map_err(|(i, reason)| invalid(&elements[i], reason.to_string()))?;
     // The arrangement is planar: every input has to live on one spread.
     let spread = out[0].spread.clone();
     if out.iter().any(|i| i.spread != spread) {
@@ -613,30 +606,51 @@ fn gather(doc: &Document, elements: &[NodeId]) -> Result<Vec<ElementInfo>, Opera
     Ok(out)
 }
 
-/// B-22 — one element's path in the RAW anchor space the planar kernel
-/// works in, with the bounds-rectangle fallback a primitive frame needs.
-/// Public (re-exported from [`crate::apply`]) so the canvas read door
-/// can build an arrangement without re-implementing the per-kind
-/// lookup — the door and the ops MUST see identical geometry or a
-/// hovered face id would not address the face the verb produces.
-pub fn element_path(
-    doc: &Document,
-    node: &NodeId,
-) -> Option<(Vec<paged_model::PathAnchor>, Vec<usize>)> {
-    locate(doc, node).map(|info| info.path)
+/// Bring every input's path into the first one's space.
+fn share_space(inputs: &mut [ElementInfo]) -> Result<(), (usize, &'static str)> {
+    let first = inputs.first().and_then(|i| i.transform);
+    for (i, input) in inputs.iter_mut().enumerate() {
+        input.way = to_shared(first, input.transform).map_err(|e| (i, e))?;
+        input.path.0 = into_shared(input.way, std::mem::take(&mut input.path.0));
+    }
+    Ok(())
 }
 
-/// [`element_path`] with the per-subpath OPEN flags beside it (engine ADR
-/// 1395: the planar query reports the gaps an open subpath leaves). An
-/// outline a vector effect drew, an Oval and a bounds-only frame read as
-/// closed: the flags describe the anchors the item stores, not an
-/// effect's output.
-#[allow(clippy::type_complexity)]
-pub fn element_path_open(
+/// The way from `item`'s own space into `first`'s, for `pathfinderBoolean`.
+pub(super) fn way_between(
     doc: &Document,
-    node: &NodeId,
-) -> Option<(Vec<paged_model::PathAnchor>, Vec<usize>, Vec<bool>)> {
-    locate(doc, node).map(|info| (info.path.0, info.path.1, info.open))
+    first: &NodeId,
+    item: &NodeId,
+) -> Result<Option<ToShared>, OperationError> {
+    let of = |node: &NodeId| locate_source(doc, node).and_then(|i| i.transform);
+    to_shared(of(first), of(item)).map_err(|e| invalid(item, e.to_string()))
+}
+
+/// One arrangement input: its anchors, where its subpaths start, and which
+/// of them are OPEN (engine ADR 1395: the planar query reports the gaps an
+/// open subpath leaves). An outline a vector effect drew, an Oval and a
+/// bounds-only frame read as closed.
+pub type ArrangementPath = (Vec<paged_model::PathAnchor>, Vec<usize>, Vec<bool>);
+
+/// The paths `nodes` put into an arrangement, in the FIRST node's own space
+/// (engine ADR 1504), the space `pathAnchors` answers for it. The read door
+/// and the verbs both take them from here: they MUST see the same geometry,
+/// or a face id the door reported would not name the face the verb builds.
+/// `Err` names the node with no path, or one a transform flattens.
+pub fn arrangement_paths(
+    doc: &Document,
+    nodes: &[NodeId],
+) -> Result<Vec<ArrangementPath>, (usize, &'static str)> {
+    let mut inputs = nodes
+        .iter()
+        .enumerate()
+        .map(|(i, node)| locate(doc, node).ok_or((i, "it carries no path geometry")))
+        .collect::<Result<Vec<_>, _>>()?;
+    share_space(&mut inputs)?;
+    Ok(inputs
+        .into_iter()
+        .map(|i| (i.path.0, i.path.1, i.open))
+        .collect())
 }
 
 fn locate(doc: &Document, node: &NodeId) -> Option<ElementInfo> {
@@ -667,6 +681,7 @@ fn locate_source(doc: &Document, node: &NodeId) -> Option<ElementInfo> {
                     stroke: f.stroke_color.clone(),
                     weight: f.stroke_weight,
                     transform: f.item_transform,
+                    way: None,
                     open: open_flags(&f.anchors, &f.subpath_open),
                     writable: true,
                     clears_path_before_remove: true,
@@ -683,6 +698,7 @@ fn locate_source(doc: &Document, node: &NodeId) -> Option<ElementInfo> {
                     stroke: f.stroke_color.clone(),
                     weight: f.stroke_weight,
                     transform: f.item_transform,
+                    way: None,
                     open: open_flags(&f.anchors, &f.subpath_open),
                     writable: true,
                     clears_path_before_remove: true,
@@ -701,6 +717,7 @@ fn locate_source(doc: &Document, node: &NodeId) -> Option<ElementInfo> {
                     stroke: f.stroke_color.clone(),
                     weight: f.stroke_weight,
                     transform: f.item_transform,
+                    way: None,
                     open: Vec::new(),
                     writable: false,
                     clears_path_before_remove: false,
@@ -717,6 +734,7 @@ fn locate_source(doc: &Document, node: &NodeId) -> Option<ElementInfo> {
                     stroke: f.stroke_color.clone(),
                     weight: f.stroke_weight,
                     transform: f.item_transform,
+                    way: None,
                     open: open_flags(&f.anchors, &f.subpath_open),
                     writable: true,
                     clears_path_before_remove: false,
@@ -733,6 +751,7 @@ fn locate_source(doc: &Document, node: &NodeId) -> Option<ElementInfo> {
                     stroke: f.stroke_color.clone(),
                     weight: f.stroke_weight,
                     transform: f.item_transform,
+                    way: None,
                     open: open_flags(&f.anchors, &f.subpath_open),
                     writable: true,
                     clears_path_before_remove: false,

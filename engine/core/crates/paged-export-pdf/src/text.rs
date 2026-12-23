@@ -516,6 +516,7 @@ mod tests {
             text: None,
             is_stroke: false,
             structure: None,
+            owner: None,
         };
         emit_text_slice(&mut content, "F1", 12.0, 1000.0, &[(&entry, 1, None)]);
         let ops = String::from_utf8(content.finish().to_vec()).unwrap();
@@ -558,6 +559,7 @@ mod tests {
             text: Some("fl".into()),
             is_stroke: false,
             structure: None,
+            owner: None,
         };
         assert_eq!(glyph_text(&entry).as_deref(), Some("fl"));
         let mut content = Content::new();
