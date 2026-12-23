@@ -1465,6 +1465,7 @@
   "shell.pageSelection.selected": "Ausgewählte Seiten: {pages}",
   "shell.pageSelection.selectedShort": "Ausgewählte Seiten",
   "shell.pageSelection.objects": "Ausgewählte Objekte",
+  "shell.pageSelection.objectsOn": "Ausgewählte Objekte: {pages}",
   "shell.pageSelection.page": "Seite {range}",
   "shell.pageSelection.pages": "Seiten {range}",
   "shell.pageSelection.pageTitle": "Seite {range}",

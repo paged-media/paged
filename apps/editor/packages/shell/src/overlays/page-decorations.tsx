@@ -43,8 +43,15 @@ const M = defineMessages("shell.pageDecorations", {
   captionNamed: "{noun} {n}",
 });
 
-/** The pasteboard a caption needs under its page, CSS px. */
-export const CAPTION_ROOM_PX = 18;
+/** A caption's baseline under its page, CSS px: its 11 px type hangs from
+ *  about 3 px under the edge to about 14 px (the descender of "Page"). */
+export const CAPTION_BASELINE_PX = 11;
+
+/** The pasteboard a caption needs under its page, CSS px: its own 14 px
+ *  and 8 px clear of the page below, more than twice its 3 px from its
+ *  own page, so it reads as the caption of the page above it and never
+ *  of the next one. */
+export const CAPTION_ROOM_PX = 22;
 
 interface CaptionRect {
   x: number;
@@ -55,7 +62,7 @@ interface CaptionRect {
 
 /**
  * Where page `i`'s caption goes (editor ADR "Page lenses and semantic
- * zoom", UX audit F-57): under the page while `CAPTION_ROOM_PX` of
+ * zoom", UX audit F-57): close under the page while `CAPTION_ROOM_PX` of
  * pasteboard is free below it at `scale`, else beside its top corner,
  * outside the page, so it never lies on another page's content (the 24 pt
  * between two spreads are 2 px at 10 %): its left side, or its right one
@@ -175,7 +182,7 @@ function PageDecorationsRender(props: OverlayProps) {
       side: { x: r.x - 8 * inv, anchor: "end" as const },
       right: { x: r.x + r.w + 8 * inv, anchor: "start" as const },
     }[place];
-    const y = below ? r.y + r.h + 14 * inv : r.y + 11 * inv;
+    const y = r.y + (below ? r.h : 0) + CAPTION_BASELINE_PX * inv;
     out.push(
       <g
         key={`caption:${pageId}`}

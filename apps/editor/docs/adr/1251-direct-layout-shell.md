@@ -324,3 +324,16 @@ default changed and the first body left in the same release.
 Evidence: `apps/canvas/test/shell/` (`direct-layout`, `direct-layout-workspaces`, `regions`,
 `features`, `keyboard-focus`, `menu-tree`), `apps/canvas/test/unit/profiles/apply.test.ts`,
 `packages/shell/test/settings/cockpit-{docks,layout}.test.ts` (the migration).
+
+## Amendment 2026-12-23: the breadcrumb's page is the selection's
+
+With a picture on page 7 selected and pages 6–7 in view, the document row read "Page 6 ›
+1 object": the page crumb named the page in view, and a breadcrumb reads as what holds what. The
+brief's trail is the document, the page the selection is on and the selection ("Issue 04 →
+Page 7 → Paper fold", study 07.08). With objects selected the page crumb names the pages they lie
+on (`placedGeometry`, so a pasteboard item counts on the page nearest it), "Page 7" or
+"Pages 6–7", without the eye, titled "Selected objects: page 7"; with nothing selected it is the
+page in view, with its eye, as before. The shelf's navigator still shows the viewed spread. The
+pages picked in the Pages panel are not where the selection is: their crumb follows the trail,
+after a divider, instead of standing between the page and the selection. Evidence:
+`apps/canvas/test/shell/direct-layout-concepts.dom.test.tsx`.

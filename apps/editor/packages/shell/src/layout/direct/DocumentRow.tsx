@@ -24,8 +24,11 @@
 //                                                 · Undo Redo · Proof ▾
 //
 // · The breadcrumb opens with the document chip (the name, the
-//   load's stage, the engine's state), then the page in view, then the
-//   selection.
+//   load's stage, the engine's state), then the page, then the
+//   selection: the page the selected objects lie on (Direct Layout 07.08,
+//   "Issue 04 → Page 7 → Paper fold"), or without a selection the page in
+//   view, with its eye. The pages picked in the Pages panel follow the
+//   trail apart from it: they are not where the selection is.
 // · The save status is the editor's one SaveStatus (editor ADR 1203); the
 //   publication's readiness follows it when the document carries a
 //   contract (editor ADR 1236).
@@ -104,13 +107,17 @@ export function DocumentRow({ status }: { status?: string }) {
 function Breadcrumb({ status }: { status?: string }) {
   const strings = useStrings();
   const page = useCurrentPage();
-  const { elementSelection } = useSelection();
+  const { elementSelection, placedGeometry } = useSelection();
   const selected = elementSelection.length;
   // The three concepts, each with its own mark: the viewed spread (an eye),
   // the page selection (a page) and the object selection (a frame).
   const viewed = useViewedSpread();
   const picked = usePageSelection();
   const order = (useOptionalDocument()?.handle?.pageIds ?? []).map(String);
+  // The pages the selected objects lie on (a pasteboard item on the page
+  // nearest it), in document order.
+  const lying = new Set(placedGeometry.map((g) => g.pageId).filter(Boolean));
+  const holding = selected > 0 ? order.filter((id) => lying.has(id)) : [];
   return (
     <nav
       aria-label={strings.t(DL.breadcrumb)}
@@ -122,31 +129,37 @@ function Breadcrumb({ status }: { status?: string }) {
         <li style={crumbStyle} data-dl-crumb="name">
           <DocumentName status={status} />
         </li>
-        {page.count > 0 && page.index >= 0 && (
-          <li style={crumbStyle} data-dl-crumb="page">
+        {holding.length > 0 ? (
+          <li
+            style={crumbStyle}
+            data-dl-crumb="page"
+            data-dl-crumb-pages={holding.join(" ")}
+            title={strings.t(PAGE_SELECTION.objectsOn, {
+              pages: pagesPhrase(holding, order),
+            })}
+          >
             <Separator />
-            <Icon
-              name="ui-eye"
-              size={12}
-              title={strings.t(PAGE_SELECTION.viewed, {
-                pages: pagesPhrase(viewed.pageIds, order),
-              })}
-            />
             <span className="pg-value">
-              {strings.t(DL.page, { number: page.index + 1 })}
+              {pagesPhrase(holding, order, true)}
             </span>
           </li>
-        )}
-        {picked.length > 0 && (
-          <li style={crumbStyle} data-dl-crumb="pages">
-            <Separator />
-            <Icon
-              name="ui-page"
-              size={12}
-              title={strings.t(PAGE_SELECTION.selectedShort)}
-            />
-            <span className="pg-value">{pagesPhrase(picked, order, true)}</span>
-          </li>
+        ) : (
+          page.count > 0 &&
+          page.index >= 0 && (
+            <li style={crumbStyle} data-dl-crumb="page">
+              <Separator />
+              <Icon
+                name="ui-eye"
+                size={12}
+                title={strings.t(PAGE_SELECTION.viewed, {
+                  pages: pagesPhrase(viewed.pageIds, order),
+                })}
+              />
+              <span className="pg-value">
+                {strings.t(DL.page, { number: page.index + 1 })}
+              </span>
+            </li>
+          )
         )}
         {selected > 0 && (
           <li style={crumbStyle} data-dl-crumb="selection">
@@ -159,6 +172,17 @@ function Breadcrumb({ status }: { status?: string }) {
             <span aria-current="location">
               {strings.t(DL.selectedItems, { count: selected })}
             </span>
+          </li>
+        )}
+        {picked.length > 0 && (
+          <li style={crumbStyle} data-dl-crumb="pages">
+            <span style={dividerStyle} aria-hidden />
+            <Icon
+              name="ui-page"
+              size={12}
+              title={strings.t(PAGE_SELECTION.selectedShort)}
+            />
+            <span className="pg-value">{pagesPhrase(picked, order, true)}</span>
           </li>
         )}
       </ol>
