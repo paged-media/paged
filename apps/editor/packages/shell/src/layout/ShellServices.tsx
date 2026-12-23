@@ -37,6 +37,7 @@ import { ExportPdfDialog } from "../chrome/export-pdf/ExportPdfDialog";
 import { FeedbackToasts } from "../chrome/FeedbackToasts";
 import { FileConflictDialog } from "../chrome/file-dialogs/FileConflictDialog";
 import { SaveWorkingCopyDialog } from "../chrome/file-dialogs/SaveWorkingCopyDialog";
+import { UnpreparedDialog } from "../chrome/file-dialogs/UnpreparedDialog";
 import { NewDocumentDialog } from "../chrome/NewDocumentDialog";
 import { RecoveryPrompt } from "../chrome/RecoveryPrompt";
 import { ReplaceDocumentPrompt } from "../chrome/ReplaceDocumentPrompt";
@@ -134,6 +135,7 @@ export function ShellServices({ sinks }: { sinks: ShellSinks }) {
         id="save-dialogs"
         name={strings.t(DIALOG_NAMES.saveDialog)}
       >
+        <UnpreparedDialog />
         <SaveWorkingCopyDialog />
         <FileConflictDialog />
       </DialogErrorBoundary>

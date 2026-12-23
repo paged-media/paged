@@ -22,7 +22,7 @@
 //   · parts.delete over the binary lane and the JSON message;
 //   · widgets.ColorPicker: the flag tracks the host injection, the fallback
 //     is always present;
-//   · document.onWillSave: awaited, errors contained, inert without backend;
+//   · document.onWillSave: awaited, failures handed on, inert without backend;
 //   · shell.enterEditContext: own registered types only;
 //   · tools.settings: own tools only, read + subscribe;
 //   · document.mutateWithBytes: the binary commit lane when the host wires
@@ -265,7 +265,7 @@ describe("widgets.ColorPicker", () => {
 });
 
 describe("document.onWillSave", () => {
-  it("is awaited by the host and contains a listener's error", async () => {
+  it("is awaited by the host, and a listener's failure reaches it after the others ran", async () => {
     const fake = makeFakeEditor();
     const willSave = inMemoryWillSave();
     const errors: string[] = [];
@@ -282,7 +282,7 @@ describe("document.onWillSave", () => {
     host.document.onWillSave(() => {
       throw new Error("boom");
     });
-    await willSave.fire();
+    await expect(willSave.fire()).rejects.toThrow("boom");
     order.push("saved");
     expect(order).toEqual(["committed paged", "saved"]);
     expect(errors.some((m) => m.includes("boom"))).toBe(true);

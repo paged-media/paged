@@ -140,10 +140,8 @@ function targetName(d: SaveDestination | null, strings: Strings): string {
   }
 }
 
-function note(n: SaveNote, strings: Strings): string {
-  return n.kind === "library-failed"
-    ? strings.t(SAVE_STATUS.libraryFailed)
-    : strings.t(SAVE_STATUS.notPrepared, { plugin: n.plugin });
+function note(_n: SaveNote, strings: Strings): string {
+  return strings.t(SAVE_STATUS.libraryFailed);
 }
 
 /** Retry runs the save the replace question's Save runs (the app's Cmd+S):

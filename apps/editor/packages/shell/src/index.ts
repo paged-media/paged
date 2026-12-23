@@ -1760,6 +1760,16 @@ export {
   type WorkingCopyPurpose,
   type WorkingCopyRequest,
 } from "./state/save-dialogs";
+// Editor ADR 1257 — work a module could not put in the document.
+export {
+  askUnprepared,
+  attachUnpreparedSurface,
+  currentUnprepared,
+  type PendingUnprepared,
+  type PreparePurpose,
+  type UnpreparedAnswer,
+} from "./state/unprepared";
+export { UnpreparedDialog } from "./chrome/file-dialogs/UnpreparedDialog";
 export { SaveWorkingCopyDialog } from "./chrome/file-dialogs/SaveWorkingCopyDialog";
 export { FileConflictDialog } from "./chrome/file-dialogs/FileConflictDialog";
 

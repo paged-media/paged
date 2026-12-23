@@ -426,8 +426,11 @@ export interface DocumentSurface
    * Called before the host serialises the document to a file, and before
    * it shows another open document in its place; the save, or the switch,
    * WAITS for the returned promise, so a bundle can commit pending state
-   * (write parts, bake pixels) first. An error is logged and does not
-   * stop it. Probe `supports("document.onWillSave@1")`: without a
+   * (write parts, bake pixels) first. Reject when that state could NOT be
+   * put in the document: the host then asks the person whether to try
+   * again, keep editing or go on without it, and shows the error's message
+   * as the reason, so word it for them. The other bundles' listeners still
+   * run. Probe `supports("document.onWillSave@1")`: without a
    * host backend the listener is held but never called.
    */
   onWillSave(listener: (e: WillSaveEvent) => void | Promise<void>): Disposable;

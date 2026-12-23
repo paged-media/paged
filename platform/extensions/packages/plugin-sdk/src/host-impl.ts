@@ -3600,9 +3600,8 @@ export function createBundleHost(
       }
     },
     ...documentEvents.surface,
-    // Protocol 66 batch — the save hook. The host awaits every
-    // registered listener before it serialises the document; the wrapper
-    // makes a bundle's failure a logged event, never a failed save.
+    // Protocol 66 batch — the save hook, awaited before the document is
+    // serialised. A failure is logged and handed on: the host asks.
     onWillSave(listener) {
       const backend = options?.willSave;
       if (!backend) {
@@ -3615,6 +3614,7 @@ export function createBundleHost(
           await listener(e);
         } catch (err) {
           log.error(`document.onWillSave listener failed: ${String(err)}`);
+          throw err;
         }
       };
       return store.add(backend.register(manifest.id, wrapped));

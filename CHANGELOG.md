@@ -78,6 +78,9 @@ repeated here.
   a new adjustment layer is applied once; Save writes the image as it is now, never bytes
   staged earlier; Cancel in a filter dialog leaves redo and the unsaved state as they were;
   the PSD section and the Layers panel edit the same layers.
+- **Editor:** when a module cannot put its open work into the document (an image being edited,
+  cells just typed), Save, Save a copy, the embedding API's `save()` and a switch to another
+  tab ask what to do. They used to go on without it, and the header said "Saved".
 - **Draw:** an SVG, DXF, Illustrator or EPS file that cannot be imported says so, with the
   reason; it was reported as imported.
 - **Engine:** a native part that cannot be read is refused or reported, never silently

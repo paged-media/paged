@@ -108,6 +108,8 @@ export interface DocumentSessionsSnapshot {
 
 /** Why a document leaves the screen: another takes its place, or it goes. */
 export type LeaveReason = "switch" | "close";
+/** Answers `false` to stay: its work is not in the document, and the person
+ *  chose to keep it (editor ADR 1257). */
 export type LeaveListener = (reason: LeaveReason) => void | Promise<unknown>;
 
 /** Why the document on screen changed. */
@@ -194,9 +196,13 @@ const SESSIONS = scoped("documentSessions", (editor): Registry => {
   const ended = createEmitter<DocumentSession>();
   const leaving = new Set<LeaveListener>();
   /** Let who works in the document on screen finish there. One that fails
-   *  has said so itself: it does not keep the user where they are. */
-  const leave = async (reason: LeaveReason): Promise<void> => {
-    await Promise.allSettled([...leaving].map(async (l) => l(reason)));
+   *  has said so itself: it does not keep the user where they are. False
+   *  when one of them stays. */
+  const leave = async (reason: LeaveReason): Promise<boolean> => {
+    const left = await Promise.allSettled(
+      [...leaving].map(async (l) => l(reason)),
+    );
+    return !left.some((r) => r.status === "fulfilled" && r.value === false);
   };
 
   const make = (scope: EditorScope, client: CanvasClient): DocumentSession => {
@@ -250,8 +256,7 @@ const SESSIONS = scoped("documentSessions", (editor): Registry => {
       if (turn !== turns) return false;
     }
     if (key !== state.active.key && leaving.size > 0) {
-      await leave("switch");
-      if (turn !== turns) return false;
+      if (!(await leave("switch")) || turn !== turns) return false;
     }
     const next = state.open.find((s) => s.key === key);
     if (!next) return false;

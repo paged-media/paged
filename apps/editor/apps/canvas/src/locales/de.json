@@ -6519,5 +6519,7 @@
   "app.swatchesBrowser.deleteQuestion": "{count, plural, one {Das Farbfeld {name} löschen?} other {# Farbfelder löschen?}}",
   "app.swatchesBrowser.deleteDetails": "{count, plural, one {Damit gefärbte Objekte verlieren diese Farbe. Rückgängig bringt es zurück.} other {Damit gefärbte Objekte verlieren diese Farben. Rückgängig bringt sie zurück.}}",
   "app.swatchesBrowser.noDeletion": "Der aktive Inhaltstyp unterstützt das Löschen von Farbfeldern nicht",
-  "app.swatchesBrowser.reserved": "{name} gehört zu jedem Dokument und kann nicht gelöscht werden."
+  "app.swatchesBrowser.reserved": "{name} gehört zu jedem Dokument und kann nicht gelöscht werden.",
+  "app.prepareDocument.notPrepared": "Ein Teil der Arbeit ist noch nicht im Dokument: {reason}",
+  "app.prepareDocument.slow": "es dauerte zu lange"
 }

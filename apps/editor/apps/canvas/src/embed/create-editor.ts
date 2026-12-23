@@ -107,6 +107,7 @@ import {
   type Submission,
   type SubmitAck,
 } from "./submission";
+import { prepareDocument } from "../app/prepare-document";
 import { assertProfileResolves } from "../profiles/refuse";
 import {
   catalogUrl,
@@ -643,7 +644,12 @@ export async function createEditor(
         replace: true,
       });
     },
-    save: () => documents.active().client.exportPaged(),
+    async save() {
+      const { willSave } = mounted.instance.services;
+      const prepared = await prepareDocument(paged.scope, willSave, "host");
+      if (prepared !== "ready") throw new DOMException("kept", "AbortError");
+      return documents.active().client.exportPaged();
+    },
     async exportPdf(options = {}) {
       // The one permission check (editor ADR 1253): the API asks what
       // File ▸ Export asks; the engine refuses it too, for the session's

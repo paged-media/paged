@@ -37,6 +37,7 @@ import {
   type PagedEditor,
 } from "@paged-media/shell";
 
+import { prepareDocument } from "../app/prepare-document";
 import type { WillSaveRegistry } from "./plugin-will-save";
 
 /** What a plugin gets of a load's answer. */
@@ -94,11 +95,11 @@ export function createOpenDocuments(
     }),
     // What a plugin still holds for the document goes into it while it is
     // the one the doors address, as before a save.
-    sessions.onLeave((reason) =>
-      reason === "switch" && shown !== null
-        ? willSave.run({ format: "paged", switching: true })
-        : undefined,
-    ),
+    sessions.onLeave(async (reason) => {
+      if (reason !== "switch" || shown === null) return true;
+      const leaving = sessions.snapshot().active.scope;
+      return (await prepareDocument(leaving, willSave, "switch")) !== "keep";
+    }),
   ];
 
   return {

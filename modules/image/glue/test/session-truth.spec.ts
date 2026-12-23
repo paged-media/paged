@@ -125,6 +125,29 @@ describe("edits that change no pixel", () => {
     b.dispose();
   });
 
+  it("a save hears that the picture did not reach the document", async () => {
+    const fake = placed(await layeredPsdBytes(["Notes"]));
+    const k = open(fake);
+    expect(await k.session.ingestSelection()).toBe(true);
+    expect(k.session.setLayerName(1, "Ink")).toBe(true);
+    const editor = fake.editor as unknown as {
+      client: { mutate(m: unknown): Promise<unknown> };
+    };
+    const mutate = editor.client.mutate;
+    editor.client.mutate = async () => {
+      throw new Error("the frame is locked");
+    };
+    await expect(k.session.settleEdits(false)).rejects.toThrow(
+      /frame is locked/,
+    );
+    expect(k.session.state().uncommitted).toBe(true);
+    // The draft is still there: the next save takes it.
+    editor.client.mutate = mutate;
+    await k.session.settleEdits(false);
+    expect(k.session.state().uncommitted).toBe(false);
+    k.dispose();
+  });
+
   it("a name reaches the PSD, and a second export is the same file", async () => {
     const k = open();
     expect(

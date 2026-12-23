@@ -2618,7 +2618,6 @@ export function createImageSession(host: BundleHost): ImageSession {
       emit();
       return false;
     }
-    // The rows first: a bound layer the step took away lets go of the panel.
     refreshLayers();
     followAdjustmentStep(
       undo ? steps?.undoIds.at(-1) : steps?.redoIds[0],
@@ -5727,12 +5726,13 @@ export function createImageSession(host: BundleHost): ImageSession {
     async settleEdits(leaving) {
       if (leaving) await engineIdle();
       await committing;
-      if (state.uncommitted) await api.commitToDocument();
+      // Work the save would lose; the host asks. (An image in no frame has nowhere to go.)
+      if (state.uncommitted && !(await api.commitToDocument()) && sourceRef)
+        throw new Error(state.status);
       if (!leaving) return;
       // Contents still open hold nothing to save: their picture comes back.
       if (state.smartNested !== null) await smart.closeAll(false);
-      // The preview is drawn into the document on screen: it is taken out
-      // while that is still this one.
+      // The preview is taken out while its document is still on screen.
       await clearLayer();
     },
 

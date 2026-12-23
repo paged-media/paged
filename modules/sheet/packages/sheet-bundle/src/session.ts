@@ -3338,10 +3338,9 @@ export function createWorkbookSession(
               .catch((err) =>
                 host.log.warn("shape presets before save failed", err),
               )
-              .then(() => flushPersist())
-              .catch((err) =>
-                host.log.warn("workbook persist before save failed", err),
-              ),
+              // A workbook that is not in the document is work the save
+              // would lose: the host hears it and asks.
+              .then(() => flushPersist()),
             flushPlacementRecords().catch((err) =>
               host.log.warn("placement records before save failed", err),
             ),

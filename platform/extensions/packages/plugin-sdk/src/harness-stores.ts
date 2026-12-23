@@ -36,7 +36,8 @@ import type {
 
 /** A headless will-save registry: listeners register per plugin and
  *  `fire()` awaits them all, the way the editor's save path does — so a
- *  bundle's commit-before-save is assertable without an editor. */
+ *  bundle's commit-before-save is assertable without an editor. It rejects
+ *  with the first failure once all of them are done. */
 export function inMemoryWillSave(): WillSaveBackend & {
   fire(event?: Partial<WillSaveEvent>): Promise<void>;
   count(): number;
@@ -48,9 +49,11 @@ export function inMemoryWillSave(): WillSaveBackend & {
       return { dispose: () => void listeners.delete(listener) };
     },
     async fire(event) {
-      await Promise.all(
+      const done = await Promise.allSettled(
         [...listeners].map((l) => l({ format: "paged", ...event })),
       );
+      const failed = done.find((r) => r.status === "rejected");
+      if (failed) throw failed.reason;
     },
     count: () => listeners.size,
   };
