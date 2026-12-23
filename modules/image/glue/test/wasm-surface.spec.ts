@@ -89,6 +89,13 @@ const UNMODELLED_ON_PURPOSE = new Map([
     // against the 100 MB app-wide budget until that consumer exists.
     "no LOD consumer until C-1 Stage-B (ADR-018)",
   ],
+  [
+    "kernel_sources",
+    // The WGSL of every kernel, which only the browser test reads
+    // (browser/page.ts): it has to come from the shipped artifact, since
+    // what it checks is what a browser makes of exactly these shaders.
+    "read by the browser test (ADR 488)",
+  ],
 ]);
 
 function declaredIn(file: string, name: string): string[] {

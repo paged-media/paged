@@ -98,6 +98,18 @@ pub fn kernel_count() -> usize {
     image_kernels::registry().len()
 }
 
+/// Every kernel's assembled WGSL as the pipelines compile it: a JSON object
+/// from kernel id to source. A browser's compiler is stricter than the one
+/// the native tests validate with (it refuses `a * b ^ c`), so
+/// `glue/browser` hands every one of them to a real browser.
+pub fn kernel_sources() -> String {
+    let all: std::collections::BTreeMap<&str, String> = image_kernels::all_defined()
+        .into_iter()
+        .map(|def| (def.id, image_kernels::abi::assemble(def)))
+        .collect();
+    serde_json::to_string(&all).unwrap_or_else(|_| "{}".into())
+}
+
 // GATE — a `#[wasm_bindgen]` export is never called from Rust, so a
 // missing attribute makes the function dead code rather than a compile
 // error, and it silently does not reach JS at all. That is not
@@ -179,6 +191,11 @@ mod wasm {
     #[wasm_bindgen]
     pub fn kernel_count() -> usize {
         super::kernel_count()
+    }
+
+    #[wasm_bindgen]
+    pub fn kernel_sources() -> String {
+        super::kernel_sources()
     }
 
     /// The hash of the sources this wasm was built from

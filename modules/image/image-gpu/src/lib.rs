@@ -126,6 +126,11 @@ pub enum GpuError {
         kernel: &'static str,
         detail: String,
     },
+    /// The device refused part of the work: a shader it cannot compile, a
+    /// command it finds invalid. WebGPU reports that beside the work, not as
+    /// a failure of it: what is read back is zeros.
+    #[error("the GPU refused the work: {0}")]
+    Invalid(String),
     /// Tier 2 (OPFS scratch) needs the storage capability the plugin SDK
     /// does not yet expose — see BREAKAGE I-03.
     #[error("Tier 2 (OPFS scratch) unavailable: swapping tiles out to disk is not supported yet")]

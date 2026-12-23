@@ -24,7 +24,7 @@ dependsOn:
     scope: "development"
 
 # The engine crates the Cargo workspace path-depends on (paged-pixel,
-# paged-psd, paged-resample) are inputs here too, so `moon ci` re-runs this project when one
+# paged-psd, paged-resample, paged-kernels) are inputs here too, so `moon ci` re-runs this project when one
 # of them changes. (Project file groups replace the workspace ones, so the
 # defaults are restated.)
 fileGroups:
@@ -43,6 +43,8 @@ fileGroups:
     - "/engine/core/crates/paged-resample/Cargo.toml"
     - "/engine/core/crates/paged-image-adjust/**/*.rs"
     - "/engine/core/crates/paged-image-adjust/Cargo.toml"
+    - "/engine/core/crates/paged-kernels/**/*.rs"
+    - "/engine/core/crates/paged-kernels/Cargo.toml"
   rust-tests:
     - "**/*"
     - "!docs/**"
@@ -53,6 +55,7 @@ fileGroups:
     - "/engine/core/crates/paged-psd/**/*"
     - "/engine/core/crates/paged-resample/**/*"
     - "/engine/core/crates/paged-image-adjust/**/*"
+    - "/engine/core/crates/paged-kernels/**/*"
 
 # The image crates are members of the engine's Cargo workspace (one Cargo
 # workspace, docs/development/one-workspace.md): this directory has no

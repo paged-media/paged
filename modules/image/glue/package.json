@@ -13,7 +13,8 @@
   "scripts": {
     "typecheck": "bun check -p tsconfig.json",
     "test": "bun test --parallel --preload ../../../tooling/js/bun-test-setup.ts --timeout 30000 --path-ignore-patterns '**/*.dom.test.*'",
-    "test:dom": "bun test --parallel --preload ../../../tooling/js/bun-test-setup.ts --preload ./test/happydom.ts --timeout 30000 .dom.test."
+    "test:dom": "bun test --parallel --preload ../../../tooling/js/bun-test-setup.ts --preload ./test/happydom.ts --timeout 30000 .dom.test.",
+    "test:browser": "bun browser/build.ts && node browser/run.mjs"
   },
   "dependencies": {
     "@paged-media/vector-geometry": "workspace:*",
@@ -45,6 +46,7 @@
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
     "react-dom": "catalog:",
+    "playwright-core": "1.64.1",
     "@types/react-dom": "catalog:"
   },
   "files": [

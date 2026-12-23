@@ -51,6 +51,7 @@ stood, for decisions made earlier; their status says so.
 | [485](485-ml-features.md) | ML features: Select Subject, Object Selection, matting, live Remove, generative fill and expand, neural filters | Accepted 2026-11-01 (WP8.2) |
 | [486](486-ml-followups.md) | ML follow-ups: the contextual task bar, face-aware Liquify, reference images for Generative Fill | Accepted 2026-11-01 (WP8.2; completes 485) |
 | [487](487-one-tool-set-and-saying-what-an-edit-changes.md) | One tool set; saying what an edit changes; a before/after split, draft and progress for filters; the pixels at 100 % | Accepted 2026-11-14 |
+| [488](488-refused-gpu-work-is-never-a-picture.md) | GPU work the device refuses is never a picture, and every shader compiles in a real browser | Accepted 2026-12-23 (amends 450 and 480) |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

@@ -71,6 +71,9 @@ repeated here.
 
 - **Viewer:** a `load` that resolves after `dispose()`, or after a later `load` started, no
   longer touches the session; overlapping loads bind the canvas once.
+- **Image:** a picture with a drop shadow, a glow, an overlay, a stroke or a satin effect no
+  longer turns blank in Chrome. GPU work the browser refuses is never taken for a picture:
+  the layers are composited without the GPU instead.
 - **Engine:** a native part that cannot be read is refused or reported, never silently
   replaced; undo keeps its record when a replay fails; 18 mutation cases found by the
   sweep (table lines, layer removal, sections, text on a path, endnotes, flags and effect

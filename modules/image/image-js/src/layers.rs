@@ -3948,7 +3948,20 @@ impl LayerStack {
         }
         // A CMYK document folds in its inks (ADR 481) when its plan is
         // separable; otherwise in RGB, as below.
-        if let Some(px) = self.composite_inks(ctx, &plates, depth).await? {
+        let inks = match ctx {
+            Some(ctx) => match ctx
+                .validated(self.composite_inks(Some(ctx), &plates, depth))
+                .await
+            {
+                Ok(px) => px?,
+                Err(_) => {
+                    self.forget_fold();
+                    self.composite_inks(None, &plates, depth).await?
+                }
+            },
+            None => self.composite_inks(None, &plates, depth).await?,
+        };
+        if let Some(px) = inks {
             return Ok(px);
         }
         // Without a device the fold runs on the CPU twins (ADR 480):
@@ -3962,17 +3975,37 @@ impl LayerStack {
     }
 
     /// The fold on the device: whole, or tile by tile past the device's
-    /// limits (ADR 480).
+    /// limits (ADR 480). Work the device refuses is never a composite: the
+    /// CPU folds it instead, and what the CPU cannot fold is an error that
+    /// names both reasons, so the picture stays as it was.
     async fn fold_on(
         &self,
         ctx: &GpuContext,
         plates: &[(usize, Plate)],
         depth: image_core::SampleDepth,
     ) -> Result<crate::pixels::Pixels, IngestError> {
-        match self.fold_tile_side(ctx) {
-            Some(side) => self.composite_tiled(Some(ctx), plates, depth, side).await,
-            None => self.composite_resident(ctx, plates, depth).await,
-        }
+        let folded = ctx
+            .validated(async {
+                match self.fold_tile_side(ctx) {
+                    Some(side) => self.composite_tiled(Some(ctx), plates, depth, side).await,
+                    None => self.composite_resident(ctx, plates, depth).await,
+                }
+            })
+            .await;
+        let refused = match folded {
+            Ok(out) => return out,
+            Err(e) => e,
+        };
+        self.forget_fold();
+        self.composite_tiled(None, plates, depth, fold::CPU_TILE_SIDE)
+            .await
+            .map_err(|e| IngestError::Pipeline(format!("{refused}; without it: {e}")))
+    }
+
+    /// Drop every cached plate, checkpoint and result of the fold: they were
+    /// made by work the device refused.
+    fn forget_fold(&self) {
+        *self.fold.lock().expect("fold cache lock") = Default::default();
     }
 
     /// Every visible fill layer whose render is stale, rendered now (for

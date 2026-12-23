@@ -455,6 +455,17 @@ jobs:
         env:
           REQUIRE_REAL_WASM: "1"
 
+      # A real browser's shader compiler, and the layer styles it draws
+      # (glue/browser): WGSL that naga takes and Chrome refuses drew blank
+      # pictures while every native GPU test passed. Software WebGPU here;
+      # `bun run test:browser` on a Mac uses its GPU.
+      - name: Chromium
+        working-directory: modules/image/glue
+        run: bunx playwright-core install --with-deps chromium
+      - name: test (browser WebGPU)
+        working-directory: modules/image/glue
+        run: bun run test:browser
+
       # Validate the bundle manifest with the in-tree paged-plugin bin (the same
       # binary the package.json validate:manifest script invokes).
       - name: validate manifest

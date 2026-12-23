@@ -810,7 +810,7 @@ struct Params {
 @group(3) @binding(0) var outp : texture_storage_2d<rgba16float, write>;
 
 fn hash(x: u32, y: u32, s: u32) -> f32 {
-    var h = x * 0x8da6b343u ^ y * 0xd8163841u ^ s * 0xcb1ab31fu;
+    var h = (x * 0x8da6b343u) ^ (y * 0xd8163841u) ^ (s * 0xcb1ab31fu);
     h = (h ^ (h >> 16u)) * 0x7feb352du;
     h = (h ^ (h >> 15u)) * 0x846ca68bu;
     h = h ^ (h >> 16u);
