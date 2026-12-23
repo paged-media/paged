@@ -35,6 +35,7 @@ their status says so.
 | [369](369-text-to-vector-and-generative-recolor.md) | Text to vector and Generative recolor ride the host's agent and ML doors | Accepted 2026-11-01 |
 | [370](370-vector-editing-with-feedback.md) | Vector editing with feedback: the Pen's named states, a precision magnifier, point-level controls, shape suggestions, and saying what a path operation takes | Accepted 2026-11-14; amended 2026-11-14 (the Pathfinder previews its result through the engine's dry run) |
 | [371](371-live-paint-lists-regions-and-shows-gaps.md) | Live paint lists its regions (All, Filled, Empty) and shows the gap an edit opened; an opened region loses its fill at the next update | Accepted 2026-12-18 (amends 356) |
+| [372](372-an-importer-that-returns-has-imported.md) | An importer that returns has imported: refusals reach the host | Accepted 2026-12-23 |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

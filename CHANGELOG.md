@@ -78,6 +78,8 @@ repeated here.
   a new adjustment layer is applied once; Save writes the image as it is now, never bytes
   staged earlier; Cancel in a filter dialog leaves redo and the unsaved state as they were;
   the PSD section and the Layers panel edit the same layers.
+- **Draw:** an SVG, DXF, Illustrator or EPS file that cannot be imported says so, with the
+  reason; it was reported as imported.
 - **Engine:** a native part that cannot be read is refused or reported, never silently
   replaced; undo keeps its record when a replay fails; 18 mutation cases found by the
   sweep (table lines, layer removal, sections, text on a path, endnotes, flags and effect

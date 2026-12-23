@@ -1219,5 +1219,13 @@
   "menu.Make blend": "Angleichung erstellen",
   "draw.anchorPreview.delete": "Punkt löschen",
   "draw.anchorPreview.toCorner": "In Eckpunkt umwandeln",
-  "draw.anchorPreview.toSmooth": "In Kurvenpunkt umwandeln"
+  "draw.anchorPreview.toSmooth": "In Kurvenpunkt umwandeln",
+  "draw.import.leftDocument": "ein anderes Dokument kam in den Vordergrund",
+  "draw.import.noBox": "sie gibt ihre Größe nicht an (kein Begrenzungsrahmen)",
+  "draw.import.noPage": "es gibt keine Seite, auf der sie Platz findet",
+  "draw.import.noPdf": "Illustrator-Dateien liest das PDF-Modul, das nicht geladen ist",
+  "draw.import.notTaken": "das Dokument hat die Zeichnung nicht angenommen",
+  "draw.import.nothing": "sie enthält nichts, das Paged zeichnen kann",
+  "draw.import.tooLarge": "die Datei ist größer als {mb} MB",
+  "draw.import.unreadable": "die Datei ist beschädigt, leer oder keine Zeichnung, die Paged lesen kann"
 }

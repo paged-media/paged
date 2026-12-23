@@ -3489,5 +3489,6 @@
   "image.tool.imageOutput": "Bildausgabe",
   "image.objectModel.manual": "Schnellauswahl",
   "image.objectModel.model": "Modell",
-  "image.objectModel.ready": "Lokales Bildmodell bereit"
+  "image.objectModel.ready": "Lokales Bildmodell bereit",
+  "image.status.psdExportRefused": "Die PSD-Datei wurde nicht exportiert: Ihre Ebenen lassen sich nicht schreiben ({reason})."
 }

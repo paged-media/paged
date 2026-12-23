@@ -55,6 +55,7 @@ import {
 import { mutateMinting, mintedIds } from "../commands/minted";
 import { resolveTargetPage } from "../target-page";
 import { importSvgFile } from "./svg";
+import { ImportRefusal } from "./refusal";
 import { hostHere, isOnScreen } from "../open-document";
 
 const M = defineMessages("draw.vectorFiles", {
@@ -77,16 +78,16 @@ interface PlaceVectorsAnswer {
 }
 
 /** Place an `.ai` file's first page as vectors through paged.pdf. Answers
- *  the placed root (a group), or null with the reason logged. */
+ *  the placed root (a group); throws an `ImportRefusal` otherwise. */
 export async function importAi(
   host: BundleHost,
   file: ImportRequest,
-): Promise<ElementId | null> {
+): Promise<ElementId> {
   if (!host.supports("objects.shared@1")) {
     host.log.warn(
       `${AI_IMPORTER_ID}: the host shares no object registry — ${file.name} not imported (paged.pdf reads Illustrator files)`,
     );
-    return null;
+    throw new ImportRefusal("noPdf");
   }
   const here = hostHere(host);
   const pageId = await resolveTargetPage(here);
@@ -95,7 +96,7 @@ export async function importAi(
     host.log.warn(
       `${AI_IMPORTER_ID}: ${file.name} not imported — another document came on screen`,
     );
-    return null;
+    throw new ImportRefusal("leftDocument");
   }
   let answer: PlaceVectorsAnswer;
   try {
@@ -114,7 +115,10 @@ export async function importAi(
           : why
       }`,
     );
-    return null;
+    throw new ImportRefusal(
+      why.startsWith("unknownCommand") ? "noPdf" : "unreadable",
+      e,
+    );
   }
   for (const loss of answer.losses ?? []) {
     host.log.warn(
@@ -123,9 +127,10 @@ export async function importAi(
   }
   if (!answer.placed) {
     host.log.warn(`${AI_IMPORTER_ID}: ${file.name} placed nothing`);
-    return null;
+    throw new ImportRefusal("nothing");
   }
-  return answer.root ?? null;
+  if (!answer.root) throw new ImportRefusal("nothing");
+  return answer.root;
 }
 
 // ----------------------------------------------------------------- EPS
@@ -196,7 +201,8 @@ export function epsPlacementFor(
 
 /** Import an `.eps` as editable vectors (the module header says how).
  *  Answers the minted ids — the vectors, or the placed frame when the
- *  conversion did not happen; empty when nothing landed. */
+ *  conversion did not happen; throws an `ImportRefusal` when nothing
+ *  landed. */
 export async function importEps(
   host: BundleHost,
   file: ImportRequest,
@@ -207,14 +213,14 @@ export async function importEps(
     host.log.warn(
       `${EPS_IMPORTER_ID}: ${file.name} has no %%BoundingBox — not imported`,
     );
-    return [];
+    throw new ImportRefusal("noBox");
   }
   const pageId = await resolveTargetPage(host);
   if (!pageId) {
     host.log.warn(
       `${EPS_IMPORTER_ID}: no target page — ${file.name} not imported`,
     );
-    return [];
+    throw new ImportRefusal("noPage");
   }
   const size: [number, number] = [box[2] - box[0], box[3] - box[1]];
   // Centred on the page, as an SVG import lands.
@@ -237,10 +243,10 @@ export async function importEps(
     host.log.warn(
       `${EPS_IMPORTER_ID}: ${file.name} could not be placed — ${JSON.stringify(placed.outcome.error)}`,
     );
-    return [];
+    throw new ImportRefusal("notTaken", placed.outcome.error);
   }
   const frame = mintedIds(placed)[0];
-  if (!frame) return [];
+  if (!frame) throw new ImportRefusal("notTaken");
   const svg = await host.document.exportSvg({
     elementIds: [frame],
     region: [at[0], at[1], size[0], size[1]],
@@ -273,13 +279,14 @@ export async function importEps(
       args: { frameId: String(frame.id) },
     });
   }
-  const { ids } = await importSvgFile(
+  const { ids, refusal } = await importSvgFile(
     host,
     EPS_IMPORTER_ID,
     file.name,
     new TextEncoder().encode(svg.svg),
     { pageId, origin: at, group: true },
   );
+  if (refusal) throw refusal;
   return ids;
 }
 
@@ -294,14 +301,18 @@ export function contributeVectorFileImporters(host: BundleHost): Disposable {
       title: t(M.aiTitle),
       extensions: [".ai"],
       mimeTypes: ["application/illustrator"],
-      import: (file) => void importAi(host, file),
+      import: async (file) => {
+        await importAi(host, file);
+      },
     }),
     host.contribute.importer({
       id: EPS_IMPORTER_ID,
       title: t(M.epsTitle),
       extensions: [".eps", ".epsf"],
       mimeTypes: ["application/postscript", "image/x-eps"],
-      import: (file) => void importEps(host, file),
+      import: async (file) => {
+        await importEps(host, file);
+      },
     }),
   );
   return {

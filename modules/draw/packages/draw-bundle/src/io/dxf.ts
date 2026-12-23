@@ -47,6 +47,7 @@ import { defineMessages, t } from "@paged-media/strings";
 import { bootInterchange, type InterchangeReport } from "../interchange-wasm";
 import { exportFileName, importSvgFile } from "./svg";
 import { hostHere } from "../open-document";
+import { ImportRefusal } from "./refusal";
 
 const M = defineMessages("draw.dxf", {
   importerTitle: "DXF (AutoCAD drawing exchange)",
@@ -69,8 +70,8 @@ function logReport(
 }
 
 /** Import a `.dxf` file — what File ▸ Open runs. Answers the minted
- *  element ids (the layer groups and their paths; empty when nothing
- *  applied). */
+ *  element ids (the layer groups and their paths); throws an
+ *  `ImportRefusal` when nothing landed. */
 export async function importDxf(
   host: BundleHost,
   file: ImportRequest,
@@ -83,14 +84,14 @@ export async function importDxf(
     host.log.warn(
       `${DXF_IMPORTER_ID}: ${file.name} not imported — ${e instanceof Error ? e.message : String(e)}`,
     );
-    return [];
+    throw new ImportRefusal("unreadable", e);
   }
   logReport(host, DXF_IMPORTER_ID, file.name, read.report);
   if (read.report.items === 0) {
     host.log.warn(`${DXF_IMPORTER_ID}: ${file.name} draws nothing to import`);
-    return [];
+    throw new ImportRefusal("nothing");
   }
-  const { ids } = await importSvgFile(
+  const { ids, refusal } = await importSvgFile(
     host,
     DXF_IMPORTER_ID,
     file.name,
@@ -98,6 +99,7 @@ export async function importDxf(
     // The layers are the top-level items: no group around them.
     { group: false },
   );
+  if (refusal) throw refusal;
   return ids;
 }
 
@@ -146,7 +148,9 @@ export function contributeDxfIo(host: BundleHost): Disposable {
       title: t(M.importerTitle),
       extensions: [".dxf"],
       mimeTypes: [DXF_MIME, "application/dxf"],
-      import: (file) => void importDxf(host, file),
+      import: async (file) => {
+        await importDxf(host, file);
+      },
     }),
     host.contribute.exporter({
       id: DXF_EXPORTER_ID,

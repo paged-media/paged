@@ -489,12 +489,13 @@ describe("draw interchange through the engine's doors [plugin-draw.interchange-v
 
   it("a file past the SVG door's size is refused before it reaches the engine", async () => {
     const { host, warnings } = logging(h.host);
-    const ids = await importSvg(host, {
-      name: "huge.svg",
-      bytes: new Uint8Array(MAX_SVG_BYTES + 1),
-      mimeType: "image/svg+xml",
-    });
-    expect(ids).toEqual([]);
+    await expect(
+      importSvg(host, {
+        name: "huge.svg",
+        bytes: new Uint8Array(MAX_SVG_BYTES + 1),
+        mimeType: "image/svg+xml",
+      }),
+    ).rejects.toThrow(/larger than 32 MB/);
     expect(warnings.join("\n")).toMatch(/huge\.svg is larger than 32 MB/);
     // The engine still answers.
     expect((await leaves()).length).toBeGreaterThan(0);
@@ -502,12 +503,58 @@ describe("draw interchange through the engine's doors [plugin-draw.interchange-v
 
   it("without paged.pdf an Illustrator file is refused by name", async () => {
     const { host, warnings } = logging(h.host);
-    const placed = await importAi(host, {
-      name: "art.ai",
-      bytes: new TextEncoder().encode("%PDF-1.5\n"),
-      mimeType: "application/illustrator",
-    });
-    expect(placed).toBeNull();
+    await expect(
+      importAi(host, {
+        name: "art.ai",
+        bytes: new TextEncoder().encode("%PDF-1.5\n"),
+        mimeType: "application/illustrator",
+      }),
+    ).rejects.toThrow(/PDF module, which is not loaded/);
     expect(warnings.join("\n")).toMatch(/art\.ai not imported/);
+  });
+
+  // Draw ADR 372: the host reports an import as done when the importer's
+  // promise resolves, so one that landed nothing has to reject.
+  it.each([
+    ["broken.svg", "<svg><path d=", /damaged, empty or not a drawing/],
+    ["not-a-drawing.svg", "hello", /damaged, empty or not a drawing/],
+    [
+      "empty.svg",
+      '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>',
+      /damaged, empty or not a drawing/,
+    ],
+    ["no-box.eps", "%!PS-Adobe-3.0 EPSF-3.0\nshowpage\n", /bounding box/],
+    ["art.ai", "%PDF-1.5\n", /PDF module/],
+  ])(
+    "the importer of %s rejects and changes nothing",
+    async (name, text, why) => {
+      const importer = h
+        .importersContributed()
+        .find((c) => c.extensions.some((e) => name.endsWith(e)))!;
+      const before = await leaves();
+      const log = async () =>
+        (await h.host.document.undoLog({ limit: 1 })).undo.at(-1)?.appliedSeq;
+      const step = await log();
+      await expect(
+        Promise.resolve(importer.import(file(name, text))),
+      ).rejects.toThrow(why);
+      expect(await leaves()).toEqual(before);
+      expect(await log()).toBe(step);
+    },
+  );
+
+  it("an importer's promise resolves only once the drawing is there", async () => {
+    const importer = h
+      .importersContributed()
+      .find((c) => c.id === SVG_IMPORTER_ID)!;
+    const before = (await leaves()).length;
+    await importer.import(
+      file(
+        "one.svg",
+        '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><rect width="9" height="9"/></svg>',
+      ),
+    );
+    expect((await leaves()).length).toBe(before + 1);
+    await h.host.document.undo();
   });
 });
