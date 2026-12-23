@@ -74,6 +74,10 @@ repeated here.
 - **Image:** a picture with a drop shadow, a glow, an overlay, a stroke or a satin effect no
   longer turns blank in Chrome. GPU work the browser refuses is never taken for a picture:
   the layers are composited without the GPU instead.
+- **Image:** a layer's name or lock, a link, a path and the resolution are saved and exported;
+  a new adjustment layer is applied once; Save writes the image as it is now, never bytes
+  staged earlier; Cancel in a filter dialog leaves redo and the unsaved state as they were;
+  the PSD section and the Layers panel edit the same layers.
 - **Engine:** a native part that cannot be read is refused or reported, never silently
   replaced; undo keeps its record when a replay fails; 18 mutation cases found by the
   sweep (table lines, layer removal, sections, text on a path, endnotes, flags and effect

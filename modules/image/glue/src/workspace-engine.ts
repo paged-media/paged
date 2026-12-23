@@ -103,6 +103,10 @@ export interface WorkspaceWasm {
   layers_slices_from_guides(): number;
   layers_adopt_psd_guides(psdHandle: number): number;
   psd_write_guides(psdHandle: number): boolean;
+  psd_write_ppi(psdHandle: number, ppi: number): boolean;
+  layers_history_mark(): void;
+  layers_history_restore(): Promise<boolean>;
+  layers_history_release(): void;
 }
 
 /** The camelCase facade. */
@@ -146,6 +150,15 @@ export interface WorkspaceEngine {
   slicesFromGuides(): number;
   adoptPsdGuides(psdHandle: number): number;
   psdWriteGuides(psdHandle: number): boolean;
+  /** Declare the retained PSD's resolution; the same value changes no
+   *  byte. */
+  psdWritePpi(psdHandle: number, ppi: number): boolean;
+  /** Remember the open stack, its redo list included (image ADR 489). */
+  historyMark(): void;
+  /** Put the stack back exactly as marked and re-composite; false without
+   *  a mark of this image. The mark stays. */
+  historyRestore(): Promise<boolean>;
+  historyRelease(): void;
 }
 
 export function workspaceEngine(wasm: WorkspaceWasm): WorkspaceEngine {
@@ -199,5 +212,9 @@ export function workspaceEngine(wasm: WorkspaceWasm): WorkspaceEngine {
     slicesFromGuides: () => wasm.layers_slices_from_guides(),
     adoptPsdGuides: (h) => wasm.layers_adopt_psd_guides(h),
     psdWriteGuides: (h) => wasm.psd_write_guides(h),
+    psdWritePpi: (h, ppi) => wasm.psd_write_ppi(h, ppi),
+    historyMark: () => wasm.layers_history_mark(),
+    historyRestore: () => wasm.layers_history_restore(),
+    historyRelease: () => wasm.layers_history_release(),
   };
 }

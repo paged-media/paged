@@ -168,7 +168,7 @@ impl RecordOutcome {
 }
 
 /// A bounded, COW, tile-granular undo/redo log over a [`TileStore`].
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct TileJournal {
     budget: JournalBudget,
     undo: VecDeque<Entry>,

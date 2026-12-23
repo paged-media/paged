@@ -153,9 +153,6 @@ import {
   type RasterFormat,
   type SaveBackFormat,
   type ExportOptions,
-  type ExportNote,
-  EXPORT_FORMATS,
-  exportSpec,
   type ResampleFilter,
   type CanvasOpKind,
   type TrimBy,
@@ -172,6 +169,8 @@ import {
 import { isPsd, sniffFormat } from "./source-format";
 import { lockReason, type LockedEdit } from "./layer-locks";
 import { S } from "./session-status";
+import { createFileOutput } from "./file-output";
+import { createRevisions, type EditKind, type RevisionMark } from "./revisions";
 import { ERASING_TOOLS, HISTORY_TOOLS } from "./region-engine";
 import type { EditRegion } from "./edit-region";
 import { historyReader, type HistoryReading } from "./history-source";
@@ -2054,11 +2053,20 @@ export function createImageSession(host: BundleHost): ImageSession {
   let sourceBytes: Uint8Array | null = null;
   /** The picked CMYK output profile (`state.exportProfile` names it). */
   let exportProfileBytes: Uint8Array | null = null;
-  /** Pixel edits since the last ingest (layer ops, strokes, fills,
-   *  filters, crop, resize, undo/redo). The PSD exporter reads it: the
-   *  byte-identical re-emit is only correct while it is 0, because the
-   *  retained parse never sees an edit that lands in the layer stack. */
-  let pixelEdits = 0;
+  /** What the image holds against what was opened and what the document
+   *  holds (`revisions.ts`). */
+  const revisions = createRevisions();
+  const edited = (kind: EditKind) => {
+    revisions.edited(kind);
+    state.uncommitted = true;
+  };
+  let psdInStack = false;
+  let openedPpi: number | null = null;
+  let selectionRevision = 0;
+  /** The panel's adjustments that are in no layer: a chain bound to its
+   *  adjustment layer is already in the composite. */
+  const pending = (): AdjustParams =>
+    state.editingAdjustment ? freshIdentityParams() : state.params;
   /** The chain of every adjustment layer this session created, by layer
    *  id — the panel's own parameters, so selecting the layer can show
    *  them again. (Layers opened from a PSD have no entry; their chain is
@@ -2066,6 +2074,23 @@ export function createImageSession(host: BundleHost): ImageSession {
   const adjustmentParams = new Map<number, AdjustParams>();
   /** The panel chain to restore when the sliders unbind from a layer. */
   let paramsBeforeBinding: AdjustParams | null = null;
+
+  const unbindAdjustment = () => {
+    state.editingAdjustment = null;
+    state.params = paramsBeforeBinding ?? freshIdentityParams();
+    paramsBeforeBinding = null;
+  };
+
+  /** The panel chain each "new adjustment layer" step took out of the
+   *  panel, by step id: undoing the step puts it back. */
+  const adjustmentSteps = new Map<number, AdjustParams>();
+  const followAdjustmentStep = (id: number | undefined, undo: boolean) => {
+    const chain = id === undefined ? undefined : adjustmentSteps.get(id);
+    if (!chain || state.editingAdjustment) return;
+    if (undo && isIdentity(state.params)) state.params = structuredClone(chain);
+    else if (!undo && JSON.stringify(state.params) === JSON.stringify(chain))
+      state.params = freshIdentityParams();
+  };
 
   /** Edit the bound adjustment layer: write the chain, recomposite
    *  (coalesced), keep the mirror. */
@@ -2144,7 +2169,6 @@ export function createImageSession(host: BundleHost): ImageSession {
     }
     if (!isOpen(src)) return;
     historyOps.resetAutoSnapshot();
-    state.uncommitted = false;
     // A revision written through the OBJECT MODEL in a realm without a
     // GPU (object-model/image-objects.ts): smart objects whose source was
     // replaced still carry the old render, and the frame still shows the
@@ -2174,7 +2198,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       if (!isOpen(src)) return;
     }
     if (record.pending || (data as { pending?: boolean }).pending || finished)
-      state.uncommitted = true;
+      markPixelsEdited();
     refreshLayers();
     refreshHistogram();
     bumpTiles();
@@ -2195,7 +2219,9 @@ export function createImageSession(host: BundleHost): ImageSession {
       colour: api.readColor(s.at, state.eyedropper.size, "all"),
     }));
   };
+  let output: ReturnType<typeof createFileOutput> | null = null;
   const emit = () => {
+    output?.dropStale();
     // A sampler shows what the image holds NOW: every change the session
     // reports may have moved pixels under it.
     refreshSamplers();
@@ -2313,13 +2339,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     tileClaim?.bump();
   };
 
-  /** The source pixels changed after ingest. A staged save-back now
-   *  describes pixels that no longer exist, so it goes too. */
-  const markPixelsEdited = () => {
-    pixelEdits += 1;
-    state.saveBack = null;
-    state.uncommitted = true;
-  };
+  const markPixelsEdited = () => edited("pixels");
 
   /** Re-read the engine's layer stack + undo readout into state. */
   const refreshLayers = () => {
@@ -2353,6 +2373,11 @@ export function createImageSession(host: BundleHost): ImageSession {
       state.layers = EMPTY_LAYER_STACK;
       state.history = null;
     }
+    // An undo can take the bound adjustment layer away.
+    const bound = state.editingAdjustment;
+    if (bound && !state.layers.layers.some((l) => l.id === bound.id))
+      unbindAdjustment();
+    if (psdInStack) output?.refreshPsdLayers();
     // The workspace rides the stack (undo, redo, open all move it).
     workspaceRef?.sync();
   };
@@ -2361,7 +2386,9 @@ export function createImageSession(host: BundleHost): ImageSession {
    *  readouts, and put the adjusted composite back in-frame. Every layer
    *  mutation ends here so the canvas and the panel can never disagree.
    *  A one-layer stack short-circuits engine-side (no GPU, no dispatch). */
-  const recomposite = (): Promise<boolean> => recompositeLatest();
+  const recomposite = (): Promise<boolean> => (folding = recompositeLatest());
+  /** The fold under way: a commit and an export read the image after it. */
+  let folding: Promise<unknown> = Promise.resolve();
 
   /** The fold itself. Coalesced latest-wins (`coalesce.ts`): a burst of
    *  slider steps costs at most two folds, each of the CURRENT stack. */
@@ -2380,6 +2407,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       if (!isOpen(src)) return false;
       // The stack DID change even though the fold could not run (no
       // device); show the truth rather than a stale palette.
+      markPixelsEdited();
       refreshLayers();
       setStatus(t(S.compositeFailed, { error: errText(err) }));
       emit();
@@ -2444,6 +2472,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       emit();
       return false;
     }
+    markPixelsEdited();
     return recomposite();
   };
 
@@ -2451,6 +2480,7 @@ export function createImageSession(host: BundleHost): ImageSession {
    *  rows and re-composite. A mask is unlike a lock in exactly this way —
    *  it changes pixels on the page without changing any layer's pixels. */
   const finishMaskEdit = async (): Promise<boolean> => {
+    markPixelsEdited();
     refreshLayers();
     return recomposite();
   };
@@ -2511,6 +2541,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       setStatus(t(S.whatFailed, { what: t(what), error: errText(err) }));
       return false;
     }
+    edited("structure");
     refreshLayers();
     emit();
     return true;
@@ -2568,6 +2599,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     // undoing under it would commit into pixels that no longer exist.
     discardStroke();
     let label: string;
+    const steps = engine.layersHistory();
     try {
       label = undo ? await engine.layersUndo() : await engine.layersRedo();
     } catch (err) {
@@ -2586,6 +2618,12 @@ export function createImageSession(host: BundleHost): ImageSession {
       emit();
       return false;
     }
+    // The rows first: a bound layer the step took away lets go of the panel.
+    refreshLayers();
+    followAdjustmentStep(
+      undo ? steps?.undoIds.at(-1) : steps?.redoIds[0],
+      undo,
+    );
     await followHistoryMove();
     const ok = await recomposite();
     if (ok) setStatus(t(undo ? S.undid : S.redid, { label }));
@@ -2825,7 +2863,10 @@ export function createImageSession(host: BundleHost): ImageSession {
     sourceBytes = null;
     state.sourceMetadata = null;
     state.saveBack = null;
-    pixelEdits = 0;
+    revisions.reset();
+    psdInStack = false;
+    previewMark = null;
+    adjustmentSteps.clear();
     sourceRef = null;
     state.committedRev = null;
     state.uncommitted = false;
@@ -2852,72 +2893,6 @@ export function createImageSession(host: BundleHost): ImageSession {
     state.channelCurves = null;
     curvePicks = {};
     curveAuto = null;
-  };
-
-  const NOTE_TEXT: Record<ExportNote, (typeof S)[keyof typeof S]> = {
-    "webp-lossless": S.exportNoteWebpLossless,
-    "cmyk-profile": S.exportNoteCmykProfile,
-    "cmyk-naive": S.exportNoteCmykNaive,
-    widened: S.exportNoteWidened,
-    narrowed: S.exportNoteNarrowed,
-    "alpha-dropped": S.exportNoteAlphaDropped,
-    "gray-untagged": S.exportNoteGrayUntagged,
-    "gif-palette": S.exportNoteGifPalette,
-    "jxl-lossless": S.exportNoteJxlLossless,
-    "no-metadata": S.exportNoteNoMetadata,
-  };
-  /** The engine's notes for the last export, as sentences. */
-  const exportNoteText = (): string =>
-    engine
-      ? engine
-          .exportNotes()
-          .map((n) => t(NOTE_TEXT[n]))
-          .join(" ")
-      : "";
-
-  /** Encode the session's (adjusted) pixels with `options`. At identity
-   *  the engine reads its own image, so a 16-bit session keeps 16 bits. */
-  const encodeExport = async (
-    src: NonNullable<ImageSessionState["source"]>,
-    options: ExportOptions,
-  ): Promise<Uint8Array> => {
-    if (!engine) throw new Error("engine unavailable");
-    const spec = exportSpec(options);
-    const source = sourceBytes ?? new Uint8Array(0);
-    const profile = exportProfileBytes ?? new Uint8Array(0);
-    if (isIdentity(state.params))
-      return engine.exportImageHandle(src.handle, spec, source, profile);
-    const rgba = await engine.adjust(src.handle, state.params);
-    return engine.exportImage(
-      rgba,
-      src.width,
-      src.height,
-      spec,
-      source,
-      profile,
-    );
-  };
-
-  /** The save-back's options: the format at its default quality, the
-   *  source's metadata kept, sRGB embedded, the image's resolution. */
-  const saveBackOptions = (format: RasterFormat): ExportOptions => ({
-    format,
-    quality: 90,
-    ppi: state.ppi,
-    keepMetadata: true,
-    embedProfile: true,
-    mode: "rgb",
-    bits: 8,
-    compression: "lzw",
-    intent: "relativeColorimetric",
-  });
-
-  /** Strip the extension off a display name (a link URI or file name) so
-   *  the save-back can stamp its own. */
-  const baseName = (name: string): string => {
-    const leaf = name.split(/[\\/]/).pop() || "image";
-    const dot = leaf.lastIndexOf(".");
-    return dot > 0 ? leaf.slice(0, dot) : leaf;
   };
 
   /** Open the PSD structural session for an imported PSD (the mutatable
@@ -2951,21 +2926,13 @@ export function createImageSession(host: BundleHost): ImageSession {
       // The document's paths come with it (ADR 476).
       vectorsRef?.importPsdPaths(psdHandle);
       historyOps.resetAutoSnapshot();
+      psdInStack = true;
       // Our composite of the layer tree, not the file's merged one.
       await engine.layersComposite();
       state.layersNote = t(S.psdLayersOpened, { count: n });
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
       state.layersNote = t(S.psdLayersDeclined, { why });
-    }
-  };
-
-  const refreshPsdLayers = (): void => {
-    if (psdHandle === null || !engine || !state.psd) return;
-    try {
-      state.psd = { ...state.psd, layers: engine.psdLayers(psdHandle) };
-    } catch {
-      // A failed refresh leaves the last-known list; edits still saved.
     }
   };
 
@@ -3251,7 +3218,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       let pw = src.width;
       let ph = src.height;
       if (!direct) {
-        const key = `${src.handle}:${pixelEdits}:${w}x${h}`;
+        const key = `${src.handle}:${revisions.pixels}:${w}x${h}`;
         if (proxy?.key !== key) {
           freeProxy();
           const r = await engine.resize(src.handle, w, h, "lanczos3");
@@ -3263,7 +3230,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         }
         ({ handle, width: pw, height: ph } = proxy!);
       }
-      const rgba = await engine.adjust(handle, state.params);
+      const rgba = await engine.adjust(handle, pending());
       if (!isOpen(src)) return false;
       await submitLayer(target, rgba, pw, ph, box, src.width, src.height);
       return true;
@@ -3356,6 +3323,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         host.log.debug("resolution read failed", err);
         state.ppi = null;
       }
+      openedPpi = state.ppi;
       // The PSD structural session rides EVERY PSD ingest (the K-2
       // import AND the C-5 selection lane) — it is what the PSD
       // save-back writes into.
@@ -3473,6 +3441,8 @@ export function createImageSession(host: BundleHost): ImageSession {
   } | null = null;
   /** The values the applied preview step was run with. */
   let appliedKey: string | null = null;
+  /** The image before the dialog's first preview step (image ADR 489). */
+  let previewMark: RevisionMark | null = null;
   let filterSettle: ReturnType<typeof setTimeout> | null = null;
   let lastFilterPass: Promise<boolean> = Promise.resolve(true);
 
@@ -3498,6 +3468,8 @@ export function createImageSession(host: BundleHost): ImageSession {
     warpBrushAt = null;
     drawBlurGallery(null);
     appliedKey = null;
+    previewMark = null;
+    engine?.historyRelease();
     splitBefore = null;
     splitAfter = null;
     splitLayer?.clear();
@@ -3584,7 +3556,32 @@ export function createImageSession(host: BundleHost): ImageSession {
     if (!d.applied) return;
     d.applied = false;
     appliedKey = null;
-    await historyStep(true);
+    await restorePreview();
+  };
+
+  /** The image exactly as it was before the preview: an undo would leave
+   *  the filter on the redo list, the steps that were there gone and the
+   *  image marked as edited. */
+  const restorePreview = async (): Promise<void> => {
+    const src = state.source;
+    const mark = previewMark;
+    if (!engine || !src || !mark) return;
+    discardStroke();
+    try {
+      await engine.historyRestore();
+    } catch (err) {
+      setStatus(t(S.undoFailed, { error: errText(err) }));
+      return;
+    }
+    if (!isOpen(src)) return;
+    await followHistoryMove();
+    revisions.restore(mark);
+    state.uncommitted = revisions.uncommitted;
+    bumpTiles();
+    refreshLayers();
+    refreshHistogram();
+    if (src.elementId) await api.apply();
+    else emit();
   };
 
   /** The FULL-RESOLUTION preview: the filter at the dialog's values in
@@ -3606,13 +3603,17 @@ export function createImageSession(host: BundleHost): ImageSession {
     const values = { ...d.values };
     const eng = engine;
     const ctx = filterCtx(state.source.width, state.source.height, values);
+    if (!previewMark) {
+      engine.historyMark();
+      previewMark = revisions.mark();
+    }
     const ok =
       smart.isSmart() && !def.transform
         ? await smart.addFilter(state.layers.active, d.id, values)
         : await api.applyEffect(def.label, (h) => def.run(eng, h, values, ctx));
     // The dialog may have closed (or moved on) while the pass ran.
     if (openFilter() !== d) {
-      if (ok) await historyStep(true);
+      if (ok) await restorePreview();
       return false;
     }
     d.applied = ok;
@@ -3646,7 +3647,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       );
       let rgba: Uint8Array;
       try {
-        rgba = await engine.adjust(out.handle, state.params);
+        rgba = await engine.adjust(out.handle, pending());
       } finally {
         if (out.handle !== filterProxy?.handle) engine.freeImage(out.handle);
       }
@@ -3718,11 +3719,10 @@ export function createImageSession(host: BundleHost): ImageSession {
     height: number,
   ): Promise<Uint8Array> => {
     const eng = engine!;
-    if (width === srcW && height === srcH)
-      return eng.adjust(handle, state.params);
+    if (width === srcW && height === srcH) return eng.adjust(handle, pending());
     const r = await eng.resize(handle, width, height, "lanczos3");
     try {
-      return await eng.adjust(r.handle, state.params);
+      return await eng.adjust(r.handle, pending());
     } finally {
       eng.freeImage(r.handle);
     }
@@ -3747,7 +3747,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       const d = openFilter();
       if (filterProxy && filterProxy.width === width) {
         splitBefore = {
-          rgba: await engine.adjust(filterProxy.handle, state.params),
+          rgba: await engine.adjust(filterProxy.handle, pending()),
           width,
           height,
         };
@@ -3947,7 +3947,6 @@ export function createImageSession(host: BundleHost): ImageSession {
       if (!src || !engine) return false;
       const layered = out.handle === src.handle;
       if (!swapSource(src, out)) return false;
-      state.saveBack = null;
       if (!layered) {
         try {
           engine.selectionTransfer(out.handle);
@@ -3985,7 +3984,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     redisplay: () =>
       state.source?.elementId ? api.apply() : Promise.resolve(false),
     markEdited: () => {
-      state.uncommitted = true;
+      edited("structure");
       refreshLayers();
     },
     wand: () => state.wand,
@@ -4028,7 +4027,6 @@ export function createImageSession(host: BundleHost): ImageSession {
     adopt: async (out) => {
       const src = state.source;
       if (!src || !engine || !swapSource(src, out)) return false;
-      state.saveBack = null;
       return recomposite();
     },
     adoptExtent: async (wh) => {
@@ -4129,9 +4127,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     gpu: () => state.gpu,
     setStatus,
     emit,
-    markEdited: () => {
-      state.uncommitted = true;
-    },
+    markEdited: () => edited("structure"),
     refreshLayers,
     refreshPaths: () => masking.refresh(),
     recomposite: () => recomposite(),
@@ -4229,8 +4225,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     emit,
     setStatus,
     markEdited: () => {
-      state.uncommitted = true;
-      state.saveBack = null;
+      edited("document");
       refreshLayers();
     },
     rotateCanvas: (degrees) => api.rotateCanvas(degrees),
@@ -4265,6 +4260,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     if (state.smartNested !== null && !(await smart.closeAll(true))) {
       return false;
     }
+    await folding.catch(() => false);
     const src = state.source;
     const here = home;
     if (!src || !engine || !src.elementId || !sourceRef) {
@@ -4281,7 +4277,9 @@ export function createImageSession(host: BundleHost): ImageSession {
       // is read before the first wait: the engine may hold another picture
       // after one.
       const rgba = engine.tile(src.handle, 0, 0, src.width, src.height);
-      const png = engine.encode(rgba, src.width, src.height, "png");
+      const plain = engine.encode(rgba, src.width, src.height, "png");
+      const png =
+        state.ppi === null ? plain : engine.stampPpi(plain, state.ppi);
       if (
         png.length > MAX_BAKED_BYTES &&
         !host.supports("document.mutateBinary@1")
@@ -4291,7 +4289,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         );
         return false;
       }
-      const edits = pixelEdits;
+      const edits = revisions.document;
       const frameId = src.elementId;
       const rev = (state.committedRev ?? 0) + 1;
       const { path, written } = await commitRevision(here, {
@@ -4306,7 +4304,8 @@ export function createImageSession(host: BundleHost): ImageSession {
       if (isOpen(src)) {
         state.committedRev = rev;
         // An edit made while this was written waits for the next commit.
-        state.uncommitted = pixelEdits !== edits;
+        revisions.committed(edits);
+        state.uncommitted = revisions.uncommitted;
         openRecord = path;
         canvasSinceCommit = false;
       }
@@ -4390,10 +4389,48 @@ export function createImageSession(host: BundleHost): ImageSession {
     }),
   ];
 
+  output = createFileOutput({
+    host,
+    state,
+    emit: () => emit(),
+    setStatus,
+    engine: () => engine,
+    isOpen,
+    file: () => ({
+      psd: psdHandle,
+      format: sourceFormat,
+      bytes: sourceBytes,
+      psdInStack,
+      ppi: openedPpi,
+    }),
+    revisions,
+    pending,
+    selectionRevision: () => selectionRevision,
+    profileBytes: () => exportProfileBytes,
+    folded: () => folding.catch(() => false),
+    closeContents: () => smart.closeAll(true),
+    stackEdit(run, refused) {
+      if (!engine) return false;
+      try {
+        run(engine);
+      } catch (err) {
+        setStatus(t(refused, { error: errText(err) }));
+        emit();
+        return false;
+      }
+      markPixelsEdited();
+      refreshLayers();
+      void recomposite();
+      emit();
+      return true;
+    },
+  });
+
   const api: ImageSession = {
     ...historyOps,
     ...presetOps,
     ...retouch,
+    ...output.verbs,
     masking: () => masking,
     ml: () => mlFeatures,
     vectors: () => vectors,
@@ -5074,6 +5111,7 @@ export function createImageSession(host: BundleHost): ImageSession {
 
     setResolution(ppi) {
       state.ppi = ppi !== null && Number.isFinite(ppi) && ppi > 0 ? ppi : null;
+      if (state.source) edited("document");
       setStatus(t(S.resolutionSet, { ppi: state.ppi ?? 72 }));
     },
 
@@ -5400,221 +5438,6 @@ export function createImageSession(host: BundleHost): ImageSession {
       return true;
     },
 
-    psdSetLayerOpacity(index, opacity) {
-      if (psdHandle === null || !engine) return false;
-      try {
-        engine.psdSetLayerOpacity(
-          psdHandle,
-          index,
-          Math.max(0, Math.min(255, Math.round(opacity))),
-        );
-        refreshPsdLayers();
-        emit();
-        return true;
-      } catch (err) {
-        setStatus(t(S.psdEditFailed, { error: errText(err) }));
-        emit();
-        return false;
-      }
-    },
-
-    psdRenameLayer(index, name) {
-      if (psdHandle === null || !engine) return false;
-      try {
-        engine.psdSetLayerName(psdHandle, index, name);
-        refreshPsdLayers();
-        emit();
-        return true;
-      } catch (err) {
-        setStatus(t(S.psdRenameFailed, { error: errText(err) }));
-        emit();
-        return false;
-      }
-    },
-
-    psdRemoveLayer(index) {
-      if (psdHandle === null || !engine) return false;
-      try {
-        engine.psdRemoveLayer(psdHandle, index);
-        refreshPsdLayers();
-        emit();
-        return true;
-      } catch (err) {
-        setStatus(t(S.psdRemoveFailed, { error: errText(err) }));
-        emit();
-        return false;
-      }
-    },
-
-    psdExport() {
-      if (psdHandle === null || !engine || !state.psd) return null;
-      try {
-        // The image's guides as the file's resource 1032 (unchanged
-        // guides leave the bytes alone: the preservation rule).
-        engine.psdWriteGuides(psdHandle);
-        return { bytes: engine.psdSave(psdHandle), fileName: state.psd.name };
-      } catch (err) {
-        setStatus(t(S.psdSaveFailed, { error: errText(err) }));
-        emit();
-        return null;
-      }
-    },
-
-    async applyToFile() {
-      const src = state.source;
-      if (!src || !engine) {
-        setStatus(t(S.nothingIngestedIngestAPlacedImage));
-        return null;
-      }
-      if (!state.gpu && !isIdentity(state.params)) {
-        setStatus(t(S.webgpuUnavailableTheAdjustedSaveBack));
-        return null;
-      }
-      state.busy = true;
-      setStatus(t(S.compositingTheFullResolutionResult));
-      try {
-        // The SAME chain the canvas preview runs, at full resolution and
-        // through the same selection mask — the file gets exactly what
-        // the user saw.
-        const rgba = await engine.adjust(src.handle, state.params);
-        if (!isOpen(src)) return null;
-        const stem = baseName(src.name);
-        let result: SaveBackResult;
-        if (sourceFormat === "psd" && psdHandle !== null) {
-          const shape = engine.psdApplyAdjusted(
-            psdHandle,
-            src.width,
-            src.height,
-            rgba,
-          );
-          refreshPsdLayers();
-          engine.psdWriteGuides(psdHandle);
-          result = {
-            bytes: engine.psdSave(psdHandle),
-            fileName: `${stem}.psd`,
-            mimeType: "image/vnd.adobe.photoshop",
-            note: t(S.psdSaveBack, { shape }),
-          };
-        } else if (sourceFormat === "psd") {
-          // A PSD whose structural parse failed (the raster lane still
-          // decoded it) — say so instead of silently writing a PNG.
-          setStatus(t(S.psdSaveBackUnavailableTheStructural));
-          return null;
-        } else {
-          const fmt: SaveBackFormat = sourceFormat ?? "png";
-          // The source's EXIF, XMP and IPTC ride along, the pixels are
-          // tagged sRGB, the resolution is written (ADR 468).
-          result = {
-            bytes: engine.exportImage(
-              rgba,
-              src.width,
-              src.height,
-              exportSpec(saveBackOptions(fmt)),
-              sourceBytes ?? new Uint8Array(0),
-              new Uint8Array(0),
-            ),
-            fileName: `${stem}${EXPORT_FORMATS[fmt].extension}`,
-            mimeType: EXPORT_FORMATS[fmt].mimeType,
-            note: t(
-              {
-                jpeg: S.jpegSaveBack,
-                png: S.pngSaveBack,
-                tiff: S.tiffSaveBack,
-                webp: S.webpSaveBack,
-              }[fmt],
-            ),
-          };
-        }
-        state.saveBack = result;
-        setStatus(
-          t(S.saveBackReady, {
-            note: result.note,
-            file: result.fileName,
-            bytes: result.bytes.length,
-          }) +
-            " " +
-            (host.supports("shell.saveFile@1")
-              ? t(S.saveFromPanel)
-              : t(S.noPanelSave)),
-        );
-        return result;
-      } catch (err) {
-        setStatus(t(S.saveBackFailed, { error: errText(err) }));
-        return null;
-      } finally {
-        state.busy = false;
-        emit();
-      }
-    },
-
-    async saveToFile() {
-      if (!host.supports("shell.saveFile@1")) {
-        // Probed, not assumed. Without this the door's `false` would be
-        // indistinguishable from a user cancel.
-        setStatus(t(S.thisEditorVersionCannotSaveFiles));
-        return false;
-      }
-      const staged = state.saveBack ?? (await api.applyToFile());
-      if (!staged) return false;
-      const accepted = await host.shell.saveFile({
-        suggestedName: staged.fileName,
-        bytes: staged.bytes,
-        mimeType: staged.mimeType,
-      });
-      setStatus(
-        t(accepted ? S.savedHandedOver : S.saveDeclined, {
-          file: staged.fileName,
-        }),
-      );
-      return accepted;
-    },
-
-    async exportAs(options) {
-      const src = state.source;
-      if (!src || !engine) {
-        setStatus(t(S.nothingIngestedIngestAPlacedImage));
-        return null;
-      }
-      if (!state.gpu && !isIdentity(state.params)) {
-        setStatus(t(S.webgpuUnavailableTheAdjustedExportNeeds));
-        return null;
-      }
-      state.busy = true;
-      emit();
-      try {
-        const fmt = EXPORT_FORMATS[options.format];
-        const result: SaveBackResult = {
-          bytes: await encodeExport(src, options),
-          fileName: `${baseName(src.name)}${fmt.extension}`,
-          mimeType: fmt.mimeType,
-          note: exportNoteText(),
-        };
-        const size = { file: result.fileName, bytes: result.bytes.length };
-        if (host.supports("shell.saveFile@1")) {
-          const accepted = await host.shell.saveFile({
-            suggestedName: result.fileName,
-            bytes: result.bytes,
-            mimeType: result.mimeType,
-          });
-          if (!isOpen(src)) return result;
-          setStatus(
-            `${t(accepted ? S.exported : S.saveDeclined, size)} ${result.note}`.trim(),
-          );
-        } else {
-          state.saveBack = result;
-          setStatus(`${t(S.exportStaged, size)} ${result.note}`.trim());
-        }
-        state.dialog = null;
-        return result;
-      } catch (err) {
-        setStatus(t(S.exportFailed, { error: errText(err) }));
-        return null;
-      } finally {
-        state.busy = false;
-        emit();
-      }
-    },
-
     async pickExportProfile() {
       if (!host.supports("shell.pickFile@1")) {
         setStatus(t(S.thisHostWiresNoFilePicker));
@@ -5637,91 +5460,6 @@ export function createImageSession(host: BundleHost): ImageSession {
       exportProfileBytes = null;
       state.exportProfile = null;
       emit();
-    },
-
-    async psdExportBytes() {
-      if (psdHandle === null || !engine || !state.psd) return null;
-      // The retained PSD is the parent's: open contents close first.
-      if (state.smartNested !== null && !(await smart.closeAll(true))) {
-        return null;
-      }
-      // PRESERVATION FIRST: an unedited export must stay byte-identical,
-      // so the save-back only runs when the panel is off identity OR the
-      // pixels changed since ingest. Identity alone is not enough: a
-      // stroke, a layer edit, a crop all land in the layer stack, which
-      // the retained parse never sees — re-emitting it would hand back
-      // the original file with every one of those edits missing.
-      if (isIdentity(state.params) && pixelEdits === 0) return api.psdExport();
-      // LAYERED save when the stack has more than its one layer and no
-      // pending panel adjustments (those only exist as a chain over the
-      // composite, which only the flattened save can apply).
-      let layeredRefusal: string | null = null;
-      if (isIdentity(state.params) && state.layers.layers.length > 1) {
-        try {
-          const note = engine.psdSaveLayers(psdHandle);
-          refreshPsdLayers();
-          setStatus(t(S.psdExport, { note }));
-          emit();
-          return api.psdExport();
-        } catch (err) {
-          layeredRefusal = err instanceof Error ? err.message : String(err);
-        }
-      }
-      const back = await api.applyToFile();
-      if (back && layeredRefusal) {
-        setStatus(
-          `${t(S.psdExportFlattened, { reason: layeredRefusal })} ${state.status}`,
-        );
-        emit();
-      }
-      if (back && back.mimeType === "image/vnd.adobe.photoshop") {
-        return { bytes: back.bytes, fileName: back.fileName };
-      }
-      // The save-back lane declined (unsupported mode or size; its reason
-      // is already the status). Exporting the original instead would
-      // look like success and drop the edits, so export nothing.
-      return null;
-    },
-
-    async layeredTiffExportBytes() {
-      if (psdHandle === null || !engine || !state.psd) {
-        setStatus(t(S.layeredTiffNeedsPsd));
-        emit();
-        return null;
-      }
-      const psd = await api.psdExportBytes();
-      if (!psd) return null;
-      try {
-        const bytes = engine.psdToLayeredTiff(psd.bytes, "lzw");
-        const fileName = `${baseName(psd.fileName)}.tif`;
-        setStatus(t(S.layeredTiffExported, { file: fileName }));
-        emit();
-        return { bytes, fileName };
-      } catch (err) {
-        setStatus(t(S.exportFailed, { error: errText(err) }));
-        emit();
-        return null;
-      }
-    },
-
-    async rasterExportBytes(format) {
-      const src = state.source;
-      if (!src || !engine) return null;
-      if (!state.gpu && !isIdentity(state.params)) {
-        setStatus(t(S.webgpuUnavailableTheAdjustedExportNeeds));
-        return null;
-      }
-      try {
-        const bytes = await encodeExport(src, saveBackOptions(format));
-        return {
-          bytes,
-          fileName: `${baseName(src.name)}${EXPORT_FORMATS[format].extension}`,
-        };
-      } catch (err) {
-        setStatus(t(S.exportFailed, { error: errText(err) }));
-        emit();
-        return null;
-      }
     },
 
     /** Apply a whole-image EFFECT kernel and land it exactly the way a
@@ -5754,7 +5492,6 @@ export function createImageSession(host: BundleHost): ImageSession {
       }
       const layered = out.handle === src.handle;
       if (!swapSource(src, out)) return false;
-      state.saveBack = null;
       if (!layered) {
         try {
           engine.selectionTransfer(out.handle);
@@ -5982,6 +5719,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     },
 
     discardDraft() {
+      revisions.committed(revisions.document);
       state.uncommitted = false;
       emit();
     },
@@ -6233,7 +5971,6 @@ export function createImageSession(host: BundleHost): ImageSession {
       const layerName = state.layers.layers[state.layers.active]?.name ?? null;
       const layered = filled.handle === src.handle;
       if (!swapSource(src, filled)) return false;
-      state.saveBack = null;
       if (!layered) {
         // The fill is same-size, so the SELECTION is still meaningful on
         // the result — carry it over instead of making the user
@@ -6335,6 +6072,7 @@ export function createImageSession(host: BundleHost): ImageSession {
     },
 
     refreshSelection() {
+      selectionRevision += 1;
       if (!engine || !state.source) return;
       state.selection = engine.selectionStats();
       // A selection change is an undo step (ADR 470): the readout follows.
@@ -7078,7 +6816,6 @@ export function createImageSession(host: BundleHost): ImageSession {
         return false;
       }
       if (!swapSource(src, painted)) return false;
-      state.saveBack = null;
       refreshSourceReadout();
       if (src.elementId) await api.apply();
       setStatus(t(BS.magicErased, { x, y }));
@@ -7266,7 +7003,6 @@ export function createImageSession(host: BundleHost): ImageSession {
       // freed. Without one it is the pre-layer destructive commit.
       const layered = painted.handle === src.handle;
       if (!swapSource(src, painted)) return false;
-      state.saveBack = null;
       if (!layered) {
         // Same size, so the SELECTION is still meaningful on the result.
         try {
@@ -7339,9 +7075,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         state.params = structuredClone(params);
         setStatus(t(S.editingAdjustment, { name: row.name }));
       } else if (state.editingAdjustment) {
-        state.editingAdjustment = null;
-        state.params = paramsBeforeBinding ?? freshIdentityParams();
-        paramsBeforeBinding = null;
+        unbindAdjustment();
       }
       emit();
       return true;
@@ -7446,6 +7180,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         setStatus(t(S.convertToSmartObjectFailed, { error: errText(err) }));
         return false;
       }
+      edited("structure");
       refreshLayers();
       emit();
       // Converting alone changes no pixel, so there is nothing to
@@ -7526,6 +7261,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         setStatus(t(S.layerLockFailed, { error: errText(err) }));
         return false;
       }
+      edited("structure");
       refreshLayers();
       emit();
       return true;
@@ -7539,6 +7275,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         setStatus(t(S.renameFailed, { error: errText(err) }));
         return false;
       }
+      edited("structure");
       refreshLayers();
       emit();
       return true;
@@ -7556,6 +7293,13 @@ export function createImageSession(host: BundleHost): ImageSession {
         const id = engine.layers().layers[at]?.id;
         if (id !== undefined)
           adjustmentParams.set(id, structuredClone(state.params));
+        // The chain is IN the stack now: left in the panel too, every
+        // preview and export ran it a second time over the composite.
+        const step = engine.layersHistory()?.undoIds.at(-1);
+        if (!state.editingAdjustment) {
+          if (step !== undefined) adjustmentSteps.set(step, state.params);
+          state.params = freshIdentityParams();
+        }
       } catch (err) {
         // Identity is the common refusal, and it is honest: a row that
         // adjusts nothing would just be clutter that looks like work.
@@ -8151,7 +7895,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       state.busy = true;
       emit();
       try {
-        await engine.layersBakeAdjust(state.params);
+        await engine.layersBakeAdjust(pending());
         if (!isOpen(src)) return false;
       } catch (err) {
         // Identity, a locked layer, or no device — the engine's reason.
@@ -8166,7 +7910,6 @@ export function createImageSession(host: BundleHost): ImageSession {
       // The chain is now IN the pixels, so the panel returns to identity
       // — leaving the sliders up would apply it a second time on Apply.
       state.params = freshIdentityParams();
-      state.saveBack = null;
       const ok = await recomposite();
       if (ok) {
         setStatus(t(S.baked, { name }));
@@ -8264,7 +8007,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         setStatus(t(S.noSceneChannelRenderingScenelayer1));
         return false;
       }
-      if (!state.gpu && !isIdentity(state.params)) {
+      if (!state.gpu && !isIdentity(pending())) {
         setStatus(t(S.webgpuUnavailableOnlyTheIdentityComposite));
         return false;
       }
@@ -8272,7 +8015,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       state.busy = true;
       setStatus(t(S.adjusting));
       try {
-        const rgba = await engine.adjust(src.handle, state.params);
+        const rgba = await engine.adjust(src.handle, pending());
         const box = isOpen(src) && (await frameBox(target));
         if (!box || !isOpen(src)) return false;
         await submitLayer(target, rgba, src.width, src.height, box);
@@ -8346,7 +8089,6 @@ export function createImageSession(host: BundleHost): ImageSession {
 
     async reset() {
       state.params = freshIdentityParams();
-      state.saveBack = null;
       cropMachineRef?.reset(
         state.source?.width ?? 0,
         state.source?.height ?? 0,

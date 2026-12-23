@@ -246,6 +246,8 @@ export const S = defineMessages("image.status", {
   saveDeclined: "The host declined to save {file}.",
   psdExport: "PSD export — {note}.",
   psdExportFlattened: "PSD export flattened: {reason}.",
+  psdExportRefused:
+    "The PSD was not exported: its layers cannot be written ({reason}).",
   gpuOnlyKernel: "WebGPU unavailable — {label} is a GPU-only kernel.",
   applied: "{label} applied.",
   sampledAverage: "Sampled {colour} at {x}, {y} ({size}×{size} average).",

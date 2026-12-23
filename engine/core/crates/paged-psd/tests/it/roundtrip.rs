@@ -505,6 +505,28 @@ fn grid_and_guides_are_read_typed_and_written_back_verbatim() {
 }
 
 #[test]
+fn a_resolution_is_written_only_when_it_changes() {
+    let bytes = flat_psd();
+    let mut file = PsdFile::parse(&bytes).unwrap();
+    let was = file.resources.resolution().unwrap().h_ppi();
+    assert!(!file.resources.set_ppi(was));
+    assert!(!file.resources.set_ppi(0.0));
+    assert!(!file.resources.set_ppi(f64::NAN));
+    assert_eq!(file.write().unwrap(), bytes);
+
+    assert!(file.resources.set_ppi(150.5));
+    let back = PsdFile::parse(&file.write().unwrap()).unwrap();
+    let r = back.resources.resolution().unwrap();
+    assert_eq!((r.h_ppi(), r.v_ppi()), (150.5, 150.5));
+
+    // A file without the record gains it, first by id.
+    file.resources.blocks.retain(|b| b.id != 1005);
+    file.resources.set_data(1039, &[1, 2]);
+    assert!(file.resources.set_ppi(300.0));
+    assert_eq!(file.resources.blocks[0].id, 1005);
+}
+
+#[test]
 fn setting_the_same_guides_changes_nothing() {
     let bytes = flat_psd_with_guides(&[(3200, 0)]);
     let mut file = PsdFile::parse(&bytes).unwrap();

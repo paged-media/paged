@@ -40,7 +40,7 @@
         "name": "compute",
         "path": "wasm/image_js_bg.wasm",
         "purpose": "compute",
-        "maxBytes": 9437184
+        "maxBytes": 10485760
       }
     ]
   },

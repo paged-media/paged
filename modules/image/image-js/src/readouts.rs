@@ -189,7 +189,7 @@ const PNG_SIGNATURE: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
 const INCH_PER_METRE: f64 = 0.0254;
 
 /// The ppi `bytes` declares: PNG `pHYs` with the metre unit, JPEG JFIF
-/// with the inch or centimetre unit. `None` for anything else (no
+/// with the inch or centimetre unit, a PSD's resolution record. `None` for anything else (no
 /// declaration, an aspect-ratio-only one, another format).
 pub fn read_ppi(bytes: &[u8]) -> Option<f32> {
     if bytes.starts_with(PNG_SIGNATURE) {
@@ -209,6 +209,9 @@ pub fn read_ppi(bytes: &[u8]) -> Option<f32> {
         }
         return None;
     }
+    if bytes.starts_with(b"8BPS") {
+        return read_ppi_psd(bytes);
+    }
     if bytes.starts_with(&[0xFF, 0xD8]) {
         let app0 = bytes.get(2..20)?;
         if app0[0] == 0xFF && app0[1] == 0xE0 && &app0[4..9] == b"JFIF\0" {
@@ -220,6 +223,31 @@ pub fn read_ppi(bytes: &[u8]) -> Option<f32> {
                 _ => None,
             };
         }
+    }
+    None
+}
+
+/// A PSD's image resource 1005, read without parsing its layers.
+fn read_ppi_psd(bytes: &[u8]) -> Option<f32> {
+    let u32_at = |at: usize| {
+        let b = bytes.get(at..at.checked_add(4)?)?;
+        Some(u32::from_be_bytes(b.try_into().ok()?) as usize)
+    };
+    const HEADER: usize = 26;
+    let mut at = HEADER + 4 + u32_at(HEADER)?;
+    let end = (at + 4).checked_add(u32_at(at)?)?;
+    at += 4;
+    while at + 12 <= end {
+        // Signature, id, Pascal name padded to even, size, data padded.
+        let id = u16::from_be_bytes(bytes.get(at + 4..at + 6)?.try_into().ok()?);
+        let name = 1 + usize::from(*bytes.get(at + 6)?);
+        let size_at = at + 6 + name + name % 2;
+        let size = u32_at(size_at)?;
+        if id == image_psd::model::resources::RES_RESOLUTION_INFO && size == 16 {
+            let ppi = u32_at(size_at + 4)? as f64 / 65536.0;
+            return (ppi > 0.0).then_some(ppi as f32);
+        }
+        at = (size_at + 4).checked_add(size)?.checked_add(size % 2)?;
     }
     None
 }
