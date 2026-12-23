@@ -18,32 +18,44 @@
 
 // A traced region's SHAPE KEY (Direct Layout 24.10): its anchor count,
 // the page-space box of its anchors (to a tenth of a point) and a hash of
-// every anchor (to half a point, so a point moved inside the box counts
-// too). The trace stamps it on each region it makes; a region whose key,
-// read back later, differs (moved, reshaped, points added) was edited by
+// every anchor and handle (to half a point, so a point moved inside the box
+// counts too). The trace stamps it on each region it makes; a region whose
+// key, read back later, differs (moved, reshaped, points added) was edited by
 // hand, and a Re-trace would discard that edit. Pure.
 
 import { fnv1a32 } from "@paged-media/helpers";
 
+type Point = readonly [number, number];
+
 /** The key of anchors given in page space. */
 export function shapeKeyOf(
-  points: readonly (readonly [number, number])[],
+  anchors: readonly {
+    readonly anchor: Point;
+    readonly left: Point;
+    readonly right: Point;
+  }[],
 ): string {
-  if (points.length === 0) return "0";
+  if (anchors.length === 0) return "0";
   let top = Infinity;
   let left = Infinity;
   let bottom = -Infinity;
   let right = -Infinity;
-  for (const [x, y] of points) {
+  for (const { anchor } of anchors) {
+    const [x, y] = anchor;
     if (x < left) left = x;
     if (x > right) right = x;
     if (y < top) top = y;
     if (y > bottom) bottom = y;
   }
-  const r = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
-  const half = (v: number) => String(Math.round(v * 2));
+  // As the engine keeps a coordinate, so the traced value and the one read
+  // back round alike.
+  const r = (v: number) => (Math.round(Math.fround(v) * 10) / 10).toFixed(1);
+  const half = (v: number) => String(Math.round(Math.fround(v) * 2));
   const hash = fnv1a32(
-    points.map(([x, y]) => `${half(x)},${half(y)}`).join(";"),
+    anchors
+      .flatMap((a) => [a.anchor, a.left, a.right])
+      .map(([x, y]) => `${half(x)},${half(y)}`)
+      .join(";"),
   ).toString(36);
-  return `${points.length}:${r(top)},${r(left)},${r(bottom)},${r(right)}:${hash}`;
+  return `${anchors.length}:${r(top)},${r(left)},${r(bottom)},${r(right)}:${hash}`;
 }

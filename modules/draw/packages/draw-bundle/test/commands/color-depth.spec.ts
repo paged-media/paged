@@ -333,7 +333,14 @@ describe("paged.draw commands, no engine — Image Trace options and Re-trace", 
       expect(r.steps()).toBe(1);
       r.reset();
       r.fake.setSelection([IMAGE]);
+      // The fake keeps no paint, so nothing shows the trace is untouched:
+      // it is not replaced unasked (ADR 377).
       await r.run(`${C}.retraceImage`, { preset: "lineArt" });
+      expect(r.sent()).toEqual([]);
+      await r.run(`${C}.retraceImage`, {
+        preset: "lineArt",
+        replaceEdited: true,
+      });
       expect(r.steps()).toBe(1);
       expect(r.sent()).toHaveLength(1);
       const leaves = r.leaves();

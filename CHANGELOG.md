@@ -75,6 +75,10 @@ repeated here.
 
 ### Fixed
 
+- **Draw:** a traced image that was edited by hand is replaced only when you say so, also when its
+  picture changes or the command runs. The Image trace panel offers Replace, Trace as copy and
+  Keep edited, and shows the size the picture was traced at. A cropped picture is traced at the
+  resolution of the crop, and only where the frame shows it.
 - **Draw:** the copies of a repeat or a pattern, and the pieces of the Knife, the Path Eraser and Shape
   Builder, keep every fill, stroke and effect of their source, its opacity, its style and its place in
   the stack. What cannot be copied is named before anything changes. Shape Builder places a piece

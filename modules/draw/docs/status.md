@@ -476,12 +476,11 @@ Recolouring a raster is pixel work and is not registered.
   edit that applies to a selection (paint, opacity, a transform) reaches all of them, but a
   point edit on one path does not propagate. A rotated or mirrored copy does not match.
   Select same compares colours by swatch, so two swatches holding the same colour differ.
-- **Image trace** is one-shot and fills only; images are downsampled to 1,048,576 pixels by default. A placement the
-  engine resolves at render time from a named fit or fitting crops, with no inner transform
-  in the document, is not reported to plugins, so that image is fitted to the frame's bounds
-  and may not line up. A rotated or skewed placement, or an oval or polygon frame, is cropped
-  to the box around what is visible, so traced paths can extend past a non-rectangular clip.
-  It reads only what the browser can decode.
+- **Image trace**: the part the frame shows is sampled to at most 1,048,576 pixels by default
+  (ADR 377). A placement the engine resolves at render time from a named fit or fitting crops,
+  with no inner transform in the document, is not reported to plugins, so that image is fitted
+  to the frame's bounds and may not line up. Along a slanted or curved frame the trace follows
+  whole pixels.
 - **SVG** goes through the engine (`paged-svg`, engine ADR 1031) on a host with
   `document.importSvg@1` / `document.exportSvg@1`. Import reads what usvg resolves —
   `<use>`, `<defs>`, `<symbol>`, CSS stylesheets and classes, units, nested transforms,

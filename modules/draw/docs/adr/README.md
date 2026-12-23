@@ -40,6 +40,7 @@ their status says so.
 | [374](374-recolor-changes-colours-and-nothing-else.md) | Recolor changes colours and nothing else; a spot keeps its plate | Accepted 2026-12-23 |
 | [375](375-a-recipe-is-part-of-the-step-that-draws-it.md) | A recipe is part of the step that draws it; a library this version cannot read is left alone | Accepted 2026-12-23 (amends 355) |
 | [376](376-a-copy-or-a-piece-keeps-the-whole-look.md) | A copy or a piece keeps the whole look; what cannot be copied is named first | Accepted 2026-12-23 |
+| [377](377-an-edited-trace-is-replaced-only-on-request.md) | An edited trace is replaced only on request; a crop is traced at its own resolution | Accepted 2026-12-23 |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

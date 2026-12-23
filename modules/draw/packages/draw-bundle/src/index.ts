@@ -1273,6 +1273,7 @@ export {
   applyImageTrace,
   applyImageTracePlan,
   applyRetraceImage,
+  applyKeepEditedTrace,
   retraceSourceOf,
   traceGenerationOf,
   strokeTableFor,
@@ -1307,6 +1308,13 @@ export {
   changedLinks,
   type LiveRetrace,
 } from "./commands/image-trace-live";
+export { decodeSideFor, clipToOutline } from "./commands/trace-crop";
+export {
+  bytesPrint,
+  isUntouched,
+  traceEditsOf,
+  type TraceEdits,
+} from "./commands/trace-edits";
 export {
   makeImageTracePanel,
   IMAGE_TRACE_PANEL_NOTE,

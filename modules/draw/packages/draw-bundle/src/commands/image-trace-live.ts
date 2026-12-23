@@ -30,6 +30,8 @@
 //     run (a trace takes time — it decodes and traces the new pixels), the
 //     engine refuses the amend, nothing is written, and the log says to
 //     run Re-trace by hand;
+//   · a trace edited by hand is not replaced (draw ADR 377): the person is
+//     told and chooses in the panel;
 //   · it is off with the recipe auto-update (`recipes.autoUpdate`), and
 //     absent on a host without `document.mutate.amend@1`.
 //
@@ -50,8 +52,9 @@ import type {
   ElementId,
 } from "@paged-media/plugin-api";
 
-import { fnv1a32, perDocument } from "@paged-media/helpers";
+import { perDocument } from "@paged-media/helpers";
 import { applyRetraceImage, imageTraceOf } from "./image-trace";
+import { bytesPrint } from "./trace-edits";
 import { recipeAutoUpdateEnabled, runInStep } from "./recipe-auto-update";
 import { leafIdsOf, linkIndex } from "../link-index";
 import { hostHere } from "../open-document";
@@ -74,16 +77,6 @@ export function linkPrintsOf(
     out.set(row.hostSelfId, JSON.stringify(row));
   }
   return out;
-}
-
-/** A cheap fingerprint of encoded image bytes: the length and FNV-1a
- *  over at most 64 KiB sampled evenly. Pure. */
-export function bytesPrint(bytes: Uint8Array): string {
-  const n = bytes.length;
-  const step = Math.max(1, Math.floor(n / 65536));
-  const sampled = new Uint8Array(Math.ceil(n / step));
-  for (let i = 0, k = 0; i < n; i += step) sampled[k++] = bytes[i]!;
-  return `${n}:${fnv1a32(sampled).toString(16)}`;
 }
 
 /** The frames whose row changed between two prints (a frame that
