@@ -21,7 +21,7 @@
 //!
 //! - A rectangle, polygon or text frame is rewritten in place; the
 //!   inverse puts the previous struct back (`restore`).
-//! - An oval becomes a polygon of the same id at the same place in the
+//! - An oval, with effects or without, becomes a polygon of the same id at the same place in the
 //!   z-order (or its group): removed, then the baked polygon inserted
 //!   through the captured-node path, so undo is the two inverses.
 //! - A group with a Pathfinder effect becomes one polygon of the group's
@@ -246,8 +246,10 @@ fn expand_oval(
         .flat_map(|p| p.spread.ovals.iter())
         .find(|o| o.self_id.as_deref() == Some(id))
         .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
+    // Without a vector effect it is the ellipse as a path (Illustrator's
+    // Expand Shape; engine ADR 1506).
     let poly = paged_vector_fx::bake::bake_oval(oval)
-        .ok_or_else(|| refuse(node, "the item has no vector effects to expand"))?;
+        .unwrap_or_else(|| paged_vector_fx::bake::oval_as_polygon(oval));
     let removed = super::apply_inner(doc, &Operation::RemoveNode { node: node.clone() })?;
     let Operation::InsertNode {
         parent,

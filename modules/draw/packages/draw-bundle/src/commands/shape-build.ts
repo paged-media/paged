@@ -27,34 +27,22 @@
 // the hover highlighted — and the result is assembled the way the Knife
 // assembles its pieces (`commands/knife.ts`):
 //
-//   · a piece an input keeps is written ONTO the input (`framePath` +
-//     `frameBounds`, the two writes core's own Divide gives a carrier): the
-//     input keeps its id, effects, metadata and slot;
-//   · every further piece is INSERTED, named by `bindCreated` and painted
-//     like the shape that owned it there (fill, stroke colour, stroke weight —
-//     the set core's own Divide gives the polygons it mints);
-//   · the crossed faces are UNITED BY THE ENGINE: the carrier is rewritten to
-//     one of them, the others are inserted as pieces, and
-//     `pathfinderFaces { [carrier, …pieces], faces: [], mode: "remove" }`
+//   · an input that keeps something is CUT into it (`splitPath`, engine ADR
+//     1506): it keeps its id, metadata and slot, and every further piece is a
+//     complete copy of it (draw ADR 376);
+//   · the crossed faces are UNITED BY THE ENGINE: the carrier keeps one of
+//     them, the others are inserted as plain paths, and
+//     `pathfinderFaces { [carrier, …paths], faces: [], mode: "remove" }`
 //     unites everything it is given onto the carrier (nothing named, nothing
-//     removed — so every face is selected). Adjacent faces of one arrangement
+//     removed, so every face is selected). Adjacent faces of one arrangement
 //     share their edges exactly, so that union is the arrangement's own.
 //
-// ORDER, all measured rules (CLAUDE.md "The batch-ORDERING rules"): every
-// insert first (an insert after a delete is refused), then the rewrites, then
-// the union (it removes the merged pieces), then the deletes.
-//
-// SPACE. Faces come back in the arrangement's RAW space — the inputs' own,
-// assumed shared (the seam's named limit: the frontmost input's transform
-// maps it to the page). A piece STORES its raw coordinates and the frontmost
-// input's STORED transform, so it lands in the same space as the inputs it
-// is united with (the union reads raw anchors); a rewrite writes raw
-// coordinates onto an input that already has it. Two things stand between a
-// raw table and a stored one (`../page-origin.ts`): `insertPath` adds the
-// page's origin to what it is given, so the raw table is pinned afterwards
-// with `framePath` and `frameBounds` (the Knife strip's trick, right on any
-// page and any engine); and the transform the geometry door reads is in
-// PAGE space, so the page's origin goes back onto it before it is written.
+// SPACE. Faces come back in the FIRST input's own space (engine ADR 1504). A
+// cut's outlines are mapped from there into the input that is cut; a path
+// inserted for the merge stores the raw coordinates and the first input's
+// STORED transform. `insertPath` adds the page's origin to what it is given,
+// so the raw table is pinned afterwards with `framePath` and `frameBounds`
+// (`../page-origin.ts`).
 //
 // WHEN THE ENGINE'S ONE OP IS THE ANSWER. A gesture that crosses EVERY face
 // of every input it touches, over inputs that are all paths and all touched,
@@ -68,7 +56,9 @@ import type {
   PlanarFace,
 } from "@paged-media/plugin-api";
 import {
+  applyAffine,
   contourRanges,
+  inverseApplyAffine,
   orientForNonZeroHoles,
   tableBounds,
   type Affine,
@@ -76,18 +66,11 @@ import {
 } from "@paged-media/vector-geometry";
 import type { ShapeBuildPlan } from "@paged-media/vector-tools";
 
-import {
-  compoundPaintOf,
-  framePathMutationFor,
-  type CompoundPaint,
-} from "./compound-path";
+import { framePathMutationFor } from "./compound-path";
 import { MAX_PLANAR_INPUTS } from "../handlers/planar-regions";
-import {
-  SPREAD_ORIGIN,
-  storedTransformOf,
-  type PageOrigin,
-} from "../page-origin";
+import { pageOriginOf, storedTransformOf } from "../page-origin";
 import { faceTable } from "./knife";
+import { splitPathMutationFor } from "./path-rewrite";
 import { pathfinderFacesMutationFor } from "./pathfinder-region";
 import {
   batchMutationFor,
@@ -95,10 +78,10 @@ import {
   handleElementId,
 } from "./batch-handles";
 
-/** The handle an inserted piece is named by. */
-export const shapeBuildPieceHandle = (k: number): string => `sb-piece-${k}`;
 /** The handle a merged face's piece is named by. */
 export const shapeBuildMergeHandle = (k: number): string => `sb-merge-${k}`;
+
+const IDENTITY: Affine = [1, 0, 0, 1, 0, 0];
 
 const isIdentity = (m: Affine | null): boolean =>
   !m ||
@@ -115,39 +98,6 @@ function pieceTable(
   face: Pick<PlanarFace, "anchors" | "subpathStarts">,
 ): AnchorTable {
   return orientForNonZeroHoles(faceTable(face));
-}
-
-/** The paint ops a piece inherits (fill, stroke colour, stroke weight). */
-function paintOps(id: ElementId, paint: CompoundPaint): MutationInput[] {
-  const ops: MutationInput[] = [
-    {
-      op: "setElementProperty",
-      args: {
-        elementId: id,
-        path: "frameFillColor",
-        value: { type: "colorRef", value: paint.fill },
-      },
-    },
-    {
-      op: "setElementProperty",
-      args: {
-        elementId: id,
-        path: "frameStrokeColor",
-        value: { type: "colorRef", value: paint.stroke },
-      },
-    },
-  ];
-  if (typeof paint.weight === "number") {
-    ops.push({
-      op: "setElementProperty",
-      args: {
-        elementId: id,
-        path: "frameStrokeWeight",
-        value: { type: "length", value: paint.weight },
-      },
-    });
-  }
-  return ops;
 }
 
 /** Insert `table` (RAW space) as a new path named `handle` that STORES
@@ -216,47 +166,56 @@ export function insertRawPathOps(
   return ops;
 }
 
-/** Rewrite an existing input to `table` (raw space): its path, and its frame
- *  box following it. */
-function rewriteOps(id: ElementId, table: AnchorTable): MutationInput[] {
-  const ops: MutationInput[] = [framePathMutationFor(id, table)];
-  const box = tableBounds(table);
-  if (box) {
-    ops.push({
-      op: "setElementProperty",
-      args: {
-        elementId: id,
-        path: "frameBounds",
-        value: { type: "bounds", value: box },
-      },
-    });
-  }
-  return ops;
-}
-
-/** Everything a plan needs that the document holds: the faces (raw, by id),
- *  the arrangement's transform, the page, and each input's paint. */
+/** Everything a plan needs that the document holds: the faces (raw, by id)
+ *  and where each input stands. */
 export interface ShapeBuildContext {
   /** The request's inputs, TOP-TO-BOTTOM (the arrangement's index order). */
   inputs: readonly ElementId[];
   faces: ReadonlyMap<string, Pick<PlanarFace, "anchors" | "subpathStarts">>;
-  /** The frontmost input's transform as the geometry door reads it (PAGE
-   *  space): raw → page. */
-  matrix: Affine | null;
-  /** That input's page origin in its spread, from the same read (`[0, 0]`
-   *  when absent). With `matrix` it makes the STORED transform a piece
-   *  is written with. */
-  pageOrigin?: PageOrigin;
+  /** Each input's STORED transform ({@link shapeBuildTransforms}). The faces
+   *  are in the first one's own space (engine ADR 1504). */
+  transforms: readonly (Affine | null)[];
   pageId: string;
-  /** Paint per input index — read for every input a piece is painted from. */
-  paints: ReadonlyMap<number, CompoundPaint>;
 }
 
-/** The input indices whose paint a plan copies onto inserted pieces. */
-export function paintSourcesOf(plan: ShapeBuildPlan): number[] {
-  const out = new Set<number>(plan.inserts.map((i) => i.paintFrom));
-  if (plan.merge?.carrier === "piece") out.add(plan.merge.owner);
-  return [...out].sort((a, b) => a - b);
+/** The stored transforms of `inputs`, in order. */
+export async function shapeBuildTransforms(
+  host: BundleHost,
+  inputs: readonly ElementId[],
+): Promise<(Affine | null)[]> {
+  const items = await host.document.elementGeometry([...inputs]);
+  const of = new Map(items.map((g) => [`${g.id.kind}:${String(g.id.id)}`, g]));
+  return inputs.map((id) => {
+    const g = of.get(`${id.kind}:${String(id.id)}`);
+    return g
+      ? storedTransformOf(
+          (g.itemTransform ?? null) as Affine | null,
+          pageOriginOf(g),
+        )
+      : null;
+  });
+}
+
+/** `table` (the first input's space) in the space of an input at `own`. */
+function intoOwn(
+  table: AnchorTable,
+  first: Affine | null,
+  own: Affine | null,
+): AnchorTable | null {
+  const same = (first ?? IDENTITY).every((v, i) => v === (own ?? IDENTITY)[i]);
+  if (same) return table;
+  const map = (p: readonly [number, number]): [number, number] | null => {
+    const q = applyAffine(first, p[0], p[1]);
+    const r = inverseApplyAffine(own, q[0], q[1]);
+    return r ? [r[0], r[1]] : null;
+  };
+  const anchors: AnchorTable["anchors"][number][] = [];
+  for (const a of table.anchors) {
+    const [anchor, left, right] = [map(a.anchor), map(a.left), map(a.right)];
+    if (!anchor || !left || !right) return null;
+    anchors.push({ anchor, left, right });
+  }
+  return { ...table, anchors };
 }
 
 /** Whether a plan leaves nothing but the merge — then the engine's own
@@ -284,59 +243,49 @@ export function shapeBuildBatchFor(
     const f = ctx.faces.get(id);
     return f ? pieceTable(f) : null;
   };
-  const inserts: MutationInput[] = [];
-  const rewrites: MutationInput[] = [];
+  const first = ctx.transforms[0] ?? null;
+  const cuts: MutationInput[] = [];
   const union: MutationInput[] = [];
-  const deletes: MutationInput[] = [];
-  const noPaint: CompoundPaint = { fill: null, stroke: null, weight: null };
-  const stored = storedTransformOf(ctx.matrix, ctx.pageOrigin ?? SPREAD_ORIGIN);
+  const merge = plan.merge;
 
-  // Every piece that stays, painted like its owner.
-  for (const [k, ins] of plan.inserts.entries()) {
-    const t = table(ins.face);
-    if (!t) return null;
-    const handle = shapeBuildPieceHandle(k);
-    inserts.push(
-      ...insertRawPathOps(ctx.pageId, t, handle, stored),
-      ...paintOps(
-        handleElementId(handle),
-        ctx.paints.get(ins.paintFrom) ?? noPaint,
-      ),
-    );
-  }
-
-  // Every input that keeps a piece in place.
-  for (const r of plan.rewrites) {
-    const t = table(r.face);
-    if (!t) return null;
-    rewrites.push(...rewriteOps(ctx.inputs[r.input]!, t));
-  }
-
-  // The merge: the carrier holds the first crossed face, the rest are
-  // inserted beside it and united onto it by the engine.
-  if (plan.merge) {
-    const { faces, owner, carrier } = plan.merge;
-    const tables = faces.map(table);
-    if (tables.some((t) => t === null)) return null;
-    let carrierId: ElementId;
-    let first = 0;
-    if (carrier === "input") {
-      carrierId = ctx.inputs[owner]!;
-      rewrites.push(...rewriteOps(carrierId, tables[0]!));
-      first = 1;
-    } else {
-      const handle = shapeBuildMergeHandle(0);
-      carrierId = handleElementId(handle);
-      inserts.push(
-        ...insertRawPathOps(ctx.pageId, tables[0]!, handle, stored),
-        ...paintOps(carrierId, ctx.paints.get(owner) ?? noPaint),
-      );
-      first = 1;
+  // Every input that keeps something is CUT into what it keeps: the piece
+  // that stays on it (or the first face of the merge it carries) first.
+  const kept = new Set<number>();
+  for (const [i, id] of ctx.inputs.entries()) {
+    const stays = plan.rewrites.find((r) => r.input === i)?.face;
+    const faces = [
+      ...(stays === undefined ? [] : [stays]),
+      ...(merge?.owner === i ? [merge.faces[0]!] : []),
+      ...plan.inserts.filter((p) => p.paintFrom === i).map((p) => p.face),
+    ];
+    if (faces.length === 0) continue;
+    const pieces: AnchorTable[] = [];
+    for (const face of faces) {
+      const raw = table(face);
+      const own = raw && intoOwn(raw, first, ctx.transforms[i] ?? null);
+      if (!own) return null;
+      pieces.push(own);
     }
+    cuts.push(splitPathMutationFor(id, pieces));
+    kept.add(i);
+  }
+
+  // The merge: the rest of the crossed faces come in as plain paths beside
+  // the carrier, and the engine unites them onto it.
+  const inserts: MutationInput[] = [];
+  if (merge) {
+    const owner = ctx.inputs[merge.owner]!;
+    // An oval is a polygon of the same id once it is cut.
+    const carrier = (
+      owner.kind === "oval" ? { kind: "polygon", id: owner.id } : owner
+    ) as ElementId;
     const rest: ElementId[] = [];
-    for (let k = first; k < tables.length; k++) {
+    for (const [k, face] of merge.faces.entries()) {
+      if (k === 0) continue;
+      const raw = table(face);
+      if (!raw) return null;
       const handle = shapeBuildMergeHandle(k);
-      inserts.push(...insertRawPathOps(ctx.pageId, tables[k]!, handle, stored));
+      inserts.push(...insertRawPathOps(ctx.pageId, raw, handle, first));
       rest.push(handleElementId(handle));
     }
     // The engine's arrangement takes at most MAX_PLANAR_INPUTS inputs
@@ -346,7 +295,7 @@ export function shapeBuildBatchFor(
       const run = rest.slice(k, k + MAX_PLANAR_INPUTS - 1);
       union.push(
         pathfinderFacesMutationFor(
-          [carrierId, ...run],
+          [carrier, ...run],
           [],
           "remove",
         ) as MutationInput,
@@ -354,25 +303,11 @@ export function shapeBuildBatchFor(
     }
   }
 
-  for (const i of plan.deletes) {
-    deletes.push({
+  const deletes = plan.deletes
+    .filter((i) => !kept.has(i))
+    .map((i): MutationInput => ({
       op: "deleteFrame",
       args: { frameId: String(ctx.inputs[i]!.id) },
-    });
-  }
-  return batchMutationFor([...inserts, ...rewrites, ...union, ...deletes]);
-}
-
-/** Read the paint of every input a plan copies onto a piece. */
-export async function shapeBuildPaints(
-  host: BundleHost,
-  plan: ShapeBuildPlan,
-  inputs: readonly ElementId[],
-): Promise<Map<number, CompoundPaint>> {
-  const out = new Map<number, CompoundPaint>();
-  for (const i of paintSourcesOf(plan)) {
-    const id = inputs[i];
-    if (id) out.set(i, await compoundPaintOf(host, id));
-  }
-  return out;
+    }));
+  return batchMutationFor([...inserts, ...cuts, ...union, ...deletes]);
 }

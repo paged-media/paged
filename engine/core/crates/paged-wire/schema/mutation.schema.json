@@ -2928,7 +2928,7 @@
           ]
         },
         {
-          "description": "Track J — direct write of one Bezier handle (anchor / left /\nright) on an element's PathPointArray. Phase H's drag-anchor\ngesture already does this through `Operation::SetProperty`\nat the apply layer, but the channel exposed it only through\nthe gesture path; the segment-click insert (J.5b) needs\nit as a direct mutation so a curve-preserving Batch can\nadjust the two segment-endpoint handles alongside the new\nanchor's insertion.",
+          "description": "Track J — direct write of one Bezier handle (anchor / left /\nright) of an element's path, so a curve-preserving Batch can\nadjust the segment's handles alongside an anchor's insertion.",
           "type": "object",
           "properties": {
             "op": {
@@ -2973,7 +2973,7 @@
           ]
         },
         {
-          "description": "Track J — atomic group of mutations recorded as one undo\nentry. The segment-click insert uses this to update the\nneighbouring anchors' Bezier handles AND insert the new\nmid-anchor in one Cmd-Z step. Children translate\nrecursively; an empty ops vec is a valid no-op (mirrors\n`Operation::Batch` semantics in paged-mutate).",
+          "description": "Track J — atomic group of mutations recorded as one undo\nentry. Children translate recursively; an empty ops vec is a\nvalid no-op (as `Operation::Batch`).",
           "type": "object",
           "properties": {
             "op": {
@@ -3558,6 +3558,38 @@
                 "elementIds",
                 "faces",
                 "mode"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "Engine ADR 1506 — cut an item into `pieces`, outlines in its own\ncoordinates (`pathAnchors`'). It keeps the first (an oval becomes a\npolygon); each other one is a complete copy, labels aside, right above\nit, `minted` in order. A gradient stays where it is drawn.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "splitPath"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "elementId": {
+                  "$ref": "#/$defs/ElementId"
+                },
+                "pieces": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/PathPieceSpec"
+                  }
+                }
+              },
+              "required": [
+                "elementId",
+                "pieces"
               ]
             }
           },
@@ -6570,7 +6602,7 @@
           ]
         },
         {
-          "description": "Rides v78 (engine ADR 1042; added before the first consumer sync of\nv78) — Expand Appearance: the item becomes, for good, the item its\nlive vector effects describe: its path the effected outline, the\nvector entries gone from its effect stack, the paint moved where\nthe effect says (Outline Stroke fills with the stroke). An oval\nbecomes a polygon of the same id; a group with a Pathfinder effect\nbecomes one polygon of the group's id in the group's place. The\nother effects stay live. Refused for an item without vector\neffects. One undo step.",
+          "description": "Rides v78 (engine ADR 1042; added before the first consumer sync of\nv78) — Expand Appearance: the item becomes, for good, the item its\nlive vector effects describe: its path the effected outline, the\nvector entries gone from its effect stack, the paint moved where\nthe effect says (Outline Stroke fills with the stroke). An oval\nbecomes a polygon of the same id; a group with a Pathfinder effect\nbecomes one polygon of the group's id in the group's place. The\nother effects stay live. Refused for an item without vector\neffects, except an oval: it becomes its ellipse as a path.",
           "type": "object",
           "properties": {
             "op": {
@@ -13972,6 +14004,39 @@
       "enum": [
         "keep",
         "remove"
+      ]
+    },
+    "PathPieceSpec": {
+      "description": "Engine ADR 1506 — one piece of a split item: a whole outline, in the\nitem's own coordinates.",
+      "type": "object",
+      "properties": {
+        "anchors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PathAnchorSpec"
+          }
+        },
+        "subpathStarts": {
+          "description": "Where each contour starts; empty: one contour.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          },
+          "default": []
+        },
+        "subpathOpen": {
+          "description": "Which contours are open; empty: all closed.",
+          "type": "array",
+          "items": {
+            "type": "boolean"
+          },
+          "default": []
+        }
+      },
+      "required": [
+        "anchors"
       ]
     },
     "SwatchSpec": {

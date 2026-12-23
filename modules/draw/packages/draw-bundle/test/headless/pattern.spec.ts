@@ -69,7 +69,6 @@ import {
   applyMakePattern,
   applyReleasePattern,
   applySelectPatternTiles,
-  bindPatternCopies,
   compoundSourceOf,
   contourCountOf,
   fitTilesToPage,
@@ -80,8 +79,6 @@ import {
   parsePatternLibrary,
   patternCopiesFor,
   patternDeleteBatchFor,
-  patternFinishBatchFor,
-  patternInsertBatchFor,
   patternLinks,
   patternPageRect,
   patternParamsFrom,
@@ -118,11 +115,7 @@ import {
   SELECT_PATTERN_TILES_COMMAND_ID,
   type PatternPlan,
 } from "../../src";
-import {
-  patternBatchFor,
-  patternHandle,
-  patternHandleBindings,
-} from "../../src/commands/pattern";
+import { patternBatchFor, patternHandle } from "../../src/commands/pattern";
 import { F6_RING_PAIR } from "../fixtures/corpus";
 import { countingHost } from "../perf/counting-host";
 import { openHost, resetLibrary } from "./host";
@@ -239,7 +232,10 @@ const SQUARE: PatternPlan = {
     {
       id: poly("us"),
       table: SQUARE_TABLE,
+      transform: null,
       paint: { fill: "Color/Black", stroke: null, weight: null },
+      opacity: 80,
+      beyondSwatch: null,
     },
   ],
   tiles: [{ col: 1, row: 0, offset: [110, 0] }],
@@ -454,11 +450,10 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       expect(moved.subpathStarts).toEqual([0]);
     });
 
-    it("patternCopiesFor counts a COMPOUND source's contours per copy", () => {
+    it("patternCopiesFor is one copy per tile and source", () => {
       expect(patternCopiesFor(RING)).toEqual([
-        { tile: RING.tiles[0], sourceIndex: 0, contours: 2 },
+        { tile: RING.tiles[0], sourceIndex: 0 },
       ]);
-      expect(patternCopiesFor(SQUARE)[0].contours).toBe(1);
     });
   });
 
@@ -600,220 +595,85 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
   });
 
   describe("the wire shapes", () => {
-    it("THE ONE BATCH: every contour inserted and NAMED, then the finish through those names", () => {
-      const ops = (
-        patternBatchFor({ plan: RING, sourceEnvelopes: [null] }) as Extract<
-          Mutation,
-          { op: "batch" }
-        >
-      ).args.ops as { op: string; args: Record<string, unknown> }[];
-      expect(ops.map((o) => o.op)).toEqual([
-        // the ring copy: outer contour, hole — each insert named at once
-        "insertPath",
-        "bindCreated",
-        "insertPath",
-        "bindCreated",
-        // the finish, addressing them by handle
-        "setElementProperty", // framePath: the hole merged back in
-        "deleteFrame", // …and the absorbed contour dropped
-        "setElementProperty", // fill
-        "setElementProperty", // stroke
-        "setPluginMetadata", // tile link
-        "setPluginMetadata", // source link
-        "createGroup",
-      ]);
-      expect(ops[1]!.args).toEqual({ handle: patternHandle(0, 0) });
-      expect(ops[3]!.args).toEqual({ handle: patternHandle(0, 1) });
-      const kept = { kind: "polygon", id: "$h:pt0_0" };
-      expect(ops[4]!.args.elementId).toEqual(kept);
-      expect(ops[4]!.args.path).toBe("framePath");
-      expect(ops[5]).toEqual({
-        op: "deleteFrame",
-        args: { frameId: "$h:pt0_1" },
-      });
-      expect(ops[10]).toEqual({
-        op: "createGroup",
-        args: { memberIds: [poly("us"), kept] },
-      });
-      // The finish IS the stepwise lane's batch 2, word for word, over
-      // the handle bindings — one builder, so the lanes cannot drift.
-      expect(ops.slice(4)).toEqual(
-        (
-          patternFinishBatchFor({
-            plan: RING,
-            bindings: patternHandleBindings(RING),
-            sourceEnvelopes: [null],
-          }) as Extract<Mutation, { op: "batch" }>
-        ).args.ops,
-      );
+    const opsOf = (args: Parameters<typeof patternBatchFor>[0]) =>
+      (patternBatchFor(args) as Extract<Mutation, { op: "batch" }>).args
+        .ops as { op: string; args: Record<string, unknown> }[];
+
+    it("THE ONE BATCH: a complete copy per tile, named, placed and linked; the group last", () => {
+      const copy = { kind: "polygon", id: `$h:${patternHandle(0)}` };
+      // A ring is one copy like any other: its hole comes with it.
+      for (const plan of [SQUARE, RING]) {
+        const ops = opsOf({ plan, sourceEnvelopes: [null] });
+        expect(ops.map((o) => o.op)).toEqual([
+          "duplicateElements",
+          "bindCreated",
+          "setElementProperty", // the place
+          "setPluginMetadata", // tile link
+          "setPluginMetadata", // source link
+          "createGroup",
+        ]);
+        expect(ops[0]!.args).toEqual({
+          elementIds: [poly("us")],
+          offset: [0, 0],
+        });
+        expect(ops[1]!.args).toEqual({ handle: patternHandle(0) });
+        expect(ops[2]!.args).toEqual({
+          elementId: copy,
+          path: "frameTransform",
+          value: { type: "transform", value: [1, 0, 0, 1, 110, 0] },
+        });
+        expect(ops[5]!.args).toEqual({ memberIds: [poly("us"), copy] });
+      }
     });
 
-    it("THE ONE BATCH of a re-plan: inserts FIRST, then dissolve, then the deletes, the group LAST", () => {
-      const ops = (
-        patternBatchFor({
-          plan: SQUARE,
-          sourceEnvelopes: [null],
-          dissolve: { kind: "group", id: "ug" } as ElementId,
-          stale: [poly("uold1"), poly("uold2")],
-        }) as Extract<Mutation, { op: "batch" }>
-      ).args.ops as { op: string }[];
-      expect(ops.map((o) => o.op)).toEqual([
-        "insertPath",
-        "bindCreated",
-        "dissolveGroup",
-        "deleteFrame",
-        "deleteFrame",
-        "setElementProperty",
-        "setElementProperty",
-        "setPluginMetadata",
-        "setPluginMetadata",
-        "createGroup",
-      ]);
-    });
-
-    it("the STEPWISE lane's batch 1 is one insertPath per copy per contour, offset applied", () => {
-      const batch = patternInsertBatchFor(SQUARE) as Extract<
-        Mutation,
-        { op: "batch" }
-      >;
-      expect(batch.op).toBe("batch");
-      expect(batch.args.ops).toHaveLength(1);
-      expect(batch.args.ops[0]).toEqual({
-        op: "insertPath",
-        args: {
-          pageId: "usp",
-          anchors: [
-            anchorAt([110, 0]),
-            anchorAt([210, 0]),
-            anchorAt([210, 100]),
-            anchorAt([110, 100]),
-          ],
-          open: false,
-        },
-      });
-    });
-
-    it("bindPatternCopies chunks the minted ids back onto their copies", () => {
-      expect(bindPatternCopies(SQUARE, [poly("u1")])).toEqual([
-        { copy: patternCopiesFor(SQUARE)[0], keep: poly("u1"), absorb: [] },
-      ]);
-      // A count mismatch is a REFUSAL, never a guess.
-      expect(bindPatternCopies(SQUARE, [])).toBeNull();
-      expect(bindPatternCopies(SQUARE, [poly("u1"), poly("u2")])).toBeNull();
-    });
-
-    it("the finish paints, links and groups — and writes NO dim op at 100 %", () => {
-      const bindings = bindPatternCopies(SQUARE, [poly("u1")])!;
-      const batch = patternFinishBatchFor({
+    it("a copy keeps the style its source follows, and none of the source's part in a recipe", () => {
+      const ops = opsOf({
         plan: SQUARE,
-        bindings,
-        sourceEnvelopes: [null],
-      }) as Extract<Mutation, { op: "batch" }>;
-      const ops = batch.args.ops;
-      // fill, stroke, tile link, source link, group — no weight op (the
-      // source carries none) and no opacity op (dim is 100).
-      expect(ops).toHaveLength(5);
-      expect(ops[0]).toEqual({
-        op: "setElementProperty",
-        args: {
-          elementId: poly("u1"),
-          path: "frameFillColor",
-          value: { type: "colorRef", value: "Color/Black" },
-        },
+        sourceEnvelopes: [
+          { v: 1, data: { graphicStyle: { id: "gs-1" }, symbol: "sym-1" } },
+        ],
       });
-      expect((ops[2] as { op: string }).op).toBe("setPluginMetadata");
-      expect(
-        patternTileOf(
-          JSON.parse(
-            (ops[2] as { args: { value: string } }).args.value,
-          ) as never,
-        ),
-      ).toEqual({ pattern: "pat-1", of: poly("us"), col: 1, row: 0 });
-      expect(
-        patternSourceOf(
-          JSON.parse(
-            (ops[3] as { args: { value: string } }).args.value,
-          ) as never,
-        ),
-      ).toEqual({ pattern: "pat-1", index: 0 });
-      expect(ops[4]).toEqual({
-        op: "createGroup",
-        args: { memberIds: [poly("us"), poly("u1")] },
-      });
+      const { data } = JSON.parse(
+        (ops[3]!.args as { value: string }).value,
+      ) as { data: Record<string, unknown> };
+      expect(Object.keys(data).sort()).toEqual(["graphicStyle", "patternTile"]);
+      expect(data.graphicStyle).toEqual({ id: "gs-1" });
     });
 
-    it("DIMMING is a real frameOpacity length written on every COPY", () => {
-      const plan: PatternPlan = {
-        ...SQUARE,
-        params: patternParamsFrom({ dim: 35 }),
-      };
-      const ops = (
-        patternFinishBatchFor({
-          plan,
-          bindings: bindPatternCopies(plan, [poly("u1")])!,
-          sourceEnvelopes: [null],
-        }) as Extract<Mutation, { op: "batch" }>
-      ).args.ops;
-      expect(ops[2]).toEqual({
-        op: "setElementProperty",
-        args: {
-          elementId: poly("u1"),
-          path: "frameOpacity",
-          value: { type: "length", value: 35 },
-        },
-      });
-      // The SOURCE is only stamped — its own opacity is never touched.
-      const sourceOps = ops.filter(
-        (o) =>
-          (o as { args?: { elementId?: ElementId } }).args?.elementId?.id ===
-          "us",
-      );
-      expect(sourceOps.map((o) => (o as { op: string }).op)).toEqual([
-        "setPluginMetadata",
-      ]);
-    });
-
-    it("a COMPOUND copy is re-merged through framePath, extras deleted", () => {
-      const bindings = bindPatternCopies(RING, [poly("u1"), poly("u2")])!;
-      expect(bindings[0]).toEqual({
-        copy: patternCopiesFor(RING)[0],
-        keep: poly("u1"),
-        absorb: [poly("u2")],
-      });
-      const ops = (
-        patternFinishBatchFor({
-          plan: RING,
-          bindings,
-          sourceEnvelopes: [null],
-        }) as Extract<Mutation, { op: "batch" }>
-      ).args.ops;
-      expect((ops[0] as { args: { path: string } }).args.path).toBe(
-        "framePath",
-      );
+    it("a re-plan dissolves the old group FIRST and deletes the old tiles after the copies", () => {
       expect(
-        (ops[0] as { args: { value: { value: { subpathStarts: number[] } } } })
-          .args.value.value.subpathStarts,
-      ).toEqual([0, 4]);
-      expect(ops[1]).toEqual({ op: "deleteFrame", args: { frameId: "u2" } });
-    });
-
-    it("a RE-PLAN dissolves the old group BEFORE deleting its members", () => {
-      // The order is not a style choice: deleting a member first leaves
-      // the group holding a hole and the engine refuses the dissolve
-      // with "group has an id-less member that cannot round-trip"
-      // (measured — the live path is asserted against the engine below).
-      const ops = (
-        patternFinishBatchFor({
+        opsOf({
           plan: SQUARE,
-          bindings: bindPatternCopies(SQUARE, [poly("u1")])!,
           sourceEnvelopes: [null],
           dissolve: { kind: "group", id: "ug" } as ElementId,
           stale: [poly("uold1"), poly("uold2")],
-        }) as Extract<Mutation, { op: "batch" }>
-      ).args.ops;
-      expect(ops[0]).toEqual({ op: "dissolveGroup", args: { groupId: "ug" } });
-      expect(ops[1]).toEqual({ op: "deleteFrame", args: { frameId: "uold1" } });
-      expect(ops[2]).toEqual({ op: "deleteFrame", args: { frameId: "uold2" } });
+        }).map((o) => o.op),
+      ).toEqual([
+        "dissolveGroup",
+        "duplicateElements",
+        "bindCreated",
+        "setElementProperty",
+        "setPluginMetadata",
+        "deleteFrame",
+        "deleteFrame",
+        "setPluginMetadata",
+        "createGroup",
+      ]);
+    });
+
+    it("DIMMING multiplies the source's own opacity, on every COPY only", () => {
+      const ops = opsOf({
+        plan: { ...SQUARE, params: patternParamsFrom({ dim: 35 }) },
+        sourceEnvelopes: [null],
+      });
+      const dims = ops.filter((o) => o.args.path === "frameOpacity");
+      expect(dims.map((o) => o.args)).toEqual([
+        {
+          elementId: { kind: "polygon", id: `$h:${patternHandle(0)}` },
+          path: "frameOpacity",
+          value: { type: "length", value: 28 },
+        },
+      ]);
     });
 
     it("release unlinks only; delete-tiles dissolves, deletes, then unlinks", () => {
@@ -1306,7 +1166,7 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
     });
 
-    it("a COMPOUND source tiles WITH its hole (contours re-merged per copy)", async () => {
+    it("a COMPOUND source tiles WITH its hole ", async () => {
       const before = new Set(await leafIds(h));
       const ins = await h.host.document.mutate({
         op: "batch",
@@ -1352,7 +1212,6 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       await h.host.selection.set([small]);
       const created = await applyMakePattern(h.host, { columns: 2, rows: 2 });
       expect(created).toHaveLength(3);
-      // Each copy came in as 2 contours and was merged back into a ring.
       for (const id of created) {
         expect(
           contourCountOf((await compoundSourceOf(h.host, id))!.table),
@@ -1370,8 +1229,8 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
       expect(await groupShape(h)).toBeNull();
 
-      // A TEXT FRAME is skipped, not silently copied: no wire op
-      // duplicates a story, and `insertPath` makes Polygons.
+      // A TEXT FRAME stops the command: a field without its text is not
+      // the field that was asked for.
       const plan = await patternPlanFor(h.host, {
         field: "pat-1",
         params: PATTERN_DEFAULTS,
@@ -1477,26 +1336,12 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
     });
 
-    // A batch can apply and still be the wrong edit. So every bake below
-    // runs through FIVE hosts — as shipped, and four with something taken
-    // away (`./one-batch.ts`) — and each must leave the SAME document:
-    // the same tree, the same paint and outline on every leaf, the same
-    // links, the same recipe, the same selection. Ids are compared as
-    // positions, because each run mints its own.
-    //
-    //                      mutations   undo steps   tree reads
-    //   as found  make         2            2            3
-    //             re-plan      2            2            4
-    //   now       make         1            1            0
-    //             re-plan      1            1            1  (the link walk)
-    //
-    // The "as found" row is not remembered: it is what the `asFound`
-    // lane measures today, on a host that refuses `bindCreated` and has
-    // no raw client — the engine these flows were written against.
-    describe("one batch — and the same document every other lane leaves", () => {
+    // Every bake is ONE batch and ONE undo step, and that step takes the
+    // document back to where it was.
+    describe("one batch, one undo step", () => {
       const RECIPE = [PATTERN_PART];
       /** A ring: a 100 pt square with a 40 pt hole, as ONE compound
-       *  source — so a copy is two contours, one of them absorbed. */
+       *  source. */
       const ringSource = async (): Promise<ElementId> => {
         const before = new Set(await leafIds(h));
         const at = (x: number, y: number, s: number) => ({
@@ -1536,19 +1381,15 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
         ops: number;
         /** `document.tree()` reads as shipped. */
         trees: number;
-        /** …and as the flow was found: two batches, the created ids from
-         *  a tree diff, the group from a third read. */
-        asFound: number;
       }[] = [
         {
           name: "make, 3 × 3 of a square",
           setup: async () => [INNER],
           run: (host) => applyMakePattern(host, { name: "Field" }),
           tiles: 8,
-          // 8 × (insert, bind, fill, stroke, link) + source link + group
+          // 8 × (copy, bind, place, link, order) + source link + group
           ops: 8 * 5 + 2,
-          trees: 0,
-          asFound: 3,
+          trees: 1,
         },
         {
           name: "make, brick + dim of a COMPOUND source (a hole per copy)",
@@ -1562,11 +1403,9 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
               dim: 40,
             }),
           tiles: 3,
-          // 3 × (2 inserts, 2 binds, framePath, delete, fill, stroke,
-          // weight, dim, link) + source link + group
-          ops: 3 * 11 + 2,
-          trees: 0,
-          asFound: 3,
+          // 3 × (copy, bind, place, link, dim, order) + source link + group
+          ops: 3 * 6 + 2,
+          trees: 1,
         },
         {
           name: "re-plan, 2 × 1 → 3 × 1 with fresh geometry",
@@ -1590,13 +1429,11 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
           run: (host) =>
             applyEditPattern(host, { columns: 3, rows: 1, dim: 50 }),
           tiles: 2,
-          // 2 × (insert, bind) + dissolve + 1 delete
-          //   + 2 × (fill, stroke, dim, link) + source link + group
-          ops: 2 * 2 + 2 + 2 * 4 + 2,
-          // The link walk's one tree — which also finds the old group.
+          // dissolve + 1 delete + 2 × (copy, bind, place, link, dim,
+          // order) + source link + group
+          ops: 2 + 2 * 6 + 2,
+          // The link walk's one tree, which also finds the old group.
           trees: 1,
-          // …that one, the diff's two, and the new group's lookup.
-          asFound: 4,
         },
       ];
 
@@ -1623,20 +1460,6 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
           expect(shipped.restored).toBe(true);
           expect(shipped.work.count("document.tree")).toBe(scenario.trees);
 
-          // STEPWISE — the engine refuses the bind batch: the two batches
-          // this was before, and exactly the same document.
-          const stepwise = await through("stepwise");
-          expect(stepwise.picture).toBe(shipped.picture);
-          expect(stepwise.result).toHaveLength(scenario.tiles);
-          expect(stepwise.work.mutations.map((m) => m.op)).toEqual([
-            "batch", // the one batch, refused
-            "batch", // insert
-            "batch", // finish
-          ]);
-          // The command's step is one, however many batches it took.
-          expect(stepwise.undoSteps).toBe(1);
-          expect(stepwise.restored).toBe(true);
-
           expect(await sortedLeafIds(h)).toEqual(PRISTINE);
         });
       }
@@ -1654,17 +1477,15 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
           }),
         );
 
-      it("a refused one-batch build says so, in the engine's sentence, and takes the stepwise lane", async () => {
+      it("a refused build says so, in the engine's sentence, and leaves the document alone", async () => {
         const logged: string[] = [];
         await h.host.selection.set([INNER]);
         const tiles = await applyMakePattern(
           recording(refusingBindCreated(h.host), logged),
           { columns: 2, rows: 1 },
         );
-        expect(tiles).toHaveLength(1);
-        expect(logged.join("\n")).toContain("the one-batch build was refused");
+        expect(tiles).toEqual([]);
         expect(logged.join("\n")).toContain(NO_BIND_CREATED);
-        await undoTo(h, 1);
         expect(await sortedLeafIds(h)).toEqual(PRISTINE);
       });
 

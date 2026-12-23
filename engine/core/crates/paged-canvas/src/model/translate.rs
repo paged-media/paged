@@ -67,6 +67,7 @@ impl CanvasModel {
             | Mutation::LinkFrames { .. }
             | Mutation::UnlinkFrames { .. }
             | Mutation::DuplicateElements { .. }
+            | Mutation::SplitPath { .. }
             | Mutation::PasteElements { .. }
             | Mutation::SetFlowGrowRule { .. } => self.translate_frames(mutation, mint_offset),
             Mutation::PathfinderBoolean { .. }

@@ -591,6 +591,37 @@ fn pathfinder_faces() {
 }
 
 #[test]
+fn split_path() {
+    covers!("script:paged.splitPath");
+    let (mut m, a, _) = pair();
+    let piece = |x: i32| {
+        format!(
+            "{{ anchors: [A({x}, 100), A({}, 100), A({x}, 200)] }}",
+            x + 40
+        )
+    };
+    let before = count(&mut m, "polygon");
+    refuses(&mut m, "paged.splitPath('not an address', [])", "false");
+    refuses(&mut m, &format!("paged.splitPath({a:?}, [])"), "false");
+    refuses(&mut m, &format!("paged.splitPath({a:?}, [{{}}])"), "false");
+    writes(
+        &mut m,
+        &format!(
+            "{A} paged.splitPath({a:?}, [{}, {}, {}])",
+            piece(100),
+            piece(130),
+            piece(160)
+        ),
+        "true",
+    );
+    assert_eq!(
+        count(&mut m, "polygon"),
+        before + 3,
+        "the oval and two copies"
+    );
+}
+
+#[test]
 fn close_path() {
     covers!("script:paged.closePath");
     let (mut m, _, p) = open_path();

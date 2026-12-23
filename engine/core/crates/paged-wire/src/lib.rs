@@ -1450,13 +1450,8 @@ pub enum Mutation {
         smooth: bool,
     },
     /// Track J — direct write of one Bezier handle (anchor / left /
-    /// right) on an element's PathPointArray. Phase H's drag-anchor
-    /// gesture already does this through `Operation::SetProperty`
-    /// at the apply layer, but the channel exposed it only through
-    /// the gesture path; the segment-click insert (J.5b) needs
-    /// it as a direct mutation so a curve-preserving Batch can
-    /// adjust the two segment-endpoint handles alongside the new
-    /// anchor's insertion.
+    /// right) of an element's path, so a curve-preserving Batch can
+    /// adjust the segment's handles alongside an anchor's insertion.
     PathPointSet {
         element_id: ElementId,
         index: u32,
@@ -1464,11 +1459,8 @@ pub enum Mutation {
         position: [f32; 2],
     },
     /// Track J — atomic group of mutations recorded as one undo
-    /// entry. The segment-click insert uses this to update the
-    /// neighbouring anchors' Bezier handles AND insert the new
-    /// mid-anchor in one Cmd-Z step. Children translate
-    /// recursively; an empty ops vec is a valid no-op (mirrors
-    /// `Operation::Batch` semantics in paged-mutate).
+    /// entry. Children translate recursively; an empty ops vec is a
+    /// valid no-op (as `Operation::Batch`).
     Batch {
         ops: Vec<Mutation>,
     },
@@ -1657,6 +1649,14 @@ pub enum Mutation {
         element_ids: Vec<ElementId>,
         faces: Vec<String>,
         mode: paged_mutate::FaceSelectMode,
+    },
+    /// Engine ADR 1506 — cut an item into `pieces`, outlines in its own
+    /// coordinates (`pathAnchors`'). It keeps the first (an oval becomes a
+    /// polygon); each other one is a complete copy, labels aside, right above
+    /// it, `minted` in order. A gradient stays where it is drawn.
+    SplitPath {
+        element_id: ElementId,
+        pieces: Vec<paged_mutate::operation::PathPieceSpec>,
     },
 
     // ── Collection mutations (swatches / gradients / colour groups /
@@ -2368,7 +2368,7 @@ pub enum Mutation {
     /// becomes a polygon of the same id; a group with a Pathfinder effect
     /// becomes one polygon of the group's id in the group's place. The
     /// other effects stay live. Refused for an item without vector
-    /// effects. One undo step.
+    /// effects, except an oval: it becomes its ellipse as a path.
     ExpandAppearance {
         element_id: ElementId,
     },

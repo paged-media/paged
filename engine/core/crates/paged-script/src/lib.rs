@@ -21,12 +21,7 @@
 //! Hosts a Boa JS context inside the canvas worker so user scripts
 //! can mutate the document through the same Operation channel the
 //! Inspector + REPL already use. Per the original scripting-layer design (not published; see `docs/adr/001-boa-over-quickjs.md`)
-//! every write goes through `paged_mutate::apply`; the host functions
-//! installed here are the only path JS can take to reach it.
-//!
-//! Boa is pure Rust, so the wasm build needs nothing more than `cargo build
-//! --target wasm32-unknown-unknown` — no libc sysroot, no wasm-capable clang,
-//! no WASI polyfill (which the previous rquickjs/QuickJS-in-C path required).
+//! every write goes through `paged_mutate::apply`, by these host functions only.
 //!
 //! v1 surface (function-style + Proxy sugar via the bootstrap JS):
 //!   paged.set(idStr, pathStr, value)
@@ -928,6 +923,7 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             js_string!("pathfinderFaces"),
             3,
         )
+        .function(guarded(paged_split_path), js_string!("splitPath"), 2)
         // opacity masks & text on a path
         .function(
             guarded(paged_apply_opacity_mask),

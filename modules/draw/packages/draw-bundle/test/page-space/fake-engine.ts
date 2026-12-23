@@ -384,6 +384,40 @@ export class FakeEngine {
           minted.push({ kind: "polygon", id } as ElementId);
           return;
         }
+        case "duplicateElements": {
+          for (const e of a.elementIds as unknown[]) {
+            const from = this.items.get(idOf(e));
+            if (!from) throw new Error(`no element ${idOf(e)}`);
+            const id = `u${++this.seq}`;
+            this.items.set(id, { ...structuredClone(from), id });
+            minted.push({ kind: from.kind, id } as ElementId);
+          }
+          return;
+        }
+        case "splitPath": {
+          const item = this.items.get(idOf(a.elementId));
+          if (!item) throw new Error(`no element ${idOf(a.elementId)}`);
+          const from = { ...item, kind: "polygon" as const };
+          for (const [k, piece] of (
+            a.pieces as {
+              anchors: Triple[];
+              subpathStarts: number[];
+              subpathOpen: boolean[];
+            }[]
+          ).entries()) {
+            const id = k === 0 ? item.id : `u${++this.seq}`;
+            this.items.set(id, {
+              ...from,
+              id,
+              anchors: piece.anchors,
+              starts: piece.subpathStarts,
+              open: piece.subpathOpen,
+              bounds: bboxOf(piece.anchors),
+            });
+            if (k > 0) minted.push({ kind: "polygon", id } as ElementId);
+          }
+          return;
+        }
         case "bindCreated": {
           const last = minted[minted.length - 1];
           if (!last) throw new Error("bindCreated with nothing created");
@@ -526,6 +560,7 @@ export function fakeHost(
       elementGeometry: async (ids: ElementId[]) => engine.elementGeometry(ids),
       pathAnchors: async (id: ElementId) => engine.pathAnchors(id),
       elementProperties: async (id: ElementId) => engine.elementProperties(id),
+      tree: async () => [],
       // No active page: the importer falls back to the first page row.
       meta: async () => ({}),
       // A row carries its page's origin on an engine with core's page-space

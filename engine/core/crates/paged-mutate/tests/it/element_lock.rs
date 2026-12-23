@@ -490,6 +490,7 @@ fn a_locked_item_can_be_duplicated_and_the_duplicate_undone() {
             dy: 10.0,
             ids: Vec::new(),
             story_ids: Vec::new(),
+            bare: false,
         },
     )
     .expect("duplicate a locked item");

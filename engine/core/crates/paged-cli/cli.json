@@ -10975,6 +10975,7 @@
             "pathfinderOutline",
             "pathfinderMinusBack",
             "pathfinderFaces",
+            "splitPath",
             "createSwatch",
             "editSwatch",
             "deleteSwatch",

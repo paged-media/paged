@@ -318,7 +318,7 @@ describe("draw conformance — page space on a page that does not start at its s
     const batch = repeatBatchFor({ plan: plan!, sourceEnvelopes: [null] });
     const made = await mutateMinting(h.host, batch);
     expect(made.outcome.applied).toBe(true);
-    const copy = bindMinted(made, batch)!.byHandle.get(repeatHandle(0, 0))!;
+    const copy = bindMinted(made, batch)!.byHandle.get(repeatHandle(0))!;
     const source = await spreadOutline(poly("ring"));
     near(
       await spreadOutline(copy),

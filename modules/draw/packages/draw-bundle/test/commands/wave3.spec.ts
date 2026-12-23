@@ -73,7 +73,7 @@ describe("paged.draw commands, no engine — WP6.1 part 2 [plugin-draw.tool-wave
     ).rejects.toThrow(/^failed:/);
   });
 
-  it("pathErase: a drag across the open path rewrites it and inserts the far piece, one batch", async () => {
+  it("pathErase: a drag across the open path cuts it in two, one batch", async () => {
     covers("command:media.paged.draw.command.pathErase");
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.pathErase`, {
@@ -86,8 +86,13 @@ describe("paged.draw commands, no engine — WP6.1 part 2 [plugin-draw.tool-wave
     });
     expect(r.sent()).toHaveLength(1);
     expect(r.steps()).toBe(1);
-    const ops = r.leaves().map((m) => m.op);
-    expect(ops[0]).toBe("insertPath");
+    const [cut, ...rest] = r.leaves() as {
+      op: string;
+      args: { pieces: unknown[] };
+    }[];
+    expect(cut!.op).toBe("splitPath");
+    expect(cut!.args.pieces).toHaveLength(2);
+    expect(rest).toEqual([]);
     expect(r.elements()).toHaveLength(4);
     await r.undo();
     expect(r.elements()).toHaveLength(3);

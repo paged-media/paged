@@ -398,14 +398,14 @@ fn atomic_rejections_leave_the_document_untouched() {
     assert!(err.is_err());
     assert_eq!(order_snapshot(&doc, si), before);
 
-    // Already-grouped member: group the pair, then try to group one
-    // of them again.
+    // A grouped member with one outside its group: group one, then
+    // try to group it with the other.
     let applied = apply(
         &mut doc,
         &Operation::CreateGroup {
             spec: GroupSpec {
                 self_id: None,
-                members: members.clone(),
+                members: vec![members[0].clone()],
                 parent: None,
                 item_transform: None,
                 opacity: None,
@@ -420,7 +420,7 @@ fn atomic_rejections_leave_the_document_untouched() {
         &Operation::CreateGroup {
             spec: GroupSpec {
                 self_id: None,
-                members: vec![members[0].clone()],
+                members: members.clone(),
                 parent: None,
                 item_transform: None,
                 opacity: None,
@@ -429,7 +429,7 @@ fn atomic_rejections_leave_the_document_untouched() {
             },
         },
     );
-    assert!(err.is_err(), "already-grouped member must reject");
+    assert!(err.is_err(), "members of two parents must reject");
     apply(&mut doc, &applied.inverse).expect("cleanup");
     assert_eq!(order_snapshot(&doc, si), before);
 }

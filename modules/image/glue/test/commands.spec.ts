@@ -73,6 +73,17 @@ async function undoRedo(k: Awaited<ReturnType<typeof ingested>>) {
 }
 
 describe("panel and ingest", () => {
+  it("newImage raises the Image panel with its dialog, with no image open, and writes nothing", async () => {
+    covers("command:media.paged.image.command.newImage");
+    const k = await bundleOnFake({ select: false });
+    await k.run(`${C}.newImage`);
+    expect(k.opened).toEqual([PANEL_ID]);
+    expect(k.session.state().dialog).toEqual({ kind: "newImage" });
+    expect(k.session.state().source).toBeNull();
+    expect(k.fake.mutations).toEqual([]);
+    k.dispose();
+  });
+
   it("openImage raises the Image panel and touches nothing else", async () => {
     covers("command:media.paged.image.command.openImage");
     const k = await bundleOnFake();

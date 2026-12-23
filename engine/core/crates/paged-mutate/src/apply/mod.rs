@@ -350,14 +350,16 @@ pub(crate) fn apply_inner(
             dy,
             ids,
             story_ids,
-        } => apply_duplicate_nodes(doc, sources, *dx, *dy, ids, story_ids),
+            bare,
+        } => apply_duplicate_nodes(doc, sources, *dx, *dy, ids, story_ids, *bare),
         Operation::RemoveDuplicates {
             sources,
             dx,
             dy,
             ids,
             story_ids,
-        } => apply_remove_duplicates(doc, sources, *dx, *dy, ids, story_ids),
+            bare,
+        } => apply_remove_duplicates(doc, sources, *dx, *dy, ids, story_ids, *bare),
         Operation::InsertSnippet {
             snippet,
             spread,
@@ -572,6 +574,12 @@ pub(crate) fn apply_inner(
             faces,
             mode,
         } => planar_ops::apply_pathfinder_faces(doc, elements, faces, *mode),
+        Operation::SplitPath {
+            node,
+            pieces,
+            ids,
+            story_ids,
+        } => split_path::apply_split_path(doc, node, pieces, ids, story_ids),
         Operation::PasteInto {
             container,
             child,
@@ -1627,7 +1635,9 @@ mod expand_appearance;
 mod range_label;
 pub use duplicate_nodes::{duplicate_demand, duplicate_roots, DuplicateDemand};
 pub use duplicate_page::{clone_page_ids, spread_copy};
+pub use split_path::{split_demand, split_roots};
 mod snippet;
+mod split_path;
 mod symbol;
 pub use snippet::{
     extract_snippet, parse_snippet, snippet_demand, snippet_roots, ItemSnippet, SnippetPart,

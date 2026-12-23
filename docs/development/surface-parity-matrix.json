@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "hostFunctions": 315,
-    "operations": 220
+    "hostFunctions": 316,
+    "operations": 221
   },
   "environment": {
     "cli": true
@@ -6971,6 +6971,48 @@
       "op": "pathfinderFaces"
     },
     {
+      "cases": [],
+      "cells": {
+        "automation": {
+          "door": "typed",
+          "measured": {},
+          "status": "not-run"
+        },
+        "boa": {
+          "door": "named",
+          "measured": {},
+          "status": "not-run"
+        },
+        "cli": {
+          "door": "named",
+          "measured": {},
+          "status": "not-run"
+        },
+        "editor-ui": {
+          "door": "typed",
+          "measured": {},
+          "status": "not-run"
+        },
+        "mcp": {
+          "door": "named",
+          "measured": {},
+          "status": "not-run"
+        },
+        "plugin-api": {
+          "door": "typed",
+          "measured": {},
+          "status": "not-run"
+        },
+        "viewer-sdk": {
+          "door": "none",
+          "measured": {},
+          "status": "gap"
+        }
+      },
+      "changes": null,
+      "op": "splitPath"
+    },
+    {
       "cases": [
         "createSwatch"
       ],
@@ -13256,17 +13298,17 @@
       "generic": 7,
       "named": 10,
       "none": 1,
-      "not-run": 54,
+      "not-run": 55,
       "parity": 163,
-      "typed": 202
+      "typed": 203
     },
     "boa": {
       "differs": 0,
       "gap": 1,
       "generic": 1,
-      "named": 217,
+      "named": 218,
       "none": 1,
-      "not-run": 54,
+      "not-run": 55,
       "parity": 165,
       "typed": 1
     },
@@ -13274,9 +13316,9 @@
       "differs": 0,
       "gap": 1,
       "generic": 0,
-      "named": 217,
+      "named": 218,
       "none": 1,
-      "not-run": 54,
+      "not-run": 55,
       "parity": 165,
       "typed": 2
     },
@@ -13286,17 +13328,17 @@
       "generic": 0,
       "named": 10,
       "none": 8,
-      "not-run": 54,
+      "not-run": 55,
       "parity": 156,
-      "typed": 202
+      "typed": 203
     },
     "mcp": {
       "differs": 0,
       "gap": 1,
       "generic": 2,
-      "named": 217,
+      "named": 218,
       "none": 1,
-      "not-run": 56,
+      "not-run": 57,
       "parity": 163,
       "typed": 0
     },
@@ -13306,16 +13348,16 @@
       "generic": 7,
       "named": 0,
       "none": 1,
-      "not-run": 54,
+      "not-run": 55,
       "parity": 165,
-      "typed": 212
+      "typed": 213
     },
     "viewer-sdk": {
       "differs": 0,
-      "gap": 220,
+      "gap": 221,
       "generic": 0,
       "named": 0,
-      "none": 220,
+      "none": 221,
       "not-run": 0,
       "parity": 0,
       "typed": 0

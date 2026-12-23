@@ -58,7 +58,7 @@ use paged_scene::Document;
 
 use crate::error::OperationError;
 use crate::operation::{
-    AppliedOperation, FaceSelectMode, NodeId, NodeSpec, Operation, PathAnchorSpec,
+    AppliedOperation, FaceSelectMode, NodeId, NodeSpec, Operation, PathAnchorSpec, PathPieceSpec,
     PathfinderRegionVerb, PropertyPath, Value,
 };
 use crate::planar::{
@@ -416,40 +416,83 @@ fn materialize(
     let spread = inputs[0].spread.clone();
     let (mut polygon_slot, mut line_slot) = spread_slots(doc, &spread);
     let mut mint_offset: u64 = 0;
+    let mut story_offset: usize = 0;
 
+    // An input that takes results is cut into them (engine ADR 1506), so
+    // each keeps its whole appearance. The rest are inserted plain.
     let mut carried = vec![false; inputs.len()];
+    let mut cuts: Vec<Operation> = Vec::new();
     let mut children: Vec<Operation> = Vec::new();
-    for result in &plan.results {
-        let owner = &inputs[result.owner.min(inputs.len() - 1)];
-        // Back from the shared space into the keeper's, once.
-        let anchors = into_own(owner.way, &result.anchors);
-        let reuse = plan.reuse_inputs && owner.writable && !carried[result.owner];
-        if reuse {
-            carried[result.owner] = true;
-            children.push(Operation::SetProperty {
-                node: owner.node.clone(),
-                path: PropertyPath::ClosePath,
-                value: Value::ClosePath {
-                    subpath: None,
-                    prev_anchors: Some(anchors.iter().map(PathAnchorSpec::from_parse).collect()),
-                    prev_subpath_starts: Some(result.subpath_starts.clone()),
-                    prev_subpath_open: Some(result.subpath_open.clone()),
-                },
-            });
-            children.push(Operation::SetProperty {
-                node: owner.node.clone(),
-                path: PropertyPath::FrameBounds,
-                value: Value::Bounds(bounds_of(&anchors)),
-            });
-            if plan.drop_stroke {
-                children.push(Operation::SetProperty {
-                    node: owner.node.clone(),
-                    path: PropertyPath::FrameStrokeColor,
-                    value: Value::ColorRef(Some(NONE_SWATCH.to_string())),
-                });
-            }
+    for (i, owner) in inputs.iter().enumerate() {
+        if !(plan.reuse_inputs && (owner.writable || super::split_path::splittable(&owner.node))) {
             continue;
         }
+        // A text frame keeps its one piece: its story is not copied.
+        let most = match owner.node {
+            NodeId::TextFrame(_) => 1,
+            _ => usize::MAX,
+        };
+        let pieces: Vec<PathPieceSpec> = plan
+            .results
+            .iter()
+            .filter(|r| r.owner == i)
+            .take(most)
+            .map(|r| PathPieceSpec {
+                // Back from the shared space into the keeper's, once.
+                anchors: into_own(owner.way, &r.anchors)
+                    .iter()
+                    .map(PathAnchorSpec::from_parse)
+                    .collect(),
+                subpath_starts: r.subpath_starts.clone(),
+                subpath_open: r.subpath_open.clone(),
+            })
+            .collect();
+        if pieces.is_empty() {
+            continue;
+        }
+        carried[i] = true;
+        if plan.drop_stroke {
+            cuts.push(Operation::SetProperty {
+                node: owner.node.clone(),
+                path: PropertyPath::FrameStrokeColor,
+                value: Value::ColorRef(Some(NONE_SWATCH.to_string())),
+            });
+        }
+        if most == 1 {
+            let anchors: Vec<_> = pieces[0].anchors.iter().map(|a| a.to_parse()).collect();
+            let bounds = Value::Bounds(bounds_of(&anchors));
+            cuts.push(super::split_path::outline(owner.node.clone(), &pieces[0]));
+            cuts.push(Operation::SetProperty {
+                node: owner.node.clone(),
+                path: PropertyPath::FrameBounds,
+                value: bounds,
+            });
+            continue;
+        }
+        let demand = super::split_path::split_demand(doc, &owner.node, pieces.len())?;
+        cuts.push(Operation::SplitPath {
+            node: owner.node.clone(),
+            pieces,
+            ids: (0..demand.items)
+                .map(|_| mint_page_item_id(doc, &mut mint_offset))
+                .collect(),
+            story_ids: (0..demand.stories)
+                .map(|_| mint_story_id(doc, &mut story_offset))
+                .collect(),
+        });
+    }
+    let mut kept_text = vec![false; inputs.len()];
+    for result in &plan.results {
+        let at = result.owner.min(inputs.len() - 1);
+        let owner = &inputs[at];
+        if carried[at] {
+            // Cut above; a text frame's further pieces are plain paths.
+            let text = matches!(owner.node, NodeId::TextFrame(_));
+            if !text || !std::mem::replace(&mut kept_text[at], true) {
+                continue;
+            }
+        }
+        let anchors = into_own(owner.way, &result.anchors);
         let self_id = mint_page_item_id(doc, &mut mint_offset);
         let spec = match result.kind {
             ResultKind::Region => {
@@ -503,6 +546,7 @@ fn materialize(
             z_slot: None,
         });
     }
+    children.append(&mut cuts);
     // Inputs that carry nothing go away. Removes come LAST so the
     // inserts above address stable positions.
     for (i, input) in inputs.iter().enumerate() {
@@ -816,6 +860,13 @@ fn spread_slots(doc: &Document, spread: &NodeId) -> (usize, usize) {
     (0, 0)
 }
 
+/// The next `Story/u<n>` id, counting those this pass has handed out.
+fn mint_story_id(doc: &Document, offset: &mut usize) -> String {
+    let n = super::duplicate_nodes::next_story_number(doc) + *offset;
+    *offset += 1;
+    format!("Story/u{n}")
+}
+
 /// Mint a document-unique `u<hex>` page-item id. `offset` counts ids
 /// already minted in this translation pass — the whole Batch is built
 /// against the UNMUTATED document, so without it every insert would
@@ -831,7 +882,7 @@ fn mint_page_item_id(doc: &Document, offset: &mut u64) -> String {
     id
 }
 
-fn bounds_of(anchors: &[paged_model::PathAnchor]) -> [f32; 4] {
+pub(super) fn bounds_of(anchors: &[paged_model::PathAnchor]) -> [f32; 4] {
     let mut min_x = f32::INFINITY;
     let mut min_y = f32::INFINITY;
     let mut max_x = f32::NEG_INFINITY;

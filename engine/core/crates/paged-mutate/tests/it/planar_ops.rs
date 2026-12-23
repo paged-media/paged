@@ -233,14 +233,14 @@ fn divide_two_overlapping_squares_makes_one_element_per_face() {
         },
     );
     // Three faces: A-only (L), A∩B (square), B-only (L). The two
-    // inputs carry one each; the surplus face becomes a new Polygon.
-    assert_eq!(after.rectangles.len(), 2);
-    assert_eq!(after.polygons.len(), 1);
+    // inputs carry one each; the surplus face is a copy of its owner.
+    assert_eq!(after.rectangles.len(), 3);
+    assert!(after.polygons.is_empty());
     // The overlap is owned by the TOPMOST input covering it — A — so it
     // inherits A's fill, not B's.
-    assert_eq!(after.polygons[0].fill, cyan);
+    assert_eq!(after.rectangles[2].fill, cyan);
     assert_eq!(
-        anchor_bbox(&after.polygons[0].anchors),
+        anchor_bbox(&after.rectangles[2].anchors),
         (10.0, 10.0, 20.0, 20.0),
         "the surplus face is the overlap square"
     );
@@ -250,7 +250,7 @@ fn divide_two_overlapping_squares_makes_one_element_per_face() {
     assert_eq!(after.rectangles[1].anchors.len(), 6);
     assert!((polygon_area(&after.rectangles[0]) - 300.0).abs() < 0.01);
     assert!((polygon_area(&after.rectangles[1]) - 300.0).abs() < 0.01);
-    assert!((polygon_area(&after.polygons[0]) - 100.0).abs() < 0.01);
+    assert!((polygon_area(&after.rectangles[2]) - 100.0).abs() < 0.01);
 }
 
 #[test]

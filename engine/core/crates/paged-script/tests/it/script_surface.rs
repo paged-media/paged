@@ -177,7 +177,7 @@ fn every_reason_is_a_reason() {
 /// The bridge's own count, so the headline number in the module doc
 /// cannot drift from the code without a failure.
 #[test]
-fn the_script_surface_reaches_219_of_220() {
+fn the_script_surface_reaches_220_of_221() {
     // 144 of 145: v0.71.13 added insertFootnote and deleteFootnote (ADR
     // 163), deleteHyperlink and editHyperlink (ADR 164) and
     // updateTableOfContents (ADR 165); v72 generateIndex (ADR 168),
@@ -209,10 +209,10 @@ fn the_script_surface_reaches_219_of_220() {
     // anchorFrame and setStyleExportTag (engine ADR 1394); v93
     // removePicture, fitFrame, setHiddenTextView and duplicateSpread (engine
     // ADR 1397), setTargetEffectProperty, setGuideLocked and moveFrameToPage
-    // (engine ADR 1398), applyFieldRemedy (engine ADR 1399) and
-    // releaseAnchoredFrame (engine ADR 1500).
-    assert_eq!(ops_the_bridge_names().len(), 219);
-    assert_eq!(paged_wire::MUTATION_NAMES.len(), 220);
+    // (engine ADR 1398), applyFieldRemedy (engine ADR 1399),
+    // releaseAnchoredFrame (engine ADR 1500) and splitPath (engine ADR 1506).
+    assert_eq!(ops_the_bridge_names().len(), 220);
+    assert_eq!(paged_wire::MUTATION_NAMES.len(), 221);
 }
 
 /// The names the bridge actually installs, read out of `install_bridge`

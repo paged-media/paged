@@ -305,6 +305,8 @@ is not written yet.
 | [1503](1503-a-glyph-knows-its-text-frame.md) | A glyph knows its text frame: outlines by ownership | Accepted 2026-12-23 |
 | [1504](1504-paths-are-combined-in-the-first-items-space.md) | Paths are combined in the first item's space, transforms included | Accepted 2026-12-23 (lifts a residual of 1019) |
 | [1505](1505-a-part-an-item-names-is-not-deleted.md) | A container part an item names is not deleted | Accepted 2026-12-23 (extends 1502) |
+| [1506](1506-a-path-is-cut-into-complete-copies.md) | A path is cut into complete copies of itself | Accepted 2026-12-23 |
+| [1507](1507-siblings-in-a-group-are-grouped-inside-it.md) | Siblings in a group are grouped inside it | Accepted 2026-12-23 (extends 1010) |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

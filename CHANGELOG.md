@@ -16,6 +16,8 @@ repeated here.
 
 ### Added
 
+- **Engine:** `splitPath` (`paged.splitPath`) cuts a path into complete copies of itself; `createGroup` groups
+  siblings inside the group they are in.
 - **Image:** Insert ▸ Documents and embeds ▸ New image… makes an image to paint in, with its size,
   resolution, color mode, depth and background.
 - **Extension SDK:** `ImportRequest.intent` and `target` tell an importer what the person asked
@@ -73,6 +75,11 @@ repeated here.
 
 ### Fixed
 
+- **Draw:** the copies of a repeat or a pattern, and the pieces of the Knife, the Path Eraser and Shape
+  Builder, keep every fill, stroke and effect of their source, its opacity, its style and its place in
+  the stack. What cannot be copied is named before anything changes. Shape Builder places a piece
+  correctly when the shapes are turned or scaled differently, and artwork inside a group can be
+  repeated.
 - **Engine and Draw:** Pathfinder, Shape Builder, Live Paint and the region query combine moved,
   turned and scaled shapes where they are drawn; they used the stored paths and ignored the
   transforms.

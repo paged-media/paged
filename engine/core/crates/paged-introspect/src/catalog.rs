@@ -546,6 +546,8 @@ fn host_functions() -> Vec<HostFn> {
            "Close an open contour; subpath defaults to the whole path."),
         f!("paged.joinPaths", "(id, otherId)", "bool", "author",
            "Weld two open paths into one."),
+        f!("paged.splitPath", "(id, [{anchors, subpathStarts?, subpathOpen?}, ...])", "bool", "author",
+           "Cut a path into pieces, given in its own space. It keeps the first; every other one is a complete copy right above it (paint, effects, group), without the item's labels. A gradient runs on across the pieces. An oval becomes a path."),
         // --- pathfinder region verbs ---
         f!("paged.pathfinderDivide", "([id, ...])", "bool", "author",
            "Divide the selection into its planar regions."),

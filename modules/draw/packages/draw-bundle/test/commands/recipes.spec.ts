@@ -178,7 +178,7 @@ describe("paged.draw commands, no engine — repeats", () => {
   async function repeated() {
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.makeRadialRepeat`, { count: 4 });
-    const copies = count(r.leaves(), "insertPath");
+    const copies = count(r.leaves(), "duplicateElements");
     r.fake.setSelection([A]);
     r.reset();
     return { r, copies };
@@ -189,8 +189,8 @@ describe("paged.draw commands, no engine — repeats", () => {
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.makeRadialRepeat`, { count: 4 });
     expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBeGreaterThan(0);
-    expect(ops(r.leaves()).at(-1)).toBe("createGroup");
+    expect(count(r.leaves(), "duplicateElements")).toBeGreaterThan(0);
+    expect(count(r.leaves(), "createGroup")).toBe(1);
     expect(part(r, "repeat")).toContain('"radial"');
     await refuses([], `${C}.makeRadialRepeat`);
   });
@@ -202,8 +202,8 @@ describe("paged.draw commands, no engine — repeats", () => {
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.makeGridRepeat`, { columns: 3, rows: 2 });
     expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBeGreaterThan(
-      count(small.leaves(), "insertPath"),
+    expect(count(r.leaves(), "duplicateElements")).toBeGreaterThan(
+      count(small.leaves(), "duplicateElements"),
     );
     expect(part(r, "repeat")).toContain('"grid"');
     await refuses([], `${C}.makeGridRepeat`);
@@ -214,7 +214,7 @@ describe("paged.draw commands, no engine — repeats", () => {
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.makeMirrorRepeat`);
     expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBe(1);
+    expect(count(r.leaves(), "duplicateElements")).toBe(1);
     expect(part(r, "repeat")).toContain('"mirror"');
     await refuses([], `${C}.makeMirrorRepeat`);
   });
@@ -224,7 +224,7 @@ describe("paged.draw commands, no engine — repeats", () => {
     const { r, copies } = await repeated();
     await r.run(`${C}.updateRepeat`, { count: 8 });
     expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBeGreaterThan(copies);
+    expect(count(r.leaves(), "duplicateElements")).toBeGreaterThan(copies);
     expect(count(r.leaves(), "deleteFrame")).toBe(copies);
     await refuses([POLY], `${C}.updateRepeat`, { count: 6 });
   });
@@ -272,8 +272,8 @@ describe("paged.draw commands, no engine — patterns", () => {
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.makePatternFromSelection`, { columns: 2, rows: 2 });
     expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBe(3);
-    expect(ops(r.leaves()).at(-1)).toBe("createGroup");
+    expect(count(r.leaves(), "duplicateElements")).toBe(3);
+    expect(count(r.leaves(), "createGroup")).toBe(1);
     expect(part(r, "pattern")).toContain("pat-1");
     await refuses([], `${C}.makePatternFromSelection`);
   });

@@ -42,6 +42,7 @@ pub mod affine64;
 pub mod bezier_conv;
 pub mod ellipse;
 pub mod flatten;
+pub mod gradient_axis;
 pub mod kurbo_kernel;
 pub mod orientation;
 pub mod pathfinder;

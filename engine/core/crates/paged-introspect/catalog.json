@@ -1177,6 +1177,13 @@
       "summary": "Weld two open paths into one."
     },
     {
+      "name": "paged.splitPath",
+      "params": "(id, [{anchors, subpathStarts?, subpathOpen?}, ...])",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Cut a path into pieces, given in its own space. It keeps the first; every other one is a complete copy right above it (paint, effects, group), without the item's labels. A gradient runs on across the pieces. An oval becomes a path."
+    },
+    {
       "name": "paged.pathfinderDivide",
       "params": "([id, ...])",
       "returns": "bool",
@@ -2780,6 +2787,7 @@
     "pathfinderOutline",
     "pathfinderMinusBack",
     "pathfinderFaces",
+    "splitPath",
     "createSwatch",
     "editSwatch",
     "deleteSwatch",

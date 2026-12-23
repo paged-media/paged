@@ -129,7 +129,6 @@ export {
   faceTable,
   knifeBatchFor,
   knifeCandidates,
-  knifePieceHandle,
   knifePiecesFrom,
   knifeStripBatchFor,
   knifeStripHandle,
@@ -314,9 +313,6 @@ export {
   patternSourceOf,
   patternTileOf,
   withPatternKey,
-  patternInsertBatchFor,
-  bindPatternCopies,
-  patternFinishBatchFor,
   patternReleaseBatchFor,
   patternDeleteBatchFor,
   readPatternLibrary,
@@ -351,7 +347,6 @@ export {
   type PatternSource,
   type PatternPlan,
   type PatternCopy,
-  type PatternCopyBinding,
 } from "./commands/pattern";
 // …and its PANEL — pattern editing mode: the copies preview the tile,
 // Save swatch / Done write the engine pattern swatch (WP6.9, engine ADR
@@ -1476,7 +1471,7 @@ export {
 } from "./commands/path-ops";
 export {
   rewritePathOps,
-  insertOpenPieceOps,
+  splitPathMutationFor,
   readEditablePath,
 } from "./commands/path-rewrite";
 export {
@@ -1487,7 +1482,6 @@ export {
   runJoinScrub,
   runPathErase,
   runReshapeAt,
-  erasePieceHandle,
   JOIN_SCRUB_COMMAND_ID,
   PATH_ERASE_COMMAND_ID,
   RESHAPE_AT_COMMAND_ID,

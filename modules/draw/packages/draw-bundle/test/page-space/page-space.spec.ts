@@ -396,10 +396,8 @@ describe.each(SHAPES)("page space on the %s-space engine", (shape) => {
       return {
         inputs: [poly("front")],
         faces: new Map(Object.entries(faces)),
-        matrix: (read.itemTransform ?? null) as Affine | null,
-        pageOrigin: pageOriginOf(read),
+        transforms: [engine.storedTransform("front")],
         pageId: read.pageId!,
-        paints: new Map(),
       };
     };
 
@@ -412,7 +410,7 @@ describe.each(SHAPES)("page space on the %s-space engine", (shape) => {
         seed();
         const batch = shapeBuildBatchFor(
           {
-            rewrites: [],
+            rewrites: [{ input: 0, face: "f" }],
             inserts: [{ face: "f", paintFrom: 0 }],
             merge: null,
             deletes: [],
@@ -434,6 +432,40 @@ describe.each(SHAPES)("page space on the %s-space engine", (shape) => {
         );
       },
     );
+
+    it("a face goes onto an input with ANOTHER transform at its place on the page", () => {
+      seed();
+      engine.addPath("other", VERSO, square(100), RT(25, 260, 240));
+      const first = engine.storedTransform("front")!;
+      const batch = shapeBuildBatchFor(
+        {
+          rewrites: [{ input: 1, face: "f" }],
+          inserts: [{ face: "g", paintFrom: 1 }],
+          merge: null,
+          deletes: [],
+          untouched: [],
+        },
+        {
+          inputs: [poly("front"), poly("other")],
+          faces: new Map([
+            ["f", TRI_FACE],
+            ["g", HOLED_FACE],
+          ]),
+          transforms: [first, engine.storedTransform("other")],
+          pageId: VERSO.id,
+        },
+      );
+      const out = engine.mutate(batch);
+      expect(out.applied).toBe(true);
+      near(
+        engine.spreadOutline("other"),
+        mapOutline(first, outlineOf(TRI_FACE)),
+      );
+      near(
+        engine.spreadOutline(String(out.minted[0]!.id)),
+        mapOutline(first, outlineOf(HOLED_FACE)),
+      );
+    });
   });
 
   // ---------------------------------------------- framePath on a new path
@@ -473,7 +505,6 @@ describe.each(SHAPES)("page space on the %s-space engine", (shape) => {
           {
             target: target as Exclude<typeof target, { skip: unknown }>,
             pieces: [keep, holed],
-            paint: { fill: null, stroke: null, weight: null },
           },
         ]),
       );

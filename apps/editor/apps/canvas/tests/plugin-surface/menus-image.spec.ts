@@ -88,6 +88,22 @@ test.describe.serial("plugin menus — paged.image", () => {
     );
   });
 
+  test("Insert/Documents and embeds/New image… — raises the Image panel for its dialog; the page changes only on Create", async () => {
+    covers("menu:Insert/Documents and embeds/New image…");
+    await expectGreyedAndInert(bare, "Insert/Documents and embeds/New image…");
+    const out = await clickEntry(
+      live,
+      "Insert/Documents and embeds/New image…",
+      "media.paged.image.command.newImage",
+    );
+    expect(out.shell).toEqual([
+      { door: "openPanel", arg: "media.paged.image.panel.adjustments" },
+    ]);
+    expect(out.after, "asking for a size leaves the document alone").toBe(
+      out.before,
+    );
+  });
+
   test("Image/Selection/Select all — runs selectAll; with no image open it changes nothing", async () => {
     covers("menu:Image/Selection/Select all");
     await expectGreyedAndInert(bare, "Image/Selection/Select all");

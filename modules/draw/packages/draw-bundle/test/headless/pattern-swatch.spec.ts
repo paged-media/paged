@@ -84,7 +84,10 @@ const plan = (
     {
       id: OUTER,
       table: square(100, 50, 20),
+      transform: null,
       paint: { fill, stroke: "Color/Black", weight: 2 },
+      opacity: 100,
+      beyondSwatch: null,
     },
   ],
 });

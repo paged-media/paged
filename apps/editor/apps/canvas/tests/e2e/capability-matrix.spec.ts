@@ -2989,6 +2989,29 @@ const GEOMETRY_PROBES: Probe[] = [
     },
     setupUndo: 2,
   },
+  // A path cut into pieces given in its own space: it keeps the first, and
+  // each other piece is a complete copy right above it (engine ADR 1506).
+  {
+    op: "splitPath",
+    build: async ({ page, fx }) => {
+      const t = await newPath(page, fx.pages[0].pageId);
+      const at = (x: number, y: number) => ({
+        anchor: [x, y],
+        left: [x, y],
+        right: [x, y],
+      });
+      const quad = (x: number) => ({
+        anchors: [at(x, 0), at(x + 20, 0), at(x + 20, 40), at(x, 40)],
+      });
+      return t
+        ? {
+            op: "splitPath",
+            args: { elementId: t, pieces: [quad(0), quad(20)] },
+          }
+        : null;
+    },
+    setupUndo: 1,
+  },
   // The six planar region verbs (v57, B-22) all take `elementIds`
   // top-to-bottom over the SAME overlapping scratch pair; each is one
   // wire op and one undo step (planar_regions_wire.rs pins this).

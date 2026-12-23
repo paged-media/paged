@@ -133,18 +133,16 @@
 //   A radial repeat throws instances off-page trivially, so
 //   `fitToArtboard` is ON by default and reports what it dropped;
 //   `fitToArtboard: false` still reaches the off-page case on purpose.
-// · TEXT FRAMES ARE REFUSED. No wire op copies a story and `insertPath`
-//   mints Polygons — the symbols/pattern refusal, unchanged.
+// · WHAT CANNOT BE COPIED (text, a group, something without an outline)
+//   stops the command with a notice that names it (`./complete-copy.ts`,
+//   draw ADR 376).
 // · AN INSTANCE IS ARTWORK, not a live link. Its element ids are new on
 //   every Update, so another plugin's metadata on an instance does not
 //   survive one.
-// · Z-ORDER: everything inserted lands at the TOP of the page's z-order.
-//   Protocol 59 DOES carry `reorderElement` (measured present in the
-//   engine's op vocabulary) — the "no reorder op at all" sentence in
-//   `pattern.ts` is now stale — but a repeat has no z-order question of
-//   its own beyond emission order, so this module does not use it.
+// · Z-ORDER: the repeat is a group at its sources' place in the stack, the
+//   copies over the sources in placement order.
 // · `REPEAT_MAX_INSTANCES` REFUSES an oversized repeat rather than
-//   emitting thousands of `insertPath` ops.
+//   emitting thousands of copies.
 
 import type {
   BundleHost,
@@ -163,8 +161,7 @@ import {
   radialCenterFor,
   radialPlacements,
   rectAnchorTable,
-  splitCompound,
-  transformAnchorTable,
+  type Affine,
   type AnchorTable,
   type RepeatBounds,
   type RepeatKind,
@@ -179,14 +176,16 @@ import {
   ungroupMutationFor,
 } from "./group";
 import {
-  compoundPaintOf,
-  compoundSourceOf,
-  framePathMutationFor,
-  type CompoundPaint,
-} from "./compound-path";
+  completeCopyOps,
+  inOrderOps,
+  notCopied,
+  reportNotCopied,
+  reportRefusedBuild,
+} from "./complete-copy";
+import { compoundSourceOf } from "./compound-path";
 import { bindMinted, mutateMinting } from "./minted";
 import { insertPathMutationFor } from "../handlers/insert-path";
-import { SPREAD_ORIGIN, spreadTableOf, type PageOrigin } from "../page-origin";
+import { SPREAD_ORIGIN, type PageOrigin } from "../page-origin";
 import { announceRecipeChange, groupHolding, linkIndex } from "../link-index";
 import {
   batchMutationFor,
@@ -201,11 +200,12 @@ import {
   writeRecipeBytes,
   type RecipeHost,
 } from "../recipe-store";
-import { defineMessages } from "@paged-media/strings";
+import { defineMessages, t } from "@paged-media/strings";
 import { oneStep } from "../step-host";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.repeat", {
+  action: "repeat the selection",
   radial:
     "Repeat: Radial from selection (instances around a ring — rebuilt when the original changes, or by Update)",
   grid: "Repeat: Grid from selection (rows × columns, spacing, flip — rebuilt when the original changes, or by Update)",
@@ -479,7 +479,8 @@ export interface RepeatSource {
   id: ElementId;
   /** PAGE-space contours (a compound source keeps all of them). */
   table: AnchorTable;
-  paint: CompoundPaint;
+  /** Its transform as the geometry door answers it (page space). */
+  transform: Affine | null;
 }
 
 /** Everything the ONE batch needs, resolved once. Pure data — the
@@ -502,11 +503,10 @@ export interface RepeatPlan {
   clipRect: RepeatBounds | null;
 }
 
-/** One emitted copy: which placement, which source, how many contours. */
+/** One emitted copy: which placement, which source. */
 export interface RepeatCopy {
   placement: RepeatPlacement;
   sourceIndex: number;
-  contours: number;
 }
 
 /** The full placement list for `params` over a source box — index 0 is
@@ -574,25 +574,14 @@ export function mirrorDefaultOffset(angleDeg: number, size: Vec2): number {
  *  source order) — which is how the handles are named and how the ids
  *  are read back. Pure. */
 export function repeatCopiesFor(plan: RepeatPlan): RepeatCopy[] {
-  const copies: RepeatCopy[] = [];
-  for (const placement of plan.placements) {
-    plan.sources.forEach((source, sourceIndex) => {
-      copies.push({
-        placement,
-        sourceIndex,
-        contours: splitCompound(
-          transformAnchorTable(source.table, placement.matrix),
-        ).length,
-      });
-    });
-  }
-  return copies;
+  return plan.placements.flatMap((placement) =>
+    plan.sources.map((_, sourceIndex) => ({ placement, sourceIndex })),
+  );
 }
 
-/** The batch-local handle for copy `i`'s contour `c`. Deterministic, so
- *  the conformance spec asserts the exact emitted wire. Pure. */
-export const repeatHandle = (copy: number, contour: number): string =>
-  `ri${copy}_${contour}`;
+/** The batch-local handle for copy `i`. Deterministic, so the conformance
+ *  spec asserts the exact emitted wire. Pure. */
+export const repeatHandle = (copy: number): string => `ri${copy}`;
 
 /** The clip frame's batch-local handle. */
 export const REPEAT_CLIP_HANDLE = "rclip";
@@ -793,15 +782,6 @@ const colorRef = (
   args: { elementId, path, value: { type: "colorRef", value } },
 });
 
-const lengthProp = (
-  elementId: ElementId,
-  path: "frameStrokeWeight",
-  value: number,
-): Mutation => ({
-  op: "setElementProperty",
-  args: { elementId, path, value: { type: "length", value } },
-});
-
 /** The previous generation a re-plan replaces. Read from the tree AND
  *  the recipe BEFORE the batch is built (a clipped instance is not in
  *  the tree; a group's id is not in the recipe). */
@@ -818,25 +798,17 @@ export interface RepeatGeneration {
  * THE BUILD BATCH — Make and Update both ride it, in the ONE order the
  * engine accepts:
  *
- *   1. the CLIP FRAME (when clipping by paste-into; a clip group inserts
- *      it after the copies instead, so it is top-most). Its stroke is
- *      cleared: an inserted path defaults to a 1 pt black stroke
- *      (measured), and a clip frame that paints its own outline is a
- *      bug, not a feature;
- *   2. every COPY — one `insertPath` + `bindCreated` per contour, the
- *      compound re-merge through the same `framePath` door Make Compound
- *      Path uses, the source's paint and the instance link, ALL
- *      addressing the freshly minted ids by handle;
- *   3. the PREVIOUS generation (Update only) — dissolve its group, then
- *      release-and-delete its instances, then delete its clip frame.
- *      INSERTS RIDE BEFORE DELETES because, up to core 0.71.7, a batch
- *      that deletes and then inserts is refused ("position N out of
- *      range for parent Spread": the insert's z-position resolves against
- *      the spread length the batch STARTED with; 0.71.8 applies it, and a
- *      host may boot either);
- *   4. the SOURCE links;
- *   5. the GROUP — the sources and copies when NOT clipping; the copies
- *      and the clip frame as a CLIP GROUP when clipping.
+ *   1. the PREVIOUS generation's group is dissolved (Update only), so the
+ *      copies land beside their source and not in the old group;
+ *   2. every COPY: a complete copy of its source, named, placed and linked
+ *      (`completeCopyOps`);
+ *   3. the CLIP FRAME, when clipping. Its stroke is cleared: an inserted
+ *      path defaults to a 1 pt black stroke;
+ *   4. the previous generation's instances and clip frame are deleted;
+ *   5. the SOURCE links;
+ *   6. the GROUP: the sources and copies when NOT clipping; the copies and
+ *      the clip frame as a CLIP GROUP when clipping;
+ *   7. the copies' order inside it, since each landed right above its source.
  *
  * ONE batch ⇒ ONE undo step, however many instances.
  */
@@ -867,50 +839,30 @@ export function repeatBatchFor(args: {
       }),
     );
   };
+  const previous = args.previous ?? null;
+  // First, so the copies land beside a source, not in the old group.
+  if (previous?.group && typeof previous.group.id === "string") {
+    ops.push(ungroupMutationFor(previous.group.id));
+  }
+
   const copies = repeatCopiesFor(plan);
-  copies.forEach((copy, copyIndex) => {
-    const source = plan.sources[copy.sourceIndex];
-    const moved = transformAnchorTable(source.table, copy.placement.matrix);
-    const contours = splitCompound(moved);
-    contours.forEach((contour, c) => {
-      ops.push(
-        insertPathMutationFor(
-          plan.pageId,
-          contour.anchors,
-          contour.subpathOpen?.[0] ?? false,
-        ),
-      );
-      ops.push(bindCreatedMutationFor(repeatHandle(copyIndex, c)));
-    });
-    const keep = handleRef(repeatHandle(copyIndex, 0));
-    if (contours.length > 1) {
-      // A compound copy came in as N separate paths; put the contours
-      // back on the first one and drop the rest — the very same door
-      // Make Compound Path uses, now reachable in the SAME batch. It
-      // stores the table as given, where `insertPath` added the page's
-      // origin: so the page-space table gets that origin too.
-      ops.push(
-        framePathMutationFor(
-          keep,
-          spreadTableOf(moved, plan.pageOrigin ?? SPREAD_ORIGIN),
-        ),
-      );
-      for (let c = 1; c < contours.length; c++) {
-        ops.push({
-          op: "deleteFrame",
-          args: { frameId: `$h:${repeatHandle(copyIndex, c)}` },
-        });
-      }
-    }
-    ops.push(colorRef(keep, "frameFillColor", source.paint.fill));
-    ops.push(colorRef(keep, "frameStrokeColor", source.paint.stroke));
-    if (typeof source.paint.weight === "number") {
-      ops.push(lengthProp(keep, "frameStrokeWeight", source.paint.weight));
-    }
+  const made = copies.map((copy, i) =>
+    handleElementId(
+      repeatHandle(i),
+      plan.sources[copy.sourceIndex]!.id.kind as "polygon",
+    ),
+  );
+  copies.forEach((copy, i) => {
+    const source = plan.sources[copy.sourceIndex]!;
     ops.push(
-      stampDrawMetadata(keep, {
-        v: 1,
-        data: {
+      ...completeCopyOps({
+        source: source.id,
+        transform: source.transform,
+        envelope: args.sourceEnvelopes[copy.sourceIndex] ?? null,
+        move: copy.placement.matrix,
+        pageOrigin: plan.pageOrigin,
+        handle: repeatHandle(i),
+        link: {
           repeatInstance: {
             repeat: plan.repeat,
             of: source.id,
@@ -927,11 +879,7 @@ export function repeatBatchFor(args: {
   // one that clips.
   if (plan.clipRect) insertClipFrame(plan.clipRect);
 
-  const previous = args.previous ?? null;
   if (previous) {
-    if (previous.group && typeof previous.group.id === "string") {
-      ops.push(ungroupMutationFor(previous.group.id));
-    }
     for (const id of previous.instances) {
       if (typeof id.id !== "string") continue;
       if (previous.clipped) ops.push(releaseFromMutationFor(id));
@@ -958,21 +906,17 @@ export function repeatBatchFor(args: {
   });
 
   if (!clipping && copies.length > 0) {
-    ops.push(
-      groupMutationFor([
-        ...plan.sources.map((s) => s.id),
-        ...copies.map((_, i) => handleRef(repeatHandle(i, 0))),
-      ]),
-    );
+    ops.push(groupMutationFor([...plan.sources.map((s) => s.id), ...made]));
   }
   if (clipping && copies.length > 0) {
-    ops.push(
-      clipGroupMutationFor([
-        ...copies.map((_, i) => handleRef(repeatHandle(i, 0))),
-        handleRef(REPEAT_CLIP_HANDLE),
-      ]),
-    );
+    ops.push(clipGroupMutationFor([...made, handleRef(REPEAT_CLIP_HANDLE)]));
   }
+  // A copy lands right above its source: put them in their order, now that
+  // they are all siblings, the clipping path back on top.
+  if (copies.length > 1)
+    ops.push(
+      ...inOrderOps(clipping ? [...made, handleRef(REPEAT_CLIP_HANDLE)] : made),
+    );
   return batchMutationFor(ops);
 }
 
@@ -1346,16 +1290,12 @@ export async function repeatPlanFor(
   },
 ): Promise<RepeatPlan | null> {
   const { label } = args;
-  const ids = args.ids.filter((id) => {
-    if (id.kind === "textFrame") {
-      host.log.debug(
-        `${label}: skipping the text frame ${String(id.id)} — an instance is ` +
-          "an insertPath Polygon and cannot carry a story",
-      );
-      return false;
-    }
-    return true;
-  });
+  const ids = args.ids;
+  const refused = await notCopied(host, ids);
+  if (refused.length > 0) {
+    await reportNotCopied(host, t(M.action), refused);
+    return null;
+  }
   if (ids.length === 0) {
     host.log.debug(`${label}: nothing repeatable to work from — no-op`);
     return null;
@@ -1371,9 +1311,7 @@ export async function repeatPlanFor(
   for (const id of ids) {
     const source = await compoundSourceOf(host, id);
     if (!source) {
-      host.log.debug(
-        `${label}: ${id.kind} ${String(id.id)} exposes no readable geometry — skipped`,
-      );
+      refused.push({ id, why: "other" });
       continue;
     }
     if (pageId === null) {
@@ -1383,8 +1321,12 @@ export async function repeatPlanFor(
     sources.push({
       id,
       table: source.table,
-      paint: await compoundPaintOf(host, id),
+      transform: source.itemTransform,
     });
+  }
+  if (refused.length > 0) {
+    await reportNotCopied(host, t(M.action), refused);
+    return null;
   }
   if (sources.length === 0 || pageId === null) {
     host.log.warn(`${label}: no source geometry to repeat — no-op`);
@@ -1508,6 +1450,7 @@ async function emitRepeat(
     host.log.warn(
       `${label}: rejected by engine: ${JSON.stringify(built.outcome.error)}`,
     );
+    reportRefusedBuild(host, t(M.action));
     return empty;
   }
   // Which ids the batch minted — off the engine's reply
@@ -1518,7 +1461,7 @@ async function emitRepeat(
   // the group.
   const bound = bindMinted(built, batch);
   const copies = repeatCopiesFor(plan);
-  let instances = copies.map((_, i) => bound?.byHandle.get(repeatHandle(i, 0)));
+  let instances = copies.map((_, i) => bound?.byHandle.get(repeatHandle(i)));
   let clipFrame: ElementId | null = plan.clipRect
     ? (bound?.byHandle.get(REPEAT_CLIP_HANDLE) ?? null)
     : null;

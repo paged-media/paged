@@ -606,7 +606,7 @@ describe("perf budgets — commands over a busy document", () => {
           applyUpdateRepeat(host, { repeatId: recordOf("repeat"), columns: 4 }),
         );
       expect(result).toHaveLength(3);
-      expect(work.mutations).toEqual([{ op: "batch", ops: 23 }]);
+      expect(work.mutations).toEqual([{ op: "batch", ops: 20 }]);
       expect(undoSteps).toBe(1);
       expect(added.sort()).toEqual(["group", "polygon", "polygon", "polygon"]);
       expect(selected.map((s) => s.kind)).toEqual(["group"]);
@@ -631,11 +631,9 @@ describe("perf budgets — commands over a busy document", () => {
           }),
         );
       expect(result).toHaveLength(3);
-      // The three inserts with their names, the old group dissolved and
-      // its two tiles deleted, then paint, links and the new group. As
-      // found: TWO batches (3 inserts, then 17) and 2 undo steps — the
-      // first of which left three unpainted paths on the page.
-      expect(work.mutations).toEqual([{ op: "batch", ops: 23 }]);
+      // The old group dissolved, 3 × (copy, bind, place, link), its two
+      // tiles deleted, the source link, the new group, 3 × order.
+      expect(work.mutations).toEqual([{ op: "batch", ops: 20 }]);
       expect(undoSteps).toBe(1);
       // What it left: three tiles and one group, the group selected —
       // and one undo put the document back.
@@ -798,7 +796,7 @@ describe("perf budgets — commands over a busy document", () => {
       expect(work.count("document.getMetadata")).toBe(2);
     });
 
-    it("repeat: no tree read", async () => {
+    it("repeat: one tree read", async () => {
       const { work, undoSteps, result, added, selected, restored } =
         await countedWrite(w, "make repeat", [w.plain[0]!], (host) =>
           applyMakeRepeat(host, "grid", {
@@ -808,32 +806,31 @@ describe("perf budgets — commands over a busy document", () => {
           }),
         );
       expect(result).toHaveLength(2);
-      expect(work.mutations).toEqual([{ op: "batch", ops: 14 }]);
+      expect(work.mutations).toEqual([{ op: "batch", ops: 12 }]);
       expect(undoSteps).toBe(1);
       expect(added.sort()).toEqual(["group", "polygon", "polygon"]);
       expect(selected.map((s) => s.kind)).toEqual(["group"]);
       expect(restored).toBe(true);
-      // As found: 3.
-      expect(work.count("document.tree")).toBe(0);
+      // Is a source a clipping path? (draw ADR 376)
+      expect(work.count("document.tree")).toBe(1);
       // The source. As found: 3 — the two new instances were read too.
       expect(work.count("document.getMetadata")).toBe(1);
     });
 
-    it("pattern: ONE batch, and the tree is not read at all", async () => {
+    it("pattern: ONE batch, one tree read", async () => {
       const { work, undoSteps, result, selected, added, restored } =
         await countedWrite(w, "make pattern", [w.plain[0]!], (host) =>
           applyMakePattern(host, { columns: 3, rows: 1, spacing: [4, 4] }),
         );
       expect(result).toHaveLength(2);
-      // 2 × (insert, bind, fill, stroke, weight, link), the source link,
-      // the group. As found: TWO batches (2, then 10) and 2 undo steps.
-      expect(work.mutations).toEqual([{ op: "batch", ops: 14 }]);
+      // 2 × (copy, bind, place, link, order), the source link, the group.
+      expect(work.mutations).toEqual([{ op: "batch", ops: 12 }]);
       expect(undoSteps).toBe(1);
       expect(added.sort()).toEqual(["group", "polygon", "polygon"]);
       expect(selected.map((s) => s.kind)).toEqual(["group"]);
       expect(restored).toBe(true);
-      // As found: 3 — before, after, and a third to find the group.
-      expect(work.count("document.tree")).toBe(0);
+      // Is a source a clipping path? (draw ADR 376)
+      expect(work.count("document.tree")).toBe(1);
     });
 
     it("compound path, release", async () => {

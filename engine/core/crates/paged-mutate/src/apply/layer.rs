@@ -920,7 +920,8 @@ pub(super) fn apply_create_group(
                 )));
             }
         },
-        None => None,
+        // Members of one group are grouped inside it (engine ADR 1507).
+        None => super::nested::common_group(spread, &member_refs).map_err(invalid)?,
     };
     // Already grouped? A member may not already belong to a DIFFERENT
     // group. For the nested re-create the members legitimately sit in
@@ -1029,15 +1030,12 @@ pub(super) fn apply_create_group(
         }
     }
 
-    // Inverse-only for the TOP-LEVEL create: the members' exact
-    // pre-group `frames_in_order` slots, so undo restores scattered
-    // z-order bytewise. Nested re-creates leave it `None` (the
-    // dissolve they invert re-nests via its own captured inverse).
-    let top_level_restore_slots: Option<Vec<u32>> = if let Some(parent_idx) = nested_parent {
-        // Nested re-create: order members by their position in the
-        // parent's `members` (the order the dissolve spliced them in),
-        // splice them OUT, and reference the new group from the parent
-        // at the recorded index.
+    // For the inverse: the members' exact slots before the grouping, in
+    // the list that held them, so undo restores scattered z-order bytewise.
+    let restore_slots: Vec<u32> = if let Some(parent_idx) = nested_parent {
+        // Nested: order members by their position in the parent's
+        // `members`, splice them OUT, and reference the new group from
+        // the parent at the recorded index, else at the lowest member's.
         let parent_members = &spread.groups[parent_idx].members;
         let mut ordered: Vec<(usize, FrameRef)> = member_refs
             .iter()
@@ -1072,13 +1070,12 @@ pub(super) fn apply_create_group(
         let at = spec
             .parent
             .as_ref()
-            .map(|p| p.index as usize)
-            .unwrap_or(0)
+            .map_or(ordered[0].0, |p| p.index as usize)
             .min(spread.groups[parent_idx].members.len());
         spread.groups[parent_idx]
             .members
             .insert(at, FrameRef::Group(new_group_idx));
-        None
+        ordered.iter().map(|(pos, _)| *pos as u32).collect()
     } else {
         // Top-level create: members ordered by frames_in_order slots;
         // the group ref takes the earliest member's slot (the InDesign
@@ -1120,7 +1117,7 @@ pub(super) fn apply_create_group(
         spread
             .frames_in_order
             .insert(insert_at, FrameRef::Group(new_group_idx));
-        Some(slots)
+        slots
     };
 
     let mut resolved = spec.clone();
@@ -1129,7 +1126,7 @@ pub(super) fn apply_create_group(
         op: Operation::CreateGroup { spec: resolved },
         inverse: Operation::DissolveGroup {
             group_id: self_id,
-            restore_slots: top_level_restore_slots,
+            restore_slots: Some(restore_slots),
         },
         invalidation: InvalidationHint {
             structural: true,
@@ -1323,23 +1320,8 @@ pub(super) fn apply_dissolve_group(
     match &site {
         Site::Root(slot) => {
             spread.frames_in_order.remove(*slot);
-            match restore_slots {
-                // Undo path: members back at their exact pre-group
-                // indices (captured ascending, paired with member order).
-                Some(slots) if slots.len() == group.members.len() => {
-                    for (r, s) in group.members.iter().zip(slots) {
-                        let at = (*s as usize).min(spread.frames_in_order.len());
-                        spread.frames_in_order.insert(at, *r);
-                    }
-                }
-                // User-initiated ungroup: members stay together at the
-                // group's slot (the InDesign semantic).
-                _ => {
-                    for (k, r) in group.members.iter().enumerate() {
-                        spread.frames_in_order.insert(slot + k, *r);
-                    }
-                }
-            }
+            let list = &mut spread.frames_in_order;
+            super::nested::put_back(list, *slot, &group.members, restore_slots);
         }
         Site::Nested(parent_orig, pos) => {
             // Removing `group_idx` from `spread.groups` shifts every
@@ -1352,12 +1334,11 @@ pub(super) fn apply_dissolve_group(
                 *parent_orig
             };
             // Drop the group ref from the parent, splice the members in
-            // at the same slot in stored order (geometry invariant: the
-            // members keep their pre-baked effective transforms).
-            spread.groups[parent_now].members.remove(*pos);
-            for (k, r) in group.members.iter().enumerate() {
-                spread.groups[parent_now].members.insert(pos + k, *r);
-            }
+            // (geometry invariant: the members keep their pre-baked
+            // effective transforms).
+            let list = &mut spread.groups[parent_now].members;
+            list.remove(*pos);
+            super::nested::put_back(list, *pos, &group.members, restore_slots);
         }
     }
 

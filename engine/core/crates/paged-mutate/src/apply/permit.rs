@@ -388,6 +388,11 @@ pub fn required(op: &Operation) -> Vec<Requirement> {
         O::PathfinderBoolean { kept, others, .. } => std::iter::once(item(P::ItemResize, kept))
             .chain(others.iter().map(|o| item(P::ItemDelete, o)))
             .collect(),
+        O::SplitPath { node, .. } => vec![
+            item(P::ItemResize, node),
+            item(P::ItemDuplicate, node),
+            doc(P::DocumentAddItem),
+        ],
         O::PathfinderRegion { elements, .. } | O::PathfinderFaces { elements, .. } => elements
             .iter()
             .flat_map(|e| [item(P::ItemResize, e), item(P::ItemDelete, e)])

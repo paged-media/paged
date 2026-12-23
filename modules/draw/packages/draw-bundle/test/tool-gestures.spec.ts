@@ -464,8 +464,8 @@ describe("paged.draw tools through the gesture DSL — live constructs", () => {
     await arm(r, g, `${T}.repeat`);
     const before = r.picture();
     await slowDrag(g, [200, 200], [400, 450]);
-    expect(leafOps(r.leaves())).toContain("insertPath");
-    expect(leafOps(r.leaves()).at(-1)).toBe("createGroup");
+    expect(leafOps(r.leaves())).toContain("duplicateElements");
+    expect(leafOps(r.leaves())).toContain("createGroup");
     await oneUndoStep(r, before);
   });
 });
@@ -509,15 +509,13 @@ describe("paged.draw tools through the gesture DSL — WP6.1 part 2 [plugin-draw
     await cancelCommitsNothing(`${T}.shaper`, [], [600, 100], [680, 230]);
   });
 
-  it("Path Eraser: a drag across the line splits it — the far piece inserted, the line rewritten — one undo step; Escape commits nothing", async () => {
+  it("Path Eraser: a drag across the line cuts it in two, one undo step; Escape commits nothing", async () => {
     covers("tool:media.paged.draw.tool.pathEraser");
     const { r, g } = rig([]);
     await arm(r, g, `${T}.pathEraser`);
     const before = r.picture();
     await g.drag({ from: [490, 250], to: [510, 250], steps: 4 }).settle();
-    const ops = leafOps(r.leaves());
-    expect(ops[0]).toBe("insertPath");
-    expect(paths(r.leaves())).toContain("framePath");
+    expect(leafOps(r.leaves())).toEqual(["splitPath"]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.pathEraser`, [], [490, 250], [510, 250]);
   });

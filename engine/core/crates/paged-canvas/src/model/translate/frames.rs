@@ -491,6 +491,22 @@ impl CanvasModel {
                     dy: offset.1,
                     ids,
                     story_ids,
+                    bare: false,
+                })
+            }
+            // Engine ADR 1506 — likewise a cut's copies.
+            Mutation::SplitPath { element_id, pieces } => {
+                let node = element_to_node_id(element_id);
+                let demand = paged_mutate::split_demand(&self.scene, &node, pieces.len()).ok()?;
+                let story_ids = self.mint_story_ids(demand.stories, *mint_offset);
+                let ids = (0..demand.items)
+                    .map(|_| self.mint_page_item_id_with_offset(mint_offset))
+                    .collect();
+                Some(Operation::SplitPath {
+                    node,
+                    pieces: pieces.clone(),
+                    ids,
+                    story_ids,
                 })
             }
             // ADR 193 — paste. The ids are minted here, from the same

@@ -361,6 +361,25 @@ export function unitRig(
           mint(rectEl(kind as ElementId["kind"], `fake-${++minted}`, b));
           break;
         }
+        case "duplicateElements": {
+          for (const source of args.elementIds as unknown[]) {
+            const e = resolve(source);
+            if (!e) continue;
+            const id = { ...e.id, id: `fake-${++minted}` } as ElementId;
+            mint({ ...structuredClone(e), id });
+          }
+          break;
+        }
+        case "splitPath": {
+          const e = resolve(args.elementId);
+          const pieces = args.pieces as { anchors: { anchor: Vec }[] }[];
+          for (const piece of pieces.slice(1)) {
+            const at = piece.anchors.map((a) => a.anchor);
+            const made = openEl(`fake-${++minted}`, at);
+            mint({ ...(e ? structuredClone(e) : {}), ...made });
+          }
+          break;
+        }
         case "bindCreated": {
           const last = made.at(-1);
           if (last) {

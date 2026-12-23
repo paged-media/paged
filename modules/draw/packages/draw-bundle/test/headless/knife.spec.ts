@@ -541,7 +541,7 @@ describe("draw conformance — the Knife", () => {
     expect(await leafIds(h)).toHaveLength(before.length + 1);
   });
 
-  it("the cut batch: inserts and their paint FIRST, the target rewrite after, deletes LAST", () => {
+  it("the cut batch: one cut per target, deletes LAST", () => {
     const table = {
       anchors: [
         {
@@ -573,19 +573,12 @@ describe("draw conformance — the Knife", () => {
             cutInner: [],
           },
           pieces: [table, table],
-          paint: { fill: "Color/Black", stroke: null, weight: 2 },
         },
       ],
       [poly("strip")],
     ) as { args: { ops: { op: string; args: { path?: string } }[] } };
-    expect(batch.args.ops.map((o) => o.args.path ?? o.op)).toEqual([
-      "insertPath",
-      "bindCreated",
-      "frameFillColor",
-      "frameStrokeColor",
-      "frameStrokeWeight",
-      "framePath",
-      "frameBounds",
+    expect(batch.args.ops.map((o) => o.op)).toEqual([
+      "splitPath",
       "deleteFrame",
     ]);
   });
