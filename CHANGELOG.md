@@ -96,6 +96,11 @@ repeated here.
   went into the image panel and nowhere else. Replacing a picture with a Photoshop file
   replaces it; it was only previewed. A picture the document does not take leaves no empty
   frame and says so.
+- **Image:** a copy of a frame, and undo, keep a picture's layers however often it was saved to the
+  document. Only revisions that nothing but undo reaches go, oldest first, once they take more than
+  256 MB; before, everything older than eight went. An edit after an undo no longer writes over the
+  revision it replaced. Problems says when a picture's stored layers are missing or damaged.
+- **Extension SDK, CLI:** a container part that an item of the document names is not deleted.
 - **Draw:** undo takes the settings of a repeat, blend, pattern, live paint group, path
   arrangement or graphic style back with the artwork, also after saving and reopening.
   Settings saved by a newer version of Paged, or damaged ones, are never written over; Problems

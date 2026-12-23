@@ -88,7 +88,6 @@ import {
 } from "./blur-gallery-pins";
 import { parseCube, toKernelCube } from "./cube";
 import {
-  collectGarbage,
   commitRevision,
   frameIsEmpty,
   frameRecordOf,
@@ -97,6 +96,8 @@ import {
   readSession,
   type CommittedMarker,
 } from "./session-store";
+import { createRevisionCollector } from "./revision-history";
+import { contributeSessionHealth } from "./session-health";
 import { trackEngineWork } from "./engine-work";
 import {
   createKeptSelections,
@@ -2130,8 +2131,7 @@ export function createImageSession(host: BundleHost): ImageSession {
    *  problem. A host that takes mutation bytes as bytes
    *  (`document.mutateBinary@1`) has no such limit. */
   const MAX_BAKED_BYTES = 8 * 1024 * 1024;
-  /** Committed revisions kept per frame once old ones can be deleted. */
-  const KEEP_REVISIONS = 8;
+  const collectRevisions = createRevisionCollector();
 
   /** Is `src` still the picture open? Work that waited asks before it
    *  lands: what was made of a closed one goes nowhere. */
@@ -4313,18 +4313,9 @@ export function createImageSession(host: BundleHost): ImageSession {
         openRecord = path;
         canvasSinceCommit = false;
       }
-      // Old revisions and the layer data only they used go (the
-      // document's undo can reach the last KEEP_REVISIONS commits; older
-      // ones are unreachable anyway). Awaited, not fired off: a collection
-      // overlapping the next commit could delete buffers written before
-      // their record.
-      await collectGarbage(
-        here.parts,
-        (path) => here.parts.delete(path),
-        frameId,
-        rev,
-        KEEP_REVISIONS,
-      ).catch((err) =>
+      // Awaited, not fired off: a collection overlapping the next commit
+      // could delete buffers written before their record.
+      await collectRevisions(here).catch((err) =>
         host.log.warn(`image: clearing old revisions failed: ${err}`),
       );
       if (isOpen(src))
@@ -4387,6 +4378,7 @@ export function createImageSession(host: BundleHost): ImageSession {
   };
   const documentSubs = [
     host.document.onDidOpen(leaveDocument),
+    contributeSessionHealth(host),
     // The last one closed: nothing opens.
     host.document.onDidChangeActive?.((e) => {
       if (e.docId === null) leaveDocument();

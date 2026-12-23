@@ -2284,8 +2284,8 @@ pub enum WorkerToMainKind {
     },
     /// v51 — `ListPagedParts` reply (paths under the requested prefix).
     PagedPartList { paths: Vec<String> },
-    /// v66 — `DeletePagedPart` ack. `existed: false` when there was no
-    /// such part (deleting an absent part is not an error).
+    /// v66 — `DeletePagedPart` ack. `existed: false` (no error): there is
+    /// no such part, or an item of the document names it (engine ADR 1505).
     PagedPartDeleted { existed: bool },
     /// v51 — `ExportPaged` reply: the `.paged` container bytes (mirrors how
     /// `IdmlExported` carries `idml_bytes` as a `number[]` on the wire).

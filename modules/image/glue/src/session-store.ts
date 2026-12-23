@@ -21,10 +21,10 @@ import type {
   ElementId,
   PartsSurface,
 } from "@paged-media/plugin-api";
-import { sha256Hex } from "@paged-media/helpers";
+import { sha256Hex, sha256HexPrefix } from "@paged-media/helpers";
 import { refusalText } from "@paged-media/panel-kit";
 
-/** One stored revision (`f/<frameId>/r<rev>.json`). */
+/** One stored revision (`f/<frameId>/r<rev>-<hash>.json`). */
 export interface SessionRecord {
   v: 1;
   width: number;
@@ -33,6 +33,8 @@ export interface SessionRecord {
   manifest: string;
   /** Hashes of the buffers, in slot order. */
   buffers: string[];
+  /** Bytes of the manifest and of each buffer (since ADR 491). */
+  sizes?: number[];
   /** Hash of the baked image bytes placed in the frame. */
   baked: string;
 }
@@ -101,8 +103,16 @@ export async function frameRecordOf(
 }
 
 export const blobPath = (sha: string) => `px/${sha}.bin`;
-export const recordPath = (frameId: string, rev: number) =>
-  `f/${frameId.replace(/[^A-Za-z0-9_-]/g, "_")}/r${rev}.json`;
+/** The frame label a committed session is kept in. */
+export const MARKER_KEY = "x-paged:media.paged.image";
+/** A revision's record, named by its content: an undo followed by another
+ *  edit gives two revisions of one number, and both stay (ADR 491). */
+export const recordPath = async (
+  frameId: string,
+  rev: number,
+  record: Uint8Array,
+): Promise<string> =>
+  `f/${frameId.replace(/[^A-Za-z0-9_-]/g, "_")}/r${rev}-${await sha256HexPrefix(record, 16)}.json`;
 
 /**
  * Write a session: every buffer not already stored, then the record.
@@ -133,10 +143,12 @@ export async function writeSession(
     height: size.height,
     manifest: hashes[0],
     buffers: hashes.slice(1),
+    sizes: exported.map((b) => b.length),
     baked: bakedSha,
   };
-  const path = recordPath(frameId, rev);
-  await parts.write(path, new TextEncoder().encode(JSON.stringify(record)));
+  const bytes = new TextEncoder().encode(JSON.stringify(record));
+  const path = await recordPath(frameId, rev, bytes);
+  await parts.write(path, bytes);
   return { path, written };
 }
 
@@ -190,7 +202,7 @@ export async function commitRevision(
             op: "setPluginMetadata",
             args: {
               elementId: r.ref,
-              key: "x-paged:media.paged.image",
+              key: MARKER_KEY,
               value: JSON.stringify({ v: 2, data: marker }),
               caller: "media.paged.image",
             },
@@ -248,49 +260,4 @@ export async function readSession(
       reason: err instanceof Error ? err.message : String(err),
     };
   }
-}
-
-/**
- * Delete what no reachable revision needs: this frame's records older
- * than its newest `keep` (revision `rev` is the newest), then every
- * stored buffer that no remaining record — of any frame — names. Parts
- * are written before the document points at them and never rewritten,
- * so deleting only the unreachable ones keeps every revision the
- * document's undo can land on. Returns how many parts went.
- */
-export async function collectGarbage(
-  parts: PartsSurface,
-  del: (path: string) => Promise<boolean>,
-  frameId: string,
-  rev: number,
-  keep: number,
-): Promise<{ records: number; buffers: number }> {
-  const dir = recordPath(frameId, 0).replace(/r0\.json$/, "");
-  let records = 0;
-  for (const path of await parts.list(dir)) {
-    // `r<rev>.json` (the session's commits) or `r<rev>-<hash>.json` (the
-    // object model's, content-addressed).
-    const m = /\/r(\d+)(?:-[0-9a-f]+)?\.json$/.exec(path);
-    if (m && Number(m[1]) <= rev - keep) {
-      if (await del(path)) records++;
-    }
-  }
-  const live = new Set<string>();
-  for (const path of await parts.list("f/")) {
-    if (!path.endsWith(".json")) continue;
-    const raw = await parts.read(path);
-    if (!raw) continue;
-    try {
-      const r = JSON.parse(new TextDecoder().decode(raw)) as SessionRecord;
-      live.add(blobPath(r.manifest));
-      for (const b of r.buffers) live.add(blobPath(b));
-    } catch {
-      // An unreadable record keeps nothing alive and is left for a human.
-    }
-  }
-  let buffers = 0;
-  for (const path of await parts.list("px/")) {
-    if (!live.has(path) && (await del(path))) buffers++;
-  }
-  return { records, buffers };
 }

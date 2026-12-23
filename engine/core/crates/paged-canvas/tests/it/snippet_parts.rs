@@ -243,3 +243,84 @@ fn the_undo_history_keeps_no_copy_of_the_parts() {
         "the step holds the items alone: {logged:?}"
     );
 }
+
+const RECORD: &str = "paged/media.paged.image/f/u1/r1-0f3c9a51d2e47b68.json";
+const IMAGE: &str = "x-paged:media.paged.image";
+const IMAGE_ID: &str = "media.paged.image";
+
+fn delete(m: &mut CanvasModel, path: &str) -> bool {
+    m.delete_paged_part_as(Some(IMAGE_ID), path)
+        .expect("delete")
+}
+
+/// Engine ADR 1505: a part an item names is not deleted, wherever the item
+/// is, and goes once nothing names it.
+#[test]
+fn a_part_a_page_item_names_is_not_deleted() {
+    let (mut m, frame) = model("named");
+    part(&mut m, RECORD, b"{}");
+    label(
+        &mut m,
+        &frame,
+        IMAGE,
+        r#"{"record":"f/u1/r1-0f3c9a51d2e47b68.json"}"#,
+    );
+    assert!(!delete(&mut m, RECORD));
+    assert_eq!(m.get_paged_part(RECORD), Some(b"{}".to_vec()));
+    // Another module's label is about its own folder.
+    m.undo().expect("undo the label");
+    label(
+        &mut m,
+        &frame,
+        WEB,
+        r#"{"record":"f/u1/r1-0f3c9a51d2e47b68.json"}"#,
+    );
+    assert!(delete(&mut m, RECORD));
+    assert_eq!(m.get_paged_part(RECORD), None);
+}
+
+#[test]
+fn a_part_a_symbol_or_a_parent_page_names_is_not_deleted() {
+    let named = r#"{"record":"f/u1/r1-0f3c9a51d2e47b68.json"}"#;
+    // In a symbol: the page shows an instance, the artwork is the symbol's.
+    let (mut m, frame) = model("symbol");
+    part(&mut m, RECORD, b"{}");
+    label(&mut m, &frame, IMAGE, named);
+    m.apply_mutation(&Mutation::CreateSymbol {
+        name: "Picture".into(),
+        element_ids: vec![frame],
+        symbol_id: Some("Symbol/picture".into()),
+        replace: Some(true),
+        nine_slice: None,
+    })
+    .expect("symbol");
+    assert!(!delete(&mut m, RECORD));
+
+    // On a parent page, which the scene tree does not list.
+    let sample = paged_gen::samples::build("masters").expect("masters sample");
+    let bytes = paged_gen::write_idml(&sample).expect("write idml");
+    let mut m = CanvasModel::load("master", &bytes, CanvasOptions::default()).expect("load");
+    let (master, rect) = m
+        .scene()
+        .master_spreads
+        .iter()
+        .find_map(|(id, s)| {
+            let r = s.spread.rectangles.first()?;
+            Some((id.clone(), r.self_id.clone()?))
+        })
+        .expect("a parent page with a rectangle");
+    part(&mut m, RECORD, b"{}");
+    m.apply_mutation(&Mutation::OnMaster {
+        master,
+        mutation: Box::new(Mutation::SetPluginMetadata {
+            element_id: ElementId::Rectangle(rect),
+            key: IMAGE.into(),
+            value: Some(format!(r#"{{"v":2,"data":{named}}}"#)),
+            caller: None,
+        }),
+    })
+    .expect("label on the parent page");
+    assert!(!delete(&mut m, RECORD));
+    m.undo().expect("undo");
+    assert!(delete(&mut m, RECORD));
+}

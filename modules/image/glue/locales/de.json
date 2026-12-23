@@ -3518,5 +3518,7 @@
   "image.newImageDialog.create": "Anlegen",
   "image.newImageDialog.cancel": "Abbrechen",
   "menu.Insert": "Einfügen",
-  "menu.Documents and embeds": "Dokumente und Einbettungen"
+  "menu.Documents and embeds": "Dokumente und Einbettungen",
+  "image.sessionHealth.gone": "Die Ebenen {count, plural, one {eines Bilds} other {von # Bildern}} fehlen in der Datei. Das Bild selbst ist noch da und öffnet sich als eine Ebene.",
+  "image.sessionHealth.damaged": "Die Ebenen {count, plural, one {eines Bilds} other {von # Bildern}} sind nicht lesbar. Das Bild selbst ist noch da und öffnet sich als eine Ebene."
 }

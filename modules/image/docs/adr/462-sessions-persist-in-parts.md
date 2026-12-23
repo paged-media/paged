@@ -88,6 +88,12 @@ host's "Edit image" level enters the context by type and needs no marker; a doub
 enters it on a frame whose pixels were applied. A `v: 1` marker an older session wrote is
 still read and still claims its frame.
 
+## Amendment 2026-12-23 — revisions are not collected by age
+
+[ADR 491](491-a-revision-stays-while-something-names-it.md) replaces the last eight revisions with a
+rule: a revision an item names stays, and one only undo reaches stays within a byte budget. A
+record's name carries a hash of its content.
+
 ## Related
 
 - [ADR 460](460-document-is-not-the-store.md) — superseded

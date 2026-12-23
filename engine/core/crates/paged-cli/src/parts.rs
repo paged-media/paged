@@ -169,7 +169,10 @@ pub fn run(what: &PartsCommand) -> Result<()> {
                 other => return Err(anyhow!("the engine answered {other:?}")),
             };
             if !existed {
-                eprintln!("{path}: no such part; nothing deleted.");
+                eprintln!(
+                    "{path}: nothing deleted. There is no such part, or an item of \
+                     the document names it."
+                );
             }
             match save {
                 None => {

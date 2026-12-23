@@ -304,6 +304,7 @@ is not written yet.
 | [1502](1502-a-copied-item-carries-the-container-parts-it-names.md) | A copied item carries the container parts it names: `ItemSnippet.parts` holds a frame's medium and the parts its module label names (path or content hash), at most 64 MB; a paste adds them, renames one whose path is taken with other bytes, and takes only what its own items name | Accepted 2026-12-19; carries out editor 1250 decision 7 in place of `PasteElements.from` |
 | [1503](1503-a-glyph-knows-its-text-frame.md) | A glyph knows its text frame: outlines by ownership | Accepted 2026-12-23 |
 | [1504](1504-paths-are-combined-in-the-first-items-space.md) | Paths are combined in the first item's space, transforms included | Accepted 2026-12-23 (lifts a residual of 1019) |
+| [1505](1505-a-part-an-item-names-is-not-deleted.md) | A container part an item names is not deleted | Accepted 2026-12-23 (extends 1502) |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

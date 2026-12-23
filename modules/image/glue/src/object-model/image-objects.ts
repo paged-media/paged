@@ -62,7 +62,6 @@ import {
   hostHere,
   labelKey,
   sha256Hex,
-  sha256HexPrefix,
 } from "@paged-media/helpers";
 
 import {
@@ -75,6 +74,7 @@ import {
 import {
   blobPath,
   readSession,
+  recordPath,
   type CommittedMarker,
   type SessionRecord,
 } from "../session-store";
@@ -1797,11 +1797,7 @@ export function createImageObjects(
       const rev = (base.marker?.rev ?? 0) + 1;
       // Content-addressed, so a revision a redo can still reach is never
       // overwritten by a different write that reuses its number.
-      const path = objectRecordPath(
-        next.frame.frameId,
-        rev,
-        await sha256HexPrefix(recordBytes, 16),
-      );
+      const path = await recordPath(next.frame.frameId, rev, recordBytes);
       parts.push({ path, bytes: recordBytes });
       const ops = canvasOpsOf.get(next);
       if (ops)
@@ -1917,11 +1913,6 @@ export function createImageObjects(
 
 const frameKey = (frameId: string, marker: string | null) =>
   `${frameId}|${marker ?? ""}`;
-
-/** `f/<frame>/r<rev>-<hash>.json` — the session store's layout, made
- *  content-addressed (its garbage collector reads both spellings). */
-export const objectRecordPath = (frameId: string, rev: number, hash: string) =>
-  `f/${frameId.replace(/[^A-Za-z0-9_-]/g, "_")}/r${rev}-${hash}.json`;
 
 function expandBounded(l: PgilLayer, W: number, H: number): Uint8Array {
   const out = new Uint8Array(W * H * 4);

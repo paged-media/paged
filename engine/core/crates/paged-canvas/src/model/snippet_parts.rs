@@ -205,6 +205,50 @@ fn parts_named(
 }
 
 impl CanvasModel {
+    /// Engine ADR 1505 — does an item of the document name the part at
+    /// `path`: one on a page, on a parent page or in a symbol, by the rule a
+    /// copy follows, or as its medium?
+    pub(super) fn item_names_part(&self, path: &str) -> bool {
+        let stem = stem_of(path);
+        let by_hash = is_content_hash(stem);
+        self.scene
+            .spreads
+            .iter()
+            .map(|p| &p.spread)
+            .chain(self.scene.master_spreads.values().map(|m| &m.spread))
+            .chain(self.scene.symbols.iter().map(|s| &s.items))
+            .any(|spread| {
+                let in_label = spread.labels.values().flatten().any(|(key, text)| {
+                    // Most labels name another part: parse only what can match.
+                    if !text.contains(stem) {
+                        return false;
+                    }
+                    let Some(prefix) = folder_of(key) else {
+                        return false;
+                    };
+                    let Some(near) = path.strip_prefix(&prefix) else {
+                        return false;
+                    };
+                    let Ok(label) = serde_json::from_str::<Value>(text) else {
+                        // An unreadable label may name anything of its module.
+                        return true;
+                    };
+                    let mut named = Vec::new();
+                    strings(&label, &mut named);
+                    named
+                        .into_iter()
+                        .any(|s| s == near || s == path || (by_hash && s == stem))
+                });
+                in_label
+                    || spread.rectangles.iter().any(|r| {
+                        matches!(
+                            r.media.as_ref().map(|m| &m.source),
+                            Some(paged_model::media::MediaSource::Part { path: p }) if p == path
+                        )
+                    })
+            })
+    }
+
     /// The parts a copy of `snippet`'s items carries.
     pub(super) fn parts_of_copy(&self, snippet: &ItemSnippet) -> Vec<SnippetPart> {
         let mut room = PARTS_MAX;

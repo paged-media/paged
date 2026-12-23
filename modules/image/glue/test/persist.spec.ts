@@ -29,7 +29,6 @@ import manifestJson from "@paged-media/image-manifest/manifest.json";
 
 import { createImageSession } from "../src/session";
 import { sha256Hex } from "@paged-media/helpers";
-import { collectGarbage, recordPath } from "../src/session-store";
 import {
   layeredPsdBytes,
   makeFakeEditor,
@@ -99,9 +98,9 @@ describe("commit to the document, and reopen", () => {
     );
     expect(marker).toMatchObject({ v: 2, data: { owns: "pixels", rev: 1 } });
     expect(marker.data.baked).toBe(await sha256Hex(placed));
-    expect([...fake.parts.keys()].some((k) => k.endsWith("/r1.json"))).toBe(
-      true,
-    );
+    expect(
+      [...fake.parts.keys()].some((k) => /\/r1-[0-9a-f]{16}\.json$/.test(k)),
+    ).toBe(true);
     a.session.dispose();
     a.handle.dispose();
 
@@ -139,6 +138,77 @@ describe("commit to the document, and reopen", () => {
     a.handle.dispose();
   });
 
+  it("an untouched copy of the frame keeps its layers after 9 and after 100 commits", async () => {
+    const fake = setup();
+    const a = open(fake);
+    await a.session.ingestSelection();
+    await a.session.addLayer("Top");
+    await a.session.commitToDocument();
+    // Duplicated: the copy carries the picture and the label.
+    fake.placed.set("u2", fake.placed.get("u1")!);
+    fake.metadata.set("u2", new Map(fake.metadata.get("u1")!));
+    fake.geometry.set("u2", {
+      ...(fake.geometry.get("u1") as object),
+      id: { kind: "rectangle", id: "u2" },
+    } as never);
+
+    const layersOf = async (id: string) => {
+      fake.emitSelection([{ kind: "rectangle", id }]);
+      const s = open(fake);
+      expect(await s.session.ingestSelection()).toBe(true);
+      return {
+        s,
+        names: s.session.state().layers.layers.map((l) => l.name),
+        close: () => (s.session.dispose(), s.handle.dispose()),
+      };
+    };
+    a.session.dispose();
+    a.handle.dispose();
+    let done = 0;
+    for (const commits of [9, 100]) {
+      const original = await layersOf("u1");
+      for (; done < commits; done++) {
+        original.s.session.setLayerName(1, `Top ${done}`);
+        expect(await original.s.session.commitToDocument()).toBe(true);
+      }
+      original.close();
+      const copy = await layersOf("u2");
+      expect(copy.names).toEqual(["Background", "Top"]);
+      copy.close();
+    }
+  });
+
+  it("an edit after an undo adds a revision of the same number and overwrites none", async () => {
+    const fake = setup();
+    const a = open(fake);
+    await a.session.ingestSelection();
+    await a.session.addLayer("Top");
+    await a.session.commitToDocument();
+    const [placed, label] = [
+      fake.placed.get("u1")!,
+      new Map(fake.metadata.get("u1")!),
+    ];
+    a.session.setLayerName(1, "First try");
+    await a.session.commitToDocument();
+    a.session.dispose();
+    a.handle.dispose();
+    const second = [...fake.parts].filter(([k]) => /\/r2-/.test(k));
+    expect(second).toHaveLength(1);
+
+    // Undone in the document, and edited another way.
+    fake.placed.set("u1", placed);
+    fake.metadata.set("u1", label);
+    const b = open(fake);
+    await b.session.ingestSelection();
+    b.session.setLayerName(1, "Second try");
+    expect(await b.session.commitToDocument()).toBe(true);
+    const both = [...fake.parts].filter(([k]) => /\/r2-/.test(k));
+    expect(both).toHaveLength(2);
+    expect(fake.parts.get(second[0]![0])).toEqual(second[0]![1]);
+    b.session.dispose();
+    b.handle.dispose();
+  });
+
   it("a frame changed outside the plugin opens flat, and says why", async () => {
     const fake = setup();
     const a = open(fake);
@@ -168,7 +238,9 @@ describe("commit to the document, and reopen", () => {
     await a.session.ingestSelection();
     await a.session.addLayer("Top");
     expect(await a.session.commitToDocument()).toBe(true);
-    const r1 = [...fake.parts].find(([k]) => k.endsWith("/r1.json"))!;
+    const r1 = [...fake.parts].find(([k]) =>
+      /\/r1-[0-9a-f]{16}\.json$/.test(k),
+    )!;
     a.session.dispose();
     a.handle.dispose();
 
@@ -182,9 +254,9 @@ describe("commit to the document, and reopen", () => {
     expect(await b.session.commitToDocument()).toBe(true);
     expect(b.session.state().committedRev).toBe(2);
     expect(fake.parts.get(r1[0])).toEqual(r1[1]);
-    expect([...fake.parts.keys()].some((k) => k.endsWith("/r2.json"))).toBe(
-      true,
-    );
+    expect(
+      [...fake.parts.keys()].some((k) => /\/r2-[0-9a-f]{16}\.json$/.test(k)),
+    ).toBe(true);
     const marker = JSON.parse(
       fake.metadata.get("u1")!.get("x-paged:media.paged.image")!,
     );
@@ -199,7 +271,9 @@ describe("commit to the document, and reopen", () => {
     await a.session.ingestSelection();
     await a.session.addLayer("Top");
     expect(await a.session.commitToDocument()).toBe(true);
-    const r1 = [...fake.parts].find(([k]) => k.endsWith("/r1.json"))!;
+    const r1 = [...fake.parts].find(([k]) =>
+      /\/r1-[0-9a-f]{16}\.json$/.test(k),
+    )!;
     a.session.dispose();
     a.handle.dispose();
 
@@ -302,7 +376,9 @@ describe("commit to the document, and reopen", () => {
     await a.session.ingestSelection();
     await a.session.addLayer("Top");
     expect(await a.session.commitToDocument()).toBe(true);
-    const r1 = [...fake.parts].find(([k]) => k.endsWith("/r1.json"))!;
+    const r1 = [...fake.parts].find(([k]) =>
+      /\/r1-[0-9a-f]{16}\.json$/.test(k),
+    )!;
     a.session.dispose();
     a.handle.dispose();
 
@@ -328,43 +404,5 @@ describe("commit to the document, and reopen", () => {
     expect(a.session.state().status).toMatch(/ingested from a frame/);
     a.session.dispose();
     a.handle.dispose();
-  });
-});
-
-describe("old revisions are collected", () => {
-  it("drops records past the kept window and the buffers only they named", async () => {
-    const store = new Map<string, Uint8Array>();
-    const parts = {
-      write: async (p: string, b: Uint8Array) => void store.set(p, b),
-      read: async (p: string) => store.get(p) ?? null,
-      list: async (prefix = "") =>
-        [...store.keys()].filter((k) => k.startsWith(prefix)),
-    };
-    const del = async (p: string) => store.delete(p);
-    const rec = (manifest: string, buffers: string[]) =>
-      new TextEncoder().encode(
-        JSON.stringify({
-          v: 1,
-          width: 1,
-          height: 1,
-          manifest,
-          buffers,
-          baked: "x",
-        }),
-      );
-    for (const sha of ["m1", "m2", "m3", "shared", "old"])
-      store.set(`px/${sha}.bin`, new Uint8Array([1]));
-    store.set(recordPath("u1", 1), rec("m1", ["old", "shared"]));
-    store.set(recordPath("u1", 2), rec("m2", ["shared"]));
-    store.set(recordPath("u1", 3), rec("m3", ["shared"]));
-
-    const out = await collectGarbage(parts as never, del, "u1", 3, 2);
-
-    expect(out).toEqual({ records: 1, buffers: 2 });
-    expect(store.has(recordPath("u1", 1))).toBe(false);
-    expect(store.has(recordPath("u1", 2))).toBe(true);
-    expect([...store.keys()].filter((k) => k.startsWith("px/")).sort()).toEqual(
-      ["px/m2.bin", "px/m3.bin", "px/shared.bin"],
-    );
   });
 });
