@@ -20,18 +20,23 @@
 // as placed, after an edit is committed, and after the document is saved
 // and opened again.
 
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { inflateSync } from "node:zlib";
 
 import { expect, test, type Page } from "@playwright/test";
 
 import { Designer } from "../driver/designer";
 import { FRAME, sourceReadout } from "./image-helpers";
 
+const command = "media.paged.image.command";
+
 type Canvas = {
   __canvas: {
     handle: { pageIds: string[] } | null;
     client: {
+      mutate(mutation: unknown): Promise<{ kind: string }>;
       exportPaged(): Promise<Uint8Array>;
       exportPdf(options: unknown): Promise<{ bytes: Uint8Array }>;
     };
@@ -67,14 +72,34 @@ function imageInks(pdf: Buffer): number[] {
   });
 }
 
-/** The images' stored samples. */
-const imageData = (pdf: Buffer) =>
-  Buffer.from(
-    images(pdf)
-      .map((o) => o.slice(o.indexOf("stream"), o.lastIndexOf("endstream")))
-      .join(""),
-    "latin1",
+/** The images' stored samples, as a digest: a failure stays readable. */
+const imageData = (pdf: Buffer) => {
+  const all = images(pdf).map((o) =>
+    o.slice(o.indexOf("stream"), o.lastIndexOf("endstream")),
   );
+  return createHash("sha256").update(all.join(""), "latin1").digest("hex");
+};
+
+/** The color and image operators of the page content, in order. */
+function pageOperators(pdf: Buffer): string[] {
+  const streams = [...objects(pdf).values()]
+    .filter(
+      (o) => !/\/Subtype|\/N |\/Length1/.test(o.slice(0, o.indexOf("stream"))),
+    )
+    .map((o) => /stream\r?\n([\s\S]*?)\r?\nendstream/.exec(o)?.[1])
+    .filter((d): d is string => d !== undefined)
+    .map((d) => {
+      const raw = Buffer.from(d, "latin1");
+      try {
+        return inflateSync(raw).toString("latin1");
+      } catch {
+        return d;
+      }
+    });
+  return streams.flatMap(
+    (s) => s.match(/^.*\b(k|K|scn|sc|cs|rg|g|gs|Do)$/gm) ?? [],
+  );
+}
 
 async function bytesOf(page: Page, what: "paged" | "pdf"): Promise<Buffer> {
   const b64 = await page.evaluate(async (kind) => {
@@ -90,15 +115,8 @@ async function bytesOf(page: Page, what: "paged" | "pdf"): Promise<Buffer> {
   return Buffer.from(b64, "base64");
 }
 
-test("journey · a CMYK picture is four inks in the PDF, before and after an edit and on reopening @feat:image.editor.commit @level:gesture", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  const designer = new Designer(page);
-  await designer.open();
-  await designer.newDocument();
-  const frame = await designer.drawRectangle(FRAME);
-  await designer.selectElement("rectangle", frame);
+/** Open the CMYK picture as a document of its own, in Image. */
+async function openCmyk(page: Page): Promise<void> {
   const input = page.locator('input[type="file"]').first();
   await input.setInputFiles({
     name: "patches.psd",
@@ -108,6 +126,16 @@ test("journey · a CMYK picture is four inks in the PDF, before and after an edi
   await expect
     .poll(() => sourceReadout(page), { timeout: 60_000 })
     .toContain("patches");
+}
+
+test("journey · a CMYK picture is four inks in the PDF, before and after an edit and on reopening @feat:image.editor.commit @level:gesture", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const designer = new Designer(page);
+  await designer.open();
+  await designer.newDocument();
+  await openCmyk(page);
   const keep = async (name: string) => {
     const pdf = await bytesOf(page, "pdf");
     if (process.env.PAGED_KEEP_PDF)
@@ -117,7 +145,6 @@ test("journey · a CMYK picture is four inks in the PDF, before and after an edi
   const placed = await keep("1-placed");
   expect(imageInks(placed)).toEqual([4]);
 
-  const command = "media.paged.image.command";
   await designer.runCommand(`${command}.rotateCw`);
   // Nobody committed: the export does, so the turned picture is in its
   // inks, not in the RGB the screen shows.
@@ -126,7 +153,7 @@ test("journey · a CMYK picture is four inks in the PDF, before and after an edi
     .poll(
       async () => {
         turned = await keep("2-turned");
-        return imageData(turned).equals(imageData(placed));
+        return imageData(turned) === imageData(placed);
       },
       { timeout: 30_000 },
     )
@@ -136,7 +163,7 @@ test("journey · a CMYK picture is four inks in the PDF, before and after an edi
   await designer.runCommand(`${command}.commitImage`);
   const committed = await keep("3-committed");
   expect(imageInks(committed)).toEqual([4]);
-  expect(imageData(committed).equals(imageData(turned))).toBe(true);
+  expect(imageData(committed)).toBe(imageData(turned));
 
   const saved = await bytesOf(page, "paged");
   await designer.open();
@@ -158,5 +185,107 @@ test("journey · a CMYK picture is four inks in the PDF, before and after an edi
     .toBeGreaterThan(0);
   const reopened = await keep("4-reopened");
   expect(imageInks(reopened)).toEqual([4]);
-  expect(imageData(reopened).equals(imageData(committed))).toBe(true);
+  expect(imageData(reopened)).toBe(imageData(committed));
+});
+
+test("journey · an image commit and a recolor elsewhere leave the other plates alone @feat:image.editor.commit @level:gesture", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const designer = new Designer(page);
+  await designer.open();
+  await designer.newDocument();
+  const mutate = (op: string, args: unknown) =>
+    page.evaluate(
+      async (mutation) => {
+        const { client } = (globalThis as unknown as Canvas).__canvas;
+        const reply = await client.mutate(mutation);
+        if (reply.kind !== "mutationApplied")
+          throw new Error(JSON.stringify(reply));
+      },
+      { op, args },
+    );
+  const swatch = (name: string, model: "Spot" | "Process", value: number[]) =>
+    mutate("createSwatch", {
+      spec: {
+        selfId: `Color/${name}`,
+        name,
+        space: "CMYK",
+        value,
+        model,
+        alternateSpace: null,
+        alternateValue: [],
+        tint: null,
+        alpha: null,
+      },
+    });
+  await swatch("Poster", "Spot", [0, 80, 100, 0]);
+  await swatch("Leaf", "Process", [60, 0, 90, 10]);
+  await swatch("Sky", "Process", [80, 20, 0, 0]);
+  const box = async (y0: number, color: string) => {
+    const rect = { x0: 60, y0, x1: 160, y1: y0 + 40 };
+    const id = await designer.drawRectangle(rect);
+    await designer.applyFill("rectangle", id, color);
+    return id;
+  };
+  const spot = await box(500, "Color/Poster");
+  await mutate("setElementProperty", {
+    elementId: { kind: "rectangle", id: spot },
+    path: "frameFillTint",
+    value: { type: "length", value: 40 },
+  });
+  const other = await box(560, "Color/Leaf");
+  const { storyId } = await designer.addTextFrame({
+    x0: 200,
+    y0: 500,
+    x1: 400,
+    y1: 560,
+  });
+  await designer.placeCaret(storyId!, 0);
+  await designer.typeText("Black type");
+  await mutate("setElementProperty", {
+    elementId: {
+      kind: "storyRange",
+      id: { story_id: storyId, start: 0, end: 10 },
+    },
+    path: "characterFillColor",
+    value: { type: "colorRef", value: "Color/Black" },
+  });
+  const frame = await designer.drawRectangle(FRAME);
+  await mutate("replaceImageBytes", {
+    elementId: frame,
+    bytes: [...readFileSync(FIXTURE)],
+  });
+  await designer.selectElement("rectangle", frame);
+  await designer.runCommand(`${command}.adjustSelected`);
+  await expect
+    .poll(() => sourceReadout(page), { timeout: 30_000 })
+    .toContain("64×64");
+  const before = await bytesOf(page, "pdf");
+  const inks = pageOperators(before);
+  expect(imageInks(before)).toEqual([4]);
+  expect(inks).toContain("0 0 0 1 k");
+  expect(inks).toContain("0.6 0 0.9 0.1 k");
+  // The spot keeps its own plate, at 40%.
+  expect(/\/Separation\s*\/Poster\b/.test(before.toString("latin1"))).toBe(
+    true,
+  );
+  expect(inks.join("\n")).toMatch(/\/\S+ cs\n0\.4\d* scn/);
+
+  // A commit with nothing edited writes nothing: the same PDF.
+  await designer.runCommand(`${command}.commitImage`);
+  expect(imageData(await bytesOf(page, "pdf"))).toEqual(imageData(before));
+
+  await designer.runCommand(`${command}.rotateCw`);
+  await expect
+    .poll(async () => imageData(await bytesOf(page, "pdf")), {
+      timeout: 30_000,
+    })
+    .not.toEqual(imageData(before));
+  await designer.applyFill("rectangle", other, "Color/Sky");
+  const after = await bytesOf(page, "pdf");
+  expect(imageInks(after)).toEqual([4]);
+  expect(pageOperators(after)).toEqual(
+    inks.map((o) => (o === "0.6 0 0.9 0.1 k" ? "0.8 0.2 0 0 k" : o)),
+  );
 });
