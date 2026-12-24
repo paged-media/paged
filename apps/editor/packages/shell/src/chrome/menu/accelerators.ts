@@ -72,7 +72,8 @@ const IS_WINDOWS =
   typeof navigator !== "undefined" &&
   /Win/.test(navigator.platform || navigator.userAgent);
 
-/** Named keys that read as a glyph (`arrowleft` → ←). */
+/** Named keys that read as a glyph (`arrowleft` → ←), or as the words on the
+ *  key: ⇞ and ⇟ are on Apple's keyboards only. */
 const KEY_GLYPHS: Record<string, string> = {
   arrowleft: "←",
   arrowright: "→",
@@ -81,6 +82,8 @@ const KEY_GLYPHS: Record<string, string> = {
   backspace: "⌫",
   delete: "⌦",
   plus: "+",
+  pageup: IS_MAC ? "⇞" : "Page Up",
+  pagedown: IS_MAC ? "⇟" : "Page Down",
 };
 
 /** `cmd+shift+s` → `⇧⌘S` on a Mac (Apple's modifier order), `Ctrl+Shift+S`
