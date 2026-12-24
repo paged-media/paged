@@ -116,16 +116,16 @@ const M = defineMessages("app.actionsPanel", {
   failed: " — failed: {error}",
   skipped: "skipped",
   noMutations:
-    "No document mutations — this replay changed only the view or the UI.",
+    "The document did not change: this replay changed only the view or the panels.",
   mutations:
-    "{count, plural, one {# document mutation} other {# document mutations}} " +
+    "{count, plural, one {# change} other {# changes}} " +
     "applied. A replay is not one undoable unit — undo that many times to " +
     "reverse it.",
   oneUndo:
-    "{count, plural, one {# document mutation} other {# document mutations}} " +
+    "{count, plural, one {# change} other {# changes}} " +
     "applied as one undo step — one Undo reverses the replay.",
   severalUndo:
-    "{count, plural, one {# document mutation} other {# document mutations}} " +
+    "{count, plural, one {# change} other {# changes}} " +
     "applied in {steps} undo steps: something made its own step in between " +
     "(an edit during a pause, a canvas gesture or a script).",
   cancelledReplay: "Cancelled — the steps that ran stay done.",
@@ -172,8 +172,8 @@ const M = defineMessages("app.actionsPanel", {
   failedWhileRecording: " — failed while recording",
   deleteStep: "Delete step {n}",
   includeDocBound:
-    "Replay steps that carry ids from the recorded document. Off by " +
-    "default — those ids do not exist in another document.",
+    "Replay steps that name objects of the recorded document. Off by " +
+    "default — those objects do not exist in another document.",
   copied: "Copied",
   copyAsScript: "Copy as script",
   export: "Export…",

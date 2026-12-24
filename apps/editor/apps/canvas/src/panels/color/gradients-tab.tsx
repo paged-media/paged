@@ -71,8 +71,6 @@ const M = defineMessages("app.gradientsTab", {
   current: "{well} · {name}",
   noGradient: "{well} · no gradient",
   shared: "Shared gradient",
-  usesWait:
-    "How many objects share a gradient is counted by a later engine version.",
   empty: "No gradients in this document. Create one from the fill.",
   loadFailed: "The document's gradients could not be read.",
   ownColours:
@@ -186,8 +184,8 @@ function GradientList({
               : strings.t(M.noGradient, { well: wellWord })}
           </span>
           {current && (
-            <span data-gradient-usage="gated" style={muted}>
-              {strings.t(M.shared)} · {strings.t(M.usesWait)}
+            <span data-gradient-shared="" style={muted}>
+              {strings.t(M.shared)}
             </span>
           )}
         </div>

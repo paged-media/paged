@@ -92,9 +92,6 @@ const M = defineMessages("app.gradientDefinition", {
   addStop: "Add stop",
   removeStop: "Remove stop",
   keepsTwo: "A gradient keeps at least two stops.",
-  usage: "Usage",
-  usageWaits:
-    "How many objects use this gradient is counted by a later engine version.",
   placementNote: "Angle and length belong to each placement.",
   changedElsewhere:
     "The gradient changed elsewhere since this draft began. Update gradient replaces it with the draft.",
@@ -102,8 +99,7 @@ const M = defineMessages("app.gradientDefinition", {
   update: "Update gradient",
   delete: "Delete gradient",
   deleteQuestion: "Delete the gradient {name}?",
-  deleteDetails:
-    "Objects that use it lose this fill. How many there are waits for the engine's use counts.",
+  deleteDetails: "Objects that use it lose this fill.",
   removed: "This gradient is no longer in the document.",
   loadFailed: "The gradient could not be read.",
   writeFailed: "{name} was not changed: {reason}",
@@ -577,9 +573,7 @@ export function GradientDefinition({
         </div>
       </div>
 
-      <div className="flex flex-col gap-1 text-xs" data-gradient-usage="gated">
-        <span style={muted}>{strings.t(M.usage)}</span>
-        <span>{strings.t(M.usageWaits)}</span>
+      <div className="flex flex-col gap-1 text-xs" data-gradient-placement="">
         <span style={muted}>{strings.t(M.placementNote)}</span>
       </div>
       {changedUnder && (

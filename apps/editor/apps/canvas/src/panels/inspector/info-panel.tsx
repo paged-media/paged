@@ -105,9 +105,6 @@ const M = defineMessages("app.infoPanel", {
   hex: "Hex",
   rgb: "RGB",
   lab: "Lab",
-  cmyk: "CMYK",
-  cmykUnavailable:
-    "CMYK is not shown: the engine has no conversion from a sampled display color to the document's CMYK yet.",
   sampleUnavailable: "The page could not be sampled",
 });
 
@@ -470,8 +467,6 @@ export function InfoPanel() {
               label={strings.t(M.lab)}
               value={`${lab[0]} ${lab[1]} ${lab[2]}`}
             />
-            <Row row="CMYK" label={strings.t(M.cmyk)} value="—" />
-            <Note id="cmyk" text={strings.t(M.cmykUnavailable)} />
           </>
         ) : (
           <Note

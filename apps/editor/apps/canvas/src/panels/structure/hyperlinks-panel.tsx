@@ -88,9 +88,6 @@ const M = defineMessages("app.hyperlinksPanel", {
   kind: "Goes to",
   kindUrl: "Web address",
   kindPage: "Page",
-  kindAnchor: "Anchor",
-  anchorGated:
-    "A link to a text anchor cannot be made here yet: the engine has no operation that aims a link at an anchor.",
   address: "Address",
   create: "Create link",
   created: "The link was made.",
@@ -156,12 +153,8 @@ function DestinationFields({
         >
           <option value="url">{strings.t(M.kindUrl)}</option>
           <option value="page">{strings.t(M.kindPage)}</option>
-          <option value="anchor" disabled>
-            {strings.t(M.kindAnchor)}
-          </option>
         </KitSelect>
       </label>
-      <Reason attr="data-anchor-gated">{strings.t(M.anchorGated)}</Reason>
       {value.kind === "url" ? (
         <>
           <input

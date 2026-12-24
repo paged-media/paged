@@ -104,7 +104,7 @@ describe("Color ▸ Gradients ▸ Edit gradient…", () => {
     ).toBe("true");
     expect(h.root.querySelectorAll("[data-ramp-stop]")).toHaveLength(3);
     expect(q(h, "[data-gradient-stop-label]")?.textContent).toBe("Stop 1 of 3");
-    expect(q(h, "[data-gradient-usage]")?.textContent).toContain(
+    expect(q(h, "[data-gradient-placement]")?.textContent).toContain(
       "Angle and length belong to each placement.",
     );
   });

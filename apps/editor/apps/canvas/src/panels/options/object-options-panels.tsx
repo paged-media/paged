@@ -70,7 +70,7 @@ const M = defineMessages("app.objectOptionsPanels", {
   lockedHorizontalGuide: "Horizontal guide at {at} pt, page {page}, locked",
   horizontalGuide: "Horizontal guide at {at} pt, page {page}",
   guides: "Guides",
-  noGuides: "No ruler guides (or this engine does not list them yet).",
+  noGuides: "No ruler guides in this document.",
   loadFailed: "{what}: the document's list could not be read.",
 });
 
