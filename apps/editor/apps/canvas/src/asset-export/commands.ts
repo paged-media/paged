@@ -24,6 +24,7 @@
 
 import {
   cockpitActionsOf,
+  documentTitleOf,
   placed,
   scopeOf,
   type CommandContribution,
@@ -213,8 +214,7 @@ export async function collectPages(
 
 /** The archive's name: the document's, `-assets.zip`. */
 export function archiveName(paged: Pick<PagedEditor, "document">): string {
-  const source = paged.document.sourceName ?? "document";
-  return `${source.replace(/\.[^.]+$/, "") || "document"}-assets.zip`;
+  return `${documentTitleOf(null, paged.document.sourceName)}-assets.zip`;
 }
 
 function problemLine(p: AssetProblem): string {

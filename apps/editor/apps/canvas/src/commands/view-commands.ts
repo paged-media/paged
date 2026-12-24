@@ -351,8 +351,8 @@ export const VIEW_MENU_ITEMS: RouteContribution[] = [
 ];
 
 export const VIEW_KEYBINDINGS: KeybindingContribution[] = [
+  // Not Ctrl+Y: that redoes (`undoChordOf`).
   { key: "cmd+y", command: PAGED_VIEW_OUTLINE },
-  { key: "ctrl+y", command: PAGED_VIEW_OUTLINE },
   { key: "alt+shift+cmd+y", command: PAGED_VIEW_OVERPRINT_PREVIEW },
   { key: "alt+shift+ctrl+y", command: PAGED_VIEW_OVERPRINT_PREVIEW },
   { key: "alt+cmd+y", command: PAGED_VIEW_PIXEL_PREVIEW },

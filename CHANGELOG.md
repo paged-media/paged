@@ -57,6 +57,13 @@ repeated here.
   mutation is reported.
 - **Sheet:** a non-finite result is `#NUM!`; names and case folding work in every script;
   F4 leaves function names alone.
+- **Editor:** the first save of a document asks where it goes; a document opened from the
+  browser library saves there without a download. Files are named after the document's title.
+  Cmd/Ctrl+Shift+S saves a copy (it exported IDML), and Ctrl+Y redoes (it switched to Outline
+  view, which keeps ⌘Y).
+- **Editor:** a press outside Settings keeps the changes; Escape and Revert changes put them
+  back. Removing a checkpoint, a layout variant or a recorded action asks first. A message
+  that offers Undo or a next step stays 12 seconds.
 
 ### Deprecated
 
@@ -69,6 +76,10 @@ repeated here.
 
 ### Fixed
 
+- **Editor:** a file that cannot be read, and a new document that cannot be made, are reported
+  and leave the open document as it was. The PDF export counts the default font.
+  An editor that crashes shows what is kept of the work and a way on, not a stack trace; an
+  engine that never started says so. A file dropped beside the canvas no longer leaves the page.
 - **Editor:** without WebGPU the canvas draws text as sharply as with it. Each page is drawn
   as wide as it is on screen, after a quick first picture, once the zoom has held. An edit
   keeps the old picture until the new one is ready, so the page never blanks. Page names on

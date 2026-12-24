@@ -51,6 +51,7 @@ import { ChoiceGroup, ChoiceRow } from "@paged-media/panel-kit";
 
 import {
   CockpitBtn,
+  documentTitleOf,
   Icon,
   StatusPill,
   notifyExportPdfDialog,
@@ -130,7 +131,7 @@ export function ExportCenterPanel() {
   const strings = useStrings();
   const client = useCanvasClient();
   const meta = useDocumentMeta();
-  const { handle } = useDocument();
+  const { handle, sourceName } = useDocument();
   const loaded = meta != null && meta.pageCount > 0;
   // The print-output facts (ADR 266): the same derivation Health, the
   // Document Map and the Prepress bar read.
@@ -183,7 +184,7 @@ export function ExportCenterPanel() {
       fonts,
       links,
       oversetStories: stats?.overset_stories ?? null,
-      documentName: meta?.documentName ?? "",
+      documentName: documentTitleOf(meta?.documentName, sourceName),
     },
   ).filter((c) => c.level !== "ok");
 
@@ -207,12 +208,17 @@ export function ExportCenterPanel() {
     const run =
       t.action === "image"
         ? (source.kind === "object"
-            ? runObjectImage(client, source, image, meta?.documentName)
+            ? runObjectImage(
+                client,
+                source,
+                image,
+                documentTitleOf(meta?.documentName, sourceName),
+              )
             : runImageExport(client, {
                 pageIds: handle.pageIds,
                 pageSizesPt: handle.pageSizesPt,
                 settings: image,
-                baseName: meta?.documentName,
+                baseName: documentTitleOf(meta?.documentName, sourceName),
               })
           ).then(
             (result) =>

@@ -137,6 +137,16 @@ chapter 34), see [ADR 1248](1248-direct-layout-decisions.md).
   alert until another page is chosen, the staged value moves to it, and the page that took the
   deleted one's number is not edited.
 
+## Amendment (2026-12-24): a press outside keeps the changes
+
+A press outside the window closes Settings and keeps the changes, as Done does. Every change is
+already on screen by then, and people who clicked away lost what they had set without a word.
+Escape and Revert changes still put back what the session found. This replaces "a press outside"
+in decision 4, and in [ADR 287](287-view-modes.md)'s amendment of 2026-12-17. The Direct Layout
+brief's 12.01 had both revert.
+
+Test: `packages/shell/test/settings/settings-directory.dom.test.tsx`.
+
 ## Related
 
 - [ADR 247](247-stored-settings-are-shape-checked.md): the shape checks `storedSetting` runs.

@@ -21,6 +21,7 @@
 // menu item and key binding the app itself contributes.
 
 import {
+  documentTitleOf,
   scopeOf,
   isActiveDocumentScope,
   selectionOfDocument,
@@ -334,12 +335,11 @@ export function registerCanvasCommands({
       if (!handle || handle.pageCount === 0) return;
       // U14 — same identity preference as the doc title bar:
       // meta.documentName, else the loaded file's name.
-      const fallbackName = sourceName || "document";
       try {
         const documentName = await client.documentMeta().then(
-          (meta) => meta.documentName || fallbackName,
-          // meta unavailable — keep the fallback name
-          () => fallbackName,
+          (meta) => documentTitleOf(meta.documentName, sourceName),
+          // meta unavailable — the file's name, or the untitled one
+          () => documentTitleOf(null, sourceName),
         );
         await exportIdmlCopy({
           scope: scope,

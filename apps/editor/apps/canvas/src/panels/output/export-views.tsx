@@ -42,6 +42,7 @@ import {
   CockpitBtn,
   CockpitPanelHeader,
   CockpitSection,
+  documentTitleOf,
   Icon,
   itemKey,
   StatusPill,
@@ -427,7 +428,7 @@ export function ExportInspectorPanel(_props: PanelProps) {
   const strings = useStrings();
   const client = useCanvasClient();
   const meta = useDocumentMeta();
-  const { handle } = useDocument();
+  const { handle, sourceName } = useDocument();
   const loaded = meta != null && meta.pageCount > 0;
   const facts = printOutputFacts(meta);
   const selected = useSelectedExportTarget();
@@ -458,7 +459,7 @@ export function ExportInspectorPanel(_props: PanelProps) {
             0,
             meta?.activePage ? handle.pageIds.indexOf(meta.activePage) : 0,
           ),
-          baseName: meta?.documentName,
+          baseName: documentTitleOf(meta?.documentName, sourceName),
           pageNames: pages
             ? handle.pageIds.map((id) => {
                 const p = pages.find((page) => page.selfId === id);
@@ -480,7 +481,7 @@ export function ExportInspectorPanel(_props: PanelProps) {
       client,
       handle,
       image,
-      meta?.documentName,
+      documentTitleOf(meta?.documentName, sourceName),
       source,
     );
     // The run's controls are here, so its result is said here, inline

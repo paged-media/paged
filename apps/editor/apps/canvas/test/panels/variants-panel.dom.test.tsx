@@ -79,6 +79,7 @@ describe("Layout variants", () => {
     });
     const list = [variant("compact", "Compact")];
     const made: Array<{ name: string; bytes: number }> = [];
+    const removed: string[] = [];
     await h.act(() => {
       setLibrary(h.scope, {
         // A fresh array per call, as the library answers (its `variants`
@@ -93,6 +94,8 @@ describe("Layout variants", () => {
           list.push(v);
           return v;
         },
+        removeVariant: async (_id: string, slug: string) =>
+          void removed.push(slug),
       } as never);
       setCurrentLibraryDocument(h.scope, doc);
       setCurrentLibraryRef(h.scope, list[0]!.ref);
@@ -149,5 +152,24 @@ describe("Layout variants", () => {
     expect(
       h.root.querySelector('[data-variant-row="image-heavy"]'),
     ).not.toBeNull();
+
+    // Removing one asks first, and Cancel keeps it.
+    if (!h.root.querySelector('[data-cockpit-action="variant-remove"]'))
+      await h.user.click(
+        h.root.querySelector(
+          '[data-variant-row="image-heavy"] button, [data-variant-row="image-heavy"]',
+        )!,
+      );
+    const press = (selector: string) =>
+      h.user.click(h.root.querySelector(selector)!);
+    await press('[data-cockpit-action="variant-remove"]');
+    expect(
+      h.root.querySelector("[data-confirm-dialog]")?.textContent,
+    ).toContain("Remove the layout variant Image heavy?");
+    await press("[data-confirm-cancel]");
+    expect(removed).toEqual([]);
+    await press('[data-cockpit-action="variant-remove"]');
+    await press("[data-confirm-action]");
+    expect(removed).toEqual(["image-heavy"]);
   });
 });

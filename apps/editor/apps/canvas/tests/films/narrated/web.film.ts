@@ -41,6 +41,7 @@ import {
   webSource,
   type ElementRef,
 } from "../../journey/plugins/web-kit";
+import { save as saveDriver } from "../../drivers";
 import { cutToSample, moveTo, sampleRole } from "../kit/samples";
 
 const ASSETS = join(process.env.PAGED_MEDIA_ROOT ?? "", "assets");
@@ -245,9 +246,11 @@ film("web", async (k) => {
   let saved = "";
   await k.scene("save", async () => {
     k.unfocus();
-    const download = page.waitForEvent("download");
-    await k.key("Meta+s", "Save", "⌘S");
-    const file = await download;
+    const file = await saveDriver.downloadPaged(
+      page,
+      () => k.key("Meta+s", "Save", "⌘S"),
+      120_000,
+    );
     saved = join(k.dir, file.suggestedFilename());
     await file.saveAs(saved);
     k.chip(`${file.suggestedFilename()} saved`, "save");

@@ -28,6 +28,7 @@ import { useOptionalEditContextStack } from "../state/edit-context-stack";
 import type { EditorScope } from "../state/editor-scope";
 import { useRegistries } from "../state/registries-context";
 import { useOptionalTool } from "../state/tool-context";
+import { CrashScreen } from "./CrashScreen";
 
 /** Snapshot of the context dimensions only observable from inside the
  *  docks' + edit-context providers. See `__canvas.debugContext`. */
@@ -125,12 +126,14 @@ export function DebugContextProbe({
   return null;
 }
 
-/**
- * Minimal error boundary so a crash in the shell chrome leaves a
- * visible diagnostic instead of unmounting the whole shell.
- */
+/** The error boundary around the shell: a crash in the chrome shows the
+ *  crash screen instead of an empty page. */
 export class DebugErrorBoundary extends React.Component<
-  React.PropsWithChildren<{ label: string; scope: EditorScope }>,
+  React.PropsWithChildren<{
+    label: string;
+    scope: EditorScope;
+    ownsPage: boolean;
+  }>,
   { error: Error | null }
 > {
   state = { error: null as Error | null };
@@ -163,17 +166,11 @@ export class DebugErrorBoundary extends React.Component<
   render() {
     if (this.state.error) {
       return (
-        <pre
-          style={{
-            padding: 16,
-            color: "var(--status-error)",
-            fontFamily: "var(--font-mono)",
-          }}
-        >
-          [{this.props.label}] {this.state.error.message}
-          {"\n"}
-          {this.state.error.stack}
-        </pre>
+        <CrashScreen
+          error={this.state.error}
+          scope={this.props.scope}
+          ownsPage={this.props.ownsPage}
+        />
       );
     }
     return this.props.children;

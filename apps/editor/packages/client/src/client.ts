@@ -971,6 +971,12 @@ export class CanvasClient {
     return this.core.fatal;
   }
 
+  /** True when {@link failure} is that the engine never ran: its worker or
+   *  its wasm did not load, or does not fit this build. */
+  get failedToStart(): boolean {
+    return this.core.fatal !== null && !this.core.shared.answered;
+  }
+
   /** Notified once, when the worker can no longer answer: every pending
    *  request has been rejected, and every later one rejects at once. The
    *  editor ends its gestures and says so (the interaction contract's

@@ -30,6 +30,7 @@ import type {
 } from "@paged-media/client";
 import { printOutputFacts } from "../../lib/print-output";
 import type { PdfDocumentFacts } from "../../lib/export-readiness";
+import { documentTitleOf } from "../../state/documents/names";
 
 /** What the dialog reads of the open document. */
 export interface PdfDocumentSources {
@@ -39,6 +40,8 @@ export interface PdfDocumentSources {
   fonts: readonly FontSummary[] | null;
   links: readonly LinkSummary[] | null;
   stats: DocumentStats | null;
+  /** The opened file's name, for a document that carries none. */
+  sourceName?: string | null;
 }
 
 /** The document's facts: its pages, the page in view, its name and the
@@ -51,6 +54,7 @@ export function pdfDocumentFacts({
   fonts,
   links,
   stats,
+  sourceName,
 }: PdfDocumentSources): PdfDocumentFacts {
   const pageCount = meta?.pageCount ?? handle?.pageCount ?? 0;
   return {
@@ -74,6 +78,7 @@ export function pdfDocumentFacts({
     fonts,
     links,
     oversetStories: stats?.overset_stories ?? null,
-    documentName: meta?.documentName || "document",
+    hasText: stats ? stats.glyphs > 0 : null,
+    documentName: documentTitleOf(meta?.documentName, sourceName),
   };
 }

@@ -67,6 +67,12 @@ async function save(page: Page): Promise<void> {
   );
 }
 
+/** Save a layout opened from the library: it saves there, with no question
+ *  and no download. */
+async function saveToLibrary(page: Page): Promise<void> {
+  await invoke(page, "paged.file.savePaged");
+}
+
 async function clearLibrary(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory();
@@ -146,7 +152,7 @@ test.describe("PX5 — layout variants", () => {
       },
       [UXI_A.front.id.id, x0 + 40] as const,
     );
-    await save(page);
+    await saveToLibrary(page);
 
     // Main and the variant side by side: the moved frame is listed.
     await act("variant-compare").click();
@@ -169,7 +175,7 @@ test.describe("PX5 — layout variants", () => {
 
     // A shared change on main reaches the variant only when applied.
     expect(await sizeSharedStyle(page, 18)).toBe("mutationApplied");
-    await save(page);
+    await saveToLibrary(page);
     const shared = panel.locator('[data-variant-shared="compact"]');
     const style = shared.locator('[data-variant-shared-style="Shared"]');
     await expect(style).toBeChecked({ timeout: 60_000 });

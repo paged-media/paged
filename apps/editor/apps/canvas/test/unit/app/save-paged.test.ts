@@ -24,8 +24,11 @@ import { describe, expect, test } from "bun:test";
 
 import type { DocumentEntry, LibraryClient } from "@paged-media/repository";
 import {
+  commitOpenedFile,
   createEditorScope,
   currentFileConflict,
+  getOpenFileHandle,
+  operationFeedbackOf,
   saveStateOf,
   setLibrary,
   setOpenFileHandle,
@@ -191,6 +194,116 @@ describe("savePagedFile reports what each step did", () => {
     });
     expect(store.get().kind).toBe("saved-local");
     expect(downloads).toEqual(["Annual.paged"]);
+  });
+
+  test("the first save of a new document asks where; the chosen file takes later saves", async () => {
+    const { scope, store, downloads, download } = setup();
+    setLibrary(scope, library());
+    commitOpenedFile(scope, { file: null });
+    let writes = 0;
+    const file = handle(async () => void writes++);
+    const asked: string[] = [];
+    const save = () =>
+      savePagedFile({
+        scope,
+        client: { ...client(), documentMeta: async () => ({}) },
+        willSave: noPlugins,
+        sourceName: null,
+        download,
+        chooseDestination: async (name) => {
+          asked.push(name);
+          return { kind: "picked", handle: file };
+        },
+      });
+    await save();
+    // Named by the document's title.
+    expect(asked).toEqual(["Untitled document.paged"]);
+    expect(getOpenFileHandle(scope)).toBe(file);
+    expect(store.get().kind).toBe("synced");
+    await save();
+    expect(asked).toHaveLength(1);
+    expect(writes).toBe(2);
+    expect(downloads).toEqual([]);
+  });
+
+  test("a cancelled first save stores nothing and says so", async () => {
+    const { scope, store, downloads, download } = setup();
+    let imported = 0;
+    setLibrary(scope, {
+      importFile: async () => void imported++,
+    } as unknown as LibraryClient);
+    commitOpenedFile(scope, { file: null });
+    const c = client();
+    await savePagedFile({
+      scope,
+      client: c,
+      willSave: noPlugins,
+      sourceName: null,
+      download,
+      chooseDestination: async () => ({ kind: "cancelled" }),
+    });
+    expect([imported, downloads.length, c.savedAt]).toEqual([0, 0, null]);
+    expect(store.get()).toMatchObject({ kind: "editing", dirty: true });
+    expect(operationFeedbackOf(scope).snapshot().log.at(-1)).toMatchObject({
+      outcome: "canceled",
+      document: "unchanged",
+    });
+  });
+
+  test("a browser that can only download is asked about once", async () => {
+    const { scope, downloads, download } = setup();
+    commitOpenedFile(scope, { file: null });
+    let asked = 0;
+    const save = () =>
+      savePagedFile({
+        scope,
+        client: client(),
+        willSave: noPlugins,
+        sourceName: null,
+        download,
+        chooseDestination: async () => {
+          asked++;
+          return { kind: "unavailable" };
+        },
+      });
+    await save();
+    await save();
+    expect(asked).toBe(1);
+    expect(downloads).toEqual(["Annual.paged", "Annual.paged"]);
+  });
+
+  test("a document opened from the library saves there, with no question and no download", async () => {
+    const { scope, store, downloads, download } = setup();
+    setLibrary(scope, library());
+    commitOpenedFile(scope, { file: new File([], "A.paged"), library: true });
+    await savePagedFile({
+      scope,
+      client: client(),
+      willSave: noPlugins,
+      sourceName: "Annual",
+      download,
+      chooseDestination: () => Promise.reject(new Error("asked")),
+    });
+    expect(store.get().kind).toBe("saved-local");
+    expect(downloads).toEqual([]);
+  });
+
+  test("an embedding host stores a new document without a question", async () => {
+    const { scope, store, downloads, download } = setup();
+    commitOpenedFile(scope, { file: null });
+    const stored: string[] = [];
+    await savePagedFile({
+      scope,
+      client: client(),
+      willSave: noPlugins,
+      hostSave: (f) => void stored.push(f.name),
+      sourceName: null,
+      download,
+      chooseDestination: () => Promise.reject(new Error("asked")),
+    });
+    expect(stored).toEqual(["Annual"]);
+    expect(store.get().kind).toBe("synced");
+    expect(downloads).toEqual([]);
   });
 
   test("a library that fails is noted; the download still lands", async () => {

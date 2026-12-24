@@ -30,6 +30,7 @@ import { join } from "node:path";
 import { film, type Kit } from "../kit/film";
 import { typeHuman } from "../kit/pointer";
 import { hover, menu, press, screenPoint } from "../kit/ui";
+import { save as saveDriver } from "../../drivers";
 import { cutToSample, sampleRole } from "../kit/samples";
 
 const ASSETS = join(process.env.PAGED_MEDIA_ROOT ?? "", "assets");
@@ -158,9 +159,11 @@ film("indesign", async (k) => {
   // ── Saved as .paged. ──
   const saved = join(k.dir, "the-picture.paged");
   await k.scene("save", async () => {
-    const download = page.waitForEvent("download");
-    await k.key("Meta+s", "Save", "⌘S");
-    const file = await download;
+    const file = await saveDriver.downloadPaged(
+      page,
+      () => k.key("Meta+s", "Save", "⌘S"),
+      120_000,
+    );
     await file.saveAs(saved);
     k.chip(`${file.suggestedFilename()} saved`, "save");
     const text = storiesOf(saved);

@@ -51,13 +51,16 @@ import {
 afterEach(() => cleanup());
 
 /** A client whose engine can be made to stop. */
-function failingClient() {
+function failingClient(failedToStart = false) {
   let failure: Error | null = null;
   const listeners = new Set<(e: Error) => void>();
   return {
     client: {
       get failure() {
         return failure;
+      },
+      get failedToStart() {
+        return failure !== null && failedToStart;
       },
       onFatal(l: (e: Error) => void) {
         listeners.add(l);
@@ -71,8 +74,12 @@ function failingClient() {
   };
 }
 
-function mount(ownsPage: boolean, scope: EditorScope = createEditorScope()) {
-  const engine = failingClient();
+function mount(
+  ownsPage: boolean,
+  scope: EditorScope = createEditorScope(),
+  failedToStart = false,
+) {
+  const engine = failingClient(failedToStart);
   const view = render(
     <EditorScopeProvider scope={scope}>
       <EditorRoot ownsPage={ownsPage}>
@@ -105,6 +112,17 @@ describe("the engine-failure notice", () => {
     let reloaded = 0;
     engineRecovery(scope, () => void reloaded++)!.run();
     expect(reloaded).toBe(1);
+  });
+
+  test("an engine that never started says so, and speaks of no work", () => {
+    const { engine, notice, recoveryButton } = mount(true, undefined, true);
+    act(() => engine.stop());
+    const text = notice()!.textContent;
+    expect(text).toStartWith(
+      "Paged could not startCheck your connection, then reload the page.",
+    );
+    expect(text).not.toContain("recovery copy");
+    expect(recoveryButton()!.textContent).toBe("Reload");
   });
 
   test("an embedded editor offers the host's restart and never a reload", () => {

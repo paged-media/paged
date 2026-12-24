@@ -23,10 +23,8 @@
 import {
   closeDocument,
   commandNeeds,
-  getOpenFileHandle,
-  importedSourceName,
   placed,
-  savesToLibraryOnly,
+  saveTargetOf,
   scopeOf,
   whenNeeds,
   type PagedEditor,
@@ -114,9 +112,9 @@ export const FILE_MENU_ITEMS: RouteContribution[] = [
 /**
  * File ▸ Save names the working destination (the Direct Layout brief's
  * 08.01): the file the document writes back to ("Save to report.paged"),
- * this browser's library when that is the destination the user chose, or
- * the question a first save of an imported source asks ("Save as .paged…").
- * With none of them (a new document, an embedding host), plain "Save".
+ * this browser's library when that is the document's destination, or the
+ * question a first save asks ("Save as .paged…"). Plain "Save" where an
+ * embedding host stores the document or the browser only downloads.
  * Save a copy… and Export IDML copy… never move it: the label reads the
  * same after either.
  */
@@ -124,28 +122,24 @@ export function saveLabel(state: unknown): string | null {
   const open = (state as { document?: { handle?: unknown } | null } | null)
     ?.document?.handle;
   if (!open) return null;
-  const scope = scopeOf(state);
-  const file = getOpenFileHandle(scope);
-  if (file) return t(M.saveTo, { name: file.name });
-  if (savesToLibraryOnly(scope)) return t(M.saveToLibrary);
-  if (importedSourceName(scope) !== null) return t(M.saveAsPaged);
-  return null;
+  const target = saveTargetOf(scopeOf(state));
+  switch (target.kind) {
+    case "file":
+      return t(M.saveTo, { name: target.name });
+    case "library":
+      return t(M.saveToLibrary);
+    case "ask":
+      return t(M.saveAsPaged);
+    default:
+      return null;
+  }
 }
 
 export const FILE_KEYBINDINGS: KeybindingContribution[] = [
-  // Save. Both commands shipped without a key, so the single most
-  // reflexive gesture in any editor did nothing at all — and the app has
-  // no autosave, so the reflex failing is not a small matter. Cmd+S is
-  // the native container (.paged); Cmd+Shift+S is the interchange
-  // export, which mirrors how the File menu orders them.
-  //
-  // Note this is still SAVE-AS-DOWNLOAD, not a save: the handler mints a
-  // Blob and clicks an <a download>, so a second Cmd+S produces
-  // "document (1).paged" rather than overwriting. Binding the key does
-  // not fix that; it stops the gesture being silently inert while the
-  // fix lands.
+  // Cmd+S saves; Cmd+Shift+S is Save as, which is Save a copy… here. The
+  // IDML export has no key: an interchange copy is not a save.
   { key: "cmd+s", command: PAGED_FILE_SAVE_PAGED },
   { key: "ctrl+s", command: PAGED_FILE_SAVE_PAGED },
-  { key: "cmd+shift+s", command: PAGED_FILE_SAVE_AS_IDML },
-  { key: "ctrl+shift+s", command: PAGED_FILE_SAVE_AS_IDML },
+  { key: "cmd+shift+s", command: PAGED_FILE_SAVE_COPY },
+  { key: "ctrl+shift+s", command: PAGED_FILE_SAVE_COPY },
 ];

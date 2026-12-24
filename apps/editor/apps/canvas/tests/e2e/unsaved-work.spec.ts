@@ -147,7 +147,7 @@ test.describe("Phase A — unsaved work", () => {
     await expect.poll(() => guardCount(page), { timeout: 8_000 }).toBe(clean);
   });
 
-  test("AC-SAFE-2 — Cmd+S and Cmd+Shift+S are bound to the two save commands @feat:editor-shell.keyboard-shortcuts @feat:editor-shell.menus @level:happy", async ({
+  test("AC-SAFE-2 — Cmd+S and Cmd+Shift+S are bound to Save and Save a copy @feat:editor-shell.keyboard-shortcuts @feat:editor-shell.menus @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
@@ -160,7 +160,7 @@ test.describe("Phase A — unsaved work", () => {
     expect(forCommand("paged.file.savePaged")).toEqual(
       expect.arrayContaining(["cmd+s", "ctrl+s"]),
     );
-    expect(forCommand("paged.file.saveAsIdml")).toEqual(
+    expect(forCommand("paged.file.saveCopy")).toEqual(
       expect.arrayContaining(["cmd+shift+s", "ctrl+shift+s"]),
     );
   });
@@ -433,8 +433,7 @@ test.describe("ED-4 — saving clears the edited flag", () => {
       .toBe(clean + 1);
 
     // Saved once more, File ▸ New replaces the document without asking:
-    // the film's "Open… warns of unsaved edits" after a save. (A download
-    // is no destination: the working-copy question comes again.)
+    // the film's "Open… warns of unsaved edits" after a save.
     await save.downloadPaged(page, () =>
       page.evaluate(async () => {
         await (

@@ -59,6 +59,9 @@ export const M = defineMessages("app.variantsPanel", {
   promoteConfirm:
     "Make {name} the main layout? Main's versions stay in its history; what is open now is kept as a checkpoint first.",
   remove: "Remove",
+  removeQuestion: "Remove the layout variant {name}?",
+  removeDetails:
+    "This cannot be undone. The main layout and the other variants stay as they are.",
   newVariant: "New variant",
   create: "Create variant",
   compareA: "First layout",

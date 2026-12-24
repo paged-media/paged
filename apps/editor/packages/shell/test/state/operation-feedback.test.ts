@@ -27,6 +27,7 @@ import { describe, expect, test } from "bun:test";
 import {
   createOperationFeedback,
   MAX_TOASTS,
+  toastLifetime,
   OPERATION_OUTCOMES,
   routeOf,
   severityOf,
@@ -160,6 +161,30 @@ describe("one place per kind (UXI-FBK-001, UXI-ASY-010)", () => {
       "step 3",
       "step 4",
     ]);
+  });
+
+  test("an unread error outlasts newer results", () => {
+    const fb = createOperationFeedback(() => 0);
+    const say = (action: string, outcome: "success" | "recoverable-failure") =>
+      fb.report({ action, outcome, prominent: true });
+    const shown = () => fb.snapshot().toasts.map((x) => x.report.action);
+    say("e1", "recoverable-failure");
+    say("a", "success");
+    say("b", "success");
+    say("c", "success");
+    expect(shown()).toEqual(["e1", "b", "c"]);
+    // With errors alone the oldest goes: the newest is always seen.
+    say("e2", "recoverable-failure");
+    say("e3", "recoverable-failure");
+    say("d", "success");
+    expect(shown()).toEqual(["e2", "e3", "d"]);
+  });
+
+  test("a result that offers Undo or a remedy stays long enough to press it", () => {
+    const done = { action: "delete", outcome: "success" } as const;
+    expect(toastLifetime(done)).toBe(4_000);
+    expect(toastLifetime({ ...done, undo: true })).toBe(12_000);
+    expect(toastLifetime({ ...done, remedy: { label: "Undo" } })).toBe(12_000);
   });
 
   test("an error stays until closed; others expire", () => {
