@@ -4,6 +4,7 @@
   [ADR 1251](1251-direct-layout-shell.md): the three workspace classes, the mode bar and the
   header's controls went with the cockpit; the dividers, the camera anchor, the loading stages,
   the Focus workspace and the adaptive switch stand as the amendments below describe them.
+  Amended 2026-12-24: the canvas's working minimum is 700 px.
 - **Scope:** `packages/shell/src/cockpit/` (`CockpitLayout.tsx`, `DockSplitter.tsx`,
   `dock-sizing.ts`, `workspace-class.ts`, `focus-workspace.ts`, `cockpit-persistence.ts`,
   `drop-zone.tsx`, `canvas-frame/LoadingStatus.tsx`), `packages/shell/src/state/camera-context.tsx`
@@ -221,3 +222,13 @@ The allocator follows. A dock's column is what stands beside it: the left dock's
 the right dock's ends at the shelf. The document row has the canvas's width, so the docks decide
 first: step 4 is now the drawers, and step 5 condenses the document tabs. A group's working minimum
 is a 38 px header and 160 px of content at Standard.
+
+## Amendment 2026-12-24: the canvas's working minimum is 700 px
+
+At 640 px the minimum never applied to a common laptop: a 1280 px window with both docks left the
+canvas 644 px, half of the window. `CANVAS_WORKING_MIN_PX` is now 700 (times the font scale, as
+before). At 1280 px the left dock becomes a drawer and the canvas has 858 px; at 1366 (730 px of
+canvas) and 1440 (804 px) both docks stay. This departs from the brief's laptop table (ch03), whose
+1280 × 720 row keeps both docks and condenses the file switcher: the row over the wider canvas now
+has room for the tabs. "Keep docked" and the adaptive switch work as before. Tests:
+`packages/shell/test/direct-layout/allocator.test.ts`.
