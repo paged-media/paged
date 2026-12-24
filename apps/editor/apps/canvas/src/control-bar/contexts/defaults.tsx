@@ -162,6 +162,8 @@ function DefaultWeight() {
       digits={2}
       min={0}
       max={800}
+      // A new document names no weight: the field is empty, and typed in.
+      placeholder="—"
       onCommit={d.weight.commit ? (n) => d.write({ weight: n }) : null}
       fieldState={d.weight.state.state}
       testId="default-weight"

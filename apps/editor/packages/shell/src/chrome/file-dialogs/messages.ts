@@ -22,6 +22,7 @@
 import { defineMessages } from "@paged-media/strings";
 
 export const WORKING_COPY = defineMessages("shell.workingCopy", {
+  titleNew: "Save document",
   titleFirst: "Save a working copy",
   titleCopy: "Save a copy",
   bodyImported:

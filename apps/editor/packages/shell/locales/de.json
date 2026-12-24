@@ -1851,6 +1851,7 @@
   "settings.units.conversion": "{mm} · {in} · {pt}",
   "settings.units.keptInPoints": "In Punkt bleiben: Schriftgrade und Zeilenabstand ({type}), Konturstärken ({stroke}).",
   "shell.containedError.saveDialog": "des Speicherdialogs",
+  "shell.workingCopy.titleNew": "Dokument speichern",
   "shell.workingCopy.titleFirst": "Arbeitskopie speichern",
   "shell.workingCopy.titleCopy": "Kopie speichern",
   "shell.workingCopy.bodyImported": "Wählen Sie, wohin künftige Speicherungen gehen. Ihre importierte Datei bleibt unverändert.",

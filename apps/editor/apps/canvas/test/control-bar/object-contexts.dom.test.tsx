@@ -726,6 +726,19 @@ describe("DL-09.26 — New object defaults: labelled as defaults, None and 0 dis
     expect(field(h, "default-fill")!.getAttribute("data-paint")).toBe("none");
   });
 
+  test("a new document, which names no weight, takes one typed in", async () => {
+    const h = await mount();
+    await h.select([]);
+    await h.settle();
+    const weight = input(h, "default-weight");
+    expect(weight.readOnly).toBe(false);
+    await h.typeInto(weight, "2");
+    expect(await h.get("doc", "defaultStrokeWeight")).toEqual({
+      type: "length",
+      value: 2,
+    });
+  });
+
   test("in an inch document the weight reads and commits in points", async () => {
     const h = await mount();
     await h.act(() => documentUnitStore(h.scope).set("in"));

@@ -165,7 +165,11 @@ function WorkingCopyQuestion({ pending }: { pending: PendingWorkingCopy }) {
         <DialogHeader>
           <DialogTitle>
             {first
-              ? strings.t(WORKING_COPY.titleFirst)
+              ? strings.t(
+                  pending.source
+                    ? WORKING_COPY.titleFirst
+                    : WORKING_COPY.titleNew,
+                )
               : strings.t(WORKING_COPY.titleCopy)}
           </DialogTitle>
           <DialogDescription>{body}</DialogDescription>
