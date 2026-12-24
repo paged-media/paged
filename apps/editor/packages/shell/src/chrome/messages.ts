@@ -398,6 +398,7 @@ export const FRAME_CONTENT = defineMessages("shell.frameContent", {
   editImageHint: "Pixels, masks and adjustment layers",
   editOwnedHint: "The content inside the frame",
   originalLink: "Original link: {name}",
+  embeddedPicture: "Embedded picture",
 });
 
 // Direct Layout C3 (editor ADR 1256) — a frame whose content belongs to a

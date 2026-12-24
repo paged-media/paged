@@ -2013,5 +2013,6 @@
   "shell.viewTool.proof": "Proof",
   "shell.controlBar.ctxMode": "Arbeitsbereich {mode}",
   "shell.controlBar.customizeFor": "Leiste anpassen für",
-  "shell.directLayout.allPanelsWords": "Bedienfeld suchen"
+  "shell.directLayout.allPanelsWords": "Bedienfeld suchen",
+  "shell.frameContent.embeddedPicture": "Eingebettetes Bild"
 }

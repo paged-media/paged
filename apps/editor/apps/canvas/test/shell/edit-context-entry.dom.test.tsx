@@ -352,6 +352,24 @@ const VIEW: Camera = { scale: 1.5, tx: -40, ty: -20, rotation: 0 };
 const ZOOMED: Camera = { scale: 4, tx: -600, ty: -500, rotation: 0 };
 const top = (s: EditContextStackValue) => s.active?.type ?? null;
 
+describe("the original link beside the levels", () => {
+  test("a picture the document holds itself is named as embedded, never by its engine address", async () => {
+    const m = await mount();
+    await act(async () => {
+      await m.client.mutate({
+        op: "placeImage",
+        args: {
+          elementId: (m.frame as { id: string }).id,
+          uri: "inline:pdfi4",
+        },
+      } as never);
+    });
+    await m.select([m.frame]);
+    await settle();
+    expect(m.q("[data-frame-link]")?.textContent).toBe("Embedded picture");
+  });
+});
+
 describe("DL-07.08 — Edit inside a frame: the levels say what they change, the original link shows, and leaving puts the layout back", () => {
   test("enter the placement and cancel, then Edit image and Return to layout: frame, zoom, links, docks and the prior tool come back", async () => {
     const m = await mount();
