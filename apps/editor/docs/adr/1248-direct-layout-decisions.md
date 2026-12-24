@@ -71,3 +71,20 @@ and the editor's `CLAUDE.md` ships features without engine support as visible st
   and hands it to the renderer, which draws it on both paths: `WorkerRenderer.setBackground` on the
   CPU, the engine's `setPasteboard` on the GPU (until now one fixed grey each, and not the same).
   No page, snapshot, proof or export has it.
+
+## Amendment 2026-12-24: names and words
+
+- **One name for one thing.** The document's settings dialog reads Document setup… on every route
+  (File, Layout, Edit ▸ Settings, the page's context menu, its own title); it was Publication
+  setup… in two of them. Window's finder row reads All panels…, as the picker's title and the
+  shelf do (the brief's Find panel…). Also Export IDML copy…, Keyboard shortcuts, and master page
+  instead of parent page. A menu row's address, its public `menu:` id, keeps its spelling: the
+  words are messages (`menu.<segment>`), and search finds the former names.
+- **No word about the engine, and no control that cannot work.** A panel says what a person can do
+  here. Usage counts of swatches and gradients, the anchor destination of a hyperlink, the CMYK
+  readout of Info, "Remove local overrides" and Pathfinder's Convert section return when the engine
+  serves them; until then they are left out (DL-D6), not explained.
+- **A refusal without a reason of its own has one wording**, and an exception's own text stands
+  behind Details (`Refusal`, `LoadFailed`), never in the sentence.
+- **Buttons name their action** (Transform, Reflect, Fill, Apply), never OK. Visible English is
+  American; German writes a space before an ellipsis that stands for left-out words.
