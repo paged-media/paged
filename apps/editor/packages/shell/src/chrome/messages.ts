@@ -254,8 +254,23 @@ export const RECOVERY_PROMPT = defineMessages("shell.recoveryPrompt", {
     "{count, plural, one {Discard # change} other {Discard # changes}}",
 });
 
+/** The screen in place of an editor whose interface failed. */
+export const CRASH = defineMessages("shell.crash", {
+  title: "Paged ran into a problem",
+  body: "The editor had to stop. Reload the page to go on.",
+  bodyRestart: "The editor had to stop. Restart it to go on.",
+  bodyHost: "The editor had to stop. Close it and open it again to go on.",
+  details: "Details",
+  reportTitle: "Paged editor: the interface stopped",
+});
+
 export const ENGINE_FAILURE = defineMessages("shell.engineFailure", {
   title: "The canvas engine stopped",
+  notStarted: "Paged could not start",
+  notStartedBody: "Check your connection, then reload the page.",
+  notStartedRestart: "Check your connection, then restart the editor.",
+  notStartedHost:
+    "Check your connection, then close the editor and open it again.",
   body: "Nothing more can be changed in this session, and the change in progress was not applied. Work since the last save is kept in this browser's recovery copy: reload to get it back.",
   reload: "Reload",
   bodyRestart:
@@ -285,6 +300,7 @@ export const ENGINE_FAILURE = defineMessages("shell.engineFailure", {
   copied: "Report copied",
   copyFailed: "The report could not be copied",
   reportTitle: "Paged editor: the canvas engine stopped",
+  reportNotStarted: "Paged editor: the canvas engine did not start",
   reportAt: "At: {time}",
   reportError: "Error: {message}",
   reportRecovery: "Recovery: {point}",

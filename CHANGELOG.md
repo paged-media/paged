@@ -75,6 +75,8 @@ repeated here.
 
 - **Editor:** a file that cannot be read, and a new document that cannot be made, are reported
   and leave the open document as it was. The PDF export counts the default font.
+  An editor that crashes shows what is kept of the work and a way on, not a stack trace; an
+  engine that never started says so. A file dropped beside the canvas no longer leaves the page.
 - **Editor:** without WebGPU the canvas draws text as sharply as with it. Each page is drawn
   as wide as it is on screen, after a quick first picture, once the zoom has held. An edit
   keeps the old picture until the new one is ready, so the page never blanks. Page names on

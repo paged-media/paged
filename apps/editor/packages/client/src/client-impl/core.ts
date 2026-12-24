@@ -94,6 +94,8 @@ export class EditorShared {
   defaultFontProvider?: () => Promise<Uint8Array | undefined>;
   defaultFontFaces?: () => Promise<readonly DefaultFontFace[]>;
   fatal: Error | null = null;
+  /** The worker answered something other than a warning: its engine ran. */
+  answered = false;
   readonly fatalListeners = new Set<(error: Error) => void>();
   hostObjects: HostObjectsAnswerer | null = null;
   dataBridge: DataBridgeHost | null = null;
@@ -777,6 +779,7 @@ export class ClientCore {
     switch (w.kind) {
       // The wasm never loaded: nothing will ever answer.
       case "initFailed":
+        this.shared.answered = false;
         this.failAll(
           new Error(`canvas engine failed to start: ${details}`),
           true,
@@ -786,6 +789,7 @@ export class ClientCore {
       // layout. Carrying on would read wrong bytes as camera/selection
       // state, so refuse every request (ADR 031).
       case "protocolMismatch":
+        this.shared.answered = false;
         this.failAll(
           new Error(`canvas engine/bundle mismatch: ${details}`),
           true,
@@ -823,6 +827,7 @@ export class ClientCore {
     // Side-channel: binary loadDocument reply (skip the JSON envelope
     // because the request payload was binary, see `loadDocument`).
     const raw = event.data as { kind?: string };
+    if (raw?.kind && raw.kind !== "warning") this.shared.answered = true;
     // A script's `paged.data` call, while the worker blocks on its answer.
     if (this.dataBridge?.handle(raw)) return;
     if (raw && raw.kind === "loadDocumentBinaryReply") {

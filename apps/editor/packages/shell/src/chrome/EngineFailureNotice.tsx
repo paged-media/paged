@@ -36,24 +36,28 @@
 // editor with no journal that is the host's save, the only copy there is
 // (Direct Layout 13.25). Copy report puts what happened on the clipboard
 // for a support request.
+//
+// An engine that never started (its download failed) has no session, no
+// work and no copy to speak of: the notice then says Paged could not start
+// and what to try.
 
-import { useState, useSyncExternalStore } from "react";
-import type { SaveState } from "@paged-media/repository";
-import { useStrings, type Strings } from "@paged-media/strings";
+import { useSyncExternalStore } from "react";
+import { useStrings } from "@paged-media/strings";
 
 import { Button } from "../components/ui/button";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { editorOwnsPage, editorRootOf } from "../state/editor-root";
-import { useDocumentNames } from "../state/documents/names";
-import { useDocumentSessions } from "../state/documents/sessions";
 import {
   scoped,
   useEditorScope,
-  useOwnEditorScope,
   type EditorScope,
 } from "../state/editor-scope";
-import { recoveryPoint, type RecoveryPointView } from "../state/recovery";
-import { saveStateOf } from "../state/save-status";
+import { recoveryPoint } from "../state/recovery";
+import {
+  CopyReportButton,
+  DocumentCopies,
+  useKeptDocuments,
+} from "./failure-report";
 import { ENGINE_FAILURE } from "./messages";
 
 const RESTART = scoped("engineRestart", () => ({
@@ -71,6 +75,12 @@ export function setEngineRestart(
   const store = scope.get(RESTART);
   store.restart = restart;
   for (const l of [...store.listeners]) l();
+}
+
+/** The host's restart now, for a surface that outlives the editor's own
+ *  effects (the crash screen). */
+export function hostRestart(scope: EditorScope): (() => void) | null {
+  return scope.get(RESTART).restart;
 }
 
 /** What the notice's button does, or null when there is nothing the
@@ -99,6 +109,11 @@ export function EngineFailureNotice() {
     client ? () => client.failure : none,
     none,
   );
+  const neverStarted = useSyncExternalStore(
+    client ? (notify) => client.onFatal(() => notify()) : never,
+    () => client?.failedToStart === true,
+    () => false,
+  );
   // Which recovery there is, as a snapshot (ADR 229): the host may hand
   // its restart over after the editor mounted.
   const kind = useSyncExternalStore(
@@ -112,9 +127,7 @@ export function EngineFailureNotice() {
   );
   // Every open document stopped with the engine (editor ADR 1250): each
   // has a copy and a save of its own.
-  const editor = useOwnEditorScope();
-  const names = useDocumentNames(editor);
-  const { open } = useDocumentSessions(editor);
+  const documents = useKeptDocuments();
   const points = recoveryPoint(scope);
   const confirmed =
     typeof useSyncExternalStore(
@@ -122,84 +135,55 @@ export function EngineFailureNotice() {
       points.current,
       points.current,
     ) === "object";
-  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   if (!failure) return null;
   const recovery =
     kind === "none" ? null : { kind, run: () => engineRecovery(scope)?.run() };
-  const documents =
-    open.length > 1
-      ? open.map((d) => ({
-          key: d.key,
-          scope: d.scope,
-          name: names.get(d.key) ?? null,
-        }))
-      : [{ key: "", scope, name: null }];
-  const copyReport = () => {
-    const report = [
-      strings.t(ENGINE_FAILURE.reportTitle),
-      strings.t(ENGINE_FAILURE.reportAt, {
-        time: new Date().toISOString(),
-      }),
-      strings.t(ENGINE_FAILURE.reportError, { message: failure.message }),
-      ...documents.flatMap((d) => [
-        ...(d.name === null ? [] : [d.name]),
-        strings.t(ENGINE_FAILURE.reportRecovery, {
-          point: pointText(recoveryPoint(d.scope).current(), strings),
-        }),
-        strings.t(ENGINE_FAILURE.reportSaved, {
-          saved: savedText(saveStateOf(d.scope).get().saved, strings),
-        }),
-      ]),
-      strings.t(ENGINE_FAILURE.reportAgent, {
-        agent: typeof navigator === "undefined" ? "" : navigator.userAgent,
-      }),
-    ].join("\n");
-    const clipboard =
-      typeof navigator === "undefined" ? undefined : navigator.clipboard;
-    if (!clipboard) {
-      setCopy("failed");
-      return;
-    }
-    clipboard.writeText(report).then(
-      () => setCopy("copied"),
-      () => setCopy("failed"),
-    );
-  };
   return (
     <div role="alert" data-engine-failure="" style={noticeStyle}>
-      <strong>{strings.t(ENGINE_FAILURE.title)}</strong>
-      <span style={{ flex: 1 }}>
+      <strong>
         {strings.t(
-          recovery?.kind === "reload"
-            ? confirmed
-              ? ENGINE_FAILURE.body
-              : ENGINE_FAILURE.bodyNoCopy
-            : recovery
-              ? confirmed
-                ? ENGINE_FAILURE.bodyRestart
-                : ENGINE_FAILURE.bodyRestartNoCopy
-              : confirmed
-                ? ENGINE_FAILURE.bodyHost
-                : ENGINE_FAILURE.bodyHostNoCopy,
-        )}{" "}
-        {documents.map((d) => (
-          <DocumentCopies key={d.key} scope={d.scope} name={d.name} />
-        ))}
-      </span>
-      <Button
-        size="sm"
-        variant="ghost"
-        data-engine-copy-report={copy}
-        onClick={copyReport}
-      >
-        {strings.t(
-          copy === "copied"
-            ? ENGINE_FAILURE.copied
-            : copy === "failed"
-              ? ENGINE_FAILURE.copyFailed
-              : ENGINE_FAILURE.copyReport,
+          neverStarted ? ENGINE_FAILURE.notStarted : ENGINE_FAILURE.title,
         )}
-      </Button>
+      </strong>
+      <span style={{ flex: 1 }}>
+        {neverStarted ? (
+          strings.t(
+            recovery?.kind === "reload"
+              ? ENGINE_FAILURE.notStartedBody
+              : recovery
+                ? ENGINE_FAILURE.notStartedRestart
+                : ENGINE_FAILURE.notStartedHost,
+          )
+        ) : (
+          <>
+            {strings.t(
+              recovery?.kind === "reload"
+                ? confirmed
+                  ? ENGINE_FAILURE.body
+                  : ENGINE_FAILURE.bodyNoCopy
+                : recovery
+                  ? confirmed
+                    ? ENGINE_FAILURE.bodyRestart
+                    : ENGINE_FAILURE.bodyRestartNoCopy
+                  : confirmed
+                    ? ENGINE_FAILURE.bodyHost
+                    : ENGINE_FAILURE.bodyHostNoCopy,
+            )}{" "}
+            {documents.map((d) => (
+              <DocumentCopies key={d.key} scope={d.scope} name={d.name} />
+            ))}
+          </>
+        )}
+      </span>
+      <CopyReportButton
+        title={strings.t(
+          neverStarted
+            ? ENGINE_FAILURE.reportNotStarted
+            : ENGINE_FAILURE.reportTitle,
+        )}
+        error={failure.message}
+        documents={documents}
+      />
       {recovery && (
         <Button
           size="sm"
@@ -215,96 +199,6 @@ export function EngineFailureNotice() {
         </Button>
       )}
     </div>
-  );
-}
-
-const timeText = (at: number, strings: Strings) =>
-  new Date(at).toLocaleTimeString(strings.locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-
-/** The last recovery copy of a document, or that there is none. */
-function pointText(
-  point: ReturnType<RecoveryPointView["current"]>,
-  strings: Strings,
-): string {
-  if (point === "not-kept") return strings.t(ENGINE_FAILURE.notKept);
-  if (point === "none") return strings.t(ENGINE_FAILURE.noPoint);
-  const time = timeText(point.at, strings);
-  const changes = strings.t(ENGINE_FAILURE.changes, { count: point.edits });
-  return point.revision === null
-    ? strings.t(ENGINE_FAILURE.point, { time, changes })
-    : strings.t(ENGINE_FAILURE.pointRevision, {
-        time,
-        revision: point.revision,
-        changes,
-      });
-}
-
-/** Where and when a document was saved last in this session. */
-function savedText(saved: SaveState["saved"], strings: Strings): string {
-  if (!saved) return strings.t(ENGINE_FAILURE.notSaved);
-  const where = saved.where
-    .map((w) =>
-      w.kind === "host"
-        ? strings.t(ENGINE_FAILURE.whereHost)
-        : w.kind === "library"
-          ? strings.t(ENGINE_FAILURE.whereLibrary)
-          : w.kind === "download"
-            ? strings.t(ENGINE_FAILURE.whereDownload, { name: w.name })
-            : w.kind === "file"
-              ? w.name
-              : w.repo,
-    )
-    .join(", ");
-  const time = timeText(saved.at, strings);
-  return saved.revision === null
-    ? strings.t(ENGINE_FAILURE.saved, { where, time })
-    : strings.t(ENGINE_FAILURE.savedRevision, {
-        where,
-        time,
-        revision: saved.revision,
-      });
-}
-
-/** What is kept of one document: its last recovery copy and its last save,
- *  after its name where several are open. */
-function DocumentCopies({
-  scope,
-  name,
-}: {
-  scope: EditorScope;
-  name: string | null;
-}) {
-  const strings = useStrings();
-  const points = recoveryPoint(scope);
-  const point = useSyncExternalStore(
-    points.subscribe,
-    points.current,
-    points.current,
-  );
-  const saves = saveStateOf(scope);
-  const { saved } = useSyncExternalStore(saves.subscribe, saves.get, saves.get);
-  return (
-    <span
-      data-engine-document={name ?? undefined}
-      style={name === null ? undefined : { display: "block" }}
-    >
-      {name !== null && <strong>{name}: </strong>}
-      <span
-        data-engine-recovery-point={
-          typeof point === "object" ? "confirmed" : point
-        }
-      >
-        {pointText(point, strings)}
-      </span>
-      {" · "}
-      <span data-engine-saved={saved ? "saved" : "none"}>
-        {savedText(saved, strings)}
-      </span>
-    </span>
   );
 }
 

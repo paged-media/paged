@@ -68,6 +68,7 @@ import type {
 import { DebugContextProbe, DebugErrorBoundary } from "./shell/debug";
 import { SeedFeatures } from "./shell/SeedFeatures";
 import { shellWarning } from "./shell/shell-warning";
+import { StrayFileDropGuard } from "./shell/StrayFileDropGuard";
 import { UnsavedChangesGuard } from "./shell/UnsavedChangesGuard";
 import { useChromeToggles } from "./shell/registration/useChromeToggles";
 import { useDefaultMenuItems } from "./shell/registration/useDefaultMenuItems";
@@ -289,7 +290,11 @@ export function PagedShell({
       client={client}
       multiple={allowsSeveralDocuments(features)}
     >
-      <DebugErrorBoundary label="paged-shell" scope={scope ?? ownScope}>
+      <DebugErrorBoundary
+        label="paged-shell"
+        scope={scope ?? ownScope}
+        ownsPage={ownsPage}
+      >
         <EditorDocumentUnitProvider>
           <ChromeRegionsProvider value={chromeRegions}>
             <SessionPolicyProvider
@@ -539,6 +544,7 @@ function ShellChrome({
   };
   const services = (
     <>
+      <StrayFileDropGuard />
       {guardUnload && (
         <OpenDocumentServices>
           <UnsavedChangesGuard />
