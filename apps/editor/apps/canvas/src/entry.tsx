@@ -26,7 +26,11 @@
 // by, and the playground's tools.
 
 import { pageStorage } from "@paged-media/shell";
-import { shippedLocales, type Strings } from "@paged-media/strings";
+import {
+  createStrings,
+  shippedLocales,
+  type Strings,
+} from "@paged-media/strings";
 
 import { publishDevHandles } from "./app/dev-handles";
 import { needsCatalogue, startInLocale } from "./app/locale";
@@ -35,6 +39,7 @@ import {
   exposeJournalForTests,
   installGlobalErrorCapture,
 } from "./document/journal-sink";
+import { showUnsupported, unsupportedReason } from "./boot/unsupported-page";
 import { mountEditor } from "./main";
 
 // ADR 025 — the journal's global net. Without a window.onerror /
@@ -77,6 +82,11 @@ function mirrorTheme(host: HTMLElement): void {
 }
 
 function mount(strings?: Strings): void {
+  const unsupported = unsupportedReason();
+  if (unsupported) {
+    showUnsupported(root, unsupported, strings ?? createStrings());
+    return;
+  }
   const mounted = mountEditor(root, {
     search: location.search,
     devTools: true,

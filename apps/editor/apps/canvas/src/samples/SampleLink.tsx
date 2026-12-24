@@ -23,12 +23,15 @@
 
 import { useEffect, useRef } from "react";
 import { useOptionalPaged, useScoped } from "@paged-media/shell";
-import { loadCatalog, openSample, samplesEnabled } from "./catalog";
+import { useStrings } from "@paged-media/strings";
+import { loadCatalog, samplesEnabled } from "./catalog";
 import { SAMPLE_LINK } from "./link";
+import { openSampleReported, reportUnknownSample } from "./opening";
 
 export function SampleLink() {
   const paged = useOptionalPaged();
   const link = useScoped(SAMPLE_LINK);
+  const strings = useStrings();
   const done = useRef(false);
   useEffect(() => {
     if (!paged || done.current || !samplesEnabled()) return;
@@ -39,16 +42,13 @@ export function SampleLink() {
       .then((samples) => {
         const sample = samples.find((s) => s.id === id);
         if (!sample) {
-          console.warn(`[samples] no sample "${id}" in the catalog`);
+          reportUnknownSample(paged, id, strings);
           return;
         }
-        return openSample(paged, sample, {
-          setStatus: () => undefined,
-          pushWarning: (w) => console.warn(`[samples] ${w}`),
-        }).catch((e) => console.warn(`[samples] ${String(e)}`));
+        return openSampleReported(paged, sample, strings);
       })
       // A `?script=` on the same page starts now (link.ts).
       .finally(link.settle);
-  }, [paged, link]);
+  }, [paged, link, strings]);
   return null;
 }

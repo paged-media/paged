@@ -389,6 +389,10 @@ function BarField({
   children: ReactNode;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  // A command's button says its own name; the row above it stays, empty, so
+  // the button stands on the line of the others.
+  const saysItself =
+    control.type === "action" && !!control.command && !control.render;
   return (
     <span data-bar-field={control.id} className="pg-bar-field">
       <span className="pg-bar-label">
@@ -396,7 +400,7 @@ function BarField({
           className="pg-bar-label-name"
           onClick={(e) => focusControl(e.currentTarget)}
         >
-          {control.label}
+          {saysItself ? null : control.label}
         </span>
         <span ref={setSlot} style={{ display: "contents" }} />
         {detail}

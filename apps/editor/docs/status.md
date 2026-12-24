@@ -42,8 +42,11 @@ What the editor ships, what is under way and what it does not do. How the parts 
 
 ## Limits of what is shipped
 
-- **Browser.** The application needs cross-origin isolation, `SharedArrayBuffer`,
-  `OffscreenCanvas` and a module worker. Saving to a file needs the File System Access API;
+- **Browser.** Chrome is the browser the editor is tested in; Edge shares its engine, and Firefox
+  runs without a test lane of its own. The application needs cross-origin isolation,
+  `SharedArrayBuffer`, `OffscreenCanvas` and a module worker. Safari, and every browser on iPhone
+  and iPad, does not isolate the page as the editor is served, so they get a page that says which
+  browser to use ([ADR 1257](adr/1257-an-unsupported-browser-is-told-so.md)). Saving to a file needs the File System Access API;
   without it a save is a download.
 - **Open.** Two importers may claim one extension; the first registered wins
   (`packages/shell/src/registries/document-io.ts`).

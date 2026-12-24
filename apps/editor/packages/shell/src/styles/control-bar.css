@@ -161,6 +161,11 @@
   font-size: 14px;
   font-weight: 600;
 }
+.pg-bar-target-value[data-bar-target-nothing] {
+  padding-inline: 0;
+  background: transparent;
+  color: var(--pg-text-secondary);
+}
 .pg-bar-target-value > * {
   overflow: hidden;
   text-overflow: ellipsis;

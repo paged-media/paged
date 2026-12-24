@@ -106,6 +106,10 @@ const paper = (family: PaperFamily): [number, number] =>
   family === "letter" ? [inch(8.5), inch(11)] : [mm(210), mm(297)];
 const paperUnit = (family: PaperFamily): LengthUnit =>
   family === "letter" ? "in" : "mm";
+/** A length that reads round in the paper's unit: `millimetres` on A4,
+ *  `inches` on Letter. */
+const round = (family: PaperFamily, millimetres: number, inches: number) =>
+  family === "letter" ? inch(inches) : mm(millimetres);
 const even = (n: number): Margins => ({
   top: n,
   bottom: n,
@@ -125,15 +129,15 @@ export const PRESETS: readonly PresetDefinition[] = [
         heightPt: h,
         pages: 12,
         unit: paperUnit(f),
-        bleedPt: mm(3),
+        bleedPt: round(f, 3, 0.125),
         margins: {
-          top: mm(15),
-          bottom: mm(18),
-          inside: mm(15),
-          outside: mm(12),
+          top: round(f, 15, 0.625),
+          bottom: round(f, 18, 0.75),
+          inside: round(f, 15, 0.625),
+          outside: round(f, 12, 0.5),
         },
         columns: 3,
-        gutterPt: mm(5),
+        gutterPt: round(f, 5, 0.25),
       };
     },
   },
@@ -153,7 +157,7 @@ export const PRESETS: readonly PresetDefinition[] = [
         outside: inch(0.5),
       },
       columns: 1,
-      gutterPt: mm(5),
+      gutterPt: round(f, 5, 0.25),
     }),
   },
   {
@@ -167,10 +171,10 @@ export const PRESETS: readonly PresetDefinition[] = [
         heightPt: w,
         pages: 2,
         unit: paperUnit(f),
-        bleedPt: mm(3),
-        margins: even(mm(10)),
+        bleedPt: round(f, 3, 0.125),
+        margins: even(round(f, 10, 0.375)),
         columns: 3,
-        gutterPt: mm(20),
+        gutterPt: round(f, 20, 0.75),
       };
     },
   },
@@ -230,14 +234,14 @@ export const PRESETS: readonly PresetDefinition[] = [
     id: "packaging",
     category: "print",
     setup: (f) => ({
-      widthPt: mm(297),
-      heightPt: mm(420),
+      widthPt: round(f, 297, 11),
+      heightPt: round(f, 420, 17),
       pages: 1,
       unit: paperUnit(f),
-      bleedPt: mm(5),
-      margins: even(mm(10)),
+      bleedPt: round(f, 5, 0.25),
+      margins: even(round(f, 10, 0.375)),
       columns: 1,
-      gutterPt: mm(5),
+      gutterPt: round(f, 5, 0.25),
     }),
   },
   // Digital — the editor counts a pixel as a point (ADR 245's px).
@@ -311,10 +315,10 @@ export const PRESETS: readonly PresetDefinition[] = [
         heightPt: h,
         pages: 16,
         unit: paperUnit(f),
-        bleedPt: mm(3),
+        bleedPt: round(f, 3, 0.125),
         margins: even(f === "letter" ? inch(0.5) : mm(12)),
         columns: 3,
-        gutterPt: mm(4),
+        gutterPt: round(f, 4, 0.1875),
       };
     },
   },
@@ -328,10 +332,10 @@ export const PRESETS: readonly PresetDefinition[] = [
         heightPt: h,
         pages: 2,
         unit: paperUnit(f),
-        bleedPt: mm(3),
-        margins: even(f === "letter" ? inch(0.6) : mm(15)),
+        bleedPt: round(f, 3, 0.125),
+        margins: even(f === "letter" ? inch(0.625) : mm(15)),
         columns: 2,
-        gutterPt: mm(6),
+        gutterPt: round(f, 6, 0.25),
       };
     },
   },
@@ -348,7 +352,7 @@ export const PRESETS: readonly PresetDefinition[] = [
         bleedPt: 0,
         margins: even(f === "letter" ? inch(0.5) : mm(12.7)),
         columns: 1,
-        gutterPt: mm(5),
+        gutterPt: round(f, 5, 0.25),
       };
     },
   },
@@ -402,7 +406,7 @@ export function defaultSetup(family: PaperFamily): NewDocumentSetup {
     bleedPt: 0,
     margins: even(inch(0.5)),
     columns: 1,
-    gutterPt: mm(5),
+    gutterPt: round(family, 5, 0.25),
   };
 }
 
