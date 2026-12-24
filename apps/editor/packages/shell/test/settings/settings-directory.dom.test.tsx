@@ -20,14 +20,15 @@
 // The Settings directory (Direct Layout ST; the brief's 12.01 – 12.03,
 // 12.30, 12.31 and the reset contract of ch34): Edit ▸ Settings… and ⌘,
 // open one window generated from the settings inventory; a change
-// previews on the real editor and Escape puts the session's values back;
+// previews on the real editor, Escape puts the session's values back and
+// a press outside keeps them;
 // search finds a setting by name, alias, value or owner and a document
 // option by its words; the changed view restores by row and by section,
 // each reset first showing what it covers and keeping user data and the
 // host's values. (Happy-dom has no Tab traversal and no browser zoom: a
 // Tab is a `focus()` on the next control, the rest is keys.)
 
-import { act, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "bun:test";
 import { setActiveStrings } from "@paged-media/strings";
 import { covers } from "@paged-media/test-kit";
@@ -102,6 +103,24 @@ describe("the Settings directory", () => {
     expect(localStorage.getItem("paged.theme")).toBeNull();
     // The dialog hands the focus back as it unmounts.
     await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  test("a press outside keeps the changes, as Done does", async () => {
+    const scope = mount();
+    await open(scope, { page: "density" });
+    act(() =>
+      need(
+        '[data-setting-row="paged.density"] [data-choice="compact"]',
+      ).click(),
+    );
+    // The dialog listens for outside presses from the next task on.
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    act(() => {
+      fireEvent.pointerDown(document.body, { button: 0 });
+      fireEvent.click(document.body, { button: 0 });
+    });
+    await waitFor(() => expect(q("[data-settings-dialog]")).toBeNull());
+    expect(localStorage.getItem("paged.density")).toBe("compact");
   });
 
   test("Edit ▸ Settings… is a menu row, and Done keeps a change", async () => {

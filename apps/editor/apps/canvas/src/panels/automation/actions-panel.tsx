@@ -67,7 +67,7 @@ import {
   type PlaybackState,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import { FieldSelect } from "@paged-media/panel-kit";
+import { FieldSelect, useConfirm } from "@paged-media/panel-kit";
 import { KitCheckbox } from "@paged-media/ui";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -178,6 +178,9 @@ const M = defineMessages("app.actionsPanel", {
   copyAsScript: "Copy as script",
   export: "Export…",
   delete: "Delete",
+  deleteQuestion: "Delete the action {name}?",
+  deleteDetails:
+    "This cannot be undone. An import rule that plays it goes with it. Documents stay as they are.",
   copyNoteBefore: "“Copy as script” emits the same steps as",
   copyNoteAfter: "calls for the demo/automation runner.",
   // Editor ADR 1240.
@@ -816,6 +819,7 @@ function ActionDetail({
   const strings = useStrings();
   const actions = useActions();
   const [copied, setCopied] = useState(false);
+  const confirm = useConfirm({ target: action.id });
   const [openValues, setOpenValues] = useState<number | null>(null);
   const [script, setScript] = useState(false);
   const [scopeProblem, setScopeProblem] = useState<string | null>(null);
@@ -1119,9 +1123,23 @@ function ActionDetail({
         >
           {strings.t(M.batch)}
         </CockpitBtn>
-        <CockpitBtn sm onClick={onRemove} testId="actions-delete">
+        <CockpitBtn
+          sm
+          onClick={() => {
+            // One kept in the document is an edit of it, which Undo takes
+            // back; one kept in this browser is gone.
+            if (action.scope === "document") onRemove();
+            else
+              confirm.confirm("delete", onRemove, {
+                question: strings.t(M.deleteQuestion, { name: action.name }),
+                details: strings.t(M.deleteDetails),
+              });
+          }}
+          testId="actions-delete"
+        >
           {strings.t(M.delete)}
         </CockpitBtn>
+        {confirm.dialogFor("delete")}
       </div>
       {/* Why "Copy as script" exists at all — see `toDemoScript`. The
           automation layer's `editor.runCommand(id, payload)` runs

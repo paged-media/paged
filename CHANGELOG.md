@@ -61,6 +61,8 @@ repeated here.
   browser library saves there without a download. Files are named after the document's title.
   Cmd/Ctrl+Shift+S saves a copy (it exported IDML), and Ctrl+Y redoes (it switched to Outline
   view, which keeps ⌘Y).
+- **Editor:** a press outside Settings keeps the changes; Escape and Revert changes put them
+  back. Removing a checkpoint, a layout variant or a recorded action asks first.
 
 ### Deprecated
 

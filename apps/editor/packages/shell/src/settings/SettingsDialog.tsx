@@ -22,8 +22,8 @@
 // the rows under Edit ▸ Settings ▸ stay, as shortcuts to the same values.
 // Search and the actions stay at the top and the bottom; the pages come
 // from the directory (directory.ts), generated from the settings
-// inventory. A change previews on the real editor at once; Done keeps
-// it, and Revert changes, Escape or a press outside put back what the
+// inventory. A change previews on the real editor at once; Done and a
+// press outside keep it, and Revert changes or Escape put back what the
 // session's snapshot held (session.ts).
 
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
@@ -87,6 +87,13 @@ export function SettingsWindow() {
   const main = useRef<HTMLDivElement>(null);
   const [scrollTo, setScrollTo] = useState<number | null>(null);
   const leave = () => closeSettings(scope, "revert");
+  // A press outside leaves and keeps, as Done does: a value typed and not
+  // entered yet is committed by its field first.
+  const keep = () => {
+    if (document.activeElement instanceof HTMLElement)
+      document.activeElement.blur();
+    closeSettings(scope, "keep");
+  };
   // Escape leaves and reverts: the modal tier of the Escape arbiter (ADR
   // 1207); a control that listens for keys (the shortcut lookup) answers
   // first from the menu tier.
@@ -160,7 +167,10 @@ export function SettingsWindow() {
   return (
     <ModalDialog
       onClose={leave}
-      dismissOnOutside
+      onPointerDownOutside={(event) => {
+        event.preventDefault();
+        keep();
+      }}
       data-settings-dialog=""
       style={dialogStyle}
     >
