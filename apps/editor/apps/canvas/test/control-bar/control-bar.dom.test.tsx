@@ -126,6 +126,9 @@ describe("DL-09.01 — the empty editor: entry actions at once, no page, zoom or
     expect(bar(h).querySelector("[data-bar-target-name]")!.textContent).toBe(
       "No document",
     );
+    // Each name once: the button says it, no caption repeats it.
+    expect(bar(h).textContent!.match(/No document/g)).toHaveLength(1);
+    expect(bar(h).textContent!.match(/New document/g)).toHaveLength(1);
   });
 });
 
