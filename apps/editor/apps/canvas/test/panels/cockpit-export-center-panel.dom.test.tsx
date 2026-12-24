@@ -170,8 +170,8 @@ describe("Export Center: controls", () => {
       { pageId: "cp2", targetWidthPx: 612, dpi: 72 },
     ]);
     expect(capture.downloads.map((d) => d.name)).toEqual([
-      "document-p1.png",
-      "document-p2.png",
+      "Untitled document-p1.png",
+      "Untitled document-p2.png",
     ]);
     expect(action(h.root, "export-center-image").textContent).toBe("Export…");
   });
@@ -183,7 +183,9 @@ describe("Export Center: controls", () => {
     const from = h.mark();
     await h.click(action(h.root, "export-selected"));
     expect(h.sent("requestSnapshot", from)).toHaveLength(1);
-    expect(capture.downloads.map((d) => d.name)).toEqual(["document.png"]);
+    expect(capture.downloads.map((d) => d.name)).toEqual([
+      "Untitled document.png",
+    ]);
   });
 
   test("a selected seam cannot be exported", async () => {

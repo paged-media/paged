@@ -163,7 +163,7 @@ describe("Export settings (paged.export-inspector)", () => {
     );
     // The download summary: the file and the same range.
     expect(inWorkspace("[data-export-download]")!.textContent).toBe(
-      "document.pdf · all 96 pages",
+      "Untitled document.pdf · all 96 pages",
     );
     // The Export center leads with the same job and range.
     expect(

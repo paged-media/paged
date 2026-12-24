@@ -38,6 +38,7 @@ import type {
 } from "@paged-media/client";
 import {
   canChooseFolder,
+  documentTitleOf,
   folderIsEmpty,
   ModalDialog,
   ModalDialogTitle,
@@ -100,7 +101,7 @@ type Phase =
 
 /** The document's name, the package's files are named after. */
 function baseName(source: string | null): string {
-  return (source ?? "document").replace(/\.[a-z0-9]+$/i, "") || "document";
+  return documentTitleOf(null, source);
 }
 
 /** The dialog body, loaded the first time File ▸ Package… opens it

@@ -88,7 +88,7 @@ export function usePdfJobForm(): PdfJobForm {
   const strings = useStrings();
   const scope = useEditorScope();
   const client = useCanvasClient();
-  const { handle } = useDocument();
+  const { handle, sourceName } = useDocument();
   const meta = useDocumentMeta();
   const stats = useDocumentStats();
   const fonts = useCollection<FontSummary>("fonts");
@@ -127,7 +127,15 @@ export function usePdfJobForm(): PdfJobForm {
 
   // The print-output facts (ADR 266): the Export Center's pill and this
   // form's default standard come from the one derivation.
-  const doc = pdfDocumentFacts({ handle, meta, pages, fonts, links, stats });
+  const doc = pdfDocumentFacts({
+    handle,
+    meta,
+    pages,
+    fonts,
+    links,
+    stats,
+    sourceName,
+  });
   const { print } = doc;
 
   // Finding PN-305 (UX audit F-11): the form opens on the strictest

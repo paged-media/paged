@@ -23,7 +23,7 @@
 // name; the number follows the order they were opened in, so moving a tab
 // renames nothing.
 
-import { useStrings, type Strings } from "@paged-media/strings";
+import { t, useStrings, type Strings } from "@paged-media/strings";
 import { useSyncExternalStore } from "react";
 
 import { HEADER } from "../../chrome/messages";
@@ -38,6 +38,23 @@ export function documentNameOf(scope: EditorScope, strings: Strings): string {
   if (record.handle() === null && record.loading())
     return record.loading()!.name;
   return record.sourceName() || strings.t(HEADER.untitled);
+}
+
+/** A file's type at the end of a name: the source names of opened pictures
+ *  keep theirs. Only known types, so "Report v1.2" stays whole. */
+const FILE_TYPE =
+  /\.(paged|idml|idms|indd|pdf|docx?|xlsx?|pptx?|csv|svg|png|jpe?g|gif|webp|bmp|tiff?|psd|psb)$/i;
+
+/** The title a document's files are named after (a save, an export), with
+ *  no file type: its own name, else its file's, else "Untitled document",
+ *  as the document chip says it. */
+export function documentTitleOf(
+  documentName: string | null | undefined,
+  sourceName: string | null | undefined,
+): string {
+  const bare = (name: string | null | undefined) =>
+    (name ?? "").replace(FILE_TYPE, "").trim();
+  return bare(documentName) || bare(sourceName) || t(HEADER.untitled);
 }
 
 /** Names that tell the documents apart, by session key. */

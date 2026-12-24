@@ -226,15 +226,15 @@ describe("Package for handoff", () => {
     expect(asked).toEqual(["paged-links", "paged-package"]);
 
     const files = listing(target);
-    expect(files).toContain("document.idml");
-    expect(files).toContain("document.paged");
+    expect(files).toContain("Untitled document.idml");
+    expect(files).toContain("Untitled document.paged");
     expect(files).toContain("Links/logo.png");
     expect(files).toContain("Instructions.txt");
-    expect(files).toContain("document Report.txt");
+    expect(files).toContain("Untitled document Report.txt");
     const collected = files.filter((f) => f.startsWith("Links/"));
     expect(collected).toHaveLength(2);
     const report = new TextDecoder().decode(
-      target.files.get("document Report.txt"),
+      target.files.get("Untitled document Report.txt"),
     );
     expect(report).toContain("Links: 2");
     expect(report).toMatch(/logo\.png\s+written/);
@@ -242,7 +242,7 @@ describe("Package for handoff", () => {
     // Elsewhere: the packaged IDML opens, and every link it names is found
     // in the package's Links/ folder, the source folder out of reach.
     source.files.clear();
-    await h.client.loadDocument(target.files.get("document.idml")!);
+    await h.client.loadDocument(target.files.get("Untitled document.idml")!);
     const rows = await h.client.collection<LinkSummary>("links");
     expect(rows).toHaveLength(2);
     const find = await linkFilesIn(target);

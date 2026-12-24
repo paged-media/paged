@@ -36,7 +36,7 @@ import type {
   PagedEditor,
   RouteContribution,
 } from "@paged-media/shell";
-import { chooseFiles, placed } from "@paged-media/shell";
+import { chooseFiles, documentTitleOf, placed } from "@paged-media/shell";
 import type {
   ElementId,
   PageId,
@@ -229,8 +229,7 @@ async function importInto(
 }
 
 function baseName(paged: PagedEditor): string {
-  const source = paged.document.sourceName ?? "document";
-  return source.replace(/\.[^.]+$/, "") || "document";
+  return documentTitleOf(null, paged.document.sourceName);
 }
 
 /** Export the page in view, or the selection, as SVG. */

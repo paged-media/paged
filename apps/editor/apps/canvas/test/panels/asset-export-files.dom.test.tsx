@@ -201,7 +201,7 @@ describe("Asset export: the files it creates", () => {
     ]);
     expect(all(h, "[data-asset-name-clash]")).toHaveLength(0);
     expect(q(h, "[data-asset-files-summary]")!.textContent).toBe(
-      "4 unique files in document-assets.zip",
+      "4 unique files in Untitled document-assets.zip",
     );
     expect(exportAll().disabled).toBe(false);
     await h.click(exportAll());
@@ -209,7 +209,7 @@ describe("Asset export: the files it creates", () => {
     await until(h, () => pending.length > 0 || downloads.length > 0);
     await Promise.all(pending.splice(0));
     expect(downloads).toHaveLength(1);
-    expect(downloads[0]!.name).toBe("document-assets.zip");
+    expect(downloads[0]!.name).toBe("Untitled document-assets.zip");
     const entries = await unzip(downloads[0]!.bytes);
     expect(entries.map(([name]) => name)).toEqual([
       "Paper fold.png",

@@ -295,7 +295,9 @@ describe("Export inspector", () => {
     expect(h.sent("requestSnapshot", from).map((m) => m.payload)).toEqual([
       { pageId: "cp2", targetWidthPx: 612, dpi: 72 },
     ]);
-    expect(capture.downloads.map((d) => d.name)).toEqual(["document.png"]);
+    expect(capture.downloads.map((d) => d.name)).toEqual([
+      "Untitled document.png",
+    ]);
     expect(h.root.querySelector("[data-export-image-done]")?.textContent).toBe(
       "Exported 1 PNG.",
     );

@@ -32,6 +32,7 @@
 
 import {
   commandNeeds,
+  documentTitleOf,
   operationFeedbackOf,
   scopeOf,
   whenNeeds,
@@ -118,8 +119,7 @@ export function printPdf(
 
 /** The file name of the PDF handed over when the frame will not print. */
 export function printFileName(sourceName: string | null): string {
-  const base = (sourceName ?? "document").replace(/\.[a-z0-9]+$/i, "");
-  return `${base || "document"} (print).pdf`;
+  return `${documentTitleOf(null, sourceName)} (print).pdf`;
 }
 
 export function buildPrintCommands(deps: {

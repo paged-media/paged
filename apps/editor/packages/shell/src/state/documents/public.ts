@@ -54,7 +54,12 @@ export { onEachDocument, onShownDocument } from "./follow";
 export { sessionOfFileHandle, sessionOfLibraryDocument } from "./already-open";
 export { editorOfSession, editorShown } from "./editor-of";
 export { selectionOfDocument } from "../selection-context";
-export { documentNames, documentNameOf, onDocumentNames } from "./names";
+export {
+  documentNames,
+  documentNameOf,
+  documentTitleOf,
+  onDocumentNames,
+} from "./names";
 export {
   confirmOpen,
   openDocumentIn,

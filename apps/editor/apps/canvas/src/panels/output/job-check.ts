@@ -78,13 +78,21 @@ export interface JobFacts {
 /** The active output job on the open document. */
 export function useJobFacts(): JobFacts {
   const chosen = useOutputJob();
-  const { handle } = useDocument();
+  const { handle, sourceName } = useDocument();
   const meta = useDocumentMeta();
   const stats = useDocumentStats();
   const fonts = useCollection<FontSummary>("fonts");
   const links = useCollection<LinkSummary>("links");
   const pages = useCollection<PageSummary>("pages");
-  const facts = pdfDocumentFacts({ handle, meta, pages, fonts, links, stats });
+  const facts = pdfDocumentFacts({
+    handle,
+    meta,
+    pages,
+    fonts,
+    links,
+    stats,
+    sourceName,
+  });
   const job = effectiveOutputJob(chosen, facts.print);
   return {
     job,
