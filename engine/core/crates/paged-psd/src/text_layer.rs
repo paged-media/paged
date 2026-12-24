@@ -42,9 +42,9 @@
 //! bytes back. [`TypeLayer::to_block_data`] is the canonical writer for a
 //! new or edited layer: it writes what this model holds (text, fonts,
 //! runs, paragraphs, shape, warp) and Photoshop's defaults for the rest,
-//! so engine settings the model does not carry (kerning pairs, OpenType
-//! features, a stroke on the glyphs) are not written back for an edited
-//! layer.
+//! except the character and paragraph settings the model has no field for
+//! (kerning, OpenType features, a stroke on the glyphs): each run carries
+//! those as it was read ([`Unmodelled`]) and they are written back.
 
 use crate::descriptor::{read_versioned_descriptor, Descriptor, DescriptorValue, Key};
 use crate::descriptor_write::write_versioned_descriptor;
@@ -79,6 +79,119 @@ pub struct TypeLayer {
     pub bounds: [f64; 4],
 }
 
+/// The settings of a run this model has no field for, by their engine-data
+/// names, where they differ from the defaults written here.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Unmodelled(Vec<(String, EdValue)>);
+
+impl Unmodelled {
+    /// What a sheet says beyond `modelled`: its `own` entries, else the
+    /// document's normal sheet's. A setting that names a line-breaking or
+    /// spacing table is left out, the tables being written new.
+    fn of(
+        own: Option<&EdValue>,
+        normal: Option<&EdValue>,
+        modelled: &[&str],
+        written: &EdValue,
+    ) -> Self {
+        let mut out: Vec<(String, EdValue)> = Vec::new();
+        for sheet in [own, normal] {
+            let Some(EdValue::Dict(items)) = sheet else {
+                continue;
+            };
+            for (k, v) in items {
+                let table = k.starts_with("Kinsoku") || k.starts_with("MojiKumi");
+                if !table && !modelled.contains(&k.as_str()) && !out.iter().any(|(o, _)| o == k) {
+                    out.push((k.clone(), v.clone()));
+                }
+            }
+        }
+        out.retain(|(k, v)| written.get(k) != Some(v));
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        Self(out)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// As text, one character per byte of the engine data ("" for none).
+    pub fn to_text(&self) -> String {
+        if self.is_empty() {
+            return String::new();
+        }
+        let bytes = engine_data::emit(&EdValue::Dict(self.0.clone()));
+        bytes.into_iter().map(char::from).collect()
+    }
+
+    /// The settings of [`Unmodelled::to_text`]; none for other text.
+    pub fn from_text(text: &str) -> Self {
+        let bytes: Option<Vec<u8>> = text.chars().map(|c| u8::try_from(c).ok()).collect();
+        match bytes.map(|b| engine_data::parse(&b)) {
+            Some(Ok(EdValue::Dict(items))) => Self(items),
+            _ => Self::default(),
+        }
+    }
+
+    /// The lengths among them times `k`.
+    #[must_use]
+    pub fn scaled(mut self, k: f64) -> Self {
+        for (name, v) in &mut self.0 {
+            if matches!(name.as_str(), "OutlineWidth" | "Zone") {
+                if let Some(n) = v.as_f64() {
+                    *v = EdValue::Float(n * k);
+                }
+            }
+        }
+        self
+    }
+
+    /// Written over `sheet`'s defaults.
+    fn onto(&self, mut sheet: EdValue) -> EdValue {
+        for (k, v) in &self.0 {
+            if let Some(slot) = sheet.get_mut(k) {
+                *slot = v.clone();
+            } else if let EdValue::Dict(items) = &mut sheet {
+                items.push((k.clone(), v.clone()));
+            }
+        }
+        sheet
+    }
+}
+
+/// The character settings [`TextStyleRun`] has fields for.
+const STYLE_KEYS: [&str; 17] = [
+    "Font",
+    "FontSize",
+    "FauxBold",
+    "FauxItalic",
+    "AutoLeading",
+    "Leading",
+    "HorizontalScale",
+    "VerticalScale",
+    "Tracking",
+    "BaselineShift",
+    "FontCaps",
+    "FontBaseline",
+    "Underline",
+    "Strikethrough",
+    "Ligatures",
+    "FillColor",
+    // The sheet's name, where a file repeats it.
+    "Name",
+];
+
+/// The paragraph settings [`TextParagraphRun`] has fields for.
+const PARAGRAPH_KEYS: [&str; 7] = [
+    "Justification",
+    "FirstLineIndent",
+    "StartIndent",
+    "EndIndent",
+    "SpaceBefore",
+    "SpaceAfter",
+    "AutoHyphenate",
+];
+
 /// One character run.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextStyleRun {
@@ -107,6 +220,7 @@ pub struct TextStyleRun {
     pub caps: u8,
     /// `FontBaseline`: 0 normal, 1 superscript, 2 subscript.
     pub baseline: u8,
+    pub other: Unmodelled,
 }
 
 impl Default for TextStyleRun {
@@ -129,6 +243,7 @@ impl Default for TextStyleRun {
             ligatures: true,
             caps: 0,
             baseline: 0,
+            other: Unmodelled::default(),
         }
     }
 }
@@ -146,6 +261,7 @@ pub struct TextParagraphRun {
     pub space_before: f64,
     pub space_after: f64,
     pub auto_hyphenate: bool,
+    pub other: Unmodelled,
 }
 
 impl Default for TextParagraphRun {
@@ -159,6 +275,7 @@ impl Default for TextParagraphRun {
             space_before: 0.0,
             space_after: 0.0,
             auto_hyphenate: true,
+            other: Unmodelled::default(),
         }
     }
 }
@@ -623,7 +740,7 @@ fn color(rgb: [u8; 3]) -> EdValue {
 }
 
 fn style_sheet_data(r: &TextStyleRun, font: i64) -> EdValue {
-    EdValue::dict([
+    r.other.onto(EdValue::dict([
         ("Font", EdValue::Int(font)),
         ("FontSize", EdValue::Float(r.size)),
         ("FauxBold", EdValue::Bool(r.faux_bold)),
@@ -652,11 +769,11 @@ fn style_sheet_data(r: &TextStyleRun, font: i64) -> EdValue {
         ("YUnderline", EdValue::Int(1)),
         ("HindiNumbers", EdValue::Bool(false)),
         ("Kashida", EdValue::Int(1)),
-    ])
+    ]))
 }
 
 fn paragraph_properties(p: &TextParagraphRun) -> EdValue {
-    EdValue::dict([
+    p.other.onto(EdValue::dict([
         ("Justification", EdValue::Int(i64::from(p.justification))),
         ("FirstLineIndent", EdValue::Float(p.first_line_indent)),
         ("StartIndent", EdValue::Float(p.start_indent)),
@@ -678,7 +795,7 @@ fn paragraph_properties(p: &TextParagraphRun) -> EdValue {
         ("Burasagari", EdValue::Bool(false)),
         ("KinsokuOrder", EdValue::Int(0)),
         ("EveryLineComposer", EdValue::Bool(false)),
-    ])
+    ]))
 }
 
 fn grid_info() -> EdValue {
@@ -718,6 +835,18 @@ const KINSOKU_SOFT_NO_END: &str =
 const KINSOKU_KEEP: &str = "\u{2015}\u{2025}";
 const KINSOKU_HANGING: &str = "\u{3001}\u{3002}.,";
 
+/// The normal character sheet every run of a written layer builds on.
+fn normal_sheet() -> EdValue {
+    let mut sheet = style_sheet_data(&TextStyleRun::default(), 0);
+    if let EdValue::Dict(items) = &mut sheet {
+        items.push(("FillFlag".into(), EdValue::Bool(true)));
+        items.push(("StrokeFlag".into(), EdValue::Bool(false)));
+        items.push(("FillFirst".into(), EdValue::Bool(true)));
+        items.push(("OutlineWidth".into(), EdValue::Float(1.0)));
+    }
+    sheet
+}
+
 fn resource_dict(fonts: &[String]) -> EdValue {
     let kinsoku = |name: &str, no_start: &str, no_end: &str| {
         EdValue::dict([
@@ -751,14 +880,6 @@ fn resource_dict(fonts: &[String]) -> EdValue {
         ("FontType", EdValue::Int(0)),
         ("Synthetic", EdValue::Int(0)),
     ]));
-    let normal_run = TextStyleRun::default();
-    let mut normal_sheet = style_sheet_data(&normal_run, 0);
-    if let EdValue::Dict(items) = &mut normal_sheet {
-        items.push(("FillFlag".into(), EdValue::Bool(true)));
-        items.push(("StrokeFlag".into(), EdValue::Bool(false)));
-        items.push(("FillFirst".into(), EdValue::Bool(true)));
-        items.push(("OutlineWidth".into(), EdValue::Float(1.0)));
-    }
     EdValue::dict([
         (
             "KinsokuSet",
@@ -793,7 +914,7 @@ fn resource_dict(fonts: &[String]) -> EdValue {
             "StyleSheetSet",
             EdValue::Array(vec![EdValue::dict([
                 ("Name", EdValue::Str("Normal RGB".into())),
-                ("StyleSheetData", normal_sheet),
+                ("StyleSheetData", normal_sheet()),
             ])]),
         ),
         ("FontSet", EdValue::Array(font_set)),
@@ -849,6 +970,7 @@ fn read_engine(root: &EdValue) -> Result<(Vec<TextStyleRun>, Vec<TextParagraphRu
         .and_then(|s| s.get("RunArray"))
         .and_then(EdValue::as_array)
         .unwrap_or(&[]);
+    let written = normal_sheet();
     let mut runs = Vec::new();
     for (i, entry) in style_array.iter().enumerate() {
         let data = entry.at(&["StyleSheet", "StyleSheetData"]);
@@ -890,6 +1012,7 @@ fn read_engine(root: &EdValue) -> Result<(Vec<TextStyleRun>, Vec<TextParagraphRu
             ligatures: flag("Ligatures", true),
             caps: num("FontCaps", 0.0) as u8,
             baseline: num("FontBaseline", 0.0) as u8,
+            other: Unmodelled::of(data, normal_style.as_ref(), &STYLE_KEYS, &written),
         });
     }
 
@@ -899,6 +1022,7 @@ fn read_engine(root: &EdValue) -> Result<(Vec<TextStyleRun>, Vec<TextParagraphRu
         .and_then(|s| s.get("RunArray"))
         .and_then(EdValue::as_array)
         .unwrap_or(&[]);
+    let written = paragraph_properties(&TextParagraphRun::default());
     let mut paragraphs = Vec::new();
     for (i, entry) in para_array.iter().enumerate() {
         let props = entry.at(&["ParagraphSheet", "Properties"]);
@@ -919,6 +1043,7 @@ fn read_engine(root: &EdValue) -> Result<(Vec<TextStyleRun>, Vec<TextParagraphRu
             auto_hyphenate: get("AutoHyphenate")
                 .and_then(EdValue::as_bool)
                 .unwrap_or(true),
+            other: Unmodelled::of(props, normal_para.as_ref(), &PARAGRAPH_KEYS, &written),
         });
     }
 
@@ -1025,5 +1150,32 @@ mod tests {
     #[test]
     fn the_block_is_padded_to_four() {
         assert_eq!(sample().to_block_data().len() % 4, 0);
+    }
+
+    /// Kerning, an OpenType feature and a glyph stroke have no field here
+    /// and are written back, their lengths scaled with the text.
+    #[test]
+    fn settings_without_a_field_survive() {
+        let kept = EdValue::dict([
+            ("AutoKerning", EdValue::Bool(false)),
+            ("Kerning", EdValue::Int(-40)),
+            ("StylisticAlternates", EdValue::Bool(true)),
+            ("StrokeFlag", EdValue::Bool(true)),
+            ("StrokeColor", color([255, 0, 0])),
+            ("OutlineWidth", EdValue::Float(3.0)),
+        ]);
+        let mut l = sample();
+        l.runs[1].other = Unmodelled::of(Some(&kept), None, &STYLE_KEYS, &normal_sheet());
+        l.paragraphs[0].other = Unmodelled(vec![("EveryLineComposer".into(), EdValue::Bool(true))]);
+        let back = TypeLayer::parse(&l.to_block_data()).expect("parses");
+        assert_eq!(back, l);
+        assert!(back.runs[0].other.is_empty());
+
+        let other = &back.runs[1].other;
+        assert_eq!(&Unmodelled::from_text(&other.to_text()), other);
+        let doubled = other.clone().scaled(2.0);
+        let width = doubled.0.iter().find(|(k, _)| k == "OutlineWidth");
+        assert_eq!(width.and_then(|(_, v)| v.as_f64()), Some(6.0));
+        assert!(Unmodelled::from_text("not engine data").is_empty());
     }
 }

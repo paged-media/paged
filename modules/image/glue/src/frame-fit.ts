@@ -114,6 +114,43 @@ export function pageToImage(
     : p;
 }
 
+/** A fit handed out, with the frame it was measured on. */
+interface HeldFit {
+  elementId: string;
+  geom: ElementGeometryItem;
+  fit: WeakRef<FitTransform>;
+}
+const held = new WeakMap<BundleHost, HeldFit[]>();
+
+function hold(
+  host: BundleHost,
+  elementId: string,
+  geom: ElementGeometryItem,
+  fit: FitTransform,
+) {
+  const live = (held.get(host) ?? []).filter((h) => h.fit.deref());
+  live.push({ elementId, geom, fit: new WeakRef(fit) });
+  held.set(host, live);
+}
+
+/** The picture in frame `elementId` has a new size (a turn, a crop, Canvas
+ *  Size, or an undo of one): the fits handed out for it follow. An armed
+ *  tool keeps the fit it read when it was picked, so without this its next
+ *  stroke lands where the old picture would have had it. */
+export function refitHeld(
+  host: BundleHost,
+  elementId: string,
+  width: number,
+  height: number,
+): void {
+  for (const h of held.get(host) ?? []) {
+    const fit = h.fit.deref();
+    if (!fit || h.elementId !== elementId) continue;
+    const next = fitInto(h.geom, width, height);
+    if (next) Object.assign(fit, next);
+  }
+}
+
 /** The composited frame's fit transform for the session's live source,
  *  read through `host.document.elementGeometry`. Null when nothing is
  *  ingested, no frame is targeted, or the geometry read fails (logged
@@ -128,7 +165,9 @@ export async function resolveFrameFit(
     const geom = await host.document.elementGeometry([
       { kind: "rectangle", id: source.elementId } as never,
     ]);
-    return geom[0] ? fitInto(geom[0], source.width, source.height) : null;
+    const fit = geom[0] ? fitInto(geom[0], source.width, source.height) : null;
+    if (fit) hold(host, source.elementId, geom[0]!, fit);
+    return fit;
   } catch (err) {
     host.log.debug(`${label}: frame geometry read failed`, err);
     return null;

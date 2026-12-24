@@ -5326,13 +5326,10 @@ mod wasm {
                 })
                 .collect();
             format!(
-                "{{\"active\":{},\"editTarget\":\"{}\",\"layers\":[{}],\"groups\":[{}],\"comps\":[{}]}}",
+                "{{\"active\":{},\"editTarget\":\"{}\",\"filterMask\":{},\"layers\":[{}],\"groups\":[{}],\"comps\":[{}]}}",
                 doc.stack.active_index(),
-                if doc.stack.edit_target_is_mask() {
-                    "mask"
-                } else {
-                    "pixels"
-                },
+                doc.stack.edit_target_name(),
+                doc.stack.filter_mask_target().is_some(),
                 rows.join(","),
                 groups.join(","),
                 comps.join(",")
@@ -5907,7 +5904,7 @@ mod wasm {
         let ctx = GPU.with(|g| g.borrow().clone());
         let (cw, ch) = with_stack(|d| Ok((d.stack.width(), d.stack.height())))?;
         let px = render
-            .warped(ctx.as_deref(), &source.warp, cw, ch)
+            .warped(ctx.as_deref(), &source, cw, ch)
             .await
             .map_err(ingest_err)?;
         recorded_edit("New Type Layer", None, |st| {
@@ -5935,7 +5932,7 @@ mod wasm {
         let ctx = GPU.with(|g| g.borrow().clone());
         let (cw, ch) = with_stack(|d| Ok((d.stack.width(), d.stack.height())))?;
         let px = render
-            .warped(ctx.as_deref(), &source.warp, cw, ch)
+            .warped(ctx.as_deref(), &source, cw, ch)
             .await
             .map_err(ingest_err)?;
         let merge = (!session.is_empty()).then(|| format!("type:{index}:{session}"));

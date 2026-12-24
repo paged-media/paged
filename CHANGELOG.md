@@ -20,6 +20,8 @@ repeated here.
   siblings inside the group they are in.
 - **Image:** Insert ▸ Documents and embeds ▸ New image… makes an image to paint in, with its size,
   resolution, color mode, depth and background.
+- **Image:** a smart filter has a blend mode, and the filter mask of a smart object is painted with
+  the brushes and fills, like a layer mask.
 - **Extension SDK:** `ImportRequest.intent` and `target` tell an importer what the person asked
   for; a rejected `document.onWillSave` listener reaches the host.
 - **Viewer:** two-finger pinch zoom and one-finger pan on touch screens (`input.pinchZoom`);
@@ -75,6 +77,9 @@ repeated here.
 
 ### Fixed
 
+- **Image:** a type layer stays text when the canvas is turned, flipped or straightened, also in the
+  headless canvas operations. A tool that stays in hand follows the turned picture. An edited Photoshop text keeps its rotation, kerning, OpenType features
+  and glyph stroke in the file.
 - **Image:** the PSD and layered TIFF exporters work for every image, not only one opened from a PSD,
   and refuse with the reason instead of flattening the layers.
 - **Image:** exports with pending adjustments keep 16 bits, HDR images keep their values above white,

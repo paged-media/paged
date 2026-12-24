@@ -49,6 +49,12 @@ pub struct TypeSource {
     #[serde(default)]
     pub paragraphs: Vec<TypeParagraph>,
     pub frame: TypeFrame,
+    /// How the laid-out (and warped) text is turned, mirrored or sheared
+    /// about the frame's origin, as `[xx, xy, yx, yy]`:
+    /// `x' = xx·x + yx·y`, `y' = xy·x + yy·y` (image ADR 494). Its scale
+    /// is in the sizes.
+    #[serde(default = "upright", skip_serializing_if = "is_upright")]
+    pub transform: [f64; 4],
     #[serde(default)]
     pub warp: TypeWarp,
     /// Photoshop's anti-alias method key (`AnCr`, `AnSh`, …), kept for the
@@ -59,6 +65,51 @@ pub struct TypeSource {
 
 fn default_antialias() -> String {
     "AnCr".into()
+}
+
+fn upright() -> [f64; 4] {
+    UPRIGHT
+}
+
+fn is_upright(m: &[f64; 4]) -> bool {
+    *m == UPRIGHT
+}
+
+/// Text that is not turned.
+pub const UPRIGHT: [f64; 4] = [1.0, 0.0, 0.0, 1.0];
+
+/// `a` after `b` (both `[xx, xy, yx, yy]`).
+fn compose(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+    [
+        a[0] * b[0] + a[2] * b[1],
+        a[1] * b[0] + a[3] * b[1],
+        a[0] * b[2] + a[2] * b[3],
+        a[1] * b[2] + a[3] * b[3],
+    ]
+}
+
+/// The scale of `m` and `m` without it, whole numbers where it is within
+/// rounding of them. `None`: it has no area.
+fn unscaled(m: [f64; 4]) -> Option<(f64, [f64; 4])> {
+    let k = (m[0] * m[3] - m[1] * m[2]).abs().sqrt();
+    (k.is_finite() && k > 1e-9).then(|| {
+        let snap = |v: f64| {
+            let v = v / k;
+            if (v - v.round()).abs() < 1e-4 {
+                v.round() + 0.0
+            } else {
+                v
+            }
+        };
+        (k, m.map(snap))
+    })
+}
+
+/// A run's Photoshop settings with their lengths times `k`.
+fn rescaled(photoshop: &str, k: f64) -> String {
+    image_psd::text_layer::Unmodelled::from_text(photoshop)
+        .scaled(k)
+        .to_text()
 }
 
 /// Where the text sits (canvas px).
@@ -78,6 +129,13 @@ pub enum TypeFrame {
 }
 
 impl TypeFrame {
+    /// The point the text's transform turns about.
+    pub fn origin(&self) -> [f64; 2] {
+        match *self {
+            TypeFrame::Point { x, y } | TypeFrame::Box { x, y, .. } => [x, y],
+        }
+    }
+
     pub fn translate(&mut self, dx: f64, dy: f64) {
         match self {
             TypeFrame::Point { x, y } | TypeFrame::Box { x, y, .. } => {
@@ -119,6 +177,10 @@ pub struct TypeRun {
     pub position: String,
     pub faux_bold: bool,
     pub faux_italic: bool,
+    /// The Photoshop settings there is no field for, as engine-data text:
+    /// kept through an edit and written back, not drawn.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub photoshop: String,
 }
 
 impl Default for TypeRun {
@@ -142,6 +204,7 @@ impl Default for TypeRun {
             position: "normal".into(),
             faux_bold: false,
             faux_italic: false,
+            photoshop: String::new(),
         }
     }
 }
@@ -159,6 +222,9 @@ pub struct TypeParagraph {
     pub right_indent: f64,
     pub space_before: f64,
     pub space_after: f64,
+    /// As [`TypeRun::photoshop`].
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub photoshop: String,
 }
 
 impl Default for TypeParagraph {
@@ -171,6 +237,7 @@ impl Default for TypeParagraph {
             right_indent: 0.0,
             space_before: 0.0,
             space_after: 0.0,
+            photoshop: String::new(),
         }
     }
 }
@@ -251,6 +318,9 @@ impl TypeSource {
         if !frame_ok {
             return Err("type source: the frame must be finite (a box with an area)".into());
         }
+        if unscaled(self.transform).is_none() {
+            return Err("type source: the transform must be finite and have an area".into());
+        }
         if self
             .runs
             .iter()
@@ -261,15 +331,35 @@ impl TypeSource {
         Ok(())
     }
 
-    /// The source scaled by `k` (Image Size): sizes, leading, indents and
-    /// the frame.
-    pub fn scaled(&self, kx: f64, ky: f64) -> TypeSource {
-        let k = (kx * ky).abs().sqrt();
+    /// The source after the canvas moved under it through the affine
+    /// `map`: its origin goes where the map takes it, the sizes take the
+    /// map's scale and the transform the rest. `None`: the map has no area.
+    pub fn mapped(&self, map: impl Fn([f64; 2]) -> [f64; 2]) -> Option<TypeSource> {
+        let at = self.frame.origin();
+        let to = map(at);
+        // Over a long way, so a map computed in f32 gives its slope.
+        const FAR: f64 = 1024.0;
+        let slope = |d: [f64; 2]| {
+            let p = map([at[0] + d[0] * FAR, at[1] + d[1] * FAR]);
+            [(p[0] - to[0]) / FAR, (p[1] - to[1]) / FAR]
+        };
+        let (ex, ey) = (slope([1.0, 0.0]), slope([0.0, 1.0]));
+        let (k, m) = unscaled(compose([ex[0], ex[1], ey[0], ey[1]], self.transform))?;
+        let k = if (k - 1.0).abs() < 1e-6 { 1.0 } else { k };
+        let mut s = self.scaled(k);
+        s.transform = m;
+        s.frame.translate(to[0] - at[0], to[1] - at[1]);
+        Some(s)
+    }
+
+    /// Sizes, leading, indents and the box times `k`, the origin in place.
+    fn scaled(&self, k: f64) -> TypeSource {
         let mut s = self.clone();
         for r in &mut s.runs {
             r.size *= k;
             r.leading = r.leading.map(|l| l * k);
             r.baseline_shift *= k;
+            r.photoshop = rescaled(&r.photoshop, k);
         }
         for p in &mut s.paragraphs {
             p.first_line_indent *= k;
@@ -277,36 +367,30 @@ impl TypeSource {
             p.right_indent *= k;
             p.space_before *= k;
             p.space_after *= k;
+            p.photoshop = rescaled(&p.photoshop, k);
         }
-        s.frame = match s.frame {
-            TypeFrame::Point { x, y } => TypeFrame::Point {
-                x: x * kx,
-                y: y * ky,
-            },
-            TypeFrame::Box {
-                x,
-                y,
-                width,
-                height,
-            } => TypeFrame::Box {
-                x: x * kx,
-                y: y * ky,
-                width: width * kx,
-                height: height * ky,
-            },
-        };
+        if let TypeFrame::Box { width, height, .. } = &mut s.frame {
+            *width *= k;
+            *height *= k;
+        }
         s
+    }
+
+    /// Canvas point `p` after the transform.
+    fn turned(&self, p: [f64; 2]) -> [f64; 2] {
+        let ([ox, oy], m) = (self.frame.origin(), self.transform);
+        let (x, y) = (p[0] - ox, p[1] - oy);
+        [ox + m[0] * x + m[2] * y, oy + m[1] * x + m[3] * y]
     }
 
     // ───────────────────────────── PSD ─────────────────────────────
 
     /// From a PSD type layer (`TySh`). The transform's translation places
-    /// the frame; its scale multiplies the sizes (a rotation or shear is
-    /// not modelled: re-rendering draws the text upright).
+    /// the frame, its scale multiplies the sizes and the rest turns the
+    /// text.
     pub fn from_psd(t: &image_psd::text_layer::TypeLayer) -> TypeSource {
         let [xx, xy, yx, yy, tx, ty] = t.transform;
-        let k = (xx * yy - xy * yx).abs().sqrt();
-        let k = if k.is_finite() && k > 0.0 { k } else { 1.0 };
+        let (k, transform) = unscaled([xx, xy, yx, yy]).unwrap_or((1.0, UPRIGHT));
         let text = t.text.replace('\r', "\n");
         let total = text.encode_utf16().count();
         let mut runs: Vec<TypeRun> = t
@@ -343,6 +427,7 @@ impl TypeSource {
                     .into(),
                     faux_bold: r.faux_bold,
                     faux_italic: r.faux_italic,
+                    photoshop: r.other.clone().scaled(k).to_text(),
                 }
             })
             .collect();
@@ -370,6 +455,7 @@ impl TypeSource {
                     right_indent: p.end_indent * k,
                     space_before: p.space_before * k,
                     space_after: p.space_after * k,
+                    photoshop: p.other.clone().scaled(k).to_text(),
                 };
                 let marks = paragraph_marks(&t.text, p.length);
                 std::iter::repeat_n(para, marks.max(1))
@@ -380,8 +466,8 @@ impl TypeSource {
             image_psd::text_layer::TextShape::Box { width, height } => TypeFrame::Box {
                 x: tx,
                 y: ty,
-                width: width * xx.abs().max(1e-9),
-                height: height * yy.abs().max(1e-9),
+                width: width * k,
+                height: height * k,
             },
         };
         let style = paged_warp::envelope::WarpStyle::from_psd(&t.warp.style)
@@ -391,6 +477,7 @@ impl TypeSource {
             runs,
             paragraphs,
             frame,
+            transform,
             warp: TypeWarp {
                 style: style.name().into(),
                 bend: t.warp.value / 100.0,
@@ -440,6 +527,7 @@ impl TypeSource {
                     "subscript" => 2,
                     _ => 0,
                 },
+                other: t::Unmodelled::from_text(&r.photoshop),
             })
             .collect();
         if runs.is_empty() {
@@ -472,6 +560,7 @@ impl TypeSource {
                 space_before: p.space_before,
                 space_after: p.space_after,
                 auto_hyphenate: p.hyphenate,
+                other: t::Unmodelled::from_text(&p.photoshop),
             });
         }
         let (tx, ty, shape) = match self.frame {
@@ -483,9 +572,9 @@ impl TypeSource {
                 height,
             } => (x, y, t::TextShape::Box { width, height }),
         };
-        let warp = self.warp.to_warp();
+        let (warp, m) = (self.warp.to_warp(), self.transform);
         t::TypeLayer {
-            transform: [1.0, 0.0, 0.0, 1.0, tx, ty],
+            transform: [m[0], m[1], m[2], m[3], tx, ty],
             text,
             runs,
             paragraphs,
@@ -548,9 +637,9 @@ pub fn psd_block(t: &TypeLayer, bounds: [f64; 4]) -> image_psd::model::Additiona
     }
 }
 
-/// The drawn pixels' box relative to the frame origin,
-/// `[left, top, right, bottom]` (zero when nothing is drawn).
-pub fn ink_bounds(rgba: &[u8], width: u32, height: u32, frame: &TypeFrame) -> [f64; 4] {
+/// The drawn pixels' box relative to the frame origin, in the text's own
+/// upright space: `[left, top, right, bottom]` (zero when nothing is drawn).
+pub fn ink_bounds(rgba: &[u8], width: u32, height: u32, source: &TypeSource) -> [f64; 4] {
     let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0u32, 0u32);
     for y in 0..height {
         for x in 0..width {
@@ -565,15 +654,20 @@ pub fn ink_bounds(rgba: &[u8], width: u32, height: u32, frame: &TypeFrame) -> [f
     if x0 > x1 {
         return [0.0; 4];
     }
-    let (ox, oy) = match *frame {
-        TypeFrame::Point { x, y } | TypeFrame::Box { x, y, .. } => (x, y),
-    };
+    let ([ox, oy], m) = (source.frame.origin(), source.transform);
+    let det = m[0] * m[3] - m[1] * m[2];
+    let corners = [(x0, y0), (x1, y0), (x0, y1), (x1, y1)].map(|(x, y)| {
+        let (x, y) = (f64::from(x) - ox, f64::from(y) - oy);
+        [(m[3] * x - m[2] * y) / det, (m[0] * y - m[1] * x) / det]
+    });
+    let of = |c: usize, f: fn(f64, f64) -> f64| corners.map(|p| p[c]).into_iter().reduce(f);
     [
-        f64::from(x0) - ox,
-        f64::from(y0) - oy,
-        f64::from(x1) - ox,
-        f64::from(y1) - oy,
+        of(0, f64::min),
+        of(1, f64::min),
+        of(0, f64::max),
+        of(1, f64::max),
     ]
+    .map(|v| v.unwrap_or(0.0))
 }
 
 /// A rendered window of type: `rgba` (straight RGBA8, `w × h`) whose
@@ -623,26 +717,81 @@ impl TypeRender {
         Ok(out)
     }
 
-    /// Bent through `warp` around its own box (Photoshop warps the text's
-    /// bounds), on the GPU (`geom.warp_mesh`), then placed on the canvas.
-    /// The identity warp is a plain placement.
+    /// Turned by whole quarters and mirrored about `source`'s origin, pixel
+    /// for pixel. `None`: its transform is another one.
+    fn quarter_turned(&self, source: &TypeSource) -> Option<TypeRender> {
+        let m = source.transform;
+        if !m.iter().all(|v| [-1.0, 0.0, 1.0].contains(v)) {
+            return None;
+        }
+        // The window's corners, whole pixels again.
+        let corner = |x: u32, y: u32| {
+            let p = [
+                f64::from(self.x) + f64::from(x),
+                f64::from(self.y) + f64::from(y),
+            ];
+            source.turned(p)
+        };
+        let (a, b) = (corner(0, 0), corner(self.w, self.h));
+        let (w, h) = if m[0] == 0.0 {
+            (self.h, self.w)
+        } else {
+            (self.w, self.h)
+        };
+        let step = |c: usize| (m[c] + m[c + 2]) as i64;
+        let mut rgba = vec![0u8; self.rgba.len()];
+        for y in 0..self.h {
+            for x in 0..self.w {
+                // Along each new axis: which old one, and from which end.
+                let along = |c: usize, n: u32| {
+                    let v = i64::from(if m[c] == 0.0 { y } else { x });
+                    if step(c) < 0 {
+                        i64::from(n) - 1 - v
+                    } else {
+                        v
+                    }
+                };
+                let d = (along(1, h) * i64::from(w) + along(0, w)) as usize * 4;
+                let s = (y as usize * self.w as usize + x as usize) * 4;
+                rgba[d..d + 4].copy_from_slice(&self.rgba[s..s + 4]);
+            }
+        }
+        Some(TypeRender {
+            rgba,
+            x: a[0].min(b[0]).round() as i32,
+            y: a[1].min(b[1]).round() as i32,
+            w,
+            h,
+        })
+    }
+
+    /// Bent through the source's warp around its own box (Photoshop warps
+    /// the text's bounds) and turned by its transform, in one resample on
+    /// the GPU (`geom.warp_mesh`), then placed on the canvas. Without a
+    /// warp, upright text and quarter turns are placed pixel for pixel.
     pub async fn warped(
         &self,
         ctx: Option<&image_gpu::GpuContext>,
-        warp: &TypeWarp,
+        source: &TypeSource,
         cw: u32,
         ch: u32,
     ) -> Result<Vec<u8>, crate::ingest::IngestError> {
         use crate::ingest::IngestError;
         use paged_warp::envelope;
         self.check()?;
-        let w = warp.to_warp();
+        let w = source.warp.to_warp();
         if w.is_identity() || self.w == 0 || self.h == 0 {
-            return self.place(cw, ch);
+            if is_upright(&source.transform) {
+                return self.place(cw, ch);
+            }
+            if let Some(turned) = self.quarter_turned(source) {
+                return turned.place(cw, ch);
+            }
         }
         let ctx = ctx.ok_or_else(|| {
             IngestError::Unsupported(
-                "Warp Text runs on the GPU (geom.warp_mesh) — call init_gpu first".into(),
+                "warped and turned text is drawn on the GPU (geom.warp_mesh) — call init_gpu first"
+                    .into(),
             )
         })?;
         let rect = envelope::Rect {
@@ -652,6 +801,9 @@ impl TypeRender {
             h: f64::from(self.h),
         };
         let mut mesh = envelope::mesh(&w, rect);
+        for p in &mut mesh {
+            *p = source.turned(*p);
+        }
         let e = envelope::extent(&mesh);
         // The output window: the warped extent on the canvas.
         let x0 = e.x.floor().max(0.0) as i32;
@@ -811,6 +963,7 @@ mod tests {
                 width: 300.0,
                 height: 100.0,
             },
+            transform: UPRIGHT,
             warp: TypeWarp {
                 style: "arc".into(),
                 bend: 0.5,
@@ -881,7 +1034,7 @@ mod tests {
 
     #[test]
     fn scaling_scales_sizes_and_the_frame() {
-        let s = source().scaled(2.0, 2.0);
+        let s = source().mapped(|p| p.map(|v| v * 2.0)).expect("scales");
         assert_eq!(s.runs[0].size, 60.0);
         assert_eq!(
             s.frame,
@@ -892,5 +1045,28 @@ mod tests {
                 height: 200.0
             }
         );
+    }
+
+    #[test]
+    fn a_turned_photoshop_layer_keeps_its_transform() {
+        let mut psd = source().to_psd([0.0; 4]);
+        let (s, c) = 30f64.to_radians().sin_cos();
+        psd.transform = [2.0 * c, 2.0 * s, -2.0 * s, 2.0 * c, 40.0, 50.0];
+        let ours = TypeSource::from_psd(&psd);
+        assert!((ours.runs[0].size - 2.0 * source().runs[0].size).abs() < 1e-6);
+        assert_eq!(ours.frame.origin(), [40.0, 50.0]);
+        let back = ours.to_psd([0.0; 4]);
+        for (a, b) in back.transform.iter().zip([c, s, -s, c, 40.0, 50.0]) {
+            assert!((a - b).abs() < 1e-9, "{:?}", back.transform);
+        }
+        // Upright text says nothing about it, so older files read the same.
+        assert!(!source().to_json().contains("transform"));
+    }
+
+    #[test]
+    fn a_flat_transform_is_refused() {
+        let mut s = source();
+        s.transform = [1.0, 2.0, 2.0, 4.0];
+        assert!(TypeSource::from_json(&s.to_json()).is_err());
     }
 }

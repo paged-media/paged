@@ -46,6 +46,9 @@ export interface TypeSource {
   runs: TypeRun[];
   paragraphs: TypeParagraph[];
   frame: TypeFrame;
+  /** The text turned, mirrored or sheared about the frame's origin:
+   *  `x' = xx·x + yx·y`, `y' = xy·x + yy·y`. Absent: upright (ADR 494). */
+  transform?: TypeTransform;
   warp: TypeWarp;
   antialias?: string;
 }
@@ -53,6 +56,48 @@ export interface TypeSource {
 export type TypeFrame =
   | { kind: "point"; x: number; y: number }
   | { kind: "box"; x: number; y: number; width: number; height: number };
+
+/** `[xx, xy, yx, yy]`. */
+export type TypeTransform = [number, number, number, number];
+
+const UPRIGHT: TypeTransform = [1, 0, 0, 1];
+
+/** `src` after the canvas was turned, mirrored or moved by whole pixels
+ *  under it; `point` says where a canvas point lands (image-js
+ *  `TypeSource::mapped`, which the resampling operations take too). */
+export function mapTypeSource(
+  src: TypeSource,
+  point: (x: number, y: number) => [number, number],
+): TypeSource {
+  const { x, y } = src.frame;
+  const [ox, oy] = point(x, y);
+  const [ax, ay] = point(x + 1, y);
+  const [bx, by] = point(x, y + 1);
+  const e = [ax - ox, ay - oy, bx - ox, by - oy].map(Math.round);
+  const m = src.transform ?? UPRIGHT;
+  const transform: TypeTransform = [
+    e[0]! * m[0] + e[2]! * m[1] + 0,
+    e[1]! * m[0] + e[3]! * m[1] + 0,
+    e[0]! * m[2] + e[2]! * m[3] + 0,
+    e[1]! * m[2] + e[3]! * m[3] + 0,
+  ];
+  const { transform: _, ...rest } = src;
+  const upright = transform.every((v, i) => v === UPRIGHT[i]);
+  return {
+    ...rest,
+    frame: { ...src.frame, x: ox, y: oy },
+    ...(upright ? {} : { transform }),
+  };
+}
+
+/** The text's own upright point under canvas point `(x, y)`. */
+function uprightPoint(src: TypeSource, x: number, y: number): [number, number] {
+  const [xx, xy, yx, yy] = src.transform ?? UPRIGHT;
+  const { x: ox, y: oy } = src.frame;
+  const det = xx * yy - xy * yx;
+  const [dx, dy] = [x - ox, y - oy];
+  return [ox + (yy * dx - yx * dy) / det, oy + (xx * dy - xy * dx) / det];
+}
 
 export interface TypeRun {
   /** UTF-16 code units of `text`. */
@@ -75,6 +120,9 @@ export interface TypeRun {
   position?: "normal" | "superscript" | "subscript";
   fauxBold?: boolean;
   fauxItalic?: boolean;
+  /** Photoshop settings the editor has no field for (kerning, OpenType, a
+   *  glyph stroke): kept through an edit and written back, not drawn. */
+  photoshop?: string;
 }
 
 export type TypeAlign =
@@ -94,6 +142,8 @@ export interface TypeParagraph {
   rightIndent?: number;
   spaceBefore?: number;
   spaceAfter?: number;
+  /** As `TypeRun.photoshop`. */
+  photoshop?: string;
 }
 
 /** Photoshop's fifteen Warp Text styles (paged-warp's names). */
@@ -382,9 +432,10 @@ export function emptyRender(src: TypeSource): TypeRenderPixels {
   };
 }
 
-/** Does canvas point `(x, y)` fall on `src`'s text (its layout box,
+/** Does canvas point `(cx, cy)` fall on `src`'s text (its layout box,
  *  grown by half the size)? The type tool's hit test. */
-export function hitsType(src: TypeSource, x: number, y: number): boolean {
+export function hitsType(src: TypeSource, cx: number, cy: number): boolean {
+  const [x, y] = uprightPoint(src, cx, cy);
   const b = layoutBox(src);
   const pad = maxSize(src.runs) / 2;
   if (src.frame.kind === "point") {

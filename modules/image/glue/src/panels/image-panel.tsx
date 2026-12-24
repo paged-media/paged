@@ -111,6 +111,8 @@ import { MoveSection } from "./sections/move-section";
 import { PatternSection } from "./sections/pattern-section";
 import {
   SmartObjectSection,
+  layerTarget,
+  smartObjectProps,
   SmartTransformDialog,
 } from "./sections/smart-object-section";
 import {
@@ -3343,12 +3345,10 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                 session={session}
                 active={s.layers.active}
                 isSmart={s.layers.layers[s.layers.active]?.kind === "smart"}
-                gpu={s.gpu}
                 disabled={disabled}
                 scale={smartScale}
                 onScale={setSmartScale}
-                info={s.smartInfo}
-                nested={s.smartNested}
+                {...smartObjectProps(s)}
               />
             </TaskSection>
             <TaskSection id="hueSat" task="adjust">
@@ -3520,7 +3520,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                   void session.setGroupPassThrough(id, pt)
                 }
                 onMaskClear={(i) => void session.clearLayerMask(i)}
-                editTarget={s.layers.editTarget}
+                editTarget={layerTarget(s.layers)}
                 onAddMask={(i, reveal) => void session.addLayerMask(i, reveal)}
                 onEditTarget={(i, target) => session.setEditTarget(i, target)}
                 onBake={() => void session.bakeAdjustToLayer()}

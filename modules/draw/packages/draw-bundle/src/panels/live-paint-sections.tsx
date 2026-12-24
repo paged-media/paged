@@ -360,7 +360,9 @@ export const UpdateQuestions: React.FC<{
             data-draw-live-paint-question={q.id}
             value={answers[q.id] ?? ""}
             onChange={(e) => {
-              const { [q.id]: _, ...rest } = answers;
+              const rest = Object.fromEntries(
+                Object.entries(answers).filter(([id]) => id !== q.id),
+              );
               const answer = e.target.value;
               setAnswers(answer ? { ...rest, [q.id]: answer } : rest);
             }}

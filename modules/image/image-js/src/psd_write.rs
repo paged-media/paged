@@ -662,7 +662,7 @@ fn type_block(store: &Store, l: &Layer) -> Option<AdditionalLayerInfo> {
     let px = l.rgba.canvas().to_rgba8();
     Some(crate::layers::type_layer::psd_block(
         t,
-        crate::layers::type_layer::ink_bounds(&px, store.width, store.height, &t.source.frame),
+        crate::layers::type_layer::ink_bounds(&px, store.width, store.height, &t.source),
     ))
 }
 

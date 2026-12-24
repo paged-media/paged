@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 4,
-    "command": 1064,
+    "command": 1067,
     "keybinding": 229,
     "menu": 747,
     "panel": 141,
@@ -761,6 +761,11 @@
       "owner": "media.paged.draw"
     },
     {
+      "id": "command:media.paged.draw.command.closeLivePaintGap",
+      "kind": "command",
+      "owner": "media.paged.draw"
+    },
+    {
       "id": "command:media.paged.draw.command.closePath",
       "kind": "command",
       "owner": "media.paged.draw"
@@ -1056,6 +1061,11 @@
       "owner": "media.paged.draw"
     },
     {
+      "id": "command:media.paged.draw.command.paintLivePaintEdge",
+      "kind": "command",
+      "owner": "media.paged.draw"
+    },
+    {
       "id": "command:media.paged.draw.command.pathErase",
       "kind": "command",
       "owner": "media.paged.draw"
@@ -1327,6 +1337,11 @@
     },
     {
       "id": "command:media.paged.draw.command.selectSameSymbolInstance",
+      "kind": "command",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "command:media.paged.draw.command.setLivePaintGapSize",
       "kind": "command",
       "owner": "media.paged.draw"
     },

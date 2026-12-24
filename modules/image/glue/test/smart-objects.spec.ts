@@ -186,6 +186,24 @@ describe("[image.layers.smart-objects-full] contents and links", () => {
     pickFile: async () => [{ name, bytes }],
   });
 
+  it("a filter keeps the blend mode it is given; without a GPU its mask is not painted", async () => {
+    const k = await ingested();
+    const { session } = k;
+    const smart = session.smart();
+    const index = session.state().layers.active;
+    await k.run(`${C}.convertForSmartFilters`);
+    await smart.addFilter(index, "gaussianBlur", { radius: 2 });
+    await smart.setFilter(index, 0, { mode: "soft_light", opacity: 0.4 });
+    const [filter] = smart.info(index)!.filters!.filters;
+    expect(filter!.mode).toBe("soft_light");
+    expect(filter!.opacity).toBeCloseTo(0.4, 5);
+
+    expect(await smart.paintFilterMask(index)).toBe(false);
+    expect(session.state().layers.editTarget).toBe("pixels");
+    expect(session.state().layers.filterMask).toBe(false);
+    k.dispose();
+  });
+
   it("Replace contents, Relink, Update from file and Embed; the Links panel lists the file", async () => {
     covers("command:media.paged.image.command.smartReplaceContents");
     covers("command:media.paged.image.command.smartRelink");

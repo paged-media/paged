@@ -32,6 +32,7 @@
 // A smart object is refused: its preserved source does not follow a canvas
 // transform here (its re-render at the new orientation is a GPU resample).
 
+import { mapTypeSource, type TypeSource } from "../type-layer";
 import type { PgilLayer, PgilStack } from "./pgil";
 
 export const QUARTER_OPS = [
@@ -113,10 +114,7 @@ function plan(
         at: (x, y) => [x + op.x, y + op.y],
       };
     case "canvas": {
-      const col = ANCHORS.indexOf(op.anchor) % 3;
-      const row = Math.floor(ANCHORS.indexOf(op.anchor) / 3);
-      const dx = Math.floor(((op.width - W) * col) / 2);
-      const dy = Math.floor(((op.height - H) * row) / 2);
+      const [dx, dy] = canvasOffset(op, W, H);
       return {
         width: op.width,
         height: op.height,
@@ -128,6 +126,48 @@ function plan(
       };
     }
   }
+}
+
+/** Where a point of the old canvas lands (image px, continuous). */
+export function pointAfter(
+  op: CanvasOp,
+  W: number,
+  H: number,
+  x: number,
+  y: number,
+): [number, number] {
+  switch (op.kind) {
+    case "rotateCw":
+      return [H - y, x];
+    case "rotateCcw":
+      return [y, W - x];
+    case "rotate180":
+      return [W - x, H - y];
+    case "flipHorizontal":
+      return [W - x, y];
+    case "flipVertical":
+      return [x, H - y];
+    case "crop":
+      return [x - op.x, y - op.y];
+    case "canvas": {
+      const [dx, dy] = canvasOffset(op, W, H);
+      return [x + dx, y + dy];
+    }
+  }
+}
+
+/** Where Canvas Size puts the old canvas in the new one. */
+function canvasOffset(
+  op: Extract<CanvasOp, { kind: "canvas" }>,
+  W: number,
+  H: number,
+): [number, number] {
+  const col = ANCHORS.indexOf(op.anchor) % 3;
+  const row = Math.floor(ANCHORS.indexOf(op.anchor) / 3);
+  return [
+    Math.floor(((op.width - W) * col) / 2),
+    Math.floor(((op.height - H) * row) / 2),
+  ];
 }
 
 function remap(
@@ -184,6 +224,16 @@ export function applyCanvasOp(stack: PgilStack, op: CanvasOp): void {
     const bpp = BYTES_PER_PIXEL[l.depth];
     l.pixels = remap(canvasPixels(l, W, H, bpp), bpp, W, width, height, at, 0);
     l.rect = null;
+    if (l.typeLayer) {
+      const source = JSON.parse(l.typeLayer.source) as TypeSource;
+      // A pixel's corner: where the canvas puts a point of the plane.
+      const point = (x: number, y: number) => pointAfter(op, W, H, x, y);
+      l.typeLayer = {
+        ...l.typeLayer,
+        source: JSON.stringify(mapTypeSource(source, point)),
+        psd: null,
+      };
+    }
     if (l.mask) {
       const fill = l.maskRect ? l.maskRect.outside : 255;
       l.mask = remap(canvasMask(l, W, H), 1, W, width, height, at, fill);

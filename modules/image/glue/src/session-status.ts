@@ -339,6 +339,8 @@ export const S = defineMessages("image.status", {
     "Baked the adjustments into layer “{name}” (undoable) and reset the panel to identity — the chain now lives in those pixels.",
   croppedStraightened:
     "Cropped to {width}×{height} (straightened {angle}° — bilinear resample) (document unchanged — engine source only; Apply to recomposite).",
+  croppedType:
+    "Cropped in perspective. Text cannot follow that, so these layers are now pixels: {layers}. Undo brings the text back.",
   cropped:
     "Cropped to {width}×{height} (document unchanged — engine source only; Apply to recomposite).",
   compositedMasked:

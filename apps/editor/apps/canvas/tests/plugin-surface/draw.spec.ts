@@ -736,7 +736,7 @@ test.describe("plugin surface · paged.draw", () => {
     // 20 since the Pencil became the host's alone (draw ADR 359).
     expect(TOOLS).toHaveLength(39);
     expect(PANELS).toHaveLength(13);
-    expect(COMMANDS).toHaveLength(137);
+    expect(COMMANDS).toHaveLength(140);
   });
 
   // ── 2. the rail ───────────────────────────────────────────────────

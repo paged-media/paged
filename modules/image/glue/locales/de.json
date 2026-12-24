@@ -3522,5 +3522,11 @@
   "menu.Insert": "Einfügen",
   "menu.Documents and embeds": "Dokumente und Einbettungen",
   "image.sessionHealth.gone": "Die Ebenen {count, plural, one {eines Bilds} other {von # Bildern}} fehlen in der Datei. Das Bild selbst ist noch da und öffnet sich als eine Ebene.",
-  "image.sessionHealth.damaged": "Die Ebenen {count, plural, one {eines Bilds} other {von # Bildern}} sind nicht lesbar. Das Bild selbst ist noch da und öffnet sich als eine Ebene."
+  "image.sessionHealth.damaged": "Die Ebenen {count, plural, one {eines Bilds} other {von # Bildern}} sind nicht lesbar. Das Bild selbst ist noch da und öffnet sich als eine Ebene.",
+  "image.status.croppedType": "Perspektivisch freigestellt. Text kann dem nicht folgen, deshalb sind diese Ebenen jetzt Pixel: {layers}. Rückgängig bringt den Text zurück.",
+  "image.smartObject.blendMode": "Füllmethode",
+  "image.smartObject.maskPaint": "Malen",
+  "image.smartObject.maskPaintHint": "Pinsel und Füllungen schreiben in die Filtermaske: Schwarz verbirgt die Filter, Weiß zeigt sie.",
+  "image.tasks.filterMask": "Filtermaske",
+  "image.smart.maskPainting": "Die Filtermaske von „{layer}“ wird bemalt: Schwarz verbirgt die Filter, Weiß zeigt sie."
 }

@@ -27,7 +27,7 @@
 //! 1. [`layers_smart_filter_base`] registers the object's unfiltered
 //!    render (canvas-sized) as a new flat handle;
 //! 2. the bundle runs each live filter's `FilterDef.run` on it, fading a
-//!    result over its input with [`layers_smart_filter_fade`] where the
+//!    result over its input with [`layers_smart_filter_blend`] where the
 //!    filter's opacity is below 100 %;
 //! 3. [`layers_smart_filter_land`] lands the last result through the
 //!    filter mask as the layer's pixels — no undo step of its own: it
@@ -115,14 +115,17 @@ pub fn layers_smart_filter_base(index: usize) -> Result<DecodedHandle, JsValue> 
     )
 }
 
-/// Step 2's fade: `output` over `input` at `opacity` (a filter's blending
-/// options), as a new flat handle.
+/// Step 2's blending: `output` over `input` in `mode` at `opacity` (a
+/// filter's blending options), as a new flat handle.
 #[wasm_bindgen]
-pub fn layers_smart_filter_fade(
+pub fn layers_smart_filter_blend(
     input: u32,
     output: u32,
     opacity: f32,
+    mode: &str,
 ) -> Result<DecodedHandle, JsValue> {
+    let mode = crate::smart::filter_blend(mode)
+        .ok_or_else(|| JsValue::from_str(&format!("unknown blend mode \"{mode}\"")))?;
     let get = |h: u32| {
         IMAGES
             .with(|m| {
@@ -137,7 +140,7 @@ pub fn layers_smart_filter_fade(
     if (w, h) != (w2, h2) {
         return Err(JsValue::from_str("a smart filter keeps the canvas"));
     }
-    let out = crate::smart::fade(&a, &b, opacity);
+    let out = crate::smart::blend_over(&a, &b, opacity, mode, w);
     register_px(
         w,
         h,
@@ -208,6 +211,14 @@ pub fn layers_smart_set_filters(label: &str, index: usize, json: &str) -> Result
             .smart_set_filters(label, index, stack)
             .map_err(ingest_err)
     })
+}
+
+/// Aim the pixel tools at the filter mask of `index`. The caller then runs
+/// its filters once ([`layers_smart_filter_land`] keeps what the strokes
+/// mix).
+#[wasm_bindgen]
+pub fn layers_smart_filter_mask_target(index: usize) -> Result<(), JsValue> {
+    with_stack(|d| d.stack.set_filter_mask_target(index).map_err(ingest_err))
 }
 
 /// The FILTER MASK of `index`: `"selection"` (the selection's coverage

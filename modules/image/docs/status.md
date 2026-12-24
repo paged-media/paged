@@ -121,7 +121,8 @@ What `paged.image` ships and what it does not, read from the code on `main`, 202
   in full ([ADR 482](adr/482-smart-objects-in-full.md)): a smart object is its source (the
   pixels it was converted from, an embedded or linked file, or page items), its placement (four
   corners: scale, rotate, skew, flip, perspective — Layer ▸ Smart objects ▸ Transform…, the move
-  tool, every canvas op) and its smart filters with a filter mask, and its pixels are re-rendered
+  tool, every canvas op) and its smart filters, each with an opacity and a blend mode, with a filter
+  mask that is painted like a layer mask ([ADR 494](adr/494-specialist-layers-stay-editable.md)), and its pixels are re-rendered
   from the three whenever one changes (the placement drawn on the CPU, Lanczos-reduced then
   bicubic; the filters on the GPU through the Filter dialog's catalogue); Edit Contents opens the
   source as a nested document and saving it is one step in the parent; Replace Contents, Relink,
@@ -500,6 +501,5 @@ depend on whether the realm has a device. They wait for a CPU resample from the 
   Vanishing Point are not offered (Liquify's faces mode is, ADR 486); Puppet Warp has no pin depth or
   rotation; Content-Aware Scale has no Protect Skin Tones or interactive box.
 - Smart objects (ADR 482): a warp (`customEnvelopeWarp`) is read and kept, not drawn; smart
-  filters blend in Normal mode only and run at 8 bits; the filter mask is set from the selection,
-  inverted, cleared or switched, not painted; a linked file is read again only through a picker;
+  filters run at 8 bits; a linked file is read again only through a picker;
   multi-page (PDF/AI) sources and the contents' layer comps are not offered.

@@ -1064,9 +1064,10 @@ export type EditTarget = "pixels" | "mask";
 export interface LayerStackInfo {
   /** Index of the layer edits land in; -1 when no stack is open. */
   active: number;
-  /** Where paint lands on the active layer. "mask" only while that layer
-   *  has a mask (the engine resets it otherwise). */
+  /** Where paint lands on the active layer: its pixels, or a mask it has
+   *  (`filterMask`: the mask of a smart object's filters). */
   editTarget: EditTarget;
+  filterMask?: boolean;
   layers: LayerInfo[];
   /** Groups, keyed by the `group` field on each layer. */
   groups: LayerGroupInfo[];
@@ -3892,12 +3893,7 @@ export function wrapEngine(wasm: ImageWasmModule): ImageEngine {
     layers() {
       const parsed = JSON.parse(wasm.layers_list()) as LayerStackInfo;
       if (parsed.layers.length === 0) return EMPTY_LAYER_STACK;
-      // An engine older than the edit target has no field: pixels.
-      return {
-        ...parsed,
-        editTarget: parsed.editTarget === "mask" ? "mask" : "pixels",
-        comps: parsed.comps ?? [],
-      };
+      return parsed;
     },
     layersHistory() {
       // The engine answers the JSON literal `null` when no stack is open.

@@ -168,6 +168,7 @@ import {
 } from "./engine";
 import { isPsd, sniffFormat } from "./source-format";
 import { lockReason, type LockedEdit } from "./layer-locks";
+import { cropStatus } from "./crop-status";
 import { S } from "./session-status";
 import { createFileOutput } from "./file-output";
 import { adoptInks, framePicture, registerDecoded } from "./output-engine";
@@ -180,6 +181,7 @@ import { historyReader, type HistoryReading } from "./history-source";
 import {
   imageToPage,
   pageToImage,
+  refitHeld,
   resolveFrameFit,
   type FitTransform,
 } from "./frame-fit";
@@ -2972,12 +2974,11 @@ export function createImageSession(host: BundleHost): ImageSession {
     wh: { width: number; height: number },
   ): boolean => {
     if (!isOpen(src)) return false;
-    // Same handle, new extent: the tile claim and every readout
-    // addressed the old one.
+    // The tile claim, the readouts and an armed tool's fit addressed the
+    // old extent.
     releaseTiles();
-    // A new source record, not the old one changed in place: a panel
-    // render memoised on `state.source` (the React Compiler's cache)
-    // sees the new extent only through a new reference.
+    if (src.elementId) refitHeld(host, src.elementId, wh.width, wh.height);
+    // A new record: a render memoised on it sees a new reference only.
     state.source = { ...src, width: wh.width, height: wh.height };
     markPixelsEdited();
     refreshSourceReadout();
@@ -7871,6 +7872,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       // Read before the commit: adopting the new extent rebuilds the
       // machine (angle 0).
       const angle = cropMachineRef.state().angle;
+      const before = state.layers.layers;
       let wh: { width: number; height: number };
       try {
         // Over the whole layer stack, in place on the same handle: every
@@ -7886,15 +7888,7 @@ export function createImageSession(host: BundleHost): ImageSession {
       }
       if (!adoptCanvasExtent(src, wh)) return false;
       if (src.elementId) await api.apply();
-      setStatus(
-        angle !== 0
-          ? t(S.croppedStraightened, {
-              width: wh.width,
-              height: wh.height,
-              angle,
-            })
-          : t(S.cropped, { width: wh.width, height: wh.height }),
-      );
+      setStatus(cropStatus(wh, angle, before, state.layers.layers));
       emit();
       return true;
     },

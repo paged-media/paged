@@ -128,11 +128,10 @@ fn moving_and_cropping_carry_the_frame__feat__image_layers_type() {
     let t = s.layers()[i].type_layer().unwrap();
     assert_eq!(t.source.frame, TypeFrame::Point { x: 5.0, y: 13.0 });
     s.transform_canvas(CanvasOp::RotateCw).expect("rotate");
-    assert_eq!(
-        s.layers()[i].kind_name(),
-        "pixels",
-        "upright type cannot follow a rotation"
-    );
+    let t = s.layers()[i].type_layer().expect("still type");
+    // The 20 × 10 canvas turned clockwise: (x, y) is at (10 − y, x).
+    assert_eq!(t.source.frame, TypeFrame::Point { x: -3.0, y: 5.0 });
+    assert_eq!(t.source.transform, [0.0, 1.0, -1.0, 0.0]);
 }
 
 #[test]
@@ -172,7 +171,11 @@ fn warp_text_bends_the_render_on_the_gpu__feat__image_layers_type() {
         bend: 0.8,
         ..TypeWarp::default()
     };
-    let bent = pollster::block_on(r.warped(Some(ctx), &warp, W, H)).expect("warp");
+    let warped = TypeSource {
+        warp,
+        ..source("T")
+    };
+    let bent = pollster::block_on(r.warped(Some(ctx), &warped, W, H)).expect("warp");
     let a = |px: &[u8], x: u32, y: u32| px[((y * W + x) * 4 + 3) as usize];
     // Flat: the block's corner is solid, nothing above it. Bent upward:
     // the ends keep their place and the middle rises above the block.
@@ -185,6 +188,121 @@ fn warp_text_bends_the_render_on_the_gpu__feat__image_layers_type() {
     );
     assert!(a(&bent, 16, 5) > 128, "and is still inked at the old top");
     // No warp: the plain placement.
-    let none = pollster::block_on(r.warped(Some(ctx), &TypeWarp::default(), W, H)).unwrap();
+    let none = pollster::block_on(r.warped(Some(ctx), &source("T"), W, H)).unwrap();
     assert_eq!(none, flat);
+}
+
+/// A render whose every pixel is another colour.
+fn numbered() -> type_layer::TypeRender {
+    type_layer::TypeRender {
+        rgba: (0..24u8).flat_map(|i| [i * 10, 255 - i, 7, 255]).collect(),
+        x: 5,
+        y: 9,
+        w: 6,
+        h: 4,
+    }
+}
+
+/// `r`, drawn for `source("T")`, as the engine lays it out for `src`: upright
+/// at its origin.
+fn laid_out(r: &type_layer::TypeRender, src: &TypeSource) -> type_layer::TypeRender {
+    let ([x0, y0], [x1, y1]) = (source("T").frame.origin(), src.frame.origin());
+    type_layer::TypeRender {
+        x: r.x + (x1 - x0).round() as i32,
+        y: r.y + (y1 - y0).round() as i32,
+        ..r.clone()
+    }
+}
+
+/// Editing turned text draws it where the canvas put it: the upright render
+/// through the source's transform is the pixels the turn or flip left.
+#[test]
+fn turned_text_is_drawn_where_the_canvas_turned_it() {
+    use CanvasOp::*;
+    let r = numbered();
+    let ops = [RotateCw, RotateCcw, Rotate180, FlipHorizontal, FlipVertical];
+    for first in ops {
+        for second in ops {
+            let mut s = grey();
+            let i = s
+                .recorded("New Type Layer", None, |s| {
+                    s.add_type_layer("T", source("T"), r.place(W, H).expect("place"))
+                })
+                .expect("add");
+            for op in [first, second] {
+                s.transform_canvas(op).expect("turns");
+            }
+            let l = &s.layers()[i];
+            let t = l.type_layer().expect("still type");
+            assert!(!t.stale, "its pixels are exact");
+            let drawn = pollster::block_on(laid_out(&r, &t.source).warped(
+                None,
+                &t.source,
+                s.width(),
+                s.height(),
+            ))
+            .expect("without a GPU");
+            assert!(
+                drawn == l.rgba.canvas().to_rgba8().to_vec(),
+                "{first:?} {second:?}"
+            );
+            s.undo().expect("undo");
+            s.undo().expect("undo");
+            assert_eq!(
+                s.layers()[i].type_layer().expect("type").source.transform,
+                type_layer::UPRIGHT
+            );
+        }
+    }
+}
+
+/// Straightening leaves the text editable, its render due, and draws it
+/// where the pixels went.
+#[test]
+fn a_straightened_type_layer_stays_type() {
+    let Some(ctx) = image_gpu::test_support::device_or_skip("straightened type") else {
+        return;
+    };
+    let mut s = grey();
+    let r = type_layer::TypeRender {
+        rgba: [255, 0, 0, 255].repeat(12 * 6),
+        x: 10,
+        y: 5,
+        w: 12,
+        h: 6,
+    };
+    let i = s
+        .recorded("New Type Layer", None, |s| {
+            s.add_type_layer("T", source("T"), r.place(W, H).expect("place"))
+        })
+        .expect("add");
+    let op = CanvasOp::RotateArbitrary { degrees: 20.0 };
+    pollster::block_on(s.transform_canvas_gpu(Some(ctx), op)).expect("turns");
+    let l = &s.layers()[i];
+    let t = l.type_layer().expect("still type");
+    assert!(t.stale);
+    let drawn = pollster::block_on(laid_out(&r, &t.source).warped(
+        Some(ctx),
+        &t.source,
+        s.width(),
+        s.height(),
+    ))
+    .expect("draws");
+    // How much ink there is, and its centre. The laid-out text starts on a
+    // whole pixel, so the two may lie half a pixel apart.
+    let w = s.width() as usize;
+    let ink = |px: &[u8]| {
+        let mut sum = [0.0f64; 3];
+        for (i, p) in px.as_chunks::<4>().0.iter().enumerate() {
+            let a = f64::from(p[3]) / 255.0;
+            sum[0] += a;
+            sum[1] += a * (i % w) as f64;
+            sum[2] += a * (i / w) as f64;
+        }
+        [sum[0], sum[1] / sum[0], sum[2] / sum[0]]
+    };
+    let (a, b) = (ink(&drawn), ink(&l.rgba.canvas().to_rgba8()));
+    assert!((a[0] - b[0]).abs() < 2.0, "ink {a:?} {b:?}");
+    assert!((a[1] - b[1]).abs() < 0.75, "across {a:?} {b:?}");
+    assert!((a[2] - b[2]).abs() < 0.75, "down {a:?} {b:?}");
 }

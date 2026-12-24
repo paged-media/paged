@@ -7,11 +7,18 @@
 import { DialogFrame } from "./dialog-frame";
 import { useState } from "react";
 
-import type { ImageSession } from "../../session";
+import type { ImageSession, ImageSessionState } from "../../session";
+import type { EditTarget, LayerStackInfo } from "../../engine";
 import type { SmartInfo, TransformFields } from "../../smart-engine";
 import { IDENTITY_FIELDS } from "../../smart-engine";
 import { defineMessages, t } from "@paged-media/strings";
-import { Checkbox, color, Slider, space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  color,
+  FieldSelect,
+  Slider,
+  space,
+} from "@paged-media/panel-kit";
 
 import { mono, note, row, sectionTitle } from "./styles";
 import { NumberField } from "./number-field";
@@ -43,6 +50,7 @@ const M = defineMessages("image.smartObject", {
   filters: "Smart filters",
   filtersOn: "Smart filters on",
   opacity: "Opacity",
+  blendMode: "Blend mode",
   up: "Move up",
   down: "Move down",
   remove: "Delete",
@@ -53,6 +61,9 @@ const M = defineMessages("image.smartObject", {
   maskFromSelection: "From selection",
   maskInvert: "Invert",
   maskClear: "Clear",
+  maskPaint: "Paint",
+  maskPaintHint:
+    "Brushes and fills write the filter mask: black hides the filters, white shows them.",
   nested: "Editing the contents of “{name}”.",
   saveClose: "Save and close",
   discard: "Close without saving",
@@ -90,6 +101,20 @@ function sourceText(info: SmartInfo): string {
   return `${f.name} · ${kind}${f.available ? "" : ` · ${t(M.missing)}`}`;
 }
 
+/** The edit target as the Layers list marks it: a filter mask is not the
+ *  layer's own mask. */
+export const layerTarget = (l: LayerStackInfo): EditTarget =>
+  l.filterMask ? "pixels" : l.editTarget;
+
+/** What the section shows of the session's state. */
+export const smartObjectProps = (s: ImageSessionState) => ({
+  gpu: s.gpu,
+  info: s.smartInfo,
+  nested: s.smartNested,
+  blendModes: s.blendModes,
+  paintingMask: !!s.layers.filterMask,
+});
+
 export function SmartObjectSection({
   session,
   active,
@@ -100,6 +125,8 @@ export function SmartObjectSection({
   onScale,
   info,
   nested,
+  blendModes = [],
+  paintingMask = false,
 }: {
   session: ImageSession;
   active: number;
@@ -112,6 +139,10 @@ export function SmartObjectSection({
   info?: SmartInfo | null;
   /** The smart object whose contents are open, or null. */
   nested?: string | null;
+  /** The modes a filter can blend in (the engine's list). */
+  blendModes?: readonly string[];
+  /** The pixel tools write this object's filter mask. */
+  paintingMask?: boolean;
 }) {
   // The controller is reached in the handlers, not during render.
   const smart = () => session.smart();
@@ -276,6 +307,22 @@ export function SmartObjectSection({
                 ariaLabel={t(M.opacity)}
                 hook={{ "data-image-smart-filter-opacity": i }}
               />
+              <FieldSelect
+                aria-label={t(M.blendMode)}
+                title={t(M.blendMode)}
+                data-image-smart-filter-blend={i}
+                value={f.mode}
+                disabled={disabled}
+                onChange={(e) =>
+                  void smart().setFilter(active, i, { mode: e.target.value })
+                }
+              >
+                {[...new Set([...blendModes, f.mode])].map((m) => (
+                  <option key={m} value={m}>
+                    {m.replace(/_/g, " ")}
+                  </option>
+                ))}
+              </FieldSelect>
               <button
                 type="button"
                 aria-label={t(M.up)}
@@ -313,6 +360,20 @@ export function SmartObjectSection({
                 onChange={(on) => void smart().setFilterMaskEnabled(active, on)}
                 inputProps={{ "data-image-smart-mask-on": true }}
               />
+              <button
+                type="button"
+                data-image-smart-mask-paint
+                aria-pressed={paintingMask}
+                title={t(M.maskPaintHint)}
+                disabled={disabled || !gpu || filters.filters.length === 0}
+                onClick={() =>
+                  paintingMask
+                    ? session.setEditTarget(active, "pixels")
+                    : void smart().paintFilterMask(active)
+                }
+              >
+                {t(M.maskPaint)}
+              </button>
               <button
                 type="button"
                 data-image-smart-mask-selection
