@@ -87,6 +87,8 @@ repeated here.
 
 ### Fixed
 
+- **Editor:** a PDF holds a CMYK picture's own inks while the picture is still open in the image editor, and
+  open edits go into the document before the export; the PDF took the screen's RGB.
 - **Image:** a type layer stays text when the canvas is turned, flipped or straightened, also in the
   headless canvas operations. A tool that stays in hand follows the turned picture. An edited Photoshop text keeps its rotation, kerning, OpenType features
   and glyph stroke in the file.

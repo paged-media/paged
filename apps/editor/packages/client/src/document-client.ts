@@ -229,6 +229,19 @@ export function documentClientOf(
   return adopt(editor, docId);
 }
 
+/**
+ * Await `hook` before a PDF export begins, from whichever of `editor`'s
+ * clients (the one asked is handed over): the editor puts the modules' open
+ * work into the document here, since a PDF is drawn from the document
+ * (editor ADR 1257). A rejection refuses the export with its reason.
+ */
+export function setBeforePdfExport(
+  editor: CanvasClient,
+  hook: (client: CanvasClient) => Promise<void>,
+): void {
+  coreOf(editor).shared.beforePdfExport = hook;
+}
+
 /** The documents open in `editor`'s engine, in the order they opened, and
  *  the active one. */
 export async function listDocuments(

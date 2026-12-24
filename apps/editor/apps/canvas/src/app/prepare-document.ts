@@ -73,3 +73,14 @@ export async function prepareDocument(
     if (answer !== "retry") return answer;
   }
 }
+
+/** Put the modules' open work into the document before a PDF is drawn from
+ *  it. Throws, with the reason, when some of it cannot go in: the PDF
+ *  would lack it, or hold it in the wrong inks. */
+export async function settleForPdf(modules: Preparer): Promise<void> {
+  const { failed, timedOut, reasons } = await modules.run({ format: "paged" });
+  if (failed.length + timedOut.length === 0) return;
+  throw new Error(
+    t(M.notPrepared, { reason: reasons?.join("; ") || t(M.slow) }),
+  );
+}

@@ -35,3 +35,12 @@ the image editor over the work.
   with the reason when there is no dialog.
 - A module that fails every time holds up saving, but not the person: a copy is always possible.
 - The save state's `not-prepared` note is gone. There is no save it could belong to.
+
+## Amendment (2026-12-24): a PDF export prepares the document too
+
+A PDF is drawn from the document (engine ADR 108), so the same step runs before it: the client awaits
+the hook of `setBeforePdfExport` on every `exportPdfBegin`, whichever door or module sent it. There is no dialog. When
+work cannot go in, the export is refused with the module's reason, since a PDF without that work, or
+with it in RGB, looks finished. Exporting another open document leaves the one on screen alone: its own
+work went in when it left the screen. Like a save, an export can add an undo step for the edit it
+committed.

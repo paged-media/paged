@@ -211,6 +211,8 @@ export class CanvasClient {
    * notifications and flow through `subscribe(...)` instead.
    */
   async send(kind: MainToWorkerKind): Promise<WorkerToMain> {
+    if (kind.kind === "exportPdfBegin")
+      await this.core.shared.beforePdfExport?.(this);
     // Engine ADR 1300 — a gesture holds the document: a write this client
     // sends while its own gesture is live waits for it to settle, so it is
     // ordered after the gesture instead of refused inside it.

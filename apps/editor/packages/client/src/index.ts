@@ -60,6 +60,7 @@ export {
   closeDocument,
   DocumentClient,
   documentClientOf,
+  setBeforePdfExport,
   listDocuments,
   newDocumentClient,
   openBlankDocument,

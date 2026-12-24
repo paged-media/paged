@@ -112,7 +112,7 @@ impl CanvasExportSession {
         // (stable command indices), proof state ignored (export uses
         // the WORKING space, never the proof simulation).
         let built = model
-            .build_for_export()
+            .build_for_pdf()
             .map_err(|e| format!("export build failed: {e}"))?;
         if wire.heading_outline {
             options.bookmarks = pdf_heading_outline(model.scene(), &built);

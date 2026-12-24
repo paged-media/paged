@@ -1803,3 +1803,37 @@ fn resize_frame_fires_reflow_but_move_frame_does_not() {
         "MoveFrame is display geometry — must NOT re-paginate"
     );
 }
+
+/// Engine ADR 108 — a PDF draws a placed picture from its file, not from
+/// a module's live RGB picture of it; the screen draws the live one. A
+/// frame without a file keeps what the module shows.
+#[test]
+fn a_pdf_draws_a_placed_picture_from_its_file() {
+    let mut m =
+        CanvasModel::load("d", &inline_image_idml_bytes(), CanvasOptions::default()).unwrap();
+    let live = || bytes::Bytes::from(vec![0u8; 3 * 3 * 4]);
+    m.set_scene_image_as(None, "r1".into(), live(), 3, 3, (0.0, 0.0, 100.0, 100.0))
+        .unwrap();
+    let widths = |b: &paged_renderer::BuiltDocument| {
+        let list = &b.pages[0].list;
+        list.commands
+            .iter()
+            .filter_map(|c| match c {
+                paged_compose::DisplayCommand::Image { image_id, .. } => {
+                    Some(list.images[image_id.0 as usize].width)
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(widths(&m.build_for_export().unwrap()), [3, 4]);
+    assert_eq!(widths(&m.build_for_pdf().unwrap()), [4, 4]);
+
+    for spread in &mut m.scene.spreads {
+        for r in &mut spread.spread.rectangles {
+            r.image_bytes = None;
+            r.image_link = None;
+        }
+    }
+    assert_eq!(widths(&m.build_for_pdf().unwrap()), [3]);
+}

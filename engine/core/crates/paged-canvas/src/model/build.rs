@@ -202,6 +202,39 @@ impl CanvasModel {
             .map_err(|e| crate::channel::LoadError::Build(e.to_string()))
     }
 
+    /// The build a PDF is written from: [`Self::build_for_export`], with
+    /// every placed picture drawn from its own file (engine ADR 108). A
+    /// module's live picture of a frame (the scene-image door, a tile
+    /// claim) is RGB for the screen, and would replace the inks and the
+    /// profile of the file under it. A frame with no picture of its own
+    /// keeps what the module shows.
+    pub fn build_for_pdf(
+        &self,
+    ) -> Result<paged_renderer::BuiltDocument, crate::channel::LoadError> {
+        let placed = |id: &str| self.placed_asset_bytes(id).is_some();
+        let mut resource_providers = self.resource_tiles.provider_entries();
+        resource_providers.retain(|id, _| !placed(id));
+        let live: Vec<&String> = self.scene_pictures.iter().filter(|id| placed(id)).collect();
+        let layers = (!live.is_empty()).then(|| {
+            let mut layers = self.scene_layers.clone();
+            layers.retain(|id, _| !live.contains(&id));
+            layers
+        });
+        let resolver = self.asset_resolver();
+        let mut options = self.pipeline_options(
+            PipelinePurpose::Export,
+            resolver
+                .as_ref()
+                .map(|r| r as &dyn paged_renderer::AssetResolver),
+            &resource_providers,
+        );
+        if let Some(layers) = &layers {
+            options.scene_layers = Some(layers);
+        }
+        pipeline::build_document(&self.scene, &options)
+            .map_err(|e| crate::channel::LoadError::Build(e.to_string()))
+    }
+
     /// ADR 205 — whether the live build painted an editor-only marker:
     /// the pink highlight behind text set in a substitute face, or the
     /// ghost-cross over inline EPS/PDF content that cannot be drawn. The

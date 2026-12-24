@@ -5,7 +5,7 @@
   "counts": {
     "clientMembers": 132,
     "wireKinds": 85,
-    "exports": 114
+    "exports": 115
   },
   "wireKinds": [
     "activateDocument",
@@ -3099,6 +3099,12 @@
           "name": "documentClientOf",
           "kind": "value",
           "signature": "documentClientOf",
+          "summary": null
+        },
+        {
+          "name": "setBeforePdfExport",
+          "kind": "value",
+          "signature": "setBeforePdfExport",
           "summary": null
         },
         {
