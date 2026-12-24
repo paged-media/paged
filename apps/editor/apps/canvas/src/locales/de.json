@@ -336,6 +336,8 @@
   "app.appCommands.idmlReference": "IDML-Formatreferenz",
   "app.appCommands.lastPage": "Letzte Seite",
   "app.appCommands.nextPage": "Nächste Seite",
+  "app.appCommands.nothingToRedo": "Es gibt nichts zu wiederholen.",
+  "app.appCommands.nothingToUndo": "Es gibt nichts rückgängig zu machen.",
   "app.appCommands.openPdf": "PDF öffnen…",
   "app.appCommands.previousPage": "Vorherige Seite",
   "app.appCommands.redo": "Wiederholen",

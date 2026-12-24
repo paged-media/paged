@@ -4,6 +4,7 @@
   routes ([ADR 1248](1248-direct-layout-decisions.md)). Amended 2026-12-17: the menus of the
   brief's chapter 33, see ADR 1248. Amended 2026-12-18: a row's reason is its description.
   Amended 2026-12-18: search loads the other shipped languages when it is first used.
+  Amended 2026-12-24: what needs a document says so; Undo and Redo follow the timeline.
 - **Scope:** `packages/shell/src/registries/command.ts` (`applicability`, on the contribution
   and the registry), `registries/command-reasons.ts` (new: `commandNeeds`, `whenNeeds`),
   `registries/types.ts` (`entryApplicability`), `chrome/applicability.ts` (`CommandState`,
@@ -232,3 +233,23 @@ every shipped language (§ "Old paths" above): the providers ask for the shipped
 first time search runs (`apps/canvas/src/search/languages.ts`) and find the words of each once
 its catalogue is in; until then, the words of the languages already loaded. Tests:
 `apps/canvas/test/unit/search/menu-paths.test.ts`, `apps/canvas/test/shell/german-start.dom.test.tsx`.
+
+## Amendment (2026-12-24): what needs a document says so, and Undo and Redo follow the timeline
+
+With nothing open, Undo, Redo, Unlock all on spread, Show all on spread, the page keys, the zoom
+and fit rows, Export PDF…, Export IDML copy… and every row that writes one typed core operation
+(Move pages…, New master…) looked available and did nothing. Each now declares
+`commandNeeds("document")`, so the menus, the palette, the header's Export and the document row's
+Undo and Redo give the reason "Open a document first." Rows that open a panel (Object ▸ Align) stay
+available: the panel is there without a document.
+
+A route may carry a state of its own (`RouteContribution.applicability`), asked once its command
+applies. Edit ▸ Undo and Redo use it: "Nothing to undo." once the document's timeline has been
+read and holds no step, or once the edit context that owns undo says so. It greys the row and the
+document row's button, never the command: ⌘Z right after an edit runs before the timeline is read
+again, and a timeline that cannot be read greys nothing. The document row's buttons and the
+header's Export stay focusable while greyed (`aria-disabled`, the reason as their description), so
+undoing the last step from the keyboard keeps the focus. Window ▸ Undo workspace change has a
+history of its own and is untouched. Tests:
+`apps/canvas/test/unit/commands/{command-reasons,undo-label}.test.ts`,
+`apps/canvas/test/shell/document-actions.dom.test.tsx`.

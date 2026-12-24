@@ -64,6 +64,7 @@ export function fileCommands(
       id: PAGED_FILE_SAVE_AS_IDML,
       title: t(M.saveAsIdml),
       category: "File",
+      applicability: commandNeeds("document"),
       handler: () => handlers.saveAsIdml(),
     },
     {

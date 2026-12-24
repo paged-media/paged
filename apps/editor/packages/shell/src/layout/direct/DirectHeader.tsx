@@ -30,12 +30,13 @@
 // header's items replaces the right-hand cluster with them.
 
 import { useStrings } from "@paged-media/strings";
-import type { CSSProperties, ReactNode } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 
 import { notifyPalette } from "../../chrome/CommandPalette";
 import { FileDrop } from "../../chrome/FileDrop";
 import { Brand } from "../../chrome/Brand";
 import { prettyKey } from "../../chrome/menu/accelerators";
+import { WhyNote, whyIdOf } from "../../chrome/menu/why";
 import { MenuBarZone } from "../../chrome/menu/MenuBarZone";
 import { useMenuBarZoneStyle } from "../../chrome/menu/more";
 import { menuLabel } from "../../chrome/messages";
@@ -51,7 +52,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Icon } from "../../icons";
-import { entryApplies } from "../../registries/types";
+import { entryApplicability, entryApplies } from "../../registries/types";
 import { useChromeRegions } from "../../state/chrome-regions";
 import { useCompactLayout } from "../../state/compact";
 import { useEditorScope } from "../../state/editor-scope";
@@ -239,6 +240,15 @@ function ExportSplitButton() {
   const primary = commands.get(PRIMARY_EXPORT);
   const applies = (id: string) =>
     entryApplies(undefined, id, commands, () => paged);
+  const verdict = entryApplicability(
+    undefined,
+    PRIMARY_EXPORT,
+    commands,
+    () => paged,
+  );
+  const here = verdict.state === "here";
+  const why = here ? undefined : verdict.reason;
+  const whyId = whyIdOf("export", useId());
   const more = exportRows(menus.list()).filter(
     (m) =>
       commands.get(m.command!) !== undefined &&
@@ -251,13 +261,17 @@ function ExportSplitButton() {
         <button
           type="button"
           data-dl-export-primary
-          disabled={!applies(PRIMARY_EXPORT)}
-          onClick={() => void commands.invoke(PRIMARY_EXPORT)}
+          aria-disabled={here ? undefined : true}
+          aria-describedby={why ? whyId : undefined}
+          onClick={() => {
+            if (here) void commands.invoke(PRIMARY_EXPORT);
+          }}
           aria-label={primary.title}
-          title={primary.title}
-          style={exportStyle}
+          title={why ? `${primary.title}: ${why}` : primary.title}
+          style={here ? exportStyle : { ...exportStyle, ...greyedStyle }}
         >
           {strings.t(DL.export)}
+          {why && <WhyNote id={whyId} text={why} />}
         </button>
       )}
       {more.length > 0 && (
@@ -435,6 +449,8 @@ const exportStyle: CSSProperties = {
   fontWeight: 600,
   cursor: "pointer",
 };
+
+const greyedStyle: CSSProperties = { opacity: 0.5, cursor: "default" };
 
 const caretStyle: CSSProperties = {
   display: "inline-flex",

@@ -24,12 +24,17 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { createCommandRegistry, isEnabled } from "@paged-media/shell";
+import {
+  buildExportPdfCommand,
+  createCommandRegistry,
+  isEnabled,
+} from "@paged-media/shell";
 
 import {
   buildAppCommands,
   PAGED_VIEW_GO_TO_PAGE,
 } from "../../../src/commands/app";
+import { buildCoreCommandEntries } from "../../../src/commands/core-command-entries";
 import { buildObjectCommands } from "../../../src/commands/object";
 
 const STATES: Record<string, unknown> = {
@@ -104,6 +109,51 @@ describe("UXI-CMD-002 — the editor's commands give their reasons @uxi:UXI-PNL-
           });
       }
     }
+  });
+
+  test("what needs an open document says so, and runs with one", () => {
+    let state: unknown = STATES.noDocument;
+    const r = createCommandRegistry(() => state);
+    for (const c of [
+      ...buildObjectCommands({} as never),
+      ...buildAppCommands({} as never),
+      ...buildCoreCommandEntries(),
+      buildExportPdfCommand(),
+    ])
+      r.register(c);
+    const ids = [
+      "paged.editor.undo",
+      "paged.editor.redo",
+      "paged.object.unlockAllOnSpread",
+      "paged.object.showAllOnSpread",
+      "paged.view.firstPage",
+      "paged.view.previousPage",
+      "paged.view.nextPage",
+      "paged.view.lastPage",
+      "paged.core.movePage",
+      "paged.view.zoomIn",
+      "paged.view.zoomOut",
+      "paged.view.zoom100",
+      "paged.view.zoomFit",
+      "paged.view.actualSize",
+      "paged.view.calibratedSize",
+      "paged.view.fitPage",
+      "paged.view.fitSpread",
+      "paged.view.fitSelection",
+      "paged.file.exportPdf",
+      "paged.file.saveAsIdml",
+    ];
+    const read = () =>
+      ids.map((id) => ({ id, ...r.applicability!(id, state) }));
+    expect(read()).toEqual(
+      ids.map((id) => ({
+        id,
+        state: "disabled",
+        reason: "Open a document first.",
+      })),
+    );
+    state = STATES.selected;
+    expect(read()).toEqual(ids.map((id) => ({ id, state: "here" })));
   });
 
   test("Go to page needs a document", () => {

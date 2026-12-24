@@ -20,16 +20,17 @@
 // Edit menu: Undo, Redo and History.
 
 import type {
+  CommandApplicability,
   CommandContribution,
   RouteContribution,
 } from "@paged-media/shell";
-import { placed } from "@paged-media/shell";
+import { commandNeeds, placed } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import { M } from "./messages";
 import { PAGED_EDITOR_REDO, PAGED_EDITOR_UNDO } from "./ids";
 import type { AppCommandHandlers } from "./handlers";
 import { stepText } from "../../panels/review/history-steps";
-import { documentSteps, type UndoStepClient } from "./undo-steps";
+import { documentSteps, nothingTo, type UndoStepClient } from "./undo-steps";
 
 /** The undo hooks an active edit context may declare (ADR-012 Tier 1). */
 interface UndoOwner {
@@ -54,14 +55,25 @@ function undoOwner(state: unknown): UndoOwner | null {
   return c?.onUndo ? c : null;
 }
 
-/** Edit ▸ Undo/Redo enablement while a context owns undo: its
- *  `onCanUndo` / `onCanRedo` (absent ⇒ enabled, ADR-012). The document
- *  stack answers no probe, so outside a context the items stay live. */
-function undoOwnerAllows(state: unknown, which: "undo" | "redo"): boolean {
-  const owner = undoOwner(state);
-  if (!owner) return true;
-  const probe = which === "undo" ? owner.onCanUndo : owner.onCanRedo;
-  return probe ? probe.call(owner) : true;
+/** Whether there is a step to take: while a context owns undo, its
+ *  `onCanUndo` / `onCanRedo` (absent ⇒ yes, ADR-012); otherwise the
+ *  document's timeline as last read. It greys the rows and the document
+ *  row's buttons, never the commands: ⌘Z right after an edit runs before
+ *  the timeline is read again. */
+function stepApplies(which: "undo" | "redo") {
+  return (state: unknown): CommandApplicability => {
+    const owner = undoOwner(state);
+    const probe = which === "undo" ? owner?.onCanUndo : owner?.onCanRedo;
+    const client = (state as { client?: UndoStepClient } | null)?.client;
+    const none = owner
+      ? probe?.call(owner) === false
+      : !!client && nothingTo(client, which);
+    if (!none) return { state: "here" };
+    return {
+      state: "disabled",
+      reason: t(which === "undo" ? M.nothingToUndo : M.nothingToRedo),
+    };
+  };
 }
 
 /** Edit ▸ Undo and Redo, named (the Direct Layout brief's 08.02): while
@@ -101,12 +113,16 @@ export function editCommands(
       id: PAGED_EDITOR_UNDO,
       title: t(M.undo),
       category: "Edit",
+      applicability: commandNeeds("document"),
+      // Its row and its button follow the timeline.
+      onDidChangeApplicability: handlers.onUndoStepsChange,
       handler: () => handlers.undo(),
     },
     {
       id: PAGED_EDITOR_REDO,
       title: t(M.redo),
       category: "Edit",
+      applicability: commandNeeds("document"),
       handler: () => handlers.redo(),
     },
   ];
@@ -115,11 +131,11 @@ export function editCommands(
 export const EDIT_MENU_ITEMS: RouteContribution[] = [
   // Edit menu
   placed(PAGED_EDITOR_UNDO, {
-    when: (state) => undoOwnerAllows(state, "undo"),
+    applicability: stepApplies("undo"),
     labelFor: (state) => undoLabel(state, "undo"),
   }),
   placed(PAGED_EDITOR_REDO, {
-    when: (state) => undoOwnerAllows(state, "redo"),
+    applicability: stepApplies("redo"),
     labelFor: (state) => undoLabel(state, "redo"),
   }),
   // Editor ADR 285 — the History panel: every step by name, click to go

@@ -43,9 +43,10 @@
 //   second open document on, where the profile allows several.
 
 import { useStrings } from "@paged-media/strings";
-import type { CSSProperties } from "react";
+import { Fragment, useId, type CSSProperties } from "react";
 
 import { DocumentChip } from "../../chrome/DocumentChip";
+import { WhyNote, whyIdOf } from "../../chrome/menu/why";
 import { menuLabel } from "../../chrome/messages";
 import { ReadinessBadge } from "../../chrome/ReadinessBadge";
 import { SaveStatus } from "../../chrome/SaveStatus";
@@ -57,7 +58,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Icon } from "../../icons";
 import type { RouteChecked } from "../../registries/menu";
-import { entryApplies } from "../../registries/types";
+import { entryApplicability, entryApplies } from "../../registries/types";
 import { useChromeRegions } from "../../state/chrome-regions";
 import { useRegistryView } from "../../state/live";
 import { useOptionalPaged } from "../../state/paged-editor";
@@ -231,10 +232,15 @@ function DocumentName({ status }: { status?: string }) {
   );
 }
 
-/** The document's Undo and Redo. */
+/** The document's Undo and Redo, greyed as their Edit rows are: with no
+ *  document, and with nothing to undo or redo. A greyed one keeps the
+ *  focus, so undoing the last step with the keyboard does not lose it. */
 function HistoryButtons() {
   const header = useChromeRegions().region("header");
-  const commands = useRegistryView(useRegistries().commands);
+  const registries = useRegistries();
+  const commands = useRegistryView(registries.commands);
+  const menus = useRegistryView(registries.menus);
+  const uid = useId();
   const paged = useOptionalPaged();
   return (
     <div role="group" style={{ display: "inline-flex", gap: 2 }}>
@@ -248,19 +254,37 @@ function HistoryButtons() {
         if (!command || commands.offered?.(id) === false) return null;
         // A profile that lists the header's buttons may have put it there.
         if (header?.kind === "list" && header.items.includes(id)) return null;
+        const route = menus.route(id);
+        const { state, reason } = entryApplicability(
+          route?.when,
+          id,
+          commands,
+          () => paged,
+          route?.applicability,
+        );
+        const here = state === "here";
+        const why = here ? undefined : reason;
+        const whyId = whyIdOf("history", `${uid}/${id}`);
         return (
-          <button
-            key={id}
-            type="button"
-            data-dl-history={id}
-            aria-label={command.title}
-            title={command.title}
-            disabled={!entryApplies(undefined, id, commands, () => paged)}
-            onClick={() => void commands.invoke(id)}
-            style={iconButtonStyle}
-          >
-            <Icon name={icon} size={16} />
-          </button>
+          <Fragment key={id}>
+            <button
+              type="button"
+              data-dl-history={id}
+              aria-label={command.title}
+              title={why ? `${command.title}: ${why}` : command.title}
+              aria-disabled={here ? undefined : true}
+              aria-describedby={why ? whyId : undefined}
+              onClick={() => {
+                if (here) void commands.invoke(id);
+              }}
+              style={
+                here ? iconButtonStyle : { ...iconButtonStyle, ...greyedStyle }
+              }
+            >
+              <Icon name={icon} size={16} />
+            </button>
+            {why && <WhyNote id={whyId} text={why} />}
+          </Fragment>
         );
       })}
     </div>
@@ -408,6 +432,8 @@ const iconButtonStyle: CSSProperties = {
   color: "var(--pg-text-primary)",
   cursor: "pointer",
 };
+
+const greyedStyle: CSSProperties = { opacity: 0.5, cursor: "default" };
 
 const chooserStyle: CSSProperties = {
   display: "inline-flex",

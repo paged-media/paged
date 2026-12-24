@@ -78,6 +78,7 @@ import { pickFiles } from "../document/shell-file-picker";
 import { pageDoorsOf } from "../plugins/plugin-pages";
 import { cockpitActionsOf } from "@paged-media/shell";
 import { APP_KEYBINDINGS, buildAppCommands } from "../commands/app";
+import { onDocumentStepsChange } from "../commands/app/undo-steps";
 import {
   arrangeSelection,
   buildObjectCommands,
@@ -294,6 +295,9 @@ export function registerCanvasCommands({
       }
       void client.redo();
     },
+    onUndoStepsChange: (listener) => ({
+      dispose: onDocumentStepsChange(client, listener),
+    }),
     // File ▸ Open PDF… — pick a `.pdf` and route it to the paged.pdf
     // importer (pdf.js reconstruction → host.nativeDocument.open). The
     // menu-driven counterpart to drag-drop; resolves the importer by the

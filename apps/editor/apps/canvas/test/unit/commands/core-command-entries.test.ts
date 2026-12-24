@@ -142,7 +142,9 @@ describe("the typed core command doors", () => {
       "command:paged.core.setConditionVisible",
       "command:paged.core.deleteTable",
     );
-    const registry = createCommandRegistry(() => null);
+    const registry = createCommandRegistry(() => ({
+      document: { handle: { pageCount: 1 } },
+    }));
     for (const c of buildCoreCommandEntries()) registry.register(c);
     for (const entry of CORE_COMMAND_ENTRIES) {
       opened.length = 0;

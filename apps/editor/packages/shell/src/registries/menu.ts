@@ -19,6 +19,7 @@
 
 import type * as Api from "@paged-media/plugin-api";
 
+import type { CommandApplicability } from "../chrome/applicability";
 import type { Disposable, Registrable, VisibilityPredicate } from "./types";
 
 /**
@@ -98,6 +99,10 @@ export interface RouteContribution {
   groupLabel?: string;
   /** Whether the row applies here; the bar greys it otherwise (ADR 249). */
   when?: VisibilityPredicate;
+  /** The row's own state and reason, asked once its `when` holds and its
+   *  command applies: Edit ▸ Undo with nothing to undo. It greys the row
+   *  only; the command still runs from its key. */
+  applicability?: (state: unknown) => CommandApplicability;
   /** A label computed from application state at render ("Undo Brush
    *  stroke"). `null` or a throw ⇒ `label`. */
   labelFor?: (state: unknown) => string | null;
@@ -137,7 +142,7 @@ export interface RouteContribution {
  *  the command, not in the placement tables. */
 export type RouteBehaviour = Pick<
   RouteContribution,
-  "when" | "checked" | "labelFor"
+  "when" | "applicability" | "checked" | "labelFor"
 >;
 
 /** Where a route sits and how it reads, without its behaviour: one row of
@@ -184,6 +189,10 @@ export interface MenuItemContribution extends Omit<ContractMenuItem, "when"> {
    * (function evaluated against application state; DSL string is
    * inert until the evaluator lands in a later step). */
   when?: VisibilityPredicate;
+
+  /** The row's own state and reason
+   *  ({@link RouteContribution.applicability}). */
+  applicability?: (state: unknown) => CommandApplicability;
 
   /** v66 — a label computed from application state at render ("Undo
    *  Brush stroke"). `null` / absent ⇒ the path's own label. Evaluated

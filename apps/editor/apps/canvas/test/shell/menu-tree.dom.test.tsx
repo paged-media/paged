@@ -213,7 +213,7 @@ function leafLine(leaf: MenuLeaf, strings: Strings, state: unknown): string {
   }
   if (leaf.disabled) parts.push("(soon)");
   if (leaf.kind === "label") parts.push("(label line)");
-  if (leaf.when) parts.push("(when)");
+  if (leaf.when || leaf.applicability) parts.push("(when)");
   if (leaf.icon) parts.push(`icon ${leaf.icon}`);
   if (leaf.accelerator) parts.push(`key ${leaf.accelerator}`);
   parts.push(
