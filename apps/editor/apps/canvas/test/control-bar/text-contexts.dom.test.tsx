@@ -398,6 +398,19 @@ describe("DL-09.17 — the text range: target, face, ink, Local with its reset, 
   });
 });
 
+describe("text that names no paragraph style", () => {
+  test("the select names the style it is set in, not a blank", async () => {
+    const h = await mount();
+    const storyId = h.scene.otherStory;
+    await h.selectText(storyId, 0, 7);
+    await h.settle();
+    expect(
+      await h.get(`storyRange:${storyId}@0..7`, "appliedParagraphStyle"),
+    ).toEqual({ type: "text", value: "" });
+    expect(shown(select(h, "paragraph-style"))).toBe("[No paragraph style]");
+  });
+});
+
 describe("DL-09.18 — mixed text: Mixed apart from unresolved and Auto", () => {
   /** "Field" 20 pt, "on paper" in a second family. */
   const mixed = sceneWith(async (m, storyId) => {

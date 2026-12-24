@@ -64,6 +64,9 @@ export function TextSelect(props: {
   options: ReadonlyArray<readonly [string, string]>;
   /** The words for a value not in `options`. */
   nameOf?: (value: string) => string;
+  /** The value an empty reading stands for (text that names no style has
+   *  [No paragraph style]). */
+  unset?: string;
   width?: number;
   /** Shown before the select (a colour chip, a warning mark). */
   before?: ReactNode;
@@ -74,7 +77,12 @@ export function TextSelect(props: {
   const { contentSelection } = useContentSelection();
   const reading = readingOf(props.field, !!contentSelection);
   const commit = props.field.commit;
-  const value = reading.kind === "value" ? reading.value : NONE;
+  const value =
+    reading.kind !== "value"
+      ? NONE
+      : reading.value === "" && props.field.state.state === "value"
+        ? (props.unset ?? "")
+        : reading.value;
   const known = props.options.some(([v]) => v === value);
   return (
     <span style={wrap}>

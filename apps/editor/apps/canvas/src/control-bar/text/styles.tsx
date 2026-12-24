@@ -32,7 +32,7 @@ import {
 } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
 
-import { cleanStyleName, useStyleRows } from "../fields";
+import { cleanStyleName, NO_PARAGRAPH_STYLE, useStyleRows } from "../fields";
 import { PICK } from "./picker-messages";
 import { TextSelect } from "./select";
 
@@ -53,6 +53,7 @@ export function ParagraphStyle() {
       field={field}
       label={strings.t(PICK.paragraphStyle)}
       testId="paragraph-style"
+      unset={NO_PARAGRAPH_STYLE}
       options={rows.map((r) => [r.selfId, cleanStyleName(r.name)] as const)}
       nameOf={(v) => cleanStyleName(v.replace(/^ParagraphStyle\//, ""))}
       width={124}
