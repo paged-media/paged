@@ -82,7 +82,7 @@ const M = defineMessages("refusal", {
   propertyNotOn: "{name} does not apply to {node}.",
   thisObject: "this object",
   notAvailableFor: "{subject} is not available for these objects yet.",
-  engineCannot: "The engine cannot do this with these objects yet.",
+  engineCannot: "This cannot be done with these objects yet.",
 });
 
 /** A kind or code's sentence, or null when it has none. */
@@ -167,8 +167,8 @@ function fromJson(json: string, subject: string | undefined): string | null {
 /**
  * A refusal as one sentence for the panel. `raw` is whatever the layer
  * handed over: a log line, an Error, an engine error or its JSON, a write
- * result. `subject` names the action, for the refusals that do not ("The
- * engine cannot do this" becomes "Intersect is not available…").
+ * result. `subject` names the action, for the refusals that do not ("This
+ * cannot be done" becomes "Intersect is not available…").
  */
 export function refusalText(raw: unknown, subject?: string): string {
   if (raw == null) return nothing();

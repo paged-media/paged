@@ -192,6 +192,14 @@ function OriginalLink({ frame }: { frame: ElementId }) {
   const id = String((frame as unknown as { id?: unknown }).id ?? "");
   const link = links?.find((l) => l.hostSelfId === id) ?? null;
   if (!link?.uri) return null;
+  // A picture whose bytes are the document's own has no file to name; its
+  // `inline:` address is the engine's (the Links panel names it by its frame).
+  if (link.uri.startsWith("inline:"))
+    return (
+      <span className="pg-bar-note" data-frame-link="inline" style={linkStyle}>
+        {strings.t(FRAME_CONTENT.embeddedPicture)}
+      </span>
+    );
   const name = fileNameOf(link.uri);
   return (
     <span

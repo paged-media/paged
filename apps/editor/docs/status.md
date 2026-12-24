@@ -21,7 +21,7 @@ What the editor ships, what is under way and what it does not do. How the parts 
   decisions in [ADR 1248](adr/1248-direct-layout-decisions.md)); every study is claimed by a test
   (`scripts/dl-coverage.mjs`, [ADR 1249](adr/1249-direct-layout-coverage.md)).
 - **Documents.** Open `.idml`, `.paged` and every format a module's importer claims; New
-  document; Save as `.paged` and Save As IDML; exports through the export dialog and every
+  document; Save as `.paged` and Export IDML copy; exports through the export dialog and every
   module's exporter. The save status, the recovery journal, drop intent and the compatibility
   report follow the interaction contract (ADRs 1203–1205, 1222).
 - **Built-in modules.** Nine bundles (`apps/canvas/src/plugins/plugin-bundle-table.ts`): draw, web,

@@ -15,6 +15,13 @@ import { createElement } from "react";
 import type { FrameSurfaceProps } from "@paged-media/plugin-api";
 
 import type { GridScene } from "../../sheet-host-model/src";
+import {
+  BUILT_IN_LOCALES,
+  createStrings,
+  setActiveStrings,
+  StringsProvider,
+} from "@paged-media/strings";
+
 import type { DataToolsApi, EntryAlert } from "../src/data-tools";
 import type {
   FilterColumnValues,
@@ -180,7 +187,7 @@ describe("entry alert card [sheet.validation.enforce]", () => {
     expect(r.queryByTestId("sheet-entry-alert")).toBeNull();
   });
 
-  it("a warning asks Continue? with Yes / No / Cancel", () => {
+  it("a warning asks whether to keep the entry, edit it again or discard it", () => {
     const { session, answers } = alertSession({
       style: "warning",
       title: "Check",
@@ -191,13 +198,54 @@ describe("entry alert card [sheet.validation.enforce]", () => {
       createElement(makeSheetFrameSurface(session).bar, props()),
     );
     expect(r.getByTestId("sheet-entry-alert").textContent).toContain(
-      "Continue?",
+      "Keep this entry?",
     );
+    expect(
+      ["yes", "no", "cancel"].map(
+        (id) => r.getByTestId(`sheet-entry-alert-${id}`).textContent,
+      ),
+    ).toEqual(["Keep entry", "Edit again", "Discard entry"]);
     fireEvent.click(r.getByTestId("sheet-entry-alert-no"));
     expect(answers).toEqual(["no"]);
   });
 
-  it("a protected cell shows OK only", () => {
+  it("a rule without words of its own gets Paged's", () => {
+    const { session } = alertSession({
+      style: "stop",
+      title: "Microsoft Excel",
+      message:
+        "This value doesn't match the data validation restrictions defined for this cell.",
+      protected: false,
+    });
+    const r = render(
+      createElement(makeSheetFrameSurface(session).bar, props()),
+    );
+    const card = r.getByTestId("sheet-entry-alert");
+    expect(card.getAttribute("aria-label")).toBe("This entry is not allowed");
+    expect(card.textContent).not.toContain("Microsoft");
+  });
+
+  it("speaks German", () => {
+    const { session } = alertSession({
+      style: "warning",
+      title: "",
+      message: "",
+      protected: false,
+    });
+    const r = render(
+      createElement(
+        StringsProvider,
+        { strings: createStrings("de", BUILT_IN_LOCALES.de) },
+        createElement(makeSheetFrameSurface(session).bar, props()),
+      ),
+    );
+    expect(r.getByTestId("sheet-entry-alert").textContent).toContain(
+      "Diese Eingabe behalten?",
+    );
+    setActiveStrings(createStrings());
+  });
+
+  it("a protected cell shows Close only", () => {
     const { session, answers } = alertSession({
       style: "information",
       title: "Protected cell",

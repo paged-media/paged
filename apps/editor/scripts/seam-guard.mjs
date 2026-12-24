@@ -54,13 +54,7 @@ const MATRIX = join(CANVAS, "tests/e2e/harness/capabilities.ts");
 /** seam text (substring, as it appears in a user-facing string)
  *  -> { op } the wire capability it waits on, or
  *     { reason } when it waits on something that is not a wire op. */
-const SEAMS = [
-  {
-    text: "{hint} — awaiting engine support",
-    reason:
-      "the Pathfinder panel's per-op hints: a MESSAGE with a {hint} parameter, so the seam text is per-row and the op it waits on differs by row. The individual ops are covered by the capability matrix through pathfinder-panel's own spec rather than by a string match here",
-  },
-];
+const SEAMS = [];
 
 const walk = (dir, out = []) => {
   for (const entry of readdirSync(dir)) {

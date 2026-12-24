@@ -78,7 +78,7 @@ const M = defineMessages("app.variants", {
   appliedOpen:
     "{count, plural, one {# shared change} other {# shared changes}} applied to {name}. Undo takes the step back; Save keeps it.",
   moved: "{name} was changed since the review. Review its changes again.",
-  noEngine: "a second engine is not available here",
+  noEngine: "other versions cannot be opened here",
   appliedMessage: "Apply shared changes from main",
 });
 

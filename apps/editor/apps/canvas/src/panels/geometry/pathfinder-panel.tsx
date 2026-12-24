@@ -35,37 +35,20 @@
 import { useState } from "react";
 
 import { Tab, TabList } from "@paged-media/panel-kit";
-import { useSelection, Icon } from "@paged-media/shell";
+import { useSelection } from "@paged-media/shell";
 
 import { CoreCommandButton } from "../../commands/core-command-dialog";
 import { CORE_COMMAND_ENTRIES } from "../../commands/core-command-entries";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import { KitSelect } from "@paged-media/ui";
 
 import { PathfinderCombine } from "./pathfinder-combine";
 
 const M = defineMessages("app.pathfinderPanel", {
   combine: "Combine",
   editPath: "Edit path",
-  convert: "Convert",
   sections: "Pathfinder",
-  toRectangle: "Convert to rectangle",
-  toEllipse: "Convert to ellipse",
-  toPolygon: "Convert to polygon",
-  toLine: "Convert to line",
-  seam: "{hint} — awaiting engine support",
   paths: "Paths",
-  convertShape: "Convert shape",
-  corner: "Corner",
-  cornerSample: "Rounded · 4 pt",
 });
-
-const SHAPES = [
-  { icon: "tool-rectangle", hint: M.toRectangle },
-  { icon: "tool-ellipse", hint: M.toEllipse },
-  { icon: "tool-polygon", hint: M.toPolygon },
-  { icon: "tool-line", hint: M.toLine },
-];
 
 // The path verbs plus opacity mask and step-and-repeat (their menu groups
 // split when the Object menu got real submenus).
@@ -73,12 +56,11 @@ const PATH_ENTRIES = CORE_COMMAND_ENTRIES.filter(
   (e) => e.group === "path" || e.group === "clip" || e.group === "duplicate",
 );
 
-type Section = "combine" | "edit" | "convert";
+type Section = "combine" | "edit";
 
 const SECTIONS: [Section, string][] = [
   ["combine", M.combine],
   ["edit", M.editPath],
-  ["convert", M.convert],
 ];
 
 export function PathfinderPanel() {
@@ -136,40 +118,6 @@ export function PathfinderPanel() {
                 prefill={e.prefill}
               />
             ))}
-          </div>
-        </>
-      ) : null}
-      {section === "convert" ? (
-        <>
-          {/* Engine gap — no convert-shape / corner-option Operations. */}
-          <div className="pg-label">{strings.t(M.convertShape)}</div>
-          <div className="flex gap-[5px]" data-convert-shape-seam>
-            {SHAPES.map((s) => (
-              <button
-                key={s.icon}
-                type="button"
-                disabled
-                data-seam
-                title={strings.t(M.seam, { hint: strings.t(s.hint) })}
-                className="w-[34px] h-[30px] rounded-[6px] border border-input bg-background text-muted-foreground opacity-55 flex items-center justify-center"
-              >
-                <Icon name={s.icon} size={16} />
-              </button>
-            ))}
-          </div>
-          <div className="grid grid-cols-[84px_1fr] items-center gap-2">
-            <span className="text-xs text-muted-foreground">
-              {strings.t(M.corner)}
-            </span>
-            <KitSelect
-              aria-label={strings.t(M.corner)}
-              value=""
-              soft
-              disabled
-              data-seam
-            >
-              <option value="">{strings.t(M.cornerSample)}</option>
-            </KitSelect>
           </div>
         </>
       ) : null}

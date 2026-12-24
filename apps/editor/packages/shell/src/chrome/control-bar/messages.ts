@@ -51,8 +51,7 @@ export const CONTROL_BAR = defineMessages("shell.controlBar", {
   auto: "Auto",
   unresolved: "Not read yet",
   unresolvedTitle: "{name}: not read yet; nothing is written until it is",
-  resetUnavailable:
-    "Reset needs the engine's clearProperty (protocol 91); this engine does not offer it",
+  resetUnavailable: "This value cannot be reset here",
   failed: "These controls stopped working; the document is unchanged",
   reload: "Reload controls",
   unavailable: "Controls unavailable",

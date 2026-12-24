@@ -25,6 +25,8 @@
 // the others', and — once the user asks to render
 // them — the records whose preview oversets. Pure: values in, findings out.
 
+import { formatFixed } from "@paged-media/strings";
+
 export type OutlierKind = "long" | "missing" | "ratio" | "overflow";
 
 /** Why the picture a value names cannot be had, so it is a missing link:
@@ -211,5 +213,5 @@ export function ratioText(r: number): string {
   ];
   for (const [w, h] of common)
     if (Math.abs(r - w / h) < 0.02) return `${w}:${h}`;
-  return r >= 1 ? `${r.toFixed(2)}:1` : `1:${(1 / r).toFixed(2)}`;
+  return r >= 1 ? `${formatFixed(r, 2)}:1` : `1:${formatFixed(1 / r, 2)}`;
 }

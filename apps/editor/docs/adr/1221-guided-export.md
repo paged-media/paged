@@ -125,6 +125,9 @@ snapshot.
 Amended 2026-12-18 by Direct Layout track PN-2e (18.05, 18.11, 19.04, 19.11), see
 [ADR 1248](1248-direct-layout-decisions.md).
 
+Since 2026-12-24 the dialog and every row that opens it read Document setup… (ADR 1248, amendment
+of that date); the command and the menu addresses below are unchanged.
+
 Document setup, Margins and columns, Color settings and Theme are no longer panels: they are the
 sections of one wide dialog, File ▸ Publication setup… (`paged.file.publicationSetup`, also the
 document's name in the breadcrumb). Their panel ids are retired by id (`deprecated-ids.json`,

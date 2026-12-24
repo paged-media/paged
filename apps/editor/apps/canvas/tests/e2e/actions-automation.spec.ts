@@ -143,8 +143,8 @@ test.describe("Actions record what you meant (PX4, ADR 1240)", () => {
     ).toBeVisible();
     // Both steps are portable: the selection was recorded as an intent.
     await expect(panel(page).locator("[data-actions-verdict]")).toHaveText([
-      "portable",
-      "portable",
+      "any document",
+      "any document",
     ]);
 
     // Another selection: the front and the free rectangle.
@@ -251,8 +251,8 @@ test.describe("Actions record what you meant (PX4, ADR 1240)", () => {
     await expect(steps.nth(1)).toContainText("keeping the top left corner");
     // Recorded as intents on the selection: no ids, nothing uncaptured.
     await expect(panel(page).locator("[data-actions-verdict]")).toHaveText([
-      "portable",
-      "portable",
+      "any document",
+      "any document",
     ]);
     const done = (await elementPageRectPt(page, A.free.id))!;
     const dx = moved.left - freeBefore.left;
@@ -401,7 +401,7 @@ test.describe("Actions record what you meant (PX4, ADR 1240)", () => {
       panel(page).locator(`[data-actions-detail="${id}"]`),
     ).toBeVisible();
     await expect(panel(page).locator("[data-actions-verdict]")).toHaveText([
-      "doc ids",
+      "one document",
     ]);
     await panel(page).locator("[data-actions-include-docbound]").check();
     // The back rectangle goes.

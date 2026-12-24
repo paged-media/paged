@@ -169,7 +169,7 @@ export const CONTRACT_WORDS = defineMessages("app.contractCheck", {
   templatePanel: "Template",
   contractPanel: "Publication contract",
   checking: "Checking the document against its contract…",
-  engineFailed: "The engine could not check the contract: {error}",
+  engineFailed: "The contract could not be checked: {error}",
   rulesToReview:
     "{count, plural, one {# rule group is} other {# rule groups are}} still to review.",
   excepted: "Exception by {by}: {reason}. {text}",

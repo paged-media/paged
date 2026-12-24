@@ -55,6 +55,12 @@ repeated here.
 - **Editor:** keyboard shortcuts resolve by keyboard layout; the locale follows the
   browser; a panel or dialog that fails no longer takes the editor with it; a refused
   mutation is reported.
+- **Editor:** plainer words. One name for one thing in menus and dialogs (Document setup…, All
+  panels…, Keyboard shortcuts); panels no longer speak of the engine or show controls that
+  cannot work yet; dialog buttons name their action instead of OK; technical error text stands
+  behind Details; readouts follow the language's decimal separator.
+- **Sheet:** the entry alert, Data validation, Filter, Sort, Goal Seek, New comment and Paste
+  special are translated, with Paged's own wording.
 - **Sheet:** a non-finite result is `#NUM!`; names and case folding work in every script;
   F4 leaves function names alone.
 - **Editor:** the first save of a document asks where it goes; a document opened from the

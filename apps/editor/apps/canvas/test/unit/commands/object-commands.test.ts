@@ -704,7 +704,7 @@ describe("Nudge ×8", () => {
     expect(h.reports).toEqual([
       [
         "error",
-        "Nudge refused: the engine reports no geometry for rectangle uA, so there is no position to move.",
+        "Nudge refused: the position of rectangle uA is not known, so it cannot be moved.",
       ],
     ]);
   });

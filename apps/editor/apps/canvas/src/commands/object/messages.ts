@@ -65,13 +65,12 @@ export const M = defineMessages("app.objectCommands", {
   clipNotFree:
     "{item} is not a free object on the page (it may already be inside a clipping path).",
   clipTopmost:
-    "the topmost object, {item}, cannot be a clipping path — the engine clips only by a rectangle, an ellipse or a path. Bring one of those to the front of the selection.",
+    "the topmost object, {item}, cannot be a clipping path; only a rectangle, an ellipse or a path can. Bring one of those to the front of the selection.",
   clipGrouped:
     "{item} is inside {group}; a clipping mask groups objects of one level. Select {group} instead, or ungroup it first.",
   noDocument: "no document loaded",
   lockedNode: "{node} is locked — unlock it to {action}",
   notPermitted: "the template does not permit {permission} on {target}",
-  engineRefused: "the engine refused the operation",
   layerLimit:
     "Arrange is within a layer. This document has {count} layers, and the renderer sorts by layer before stacking order — an item on a higher layer still paints above the one you moved. Move it between layers to change that (InDesign's model).",
   treeUnreadableNothingRemoved:
@@ -79,8 +78,7 @@ export const M = defineMessages("app.objectCommands", {
   treeUnreadable: "the document structure could not be read.",
   treeUnreadableGroups:
     "the document structure could not be read, so a group and its own members could not be told apart.",
-  noGeometry:
-    "the engine reports no geometry for {item}, so there is no position to move.",
+  noGeometry: "the position of {item} is not known, so it cannot be moved.",
   notInDocument: "{item} is not in the document.",
   positionUnreadable: "the selection's position could not be read",
   treeUnreadableTopmost:

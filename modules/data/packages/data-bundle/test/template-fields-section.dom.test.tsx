@@ -52,7 +52,7 @@ function stub(targets: TemplateFieldTarget[]) {
         records: 3,
         undoSteps: 2,
         problems: [],
-        message: "Catalogue: 2 page(s) from 3 record(s).",
+        message: "Catalog: 2 page(s) from 3 record(s).",
       };
     },
   } as unknown as DataSourceSession;
@@ -139,7 +139,7 @@ describe("the Template fields section", () => {
       { query: "q", mode: "perGroup", by: ["cat", "brand"] },
     ]);
     expect(container.querySelector("[data-catalogue-msg]")?.textContent).toBe(
-      "Catalogue: 2 page(s) from 3 record(s).",
+      "Catalog: 2 page(s) from 3 record(s).",
     );
   });
 });

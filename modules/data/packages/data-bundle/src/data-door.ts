@@ -9,6 +9,8 @@
 // the guard (`query/sql.ts`), and a binding is the module's own property
 // binding (`addPropertyBinding`, ADR 558).
 
+import { t as say } from "@paged-media/strings";
+import { ENGINE } from "./messages";
 import type {
   ActionStep,
   DataAssetColumn,
@@ -165,9 +167,6 @@ function namesTable(sql: string, table: string): boolean {
   );
 }
 
-const NO_RECORDS =
-  "the data engine has no records door — rebuild it (`bash scripts/build-wasm.sh`)";
-
 /** More rows than a store holds: a window without an end (a wasm `usize`). */
 const ALL_ROWS = 0xffff_ffff;
 
@@ -208,7 +207,7 @@ export function createDataDoor(deps: DataDoorDeps): DataDoor {
   const store = async () => {
     const d = await deps.ensureStore();
     if (!d.records || !d.edit || !d.queryRecords || !d.queryWindow)
-      throw new Error(NO_RECORDS);
+      throw new Error(say(ENGINE.outdated));
     return d as Required<QueryHandle>;
   };
   const guarded = (sql: string) => {

@@ -29,6 +29,7 @@
 // Fixtures are built in code (the test kit's IDML builder): the editor's
 // Playwright lane in CI cannot check out the private corpus.
 
+import { shownLeaf } from "../../menu-words";
 import { expect, type Page } from "@playwright/test";
 
 import {
@@ -549,6 +550,7 @@ export function domPathOf(row: MenuRow): string {
   // A computed label (labelFor) replaces the leaf; a relocated Insert
   // verb keeps its relocated name.
   if (row.label !== registered) segs[segs.length - 1] = row.label;
+  else segs[segs.length - 1] = shownLeaf(segs[segs.length - 1]);
   return segs.join("/");
 }
 

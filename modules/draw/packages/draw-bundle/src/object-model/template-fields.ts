@@ -76,7 +76,7 @@ const P = defineMessages("draw.templateField", {
   writeRefused: "the write was refused",
   notPermitted: "not permitted: {permission} on {target}",
   locked: "{node} is locked",
-  engineRefused: "the engine refused the write",
+  engineRefused: "the change couldn't be made",
   chooseColour: "choose a color",
   notOneColour: `"{value}" is not one of this field's colors`,
   chooseStyle: "choose a style",

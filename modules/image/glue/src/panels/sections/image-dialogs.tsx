@@ -24,11 +24,11 @@ const M = defineMessages("image.dialogs", {
   ppi: "pixels/inch",
   unit: "Unit",
   inches: "Inches",
-  centimetres: "Centimetres",
-  millimetres: "Millimetres",
+  centimetres: "Centimeters",
+  millimetres: "Millimeters",
   constrain: "Constrain proportions",
   resample: "Resample",
-  nearest: "Nearest neighbour (hard edges)",
+  nearest: "Nearest neighbor (hard edges)",
   mitchell: "Mitchell (smooth)",
   lanczos: "Lanczos 3 (sharper)",
   resampleGpuOnly:
@@ -38,7 +38,10 @@ const M = defineMessages("image.dialogs", {
     "size as one undo step. With it off, the pixels stay and only the " +
     "resolution changes, so the printed size follows. PNG and JPEG exports " +
     "carry the resolution.",
-  ok: "OK",
+  resizeButton: "Resize",
+  trimButton: "Trim",
+  rotateButton: "Rotate",
+  convertButton: "Convert",
   cancel: "Cancel",
   trim: "Trim",
   basedOn: "Based on",
@@ -53,7 +56,7 @@ const M = defineMessages("image.dialogs", {
   clockwise: "° clockwise",
   counterClockwise: "° counter-clockwise",
   rotateNote:
-    "Turns every layer and mask about the centre; the canvas grows to hold " +
+    "Turns every layer and mask about the center; the canvas grows to hold " +
     "the corners, which are transparent. Quarter turns are exact; any other " +
     "angle is resampled on the GPU. One undo step.",
   indexedColor: "Indexed color",
@@ -78,11 +81,14 @@ const dialogStyle = {
 const title = { fontWeight: 600, marginBottom: space[1] } as const;
 
 function Buttons({
+  okLabel,
   okDisabled,
   okAttr,
   onOk,
   onCancel,
 }: {
+  /** What the button does ("Resize"), a message key. */
+  okLabel: string;
   okDisabled: boolean;
   okAttr: Record<string, string>;
   onOk: () => void;
@@ -94,7 +100,7 @@ function Buttons({
         {t(M.cancel)}
       </button>
       <button type="button" {...okAttr} disabled={okDisabled} onClick={onOk}>
-        {t(M.ok)}
+        {t(okLabel)}
       </button>
     </div>
   );
@@ -282,6 +288,7 @@ export function ImageSizeDialog({
         </FieldSelect>
       </div>
       <Buttons
+        okLabel={M.resizeButton}
         okDisabled={okDisabled}
         okAttr={{ "data-image-resize-apply": "" }}
         onOk={() => {
@@ -336,6 +343,7 @@ export function TrimDialog({
         ))}
       </fieldset>
       <Buttons
+        okLabel={M.trimButton}
         okDisabled={busy}
         okAttr={{ "data-image-trim-apply": "" }}
         onOk={() => onTrim(by)}
@@ -403,6 +411,7 @@ export function RotateDialog({
         </label>
       </div>
       <Buttons
+        okLabel={M.rotateButton}
         okDisabled={busy || !Number.isFinite(angle) || (!gpu && !quarter)}
         okAttr={{ "data-image-rotate-apply": "" }}
         onOk={() => onRotate(cw ? angle : -angle)}
@@ -465,6 +474,7 @@ export function IndexedColorDialog({
         />
       </div>
       <Buttons
+        okLabel={M.convertButton}
         okDisabled={busy}
         okAttr={{ "data-image-indexed-apply": "" }}
         onOk={() => onApply(palette, colours)}

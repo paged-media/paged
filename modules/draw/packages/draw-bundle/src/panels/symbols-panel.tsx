@@ -156,7 +156,7 @@ const M = defineMessages("draw.symbolsPanel", {
   guideBottom: "Bottom",
   apply: "Apply",
   optionsHint:
-    "Guides are insets from the symbol's edges: scaling an instance keeps the corners at their size and stretches the edges and the centre. Drag them on the canvas with the 9-Slice Guides tool.",
+    "Guides are insets from the symbol's edges: scaling an instance keeps the corners at their size and stretches the edges and the center. Drag them on the canvas with the 9-Slice Guides tool.",
   noteEngine:
     "Symbols are kept by the document: an instance draws its symbol, text, gradients and placed images included, and Redefine updates every instance at once. Reset transform returns the selected instance to the symbol's own size and angle where it is. Break link turns an instance back into ordinary artwork. Every action can be undone. IDML has no symbols: an exported file carries the artwork, and reopening it in paged brings the instances back.",
 });

@@ -300,40 +300,9 @@ function ApplyMaster({ map, master }: { map: PageMap; master: MapMaster }) {
           </ul>
         </div>
       ) : null}
-      <fieldset style={{ border: "none", padding: 0, margin: "6px 0" }}>
-        <legend style={s.heading}>{strings.t(MM.overridePolicy)}</legend>
-        <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
-          <input
-            type="radio"
-            name={`policy-${master.id}`}
-            checked
-            readOnly
-            data-policy="keep"
-          />
-          {strings.t(MM.keepOverrides)}
-        </label>
-        <label
-          style={{
-            display: "flex",
-            gap: 4,
-            alignItems: "center",
-            opacity: 0.6,
-          }}
-          title={strings.t(MM.dropOverridesGate)}
-        >
-          <input
-            type="radio"
-            name={`policy-${master.id}`}
-            disabled
-            data-policy="remove"
-            aria-describedby={`policy-gate-${master.id}`}
-          />
-          {strings.t(MM.dropOverrides)}
-        </label>
-        <p id={`policy-gate-${master.id}`} style={s.note}>
-          {strings.t(MM.dropOverridesGate)}
-        </p>
-      </fieldset>
+      <p data-policy="keep" style={s.note}>
+        {strings.t(MM.keepOverrides)}
+      </p>
       {keptCount > 0 ? (
         <p data-apply-overrides-kept style={s.note}>
           {strings.t(MM.overridesKept, {

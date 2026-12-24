@@ -25,6 +25,7 @@
 // once too and moves the thumb. Escape during a drag puts the stored value
 // back and commits nothing.
 
+import { formatFixed } from "@paged-media/strings";
 import { Slider } from "@paged-media/panel-kit";
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
@@ -90,7 +91,7 @@ export function SliderField(props: SliderFieldProps) {
   const drags = useRef(0);
   const shown = draft ?? value;
   const text = (v: number) =>
-    `${v.toFixed(precision)}${suffix ? ` ${suffix}` : ""}`;
+    `${formatFixed(v, precision)}${suffix ? ` ${suffix}` : ""}`;
 
   const begin = () => {
     if (dragRef.current) return dragRef.current.key;

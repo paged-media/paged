@@ -470,7 +470,7 @@ describe("Bookmarks", () => {
     await h.click(q(h, `[data-list-row="${gone}"]`)!);
     expect(q(h, "[data-retarget-bookmark]")).toBeNull();
     expect(q(h, "[data-retarget-gated]")!.textContent).toContain(
-      "needs an engine operation this version does not have",
+      "Bookmark the page again, then move these bookmarks under the new one",
     );
   });
 
@@ -636,15 +636,10 @@ describe("Hyperlinks", () => {
         },
       },
     ] as never);
-    // An anchor is no choice here, and the reason is in words.
-    const anchor = q<HTMLOptionElement>(
-      h,
-      '[data-new-link] [data-link-kind] option[value="anchor"]',
-    )!;
-    expect(anchor.disabled).toBe(true);
-    expect(q(h, "[data-new-link] [data-anchor-gated]")!.textContent).toContain(
-      "the engine has no operation that aims a link at an anchor",
-    );
+    // An anchor is no choice here: a link to one cannot be made.
+    expect(
+      q(h, '[data-new-link] [data-link-kind] option[value="anchor"]'),
+    ).toBeNull();
   });
 
   test("a change can go to every link to the same place in one step; Open site opens only on a click; Delete removes the link", async () => {

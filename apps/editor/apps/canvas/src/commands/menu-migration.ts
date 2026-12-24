@@ -1455,7 +1455,7 @@ export function hostMenuMoves(): Array<{
 
 /** A menu path as the menu shows it in each locale, segment by segment
  *  through the menu's own words (`menu.<segment>`): "Edit › Go to page…",
- *  "Bearbeiten › Gehe zu Seite…". One entry per distinct spelling. */
+ *  "Bearbeiten › Gehe zu Seite …". One entry per distinct spelling. */
 export function menuPathAliases(
   path: string,
   locales: readonly Strings[],

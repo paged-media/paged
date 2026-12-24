@@ -214,7 +214,7 @@ export async function applyShaperStroke(
 // ------------------------------------------------------------- command
 
 const M = defineMessages("draw.shaper", {
-  stroke: "Shaper: recognise a stroke",
+  stroke: "Shaper: recognize a stroke",
 });
 
 const pointsOf = (v: unknown): [number, number][] =>

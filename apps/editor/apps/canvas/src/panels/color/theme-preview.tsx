@@ -48,8 +48,6 @@ const M = defineMessages("app.themePreview", {
   proposed: "Proposed",
   noSlot: "none",
   slotValues: "Current {current} · Proposed {proposed}",
-  slotTints:
-    "Tints that follow this slot: not reported, the engine gives a swatch no theme link.",
   picture: "The viewed page with {name}",
   drawing: "Drawing the viewed page with this theme…",
   noPage: "No page is viewed, so no picture: the palette above is the preview.",
@@ -65,8 +63,7 @@ const M = defineMessages("app.themePreview", {
   followMinor: "Follow the body font: {styles}",
   affects:
     "The preview affects {count, plural, =0 {no text styles} one {# text style} other {# text styles}}.",
-  tintsGated:
-    "Linked tints are not counted: the engine does not report which swatches follow a theme slot.",
+  tints: "Swatches linked to a theme color change with it.",
   cancel: "Cancel",
   apply: "Apply theme",
 });
@@ -176,9 +173,6 @@ export function ThemePreview({
                       proposed: will ?? none,
                     })}
                   </span>
-                  <span data-theme-gated="slot-tints">
-                    {strings.t(M.slotTints)}
-                  </span>
                 </div>
               )}
             </li>
@@ -240,9 +234,9 @@ export function ThemePreview({
       </div>
       <div
         className="text-[11px] text-muted-foreground"
-        data-theme-gated="linked-tints"
+        data-theme-linked-tints=""
       >
-        {strings.t(M.tintsGated)}
+        {strings.t(M.tints)}
       </div>
 
       <div className="flex justify-end gap-2">

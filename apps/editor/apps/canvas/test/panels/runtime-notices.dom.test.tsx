@@ -110,7 +110,7 @@ describe("the CPU notice", () => {
     expect(notice("cpu")).toBeNull();
     await h.act(() => setGpu!(false));
     expect(notice("cpu")?.textContent).toContain(
-      "WebGPU is not available in this browser, so pages are drawn on the CPU at lower resolution.",
+      "WebGPU is not available in this browser, so pages are drawn without the graphics card. Large pages can take longer to appear.",
     );
     expect(notice("cpu")?.getAttribute("role")).toBe("status");
     await h.click(
@@ -127,7 +127,7 @@ describe("the CPU notice", () => {
     });
     await h.act(() => setGpu!(false));
     expect(notice("cpu")?.textContent).toContain(
-      "WebGPU ist in diesem Browser nicht verfügbar, daher werden die Seiten auf der CPU in geringerer Auflösung gezeichnet.",
+      "WebGPU ist in diesem Browser nicht verfügbar, daher werden Seiten ohne die Grafikkarte gezeichnet. Große Seiten erscheinen möglicherweise später.",
     );
     expect(notice("cpu")?.textContent).toContain("Ausblenden");
   });

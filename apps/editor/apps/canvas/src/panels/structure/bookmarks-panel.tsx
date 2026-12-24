@@ -93,7 +93,7 @@ const M = defineMessages("app.bookmarksPanel", {
   retarget: "Point at page {folio}",
   retargeted: "The bookmark goes to page {folio} now.",
   retargetGated:
-    "This bookmark has bookmarks under it. Re-aiming it needs an engine operation this version does not have: bookmark the page again and move them under the new one.",
+    "This bookmark has bookmarks under it, so its page cannot be changed. Bookmark the page again, then move these bookmarks under the new one.",
   missingLeftOut: "The PDF export leaves out a bookmark whose page is gone.",
   pdfIncluded: "The PDF export writes these bookmarks as its outline.",
   pdfHeadings:

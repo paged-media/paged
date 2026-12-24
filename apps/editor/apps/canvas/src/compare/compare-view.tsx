@@ -58,7 +58,7 @@ const M = defineMessages("app.compareDialog", {
   readOnly: "Read-only: nothing here changes the document.",
   loading: "Rendering…",
   failed: "Could not show it: {reason}",
-  noEngine: "a second engine is not available here",
+  noEngine: "other versions cannot be opened here",
   page: "Page {n} of {count}",
   previous: "Previous page",
   next: "Next page",

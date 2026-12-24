@@ -93,7 +93,7 @@ describe("refusalText", () => {
       "Intersect is not available for these objects yet.",
     );
     expect(refusalText(error)).toBe(
-      "The engine cannot do this with these objects yet.",
+      "This cannot be done with these objects yet.",
     );
     expect(refusalText("Mutation::PathfinderBoolean")).not.toContain("::");
   });

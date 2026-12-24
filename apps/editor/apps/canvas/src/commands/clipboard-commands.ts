@@ -89,7 +89,7 @@ const M = defineMessages("app.clipboardCommands", {
   duplicate: "Duplicate",
   refused: "{verb} refused: {reason}",
   needsItem: "{verb} needs a selected page item.",
-  noAnswer: "the engine did not answer",
+  noAnswer: "the selection could not be read",
   nothingToCopy: "nothing to copy",
   needsDocument: "{verb} needs an open document.",
   clipboardEmpty: "{verb}: the clipboard holds nothing to paste.",

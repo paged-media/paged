@@ -63,15 +63,12 @@ const M = defineMessages("app.swatchDefinition", {
   process: "Process",
   spot: "Spot",
   color: "Color",
-  usage: "Usage",
-  usageWaits:
-    "How many objects use this swatch is counted by a later engine version.",
   duplicate: "Duplicate",
   copyName: "{name} copy",
   delete: "Delete swatch",
   deleteQuestion: "Delete the swatch {name}?",
   deleteDetails:
-    "Objects that use it lose this color. Remove and replace, which re-colors them with another swatch, waits for the engine's swatch uses.",
+    "Objects that use it lose this color. To keep them colored, give them another swatch first.",
   reservedWhy:
     "{name} is reserved: every document has it, and its color cannot change. Duplicate it to make a color you can edit.",
   noEdits: "The active content type does not serve swatch edits",
@@ -309,10 +306,6 @@ export function SwatchDefinition({
           )}
         </div>
       )}
-      <div className="flex flex-col gap-1 text-xs" data-swatch-usage="gated">
-        <span style={muted}>{strings.t(M.usage)}</span>
-        <span>{strings.t(M.usageWaits)}</span>
-      </div>
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"

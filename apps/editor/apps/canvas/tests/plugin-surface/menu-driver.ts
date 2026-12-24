@@ -54,6 +54,8 @@
 
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { shownLeaf } from "../menu-words";
+
 /** The bar's fixed menus (chrome/menu/tree.ts `CORE_MENUS`). */
 const CORE_MENUS = [
   "File",
@@ -93,12 +95,12 @@ export function routeOf(path: string): MenuRoute {
     return {
       trigger: top,
       submenus: rest.slice(0, -1),
-      leaf: rest[rest.length - 1],
+      leaf: shownLeaf(rest[rest.length - 1]),
     };
   return {
     trigger: "Plugins",
     submenus: [top, ...rest.slice(0, -1)],
-    leaf: rest[rest.length - 1],
+    leaf: shownLeaf(rest[rest.length - 1]),
   };
 }
 
@@ -108,7 +110,7 @@ export function contextRouteOf(path: string): MenuRoute {
   return {
     trigger: top,
     submenus: rest.slice(0, -1),
-    leaf: rest[rest.length - 1],
+    leaf: shownLeaf(rest[rest.length - 1]),
   };
 }
 

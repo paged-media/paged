@@ -66,7 +66,7 @@
 // document default face, which is that same face in a new document) and is
 // not reported.
 
-import { defineMessages, t } from "@paged-media/strings";
+import { defineMessages, t, formatFixed } from "@paged-media/strings";
 import type {
   BundleHost,
   Disposable,
@@ -308,7 +308,7 @@ async function resolveFace(
           diagnostic: faceProblem(
             t(M.faceTooLarge, {
               family: rule.family,
-              size: (bytes.byteLength / MB).toFixed(1),
+              size: formatFixed(bytes.byteLength / MB, 1),
               limit: (ASSET_BUDGETS.maxFontFaceBytes / MB).toFixed(0),
             }),
           ),

@@ -42,6 +42,7 @@ import {
   defineMessages,
   t,
   useStrings,
+  formatFixed,
 } from "@paged-media/strings";
 import {
   About,
@@ -1140,11 +1141,11 @@ const CHANNELS = defineMessages("image.channels", {
   note: "Click a channel to load it as the selection, replacing the current one.",
   coverage:
     "The channel's values are the coverage directly, with no threshold, so " +
-    "a mid-grey channel selects at 50%. Luma is the Rec.709 luminance, the " +
+    "a mid-gray channel selects at 50%. Luma is the Rec.709 luminance, the " +
     "usual luminosity mask.",
   noView:
     "To view one channel on its own, use the eye beside it in the channel " +
-    "list below: the frame then shows that channel as grey, without " +
+    "list below: the frame then shows that channel as gray, without " +
     "changing the document.",
 });
 
@@ -1191,7 +1192,7 @@ export function ChannelsSection({
                     : t(CHANNELS.stats, {
                         min: String(c.min),
                         max: String(c.max),
-                        mean: c.mean.toFixed(1),
+                        mean: formatFixed(c.mean, 1),
                       })}
                 </span>
               </div>
@@ -1210,7 +1211,7 @@ export function ChannelsSection({
 
 /** Bytes → a compact "12.3 MB" for the history readout. */
 function mb(bytes: number): string {
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${formatFixed(bytes / (1024 * 1024), 1)} MB`;
 }
 
 const LAYERS = defineMessages("image.layers", {
@@ -1235,7 +1236,7 @@ const LAYERS = defineMessages("image.layers", {
   opacity: "Opacity",
   lock: "Lock pixels (paint, fills and bakes refuse; properties still move)",
   paintingMask:
-    "Painting the MASK (brush = foreground grey, eraser reveals) — click to " +
+    "Painting the MASK (brush = foreground gray, eraser reveals) — click to " +
     "paint the pixels",
   paintMask: "Paint this layer's mask instead of its pixels",
   maskApplying:
@@ -1919,7 +1920,7 @@ const P = defineMessages("image.panel", {
   stylize: "Stylize, blur & pixelate",
   galleryNote:
     "Each opens its dialog: every parameter of its kernel, previewed live on " +
-    "the canvas, applied with OK as one undo step. Median, Maximum and " +
+    "the canvas, applied with Apply as one undo step. Median, Maximum and " +
     "Minimum are with the rank filters; Average fills the selection with " +
     "its average color at once.",
   average: "Average",
@@ -1981,7 +1982,7 @@ const P = defineMessages("image.panel", {
 const GALLERY = defineMessages("image.gallery", {
   emboss: "Emboss",
   embossTitle:
-    "Directional relief. A flat region stays mid-grey, which is what makes " +
+    "Directional relief. A flat region stays mid-gray, which is what makes " +
     "it read as relief rather than as an edge map.",
   findEdges: "Find edges",
   findEdgesTitle:
@@ -1989,7 +1990,7 @@ const GALLERY = defineMessages("image.gallery", {
     "so an equal-luminance color edge still registers.",
   motionBlur: "Motion blur",
   motionBlurTitle:
-    "Directional blur along a line, centred on the pixel so the subject " +
+    "Directional blur along a line, centered on the pixel so the subject " +
     "smears symmetrically.",
   spinBlur: "Spin blur",
   spinBlurTitle:
@@ -2002,19 +2003,18 @@ const GALLERY = defineMessages("image.gallery", {
   mosaic: "Mosaic",
   mosaicTitle:
     "Pixelate by quantizing the source coordinate and sampling the cell " +
-    "centre — hard blocks, not smoothed steps.",
+    "center — hard blocks, not smoothed steps.",
   paintDaubs: "Paint daubs",
   paintDaubsTitle:
     "Kuwahara: takes the lowest-variance quadrant's mean, so a region " +
     "flattens toward paint while its boundary stays put.",
   posterEdges: "Poster edges",
   posterEdgesTitle:
-    "Posterised color plus a darkened outline. The two halves are " +
+    "Posterized color plus a darkened outline. The two halves are " +
     "independent — that is what separates Cutout from Ink Outlines.",
   glowingEdges: "Glowing edges",
   glowingEdgesTitle:
-    "Edge magnitude colorised and boosted; keeps the source hue instead of " +
-    "going grey.",
+    "Edge magnitude colorized and boosted; keeps the source hue, not gray.",
   halftone: "Halftone",
   halftoneTitle:
     "Screen-angle halftone. Dot AREA carries the tone, not dot darkness — " +
@@ -2034,7 +2034,7 @@ const GALLERY = defineMessages("image.gallery", {
   basRelief: "Bas relief",
   basReliefTitle:
     "Directional lighting over a luminance heightfield. Chrome and Plastic " +
-    "Wrap are approximated at extreme settings, not modelled.",
+    "Wrap are approximated at extreme settings, not modeled.",
   photocopy: "Photocopy",
   photocopyTitle:
     "Luminance threshold with a soft ramp; the ramp width is what makes " +
@@ -2053,7 +2053,7 @@ const GALLERY = defineMessages("image.gallery", {
     "which a speckle inflates and an edge does not.",
   dustScratches: "Dust & scratches",
   dustScratchesTitle:
-    "Replaces a pixel with the neighbourhood median only where it differs " +
+    "Replaces a pixel with the neighborhood median only where it differs " +
     "by more than the threshold. Threshold 1 is the identity; 0 is a plain " +
     "median.",
   offset: "Offset (wrap)",
@@ -2683,7 +2683,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                   <div style={row}>
                     <span>{t(P.coverage)}</span>
                     <span style={mono} data-image-selection-coverage>
-                      {(s.selection.coverage * 100).toFixed(1)}%
+                      {formatFixed(s.selection.coverage * 100, 1)}%
                     </span>
                   </div>
                   <div
@@ -3250,7 +3250,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                   <span
                     style={{ ...mono, minWidth: "3.5em", textAlign: "right" }}
                   >
-                    {noiseAmount.toFixed(2)}
+                    {formatFixed(noiseAmount, 2)}
                   </span>
                   <button
                     type="button"

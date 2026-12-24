@@ -22,6 +22,7 @@
 // gesture a press begins, and what takes the pointer from it or ends it
 // from outside: a pinch, Escape, a lost capture, a cancelled pointer.
 
+import { formatFixed } from "@paged-media/strings";
 import { useRef } from "react";
 
 import type { GestureAnchor, GestureHandle } from "@paged-media/client";
@@ -154,7 +155,7 @@ export function usePressSessions(
       Math.PI;
     deg = ((((deg + 180) % 360) + 360) % 360) - 180;
     if (shift) deg = Math.round(deg / 15) * 15;
-    el.textContent = `${deg.toFixed(1)}°`;
+    el.textContent = `${formatFixed(deg, 1)}°`;
     el.style.transform = `translate(${x + 14}px, ${y + 14}px)`;
     el.hidden = false;
   };

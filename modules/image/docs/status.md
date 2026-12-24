@@ -356,7 +356,7 @@ depend on whether the realm has a device. They wait for a CPU resample from the 
   above 1, the frame shows them at exposure 0, and the layered save writes 32 bits (`Lr32`).
   Against Photoshop's own 32-bit document every offered separable blend is within 0.001; Linear
   Dodge clips at 1 where Photoshop's Add does not, and Hue/Color/Luminosity differ (recorded).
-- **Colour modes.** Image ▸ Color mode and proof ▸ Greyscale, RGB colour, CMYK colour and Lab colour convert every
+- **Colour modes.** Image ▸ Color mode and proof ▸ Grayscale, RGB colour, CMYK colour and Lab colour convert every
   layer through the engine's CMS (Gray Gamma 2.2, the session's CMYK profile, CIE Lab) and keep the
   document inside that mode: a pixel edit lands projected inside its damage. A CMYK document with
   a profile composites in its INKS — every layer as two ink planes, a CMYK file's layers with the

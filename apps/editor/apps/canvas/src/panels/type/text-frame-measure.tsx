@@ -47,7 +47,7 @@ import {
 } from "@paged-media/shell";
 import { NumericField } from "@paged-media/ui";
 import type { ElementGeometryItem, PageSummary } from "@paged-media/client";
-import { defineMessages, useStrings } from "@paged-media/strings";
+import { defineMessages, useStrings, formatFixed } from "@paged-media/strings";
 
 const M = defineMessages("app.textFrameMeasure", {
   columns: "Columns",
@@ -246,7 +246,9 @@ export function FrameMeasure() {
       ? null
       : widths.every((w) => Math.abs(w - widths[0]) < 0.01)
         ? widths[0] >= MIN_COLUMN_PT
-          ? strings.t(M.columnWidth, { width: widths[0].toFixed(1) })
+          ? strings.t(M.columnWidth, {
+              width: formatFixed(widths[0], 1, strings.locale),
+            })
           : strings.t(M.noRoom)
         : strings.t(M.columnWidthMixed);
 

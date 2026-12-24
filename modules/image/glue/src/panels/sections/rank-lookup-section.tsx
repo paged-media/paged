@@ -14,7 +14,7 @@ const M = defineMessages("image.rankLookup", {
   lookup: "Color Lookup (.cube)",
   note:
     "Median (radius up to 10 px), Maximum and Minimum (up to 32 px) work on a " +
-    "square or round neighbourhood. A lookup table " +
+    "square or round neighborhood. A lookup table " +
     "is applied at 9×9×9 lattice points (larger tables are resampled to " +
     "that).",
 });

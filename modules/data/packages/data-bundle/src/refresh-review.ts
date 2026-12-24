@@ -26,6 +26,8 @@
 // when the data changed. `refreshFields`, the refresh without a review,
 // writes what the engine resolves, the kept text included.
 
+import { t as say } from "@paged-media/strings";
+import { ENGINE } from "./messages";
 import type { PlaceholderField } from "../../data-host-model/src";
 import type { DataEngineLike } from "./engine";
 import type { SessionDiagnostic } from "./session";
@@ -349,8 +351,7 @@ export function refreshReview(ctx: RefreshContext) {
               level: "warn",
               source: "refresh",
               binding: p.binding,
-              message:
-                "this data engine cannot keep a field's text (rebuild it)",
+              message: say(ENGINE.outdated),
             });
             continue;
           }

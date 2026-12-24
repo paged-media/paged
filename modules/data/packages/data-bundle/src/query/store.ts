@@ -26,13 +26,15 @@
 // extensions, the Arrow conversion — is gone: the same engine answers in the
 // editor, in `paged-node` and on the server.
 
+import { t as say } from "@paged-media/strings";
+import { ENGINE } from "../messages";
 import type { DataRowEdit, ProviderRecordSet } from "@paged-media/plugin-api";
 import type { DataEngineLike } from "../engine";
 import type { QueryResultRef } from "../result-ref";
 import type { ImportFormat } from "./import";
 
-export const STORE_MISSING =
-  "the data engine has no query store — rebuild it (`bash scripts/build-wasm.sh`)";
+/** What a session says when the loaded data engine has no query store. */
+export const storeMissing = (): string => say(ENGINE.outdated);
 
 /** A column a query produces: its name and its type as the builders read
  *  it (`TEXT`, `INTEGER`, `DECIMAL(18,2)`, `REAL`, `BOOLEAN`, `DATE`,

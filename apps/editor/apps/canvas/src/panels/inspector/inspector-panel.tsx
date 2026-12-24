@@ -97,8 +97,7 @@ const M = defineMessages("app.inspectorPanel", {
   bindingsFailed: "The bindings could not be read: {reason}",
   bindingsLoading: "Reading the bindings…",
   bindingRow: "{path} ← {query} · {column}",
-  footer: "element {id} · re-fetched on mutation",
-  unsupported: "unsupported: {type}",
+  unsupported: "cannot be edited here",
   bounds: "Bounds",
   transform: "Transform",
   fill: "Fill",
@@ -352,11 +351,6 @@ export function InspectorPanel(_: PanelProps) {
                 ),
               )}
           </div>
-          {target && (
-            <div className="pg-value text-[10px] text-muted-foreground pt-2 border-t border-input">
-              {strings.t(M.footer, { id: idText })}
-            </div>
-          )}
         </>
       )}
     </div>
@@ -527,7 +521,7 @@ function ValueEditor(props: { value: Value; onCommit: (v: Value) => void }) {
     default:
       return (
         <span className="text-xs text-muted-foreground">
-          ({strings.t(M.unsupported, { type: value.type })})
+          ({strings.t(M.unsupported)})
         </span>
       );
   }

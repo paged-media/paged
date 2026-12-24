@@ -59,7 +59,7 @@ export const M = defineMessages("app.transformEachDialog", {
   reflectY: "Reflect Y",
   random: "Random",
   preview: "Preview",
-  ok: "OK",
+  ok: "Transform",
   cancel: "Cancel",
 });
 

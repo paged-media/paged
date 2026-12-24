@@ -1099,7 +1099,7 @@
         },
         {
           "id": "media.paged.doc.command.word.highlight",
-          "title": "Text highlight colour",
+          "title": "Text highlight color",
           "args": {
             "kind": "struct",
             "fields": {}

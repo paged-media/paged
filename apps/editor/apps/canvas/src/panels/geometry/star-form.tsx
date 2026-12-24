@@ -48,7 +48,7 @@ const M = defineMessages("app.starDialog", {
   points: "Points",
   rotation: "Rotation",
   note: "Radius 1 is the tips, Radius 2 the valleys between them. A star that stands upright with the smaller Radius 2 stays editable as a polygon with a star inset; a turned one, or one with the larger Radius 2, is a plain path.",
-  ok: "OK",
+  ok: "Create star",
   cancel: "Cancel",
 });
 

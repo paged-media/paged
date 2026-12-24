@@ -42,6 +42,8 @@ import type {
   ValidationRuleArg,
   ValidationRuleInfo,
 } from "./engine-w2";
+import { t as say } from "@paged-media/strings";
+import { DATA_TOOLS } from "./messages";
 import {
   a1OfRange,
   columnLetters,
@@ -378,7 +380,8 @@ export function createDataTools(ctx: DataToolsContext): {
   function filtered(run: (e: SheetEngine, sheet: number) => unknown): Result {
     const e = ctx.engine();
     const sheet = ctx.sheet();
-    if (!e || sheet === null) return { ok: false, message: "no workbook open" };
+    if (!e || sheet === null)
+      return { ok: false, message: say(DATA_TOOLS.noWorkbook) };
     try {
       run(e, sheet);
     } catch (err) {
@@ -393,7 +396,7 @@ export function createDataTools(ctx: DataToolsContext): {
     const e = ctx.engine();
     const sheet = ctx.sheet();
     if (!e?.sortRangeBy || sheet === null)
-      return { ok: false, message: "this engine cannot sort by keys" };
+      return { ok: false, message: say(DATA_TOOLS.cannotSort) };
     let res: ReturnType<NonNullable<SheetEngine["sortRangeBy"]>>;
     try {
       res = e.sortRangeBy(sheet, range, spec);
@@ -569,7 +572,7 @@ export function createDataTools(ctx: DataToolsContext): {
       const t = target();
       const e = ctx.engine();
       if (!t || !e?.setValidation || !e.clearValidation)
-        return { ok: false, message: "this engine cannot author validation" };
+        return { ok: false, message: say(DATA_TOOLS.cannotValidate) };
       const range = a1OfRange(t.top, t.left, t.bottom, t.right);
       const clearsOnly =
         (rule.type === "any" || rule.type === "none") &&
@@ -591,7 +594,7 @@ export function createDataTools(ctx: DataToolsContext): {
       const t = target();
       const e = ctx.engine();
       if (!t || !e?.clearValidation)
-        return { ok: false, message: "this engine cannot author validation" };
+        return { ok: false, message: say(DATA_TOOLS.cannotValidate) };
       try {
         e.clearValidation(t.sheet, a1OfRange(t.top, t.left, t.bottom, t.right));
       } catch (err) {
@@ -631,9 +634,9 @@ export function createDataTools(ctx: DataToolsContext): {
       const fs = filterState();
       const fb = api.filterButtons();
       if (!fs || !fb || col < fb.left || col > fb.right)
-        return { ok: false, message: "no filter on this column" };
+        return { ok: false, message: say(DATA_TOOLS.noColumnFilter) };
       const r = filtered((e, sheet) => {
-        if (!e.setFilterColumn) throw new Error("this engine cannot filter");
+        if (!e.setFilterColumn) throw new Error(say(DATA_TOOLS.cannotFilter));
         e.setFilterColumn(sheet, fs.range, col - fb.left, criterion);
       });
       if (r.ok) card = null;
@@ -643,16 +646,17 @@ export function createDataTools(ctx: DataToolsContext): {
     toggleAutofilter() {
       if (filterState()) {
         const r = filtered((e, sheet) => {
-          if (!e.removeAutofilter) throw new Error("this engine cannot filter");
+          if (!e.removeAutofilter)
+            throw new Error(say(DATA_TOOLS.cannotFilter));
           e.removeAutofilter(sheet);
         });
         if (r.ok && card?.kind === "filter") card = null;
         return r;
       }
       const range = regionOfSelection();
-      if (!range) return { ok: false, message: "select the data to filter" };
+      if (!range) return { ok: false, message: say(DATA_TOOLS.selectToFilter) };
       return filtered((e, sheet) => {
-        if (!e.setAutofilter) throw new Error("this engine cannot filter");
+        if (!e.setAutofilter) throw new Error(say(DATA_TOOLS.cannotFilter));
         e.setAutofilter(sheet, range);
       });
     },
@@ -660,7 +664,7 @@ export function createDataTools(ctx: DataToolsContext): {
     sortFilterColumn(col, key) {
       const fs = filterState();
       const fb = api.filterButtons();
-      if (!fs || !fb) return { ok: false, message: "no filter" };
+      if (!fs || !fb) return { ok: false, message: say(DATA_TOOLS.noFilter) };
       const r = sortRange(fs.range, {
         keys: [{ ...key, index: col - fb.left }],
         hasHeader: true,
@@ -698,7 +702,9 @@ export function createDataTools(ctx: DataToolsContext): {
           hasHeader,
           columns: header.map((h, i) => ({
             index: i,
-            label: `Column ${columnLetters(r.left + i)}`,
+            label: say(DATA_TOOLS.column, {
+              letters: columnLetters(r.left + i),
+            }),
             header: h,
           })),
         };
@@ -707,7 +713,7 @@ export function createDataTools(ctx: DataToolsContext): {
 
     sortWith(spec, range) {
       const at = range ?? api.sortDialogInfo()?.range;
-      if (!at) return { ok: false, message: "select the data to sort" };
+      if (!at) return { ok: false, message: say(DATA_TOOLS.selectToSort) };
       const r = sortRange(at, spec);
       if (r.ok && card?.kind === "sort") {
         card = null;
@@ -720,7 +726,7 @@ export function createDataTools(ctx: DataToolsContext): {
       const span = axisSpan();
       const e = ctx.engine();
       if (!span || !e?.setHidden || !e.outline)
-        return { ok: false, message: "this engine cannot hide tracks" };
+        return { ok: false, message: say(DATA_TOOLS.cannotHide) };
       const { sheet, axis, first, last } = span;
       let before: number[];
       try {
@@ -748,7 +754,7 @@ export function createDataTools(ctx: DataToolsContext): {
       const span = axisSpan();
       const e = ctx.engine();
       if (!span || !e?.group || !e.ungroup)
-        return { ok: false, message: "this engine cannot group" };
+        return { ok: false, message: say(DATA_TOOLS.cannotGroup) };
       const { sheet, axis, first, last } = span;
       const run = (x: SheetEngine, on: boolean) =>
         on
@@ -776,14 +782,14 @@ export function createDataTools(ctx: DataToolsContext): {
       const e = ctx.engine();
       const sheet = ctx.sheet();
       if (!e?.goalSeek || sheet === null)
-        return { ok: false, message: "this engine cannot Goal Seek" };
+        return { ok: false, message: say(DATA_TOOLS.cannotSeek) };
       const resolve = (text: string) => {
         if (e.resolveRange) {
           const r = e.resolveRange(sheet, text);
           return { sheet: r.sheet, row: r.top, col: r.left };
         }
         const r = parseA1Range(text);
-        if (!r) throw new Error(`not a cell reference: ${text}`);
+        if (!r) throw new Error(say(DATA_TOOLS.notACell, { text }));
         return { sheet, row: r.top, col: r.left };
       };
       let set: { sheet: number; row: number; col: number };
@@ -794,7 +800,7 @@ export function createDataTools(ctx: DataToolsContext): {
         set = resolve(setCell);
         ch = resolve(changingCell);
         if (!Number.isFinite(targetValue))
-          throw new Error("the target must be a number");
+          throw new Error(say(DATA_TOOLS.targetNumber));
         prev = e.getCellInput(ch.sheet, ch.row, ch.col);
         out = e.goalSeek(
           set.sheet,

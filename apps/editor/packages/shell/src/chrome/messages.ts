@@ -317,7 +317,7 @@ export const MODIFIER_HINTS = defineMessages("shell.modifierHints", {
   noSnap: "Ignore snapping",
   pan: "Pan",
   square: "Square or circle",
-  fromCentre: "From the centre",
+  fromCentre: "From the center",
   keepVisible: "Keep modifier hints visible",
 });
 
@@ -338,11 +338,11 @@ export const SNAP = defineMessages("shell.snap", {
   margin: "margin",
   column: "column",
   pageEdge: "page edge",
-  pageCenter: "page centre",
+  pageCenter: "page center",
   grid: "grid",
   baseline: "baseline",
   objectEdge: "edge",
-  objectCenter: "centre",
+  objectCenter: "center",
   point: "point",
   equalSpacing: "equal spacing",
   pixel: "pixel",
@@ -414,6 +414,7 @@ export const FRAME_CONTENT = defineMessages("shell.frameContent", {
   editImageHint: "Pixels, masks and adjustment layers",
   editOwnedHint: "The content inside the frame",
   originalLink: "Original link: {name}",
+  embeddedPicture: "Embedded picture",
 });
 
 // Direct Layout C3 (editor ADR 1256) — a frame whose content belongs to a
@@ -557,7 +558,7 @@ export const EXPORT_PDF = defineMessages("shell.exportPdf", {
   cancel: "Cancel",
   export: "Export",
   action: "export {file}",
-  notAPdf: "the engine answered with something that is not a PDF",
+  notAPdf: "the result is not a PDF",
   exportedTo:
     "Download started: {file} · {count, plural, one {# page} other {# pages}}",
   exportedFindings:

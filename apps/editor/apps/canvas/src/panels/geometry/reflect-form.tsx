@@ -48,8 +48,8 @@ const M = defineMessages("app.reflectDialog", {
   aboutPoint: "About a point",
   pointX: "Point X",
   pointY: "Point Y",
-  note: "Reflects the selection across an axis at this angle through the centre of its box: 90° swaps left and right, 0° top and bottom. With a point, the axis runs through that point of the page instead.",
-  ok: "OK",
+  note: "Reflects the selection across an axis at this angle through the center of its box: 90° swaps left and right, 0° top and bottom. With a point, the axis runs through that point of the page instead.",
+  ok: "Reflect",
   cancel: "Cancel",
 });
 

@@ -123,7 +123,7 @@ export const PREFLIGHT = defineMessages("templatePreflight", {
   requiredHidden:
     "“{field}” is required but its item is hidden, so a filler cannot see it.",
   fieldOnParentPage:
-    "“{field}” is on a parent page, where no filler reaches it.",
+    "“{field}” is on a master page, where no filler reaches it.",
   linkMissing: "“{field}” shows a picture that is not in the package.",
   marker: "This field has a problem: {message}",
   styleUnknown:
@@ -212,7 +212,7 @@ export const PANEL = defineMessages("templatePanel", {
   selectOne: "Select one item to make it a field.",
   thisPage: "This page",
   pageCopies:
-    "A filler may copy this page and remove its copies (the pages of a catalogue)",
+    "A filler may copy this page and remove its copies (the pages of a catalog)",
   allowedStyles: "Character styles a filler may use",
   noCharacterStyles: "The document defines no character styles.",
   breaks: "Breaks",

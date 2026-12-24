@@ -166,7 +166,7 @@ describe("Settings ▸ Models and processing", () => {
     expect(q(card, "[data-ml-host]")!.dataset["mlHost"]).toBe("down");
     expect(q(card, "[data-ml-host]")!.textContent).toBe("Offline");
     expect(q(card, "[data-ml-host-hint]")!.textContent).toBe(
-      "Start the local image service and supply the model files. paged does not download this model.",
+      "Start the local image service and supply the model files. Paged does not download this model.",
     );
 
     // The variant's size, shown while offline, changes with the variant.
@@ -267,7 +267,9 @@ describe("Settings ▸ Models and processing", () => {
       '[data-ml-model="qwen-image-2.1"] [data-ml-host]',
     )!;
     expect(status.dataset["mlHost"]).toBe("running");
-    expect(status.textContent).toStartWith("paged-ml-host 0.1.0 is running");
+    expect(status.textContent).toStartWith(
+      "The local image service 0.1.0 is running",
+    );
     expect(downloads.asked).toEqual([]);
   }, 60_000);
 
@@ -292,7 +294,7 @@ describe("Settings ▸ Models and processing", () => {
     await settle();
     expect(q(again.root, "[data-ml-gpu]")!.dataset["mlGpu"]).toBe("wasm");
     expect(q(again.root, "[data-ml-gpu]")!.textContent).toBe(
-      "wasm (no GPU): no WebGPU adapter",
+      "Processor, without WebGPU: no WebGPU adapter",
     );
     const card = () => q(again.root, '[data-ml-model="qwen-image-2.1"]')!;
     expect(card().firstElementChild!.textContent).toBe(
@@ -328,7 +330,7 @@ describe("Settings ▸ Models and processing", () => {
     expect(
       q(dialog, '[data-testid="model-consent-origin"]')!.textContent,
     ).toContain(ORIGIN);
-    expect(dialog.textContent).toContain("Licence:");
+    expect(dialog.textContent).toContain("License:");
     expect(q(dialog, '[data-testid="model-consent-disk"]')!.textContent).toBe(
       "The model cache on this machine takes 0 B now.",
     );

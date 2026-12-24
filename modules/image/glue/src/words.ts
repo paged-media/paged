@@ -67,7 +67,7 @@ export const COLOR_NAMES = defineMessages("image.colorName", {
   black: "Black",
   white: "White",
   transparent: "Transparent",
-  grey50: "50% grey",
+  grey50: "50% gray",
   yellow: "Yellow",
   magenta: "Magenta",
   cyan: "Cyan",

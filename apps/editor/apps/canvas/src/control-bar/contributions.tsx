@@ -69,7 +69,7 @@ const M = defineMessages("app.hostControls", {
   newDocument: "New document",
   open: "Open",
   openRecent: "Open recent",
-  help: "Shortcuts",
+  help: "Keyboard shortcuts",
   page: "Page",
   pages: "Pages",
   goTo: "Go to",

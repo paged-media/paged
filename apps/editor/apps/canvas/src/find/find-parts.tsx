@@ -91,7 +91,7 @@ export const M = defineMessages("app.find", {
   section: "Section {n}",
   sectionPrefixed: "Section {n} ({prefix})",
   pageOf: "Page {n} of {count}",
-  labelShared: "{count} pages are labelled {label}: choose one.",
+  labelShared: "{count} pages are labeled {label}: choose one.",
   cancel: "Cancel",
 });
 

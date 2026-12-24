@@ -34,7 +34,7 @@ The browser specs:
   keeps its keys; every live tool shortcut (`keybinding:*→paged.tool.activate.*`)
   arms its tool at the root or inside the context that claims it.
 - `shell-commands.spec.ts`: zoom, the View extras, the preview screen mode, the chrome
-  toggles, the palette, Save, Save As IDML, Open PDF, Export PDF, the Help links,
+  toggles, the palette, Save, Export IDML copy, Open PDF, Export PDF, the Help links,
   Ask Claude, Global light, actions record/stop/play, fill and stroke; and the command
   families `paged.panel.show.*`, `paged.panel.hide.*`, `paged.tool.activate.*` over
   every live panel and tool.

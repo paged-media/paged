@@ -87,6 +87,7 @@ import {
   font,
   radius,
   status,
+  Refusal,
 } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { KitCheckbox } from "@paged-media/ui";
@@ -98,6 +99,7 @@ import { VersionsList, milestoneName } from "./library/versions-list";
 // names and outcomes are the record's own and stay as written.
 const M = defineMessages("app.libraryPanel", {
   opening: "Opening {name}",
+  actionFailed: "The library could not finish this.",
   signInFirst: "Sign in to the server first.",
   noPrivateFs:
     "The library needs the browser's private file system, which is not " +
@@ -183,6 +185,9 @@ declare const __PAGED_SERVER__: string | undefined;
 const SERVER = typeof __PAGED_SERVER__ === "undefined" ? "" : __PAGED_SERVER__;
 
 /** The server repository a document syncs with: its own, or one named after it. */
+/** The server asks for a sign-in first: said as it is, not as a failure. */
+class SignInNeeded extends Error {}
+
 function remoteRepo(d: DocumentEntry): string {
   if (d.remote?.repo) return d.remote.repo;
   const slug = d.name
@@ -269,7 +274,10 @@ export function LibraryPanel() {
   // A read that failed (never shown as an empty library) and an action
   // that failed, apart.
   const [readError, setReadError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{
+    text: string;
+    details: string | null;
+  } | null>(null);
   const [tick, setTick] = useState(0);
   const [who, setWho] = useState<string | null>(() =>
     SERVER ? signedInAs(SERVER, auth) : null,
@@ -340,7 +348,14 @@ export function LibraryPanel() {
     f()
       .then(refresh)
       .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : String(err)),
+        setError(
+          err instanceof SignInNeeded
+            ? { text: strings.t(M.signInFirst), details: null }
+            : {
+                text: strings.t(M.actionFailed),
+                details: err instanceof Error ? err.message : String(err),
+              },
+        ),
       );
   };
 
@@ -348,7 +363,7 @@ export function LibraryPanel() {
     const token = await accessToken(SERVER, auth);
     if (!token) {
       setWho(null);
-      throw new Error(strings.t(M.signInFirst));
+      throw new SignInNeeded();
     }
     return { url: SERVER, repo: remoteRepo(d), token };
   };
@@ -630,7 +645,7 @@ export function LibraryPanel() {
                   setCloning(false);
                   act(async () => {
                     const token = await accessToken(SERVER, auth);
-                    if (!token) throw new Error(strings.t(M.signInFirst));
+                    if (!token) throw new SignInNeeded();
                     await open(
                       await library.clone({ url: SERVER, repo, token }, repo),
                     );
@@ -911,12 +926,13 @@ export function LibraryPanel() {
           ))}
       </TabPanel>
       {error && (
-        <p
-          data-library-error
-          style={{ ...mono, color: "var(--status-error)", marginTop: 8 }}
-        >
-          {error}
-        </p>
+        <div data-library-error style={{ marginTop: 8 }}>
+          <Refusal
+            text={error.text}
+            details={error.details}
+            onDismiss={() => setError(null)}
+          />
+        </div>
       )}
     </div>
   );

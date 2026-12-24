@@ -723,6 +723,7 @@ function useWorkspaceHistoryCommands(): void {
       registries.commands.register({
         id: ALL_PANELS_COMMAND,
         title: t(DL.allPanelsCommand),
+        keywords: t(DL.allPanelsWords),
         category: "Window",
         handler: (paged) => openPanelPicker(scopeOf(paged), null),
       }),

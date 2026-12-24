@@ -44,9 +44,9 @@ export const MK = defineMessages("image.masking", {
   pathMade: "Work path “{name}” made from the selection.",
   pathSelected: "Path “{name}” loaded as the selection.",
   refineOpen:
-    "Select and Mask: adjust the edge, paint with the Refine Edge brush, then choose OK.",
+    "Select and Mask: adjust the edge, paint with the Refine Edge brush, then choose Apply.",
   refineDone: "Select and Mask: output to {output}.",
-  refineCancelled: "Select and Mask cancelled; the selection is unchanged.",
+  refineCancelled: "Select and Mask canceled; the selection is unchanged.",
   matting:
     "No matting model is installed; the classical color solve refines the edge.",
   refineFirst:

@@ -41,7 +41,7 @@ import type {
   ObjectValue,
 } from "@paged-media/plugin-api";
 import { fromElementId } from "@paged-media/plugin-sdk";
-import { t } from "@paged-media/strings";
+import { t, formatFixed } from "@paged-media/strings";
 
 import { PANEL_TEXT } from "./messages.js";
 
@@ -99,7 +99,7 @@ export function aspectRatio(width: number, height: number): string {
     const g = gcd(w, h);
     if (w / g <= 64 && h / g <= 64) return `${w / g}:${h / g}`;
   }
-  return `${(width / height).toFixed(2)}:1`;
+  return `${formatFixed(width / height, 2)}:1`;
 }
 
 /** A length in points as the overview shows it: whole points, else two
