@@ -76,6 +76,9 @@ export function openFailureKey(name: string): string {
   return `paged.open|${name}`;
 }
 
+/** The Problems entry of a File ▸ New that failed. */
+const NEW_FAILURE_KEY = "paged.open|new";
+
 export interface DocumentLoaderCallbacks {
   setHandle: (h: DocumentHandle | null) => void;
   setLoading: (l: LoadingState | null) => void;
@@ -198,15 +201,18 @@ export async function loadDocumentFile(
   const loading: LoadingState = { name: file.name, bytes: file.size };
   cb.setLoading({ ...loading, stage: "recognized" });
 
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const fontBytes = await fetchDefaultFont();
-  if (!fontBytes) warnDefaultFontUnavailable(cb);
-
-  // loadDocument TRANSFERS the buffer to the worker; the library keeps a copy.
-  const forLibrary =
-    cb.libraryDocument || cb.remember === false ? null : bytes.slice();
+  let forLibrary: Uint8Array | null = null;
   let handle: DocumentHandle;
   try {
+    // Inside the try: a file that was moved, is not downloaded yet or is
+    // not permitted fails here, and that is a failed open like any other.
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const fontBytes = await fetchDefaultFont();
+    if (!fontBytes) warnDefaultFontUnavailable(cb);
+    // loadDocument TRANSFERS the buffer to the worker; the library keeps a
+    // copy.
+    if (!cb.libraryDocument && cb.remember !== false)
+      forLibrary = bytes.slice();
     // v84 (engine ADR 1314) — the first page is composed first; the
     // worker composes the rest after it, the pages in view first.
     handle = await client.loadDocument(bytes, fontBytes, undefined, {
@@ -218,13 +224,18 @@ export async function loadDocumentFile(
     // UXI-FIL-001 — the open document stays as it was (the engine keeps
     // it; nothing here was reset), and the failure is said where it is
     // seen, not only in the status line's tooltip (UX audit F-02).
-    cb.pushWarning(t(LOAD.openFailed, { name: file.name }));
+    const lost = unreadable(err);
+    cb.pushWarning(
+      t(lost ? LOAD.unreadable : LOAD.openFailed, { name: file.name }),
+    );
     // ...and listed in Problems until that file opens or the entry is
     // dismissed (editor ADR "Operation feedback"; F-02).
     operationFeedbackOf(cb.scope).report({
       action: t(FEEDBACK_ACTIONS.open, { name: file.name }),
       outcome: "recoverable-failure",
-      reason: t(FEEDBACK_ACTIONS.openReason),
+      reason: t(
+        lost ? FEEDBACK_ACTIONS.unreadableReason : FEEDBACK_ACTIONS.openReason,
+      ),
       document: "unchanged",
       detail: String(err),
       key: openFailureKey(file.name),
@@ -298,6 +309,17 @@ export async function loadDocumentFile(
   // while the tail ran. A document that cannot say is taken as edited: the
   // flag errs on the side of asking.
   opened.editedWhileLoading = await engineReportsEdited(client);
+}
+
+/** Did the platform refuse to hand over the file's bytes (it was moved, not
+ *  permitted, or changed on disk since it was chosen)? */
+function unreadable(err: unknown): boolean {
+  return (
+    err instanceof DOMException &&
+    (err.name === "NotReadableError" ||
+      err.name === "NotFoundError" ||
+      err.name === "NotAllowedError")
+  );
 }
 
 /** The engine's own dirty flag; true when it cannot answer. */
@@ -424,12 +446,6 @@ export async function createBlankDocument(
   cb.setStatus("creating new document…");
   const loading: LoadingState = { name: "Untitled", bytes: 0 };
   cb.setLoading({ ...loading, stage: "recognized" });
-  cb.resetForNewDocument();
-  // U14 — a blank document has no source file; the title bar's
-  // "Untitled document" fallback is the honest name.
-  cb.setSourceName?.(null);
-  // A blank document is no library document until its first save.
-  setCurrentLibraryDocument(cb.scope, null);
 
   const fontBytes = await fetchDefaultFont();
   if (!fontBytes) warnDefaultFontUnavailable(cb);
@@ -446,11 +462,31 @@ export async function createBlankDocument(
     );
   } catch (err) {
     if (load !== loads.newest) return null;
+    // As a failed open: the open document stays as it was, and the failure
+    // is said where it is seen and kept in Problems.
     cb.setLoading(null);
+    cb.pushWarning(t(LOAD.newFailed));
+    operationFeedbackOf(cb.scope).report({
+      action: t(FEEDBACK_ACTIONS.createDocument),
+      outcome: "recoverable-failure",
+      document: "unchanged",
+      detail: String(err),
+      key: NEW_FAILURE_KEY,
+      source: "paged.open",
+      channel: "problem",
+    });
     cb.setStatus(`new document failed: ${String(err)}`);
     return null;
   }
   if (load !== loads.newest) return null;
+  operationFeedbackOf(cb.scope).resolve(NEW_FAILURE_KEY);
+  // Only a document that was made replaces what the editor shows.
+  cb.resetForNewDocument();
+  // U14 — a blank document has no source file; the title bar's
+  // "Untitled document" fallback is the honest name.
+  cb.setSourceName?.(null);
+  // A blank document is no library document until its first save.
+  setCurrentLibraryDocument(cb.scope, null);
 
   declareDocumentSource(cb.scope, handle.docId, { kind: "transient" });
   // A blank document is not the file the last one came from: it saves to

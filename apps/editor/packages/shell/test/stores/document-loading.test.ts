@@ -46,6 +46,7 @@ import {
   setCurrentLibraryDocument,
 } from "../../src/state/library-document";
 import { createEditorScope } from "../../src/state/editor-scope";
+import { operationFeedbackOf } from "../../src/state/operation-feedback";
 import { followScriptSelection } from "../../src/state/script-selection";
 
 const TRUETYPE = new Uint8Array([0, 1, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -427,6 +428,55 @@ describe("File > New", () => {
       "status loaded 1 page",
       "ready true",
     ]);
+  });
+});
+
+describe("what cannot be read or made", () => {
+  test("a file the platform cannot read fails the open, and says why", async () => {
+    serveFont(TRUETYPE);
+    const { log, cb } = recorder();
+    const { c, loads } = client({ handle: handleOf("d", ["p"]) });
+    const file = new File([new Uint8Array(4)], "gone.paged");
+    file.arrayBuffer = () =>
+      Promise.reject(new DOMException("moved", "NotFoundError"));
+    await loadDocumentFile(c, file, cb);
+    expect(loads).toEqual([]);
+    expect(log.at(-2)).toStartWith("warning gone.paged could not be read.");
+    expect(log).not.toContain("reset");
+    expect(log).toContain("loading null");
+    expect(operationFeedbackOf(scope).snapshot().problems).toHaveLength(1);
+  });
+
+  test("a new document that fails leaves the open one and is reported", async () => {
+    serveFont(TRUETYPE);
+    const entry = {
+      id: "old",
+      name: "o",
+      createdAt: 1,
+      updatedAt: 1,
+      head: null,
+    };
+    setCurrentLibraryDocument(scope, entry);
+    const { log, cb } = recorder();
+    const { c } = client({ handle: handleOf("blank", ["b1"]) });
+    const failing = {
+      ...c,
+      newBlankDocument: async () => {
+        throw new Error("engine");
+      },
+    } as unknown as CanvasClient;
+    const size = { widthPt: 612, heightPt: 792 };
+    expect(await createBlankDocument(failing, size, cb)).toBeNull();
+    expect(log).not.toContain("reset");
+    expect(log).not.toContain("name null");
+    expect(currentLibraryDocument(scope)).toEqual(entry);
+    const problems = () => operationFeedbackOf(scope).snapshot().problems;
+    expect(problems()[0]?.text.headline).toBe(
+      "Could not create a new document.",
+    );
+    // Made after all: the entry goes.
+    await createBlankDocument(c, size, cb);
+    expect(problems()).toEqual([]);
   });
 });
 
