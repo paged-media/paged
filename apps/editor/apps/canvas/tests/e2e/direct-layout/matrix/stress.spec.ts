@@ -99,11 +99,16 @@ test.describe("Direct Layout: stress", () => {
     expect(unexpected(found.covered), "under another element").toEqual([]);
 
     // Thousands of objects: the tree knows them all and draws a windowful.
+    // At this width the left dock is a drawer over the canvas (ADR 1208).
+    const drawer = page.locator('[data-dl-show-dock="left"]');
+    await drawer.click();
     const rows = panel(page, "paged.layers").getByRole("treeitem");
     await expect(
       rows.and(page.locator(`[aria-setsize="${doc.objects}"]`)).first(),
     ).toBeVisible();
     expect(await rows.count()).toBeLessThan(100);
+    await drawer.click();
+    await expect(drawer).toHaveAttribute("aria-expanded", "false");
     // Selecting one moves nothing under the pointer.
     const [x, y, w, h] = FIRST_OBJECT.box;
     const at = [x + w / 2, y + h / 2] as const;

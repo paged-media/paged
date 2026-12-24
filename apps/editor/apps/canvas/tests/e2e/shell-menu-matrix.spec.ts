@@ -816,9 +816,10 @@ test.describe("the host menu bar", () => {
         "File/New document…",
         "Help/Search commands…",
         "Help/Documentation",
-        "View/Zoom in",
       ])
         expect({ p, on: on.get(p) }).toEqual({ p, on: true });
+      // The view's rows need a document to look at.
+      expect(on.get("View/Zoom in")).toBe(ctx.doc);
     });
   }
 
@@ -1218,6 +1219,38 @@ test.describe("the host menu bar", () => {
       );
       await openShell(page, { doc: true });
       const inUnit = (r: MenuRow) => unitOf(r.path) === unit;
+      // Edit ▸ Undo and Redo enable with a step each way: two edits, one
+      // taken back. Before the recorder: a page added registers the app's
+      // commands again, over the recorder's.
+      if (unit === "Edit") {
+        await page.evaluate(async () => {
+          const { client } = (
+            globalThis as unknown as {
+              __canvas: {
+                client: {
+                  mutate(m: unknown): Promise<unknown>;
+                  undo(): Promise<unknown>;
+                };
+              };
+            }
+          ).__canvas;
+          const insert = {
+            op: "insertPage",
+            args: { afterPageId: null, masterId: null },
+          };
+          await client.mutate(insert);
+          await client.mutate(insert);
+          await client.undo();
+        });
+        await expect
+          .poll(async () => {
+            const live = await liveMenu(page);
+            return ["Edit/Undo", "Edit/Redo"].map(
+              (at) => live.find((r) => r.path === at)?.enabled,
+            );
+          })
+          .toEqual([true, true]);
+      }
       const rows = hostRows(await liveMenu(page)).filter(inUnit);
       const recorder = await recordCommands(page, [
         ...new Set(rows.map((r) => r.command)),

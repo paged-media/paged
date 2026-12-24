@@ -25,6 +25,7 @@
 // the angle where it was typed. Proved in the engine's document, not on
 // the wire.
 
+import { waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 import { gestures } from "@paged-media/plugin-sdk/gesture-kit";
 import type { PagedEditor as ContractEditor } from "@paged-media/plugin-api";
@@ -38,7 +39,6 @@ import { useEffect } from "react";
 import { registerHostControls } from "../../src/control-bar/contributions";
 import { mountPanel, unmountAll, type PanelHarness } from "../panels/harness";
 import { foldScene, type FoldScene } from "../panels/support/fold-shadow";
-import { settleTimers } from "../panels/support/styles";
 
 afterEach(unmountAll);
 
@@ -180,15 +180,15 @@ describe("DL-09.32 — Gradient tool bar: target, stops, angle and length; undoi
     expect(
       h.root.querySelector("[data-gradient-stops-popover]"),
     ).not.toBeNull();
-    await settleTimers(h);
-    await settleTimers(h);
-    expect(
-      h.root
-        .querySelector(
-          "[data-gradient-stops-popover] [data-gradient-definition]",
-        )
-        ?.getAttribute("data-gradient-definition"),
-    ).toBe(h.scene.gradient);
+    await waitFor(() =>
+      expect(
+        h.root
+          .querySelector(
+            "[data-gradient-stops-popover] [data-gradient-definition]",
+          )
+          ?.getAttribute("data-gradient-definition"),
+      ).toBe(h.scene.gradient),
+    );
 
     await h.act(() => h.paged.tool.setBaseTool(MESH));
     expect(toolFields(h, MESH)).toEqual(["nodeColor"]);

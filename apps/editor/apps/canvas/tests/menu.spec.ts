@@ -29,7 +29,7 @@ import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { menuItemName } from "./drivers/scope";
-import { openCanvas, loadIdml } from "./fidelity/canvas-driver";
+import { openCanvas, loadViaFileInput } from "./fidelity/canvas-driver";
 import { Designer } from "./journey/driver/designer";
 import { selectElements } from "./e2e/harness/ui";
 import { treeIds } from "./e2e/harness/viewport";
@@ -42,7 +42,7 @@ const FIXTURE = `${REPO_ROOT}/corpus/idml/generated/geometry-groups.idml`;
 test.describe("Phase 4 — menu via commands", () => {
   test.beforeEach(async ({ page }) => {
     await openCanvas(page);
-    await loadIdml(page, FIXTURE);
+    await loadViaFileInput(page, FIXTURE);
   });
 
   test("AC-MENU-1 — File / Edit / View menu buttons render @feat:editor-shell.menus @level:happy", async ({
@@ -198,7 +198,7 @@ test.describe("ED-13 — plugin submenus", () => {
       }
     });
     await openCanvas(page);
-    await loadIdml(page, FIXTURE);
+    await loadViaFileInput(page, FIXTURE);
 
     // Walk Plugins with the keyboard: hovering down the list crosses the
     // previous row's submenu, which Radix keeps open in its grace area.

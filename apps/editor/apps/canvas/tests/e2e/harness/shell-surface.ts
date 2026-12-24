@@ -307,6 +307,7 @@ export async function liveMenu(page: Page): Promise<MenuRow[]> {
       disabled?: boolean;
       kind?: string;
       labelFor?: (s: unknown) => string | null;
+      applicability?: (s: unknown) => { state: string };
     };
     const r = (
       globalThis as unknown as {
@@ -356,7 +357,8 @@ export async function liveMenu(page: Page): Promise<MenuRow[]> {
         // ADR 249: the item's own `when`, its command registered, and the
         // command's `when` (`entryApplies`); ADR 1218: the command's own
         // `applicability` too (a target-typed verb asks for its target),
-        // the one answer the bar, the palette and `invoke` share.
+        // the one answer the bar, the palette and `invoke` share. Last, the
+        // row's own `applicability` (Edit ▸ Undo with nothing to undo).
         enabled:
           !m.disabled &&
           kind === "item" &&
@@ -364,7 +366,8 @@ export async function liveMenu(page: Page): Promise<MenuRow[]> {
           r.commands.get(m.command) !== undefined &&
           (r.commands.applicability
             ? r.commands.applicability(m.command, editor).state === "here"
-            : applies(r.commands.get(m.command)?.when)),
+            : applies(r.commands.get(m.command)?.when)) &&
+          (m.applicability?.(editor).state ?? "here") === "here",
         label,
         kind,
         seam: Boolean(m.disabled),

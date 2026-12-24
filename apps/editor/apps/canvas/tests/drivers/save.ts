@@ -19,8 +19,8 @@
 
 // THE SAVE DRIVER. The first save (File ▸ Save, .paged) of a document with
 // no destination, new or imported, asks where its .paged goes: Save a
-// working copy (Direct Layout 13.11, editor ADR 1203; an imported file is
-// never written). Under automation the browser can only hand out a download,
+// working copy, or Save document for a new one (Direct Layout 13.11, editor
+// ADR 1203; an imported file is never written). Under automation the browser can only hand out a download,
 // so the dialog's answer is "Download copy", and later saves of the document
 // download without asking. A document opened from the library saves there:
 // no question, no download.
@@ -34,7 +34,8 @@ import type { Download } from "@playwright/test";
 import { answer, dialog } from "./dialogs";
 import { scopeOf, type Target } from "./scope";
 
-export const WORKING_COPY = "Save a working copy";
+/** The dialog's title: a new document's, and an imported one's. */
+export const WORKING_COPY = /^Save (document|a working copy)$/;
 
 export async function downloadPaged(
   target: Target,

@@ -26,7 +26,7 @@ import { expect, type Locator } from "@playwright/test";
 import { scopeOf, type Target } from "./scope";
 
 /** The dialog titled `name` (modal or not). */
-export function dialog(target: Target, name: string): Locator {
+export function dialog(target: Target, name: string | RegExp): Locator {
   const { page } = scopeOf(target);
   return page
     .getByRole("dialog", { name, exact: true })
@@ -36,7 +36,7 @@ export function dialog(target: Target, name: string): Locator {
 /** Expect dialog `name` on screen; return it. */
 export async function expectOpen(
   target: Target,
-  name: string,
+  name: string | RegExp,
 ): Promise<Locator> {
   const d = dialog(target, name);
   await expect(d, `the ${name} dialog`).toBeVisible();
@@ -46,7 +46,7 @@ export async function expectOpen(
 /** Expect dialog `name` gone. */
 export async function expectClosed(
   target: Target,
-  name: string,
+  name: string | RegExp,
 ): Promise<void> {
   await expect(dialog(target, name), `the ${name} dialog closed`).toHaveCount(
     0,
@@ -57,7 +57,7 @@ export async function expectClosed(
  *  must close; pass `{ closes: false }` for an answer that keeps it. */
 export async function answer(
   target: Target,
-  name: string,
+  name: string | RegExp,
   answer: string,
   options: { closes?: boolean } = {},
 ): Promise<void> {
@@ -67,7 +67,10 @@ export async function answer(
 }
 
 /** Dismiss dialog `name` with Escape. */
-export async function dismiss(target: Target, name: string): Promise<void> {
+export async function dismiss(
+  target: Target,
+  name: string | RegExp,
+): Promise<void> {
   const d = await expectOpen(target, name);
   if (!(await d.evaluate((el) => el.contains(document.activeElement)))) {
     await d.focus();
