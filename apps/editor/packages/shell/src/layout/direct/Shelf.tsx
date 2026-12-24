@@ -450,7 +450,7 @@ function OverviewPopover() {
         title={strings.t(DL.overview)}
         style={shelfButtonStyle(open)}
       >
-        <Icon name="ui-search" size={14} />
+        <Icon name="panel-canvas" size={14} />
       </PopoverTrigger>
       <PopoverContent
         side="top"

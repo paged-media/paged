@@ -374,6 +374,8 @@ const actionsStyle: React.CSSProperties = {
 const actionStyle: React.CSSProperties = {
   border: "none",
   background: "transparent",
+  minHeight: "var(--target)",
+  minWidth: "var(--target)",
   padding: 0,
   font: "inherit",
   fontWeight: 600,
@@ -396,6 +398,13 @@ const closeStyle: React.CSSProperties = {
   background: "transparent",
   color: "var(--pg-muted-fg)",
   cursor: "pointer",
-  padding: 2,
-  lineHeight: 1,
+  // The target is the pointer's size; the mark stays on the headline's line.
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  flex: "none",
+  width: "var(--target)",
+  height: "var(--target)",
+  margin: "-5px -6px -5px 0",
+  padding: 0,
 };
