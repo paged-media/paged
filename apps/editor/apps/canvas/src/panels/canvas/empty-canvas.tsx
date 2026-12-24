@@ -177,9 +177,9 @@ export function EmptyCanvas() {
   return (
     <div style={emptyStyle} data-empty-canvas>
       {/* Centred while it fits; from the top, scrolling, when it does not. */}
-      <div style={{ maxWidth: 440, textAlign: "center", margin: "auto" }}>
+      <div style={bodyStyle}>
         <p style={titleStyle}>{strings.t(M.title)}</p>
-        <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+        <div style={actionsStyle}>
           <button
             type="button"
             data-empty-new
@@ -290,6 +290,22 @@ const emptyStyle: React.CSSProperties = {
   padding: 16,
   overflow: "auto",
   background: "var(--canvas-surround)",
+};
+
+// `minWidth: 0`: the row of covers would otherwise hold the column at its
+// widest, past the edges of a phone's canvas.
+const bodyStyle: React.CSSProperties = {
+  maxWidth: 440,
+  minWidth: 0,
+  textAlign: "center",
+  margin: "auto",
+};
+
+const actionsStyle: React.CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: 8,
+  justifyContent: "center",
 };
 
 const titleStyle: React.CSSProperties = {
