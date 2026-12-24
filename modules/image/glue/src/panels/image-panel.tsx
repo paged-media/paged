@@ -42,6 +42,7 @@ import {
   defineMessages,
   t,
   useStrings,
+  formatFixed,
 } from "@paged-media/strings";
 import {
   About,
@@ -1191,7 +1192,7 @@ export function ChannelsSection({
                     : t(CHANNELS.stats, {
                         min: String(c.min),
                         max: String(c.max),
-                        mean: c.mean.toFixed(1),
+                        mean: formatFixed(c.mean, 1),
                       })}
                 </span>
               </div>
@@ -1210,7 +1211,7 @@ export function ChannelsSection({
 
 /** Bytes → a compact "12.3 MB" for the history readout. */
 function mb(bytes: number): string {
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${formatFixed(bytes / (1024 * 1024), 1)} MB`;
 }
 
 const LAYERS = defineMessages("image.layers", {
@@ -2683,7 +2684,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                   <div style={row}>
                     <span>{t(P.coverage)}</span>
                     <span style={mono} data-image-selection-coverage>
-                      {(s.selection.coverage * 100).toFixed(1)}%
+                      {formatFixed(s.selection.coverage * 100, 1)}%
                     </span>
                   </div>
                   <div
@@ -3250,7 +3251,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                   <span
                     style={{ ...mono, minWidth: "3.5em", textAlign: "right" }}
                   >
-                    {noiseAmount.toFixed(2)}
+                    {formatFixed(noiseAmount, 2)}
                   </span>
                   <button
                     type="button"

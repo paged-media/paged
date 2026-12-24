@@ -279,6 +279,49 @@ export function t(key: string, params?: Params): string {
   return active.t(key, params);
 }
 
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
+function numberText(
+  n: number,
+  min: number,
+  max: number,
+  locale: string,
+): string {
+  const key = `${locale}|${min}|${max}`;
+  let format = numberFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: min,
+      maximumFractionDigits: max,
+      useGrouping: false,
+    });
+    numberFormats.set(key, format);
+  }
+  // Never "-0".
+  const text = format.format(n);
+  return /[1-9]/.test(text) ? text : format.format(0);
+}
+
+/** `n` with exactly `digits` decimals, as the editor's language writes it
+ *  ("3.50", in German "3,50"): what `toFixed` is for a file or a key, this
+ *  is for a person. No grouping, as the numeric fields. */
+export function formatFixed(
+  n: number,
+  digits: number,
+  locale: string = active.locale,
+): string {
+  return numberText(n, digits, digits, locale);
+}
+
+/** `n` with at most `digits` decimals ("3.5", in German "3,5"). */
+export function formatUpTo(
+  n: number,
+  digits: number,
+  locale: string = active.locale,
+): string {
+  return numberText(n, 0, digits, locale);
+}
+
 const StringsContext = createContext<Strings | null>(null);
 
 /** Puts `strings` in front of the components below it, and makes it the

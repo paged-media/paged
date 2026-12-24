@@ -15,7 +15,7 @@ import { ColorInput } from "./color-input";
 import type { FilterDef, FilterValue, ParamSpec } from "../../filters";
 import type { FilterDialogState } from "../../session";
 import { GalleryWorkspace } from "./filter-gallery-workspace";
-import { defineMessages, t } from "@paged-media/strings";
+import { defineMessages, t, formatFixed } from "@paged-media/strings";
 import {
   Checkbox,
   color,
@@ -180,7 +180,7 @@ function readout(p: ParamSpec, v: number): string {
   if (p.kind !== "range") return String(v);
   if (p.percent) return `${Math.round(v * 100)} %`;
   const digits = p.step >= 1 ? 0 : p.step >= 0.1 ? 1 : 2;
-  return `${v.toFixed(digits)}${p.px ? " px" : ""}`;
+  return `${formatFixed(v, digits)}${p.px ? " px" : ""}`;
 }
 
 function Param({

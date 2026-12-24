@@ -8,7 +8,7 @@
 import { DialogFrame } from "./dialog-frame";
 import { useState } from "react";
 
-import { defineMessages, t } from "@paged-media/strings";
+import { defineMessages, t, formatFixed } from "@paged-media/strings";
 import { Checkbox, color, space } from "@paged-media/panel-kit";
 
 import {
@@ -344,7 +344,7 @@ export function PresetManagerDialog({
   );
 }
 
-const mb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+const mb = (bytes: number) => `${formatFixed(bytes / (1024 * 1024), 1)} MB`;
 
 export function HistoryOptionsDialog({
   prefs,

@@ -38,7 +38,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { MlImage } from "@paged-media/plugin-api";
-import { defineMessages, useStrings } from "@paged-media/strings";
+import { defineMessages, useStrings, formatFixed } from "@paged-media/strings";
 import { color, FieldSelect, font, radius } from "@paged-media/panel-kit";
 import {
   ModalDialog,
@@ -165,7 +165,7 @@ function formatBytes(n: number): string {
     v /= 1024;
     i++;
   }
-  return `${v.toFixed(v >= 100 ? 0 : 1)} ${units[i]}`;
+  return `${formatFixed(v, v >= 100 ? 0 : 1)} ${units[i]}`;
 }
 
 const sectionTitle =

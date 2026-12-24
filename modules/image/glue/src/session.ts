@@ -49,7 +49,7 @@ import type {
   ElementId,
 } from "@paged-media/plugin-api";
 import { refusalText } from "@paged-media/panel-kit";
-import { defineMessages, t } from "@paged-media/strings";
+import { defineMessages, t, formatFixed } from "@paged-media/strings";
 import { hostHere, perDocument, sha256Hex } from "@paged-media/helpers";
 import { evalCubic } from "@paged-media/vector-geometry";
 
@@ -4287,7 +4287,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         !host.supports("document.mutateBinary@1")
       ) {
         setStatus(
-          t(S.bakedTooLarge, { size: (png.length / 1048576).toFixed(1) }),
+          t(S.bakedTooLarge, { size: formatFixed(png.length / 1048576, 1) }),
         );
         return false;
       }

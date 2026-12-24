@@ -8,7 +8,7 @@ import { WARP_KINDS, type WarpKindName } from "../../engine";
 import { Slider } from "@paged-media/panel-kit";
 import type { ImageSession } from "../../session";
 import { warpKindLabel } from "../../words";
-import { defineMessages, t } from "@paged-media/strings";
+import { defineMessages, t, formatFixed } from "@paged-media/strings";
 
 import { mono, note, row, sectionTitle } from "./styles";
 
@@ -114,7 +114,7 @@ export function DistortSection({
             })
           }
         />
-        <span style={mono}>{amount.toFixed(2)}</span>
+        <span style={mono}>{formatFixed(amount, 2)}</span>
       </div>
       {kind === "wave" && (
         <div style={row}>

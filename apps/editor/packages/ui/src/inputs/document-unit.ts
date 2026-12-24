@@ -40,7 +40,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { defineMessages } from "@paged-media/strings";
+import { defineMessages, formatUpTo } from "@paged-media/strings";
 
 import { lengthTextToPoints } from "./expression";
 import { POINTS_PER_UNIT, type LengthUnit } from "./units";
@@ -177,7 +177,7 @@ export function lengthIn(pt: number, unit: LengthUnit): number {
 /** Points as text in `unit` (the editor's: `useDocumentUnit()`):
  *  "28.35 pt", "10 mm". */
 export function formatLength(pt: number, unit: LengthUnit): string {
-  return `${lengthIn(pt, unit)} ${unit}`;
+  return `${formatUpTo(lengthIn(pt, unit), unitDigits(unit))} ${unit}`;
 }
 
 /** Read a typed length into points: "10mm", "0.5 in", "6p", "12,5 pt",
@@ -197,6 +197,6 @@ export function formatLengthPair(
   const digits = unit === "pt" || unit === "px" ? 0 : unit === "mm" ? 1 : 2;
   const f = Math.pow(10, digits);
   const n = (pt: number) =>
-    Math.round((pt / POINTS_PER_UNIT[unit]) * f) / f || 0;
+    formatUpTo(Math.round((pt / POINTS_PER_UNIT[unit]) * f) / f, digits);
   return `${n(a)} × ${n(b)} ${unit}`;
 }

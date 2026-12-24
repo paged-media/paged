@@ -16,6 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
+import { formatFixed } from "@paged-media/strings";
 import { useId } from "react";
 import { Slider as KitSlider, space } from "@paged-media/panel-kit";
 import { mono, row } from "./styles";
@@ -56,7 +57,7 @@ export function Slider({
           onChange={onChange}
         />
         <span style={{ ...mono, minWidth: "3.5em", textAlign: "right" }}>
-          {value.toFixed(2)}
+          {formatFixed(value, 2)}
         </span>
       </span>
     </div>

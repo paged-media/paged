@@ -50,7 +50,7 @@ import {
   type GestureHandler,
   type PagedEditor,
 } from "@paged-media/shell";
-import { t } from "@paged-media/strings";
+import { t, formatFixed } from "@paged-media/strings";
 import { formatLength, type LengthUnit } from "@paged-media/ui";
 
 import { MEASURE_TOOL } from "../messages";
@@ -123,9 +123,9 @@ export function measureReadoutLabel(
 ): string {
   const distance =
     unit === "pt"
-      ? `${readout.distance.toFixed(2)} pt`
+      ? `${formatFixed(readout.distance, 2)} pt`
       : formatLength(readout.distance, unit);
-  return `${distance} · ${readout.angleDeg.toFixed(1)}°`;
+  return `${distance} · ${formatFixed(readout.angleDeg, 1)}°`;
 }
 
 /** The text preview of a measurement: the label at the segment midpoint,

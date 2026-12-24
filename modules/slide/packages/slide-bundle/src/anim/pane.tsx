@@ -47,7 +47,7 @@ import type {
 } from "@paged-media/plugin-api";
 import { Checkbox, FieldSelect } from "@paged-media/panel-kit";
 import { subscribeOf, useLive } from "@paged-media/react-live";
-import { useStrings } from "@paged-media/strings";
+import { useStrings, formatFixed } from "@paged-media/strings";
 import * as React from "react";
 
 import { ANIM } from "../messages.js";
@@ -657,7 +657,7 @@ function EffectOptions(props: {
   const { t } = useStrings();
   const { effect: e, NumericField } = props;
   const disabled = !e.editable;
-  const at = (ms: number) => (ms / 1000).toFixed(2);
+  const at = (ms: number) => formatFixed(ms / 1000, 2);
   const when =
     e.clickGroup > 0
       ? t(ANIM.whenClick, {
