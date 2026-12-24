@@ -384,7 +384,7 @@ Not done:
   targets: the Bindings panel's "Template fields" section, or the typed command
   `bindTemplateField { field, query, expr, invert? }`, binds one to an expression over a
   query (checked against the query; kept in the session part as `catalogue`).
-  `runCatalogue { query?, template?, mode?, by? }` (the panel's "Make catalogue") copies the
+  `runCatalogue { query?, template?, mode?, by? }` (the panel's "Make catalog") copies the
   template page once per record (`perRecord`) or per group of `by` (`perGroup`) and fills
   every copy's fields from its record: the engine decides each value (`plan_catalogue`,
   typed by the field's kind, refused when the template's `required` or `maxLength` forbids
