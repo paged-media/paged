@@ -467,3 +467,13 @@ export interface EditScope {
    *  table or cell of one of its stories. */
   contains(id: ElementId): boolean;
 }
+
+/** A colour as the mixer holds it, for `CanvasClient.colorCompute`. */
+export interface ColorComputeArgs {
+  space: string;
+  value: number[];
+  tint?: number | null;
+  model?: string | null;
+  alternateSpace?: string | null;
+  alternateValue?: number[] | null;
+}

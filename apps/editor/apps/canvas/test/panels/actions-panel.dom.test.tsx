@@ -324,7 +324,7 @@ describe("Actions panel", () => {
     await h.click(action(h, "actions-cancel-playback"));
     expect(h.root.querySelector("[data-actions-playback]")).toBeNull();
     expect(h.root.querySelector("[data-actions-undo]")?.textContent).toContain(
-      "Cancelled",
+      "Canceled",
     );
   });
 

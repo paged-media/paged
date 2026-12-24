@@ -120,6 +120,7 @@ import type {
   GesturePressResult,
   EditScope,
   PdfExportResult,
+  ColorComputeArgs,
 } from "./client-impl/api";
 import { ClientCore, detachedCore } from "./client-impl/core";
 import {
@@ -1030,14 +1031,7 @@ export class CanvasClient {
    * the value routes through CMYK), and the out-of-gamut verdict
    * against the active CMYK working space.
    */
-  async colorCompute(args: {
-    space: string;
-    value: number[];
-    tint?: number | null;
-    model?: string | null;
-    alternateSpace?: string | null;
-    alternateValue?: number[] | null;
-  }): Promise<{
+  async colorCompute(args: ColorComputeArgs): Promise<{
     rgbHex: string;
     cmyk: [number, number, number, number] | null;
     outOfGamut: boolean;

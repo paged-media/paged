@@ -23,6 +23,7 @@
 // their signatures and documentation and calls these.
 // Internal to `@paged-media/client`: not exported from the package index.
 
+import type { ColorComputeArgs } from "./api";
 import type {
   CaretDirection,
   CaretGeometry,
@@ -294,14 +295,7 @@ export async function colorPreview(
 /** `CanvasClient.colorCompute`. */
 export async function colorCompute(
   client: CanvasClient,
-  args: {
-    space: string;
-    value: number[];
-    tint?: number | null;
-    model?: string | null;
-    alternateSpace?: string | null;
-    alternateValue?: number[] | null;
-  },
+  args: ColorComputeArgs,
 ): Promise<{
   rgbHex: string;
   cmyk: [number, number, number, number] | null;
