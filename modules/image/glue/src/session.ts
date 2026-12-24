@@ -6809,9 +6809,8 @@ export function createImageSession(host: BundleHost): ImageSession {
       try {
         library = eng.abrPresets(bytes);
       } catch (e) {
-        // The reader's message names WHAT it refused (legacy version, bad
-        // signature): it goes to the log. "Not an .abr" and "an .abr with
-        // no presets" stay different answers on the status line.
+        // What the reader refused goes to the log; "not an .abr" and "an
+        // .abr with no presets" stay different answers on the status line.
         host.log.warn(`${name}: ${e instanceof Error ? e.message : String(e)}`);
         setStatus(t(S.brushLibraryUnreadable, { name }));
         return false;

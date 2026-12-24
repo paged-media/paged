@@ -43,7 +43,7 @@ import type {
   NumericFieldProps,
   WidgetSurface,
 } from "@paged-media/plugin-api";
-import { Checkbox, FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
+import { FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
 import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
 
 import {
@@ -72,7 +72,7 @@ import { DataCards } from "./data-cards";
 import { EditCellsStrip } from "./edit-cells-strip";
 import { formulaShown } from "./formula-shown";
 import { onExpandRequest } from "../bar/expand-request";
-import { CARDS, SURFACE } from "../messages";
+import { SURFACE } from "../messages";
 import { useStrings } from "@paged-media/strings";
 import { usePictureImages } from "./picture-images";
 import { useDocStyleLooks, withDocumentStyles } from "./doc-style-looks";
@@ -83,6 +83,7 @@ import {
   refEndingAt,
   refInsertable,
 } from "./formula-refs";
+import { PasteSpecialCard } from "./paste-special-card";
 
 /** The operations the surface needs from the session. */
 export type FrameSurfaceSession = Pick<
@@ -2403,137 +2404,5 @@ function DocumentStylePickers({
         </div>
       ) : null}
     </span>
-  );
-}
-
-// ── paste special: the options card under the bar ─────────────────────
-
-type PasteWhat = "all" | "formulas" | "values";
-type PasteOperation = "none" | "add" | "subtract" | "multiply" | "divide";
-
-const PASTE_WHAT: [PasteWhat, string][] = [
-  ["all", CARDS.pasteAll],
-  ["formulas", CARDS.pasteFormulas],
-  ["values", CARDS.values],
-];
-const PASTE_OPERATIONS: [PasteOperation, string][] = [
-  ["none", CARDS.pasteNone],
-  ["add", CARDS.pasteAdd],
-  ["subtract", CARDS.pasteSubtract],
-  ["multiply", CARDS.pasteMultiply],
-  ["divide", CARDS.pasteDivide],
-];
-
-function PasteSpecialCard({
-  session,
-  style,
-  button,
-  done,
-}: {
-  session: FrameSurfaceSession;
-  style: CSSProperties;
-  button: CSSProperties;
-  done: () => void;
-}) {
-  const { t } = useStrings();
-  const [what, setWhat] = useState<PasteWhat>("all");
-  const [operation, setOperation] = useState<PasteOperation>("none");
-  const [skipBlanks, setSkipBlanks] = useState(false);
-  const [transpose, setTranspose] = useState(false);
-  const paste = () => {
-    void session
-      .pasteAtSelection({ what, operation, skipBlanks, transpose })
-      .then(done);
-  };
-  const cancel = () => {
-    session.closePasteSpecial();
-    done();
-  };
-  const group: CSSProperties = {
-    display: "flex",
-    gap: 8,
-    alignItems: "center",
-    flexWrap: "wrap",
-  };
-  return (
-    <div
-      data-testid="sheet-paste-special"
-      role="dialog"
-      aria-label={t(CARDS.pasteSpecial)}
-      style={{
-        ...style,
-        position: "absolute",
-        top: "calc(100% + 4px)",
-        left: 0,
-        minWidth: 300,
-        flexDirection: "column",
-        alignItems: "stretch",
-        gap: 8,
-        padding: 10,
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          cancel();
-        } else if (e.key === "Enter") {
-          e.preventDefault();
-          paste();
-        }
-      }}
-    >
-      <div role="radiogroup" aria-label={t(CARDS.paste)} style={group}>
-        <strong>{t(CARDS.paste)}</strong>
-        {PASTE_WHAT.map(([value, label]) => (
-          <label key={value}>
-            <input
-              type="radio"
-              name="paste-what"
-              checked={what === value}
-              onChange={() => setWhat(value)}
-            />{" "}
-            {t(label)}
-          </label>
-        ))}
-      </div>
-      <div role="radiogroup" aria-label={t(CARDS.operation)} style={group}>
-        <strong>{t(CARDS.operation)}</strong>
-        {PASTE_OPERATIONS.map(([value, label]) => (
-          <label key={value}>
-            <input
-              type="radio"
-              name="paste-operation"
-              checked={operation === value}
-              onChange={() => setOperation(value)}
-            />{" "}
-            {t(label)}
-          </label>
-        ))}
-      </div>
-      <div style={group}>
-        <Checkbox
-          label={t(CARDS.skipBlanks)}
-          checked={skipBlanks}
-          onChange={setSkipBlanks}
-        />
-        <Checkbox
-          label={t(CARDS.transpose)}
-          checked={transpose}
-          onChange={setTranspose}
-        />
-      </div>
-      <div style={{ ...group, justifyContent: "flex-end" }}>
-        <button type="button" style={button} onClick={cancel}>
-          {t(CARDS.cancel)}
-        </button>
-        <button
-          type="button"
-          data-testid="sheet-paste-special-ok"
-          style={button}
-          onClick={paste}
-        >
-          {t(CARDS.paste)}
-        </button>
-      </div>
-    </div>
   );
 }

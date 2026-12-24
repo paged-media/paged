@@ -2014,8 +2014,7 @@ const GALLERY = defineMessages("image.gallery", {
     "independent — that is what separates Cutout from Ink Outlines.",
   glowingEdges: "Glowing edges",
   glowingEdgesTitle:
-    "Edge magnitude colorized and boosted; keeps the source hue instead of " +
-    "going gray.",
+    "Edge magnitude colorized and boosted; keeps the source hue, not gray.",
   halftone: "Halftone",
   halftoneTitle:
     "Screen-angle halftone. Dot AREA carries the tone, not dot darkness — " +
