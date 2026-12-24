@@ -123,7 +123,7 @@ export const PREFLIGHT = defineMessages("templatePreflight", {
   requiredHidden:
     "“{field}” is required but its item is hidden, so a filler cannot see it.",
   fieldOnParentPage:
-    "“{field}” is on a parent page, where no filler reaches it.",
+    "“{field}” is on a master page, where no filler reaches it.",
   linkMissing: "“{field}” shows a picture that is not in the package.",
   marker: "This field has a problem: {message}",
   styleUnknown:

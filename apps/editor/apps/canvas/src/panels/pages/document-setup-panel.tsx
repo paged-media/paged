@@ -110,7 +110,7 @@ const M = defineMessages("app.documentSetupPanel", {
   review: "Review changes",
   back: "Back",
   applyChanges: "Apply changes",
-  documentLabel: "Publication setup",
+  documentLabel: "Document setup",
   allPagesNote:
     "{count, plural, one {Changes affect the document and its # page.} other {Changes affect the document and all # pages.}}",
   reviewTitle: "Changes to apply",

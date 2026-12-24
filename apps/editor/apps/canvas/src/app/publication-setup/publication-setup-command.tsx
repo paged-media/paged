@@ -40,10 +40,10 @@ import {
 import { defineMessages, t } from "@paged-media/strings";
 
 const M = defineMessages("app.publicationSetupCommand", {
-  command: "Publication setup…",
+  command: "Document setup…",
   margins: "Margins and columns",
   keywords:
-    "Document setup, Margins and columns, Color settings, Document theme, Theme",
+    "Publication setup, Margins and columns, Color settings, Document theme, Theme",
 });
 
 export { PAGED_FILE_PUBLICATION_SETUP };
@@ -76,13 +76,13 @@ export function buildPublicationSetupCommands(): CommandContribution[] {
       category: "File",
       when: whenNeeds("document"),
       applicability: commandNeeds("document"),
-      // The panels it replaced (Document setup, Margins and columns,
+      // The panels it replaced (Margins and columns,
       // Color settings, Theme), by their names: the finder still finds
       // them here.
       get keywords() {
         return [
           ...new Set([
-            "Document setup, Margins and columns, Color settings, Document theme, Theme",
+            "Publication setup, Margins and columns, Color settings, Document theme, Theme",
             t(M.keywords),
           ]),
         ].join(", ");

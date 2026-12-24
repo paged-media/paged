@@ -55,7 +55,7 @@ import {
 import type { PublicationSection } from "./publication-setup-command";
 
 const M = defineMessages("app.publicationSetup", {
-  title: "Publication setup",
+  title: "Document setup",
   sections: "Sections",
   document: "Document",
   margins: "Margins and columns",

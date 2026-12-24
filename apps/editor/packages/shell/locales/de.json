@@ -53,7 +53,7 @@
   "menu.Data and automation": "Daten und Automatisierung",
   "menu.Developer": "Entwickler",
   "menu.Diagnostics": "Diagnose",
-  "menu.Document setup": "Dokument einrichten",
+  "menu.Document setup": "Dokument einrichten …",
   "menu.Documents": "Dokumente",
   "menu.Edit": "Bearbeiten",
   "menu.Emphasis": "Hervorhebung",
@@ -63,7 +63,7 @@
   "menu.Export center": "Exportzentrale",
   "menu.Fields and data": "Felder und Daten",
   "menu.File": "Datei",
-  "menu.Find panel…": "Bedienfeld suchen …",
+  "menu.Find panel…": "Alle Bedienfelder …",
   "menu.Fit page": "Seite einpassen",
   "menu.Fit selection": "Auswahl einpassen",
   "menu.Fit spread": "Druckbogen einpassen",
@@ -1262,7 +1262,7 @@
   "shell.directLayout.fitOptions": "Einpassen: Optionen",
   "shell.directLayout.previousView": "Zur vorherigen Ansicht zurück",
   "shell.directLayout.overview": "Übersicht und Zoom",
-  "shell.directLayout.allPanelsCommand": "Bedienfeld suchen …",
+  "shell.directLayout.allPanelsCommand": "Alle Bedienfelder …",
   "shell.directLayout.locationLeft": "Linkes Dock · Gruppe {group}",
   "shell.directLayout.locationRight": "Rechtes Dock · Gruppe {group}",
   "shell.directLayout.locationLeftHidden": "Linkes Dock · Gruppe {group} · ausgeblendet",
@@ -2012,5 +2012,6 @@
   "shell.viewTool.view": "Bildschirmmodus",
   "shell.viewTool.proof": "Proof",
   "shell.controlBar.ctxMode": "Arbeitsbereich {mode}",
-  "shell.controlBar.customizeFor": "Leiste anpassen für"
+  "shell.controlBar.customizeFor": "Leiste anpassen für",
+  "shell.directLayout.allPanelsWords": "Bedienfeld suchen"
 }

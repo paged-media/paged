@@ -163,6 +163,7 @@ export const FILE_ROUTES: readonly RoutePlacement[] = [
     command: "paged.file.publicationSetup",
     path: "File",
     label: "Publication setup…",
+    aliases: ["Publication setup"],
     order: 55,
     group: "document",
   },

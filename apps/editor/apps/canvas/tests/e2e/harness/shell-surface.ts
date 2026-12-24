@@ -542,6 +542,15 @@ async function walk(
   }
 }
 
+/** The rows whose words differ from their address (the shell's
+ *  chrome/menu/placement/words.ts): one thing has one name on every route. */
+const WORDS: Readonly<Record<string, string>> = {
+  "Publication setup…": "Document setup…",
+  "Document setup": "Document setup…",
+  "Find panel…": "All panels…",
+  Shortcuts: "Keyboard shortcuts",
+};
+
 /** The bar's row for a registry row (its rendered path, its label). */
 export function domPathOf(row: MenuRow): string {
   const segs = renderedPath(row.path).split("/");
@@ -549,6 +558,7 @@ export function domPathOf(row: MenuRow): string {
   // A computed label (labelFor) replaces the leaf; a relocated Insert
   // verb keeps its relocated name.
   if (row.label !== registered) segs[segs.length - 1] = row.label;
+  else segs[segs.length - 1] = WORDS[row.label] ?? segs[segs.length - 1];
   return segs.join("/");
 }
 

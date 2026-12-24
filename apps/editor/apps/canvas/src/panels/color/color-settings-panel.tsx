@@ -67,7 +67,7 @@ import { useDraftObjects } from "../../app/publication-setup/draft-objects";
 
 const M = defineMessages("app.colorSettingsPanel", {
   title: "Color settings",
-  place: "{name} · Publication setup",
+  place: "{name} · Document setup",
   views: "Color settings view",
   workingSpaces: "Working spaces",
   proof: "Proof",

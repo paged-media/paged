@@ -97,7 +97,7 @@ const M = defineMessages("app.contextMenus", {
   align: "Align",
   deleteObjects:
     "{count, plural, one {Delete object} other {Delete # objects}}",
-  documentSetup: "Document setup",
+  documentSetup: "Document setup…",
   marginsAndColumns: "Margins and columns",
   rulerGuides: "Ruler guides",
   addPageAfter: "Add page after {page}…",

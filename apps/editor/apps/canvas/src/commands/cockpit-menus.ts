@@ -50,7 +50,7 @@ defineMessages("menu", {
   Close: "Close",
   "Package…": "Package…",
   "Package for handoff…": "Package for handoff…",
-  "Publication setup…": "Publication setup…",
+  "Publication setup…": "Document setup…",
   "Print…": "Print…",
   "Margins and columns…": "Margins and columns…",
   "Ruler guides…": "Ruler guides…",

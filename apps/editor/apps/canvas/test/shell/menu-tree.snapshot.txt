@@ -29,7 +29,7 @@
   Package for handoff…  {paged.file.package, order 60, group produce}
   Print…  {paged.file.print, order 61, group produce}
   ---
-  Publication setup…  {paged.file.publicationSetup, order 55, group document}
+  Document setup…  {paged.file.publicationSetup, order 55, group document}
   ---
   > Automate  {order 70, group automate}
     Batch…  {paged.actions.batch, order 70, group automate}
@@ -76,10 +76,10 @@
     Panel-hide shortcut…  {paged.preferences.chromeToggleChord, order 86, group settings-workspace}
     Adapt the workspace to the window  [x]  {paged.view.adaptiveWorkspace, order 87, group settings-workspace}
     Customize quick controls  {paged.panel.show.paged.control, order 88, group settings-workspace}
-    Shortcuts  {paged.panel.show.paged.keyboard-shortcuts, order 89, group settings-workspace}
+    Keyboard shortcuts  {paged.panel.show.paged.keyboard-shortcuts, order 89, group settings-workspace}
     ---
     ## Publication
-    Document setup  {paged.file.publicationSetup, order 90, group settings-publication}
+    Document setup…  {paged.file.publicationSetup, order 90, group settings-publication}
 # Insert
   Text frame  (when)  icon tool-type  {paged.insert.textFrame, order 1, group frames}
   Place image…  (when)  icon tool-rectangleFrame  {paged.insert.placeImage, order 2, group frames}
@@ -314,7 +314,7 @@
   New master…  {paged.core.createMaster, order 21, group masters}
   ---
   Numbering and sections  {paged.panel.show.paged.section-options, order 30, group setup}
-  Document setup  {paged.file.publicationSetup, order 31, group setup}
+  Document setup…  {paged.file.publicationSetup, order 31, group setup}
   Margins and columns  {paged.layout.marginsColumns, order 32, group setup}
   Ruler guides  {paged.panel.show.paged.guides, order 33, group setup}
   Create guides…  {paged.layout.createGuides, order 34, group setup}
@@ -401,7 +401,7 @@
   Versions  (when)  {paged.panel.show.paged.library, order 0, group Workspace}
   ---
   ## Panels
-  Find panel…  {paged.workspace.allPanels, order 5, group Panels}
+  All panels…  {paged.workspace.allPanels, order 5, group Panels}
   > Color  {order 10, group Panels}
     Color  (when)  {paged.panel.show.paged.color, order 10, group Panels}
     Ink manager  (when)  {paged.panel.show.paged.ink-manager, order 10, group Panels}
@@ -533,7 +533,7 @@
   Für die Übergabe verpacken…  {paged.file.package, order 60, group produce}
   Drucken…  {paged.file.print, order 61, group produce}
   ---
-  Publikation einrichten…  {paged.file.publicationSetup, order 55, group document}
+  Dokument einrichten …  {paged.file.publicationSetup, order 55, group document}
   ---
   > Automatisieren  {order 70, group automate}
     Stapelverarbeitung…  {paged.actions.batch, order 70, group automate}
@@ -583,7 +583,7 @@
     Tastaturbefehle  {paged.panel.show.paged.keyboard-shortcuts, order 89, group settings-workspace}
     ---
     ## Publikation
-    Dokument einrichten  {paged.file.publicationSetup, order 90, group settings-publication}
+    Dokument einrichten …  {paged.file.publicationSetup, order 90, group settings-publication}
 # Einfügen
   Textrahmen  (when)  icon tool-type  {paged.insert.textFrame, order 1, group frames}
   Bild platzieren…  (when)  icon tool-rectangleFrame  {paged.insert.placeImage, order 2, group frames}
@@ -818,7 +818,7 @@
   Neue Musterseite…  {paged.core.createMaster, order 21, group masters}
   ---
   Nummerierung und Abschnitte  {paged.panel.show.paged.section-options, order 30, group setup}
-  Dokument einrichten  {paged.file.publicationSetup, order 31, group setup}
+  Dokument einrichten …  {paged.file.publicationSetup, order 31, group setup}
   Ränder und Spalten  {paged.layout.marginsColumns, order 32, group setup}
   Hilfslinien  {paged.panel.show.paged.guides, order 33, group setup}
   Hilfslinien erstellen…  {paged.layout.createGuides, order 34, group setup}
@@ -905,7 +905,7 @@
   Versions  (when)  {paged.panel.show.paged.library, order 0, group Workspace}
   ---
   ## Bedienfelder
-  Bedienfeld suchen …  {paged.workspace.allPanels, order 5, group Panels}
+  Alle Bedienfelder …  {paged.workspace.allPanels, order 5, group Panels}
   > Farbe  {order 10, group Panels}
     Farbe  (when)  {paged.panel.show.paged.color, order 10, group Panels}
     Ink manager  (when)  {paged.panel.show.paged.ink-manager, order 10, group Panels}

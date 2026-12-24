@@ -98,7 +98,7 @@ export const OB = defineMessages("app.objectBar", {
   layerLocked: "Layer locked",
   objectLocked: "Object locked",
   groupLocked: "Group locked",
-  parentPageItem: "On a parent page",
+  parentPageItem: "On a master page",
   roleLocked: "Not editable for your role",
   ownerDocument: "Document",
   revealLayers: "Layers",

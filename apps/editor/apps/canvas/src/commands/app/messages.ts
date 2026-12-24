@@ -26,7 +26,7 @@ export const M = defineMessages("app.appCommands", {
   undo: "Undo",
   redo: "Redo",
   openPdf: "Open PDF…",
-  saveAsIdml: "Save As IDML…",
+  saveAsIdml: "Export IDML copy…",
   savePaged: "Save (.paged)",
   openRecent: "Open recent…",
   close: "Close",
