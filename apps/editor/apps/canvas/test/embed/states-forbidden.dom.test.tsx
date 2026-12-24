@@ -167,6 +167,9 @@ describe("Forbidden", () => {
       features: { [FEATURE]: false },
       children: contextMenu,
     });
+    // The export needs a document open.
+    const handle = await m.client.newBlankDocument(612, 792);
+    await act(async () => m.paged.document.setHandle(handle));
     const ran: string[] = [];
     const watching = m.registries.commands.observe((e) => {
       if (e.phase === "started" && e.invocation.id === EXPORT_PDF_COMMAND)
