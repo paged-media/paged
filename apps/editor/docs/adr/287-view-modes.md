@@ -150,3 +150,11 @@ back what Settings found when it opened: the grid, the snap step, the toggles. D
 change. A refused field (a length that is not one, a tolerance outside 1–20 px) explains itself
 in place and keeps the last valid value. The toggles stay session-scoped and independent of one
 another, apart from the Overprint/Pixel Preview exclusion above. None of this is an undo step.
+
+## Amendment 2026-12-24: Ctrl+Y redoes
+
+Outline keeps ⌘Y. Its twin Ctrl+Y is gone: Windows and Linux users press Ctrl+Y to redo, and got a
+wireframe page. Ctrl+Y is a redo chord beside Ctrl+Shift+Z wherever undo is handled
+(`undoChordOf`, `packages/shell/src/state/undo-chord.ts`): the document, an edit context that owns
+undo, and the story editor. On Windows and Linux Outline is in the View menu and in search. The
+previews' chords with Alt are unchanged.

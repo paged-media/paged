@@ -127,7 +127,10 @@ const AD_HOC: {
     scope: "scopeText",
   },
   {
-    key: prettyKey("cmd+shift+z"),
+    // Ctrl+Y redoes too, where Ctrl is the command key.
+    key: prettyKey("cmd+x").startsWith("⌘")
+      ? prettyKey("cmd+shift+z")
+      : `${prettyKey("cmd+shift+z")}  ${prettyKey("ctrl+y")}`,
     what: M.redo,
     where: "useTextEditing",
     scope: "scopeText",

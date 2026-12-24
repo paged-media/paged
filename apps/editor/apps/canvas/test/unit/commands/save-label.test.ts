@@ -25,8 +25,11 @@ import { describe, expect, test } from "bun:test";
 import {
   commitOpenedFile,
   createEditorScope,
+  saveTargetOf,
+  setDownloadDestination,
   setLibraryDestination,
   setOpenFileHandle,
+  setSaveDoors,
   type WritableFileHandle,
 } from "@paged-media/shell";
 
@@ -44,9 +47,10 @@ describe("File ▸ Save names where it saves (08.01)", () => {
   test("the file, the library, the first save's question, or plain Save", () => {
     const scope = createEditorScope();
     const editor = { scope, document: { handle: { pageCount: 1 } } };
-    // A new document: no destination yet.
-    expect(saveLabel(editor)).toBeNull();
-    // An imported source: its first save asks where the .paged goes.
+    // A new document: its first save asks where it goes.
+    expect(saveLabel(editor)).toBe("Save as .paged…");
+    expect(saveTargetOf(scope)).toEqual({ kind: "ask", source: null });
+    // So does an imported source's.
     commitOpenedFile(scope, { file: new File([], "brochure.idml") });
     expect(saveLabel(editor)).toBe("Save as .paged…");
     // A file it writes back to.
@@ -55,6 +59,25 @@ describe("File ▸ Save names where it saves (08.01)", () => {
     // The library, chosen as the only destination.
     setLibraryDestination(scope);
     expect(saveLabel(editor)).toBe("Save to this browser's library");
+    // A document opened from the library saves there.
+    commitOpenedFile(scope, { file: new File([], "a.paged"), library: true });
+    expect(saveLabel(editor)).toBe("Save to this browser's library");
+    // Where the browser can only download, once answered: plain Save.
+    commitOpenedFile(scope, { file: null });
+    setDownloadDestination(scope);
+    expect(saveLabel(editor)).toBeNull();
+    expect(saveTargetOf(scope)).toEqual({ kind: "download" });
+    // An embedding host stores the document, whatever it was opened from.
+    commitOpenedFile(scope, { file: new File([], "brochure.idml") });
+    setSaveDoors(scope, {
+      hostStores: true,
+      retry: async () => undefined,
+      overwrite: async () => undefined,
+      saveCopy: async () => undefined,
+      toLibrary: async () => undefined,
+    });
+    expect(saveTargetOf(scope)).toEqual({ kind: "host" });
+    expect(saveLabel(editor)).toBeNull();
     // No document: plain Save.
     expect(saveLabel({ scope, document: { handle: null } })).toBeNull();
   });

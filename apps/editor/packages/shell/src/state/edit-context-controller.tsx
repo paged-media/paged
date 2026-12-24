@@ -77,6 +77,7 @@ import {
   sameSelection,
   type ContextEntryState,
 } from "./context-entry-state";
+import { undoChordOf } from "./undo-chord";
 import type { EditContextExit, EditContextFrame } from "./edit-context-store";
 
 const MODIFIER_KEYS = new Set([
@@ -193,14 +194,11 @@ export function EditContextController() {
       // undo (which may first unwind the in-flight buffer) instead of
       // vanishing into onContentKey. No fall-through on `false` — the
       // boundary IS the modal entry/exit (ADR-012).
-      if (
-        contribution?.onUndo &&
-        (e.metaKey || e.ctrlKey) &&
-        e.key.toLowerCase() === "z"
-      ) {
+      const chord = undoChordOf(e);
+      if (contribution?.onUndo && chord) {
         e.preventDefault();
         e.stopPropagation();
-        if (e.shiftKey) contribution.onRedo?.();
+        if (chord === "redo") contribution.onRedo?.();
         else contribution.onUndo();
         return;
       }

@@ -340,11 +340,12 @@ function Paragraph({
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     const el = e.currentTarget;
-    if ((e.metaKey || e.ctrlKey) && (e.key === "z" || e.key === "Z")) {
+    const ctrlY = e.key === "y" && e.ctrlKey && !e.metaKey && !e.altKey;
+    if (ctrlY || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z")) {
       // The document's history, not the field's: what is typed is written
       // first, then undone or redone as the step it is.
       e.preventDefault();
-      const redo = e.shiftKey;
+      const redo = ctrlY || e.shiftKey;
       void commit(el.value).then(() => {
         run.current = {};
         if (redo) doors.redo();

@@ -21,8 +21,9 @@
 // editor ADR 1203, amended 2026-12-17).
 //
 //   Save a working copy (13.11). Where the bytes of a document go when it
-//     has no `.paged` of its own yet: the first save of an imported source
-//     (an IDML package, a PDF, a Word file) and File ▸ Save a copy…. The
+//     has no `.paged` of its own yet: the first save of a new document or
+//     of an imported source (an IDML package, a PDF, a Word file), and
+//     File ▸ Save a copy…. The
 //     answer is a file the person chose (`showSaveFilePicker`), this
 //     browser's library, or, where the browser can only hand out a
 //     download, a download it names. The destination becomes the one every
@@ -52,6 +53,7 @@ import {
   fileRevisionOf,
   getOpenFileHandle,
   importedSourceName,
+  savesAsDownload,
   savesToLibraryOnly,
   type FileRevision,
   type WritableFileHandle,
@@ -62,7 +64,7 @@ import { saveStateOf } from "./save-status";
 
 /** Why the question is asked. */
 export type WorkingCopyPurpose =
-  /** The first save of an imported source. */
+  /** The first save of a document with no destination yet. */
   | "first-save"
   /** File ▸ Save a copy…, or Save a copy in Couldn't update file. */
   | "copy";
@@ -107,6 +109,9 @@ export interface SaveDoors {
   overwrite(): Promise<void>;
   /** Save a copy: the working copy question, then the write. */
   saveCopy(): Promise<void>;
+  /** An embedding host stores the document: a save hands it the bytes and
+   *  asks nothing. */
+  readonly hostStores?: boolean;
   /** Save a document that is in no library yet to this browser's library
    *  as `name`, which later saves write to (18.10: a variant needs its
    *  publication there). */
@@ -349,22 +354,22 @@ export function lastDownloadRequest(
 export type SaveTarget =
   /** The file it was opened from, or the one chosen for it. */
   | { readonly kind: "file"; readonly name: string }
-  /** An imported source: the save asks for a `.paged` first. */
-  | { readonly kind: "ask"; readonly source: string }
+  /** No destination yet: the save asks for one first. `source` is the
+   *  imported file the document came from, or null. */
+  | { readonly kind: "ask"; readonly source: string | null }
   /** This browser's library alone. */
   | { readonly kind: "library" }
   /** The embedding host's save. */
   | { readonly kind: "host" }
-  /** No file of its own: this browser's library, and a download. */
+  /** The browser can only hand out downloads, and the question was
+   *  answered: this browser's library, and a download. */
   | { readonly kind: "download" };
 
 export function saveTargetOf(scope: EditorScope): SaveTarget {
+  if (saveDoorsOf(scope)?.hostStores) return { kind: "host" };
   const handle = getOpenFileHandle(scope);
   if (handle) return { kind: "file", name: handle.name };
-  const imported = importedSourceName(scope);
-  if (imported !== null) return { kind: "ask", source: imported };
   if (savesToLibraryOnly(scope)) return { kind: "library" };
-  const saved = saveStateOf(scope).get().saved;
-  if (saved?.where.some((d) => d.kind === "host")) return { kind: "host" };
-  return { kind: "download" };
+  if (savesAsDownload(scope)) return { kind: "download" };
+  return { kind: "ask", source: importedSourceName(scope) };
 }

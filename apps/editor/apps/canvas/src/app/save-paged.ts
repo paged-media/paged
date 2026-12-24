@@ -30,12 +30,15 @@
 //   5. a write to the document's file: the one it was opened from (A5) or
 //      the one just chosen (Save a working copy, Direct Layout 13.11);
 //   6. otherwise — no file — a download, named as one, unless the library
-//      is the document's chosen destination.
+//      is the document's destination. Where the browser can only download,
+//      that answer holds for the later saves too.
 //
-// Before all of them, the first save of an imported source (an IDML
-// package, a PDF, a Word file) asks where its `.paged` goes (editor ADR
-// 1248; the Save a working copy dialog, 13.11): the imported file is never
-// written. The file chosen becomes the destination of every later save only
+// Before all of them, the first save of a document with no destination (a
+// new one, a dropped file, an imported IDML package, PDF or Word file) asks
+// where its `.paged` goes (editor ADRs 1203 and 1248; the Save a working
+// copy dialog, 13.11): an imported file is never written. A document opened
+// from the library saves there, and one an embedding host stores goes to
+// the host, neither with a question. The file chosen becomes the destination of every later save only
 // once the write landed; a cancelled question saves nothing and says so.
 //
 // A FAILED FILE WRITE IS A CONFLICT, NOT A DOWNLOAD (13.12). When the file
@@ -56,10 +59,12 @@
 import type { SaveStateStore } from "@paged-media/repository";
 import {
   askWorkingCopy,
+  canChooseSaveLocation,
   commitSave,
   documentScopeOf,
   documentSessionOf,
   documentSessionsOf,
+  documentTitleOf,
   getOpenFileHandle,
   importedSourceName,
   noteDownloadRequested,
@@ -68,6 +73,8 @@ import {
   pickPagedDestination,
   saveStateOf,
   savesToLibraryOnly,
+  saveTargetOf,
+  setDownloadDestination,
   setLibraryDestination,
   showDocumentOf,
   writeBackToOpenFile,
@@ -139,7 +146,7 @@ export interface SavePagedContext {
   /** Hands the bytes to the browser as a download (a DOM `<a download>`
    *  in the app). */
   download?: (bytes: Uint8Array, fileName: string) => void;
-  /** Asks where the first save of an imported source goes when no Save a
+  /** Asks where a document's first save goes when no Save a
    *  working copy dialog is mounted (the app: `chooseSaveDestination`).
    *  Absent: no way to ask, and that save downloads. */
   chooseDestination?: (suggestedName: string) => Promise<DestinationChoice>;
@@ -287,11 +294,10 @@ function reportCancelled(scope: EditorScope, action: string): void {
 
 /** The base name the document saves under. */
 async function baseNameOf(ctx: SavePagedContext): Promise<string> {
-  const fallback = ctx.sourceName || "document";
   return ctx.client.documentMeta().then(
-    (meta) => meta.documentName || fallback,
-    // meta unavailable — keep the fallback name
-    () => fallback,
+    (meta) => documentTitleOf(meta.documentName, ctx.sourceName),
+    // meta unavailable — the file's name, or the untitled one
+    () => documentTitleOf(null, ctx.sourceName),
   );
 }
 
@@ -303,19 +309,22 @@ const ofItsDocument = (ctx: SavePagedContext): SavePagedContext => ({
 });
 
 /** Save the open document; resolves once every step has reported. A save
- *  of an imported source whose destination question was cancelled stores
- *  nothing and says so. */
+ *  whose destination question was cancelled stores nothing and says so. */
 export async function savePagedFile(asked: SavePagedContext): Promise<void> {
   const ctx = ofItsDocument(asked);
   const { scope } = ctx;
-  // Editor ADR 1248 (A5) — the first save of an imported source asks for a
-  // `.paged` destination, which every later save writes to. An embedding
-  // host stores the document itself and is never asked about.
-  const imported = importedSourceName(scope);
+  // Editor ADRs 1203 and 1248 (A5) — the first save of a document with no
+  // destination asks for one, which every later save writes to. An
+  // embedding host stores the document itself and is never asked about.
+  const target = ctx.hostSave ? null : saveTargetOf(scope);
   let chosen: Chosen | null = null;
-  if (!ctx.hostSave && imported !== null) {
+  if (target?.kind === "ask") {
+    const imported = target.source;
     const base =
-      ctx.sourceName || imported.replace(/\.[^.]+$/, "") || "document";
+      imported !== null
+        ? ctx.sourceName ||
+          documentTitleOf(null, imported.replace(/\.[^.]+$/, ""))
+        : await baseNameOf(ctx);
     const where = await askWhere(ctx, "first-save", imported, pagedName(base));
     if (where === "cancelled") {
       reportCancelled(scope, t(M.save));
@@ -510,8 +519,14 @@ async function runSave(
     });
   }
 
-  // 13.11 — the library chosen as the destination: no file, no download.
-  if (chosen?.kind === "library" || (!chosen && savesToLibraryOnly(scope))) {
+  // 13.11 — the library is the destination: no file, no download. A library
+  // just chosen that did not take the save is a save that failed; one the
+  // document already saves to falls through to the download, so the work
+  // is never kept nowhere (ADR 180).
+  if (
+    chosen?.kind === "library" ||
+    (!chosen && inLibrary && savesToLibraryOnly(scope))
+  ) {
     if (inLibrary) {
       if (chosen) setLibraryDestination(scope);
       saved();
@@ -578,6 +593,10 @@ async function runSave(
   const downloadName = chosen?.kind === "download" ? chosen.name : fileName;
   (ctx.download ?? browserDownload)(bytes, downloadName);
   noteDownloadRequested(scope, downloadName, now());
+  // Asked and answered: a browser that can only download is not asked
+  // about on every save.
+  if (chosen?.kind === "download" && !canChooseSaveLocation())
+    setDownloadDestination(scope);
   report.dispatch({
     type: "stored",
     destination: { kind: "download", name: downloadName },
