@@ -128,7 +128,7 @@ const M = defineMessages("app.actionsPanel", {
     "{count, plural, one {# change} other {# changes}} " +
     "applied in {steps} undo steps: something made its own step in between " +
     "(an edit during a pause, a canvas gesture or a script).",
-  cancelledReplay: "Cancelled — the steps that ran stay done.",
+  cancelledReplay: "Canceled — the steps that ran stay done.",
   step: "Step",
   stepTitle: "Play one step at a time",
   continue: "Continue",

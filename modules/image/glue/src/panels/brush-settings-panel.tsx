@@ -306,8 +306,8 @@ const M = defineMessages("image.brushSettings", {
     "Pulled-string smoothing: the stroke follows the pointer at the string's length.",
   // symmetry
   symmetryKind: "Symmetry",
-  centreX: "Centre X",
-  centreY: "Centre Y",
+  centreX: "Center X",
+  centreY: "Center Y",
   axisAngle: "Axis angle (°)",
   segments: "Segments",
   symOff: "Off",

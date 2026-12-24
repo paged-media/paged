@@ -37,8 +37,8 @@ export const BG = defineMessages("image.blurGallery", {
   spin: "Spin blur",
   pins: "Pins",
   blur: "Blur",
-  centreX: "Centre X",
-  centreY: "Centre Y",
+  centreX: "Center X",
+  centreY: "Center Y",
   radiusX: "Radius X",
   radiusY: "Radius Y",
   rotation: "Rotation",
@@ -50,13 +50,13 @@ export const BG = defineMessages("image.blurGallery", {
   points: "Path points",
   speed: "Speed",
   taper: "Taper",
-  centered: "Centred blur",
+  centered: "Centered blur",
   blurAngle: "Blur angle",
   rimFeather: "Feather",
   bokeh: "Light bokeh",
   effects: "Effects",
   canvasNote:
-    "Drag a pin, a centre or a rim on the canvas to move it; a click with " +
+    "Drag a pin, a center or a rim on the canvas to move it; a click with " +
     "Field blur on adds a pin. Any image tool's drag edits the blur while " +
     "the gallery is open.",
 });

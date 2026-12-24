@@ -679,7 +679,7 @@
         },
         {
           "id": "media.paged.data.runCatalogue",
-          "title": "Make a catalogue from the template",
+          "title": "Make a catalog from the template",
           "args": {
             "kind": "struct",
             "fields": {
@@ -903,7 +903,7 @@
         },
         {
           "id": "media.paged.data.planBatch",
-          "title": "Plan a batch: one output per record, per group or one catalogue",
+          "title": "Plan a batch: one output per record, per group or one catalog",
           "args": {
             "kind": "struct",
             "fields": {

@@ -301,7 +301,7 @@ export const MODIFIER_HINTS = defineMessages("shell.modifierHints", {
   noSnap: "Ignore snapping",
   pan: "Pan",
   square: "Square or circle",
-  fromCentre: "From the centre",
+  fromCentre: "From the center",
   keepVisible: "Keep modifier hints visible",
 });
 
@@ -322,11 +322,11 @@ export const SNAP = defineMessages("shell.snap", {
   margin: "margin",
   column: "column",
   pageEdge: "page edge",
-  pageCenter: "page centre",
+  pageCenter: "page center",
   grid: "grid",
   baseline: "baseline",
   objectEdge: "edge",
-  objectCenter: "centre",
+  objectCenter: "center",
   point: "point",
   equalSpacing: "equal spacing",
   pixel: "pixel",

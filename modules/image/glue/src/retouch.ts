@@ -203,7 +203,7 @@ const S = defineMessages("image.retouchStatus", {
   movePending:
     "Content-Aware Move: set the scale and angle, then press Enter or " +
     "Commit (Escape cancels).",
-  moveCancelled: "Content-Aware Move cancelled — nothing changed.",
+  moveCancelled: "Content-Aware Move canceled — nothing changed.",
   removeEmpty: "The Remove stroke covers nothing on the image.",
   removedMl: "Removed with {provider} — one undo step.",
   cloneSourceSet:

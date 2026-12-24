@@ -52,7 +52,7 @@ function recorder(heard: string[]): GestureHandler {
     onPointerUp: (e) => void heard.push(`up ${e.docPoint[0]}`),
     onKey: (e) => void heard.push(`key ${e.key}`),
     busy: () => true,
-    modifierHints: [{ keys: ["alt"], label: "From the centre" }],
+    modifierHints: [{ keys: ["alt"], label: "From the center" }],
   };
 }
 
@@ -158,7 +158,7 @@ describe("a tool whose handler loads on demand", () => {
     spine.setEffectiveTool(PEN, editorWith({ [PEN]: { gesture } }), "switch");
     spine.pointerDown(at(5));
     expect(heard).toEqual(["activate", "down 5"]);
-    expect(spine.modifierHints()?.[0]?.label).toBe("From the centre");
+    expect(spine.modifierHints()?.[0]?.label).toBe("From the center");
   });
 
   test("the hint strip hears the handler's modifiers when the code comes", async () => {
@@ -176,7 +176,7 @@ describe("a tool whose handler loads on demand", () => {
     loader.release();
     await tick();
     expect(changes).toBe(before + 1);
-    expect(spine.modifierHints()?.[0]?.label).toBe("From the centre");
+    expect(spine.modifierHints()?.[0]?.label).toBe("From the center");
   });
 
   test("a switch away before the code comes, with nothing pressed, makes no handler", async () => {

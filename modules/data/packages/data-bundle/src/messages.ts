@@ -621,7 +621,7 @@ export const REPEAT = defineMessages("data.repeat", {
 /** Text kept in one record of what shows many (engine ADR 1387). */
 export const KEPT = defineMessages("data.kept", {
   section: "Text for one record",
-  hint: "Select a repeated copy, a catalogue page, a table or a record flow to change one record's text and keep it.",
+  hint: "Select a repeated copy, a catalog page, a table or a record flow to change one record's text and keep it.",
   recordNumber: "Record",
   noKey:
     "The query {query} names no key field, so no text can stay with its record: choose one under Choose records.",
@@ -654,12 +654,12 @@ export const CATALOGUE = defineMessages("data.catalogue", {
   invert: "Hide when true",
   perRecord: "One page per record",
   perGroup: "One page per group of",
-  run: "Make catalogue",
+  run: "Make catalog",
   runTitle:
     "Copy the template's page once per record (or group) and fill its fields; a second run replaces the copies",
   bound: `Field "{field}" ← {expr}`,
   noSuchField: `The template has no field "{field}".`,
-  notFillable: `The field "{field}" is a {kind} field: a catalogue fills text, picture and visibility fields.`,
+  notFillable: `The field "{field}" is a {kind} field: a catalog fills text, picture and visibility fields.`,
   queryUndefined: `The query "{query}" is not defined.`,
   exprInvalid: `The expression does not work: {error}`,
   unknownColumns: "The query has no column {columns}.",
@@ -672,17 +672,17 @@ export const CATALOGUE = defineMessages("data.catalogue", {
   tooLong: "longer than {max} characters",
   error: "the expression gives {detail}",
   problem: `{label}, field "{field}": {problem}`,
-  refused: "The catalogue was not made: {reason}.",
-  done: "Catalogue: {instances} page(s) from {records} record(s).",
-  emptied: "Catalogue: the query has no records; its copies were removed.",
+  refused: "The catalog was not made: {reason}.",
+  done: "Catalog: {instances} page(s) from {records} record(s).",
+  emptied: "Catalog: the query has no records; its copies were removed.",
   notMarked:
-    "the template page is not marked as a catalogue yet: an author makes the catalogue once",
+    "the template page is not marked as a catalog yet: an author makes the catalog once",
   missingFields: "{count} field(s) were not on a copy and stay as they are.",
 });
 
 /** The session's status line (every panel shows it). */
 export const STATUS = defineMessages("data.status", {
-  mergeCancelled: "Merge cancelled: the current document was kept.",
+  mergeCancelled: "Merge canceled: the current document was kept.",
   remoteChanged: `Remote source "{name}" changed — data refreshed.`,
   notConsented:
     "Origin {origin} not consented — request consent first (no fetch performed).",

@@ -28,7 +28,7 @@ const M = defineMessages("image.distort", {
     "Each distortion resamples through one backward map, so they share a " +
     "reconstruction filter and edge rule with the crop straighten. Pinch " +
     "and spherize push outward at a negative amount; twirl's amount is " +
-    "its angle at the centre in radians.",
+    "its angle at the center in radians.",
 });
 
 /** One kind's slider range. */

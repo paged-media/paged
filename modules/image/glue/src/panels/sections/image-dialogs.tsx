@@ -28,7 +28,7 @@ const M = defineMessages("image.dialogs", {
   millimetres: "Millimetres",
   constrain: "Constrain proportions",
   resample: "Resample",
-  nearest: "Nearest neighbour (hard edges)",
+  nearest: "Nearest neighbor (hard edges)",
   mitchell: "Mitchell (smooth)",
   lanczos: "Lanczos 3 (sharper)",
   resampleGpuOnly:
@@ -53,7 +53,7 @@ const M = defineMessages("image.dialogs", {
   clockwise: "° clockwise",
   counterClockwise: "° counter-clockwise",
   rotateNote:
-    "Turns every layer and mask about the centre; the canvas grows to hold " +
+    "Turns every layer and mask about the center; the canvas grows to hold " +
     "the corners, which are transparent. Quarter turns are exact; any other " +
     "angle is resampled on the GPU. One undo step.",
   indexedColor: "Indexed color",

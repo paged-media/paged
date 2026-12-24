@@ -79,7 +79,7 @@ const M = defineMessages("draw.toolOptions", {
   anchors: "anchors",
   selectObjects: "Select objects",
   touched: "Touched by the lasso",
-  centre: "Centre inside the lasso",
+  centre: "Center inside the lasso",
   reshapeRadius: "Falloff along the path",
   brushWidth: "Width",
   brushHeight: "Height",

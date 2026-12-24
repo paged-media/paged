@@ -272,7 +272,7 @@ describe.skipIf(!gate.ready && !gate.required)(
         },
       ]);
       expect(r.message).toBe(
-        'The catalogue was not made: 1, field "title": longer than 4 characters.',
+        'The catalog was not made: 1, field "title": longer than 4 characters.',
       );
       expect(await pagesShown(env)).toEqual(before);
     });
@@ -291,7 +291,7 @@ describe.skipIf(!gate.ready && !gate.required)(
       const closed = await run(env);
       expect(closed.ok).toBe(false);
       expect(closed.message).toMatch(
-        /^The catalogue was not made: this template does not let a filler change item .+ \(document\.pages\)\.$/,
+        /^The catalog was not made: this template does not let a filler change item .+ \(document\.pages\)\.$/,
       );
       expect((await pagesShown(env)).length).toBe(3);
 

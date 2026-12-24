@@ -16,11 +16,11 @@ const M = defineMessages("image.curvesTools", {
   autoTitle:
     "Stretch each channel to its own range, 0.1 % of the pixels clipped at each end",
   black: "Black point",
-  grey: "Grey point",
+  grey: "Gray point",
   white: "White point",
   pickTitle: "Then click the image: {what}",
   blackTitle: "the color that should become black",
-  greyTitle: "a color that should be neutral grey",
+  greyTitle: "a color that should be neutral gray",
   whiteTitle: "the color that should become white",
   target: "Targeted adjustment",
   targetTitle:

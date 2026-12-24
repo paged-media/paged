@@ -1768,7 +1768,7 @@ const BS = defineMessages("image.brushEngine", {
 
 const PICK = defineMessages("image.curvesPick", {
   black: "black",
-  grey: "grey",
+  grey: "gray",
   white: "white",
 });
 

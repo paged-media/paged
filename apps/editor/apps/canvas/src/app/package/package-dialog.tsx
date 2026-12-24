@@ -69,7 +69,7 @@ const M = defineMessages("app.packageDialog", {
   fonts:
     "Fonts · {copied} of {count, plural, one {# family} other {# families}}",
   rights: "Fonts · Review rights",
-  restricted: "{face}: its licence restricts copying. It is not collected.",
+  restricted: "{face}: its license restricts copying. It is not collected.",
   fontMissing:
     "{family}: this editor holds no face of it. It is not collected.",
   missing: "{file} is missing. Relink it before collecting files.",

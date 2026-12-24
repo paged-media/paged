@@ -27,7 +27,7 @@ import { defineMessages } from "@paged-media/strings";
 export const OB = defineMessages("app.objectBar", {
   // 09.06 — a shape.
   fill: "Fill",
-  fillTitle: "Fill colour",
+  fillTitle: "Fill color",
   none: "None",
   mixed: "Mixed",
   chooseSwatch: "Choose a swatch",
@@ -53,10 +53,10 @@ export const OB = defineMessages("app.objectBar", {
   horizontal: "Horizontal",
   vertical: "Vertical",
   alignLeft: "Align left edges",
-  alignCenterH: "Align horizontal centres",
+  alignCenterH: "Align horizontal centers",
   alignRight: "Align right edges",
   alignTop: "Align top edges",
-  alignCenterV: "Align vertical centres",
+  alignCenterV: "Align vertical centers",
   alignBottom: "Align bottom edges",
   spacing: "Spacing",
   spacingAuto: "Auto",
@@ -202,7 +202,7 @@ export const OB = defineMessages("app.objectBar", {
   previous: "Previous",
   restore: "Restore",
   restoreTitle:
-    "Put back the defaults from before the last change here; what was drawn since keeps its colours",
+    "Put back the defaults from before the last change here; what was drawn since keeps its colors",
   // 09.25 — a picture loaded for placing.
   placeFile: "File",
   placeMore: "+{count} more",
@@ -251,7 +251,7 @@ export const OB = defineMessages("app.objectBar", {
   // 09.27 — a text frame: which paint a colour change acts on.
   fillTarget: "Fill target",
   applyTo: "Apply to",
-  applyToTitle: "The paint a colour change and Swap act on; J switches it",
+  applyToTitle: "The paint a color change and Swap act on; J switches it",
   textFill: "Text fill",
   frameFill: "Frame fill",
   frameStroke: "Frame stroke",

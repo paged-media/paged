@@ -212,7 +212,7 @@ export const PANEL = defineMessages("templatePanel", {
   selectOne: "Select one item to make it a field.",
   thisPage: "This page",
   pageCopies:
-    "A filler may copy this page and remove its copies (the pages of a catalogue)",
+    "A filler may copy this page and remove its copies (the pages of a catalog)",
   allowedStyles: "Character styles a filler may use",
   noCharacterStyles: "The document defines no character styles.",
   breaks: "Breaks",

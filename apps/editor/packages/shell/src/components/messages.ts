@@ -43,7 +43,7 @@ export const ASSISTANT = defineMessages("shell.aiAssistant", {
   briefIntro:
     "Describe the document. Claude builds it page by page in a new document while you watch; every step can be undone.",
   briefPlaceholder:
-    "A four-page spring catalogue for a small tea shop: cover with a large headline, two pages of products with prices, a back page with opening hours and the address.",
+    "A four-page spring catalog for a small tea shop: cover with a large headline, two pages of products with prices, a back page with opening hours and the address.",
   briefLabel: "Brief",
   pageSize: "Page size",
   buildDocument: "Build document",
@@ -55,8 +55,8 @@ export const ASSISTANT = defineMessages("shell.aiAssistant", {
   flowNewFrame: "Flow into a new frame",
   addPage: "Add 1 more page",
   fitImage: "Fit the image proportionally",
-  centreImage: "Centre the image in its frame",
-  centreOnPage: "Centre on the page",
+  centreImage: "Center the image in its frame",
+  centreOnPage: "Center on the page",
   alignMargins: "Align to the margins",
   tidyLayout: "Tidy the layout of this page",
 });

@@ -21,14 +21,14 @@ const CMD = defineMessages("image.command", {
   modeBits32: "Mode: 32 bits per channel (image)",
   modeIndexed: "Mode: indexed color… (image)",
   modeMultichannel: "Mode: multichannel (image)",
-  modeGray: "Mode: greyscale (image)",
+  modeGray: "Mode: grayscale (image)",
   modeRgb: "Mode: RGB color (image)",
   modeCmyk: "Mode: CMYK color (image)",
   modeLab: "Mode: Lab color (image)",
   proofColors: "Proof colors (image)",
   gamutWarning: "Gamut warning (image)",
   proofSetupCmyk: "Proof setup: working CMYK (image)",
-  proofSetupGray: "Proof setup: working grey (image)",
+  proofSetupGray: "Proof setup: working gray (image)",
 });
 
 /** The command id of each colour mode a command converts to (a Duotone

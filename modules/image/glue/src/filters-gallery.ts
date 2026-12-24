@@ -148,7 +148,7 @@ export const FG = defineMessages("image.filter", {
   backgroundLevel: "Background level",
   imageBalance: "Image balance",
   density: "Density",
-  fibreLength: "Fibre length",
+  fibreLength: "Fiber length",
   brightnessLabel: "Brightness",
   crackSpacing: "Crack spacing",
   crackDepth: "Crack depth",

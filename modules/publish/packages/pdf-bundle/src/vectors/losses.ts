@@ -40,7 +40,7 @@ const M = defineMessages("publish.pdfVectorLosses", {
   shadingMeshPatches:
     "{count, plural, one {# mesh arrives} other {# meshes arrive}} as separate patches, not as one editable grid",
   shadingFocalSampled:
-    "{count, plural, one {# radial gradient with a moved centre was} other {# radial gradients with a moved centre were}} sampled to an image",
+    "{count, plural, one {# radial gradient with a moved center was} other {# radial gradients with a moved center were}} sampled to an image",
   shadingSkewedSampled:
     "{count, plural, one {# skewed radial gradient was} other {# skewed radial gradients were}} sampled to an image",
   shadingDegenerate:
@@ -98,7 +98,7 @@ const M = defineMessages("publish.pdfVectorLosses", {
   maskNestedDropped:
     "{count, plural, one {# mask under another mask was} other {# masks under other masks were}} left out",
   imageStencilPattern:
-    "{count, plural, one {# pattern-painted image mask was} other {# pattern-painted image masks were}} painted grey",
+    "{count, plural, one {# pattern-painted image mask was} other {# pattern-painted image masks were}} painted gray",
   imageUndecodable:
     "{count, plural, one {# image could not be decoded and was} other {# images could not be decoded and were}} left out",
   unknown: "{code}: {count, plural, one {# object} other {# objects}}",

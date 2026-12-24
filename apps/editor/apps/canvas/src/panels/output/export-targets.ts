@@ -73,7 +73,7 @@ const M = defineMessages("app.cockpitExportTargets", {
     "PDF/X-4 with an output intent, else PDF 1.7 · text as text · " +
     "native CMYK + spot plates",
   pageImages: "Page images (PNG)",
-  pageImagesNote: "Rasterised pages · pick resolution",
+  pageImagesNote: "Rasterized pages · pick resolution",
   web: "Web bundle",
   webNote: "Responsive HTML",
   social: "Social crops",

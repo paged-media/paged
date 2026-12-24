@@ -62,7 +62,7 @@ export const S = defineMessages("image.status", {
   webgpuUnavailableTheGeneratorsAreGpu:
     "WebGPU unavailable — the generators are GPU-only kernels.",
   selectTheAreaToFillFirst:
-    "Select the area to fill first — content-aware fill synthesises the SELECTION from the rest of the image.",
+    "Select the area to fill first — content-aware fill synthesizes the SELECTION from the rest of the image.",
   autoEnhanceSetLevelsWhiteBalance:
     "Auto-enhance set levels + white balance — click Apply to composite (document unchanged).",
   selectedAllAdjustmentsApplyToThe:
@@ -95,7 +95,7 @@ export const S = defineMessages("image.status", {
   adjustmentLayerAddedItTransformsEverything:
     "Adjustment layer added — it transforms everything beneath it, and deleting it restores the original exactly.",
   strokeCancelledTheEnginePixelsAre:
-    "Stroke cancelled — the engine pixels are exactly as they were.",
+    "Stroke canceled — the engine pixels are exactly as they were.",
   nothingToCropIngestAPlaced: "Nothing to crop — ingest a placed image first.",
   nothingIngestedSelectAnImageFrame:
     "Nothing ingested — select an image frame and ingest first.",
@@ -202,7 +202,7 @@ export const S = defineMessages("image.status", {
   proofOn: "Proof view on (the document is unchanged).",
   proofOff: "Proof view off.",
   proofFailed: "Proof view failed: {error}",
-  modeNameGray: "Greyscale",
+  modeNameGray: "Grayscale",
   modeNameRgb: "RGB color",
   modeNameCmyk: "CMYK color",
   modeNameLab: "Lab color",
@@ -331,9 +331,9 @@ export const S = defineMessages("image.status", {
   editingAdjustment:
     "Editing adjustment layer “{name}” — the sliders change it directly.",
   maskRevealAll:
-    "Added a reveal-all mask. Paint tools now edit the mask: the brush paints the foreground's grey, the eraser reveals.",
+    "Added a reveal-all mask. Paint tools now edit the mask: the brush paints the foreground's gray, the eraser reveals.",
   maskHideAll:
-    "Added a hide-all mask — the layer is hidden until you paint it back in. Paint tools now edit the mask: the brush paints the foreground's grey, the eraser reveals.",
+    "Added a hide-all mask — the layer is hidden until you paint it back in. Paint tools now edit the mask: the brush paints the foreground's gray, the eraser reveals.",
   theActiveLayer: "the active layer",
   baked:
     "Baked the adjustments into layer “{name}” (undoable) and reset the panel to identity — the chain now lives in those pixels.",
@@ -353,7 +353,7 @@ export const S = defineMessages("image.status", {
   selectionBordered: "Selection bordered by {radius} px.",
   selectionSmoothed: "Selection smoothed by {radius} px.",
   filterNeedsAnImage: "Open an image to use {label}.",
-  filterCancelled: "{label} cancelled — the image is as it was.",
+  filterCancelled: "{label} canceled — the image is as it was.",
   trimmed: "Trimmed to {width}×{height}.",
   trimNothing: "Trim would leave nothing — nothing was trimmed.",
   trimNoop: "Nothing to trim on any side.",

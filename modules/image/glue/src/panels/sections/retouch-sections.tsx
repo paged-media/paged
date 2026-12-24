@@ -357,7 +357,7 @@ const MV = defineMessages("image.caMove", {
   cancel: "Cancel",
   note:
     "Drag the selection with the Content-Aware Move tool. Structure 7 keeps " +
-    "the moved pixels exactly and re-synthesises only the seam; 1 blends a " +
+    "the moved pixels exactly and re-synthesizes only the seam; 1 blends a " +
     "wide band. Color adapts the moved pixels' tone to their new place.",
 });
 

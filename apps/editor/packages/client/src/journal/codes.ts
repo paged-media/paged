@@ -108,7 +108,7 @@ export const CODES: Readonly<Record<string, CodeSpec>> = {
 
   // ── worker ────────────────────────────────────────────────────────────
   "worker.init.failed": {
-    text: "The render worker failed to initialise",
+    text: "The render worker failed to initialize",
     policy: ALWAYS,
     data: ["error"],
     severity: "error",
