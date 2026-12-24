@@ -68,7 +68,12 @@ import {
 } from "../state/new-document-presets";
 import { useRegistries } from "../state/registries-context";
 
-import { initialSetup, readerPaper, remember } from "./NewDocumentDialog";
+import {
+  hasRememberedSetup,
+  initialSetup,
+  readerPaper,
+  remember,
+} from "./NewDocumentDialog";
 
 const M = defineMessages("shell.newDocumentDialog", {
   title: "New document",
@@ -148,8 +153,10 @@ export default function NewDocumentForm({ onClose }: { onClose(): void }) {
   const [setup, setSetup] = useState<NewDocumentSetup>(() =>
     initialSetup(scope),
   );
+  // The presets show first: a first visit has nothing of its own to go back
+  // to, and Custom names no purpose.
   const [category, setCategory] = useState<PresetCategory>(() =>
-    categoryOf(setup),
+    hasRememberedSetup(scope) ? categoryOf(setup) : "print",
   );
   const family = readerPaper();
 

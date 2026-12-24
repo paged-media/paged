@@ -326,6 +326,8 @@ describe("New document", () => {
       [...document.querySelectorAll("[data-new-document-category]")]
         .filter((t) => t.getAttribute("aria-selected") === "true")
         .map((t) => t.getAttribute("data-new-document-category"));
+    // A first visit starts from the presets, not from Custom.
+    expect(chosen()).toEqual(["print"]);
     const start = chosen()[0]!;
     const stops = [
       ...document.querySelectorAll<HTMLElement>("[data-new-document-category]"),

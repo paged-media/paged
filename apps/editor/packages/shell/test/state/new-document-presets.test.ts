@@ -93,6 +93,26 @@ describe("purpose presets (the strategy's §6.5)", () => {
     });
   });
 
+  test("on Letter every length a preset fills in reads round in inches", () => {
+    const setups = [
+      defaultSetup("letter"),
+      ...PRESETS.map((p) => setupOfPreset(p.id, "letter")),
+    ].filter((s) => s.unit === "in");
+    for (const s of setups)
+      for (const pt of [
+        s.widthPt,
+        s.heightPt,
+        s.bleedPt,
+        s.gutterPt,
+        ...Object.values(s.margins),
+      ])
+        // Sixteenths of an inch.
+        expect({ preset: s.preset, rest: (pt / 72) * 16 }).toEqual({
+          preset: s.preset,
+          rest: Math.round((pt / 72) * 16),
+        });
+  });
+
   test("Letter where the locale prints on it, A4 elsewhere", () => {
     expect(paperFamilyOf("en-US")).toBe("letter");
     expect(paperFamilyOf("en-CA")).toBe("letter");
