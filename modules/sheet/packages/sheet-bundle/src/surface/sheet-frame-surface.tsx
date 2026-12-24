@@ -72,7 +72,7 @@ import { DataCards } from "./data-cards";
 import { EditCellsStrip } from "./edit-cells-strip";
 import { formulaShown } from "./formula-shown";
 import { onExpandRequest } from "../bar/expand-request";
-import { SURFACE } from "../messages";
+import { CARDS, SURFACE } from "../messages";
 import { useStrings } from "@paged-media/strings";
 import { usePictureImages } from "./picture-images";
 import { useDocStyleLooks, withDocumentStyles } from "./doc-style-looks";
@@ -2412,16 +2412,16 @@ type PasteWhat = "all" | "formulas" | "values";
 type PasteOperation = "none" | "add" | "subtract" | "multiply" | "divide";
 
 const PASTE_WHAT: [PasteWhat, string][] = [
-  ["all", "All"],
-  ["formulas", "Formulas"],
-  ["values", "Values"],
+  ["all", CARDS.pasteAll],
+  ["formulas", CARDS.pasteFormulas],
+  ["values", CARDS.values],
 ];
 const PASTE_OPERATIONS: [PasteOperation, string][] = [
-  ["none", "None"],
-  ["add", "Add"],
-  ["subtract", "Subtract"],
-  ["multiply", "Multiply"],
-  ["divide", "Divide"],
+  ["none", CARDS.pasteNone],
+  ["add", CARDS.pasteAdd],
+  ["subtract", CARDS.pasteSubtract],
+  ["multiply", CARDS.pasteMultiply],
+  ["divide", CARDS.pasteDivide],
 ];
 
 function PasteSpecialCard({
@@ -2435,6 +2435,7 @@ function PasteSpecialCard({
   button: CSSProperties;
   done: () => void;
 }) {
+  const { t } = useStrings();
   const [what, setWhat] = useState<PasteWhat>("all");
   const [operation, setOperation] = useState<PasteOperation>("none");
   const [skipBlanks, setSkipBlanks] = useState(false);
@@ -2458,7 +2459,7 @@ function PasteSpecialCard({
     <div
       data-testid="sheet-paste-special"
       role="dialog"
-      aria-label="Paste special"
+      aria-label={t(CARDS.pasteSpecial)}
       style={{
         ...style,
         position: "absolute",
@@ -2480,8 +2481,8 @@ function PasteSpecialCard({
         }
       }}
     >
-      <div role="radiogroup" aria-label="Paste" style={group}>
-        <strong>Paste</strong>
+      <div role="radiogroup" aria-label={t(CARDS.paste)} style={group}>
+        <strong>{t(CARDS.paste)}</strong>
         {PASTE_WHAT.map(([value, label]) => (
           <label key={value}>
             <input
@@ -2490,12 +2491,12 @@ function PasteSpecialCard({
               checked={what === value}
               onChange={() => setWhat(value)}
             />{" "}
-            {label}
+            {t(label)}
           </label>
         ))}
       </div>
-      <div role="radiogroup" aria-label="Operation" style={group}>
-        <strong>Operation</strong>
+      <div role="radiogroup" aria-label={t(CARDS.operation)} style={group}>
+        <strong>{t(CARDS.operation)}</strong>
         {PASTE_OPERATIONS.map(([value, label]) => (
           <label key={value}>
             <input
@@ -2504,25 +2505,25 @@ function PasteSpecialCard({
               checked={operation === value}
               onChange={() => setOperation(value)}
             />{" "}
-            {label}
+            {t(label)}
           </label>
         ))}
       </div>
       <div style={group}>
         <Checkbox
-          label="Skip blanks"
+          label={t(CARDS.skipBlanks)}
           checked={skipBlanks}
           onChange={setSkipBlanks}
         />
         <Checkbox
-          label="Transpose"
+          label={t(CARDS.transpose)}
           checked={transpose}
           onChange={setTranspose}
         />
       </div>
       <div style={{ ...group, justifyContent: "flex-end" }}>
         <button type="button" style={button} onClick={cancel}>
-          Cancel
+          {t(CARDS.cancel)}
         </button>
         <button
           type="button"
@@ -2530,7 +2531,7 @@ function PasteSpecialCard({
           style={button}
           onClick={paste}
         >
-          OK
+          {t(CARDS.paste)}
         </button>
       </div>
     </div>

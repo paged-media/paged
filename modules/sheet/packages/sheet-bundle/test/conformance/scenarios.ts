@@ -886,10 +886,10 @@ export async function toggleFilter(env: SheetEnv): Promise<void> {
   expect(isOpen(env, "toggleFilter")).toBe(true);
   // Nothing selected: refused with the reason, no filter.
   await run(env, "toggleFilter");
-  expect(warned(env, "toggleFilter: select the data to filter")).toBe(true);
+  expect(warned(env, "toggleFilter: Select the data to filter")).toBe(true);
   expect(env.session.filterButtons()).toBeNull();
   await expect(invokeTyped(env, "toggleFilter")).rejects.toThrow(
-    /select the data to filter/,
+    /Select the data to filter/,
   );
   // A cell in the data: the filter covers its region, buttons on the header.
   selectCell(env, 2, 0);
