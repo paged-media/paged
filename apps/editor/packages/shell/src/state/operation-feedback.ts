@@ -319,12 +319,23 @@ export function routeOf(report: OperationReport): {
  *  it is read and closed, never missed. */
 export function toastLifetime(report: OperationReport): number | null {
   if (severityOf(report.outcome) === "error") return null;
-  if (report.actions?.length) return 12_000;
+  // One that offers something to press stays long enough to press it.
+  if (report.undo || report.remedy || report.actions?.length) return 12_000;
   return isFailure(report.outcome) ? 8_000 : 4_000;
 }
 
-/** Toasts shown at once; an older one leaves for a newer. */
+/** Toasts shown at once. */
 export const MAX_TOASTS = 3;
+
+/** One too many: the oldest that is no error leaves for the newest, and an
+ *  error, which stays until it is read, only when all before it are. */
+function withinLimit(toasts: FeedbackToast[]): FeedbackToast[] {
+  if (toasts.length <= MAX_TOASTS) return toasts;
+  const older = toasts.slice(0, -1);
+  const leaves =
+    older.find((x) => severityOf(x.report.outcome) !== "error") ?? older[0];
+  return toasts.filter((x) => x !== leaves);
+}
 
 export function keyOf(report: OperationReport): string {
   return (
@@ -421,7 +432,7 @@ export function createOperationFeedback(
               : x,
           );
         } else {
-          toasts = [
+          toasts = withinLimit([
             ...toasts,
             {
               id: nextId++,
@@ -431,7 +442,7 @@ export function createOperationFeedback(
               count: 1,
               expiresAt: life === null ? null : at + life,
             },
-          ].slice(-MAX_TOASTS);
+          ]);
           for (const id of [...heldRemaining.keys()])
             if (!toasts.some((x) => x.id === id)) heldRemaining.delete(id);
         }

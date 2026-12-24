@@ -62,7 +62,8 @@ repeated here.
   Cmd/Ctrl+Shift+S saves a copy (it exported IDML), and Ctrl+Y redoes (it switched to Outline
   view, which keeps ⌘Y).
 - **Editor:** a press outside Settings keeps the changes; Escape and Revert changes put them
-  back. Removing a checkpoint, a layout variant or a recorded action asks first.
+  back. Removing a checkpoint, a layout variant or a recorded action asks first. A message
+  that offers Undo or a next step stays 12 seconds.
 
 ### Deprecated
 
