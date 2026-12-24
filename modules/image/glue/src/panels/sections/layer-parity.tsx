@@ -149,6 +149,8 @@ const M = defineMessages("image.layerParity", {
   magentaGreen: "Magenta – Green",
   yellowBlue: "Yellow – Blue",
   filterColour: "Color",
+  tint: "Tint",
+  tintColour: "Tint color",
   density: "Density",
   preserveLuminosity: "Preserve luminosity",
   output: "Output channel",
@@ -1393,6 +1395,22 @@ export function LayerPropertiesSection({
           <>
             {[M.reds, M.yellows, M.greens, M.cyans, M.blues, M.magentas].map(
               (m, i) => f(t(m), i, -200, 300),
+            )}
+            <Toggle
+              label={t(M.tint)}
+              values={v}
+              at={6}
+              disabled={disabled}
+              onValues={set}
+            />
+            {v[6] === 1 && (
+              <ColorWell
+                label={t(M.tintColour)}
+                values={v}
+                at={7}
+                disabled={disabled}
+                onValues={set}
+              />
             )}
           </>
         );

@@ -13317,7 +13317,7 @@
           ]
         },
         {
-          "description": "Photoshop's Black & White: a grey mixed from six colour ranges\n(its default weights are 0.4, 0.6, 0.4, 0.6, 0.2, 0.8).\n`adjust.black_white`.",
+          "description": "Photoshop's Black & White: a grey mixed from six colour ranges\n(its default weights are 0.4, 0.6, 0.4, 0.6, 0.2, 0.8).\n`adjust.black_white`; `tint_color` (RGB) colours the grey at its own\nluminosity.",
           "type": "object",
           "properties": {
             "op": {
@@ -13347,6 +13347,18 @@
             "magentas": {
               "type": "number",
               "format": "float"
+            },
+            "tintColor": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "number",
+                "format": "float"
+              },
+              "minItems": 3,
+              "maxItems": 3
             }
           },
           "required": [

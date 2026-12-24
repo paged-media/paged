@@ -1043,6 +1043,8 @@
 //     place in its spread, no longer one page under the other. No message changes.
 //   - The wasm's `pageInfo` answers `[id, w, h, x, y, leftFrom, leftTo, rightFrom, rightTo]`:
 //     the stretch of each side that another page of the spread touches (both 0: none).
+// v93 — a Black & White has a tint (image ADR 495), riding the v93 bump:
+//   - `RasterOp` `blackWhite` gains `tintColor`, absent when untinted. Additive.
 // v93 — an arrangement lists its edges (engine ADR 1508), riding the v93 bump:
 //   - `RequestPlanarRegions.edges` asks for `PlanarRegionsResult.edges`. Additive.
 // v93 — a cut keeps the appearance (engine ADR 1506), riding the v93 bump:

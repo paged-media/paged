@@ -126,7 +126,7 @@ fn lut3d_ref(a: Px, _b: Px, p: &AdjustLut3dParams) -> Px {
 /// The gradient-map reference — Rec.709 luma into an interpolated ramp.
 pub(crate) fn gradient_map_ref(a: Px, _b: Px, p: &AdjustGradientMapParams) -> Px {
     let c = unpremul(a);
-    let luma = (c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722).clamp(0.0, 1.0);
+    let luma = (c[0] * p.luma[0] + c[1] * p.luma[1] + c[2] * p.luma[2]).clamp(0.0, 1.0);
     let t = luma * 255.0;
     let lo = t.floor() as usize;
     let hi = (lo + 1).min(255);
@@ -228,12 +228,6 @@ pub(crate) fn white_balance_ref(a: Px, _b: Px, p: &AdjustWhiteBalanceParams) -> 
 /// `lum` in the family's fixed r,g,b summation order.
 fn lum3(c: [f32; 3]) -> f32 {
     0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
-}
-
-/// WGSL builtin `smoothstep(e0, e1, x)` — the 3t²−2t³ Hermite.
-fn smoothstep_ref(e0: f32, e1: f32, x: f32) -> f32 {
-    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
 
 pub(crate) fn vibrance_ref(a: Px, _b: Px, p: &AdjustVibranceParams) -> Px {
@@ -469,20 +463,19 @@ pub(crate) fn hue_sat_colorize() -> AdjustHueSaturationParams {
 pub(crate) fn color_balance_ref(a: Px, _b: Px, p: &AdjustColorBalanceParams) -> Px {
     let c = unpremul(a);
     let al = a.0[3];
-    let lum = lum3(c);
-    let ws = 1.0 - smoothstep_ref(0.0, 0.5, lum);
-    let wh = smoothstep_ref(0.5, 1.0, lum);
-    let wm = 1.0 - ws - wh;
-    let rr = c[0] + p.sh_cr * ws + p.mid_cr * wm + p.hi_cr * wh;
-    let gg = c[1] + p.sh_mg * ws + p.mid_mg * wm + p.hi_mg * wh;
-    let bb = c[2] + p.sh_yb * ws + p.mid_yb * wm + p.hi_yb * wh;
-    let lum2 = lum3([rr, gg, bb]);
-    let d = lum - lum2;
-    let cp = [
-        (rr + d).clamp(0.0, 1.0),
-        (gg + d).clamp(0.0, 1.0),
-        (bb + d).clamp(0.0, 1.0),
-    ];
+    // Photoshop's: a black point, a white point and a power per channel.
+    let sh = [p.sh_cr, p.sh_mg, p.sh_yb];
+    let mi = [p.mid_cr, p.mid_mg, p.mid_yb];
+    let hi = [p.hi_cr, p.hi_mg, p.hi_yb];
+    let max = |v: [f32; 3]| v.into_iter().fold(f32::MIN, f32::max);
+    let min = |v: [f32; 3]| v.into_iter().fold(f32::MAX, f32::min);
+    let mut cp = [0.0f32; 3];
+    for i in 0..3 {
+        let black = (max(sh) - sh[i]) * 100.0 / 255.0;
+        let white = 1.0 - (hi[i] - min(hi)) * 100.0 / 255.0;
+        let t = ((c[i] - black) / (white - black).max(1.0 / 255.0)).clamp(0.0, 1.0);
+        cp[i] = t.powf(((max(mi) + min(mi)) / 2.0 - mi[i]).exp2());
+    }
     Px([cp[0] * al, cp[1] * al, cp[2] * al, al])
 }
 

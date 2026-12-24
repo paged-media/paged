@@ -1731,6 +1731,12 @@
       "meaning": "A picture effect with no image adjustment for it is not carried (the message names it)."
     },
     {
+      "code": "dml.picture.grayTint",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "A tinted black & white is saved without its tint (Office has a:grayscl only)."
+    },
+    {
       "code": "dml.picture.grayWeights",
       "component": "shared/dml-native",
       "severity": "approximated",

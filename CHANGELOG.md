@@ -27,6 +27,9 @@ repeated here.
   has artboards, the mesh tool, type settings, preflight, separations and export.
 - **Image:** Insert ▸ Documents and embeds ▸ New image… makes an image to paint in, with its size,
   resolution, color mode, depth and background.
+- **Image:** a PSD with a Color Balance, Selective Color, Gradient Map or tinted Black & White layer, or a
+  group with a vector mask, opens with its layers. The first three are computed as Photoshop does, so
+  a document that uses them looks different from before. Black & White has a tint.
 - **Image:** a smart filter has a blend mode, and the filter mask of a smart object is painted with
   the brushes and fills, like a layer mask.
 - **Extension SDK:** `ImportRequest.intent` and `target` tell an importer what the person asked

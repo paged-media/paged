@@ -132,6 +132,7 @@ use image_kernels::KernelDef;
 
 use crate::fill::{f16_to_rgba8, rgba8_to_f16};
 use crate::ingest::{AdjustParams, IngestError};
+use crate::psd_vector_mask::{editable_vector_mask, group_mask, plate_mask, plate_user_mask};
 use crate::stroke::blend_kernel;
 
 /// How deeply groups may nest. Each open level parks a full-canvas
@@ -1419,7 +1420,8 @@ impl LayerStack {
             .groups
             .iter()
             .enumerate()
-            .map(|(g, plate)| LayerGroup {
+            .map(|(g, plate)| (g, plate, group_mask(plate, width, height)))
+            .map(|(g, plate, (mask, mask_enabled))| LayerGroup {
                 id: group_id(g),
                 name: if plate.name.is_empty() {
                     format!("Group {}", g + 1)
@@ -1431,13 +1433,8 @@ impl LayerStack {
                 pass_through: &plate.blend_key == b"pass",
                 blend: psd_blend_kernel(&plate.blend_key),
                 parent: plate.parent.map(group_id),
-                mask: plate.mask.as_ref().map(|m| {
-                    Arc::new(
-                        SelectionCoverage::from_data(width, height, m.coverage.clone())
-                            .expect("a canvas-extent mask"),
-                    )
-                }),
-                mask_enabled: plate.mask.as_ref().is_none_or(|m| m.enabled),
+                mask,
+                mask_enabled,
                 color: 0,
             })
             .collect();
@@ -1486,10 +1483,10 @@ impl LayerStack {
             // user mask alone is the layer's mask and the vector mask
             // multiplies in live. One with a density or feather of its own
             // folds into the one mask (`psd_vector_mask::plate_mask`).
-            let editable_vector = crate::psd_vector_mask::editable_vector_mask(plate);
+            let editable_vector = editable_vector_mask(plate);
             let mask = match editable_vector {
-                Some(_) => crate::psd_vector_mask::plate_user_mask(plate, width, height),
-                None => crate::psd_vector_mask::plate_mask(plate, width, height),
+                Some(_) => plate_user_mask(plate, width, height),
+                None => plate_mask(plate, width, height),
             };
             let mut vector_mask = editable_vector.map(|v| {
                 Arc::new(crate::vectors::LayerVectorMask::from_psd_mask(
@@ -4583,7 +4580,7 @@ pub fn smart_render_agreement(
     };
     let mut out = Vec::new();
     for plate in import.layers.iter().filter(|p| p.smart) {
-        let mask = crate::psd_vector_mask::plate_mask(plate, import.width, import.height);
+        let mask = plate_mask(plate, import.width, import.height);
         let mut footprint = 0usize;
         let mut off = 0usize;
         let mut sum = 0u64;

@@ -22,7 +22,7 @@ emits a code this list lacks, when a listed code is emitted nowhere, and when a
 listed severity does not cover the source's; `--write` brings the list to the tree,
 keeping every meaning, and a new code fails until its meaning is written.
 
-366 codes in 25 components.
+367 codes in 25 components.
 
 ## doc/docx-lower
 
@@ -380,6 +380,7 @@ keeping every meaning, and a new code fails until its meaning is written.
 | `dml.picture.clrChangeTolerance` | approximated | A color replace's tolerance is not saved (a:clrChange matches one color).                           |
 | `dml.picture.clrReplAlpha`       | dropped      | A:clrRepl's transparency is not carried (the color replaces opaquely, the picture's alpha kept).    |
 | `dml.picture.effect`             | dropped      | A picture effect with no image adjustment for it is not carried (the message names it).             |
+| `dml.picture.grayTint`           | approximated | A tinted black & white is saved without its tint (Office has a:grayscl only).                       |
 | `dml.picture.grayWeights`        | approximated | A black & white with its own range weights is saved as a:grayscl (Office's luma weights).           |
 | `dml.picture.hslRanges`          | dropped      | A hue/saturation's color ranges and colorize are not saved (a:hsl is the master row).               |
 | `dml.picture.tint`               | dropped      | Picture effect a:tint is not carried (no equivalent image adjustment).                              |

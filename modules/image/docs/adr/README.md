@@ -58,6 +58,7 @@ stood, for decisions made earlier; their status says so.
 | [492](492-an-export-keeps-the-layers-and-the-samples.md) | An export keeps the layers and the samples: layered PSD and TIFF from any stack, native depth, the own RGB profile | Accepted 2026-12-23 (amends 460, 468, 479) |
 | [493](493-a-commit-keeps-the-print-intent.md) | A commit keeps the print intent: a CMYK picture is a CMYK TIFF in its frame, layer inks are stored, nothing edited writes nothing | Accepted 2026-12-23 (amends 462, 481) |
 | [494](494-specialist-layers-stay-editable.md) | Type follows every canvas change but a perspective crop; a PSD text keeps what is not modelled; smart filters blend in any mode and their mask is painted | Accepted 2026-12-23 (amends 474, 482) |
+| [495](495-adjustment-layers-computed-as-photoshop-does.md) | Color Balance, Selective Color, Gradient Map and a tinted Black & White are computed as Photoshop does; a group's vector mask is drawn | Accepted 2026-12-24 (amends 478 and engine 1037) |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

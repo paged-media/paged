@@ -289,3 +289,8 @@ curves, vibrance / white balance / photo filter, a lookup of any size, selective
 `paged-kernels` `cpu.rs`, `paged-psd-fx` `adjustment.rs`, `image-js` `layers/adjust_ops.rs` (the panel's units, the
 chain's migration and order), `layers/parity_tests.rs` (the GPU fold against the engine, the v3 and v9 manifests
 migrate), `image-conformance` `filters_develop.rs` (the shaders held to the moved twins).
+
+## Amendment 2026-12-24 — three operations are computed as Photoshop does
+
+`colorBalance`, `selectiveColor` and `gradientMap` follow Photoshop's measured formulas, and `blackWhite`
+has a `tintColor` (image ADR 495, with the distances). `duotone` is unchanged.

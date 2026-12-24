@@ -91,7 +91,15 @@ pub fn effects_of(ops: &[RasterOp], px_per_pt: Option<f64>) -> (Vec<ImageEffect>
                 cyans,
                 blues,
                 magentas,
+                tint_color,
             } => {
+                if tint_color.is_some() {
+                    lost.push(LossEntry::new(
+                        "dml.picture.grayTint",
+                        LossSeverity::Approximated,
+                        "a tinted black & white is saved without its tint (a:grayscl)",
+                    ));
+                }
                 let w = [reds, yellows, greens, cyans, blues, magentas];
                 if w.iter().zip(OFFICE_GREY).any(|(a, b)| (a - b).abs() > 1e-3) {
                     lost.push(LossEntry::new(
@@ -298,6 +306,7 @@ mod tests {
                 cyans: 0.7,
                 blues: 0.11,
                 magentas: 0.41,
+                tint_color: None,
             },
             RasterOp::Threshold { level: 0.4 },
             RasterOp::hue_saturation(30.0, 0.25, -0.1),

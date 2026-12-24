@@ -213,7 +213,8 @@ pub enum RasterOp {
     },
     /// Photoshop's Black & White: a grey mixed from six colour ranges
     /// (its default weights are 0.4, 0.6, 0.4, 0.6, 0.2, 0.8).
-    /// `adjust.black_white`.
+    /// `adjust.black_white`; `tint_color` (RGB) colours the grey at its own
+    /// luminosity.
     BlackWhite {
         reds: f32,
         yellows: f32,
@@ -221,6 +222,8 @@ pub enum RasterOp {
         cyans: f32,
         blues: f32,
         magentas: f32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tint_color: Option<[f32; 3]>,
     },
     /// Unsharp mask: `amount` (1 = 100 %) of the difference from a
     /// Gaussian blur of `radius` pixels (σ, at most 64). `conv.unsharp`.
@@ -377,6 +380,7 @@ struct RasterOpWire {
     settings: Option<Vec<f32>>,
     temperature: Option<f32>,
     tint: Option<f32>,
+    tint_color: Option<[f32; 3]>,
 }
 
 impl RasterOpWire {
@@ -439,6 +443,7 @@ impl RasterOpWire {
                 cyans: need(self.cyans, "cyans")?,
                 blues: need(self.blues, "blues")?,
                 magentas: need(self.magentas, "magentas")?,
+                tint_color: self.tint_color,
             },
             "sharpen" => RasterOp::Sharpen {
                 amount: need(self.amount, "amount")?,
@@ -678,9 +683,12 @@ impl RasterOp {
                 cyans,
                 blues,
                 magentas,
+                tint_color,
             } => {
                 let w = [reds, yellows, greens, cyans, blues, magentas];
-                fin(&w) && w.iter().all(|x| (-2.0..=3.0).contains(x))
+                fin(&w)
+                    && w.iter().all(|x| (-2.0..=3.0).contains(x))
+                    && tint_color.is_none_or(|t| fin(&t) && t.iter().all(|&c| unit(c)))
             }
             RasterOp::Sharpen { amount, radius } => {
                 fin(&[amount, radius])

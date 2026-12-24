@@ -69,8 +69,7 @@ const EXPECT: &[(&str, Result<u8, &str>, Option<u8>)] = &[
     ("edge-ramp", Ok(1), Some(0)),
     ("exclude", Ok(0), Some(0)),
     ("first-subtract", Ok(0), Some(0)),
-    // Group masks (user or vector) are not modelled.
-    ("group-vector-mask", Err("group-mask"), Some(0)),
+    ("group-vector-mask", Ok(0), Some(0)),
     ("intersect", Ok(0), Some(0)),
     ("inverted", Ok(1), Some(2)),
     ("open-curve", Ok(7), Some(9)),

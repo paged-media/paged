@@ -1065,6 +1065,7 @@ impl Mapper {
                         cyans: 0.7,
                         blues: 0.11,
                         magentas: 0.41,
+                        tint_color: None,
                     },
                 ),
                 ImageEffect::BiLevel { threshold } => (

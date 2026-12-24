@@ -3646,13 +3646,13 @@ mod wasm {
         shadow: &[f32],
         highlight: &[f32],
     ) -> Result<DecodedHandle, JsValue> {
-        use image_kernels::families::adjust::{AdjustGradientMapParams, ADJUST_GRADIENT_MAP};
+        use image_kernels::families::adjust::ADJUST_GRADIENT_MAP;
         if shadow.len() != 3 || highlight.len() != 3 {
             return Err(JsValue::from_str(
                 "gradient map endpoints must be 3 floats each (rgb in 0..1)",
             ));
         }
-        let params = AdjustGradientMapParams::two_stop(
+        let params = paged_image_adjust::two_stop_map(
             [shadow[0], shadow[1], shadow[2]],
             [highlight[0], highlight[1], highlight[2]],
         );
@@ -4041,7 +4041,7 @@ mod wasm {
                 "unknown selective-colour range {range} (0 reds .. 8 blacks)"
             )));
         }
-        let params = SelectiveColorParams::new(range, cyan, magenta, yellow, black, absolute);
+        let params = SelectiveColorParams::one(range, [cyan, magenta, yellow, black], absolute);
         apply_point_kernel(handle, &ADJUST_SELECTIVE_COLOR, params.as_bytes()).await
     }
 

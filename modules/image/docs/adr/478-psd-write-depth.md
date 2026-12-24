@@ -50,7 +50,8 @@ stored chain have no counterpart: a stack with one keeps the flatten fallback, w
 Reading is not drawing: the import draws the kinds the stack reproduces (Black & White, Channel
 Mixer, Posterize, Threshold, measured against Photoshop) and declines the others by name with
 the measured distance (`NOT_REPRODUCED`), so such a file still opens flattened in paged while
-Photoshop opens paged's file with live layers.
+Photoshop opens paged's file with live layers. ([ADR 495](495-adjustment-layers-computed-as-photoshop-does.md)
+draws most of those since.)
 
 **The document keeps its depth, mode and container.** A deep document's layers (`Lr16`/`Lr32`)
 are read at parse into the model's one layer list (`LayerAndMaskInfo::deep_key`) and written

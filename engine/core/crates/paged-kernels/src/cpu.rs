@@ -68,12 +68,6 @@ fn lum3(c: [f32; 3]) -> f32 {
     0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
 }
 
-/// WGSL `smoothstep`.
-fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
-    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
 /// WGSL `mix` on scalars.
 fn mix1(x: f32, y: f32, t: f32) -> f32 {
     x * (1.0 - t) + y * t
@@ -175,18 +169,26 @@ pub fn vibrance(a: Px, p: &AdjustVibranceParams) -> Px {
     repremul(c.map(|x| mix1(lum, x, f)), a.0[3])
 }
 
-/// `adjust.color_balance`.
+/// `adjust.color_balance`: a black point, a white point and a power per
+/// channel.
 pub fn color_balance(a: Px, p: &AdjustColorBalanceParams) -> Px {
     let c = unpremul_rgb(a);
-    let lum = lum3(c);
-    let ws = 1.0 - smoothstep(0.0, 0.5, lum);
-    let wh = smoothstep(0.5, 1.0, lum);
-    let wm = 1.0 - ws - wh;
-    let rr = c[0] + p.sh_cr * ws + p.mid_cr * wm + p.hi_cr * wh;
-    let gg = c[1] + p.sh_mg * ws + p.mid_mg * wm + p.hi_mg * wh;
-    let bb = c[2] + p.sh_yb * ws + p.mid_yb * wm + p.hi_yb * wh;
-    let d = lum - lum3([rr, gg, bb]);
-    repremul([rr, gg, bb].map(|x| (x + d).clamp(0.0, 1.0)), a.0[3])
+    let max3 = |v: [f32; 3]| v[0].max(v[1].max(v[2]));
+    let min3 = |v: [f32; 3]| v[0].min(v[1].min(v[2]));
+    let sh = [p.sh_cr, p.sh_mg, p.sh_yb];
+    let mi = [p.mid_cr, p.mid_mg, p.mid_yb];
+    let hi = [p.hi_cr, p.hi_mg, p.hi_yb];
+    let k = 100.0 / 255.0;
+    let (top, low, mid) = (max3(sh), min3(hi), (max3(mi) + min3(mi)) * 0.5);
+    let ch = |i: usize| {
+        let black = (top - sh[i]) * k;
+        let white = 1.0 - (hi[i] - low) * k;
+        let span = (white - black).max(1.0 / 255.0);
+        ((c[i] - black) / span)
+            .clamp(0.0, 1.0)
+            .powf((mid - mi[i]).exp2())
+    };
+    repremul([ch(0), ch(1), ch(2)], a.0[3])
 }
 
 /// `adjust.black_white`: the six-sector grey mix.
@@ -375,11 +377,11 @@ pub fn hue_saturation(a: Px, p: &AdjustHueSaturationParams) -> Px {
     repremul(o, a.0[3])
 }
 
-/// `adjust.gradient_map`: the pixel's luma (Rec. 709 weights) indexes the
+/// `adjust.gradient_map`: the pixel's luma (the block's weights) indexes the
 /// 256-entry ramp, interpolated between neighbouring entries.
 pub fn gradient_map(a: Px, p: &AdjustGradientMapParams) -> Px {
     let c = unpremul_rgb(a);
-    let luma = (c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722).clamp(0.0, 1.0);
+    let luma = (c[0] * p.luma[0] + c[1] * p.luma[1] + c[2] * p.luma[2]).clamp(0.0, 1.0);
     let t = luma * 255.0;
     let lo = t.floor() as i32;
     let at = |i: i32| p.ramp[i.clamp(0, 255) as usize];
@@ -514,43 +516,10 @@ pub fn lut3d(a: Px, p: &crate::families::adjust::AdjustLut3dParams) -> Px {
     lut3d_cube(a, &cube, LUT3D_EDGE)
 }
 
-/// The weight of `range` (0 reds, 1 yellows, 2 greens, 3 cyans, 4 blues,
-/// 5 magentas, 6 whites, 7 neutrals, 8 blacks) at a straight colour:
-/// `adjust.selective_color`'s `weight_for`.
-fn selective_weight(rgb: [f32; 3], range: u32) -> f32 {
-    let mx = rgb[0].max(rgb[1].max(rgb[2]));
-    let mn = rgb[0].min(rgb[1].min(rgb[2]));
-    let mid = rgb[0] + rgb[1] + rgb[2] - mx - mn;
-    let chroma = mx - mn;
-    match range {
-        6 => return ((mn - 0.5) * 2.0).clamp(0.0, 1.0),
-        8 => return ((0.5 - mx) * 2.0).clamp(0.0, 1.0),
-        7 => {
-            return (1.0 - chroma * 2.0).clamp(0.0, 1.0)
-                * (1.0 - (mx + mn - 1.0).abs()).clamp(0.0, 1.0)
-        }
-        _ => {}
-    }
-    if chroma <= 0.0 {
-        return 0.0;
-    }
-    let pick = |on: bool, v: f32| if on { v } else { 0.0 };
-    let w = match range {
-        0 => pick(rgb[0] >= mx, (mx - mid) / chroma),
-        2 => pick(rgb[1] >= mx, (mx - mid) / chroma),
-        4 => pick(rgb[2] >= mx, (mx - mid) / chroma),
-        1 => pick(rgb[2] <= mn, (mid - mn) / chroma),
-        3 => pick(rgb[0] <= mn, (mid - mn) / chroma),
-        5 => pick(rgb[1] <= mn, (mid - mn) / chroma),
-        _ => 0.0,
-    };
-    w.clamp(0.0, 1.0) * (chroma * 2.0).clamp(0.0, 1.0)
-}
-
-/// `adjust.selective_color`: one range's (cyan, magenta, yellow, black)
-/// change, relative or absolute, through the naive CMYK of the straight
-/// colour. Term for term the shader (engine ADR 1037, amendment
-/// 2026-11-11: the engine's filter stack evaluates Selective Color too).
+/// `adjust.selective_color`: every range's (cyan, magenta, yellow, black)
+/// change, weighted by how much the SOURCE colour belongs to the range and
+/// added. Term for term the shader (engine ADR 1037, amendment 2026-11-11:
+/// the engine's filter stack evaluates Selective Color too).
 pub fn selective_color(a: Px, p: &crate::families::adjust::SelectiveColorParams) -> Px {
     let s = a.0[3];
     let mut rgb = [a.0[0], a.0[1], a.0[2]];
@@ -558,34 +527,34 @@ pub fn selective_color(a: Px, p: &crate::families::adjust::SelectiveColorParams)
         rgb = rgb.map(|v| v / s);
     }
     let rgb = rgb.map(|v| v.clamp(0.0, 1.0));
-    let w = selective_weight(rgb, p.range);
-    let k = 1.0 - rgb[0].max(rgb[1].max(rgb[2]));
-    let inv = 1.0 - k;
-    let mut cmy = [0.0f32; 3];
-    if inv > 0.0 {
-        cmy = rgb.map(|v| (inv - (v - 0.0)) / inv);
+    let mx = rgb[0].max(rgb[1].max(rgb[2]));
+    let mn = rgb[0].min(rgb[1].min(rgb[2]));
+    let mid = rgb[0] + rgb[1] + rgb[2] - mx - mn;
+    let (lead, trail) = (mx - mid, mid - mn);
+    let pick = |on: bool, v: f32| if on { v } else { 0.0 };
+    let weights = [
+        pick(rgb[0] >= mx, lead),
+        pick(rgb[2] <= mn, trail),
+        pick(rgb[1] >= mx, lead),
+        pick(rgb[0] <= mn, trail),
+        pick(rgb[2] >= mx, lead),
+        pick(rgb[1] <= mn, trail),
+        (2.0 * mn - 1.0).clamp(0.0, 1.0),
+        1.0 - (mx - 0.5).abs() - (mn - 0.5).abs(),
+        (1.0 - 2.0 * mx).clamp(0.0, 1.0),
+    ];
+    let mut out = rgb;
+    for (cmyk, w) in p.ranges.iter().zip(weights) {
+        for (c, o) in out.iter_mut().enumerate() {
+            let mut e = (-1.0 - cmyk[c]) * cmyk[3] - cmyk[c];
+            if p.absolute[0] == 0 {
+                e *= 1.0 - rgb[c];
+            }
+            *o += e.clamp(-rgb[c], 1.0 - rgb[c]) * w;
+        }
     }
-    let cmy = cmy.map(|v| v.clamp(0.0, 1.0));
-    let delta = [p.cyan * w, p.magenta * w, p.yellow * w];
-    let (cmy2, k2) = if p.absolute == 1 {
-        (
-            [cmy[0] + delta[0], cmy[1] + delta[1], cmy[2] + delta[2]],
-            k + p.black * w,
-        )
-    } else {
-        (
-            [
-                cmy[0] + cmy[0] * delta[0],
-                cmy[1] + cmy[1] * delta[1],
-                cmy[2] + cmy[2] * delta[2],
-            ],
-            k + k * p.black * w,
-        )
-    };
-    let cmy2 = cmy2.map(|v| v.clamp(0.0, 1.0));
-    let k2 = k2.clamp(0.0, 1.0);
-    let out = cmy2.map(|v| ((1.0 - v) * (1.0 - k2)).clamp(0.0, 1.0) * s);
-    Px([out[0], out[1], out[2], a.0[3]])
+    let out = out.map(|v| v.clamp(0.0, 1.0) * s);
+    Px([out[0], out[1], out[2], s])
 }
 
 #[cfg(test)]
@@ -601,14 +570,14 @@ mod lookup_tests {
         for c in 0..4 {
             assert!((out.0[c] - px.0[c]).abs() < 1e-5, "{out:?}");
         }
-        let zero = SelectiveColorParams::new(0, 0.0, 0.0, 0.0, 0.0, false);
+        let zero = SelectiveColorParams::one(0, [0.0; 4], false);
         let out = selective_color(px, &zero);
         for c in 0..4 {
             assert!((out.0[c] - px.0[c]).abs() < 1e-5, "{out:?}");
         }
         // More cyan in the reds takes red out of a red, not of a blue.
         let red = Px([0.8, 0.2, 0.2, 1.0]);
-        let p = SelectiveColorParams::new(0, 0.5, 0.0, 0.0, 0.0, true);
+        let p = SelectiveColorParams::one(0, [0.5, 0.0, 0.0, 0.0], true);
         assert!(selective_color(red, &p).0[0] < 0.7);
         let blue = Px([0.2, 0.2, 0.8, 1.0]);
         assert_eq!(selective_color(blue, &p).0, blue.0);

@@ -427,7 +427,15 @@ impl AdjustChannelMixerParams {
 #[derive(Debug, Clone, Copy, ::bytemuck::Pod, ::bytemuck::Zeroable)]
 pub struct AdjustGradientMapParams {
     pub ramp: [[f32; 4]; 256],
+    /// The red, green and blue weights of the luma that indexes the ramp.
+    pub luma: [f32; 4],
 }
+
+/// Photoshop's luminosity weights (its Gradient Map's and its blend
+/// modes').
+pub const PHOTOSHOP_LUMA: [f32; 3] = [0.3, 0.59, 0.11];
+/// Rec. 709's: a duotone's.
+pub const REC709_LUMA: [f32; 3] = [0.2126, 0.7152, 0.0722];
 
 impl AdjustGradientMapParams {
     /// Build a ramp by interpolating between two endpoint colours — the
@@ -449,7 +457,17 @@ impl AdjustGradientMapParams {
             let v = f(i as f32 / 255.0);
             *e = [v[0], v[1], v[2], 0.0];
         }
-        Self { ramp }
+        Self {
+            ramp,
+            luma: [0.0; 4],
+        }
+        .with_luma(REC709_LUMA)
+    }
+
+    /// The same ramp, indexed by another luma.
+    pub fn with_luma(mut self, l: [f32; 3]) -> Self {
+        self.luma = [l[0], l[1], l[2], 0.0];
+        self
     }
 
     /// The identity-ish ramp: black to white, which maps an image to its

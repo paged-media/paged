@@ -123,6 +123,72 @@ pub fn gradient_ramp(stops: &[GradientMapStop], reverse: bool) -> [[f32; 3]; 256
     out
 }
 
+/// The 256-entry RGB ramp of a GRADIENT MAP's stops, as Photoshop draws a
+/// gradient at its default smoothness (image ADR 495): a cubic through the
+/// stops whose slope at a stop is that of the chord between its
+/// neighbours (half its segment's at the ends), held inside each segment's
+/// two colours. Two stops make half a straight line, half a smoothstep.
+pub fn gradient_map_ramp(stops: &[GradientMapStop], reverse: bool) -> [[f32; 3]; 256] {
+    let mut s: Vec<GradientMapStop> = stops.to_vec();
+    s.sort_by(|a, b| a.at.total_cmp(&b.at));
+    let n = s.len();
+    if n < 2 {
+        return gradient_ramp(stops, reverse);
+    }
+    let slope = |j: usize, c: usize| {
+        let (a, b) = (s[j.saturating_sub(1)], s[(j + 1).min(n - 1)]);
+        let half = if j == 0 || j == n - 1 { 0.5 } else { 1.0 };
+        half * (b.color[c] - a.color[c]) / (b.at - a.at).max(f32::EPSILON)
+    };
+    let mut out = [[0.0f32; 3]; 256];
+    for (i, e) in out.iter_mut().enumerate() {
+        let t = i as f32 / 255.0;
+        let t = if reverse { 1.0 - t } else { t };
+        *e = if t <= s[0].at {
+            s[0].color
+        } else if t >= s[n - 1].at {
+            s[n - 1].color
+        } else {
+            let k = (0..n - 2).find(|&k| t <= s[k + 1].at).unwrap_or(n - 2);
+            let (a, b) = (s[k], s[k + 1]);
+            let h = (b.at - a.at).max(f32::EPSILON);
+            let u = (t - a.at) / h;
+            let (u2, u3) = (u * u, u * u * u);
+            [0, 1, 2].map(|c| {
+                let (p, q) = (a.color[c], b.color[c]);
+                let v = (2.0 * u3 - 3.0 * u2 + 1.0) * p
+                    + (u3 - 2.0 * u2 + u) * h * slope(k, c)
+                    + (3.0 * u2 - 2.0 * u3) * q
+                    + (u3 - u2) * h * slope(k + 1, c);
+                v.clamp(p.min(q), p.max(q))
+            })
+        };
+    }
+    out
+}
+
+/// The 256-entry ramp a TINTED Black & White maps its grey through
+/// (Photoshop, image ADR 495): the tint moved to the grey's luminosity,
+/// then pulled towards the grey until it fits, as the Color blend mode
+/// does.
+pub fn tint_ramp(tint: [f32; 3]) -> [[f32; 3]; 256] {
+    let lum = |c: [f32; 3]| 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    let of_tint = lum(tint);
+    std::array::from_fn(|i| {
+        let grey = i as f32 / 255.0;
+        let mut c = tint.map(|v| v + grey - of_tint);
+        let min = c[0].min(c[1].min(c[2]));
+        let max = c[0].max(c[1].max(c[2]));
+        if min < 0.0 {
+            c = c.map(|v| grey + (v - grey) * grey / (grey - min));
+        }
+        if max > 1.0 {
+            c = c.map(|v| grey + (v - grey) * (1.0 - grey) / (max - grey));
+        }
+        c.map(|v| v.clamp(0.0, 1.0))
+    })
+}
+
 /// The identity colour cube of edge `size` (red fastest).
 pub fn identity_cube(size: usize) -> Vec<f32> {
     let n = (size.max(2) - 1) as f32;

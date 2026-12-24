@@ -367,7 +367,7 @@ const DEFAULT_BLOCKS: Record<string, number[]> = {
   vibrance: [0, 0],
   hueSaturation: [0, 0, 25, 0, 0, 0, 0, ...Array(18).fill(0)],
   colorBalance: Array(9).fill(0),
-  blackWhite: [40, 60, 40, 60, 20, 80],
+  blackWhite: [40, 60, 40, 60, 20, 80, 0, 225, 211, 179],
   photoFilter: [236, 138, 0, 25, 1],
   channelMixer: [100, 0, 0, 0, 0, 100, 0, 0, 0, 0, 100, 0, 0],
   colorLookup: [],
@@ -453,6 +453,23 @@ describe("the Properties of a typed adjustment or fill layer", () => {
       "35",
     );
     expect(onAdjust.mock.calls[0]![0]).toEqual([0, 35]);
+  });
+
+  it("a Black & White is tinted, and the color shows once it is", () => {
+    const { view, onAdjust } = properties({
+      adjustment: "blackWhite",
+      values: DEFAULT_BLOCKS.blackWhite!,
+    });
+    const c = view.container;
+    expect(c.querySelector('[data-image-prop-color="7"]')).toBeNull();
+    fireEvent.click(c.querySelector('[data-image-prop-toggle="6"]')!);
+    const tinted = onAdjust.mock.calls.at(-1)![0] as number[];
+    expect(tinted).toEqual([40, 60, 40, 60, 20, 80, 1, 225, 211, 179]);
+    cleanup();
+    const on = properties({ adjustment: "blackWhite", values: tinted });
+    expect(
+      on.view.container.querySelector('[data-image-prop-color="7"]'),
+    ).not.toBeNull();
   });
 
   it("Levels edits the channel the picker shows", () => {

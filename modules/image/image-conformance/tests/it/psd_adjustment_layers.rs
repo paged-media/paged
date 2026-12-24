@@ -68,23 +68,25 @@ const DIRS: [&str; 2] = ["adjustment-layers", "adjustment-layers-ext"];
 /// * Black & White and Channel Mixer within a level;
 /// * Posterize and Threshold equal but on their quantisation boundaries
 ///   (p99 ≤ 1 level; the few boundary pixels round the other way);
-/// * Color Balance (109), Vibrance (77), Gradient Map (50), Selective
-///   Color (47), Photo Filter (89) and Brightness/Contrast (25) are
+/// * Vibrance (77), Photo Filter (89) and Brightness/Contrast (25) are
 ///   declined by name (paged-psd `NOT_REPRODUCED`): the stack's stages
-///   are not Photoshop's yet, so such a file opens flattened; a tinted
-///   Black & White is not modelled.
+///   are not Photoshop's yet, so such a file opens flattened.
+///
+/// Recorded 2026-12-24 (image ADR 495), the formulas fitted to these
+/// files: Color Balance (was 109), Gradient Map (50), Selective Color (47)
+/// and a tinted Black & White are drawn, within a few levels.
 const EXPECT: &[(&str, Result<u8, &str>)] = &[
     ("black-white", Ok(1)),
-    ("black-white-tint", Err("tinted Black & White")),
+    ("black-white-tint", Ok(7)),
     ("brightness-contrast", Err("Brightness/Contrast")),
     ("channel-mixer", Ok(1)),
     ("channel-mixer-mono", Ok(1)),
-    ("color-balance", Err("Color Balance")),
-    ("gradient-map", Err("Gradient Map")),
-    ("gradient-map-reversed", Err("Gradient Map")),
+    ("color-balance", Ok(4)),
+    ("gradient-map", Ok(2)),
+    ("gradient-map-reversed", Ok(2)),
     ("posterize", Ok(64)),
-    ("selective-color", Err("Selective Color")),
-    ("selective-color-absolute", Err("Selective Color")),
+    ("selective-color", Ok(3)),
+    ("selective-color-absolute", Ok(2)),
     ("threshold", Ok(255)),
     ("vibrance", Err("Vibrance")),
     ("curves-at-60", Ok(0)),

@@ -44,7 +44,7 @@
 //!   [`CMYK_RGB_SAFE_BLENDS`]) or **no real merged data** (normal blending
 //!   still differs where colours mix, and only the composite can say
 //!   whether it does by enough to matter);
-//! * a **group VECTOR mask**, a mask with non-default **density/feather
+//! * a group mask with non-default **density/feather
 //!   parameters** (user or vector — Photoshop applies them live, outside
 //!   every stored mask), a **vector mask whose records Photoshop's
 //!   observed semantics do not cover** (a version other than 3, an unknown
@@ -302,7 +302,7 @@ pub struct LayerMasks {
 }
 
 /// A group (a Photoshop layer folder) as its folder record stores it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GroupPlate {
     pub name: String,
     /// The folder's blend key; `pass` is pass-through.
@@ -313,6 +313,9 @@ pub struct GroupPlate {
     pub parent: Option<usize>,
     /// The folder's user mask, canvas-extent.
     pub mask: Option<MaskPlate>,
+    /// The folder's vector mask, as paths. The consumer rasterizes it and
+    /// multiplies it with [`GroupPlate::mask`], as for a layer.
+    pub vector_mask: Option<VectorMask>,
     /// The group is an ARTBOARD (`artb`): its members are cut to its
     /// rectangle and it draws its background beneath them.
     pub artboard: Option<Artboard>,
@@ -478,11 +481,8 @@ const UNMODELLED: &[(&[u8; 4], &str)] = &[
 /// composite, 8-bit levels, max over the colour sweep) [OBS].
 const NOT_REPRODUCED: &[(&[u8; 4], &str)] = &[
     (b"brit", "Brightness/Contrast (25 levels from Photoshop)"),
-    (b"blnc", "Color Balance (109 levels from Photoshop)"),
     (b"vibA", "Vibrance (77 levels from Photoshop)"),
     (b"phfl", "Photo Filter (89 levels from Photoshop)"),
-    (b"grdm", "Gradient Map (50 levels from Photoshop)"),
-    (b"selc", "Selective Color (47 levels from Photoshop)"),
 ];
 
 /// Blend modes a CMYK document's layers may use and still import. The
@@ -1024,7 +1024,9 @@ impl PsdFile {
         }
         for (g, record) in group_records.iter().enumerate() {
             if let Some(record) = record {
-                groups[g].mask = self.layer_masks(record, cw, ch)?.user;
+                let masks = self.layer_masks(record, cw, ch)?;
+                groups[g].mask = masks.user;
+                groups[g].vector_mask = masks.vector;
             }
         }
         Ok(LayerImport {
@@ -1267,6 +1269,19 @@ impl PsdFile {
                     ),
                 );
             }
+            if let Some(payload) = vmsk {
+                if let Err(e) = VectorMask::parse(payload, h.width, h.height) {
+                    block(
+                        "vector-mask",
+                        format!(
+                            "layer import of a VECTOR MASK that cannot be drawn faithfully \
+                             (\"{}\": {e}), so the merged composite is kept instead",
+                            layer.name()
+                        ),
+                    );
+                }
+                masked += 1;
+            }
             let has_mask = layer.channels.iter().any(|c| c.id == USER_MASK);
             match kind {
                 Some(SectionKind::BoundingDivider) => {
@@ -1277,6 +1292,7 @@ impl PsdFile {
                         hidden: false,
                         parent: open.last().copied(),
                         mask: None,
+                        vector_mask: None,
                         artboard: None,
                     });
                     group_records.push(None);
@@ -1303,17 +1319,7 @@ impl PsdFile {
                             ),
                         );
                     }
-                    if vmsk.is_some() {
-                        block(
-                            "group-mask",
-                            format!(
-                                "layer import of a GROUP with a vector mask (\"{}\"): group \
-                                 masks are not modelled, so the merged composite is kept \
-                                 instead",
-                                layer.name()
-                            ),
-                        );
-                    }
+                    let has_mask = has_mask || vmsk.is_some();
                     if has_mask && mask_parameters_matter(layer) {
                         block(
                             "mask-parameters",
@@ -1325,7 +1331,8 @@ impl PsdFile {
                         );
                     }
                     if has_mask {
-                        masked += 1;
+                        // A vector mask is counted above.
+                        masked += usize::from(vmsk.is_none());
                         group_masked += 1;
                         group_records[g] = Some(layer);
                     }
@@ -1372,24 +1379,12 @@ impl PsdFile {
                         hidden: (layer.flags & 0x02) != 0,
                         parent: groups[g].parent,
                         mask: None,
+                        vector_mask: None,
                         artboard,
                     };
                     continue;
                 }
                 _ => {}
-            }
-            if let Some(payload) = vmsk {
-                if let Err(e) = VectorMask::parse(payload, h.width, h.height) {
-                    block(
-                        "vector-mask",
-                        format!(
-                            "layer import of a VECTOR MASK that cannot be drawn faithfully \
-                             (\"{}\": {e}), so the merged composite is kept instead",
-                            layer.name()
-                        ),
-                    );
-                }
-                masked += 1;
             }
             // A SHAPE layer's stored pixels are its path's render without
             // the vector mask's density and feather, which Photoshop adds

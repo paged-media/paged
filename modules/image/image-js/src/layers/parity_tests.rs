@@ -758,6 +758,13 @@ fn every_adjustment_kind_matches_the_engine_evaluator__feat__image_layers_photos
             wire("blackWhite", &[40.0, 60.0, 40.0, 60.0, 20.0, 80.0]),
         ),
         (
+            "blackWhite tinted",
+            wire(
+                "blackWhite",
+                &[30.0, 70.0, 50.0, 50.0, 10.0, 90.0, 1.0, 225.0, 211.0, 179.0],
+            ),
+        ),
+        (
             "photoFilter",
             wire("photoFilter", &[236.0, 138.0, 0.0, 40.0, 1.0]),
         ),
