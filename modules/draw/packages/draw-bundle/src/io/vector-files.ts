@@ -53,7 +53,7 @@ import {
   HANDLE_PREFIX,
 } from "../commands/batch-handles";
 import { mutateMinting, mintedIds } from "../commands/minted";
-import { resolveTargetPage } from "../target-page";
+import { resolveTargetPage, waitsForDocument } from "../target-page";
 import { importSvgFile } from "./svg";
 import { ImportRefusal } from "./refusal";
 import { hostHere, isOnScreen } from "../open-document";
@@ -257,11 +257,6 @@ export async function importEps(
     );
     return [frame];
   }
-  for (const note of svg.report.losses) {
-    host.log.warn(
-      `${EPS_IMPORTER_ID}: ${file.name}: ${note.message} (${note.count}×)`,
-    );
-  }
   // Take the placement back: undone when it is still the last step (one
   // undo step in all), deleted otherwise.
   const seq = placed.outcome.applied ? placed.outcome.appliedSeq : undefined;
@@ -285,6 +280,7 @@ export async function importEps(
     file.name,
     new TextEncoder().encode(svg.svg),
     { pageId, origin: at, group: true },
+    svg.report.losses,
   );
   if (refusal) throw refusal;
   return ids;
@@ -302,7 +298,7 @@ export function contributeVectorFileImporters(host: BundleHost): Disposable {
       extensions: [".ai"],
       mimeTypes: ["application/illustrator"],
       import: async (file) => {
-        await importAi(host, file);
+        if (!(await waitsForDocument(host, file))) await importAi(host, file);
       },
     }),
     host.contribute.importer({
@@ -311,7 +307,7 @@ export function contributeVectorFileImporters(host: BundleHost): Disposable {
       extensions: [".eps", ".epsf"],
       mimeTypes: ["application/postscript", "image/x-eps"],
       import: async (file) => {
-        await importEps(host, file);
+        if (!(await waitsForDocument(host, file))) await importEps(host, file);
       },
     }),
   );

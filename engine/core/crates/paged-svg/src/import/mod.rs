@@ -42,6 +42,9 @@
 //!   space, so a skewed gradient keeps its isolines; a radial one is
 //!   centred and sized. Stop opacity that differs between stops becomes a
 //!   gradient feather on the same axis.
+//! - **Patterns** — a pattern swatch per tile (`createSwatch` with a
+//!   `pattern`, reused across imports) and the place of the tile on each
+//!   shape as its pattern transform (engine ADR 1509).
 //! - **Groups** keep their structure (`createGroup`), opacity, blend mode
 //!   and isolation; a group of one item folds into the item.
 //! - **Clip paths** — the clipped content is lowered to leaves and each
@@ -60,13 +63,16 @@
 //! dropped silently.
 
 mod geom;
+mod pattern;
 mod text;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
-use paged_mutate::operation::{GradientFeatherSpec, GradientFeatherStopSpec, PathAnchorSpec};
+use paged_mutate::operation::{
+    GradientFeatherSpec, GradientFeatherStopSpec, PathAnchorSpec, PatternSpec,
+};
 use paged_mutate::{GradientSpec, GradientStopSpec, PropertyPath, SwatchSpec, Value};
 use paged_wire::{ElementId, Mutation, PageId};
 use serde::{Deserialize, Serialize};
@@ -139,6 +145,8 @@ pub trait ImportDocument {
     fn swatch_rgb(&self, id: &str) -> Option<[f32; 3]>;
     /// Whether the document has a gradient swatch `id`.
     fn has_gradient(&self, id: &str) -> bool;
+    /// Whether the document has a pattern swatch `id`.
+    fn has_pattern(&self, id: &str) -> bool;
 }
 
 /// An empty document: every swatch and gradient is created.
@@ -147,6 +155,9 @@ impl ImportDocument for () {
         None
     }
     fn has_gradient(&self, _: &str) -> bool {
+        false
+    }
+    fn has_pattern(&self, _: &str) -> bool {
         false
     }
 }
@@ -250,6 +261,9 @@ pub fn plan_import(
         next: 0,
         swatches: HashMap::new(),
         gradients: HashMap::new(),
+        patterns: HashSet::new(),
+        tiles: HashMap::new(),
+        tile_room: pattern::MAX_IMPORT_TILE_SHAPES,
         items: 0,
         text_nodes: 0,
         frames: Vec::new(),
@@ -334,6 +348,7 @@ struct Mark {
     paint_ops: usize,
     swatches: HashMap<[u8; 3], String>,
     gradients: HashMap<String, String>,
+    patterns: HashSet<String>,
     items: u32,
 }
 
@@ -350,6 +365,12 @@ struct Lower<'a> {
     next: u32,
     swatches: HashMap<[u8; 3], String>,
     gradients: HashMap<String, String>,
+    /// The pattern swatches this import has made or found.
+    patterns: HashSet<String>,
+    /// The tiles read so far, by the pattern and the scale it is drawn at.
+    tiles: HashMap<(usize, u32), Option<pattern::Tile>>,
+    /// How many shapes the tiles still to come may hold.
+    tile_room: usize,
     items: u32,
     text_nodes: u32,
     /// The items of each group being walked, innermost last.
@@ -414,6 +435,9 @@ struct SidePaint {
     opacity: f32,
     /// The gradient's geometry, when the paint is one.
     gradient: Option<GradientAxis>,
+    /// The pattern and where it lies (its units to page-local points),
+    /// when the paint is one.
+    pattern: Option<(PatternSpec, Affine)>,
 }
 
 /// Where a gradient's axis lies, in page-local points.
@@ -436,6 +460,7 @@ impl<'a> Lower<'a> {
             paint_ops: self.paint_ops.len(),
             swatches: self.swatches.clone(),
             gradients: self.gradients.clone(),
+            patterns: self.patterns.clone(),
             items: self.items,
         }
     }
@@ -445,6 +470,7 @@ impl<'a> Lower<'a> {
         self.paint_ops.truncate(m.paint_ops);
         self.swatches = m.swatches;
         self.gradients = m.gradients;
+        self.patterns = m.patterns;
         self.items = m.items;
     }
 
@@ -567,6 +593,7 @@ impl<'a> Lower<'a> {
                 color: Some(self.swatch(*c)),
                 opacity,
                 gradient: None,
+                pattern: None,
             },
             usvg::Paint::LinearGradient(g) => {
                 if g.spread_method() != usvg::SpreadMethod::Pad {
@@ -589,6 +616,7 @@ impl<'a> Lower<'a> {
                         length,
                         alpha_stops,
                     }),
+                    pattern: None,
                 }
             }
             usvg::Paint::RadialGradient(g) => {
@@ -626,20 +654,102 @@ impl<'a> Lower<'a> {
                         length: g.r().get() * m.mean_scale(),
                         alpha_stops,
                     }),
+                    pattern: None,
                 }
             }
-            usvg::Paint::Pattern(_) => {
-                self.report.dropped(
-                    "pattern",
-                    "a pattern paint is left out (the engine has no pattern paint yet)",
-                );
-                SidePaint {
-                    color: None,
-                    opacity,
-                    gradient: None,
+            usvg::Paint::Pattern(p) => {
+                let scale = ts.mean_scale();
+                let key = (Arc::as_ptr(p) as usize, scale.to_bits());
+                let tile = match self.tiles.get(&key) {
+                    Some(t) => t.clone(),
+                    None => {
+                        let t = pattern::lower(p, scale, &mut self.tile_room, &mut self.report);
+                        self.tiles.insert(key, t.clone());
+                        t
+                    }
+                };
+                match tile {
+                    Some(t) => SidePaint {
+                        color: Some(self.pattern_swatch(&t.spec)),
+                        opacity: opacity * t.opacity,
+                        gradient: None,
+                        pattern: Some((t.spec, ts.compose(t.to_user))),
+                    },
+                    None => SidePaint {
+                        color: None,
+                        opacity,
+                        gradient: None,
+                        pattern: None,
+                    },
                 }
             }
         }
+    }
+
+    fn pattern_swatch(&mut self, spec: &PatternSpec) -> String {
+        let id = pattern::swatch_id(spec);
+        if self.patterns.insert(id.clone()) && !self.doc.has_pattern(&id) {
+            self.paint_ops.push(Mutation::CreateSwatch {
+                spec: SwatchSpec {
+                    name: Some(format!("SVG pattern {}", &id[id.len() - 4..])),
+                    self_id: Some(id.clone()),
+                    space: String::new(),
+                    value: Vec::new(),
+                    model: None,
+                    alternate_space: None,
+                    alternate_value: Vec::new(),
+                    tint: None,
+                    alpha: None,
+                    pattern: Some(spec.clone()),
+                    theme_ref: None,
+                },
+            });
+        }
+        id
+    }
+
+    /// Where the patterns of a shape lie on its box. A frame moves its fill
+    /// and its stroke pattern together, so a stroke's that lies elsewhere
+    /// is a swatch with a placement of its own; its id is the answer.
+    fn place_patterns(
+        &mut self,
+        id: &ElementId,
+        contours: &[Contour],
+        fill: Option<&SidePaint>,
+        stroke: Option<&SidePaint>,
+    ) -> Option<String> {
+        let fill = fill.and_then(|p| p.pattern.as_ref());
+        let stroke = stroke.and_then(|p| p.pattern.as_ref());
+        let base = fill.or(stroke)?.1;
+        let [t, l, ..] = geom::bounds(contours)?;
+        let on_box = Affine::translate(-l, -t).compose(base);
+        self.ops.push(set(
+            id,
+            PropertyPath::FramePatternTransform,
+            Value::Transform(Some(on_box.0)),
+        ));
+        let (_, (spec, own)) = fill.zip(stroke)?;
+        let between = base.inverse()?.compose(*own);
+        let apart = between
+            .0
+            .iter()
+            .zip(Affine::IDENTITY.0)
+            .any(|(a, b)| (a - b).abs() > 1e-3);
+        if !apart {
+            return None;
+        }
+        let Some((offset, scale, turn)) = pattern::placement(between) else {
+            self.report.approximated(
+                "pattern.stroke",
+                "a stroke pattern skewed against its shape's fill pattern is drawn on the fill's axes",
+            );
+            return None;
+        };
+        let mut spec = spec.clone();
+        spec.offset = Some(offset);
+        spec.scale = Some(scale);
+        spec.rotation_deg = Some(turn);
+        Some(self.pattern_swatch(&spec))
     }
 
     // ------------------------------------------------------------ walk
@@ -1098,7 +1208,9 @@ impl<'a> Lower<'a> {
             }
         }
         // Stroke.
-        let stroke_color = stroke.and_then(|(p, _)| p.color.clone());
+        let placed =
+            self.place_patterns(&id, contours, fill.map(|(p, _)| p), stroke.map(|(p, _)| p));
+        let stroke_color = placed.or_else(|| stroke.and_then(|(p, _)| p.color.clone()));
         self.ops.push(set(
             &id,
             PropertyPath::FrameStrokeColor,
@@ -1200,7 +1312,6 @@ impl<'a> Lower<'a> {
                 ));
             }
         }
-        let _ = contours;
     }
 
     fn image(&mut self, img: &usvg::Image, ts: Affine) -> Vec<Item> {

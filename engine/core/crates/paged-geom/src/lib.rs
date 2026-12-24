@@ -40,6 +40,7 @@ pub const KAPPA_F32: f32 = KAPPA as f32;
 pub use paged_model::affine;
 pub mod affine64;
 pub mod bezier_conv;
+pub mod clip;
 pub mod ellipse;
 pub mod flatten;
 pub mod gradient_axis;

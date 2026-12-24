@@ -1,6 +1,6 @@
 # ADR 372 — An importer that returns has imported
 
-- **Status:** Accepted 2026-12-23.
+- **Status:** Accepted 2026-12-23; amended 2026-12-24 (points 4 and 5).
 - **Scope:** `packages/draw-bundle/src/io/{svg,dxf,vector-files}.ts` (the SVG, DXF, AI and EPS
   importers), `src/io/refusal.ts`. Builds on ADR 364 (the engine reads and writes SVG).
 
@@ -21,6 +21,10 @@ read, with nothing on the page.
    its `cause`, which the host shows behind Details.
 3. `importSvgFile`, which Text to Vector also uses, still never throws. It answers the refusal
    beside the engine's result.
+4. One return means something else: asked to open a file with nothing open, an importer returns without a
+   word. The host then opens a document for the file and asks again with `newDocument` (editor ADR 262).
+5. Losses go to the Compatibility report as well as the log, under `import/<format>` or `export/<format>`
+   (`src/io/losses.ts`). A clean import or export takes the last report of its kind back.
 
 ## Consequences
 

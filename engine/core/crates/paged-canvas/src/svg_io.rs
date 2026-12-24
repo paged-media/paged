@@ -44,6 +44,9 @@ impl ImportDocument for Swatches<'_> {
     fn has_gradient(&self, id: &str) -> bool {
         self.0.palette.gradients.contains_key(id)
     }
+    fn has_pattern(&self, id: &str) -> bool {
+        self.0.palette.patterns.contains_key(id)
+    }
 }
 
 /// The faces of a list's glyph runs by font id: the document's

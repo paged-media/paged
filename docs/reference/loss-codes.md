@@ -22,7 +22,7 @@ emits a code this list lacks, when a listed code is emitted nowhere, and when a
 listed severity does not cover the source's; `--write` brings the list to the tree,
 keeping every meaning, and a new code fails until its meaning is written.
 
-360 codes in 25 components.
+366 codes in 25 components.
 
 ## doc/docx-lower
 
@@ -282,7 +282,13 @@ keeping every meaning, and a new code fails until its meaning is written.
 | `paintOrder`             | approximated          | A stroke painted under its fill (paint-order) is drawn over it.                                                                  |
 | `path.nonFinite`         | dropped               | A path with a coordinate that is not a number is left out.                                                                       |
 | `path.openCompound`      | approximated          | A filled shape with several contours, some open, draws its open contours closed.                                                 |
-| `pattern`                | dropped               | A pattern paint is left out (the engine has no pattern paint yet).                                                               |
+| `pattern.effect`         | dropped               | A filter, a mask or a blend mode inside a pattern is left out; the shapes are kept.                                              |
+| `pattern.gradient`       | approximated          | A gradient inside a pattern is drawn in its mean color.                                                                          |
+| `pattern.nested`         | dropped               | A pattern inside a pattern is left out; the rest of the tile is kept.                                                            |
+| `pattern.opacity`        | approximated          | Opacity inside a pattern is applied to the whole pattern, or mixed with white where its shapes differ in it.                     |
+| `pattern.picture`        | dropped               | A picture inside a pattern is left out; the rest of the tile is kept.                                                            |
+| `pattern.size`           | dropped               | A pattern of no size, or of too many shapes, is left out.                                                                        |
+| `pattern.stroke`         | approximated          | A stroke pattern skewed against its shape's fill pattern is drawn on the fill's axes.                                            |
 | `stroke.dashOffset`      | approximated          | A dash offset is dropped: the dashes start at the path's start.                                                                  |
 | `stroke.marks`           | approximated          | A stroke style's marks are written as dashes.                                                                                    |
 | `stroke.miterClip`       | approximated          | A miter-clip join is drawn as a miter join.                                                                                      |

@@ -18,6 +18,9 @@ repeated here.
 
 - **Engine:** `splitPath` (`paged.splitPath`) cuts a path into complete copies of itself; `createGroup` groups
   siblings inside the group they are in.
+- **Engine:** an SVG `<pattern>` is imported as a pattern swatch, on fills and strokes; it was dropped.
+- **Draw:** what an SVG, DXF or EPS import or export could not carry is listed in the Compatibility
+  report, under its own format.
 - **Image:** Insert ▸ Documents and embeds ▸ New image… makes an image to paint in, with its size,
   resolution, color mode, depth and background.
 - **Image:** a smart filter has a blend mode, and the filter mask of a smart object is painted with

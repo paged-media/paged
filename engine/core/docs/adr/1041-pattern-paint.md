@@ -1,6 +1,6 @@
 # ADR 1041 — A pattern is a swatch: a tile of vector items, repeated as a cached raster and written as a PDF tiling pattern
 
-- **Status:** Accepted 2026-10-29.
+- **Status:** Accepted 2026-10-29; amended 2026-12-24 (SVG, ADR 1509).
 - **Scope:** protocol v76 (additive; no bump). `paged-model` (`pattern.rs`: `PatternEntry`,
   `PatternLayout`, `PatternTileKind`, `PatternPlacement`, `PatternItem`, `PatternColor`,
   `PatternCell`; `Graphic::patterns`; the `pattern_transform` field of `TextFrame`, `Rectangle`,
@@ -109,9 +109,9 @@ paged round trip through IDML is lossless and draws the same page. The loss repo
 such frame, checked against the re-imported twin, and every pattern swatch no frame uses (it has
 nothing to ride on).
 
-**SVG.** `paged-svg` (the shared SVG reader and writer, PM-0014) is not on this decision's base;
-its `<pattern>` element (`patternUnits="userSpaceOnUse"`, `patternTransform` from the placement)
-maps one to one onto the entry and follows when the two meet.
+**SVG.** `paged-svg` (PM-0014) writes the entry as a `<pattern>` element
+(`patternUnits="userSpaceOnUse"`, `patternTransform` from the placement) and reads one back as a
+swatch (ADR 1509).
 
 **The wire.** All additive at protocol 76 (governance rule 1): no new mutation kind.
 

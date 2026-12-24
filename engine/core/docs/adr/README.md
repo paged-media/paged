@@ -308,6 +308,7 @@ is not written yet.
 | [1506](1506-a-path-is-cut-into-complete-copies.md) | A path is cut into complete copies of itself | Accepted 2026-12-23 |
 | [1507](1507-siblings-in-a-group-are-grouped-inside-it.md) | Siblings in a group are grouped inside it | Accepted 2026-12-23 (extends 1010) |
 | [1508](1508-an-arrangement-lists-its-edges.md) | An arrangement lists its edges | Accepted 2026-12-23 (extends 1395) |
+| [1509](1509-an-svg-pattern-is-read-as-a-swatch.md) | An SVG pattern is read as a pattern swatch | Accepted 2026-12-24 (extends 1031, 1041) |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

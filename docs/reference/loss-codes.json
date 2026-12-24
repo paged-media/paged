@@ -1263,10 +1263,46 @@
       "meaning": "A filled shape with several contours, some open, draws its open contours closed."
     },
     {
-      "code": "pattern",
+      "code": "pattern.effect",
       "component": "engine/paged-svg",
       "severity": "dropped",
-      "meaning": "A pattern paint is left out (the engine has no pattern paint yet)."
+      "meaning": "A filter, a mask or a blend mode inside a pattern is left out; the shapes are kept."
+    },
+    {
+      "code": "pattern.gradient",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A gradient inside a pattern is drawn in its mean color."
+    },
+    {
+      "code": "pattern.nested",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "A pattern inside a pattern is left out; the rest of the tile is kept."
+    },
+    {
+      "code": "pattern.opacity",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "Opacity inside a pattern is applied to the whole pattern, or mixed with white where its shapes differ in it."
+    },
+    {
+      "code": "pattern.picture",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "A picture inside a pattern is left out; the rest of the tile is kept."
+    },
+    {
+      "code": "pattern.size",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "A pattern of no size, or of too many shapes, is left out."
+    },
+    {
+      "code": "pattern.stroke",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A stroke pattern skewed against its shape's fill pattern is drawn on the fill's axes."
     },
     {
       "code": "stroke.dashOffset",

@@ -46,7 +46,7 @@ fn blank_with(fonts: Vec<FontEntry>) -> (CanvasModel, PageId) {
     (m, page)
 }
 
-fn blank() -> (CanvasModel, PageId) {
+pub(crate) fn blank() -> (CanvasModel, PageId) {
     blank_with(Vec::new())
 }
 
@@ -56,14 +56,19 @@ fn inter() -> FontEntry {
 }
 
 /// The SVG's user units are the page's points, its corner on the page's.
-fn at_origin() -> SvgImportOptions {
+pub(crate) fn at_origin() -> SvgImportOptions {
     SvgImportOptions {
         origin: Some([0.0, 0.0]),
         ..SvgImportOptions::default()
     }
 }
 
-fn import(m: &mut CanvasModel, page: &PageId, svg: &str, o: &SvgImportOptions) -> SvgImportPlan {
+pub(crate) fn import(
+    m: &mut CanvasModel,
+    page: &PageId,
+    svg: &str,
+    o: &SvgImportOptions,
+) -> SvgImportPlan {
     let plan = m.svg_import_plan(page, svg.as_bytes(), o);
     assert!(plan.error.is_none(), "{:?}", plan.error);
     let batch = plan.mutation.clone().expect("the SVG draws something");
@@ -84,7 +89,7 @@ fn counts(m: &CanvasModel) -> (usize, usize, usize, usize) {
 }
 
 /// The page drawn at 72 dpi (one pixel per point), RGBA.
-fn pixels(m: &CanvasModel, page: &PageId) -> (u32, Vec<u8>) {
+pub(crate) fn pixels(m: &CanvasModel, page: &PageId) -> (u32, Vec<u8>) {
     let snap = render_snapshot_request(
         m,
         &SnapshotRequest {
@@ -97,18 +102,18 @@ fn pixels(m: &CanvasModel, page: &PageId) -> (u32, Vec<u8>) {
     (snap.width_px, snap.rgba)
 }
 
-fn px(img: &(u32, Vec<u8>), x: u32, y: u32) -> [u8; 3] {
+pub(crate) fn px(img: &(u32, Vec<u8>), x: u32, y: u32) -> [u8; 3] {
     let i = ((y * img.0 + x) * 4) as usize;
     [img.1[i], img.1[i + 1], img.1[i + 2]]
 }
 
-fn near(a: [u8; 3], b: [u8; 3], tol: i32) -> bool {
+pub(crate) fn near(a: [u8; 3], b: [u8; 3], tol: i32) -> bool {
     a.iter()
         .zip(b.iter())
         .all(|(x, y)| (*x as i32 - *y as i32).abs() <= tol)
 }
 
-const WHITE: [u8; 3] = [255, 255, 255];
+pub(crate) const WHITE: [u8; 3] = [255, 255, 255];
 
 #[test]
 #[allow(non_snake_case)]
@@ -431,20 +436,18 @@ fn svg_text_options_force_outlines() {
 
 #[test]
 #[allow(non_snake_case)]
-fn filters_and_patterns_are_reported_not_dropped_silently() {
+fn filters_and_focal_points_are_reported_not_dropped_silently() {
     let (mut m, page) = blank();
     let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300">
         <defs>
           <filter id="b"><feGaussianBlur stdDeviation="3"/></filter>
-          <pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="5" height="5"/></pattern>
           <radialGradient id="f" cx="0.5" cy="0.5" fx="0.2" fy="0.2" r="0.5"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
         </defs>
         <rect x="10" y="10" width="50" height="50" fill="#000" filter="url(#b)"/>
-        <rect x="100" y="10" width="50" height="50" fill="url(#p)" stroke="#000"/>
         <rect x="200" y="10" width="50" height="50" fill="url(#f)"/>
     </svg>"##;
     let plan = import(&mut m, &page, svg, &at_origin());
-    for code in ["filter", "pattern", "gradient.focal"] {
+    for code in ["filter", "gradient.focal"] {
         assert!(plan.report.get(code).is_some(), "{code}: {:?}", plan.report);
     }
 }

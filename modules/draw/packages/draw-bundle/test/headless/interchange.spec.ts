@@ -557,4 +557,64 @@ describe("draw interchange through the engine's doors [plugin-draw.interchange-v
     expect((await leaves()).length).toBe(before + 1);
     await h.host.document.undo();
   });
+
+  it.skipIf(!built)(
+    "what an import could not carry is a report under its own format, and a clean one takes it back",
+    async () => {
+      const said: [string, number][] = [];
+      const { host: base } = logging(h.host);
+      const host = new Proxy(base, {
+        get(target, key, receiver) {
+          if (key === "diagnostics")
+            return {
+              set: (k: string, rows: readonly { source?: string }[]) =>
+                said.push([k, rows.length]),
+            };
+          const v = Reflect.get(target, key, receiver);
+          return typeof v === "function" ? v.bind(target) : v;
+        },
+      });
+      await importDxf(host, file("plan.dxf", DXF));
+      expect(said.map(([k]) => k)).toEqual(["import/dxf"]);
+      expect(said[0]![1]).toBeGreaterThan(0);
+      await h.host.document.undo();
+      await importSvg(
+        host,
+        file(
+          "clean.svg",
+          '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><rect width="9" height="9"/></svg>',
+        ),
+      );
+      expect(said[1]).toEqual(["import/svg", 0]);
+      await h.host.document.undo();
+    },
+  );
+
+  // Editor ADR 262: the host opens a document for a file that only adds
+  // content, when the importer returns with nothing open, and asks again.
+  it("with nothing open, opening a drawing waits for the host's new document", async () => {
+    const empty = await openHost();
+    try {
+      empty.loadBundle(drawBundle);
+      for (const name of ["a.svg", "a.dxf", "a.ai", "a.eps"]) {
+        const importer = empty
+          .importersContributed()
+          .find((c) => c.extensions.some((e) => name.endsWith(e)))!;
+        await importer.import({ ...file(name, "x"), intent: "open" });
+        // Asked again with the document, or by anyone else, it answers for
+        // the file itself.
+        await expect(
+          Promise.resolve(
+            importer.import({
+              ...file(name, "x"),
+              intent: "open",
+              newDocument: true,
+            }),
+          ),
+        ).rejects.toThrow();
+      }
+    } finally {
+      empty.dispose();
+    }
+  });
 });

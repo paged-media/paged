@@ -165,6 +165,7 @@ mod stroke_styles;
 mod style_paths_word_lowering;
 mod style_properties;
 mod svg_io;
+mod svg_patterns;
 mod swatch_address_color_values;
 mod swatch_library;
 mod symbols;
