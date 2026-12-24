@@ -30,6 +30,8 @@ const WORDS: Readonly<Record<string, string>> = {
   Greyscale: "Grayscale",
   "Working grey": "Working gray",
   "Horizontal centres": "Horizontal centers",
+  Centimetres: "Centimeters",
+  Millimetres: "Millimeters",
   "Vertical centres": "Vertical centers",
 };
 

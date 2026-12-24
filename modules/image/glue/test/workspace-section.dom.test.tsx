@@ -80,8 +80,8 @@ describe("the Workspace section", () => {
     expect([...unit.options].map((o) => o.textContent)).toEqual([
       "Pixels",
       "Inches",
-      "Centimetres",
-      "Millimetres",
+      "Centimeters",
+      "Millimeters",
     ]);
     fireEvent.change(unit, { target: { value: "cm" } });
     expect(w.setRulerUnit).toHaveBeenCalledWith("cm");

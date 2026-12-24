@@ -264,7 +264,8 @@ export function InfoPanel() {
   const text = useTextStats();
   // The unit lengths are shown in (ADR 245), once there is a document.
   const unit = useDocumentUnit();
-  const unitName = DOCUMENT_UNITS.find(([u]) => u === unit)?.[1] ?? unit;
+  const unitKey = DOCUMENT_UNITS.find(([u]) => u === unit)?.[1];
+  const unitName = unitKey ? strings.t(unitKey) : unit;
   const pointerStore = useScoped(CANVAS_POINTER);
   const pointer = useSyncExternalStore(
     pointerStore.subscribe,

@@ -1919,7 +1919,7 @@ const P = defineMessages("image.panel", {
   stylize: "Stylize, blur & pixelate",
   galleryNote:
     "Each opens its dialog: every parameter of its kernel, previewed live on " +
-    "the canvas, applied with OK as one undo step. Median, Maximum and " +
+    "the canvas, applied with Apply as one undo step. Median, Maximum and " +
     "Minimum are with the rank filters; Average fills the selection with " +
     "its average color at once.",
   average: "Average",

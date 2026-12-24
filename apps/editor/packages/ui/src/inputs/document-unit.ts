@@ -40,17 +40,29 @@ import {
   type ReactNode,
 } from "react";
 
+import { defineMessages } from "@paged-media/strings";
+
 import { lengthTextToPoints } from "./expression";
 import { POINTS_PER_UNIT, type LengthUnit } from "./units";
 
-/** The units the preference offers, in menu order, with their names. */
+const UNIT_NAMES = defineMessages("ui.unit", {
+  pt: "Points",
+  pc: "Picas",
+  in: "Inches",
+  mm: "Millimeters",
+  cm: "Centimeters",
+  px: "Pixels",
+});
+
+/** The units the preference offers, in menu order, with the message keys of
+ *  their names. */
 export const DOCUMENT_UNITS: ReadonlyArray<readonly [LengthUnit, string]> = [
-  ["pt", "Points"],
-  ["pc", "Picas"],
-  ["in", "Inches"],
-  ["mm", "Millimetres"],
-  ["cm", "Centimetres"],
-  ["px", "Pixels"],
+  ["pt", UNIT_NAMES.pt],
+  ["pc", UNIT_NAMES.pc],
+  ["in", UNIT_NAMES.in],
+  ["mm", UNIT_NAMES.mm],
+  ["cm", UNIT_NAMES.cm],
+  ["px", UNIT_NAMES.px],
 ];
 
 export function isLengthUnit(v: unknown): v is LengthUnit {

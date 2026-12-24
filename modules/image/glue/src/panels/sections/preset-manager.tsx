@@ -68,7 +68,7 @@ const H = defineMessages("image.historyOptionsDialog", {
     "The most the undo history may hold, {min} to {max} MB; the oldest steps go first when it is full.",
   autoSnapshot: "Automatically create first snapshot",
   used: "In use: {history} of history, {snapshots} in snapshots.",
-  ok: "OK",
+  ok: "Apply",
   cancel: "Cancel",
 });
 

@@ -2785,7 +2785,7 @@
         },
         {
           "id": "media.paged.image.command.rulerUnitCm",
-          "title": "Rulers in centimetres",
+          "title": "Rulers in centimeters",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -2793,7 +2793,7 @@
         },
         {
           "id": "media.paged.image.command.rulerUnitMm",
-          "title": "Rulers in millimetres",
+          "title": "Rulers in millimeters",
           "args": {
             "kind": "struct",
             "fields": {}

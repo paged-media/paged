@@ -68,13 +68,13 @@ const M = defineMessages("image.caf", {
   preview: "Preview",
   noPreview: "No preview yet.",
   previewNote:
-    "The preview is computed on a reduced copy around the selection; OK " +
-    "fills at full resolution.",
+    "The preview is computed on a reduced copy around the selection; Fill " +
+    "works at full resolution.",
   brushNote:
     "Paint the sampling area with the Sampling brush (in the healing tools); " +
     "Alt erases.",
   reset: "Reset",
-  ok: "OK",
+  ok: "Fill",
   cancel: "Cancel",
   about:
     "PatchMatch over the sampling area, coarse to fine: the search reaches " +

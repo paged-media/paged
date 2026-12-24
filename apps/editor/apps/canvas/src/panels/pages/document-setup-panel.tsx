@@ -507,7 +507,7 @@ export function UnitsRow() {
         >
           {DOCUMENT_UNITS.map(([value, name]) => (
             <option key={value} value={value}>
-              {name}
+              {strings.t(name)}
             </option>
           ))}
         </FieldSelect>

@@ -82,5 +82,11 @@
   "ui.input.unavailable": "Nicht verfügbar",
   "ui.input.unclosed": "Eine Klammer ist nicht geschlossen",
   "ui.input.unit": "Einheit",
-  "ui.input.unsupportedUnit": "Dieses Feld nimmt {unit} nicht an"
+  "ui.input.unsupportedUnit": "Dieses Feld nimmt {unit} nicht an",
+  "ui.unit.pt": "Punkt",
+  "ui.unit.pc": "Pica",
+  "ui.unit.in": "Zoll",
+  "ui.unit.mm": "Millimeter",
+  "ui.unit.cm": "Zentimeter",
+  "ui.unit.px": "Pixel"
 }
