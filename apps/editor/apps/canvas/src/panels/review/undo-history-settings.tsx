@@ -58,8 +58,7 @@ import {
 const M = defineMessages("app.historyPanel", {
   depth: "History depth",
   depthValue: "{count, plural, one {# step} other {# steps}}",
-  depthRefused:
-    "The history depth was not changed: the engine did not take it ({reason}).",
+  depthRefused: "The history depth was not changed: {reason}.",
 });
 
 const H = defineMessages("app.settings.undoHistory", {

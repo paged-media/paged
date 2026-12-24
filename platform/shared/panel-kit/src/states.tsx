@@ -41,7 +41,7 @@
 import * as React from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { StatusLine } from "./feedback";
+import { REFUSAL, StatusLine } from "./feedback";
 import { color, font } from "./tokens";
 
 const M = defineMessages("panelState", {
@@ -88,7 +88,8 @@ export function LoadFailed(props: {
   /** What could not be read, as a sentence ("The fonts could not be
    *  read."). */
   message: string;
-  /** The engine's or the platform's words, when there are any. */
+  /** The engine's or the platform's words, when there are any: behind
+   *  Details, never in the sentence. */
   detail?: string | null;
   /** What the failure left as it was. Default "Nothing in the document
    *  changed."; null says nothing. */
@@ -121,9 +122,12 @@ export function LoadFailed(props: {
       <StatusLine tone="error">
         {props.message}
         {props.detail ? (
-          <span style={{ display: "block", color: color.mutedFg }}>
+          <details data-panel-load-details="" style={{ color: color.mutedFg }}>
+            <summary style={{ cursor: "pointer" }}>
+              {strings.t(REFUSAL.details)}
+            </summary>
             {props.detail}
-          </span>
+          </details>
         ) : null}
         {preserved ? (
           <span

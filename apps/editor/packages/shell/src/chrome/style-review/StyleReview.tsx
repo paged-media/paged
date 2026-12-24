@@ -58,7 +58,7 @@ export const STYLE_REVIEW = defineMessages("shell.styleReview", {
     "{count, plural, one {The document loses # page} other {The document loses # pages}}",
   review: "Review page {page}",
   reviewing: "Reviewing page {page}",
-  refused: "The engine refused the change: {reason}",
+  refused: "The change couldn't be made: {reason}",
   failed: "Affected pages could not be checked: {reason}",
   stale: "The document changed. Check again.",
   checkAgain: "Check again",

@@ -42,7 +42,6 @@ import {
 
 const M = defineMessages("app.contractActions", {
   write: "change the publication contract",
-  refused: "the engine refused the change",
 });
 
 /** Write `contract` (null: remove it). One undo step; false when refused. */
@@ -56,7 +55,6 @@ export async function writeContract(
     operationFeedbackOf(paged.scope).report({
       action: t(M.write),
       outcome: "blocked",
-      reason: t(M.refused),
       document: "unchanged",
       source: "paged.contract",
     });

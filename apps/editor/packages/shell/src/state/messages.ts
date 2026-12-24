@@ -111,7 +111,7 @@ export const RECOVERY = defineMessages("shell.recovery", {
 export const FEEDBACK_ACTIONS = defineMessages("shell.feedbackActions", {
   shell: "complete the operation",
   engine: "complete the last step",
-  engineReason: "the engine reported an error",
+  engineReason: "an internal error was reported",
   open: "open {name}",
   openReason: "the file is damaged or uses something Paged cannot read",
   place: "place {name}",

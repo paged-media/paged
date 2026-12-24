@@ -164,7 +164,7 @@
   "data.catalogue.bound": "Feld „{field}“ ← {expr}",
   "data.catalogue.done": "Katalog: {instances} Seite(n) aus {records} Datensatz/Datensätzen.",
   "data.catalogue.emptied": "Katalog: Die Abfrage hat keine Datensätze; ihre Kopien wurden entfernt.",
-  "data.catalogue.engineTooOld": "Diese Daten-Engine kann keinen Katalog planen: Bauen Sie sie neu.",
+  "data.catalogue.engineTooOld": "Hier kann kein Katalog geplant werden. Laden Sie die Seite neu oder bitten Sie den Betreiber des Editors, ihn zu aktualisieren.",
   "data.catalogue.error": "der Ausdruck ergibt {detail}",
   "data.catalogue.expr": "Ausdruck",
   "data.catalogue.exprInvalid": "Der Ausdruck funktioniert nicht: {error}",
@@ -789,5 +789,10 @@
   "data.records.keys": "Benannt nach {fields}: {keys}",
   "data.records.positions": "Die Abfrage nennt keinen Schlüssel, daher sind ihre Datensätze Positionen: Legen Sie einen fest, damit sie ihre Namen behalten, wenn sich die Daten ändern.",
   "data.records.changed": "Die Datensätze aus {query} haben sich geändert, seit Sie sie gewählt haben (Revision {was} ist jetzt {now}): Wählen Sie sie neu.",
-  "data.records.gone": "Die Datensätze aus {query} sind nicht mehr da: Wählen Sie sie neu."
+  "data.records.gone": "Die Datensätze aus {query} sind nicht mehr da: Wählen Sie sie neu.",
+  "data.engine.outdated": "Dafür ist eine neuere Version der Datenwerkzeuge nötig. Laden Sie die Seite neu oder bitten Sie den Betreiber des Editors, sie zu aktualisieren.",
+  "data.dataset.catalogFailed": "Die Spalten konnten nicht gelesen werden.",
+  "data.dataset.planFailed": "Die Stapelverarbeitung konnte nicht geplant werden.",
+  "data.dataset.runFailed": "Die Stapelverarbeitung konnte nicht ausgeführt werden.",
+  "data.dataset.publishFailed": "Das Datenset konnte nicht veröffentlicht werden."
 }

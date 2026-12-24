@@ -1290,8 +1290,8 @@ describe("paged.object — the clipping-mask plan", () => {
     for (const top of [ln("l"), tf("t")]) {
       expect(refusal([r("a"), top], spreadOf([node(r("a")), node(top)]))).toBe(
         `the topmost object, ${top.kind === "graphicLine" ? "line" : "text frame"} ` +
-          `${top.id}, cannot be a clipping path — the engine clips only by a ` +
-          "rectangle, an ellipse or a path. Bring one of those to the front " +
+          `${top.id}, cannot be a clipping path; only a ` +
+          "rectangle, an ellipse or a path can. Bring one of those to the front " +
           "of the selection.",
       );
     }

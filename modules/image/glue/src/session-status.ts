@@ -23,6 +23,10 @@
 import { defineMessages } from "@paged-media/strings";
 
 export const S = defineMessages("image.status", {
+  lookupUnreadable:
+    "“{name}” could not be read as a color lookup table (.cube).",
+  brushLibraryUnreadable:
+    "“{name}” could not be read as a brush library (.abr).",
   noLayerStyleToCopy: "The active layer has no layer style",
   layerStyleCopied: "Layer style copied",
   noLayerStyleToPaste: "No layer style copied yet: use Copy layer style",

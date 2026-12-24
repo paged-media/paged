@@ -64,7 +64,6 @@ const M = defineMessages("app.issuesSection", {
   applied: "{fix}: applied. Undo takes it back.",
   undo: "Undo",
   fixFailed: "apply {fix}",
-  fixRefused: "the engine refused the change",
 });
 
 const DOT: Record<IssueSeverity, string> = {
@@ -373,7 +372,6 @@ function FixButton({ issue, fix }: { issue: PublicationIssue; fix: IssueFix }) {
         feedback.report({
           action: strings.t(M.fixFailed, { fix: fix.label.toLowerCase() }),
           outcome: "blocked",
-          reason: strings.t(M.fixRefused),
           document: "unchanged",
           key: `paged.issue-fix|${issue.id}`,
           source: "paged.issues",

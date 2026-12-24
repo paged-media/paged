@@ -13,6 +13,8 @@
 // only asks it and writes what it answers. Kept apart from `session.ts` so the
 // session's refresh and lowering code is not touched by it.
 
+import { t as say } from "@paged-media/strings";
+import { ENGINE } from "./messages";
 import type { BundleHost } from "@paged-media/plugin-api";
 
 import type { RuleTarget } from "../../data-host-model/src";
@@ -226,7 +228,7 @@ export function reviewMethods(ctx: ReviewContext): ReviewSession {
       ctx.report({
         level: "warn",
         source: "binding",
-        message: `this engine build predates ${String(method)} — rebuild the data-js wasm`,
+        message: say(ENGINE.outdated),
       });
       return null;
     }

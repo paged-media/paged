@@ -22,6 +22,8 @@
 // finds wherever the data has moved it; and the keys a query's records are
 // named by, which the user confirms from the engine's suggestion.
 
+import { t as say } from "@paged-media/strings";
+import { ENGINE } from "./messages";
 import type { DataEngineLike } from "./engine";
 import type { QueryDef } from "./query-defs";
 
@@ -185,8 +187,7 @@ export function placementState(ctx: PlacementContext) {
       if (!q) return `no query "${query}"`;
       const e = ctx.engine();
       if (!e) return "the data is not loaded yet: refresh it first";
-      if (typeof e.set_query_key !== "function")
-        return "this data engine cannot name records by a key (rebuild it)";
+      if (typeof e.set_query_key !== "function") return say(ENGINE.outdated);
       try {
         e.set_query_key(query, [...fields]);
       } catch (err) {

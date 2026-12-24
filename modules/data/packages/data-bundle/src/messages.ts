@@ -74,6 +74,12 @@ export const CATEGORY = defineMessages("commandCategory", {
   Data: "Data",
 });
 
+/** The loaded data engine is older than the code that asks it. */
+export const ENGINE = defineMessages("data.engine", {
+  outdated:
+    "This needs a newer version of the data tools. Reload the page, or ask whoever runs the editor to update it.",
+});
+
 /** The Bindings panel. */
 export const BINDINGS = defineMessages("data.bindings", {
   contextLabel: "Data binding",
@@ -357,6 +363,10 @@ export const QUERY = defineMessages("data.query", {
 
 /** The Dataset preview panel. */
 export const DATASET = defineMessages("data.dataset", {
+  catalogFailed: "The columns could not be read.",
+  planFailed: "The batch could not be planned.",
+  runFailed: "The batch could not be run.",
+  publishFailed: "The dataset could not be published.",
   noFlowBinding:
     "no record-flow binding — define one in the Bindings panel first",
   providerShared: `Provider "{id}", revision {revision}, is shared with other plugins.`,
@@ -655,7 +665,8 @@ export const CATALOGUE = defineMessages("data.catalogue", {
   unknownColumns: "The query has no column {columns}.",
   noBindings: "No template field is bound to the data yet.",
   noFieldsOnPage: "None of the bound fields is on the template page {page}.",
-  engineTooOld: "This data engine cannot plan a catalogue: rebuild it.",
+  engineTooOld:
+    "A catalog cannot be planned here. Reload the page, or ask whoever runs the editor to update it.",
   noPage: "The template page {page} is not in the document.",
   required: "a value is required",
   tooLong: "longer than {max} characters",

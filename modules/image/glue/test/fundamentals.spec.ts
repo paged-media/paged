@@ -133,7 +133,9 @@ describe("GPU-only verbs decline honestly in Node", () => {
     }
     // A malformed lookup is refused before any GPU work.
     expect(await session.applyColorLookup("nonsense", "bad.cube")).toBe(false);
-    expect(session.state().status).toMatch(/^bad\.cube: \.cube line 1/);
+    expect(session.state().status).toBe(
+      "“bad.cube” could not be read as a color lookup table (.cube).",
+    );
     session.dispose();
     handle.dispose();
   });

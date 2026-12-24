@@ -90,7 +90,7 @@ import {
 } from "./merge-new-document";
 import { hostWasm } from "./bin-url";
 import { t as tr } from "@paged-media/strings";
-import { ISSUES, SOURCES, STATUS } from "./messages";
+import { ENGINE, ISSUES, SOURCES, STATUS } from "./messages";
 import {
   isHeld,
   reviewMethods,
@@ -179,7 +179,7 @@ import {
   type RecordsPerPage,
 } from "./merge";
 import { documentElements, planRelower, type RelowerTarget } from "./relower";
-import { STORE_MISSING, storeHandle, type QueryHandle } from "./query/store";
+import { storeMissing, storeHandle, type QueryHandle } from "./query/store";
 import {
   decodeDelimitedText,
   formatOfFile,
@@ -1939,8 +1939,8 @@ export function createSession(
     const d = storeHandle(e);
     if (!d) {
       state.status = "engine-missing";
-      state.message = STORE_MISSING;
-      throw new Error(STORE_MISSING);
+      state.message = storeMissing();
+      throw new Error(storeMissing());
     }
     store = d;
     storeOf = e;
@@ -3040,7 +3040,7 @@ export function createSession(
         return {
           display: "",
           value: null,
-          error: "this data engine cannot preview (rebuild it)",
+          error: tr(ENGINE.outdated),
         };
       return e.evaluate_at(query, expr, record);
     },
@@ -3441,8 +3441,7 @@ export function createSession(
     assetColumns: () => Object.fromEntries(assetColumns),
     async defineTransform(def) {
       const e = await ensureEngine();
-      if (typeof e.define_transform !== "function")
-        return "this data engine has no transforms (rebuild it)";
+      if (typeof e.define_transform !== "function") return tr(ENGINE.outdated);
       const refused = transformRefusal(def, e.transforms?.() ?? []);
       if (refused) return refused;
       try {
@@ -3970,8 +3969,7 @@ export function createSession(
         report({
           level: "info",
           source: "variables",
-          message:
-            "the engine wasm predates the variables lane — rebuild it (scripts/build-wasm.sh)",
+          message: tr(ENGINE.outdated),
         });
         return [];
       }
@@ -3996,8 +3994,7 @@ export function createSession(
       try {
         const e = await ensureEngine();
         if (typeof e.capture_data_set !== "function") {
-          state.message =
-            "The engine wasm predates the variables lane — rebuild it (scripts/build-wasm.sh).";
+          state.message = tr(ENGINE.outdated);
           return [];
         }
         e.capture_data_set(name, record);
@@ -4018,8 +4015,7 @@ export function createSession(
       try {
         const e = await ensureEngine();
         if (typeof e.capture_every_record !== "function") {
-          state.message =
-            "The engine wasm predates the variables lane — rebuild it (scripts/build-wasm.sh).";
+          state.message = tr(ENGINE.outdated);
           return [];
         }
         const names =
@@ -4081,8 +4077,7 @@ export function createSession(
         return none;
       }
       if (typeof e.apply_data_set !== "function") {
-        state.message =
-          "The engine wasm predates the variables lane — rebuild it (scripts/build-wasm.sh).";
+        state.message = tr(ENGINE.outdated);
         return none;
       }
       try {
@@ -4152,8 +4147,7 @@ export function createSession(
         return empty;
       }
       if (typeof e.import_variable_library !== "function") {
-        state.message =
-          "The engine wasm predates the variables lane — rebuild it (scripts/build-wasm.sh).";
+        state.message = tr(ENGINE.outdated);
         return empty;
       }
       try {
@@ -5076,9 +5070,7 @@ export function createSession(
         return fail(`engine unavailable: ${errText(err)}`);
       }
       if (!e.merge_records) {
-        return fail(
-          "this engine build has no merge lane — rebuild the data-js wasm",
-        );
+        return fail(tr(ENGINE.outdated));
       }
       if (!queries.has(options.query))
         return fail(`no query "${options.query}"`);

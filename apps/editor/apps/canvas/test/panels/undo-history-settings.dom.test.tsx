@@ -133,7 +133,7 @@ describe("Settings ▸ Undo history", () => {
     expect(text(h, "[data-history-limit]")).toBe("Current limit10,000 steps");
     expect(q(h, "[data-history-confirm]")).toBeNull();
     expect(q(h, "[data-history-depth-error]")!.textContent).toBe(
-      "The history depth was not changed: the engine did not take it (the engine is not answering).",
+      "The history depth was not changed: the engine is not answering.",
     );
     client.setHistoryDepth = real;
 

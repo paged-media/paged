@@ -61,7 +61,7 @@ vi.mock("../engine", () => ({
 }));
 
 vi.mock("../query/store", () => ({
-  STORE_MISSING: "no store",
+  storeMissing: () => "no store",
   storeHandle: (e: { ingest_result(q: string, r: unknown): void }) => ({
     importFile: (name: string) => ({
       table: name,

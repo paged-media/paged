@@ -10,6 +10,8 @@
 // And the first run's sample data: a tiny product list made here (no file,
 // no network, nothing licensed), loaded as a source with a query over it.
 
+import { t as say } from "@paged-media/strings";
+import { ENGINE } from "./messages";
 import type {
   BundleHost,
   DataRecordRef,
@@ -115,17 +117,12 @@ export async function placeRecordOn(
     typeof e.placeholder_spans !== "function" ||
     typeof e.resolve_lowered_at !== "function"
   )
-    throw new Error(
-      "this data engine cannot read <<field>> placeholders (rebuild it)",
-    );
+    throw new Error(say(ENGINE.outdated));
   let record: number;
   if (typeof which === "number") record = which;
   else if (typeof e.record_for_key === "function")
     record = e.record_for_key(query, which.key);
-  else
-    throw new Error(
-      "this data engine cannot find a record by its key (rebuild it)",
-    );
+  else throw new Error(say(ENGINE.outdated));
   const spansOf = (text: string) =>
     (e.placeholder_spans!(text) as Span[] | null) ?? [];
   const members = membersOf(

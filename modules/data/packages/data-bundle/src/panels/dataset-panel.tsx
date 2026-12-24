@@ -51,8 +51,8 @@ import {
   FieldSelect,
   FieldTextarea,
   font,
+  Refusal,
   space,
-  status,
 } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 import { DATASET as M } from "../messages";
@@ -147,7 +147,19 @@ export function makeDatasetPanel(
     // column taken for one (PM-0023).
     const [groupBy, setGroupBy] = useState<string>("");
     const [providerNote, setProviderNote] = useState<string>("");
-    const [error, setError] = useState<string>("");
+    const [error, setErrorText] = useState<string>("");
+    // An exception's own words: behind Details, never in the sentence.
+    const [errorDetails, setErrorDetails] = useState<string | null>(null);
+    const setError = (text: string, raw?: unknown) => {
+      setErrorText(text);
+      setErrorDetails(
+        raw === undefined
+          ? null
+          : raw instanceof Error
+            ? raw.message
+            : String(raw),
+      );
+    };
     const [locale, setLocaleState] = useState<string>(session.getLocale());
     // §9.1: every locale the engine's table knows, with its own samples.
     const [localeList, setLocaleList] = useState<LocaleInfo[]>([]);
@@ -213,7 +225,7 @@ export function makeDatasetPanel(
         setRows(await previewOf(session, selected));
         refreshSnapshot();
       } catch (e) {
-        setError(String(e));
+        setError(t(M.catalogFailed), e);
         setCatalog(null);
         setRows(null);
       }
@@ -227,7 +239,7 @@ export function makeDatasetPanel(
         setPlanMode(mode);
         setRuns(null);
       } catch (e) {
-        setError(String(e));
+        setError(t(M.planFailed), e);
         setPlan(null);
         setPlanMode(null);
       }
@@ -249,7 +261,7 @@ export function makeDatasetPanel(
         const out = await session.runRecordFlowBatch(rf.id, planMode);
         setRuns(out);
       } catch (e) {
-        setError(String(e));
+        setError(t(M.runFailed), e);
         setRuns(null);
       }
     }
@@ -271,7 +283,7 @@ export function makeDatasetPanel(
           }),
         );
       } catch (e) {
-        setError(String(e));
+        setError(t(M.publishFailed), e);
         setProviderNote("");
       }
     }
@@ -769,8 +781,12 @@ export function makeDatasetPanel(
               </div>
             )}
             {error && (
-              <div data-status="error" style={{ color: status.error }}>
-                {error}
+              <div data-status="error">
+                <Refusal
+                  text={error}
+                  details={errorDetails}
+                  onDismiss={() => setError("")}
+                />
               </div>
             )}
           </>

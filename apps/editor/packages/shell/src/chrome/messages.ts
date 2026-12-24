@@ -540,7 +540,7 @@ export const EXPORT_PDF = defineMessages("shell.exportPdf", {
   cancel: "Cancel",
   export: "Export",
   action: "export {file}",
-  notAPdf: "the engine answered with something that is not a PDF",
+  notAPdf: "the result is not a PDF",
   exportedTo:
     "Download started: {file} · {count, plural, one {# page} other {# pages}}",
   exportedFindings:

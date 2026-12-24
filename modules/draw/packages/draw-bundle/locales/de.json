@@ -824,7 +824,7 @@
   "draw.templateField.chooseColour": "wählen Sie eine Farbe",
   "draw.templateField.chooseStyle": "wählen Sie einen Stil",
   "draw.templateField.chooseSymbol": "wählen Sie ein Symbol",
-  "draw.templateField.engineRefused": "die Engine hat die Änderung abgelehnt",
+  "draw.templateField.engineRefused": "die Änderung konnte nicht vorgenommen werden",
   "draw.templateField.fillLayersUnread": "die Flächenebenen von {target} können nicht gelesen werden",
   "draw.templateField.graphicStyleTitle": "Grafikstil",
   "draw.templateField.locked": "{node} ist gesperrt",

@@ -3489,5 +3489,7 @@
   "image.tool.imageOutput": "Bildausgabe",
   "image.objectModel.manual": "Schnellauswahl",
   "image.objectModel.model": "Modell",
-  "image.objectModel.ready": "Lokales Bildmodell bereit"
+  "image.objectModel.ready": "Lokales Bildmodell bereit",
+  "image.status.lookupUnreadable": "„{name}“ konnte nicht als Farb-Lookup-Tabelle (.cube) gelesen werden.",
+  "image.status.brushLibraryUnreadable": "„{name}“ konnte nicht als Pinselbibliothek (.abr) gelesen werden."
 }

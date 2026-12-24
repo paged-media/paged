@@ -5171,7 +5171,8 @@ export function createImageSession(host: BundleHost): ImageSession {
       try {
         cube = toKernelCube(parseCube(cubeText));
       } catch (err) {
-        setStatus(`${name}: ${err instanceof Error ? err.message : err}`);
+        host.log.warn(`${name}: ${err instanceof Error ? err.message : err}`);
+        setStatus(t(S.lookupUnreadable, { name }));
         emit();
         return false;
       }
@@ -6808,11 +6809,11 @@ export function createImageSession(host: BundleHost): ImageSession {
       try {
         library = eng.abrPresets(bytes);
       } catch (e) {
-        // The reader's message names WHAT it refused (legacy version,
-        // bad signature); a generic "could not load" would throw that
-        // away. "Not an .abr" and "an .abr with no presets" are
-        // different answers and the panel shows both.
-        setStatus(`${name}: ${e instanceof Error ? e.message : String(e)}`);
+        // The reader's message names WHAT it refused (legacy version, bad
+        // signature): it goes to the log. "Not an .abr" and "an .abr with
+        // no presets" stay different answers on the status line.
+        host.log.warn(`${name}: ${e instanceof Error ? e.message : String(e)}`);
+        setStatus(t(S.brushLibraryUnreadable, { name }));
         return false;
       }
       state.brushLibrary = library;

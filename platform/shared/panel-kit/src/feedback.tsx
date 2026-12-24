@@ -38,6 +38,9 @@ import { refusalText } from "./text";
 import { color, font, status, type Tone } from "./tokens";
 
 export const REFUSAL = defineMessages("refusal", {
+  /** A write that did not apply and gave no reason of its own: the one
+   *  wording for it. Say `unchanged` beside it only where that is true. */
+  notMade: "The change couldn't be made.",
   unchanged: "Nothing changed.",
   details: "Details",
   dismiss: "Dismiss",

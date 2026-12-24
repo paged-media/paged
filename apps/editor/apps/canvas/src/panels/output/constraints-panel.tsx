@@ -71,7 +71,6 @@ const M = defineMessages("app.constraintsPanel", {
   remove: "Remove",
   removeAction: "remove the constraint",
   removed: "Constraint removed",
-  refused: "the engine refused the change",
   checking: "Checking…",
   goTo: "Go to it and see the fix",
   show: "Show",
@@ -153,7 +152,6 @@ export function ConstraintsPanel() {
         feedback.report({
           action: strings.t(M.removeAction),
           outcome: "blocked",
-          reason: strings.t(M.refused),
           document: "unchanged",
           source: "paged.constraints",
         });
