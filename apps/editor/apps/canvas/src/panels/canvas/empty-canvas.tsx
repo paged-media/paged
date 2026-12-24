@@ -17,6 +17,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
+// Text here stands on the pasteboard, so its quiet tone is the pasteboard's
+// own (`--canvas-surround-fg`), not the panels' muted one, which is too weak
+// on that grey.
+//
 // The canvas with nothing open (UX audit F-10, editor ADR 1205). It said
 // "Drop an IDML file here, or use File ▸ Open IDML…", named one format and
 // a menu item that does not exist, and offered nothing to click. Now: New
@@ -37,31 +41,35 @@ import {
   useOptionalPaged,
   useRegistries,
   useRegistryView,
+  useScoped,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import {
   loadCatalog,
-  openSample,
   resolve,
   samplesEnabled,
   type Sample,
 } from "../../samples/catalog";
+import { SAMPLE_OPENING, openSampleReported } from "../../samples/opening";
 import { SampleCover } from "../../samples/SampleCover";
 import { SampleCredit, SampleNotice } from "../../samples/SampleNotice";
 import { useOptionalEditorInstance } from "../../app/instance";
 
 const M = defineMessages("app.emptyCanvas", {
   title: "No document is open",
+  starting: "Starting the engine…",
   newDocument: "New document",
   open: "Open…",
   recent: "Recent documents",
   opening: "Opening {name}",
   formats:
     "Paged opens Paged and InDesign (IDML) documents and pictures. Drop a file here, or choose one.",
-  moreFormats: "Through its modules it also opens {list}.",
+  moreFormats:
+    "It also opens Word, Excel, PowerPoint, PDF, Photoshop, SVG and web files.",
+  allFormats: "All file types",
   samples: "Sample documents",
   samplePages: "{count} pages",
-  sampleFailed: "{name} did not open: {reason}",
+  sampleOpening: "Downloading {name}…",
   privacy:
     "Files you open are read in this browser and are not uploaded. Before a request goes to Claude, the editor lists what leaves this device and waits for you to agree.",
   privacyServer:
@@ -128,10 +136,32 @@ export function EmptyCanvas() {
   const paged = useOptionalPaged();
   const registries = useRegistries();
   const importers = useRegistryView(registries.importers);
+  // The engine is tens of megabytes: on a slow connection this page is
+  // ready long before a document can open. Its first answer ends the line.
+  const client = paged?.client;
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    if (!client) return;
+    let live = true;
+    const settle = () => {
+      if (live) setStarted(true);
+    };
+    // A failed start has a notice of its own (`EngineFailureNotice`).
+    void client.send({ kind: "hello" }).then(settle, settle);
+    return () => {
+      live = false;
+    };
+  }, [client]);
   const version = useSyncExternalStore(
     (l) => subscribeLibrary(scope, l),
     () => libraryVersion(scope),
     () => libraryVersion(scope),
+  );
+  const sampleOpening = useScoped(SAMPLE_OPENING);
+  const opening = useSyncExternalStore(
+    sampleOpening.subscribe,
+    sampleOpening.get,
+    sampleOpening.get,
   );
   const [recent, setRecent] = useState<DocumentEntry[]>([]);
   // Editor ADR 1243 — finished publications to open, from the module host.
@@ -179,6 +209,11 @@ export function EmptyCanvas() {
       {/* Centred while it fits; from the top, scrolling, when it does not. */}
       <div style={{ maxWidth: 440, textAlign: "center", margin: "auto" }}>
         <p style={titleStyle}>{strings.t(M.title)}</p>
+        {client && !started && (
+          <p role="status" data-empty-starting style={startingStyle}>
+            {strings.t(M.starting)}
+          </p>
+        )}
         <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
           <button
             type="button"
@@ -226,28 +261,29 @@ export function EmptyCanvas() {
         )}
         {samples.length > 0 && paged && (
           <div style={{ marginTop: 18, textAlign: "left" }}>
-            <p style={headingStyle}>{strings.t(M.samples)}</p>
+            <div style={{ display: "flex", gap: 12 }}>
+              <p style={headingStyle}>{strings.t(M.samples)}</p>
+              <p role="status" data-empty-sample-opening style={openingStyle}>
+                {opening
+                  ? strings.t(M.sampleOpening, { name: opening.title })
+                  : ""}
+              </p>
+            </div>
             <ul style={samplesStyle} data-empty-samples>
               {samples.map((s) => (
                 <li key={s.id}>
                   <button
                     type="button"
                     data-empty-sample={s.id}
-                    style={sampleStyle}
+                    style={{
+                      ...sampleStyle,
+                      ...(opening && opening.id !== s.id ? waitingStyle : null),
+                      ...(opening ? { cursor: "progress" } : null),
+                    }}
                     title={s.summary ?? s.title}
-                    onClick={() =>
-                      void openSample(paged, s, {
-                        setStatus: () => undefined,
-                        pushWarning: () => undefined,
-                      }).catch((e) =>
-                        console.warn(
-                          strings.t(M.sampleFailed, {
-                            name: s.title,
-                            reason: String(e),
-                          }),
-                        ),
-                      )
-                    }
+                    aria-busy={opening?.id === s.id || undefined}
+                    aria-disabled={opening ? true : undefined}
+                    onClick={() => void openSampleReported(paged, s, strings)}
                   >
                     {s.thumbnail && (
                       <SampleCover
@@ -274,9 +310,16 @@ export function EmptyCanvas() {
         )}
         <p style={formatsStyle} data-empty-formats>
           {strings.t(M.formats)}
-          {extensions.length > 0 &&
-            ` ${strings.t(M.moreFormats, { list: extensions.join(", ") })}`}
+          {extensions.length > 0 && ` ${strings.t(M.moreFormats)}`}
         </p>
+        {extensions.length > 0 && (
+          <details style={detailsStyle} data-empty-all-formats>
+            <summary style={{ cursor: "pointer" }}>
+              {strings.t(M.allFormats)}
+            </summary>
+            {extensions.join(", ")}
+          </details>
+        )}
         <PrivacyLine style={formatsStyle} />
       </div>
     </div>
@@ -296,6 +339,12 @@ const titleStyle: React.CSSProperties = {
   fontSize: 15,
   color: "var(--pg-fg)",
   margin: "0 0 12px",
+};
+
+const startingStyle: React.CSSProperties = {
+  fontSize: 12,
+  color: "var(--canvas-surround-fg)",
+  margin: "-6px 0 12px",
 };
 
 const buttonBase: React.CSSProperties = {
@@ -322,7 +371,7 @@ const secondaryStyle: React.CSSProperties = {
 
 const headingStyle: React.CSSProperties = {
   fontSize: 12,
-  color: "var(--pg-muted-fg)",
+  color: "var(--canvas-surround-fg)",
   margin: "0 0 4px",
 };
 
@@ -367,8 +416,17 @@ const thumbStyle: React.CSSProperties = {
 
 const sampleMetaStyle: React.CSSProperties = {
   display: "block",
-  color: "var(--pg-muted-fg)",
+  color: "var(--canvas-surround-fg)",
   fontSize: 11,
+};
+
+const waitingStyle: React.CSSProperties = { opacity: 0.55 };
+
+// Beside the list's heading, so the page does not move when it speaks.
+const openingStyle: React.CSSProperties = {
+  fontSize: 12,
+  color: "var(--pg-fg)",
+  margin: "0 0 4px",
 };
 
 const linkStyle: React.CSSProperties = {
@@ -384,7 +442,12 @@ const linkStyle: React.CSSProperties = {
 
 const formatsStyle: React.CSSProperties = {
   fontSize: 12,
-  color: "var(--pg-muted-fg)",
+  color: "var(--canvas-surround-fg)",
   marginTop: 18,
   lineHeight: 1.5,
+};
+
+const detailsStyle: React.CSSProperties = {
+  ...formatsStyle,
+  marginTop: 4,
 };

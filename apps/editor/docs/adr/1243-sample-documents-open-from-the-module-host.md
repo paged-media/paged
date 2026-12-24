@@ -77,3 +77,11 @@ editor's network wall (`readThroughWall`, `@paged-media/helpers`), shown from a 
 is freed with the cover (`src/samples/SampleCover.tsx`). A catalog the wall admits has covers it
 admits, and `img-src` names no other origin. A cover that cannot be had keeps its box, marked
 `data-empty-sample-cover="missing"`. Tests: `test/unit/sample-cover.dom.test.tsx`.
+
+## Amendment 3 (2026-12-24): opening a sample shows and reports
+
+The faces and the document are downloaded before the load begins, and for those seconds nothing
+showed; a failed download reached only the console. Now `src/samples/opening.ts` opens a sample
+for the cover and the `?sample=` link alike: the empty canvas names the one on its way, one opens
+at a time, and a failed download is a report with Retry. A link to a sample the catalog does not
+list says so. An unreachable catalog is still no samples. Tests: `test/unit/sample-opening.test.ts`.

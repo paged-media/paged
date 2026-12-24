@@ -84,6 +84,23 @@ test.describe("W0.17 — worker boot + cross-origin isolation", () => {
     expect(banners, "boot COI banner must not fire when isolated").toEqual([]);
   });
 
+  test("a page served without the isolation header says so instead of starting @feat:plugin-platform.worker-pool @level:edge", async ({
+    page,
+    baseURL,
+  }) => {
+    await page.route(new URL("/", baseURL).href, async (route) => {
+      const response = await route.fetch();
+      const headers = { ...response.headers() };
+      delete headers["cross-origin-embedder-policy"];
+      await route.fulfill({ response, headers });
+    });
+    await page.goto("/");
+    await expect(page.locator('[data-unsupported="server"]')).toContainText(
+      "Cross-Origin-Embedder-Policy",
+    );
+    await expect(page.locator("[data-paged-editor]")).toHaveCount(0);
+  });
+
   test("the render worker boots: spawns, loads wasm, reports ready @feat:plugin-platform.worker-pool @feat:the-renderer.offscreen-worker @level:smoke", async ({
     page,
   }) => {

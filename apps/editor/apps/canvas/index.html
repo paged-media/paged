@@ -20,18 +20,23 @@
            element paints past the editor's root. */
         background: hsl(var(--paged-bg));
       }
-      @keyframes paged-canvas-spin {
-        from {
-          transform: rotate(0deg);
-        }
-        to {
-          transform: rotate(360deg);
-        }
+      /* What shows until the editor mounts (it replaces #root's content). */
+      #starting {
+        height: 100%;
+        display: grid;
+        place-content: center;
+        color-scheme: light dark;
+        background: Canvas;
+        color: CanvasText;
+        font:
+          500 19px system-ui,
+          sans-serif;
       }
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="starting">Paged.</div></div>
+    <noscript>Paged needs JavaScript. Turn it on and reload the page.</noscript>
     <script type="module" src="/src/entry.tsx"></script>
   </body>
 </html>
