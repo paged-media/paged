@@ -57,7 +57,7 @@ export function soloPreset(profile: SoloProfile): EditorProfile {
     get blurb() {
       return profile.blurb;
     },
-    bundles: [profile.bundleId],
+    bundles: [profile.bundleId, ...(profile.alsoBundles ?? [])],
     panels: [...profile.panelIds],
     modes: [
       {

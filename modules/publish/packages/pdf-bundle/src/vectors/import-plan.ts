@@ -38,6 +38,28 @@ export function scaleProblem(scale: number | null): ScaleProblem | null {
   return null;
 }
 
+/** The resolutions pixels may land at, and the most of them one page may
+ *  make (RGBA in memory: 256 MB). */
+export const PPI_MIN = 36;
+export const PPI_MAX = 1200;
+export const MAX_RASTER_PIXELS = 64 * 1024 * 1024;
+
+/** Why a page cannot land as pixels at `ppi`: none typed, out of bounds, or
+ *  too many of them. */
+export type RasterProblem = "blankPpi" | "ppiRange" | "tooLarge";
+
+export function rasterProblem(
+  source: PageInfo,
+  scale: number,
+  ppi: number | null,
+): RasterProblem | null {
+  if (ppi === null || !Number.isFinite(ppi)) return "blankPpi";
+  if (ppi < PPI_MIN || ppi > PPI_MAX) return "ppiRange";
+  const { widthPt, heightPt } = placedSize(source, scale);
+  const pixels = ((widthPt * ppi) / 72) * ((heightPt * ppi) / 72);
+  return pixels > MAX_RASTER_PIXELS ? "tooLarge" : null;
+}
+
 /** The scale that fits `source` on `target` (100 % when it already fits),
  *  rounded down to a tenth of a percent so the result stays on the page. */
 export function fitScale(

@@ -74,3 +74,34 @@ export function vectorPdf(): Uint8Array {
   out += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return new TextEncoder().encode(out);
 }
+
+/** A PDF of `sizes.length` pages, each filled with one grey rectangle: what
+ *  an Illustrator file of several artboards is to a PDF reader. */
+export function boardsPdf(
+  sizes: readonly (readonly [number, number])[],
+): Uint8Array {
+  const objects: string[] = [];
+  objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objects[2] =
+    `<< /Type /Pages /Kids [${sizes.map((_, i) => `${3 + i * 2} 0 R`).join(" ")}] ` +
+    `/Count ${sizes.length} >>`;
+  sizes.forEach(([w, h], i) => {
+    const body = `0.5 g 0 0 ${w} ${h} re f`;
+    objects[3 + i * 2] =
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Contents ${4 + i * 2} 0 R >>`;
+    objects[4 + i * 2] =
+      `<< /Length ${body.length} >>\nstream\n${body}\nendstream`;
+  });
+  let out = "%PDF-1.7\n";
+  const offsets: number[] = [];
+  for (let i = 1; i < objects.length; i++) {
+    offsets[i] = out.length;
+    out += `${i} 0 obj\n${objects[i]}\nendobj\n`;
+  }
+  const xref = out.length;
+  out += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+  for (let i = 1; i < objects.length; i++)
+    out += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  out += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new TextEncoder().encode(out);
+}

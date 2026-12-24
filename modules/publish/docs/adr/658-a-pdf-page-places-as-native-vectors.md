@@ -2,6 +2,7 @@
 
 - **Status:** Accepted 2026-10-27. Amended by [ADR 659](659-pdf-mesh-shadings-import-as-native-meshes.md)
   (2026-11-01): mesh shadings, types 4–7, are no longer sampled but become native gradient meshes.
+  Amended 2026-12-24: the file itself and pixels as ways to arrive; the page picker.
 - **Scope:** `crates/pdf-import` (`vectors/`, `lower.rs`, `snippet.rs`, `build.rs`,
   the wasm exports `pdf_inspect_wasm`, `pdf_place_wasm`, `pdf_to_paged_wasm`);
   `packages/pdf-bundle` (`src/vectors/`, the typed commands `media.paged.pdf.inspectPdf`,
@@ -100,3 +101,20 @@ and disposed when the flow closes (placed, cancelled, or the panel gone). On the
 frames or outlines, and "Text not searchable" with the outlining note when outlines are chosen),
 Conversion (the dry run's notes) and Place vectors / Cancel. Place is the same single undo step.
 Evidence: `test/panels/import-bar.dom.test.tsx` (DL-09.70).
+
+## Amendment 2026-12-24 — three ways to arrive, and no silent first page
+
+1. The panel asks how the page arrives (**Import as**): *Editable artwork* (the placement above); *The file,
+   unchanged*, a frame that shows the page (`framePdfPage`) and holds the file's own bytes, so its paths,
+   type and inks stay; or *Pixels* at a resolution of 36–1200 ppi, on white, at most 64 megapixels
+   (`src/vectors/place-page.ts`). Each is one undo step. The page box, the text choice and the dry run
+   belong to artwork; the other two take the crop box.
+2. `media.paged.pdf.choosePage { bytes, name }` reads a file, hands it to the panel's flow and opens the
+   panel. It answers `{ opened, pageCount }`; a host without panels opens nothing. The panel and the command
+   share one flow per bundle.
+3. paged.draw's `.ai` importer asks for the page when the file has more than one. It used to place the first
+   artboard and say nothing. Where nobody can be asked it refuses and names the way. An Illustrator file
+   saved without PDF content is refused with that reason, not as damaged.
+
+Evidence: `test/headless/place-page.spec.ts`, draw's `test/headless/interchange.spec.ts`, and the editor's
+journey `draw-artboards.journey.spec.ts`.

@@ -40,6 +40,7 @@ import manifestJson from "../manifest.json";
 import { contributePdfIo } from "./io/pdf";
 import { contributePdfCommands } from "./commands";
 import { contributeConvertMenu } from "./vectors/menu";
+import { importFlow } from "./vectors/import-flow";
 import { contributeImportVectors } from "./vectors/import-panel";
 
 // The bundle's German, beside its English (`defineMessages` in each file).
@@ -50,12 +51,14 @@ export function activate(host: BundleHost): BundleHandle {
   // EXISTING IDML/inline-image path (via the native-document door) through
   // the plugin registry.
   const pdfIoSub = contributePdfIo(host);
+  // One placement in progress: the panel shows it, `choosePage` hands it a file.
+  const flow = importFlow(host);
   // ADR 323 — the import as a typed command (Node CLI, scripts).
-  const commandsSub = contributePdfCommands(host);
+  const commandsSub = contributePdfCommands(host, flow);
   // Publish ADR 658 — PDF ▸ Convert placed PDF to vectors.
   const convertSub = contributeConvertMenu(host);
   // File ▸ Import artwork ▸ PDF or AI as vectors… (the panel, formerly a host dialog).
-  const importVectorsSub = contributeImportVectors(host);
+  const importVectorsSub = contributeImportVectors(host, flow);
   host.log.info(
     `activated — PDF importer (apiVersion ${manifestJson.apiVersion})`,
   );

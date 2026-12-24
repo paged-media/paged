@@ -21,13 +21,31 @@
 
 import { defineMessages } from "@paged-media/strings";
 
+import type { ArriveAs, FlowView } from "./import-flow";
 import type { PageBox } from "./place";
 
 export const M = defineMessages("publish.pdfVectors", {
   command: "PDF or AI as Vectors…",
   title: "Import PDF or AI as vectors",
   intro:
-    "The page lands on the chosen page as editable paths, groups, gradients, images and text, in one undo step.",
+    "Choose a page of the file and how it lands on the page, in one undo step.",
+  arriveAs: "Import as",
+  as_artwork: "Editable artwork",
+  as_file: "The file, unchanged",
+  as_pixels: "Pixels",
+  asNote_artwork:
+    "Paths, groups, gradients, images and text you can edit. Colors are converted to RGB.",
+  asNote_file:
+    "A frame shows the page. The file keeps its paths, type, CMYK and spot colors, and is saved with the document.",
+  asNote_pixels:
+    "A picture of the page, on white. Paths and text can no longer be edited or searched.",
+  resolution: "Resolution",
+  ppiBlank: "Enter a resolution to place the page.",
+  ppiRange: "The resolution is 36–1200 ppi.",
+  tooLarge:
+    "The picture would be too large. Choose a lower resolution or scale.",
+  placePage: "Place page",
+  choosePage: "Choose a page of a PDF or AI file",
   choose: "Choose a file…",
   reading: "Reading {name}…",
   sourcePage: "Source page",
@@ -91,4 +109,25 @@ export const BOX_LABEL: Record<PageBox, string> = {
   bleed: M.box_bleed,
   art: M.box_art,
   media: M.box_media,
+};
+
+export const AS_LABEL: Record<ArriveAs, string> = {
+  artwork: M.as_artwork,
+  file: M.as_file,
+  pixels: M.as_pixels,
+};
+export const AS_NOTE: Record<ArriveAs, string> = {
+  artwork: M.asNote_artwork,
+  file: M.asNote_file,
+  pixels: M.asNote_pixels,
+};
+
+/** Why Place waits, in words. */
+export const BLOCKED: Record<NonNullable<FlowView["blocked"]>, string> = {
+  blank: M.scaleBlank,
+  range: M.scaleOutOfRange,
+  noTarget: M.noTarget,
+  blankPpi: M.ppiBlank,
+  ppiRange: M.ppiRange,
+  tooLarge: M.tooLarge,
 };

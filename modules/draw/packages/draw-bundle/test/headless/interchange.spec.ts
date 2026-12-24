@@ -37,6 +37,7 @@ import {
   DXF_IMPORTER_ID,
   EPS_IMPORTER_ID,
   MAX_SVG_BYTES,
+  PDF_INSPECT,
   PDF_PLACE_VECTORS,
   SVG_IMPORTER_ID,
   bootInterchange,
@@ -456,6 +457,7 @@ describe("draw interchange through the engine's doors [plugin-draw.interchange-v
             ...target.objects,
             invoke: async (command: string, args: Record<string, unknown>) => {
               calls.push({ command, args });
+              if (command === PDF_INSPECT) return { pages: [{}] };
               return {
                 placed: true,
                 root,
@@ -481,10 +483,58 @@ describe("draw interchange through the engine's doors [plugin-draw.interchange-v
       mimeType: "application/illustrator",
     });
     expect(placed).toEqual(root);
-    expect(calls).toHaveLength(1);
-    expect(calls[0]!.command).toBe(PDF_PLACE_VECTORS);
-    expect(calls[0]!.args).toMatchObject({ bytes, name: "art.ai", page: 1 });
+    expect(calls.map((c) => c.command)).toEqual([
+      PDF_INSPECT,
+      PDF_PLACE_VECTORS,
+    ]);
+    expect(calls[1]!.args).toMatchObject({ bytes, name: "art.ai", page: 1 });
     expect(warnings.some((w) => /Illustrator's own data/.test(w))).toBe(true);
+  });
+
+  // The first artboard of several is not the file (publish ADR 658,
+  // amendment 2026-12-24).
+  it("an Illustrator file of several artboards goes to the page picker, never its first page to the document", async () => {
+    const calls: string[] = [];
+    let picker = true;
+    let inspect: () => unknown = () => ({ pages: [{}, {}, {}] });
+    const fake = new Proxy(h.host, {
+      get(target, key, receiver) {
+        if (key === "supports")
+          return (f: string) => f === "objects.shared@1" || target.supports(f);
+        if (key === "objects")
+          return {
+            ...target.objects,
+            invoke: async (command: string) => {
+              calls.push(command);
+              if (command === PDF_INSPECT) return inspect();
+              return { opened: picker, pageCount: 3 };
+            },
+          };
+        const v = Reflect.get(target, key, receiver);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+    const { host } = logging(fake);
+    const boards = file("boards.ai", "%PDF-1.5\n");
+    const before = await leaves();
+    // The host hears "nothing imported, nothing wrong".
+    await expect(importAi(host, boards)).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    // Nobody to ask: refused, with the way to choose.
+    picker = false;
+    await expect(importAi(host, boards)).rejects.toThrow(
+      /has 3 pages; choose one/,
+    );
+    expect(calls).not.toContain(PDF_PLACE_VECTORS);
+    // Saved without PDF content: said so, not "damaged".
+    inspect = () => {
+      throw new Error("aiWithoutPdf: no PDF");
+    };
+    await expect(importAi(host, boards)).rejects.toThrow(
+      /Create PDF Compatible File/,
+    );
+    expect(await leaves()).toEqual(before);
   });
 
   it("a file past the SVG door's size is refused before it reaches the engine", async () => {

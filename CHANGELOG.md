@@ -21,6 +21,10 @@ repeated here.
 - **Engine:** an SVG `<pattern>` is imported as a pattern swatch, on fills and strokes; it was dropped.
 - **Draw:** what an SVG, DXF or EPS import or export could not carry is listed in the Compatibility
   report, under its own format.
+- **Publish:** a page of a PDF or Illustrator file arrives as editable artwork, as the file itself, unchanged, or
+  as pixels at a chosen resolution (File ▸ Import artwork).
+- **Draw:** an Illustrator file of several artboards asks which one; it placed the first. paged.draw on its own
+  has artboards, the mesh tool, type settings, preflight, separations and export.
 - **Image:** Insert ▸ Documents and embeds ▸ New image… makes an image to paint in, with its size,
   resolution, color mode, depth and background.
 - **Image:** a smart filter has a blend mode, and the filter mask of a smart object is painted with

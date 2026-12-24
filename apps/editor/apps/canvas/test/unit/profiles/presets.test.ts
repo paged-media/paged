@@ -44,7 +44,10 @@ describe("solo presets", () => {
       );
       expect(problems).toEqual([]);
       expect(profile.chain).toEqual(["full", soloPresetId(name)]);
-      expect(profile.bundles).toEqual([solo.bundleId]);
+      expect(profile.bundles).toEqual([
+        solo.bundleId,
+        ...(solo.alsoBundles ?? []),
+      ]);
       expect(profile.panels).toEqual([...solo.panelIds]);
       expect(profile.regions["tool-rail"]).toEqual({
         kind: "list",
@@ -84,7 +87,7 @@ describe("profileFromSearch", () => {
     const a = profileFromSearch("?solo=paged.draw").profile;
     const b = profileFromSearch("?profile=solo:draw").profile;
     expect(a).toEqual(b);
-    expect(a.bundles).toEqual(["media.paged.draw"]);
+    expect(a.bundles).toEqual(["media.paged.draw", "media.paged.pdf"]);
   });
 
   test("an unknown name is the full editor with a problem", () => {

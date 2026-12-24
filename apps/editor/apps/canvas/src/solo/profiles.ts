@@ -85,8 +85,10 @@ function withShared(
 
 /** A plugin hosted as its own application. */
 export interface SoloProfile {
-  /** The manifest id of the ONE bundle this profile loads. */
+  /** The manifest id of the bundle this profile is about. */
   bundleId: string;
+  /** Bundles it needs beside its own, for the files it reads. */
+  alsoBundles?: readonly string[];
   /** Product name — the mode title and the header's badge. */
   title: string;
   /** `File ▸ New` mints this instead of Letter. A square artboard for a
@@ -119,10 +121,12 @@ export interface SoloProfile {
  *
  * The host panels kept are the ones an illustration app genuinely uses:
  * geometry and transform, alignment, boolean ops, layers, colour, and
- * the two diagnostic surfaces. Everything about PAGES (navigator, list,
- * spreads, masters), OUTPUT (preflight, separations, export centre,
- * outputs) and TEXT-AS-DTP (stories, styles, tabs, text-frame options,
- * text wrap) is absent — not hidden, never registered.
+ * the two diagnostic surfaces. Since 2026-12-24 also what finishing an
+ * illustration takes: artboards, character and paragraph settings, and
+ * output (preflight, separations, export). Everything about PAGES
+ * (navigator, list, spreads, masters) and TEXT-AS-DTP (stories, styles,
+ * tabs, text-frame options, text wrap) is absent — not hidden, never
+ * registered.
  *
  * `paged.stroke` and `paged.effects` are kept and draw ALSO ships its
  * own Stroke panel. That collision is real and pre-existing (the audit
@@ -132,6 +136,8 @@ export interface SoloProfile {
  */
 const DRAW_PROFILE: SoloProfile = {
   bundleId: "media.paged.draw",
+  // Illustrator files, and one page of a PDF, are read by the PDF module.
+  alsoBundles: ["media.paged.pdf"],
   title: "paged.draw",
   // Square, and large enough that the artboard reads as a canvas rather
   // than a page. Verified end-to-end at this exact size.
@@ -149,6 +155,17 @@ const DRAW_PROFILE: SoloProfile = {
     "paged.transparency",
     "paged.appearance",
     "paged.attributes",
+    "paged.character",
+    "paged.paragraph",
+    // The boards of the drawing, and what leaves them: per-board files,
+    // SVG and PNG at several sizes, a PDF, its inks and its problems.
+    "paged.artboards",
+    "paged.object-export",
+    "paged.export-center",
+    "paged.export-inspector",
+    "paged.outputs",
+    "paged.preflight",
+    "paged.separations",
     "paged.info",
     "paged.problems",
     "paged.actions",
@@ -173,6 +190,8 @@ const DRAW_PROFILE: SoloProfile = {
     "paged.tool.gradientSwatch",
     "paged.tool.gradientFeather",
     "paged.tool.eyedropper",
+    "paged.tool.mesh",
+    "paged.tool.artboard",
     // TYPE IS A DRAWING TOOL. Excluding it was a page-layout reflex:
     // Illustrator has a Type tool, and draw's own `typeOnPath` needs an
     // existing story to attach, so without this there is no way to make

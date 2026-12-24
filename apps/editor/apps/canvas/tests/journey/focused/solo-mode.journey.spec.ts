@@ -163,8 +163,21 @@ test.describe("journey · solo mode (paged.draw)", () => {
     }
 
     // ── 5. THE DTP PANELS ARE GONE ──
-    for (const id of ["paged.pages", "paged.preflight", "paged.separations"]) {
+    for (const id of ["paged.pages", "paged.master-pages", "paged.stories"]) {
       expect(p.panelIds, `${id} is absent in solo`).not.toContain(id);
+    }
+    // …but not the boards, and what a drawing is finished with.
+    for (const id of [
+      "paged.artboards",
+      "paged.object-export",
+      "paged.export-center",
+      "paged.preflight",
+      "paged.separations",
+    ]) {
+      expect(p.panelIds, `${id} finishes a drawing`).toContain(id);
+    }
+    for (const id of ["paged.tool.mesh", "paged.tool.artboard"]) {
+      expect(p.toolIds, `${id} is a drawing tool`).toContain(id);
     }
     expect(p.panelIds, "the layers panel is a drawing surface").toContain(
       "paged.layers",

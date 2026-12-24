@@ -174,7 +174,7 @@ describe("Import PDF or AI as vectors", () => {
     const groups = [...root.querySelectorAll("[data-pdf-vectors-group]")].map(
       (g) => g.getAttribute("data-pdf-vectors-group"),
     );
-    expect(groups).toEqual(["source", "placement", "text"]);
+    expect(groups).toEqual(["as", "source", "placement", "text"]);
     const source = q<HTMLSelectElement>(root, "[data-pdf-vectors-page]")!;
     expect([...source.options].map((o) => o.text)).toEqual([
       "1 of 4",
@@ -310,5 +310,36 @@ describe("Import PDF or AI as vectors", () => {
     });
     expect(width()).toBe(shown);
     expect(nodes(await h.host.document.tree()).length).toBe(before);
+  });
+
+  it("arriving as the file or as pixels asks for no text handling and no page box; pixels ask for a resolution", async () => {
+    const view = mount();
+    const root = view.container;
+    await chooseCreaseGuide(root);
+    const as = q<HTMLSelectElement>(root, "[data-pdf-vectors-as]")!;
+    expect([...as.options].map((o) => o.text)).toEqual([
+      "Editable artwork",
+      "The file, unchanged",
+      "Pixels",
+    ]);
+    const has = (name: string) =>
+      q(root, `[data-pdf-vectors-${name}]`) !== null;
+    const arrive = (value: string) =>
+      drive(() => fireEvent.change(as, { target: { value } }));
+    expect([has("box"), has("text"), has("ppi")]).toEqual([true, true, false]);
+    await arrive("file");
+    expect([has("box"), has("text"), has("ppi")]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect(q(root, "[data-pdf-vectors-place]")!.textContent).toBe("Place page");
+    await arrive("pixels");
+    expect(has("ppi")).toBe(true);
+    await arrive("artwork");
+    expect(has("ppi")).toBe(false);
+    expect(q(root, "[data-pdf-vectors-place]")!.textContent).toBe(
+      "Place vectors",
+    );
   });
 });

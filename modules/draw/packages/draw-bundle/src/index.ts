@@ -939,6 +939,8 @@ export {
   epsPlacementFor,
   AI_IMPORTER_ID,
   EPS_IMPORTER_ID,
+  PDF_CHOOSE_PAGE,
+  PDF_INSPECT,
   PDF_PLACE_VECTORS,
 } from "./io/vector-files";
 export {

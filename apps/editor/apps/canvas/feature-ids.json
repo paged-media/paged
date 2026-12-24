@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 4,
-    "command": 1067,
+    "command": 1068,
     "keybinding": 229,
     "menu": 747,
     "panel": 141,
@@ -2929,6 +2929,11 @@
       "id": "command:media.paged.image.command.warpText",
       "kind": "command",
       "owner": "media.paged.image"
+    },
+    {
+      "id": "command:media.paged.pdf.choosePage",
+      "kind": "command",
+      "owner": "media.paged.pdf"
     },
     {
       "id": "command:media.paged.pdf.command.convertPlaced",

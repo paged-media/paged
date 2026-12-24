@@ -41,10 +41,22 @@ import {
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 import { rasterizePdfPage } from "../pdfium";
-import { BOX_LABEL, M } from "./import-text";
+import { AS_LABEL, AS_NOTE, BLOCKED, BOX_LABEL, M } from "./import-text";
 import { contributeImportBar } from "./import-bar";
-import { flowView, importFlow, type FlowNotice } from "./import-flow";
-import { SCALE_MAX, SCALE_MIN, splitReport } from "./import-plan";
+import {
+  ARRIVE_AS,
+  flowView,
+  importFlow,
+  type FlowNotice,
+  type ImportFlow,
+} from "./import-flow";
+import {
+  PPI_MAX,
+  PPI_MIN,
+  SCALE_MAX,
+  SCALE_MIN,
+  splitReport,
+} from "./import-plan";
 import { PAGE_BOXES } from "./place";
 
 // The menu's segments stay English (they are identities); the shell shows
@@ -82,24 +94,27 @@ export function noticeText(
       : notice.why;
 }
 
-export function makeImportVectorsPanel(host: BundleHost) {
+export function makeImportVectorsPanel(
+  host: BundleHost,
+  // One flow, which the importers hand files to as well (`choosePage`).
+  flow: ImportFlow = importFlow(host),
+) {
   function ImportVectorsPanel(_props: PanelProps): ReactElement {
     const strings = useStrings();
     const NumericField = host.widgets.NumericField;
     // The placement in progress: one flow, shown here and, while a file is
     // open and not yet placed, on the control bar (Direct Layout 09.70).
-    const [flow] = useState(() => importFlow(host));
     const state = useSyncExternalStore(flow.subscribe, flow.get, flow.get);
     const { file, info, page, text, box, busy, answer, doc } = state;
     const view = flowView(state);
     const { destination, source, scale, size } = view;
-    useEffect(() => flow.open(), [flow]);
+    useEffect(() => flow.open(), []);
     const barOpen = info !== null && answer === null;
     useEffect(() => {
       if (!barOpen) return;
       const bar = contributeImportBar(host, flow);
       return () => bar.dispose();
-    }, [flow, barOpen]);
+    }, [barOpen]);
     // The source page drawn by PDFium, for the file and page it shows.
     const [preview, setPreview] = useState<{
       bytes: Uint8Array;
@@ -139,14 +154,8 @@ export function makeImportVectorsPanel(host: BundleHost) {
       };
     }, [file, info, page]);
 
-    const blocked =
-      view.blocked === "blank"
-        ? strings.t(M.scaleBlank)
-        : view.blocked === "range"
-          ? strings.t(M.scaleOutOfRange)
-          : view.blocked === "noTarget"
-            ? strings.t(M.noTarget)
-            : null;
+    const blocked = view.blocked ? strings.t(BLOCKED[view.blocked]) : null;
+    const artwork = state.as === "artwork";
     const message = state.notice
       ? noticeText(state.notice, (m, v) => strings.t(m, v))
       : null;
@@ -179,6 +188,47 @@ export function makeImportVectorsPanel(host: BundleHost) {
         </div>
         {info && source ? (
           <>
+            <section data-pdf-vectors-group="as" style={groupStyle}>
+              <h3 style={headStyle}>{strings.t(M.arriveAs)}</h3>
+              <FieldSelect
+                data-pdf-vectors-as=""
+                aria-label={strings.t(M.arriveAs)}
+                value={state.as}
+                onChange={(e) =>
+                  flow.setAs(
+                    ARRIVE_AS.find((a) => a === e.currentTarget.value) ??
+                      "artwork",
+                  )
+                }
+              >
+                {ARRIVE_AS.map((a) => (
+                  <option key={a} value={a}>
+                    {strings.t(AS_LABEL[a])}
+                  </option>
+                ))}
+              </FieldSelect>
+              <p
+                data-pdf-vectors-as-note=""
+                style={{ margin: "6px 0 0", color: color.mutedFg }}
+              >
+                {strings.t(AS_NOTE[state.as])}
+              </p>
+              {state.as === "pixels" ? (
+                <div style={rowStyle} data-pdf-vectors-ppi="">
+                  <span style={labelStyle}>{strings.t(M.resolution)}</span>
+                  <NumericField
+                    value={state.ppi}
+                    suffix="ppi"
+                    min={PPI_MIN}
+                    max={PPI_MAX}
+                    precision={0}
+                    ariaLabel={strings.t(M.resolution)}
+                    onCommit={(v) => flow.setPpi(v)}
+                    onClear={() => flow.setPpi(null)}
+                  />
+                </div>
+              ) : null}
+            </section>
             <section data-pdf-vectors-group="source" style={groupStyle}>
               <h3 style={headStyle}>{strings.t(M.sourcePage)}</h3>
               <label style={rowStyle}>
@@ -217,27 +267,29 @@ export function makeImportVectorsPanel(host: BundleHost) {
                   ariaLabel={strings.t(M.height)}
                 />
               </div>
-              <label style={rowStyle}>
-                <span style={labelStyle}>{strings.t(M.pageBox)}</span>
-                <FieldSelect
-                  data-pdf-vectors-box=""
-                  aria-label={strings.t(M.pageBox)}
-                  value={box}
-                  onChange={(e) =>
-                    flow.setBox(
-                      PAGE_BOXES.find((b) => b === e.currentTarget.value) ??
-                        "crop",
-                    )
-                  }
-                >
-                  {PAGE_BOXES.map((b) => (
-                    <option key={b} value={b}>
-                      {strings.t(BOX_LABEL[b])}
-                    </option>
-                  ))}
-                </FieldSelect>
-              </label>
-              {info.format === "ai" ? (
+              {artwork ? (
+                <label style={rowStyle}>
+                  <span style={labelStyle}>{strings.t(M.pageBox)}</span>
+                  <FieldSelect
+                    data-pdf-vectors-box=""
+                    aria-label={strings.t(M.pageBox)}
+                    value={box}
+                    onChange={(e) =>
+                      flow.setBox(
+                        PAGE_BOXES.find((b) => b === e.currentTarget.value) ??
+                          "crop",
+                      )
+                    }
+                  >
+                    {PAGE_BOXES.map((b) => (
+                      <option key={b} value={b}>
+                        {strings.t(BOX_LABEL[b])}
+                      </option>
+                    ))}
+                  </FieldSelect>
+                </label>
+              ) : null}
+              {info.format === "ai" && artwork ? (
                 <p
                   data-pdf-vectors-ai=""
                   style={{ margin: "6px 0 0", color: color.mutedFg }}
@@ -297,30 +349,32 @@ export function makeImportVectorsPanel(host: BundleHost) {
                 />
               </div>
             </section>
-            <section data-pdf-vectors-group="text" style={groupStyle}>
-              <h3 style={headStyle}>{strings.t(M.textHandling)}</h3>
-              <FieldSelect
-                data-pdf-vectors-text=""
-                aria-label={strings.t(M.textHandling)}
-                value={text}
-                onChange={(e) =>
-                  flow.setText(
-                    e.currentTarget.value === "outlines"
-                      ? "outlines"
-                      : "frames",
-                  )
-                }
-              >
-                <option value="frames">{strings.t(M.textFrames)}</option>
-                <option value="outlines">{strings.t(M.textOutlines)}</option>
-              </FieldSelect>
-              <p
-                data-pdf-vectors-outline-note=""
-                style={{ margin: "6px 0 0", color: color.mutedFg }}
-              >
-                {strings.t(M.outlineNote)}
-              </p>
-            </section>
+            {artwork ? (
+              <section data-pdf-vectors-group="text" style={groupStyle}>
+                <h3 style={headStyle}>{strings.t(M.textHandling)}</h3>
+                <FieldSelect
+                  data-pdf-vectors-text=""
+                  aria-label={strings.t(M.textHandling)}
+                  value={text}
+                  onChange={(e) =>
+                    flow.setText(
+                      e.currentTarget.value === "outlines"
+                        ? "outlines"
+                        : "frames",
+                    )
+                  }
+                >
+                  <option value="frames">{strings.t(M.textFrames)}</option>
+                  <option value="outlines">{strings.t(M.textOutlines)}</option>
+                </FieldSelect>
+                <p
+                  data-pdf-vectors-outline-note=""
+                  style={{ margin: "6px 0 0", color: color.mutedFg }}
+                >
+                  {strings.t(M.outlineNote)}
+                </p>
+              </section>
+            ) : null}
             <figure data-pdf-vectors-preview="" style={figureStyle}>
               <figcaption style={headStyle}>{strings.t(M.preview)}</figcaption>
               {destination && size ? (
@@ -479,7 +533,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
               disabled={!info || busy || blocked !== null}
               onClick={() => void flow.place()}
             >
-              {strings.t(busy ? M.placing : M.place)}
+              {strings.t(busy ? M.placing : artwork ? M.place : M.placePage)}
             </button>
           )}
         </div>
@@ -526,12 +580,15 @@ const pageBox: CSSProperties = {
 };
 
 /** The command, its File ▸ Import row and the panel it opens. */
-export function contributeImportVectors(host: BundleHost) {
+export function contributeImportVectors(
+  host: BundleHost,
+  flow: ImportFlow = importFlow(host),
+) {
   const subs = [
     host.contribute.panel({
       id: IMPORT_VECTORS_PANEL,
       title: t(M.title),
-      component: makeImportVectorsPanel(host),
+      component: makeImportVectorsPanel(host, flow),
       defaultDock: "right",
     }),
     host.contribute.command({

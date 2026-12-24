@@ -1248,6 +1248,8 @@
   "draw.anchorPreview.delete": "Punkt löschen",
   "draw.anchorPreview.toCorner": "In Eckpunkt umwandeln",
   "draw.anchorPreview.toSmooth": "In Kurvenpunkt umwandeln",
+  "draw.import.aiWithoutPdf": "sie wurde ohne PDF-Inhalt gesichert; sichern Sie sie in Illustrator erneut mit „PDF-kompatible Datei erstellen“",
+  "draw.import.manyPages": "sie hat {count} Seiten; wählen Sie eine mit Datei > Grafik importieren > PDF oder AI als Vektoren",
   "draw.import.leftDocument": "ein anderes Dokument kam in den Vordergrund",
   "draw.import.noBox": "sie gibt ihre Größe nicht an (kein Begrenzungsrahmen)",
   "draw.import.noPage": "es gibt keine Seite, auf der sie Platz findet",

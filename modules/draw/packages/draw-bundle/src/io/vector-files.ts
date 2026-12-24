@@ -55,6 +55,7 @@ import {
 import { mutateMinting, mintedIds } from "../commands/minted";
 import { resolveTargetPage, waitsForDocument } from "../target-page";
 import { importSvgFile } from "./svg";
+import { reportLosses } from "./losses";
 import { ImportRefusal } from "./refusal";
 import { hostHere, isOnScreen } from "../open-document";
 
@@ -67,6 +68,9 @@ export const AI_IMPORTER_ID = "media.paged.draw.importer.ai";
 export const EPS_IMPORTER_ID = "media.paged.draw.importer.eps";
 /** paged.pdf's typed command (publish ADR 658). */
 export const PDF_PLACE_VECTORS = "media.paged.pdf.placeVectors";
+/** Its reader, and its page picker (publish ADR 658, amendment 2026-12-24). */
+export const PDF_INSPECT = "media.paged.pdf.inspectPdf";
+export const PDF_CHOOSE_PAGE = "media.paged.pdf.choosePage";
 
 // ------------------------------------------------------------------ AI
 
@@ -77,8 +81,11 @@ interface PlaceVectorsAnswer {
   losses?: readonly { code: string; count: number; message: string }[];
 }
 
-/** Place an `.ai` file's first page as vectors through paged.pdf. Answers
- *  the placed root (a group); throws an `ImportRefusal` otherwise. */
+/** Place an `.ai` file's page as vectors through paged.pdf. Answers the
+ *  placed root (a group); throws an `ImportRefusal` otherwise. A file of
+ *  several pages (artboards) goes to paged.pdf's page picker instead of its
+ *  first page to the document: that rejects with an `AbortError`, the
+ *  host's word for "nothing imported, and nothing wrong". */
 export async function importAi(
   host: BundleHost,
   file: ImportRequest,
@@ -100,6 +107,17 @@ export async function importAi(
   }
   let answer: PlaceVectorsAnswer;
   try {
+    const { pages } = (await host.objects.invoke(PDF_INSPECT, {
+      bytes: file.bytes,
+    })) as { pages: readonly unknown[] };
+    if (pages.length > 1) {
+      const { opened } = (await host.objects.invoke(PDF_CHOOSE_PAGE, {
+        bytes: file.bytes,
+        name: file.name,
+      })) as { opened: boolean };
+      if (opened) throw new DOMException("choose a page", "AbortError");
+      throw new ImportRefusal("manyPages", undefined, { count: pages.length });
+    }
     answer = (await host.objects.invoke(PDF_PLACE_VECTORS, {
       bytes: file.bytes,
       name: file.name,
@@ -107,6 +125,7 @@ export async function importAi(
       ...(pageId ? { pageId } : {}),
     })) as PlaceVectorsAnswer;
   } catch (e) {
+    if (e instanceof ImportRefusal || e instanceof DOMException) throw e;
     const why = e instanceof Error ? e.message : String(e);
     host.log.warn(
       `${AI_IMPORTER_ID}: ${file.name} not imported — ${
@@ -116,15 +135,20 @@ export async function importAi(
       }`,
     );
     throw new ImportRefusal(
-      why.startsWith("unknownCommand") ? "noPdf" : "unreadable",
+      why.startsWith("unknownCommand")
+        ? "noPdf"
+        : why.startsWith("aiWithoutPdf")
+          ? "aiWithoutPdf"
+          : "unreadable",
       e,
     );
   }
-  for (const loss of answer.losses ?? []) {
-    host.log.warn(
-      `${AI_IMPORTER_ID}: ${file.name}: ${loss.message} (${loss.count}×)`,
-    );
-  }
+  reportLosses(
+    here,
+    AI_IMPORTER_ID,
+    file.name,
+    (answer.losses ?? []).map((l) => ({ severity: "approximated", ...l })),
+  );
   if (!answer.placed) {
     host.log.warn(`${AI_IMPORTER_ID}: ${file.name} placed nothing`);
     throw new ImportRefusal("nothing");
