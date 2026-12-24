@@ -4,7 +4,7 @@
   "counts": {
     "chrome": 4,
     "command": 1063,
-    "keybinding": 229,
+    "keybinding": 228,
     "menu": 746,
     "panel": 141,
     "tool": 123
@@ -5856,7 +5856,7 @@
       "owner": "media.paged.doc"
     },
     {
-      "id": "keybinding:cmd+shift+s→paged.file.saveAsIdml",
+      "id": "keybinding:cmd+shift+s→paged.file.saveCopy",
       "kind": "keybinding",
       "owner": "editor"
     },
@@ -6141,7 +6141,7 @@
       "owner": "media.paged.doc"
     },
     {
-      "id": "keybinding:ctrl+shift+s→paged.file.saveAsIdml",
+      "id": "keybinding:ctrl+shift+s→paged.file.saveCopy",
       "kind": "keybinding",
       "owner": "editor"
     },
@@ -6187,11 +6187,6 @@
     },
     {
       "id": "keybinding:ctrl+x→paged.edit.cut",
-      "kind": "keybinding",
-      "owner": "editor"
-    },
-    {
-      "id": "keybinding:ctrl+y→paged.view.outline",
       "kind": "keybinding",
       "owner": "editor"
     },
@@ -11568,6 +11563,24 @@
     },
     {
       "id": "keybinding:cmd+shift+h→paged.sample.hello",
+      "replacement": null,
+      "deprecatedIn": "0.93.0",
+      "removeIn": "0.95.0"
+    },
+    {
+      "id": "keybinding:cmd+shift+s→paged.file.saveAsIdml",
+      "replacement": null,
+      "deprecatedIn": "0.93.0",
+      "removeIn": "0.95.0"
+    },
+    {
+      "id": "keybinding:ctrl+shift+s→paged.file.saveAsIdml",
+      "replacement": null,
+      "deprecatedIn": "0.93.0",
+      "removeIn": "0.95.0"
+    },
+    {
+      "id": "keybinding:ctrl+y→paged.view.outline",
       "replacement": null,
       "deprecatedIn": "0.93.0",
       "removeIn": "0.95.0"
