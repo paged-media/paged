@@ -97,7 +97,9 @@ describe("the shell in German", () => {
     setActiveStrings(german());
     setAiAvailability("available");
     render(
-      <RegistriesProvider getEditor={() => null}>
+      <RegistriesProvider
+        getEditor={() => ({ document: { handle: { pageCount: 1 } } })}
+      >
         <Grab />
         <CommandPalette />
       </RegistriesProvider>,

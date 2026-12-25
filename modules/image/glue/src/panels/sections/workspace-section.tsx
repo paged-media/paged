@@ -29,8 +29,8 @@ const M = defineMessages("image.workspaceSection", {
   rulers: "Rulers",
   px: "Pixels",
   in: "Inches",
-  cm: "Centimetres",
-  mm: "Millimetres",
+  cm: "Centimeters",
+  mm: "Millimeters",
   showGuides: "Show guides",
   lockGuides: "Lock guides",
   snapToGuides: "Snap to guides",
@@ -63,7 +63,7 @@ const M = defineMessages("image.workspaceSection", {
   horizontal: "Horizontal",
   vertical: "Vertical",
   position: "Position",
-  ok: "OK",
+  ok: "Add guide",
   cancel: "Cancel",
 });
 

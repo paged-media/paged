@@ -68,7 +68,7 @@ import { openBarcodeDialog } from "../panels/geometry/barcode-dialog";
 const M = defineMessages("app.barcodeCommands", {
   title: "Insert: Barcode…",
   noData: "a barcode needs data to encode.",
-  noEngine: "the engine does not answer a barcode here.",
+  noEngine: "a barcode cannot be made here.",
   noModules: "the symbol has no dark modules.",
 });
 

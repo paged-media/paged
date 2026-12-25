@@ -6,7 +6,7 @@
 // before/after toggle and (image ADR 487) a before/after SPLIT whose line
 // the split slider drags across the frame, and a line that says whether
 // the frame shows a draft, the full-resolution pass rendering, or the
-// full result; OK keeps the filter as ONE undo step, Cancel puts the
+// full result; Apply keeps the filter as ONE undo step, Cancel puts the
 // image back.
 
 import { DialogFrame } from "./dialog-frame";
@@ -15,7 +15,7 @@ import { ColorInput } from "./color-input";
 import type { FilterDef, FilterValue, ParamSpec } from "../../filters";
 import type { FilterDialogState } from "../../session";
 import { GalleryWorkspace } from "./filter-gallery-workspace";
-import { defineMessages, t } from "@paged-media/strings";
+import { defineMessages, t, formatFixed } from "@paged-media/strings";
 import {
   Checkbox,
   color,
@@ -31,7 +31,7 @@ import { kicker, mono, note, row } from "./styles";
 import { FILTER_SPLIT } from "../../filter-split";
 
 const M = defineMessages("image.filterDialog", {
-  ok: "OK",
+  ok: "Apply",
   cancel: "Cancel",
   preview: "Preview",
   before: "Before",
@@ -39,7 +39,7 @@ const M = defineMessages("image.filterDialog", {
   beforeTitle: "Show the image without the filter while the dialog stays open",
   note:
     "The canvas previews the filter; while a slider moves it shows a reduced " +
-    "copy, and the full image follows when it rests. OK keeps the filter as " +
+    "copy, and the full image follows when it rests. Apply keeps the filter as " +
     "one undo step, in the active layer and inside the selection; Cancel " +
     "leaves the image as it was.",
   gpuOnly: "Filters run on the GPU; without WebGPU the dialog cannot apply.",
@@ -180,7 +180,7 @@ function readout(p: ParamSpec, v: number): string {
   if (p.kind !== "range") return String(v);
   if (p.percent) return `${Math.round(v * 100)} %`;
   const digits = p.step >= 1 ? 0 : p.step >= 0.1 ? 1 : 2;
-  return `${v.toFixed(digits)}${p.px ? " px" : ""}`;
+  return `${formatFixed(v, digits)}${p.px ? " px" : ""}`;
 }
 
 function Param({

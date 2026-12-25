@@ -43,6 +43,7 @@ import { hover, menu, press, screenPoint } from "../kit/ui";
 import { decodeEan13, type Bounds } from "../kit/ean";
 import { openPanel } from "../../fidelity/canvas-driver";
 import { readZipText, zipEntryNames } from "../../e2e/harness/read-zip";
+import { save as saveDriver } from "../../drivers";
 import { cutToSample, sampleRole } from "../kit/samples";
 
 const MEDIA = process.env.PAGED_MEDIA_ROOT ?? "";
@@ -944,9 +945,11 @@ film("home", async (k) => {
 
   // ── One .paged file, every plugin's content inside. ──
   await k.scene("save", async () => {
-    const download = page.waitForEvent("download", { timeout: 120_000 });
-    await k.key("Meta+s", "Save", "⌘S");
-    const file = await download;
+    const file = await saveDriver.downloadPaged(
+      page,
+      () => k.key("Meta+s", "Save", "⌘S"),
+      120_000,
+    );
     const saved = join(k.dir, file.suggestedFilename());
     await file.saveAs(saved);
     k.chip(`${file.suggestedFilename()} saved`, "save");

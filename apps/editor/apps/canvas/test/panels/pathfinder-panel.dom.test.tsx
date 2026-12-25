@@ -185,21 +185,15 @@ describe("Pathfinder panel: states", () => {
     expect(h.root.querySelector("[data-pathfinder-hint]")).toBeNull();
   });
 
-  test("the seams: Convert shape and Corner are disabled and send nothing", async () => {
+  test("only the sections that work are offered: Combine and Edit path", async () => {
     covers("panel:paged.pathfinder");
     const h = await mount();
-    await h.select([h.scene.back, h.scene.front]);
-    await tab(h, "convert");
-    const seams = [
-      ...h.root.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
-        "[data-convert-shape-seam] button, select[data-seam]",
+    expect(
+      [...h.root.querySelectorAll("[data-pathfinder-section]")].map((s) =>
+        s.getAttribute("data-pathfinder-section"),
       ),
-    ];
-    expect(seams).toHaveLength(5);
-    expect(seams.every((s) => s.disabled)).toBe(true);
-    const from = h.mark();
-    for (const s of seams) await h.click(s);
-    expect(h.mutations(from)).toEqual([]);
+    ).toEqual(["combine", "edit"]);
+    expect(h.root.querySelector("[data-seam]")).toBeNull();
   });
 });
 

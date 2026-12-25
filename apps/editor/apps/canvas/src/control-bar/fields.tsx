@@ -176,6 +176,10 @@ export function PropertyNum(p: {
   );
 }
 
+/** The style a paragraph that names none has: the engine reads its applied
+ *  style as "" and sets it in this one (IDML's own rule). */
+export const NO_PARAGRAPH_STYLE = "ParagraphStyle/$ID/[No paragraph style]";
+
 /** `$ID/[No paragraph style]` → `[No paragraph style]`; `Body/Lead` keeps its group. */
 export function cleanStyleName(name: string): string {
   return name.replace(/^\$ID\//, "");

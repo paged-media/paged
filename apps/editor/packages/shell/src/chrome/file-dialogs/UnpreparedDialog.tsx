@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Some work is not in the document (editor ADR 1257): what a save, a copy
+// Some work is not in the document (editor ADR 1258): what a save, a copy
 // or a switch asks when a module could not put its work in. Keep editing
 // loses nothing and starts with focus; Escape and the backdrop answer it.
 

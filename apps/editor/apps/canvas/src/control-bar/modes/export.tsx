@@ -26,6 +26,7 @@
 
 import {
   CHECK,
+  documentTitleOf,
   findingCounts,
   formatWords,
   locatorWords,
@@ -187,7 +188,7 @@ const row = { display: "inline-flex", alignItems: "center", gap: 6 } as const;
  *  settings; the plan and the run are the Export Center's. */
 function useImageBatch() {
   const meta = useDocumentMeta();
-  const { handle } = useDocument();
+  const { handle, sourceName } = useDocument();
   const settings = useImageSettings();
   const pages = useCollection<PageSummaryLike>("pages");
   if (!handle) return null;
@@ -199,7 +200,7 @@ function useImageBatch() {
       0,
       meta?.activePage ? handle.pageIds.indexOf(meta.activePage) : 0,
     ),
-    baseName: meta?.documentName,
+    baseName: documentTitleOf(meta?.documentName, sourceName),
   };
   const pageNames = pages
     ? handle.pageIds.map((id) => {

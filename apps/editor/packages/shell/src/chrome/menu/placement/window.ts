@@ -95,6 +95,7 @@ export const WINDOW_ROUTES: readonly RoutePlacement[] = [
     command: "paged.workspace.allPanels",
     path: "Window",
     label: "Find panel…",
+    aliases: ["Find panel"],
     order: 5,
     group: "Panels",
     groupLabel: "Panels",

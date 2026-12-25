@@ -311,7 +311,7 @@ describe("Move panel… (DL-07.02)", () => {
       "After Text wrap",
     );
     expect(dialog.querySelector("[data-dl-move-hint]")?.textContent).toBe(
-      "Color stays open in its group. You can undo this move from Window.",
+      "Color stays open in its group. You can undo this move from Window ▸ Workspace.",
     );
     const confirm = dialog.querySelector<HTMLElement>(
       "[data-dl-move-confirm]",

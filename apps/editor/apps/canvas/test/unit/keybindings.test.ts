@@ -167,14 +167,14 @@ describe("every app binding fires its command at the document root", () => {
       "keybinding:ctrl+-→paged.view.zoomOut",
       "keybinding:cmd+s→paged.file.savePaged",
       "keybinding:ctrl+s→paged.file.savePaged",
-      "keybinding:cmd+shift+s→paged.file.saveAsIdml",
-      "keybinding:ctrl+shift+s→paged.file.saveAsIdml",
+      "keybinding:cmd+shift+s→paged.file.saveCopy",
+      "keybinding:ctrl+shift+s→paged.file.saveCopy",
     );
     for (const mod of ["cmd", "ctrl"]) {
       expect(fires(`${mod}+=`)).toBe("paged.view.zoomIn");
       expect(fires(`${mod}+-`)).toBe("paged.view.zoomOut");
       expect(fires(`${mod}+s`)).toBe("paged.file.savePaged");
-      expect(fires(`${mod}+shift+s`)).toBe("paged.file.saveAsIdml");
+      expect(fires(`${mod}+shift+s`)).toBe("paged.file.saveCopy");
     }
     // Unguarded: they work with no document and with a caret too.
     expect(fires("cmd+s", null)).toBe("paged.file.savePaged");
@@ -352,7 +352,8 @@ describe("the tables as a whole", () => {
         if (!sig.has(`${k.key.replace("ctrl", "cmd")}→${k.command}`))
           missing.push(k.key);
     }
-    expect(missing).toEqual([]);
+    // Ctrl+Y redoes (`undoChordOf`), so Outline has no Ctrl twin.
+    expect(missing).toEqual(["cmd+y"]);
   });
 
   test("no key+command pair is registered twice (INV-REG-3)", () => {
@@ -548,7 +549,6 @@ describe("the View menu's chords (editor ADR 287)", () => {
   test("each fires its command, the Mac's Option and Shift glyphs included", () => {
     covers(
       "keybinding:cmd+y→paged.view.outline",
-      "keybinding:ctrl+y→paged.view.outline",
       "keybinding:alt+shift+cmd+y→paged.view.overprintPreview",
       "keybinding:alt+shift+ctrl+y→paged.view.overprintPreview",
       "keybinding:alt+cmd+y→paged.view.pixelPreview",

@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 
-import { defineMessages, t } from "@paged-media/strings";
+import { defineMessages, t, formatFixed } from "@paged-media/strings";
 import { FieldSelect, space } from "@paged-media/panel-kit";
 
 import type { HistorySource } from "../../brush-dynamics";
@@ -147,7 +147,7 @@ export function HistorySection({
       {history && history.snapshotBytes > 0 ? (
         <div style={note}>
           {t(M.memory, {
-            mb: (history.snapshotBytes / (1024 * 1024)).toFixed(1),
+            mb: formatFixed(history.snapshotBytes / (1024 * 1024), 1),
           })}
         </div>
       ) : null}

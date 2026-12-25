@@ -81,7 +81,7 @@ const D = defineMessages("image.smartTransform", {
   moveY: "Move y px",
   flipH: "Flip horizontal",
   flipV: "Flip vertical",
-  ok: "OK",
+  ok: "Transform",
   cancel: "Cancel",
   note: "The object is re-rendered from its source: no quality is lost, whatever you do.",
 });

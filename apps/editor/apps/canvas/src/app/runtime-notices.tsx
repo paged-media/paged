@@ -57,7 +57,7 @@ import {
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 export const RUNTIME_NOTICE = defineMessages("app.runtimeNotice", {
-  cpu: "WebGPU is not available in this browser, so pages are drawn on the CPU at lower resolution.",
+  cpu: "WebGPU is not available in this browser, so pages are drawn without the graphics card. Large pages can take longer to appear.",
   desktop:
     "This editor is made for desktop screens. On a phone, the Fill in and Form layouts work for filling in a template; for everything else, use a larger screen.",
   hide: "Hide",

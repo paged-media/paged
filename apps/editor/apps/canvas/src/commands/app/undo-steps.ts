@@ -53,6 +53,10 @@ const NONE: DocumentSteps = { undo: null, redo: null };
 
 interface Reader {
   steps: DocumentSteps;
+  /** Whether `steps` was read: before the first read, and after one that
+   *  failed, "no step" is not known to be so. */
+  known: boolean;
+  readonly listeners: Set<() => void>;
   reading: boolean;
   again: boolean;
 }
@@ -66,6 +70,7 @@ function read(client: UndoStepClient, reader: Reader): void {
   }
   reader.reading = true;
   reader.again = false;
+  const before = availability(reader);
   client
     .undoLog(1)
     .then(
@@ -74,25 +79,65 @@ function read(client: UndoStepClient, reader: Reader): void {
           undo: log.undo.at(-1) ?? null,
           redo: log.redo[0] ?? null,
         };
+        reader.known = true;
       },
       () => {
         reader.steps = NONE;
+        reader.known = false;
       },
     )
     .then(() => {
       reader.reading = false;
+      const now = availability(reader);
+      if (now !== before) for (const l of [...reader.listeners]) l();
       if (reader.again) read(client, reader);
     });
 }
 
+const availability = ({ known, steps }: Reader) =>
+  `${known}/${steps.undo !== null}/${steps.redo !== null}`;
+
 /** `client`'s document steps as last read; the first call starts reading. */
 export function documentSteps(client: UndoStepClient): DocumentSteps {
+  return readerOf(client).steps;
+}
+
+/** Whether the document is known to have no step to undo (or redo). */
+export function nothingTo(
+  client: UndoStepClient,
+  which: "undo" | "redo",
+): boolean {
+  const { known, steps } = readerOf(client);
+  return known && steps[which] === null;
+}
+
+/** Calls `listener` when there is something to undo or redo where there was
+ *  nothing, or the other way round. Returns its end. */
+export function onDocumentStepsChange(
+  client: UndoStepClient,
+  listener: () => void,
+): () => void {
+  const { listeners } = readerOf(client);
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+function readerOf(client: UndoStepClient): Reader {
   let reader = readers.get(client);
   if (!reader) {
-    const made: Reader = { steps: NONE, reading: false, again: false };
+    const made: Reader = {
+      steps: NONE,
+      known: false,
+      listeners: new Set(),
+      reading: false,
+      again: false,
+    };
     readers.set(client, made);
     client.subscribe((msg) => {
-      if (msg.kind === "documentLoaded") made.steps = NONE;
+      if (msg.kind === "documentLoaded") {
+        made.steps = NONE;
+        made.known = false;
+      }
       // A step named after its write (`labelStep`) changes the name too.
       if (changesTheDocument(msg) || msg.kind === "stepLabeled")
         read(client, made);
@@ -100,5 +145,5 @@ export function documentSteps(client: UndoStepClient): DocumentSteps {
     read(client, made);
     reader = made;
   }
-  return reader.steps;
+  return reader;
 }

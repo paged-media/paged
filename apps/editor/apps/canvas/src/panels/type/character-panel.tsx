@@ -81,6 +81,7 @@ import {
 import { KitSelect } from "@paged-media/ui";
 import type { ElementId, FontSummary, Value } from "@paged-media/client";
 
+import { NO_PARAGRAPH_STYLE } from "../../control-bar/fields";
 import { appCatalogRegistry } from "../catalog-registry";
 import { characterComposition } from "./character.composition";
 import {
@@ -181,8 +182,6 @@ const FAMILY_BINDING = {
   characterStyle: { scope: "content" as const, path: "appliedCharacterStyle" },
   paragraphStyle: { scope: "content" as const, path: "appliedParagraphStyle" },
 };
-
-const NO_PARAGRAPH_STYLE = "ParagraphStyle/$ID/[No paragraph style]";
 
 interface StyleRow {
   selfId: string;

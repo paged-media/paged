@@ -76,7 +76,9 @@ function targetText(target: SaveTarget, strings: Strings): string {
     case "file":
       return target.name;
     case "ask":
-      return strings.t(REPLACE.toAsk, { source: target.source });
+      return target.source === null
+        ? strings.t(REPLACE.toAskNew)
+        : strings.t(REPLACE.toAsk, { source: target.source });
     case "library":
       return strings.t(REPLACE.toLibrary);
     case "host":

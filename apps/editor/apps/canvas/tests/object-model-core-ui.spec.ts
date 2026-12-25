@@ -45,7 +45,6 @@ import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  loadIdml,
   loadViaFileInput,
   openCanvas,
   openPanel,
@@ -150,7 +149,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
   test("CUI-1 — Run command… runs any typed core command from its args schema as one undo step; every op entry has a command and its menu door @feat:editor-shell.command-palette @feat:editor-shell.menus @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("markers"));
+    await loadViaFileInput(page, fixture("markers"));
     const ids = await page.evaluate(
       () =>
         (globalThis as unknown as CanvasCommands).__canvas.debugContext()
@@ -213,7 +212,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
   test("CUI-2 — Insert ▸ Field at the caret (prefilled), the Text Fields panel's Apply here and Set all, Insert ▸ Hyperlink: each one undo step @feat:data.bind.field-mapping @feat:cross-references-hyperlinks.hyperlinks @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("markers"));
+    await loadViaFileInput(page, fixture("markers"));
     const story = (await elementOf(page, "story")).id;
     await setCaret(page, story, 0);
     expect(await count(page, "field")).toBe(0);
@@ -283,7 +282,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
   test("CUI-3 — the Path section: Step and repeat (duplicateElements) prefilled with the selection, one undo step; every path verb has a button @feat:editor-shell.panels.pathfinder @feat:frames-paths.path.close @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("geometry"));
+    await loadViaFileInput(page, fixture("geometry"));
     const frames = await count(page, "frame");
     const item = await elementOf(page, "frame");
     await selectElements(page, [item]);
@@ -387,7 +386,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
   test("CUI-5 — text variables, gradients, cell and table styles: New… (generated form) and Delete (direct invoke), each one undo step @feat:sections-numbering-variables.text-variables @feat:color-swatches.gradients @feat:styles.cell.crud @feat:styles.table.crud @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("markers"));
+    await loadViaFileInput(page, fixture("markers"));
     await openPanel(page, "paged.text-variables");
     const tv = page.locator('[data-text-variables-panel="ready"]');
     const vars = await count(page, "textVariable");
@@ -415,7 +414,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     await undoOnce(page);
     await expect.poll(() => count(page, "textVariable")).toBe(vars);
 
-    await loadIdml(page, fixture("gradients"));
+    await loadViaFileInput(page, fixture("gradients"));
     // Color ▸ Gradients ▸ Create from fill… (Gradient Options became the
     // Fill and stroke picker's Gradients tab, Direct Layout 19.07).
     await openPanel(page, "paged.color");
@@ -431,7 +430,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     await undoOnce(page);
     await expect.poll(() => count(page, "gradient")).toBe(grads);
 
-    await loadIdml(page, fixture("tables"));
+    await loadViaFileInput(page, fixture("tables"));
     for (const family of ["cell", "table"] as const) {
       await openPanel(page, `paged.${family}-styles`);
       const panel = page.locator(`[data-${family}-styles-panel="ready"]`);
@@ -458,7 +457,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
   test("CUI-6 — Conditions: the eye runs core.setConditionVisible (one undo step); Conditional text names appliedConditions on the text selection; Condition Options' visible field @feat:editor-shell.panels.conditions @feat:conditional-text.condition-ops @feat:conditional-text.applied-conditions @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("conditions"));
+    await loadViaFileInput(page, fixture("conditions"));
     const [cond] = await objQuery(page, "condition");
     const before = await objGet(page, cond!, "visible");
     await openPanel(page, "paged.conditions");
@@ -500,7 +499,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
   test("CUI-7 — a colour group's name in its Swatches drawer, Numbering List and Master options: each on its address, one undo step @feat:color-swatches.color-groups @feat:editor-shell.panels.swatches @feat:styles.bullets-numbering @feat:editor-shell.panels.master-pages @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("swatches"));
+    await loadViaFileInput(page, fixture("swatches"));
     // A group to name (setup: its creation is not under test here).
     await mutate(page, {
       op: "createColorGroup",
@@ -533,7 +532,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     await expect(input).toHaveValue(String(before));
     await drawer.locator('[data-action="group-done"]').click();
 
-    await loadIdml(page, fixture("numbering"));
+    await loadViaFileInput(page, fixture("numbering"));
     await openPanel(page, "paged.numbering-list-options");
     const nl = page.locator('[data-object-options-panel="numberingList"]');
     const list = (await nl.getAttribute("data-options-target"))!;
@@ -562,7 +561,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
   test("CUI-8 — Text Frame Options ▸ Page growth: story flowGrow on the selected frame's story, one undo step, Bind to data… @feat:editor-shell.panels.text-frame-options @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("markers"));
+    await loadViaFileInput(page, fixture("markers"));
     const frame = await elementOf(page, "textFrame");
     await selectElements(page, [frame]);
     await openPanel(page, "paged.text-frame-options");
@@ -595,7 +594,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
   test("CUI-9 — a group's own transform (groupTransform) on the Transform panel; paragraph rules write through host.objects as one undo step @feat:editor-shell.panels.object-transform @feat:frames-paths.groups @feat:editor-shell.panels.paragraph @feat:styles.paragraph-rules @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("geometry-groups"));
+    await loadViaFileInput(page, fixture("geometry-groups"));
     const group = await elementOf(page, "group");
     await selectElements(page, [group]);
     await openPanel(page, "paged.object-transform");
@@ -611,7 +610,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
       /^frame\[/,
     );
 
-    await loadIdml(page, fixture("markers"));
+    await loadViaFileInput(page, fixture("markers"));
     const story = (await elementOf(page, "story")).id;
     await setCaret(page, story, 0, 3);
     await openPanel(page, "paged.paragraph");
@@ -741,7 +740,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
   test("CUI-11 — Attributes ▸ Labels: an x-paged label added and edited as labels[key], one undo step each; foreign keys stay read-only @feat:editor-shell.panels.attributes @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("markers"));
+    await loadViaFileInput(page, fixture("markers"));
     const frame = await elementOf(page, "textFrame");
     const address = `${frame.kind}:${frame.id}`;
     await selectElements(page, [frame]);

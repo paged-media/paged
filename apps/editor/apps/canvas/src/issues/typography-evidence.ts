@@ -64,7 +64,7 @@ export const TYPO = defineMessages("app.typography", {
   letters: "Letters spread by {pt} pt each.",
   grid: "Aligned to the baseline grid, moved {shift} pt.",
   reasonShort: "the word is short",
-  reasonCapitalized: "capitalised words are not hyphenated",
+  reasonCapitalized: "capitalized words are not hyphenated",
   reasonLastWord: "the last word is not hyphenated",
   reasonNoLanguage: "no hyphenation language",
   reasonOff: "hyphenation is off",

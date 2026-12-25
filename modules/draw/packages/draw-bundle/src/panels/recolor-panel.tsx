@@ -105,7 +105,7 @@ const M = defineMessages("draw.recolorPanel", {
   library: "Library",
   rule: "Rule",
   rotate: "Rotation",
-  neutrals: "Recolor black, white and greys too",
+  neutrals: "Recolor black, white and grays too",
   convertSpots: "Convert spot colors to process",
   count: "Number of colors",
   group: "Swatches",

@@ -27,6 +27,7 @@
 // the policy checks every write as it checks a panel's, and one Undo takes
 // the change back. There are no assistant-only mutation semantics.
 
+import { formatFixed } from "@paged-media/strings";
 import type { ShellObjectsSurface } from "../catalog/object-model-types";
 
 /** How an item is written. */
@@ -180,7 +181,7 @@ export async function applyChangeSet(
 export function formatValue(value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (typeof value === "number")
-    return Number.isInteger(value) ? String(value) : value.toFixed(2);
+    return Number.isInteger(value) ? String(value) : formatFixed(value, 2);
   if (typeof value === "string") return value;
   return JSON.stringify(value);
 }

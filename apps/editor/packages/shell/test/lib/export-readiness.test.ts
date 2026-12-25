@@ -198,6 +198,18 @@ describe("the preview facts", () => {
     });
   });
 
+  test("text in the default font counts as its family; no text, no fonts", () => {
+    const fonts = (over: Partial<PdfDocumentFacts>) =>
+      pdfPreviewFacts(plan, { ...doc, fonts: [], ...over }).find(
+        (f) => f.id === "fonts",
+      )?.value;
+    expect(fonts({ hasText: true })).toBe("1 family embedded as subsets");
+    expect(fonts({ hasText: false })).toBe("None, there is no text");
+    expect(fonts({ hasText: null })).toBe(
+      "Listed once the document's fonts are read",
+    );
+  });
+
   test("the page in view, a custom bleed, PDF/X-4 with its intent", () => {
     const facts = Object.fromEntries(
       pdfPreviewFacts(

@@ -140,6 +140,17 @@ Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-la
 - Tests: `apps/canvas/test/states/action-completed.dom.test.tsx` (`DL-S-completed`: Layers' delete, the export
   dialog).
 
+## Amendment (2026-12-24): time to press Undo; an error outlasts newer results
+
+- A result with `undo` or a `remedy` stays 12 s, as one with further actions does. It left after
+  4 s, before Undo could be read and pressed.
+- When a fourth toast arrives, the oldest one that is no error leaves. An error leaves only when
+  every older toast is an error.
+- A workspace that was deleted or a panel that was moved no longer says "Nothing changed.": the
+  sentence is about the document, and read as if the action had failed.
+
+Tests: `packages/shell/test/state/operation-feedback.test.ts`.
+
 ## Amendment (2026-12-18): a master's picture keeps its resolution in a restricted embed
 
 Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)

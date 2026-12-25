@@ -95,7 +95,7 @@ describe("File ▸ Print…", () => {
   test("the command prints the document's PDF; a blocked frame hands it over as a named download", async () => {
     covers("command:paged.file.print");
     expect(printFileName("Issue 04.paged")).toBe("Issue 04 (print).pdf");
-    expect(printFileName(null)).toBe("document (print).pdf");
+    expect(printFileName(null)).toBe("Untitled document (print).pdf");
     const scope = createEditorScope();
     const exported: unknown[] = [];
     const paged = {

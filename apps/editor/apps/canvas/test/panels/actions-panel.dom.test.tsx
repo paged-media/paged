@@ -184,7 +184,15 @@ describe("Actions panel", () => {
     await h.user.type(rename, "New name");
     await h.settle();
     expect(rows(h)).toEqual(["New name"]);
+    // Kept in this browser alone, it is gone for good: Delete asks first.
     await h.click(action(h, "actions-delete"));
+    const asks = () => h.root.querySelector("[data-confirm-dialog]");
+    expect(asks()?.textContent).toContain("Delete the action New name?");
+    await h.click(h.root.querySelector("[data-confirm-cancel]")!);
+    expect(asks()).toBeNull();
+    expect(rows(h)).toEqual(["New name"]);
+    await h.click(action(h, "actions-delete"));
+    await h.click(h.root.querySelector("[data-confirm-action]")!);
     expect(rows(h)).toEqual([]);
     expect(h.root.textContent).toContain("0 saved");
   });
@@ -316,7 +324,7 @@ describe("Actions panel", () => {
     await h.click(action(h, "actions-cancel-playback"));
     expect(h.root.querySelector("[data-actions-playback]")).toBeNull();
     expect(h.root.querySelector("[data-actions-undo]")?.textContent).toContain(
-      "Cancelled",
+      "Canceled",
     );
   });
 

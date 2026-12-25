@@ -48,7 +48,7 @@ describe("pdfDocumentFacts", () => {
       loaded: false,
       pageCount: 0,
       currentPage: 0,
-      documentName: "document",
+      documentName: "Untitled document",
       pages: null,
       oversetStories: null,
     });

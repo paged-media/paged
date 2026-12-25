@@ -185,3 +185,29 @@ such a migration produces is the file the user opened.
 Tests: `platform/extensions/packages/plugin-sdk/test/document-opening.spec.ts`,
 `apps/canvas/test/shell/draw-migration-on-open.dom.test.tsx` (a legacy Draw file opened in the
 editor reads as its file) and Draw's `test/headless/appearance-native-commands.spec.ts`.
+
+## Amendment 4 (2026-12-24): the first save of every document asks where it goes
+
+A new document, a file that was dropped or came without a handle, and a recovered copy went to
+the browser library and the downloads folder on their first save, unasked, as `document.paged`.
+Only an imported source was asked about.
+
+- **The question.** The first save of any document with no destination asks through Save a working
+  copy, as an imported source's does. Cancelled, it stores nothing and says so. `saveTargetOf`
+  answers `ask` for all of them (`source` is null when nothing was imported); the menu's label
+  (`saveLabel`), the replace question and the save read that one answer.
+- **Who is not asked.** A document with a file handle; one an embedding host stores
+  (`SaveDoors.hostStores`); one opened from the browser library, which is its destination: a save
+  commits there and no longer downloads a copy beside it. When that library does not take the
+  save, the save still falls back to a download, so the work is never kept nowhere (ADR 225).
+- **A browser with no save picker** (Firefox) offers the library or a download. A download answered
+  once holds for the document's later saves in that session, imported ones included: Save does not
+  open a dialog every time.
+- **The name** is the document's title, as the document chip says it (`documentTitleOf`): its own
+  name, its file's, or "Untitled document". Exports, packages and prints use the same one.
+- **Keys.** Cmd/Ctrl+Shift+S is Save a copy…. The IDML export has no key. The Direct Layout brief's
+  Ctrl+Shift+S for Export IDML copy… (08.01) is not followed: in every other application the
+  chord saves a copy.
+
+Tests: `apps/canvas/test/unit/app/save-paged.test.ts`,
+`apps/canvas/test/unit/commands/save-label.test.ts`.

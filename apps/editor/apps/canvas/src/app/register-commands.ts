@@ -21,6 +21,7 @@
 // menu item and key binding the app itself contributes.
 
 import {
+  documentTitleOf,
   scopeOf,
   isActiveDocumentScope,
   selectionOfDocument,
@@ -78,6 +79,7 @@ import { pickFiles } from "../document/shell-file-picker";
 import { pageDoorsOf } from "../plugins/plugin-pages";
 import { cockpitActionsOf } from "@paged-media/shell";
 import { APP_KEYBINDINGS, buildAppCommands } from "../commands/app";
+import { onDocumentStepsChange } from "../commands/app/undo-steps";
 import {
   arrangeSelection,
   buildObjectCommands,
@@ -294,6 +296,9 @@ export function registerCanvasCommands({
       }
       void client.redo();
     },
+    onUndoStepsChange: (listener) => ({
+      dispose: onDocumentStepsChange(client, listener),
+    }),
     // File ▸ Open PDF… — pick a `.pdf` and route it to the paged.pdf
     // importer (pdf.js reconstruction → host.nativeDocument.open). The
     // menu-driven counterpart to drag-drop; resolves the importer by the
@@ -330,12 +335,11 @@ export function registerCanvasCommands({
       if (!handle || handle.pageCount === 0) return;
       // U14 — same identity preference as the doc title bar:
       // meta.documentName, else the loaded file's name.
-      const fallbackName = sourceName || "document";
       try {
         const documentName = await client.documentMeta().then(
-          (meta) => meta.documentName || fallbackName,
-          // meta unavailable — keep the fallback name
-          () => fallbackName,
+          (meta) => documentTitleOf(meta.documentName, sourceName),
+          // meta unavailable — the file's name, or the untitled one
+          () => documentTitleOf(null, sourceName),
         );
         await exportIdmlCopy({
           scope: scope,

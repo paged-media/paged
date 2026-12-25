@@ -41,7 +41,7 @@ export {
 export { bootEngine, ENGINE_NOT_BUILT, type DataEngineLike } from "./engine";
 export { commitLoweredTable, commitLoweredVariable } from "./lower";
 export {
-  STORE_MISSING,
+  storeMissing,
   storeHandle,
   type QueryHandle,
   type StoreColumn,

@@ -24,6 +24,7 @@
 // one document change (one undo step, the document label). The first
 // selected item of an alignment is its key object (D-07).
 
+import { REFUSAL } from "@paged-media/panel-kit";
 import { useSyncExternalStore } from "react";
 
 import type { ElementId } from "@paged-media/client";
@@ -74,7 +75,6 @@ export const M = defineMessages("app.addConstraint", {
   added: "Constraint added: {title}",
   addAction: "add the constraint",
   tooMany: "the document already keeps {max} constraints",
-  refused: "the engine refused the change",
 });
 
 export interface Draft {
@@ -118,7 +118,7 @@ export async function addConstraint(
   );
   return reply.kind === "mutationApplied"
     ? { ok: true, constraint }
-    : { ok: false, reason: t(M.refused) };
+    : { ok: false, reason: t(REFUSAL.notMade) };
 }
 
 /** Remove the constraint `id`: one undo step. */

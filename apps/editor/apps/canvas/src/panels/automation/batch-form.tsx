@@ -97,7 +97,7 @@ const M = defineMessages("app.batchDialog", {
   passedStop: "stop passed: {message}",
   summary:
     "{ok, plural, one {# download requested} other {# downloads requested}} · {failed} failed",
-  cancelled: "Cancelled after {count, plural, one {# file} other {# files}}.",
+  cancelled: "Canceled after {count, plural, one {# file} other {# files}}.",
   stageOpen: "open",
   stagePlay: "action",
   stageExport: "export",

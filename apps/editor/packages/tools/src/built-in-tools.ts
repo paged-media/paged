@@ -161,7 +161,7 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
   {
     id: "paged.tool.gap",
     title: "Gap",
-    description: "Resize the space between neighbouring objects.",
+    description: "Resize the space between neighboring objects.",
     icon: "tool-gap",
     shortcut: "u",
     group: "gap",

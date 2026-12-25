@@ -104,6 +104,9 @@ const HANDLE = documentScoped("openFileHandle", () => ({
    *  (Save a working copy, 13.11): a save keeps a version there and hands
    *  the browser no download. */
   library: false,
+  /** The user answered the first save's question where the browser can only
+   *  hand out downloads: later saves download, and ask nothing. */
+  download: false,
   known: null as KnownFile | null,
   written: null as FileRevision | null,
 }));
@@ -119,6 +122,7 @@ export function setOpenFileHandle(
   state.current = handle;
   state.imported = null;
   state.library = false;
+  state.download = false;
   state.known = null;
   state.written = null;
 }
@@ -134,6 +138,19 @@ export function setLibraryDestination(scope: EditorScope): void {
 export function savesToLibraryOnly(scope: EditorScope): boolean {
   const state = scope.get(HANDLE);
   return state.library && state.current === null;
+}
+
+/** `scope`'s document was saved as a download, the only answer a browser
+ *  without a save picker has: it is not asked where again. */
+export function setDownloadDestination(scope: EditorScope): void {
+  scope.get(HANDLE).download = true;
+}
+
+/** Does `scope`'s document save as a download? Only while the browser has
+ *  no better answer to offer. */
+export function savesAsDownload(scope: EditorScope): boolean {
+  const state = scope.get(HANDLE);
+  return state.download && state.current === null && !canChooseSaveLocation();
 }
 
 /** The revision the destination file holds, or null when the document
@@ -162,16 +179,17 @@ export function pendWriteBackHandle(
  *  a blank document), and whether it is the library's own document. */
 export interface OpenedFile {
   file: File | null;
-  /** A document of the local library: its saves commit there, and it is
-   *  no imported source. */
+  /** A document of the local library: its saves go there, asking nothing,
+   *  and it is no imported source. */
   library?: boolean;
 }
 
 /**
  * A load landed in `scope`: its document saves to the handle its file was
- * picked through (`pendWriteBackHandle`), else to no file. A file that is
- * no `.paged` makes the document an imported source, whose first save
- * asks for a `.paged` destination. The loader calls it beside
+ * picked through (`pendWriteBackHandle`), a document of the local library
+ * to that library, and any other to nothing yet: its first save asks. A
+ * file that is no `.paged` makes the document an imported source, which the
+ * question names. The loader calls it beside
  * `declareDocumentSource`, and nothing earlier moves the destination.
  */
 export function commitOpenedFile(scope: EditorScope, opened: OpenedFile): void {
@@ -180,7 +198,8 @@ export function commitOpenedFile(scope: EditorScope, opened: OpenedFile): void {
   state.current = file && !opened.library ? (pending.get(file) ?? null) : null;
   state.imported =
     file && !opened.library && !writesBackTo(file.name) ? file.name : null;
-  state.library = false;
+  state.library = opened.library === true;
+  state.download = false;
   // The file as it was read: the revision it holds is the one opened.
   state.known =
     state.current && file

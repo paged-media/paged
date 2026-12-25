@@ -162,3 +162,35 @@ runs are too few to compare the shells by. Evidence:
 `apps/canvas/test/panels/layer-objects.dom.test.tsx`,
 `apps/canvas/test/control-bar/text-contexts.dom.test.tsx` ("the target chip while text is
 typed"), and Slide's `test/headless/object-model-page-labels.spec.ts`.
+
+## Amendment 2026-12-23: the CPU tiles are as sharp as the screen
+
+The CPU path drew every page from a tile 256 px across its trim at any zoom, stretched to its
+size on screen: at 89 % on a 2× screen an A4 page is 1,059 device px across, so its text was
+enlarged four times and could not be read where WebGPU drew it sharply. A page is still first
+drawn from a 256 px tile, which keeps the first visible paint where it was; the tile it keeps is
+as wide as the page on screen, at the next step of a √2 ladder from 256 px (`tileWidthAt`: 362,
+512, 724, 1,024, 1,448, 2,048), and at most 6 million pixels (`MAX_TILE_PIXELS`, 24 MB decoded;
+a Letter page at 2,048 px, a tall page narrower). The ladder means a tile never has more than
+twice the pixels it shows, and a small change of zoom keeps the tile it has.
+
+- **A zoom** keeps the tile on screen, stretched, until the scale has held for 200 ms
+  (`SETTLE_MS`). The visible pages are then drawn again, one per tick, nearest the centre first.
+  The new tile replaces the page's other tiles.
+- **An edit** marks the page's tiles stale. The old picture stays on screen until the new tile is
+  decoded, and the page never shows blank in between. That tile is rendered at once, without
+  waiting for the scale. If it cannot be made, the stale picture goes and the page shows its
+  outline, as before.
+- **Neighbours** are rendered ahead at 256 px, and only into room the budget has. Otherwise a
+  tile rendered ahead would be evicted at once and rendered again every tick.
+
+Measured on the interaction budgets (`tests/perf/budgets.perf.spec.ts`, "interaction", one run
+each on the same machine):
+
+| Build | Selection p95 | Typing p95 | Burst p95 |
+|---|---|---|---|
+| Before | 186 ms | 144 ms | 208 ms |
+| After | 196 ms | 154 ms | 181 ms |
+
+Evidence: `apps/canvas/test/unit/worker-render.test.ts` ("the width of a page's tile", "an edit
+keeps the page's picture on screen until the new one is decoded").

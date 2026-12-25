@@ -43,7 +43,7 @@ import type {
   NumericFieldProps,
   WidgetSurface,
 } from "@paged-media/plugin-api";
-import { Checkbox, FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
+import { FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
 import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
 
 import {
@@ -83,6 +83,7 @@ import {
   refEndingAt,
   refInsertable,
 } from "./formula-refs";
+import { PasteSpecialCard } from "./paste-special-card";
 
 /** The operations the surface needs from the session. */
 export type FrameSurfaceSession = Pick<
@@ -2403,136 +2404,5 @@ function DocumentStylePickers({
         </div>
       ) : null}
     </span>
-  );
-}
-
-// ── paste special: the options card under the bar ─────────────────────
-
-type PasteWhat = "all" | "formulas" | "values";
-type PasteOperation = "none" | "add" | "subtract" | "multiply" | "divide";
-
-const PASTE_WHAT: [PasteWhat, string][] = [
-  ["all", "All"],
-  ["formulas", "Formulas"],
-  ["values", "Values"],
-];
-const PASTE_OPERATIONS: [PasteOperation, string][] = [
-  ["none", "None"],
-  ["add", "Add"],
-  ["subtract", "Subtract"],
-  ["multiply", "Multiply"],
-  ["divide", "Divide"],
-];
-
-function PasteSpecialCard({
-  session,
-  style,
-  button,
-  done,
-}: {
-  session: FrameSurfaceSession;
-  style: CSSProperties;
-  button: CSSProperties;
-  done: () => void;
-}) {
-  const [what, setWhat] = useState<PasteWhat>("all");
-  const [operation, setOperation] = useState<PasteOperation>("none");
-  const [skipBlanks, setSkipBlanks] = useState(false);
-  const [transpose, setTranspose] = useState(false);
-  const paste = () => {
-    void session
-      .pasteAtSelection({ what, operation, skipBlanks, transpose })
-      .then(done);
-  };
-  const cancel = () => {
-    session.closePasteSpecial();
-    done();
-  };
-  const group: CSSProperties = {
-    display: "flex",
-    gap: 8,
-    alignItems: "center",
-    flexWrap: "wrap",
-  };
-  return (
-    <div
-      data-testid="sheet-paste-special"
-      role="dialog"
-      aria-label="Paste special"
-      style={{
-        ...style,
-        position: "absolute",
-        top: "calc(100% + 4px)",
-        left: 0,
-        minWidth: 300,
-        flexDirection: "column",
-        alignItems: "stretch",
-        gap: 8,
-        padding: 10,
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          cancel();
-        } else if (e.key === "Enter") {
-          e.preventDefault();
-          paste();
-        }
-      }}
-    >
-      <div role="radiogroup" aria-label="Paste" style={group}>
-        <strong>Paste</strong>
-        {PASTE_WHAT.map(([value, label]) => (
-          <label key={value}>
-            <input
-              type="radio"
-              name="paste-what"
-              checked={what === value}
-              onChange={() => setWhat(value)}
-            />{" "}
-            {label}
-          </label>
-        ))}
-      </div>
-      <div role="radiogroup" aria-label="Operation" style={group}>
-        <strong>Operation</strong>
-        {PASTE_OPERATIONS.map(([value, label]) => (
-          <label key={value}>
-            <input
-              type="radio"
-              name="paste-operation"
-              checked={operation === value}
-              onChange={() => setOperation(value)}
-            />{" "}
-            {label}
-          </label>
-        ))}
-      </div>
-      <div style={group}>
-        <Checkbox
-          label="Skip blanks"
-          checked={skipBlanks}
-          onChange={setSkipBlanks}
-        />
-        <Checkbox
-          label="Transpose"
-          checked={transpose}
-          onChange={setTranspose}
-        />
-      </div>
-      <div style={{ ...group, justifyContent: "flex-end" }}>
-        <button type="button" style={button} onClick={cancel}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          data-testid="sheet-paste-special-ok"
-          style={button}
-          onClick={paste}
-        >
-          OK
-        </button>
-      </div>
-    </div>
   );
 }

@@ -8,7 +8,7 @@
 import { DialogFrame } from "./dialog-frame";
 import { useState } from "react";
 
-import { defineMessages, t } from "@paged-media/strings";
+import { defineMessages, t, formatFixed } from "@paged-media/strings";
 import { Checkbox, color, space } from "@paged-media/panel-kit";
 
 import {
@@ -68,7 +68,7 @@ const H = defineMessages("image.historyOptionsDialog", {
     "The most the undo history may hold, {min} to {max} MB; the oldest steps go first when it is full.",
   autoSnapshot: "Automatically create first snapshot",
   used: "In use: {history} of history, {snapshots} in snapshots.",
-  ok: "OK",
+  ok: "Apply",
   cancel: "Cancel",
 });
 
@@ -344,7 +344,7 @@ export function PresetManagerDialog({
   );
 }
 
-const mb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+const mb = (bytes: number) => `${formatFixed(bytes / (1024 * 1024), 1)} MB`;
 
 export function HistoryOptionsDialog({
   prefs,

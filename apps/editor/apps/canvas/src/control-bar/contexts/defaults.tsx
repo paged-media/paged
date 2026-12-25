@@ -148,19 +148,22 @@ function DefaultStroke() {
   return <DefaultWell which="stroke" />;
 }
 
+/** In points whatever the document's unit, as an object's own stroke. */
 function DefaultWeight() {
   const strings = useStrings();
   const d = useDefaults();
   return (
     <NumField
       bareLabel
-      length
       label={strings.t(OB.weight)}
       title={strings.t(OB.weightTitle)}
       value={readNumber(d.weight)}
       unit="pt"
+      digits={2}
       min={0}
       max={800}
+      // A new document names no weight: the field is empty, and typed in.
+      placeholder="—"
       onCommit={d.weight.commit ? (n) => d.write({ weight: n }) : null}
       fieldState={d.weight.state.state}
       testId="default-weight"
@@ -265,7 +268,8 @@ export function defaultsContribution(): BarContribution {
       render: DefaultStroke,
     }),
     c("defaultWeight", "newObjects", t(OB.weight), DOCUMENT, {
-      type: "length",
+      type: "number",
+      unitPolicy: "points",
       property: DEFAULT_PATHS.weight,
       minWidth: 64,
       render: DefaultWeight,

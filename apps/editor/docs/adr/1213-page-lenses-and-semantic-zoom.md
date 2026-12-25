@@ -173,3 +173,16 @@ The brief's rulers have ticks between their labels at every zoom, so the fifths 
 step are drawn in every tier where they stay 3 px apart. What the detail tier adds is the tenths
 (`data-ruler-minor="fine"`). The corner between the rulers names the unit, and the vertical ruler's
 labels are turned.
+
+## Amendment 2026-12-23: a page's name is nearer its page than the next one
+
+At 81 % the 24 pt between two stacked spreads are 19.4 px, over the 18 px the decision asked for,
+so the captions went under their pages: their baseline 14 px down, their type from about 6 px to
+17 px, 2 px from the next spread. The caption over pages 6–7 then read "Page 4 · Page 5", the
+names of the spread above. A caption under its page hangs from it now: its baseline 11 px down
+(`CAPTION_BASELINE_PX`), its type from about 3 px to 14 px, and it goes there only while 22 px
+of pasteboard are free below the page (`CAPTION_ROOM_PX`), which leaves the next page 8 px clear
+of it, more than twice its distance from its own page. With less room it goes beside its page's
+top, as before. At 100 % (24 px) it is under the page; at 81 % and 89 % it is beside it.
+Evidence: `packages/shell/test/state/semantic-zoom.test.ts` ("a caption under its page is
+nearer that page than the next one").

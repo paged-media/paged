@@ -24,6 +24,7 @@
 import { t } from "@paged-media/strings";
 import { COMMANDS } from "../messages";
 import type { CommandContribution } from "../../registries";
+import { commandNeeds } from "../../registries/command-reasons";
 import { notifyExportPdfDialog } from "../../chrome/export-pdf/dialog-events";
 import { scopeOf } from "../editor-scope";
 
@@ -34,6 +35,7 @@ export function buildExportPdfCommand(): CommandContribution {
     id: PAGED_FILE_EXPORT_PDF,
     title: t(COMMANDS.exportPdf),
     category: "File",
+    applicability: commandNeeds("document"),
     handler: (paged) => {
       notifyExportPdfDialog(scopeOf(paged), "open");
     },

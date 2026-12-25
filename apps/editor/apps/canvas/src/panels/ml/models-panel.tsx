@@ -38,7 +38,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { MlImage } from "@paged-media/plugin-api";
-import { defineMessages, useStrings } from "@paged-media/strings";
+import { defineMessages, useStrings, formatFixed } from "@paged-media/strings";
 import { color, FieldSelect, font, radius } from "@paged-media/panel-kit";
 import {
   ModalDialog,
@@ -53,23 +53,22 @@ import type { ModelState, MlService } from "../../ml/service";
 import { variantBytes } from "../../ml/registry";
 
 const M = defineMessages("app.modelsPanel", {
-  noService: "The ML service is not running in this editor.",
+  noService: "Models are not available in this editor.",
   where: "Where models run",
   webgpu: "WebGPU: {adapter}",
   webgpuUnnamed: "WebGPU",
-  wasm: "wasm (no GPU): {reason}",
+  wasm: "Processor, without WebGPU: {reason}",
   checking: "Checking…",
   disk: "Model cache on this machine: {size}",
-  tierANone:
-    "This embedded editor runs no in-browser models: its package does not ship the model runtime.",
+  tierANone: "This editor cannot run models in the browser.",
   tierAIntro:
     "Small models that run in this browser. Each is downloaded only when you install it, and nothing you process leaves this machine.",
   tierBIntro:
-    "Generation and editing run in paged-ml-host, a program on this machine that runs stable-diffusion.cpp with model files you install yourself.",
+    "Generation and editing run in the local image service, a program on this machine that uses model files you install yourself.",
   fixture: "test fixture",
   capabilities: "Answers: {list}",
-  licence: "Licence: {title}",
-  quantisation: "Quantisation",
+  licence: "License: {title}",
+  quantisation: "Quantization",
   size: "Size: {size}",
   sizeUnknown: "Size: shown by your download",
   installed: "Installed ({variant}) · {detail}",
@@ -80,27 +79,27 @@ const M = defineMessages("app.modelsPanel", {
   trying: "Running…",
   tryResult: "Answered by {provider}",
   downloading: "Downloading {file}: {loaded} of {total}",
-  hostReady: "paged-ml-host {version} is running; {model} is ready.",
-  hostNotReady: "paged-ml-host {version} is running: {detail}.",
+  hostReady: "The local image service {version} is running; {model} is ready.",
+  hostNotReady: "The local image service {version} is running: {detail}.",
   hostDown: "Offline",
   hostDownHint:
-    "Start the local image service and supply the model files. paged does not download this model.",
+    "Start the local image service and supply the model files. Paged does not download this model.",
   checkAgain: "Check again",
   acknowledge: "I have read the {title} and accept its terms",
   notRedistributed:
-    "paged never downloads or redistributes this model. Download it yourself from {source} and give the paths below.",
+    "Paged never downloads or redistributes this model. Download it yourself from {source} and give the paths below.",
   sdBinary: "stable-diffusion.cpp binary (sd)",
   diffusionModel: "Denoiser (.gguf)",
   textEncoder: "Text encoder (.gguf)",
   vae: "VAE (.safetensors)",
   saveToHost: "Use these files",
-  acknowledgeFirst: "Acknowledge the licence first",
+  acknowledgeFirst: "Acknowledge the license first",
   consentTitle: "Install {model}?",
   consentSize: "{size} will be downloaded and kept on this machine.",
   consentOrigins: "From:",
   consentBlocked:
-    "This editor's network policy does not admit this origin, so the download is blocked until the deployment lists it.",
-  consentLicence: "Licence: {title}",
+    "This editor does not allow downloads from this address. Ask whoever runs the editor to allow it.",
+  consentLicence: "License: {title}",
   cancel: "Cancel",
   confirmInstall: "Install",
   consentDisk: "The model cache on this machine takes {size} now.",
@@ -124,8 +123,7 @@ const M = defineMessages("app.modelsPanel", {
   sizeByDownload: "size shown by your download",
   source: "Source",
   setupGuide: "Setup guide",
-  setupStart:
-    "Start paged-ml-host on this machine; the editor reaches it at /api/ml.",
+  setupStart: "Start the local image service (paged-ml-host) on this machine.",
   setupFiles: "Download these files yourself from {source}:",
   setupPaths:
     "Give their paths under Technical details, then choose Use these files.",
@@ -167,7 +165,7 @@ function formatBytes(n: number): string {
     v /= 1024;
     i++;
   }
-  return `${v.toFixed(v >= 100 ? 0 : 1)} ${units[i]}`;
+  return `${formatFixed(v, v >= 100 ? 0 : 1)} ${units[i]}`;
 }
 
 const sectionTitle =

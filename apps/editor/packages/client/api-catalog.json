@@ -3,7 +3,7 @@
   "package": "@paged-media/client",
   "protocol": 93,
   "counts": {
-    "clientMembers": 132,
+    "clientMembers": 133,
     "wireKinds": 85,
     "exports": 115
   },
@@ -456,6 +456,12 @@
           "summary": "Why the worker can no longer answer (it failed, or the client was disposed), or null while it can."
         },
         {
+          "name": "CanvasClient.failedToStart",
+          "kind": "property",
+          "signature": "get failedToStart(): boolean",
+          "summary": "True when {@link failure} is that the engine never ran: its worker or its wasm did not load, or does not fit this build."
+        },
+        {
           "name": "CanvasClient.onFatal",
           "kind": "method",
           "signature": "onFatal(listener: (error: Error)",
@@ -488,7 +494,7 @@
         {
           "name": "CanvasClient.colorCompute",
           "kind": "method",
-          "signature": "async colorCompute(args: { space: string; value: number[]; tint?: number | null; model?: string | null; alternateSpace?: string | null; alternateValue?: number[] | null }): Promise<{ rgbHex: string; cmyk: [number, number, number, number] | null; outOfGamut: boolean }>",
+          "signature": "async colorCompute(args: ColorComputeArgs): Promise<{ rgbHex: string; cmyk: [number, number, number, number] | null; outOfGamut: boolean }>",
           "summary": "Concept 2 — resolve an ARBITRARY colour value (mixer slider state, not a swatch ref) through the document's active colour management."
         },
         {

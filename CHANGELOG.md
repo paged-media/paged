@@ -73,8 +73,21 @@ repeated here.
 - **Editor:** keyboard shortcuts resolve by keyboard layout; the locale follows the
   browser; a panel or dialog that fails no longer takes the editor with it; a refused
   mutation is reported.
+- **Editor:** plainer words. One name for one thing in menus and dialogs (Document setup…, All
+  panels…, Keyboard shortcuts); panels no longer speak of the engine or show controls that
+  cannot work yet; dialog buttons name their action instead of OK; technical error text stands
+  behind Details; readouts follow the language's decimal separator.
+- **Sheet:** the entry alert, Data validation, Filter, Sort, Goal Seek, New comment and Paste
+  special are translated, with Paged's own wording.
 - **Sheet:** a non-finite result is `#NUM!`; names and case folding work in every script;
   F4 leaves function names alone.
+- **Editor:** the first save of a document asks where it goes; a document opened from the
+  browser library saves there without a download. Files are named after the document's title.
+  Cmd/Ctrl+Shift+S saves a copy (it exported IDML), and Ctrl+Y redoes (it switched to Outline
+  view, which keeps ⌘Y).
+- **Editor:** a press outside Settings keeps the changes; Escape and Revert changes put them
+  back. Removing a checkpoint, a layout variant or a recorded action asks first. A message
+  that offers Undo or a next step stays 12 seconds.
 
 ### Deprecated
 
@@ -118,6 +131,16 @@ repeated here.
   and converts nothing when overset, stroked or threaded text would be lost.
 - **Draw:** Recolor keeps a gradient's kind, midpoints and opacity, reaches every appearance
   layer, and leaves spot colors on their plates unless conversion is asked for.
+- **Editor:** a file that cannot be read, and a new document that cannot be made, are reported
+  and leave the open document as it was. The PDF export counts the default font.
+  An editor that crashes shows what is kept of the work and a way on, not a stack trace; an
+  engine that never started says so. A file dropped beside the canvas no longer leaves the page.
+- **Editor:** without WebGPU the canvas draws text as sharply as with it. Each page is drawn
+  as wide as it is on screen, after a quick first picture, once the zoom has held. An edit
+  keeps the old picture until the new one is ready, so the page never blanks. Page names on
+  the canvas sit close to their own page and no longer read as the next spread's. With
+  objects selected, the breadcrumb names the page they are on ("Page 7 › 1 object"), not the
+  page in view.
 - **Viewer:** a `load` that resolves after `dispose()`, or after a later `load` started, no
   longer touches the session; overlapping loads bind the canvas once.
 - **Image:** a picture with a drop shadow, a glow, an overlay, a stroke or a satin effect no

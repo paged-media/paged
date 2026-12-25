@@ -49,8 +49,8 @@ const M = defineMessages("image.hueSat", {
   colorizeHue: "Colorize hue",
   colorizeSaturation: "Colorize saturation",
   note:
-    "A color range is fully affected within 15° of its centre and fades out " +
-    "by 45°; greys belong to no range. Colorize tints every pixel with one " +
+    "A color range is fully affected within 15° of its center and fades out " +
+    "by 45°; grays belong to no range. Colorize tints every pixel with one " +
     "hue.",
 });
 

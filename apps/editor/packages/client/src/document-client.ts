@@ -233,7 +233,7 @@ export function documentClientOf(
  * Await `hook` before a PDF export begins, from whichever of `editor`'s
  * clients (the one asked is handed over): the editor puts the modules' open
  * work into the document here, since a PDF is drawn from the document
- * (editor ADR 1257). A rejection refuses the export with its reason.
+ * (editor ADR 1258). A rejection refuses the export with its reason.
  */
 export function setBeforePdfExport(
   editor: CanvasClient,

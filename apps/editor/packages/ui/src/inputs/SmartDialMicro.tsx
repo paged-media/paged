@@ -40,7 +40,7 @@
 // The dial is a `slider` (value, bounds and the value with its unit as
 // text); the typed value stays the complete keyboard alternative.
 
-import { useStrings } from "@paged-media/strings";
+import { useStrings, formatFixed } from "@paged-media/strings";
 import { INPUT } from "../messages";
 import { NumericField } from "./NumericField";
 import {
@@ -99,8 +99,7 @@ export function SmartDialMicro({
   const strings = useStrings();
   const inert = disabled || onChange == null;
   const clamp = (v: number) => Math.max(min, Math.min(max, v));
-  const fmt = (v: number) =>
-    precision ? v.toFixed(precision) : String(Math.round(v));
+  const fmt = (v: number) => formatFixed(v, precision ?? 0, strings.locale);
 
   const [editing, setEditing] = useState(false);
   // The angle a drag has reached, shown until the commit re-reads.

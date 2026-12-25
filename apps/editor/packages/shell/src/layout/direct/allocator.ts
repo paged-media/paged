@@ -77,8 +77,11 @@ export const GROUP_MIN_PX = GROUP_HEADER_PX + GROUP_CONTENT_MIN_PX;
 /** The dock bed's gutter at Standard density (`--density-dock-gutter`). */
 export const DOCK_GUTTER_PX = 6;
 
-/** The canvas's working minimum width beside the docks (ADR 1208). */
-export const CANVAS_WORKING_MIN_PX = 640;
+/** The canvas's working minimum width beside the docks (ADR 1208, amendment
+ *  of 2026-12-24): over the 644 px a 1280 px window leaves beside both docks,
+ *  so the left one becomes a drawer there, and under the 730 px of a 1366 px
+ *  window, which keeps both. */
+export const CANVAS_WORKING_MIN_PX = 700;
 
 /** The least the canvas keeps beside the docks with the adaptation off
  *  (ADR 1208, amendment of 2026-12-18): enough for a page to be seen and a

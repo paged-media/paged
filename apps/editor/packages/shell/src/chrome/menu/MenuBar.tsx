@@ -193,7 +193,13 @@ export function MenuBar() {
   const applies = (leaf: MenuLeaf) =>
     !leaf.disabled &&
     leaf.kind !== "label" &&
-    entryApplies(leaf.when, leaf.command, commands, () => paged);
+    entryApplies(
+      leaf.when,
+      leaf.command,
+      commands,
+      () => paged,
+      leaf.applicability,
+    );
 
   // WHEN A CONTEXT MENU SHOWS. A plugin's items cannot say it: the SDK
   // gates every one of them on "a document is open", so with a document
@@ -263,9 +269,21 @@ export function MenuBar() {
     revealed,
     invoke: (id) => void commands.invoke(id),
     applies: (item) =>
-      entryApplies(item.when, item.command, commands, () => paged),
+      entryApplies(
+        item.when,
+        item.command,
+        commands,
+        () => paged,
+        item.applicability,
+      ),
     applicability: (item) =>
-      entryApplicability(item.when, item.command, commands, () => paged),
+      entryApplicability(
+        item.when,
+        item.command,
+        commands,
+        () => paged,
+        item.applicability,
+      ),
     state: paged,
     keyFor,
     iconFor,

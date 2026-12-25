@@ -122,11 +122,19 @@ export function entryApplies(
   command: string,
   commands: EntryCommands,
   getState: (() => unknown) | undefined,
+  own?: EntryState,
 ): boolean {
   return (
-    entryApplicability(entryWhen, command, commands, getState).state === "here"
+    entryApplicability(entryWhen, command, commands, getState, own).state ===
+    "here"
   );
 }
+
+/** An entry's own state and reason, over its command's. */
+export type EntryState = (state: unknown) => {
+  state: "here" | "elsewhere" | "absent" | "disabled";
+  reason?: string;
+};
 
 /** The command registry as an entry reads it. */
 export interface EntryCommands {
@@ -145,14 +153,31 @@ export interface EntryCommands {
  * ADR 1218 — an entry's state and, when it is not offered, why: the
  * entry's own `when` (false: "Does not apply here"), then the command's
  * applicability (its needs and its `when`, `CommandRegistry.applicability`).
- * Menus grey with the reason as the tooltip; the palette lists it.
+ * Menus grey with the reason as the tooltip; the palette lists it. Last
+ * comes the entry's `own` state (a throw leaves the command's answer).
  */
 export function entryApplicability(
   entryWhen: VisibilityPredicate | undefined,
   command: string,
   commands: EntryCommands,
   getState: (() => unknown) | undefined,
-): { state: "here" | "elsewhere" | "absent" | "disabled"; reason?: string } {
+  own?: EntryState,
+): ReturnType<EntryState> {
+  const verdict = commandEntryState(entryWhen, command, commands, getState);
+  if (verdict.state !== "here" || !own) return verdict;
+  try {
+    return own(getState?.());
+  } catch {
+    return verdict;
+  }
+}
+
+function commandEntryState(
+  entryWhen: VisibilityPredicate | undefined,
+  command: string,
+  commands: EntryCommands,
+  getState: (() => unknown) | undefined,
+): ReturnType<EntryState> {
   if (!isEnabled(entryWhen, getState))
     return { state: "disabled", reason: t(APPLICABILITY.notHere) };
   if (commands.applicability) {

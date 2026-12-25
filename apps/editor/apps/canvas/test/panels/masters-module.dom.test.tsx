@@ -186,10 +186,11 @@ describe("Pages → Masters: usage and Apply (18.13)", () => {
     expect(need(h, "[data-apply-overrides-kept]").textContent).toBe(
       "4 local overrides stay on 6–9.",
     );
-    // The policy that would drop them is gated, with the reason.
-    expect(need<HTMLInputElement>(h, '[data-policy="remove"]').disabled).toBe(
-      true,
+    // A new master always keeps them; no choice is offered that cannot work.
+    expect(need(h, '[data-policy="keep"]').textContent).toBe(
+      "Local overrides stay on their pages.",
     );
+    expect(h.root.querySelector('[data-policy="remove"]')).toBeNull();
     const applyButton = need<HTMLButtonElement>(h, '[data-apply-master="uB"]');
     expect(applyButton.textContent).toBe("Apply to 4 pages");
 

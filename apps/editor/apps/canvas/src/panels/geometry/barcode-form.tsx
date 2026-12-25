@@ -49,7 +49,7 @@ const M = defineMessages("app.barcodeDialog", {
   code128: "Code-128",
   qr: "QR code",
   note: "EAN-13 and UPC-A take digits (the check digit is added when it is left out), Code-128 and QR any text. The symbol is drawn as vector modules, black on the page.",
-  ok: "OK",
+  ok: "Create barcode",
   cancel: "Cancel",
 });
 

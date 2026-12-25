@@ -499,7 +499,7 @@ describe("Export PDF dialog: after the export", () => {
       field<HTMLElement>("[data-export-error]"),
     );
     expect(error.textContent).toBe(
-      "Could not export brochure.pdf: the engine answered with something that is not a PDF. Nothing changed.",
+      "Could not export brochure.pdf: the result is not a PDF. Nothing changed.",
     );
   });
 

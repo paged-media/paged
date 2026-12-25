@@ -78,7 +78,7 @@ const M = defineMessages("app.textWrapPanel", {
   bothSides: "Both sides",
   leftSide: "Left side",
   rightSide: "Right side",
-  towardsSpine: "Side towards spine",
+  towardsSpine: "Side toward spine",
   awayFromSpine: "Side away from spine",
   largestArea: "Largest area",
   mixed: "Mixed",

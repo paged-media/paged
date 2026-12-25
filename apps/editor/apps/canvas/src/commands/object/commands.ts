@@ -268,7 +268,7 @@ export function buildObjectCommands(
       title: t(M.unlockAllOnSpread),
       category: "Object",
       when: notInsideAnEditContext,
-      applicability: commandNeeds("outsideContext"),
+      applicability: commandNeeds("document", "outsideContext"),
       handler: () => handlers.unlockAllOnSpread(),
     },
     {
@@ -289,7 +289,7 @@ export function buildObjectCommands(
       title: t(M.showAllOnSpread),
       category: "Object",
       when: notInsideAnEditContext,
-      applicability: commandNeeds("outsideContext"),
+      applicability: commandNeeds("document", "outsideContext"),
       handler: () => handlers.showAllOnSpread(),
     },
   ];

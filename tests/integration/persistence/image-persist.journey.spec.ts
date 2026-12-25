@@ -50,6 +50,7 @@ import {
   readZipText,
   zipEntryNames,
 } from "../../../apps/editor/apps/canvas/tests/e2e/harness/read-zip";
+import { downloadPaged } from "../../../apps/editor/apps/canvas/tests/drivers/save";
 import { Designer } from "../../../apps/editor/apps/canvas/tests/journey/driver/designer";
 
 const ADJ_PANEL = "media.paged.image.panel.adjustments";
@@ -274,8 +275,11 @@ async function adjust(
 
 /** Save (.paged) through the real command and return the downloaded bytes. */
 async function savePaged(designer: Designer, page: Page): Promise<Buffer> {
-  const download = page.waitForEvent("download", { timeout: 60_000 });
-  await designer.runCommand(CMD.savePaged);
+  const download = downloadPaged(
+    page,
+    () => designer.runCommand(CMD.savePaged),
+    60_000,
+  );
   const file = await (await download).path();
   return readFileSync(file);
 }

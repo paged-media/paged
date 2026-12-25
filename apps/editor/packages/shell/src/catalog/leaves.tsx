@@ -33,7 +33,7 @@
 //     write-replaces across the multi-selection;
 //   - three row grammars: label-left (84px), stacked (11.5px label
 //     above), and bare full-width metric grids with in-field
-//     prefixes/suffixes and 8.5px sub-labels;
+//     prefixes/suffixes and small sub-labels;
 //   - HONEST SEAMS (`seam: true`) render disabled and NEUTRAL — no
 //     active segment, pills off — showing `placeholder` text only
 //     in value fields. A seam is never fake-interactive.
@@ -629,7 +629,7 @@ export function LayoutSectionLeaf({ props }: LeafProps) {
 }
 
 /** Multi-control metric row — the kit's bare 2-up/3-up grids.
- *  Props: `count` (columns), optional `sublabels` (8.5px centred
+ *  Props: `count` (columns), optional `sublabels` (small centred
  *  labels under each cell), optional `caption` (10.5px muted text
  *  after the grid — "Drop cap"), optional `label` (stacked above). */
 /** One cell of a cluster: the cell's sublabel over its control, which is
@@ -745,7 +745,7 @@ function unwrapBoundsValue(
 }
 
 /** 4-cell bounds editor `[top, left, bottom, right]` in points.
- *  `layout: "row4"` is the kit's compact 4-across grid with 8.5px
+ *  `layout: "row4"` is the kit's compact 4-across grid with small
  *  labels below. `null` renders the same grid with em-dash cells. */
 export function BoundsLeaf({ value, onCommit, props }: LeafProps) {
   const strings = useStrings();
@@ -788,7 +788,7 @@ export function BoundsLeaf({ value, onCommit, props }: LeafProps) {
               />
               {layout === "row4" && (
                 <span
-                  className="select-none text-center text-[8.5px]"
+                  className="select-none text-center text-[length:var(--dock-text-2)]"
                   style={{ color: "var(--pg-muted-fg)" }}
                 >
                   {l}

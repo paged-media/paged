@@ -111,11 +111,14 @@ export const RECOVERY = defineMessages("shell.recovery", {
 export const FEEDBACK_ACTIONS = defineMessages("shell.feedbackActions", {
   shell: "complete the operation",
   engine: "complete the last step",
-  engineReason: "the engine reported an error",
+  engineReason: "an internal error was reported",
   open: "open {name}",
   openReason: "the file is damaged or uses something Paged cannot read",
   place: "place {name}",
   emptyReason: "the file is empty",
+  unreadableReason:
+    "the file could not be read; it may have been moved or renamed, or its access may have ended",
+  createDocument: "create a new document",
 });
 
 export const LOAD = defineMessages("shell.load", {
@@ -126,6 +129,10 @@ export const LOAD = defineMessages("shell.load", {
     "{name} was not opened: it is not a Paged or IDML document. The open document is unchanged.",
   openFailed:
     "{name} could not be opened: the file is damaged or uses something Paged cannot read. The open document is unchanged.",
+  unreadable:
+    "{name} could not be read. It may have been moved or renamed, or its access may have ended. Choose it again. The open document is unchanged.",
+  newFailed:
+    "The new document could not be created. The open document is unchanged. Try again.",
   reducedMode:
     "Some features are running in a reduced mode. Reload the page; if it persists, the page is not being served with the headers the editor needs (cross-origin isolation).",
 });

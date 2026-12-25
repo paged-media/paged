@@ -53,7 +53,7 @@ vi.mock("../engine", () => ({
 }));
 
 vi.mock("../query/store", () => ({
-  STORE_MISSING: "no store",
+  storeMissing: () => "no store",
   storeHandle: () => ({
     async importFile(name: string, format: string, bytes: Uint8Array) {
       importCalls.push({ name, format, text: new TextDecoder().decode(bytes) });

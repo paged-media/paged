@@ -32,6 +32,7 @@ import {
 } from "../../src/state/semantic-zoom";
 import { overlayShown } from "../../src/state/editing-aids";
 import {
+  CAPTION_BASELINE_PX,
   CAPTION_ROOM_PX,
   captionPlace,
 } from "../../src/overlays/page-decorations";
@@ -100,5 +101,22 @@ describe("page names (F-57)", () => {
       { x: 700, y: 0, w: 612, h: 792 },
     ];
     expect(captionPlace(row, 0, 0.05)).toBe("below");
+  });
+
+  test("a caption under its page is nearer that page than the next one", () => {
+    // At 81 % the 24 pt between two spreads are 19.4 px: a caption there
+    // would sit as near the spread below as its own, and read as that
+    // spread's name. It goes beside its page's top instead.
+    const stack = layoutPageRects([
+      [612, 792],
+      [612, 792],
+    ]);
+    expect(captionPlace(stack, 0, 0.81)).toBe("side");
+    // Where it does go under: 3 px from its page, its 11 px type down to
+    // 14 px, the next page at least 8 px clear of it.
+    const top = CAPTION_BASELINE_PX - 8;
+    const bottom = CAPTION_BASELINE_PX + 3;
+    expect(CAPTION_ROOM_PX - bottom).toBeGreaterThan(2 * top);
+    expect(captionPlace(stack, 0, CAPTION_ROOM_PX / 24)).toBe("below");
   });
 });

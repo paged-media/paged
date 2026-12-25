@@ -387,7 +387,6 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
       action: t(DL.moveAction, { panel: title(tabId) }),
       outcome: "success",
       title: options.announce,
-      document: "unchanged",
       prominent: true,
       key: "paged.workspace|move",
       source: "paged.workspace",
@@ -485,7 +484,6 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
     operationFeedbackOf(scope).report({
       action: t(DL.deletedWorkspace, { name: wsName }),
       outcome: "success",
-      document: "unchanged",
       prominent: true,
       key: "paged.workspace|delete",
       source: "paged.workspace",
@@ -725,6 +723,7 @@ function useWorkspaceHistoryCommands(): void {
       registries.commands.register({
         id: ALL_PANELS_COMMAND,
         title: t(DL.allPanelsCommand),
+        keywords: t(DL.allPanelsWords),
         category: "Window",
         handler: (paged) => openPanelPicker(scopeOf(paged), null),
       }),

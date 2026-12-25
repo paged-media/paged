@@ -20,6 +20,7 @@
 // How an object verb answers: the edit-context guard, the refusal words,
 // and the reply inspection fact 4 demands (see `./index.ts`).
 
+import { refusalText } from "@paged-media/panel-kit";
 import type { Mutation, WorkerToMain } from "@paged-media/client";
 import { t } from "@paged-media/strings";
 import { M } from "./messages";
@@ -94,7 +95,7 @@ export function refusalOf(reply: WorkerToMain): string | null {
       permission: error.details.permission,
       target: error.details.target,
     });
-  return `${t(M.engineRefused)} (${error.kind})`;
+  return refusalText(error);
 }
 
 /** One mutation, or a BATCH when there are several. A batch is atomic

@@ -27,7 +27,7 @@ import type {
   ControlGroupContribution,
 } from "@paged-media/plugin-api";
 import { BarButton, BarReadout } from "@paged-media/panel-kit";
-import { t } from "@paged-media/strings";
+import { t, formatFixed } from "@paged-media/strings";
 import { useSyncExternalStore, type ReactElement } from "react";
 
 import {
@@ -50,7 +50,7 @@ export function ratioText(width: number, height: number): string {
   const w = width / g;
   const h = height / g;
   if (w <= 32 && h <= 32) return `${w}∶${h}`;
-  return `${(width / height).toFixed(2)}∶1`;
+  return `${formatFixed(width / height, 2)}∶1`;
 }
 
 interface CropReading {

@@ -63,7 +63,7 @@ export const M = defineMessages("app.openAsTemplate", {
   skipped: "{tag}: {reason}",
   authorOnly: "Writing a template's fields is the author's.",
   author: "Author template",
-  answered: "The engine answered {kind}.",
+  answered: "The template could not be read ({kind}).",
   cancel: "Cancel",
   apply: "{count, plural, one {Make # field} other {Make # fields}}",
   statusNew: "new",

@@ -252,8 +252,23 @@ export const RECOVERY_PROMPT = defineMessages("shell.recoveryPrompt", {
     "{count, plural, one {Discard # change} other {Discard # changes}}",
 });
 
+/** The screen in place of an editor whose interface failed. */
+export const CRASH = defineMessages("shell.crash", {
+  title: "Paged ran into a problem",
+  body: "The editor had to stop. Reload the page to go on.",
+  bodyRestart: "The editor had to stop. Restart it to go on.",
+  bodyHost: "The editor had to stop. Close it and open it again to go on.",
+  details: "Details",
+  reportTitle: "Paged editor: the interface stopped",
+});
+
 export const ENGINE_FAILURE = defineMessages("shell.engineFailure", {
   title: "The canvas engine stopped",
+  notStarted: "Paged could not start",
+  notStartedBody: "Check your connection, then reload the page.",
+  notStartedRestart: "Check your connection, then restart the editor.",
+  notStartedHost:
+    "Check your connection, then close the editor and open it again.",
   body: "Nothing more can be changed in this session, and the change in progress was not applied. Work since the last save is kept in this browser's recovery copy: reload to get it back.",
   reload: "Reload",
   bodyRestart:
@@ -283,6 +298,7 @@ export const ENGINE_FAILURE = defineMessages("shell.engineFailure", {
   copied: "Report copied",
   copyFailed: "The report could not be copied",
   reportTitle: "Paged editor: the canvas engine stopped",
+  reportNotStarted: "Paged editor: the canvas engine did not start",
   reportAt: "At: {time}",
   reportError: "Error: {message}",
   reportRecovery: "Recovery: {point}",
@@ -299,7 +315,7 @@ export const MODIFIER_HINTS = defineMessages("shell.modifierHints", {
   noSnap: "Ignore snapping",
   pan: "Pan",
   square: "Square or circle",
-  fromCentre: "From the centre",
+  fromCentre: "From the center",
   keepVisible: "Keep modifier hints visible",
 });
 
@@ -320,11 +336,11 @@ export const SNAP = defineMessages("shell.snap", {
   margin: "margin",
   column: "column",
   pageEdge: "page edge",
-  pageCenter: "page centre",
+  pageCenter: "page center",
   grid: "grid",
   baseline: "baseline",
   objectEdge: "edge",
-  objectCenter: "centre",
+  objectCenter: "center",
   point: "point",
   equalSpacing: "equal spacing",
   pixel: "pixel",
@@ -396,6 +412,7 @@ export const FRAME_CONTENT = defineMessages("shell.frameContent", {
   editImageHint: "Pixels, masks and adjustment layers",
   editOwnedHint: "The content inside the frame",
   originalLink: "Original link: {name}",
+  embeddedPicture: "Embedded picture",
 });
 
 // Direct Layout C3 (editor ADR 1256) — a frame whose content belongs to a
@@ -486,6 +503,7 @@ export const REPLACE = defineMessages("shell.replaceDocument", {
   notSaved: "Not saved in this session",
   saveTo: "Save to",
   toAsk: "A new .paged file, chosen when you save. {source} stays as it is.",
+  toAskNew: "Where you choose when you save",
   toLibrary: "Browser library",
   toHost: "The application this editor runs in",
   toDownload: "Browser library and a download",
@@ -538,7 +556,7 @@ export const EXPORT_PDF = defineMessages("shell.exportPdf", {
   cancel: "Cancel",
   export: "Export",
   action: "export {file}",
-  notAPdf: "the engine answered with something that is not a PDF",
+  notAPdf: "the result is not a PDF",
   exportedTo:
     "Download started: {file} · {count, plural, one {# page} other {# pages}}",
   exportedFindings:
@@ -572,7 +590,7 @@ export const EXPORT_PDF = defineMessages("shell.exportPdf", {
   reviewJob: "Job",
   reviewStandard: "Standard",
   reviewPages: "{from}–{to} · {count, plural, one {# page} other {# pages}}",
-  reviewPageOne: "{page} · 1 page",
+  reviewPageOne: "Page {page}",
   reviewPagesNone: "No pages: the range names none",
   reviewImages: "Images",
   reviewImagesFull: "Full resolution",

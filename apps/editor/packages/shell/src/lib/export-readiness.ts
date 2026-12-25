@@ -91,6 +91,10 @@ export interface PdfDocumentFacts {
     effectivePpi?: number | null;
   }> | null;
   oversetStories: number | null;
+  /** Whether any text is set. The engine lists only the families the text
+   *  names: text without one is set in the default font, which the list
+   *  leaves out. Null or absent: not known. */
+  hasText?: boolean | null;
   documentName: string;
 }
 
@@ -176,6 +180,7 @@ const M = defineMessages("shell.exportReadiness", {
     "{count, plural, one {# family} other {# families}} embedded as subsets",
   fontsEmbeddedMissing:
     "{count, plural, one {# family} other {# families}} embedded as subsets · {missing} substituted",
+  fontsNone: "None, there is no text",
   fontsUnknown: "Listed once the document's fonts are read",
   transparency: "Transparency",
   transparencyLive: "Kept live, not flattened",
@@ -432,11 +437,16 @@ export function pdfPreviewFacts(
   facts.push({
     id: "fonts",
     label: t(M.fonts),
-    value: !fonts
-      ? t(M.fontsUnknown)
-      : missing > 0
-        ? t(M.fontsEmbeddedMissing, { count: fonts.length, missing })
-        : t(M.fontsEmbedded, { count: fonts.length }),
+    value:
+      !fonts || (fonts.length === 0 && doc.hasText == null)
+        ? t(M.fontsUnknown)
+        : fonts.length === 0
+          ? doc.hasText
+            ? t(M.fontsEmbedded, { count: 1 })
+            : t(M.fontsNone)
+          : missing > 0
+            ? t(M.fontsEmbeddedMissing, { count: fonts.length, missing })
+            : t(M.fontsEmbedded, { count: fonts.length }),
   });
   facts.push({
     id: "transparency",

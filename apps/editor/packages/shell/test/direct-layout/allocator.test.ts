@@ -242,12 +242,23 @@ describe("the ch03 laptop table, in English", () => {
     ).toEqual([]);
   });
 
-  test("1280 × 720: Fill joins More and the file switcher condenses", () => {
+  // The study condenses the file switcher here and keeps both docks; the
+  // canvas's working minimum makes the left dock a drawer instead (ADR 1208,
+  // amendment of 2026-12-24), and the row then has room for the tabs.
+  test("1280 × 720: Fill joins More and the left dock becomes a drawer", () => {
     const a = allocateWorkspace(input(1280, 720));
     expect(a.barMore).toEqual(["kerning", "opentype", "fill"]);
     expect(a.collapsedGroups).toEqual(["right.swatches"]);
-    expect(a.drawerDocks).toEqual([]);
-    expect(a.documentTabs).toBe("condensed");
+    expect(a.drawerDocks).toEqual(["left"]);
+    expect(a.documentTabs).toBe("full");
+  });
+
+  test("as measured in the browser (76 px of rail and gutters): both docks at 1366 and 1440, the left a drawer at 1280", () => {
+    const drawers = (width: number) =>
+      allocateWorkspace(input(width, 900, "en", { railWidth: 76 })).drawerDocks;
+    expect(drawers(1440)).toEqual([]);
+    expect(drawers(1366)).toEqual([]);
+    expect(drawers(1280)).toEqual(["left"]);
   });
 });
 
@@ -276,7 +287,8 @@ describe("the same table in German: longer words, earlier collapse", () => {
     expect(at(1680, 1050).barMore).toEqual(["kerning"]);
     expect(at(1440, 900).barMore).toEqual(["kerning", "opentype", "fill"]);
     expect(at(1366, 768).documentTabs).toBe("full");
-    expect(at(1280, 720).documentTabs).toBe("condensed");
+    expect(at(1280, 720).drawerDocks).toEqual(["left"]);
+    expect(at(1280, 720).documentTabs).toBe("full");
     expect(at(1280, 720).barMore).toEqual([
       "kerning",
       "opentype",

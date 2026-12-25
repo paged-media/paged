@@ -23,7 +23,7 @@ import { defineMessages } from "@paged-media/strings";
 // Ask Claude command and the start-up notices.
 export const M = defineMessages("app.main", {
   openPdf: "Open PDF",
-  saveAsIdml: "Save As IDML",
+  saveAsIdml: "Export IDML copy",
   savePaged: "Save (.paged)",
   fileFailed: "{what} failed — {message}",
   askClaude: "Ask Claude",

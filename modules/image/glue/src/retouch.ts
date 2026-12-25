@@ -199,11 +199,11 @@ const S = defineMessages("image.retouchStatus", {
   done: "{what} applied — one undo step.",
   cafOpen:
     "Content-Aware Fill: the green area is sampled. Paint it with the " +
-    "Sampling brush (Alt erases); OK fills the selection.",
+    "Sampling brush (Alt erases); Fill fills the selection.",
   movePending:
     "Content-Aware Move: set the scale and angle, then press Enter or " +
     "Commit (Escape cancels).",
-  moveCancelled: "Content-Aware Move cancelled — nothing changed.",
+  moveCancelled: "Content-Aware Move canceled — nothing changed.",
   removeEmpty: "The Remove stroke covers nothing on the image.",
   removedMl: "Removed with {provider} — one undo step.",
   cloneSourceSet:

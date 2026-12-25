@@ -823,15 +823,6 @@ describe("Swatches browser: a swatch's Definition", () => {
     expect(hasRow(h, h.scene.spot)).toBe(false);
   });
 
-  test("how many objects use a swatch waits for the engine, and says so", async () => {
-    covers("panel:paged.swatches");
-    const h = await mount();
-    await openDefinition(h, h.scene.red);
-    expect(q(h, '[data-swatch-usage="gated"]')?.textContent).toContain(
-      "counted by a later engine version",
-    );
-  });
-
   test("DL-19.09 — reserved Black duplicated, the copy renamed and its channels edited: Black stays locked and objects using it keep 100% K", async () => {
     covers("panel:paged.swatches");
     const h = await mount();

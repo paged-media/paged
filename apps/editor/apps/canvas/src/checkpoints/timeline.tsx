@@ -34,7 +34,7 @@ import type {
   LibraryClient,
 } from "@paged-media/repository";
 import { useEditorScope, usePaged, useScoped } from "@paged-media/shell";
-import { color, font, radius } from "@paged-media/panel-kit";
+import { color, ConfirmButton, font, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { openCompare } from "../compare/compare-dialog";
@@ -60,6 +60,9 @@ const M = defineMessages("app.checkpointTimeline", {
   restoreConfirm:
     "Make {name} the newest version? What is open now is kept as a checkpoint first.",
   remove: "Remove",
+  removeQuestion: "Remove the checkpoint {name}?",
+  removeDetails:
+    "This cannot be undone. The open document and its saved versions stay as they are.",
   current: "Current",
   auto: "automatic",
   import: "import",
@@ -281,19 +284,21 @@ export function CheckpointTimeline({
             >
               {strings.t(M.restore)}
             </button>
-            <button
-              type="button"
+            <ConfirmButton
               data-checkpoint-remove=""
-              onClick={() => {
+              label={strings.t(M.remove)}
+              confirmLabel={strings.t(M.remove)}
+              question={strings.t(M.removeQuestion, { name: chosen.name })}
+              details={strings.t(M.removeDetails)}
+              target={chosen.id}
+              onConfirm={() => {
                 setSelected(null);
                 void library
                   .removeCheckpoint(doc.id, chosen.id)
                   .then(refresh, refresh);
               }}
               style={buttonStyle}
-            >
-              {strings.t(M.remove)}
-            </button>
+            />
           </div>
           {confirming && (
             <div

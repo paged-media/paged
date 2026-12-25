@@ -272,9 +272,7 @@ describe("History panel", () => {
     expect((await h.client.undoLog()).depth).toBe(100);
     expect(
       h.root.querySelector("[data-history-depth-error]")?.textContent,
-    ).toBe(
-      "The history depth was not changed: the engine did not take it (the engine is not answering).",
-    );
+    ).toBe("The history depth was not changed: the engine is not answering.");
     // The next accepted change clears the message.
     client.setHistoryDepth = real;
     await h.choose(depth, "500");

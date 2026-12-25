@@ -26,6 +26,7 @@ import { useState } from "react";
 
 import type { VariantEntry } from "@paged-media/repository";
 import { CockpitBtn, usePaged } from "@paged-media/shell";
+import { useConfirm } from "@paged-media/panel-kit";
 import { useStrings, type Strings } from "@paged-media/strings";
 import { formatLengthPair, Icon, useDocumentUnit } from "@paged-media/ui";
 
@@ -196,6 +197,7 @@ function RowActions({
   const strings = useStrings();
   const paged = usePaged();
   const [promoting, setPromoting] = useState(false);
+  const confirm = useConfirm({ target: variant?.slug });
   if (variant && promoting)
     return (
       <div
@@ -247,11 +249,20 @@ function RowActions({
             <CockpitBtn
               sm
               testId="variant-remove"
-              onClick={() => onRemove(variant)}
+              onClick={() =>
+                confirm.confirm("remove", () => onRemove(variant), {
+                  question: strings.t(M.removeQuestion, {
+                    name: variant.name,
+                  }),
+                  details: strings.t(M.removeDetails),
+                  action: strings.t(M.remove),
+                })
+              }
             >
               {strings.t(M.remove)}
             </CockpitBtn>
           )}
+          {confirm.dialogFor("remove")}
         </>
       )}
     </div>

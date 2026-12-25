@@ -72,6 +72,8 @@ export interface MenuLeaf {
   disabled?: boolean;
   /** ADR 024 — an inapplicable item greys and refuses the click. */
   when?: VisibilityPredicate;
+  /** The row's own state and reason, over its command's (ADR 1218). */
+  applicability?: MenuItemContribution["applicability"];
   labelFor?: (state: unknown) => string | null;
   /** A toggle's state: the leaf renders as a menuitemcheckbox, its tick
    *  a dash when `"mixed"`. */
@@ -137,6 +139,7 @@ export function buildMenuTree(
       groupLabel: item.groupLabel,
       disabled: item.disabled,
       when: item.when,
+      applicability: item.applicability,
       labelFor: item.labelFor,
       checked: item.checked,
       icon: item.icon,

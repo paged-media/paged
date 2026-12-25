@@ -375,14 +375,21 @@ function Target({
       {name}
     </span>
   );
+  // Nothing open: said once, and not as a chosen target.
+  const nothing = context === name;
   if (!levels && !frame)
     return (
       <span data-bar-target="" className="pg-bar-field">
         <span className="pg-bar-label">
-          <span className="pg-bar-label-name">{context}</span>
+          <span className="pg-bar-label-name">{nothing ? null : context}</span>
         </span>
         <span className="pg-bar-control">
-          <span className="pg-bar-target-value">{named}</span>
+          <span
+            className="pg-bar-target-value"
+            data-bar-target-nothing={nothing ? "" : undefined}
+          >
+            {named}
+          </span>
         </span>
       </span>
     );

@@ -39,7 +39,7 @@ import { isOpenRecentDialogOpen } from "../../src/panels/review/open-recent-dial
 
 type HandlerName = keyof AppCommandHandlers;
 
-function harness() {
+function harness(handle: { pageCount: number } | null = { pageCount: 1 }) {
   const calls: HandlerName[] = [];
   const handlers = Object.fromEntries(
     (
@@ -57,7 +57,9 @@ function harness() {
     ).map((name) => [name, () => void calls.push(name)]),
   ) as unknown as AppCommandHandlers;
   const scope = createEditorScope();
-  const registry = createCommandRegistry(() => ({ scope }) as never);
+  const registry = createCommandRegistry(
+    () => ({ scope, document: { handle } }) as never,
+  );
   for (const c of buildAppCommands(handlers)) registry.register(c);
   return { calls, registry, scope };
 }
@@ -98,13 +100,10 @@ describe("app commands route to their handler, once", () => {
     }
   });
 
-  test("none of them is gated: they run with no document state at all", async () => {
-    const { calls, registry } = harness();
-    for (const [id] of routes) {
-      expect(registry.get(id)?.when).toBeUndefined();
-      await registry.invoke(id);
-    }
-    expect(calls).toHaveLength(routes.length);
+  test("with nothing open only opening and saving run (ADR 1218)", async () => {
+    const { calls, registry } = harness(null);
+    for (const [id] of routes) await registry.invoke(id);
+    expect(calls).toEqual(["openPdf", "savePaged"]);
   });
 });
 

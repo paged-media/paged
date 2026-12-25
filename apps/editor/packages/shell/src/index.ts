@@ -1714,6 +1714,7 @@ export { ObjectModelError, buildObjectAutomation } from "./demo";
 // ── Actions — record / replay a command sequence ────────────────
 export * from "./actions";
 
+export { undoChordOf } from "./state/undo-chord";
 export {
   canChooseSaveLocation,
   commitOpenedFile,
@@ -1723,6 +1724,7 @@ export {
   pendWriteBackHandle,
   pickPagedDestination,
   savesToLibraryOnly,
+  setDownloadDestination,
   setLibraryDestination,
   setOpenFileHandle,
   supportsFileHandles,
@@ -1760,7 +1762,7 @@ export {
   type WorkingCopyPurpose,
   type WorkingCopyRequest,
 } from "./state/save-dialogs";
-// Editor ADR 1257 — work a module could not put in the document.
+// Editor ADR 1258 — work a module could not put in the document.
 export {
   askUnprepared,
   attachUnpreparedSurface,

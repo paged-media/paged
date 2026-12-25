@@ -59,6 +59,6 @@ holds state the document does not have until the plugin commits it. Four gaps fo
 A listener that rejects is still logged, and the rejection now reaches the host. Until then the
 host could not tell a bundle that had committed its state from one that had failed to, and wrote a
 file that lacked the work and called it saved. What the host does with it is
-[editor ADR 1257](../../../../apps/editor/docs/adr/1257-nothing-is-saved-without-saying-what-is-missing.md):
+[editor ADR 1258](../../../../apps/editor/docs/adr/1258-nothing-is-saved-without-saying-what-is-missing.md):
 it asks the person. The message of the error is shown to them. The harness's `inMemoryWillSave().fire()`
 rejects with the first failure once every listener is done.

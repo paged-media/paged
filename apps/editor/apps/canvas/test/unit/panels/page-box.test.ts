@@ -189,7 +189,7 @@ describe("page position — the footprint and the edge rule", () => {
     expect(await translationPlan(gone, [rect], 1, 0)).toEqual({
       ok: false,
       reason:
-        "the engine reports no geometry for rectangle u1, so there is no position to move.",
+        "the position of rectangle u1 is not known, so it cannot be moved.",
     });
   });
 });

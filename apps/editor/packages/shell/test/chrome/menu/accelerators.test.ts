@@ -52,6 +52,8 @@ describe("accelerators per platform", () => {
     expect(mac.prettyKey("backspace")).toBe("⌫");
     expect(mac.prettyKey("delete")).toBe("⌦");
     expect(mac.prettyKey("v")).toBe("V");
+    expect(mac.prettyKey("pageup")).toBe("Page Up");
+    expect(mac.prettyKey("cmd+pagedown")).toBe("⌘Page Down");
   });
 
   test("Windows / Linux: the ctrl twin, spelled out, cmd shown as Ctrl", async () => {
@@ -62,6 +64,8 @@ describe("accelerators per platform", () => {
     expect(pc.prettyKey("cmd+z")).toBe("Ctrl+Z");
     expect(pc.prettyKey("alt+arrowup")).toBe("Alt+↑");
     expect(pc.prettyKey("escape")).toBe("Escape");
+    expect(pc.prettyKey("pageup")).toBe("Page Up");
+    expect(pc.prettyKey("ctrl+pagedown")).toBe("Ctrl+Page Down");
   });
 
   test("a binding with no platform twin is shown as it is on both", async () => {

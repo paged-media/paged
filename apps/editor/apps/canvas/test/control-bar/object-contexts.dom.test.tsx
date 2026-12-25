@@ -27,6 +27,7 @@ import type { ElementId } from "@paged-media/client";
 import {
   IMAGE_CONTENT_CONTEXT,
   createValueStore,
+  documentUnitStore,
   referencePointOf,
   setReferenceOrigin,
   useObjectModel,
@@ -723,6 +724,42 @@ describe("DL-09.26 — New object defaults: labelled as defaults, None and 0 dis
     await h.settle();
     expect(input(h, "default-weight").value).toMatch(/^0/);
     expect(field(h, "default-fill")!.getAttribute("data-paint")).toBe("none");
+  });
+
+  test("a new document, which names no weight, takes one typed in", async () => {
+    const h = await mount();
+    await h.select([]);
+    await h.settle();
+    const weight = input(h, "default-weight");
+    expect(weight.readOnly).toBe(false);
+    await h.typeInto(weight, "2");
+    expect(await h.get("doc", "defaultStrokeWeight")).toEqual({
+      type: "length",
+      value: 2,
+    });
+  });
+
+  test("in an inch document the weight reads and commits in points", async () => {
+    const h = await mount();
+    await h.act(() => documentUnitStore(h.scope).set("in"));
+    await h.mutate({
+      op: "set",
+      args: {
+        address: "doc",
+        path: "defaultStrokeWeight",
+        value: { type: "length", value: 1.5 },
+      },
+    } as never);
+    await h.select([]);
+    await h.settle();
+    const weight = input(h, "default-weight");
+    expect(Number.parseFloat(weight.value)).toBe(1.5);
+    expect(field(h, "default-weight")!.textContent).toContain("pt");
+    await h.typeInto(weight, "2.25");
+    expect(await h.get("doc", "defaultStrokeWeight")).toEqual({
+      type: "length",
+      value: 2.25,
+    });
   });
 });
 

@@ -49,7 +49,7 @@ import type {
   ElementId,
 } from "@paged-media/plugin-api";
 import { refusalText } from "@paged-media/panel-kit";
-import { defineMessages, t } from "@paged-media/strings";
+import { defineMessages, t, formatFixed } from "@paged-media/strings";
 import { hostHere, perDocument, sha256Hex } from "@paged-media/helpers";
 import { evalCubic } from "@paged-media/vector-geometry";
 
@@ -1787,7 +1787,7 @@ const BS = defineMessages("image.brushEngine", {
 
 const PICK = defineMessages("image.curvesPick", {
   black: "black",
-  grey: "grey",
+  grey: "gray",
   white: "white",
 });
 
@@ -4291,7 +4291,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         !host.supports("document.mutateBinary@1")
       ) {
         setStatus(
-          t(S.bakedTooLarge, { size: (png.length / 1048576).toFixed(1) }),
+          t(S.bakedTooLarge, { size: formatFixed(png.length / 1048576, 1) }),
         );
         return false;
       }
@@ -5230,7 +5230,8 @@ export function createImageSession(host: BundleHost): ImageSession {
       try {
         cube = toKernelCube(parseCube(cubeText));
       } catch (err) {
-        setStatus(`${name}: ${err instanceof Error ? err.message : err}`);
+        host.log.warn(`${name}: ${err instanceof Error ? err.message : err}`);
+        setStatus(t(S.lookupUnreadable, { name }));
         emit();
         return false;
       }
@@ -6461,11 +6462,10 @@ export function createImageSession(host: BundleHost): ImageSession {
       try {
         library = eng.abrPresets(bytes);
       } catch (e) {
-        // The reader's message names WHAT it refused (legacy version,
-        // bad signature); a generic "could not load" would throw that
-        // away. "Not an .abr" and "an .abr with no presets" are
-        // different answers and the panel shows both.
-        setStatus(`${name}: ${e instanceof Error ? e.message : String(e)}`);
+        // What the reader refused goes to the log; "not an .abr" and "an
+        // .abr with no presets" stay different answers on the status line.
+        host.log.warn(`${name}: ${e instanceof Error ? e.message : String(e)}`);
+        setStatus(t(S.brushLibraryUnreadable, { name }));
         return false;
       }
       state.brushLibrary = library;

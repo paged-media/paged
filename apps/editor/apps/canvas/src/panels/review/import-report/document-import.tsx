@@ -90,7 +90,6 @@ const M = defineMessages("app.importReport", {
   relink: "Relink file…",
   clear: "Clear report",
   clearAction: "clear the import report",
-  refused: "the engine refused the change",
   notFound: "No longer in the document.",
   nowMissing: "Still missing",
   nowLinked: "Linked",
@@ -179,7 +178,6 @@ export function DocumentImportCard({ report }: { report: CompatReport }) {
         operationFeedbackOf(scope).report({
           action: strings.t(M.clearAction),
           outcome: "blocked",
-          reason: strings.t(M.refused),
           document: "unchanged",
           source: "paged.import-report",
         });

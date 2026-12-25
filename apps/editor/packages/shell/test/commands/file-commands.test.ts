@@ -354,6 +354,27 @@ describe("File ▸ Open… (paged.file.openIdml)", () => {
       }
   });
 
+  test("a file the platform cannot read is a failed open, not an unhandled error", async () => {
+    covers("command:paged.file.openIdml");
+    for (const name of ["gone.idml", "gone.docx", "gone.png"]) {
+      const h = harness({ dirty: true });
+      const file = new File([new Uint8Array(8)], name);
+      const refuse = () =>
+        Promise.reject(new DOMException("moved", "NotReadableError"));
+      file.arrayBuffer = refuse;
+      file.slice = () => ({ arrayBuffer: refuse }) as unknown as Blob;
+      h.pick(file);
+      await h.registry.invoke("paged.file.openIdml");
+      const { toasts } = operationFeedbackOf(h.editor.scope).snapshot();
+      expect(toasts[0]?.text.sentence).toStartWith(
+        `Could not open ${name}: the file could not be read`,
+      );
+      expect(toasts[0]?.report.detail).toContain("moved");
+      expect(h.prompts).toEqual([]);
+      expect(h.calls.loadDocument).toBeUndefined();
+    }
+  });
+
   test("an importer's failure is said in its own words, the error behind Details, and the parked name is cleared", async () => {
     covers("command:paged.file.openIdml");
     const h = harness({});

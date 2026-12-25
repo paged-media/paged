@@ -108,6 +108,7 @@ import {
   isCanvasSurface,
   isEscapeKey,
   isFormField,
+  undoChordOf,
   DIRECT_SELECT_TOOL_ID,
   HAND_TOOL_ID,
   SELECT_TOOL_ID,
@@ -328,9 +329,10 @@ export function useTextEditing(ctx: TextEditingContext) {
       const cmd = e.metaKey || e.ctrlKey;
       const key = e.key;
 
-      // Cmd+Z / Cmd+Shift+Z. Always handled when client exists,
+      // Cmd+Z / Cmd+Shift+Z / Ctrl+Y. Always handled when client exists,
       // regardless of selection state.
-      if (cmd && (key === "z" || key === "Z")) {
+      const chord = undoChordOf(e);
+      if (chord) {
         // Both this hook and the edit-context controller listen on
         // `window` in the capture phase, so stopPropagation in one never
         // stops the other and their order is registration order. While a
@@ -340,7 +342,7 @@ export function useTextEditing(ctx: TextEditingContext) {
         if (e.defaultPrevented || ctx.undoOwnedByContext?.()) return;
         e.preventDefault();
         // Behind any key still in flight, so it undoes what was typed.
-        const redo = e.shiftKey;
+        const redo = chord === "redo";
         after(() => {
           const c = typed(client);
           return redo ? c.redo() : c.undo();

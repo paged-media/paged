@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// "Some work is not in the document" (editor ADR 1257). Before a save, a
+// "Some work is not in the document" (editor ADR 1258). Before a save, a
 // copy or a switch, the modules that keep work outside the document (an
 // open image, cells just typed) put it in. When one of them cannot, going
 // on without a word loses that work in a file that says "Saved": this asks

@@ -212,7 +212,7 @@ describe("Theme: preview, cancel and apply", () => {
     );
   });
 
-  test("a slot expands to its current and proposed colour; its linked tints are said to be unreported", async () => {
+  test("a slot expands to its current and proposed colour; the linked swatches are said to follow", async () => {
     covers("command:paged.file.publicationSetup");
     const h = await mount();
     await preview(h, "office-2013");
@@ -222,12 +222,8 @@ describe("Theme: preview, cancel and apply", () => {
     expect(row.getAttribute("aria-expanded")).toBe("true");
     const detail = q(h, '[data-theme-slot-detail="accent2"]')!;
     expect(detail.textContent).toContain("Current #bb201f · Proposed #ed7d31");
-    expect(
-      detail.querySelector('[data-theme-gated="slot-tints"]'),
-    ).not.toBeNull();
-    // The six linked tints are not guessed: the count says why it is absent.
-    expect(q(h, '[data-theme-gated="linked-tints"]')?.textContent).toContain(
-      "the engine does not report which swatches follow",
+    expect(q(h, "[data-theme-linked-tints]")?.textContent).toBe(
+      "Swatches linked to a theme color change with it.",
     );
     expect(
       [...h.root.querySelectorAll("[data-theme-compare-slot]")].length,

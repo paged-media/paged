@@ -68,7 +68,8 @@ export const DL = defineMessages("shell.directLayout", {
   movePanelCommand: "Move panel…",
   previousView: "Return to previous view",
   overview: "Overview and zoom",
-  allPanelsCommand: "Find panel…",
+  allPanelsCommand: "All panels…",
+  allPanelsWords: "find panel",
   // Named workspaces (07.04).
   modesHeading: "Workflow workspaces",
   savedHeading: "Saved workspaces",
@@ -99,7 +100,8 @@ export const DL = defineMessages("shell.directLayout", {
   resetTitle: "Reset {name}",
   resetChanges: "Resetting returns its panels to where they start:",
   reset: "Reset",
-  undoFromWindow: "You can undo this from Window ▸ Undo workspace change.",
+  undoFromWindow:
+    "You can undo this from Window ▸ Workspace ▸ Undo workspace change.",
   changeMoved: "{panel} moves from {from} to {to}",
   changeAdded: "{panel} opens in {to}",
   changeRemoved: "{panel} closes ({from})",
@@ -122,8 +124,8 @@ export const DL = defineMessages("shell.directLayout", {
   positionAfter: "After {tab}",
   keepVisible: "Keep {panel} visible",
   moveHintStays:
-    "{panel} stays open in its group. You can undo this move from Window.",
-  moveHint: "You can undo this move from Window.",
+    "{panel} stays open in its group. You can undo this move from Window ▸ Workspace.",
+  moveHint: "You can undo this move from Window ▸ Workspace.",
   cancel: "Cancel",
   moveConfirm: "Move {panel}",
   resizeGroup: "Resize {panel}",

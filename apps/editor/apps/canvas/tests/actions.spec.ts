@@ -34,7 +34,7 @@ import { expect, test } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { openCanvas, loadIdml } from "./fidelity/canvas-driver";
+import { openCanvas, loadViaFileInput } from "./fidelity/canvas-driver";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -44,7 +44,7 @@ const FIXTURE = `${REPO_ROOT}/corpus/idml/generated/geometry-groups.idml`;
 test.describe("Actions — the command tap (browser)", () => {
   test.beforeEach(async ({ page }) => {
     await openCanvas(page);
-    await loadIdml(page, FIXTURE);
+    await loadViaFileInput(page, FIXTURE);
     await page.evaluate(() =>
       (
         globalThis as unknown as {

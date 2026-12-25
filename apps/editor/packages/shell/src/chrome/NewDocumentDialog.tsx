@@ -92,6 +92,16 @@ export function initialSetup(
   );
 }
 
+/** Whether a setup that can be created is remembered. */
+export function hasRememberedSetup(scope: EditorScope): boolean {
+  return (
+    readStoredSetup(
+      NEW_DOCUMENT_SETTING.peek(scope),
+      defaultSetup(readerPaper()),
+    ) !== null
+  );
+}
+
 /** Remember the setup (quota or a refused storage: remembering is a
  *  convenience only). */
 export function remember(scope: EditorScope, setup: NewDocumentSetup): void {

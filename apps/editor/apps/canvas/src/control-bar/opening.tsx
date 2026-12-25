@@ -53,7 +53,7 @@ const M = defineMessages("app.openingBar", {
     "Faces the document asks for that it lacks; their text is set in a stand-in (Fonts)",
   cancel: "Cancel",
   cancelTitle: "Stop opening {name}: the document closes, nothing is kept",
-  cancelLater: "Opening can be cancelled while the pages are composed",
+  cancelLater: "Opening can be canceled while the pages are composed",
 });
 
 const OPENING = [BAR_CONTEXT.opening] as const;

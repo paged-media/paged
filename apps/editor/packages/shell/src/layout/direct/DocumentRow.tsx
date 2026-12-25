@@ -24,8 +24,11 @@
 //                                                 · Undo Redo · Proof ▾
 //
 // · The breadcrumb opens with the document chip (the name, the
-//   load's stage, the engine's state), then the page in view, then the
-//   selection.
+//   load's stage, the engine's state), then the page, then the
+//   selection: the page the selected objects lie on (Direct Layout 07.08,
+//   "Issue 04 → Page 7 → Paper fold"), or without a selection the page in
+//   view, with its eye. The pages picked in the Pages panel follow the
+//   trail apart from it: they are not where the selection is.
 // · The save status is the editor's one SaveStatus (editor ADR 1203); the
 //   publication's readiness follows it when the document carries a
 //   contract (editor ADR 1236).
@@ -40,9 +43,10 @@
 //   second open document on, where the profile allows several.
 
 import { useStrings } from "@paged-media/strings";
-import type { CSSProperties } from "react";
+import { Fragment, useId, type CSSProperties } from "react";
 
 import { DocumentChip } from "../../chrome/DocumentChip";
+import { WhyNote, whyIdOf } from "../../chrome/menu/why";
 import { menuLabel } from "../../chrome/messages";
 import { ReadinessBadge } from "../../chrome/ReadinessBadge";
 import { SaveStatus } from "../../chrome/SaveStatus";
@@ -54,7 +58,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Icon } from "../../icons";
 import type { RouteChecked } from "../../registries/menu";
-import { entryApplies } from "../../registries/types";
+import { entryApplicability, entryApplies } from "../../registries/types";
 import { useChromeRegions } from "../../state/chrome-regions";
 import { useRegistryView } from "../../state/live";
 import { useOptionalPaged } from "../../state/paged-editor";
@@ -104,13 +108,17 @@ export function DocumentRow({ status }: { status?: string }) {
 function Breadcrumb({ status }: { status?: string }) {
   const strings = useStrings();
   const page = useCurrentPage();
-  const { elementSelection } = useSelection();
+  const { elementSelection, placedGeometry } = useSelection();
   const selected = elementSelection.length;
   // The three concepts, each with its own mark: the viewed spread (an eye),
   // the page selection (a page) and the object selection (a frame).
   const viewed = useViewedSpread();
   const picked = usePageSelection();
   const order = (useOptionalDocument()?.handle?.pageIds ?? []).map(String);
+  // The pages the selected objects lie on (a pasteboard item on the page
+  // nearest it), in document order.
+  const lying = new Set(placedGeometry.map((g) => g.pageId).filter(Boolean));
+  const holding = selected > 0 ? order.filter((id) => lying.has(id)) : [];
   return (
     <nav
       aria-label={strings.t(DL.breadcrumb)}
@@ -122,31 +130,37 @@ function Breadcrumb({ status }: { status?: string }) {
         <li style={crumbStyle} data-dl-crumb="name">
           <DocumentName status={status} />
         </li>
-        {page.count > 0 && page.index >= 0 && (
-          <li style={crumbStyle} data-dl-crumb="page">
+        {holding.length > 0 ? (
+          <li
+            style={crumbStyle}
+            data-dl-crumb="page"
+            data-dl-crumb-pages={holding.join(" ")}
+            title={strings.t(PAGE_SELECTION.objectsOn, {
+              pages: pagesPhrase(holding, order),
+            })}
+          >
             <Separator />
-            <Icon
-              name="ui-eye"
-              size={12}
-              title={strings.t(PAGE_SELECTION.viewed, {
-                pages: pagesPhrase(viewed.pageIds, order),
-              })}
-            />
             <span className="pg-value">
-              {strings.t(DL.page, { number: page.index + 1 })}
+              {pagesPhrase(holding, order, true)}
             </span>
           </li>
-        )}
-        {picked.length > 0 && (
-          <li style={crumbStyle} data-dl-crumb="pages">
-            <Separator />
-            <Icon
-              name="ui-page"
-              size={12}
-              title={strings.t(PAGE_SELECTION.selectedShort)}
-            />
-            <span className="pg-value">{pagesPhrase(picked, order, true)}</span>
-          </li>
+        ) : (
+          page.count > 0 &&
+          page.index >= 0 && (
+            <li style={crumbStyle} data-dl-crumb="page">
+              <Separator />
+              <Icon
+                name="ui-eye"
+                size={12}
+                title={strings.t(PAGE_SELECTION.viewed, {
+                  pages: pagesPhrase(viewed.pageIds, order),
+                })}
+              />
+              <span className="pg-value">
+                {strings.t(DL.page, { number: page.index + 1 })}
+              </span>
+            </li>
+          )
         )}
         {selected > 0 && (
           <li style={crumbStyle} data-dl-crumb="selection">
@@ -159,6 +173,17 @@ function Breadcrumb({ status }: { status?: string }) {
             <span aria-current="location">
               {strings.t(DL.selectedItems, { count: selected })}
             </span>
+          </li>
+        )}
+        {picked.length > 0 && (
+          <li style={crumbStyle} data-dl-crumb="pages">
+            <span style={dividerStyle} aria-hidden />
+            <Icon
+              name="ui-page"
+              size={12}
+              title={strings.t(PAGE_SELECTION.selectedShort)}
+            />
+            <span className="pg-value">{pagesPhrase(picked, order, true)}</span>
           </li>
         )}
       </ol>
@@ -207,10 +232,15 @@ function DocumentName({ status }: { status?: string }) {
   );
 }
 
-/** The document's Undo and Redo. */
+/** The document's Undo and Redo, greyed as their Edit rows are: with no
+ *  document, and with nothing to undo or redo. A greyed one keeps the
+ *  focus, so undoing the last step with the keyboard does not lose it. */
 function HistoryButtons() {
   const header = useChromeRegions().region("header");
-  const commands = useRegistryView(useRegistries().commands);
+  const registries = useRegistries();
+  const commands = useRegistryView(registries.commands);
+  const menus = useRegistryView(registries.menus);
+  const uid = useId();
   const paged = useOptionalPaged();
   return (
     <div role="group" style={{ display: "inline-flex", gap: 2 }}>
@@ -224,19 +254,37 @@ function HistoryButtons() {
         if (!command || commands.offered?.(id) === false) return null;
         // A profile that lists the header's buttons may have put it there.
         if (header?.kind === "list" && header.items.includes(id)) return null;
+        const route = menus.route(id);
+        const { state, reason } = entryApplicability(
+          route?.when,
+          id,
+          commands,
+          () => paged,
+          route?.applicability,
+        );
+        const here = state === "here";
+        const why = here ? undefined : reason;
+        const whyId = whyIdOf("history", `${uid}/${id}`);
         return (
-          <button
-            key={id}
-            type="button"
-            data-dl-history={id}
-            aria-label={command.title}
-            title={command.title}
-            disabled={!entryApplies(undefined, id, commands, () => paged)}
-            onClick={() => void commands.invoke(id)}
-            style={iconButtonStyle}
-          >
-            <Icon name={icon} size={16} />
-          </button>
+          <Fragment key={id}>
+            <button
+              type="button"
+              data-dl-history={id}
+              aria-label={command.title}
+              title={why ? `${command.title}: ${why}` : command.title}
+              aria-disabled={here ? undefined : true}
+              aria-describedby={why ? whyId : undefined}
+              onClick={() => {
+                if (here) void commands.invoke(id);
+              }}
+              style={
+                here ? iconButtonStyle : { ...iconButtonStyle, ...greyedStyle }
+              }
+            >
+              <Icon name={icon} size={16} />
+            </button>
+            {why && <WhyNote id={whyId} text={why} />}
+          </Fragment>
         );
       })}
     </div>
@@ -384,6 +432,8 @@ const iconButtonStyle: CSSProperties = {
   color: "var(--pg-text-primary)",
   cursor: "pointer",
 };
+
+const greyedStyle: CSSProperties = { opacity: 0.5, cursor: "default" };
 
 const chooserStyle: CSSProperties = {
   display: "inline-flex",

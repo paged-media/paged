@@ -84,12 +84,14 @@ export function viewCommands(
       id: PAGED_VIEW_ZOOM_IN,
       title: t(M.zoomIn),
       category: "View",
+      applicability: commandNeeds("document"),
       handler: () => handlers.zoomIn(),
     },
     {
       id: PAGED_VIEW_ZOOM_OUT,
       title: t(M.zoomOut),
       category: "View",
+      applicability: commandNeeds("document"),
       handler: () => handlers.zoomOut(),
     },
     {
@@ -97,12 +99,14 @@ export function viewCommands(
       title: t(M.zoom100),
       keywords: t(M.zoom100Words),
       category: "View",
+      applicability: commandNeeds("document"),
       handler: () => handlers.zoom100(),
     },
     {
       id: PAGED_VIEW_ZOOM_FIT,
       title: t(M.zoomFit),
       category: "View",
+      applicability: commandNeeds("document"),
       handler: () => handlers.zoomFit(),
     },
     {
@@ -110,6 +114,7 @@ export function viewCommands(
       title: t(M.actualSize),
       keywords: t(M.actualSizeWords),
       category: "View",
+      applicability: commandNeeds("document"),
       handler: () => handlers.actualSize(),
     },
     {
@@ -117,6 +122,7 @@ export function viewCommands(
       title: t(M.calibratedSize),
       keywords: t(M.calibratedSizeWords),
       category: "View",
+      applicability: commandNeeds("document"),
       handler: () => handlers.calibratedSize(),
     },
     {
@@ -143,18 +149,21 @@ export function viewCommands(
       id: PAGED_VIEW_FIT_PAGE,
       title: t(M.fitPage),
       category: "View",
+      applicability: commandNeeds("document"),
       handler: () => handlers.fitPage(),
     },
     {
       id: PAGED_VIEW_FIT_SPREAD,
       title: t(M.fitSpread),
       category: "View",
+      applicability: commandNeeds("document"),
       handler: () => handlers.fitSpread(),
     },
     {
       id: PAGED_VIEW_FIT_SELECTION,
       title: t(M.fitSelection),
       category: "View",
+      applicability: commandNeeds("document"),
       handler: () => handlers.fitSelection(),
     },
     {
@@ -195,24 +204,28 @@ export function viewCommands(
       id: PAGED_VIEW_FIRST_PAGE,
       title: t(M.firstPage),
       category: "Layout",
+      applicability: commandNeeds("document"),
       handler: () => handlers.goToPage("first"),
     },
     {
       id: PAGED_VIEW_PREVIOUS_PAGE,
       title: t(M.previousPage),
       category: "Layout",
+      applicability: commandNeeds("document"),
       handler: () => handlers.goToPage("previous"),
     },
     {
       id: PAGED_VIEW_NEXT_PAGE,
       title: t(M.nextPage),
       category: "Layout",
+      applicability: commandNeeds("document"),
       handler: () => handlers.goToPage("next"),
     },
     {
       id: PAGED_VIEW_LAST_PAGE,
       title: t(M.lastPage),
       category: "Layout",
+      applicability: commandNeeds("document"),
       handler: () => handlers.goToPage("last"),
     },
     {

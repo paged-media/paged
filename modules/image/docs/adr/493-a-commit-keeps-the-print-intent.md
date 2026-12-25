@@ -42,6 +42,6 @@
 ## Amendment (2026-12-24): the PDF, checked in the editor
 
 The frame's file was right, but while the picture stayed selected the PDF took the live RGB picture over
-it. Engine ADR 108 and editor ADR 1257 (both amended) close that. The journey
+it. Engine ADR 108 and editor ADR 1258 (both amended) close that. The journey
 `image-print.journey.spec.ts` exports a PDF of a CMYK picture as placed, turned but not committed,
 committed, and reopened: four inks each time, and the same samples from the edit on.

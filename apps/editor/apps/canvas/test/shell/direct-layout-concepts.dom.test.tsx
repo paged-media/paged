@@ -208,13 +208,38 @@ describe("the three concepts (SH-2)", () => {
         args: { pageId: r.order()[8], bounds: [72, 72, 200, 200] },
       } as unknown as Mutation)
     ).payload as { createdId: ElementId };
+    // Selected as the canvas selects: the ids, then their geometry.
+    const geometry = await r.client.elementGeometry([frame.createdId]);
     await act(async () => {
       r.p().selection.setElementSelection([frame.createdId]);
+      r.p().selection.setElementGeometry(geometry);
     });
     await settle(2);
     expect(r.named(r.q('[data-dl-crumb="selection"]'))).toEqual([
       "Selected objects",
     ]);
     expect(r.shown(r.q("[data-dl-page-selection]"))).toBe("2–3");
+
+    // The trail names the page the selection lies on (Direct Layout 07.08:
+    // "Issue 04 → Page 7 → Paper fold"), not the page in view: viewing
+    // pages 6–7 with the frame on page 9 selected reads "Page 9 › 1 object".
+    await r.view(7);
+    const where = r.q('[data-dl-crumb="page"]');
+    expect(r.shown(where)).toBe("Page 9");
+    expect(r.named(where)).toEqual([]);
+    expect(where?.getAttribute("title")).toBe("Selected objects: page 9");
+    // The picked pages stand apart from the trail, after it.
+    const trail = [...r.q("[data-dl-breadcrumb] ol")!.children].map((li) =>
+      li.getAttribute("data-dl-crumb"),
+    );
+    expect(trail).toEqual(["name", "page", "selection", "pages"]);
+    // Nothing selected: the page in view again, with its eye.
+    await act(async () => {
+      r.p().selection.setElementSelection([]);
+    });
+    await settle(2);
+    expect(r.named(r.q('[data-dl-crumb="page"]'))).toEqual([
+      "Viewed spread: pages 6–7",
+    ]);
   });
 });

@@ -29,6 +29,7 @@ import type { WorkerToMain } from "@paged-media/client";
 import { EDIT_MENU_ITEMS } from "../../../src/commands/app/edit";
 import {
   documentSteps,
+  onDocumentStepsChange,
   type UndoStepClient,
 } from "../../../src/commands/app/undo-steps";
 
@@ -70,16 +71,21 @@ const settle = async () => {
   await new Promise((r) => setTimeout(r, 0));
 };
 
-const [UNDO, REDO] = EDIT_MENU_ITEMS as unknown as [
-  { labelFor: (s: unknown) => string | null },
-  { labelFor: (s: unknown) => string | null },
-];
+interface Row {
+  labelFor: (s: unknown) => string | null;
+  applicability: (s: unknown) => { state: string; reason?: string };
+}
+
+const [UNDO, REDO] = EDIT_MENU_ITEMS as unknown as [Row, Row];
 
 /** The editor handle the menu evaluates against: a document, the client,
  *  and the active edit context (a stand-in for paged.image's). */
 function editor(
   client: UndoStepClient,
-  context: { undoLabel?: () => string | null } | null,
+  context: {
+    undoLabel?: () => string | null;
+    onCanUndo?: () => boolean;
+  } | null,
 ) {
   return {
     client,
@@ -157,5 +163,50 @@ describe("Edit ▸ Undo names its step (08.02)", () => {
     expect(
       UNDO.labelFor({ client: f.client, document: { handle: null } }),
     ).toBeNull();
+  });
+});
+
+describe("Edit ▸ Undo and Redo follow whether there is a step (ADR 1218)", () => {
+  test("grey with a reason once the timeline is known to be empty; live before that, after an edit, and while an image owns undo", async () => {
+    const f = fakeClient();
+    const now = () => editor(f.client, null);
+    // Not read yet: not known, so not greyed.
+    expect(UNDO.applicability(now()).state).toBe("here");
+    let told = 0;
+    const off = onDocumentStepsChange(f.client, () => (told += 1));
+    await settle();
+    expect(UNDO.applicability(now())).toEqual({
+      state: "disabled",
+      reason: "Nothing to undo.",
+    });
+    expect(REDO.applicability(now())).toEqual({
+      state: "disabled",
+      reason: "Nothing to redo.",
+    });
+    expect(told).toBe(1);
+
+    f.log.undo.push({ label: "Insert frame", appliedSeq: 1 });
+    f.change();
+    await settle();
+    expect(UNDO.applicability(now()).state).toBe("here");
+    expect(told).toBe(2);
+    // A second step changes nothing the rows show.
+    f.log.undo.push({ label: "Insert frame", appliedSeq: 2 });
+    f.change();
+    await settle();
+    expect(told).toBe(2);
+    off();
+
+    const image = (can: boolean) => editor(f.client, { onCanUndo: () => can });
+    expect(UNDO.applicability(image(true)).state).toBe("here");
+    expect(UNDO.applicability(image(false)).state).toBe("disabled");
+  });
+
+  test("a timeline that cannot be read greys nothing", async () => {
+    const f = fakeClient();
+    f.client.undoLog = () => Promise.reject(new Error("no timeline"));
+    documentSteps(f.client);
+    await settle();
+    expect(UNDO.applicability(editor(f.client, null)).state).toBe("here");
   });
 });

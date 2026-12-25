@@ -21,6 +21,8 @@
 // over a base query or table (`define_view`), and compiles again whenever its
 // base changes. The session keeps each query's SQL as the engine runs it.
 
+import { t as say } from "@paged-media/strings";
+import { ENGINE } from "./messages";
 import type { DataEngineLike, QueryViewJson } from "./engine";
 import {
   checkQuery,
@@ -158,8 +160,7 @@ export function queryDefs(ctx: QueryDefContext) {
       } catch (err) {
         return errText(err);
       }
-      if (typeof e.define_view !== "function")
-        return "this data engine cannot make views (rebuild it)";
+      if (typeof e.define_view !== "function") return say(ENGINE.outdated);
       try {
         e.define_view(id, view);
       } catch (err) {

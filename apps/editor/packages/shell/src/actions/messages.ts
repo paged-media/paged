@@ -29,19 +29,20 @@ export const ACTIONS = defineMessages("shell.actions", {
   defaultName: "Action {n}",
   skipDisabled: "turned off",
   skipFailed: "failed while recording",
-  skipDocumentBound: "carries ids from the recorded document",
-  skipUnserializable: "payload could not be saved",
+  skipDocumentBound: "refers to objects of the recorded document",
+  skipUnserializable: "could not be saved with the action",
   verdictContextual: "selection",
-  verdictPortable: "portable",
-  verdictDocumentBound: "doc ids",
+  verdictPortable: "any document",
+  verdictDocumentBound: "one document",
   verdictUnserializable: "not saved",
   verdictContextualTitle:
-    "No payload — replays against whatever is selected at replay time.",
-  verdictPortableTitle: "Payload carries no document ids — replays anywhere.",
+    "Runs on whatever is selected when you play the action.",
+  verdictPortableTitle:
+    "Names no object of the recorded document, so it runs in any document.",
   verdictDocumentBoundTitle:
-    "Payload embeds ids minted by the recorded document. Skipped unless you allow document-bound steps.",
+    "Names objects of the recorded document. Skipped in other documents unless you include such steps.",
   verdictUnserializableTitle:
-    "The payload could not be saved (a function, blob or cycle). This step can never replay.",
+    "This step could not be saved with the action, so it cannot be played.",
   // Editor ADR 1240 — the run plan, its refusals and its undo statement.
   stepName: "Step {n} “{title}”",
   thePage: "the page",

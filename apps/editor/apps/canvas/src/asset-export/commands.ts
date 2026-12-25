@@ -24,6 +24,7 @@
 
 import {
   cockpitActionsOf,
+  documentTitleOf,
   placed,
   scopeOf,
   type CommandContribution,
@@ -73,7 +74,7 @@ export const M = defineMessages("app.assetExport", {
     "Nothing was exported: {names} would be written more than once. Give the assets different file names.",
   blockedName: "{name} ({count, plural, one {# time} other {# times}})",
   nothingDrawn: "{name}: the asset draws nothing.",
-  unsupported: "{name}: this engine cannot write the format.",
+  unsupported: "{name}: this format cannot be exported here.",
   pdfObject:
     "{name}: a PDF exports a page or an artboard; export an object as SVG.",
   failed: "{name}: the export failed ({detail}).",
@@ -213,8 +214,7 @@ export async function collectPages(
 
 /** The archive's name: the document's, `-assets.zip`. */
 export function archiveName(paged: Pick<PagedEditor, "document">): string {
-  const source = paged.document.sourceName ?? "document";
-  return `${source.replace(/\.[^.]+$/, "") || "document"}-assets.zip`;
+  return `${documentTitleOf(null, paged.document.sourceName)}-assets.zip`;
 }
 
 function problemLine(p: AssetProblem): string {

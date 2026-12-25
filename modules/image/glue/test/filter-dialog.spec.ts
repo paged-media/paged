@@ -155,7 +155,7 @@ describe("the Filter dialog", () => {
     expect(k.session.state().dialog).toBeNull();
     expect(await flipped(k)).toEqual([...RED]);
     expect(depth(k)).toBe(0);
-    expect(k.session.state().status).toMatch(/Emboss cancelled/);
+    expect(k.session.state().status).toMatch(/Emboss canceled/);
     expect(k.docOps()).toEqual([]);
     k.dispose();
   });

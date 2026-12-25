@@ -53,6 +53,7 @@ export const PAGE_SELECTION = defineMessages("shell.pageSelection", {
   selected: "Selected pages: {pages}",
   selectedShort: "Selected pages",
   objects: "Selected objects",
+  objectsOn: "Selected objects: {pages}",
   page: "page {range}",
   pages: "pages {range}",
   pageTitle: "Page {range}",

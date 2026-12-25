@@ -72,7 +72,8 @@ const IS_WINDOWS =
   typeof navigator !== "undefined" &&
   /Win/.test(navigator.platform || navigator.userAgent);
 
-/** Named keys that read as a glyph (`arrowleft` → ←). */
+/** Named keys that read as a glyph (`arrowleft` → ←), or as the words on the
+ *  key: ⇞ and ⇟ are illegible at a menu's size. */
 const KEY_GLYPHS: Record<string, string> = {
   arrowleft: "←",
   arrowright: "→",
@@ -81,6 +82,8 @@ const KEY_GLYPHS: Record<string, string> = {
   backspace: "⌫",
   delete: "⌦",
   plus: "+",
+  pageup: "Page Up",
+  pagedown: "Page Down",
 };
 
 /** `cmd+shift+s` → `⇧⌘S` on a Mac (Apple's modifier order), `Ctrl+Shift+S`

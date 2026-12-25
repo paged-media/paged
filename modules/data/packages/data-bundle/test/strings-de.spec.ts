@@ -87,7 +87,7 @@ describe("paged.data in German [strings]", () => {
     const paths = menuPaths();
     expect(paths).toContain("Data/Data query…");
     const de = createStrings("de", BUILT_IN_LOCALES.de);
-    expect(de.t(MENU["Data query…"])).toBe("Datenabfrage…");
+    expect(de.t(MENU["Data query…"])).toBe("Datenabfrage …");
     expect(de.t(CATEGORY.Data)).toBe("Daten");
   });
 

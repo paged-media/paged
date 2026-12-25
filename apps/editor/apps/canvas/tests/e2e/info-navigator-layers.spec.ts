@@ -123,9 +123,6 @@ test("Info: the cursor, the selection and the colour under the cursor @feat:edit
     .toBe("#ffffff");
   expect(await infoValue(page, "RGB")).toBe("255 255 255");
   expect(await infoValue(page, "Lab")).toBe("100 0 0");
-  await expect(
-    page.locator('[data-panel-host="paged.info"] [data-info-note="cmyk"]'),
-  ).toBeVisible();
   // The selection: the frame's box [top, left, bottom, right].
   await selectElements(page, [T.frame.id]);
   const [top, left, bottom, right] = T.frame.box;

@@ -1717,7 +1717,7 @@
         },
         {
           "id": "media.paged.image.command.alignHCenter",
-          "title": "Align layers: horizontal centres",
+          "title": "Align layers: horizontal centers",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -1741,7 +1741,7 @@
         },
         {
           "id": "media.paged.image.command.alignVCenter",
-          "title": "Align layers: vertical centres",
+          "title": "Align layers: vertical centers",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -1757,7 +1757,7 @@
         },
         {
           "id": "media.paged.image.command.distributeHorizontal",
-          "title": "Distribute layers: horizontal centres",
+          "title": "Distribute layers: horizontal centers",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -1765,7 +1765,7 @@
         },
         {
           "id": "media.paged.image.command.distributeVertical",
-          "title": "Distribute layers: vertical centres",
+          "title": "Distribute layers: vertical centers",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -2698,7 +2698,7 @@
         },
         {
           "id": "media.paged.image.command.modeGray",
-          "title": "Mode: greyscale (image)",
+          "title": "Mode: grayscale (image)",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -2770,7 +2770,7 @@
         },
         {
           "id": "media.paged.image.command.proofSetupGray",
-          "title": "Proof setup: working grey (image)",
+          "title": "Proof setup: working gray (image)",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -2794,7 +2794,7 @@
         },
         {
           "id": "media.paged.image.command.rulerUnitCm",
-          "title": "Rulers in centimetres",
+          "title": "Rulers in centimeters",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -2802,7 +2802,7 @@
         },
         {
           "id": "media.paged.image.command.rulerUnitMm",
-          "title": "Rulers in millimetres",
+          "title": "Rulers in millimeters",
           "args": {
             "kind": "struct",
             "fields": {}

@@ -33,6 +33,7 @@ import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
+import { save as saveDriver } from "../drivers";
 import { openCanvas, openPanel } from "../fidelity/canvas-driver";
 import { startFakeIdp } from "./harness/fake-idp";
 
@@ -62,19 +63,19 @@ async function edit(page: Page, text: string): Promise<void> {
 }
 
 async function save(page: Page): Promise<void> {
-  const download = page.waitForEvent("download");
-  await page.evaluate(() =>
-    (
-      globalThis as unknown as {
-        __canvas: {
-          registries: {
-            commands: { invoke: (id: string) => Promise<unknown> };
+  await saveDriver.downloadPaged(page, () =>
+    page.evaluate(() =>
+      (
+        globalThis as unknown as {
+          __canvas: {
+            registries: {
+              commands: { invoke: (id: string) => Promise<unknown> };
+            };
           };
-        };
-      }
-    ).__canvas.registries.commands.invoke("paged.file.savePaged"),
+        }
+      ).__canvas.registries.commands.invoke("paged.file.savePaged"),
+    ),
   );
-  await download;
 }
 
 test.describe("library panel with a server @feat:editor-shell.panels.library", () => {

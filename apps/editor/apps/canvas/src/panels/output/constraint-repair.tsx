@@ -53,7 +53,6 @@ const M = defineMessages("app.constraintRepair", {
   apply: "Apply repair",
   applyAction: "repair the constraint",
   applied: "Constraint repaired",
-  refused: "the engine refused the repair",
 });
 
 /** The preview id a constraint's repair shows under: its issue's, so the
@@ -121,7 +120,6 @@ export function ConstraintRepair({
         feedback.report({
           action: strings.t(M.applyAction),
           outcome: "blocked",
-          reason: strings.t(M.refused),
           document: "unchanged",
           source: "paged.constraints",
         });

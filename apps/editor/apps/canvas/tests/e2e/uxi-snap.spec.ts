@@ -112,7 +112,7 @@ test.describe("UXI snapping — what a snap snaps to (IC8)", () => {
       // 2 pt short of the page centre: within the acquire reach (4 px).
       await moveCentreTo(page, start.y, from, PAGE_CENTRE_Y - 2, start.x);
       await expectPageCentreLine(page);
-      await expect(pageCentreLine(page).first()).toContainText("page centre");
+      await expect(pageCentreLine(page).first()).toContainText("page center");
       // 5 px away: past the acquire reach, inside the release reach
       // (6 px): the target holds.
       await moveCentreTo(page, start.y, from, PAGE_CENTRE_Y - 5 / s, start.x);

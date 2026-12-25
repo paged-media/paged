@@ -168,6 +168,9 @@ async function doors(m: Mounted, ran: string[]) {
 describe("one permission check, every door", () => {
   test("export withheld: the menu bar, context menu, shortcut, search, pinned item, bar pin, invoke and the API all refuse it; no feature rule lifts it", async () => {
     const m = await mountShell([EXPORT_PDF_COMMAND], { children: contextMenu });
+    // The export needs a document open.
+    const handle = await m.client.newBlankDocument(612, 792);
+    await act(async () => m.paged.document.setHandle(handle));
     // The shell's own File ▸ Export PDF; what ran is what `invoke` started.
     const ran: string[] = [];
     const watching = m.registries.commands.observe((e) => {

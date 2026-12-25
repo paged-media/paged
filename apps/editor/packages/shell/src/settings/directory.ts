@@ -376,7 +376,7 @@ const VALUE = defineMessages("settings.value", {
   system: "System",
   light: "Light",
   dark: "Dark",
-  midGrey: "Mid grey",
+  midGrey: "Mid gray",
   asInterface: "As the interface",
   standard: "Standard",
   comfortable: "Comfortable",

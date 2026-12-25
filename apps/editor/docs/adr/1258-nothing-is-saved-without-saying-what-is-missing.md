@@ -1,4 +1,4 @@
-# ADR 1257 — Nothing is saved without saying what is missing
+# ADR 1258 — Nothing is saved without saying what is missing
 
 - **Status:** Accepted 2026-12-23.
 - **Scope:** `apps/canvas/src/app/prepare-document.ts` (the one step), `app/save-paged.ts`,

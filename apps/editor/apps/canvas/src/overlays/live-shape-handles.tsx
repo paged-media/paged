@@ -57,6 +57,7 @@
 // every context's rail, the Selection tool is not. Pointer events are taken on the widget itself (they stop
 // propagation), the way the overlay contributions of the bundles do.
 
+import { formatUpTo } from "@paged-media/strings";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactElement } from "react";
 
@@ -670,7 +671,7 @@ function LiveShapeHandlesRender(props: OverlayProps): ReactElement | null {
                 r,
                 own(CORNER_MIN_OFFSET_PX),
               ),
-              label: `${+r.toFixed(1)} pt`,
+              label: `${formatUpTo(r, 1)} pt`,
             },
           });
           break;
@@ -685,7 +686,7 @@ function LiveShapeHandlesRender(props: OverlayProps): ReactElement | null {
             p: {
               d: `M${a![0]} ${a![1]} L${v![0]} ${v![1]} L${b![0]} ${b![1]}`,
               at: polygonCornerWidgetPoint(c, r, own(CORNER_MIN_OFFSET_PX)),
-              label: `${+r.toFixed(1)} pt`,
+              label: `${formatUpTo(r, 1)} pt`,
             },
           });
           break;
@@ -742,7 +743,7 @@ function LiveShapeHandlesRender(props: OverlayProps): ReactElement | null {
             p: {
               d: pieOutlinePath(s.bounds, startA, endA),
               at: ellipsePoint(s.bounds, a),
-              label: `${+a.toFixed(1)}°`,
+              label: `${formatUpTo(a, 1)}°`,
             },
           });
           break;

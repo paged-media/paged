@@ -21,7 +21,7 @@ What the editor ships, what is under way and what it does not do. How the parts 
   decisions in [ADR 1248](adr/1248-direct-layout-decisions.md)); every study is claimed by a test
   (`scripts/dl-coverage.mjs`, [ADR 1249](adr/1249-direct-layout-coverage.md)).
 - **Documents.** Open `.idml`, `.paged` and every format a module's importer claims; New
-  document; Save as `.paged` and Save As IDML; exports through the export dialog and every
+  document; Save as `.paged` and Export IDML copy; exports through the export dialog and every
   module's exporter. The save status, the recovery journal, drop intent and the compatibility
   report follow the interaction contract (ADRs 1203–1205, 1222).
 - **Built-in modules.** Nine bundles (`apps/canvas/src/plugins/plugin-bundle-table.ts`): draw, web,
@@ -42,8 +42,11 @@ What the editor ships, what is under way and what it does not do. How the parts 
 
 ## Limits of what is shipped
 
-- **Browser.** The application needs cross-origin isolation, `SharedArrayBuffer`,
-  `OffscreenCanvas` and a module worker. Saving to a file needs the File System Access API;
+- **Browser.** Chrome is the browser the editor is tested in; Edge shares its engine, and Firefox
+  runs without a test lane of its own. The application needs cross-origin isolation,
+  `SharedArrayBuffer`, `OffscreenCanvas` and a module worker. Safari, and every browser on iPhone
+  and iPad, does not isolate the page as the editor is served, so they get a page that says which
+  browser to use ([ADR 1257](adr/1257-an-unsupported-browser-is-told-so.md)). Saving to a file needs the File System Access API;
   without it a save is a download.
 - **Open.** Two importers may claim one extension; the first registered wins
   (`packages/shell/src/registries/document-io.ts`).

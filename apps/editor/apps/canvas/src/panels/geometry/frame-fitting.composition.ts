@@ -50,7 +50,7 @@ const M = defineMessages("app.frameFittingComposition", {
   contentToFrame: "Fit content to frame",
   contentToFrameHint: "Stretch the image to the frame's size",
   centerContent: "Center content",
-  centerContentHint: "Keep the image's size, centred in the frame",
+  centerContentHint: "Keep the image's size, centered in the frame",
   frameToContent: "Fit frame to content",
   frameToContentHint: "Resize the frame to the image",
   contentAwareFit: "Content-aware fit",

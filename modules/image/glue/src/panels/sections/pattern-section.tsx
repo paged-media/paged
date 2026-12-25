@@ -4,7 +4,7 @@
 
 import type { ImageSession } from "../../session";
 import { Slider } from "@paged-media/panel-kit";
-import { defineMessages, t } from "@paged-media/strings";
+import { defineMessages, t, formatFixed } from "@paged-media/strings";
 
 import { mono, note, row, sectionTitle } from "./styles";
 
@@ -67,7 +67,7 @@ export function PatternSection({
           value={scale}
           onChange={onScale}
         />
-        <span style={mono}>{scale.toFixed(2)}×</span>
+        <span style={mono}>{formatFixed(scale, 2)}×</span>
         <button
           type="button"
           data-image-fill-pattern

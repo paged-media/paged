@@ -132,7 +132,7 @@ export const M = defineMessages("app.pagesModule", {
   thisSection: "This section",
   sectionRefused: "The section was not started: {reason}",
   previewGated:
-    "Roman numerals, letters and continued numbering show here once the section is started: the engine numbers them.",
+    "Roman numerals, letters and continued numbering show here once the section is started.",
 });
 
 export const MM = defineMessages("app.mastersModule", {
@@ -159,11 +159,7 @@ export const MM = defineMessages("app.mastersModule", {
     "Page {folio} is {w} × {h} pt; {master} is not. It keeps {current}.",
   exceptionAlready: "Page {folio} already uses {master}.",
   includeAnyway: "Apply to page {folio} anyway",
-  overridePolicy: "Local overrides",
-  keepOverrides: "Keep local overrides",
-  dropOverrides: "Remove local overrides",
-  dropOverridesGate:
-    "Not available: the engine keeps a page's local copies when its master changes.",
+  keepOverrides: "Local overrides stay on their pages.",
   overridesKept:
     "{count, plural, one {# local override stays} other {# local overrides stay}} on {pages}.",
   applyTo: "{count, plural, one {Apply to # page} other {Apply to # pages}}",

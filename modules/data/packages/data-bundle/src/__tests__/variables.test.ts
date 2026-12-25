@@ -434,7 +434,9 @@ describe("data_dataset_apply session lane (§9.9)", () => {
     expect(await s.dataSetPayloadBytes()).toBe(0);
     // Nothing was written to the document on any of those paths.
     expect(fake.calls()).toBe(0);
-    expect(s.getState().message).toContain("predates the variables lane");
+    expect(s.getState().message).toContain(
+      "needs a newer version of the data tools",
+    );
   });
 
   it("marks a variable unbound when nothing in this document binds it", async () => {

@@ -80,8 +80,8 @@ export function savePagedContext(
     ...(c.instance.actions.save ? { hostSave: c.instance.actions.save } : {}),
     sourceName:
       client === c.client ? c.sourceName : documentRecordOf(scope).sourceName(),
-    // Editor ADR 1248 — an imported source's first save asks where its
-    // `.paged` goes (the Save a working copy dialog, else the picker).
+    // Editor ADR 1203 — the first save of a document with no destination
+    // asks where its `.paged` goes (the Save a working copy dialog, else the picker).
     chooseDestination: chooseSaveDestination,
     mode,
   };
@@ -115,6 +115,7 @@ export function registerSaveDoors(
       c.failed(t(M.save), err),
     );
   const unregister = setSaveDoors(c.instance.scope, {
+    hostStores: c.instance.actions.save !== undefined,
     retry: run("retry"),
     overwrite: run("overwrite"),
     toLibrary: (name) =>

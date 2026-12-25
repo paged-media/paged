@@ -23,6 +23,10 @@
 // shows each path segment through them (`menuLabel`). The words of the
 // routes they replaced stay defined where they were: search finds a moved
 // row by its old path in every language (`menuSearchAliases`).
+//
+// A segment is a row's public address and keeps its spelling; the words may
+// differ from it, so one thing has one name on every route (UX review,
+// 2026-12-24): Document setup…, Keyboard shortcuts, All panels….
 
 import { defineMessages } from "@paged-media/strings";
 
@@ -44,8 +48,8 @@ defineMessages("menu", {
   Application: "Application",
   "Keep modifier hints visible": "Keep modifier hints visible",
   "Customize quick controls": "Customize quick controls",
-  Shortcuts: "Shortcuts",
-  "Document setup": "Document setup",
+  Shortcuts: "Keyboard shortcuts",
+  "Document setup": "Document setup…",
   Publication: "Publication",
   "More shapes": "More shapes",
   "Table…": "Table…",
@@ -104,7 +108,7 @@ defineMessages("menu", {
   "Grids and snapping": "Grids and snapping",
   "Guides and grid preferences…": "Guides and grid preferences…",
   Diagnostics: "Diagnostics",
-  "Find panel…": "Find panel…",
+  "Find panel…": "All panels…",
   "Reset current workspace…": "Reset current workspace…",
   "Search commands…": "Search commands…",
   Guides: "Guides",

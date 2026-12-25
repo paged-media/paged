@@ -38,6 +38,7 @@ import type {
 } from "@paged-media/client";
 import {
   canChooseFolder,
+  documentTitleOf,
   folderIsEmpty,
   ModalDialog,
   ModalDialogTitle,
@@ -69,7 +70,7 @@ const M = defineMessages("app.packageDialog", {
   fonts:
     "Fonts · {copied} of {count, plural, one {# family} other {# families}}",
   rights: "Fonts · Review rights",
-  restricted: "{face}: its licence restricts copying. It is not collected.",
+  restricted: "{face}: its license restricts copying. It is not collected.",
   fontMissing:
     "{family}: this editor holds no face of it. It is not collected.",
   missing: "{file} is missing. Relink it before collecting files.",
@@ -100,7 +101,7 @@ type Phase =
 
 /** The document's name, the package's files are named after. */
 function baseName(source: string | null): string {
-  return (source ?? "document").replace(/\.[a-z0-9]+$/i, "") || "document";
+  return documentTitleOf(null, source);
 }
 
 /** The dialog body, loaded the first time File ▸ Package… opens it

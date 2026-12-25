@@ -120,6 +120,7 @@ import type {
   GesturePressResult,
   EditScope,
   PdfExportResult,
+  ColorComputeArgs,
 } from "./client-impl/api";
 import { ClientCore, detachedCore } from "./client-impl/core";
 import {
@@ -973,6 +974,12 @@ export class CanvasClient {
     return this.core.fatal;
   }
 
+  /** True when {@link failure} is that the engine never ran: its worker or
+   *  its wasm did not load, or does not fit this build. */
+  get failedToStart(): boolean {
+    return this.core.fatal !== null && !this.core.shared.answered;
+  }
+
   /** Notified once, when the worker can no longer answer: every pending
    *  request has been rejected, and every later one rejects at once. The
    *  editor ends its gestures and says so (the interaction contract's
@@ -1026,14 +1033,7 @@ export class CanvasClient {
    * the value routes through CMYK), and the out-of-gamut verdict
    * against the active CMYK working space.
    */
-  async colorCompute(args: {
-    space: string;
-    value: number[];
-    tint?: number | null;
-    model?: string | null;
-    alternateSpace?: string | null;
-    alternateValue?: number[] | null;
-  }): Promise<{
+  async colorCompute(args: ColorComputeArgs): Promise<{
     rgbHex: string;
     cmyk: [number, number, number, number] | null;
     outOfGamut: boolean;

@@ -114,3 +114,9 @@ unit, how wide each column is and how much width lies between the inside and out
 ("Columns 54 mm wide · 174 mm between the margins"); when the columns no longer fit it says what
 the gutters need against that width, keeps the typed value and holds Create back, as decision 3
 does. Test: `packages/shell/test/chrome/new-document-dialog.dom.test.tsx` (DL-13.01).
+
+## Amendment (2026-12-24): a first visit starts from the presets
+
+With nothing remembered the dialog opens on Print, not Custom, with the same default setup in its
+fields. On Letter every length a preset fills in is a round one in inches (a 0.25 in gutter, not
+5 mm shown as 0.197 in).

@@ -416,7 +416,7 @@ One scenario per gesture family, plus the nasty cross-cutting ones:
 | E2E-11 | Pointer capture loss: alt-tab (window blur) mid-drag → gesture aborted, no stuck state                                                                   |
 | E2E-12 | Reload after commits → backend round-trip → document identical                                                                                           |
 
-Browser matrix: **Chrome with WebGPU only** for now — it is the sole supported target and must work perfectly. Firefox/Safari are explicitly deferred (see §8.2); no CI time is spent on them.
+Browser matrix: **Chrome with WebGPU only** for now — it is the sole supported target and must work perfectly. Firefox/Safari are explicitly deferred (see §8.2); no CI time is spent on them. What a browser that cannot run the editor sees is [ADR 1257](../adr/1257-an-unsupported-browser-is-told-so.md).
 
 ---
 

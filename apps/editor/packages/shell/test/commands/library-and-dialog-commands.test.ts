@@ -192,7 +192,10 @@ describe("the commands that open a surface", () => {
     covers("command:paged.file.exportPdf");
     exportPdfCalls.length = 0;
     const fake = createFakeShellEditor();
-    const r = createCommandRegistry(() => fake.shell);
+    const r = createCommandRegistry(() => ({
+      ...fake.shell,
+      document: { handle: { pageCount: 1 } },
+    }));
     r.register(buildExportPdfCommand());
     await r.invoke("paged.file.exportPdf");
     expect(exportPdfCalls).toEqual(["open"]);

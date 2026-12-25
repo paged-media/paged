@@ -27,6 +27,8 @@
 // Nothing here evaluates or paginates: the summary counts the blocks the
 // engine's paginator placed.
 
+import { t as say } from "@paged-media/strings";
+import { ENGINE } from "./messages";
 import type { BundleHost, ElementId, PageId } from "@paged-media/plugin-api";
 
 import type { DataEngineLike } from "./engine";
@@ -160,15 +162,15 @@ export interface RecordTemplateContext {
 const errText = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
 
-const NO_LANE = "this data engine has no template library (rebuild it)";
-
 export function recordTemplateMethods(
   ctx: RecordTemplateContext,
 ): RecordTemplateMethods {
   async function engine(): Promise<DataEngineLike | string> {
     try {
       const e = await ctx.ensureEngine();
-      return typeof e.template_library === "function" ? e : NO_LANE;
+      return typeof e.template_library === "function"
+        ? e
+        : say(ENGINE.outdated);
     } catch (err) {
       return `engine unavailable: ${errText(err)}`;
     }

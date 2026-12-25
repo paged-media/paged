@@ -180,7 +180,7 @@ export function BoundsInput(props: BoundsInputProps) {
               />
               <span
                 aria-hidden="true"
-                className="text-[8.5px] text-center text-muted-foreground select-none"
+                className="text-[length:var(--dock-text-2)] text-center text-muted-foreground select-none"
               >
                 {labels[idx]}
               </span>

@@ -78,7 +78,7 @@ const M = defineMessages("image.maskingPanel", {
   blackMatte: "Black matte",
   whiteMatte: "White matte",
   quickMaskPreview: "Quick Mask",
-  ok: "OK",
+  ok: "Apply",
   cancel: "Cancel",
   colorRangeNote:
     "Sampled colors select by their distance in Lab, so a fuzziness of F " +

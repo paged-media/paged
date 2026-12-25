@@ -223,6 +223,8 @@ export async function openFile(
   },
 ): Promise<void> {
   if (refusedEmpty(editor, file, FEEDBACK_ACTIONS.open, sinks)) return;
+  const head = await headOf(editor, file, FEEDBACK_ACTIONS.open, sinks);
+  if (!head) return;
   const nothingOpen = !hasDocument(editor);
   // Open already (editor ADR 1250, decision 9): its tab is shown.
   const open = sinks.again ? null : await sessionOfFile(editor.scope, file);
@@ -258,7 +260,7 @@ export async function openFile(
   // UXI-FIL-001 — a file the engine would only fail on (a .txt, a
   // truncated or renamed package) is refused before anything is asked or
   // reset: the open document stays as it was, and the reason is visible.
-  if (!(await isPackage(file))) {
+  if (!isPackage(head)) {
     sinks.pushWarning(t(LOAD.notAPackage, { name: file.name }));
     sinks.setStatus(`open failed: ${file.name} is no package`);
     return;
@@ -419,6 +421,7 @@ export async function dropFile(
     (editor.registries.commands.offered?.(PLACE_DROPPED_COMMAND) ?? true)
   ) {
     if (refusedEmpty(editor, file, FEEDBACK_ACTIONS.place, sinks)) return;
+    if (!(await headOf(editor, file, FEEDBACK_ACTIONS.place, sinks))) return;
     const payload: PlaceDropPayload = {
       file: {
         name: file.name,
@@ -461,9 +464,38 @@ function refusedEmpty(
   return true;
 }
 
+/** The first bytes of `file`, or null when the platform cannot read it (it
+ *  was moved or renamed since it was chosen, a cloud file that is not here,
+ *  access that ended), which is reported like any failed open. */
+function headOf(
+  editor: PagedEditor,
+  file: File,
+  action: string,
+  sinks: { setStatus: (s: string) => void },
+): Promise<Uint8Array | null> {
+  return file
+    .slice(0, 4)
+    .arrayBuffer()
+    .then(
+      (bytes) => new Uint8Array(bytes),
+      (err: unknown) => {
+        operationFeedbackOf(editor.scope).report({
+          action: t(action, { name: file.name }),
+          outcome: "recoverable-failure",
+          reason: t(FEEDBACK_ACTIONS.unreadableReason),
+          document: "unchanged",
+          detail: String(err),
+          key: openFailureKey(file.name),
+          source: "paged.open",
+        });
+        sinks.setStatus(`open failed: ${file.name} could not be read`);
+        return null;
+      },
+    );
+}
+
 /** A ZIP's first bytes: `.paged` and `.idml` are both ZIP packages. */
-async function isPackage(file: Blob): Promise<boolean> {
-  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+function isPackage(head: Uint8Array): boolean {
   return (
     head.length === 4 &&
     head[0] === 0x50 &&
@@ -506,6 +538,7 @@ export async function dropFileAs(
         return;
       }
       if (refusedEmpty(editor, file, FEEDBACK_ACTIONS.place, sinks)) return;
+      if (!(await headOf(editor, file, FEEDBACK_ACTIONS.place, sinks))) return;
       const payload: PlaceDropPayload = {
         file: {
           name: file.name,

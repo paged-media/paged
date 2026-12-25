@@ -29,7 +29,13 @@ import type {
   RouteContribution,
 } from "@paged-media/shell";
 
-import { isPlaced, placed, placementOf, scopeOf } from "@paged-media/shell";
+import {
+  commandNeeds,
+  isPlaced,
+  placed,
+  placementOf,
+  scopeOf,
+} from "@paged-media/shell";
 import { openCoreCommand } from "./core-command-dialog";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -382,6 +388,8 @@ export function buildCoreCommandEntries(): CommandContribution[] {
       title: e.title,
       category:
         placementOf(entryCommandId(e.op))?.path.split("/")[0] ?? "Document",
+      // Every one of them writes into the open document.
+      applicability: commandNeeds("document"),
       handler: (paged: unknown) =>
         openCoreCommand(scopeOf(paged), e.op, e.prefill ?? {}, {
           title: e.title,
