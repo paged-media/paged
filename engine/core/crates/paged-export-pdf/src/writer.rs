@@ -158,7 +158,7 @@ pub struct DocState {
     /// Interned ExtGState dicts keyed by their canonical encoding.
     pub gs_pool: BTreeMap<String, Ref>,
     /// The pictures written, so one placed again is named again.
-    pub(crate) images: crate::image::ImagePool,
+    pub(crate) images: crate::picture::ImagePool,
     /// Interned Separation colour spaces keyed by colorant name.
     pub separation_pool: BTreeMap<String, Ref>,
     /// The font subset pool (glyph usage accumulated across pages,
@@ -267,7 +267,7 @@ impl DocState {
             icc_refs: BTreeMap::new(),
             icc_streams: BTreeMap::new(),
             gs_pool: BTreeMap::new(),
-            images: crate::image::ImagePool::default(),
+            images: crate::picture::ImagePool::default(),
             separation_pool: BTreeMap::new(),
             fonts: FontPool::default(),
             symbol_forms: BTreeMap::new(),

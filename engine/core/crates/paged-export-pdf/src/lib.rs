@@ -42,6 +42,7 @@ pub mod marks;
 pub mod output_condition;
 pub mod page;
 pub mod path;
+mod picture;
 pub mod text;
 pub mod transparency;
 pub mod writer;
@@ -967,6 +968,14 @@ impl ExportSession {
             return Err(ExportError::SessionState("no pages remaining"));
         };
         let page = &input.doc.pages[page_index];
+        #[cfg(not(target_arch = "wasm32"))]
+        picture::prepare_ahead(
+            &mut self.state,
+            self.page_indices[self.next..]
+                .iter()
+                .map(|i| &input.doc.pages[*i].list),
+            &input.options.images,
+        );
         // Engine ADR 1357 — the page as output draws it: `[Black]` overprints
         // where the document says so.
         let list = paged_compose::overprint_black(&page.list);

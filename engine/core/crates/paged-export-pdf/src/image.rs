@@ -32,19 +32,18 @@ use paged_compose::DecodedImage;
 use pdf_writer::{Finish, Name, Ref};
 
 use crate::writer::DocState;
-use crate::ExportDiagnostic;
 
 // The JPEG facts a DCT passthrough needs come from paged-raster, the
 // engine's one reader of image bytes (ADR 1005, C5).
 
-fn is_jpeg(bytes: &[u8]) -> bool {
+pub(crate) fn is_jpeg(bytes: &[u8]) -> bool {
     paged_raster::sniff(bytes) == Some(paged_raster::Format::Jpeg)
 }
 
 /// Component count from the JPEG SOF header (1 = gray, 3 = YCbCr/RGB,
 /// 4 = CMYK/YCCK). Determines the /ColorSpace a DCT passthrough must
 /// carry — tagging a CMYK JPEG as RGB renders garbage.
-fn jpeg_components(bytes: &[u8]) -> Option<u8> {
+pub(crate) fn jpeg_components(bytes: &[u8]) -> Option<u8> {
     paged_raster::jpeg_header(bytes).map(|h| h.components)
 }
 
@@ -55,13 +54,13 @@ fn jpeg_components(bytes: &[u8]) -> Option<u8> {
 /// every such image prints near-black — measured 2026-09-06 on the
 /// annual's page 73, where the CMYK apples came out as a dark slab
 /// while InDesign's own export showed the fruit.
-fn jpeg_has_adobe_marker(bytes: &[u8]) -> bool {
+pub(crate) fn jpeg_has_adobe_marker(bytes: &[u8]) -> bool {
     paged_raster::jpeg_header(bytes).is_some_and(|h| h.adobe_transform.is_some())
 }
 
 /// /N for an ICC stream, from the profile header's data colour
 /// space field (bytes 16..20).
-fn icc_component_count(icc: &[u8]) -> i32 {
+pub(crate) fn icc_component_count(icc: &[u8]) -> i32 {
     match icc.get(16..20) {
         Some(b"CMYK") => 4,
         Some(b"GRAY") => 1,
@@ -89,17 +88,17 @@ pub(crate) fn icc_channels(icc: &[u8]) -> Option<i32> {
 }
 
 /// A picture's own CMYK samples, as an image XObject takes them.
-struct NativeCmyk {
+pub(crate) struct NativeCmyk {
     /// 8 or 16.
-    bits: i32,
+    pub(crate) bits: i32,
     /// The inks, four a pixel, big-endian at 16 bits.
-    inks: Vec<u8>,
+    pub(crate) inks: Vec<u8>,
     /// The alpha at the same depth, one sample a pixel, when the picture
     /// has one that is not opaque throughout.
-    alpha: Option<Vec<u8>>,
+    pub(crate) alpha: Option<Vec<u8>>,
     /// The inks are multiplied by the alpha (TIFF's associated alpha):
     /// written as they are, with the soft mask's `/Matte` saying so.
-    premultiplied: bool,
+    pub(crate) premultiplied: bool,
 }
 
 /// The samples of a picture the file holds as 8 or 16-bit CMYK, in the
@@ -116,7 +115,7 @@ struct NativeCmyk {
 /// alpha out would round every ink. PDF states the same thing with a
 /// soft mask's `/Matte` (the colour the image was blended with; no ink
 /// here), and the consumer divides, as paged-raster does for the screen.
-fn native_cmyk(img: &DecodedImage) -> Option<NativeCmyk> {
+pub(crate) fn native_cmyk(img: &DecodedImage) -> Option<NativeCmyk> {
     use paged_raster::{Alpha, ColorModel, Samples};
     if img.encoded.is_empty() {
         return None;
@@ -166,15 +165,10 @@ fn native_cmyk(img: &DecodedImage) -> Option<NativeCmyk> {
     })
 }
 
-/// One 8-bit grey FlateDecode image holding `alpha`, for an `/SMask`.
-fn write_alpha_mask(state: &mut DocState, alpha: &[u8], width: u32, height: u32) -> Ref {
-    write_alpha_mask_at(state, alpha, width, height, 8, None)
-}
-
-/// A grey FlateDecode image holding `alpha` at `bits` a sample
+/// A grey FlateDecode image holding `alpha`, deflated, at `bits` a sample
 /// (big-endian at 16), for an `/SMask`. `matte` is the colour, in the
 /// parent picture's space, that picture's samples were blended with.
-fn write_alpha_mask_at(
+pub(crate) fn write_alpha_mask_at(
     state: &mut DocState,
     alpha: &[u8],
     width: u32,
@@ -183,8 +177,7 @@ fn write_alpha_mask_at(
     matte: Option<&[f32]>,
 ) -> Ref {
     let r = state.refs.alloc();
-    let data = flate(alpha);
-    let mut x = state.pdf.image_xobject(r, &data);
+    let mut x = state.pdf.image_xobject(r, alpha);
     x.width(width as i32);
     x.height(height as i32);
     x.bits_per_component(bits);
@@ -258,11 +251,11 @@ pub(crate) fn cmyk_working_space(state: &mut DocState, profile: &[u8]) -> Ref {
 
 /// The document's CMYK profile, when one is configured and is a CMYK
 /// profile: what an untagged CMYK picture is tagged with.
-fn usable_cmyk_working(profile: Option<&[u8]>) -> Option<&[u8]> {
+pub(crate) fn usable_cmyk_working(profile: Option<&[u8]>) -> Option<&[u8]> {
     profile.filter(|icc| icc_channels(icc) == Some(4))
 }
 
-fn flate(data: &[u8]) -> Vec<u8> {
+pub(crate) fn flate(data: &[u8]) -> Vec<u8> {
     let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
     let _ = enc.write_all(data);
     enc.finish().unwrap_or_default()
@@ -338,7 +331,10 @@ pub(crate) fn image_kind(img: &DecodedImage) -> ImageKind {
 }
 
 /// The target and threshold `options` give a picture of `kind`.
-fn kind_settings(options: &crate::ImageOptions, kind: ImageKind) -> (Option<f32>, Option<f32>) {
+pub(crate) fn kind_settings(
+    options: &crate::ImageOptions,
+    kind: ImageKind,
+) -> (Option<f32>, Option<f32>) {
     match kind {
         ImageKind::Colour => (options.downsample_ppi, options.downsample_above_ppi),
         ImageKind::Grey => match options.gray_downsample_ppi {
@@ -354,7 +350,7 @@ fn kind_settings(options: &crate::ImageOptions, kind: ImageKind) -> (Option<f32>
 
 /// More than 256 distinct colours: a continuous-tone picture, which the
 /// automatic compression JPEG-encodes.
-fn continuous_tone(rgb: &[u8]) -> bool {
+pub(crate) fn continuous_tone(rgb: &[u8]) -> bool {
     let mut seen = std::collections::HashSet::new();
     for px in rgb.as_chunks::<3>().0 {
         if seen.insert(*px) && seen.len() > 256 {
@@ -365,7 +361,7 @@ fn continuous_tone(rgb: &[u8]) -> bool {
 }
 
 /// `rgb` as a baseline JPEG at `quality`.
-fn jpeg_bytes(rgb: &[u8], w: u32, h: u32, quality: u8) -> Option<Vec<u8>> {
+pub(crate) fn jpeg_bytes(rgb: &[u8], w: u32, h: u32, quality: u8) -> Option<Vec<u8>> {
     jpeg_of(rgb, w, h, paged_raster::ColorModel::Rgb, quality)
 }
 
@@ -388,347 +384,6 @@ fn jpeg_of(
         },
     )
     .ok()
-}
-
-/// The picture XObjects of a file. Two placements share one when their
-/// pictures hold the same bytes, convert the same way and are written at
-/// the same size: a logo on every page is encoded and stored once.
-#[derive(Default)]
-pub(crate) struct ImagePool(std::collections::BTreeMap<ImageKey, Vec<(DecodedImage, Ref)>>);
-
-/// What tells most pictures apart without reading them: the size, the
-/// length of their bytes, encoded and decoded, and the size written.
-type ImageKey = (u32, u32, usize, usize, Option<(u32, u32)>);
-
-impl ImagePool {
-    fn key(img: &DecodedImage, written: Option<(u32, u32)>) -> ImageKey {
-        (
-            img.width,
-            img.height,
-            img.encoded.len(),
-            img.rgba.len(),
-            written,
-        )
-    }
-
-    fn get(&self, img: &DecodedImage, written: Option<(u32, u32)>) -> Option<Ref> {
-        let same = |a: &[u8], b: &[u8]| std::ptr::eq(a, b) || a == b;
-        self.0
-            .get(&Self::key(img, written))?
-            .iter()
-            .find(|(p, _)| {
-                p.rendering == img.rendering
-                    && p.icc == img.icc
-                    && same(&p.encoded, &img.encoded)
-                    && same(&p.rgba, &img.rgba)
-            })
-            .map(|(_, r)| *r)
-    }
-
-    /// The picture's buffers are shared, not copied.
-    fn put(&mut self, img: &DecodedImage, written: Option<(u32, u32)>, r: Ref) {
-        self.0
-            .entry(Self::key(img, written))
-            .or_default()
-            .push((img.clone(), r));
-    }
-}
-
-/// Write one picture, or name the XObject of the same one written before.
-pub fn write_image(
-    state: &mut DocState,
-    img: &DecodedImage,
-    image_index: u32,
-    placed_size_pt: Option<(f32, f32)>,
-    options: &crate::ImageOptions,
-    // The document's CMYK profile (`ExportProfiles::cmyk_working`).
-    cmyk_working: Option<&[u8]>,
-    diagnostics: &mut Vec<ExportDiagnostic>,
-) -> Option<Ref> {
-    // Downsampling (off by default): when the placed resolution exceeds
-    // the kind's threshold, resample.
-    let (target, above) = kind_settings(options, image_kind(img));
-    let downsample_to =
-        downsample_target_above(img.width, img.height, placed_size_pt, target, above);
-    if let Some(r) = state.images.get(img, downsample_to) {
-        return Some(r);
-    }
-    let r = encode_image(
-        state,
-        img,
-        image_index,
-        downsample_to,
-        options,
-        cmyk_working,
-        diagnostics,
-    )?;
-    state.images.put(img, downsample_to, r);
-    Some(r)
-}
-
-/// Write one picture at its own size or resampled to `downsample_to`.
-fn encode_image(
-    state: &mut DocState,
-    img: &DecodedImage,
-    image_index: u32,
-    downsample_to: Option<(u32, u32)>,
-    options: &crate::ImageOptions,
-    // The document's CMYK profile (`ExportProfiles::cmyk_working`).
-    cmyk_working: Option<&[u8]>,
-    diagnostics: &mut Vec<ExportDiagnostic>,
-) -> Option<Ref> {
-    // Engine ADR 1335 — PDF/X-1a: no ICC-based colour and no RGB, so
-    // pictures are DeviceCMYK or DeviceGray, RGB pixels converted to the
-    // output intent; PDF/X-1a and X-3: no soft mask (a picture with alpha
-    // is flattened before it gets here).
-    let device = state.device_cmyk.clone();
-    let flat = state.standard.forbids_transparency();
-    // Engine ADR 1377 — the sRGB destination writes every picture as RGB;
-    // a picture's own profile is kept unless the file tags nothing, and
-    // an untagged CMYK one wears the document's CMYK profile only when
-    // the file tags its CMYK.
-    let srgb = state.srgb_destination;
-    let keep_icc = state.icc_profiles.pictures();
-    let cmyk_working = if device.is_some() || !state.icc_profiles.cmyk_fills() {
-        None
-    } else {
-        usable_cmyk_working(cmyk_working)
-    };
-    // The DCT passthrough is skipped for a resampled picture.
-    let compression = options.compression;
-
-    // DCT passthrough — the original bytes, verbatim (under PDF/X-1a only
-    // a CMYK or grey JPEG: an RGB one is converted below). Zip
-    // compression decodes it.
-    let jpeg_components_now = (downsample_to.is_none()
-        && compression != crate::ImageCompression::Zip
-        && !img.encoded.is_empty()
-        && is_jpeg(&img.encoded))
-    .then(|| jpeg_components(&img.encoded).unwrap_or(3));
-    let passes = |c: &u8| match (&device, srgb) {
-        (Some(_), _) => matches!(c, 1 | 4),
-        (None, true) => matches!(c, 1 | 3),
-        (None, false) => true,
-    };
-    if let Some(components) = jpeg_components_now.filter(passes) {
-        // ICC stream first (separate borrow), then the XObject.
-        let icc_ref = img
-            .icc
-            .as_ref()
-            .filter(|icc| !icc.is_empty() && device.is_none() && keep_icc)
-            .map(|icc| write_icc(state, icc));
-        // A CMYK JPEG without a profile is in the document's CMYK.
-        let working_ref = match (icc_ref, components, cmyk_working) {
-            (None, 4, Some(profile)) => Some(cmyk_working_space(state, profile)),
-            _ => None,
-        };
-        let img_ref = state.refs.alloc();
-        let mut x = state.pdf.image_xobject(img_ref, &img.encoded);
-        x.width(img.width as i32);
-        x.height(img.height as i32);
-        x.bits_per_component(8);
-        // Colour space from the SOF component count — CMYK JPEGs
-        // pass through as DeviceCMYK (viewers honour the in-stream
-        // Adobe APP14 transform), gray as DeviceGray. ICC tagging
-        // when the decode retained a profile.
-        match icc_ref {
-            Some(r) => {
-                x.color_space().icc_based(r);
-            }
-            None => match components {
-                4 => match working_ref {
-                    Some(space) => {
-                        x.pair(Name(b"ColorSpace"), space);
-                    }
-                    None => {
-                        x.color_space().device_cmyk();
-                    }
-                },
-                1 => {
-                    x.color_space().device_gray();
-                }
-                _ => {
-                    x.color_space().device_rgb();
-                }
-            },
-        }
-        if components == 4 && jpeg_has_adobe_marker(&img.encoded) {
-            x.decode([1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0]);
-        }
-        x.filter(pdf_writer::Filter::DctDecode);
-        x.finish();
-        return Some(img_ref);
-    }
-
-    // A CMYK picture keeps its inks: the file's own samples, tagged
-    // with the picture's CMYK profile when it carries one, with the
-    // document's when that is configured, and DeviceCMYK otherwise.
-    if downsample_to.is_none() && !srgb {
-        if let Some(native) = native_cmyk(img) {
-            let matte = native.premultiplied.then_some(&[0.0f32; 4][..]);
-            let smask_ref = native.alpha.as_ref().filter(|_| !flat).map(|alpha| {
-                write_alpha_mask_at(state, alpha, img.width, img.height, native.bits, matte)
-            });
-            let icc_ref = img
-                .icc
-                .as_ref()
-                .filter(|icc| icc_channels(icc) == Some(4) && device.is_none() && keep_icc)
-                .map(|icc| write_icc(state, icc));
-            let working_ref = match (icc_ref, cmyk_working) {
-                (None, Some(profile)) => Some(cmyk_working_space(state, profile)),
-                _ => None,
-            };
-            let img_ref = state.refs.alloc();
-            let data = flate(&native.inks);
-            let mut x = state.pdf.image_xobject(img_ref, &data);
-            x.width(img.width as i32);
-            x.height(img.height as i32);
-            x.bits_per_component(native.bits);
-            match (icc_ref, working_ref) {
-                (Some(r), _) => {
-                    x.color_space().icc_based(r);
-                }
-                (None, Some(space)) => {
-                    x.pair(Name(b"ColorSpace"), space);
-                }
-                (None, None) => {
-                    x.color_space().device_cmyk();
-                }
-            }
-            x.filter(pdf_writer::Filter::FlateDecode);
-            if let Some(s) = smask_ref {
-                x.s_mask(s);
-            }
-            x.finish();
-            return Some(img_ref);
-        }
-    }
-
-    // Flate path from decoded RGBA (lazy-decode when only encoded
-    // bytes exist — mirror the rasterizer's fallback).
-    let rgba: bytes::Bytes = if !img.rgba.is_empty() {
-        img.rgba.clone()
-    } else if !img.encoded.is_empty() {
-        match decode_encoded_rgba(img) {
-            Some(rgba) => rgba,
-            None => {
-                diagnostics.push(ExportDiagnostic::ImageMissingBytes { image_index });
-                return None;
-            }
-        }
-    } else {
-        diagnostics.push(ExportDiagnostic::ImageMissingBytes { image_index });
-        return None;
-    };
-
-    let n = (img.width as usize) * (img.height as usize);
-    if rgba.len() < n * 4 {
-        diagnostics.push(ExportDiagnostic::ImageMissingBytes { image_index });
-        return None;
-    }
-
-    // Bicubic resample to the downsampling target (Catmull-Rom),
-    // premultiplied as every engine resample is.
-    let (out_w, out_h, rgba) = match downsample_to {
-        Some((w, h)) => {
-            let resized = paged_resample::resize_rgba8(
-                &rgba,
-                img.width,
-                img.height,
-                w,
-                h,
-                paged_resample::Filter::CatmullRom,
-            )
-            .ok()?;
-            (w, h, bytes::Bytes::from(resized))
-        }
-        None => (img.width, img.height, rgba),
-    };
-
-    let n = (out_w as usize) * (out_h as usize);
-    let mut rgb = Vec::with_capacity(n * 3);
-    let mut alpha = Vec::with_capacity(n);
-    let mut has_alpha = false;
-    for px in rgba.as_chunks::<4>().0 {
-        if flat && px[3] != 255 {
-            // No soft mask in PDF/X-1a or X-3: what is left of an alpha
-            // after flattening composites over the paper.
-            let a = px[3] as u32;
-            for c in &px[..3] {
-                rgb.push(((*c as u32 * a + (255 - a) * 255 + 127) / 255).min(255) as u8);
-            }
-            continue;
-        }
-        rgb.extend_from_slice(&px[..3]);
-        alpha.push(px[3]);
-        if px[3] != 255 {
-            has_alpha = true;
-        }
-    }
-
-    let smask_ref = has_alpha.then(|| write_alpha_mask(state, &alpha, out_w, out_h));
-
-    // PDF/X-1a: the pixels in the output intent's CMYK.
-    if let Some(device) = device {
-        let cmyk: Vec<u8> = device
-            .rgb8(rgb.as_chunks::<3>().0)
-            .into_iter()
-            .flatten()
-            .collect();
-        let img_ref = state.refs.alloc();
-        let data = flate(&cmyk);
-        let mut x = state.pdf.image_xobject(img_ref, &data);
-        x.width(out_w as i32);
-        x.height(out_h as i32);
-        x.bits_per_component(8);
-        x.color_space().device_cmyk();
-        x.filter(pdf_writer::Filter::FlateDecode);
-        x.finish();
-        return Some(img_ref);
-    }
-
-    // The pixels are RGBA from the decode — a CMYK source profile
-    // would mis-tag them, so only ICC-tag when the profile is RGB.
-    let icc_ref = img
-        .icc
-        .as_ref()
-        .filter(|icc| !icc.is_empty() && icc_component_count(icc) == 3 && keep_icc)
-        .map(|icc| write_icc(state, icc));
-    // Engine ADR 1355 — a JPEG where the compression asks for one.
-    let jpeg = match compression {
-        crate::ImageCompression::Jpeg => true,
-        crate::ImageCompression::Auto => continuous_tone(&rgb),
-        _ => false,
-    }
-    .then(|| jpeg_bytes(&rgb, out_w, out_h, options.jpeg_quality.unwrap_or(90)))
-    .flatten();
-    let img_ref = state.refs.alloc();
-    let data = match &jpeg {
-        Some(bytes) => bytes.clone(),
-        None => flate(&rgb),
-    };
-    let mut x = state.pdf.image_xobject(img_ref, &data);
-    x.width(out_w as i32);
-    x.height(out_h as i32);
-    x.bits_per_component(8);
-    match icc_ref {
-        Some(r) => {
-            x.color_space().icc_based(r);
-        }
-        None => {
-            x.color_space().device_rgb();
-        }
-    }
-    x.filter(if jpeg.is_some() {
-        pdf_writer::Filter::DctDecode
-    } else {
-        pdf_writer::Filter::FlateDecode
-    });
-    if let Some(s) = smask_ref {
-        x.s_mask(s);
-    }
-    x.finish();
-    Some(img_ref)
 }
 
 /// Engine ADR 1336 — a flattened region's image: CMYK as the flattener
@@ -779,13 +434,13 @@ pub(crate) fn write_region_raster(
 /// rendering intent): a TIFF or PSD converts through its embedded profile
 /// instead of arriving as `image`'s RGB guess. PNG, WebP and the other
 /// formats `image` reads decode to the same bytes as before.
-fn decode_encoded_rgba(img: &DecodedImage) -> Option<bytes::Bytes> {
+pub(crate) fn decode_encoded_rgba(img: &DecodedImage) -> Option<bytes::Bytes> {
     let conv = paged_raster::PagedColour::new(img.rendering.unwrap_or_default());
     paged_raster::decode_rgba8_at_with(&img.encoded, img.width, img.height, &conv)
         .map(bytes::Bytes::from)
 }
 
-fn write_icc(state: &mut DocState, icc: &[u8]) -> Ref {
+pub(crate) fn write_icc(state: &mut DocState, icc: &[u8]) -> Ref {
     state.icc_stream(icc, icc_component_count(icc))
 }
 
