@@ -37,6 +37,12 @@ pixels; `paged_raster::encode` writes PNG and JPEG with the resolution and a pro
    JPEG, `antiAlias: false` (the rasteriser always smooths), pages named twice, and an item
    with page options are refused before anything is drawn.
 
+5. **Several images.** The session draws one image at a time; up to four drawn images are
+   compressed and written beside it on threads of their own. The files are the ones a single
+   thread writes, and they are told in page order (`tests/it/render_all.rs`). Compressing and
+   writing took two thirds of the time, so a many-page `--all` takes about half as long, for
+   about 10 % more memory.
+
 ## Consequences
 
 - Plug-ins reach the same path through `host.render.snapshot` (format, clip, background,

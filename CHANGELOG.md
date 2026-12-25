@@ -48,6 +48,8 @@ repeated here.
 - **PDF export:** about three times faster from the command line on a document with photographs
   (one layout instead of two, pictures compressed on several cores), and a picture placed several
   times is stored once.
+- **Command line:** `paged render --all` takes about half the time: pages are compressed and written
+  while the next ones are drawn.
 - **Editor:** exporting a job that was just checked hands over the checked PDF instead of writing it
   again. The press preset no longer takes whichever profile is registered first.
 - **Extension SDK:** `API_VERSION` is `0.<generation>.<revision>` and moves with the
