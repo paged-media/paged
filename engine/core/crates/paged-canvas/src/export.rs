@@ -70,7 +70,9 @@ impl FontByteSource for OwnedFontBytes {
 
 /// One in-flight export, parked on the worker between messages.
 pub struct CanvasExportSession {
-    built: paged_renderer::BuiltDocument,
+    /// Shared with the model's cache (`CanvasModel::export_build`): a check
+    /// and the export after it, or a snapshot, read one build.
+    built: std::rc::Rc<paged_renderer::BuiltDocument>,
     fonts: OwnedFontBytes,
     palette: paged_model::Graphic,
     cmm: paged_color::IccCmm,
@@ -112,7 +114,7 @@ impl CanvasExportSession {
         // (stable command indices), proof state ignored (export uses
         // the WORKING space, never the proof simulation).
         let built = model
-            .build_for_export()
+            .export_build()
             .map_err(|e| format!("export build failed: {e}"))?;
         if wire.heading_outline {
             options.bookmarks = pdf_heading_outline(model.scene(), &built);
