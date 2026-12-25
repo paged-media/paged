@@ -31,15 +31,27 @@ import { Emitter } from "./events.js";
 import { attachInput, type InputOptions } from "./input.js";
 import {
   adaptSession,
+  type SessionDiagnostic,
   type SessionDiagnostics,
   type SessionPagesLayout,
   type SessionRaster,
   type ViewerSessionApi,
   type ViewerSessionLike,
 } from "./session.js";
+import { isEngineTrap } from "./trap.js";
 
-/** Structured load/init failure. */
-export type ViewerErrorCode = "PARSE_ERROR" | "UNSUPPORTED" | "GPU_UNAVAILABLE";
+/**
+ * Structured failure. `ENGINE_FAILED` is fatal: the engine stopped in the
+ * middle of a call, the viewer draws no more and refuses every later call;
+ * create a new page (or a new wasm instance) to go on. `DISPOSED` answers a
+ * call that needs a result after `dispose()`.
+ */
+export type ViewerErrorCode =
+  | "PARSE_ERROR"
+  | "UNSUPPORTED"
+  | "GPU_UNAVAILABLE"
+  | "ENGINE_FAILED"
+  | "DISPOSED";
 
 export class ViewerError extends Error {
   readonly code: ViewerErrorCode;
@@ -65,7 +77,8 @@ export class ViewerError extends Error {
 export type LayoutMode = "single" | "continuous" | "spreads";
 
 export interface ViewerEvents extends Record<string, unknown> {
-  loaded: { pageCount: number };
+  /** `warnings`: what of the document the viewer does not draw as made. */
+  loaded: { pageCount: number; warnings: SessionDiagnostic[] };
   pageChanged: { page: number };
   zoomChanged: { zoom: number };
   scrollChanged: { x: number; y: number };
@@ -73,6 +86,12 @@ export interface ViewerEvents extends Record<string, unknown> {
 }
 
 export interface CreateViewerOptions {
+  /**
+   * The canvas to draw on. Size it with CSS: the viewer follows its CSS
+   * size and gives the drawing surface the device pixels. A canvas whose
+   * `width`/`height` attributes set its CSS size gets that size as an
+   * inline style when the viewer binds it.
+   */
   canvas: HTMLCanvasElement;
   /**
    * The wasm session (or a factory). Embedders typically pass
@@ -162,7 +181,8 @@ function mapDiagnostics(diags: SessionDiagnostics): ViewerError {
   const code: ViewerErrorCode =
     first?.code === "no_gpu" ||
     first?.code === "gpu_init" ||
-    first?.code === "gpu_lost"
+    first?.code === "gpu_lost" ||
+    first?.code === "gpu_recovering"
       ? "GPU_UNAVAILABLE"
       : first?.code === "open" || first?.code === "build"
         ? "PARSE_ERROR"
@@ -231,6 +251,10 @@ export async function createViewer(
   let bound = false;
   let disposed = false;
   let frameQueued = false;
+  /** The engine trapped: the session is not called again. */
+  let fatal: ViewerError | null = null;
+  /** Rejects each promise of the session still pending when it traps. */
+  const waiting = new Set<(error: ViewerError) => void>();
   /** The canvas size the session's surface was last given (CSS px). */
   let surface: Viewport = { width: 0, height: 0 };
   let surfaceDpr = dpr;
@@ -238,11 +262,101 @@ export async function createViewer(
   let generation = 0;
   let binding: Promise<SessionDiagnostics> | null = null;
 
-  function viewport(): Viewport {
-    return {
-      width: canvas.clientWidth || canvas.width || 1,
-      height: canvas.clientHeight || canvas.height || 1,
-    };
+  const stopped = (): boolean => disposed || fatal !== null;
+
+  function fail(cause: unknown): ViewerError {
+    if (fatal) return fatal;
+    const error = new ViewerError(
+      "ENGINE_FAILED",
+      `the engine stopped: ${cause instanceof Error ? cause.message : String(cause)}`,
+    );
+    fatal = error;
+    for (const reject of waiting) reject(error);
+    waiting.clear();
+    events.emit("error", error);
+    return error;
+  }
+
+  /** Call the session; `otherwise` once the engine has trapped. */
+  function call<T>(run: () => T, otherwise: T): T {
+    if (fatal) return otherwise;
+    try {
+      return run();
+    } catch (e) {
+      if (!isEngineTrap(e)) throw e;
+      fail(e);
+      return otherwise;
+    }
+  }
+
+  /**
+   * A promise of the session. A trap abandons the futures inside the
+   * engine, whose promises then never settle, so it is rejected from here.
+   */
+  function wait<T>(start: () => Promise<T>): Promise<T> {
+    if (fatal) return Promise.reject(fatal);
+    return new Promise<T>((resolve, reject) => {
+      const pending = call<Promise<T> | null>(start, null);
+      if (!pending) {
+        reject(fatal);
+        return;
+      }
+      waiting.add(reject);
+      pending.then(
+        (value) => {
+          waiting.delete(reject);
+          resolve(value);
+        },
+        (e) => {
+          waiting.delete(reject);
+          reject(isEngineTrap(e) ? fail(e) : e);
+        },
+      );
+    });
+  }
+
+  /** The canvas's CSS size; `null` while it has none (`display: none`). */
+  function measure(): Viewport | null {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    return width > 0 && height > 0 ? { width, height } : null;
+  }
+
+  /** The size the camera was last measured against. */
+  let measured: Viewport = measure() ?? {
+    width: canvas.width || 1,
+    height: canvas.height || 1,
+  };
+  /** The canvas's size, or the last one it had while it is hidden. */
+  const viewport = (): Viewport => measure() ?? measured;
+  /** A fit asked for while the canvas had no size: done once it has one. */
+  let fitOnShow: "page" | "width" | null = null;
+  /** A frame was due while the canvas had no size. */
+  let frameMissed = false;
+
+  /**
+   * Hold the CSS size of a canvas that has it from its `width`/`height`
+   * attributes. The surface sets them to device pixels, so on a 2x screen
+   * such a canvas would double at every resize. Whether the attributes
+   * decide is asked of the layout: grow them and see if the canvas follows.
+   */
+  let sizeHeld = false;
+  function holdAttributeSize(): void {
+    const view = measure();
+    if (sizeHeld || !view) return;
+    sizeHeld = true;
+    const { width, height, style } = canvas;
+    canvas.width = width * 2;
+    canvas.height = height * 2;
+    const grown = measure();
+    canvas.width = width;
+    canvas.height = height;
+    for (const axis of ["width", "height"] as const) {
+      if (!grown || grown[axis] === view[axis]) continue;
+      style[axis] = `${view[axis]}px`;
+      // `clientWidth` counts padding and not the border; `width` may not.
+      const off = (measure() ?? view)[axis] - view[axis];
+      if (off !== 0) style[axis] = `${view[axis] - off}px`;
+    }
   }
 
   /** Layout the camera works against — single mode sees one page at y=0. */
@@ -256,19 +370,24 @@ export async function createViewer(
 
   /** Tell the session which arrangement the mode shows. */
   function arrange(): void {
-    session.setPageArrangement?.(mode === "spreads");
+    call(() => session.setPageArrangement?.(mode === "spreads"), undefined);
   }
   arrange();
+  if (fatal) throw fatal;
 
   function requestFrame(): void {
-    if (frameQueued || disposed || !bound) return;
+    if (frameQueued || stopped() || !bound) return;
     frameQueued = true;
     schedule(() => {
       frameQueued = false;
-      if (disposed) return;
+      // While a new device is on its way the frame waits for it:
+      // `recoverFromGpuLoss` asks for one when it is there.
+      if (stopped() || recovering) return;
+      const view = measure();
+      frameMissed = view === null;
+      if (!view) return;
       // The surface is resized in the frame that draws into it, so a
       // resize never leaves a cleared canvas on screen for a frame.
-      const view = viewport();
       if (
         view.width !== surface.width ||
         view.height !== surface.height ||
@@ -276,45 +395,70 @@ export async function createViewer(
       ) {
         surface = view;
         surfaceDpr = dpr;
-        session.resize(view.width, view.height, dpr);
+        call(() => session.resize(view.width, view.height, dpr), undefined);
       }
-      const diags = session.present(
-        camera.zoom,
-        camera.x,
-        camera.y,
-        dpr,
-        mode === "single" ? page : null,
+      const diags = call(
+        () =>
+          session.present(
+            camera.zoom,
+            camera.x,
+            camera.y,
+            dpr,
+            mode === "single" ? page : null,
+          ),
+        null,
       );
-      if (diags.ok) return;
+      if (!diags) return;
+      if (diags.ok) {
+        gpuGone = false;
+        return;
+      }
+      if (diags.messages.some((m) => m.code === "gpu_recovering")) return;
       if (diags.messages.some((m) => m.code === "gpu_lost")) {
         void recoverFromGpuLoss(diags);
         return;
       }
-      events.emit("error", mapDiagnostics(diags));
+      reportPresentError(diags);
     });
   }
 
+  /** A lost GPU is reported once, not with every frame that needs it. */
+  let gpuGone = false;
+  function reportPresentError(diags: SessionDiagnostics): void {
+    const error = mapDiagnostics(diags);
+    if (error.code === "GPU_UNAVAILABLE") {
+      if (gpuGone) return;
+      gpuGone = true;
+    }
+    events.emit("error", error);
+  }
+
   // A lost device (a GPU-process crash, a driver reset) fails every
-  // present until a new one is bound. Ask for one once; when the browser
+  // present until a new one is bound. Ask for one; when the browser
   // grants it the page draws again, otherwise the viewer says the GPU is
-  // gone rather than leaving a stale canvas.
+  // gone rather than leaving a stale canvas, and the next frame asks again.
   let recovering = false;
   async function recoverFromGpuLoss(diags: SessionDiagnostics): Promise<void> {
     if (recovering) return;
     recovering = true;
-    const recovered =
-      (await session.recoverGpu?.().catch(() => false)) ?? false;
+    let recovered = false;
+    try {
+      if (session.recoverGpu)
+        recovered = await wait(() => session.recoverGpu!());
+    } catch {
+      // No device, or the engine stopped (reported already).
+    }
     recovering = false;
-    if (disposed) return;
+    if (stopped()) return;
     if (recovered) {
       requestFrame();
       return;
     }
-    events.emit("error", mapDiagnostics(diags));
+    reportPresentError(diags);
   }
 
   function applyCamera(next: Camera, force = false): void {
-    if (disposed) return;
+    if (stopped()) return;
     const clamped = clampScroll(next, activeLayout(), viewport());
     const zoomChanged = clamped.zoom !== camera.zoom;
     const scrollChanged = clamped.x !== camera.x || clamped.y !== camera.y;
@@ -327,7 +471,7 @@ export async function createViewer(
       const now = currentPageAt(camera, layout, viewport());
       if (now !== page) {
         page = now;
-        session.setPage(page);
+        call(() => session.setPage(now), undefined);
         events.emit("pageChanged", { page });
       }
     }
@@ -335,11 +479,11 @@ export async function createViewer(
   }
 
   function setPage(index: number): void {
-    if (disposed) return;
+    if (stopped()) return;
     const clamped = Math.max(0, Math.min(layout.pages.length - 1, index));
     if (clamped === page && layout.pages.length > 0) return;
     page = clamped;
-    session.setPage(page);
+    call(() => session.setPage(clamped), undefined);
     events.emit("pageChanged", { page });
     if (mode !== "single") {
       applyCamera(scrollToPage(camera, layout, page, viewport()), true);
@@ -375,16 +519,25 @@ export async function createViewer(
    * The canvas or the device pixel ratio changed: keep the document point
    * at the viewport centre where it is and present at the new size.
    */
-  let measured: Viewport = viewport();
   function syncSize(): void {
-    if (disposed) return;
-    const view = viewport();
+    if (stopped()) return;
+    if (bound) holdAttributeSize();
+    const view = measure();
+    // Hidden: the size and the camera stay as they were last shown.
+    if (!view) return;
     const nextDpr = readDpr();
+    if (fitOnShow) {
+      measured = view;
+      dpr = nextDpr;
+      viewer.fit(fitOnShow);
+      return;
+    }
     if (
       view.width === measured.width &&
       view.height === measured.height &&
       nextDpr === dpr
     ) {
+      if (frameMissed) requestFrame();
       return;
     }
     const dx = (view.width - measured.width) / 2;
@@ -415,7 +568,7 @@ export async function createViewer(
       const query = window.matchMedia(`(resolution: ${readDpr()}dppx)`);
       const changed = (): void => {
         unwatch();
-        if (disposed) return;
+        if (stopped()) return;
         watch();
         syncSize();
       };
@@ -431,9 +584,11 @@ export async function createViewer(
       if (disposed) return;
       const mine = ++generation;
       const stale = (): boolean => disposed || mine !== generation;
+      if (fatal) throw fatal;
       const bytes = await sourceBytes(source);
       if (stale()) return;
-      const diags = session.load(bytes);
+      const diags = call(() => session.load(bytes), null);
+      if (!diags) throw fatal;
       if (!diags.ok) {
         const error = mapDiagnostics(diags);
         events.emit("error", error);
@@ -441,7 +596,10 @@ export async function createViewer(
       }
       if (!bound) {
         // One bind, shared by the loads that overlap it.
-        binding ??= session.renderToCanvasMain(canvas);
+        if (!binding) {
+          holdAttributeSize();
+          binding = wait(() => session.renderToCanvasMain(canvas));
+        }
         let bind: SessionDiagnostics;
         try {
           bind = await binding;
@@ -460,15 +618,19 @@ export async function createViewer(
       }
       measured = viewport();
       dpr = readDpr();
-      layout = session.pageLayout();
+      layout = call(() => session.pageLayout(), layout);
       page = 0;
-      session.setPage(0);
-      events.emit("loaded", { pageCount: layout.pages.length });
-      applyCamera(fitPage(activeLayout(), 0, "page", viewport(), limits), true);
+      call(() => session.setPage(0), undefined);
+      if (fatal) throw fatal;
+      events.emit("loaded", {
+        pageCount: layout.pages.length,
+        warnings: diags.messages,
+      });
+      viewer.fit("page");
     },
     registerFont(family, style, bytes) {
-      if (disposed) return;
-      session.registerFont(family, style, bytes);
+      if (stopped()) return;
+      call(() => session.registerFont(family, style, bytes), undefined);
     },
     resize() {
       syncSize();
@@ -478,6 +640,7 @@ export async function createViewer(
       return camera.zoom;
     },
     setZoom(zoom, opts) {
+      fitOnShow = null;
       applyCamera(
         zoomAt(
           camera,
@@ -495,6 +658,7 @@ export async function createViewer(
       this.setZoom(camera.zoom / ZOOM_STEP);
     },
     fit(fitMode) {
+      fitOnShow = measure() ? null : fitMode;
       const idx = mode === "single" ? 0 : page;
       applyCamera(
         fitPage(activeLayout(), idx, fitMode, viewport(), limits),
@@ -512,9 +676,11 @@ export async function createViewer(
       return { x: camera.x, y: camera.y };
     },
     scrollTo(x, y) {
+      fitOnShow = null;
       applyCamera({ zoom: camera.zoom, x, y });
     },
     scrollBy(dx, dy) {
+      fitOnShow = null;
       applyCamera({ zoom: camera.zoom, x: camera.x + dx, y: camera.y + dy });
     },
 
@@ -528,25 +694,21 @@ export async function createViewer(
       setPage(index);
     },
     layoutMode(next) {
-      if (next && next !== mode) {
+      if (next && next !== mode && !stopped()) {
         mode = next;
         arrange();
-        layout = session.pageLayout();
-        applyCamera(
-          fitPage(
-            activeLayout(),
-            mode === "single" ? 0 : page,
-            "page",
-            viewport(),
-            limits,
-          ),
-          true,
-        );
+        layout = call(() => session.pageLayout(), layout);
+        viewer.fit("page");
       }
       return mode;
     },
     renderPageThumbnail(index, opts) {
-      return session.renderPageToBytes(index, opts?.width ?? 160);
+      if (disposed) {
+        return Promise.reject(
+          new ViewerError("DISPOSED", "the viewer is disposed"),
+        );
+      }
+      return wait(() => session.renderPageToBytes(index, opts?.width ?? 160));
     },
 
     on(event, listener) {
@@ -559,7 +721,9 @@ export async function createViewer(
       detachInput();
       for (const stop of stopObserving) stop();
       events.clear();
-      session.free?.();
+      // After a trap the session is left to the page: freeing it would run
+      // the engine again.
+      call(() => session.free?.(), undefined);
     },
   };
 

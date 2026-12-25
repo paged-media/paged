@@ -4,11 +4,11 @@ The paged engine, as wasm-bindgen modules for the browser and Node, and the `pag
 line: the engine's native program, for macOS, Linux and Windows. One package, three entry
 points, each its own wasm module, so a page loads only the one it imports:
 
-| Import                          | What it is                                                                                                                                                                                |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@paged-media/paged`            | The editing canvas the editor's render worker runs: the wire types, the document model and WebGPU rendering.                                                                              |
-| `@paged-media/paged/introspect` | The engine's read-only introspection (`Inspector`). `@paged-media/paged/introspect/catalog.json` is the static capability catalog; `describeCatalog()` returns the same data at run time. |
-| `@paged-media/paged/repo`       | The document repository (`Repository`): a document kept as versions, branches and releases in packs its host stores. It has no engine and no wire.                                        |
+| Import                          | What it is                                                                                                                                                                                                                                                                |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@paged-media/paged`            | The editing canvas the editor's render worker runs: the wire types, the document model and WebGPU rendering.                                                                                                                                                              |
+| `@paged-media/paged/introspect` | The engine's introspection (`Inspector`): reads a document's scene and properties, and edits it through `apply`, `undo` and `redo`. `@paged-media/paged/introspect/catalog.json` is the static capability catalog; `describeCatalog()` returns the same data at run time. |
+| `@paged-media/paged/repo`       | The document repository (`Repository`): a document kept as versions, branches and releases in packs its host stores. It has no engine and no wire.                                                                                                                        |
 
 Each entry's wasm is importable on its own (`…/paged_canvas_wasm_bg.wasm`,
 `…/introspect/paged_introspect_wasm_bg.wasm`, `…/repo/paged_repo_wasm_bg.wasm`), for bundlers

@@ -23,8 +23,8 @@ await viewer.load("/files/brochure.idml"); // URL | ArrayBuffer | Uint8Array | B
 ## Surface
 
 - **Load** — `load(source)`, repeatable; failures throw a `ViewerError`
-  with `code: "PARSE_ERROR" | "UNSUPPORTED" | "GPU_UNAVAILABLE"` and the
-  engine's structured diagnostics attached. A load still pending when the
+  with `code: "PARSE_ERROR" | "UNSUPPORTED" | "GPU_UNAVAILABLE" |
+"ENGINE_FAILED"` and the engine's structured diagnostics attached. A load still pending when the
   viewer is disposed, or when a later `load` starts, settles without effect.
 - **Camera** — `zoom`, `setZoom(z, { anchor })`, `zoomIn/zoomOut`,
   `fit("page" | "width")`, `minZoom/maxZoom`, `scroll`, `scrollTo`,
@@ -34,7 +34,14 @@ await viewer.load("/files/brochure.idml"); // URL | ArrayBuffer | Uint8Array | B
   `layoutMode("single" | "continuous" | "spreads")`,
   `renderPageThumbnail(n, { width })` (RGBA8 readback).
 - **Events** — `on("loaded" | "pageChanged" | "zoomChanged" |
-"scrollChanged" | "error", cb)` → unsubscribe function.
+"scrollChanged" | "error", cb)` → unsubscribe function. `loaded` carries
+  `warnings`: what of the document the viewer does not draw as made (code
+  `effect_unsupported`: Add Noise and colour-adjustment effects).
+- **Failures** — a lost GPU is asked for again; when the browser grants none
+  the viewer emits `GPU_UNAVAILABLE` once and tries again with the next
+  frame. `ENGINE_FAILED` is fatal: the engine stopped in the middle of a
+  call, so the viewer emits it once, refuses every later call with it and
+  draws no more. `dispose()` stays safe.
 - **Input** — wheel and trackpad-pinch zoom-to-cursor, drag-pan (mouse,
   pen, one finger), two-finger pinch zoom on touch screens, double-click
   zoom, keyboard (`+`/`-`/`0`, arrows, PgUp/PgDn, Home/End); each lane
@@ -42,9 +49,15 @@ await viewer.load("/files/brochure.idml"); // URL | ArrayBuffer | Uint8Array | B
   canvas has `touch-action: none`.
 - **Size** — the viewer follows the canvas's CSS size (`ResizeObserver`)
   and `window.devicePixelRatio` and presents again; `resize()` does the
-  same on request. A `devicePixelRatio` option fixes the ratio.
+  same on request. A `devicePixelRatio` option fixes the ratio. Size the
+  canvas with CSS: its `width` and `height` attributes become the device
+  pixels of the drawing surface. A canvas that has its size from the
+  attributes gets it as an inline style when the first `load` binds it, and
+  keeps it. A hidden canvas (`display: none`) is not drawn; the viewer fits
+  and draws the page when it shows.
 - **Teardown** — `dispose()` detaches all listeners and frees the wasm
-  session.
+  session, its GPU device and the pictures decoded for its document; a
+  `renderPageThumbnail` after it rejects with `DISPOSED`.
 
 Fonts: register faces before `load` with
 `viewer.registerFont(family, style, bytes)` — same contract as

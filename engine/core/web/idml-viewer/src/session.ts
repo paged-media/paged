@@ -185,6 +185,17 @@ function isCamelSession(
 }
 
 /**
+ * The raster as a plain object. The wasm hands out an object that lives in
+ * its memory, whose `rgba` copies the pixels at every read and which only
+ * `free()` releases: take one copy and free it.
+ */
+function detachRaster(raster: SessionRaster): SessionRaster {
+  const { width, height, rgba } = raster;
+  (raster as { free?: () => void }).free?.();
+  return { width, height, rgba };
+}
+
+/**
  * The camelCase view of a session. A session that already has the
  * camelCase names is returned as it is; one with the wasm's names is
  * wrapped, each call forwarded to the session (so it stays the owner of
@@ -204,8 +215,8 @@ export function adaptSession(
     present: (zoom, scrollX, scrollY, dpr, onlyPage) =>
       session.present(zoom, scrollX, scrollY, dpr, onlyPage),
     renderToCanvasMain: (canvas) => session.render_to_canvas_main(canvas),
-    renderPageToBytes: (index, targetWidthPx) =>
-      session.render_page_to_bytes(index, targetWidthPx),
+    renderPageToBytes: async (index, targetWidthPx) =>
+      detachRaster(await session.render_page_to_bytes(index, targetWidthPx)),
     resize: (width, height, devicePixelRatio) =>
       session.resize(width, height, devicePixelRatio),
     free: () => session.free?.(),
