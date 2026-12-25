@@ -1285,14 +1285,12 @@ fn turbulence(f: &fe::Turbulence, sub: fe::Rect, ts: Affine, clip: IRect, buf: &
         (0.0, 0.0)
     };
     let octaves = u32::try_from(f.num_octaves).unwrap_or(1);
-    let tile = f.stitch_tiles.then(|| {
-        [
-            sub.x as f64,
-            sub.y as f64,
-            sub.width as f64,
-            sub.height as f64,
-        ]
-    });
+    let tile = f.stitch_tiles.then_some([
+        sub.x as f64,
+        sub.y as f64,
+        sub.width as f64,
+        sub.height as f64,
+    ]);
     let w = buf.w as usize;
     for y in clip.y0..clip.y1 {
         for x in clip.x0..clip.x1 {
