@@ -2855,21 +2855,19 @@ pub(crate) fn parse_xy_pair(s: &str) -> Option<(f32, f32)> {
 /// strip those before decoding. Returns `None` on malformed input
 /// rather than panicking — the caller falls back to "no inline
 /// bytes" and the renderer's missing-image path takes over.
-pub(crate) fn decode_image_contents_base64(raw: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn decode_image_contents_base64(raw: &[u8]) -> Option<bytes::Bytes> {
     use base64::Engine;
     // Strip whitespace in place into a scratch buffer. The XML
     // serializer pretty-prints the base64 payload across many lines
     // (typically 76-char wraps); base64's STANDARD engine rejects
     // any whitespace, so we have to clean first.
+    let space = |b: &u8| matches!(b, b' ' | b'\n' | b'\r' | b'\t');
     let mut cleaned: Vec<u8> = Vec::with_capacity(raw.len());
-    for &b in raw {
-        if !matches!(b, b' ' | b'\n' | b'\r' | b'\t') {
-            cleaned.push(b);
-        }
-    }
+    cleaned.extend(raw.iter().filter(|b| !space(b)));
     base64::engine::general_purpose::STANDARD
         .decode(&cleaned)
         .ok()
+        .map(Into::into)
 }
 
 /// Q-04: borrow the effects bag slot for any frame kind. Returns
@@ -3043,16 +3041,16 @@ fn mark_inline_eps(out: &mut Spread, kind: CurrentFrameKind) {
     }
 }
 
-fn set_image_bytes(out: &mut Spread, kind: CurrentFrameKind, bytes: Vec<u8>) {
+fn set_image_bytes(out: &mut Spread, kind: CurrentFrameKind, bytes: bytes::Bytes) {
     match kind {
         CurrentFrameKind::Rect(i) if i < out.rectangles.len() => {
-            out.rectangles[i].image_bytes = Some(bytes.into());
+            out.rectangles[i].image_bytes = Some(bytes);
         }
         CurrentFrameKind::Oval(i) if i < out.ovals.len() => {
-            out.ovals[i].image_bytes = Some(bytes.into());
+            out.ovals[i].image_bytes = Some(bytes);
         }
         CurrentFrameKind::Polygon(i) if i < out.polygons.len() => {
-            out.polygons[i].image_bytes = Some(bytes.into());
+            out.polygons[i].image_bytes = Some(bytes);
         }
         // TextFrame / GraphicLine don't carry image_bytes — IDML
         // doesn't put `<Image>` children under them.

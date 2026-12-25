@@ -126,17 +126,6 @@ pub fn serialize<S: Serializer>(value: &Option<Bytes>, serializer: S) -> Result<
     }
 }
 
-/// The bytes as an array of numbers, the shape before this adapter.
-pub fn serialize_numbers<S: Serializer>(
-    value: &Option<Bytes>,
-    serializer: S,
-) -> Result<S::Ok, S::Error> {
-    match value {
-        Some(bytes) => serializer.collect_seq(bytes.iter()),
-        None => serializer.serialize_none(),
-    }
-}
-
 pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Bytes>, D::Error> {
     struct Shapes;
     impl<'de> Visitor<'de> for Shapes {
@@ -192,6 +181,24 @@ pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<
         }
     }
     deserializer.deserialize_any(Shapes)
+}
+
+/// The bytes as an array of numbers, the shape before this adapter, for a
+/// field whose version 4 readers know no other; read in any shape.
+pub mod numbers {
+    pub use super::deserialize;
+    use bytes::Bytes;
+    use serde::Serializer;
+
+    pub fn serialize<S: Serializer>(
+        value: &Option<Bytes>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        match value {
+            Some(bytes) => serializer.collect_seq(bytes.iter()),
+            None => serializer.serialize_none(),
+        }
+    }
 }
 
 #[cfg(test)]

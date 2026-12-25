@@ -35,6 +35,7 @@ pub mod layer_fx;
 pub mod mask;
 pub mod mesh;
 pub mod overprint_black;
+mod path_print;
 pub mod pattern;
 pub mod perf;
 pub mod pixel_layer;

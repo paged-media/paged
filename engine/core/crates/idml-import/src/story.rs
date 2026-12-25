@@ -1428,8 +1428,7 @@ pub fn parse_story_with_provenance(xml: &[u8]) -> Result<(Story, StoryProvenance
                             (anchored_contents.take(), anchored_stack.last_mut())
                         {
                             if top.image_bytes.is_none() {
-                                top.image_bytes = crate::spread::decode_image_contents_base64(&raw)
-                                    .map(Into::into);
+                                top.image_bytes = crate::spread::decode_image_contents_base64(&raw);
                             }
                         }
                     }

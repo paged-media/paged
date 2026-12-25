@@ -8153,18 +8153,10 @@ pub struct AnchoredFrame {
     pub image_link: Option<String>,
     /// `ItemTransform` on the nested `<Image>` element.
     pub image_item_transform: Option<[f32; 6]>,
-    /// The picture's own bytes when it is embedded (an `<Image>`'s
-    /// `<Contents>`), the anchored twin of [`Rectangle::image_bytes`]:
-    /// drawn in place of the link, written back as `<Contents>`. A relink
-    /// with the bytes of a picked file lands here (engine ADR 1313).
-    /// Written as numbers, which every version 4 reader takes; read in any
-    /// of the shapes of [`image_bytes`].
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "image_bytes::serialize_numbers",
-        deserialize_with = "image_bytes::deserialize"
-    )]
+    /// The picture's own bytes when it is embedded (`<Contents>`), as
+    /// [`Rectangle::image_bytes`] (engine ADR 1313).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(with = "image_bytes::numbers")]
     pub image_bytes: Option<bytes::Bytes>,
     /// How the frame fits the picture placed in it, as
     /// [`Rectangle::frame_fitting`]: a picture with neither crops nor a

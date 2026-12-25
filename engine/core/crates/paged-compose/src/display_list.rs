@@ -236,30 +236,6 @@ pub enum PathSegment {
     Close,
 }
 
-impl PathSegment {
-    /// Feed the segment to `h`: its kind and its coordinates' bits.
-    fn hash_bits(&self, h: &mut impl std::hash::Hasher) {
-        let (kind, points): (u8, &[f32]) = match self {
-            PathSegment::MoveTo { x, y } => (0, &[*x, *y]),
-            PathSegment::LineTo { x, y } => (1, &[*x, *y]),
-            PathSegment::QuadTo { cx, cy, x, y } => (2, &[*cx, *cy, *x, *y]),
-            PathSegment::CubicTo {
-                cx1,
-                cy1,
-                cx2,
-                cy2,
-                x,
-                y,
-            } => (3, &[*cx1, *cy1, *cx2, *cy2, *x, *y]),
-            PathSegment::Close => (4, &[]),
-        };
-        h.write_u8(kind);
-        for p in points {
-            h.write_u32(p.to_bits());
-        }
-    }
-}
-
 /// Which points a filled path covers (engine ADR 1006). `NonZero` is
 /// IDML's rule and the default; `EvenOdd` is a native property of a
 /// frame, and what a placed SVG's `fill-rule="evenodd"` or a placed
@@ -278,17 +254,6 @@ pub enum FillRule {
 pub struct PathData {
     pub segments: Vec<PathSegment>,
     pub fill_rule: FillRule,
-}
-
-impl PathData {
-    /// Feed the path to `h`, bit for bit: equal prints are equal paths.
-    pub fn hash_bits(&self, h: &mut impl std::hash::Hasher) {
-        h.write_usize(self.segments.len());
-        h.write_u8((self.fill_rule == FillRule::EvenOdd).into());
-        for s in &self.segments {
-            s.hash_bits(h);
-        }
-    }
 }
 
 // Written by hand so a `NonZero` path prints as it did before the rule
@@ -573,9 +538,8 @@ impl PathBuffer {
     }
 }
 
-/// Cache key for a glyph outline. Hashed to give `PathBuffer::intern`
-/// a `u64`. Designers note: `font_id` is a user-space integer; callers
-/// are responsible for making it stable across a render.
+/// Cache key for a glyph outline. `font_id` is a user-space integer;
+/// callers are responsible for making it stable across a render.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GlyphCacheKey {
     pub font_id: u32,
@@ -583,12 +547,11 @@ pub struct GlyphCacheKey {
 }
 
 impl GlyphCacheKey {
-    /// One value per key: the two halves side by side, their bits mixed
-    /// (SplitMix64's finisher, which maps no two values onto one).
+    /// One value per key: both halves, mixed by SplitMix64's finisher.
     pub fn to_u64(self) -> u64 {
-        let mut z = (u64::from(self.font_id) << 32) | u64::from(self.glyph_id);
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        let z = (self.font_id as u64) << 32 | self.glyph_id as u64;
+        let z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        let z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
         z ^ (z >> 31)
     }
 }
