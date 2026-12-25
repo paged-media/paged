@@ -22,6 +22,8 @@ repeated here.
   wasm's own names.
 - **Viewer:** the layout `"spreads"` lays the pages of a spread side by side. The default
   stays one page under the other.
+- **Viewer:** the `loaded` event carries `warnings` (an effect the viewer draws without);
+  the error codes `ENGINE_FAILED` (fatal, sent once) and `DISPOSED`.
 - **Extension SDK:** a README for `@paged-media/plugin-sdk`; `explainApiMismatch` and
   `API_GENERATION_RANGE`; the API version reference
   (`platform/extensions/docs/reference/api-version.md`).
@@ -82,6 +84,11 @@ repeated here.
 
 ### Fixed
 
+- **Viewer:** a canvas without a CSS size no longer doubles at every resize on a high-density
+  screen; a hidden one is drawn when it shows; bleed and pasteboard art stays in view at the
+  viewport's edge; pictures are decoded for the zoom; a lost GPU can be asked for again; a
+  disposed or reloaded viewer gives back its GPU memory and decoded pictures; a crash of the
+  engine is one fatal error instead of an exception per frame.
 - **Editor:** a file that cannot be read, and a new document that cannot be made, are reported
   and leave the open document as it was. The PDF export counts the default font.
   An editor that crashes shows what is kept of the work and a way on, not a stack trace; an

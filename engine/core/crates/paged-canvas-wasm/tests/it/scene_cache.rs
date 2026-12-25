@@ -166,3 +166,49 @@ fn documents_share_the_cache_and_keep_their_scenes_apart() {
     assert!(!cache.contains((2, 0, view)));
     assert!(cache.contains((1, 1, view)));
 }
+
+#[test]
+fn the_byte_budget_counts_a_shared_picture_once_and_spares_the_frame() {
+    use paged_gpu::scene_size::SceneSize;
+    let size = |encoded, id| SceneSize {
+        encoded,
+        pictures: vec![(id, 600)],
+    };
+    let key = |page| (1, page, SceneView::Knockout);
+    let mut cache: SceneCache<u32> = SceneCache::new(8);
+    cache.insert_sized(key(0), 0, size(10, 1));
+    cache.insert_sized(key(1), 1, size(10, 1));
+    assert_eq!(cache.bytes(), 620);
+    // Replaced, not added.
+    cache.insert_sized(key(1), 1, size(20, 1));
+    assert_eq!(cache.bytes(), 630);
+    cache.insert_sized(key(2), 2, size(10, 2));
+    cache.trim_bytes(1000, &[key(0), key(2)]);
+    assert!(
+        !cache.contains(key(1)),
+        "the one scene the frame does not show"
+    );
+    assert_eq!(cache.bytes(), 1220, "the frame's own scenes stay");
+    cache.invalidate_pages(1, &[2]);
+    assert_eq!(cache.bytes(), 610);
+    cache.set_max_entries(1);
+    cache.clear_document(1);
+    assert_eq!(cache.bytes(), 0);
+}
+
+#[test]
+fn a_page_extent_is_measured_once_until_the_page_changes() {
+    let rect = |w| paged_compose::Rect {
+        x: 0.0,
+        y: 0.0,
+        w,
+        h: 1.0,
+    };
+    let mut cache: SceneCache<u32> = SceneCache::new(8);
+    assert_eq!(cache.extent(1, 0, || rect(5.0)).w, 5.0);
+    assert_eq!(cache.extent(1, 0, || unreachable!()).w, 5.0);
+    cache.invalidate_pages(1, &[0]);
+    assert_eq!(cache.extent(1, 0, || rect(7.0)).w, 7.0);
+    cache.clear_document(1);
+    assert_eq!(cache.extent(1, 0, || rect(9.0)).w, 9.0);
+}

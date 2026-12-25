@@ -48,7 +48,7 @@
       "title": "Rendering to pixels",
       "summary": "Produce raster output independent of the on-screen canvas.",
       "members": [
-        { "name": "Viewer.renderPageThumbnail", "kind": "method", "signature": "renderPageThumbnail(index: number, opts?: { width?: number }): Promise<SessionRaster>", "returns": "Promise<SessionRaster>", "summary": "Render one page to an off-screen RGBA raster at a target width — for page rails and thumbnails." }
+        { "name": "Viewer.renderPageThumbnail", "kind": "method", "signature": "renderPageThumbnail(index: number, opts?: { width?: number }): Promise<SessionRaster>", "returns": "Promise<SessionRaster>", "summary": "Render one page to an off-screen RGBA raster at a target width — for page rails and thumbnails. The raster is a plain object. Rejects with `DISPOSED` after dispose()." }
       ]
     },
     {
@@ -57,11 +57,11 @@
       "summary": "Subscribe with `viewer.on(event, listener)`; it returns an unsubscribe function.",
       "members": [
         { "name": "Viewer.on", "kind": "method", "signature": "on<K extends keyof ViewerEvents>(event: K, listener: (payload: ViewerEvents[K]) => void): () => void", "returns": "() => void", "summary": "Subscribe to a viewer event. Returns a disposer that removes the listener." },
-        { "name": "loaded", "kind": "event", "signature": "loaded: { pageCount: number }", "returns": "{ pageCount: number }", "summary": "Fired once a document has loaded and laid out." },
+        { "name": "loaded", "kind": "event", "signature": "loaded: { pageCount: number; warnings: SessionDiagnostic[] }", "returns": "{ pageCount: number; warnings: SessionDiagnostic[] }", "summary": "Fired once a document has loaded and laid out. `warnings` says what of it the viewer does not draw as made (`effect_unsupported`)." },
         { "name": "pageChanged", "kind": "event", "signature": "pageChanged: { page: number }", "returns": "{ page: number }", "summary": "Fired when the current page changes (via goToPage or scrolling)." },
         { "name": "zoomChanged", "kind": "event", "signature": "zoomChanged: { zoom: number }", "returns": "{ zoom: number }", "summary": "Fired when the zoom factor changes." },
         { "name": "scrollChanged", "kind": "event", "signature": "scrollChanged: { x: number; y: number }", "returns": "{ x: number; y: number }", "summary": "Fired when the scroll offset changes." },
-        { "name": "error", "kind": "event", "signature": "error: ViewerError", "returns": "ViewerError", "summary": "Fired on a recoverable viewer error." }
+        { "name": "error", "kind": "event", "signature": "error: ViewerError", "returns": "ViewerError", "summary": "Fired on a viewer error. `ENGINE_FAILED` is fatal and fires once; the viewer refuses every later call. A lost GPU is reported once, and asked for again with the next frame." }
       ]
     },
     {
@@ -70,7 +70,7 @@
       "summary": "The viewer reports failures as a typed ViewerError with a stable code.",
       "members": [
         { "name": "ViewerError", "kind": "class", "signature": "class ViewerError extends Error { code: ViewerErrorCode }", "returns": "—", "summary": "Thrown by createViewer/load and emitted on `error`. Inspect `code` rather than the message." },
-        { "name": "ViewerErrorCode", "kind": "type", "signature": "type ViewerErrorCode = 'GPU_UNAVAILABLE' | 'LOAD_FAILED' | 'RENDER_FAILED' | …", "returns": "—", "summary": "Stable machine-readable error codes — branch on these (e.g. GPU_UNAVAILABLE → show a no-WebGPU fallback)." }
+        { "name": "ViewerErrorCode", "kind": "type", "signature": "type ViewerErrorCode = 'PARSE_ERROR' | 'UNSUPPORTED' | 'GPU_UNAVAILABLE' | 'ENGINE_FAILED' | 'DISPOSED'", "returns": "—", "summary": "Stable machine-readable error codes — branch on these (e.g. GPU_UNAVAILABLE → show a no-WebGPU fallback)." }
       ]
     },
     {
@@ -93,7 +93,7 @@
       "title": "Types",
       "summary": "The exported TypeScript types you compose against.",
       "members": [
-        { "name": "CreateViewerOptions", "kind": "type", "signature": "interface CreateViewerOptions { canvas: HTMLCanvasElement | OffscreenCanvas; session?; layoutMode?: LayoutMode; input?: InputOptions }", "returns": "—", "summary": "Options for createViewer — the target canvas, an optional session factory, the initial layout mode, and input behaviour." },
+        { "name": "CreateViewerOptions", "kind": "type", "signature": "interface CreateViewerOptions { canvas: HTMLCanvasElement | OffscreenCanvas; session?; layoutMode?: LayoutMode; input?: InputOptions }", "returns": "—", "summary": "Options for createViewer — the target canvas (give it a CSS size: one sized by its width/height attributes gets that size as an inline style), an optional session factory, the initial layout mode, and input behaviour." },
         { "name": "LayoutMode", "kind": "type", "signature": "type LayoutMode = 'single' | 'continuous' | 'spreads'", "returns": "—", "summary": "One page at a time, a column of pages, or a column of spreads with their pages side by side." },
         { "name": "InputOptions", "kind": "type", "signature": "interface InputOptions { wheelZoom?: boolean; dragPan?: boolean; pinchZoom?: boolean; doubleClickZoom?: boolean; keyboard?: boolean }", "returns": "—", "summary": "Which built-in input gestures the viewer handles. Each defaults to enabled; pinchZoom is the two-finger zoom of touch screens." },
         { "name": "ViewerEvents", "kind": "type", "signature": "interface ViewerEvents { loaded; pageChanged; zoomChanged; scrollChanged; error }", "returns": "—", "summary": "The event map the `on` method is typed against." },
