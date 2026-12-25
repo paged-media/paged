@@ -71,7 +71,7 @@
     "engine/core/crates/idml-export/src/emit.rs": 2067,
     "engine/core/crates/paged-psd/src/layer_pixels.rs": 2064,
     "platform/extensions/packages/plugin-sdk/src/harness.ts": 2061,
-    "engine/core/crates/paged-renderer/src/pipeline/mod.rs": 2055,
-    "engine/core/crates/paged-text/src/compose.rs": 2055
+    "engine/core/crates/paged-text/src/compose.rs": 2055,
+    "engine/core/crates/paged-renderer/src/pipeline/mod.rs": 2054
   }
 }

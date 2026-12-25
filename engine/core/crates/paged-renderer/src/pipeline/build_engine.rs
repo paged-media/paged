@@ -1094,9 +1094,8 @@ pub(super) fn build_document_inner(
 
     // Perf-S — when the caller supplies a persistent cache, decode
     // results survive across `build_document` calls; otherwise fall
-    // back to a per-call scratch. The match holds the RefMut alive
-    // for the duration of the build via the `_owned_borrow` binding
-    // — dropping it would invalidate the `&mut HashMap` reference.
+    // back to a per-call scratch. `_owned_borrow` holds the RefMut alive
+    // for the duration of the build.
     let mut local_image_cache: HashMap<String, paged_compose::DecodedImage> = HashMap::new();
     let mut _owned_borrow: Option<
         std::cell::RefMut<'_, HashMap<String, paged_compose::DecodedImage>>,
@@ -1109,6 +1108,7 @@ pub(super) fn build_document_inner(
             }
             None => &mut local_image_cache,
         };
+    super::predecode::decode_ahead(document, options, layer_visible, decoded_image_cache);
 
     // Master-spread pass — runs first so master items end up at the
     // bottom of each page's display list (page-level frames overlay on

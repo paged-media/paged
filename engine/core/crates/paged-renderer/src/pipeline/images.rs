@@ -42,7 +42,10 @@ pub(super) fn image_rendering(
 /// finds it), a suffixed one otherwise, so a picture decoded under two
 /// renderings is two entries and a Color Settings change never serves a
 /// stale conversion.
-fn rendering_key(base: &str, rendering: paged_color::cms::Rendering) -> std::borrow::Cow<'_, str> {
+pub(super) fn rendering_key(
+    base: &str,
+    rendering: paged_color::cms::Rendering,
+) -> std::borrow::Cow<'_, str> {
     if rendering == paged_color::cms::Rendering::default() {
         std::borrow::Cow::Borrowed(base)
     } else {

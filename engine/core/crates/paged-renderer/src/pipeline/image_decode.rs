@@ -36,7 +36,7 @@ use super::*;
 /// `image::load_from_memory` path allocated in one shot. 4096px keeps
 /// us safely under one rasteriser tile target while still hitting
 /// 300dpi for any frame up to ~13.6" on the longest edge.
-const DECODE_MAX_RASTER_PX: u32 = 4096;
+pub(super) const DECODE_MAX_RASTER_PX: u32 = 4096;
 
 /// An Encapsulated PostScript file: PostScript text, or the DOS EPS
 /// binary container. Only its preview is drawn (no interpreter).

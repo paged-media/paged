@@ -73,6 +73,7 @@ mod images;
 pub use images::pt_per_source_px;
 mod keeps;
 mod paintable;
+mod predecode;
 mod structure;
 pub use structure::{structure_name, structure_role};
 mod placed_eps;
@@ -321,10 +322,8 @@ pub struct PipelineOptions<'a> {
     /// image on every call. The same `RefCell` shared across multiple
     /// `build_document` calls amortises decode cost — critical for
     /// gesture rebuilds on image-heavy fixtures, where the per-call
-    /// scratch cache otherwise dominates the rebuild time (5e perf
-    /// finding: ~1s per `update_gesture` on `brand-guidelines`, 99%
-    /// of which is image decoding). `None` falls back to the v0
-    /// behaviour: a fresh local cache per call.
+    /// scratch cache otherwise dominates the rebuild time. `None` falls
+    /// back to the v0 behaviour: a fresh local cache per call.
     pub image_decode_cache:
         Option<&'a std::cell::RefCell<HashMap<String, paged_compose::DecodedImage>>>,
     /// Engine ADR 1501 — the alpha outlines traced for contour wraps, kept

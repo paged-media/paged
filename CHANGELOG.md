@@ -51,7 +51,7 @@ repeated here.
 - **Command line:** `paged render --all` takes about half the time: pages are compressed and written
   while the next ones are drawn.
 - **Engine:** in a long document with photographs, typing and moving a frame take about half the time, a
-  style change and a batch of edits a third less, and opening it a tenth less. An IDML export of it
+  style change and a batch of edits a third less, and opening it natively 40 % less. An IDML export of it
   is a third faster.
 - **Editor:** exporting a job that was just checked hands over the checked PDF instead of writing it
   again. The press preset no longer takes whichever profile is registered first.

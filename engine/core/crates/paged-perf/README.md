@@ -62,6 +62,7 @@ Two lessons:
 
 - **A keystroke cost 45 ms, 24 ms now** (December 2026, native). More than a quarter of it measured every path of every page to fit transparency groups, on pages that have none; a sixth compared and hashed the 29 photos' bytes to see whether they had changed. A page without groups is not measured, and a picture's bytes are one shared buffer (`bytes::Bytes`) from the container to the decoder: the same buffer is the same picture.
 - **A paragraph style change cost 107 ms, 74 ms now.** The shaper compiled its plan for every run (now kept on the face), and every glyph lookup hashed its key twice with SipHash.
+- **Opening the workload cost 834 ms, 502 ms now** (native). The first build decoded the embedded pictures one after another; they are decoded side by side before the pages are drawn. A browser still decodes a picture when it is drawn.
 - **IDML export cost 1.39 s, 0.86 s now**: four fifths of it deflated base64 pictures at the default level. A part that is mostly pictures takes the fastest, 2 % larger.
 - **A first save deflated every photo again** (1.24 s). Pictures are stored as they are.
 
