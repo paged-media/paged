@@ -2339,9 +2339,9 @@ checksum = "cfe21416a02c693fb9f980befcb230ecc70b0b3d1cc4abf88b9675c4c1457f0c"
 
 [[package]]
 name = "ooxmlsdk"
-version = "0.14.0"
+version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe0a28e7a5845c453d625de0a973388a58e7794615c6e4329f9e5330d7647ede"
+checksum = "37087394808a10935f3b3dc6c372625e70e4a86a981d7be38ec7e44dd58067a1"
 dependencies = [
  "bytes",
  "itoa",
@@ -2356,9 +2356,9 @@ dependencies = [
 
 [[package]]
 name = "ooxmlsdk-derive"
-version = "0.14.0"
+version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c83c92beedd1266a177d7ca131d94ad9ce14add623d02aa8ee267ae07bc50c9d"
+checksum = "94c8724cd6ae10a924138fd34a74b8643200882e3cf65956f0b156f475dbf923"
 dependencies = [
  "proc-macro2",
  "quote",
