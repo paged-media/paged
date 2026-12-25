@@ -77,7 +77,7 @@ const M = defineMessages("app.printCheck", {
   ink: "{area} % of the page holds more than {limit} % ink, {max} % at most.",
   inkUnseen:
     "{count, plural, one {On # page} other {On # pages}} the ink of pictures, gradients and RGB colors is not measured.",
-  line: "A line is {width} pt wide; {min} pt is the least that prints.",
+  line: "{count, plural, one {A line is {width} pt wide} other {# objects have lines down to {width} pt wide}}; {min} pt is the least that prints.",
   spot: "The spot color {name} makes a plate of its own.",
   rgb: "{count, plural, one {# RGB picture is} other {# RGB pictures are}} converted to the output intent.",
   overprintWhite:
@@ -145,6 +145,7 @@ export function printWords(strings: Strings, f: EngineFinding): string {
           });
     case "print.lines":
       return strings.t(M.line, {
+        count: Number(d["count"] ?? 1),
         width: Math.round(Number(d["widthPt"] ?? 0) * 1000) / 1000,
         min: Number(d["minPt"] ?? 0),
       });

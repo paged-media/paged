@@ -288,16 +288,20 @@ fn drawn(
             json!({ "text": text, "distancePt": distance, "safetyPt": spec.safety_pt }),
         );
     }
-    for (item, width) in thin {
+    // One finding a page: a drawing or a table is thin in all its lines.
+    if let Some(width) = thin.values().copied().reduce(f32::min) {
+        let (least, count) = (spec.min_line_pt, thin.len());
+        let message = if count == 1 {
+            format!("a line is {width} pt wide, thinner than {least} pt")
+        } else {
+            format!("{count} objects have lines thinner than {least} pt, down to {width} pt")
+        };
         push(
             "print.lines",
             FindingSeverity::Warning,
-            format!(
-                "a line is {width} pt wide, thinner than {} pt",
-                spec.min_line_pt
-            ),
-            item,
-            json!({ "widthPt": width, "minPt": spec.min_line_pt }),
+            message,
+            (thin.into_keys().next().filter(|_| count == 1)).unwrap_or_default(),
+            json!({ "widthPt": width, "minPt": spec.min_line_pt, "count": count }),
         );
     }
     if white > 0 {
@@ -592,6 +596,15 @@ StrokeWeight="0.1" ItemTransform="1 0 0 1 0 0"/>"#;
         assert_eq!(
             found(hairline, None),
             one("print.lines", "rectangle:h", FindingSeverity::Warning)
+        );
+
+        // Many on a page are one finding, which names none of them.
+        let other = hairline.replace(r#""h""#, r#""h2""#);
+        let other = other.replace("50 50 90 90", "150 150 190 190");
+        let two = format!("{hairline}{other}");
+        assert_eq!(
+            found(&two, None),
+            one("print.lines", "", FindingSeverity::Warning)
         );
 
         let spot = rect("s", "50 50 90 90", r#"FillColor="Color/pms""#);

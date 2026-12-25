@@ -94,6 +94,13 @@ repeated here.
 
 ### Fixed
 
+- **PDF export:** text in any weight of a variable font is embedded, searchable text; every weight
+  but the font's default was written as outlines. A font with CFF2 outlines no longer stops the
+  export.
+- **Engine:** drop caps, footnotes, text on a path and ruby in a variable font are drawn in the
+  weight they are set in. SVG text says its weight.
+- **Command line:** `paged export book.idml -o book.idml` no longer replaces the document with a
+  PDF: the format is the one the output's name says.
 - **PDF export:** a gradient on any shape but a plain rectangle (a polygon, a placed SVG) lies where
   the canvas draws it; it was written far off the page, so the shape came out flat or missing.
 - **PDF/X:** the output intent names its printing condition, and PDF/X-4 carries no annotation.

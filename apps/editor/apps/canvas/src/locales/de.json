@@ -6534,7 +6534,7 @@
   "app.printCheck.ppiUnknown": "{count, plural, one {# Bild hat} other {# Bilder haben}} keine gemessene Auflösung.",
   "app.printCheck.ink": "{area} % der Seite haben mehr als {limit} % Farbauftrag, höchstens {max} %.",
   "app.printCheck.inkUnseen": "{count, plural, one {Auf # Seite} other {Auf # Seiten}} ist der Farbauftrag von Bildern, Verläufen und RGB-Farben nicht gemessen.",
-  "app.printCheck.line": "Eine Linie ist {width} pt breit; mindestens {min} pt sind druckbar.",
+  "app.printCheck.line": "{count, plural, one {Eine Linie ist {width} pt breit} other {# Objekte haben Linien bis hinab zu {width} pt}}; mindestens {min} pt sind druckbar.",
   "app.printCheck.spot": "Die Volltonfarbe {name} erhält eine eigene Druckplatte.",
   "app.printCheck.rgb": "{count, plural, one {# RGB-Bild wird} other {# RGB-Bilder werden}} in die Ausgabebedingung umgewandelt.",
   "app.printCheck.overprintWhite": "{count, plural, one {# weißes Objekt überdruckt und verschwindet} other {# weiße Objekte überdrucken und verschwinden}} im Druck."
