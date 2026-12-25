@@ -1244,7 +1244,13 @@ impl CanvasModel {
         // C-79 — and the undo-log cap waits for the collapse: it counts
         // the batch as the one entry it becomes, never its children.
         let outer_cap_held = std::mem::replace(&mut self.applied_log_cap_held, true);
+        // Each child clears the redo steps as it lands; a batch that fails
+        // lands nothing, so it gives them back.
+        let redo = std::mem::take(&mut self.redo_log);
         let result = self.apply_mixed_batch_children(ops);
+        if result.is_err() {
+            self.redo_log = redo;
+        }
         self.applied_log_cap_held = outer_cap_held;
         if !outer_cap_held {
             self.enforce_applied_log_cap();

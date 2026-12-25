@@ -1427,3 +1427,28 @@ fn links_thread_in_a_batch_that_also_pours_text() {
          was born with",
     );
 }
+
+/// A batch that fails applies nothing, so it takes nothing from the
+/// history either: the step undone before it can still be redone.
+#[test]
+fn a_failed_batch_keeps_the_redo_steps() {
+    let mut m = load();
+    m.apply_mutation(&insert_path(10.0)).expect("insert");
+    m.undo().expect("undo");
+    assert_eq!((m.applied_log_len(), m.redo_log_len()), (0, 1));
+    m.apply_mutation(&Mutation::Batch {
+        ops: vec![
+            insert_path(100.0),
+            Mutation::InsertText {
+                story_id: "no-such-story".into(),
+                offset: 0,
+                text: "x".into(),
+                cell: None,
+            },
+        ],
+    })
+    .expect_err("the second child fails");
+    assert_eq!((m.applied_log_len(), m.redo_log_len()), (0, 1));
+    m.redo().expect("redo");
+    assert_eq!(polygon_ids(&m).len(), 1);
+}

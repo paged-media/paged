@@ -211,3 +211,38 @@ fn removing_takes_the_text_untagging_keeps_it() {
     let err = xml_edit::remove(&mut m, &root).unwrap_err();
     assert!(err.contains("root"), "{err}");
 }
+
+/// A deletion across tagged ranges, undone, puts every range back where it
+/// stood, not at the place the text was cut.
+#[test]
+fn undoing_a_deletion_puts_the_tagged_ranges_back() {
+    let mut m = model();
+    let (story, len) = m
+        .scene()
+        .stories
+        .iter()
+        .find(|s| {
+            s.story
+                .xml_elements
+                .iter()
+                .flat_map(|e| e.walk())
+                .any(|e| e.range.is_some_and(|r| r.end > r.start))
+        })
+        .map(|s| (s.self_id.clone(), story_text(&m, &s.self_id).len() as u32))
+        .expect("a tagged story");
+    let before = ranges(&m, &story);
+    let hash = m.scene().canonical_hash();
+    m.apply_mutation(&paged_canvas::Mutation::DeleteRange {
+        story_id: story.clone(),
+        start: 1,
+        end: len - 1,
+        cell: None,
+    })
+    .expect("delete");
+    let cut = m.scene().canonical_hash();
+    m.undo().expect("undo");
+    assert_eq!(ranges(&m, &story), before);
+    assert_eq!(m.scene().canonical_hash(), hash);
+    m.redo().expect("redo");
+    assert_eq!(m.scene().canonical_hash(), cut);
+}

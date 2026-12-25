@@ -120,11 +120,34 @@ pub enum TextOp {
 /// their serialisation (`CharacterRun` has no `PartialEq`; same approach as
 /// [`runs_mergeable`]).
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ParagraphSnapshot(pub Vec<paged_model::Paragraph>);
+pub struct ParagraphSnapshot {
+    pub paragraphs: Vec<paged_model::Paragraph>,
+    /// The story's text destinations and tagged ranges as they stood: a
+    /// deletion moves the ones inside it to the cut, which no longer says
+    /// where they came from. `None` for a cell, or a story with neither.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchors: Option<StoryAnchors>,
+}
+
+/// What of a story stands at places in its text without being part of it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StoryAnchors {
+    pub destinations: Vec<paged_model::StoryDestination>,
+    pub xml_elements: Vec<paged_model::xml::XmlElement>,
+}
+
+impl StoryAnchors {
+    fn of(story: &paged_model::Story) -> Option<StoryAnchors> {
+        (!(story.destinations.is_empty() && story.xml_elements.is_empty())).then(|| StoryAnchors {
+            destinations: story.destinations.clone(),
+            xml_elements: story.xml_elements.clone(),
+        })
+    }
+}
 
 impl PartialEq for ParagraphSnapshot {
     fn eq(&self, other: &Self) -> bool {
-        serde_json::to_vec(&self.0).ok() == serde_json::to_vec(&other.0).ok()
+        serde_json::to_vec(self).ok() == serde_json::to_vec(other).ok()
     }
 }
 
@@ -176,6 +199,38 @@ fn on_char_boundary(paragraphs: &[paged_model::Paragraph], offset: u32) -> bool 
 /// affected story id. Caller (CanvasModel::apply_mutation) wraps
 /// the returned inverse into its applied-log + invalidates caches.
 pub fn apply(doc: &mut Document, op: &TextOp) -> Result<AppliedText, TextOpError> {
+    // The undo of a body deletion puts back what stood in the text, exactly
+    // as the deletion found it.
+    if let TextOp::InsertText {
+        story_id,
+        cell: None,
+        restore:
+            Some(ParagraphSnapshot {
+                anchors: Some(anchors),
+                ..
+            }),
+        ..
+    } = op
+    {
+        let applied = apply_text_op(doc, op)?;
+        if let Some(s) = doc.stories.iter_mut().find(|s| &s.self_id == story_id) {
+            s.story.destinations = anchors.destinations.clone();
+            s.story.xml_elements = anchors.xml_elements.clone();
+        }
+        return Ok(applied);
+    }
+    let anchors = match op {
+        TextOp::DeleteRange {
+            story_id,
+            cell: None,
+            ..
+        } => doc
+            .stories
+            .iter()
+            .find(|s| &s.self_id == story_id)
+            .and_then(|s| StoryAnchors::of(&s.story)),
+        _ => None,
+    };
     // Engine ADR 1002 — where the edit stands among the story's tagged
     // ranges, in story characters, before it applies.
     let tagged = match op {
@@ -232,7 +287,14 @@ pub fn apply(doc: &mut Document, op: &TextOp) -> Result<AppliedText, TextOpError
             }),
         _ => None,
     };
-    let applied = apply_text_op(doc, op)?;
+    let mut applied = apply_text_op(doc, op)?;
+    if let TextOp::InsertText {
+        restore: Some(snapshot),
+        ..
+    } = &mut applied.inverse
+    {
+        snapshot.anchors = anchors;
+    }
     if let Some((story_id, at, before_paragraphs, deleted)) = anchored {
         if let Some(s) = doc.stories.iter_mut().find(|s| s.self_id == story_id) {
             let count = |ps: &[paged_model::Paragraph]| -> u32 {
@@ -634,7 +696,7 @@ fn apply_restore_paragraphs(
     } else {
         (locate_para_local(paragraphs, offset).0, 1)
     };
-    paragraphs.splice(at..at + remove, snapshot.0.iter().cloned());
+    paragraphs.splice(at..at + remove, snapshot.paragraphs.iter().cloned());
     Ok(AppliedText {
         story_id: story_id.into(),
         inverse: TextOp::DeleteRange {
@@ -1076,7 +1138,11 @@ fn apply_delete_range(
     //      d. Drop paragraphs (start_para+1..=end_para).
     let (start_para, start_local) = locate_para_local(paragraphs, start);
     let (end_para, end_local) = locate_para_local(paragraphs, end);
-    let snapshot = ParagraphSnapshot(paragraphs[start_para..=end_para].to_vec());
+    let snapshot = ParagraphSnapshot {
+        paragraphs: paragraphs[start_para..=end_para].to_vec(),
+        // `apply` adds the story's, which a stream of paragraphs cannot see.
+        anchors: None,
+    };
     // The formatting of the text where the deletion starts. A delete that
     // empties the paragraph keeps it as an empty run, so what is typed
     // next is set in it, as InDesign keeps a cleared paragraph's

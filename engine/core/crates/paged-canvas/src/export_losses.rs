@@ -937,6 +937,45 @@ pub(crate) fn opacity_mask_losses(scene: &Document) -> Vec<LossEntry> {
     out
 }
 
+/// Engine ADR 1090 — the equations the IDML writer leaves out: IDML has no
+/// equation of its own. One line per story, with how many it held.
+pub(crate) fn equation_losses(scene: &Document) -> Vec<LossEntry> {
+    scene
+        .stories
+        .iter()
+        .filter_map(|s| {
+            let n = equations_in(&s.story.paragraphs);
+            (n > 0).then(|| LossEntry {
+                count: n,
+                ..idml_loss(
+                    "idml.equation",
+                    DROPPED,
+                    Some(&s.self_id),
+                    format!(
+                        "{n} equation(s) in story `{}` are a paged-native construct — IDML has no \
+                         equation, so the text exports without them. Save as `.paged` to keep \
+                         them.",
+                        s.self_id
+                    ),
+                )
+            })
+        })
+        .collect()
+}
+
+/// The equations of `paragraphs`, their tables' cells included.
+fn equations_in(paragraphs: &[paged_model::Paragraph]) -> usize {
+    paragraphs
+        .iter()
+        .map(|p| {
+            p.equations.len()
+                + p.table.as_ref().map_or(0, |t| {
+                    t.cells.iter().map(|c| equations_in(&c.paragraphs)).sum()
+                })
+        })
+        .sum()
+}
+
 /// Engine ADR 1006 — the even-odd outlines IDML cannot carry. IDML fills
 /// non-zero and has no attribute for another rule; the writer re-winds an
 /// even-odd outline whose contours cross neither themselves nor each
