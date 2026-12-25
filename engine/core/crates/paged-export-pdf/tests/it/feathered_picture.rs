@@ -114,7 +114,7 @@ fn a_feathered_picture_exports_under_the_feather_soft_mask() {
     .bytes;
     let pdf = lopdf::Document::load_mem(&pdf).expect("re-parse");
     let (_, page) = pdf.get_pages().into_iter().next().unwrap();
-    let content = String::from_utf8_lossy(&pdf.get_page_content(page)).into_owned();
+    let content = crate::feathered_stroke_and_text::content_with_groups(&pdf, page);
     let mask = content
         .find("/GsSm")
         .unwrap_or_else(|| panic!("no feather soft mask in the page:\n{content}"));

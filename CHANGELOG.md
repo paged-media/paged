@@ -102,6 +102,10 @@ repeated here.
 
 ### Fixed
 
+- **PDF export:** a translucent colour of a placed PDF or SVG keeps its opacity (it was painted
+  solid); a gradient feather fades its object instead of painting white over it, and a feathered
+  object's fill no longer shows through its stroke.
+- **Effects:** satin moves its copies by the full distance, as InDesign does.
 - **IDML export:** a document whose hidden conditional text, note or tracked deletion holds a
   footnote is exported; the export failed.
 - **PDF export:** text in any weight of a variable font is embedded, searchable text; every weight

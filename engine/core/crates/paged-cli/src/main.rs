@@ -83,8 +83,7 @@ fn main() -> Result<()> {
             // `paged script doc.paged` names a document and no script, as it
             // always did: refused as a missing script, not run as one.
             if doc.is_none() && paged_cli::script::names_a_document(&script) {
-                use clap::CommandFactory;
-                let mut cmd = Cli::command();
+                let mut cmd = paged_cli::cli::command_tree();
                 cmd.build();
                 let sub = cmd
                     .find_subcommand_mut("script")

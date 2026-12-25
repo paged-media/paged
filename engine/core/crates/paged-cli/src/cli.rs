@@ -1710,13 +1710,25 @@ fn command_json(cmd: &clap::Command) -> Value {
     row
 }
 
+/// The parser's command tree. Building it takes more stack than a test's
+/// thread has in an unoptimised build, so it is built on a thread of its own.
+pub fn command_tree() -> clap::Command {
+    const STACK: usize = 16 << 20;
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(Cli::command)
+        .expect("a thread for the command tree")
+        .join()
+        .expect("the command tree")
+}
+
 /// The whole command tree as JSON, walked out of the parser.
 ///
 /// Not only documentation: the surface as DATA is what lets anything
 /// else — a capability matrix, a completeness gate — ask what the CLI
 /// can do without shelling out and parsing `--help`.
 pub fn surface() -> Value {
-    let cmd = Cli::command();
+    let cmd = command_tree();
     json!({
         "binary": cmd.get_name(),
         "about": cmd.get_about().map(|a| a.to_string()),

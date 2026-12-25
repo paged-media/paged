@@ -775,8 +775,9 @@ pub fn inner_glow_stamps(
     }]
 }
 
-/// Satin — the difference between two copies of the shape offset in
-/// opposite directions along the angle, blurred; a soft interference
+/// Satin — the difference between two copies of the shape, each moved by
+/// the distance in opposite directions along the angle, blurred (asked of
+/// InDesign 20.0.1: `effects`, the satin pages); a soft interference
 /// band that follows the outline.
 pub fn satin_stamps(
     path: &PathData,
@@ -790,10 +791,7 @@ pub fn satin_stamps(
         return Vec::new();
     };
     let rad = satin.angle_deg.to_radians();
-    let (dx, dy) = (
-        satin.distance * 0.5 * rad.cos(),
-        -satin.distance * 0.5 * rad.sin(),
-    );
+    let (dx, dy) = (satin.distance * rad.cos(), -satin.distance * rad.sin());
     let interior = MaskRaster::interior(grid, path, transform, (0.0, 0.0));
     let mut a = MaskRaster::interior(grid, path, transform, (dx, dy));
     let mut b = MaskRaster::interior(grid, path, transform, (-dx, -dy));

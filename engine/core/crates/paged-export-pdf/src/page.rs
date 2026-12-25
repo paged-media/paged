@@ -40,6 +40,7 @@ use crate::writer::{DocState, FinishedPage, PageResources, PendingForm, PendingF
 use crate::{ExportDiagnostic, ExportError, ExportInput};
 
 mod brackets;
+mod feather;
 mod flat;
 use brackets::find_symbol_end;
 pub(crate) use brackets::{find_group_end, find_soft_mask_parts};
@@ -584,77 +585,6 @@ impl<'a, 'b> Walker<'a, 'b> {
         feathered_run(&self.list.commands, at, range_end)
     }
 
-    /// Paint `at..=end` under a luminosity soft mask built from the
-    /// feather's coverage — the PDF construct for "this object fades
-    /// out at its edges", and the one InDesign itself exports.
-    fn emit_feathered_run(
-        &mut self,
-        content: &mut Content,
-        stack: &mut StateStack,
-        at: usize,
-        feather_idx: usize,
-        end: usize,
-    ) -> bool {
-        let dpi = self.input.options.effect_dpi.max(72.0);
-        let mask = match &self.list.commands[feather_idx] {
-            DisplayCommand::Feather {
-                path_id,
-                transform,
-                params,
-            } => self
-                .list
-                .paths
-                .get(*path_id)
-                .and_then(|p| crate::transparency::feather_mask(p, transform, params, dpi)),
-            DisplayCommand::DirectionalFeather {
-                path_id,
-                transform,
-                params,
-            } => self.list.paths.get(*path_id).and_then(|p| {
-                crate::transparency::directional_feather_mask(p, transform, params, dpi)
-            }),
-            _ => None,
-        };
-        let Some(mask) = mask else { return false };
-        // The whole run: a marker-opened one holds the fill, which must
-        // not open a run of its own inside the masked walk.
-        self.feather_consumed.extend(at..=end);
-
-        let mask_ref = crate::transparency::write_gray_mask_image(self.state, &mask);
-        // The mask form paints just that image; everything the form does
-        // not cover reads as the backdrop (black ⇒ hidden), which is
-        // what a feather wants outside the object's own box.
-        let name = format!("Xm{}", self.xobject_counter);
-        self.xobject_counter += 1;
-        self.resources.x_objects.insert(name.clone(), mask_ref);
-        let mut form = Content::new();
-        crate::transparency::place_stamp(&mut form, &mask.grid, &name, (0.0, 0.0));
-        let form_ref = self.state.refs.alloc();
-        self.pending_forms.push(PendingForm {
-            form_ref,
-            data: form.finish().to_vec(),
-            bbox: self.content_bbox,
-            group: PendingFormGroup::LuminosityGray,
-        });
-        let gs_ref = self.state.refs.alloc();
-        {
-            let mut gs = self.state.pdf.ext_graphics(gs_ref);
-            let mut sm = gs.soft_mask();
-            sm.subtype(pdf_writer::types::MaskType::Luminosity);
-            sm.group(form_ref);
-            sm.backdrop([0.0]);
-            sm.finish();
-            gs.finish();
-        }
-        let gs_name = format!("GsSm{}", self.resources.ext_g_states.len());
-        self.resources.ext_g_states.insert(gs_name.clone(), gs_ref);
-        content.save_state();
-        content.set_parameters(Name(gs_name.as_bytes()));
-        self.walk(content, stack, at..end + 1);
-        content.restore_state();
-        true
-    }
-
     /// Engine ADR 1034 — draw the bake of the Photoshop-mode group that
     /// opens at `begin`: an RGB image XObject with its alpha as `/SMask`
     /// over the bake's rectangle. The bake holds the backdrop with the
@@ -738,10 +668,8 @@ impl<'a, 'b> Walker<'a, 'b> {
                     continue;
                 }
             }
-            if let Some((feather_idx, end)) =
-                self.feathered_run(i, range.end).filter(|_| !self.flat)
-            {
-                if self.emit_feathered_run(content, stack, i, feather_idx, end) {
+            if let Some((_, end)) = self.feathered_run(i, range.end).filter(|_| !self.flat) {
+                if self.emit_feathered_run(content, stack, i, end) {
                     i = end + 1;
                     continue;
                 }
@@ -1157,28 +1085,10 @@ impl<'a, 'b> Walker<'a, 'b> {
                         );
                     }
                 }
-                DisplayCommand::GradientFeather {
-                    path_id,
-                    transform,
-                    params,
-                } => {
-                    if let Some(path) = list.paths.get(*path_id) {
-                        crate::transparency::emit_gradient_feather(
-                            content,
-                            self.state,
-                            &mut self.resources,
-                            &mut self.pending_forms,
-                            path,
-                            transform,
-                            params,
-                        );
-                    }
-                }
                 // C-28 opacity mask. The display-list bracket lowers
                 // 1:1 onto PDF's native soft-mask machinery, reusing
                 // the SAME `PendingFormGroup::LuminosityGray` path the
-                // gradient feather already drives (its only producer
-                // until now): the ARTWORK range becomes an isolated
+                // feathers drive: the ARTWORK range becomes an isolated
                 // group Form XObject, the ExtGState's `/SMask` points
                 // at it, and the masked range paints under that gs.
                 //   BeginSoftMask      → capture artwork → form
@@ -1321,7 +1231,9 @@ impl<'a, 'b> Walker<'a, 'b> {
                 // to (see `feathered_run`). Reaching one here means the
                 // frame had no fill to mask — an image-only frame — and
                 // there is nothing to feather.
-                DisplayCommand::Feather { .. } | DisplayCommand::DirectionalFeather { .. } => {
+                DisplayCommand::Feather { .. }
+                | DisplayCommand::DirectionalFeather { .. }
+                | DisplayCommand::GradientFeather { .. } => {
                     tracing::debug!("paged-export-pdf: feather with no fill to mask");
                 }
                 // Opens a feathered run (`feathered_run`); paints nothing.
@@ -2125,6 +2037,8 @@ mod tests {
             a: 1.0,
         });
         assert_eq!(paint_key(&red), paint_key(&red2));
+        let see_through = |a| Paint::Solid(Color::rgba(1.0, 0.0, 0.0, a));
+        assert_ne!(paint_key(&red), paint_key(&see_through(0.488)));
         assert_ne!(paint_key(&red), paint_key(&blue));
 
         let cmyk = |spot: Option<SpotInkId>| Paint::Cmyk {

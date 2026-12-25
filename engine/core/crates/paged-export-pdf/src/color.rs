@@ -155,6 +155,31 @@ fn effective_spot<'a>(
     }
 }
 
+/// A flat paint's own alpha as the fill and stroke constant alpha (`ca`,
+/// `CA`): a placed PDF or SVG paints translucent colours without a group
+/// around them. The standards that forbid transparency get none; the
+/// flattener has composited such a paint before it comes here.
+fn apply_paint_alpha(
+    content: &mut Content,
+    state: &mut DocState,
+    resources: &mut PageResources,
+    input: &ExportInput<'_>,
+    paint: &Paint,
+) {
+    let (Paint::Solid(Color { a, .. })
+    | Paint::Cmyk {
+        rgb: Color { a, .. },
+        ..
+    }) = paint
+    else {
+        return;
+    };
+    if !input.options.standard.forbids_transparency() {
+        let alpha = Some(a.clamp(0.0, 1.0));
+        crate::transparency::apply_gs(content, state, resources, None, alpha, false);
+    }
+}
+
 /// Emit fill-colour ops for `paint`. Returns true when the paint
 /// could be set (gradient paints are handled by the caller through
 /// shading patterns instead).
@@ -166,6 +191,7 @@ pub fn set_fill_paint(
     list_spot_inks: &[SpotInk],
     paint: &Paint,
 ) -> bool {
+    apply_paint_alpha(content, state, resources, input, paint);
     match paint {
         Paint::Solid(c) => {
             set_solid(content, state, resources, input, *c, false);
@@ -212,6 +238,7 @@ pub fn set_stroke_paint(
     list_spot_inks: &[SpotInk],
     paint: &Paint,
 ) -> bool {
+    apply_paint_alpha(content, state, resources, input, paint);
     match paint {
         Paint::Solid(c) => {
             set_solid(content, state, resources, input, *c, true);

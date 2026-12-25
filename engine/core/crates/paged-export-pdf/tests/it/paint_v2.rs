@@ -356,3 +356,77 @@ fn a_ramp_lies_where_the_canvas_draws_it__feat__color_swatches_paint_v2() {
     assert_eq!(has(&[90.0, 120.0, 0.0, 90.0, 120.0, 40.0]), 1, "{coords:?}");
     assert_eq!(has(&[10.0, 20.0, 12.0, 21.0]), 1, "{coords:?}");
 }
+
+/// A flat paint's own alpha is the constant alpha of what it paints. A placed
+/// PDF or SVG paints this way, without a group around the object; the exporter
+/// left the alpha out and painted a see-through shade solid.
+#[test]
+fn a_translucent_flat_paint_keeps_its_alpha() {
+    use paged_compose::{Color, DisplayCommand, Paint, PathData, PathSegment, Transform};
+    let square = |x: f32| {
+        PathData::new(vec![
+            PathSegment::MoveTo { x, y: 100.0 },
+            PathSegment::LineTo {
+                x: x + 50.0,
+                y: 100.0,
+            },
+            PathSegment::LineTo {
+                x: x + 50.0,
+                y: 150.0,
+            },
+            PathSegment::LineTo { x, y: 150.0 },
+            PathSegment::Close,
+        ])
+    };
+    let half = |paint: fn(Color) -> Paint| paint(Color::rgba(0.0, 0.0, 0.0, 0.5));
+    let pdf = export_edited(&doc("", |_| {}), |list| {
+        let mut push = |x: f32, paint: Paint, stroke: bool| {
+            let path_id = list.paths.push_anon(square(x));
+            let transform = Transform::IDENTITY;
+            list.push(if stroke {
+                DisplayCommand::StrokePath {
+                    path_id,
+                    paint,
+                    stroke: paged_compose::Stroke::new(20.0),
+                    transform,
+                }
+            } else {
+                DisplayCommand::FillPath {
+                    path_id,
+                    paint,
+                    transform,
+                }
+            });
+        };
+        push(50.0, half(Paint::Solid), false);
+        push(150.0, half(Paint::Solid), true);
+        let black = |rgb| Paint::Cmyk {
+            c: 0.0,
+            m: 0.0,
+            y: 0.0,
+            k: 1.0,
+            rgb,
+            spot: None,
+        };
+        push(250.0, half(black), false);
+        push(320.0, Paint::Solid(Color::BLACK), false);
+    });
+    let halves = dicts(&pdf)
+        .iter()
+        .filter(|d| {
+            [&b"ca"[..], b"CA"].iter().all(|key| {
+                d.get(key)
+                    .and_then(|v| v.as_float())
+                    .is_ok_and(|a| (a - 0.5).abs() < 1e-3)
+            })
+        })
+        .count();
+    assert_eq!(halves, 1, "one graphics state, shared by the three");
+    if let Some(img) = rasterise(&pdf, "alpha") {
+        for (what, x, y) in [("fill", 75, 125), ("stroke", 150, 125), ("ink", 275, 125)] {
+            let got = px(&img, x, y);
+            assert!(dist(got, [128; 3]) < 40, "half a black {what}: {got:?}");
+        }
+        assert!(dist(px(&img, 345, 125), [0; 3]) < 40, "an opaque fill");
+    }
+}

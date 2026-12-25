@@ -61,6 +61,13 @@ band is, only where it starts and what it masks.
 5. **The PDF run opens at the marker and closes at the first feather** on the marker's path; the
    interior effects, the stroke and the text in between are walked under the soft mask.
 
+   Amended 2026-12-25: the run is one transparency group under one luminosity soft mask that
+   holds all of its feathers: a basic and a directional feather as images, a gradient feather as a
+   gray shading, several multiplied. Before that the mask stood on each object of the run, so a
+   half-faded fill showed through a half-faded stroke, and a gradient feather in the PDF painted
+   opaque paper white over the object, its stops' locations ignored. In a tagged file the text
+   stays outside the group, under the same mask, where it can be marked.
+
 ## Consequences
 
 - On `feather-strokes` (gated from this change) the page reads mean ΔE 1.806 → 0.519, p99 61.47 →
