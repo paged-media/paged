@@ -191,6 +191,29 @@ impl Document {
             || self.master_spreads.values().any(|m| any(&m.spread))
     }
 
+    /// Does a spread that lists no page hold page items? Such items have
+    /// nowhere to paint.
+    pub fn has_pageless_items(&self) -> bool {
+        self.spreads.iter().any(|s| pageless_with_items(&s.spread))
+    }
+
+    /// The document without the items of its page-less spreads. The spreads
+    /// stay, empty, so every spread keeps its index.
+    pub fn without_pageless_items(&self) -> Document {
+        let mut doc = self.clone();
+        for s in &mut doc.spreads {
+            if pageless_with_items(&s.spread) {
+                s.spread = Spread {
+                    self_id: s.spread.self_id.take(),
+                    item_transform: s.spread.item_transform,
+                    ..Spread::default()
+                };
+            }
+        }
+        doc.rebuild_indexes();
+        doc
+    }
+
     /// Engine ADR 1095 — the document as print output sees it: every
     /// non-printing page item hidden, so the build skips it as it skips a
     /// hidden one (InDesign leaves them out of PDF export and print).
@@ -208,6 +231,18 @@ impl Document {
         doc.rebuild_indexes();
         doc
     }
+}
+
+/// A spread without a page that holds page items.
+fn pageless_with_items(s: &Spread) -> bool {
+    s.pages.is_empty()
+        && !(s.text_frames.is_empty()
+            && s.rectangles.is_empty()
+            && s.ovals.is_empty()
+            && s.graphic_lines.is_empty()
+            && s.polygons.is_empty()
+            && s.groups.is_empty()
+            && s.instances.is_empty())
 }
 
 /// A master spread plus the `Self` id pages reference it by. The

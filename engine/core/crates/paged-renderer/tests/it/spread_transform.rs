@@ -259,3 +259,27 @@ fn rotated_master_and_body_both_rotate() {
     // Master: body-rot90 · master-rot90 · diag(40,40) = rot180 · diag = -diag.
     assert_linear(master, [-40.0, 0.0, 0.0, -40.0]);
 }
+
+/// A spread that lists no page (its `<Page>` elements missing or without
+/// readable bounds) has nowhere to paint: its items are left out, wherever
+/// the spread stands, and never land on a neighbour's page.
+#[test]
+fn a_spread_without_a_page_paints_nothing() {
+    let bytes = build_idml(IDENTITY, IDENTITY);
+    let document = idml_import::import_idml_doc(&bytes).unwrap();
+    let alone = pipeline::build_document(&document, &PipelineOptions::default()).unwrap();
+    let mut pageless = document.spreads[0].clone();
+    pageless.spread.self_id = Some("sp2".into());
+    pageless.spread.pages.clear();
+    for at in [0, 1] {
+        let mut doc = document.clone();
+        doc.spreads.insert(at, pageless.clone());
+        let built = pipeline::build_document(&doc, &PipelineOptions::default()).unwrap();
+        assert_eq!(built.pages.len(), 1);
+        assert_eq!(
+            built.pages[0].list.commands.len(),
+            alone.pages[0].list.commands.len(),
+            "page-less spread at {at}"
+        );
+    }
+}

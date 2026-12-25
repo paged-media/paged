@@ -2845,7 +2845,7 @@ pub(crate) fn parse_xy_pair(s: &str) -> Option<(f32, f32)> {
     let mut it = s.split_whitespace();
     let x: f32 = it.next()?.parse().ok()?;
     let y: f32 = it.next()?.parse().ok()?;
-    Some((x, y))
+    (x.is_finite() && y.is_finite()).then_some((x, y))
 }
 
 /// IDML's `InsetSpacing` is four whitespace-separated numbers in
@@ -2855,6 +2855,7 @@ fn parse_insets(s: &str) -> Option<[f32; 4]> {
     let parts: Vec<f32> = s
         .split_whitespace()
         .filter_map(|p| p.parse().ok())
+        .filter(|v: &f32| v.is_finite())
         .collect();
     (parts.len() == 4).then(|| [parts[0], parts[1], parts[2], parts[3]])
 }

@@ -427,3 +427,24 @@ fn unsupported_compressions_are_named() {
         other => panic!("{other:?}"),
     }
 }
+
+/// A tile size is the file's word: one far larger than the picture is
+/// refused before a buffer is made for it.
+#[test]
+fn a_tile_size_past_the_decode_limits_is_refused() {
+    for (tw, th) in [
+        (u32::MAX, u32::MAX),
+        (W as u32, u32::MAX),
+        (u32::MAX, H as u32),
+    ] {
+        let mut tags = dng_tags(W as u32, H as u32, 32803, 1);
+        raw_tiff::set(&mut tags, 322, V::Long(vec![tw]));
+        raw_tiff::set(&mut tags, 323, V::Long(vec![th]));
+        let bytes = raw_tiff::write(&[Page::tiles(tags, vec![le16(&cfa_samples())])], true);
+        let err = decode(&bytes, DecodeOptions::default()).expect_err("refused");
+        assert!(
+            err.to_string().contains("decode limits"),
+            "{tw} x {th}: {err}"
+        );
+    }
+}

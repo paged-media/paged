@@ -296,6 +296,11 @@ impl<'b> Dng<'b> {
         if tw == 0 || th == 0 {
             return Err(malformed("a zero tile size"));
         }
+        // A tile is unpacked whole, and its size is the file's word, apart
+        // from the picture's: the same limit holds for it.
+        if tw.saturating_mul(th).saturating_mul(spp) > 1 << 28 {
+            return Err(unsupported("a tile larger than the decode limits"));
+        }
         let across = w.div_ceil(tw);
         let down = h.div_ceil(th);
         if offsets.len() < across * down || counts.len() < across * down {

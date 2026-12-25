@@ -136,3 +136,28 @@ fn text_that_does_not_fit_steps_down_until_it_does() {
         "{from_above:?}"
     );
 }
+
+/// An auto-sizing frame whose insets are no usable measure (not a number,
+/// or a negative inset wider than its text) still finds a size: the search
+/// for the width ends.
+#[test]
+fn auto_sizing_with_unusable_insets_ends() {
+    use paged_model::AutoSizingType;
+    for inset in [f32::NAN, -10_000.0] {
+        let mut doc = document(None, 0);
+        for s in &mut doc.spreads {
+            for f in &mut s.spread.text_frames {
+                f.auto_sizing = Some(AutoSizingType::HeightAndWidth);
+                f.inset_spacing = Some([0.0, 0.0, 0.0, inset]);
+            }
+        }
+        let (done, ended) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            build(&doc);
+            let _ = done.send(());
+        });
+        ended
+            .recv_timeout(std::time::Duration::from_secs(20))
+            .unwrap_or_else(|_| panic!("inset {inset}: the build does not end"));
+    }
+}
