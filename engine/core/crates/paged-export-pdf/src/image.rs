@@ -390,11 +390,88 @@ fn jpeg_of(
     .ok()
 }
 
+/// The picture XObjects of a file. Two placements share one when their
+/// pictures hold the same bytes, convert the same way and are written at
+/// the same size: a logo on every page is encoded and stored once.
+#[derive(Default)]
+pub(crate) struct ImagePool(std::collections::BTreeMap<ImageKey, Vec<(DecodedImage, Ref)>>);
+
+/// What tells most pictures apart without reading them: the size, the
+/// length of their bytes, encoded and decoded, and the size written.
+type ImageKey = (u32, u32, usize, usize, Option<(u32, u32)>);
+
+impl ImagePool {
+    fn key(img: &DecodedImage, written: Option<(u32, u32)>) -> ImageKey {
+        (
+            img.width,
+            img.height,
+            img.encoded.len(),
+            img.rgba.len(),
+            written,
+        )
+    }
+
+    fn get(&self, img: &DecodedImage, written: Option<(u32, u32)>) -> Option<Ref> {
+        let same = |a: &[u8], b: &[u8]| std::ptr::eq(a, b) || a == b;
+        self.0
+            .get(&Self::key(img, written))?
+            .iter()
+            .find(|(p, _)| {
+                p.rendering == img.rendering
+                    && p.icc == img.icc
+                    && same(&p.encoded, &img.encoded)
+                    && same(&p.rgba, &img.rgba)
+            })
+            .map(|(_, r)| *r)
+    }
+
+    /// The picture's buffers are shared, not copied.
+    fn put(&mut self, img: &DecodedImage, written: Option<(u32, u32)>, r: Ref) {
+        self.0
+            .entry(Self::key(img, written))
+            .or_default()
+            .push((img.clone(), r));
+    }
+}
+
+/// Write one picture, or name the XObject of the same one written before.
 pub fn write_image(
     state: &mut DocState,
     img: &DecodedImage,
     image_index: u32,
     placed_size_pt: Option<(f32, f32)>,
+    options: &crate::ImageOptions,
+    // The document's CMYK profile (`ExportProfiles::cmyk_working`).
+    cmyk_working: Option<&[u8]>,
+    diagnostics: &mut Vec<ExportDiagnostic>,
+) -> Option<Ref> {
+    // Downsampling (off by default): when the placed resolution exceeds
+    // the kind's threshold, resample.
+    let (target, above) = kind_settings(options, image_kind(img));
+    let downsample_to =
+        downsample_target_above(img.width, img.height, placed_size_pt, target, above);
+    if let Some(r) = state.images.get(img, downsample_to) {
+        return Some(r);
+    }
+    let r = encode_image(
+        state,
+        img,
+        image_index,
+        downsample_to,
+        options,
+        cmyk_working,
+        diagnostics,
+    )?;
+    state.images.put(img, downsample_to, r);
+    Some(r)
+}
+
+/// Write one picture at its own size or resampled to `downsample_to`.
+fn encode_image(
+    state: &mut DocState,
+    img: &DecodedImage,
+    image_index: u32,
+    downsample_to: Option<(u32, u32)>,
     options: &crate::ImageOptions,
     // The document's CMYK profile (`ExportProfiles::cmyk_working`).
     cmyk_working: Option<&[u8]>,
@@ -417,12 +494,7 @@ pub fn write_image(
     } else {
         usable_cmyk_working(cmyk_working)
     };
-    // Downsampling (off by default): when the placed resolution
-    // exceeds the kind's threshold, resample — the DCT passthrough is
-    // skipped for that image.
-    let (target, above) = kind_settings(options, image_kind(img));
-    let downsample_to =
-        downsample_target_above(img.width, img.height, placed_size_pt, target, above);
+    // The DCT passthrough is skipped for a resampled picture.
     let compression = options.compression;
 
     // DCT passthrough — the original bytes, verbatim (under PDF/X-1a only
