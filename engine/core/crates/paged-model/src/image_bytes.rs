@@ -32,6 +32,9 @@
 //! * **as a base64 string** otherwise, so a model serialized on its own
 //!   stays self-contained.
 //!
+//! The bytes are shared, not copied, by a clone of the document (a grow
+//! pass, an undo step) and by the collected blobs.
+//!
 //! It reads all three shapes: a blob reference (resolved from the blobs
 //! handed to [`resolve`]), a base64 string, and the old integer array, so
 //! parts written before this change still load.
@@ -40,6 +43,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 
 use base64::Engine as _;
+use bytes::Bytes;
 use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserializer, Serializer};
@@ -48,12 +52,12 @@ const BASE64: base64::engine::GeneralPurpose = base64::engine::general_purpose::
 
 struct Collector {
     name: fn(&[u8]) -> String,
-    blobs: BTreeMap<String, Vec<u8>>,
+    blobs: BTreeMap<String, Bytes>,
 }
 
 thread_local! {
     static COLLECTOR: RefCell<Option<Collector>> = const { RefCell::new(None) };
-    static BLOBS: RefCell<Option<HashMap<String, Vec<u8>>>> = const { RefCell::new(None) };
+    static BLOBS: RefCell<Option<HashMap<String, Bytes>>> = const { RefCell::new(None) };
 }
 
 /// Run `f` (a serialization) with image bytes collected as blobs instead
@@ -63,7 +67,7 @@ thread_local! {
 pub fn collect<T>(
     name: fn(&[u8]) -> String,
     f: impl FnOnce() -> T,
-) -> (T, BTreeMap<String, Vec<u8>>) {
+) -> (T, BTreeMap<String, Bytes>) {
     struct Clear;
     impl Drop for Clear {
         fn drop(&mut self) {
@@ -89,7 +93,7 @@ pub fn collect<T>(
 /// Run `f` (a deserialization) with `blobs` available to resolve blob
 /// references by name. A reference to a blob that is not there fails the
 /// deserialization rather than loading an image-less frame.
-pub fn resolve<T>(blobs: HashMap<String, Vec<u8>>, f: impl FnOnce() -> T) -> T {
+pub fn resolve<T>(blobs: HashMap<String, Bytes>, f: impl FnOnce() -> T) -> T {
     struct Clear;
     impl Drop for Clear {
         fn drop(&mut self) {
@@ -101,7 +105,7 @@ pub fn resolve<T>(blobs: HashMap<String, Vec<u8>>, f: impl FnOnce() -> T) -> T {
     f()
 }
 
-pub fn serialize<S: Serializer>(value: &Option<Vec<u8>>, serializer: S) -> Result<S::Ok, S::Error> {
+pub fn serialize<S: Serializer>(value: &Option<Bytes>, serializer: S) -> Result<S::Ok, S::Error> {
     let Some(bytes) = value else {
         return serializer.serialize_none();
     };
@@ -122,12 +126,21 @@ pub fn serialize<S: Serializer>(value: &Option<Vec<u8>>, serializer: S) -> Resul
     }
 }
 
-pub fn deserialize<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<Vec<u8>>, D::Error> {
-    struct Bytes;
-    impl<'de> Visitor<'de> for Bytes {
-        type Value = Option<Vec<u8>>;
+/// The bytes as an array of numbers, the shape before this adapter.
+pub fn serialize_numbers<S: Serializer>(
+    value: &Option<Bytes>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    match value {
+        Some(bytes) => serializer.collect_seq(bytes.iter()),
+        None => serializer.serialize_none(),
+    }
+}
+
+pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Bytes>, D::Error> {
+    struct Shapes;
+    impl<'de> Visitor<'de> for Shapes {
+        type Value = Option<Bytes>;
 
         fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
             f.write_str(
@@ -144,11 +157,11 @@ pub fn deserialize<'de, D: Deserializer<'de>>(
         }
 
         fn visit_some<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
-            d.deserialize_any(Bytes)
+            d.deserialize_any(Shapes)
         }
 
         fn visit_str<E: de::Error>(self, s: &str) -> Result<Self::Value, E> {
-            BASE64.decode(s).map(Some).map_err(E::custom)
+            BASE64.decode(s).map(|b| Some(b.into())).map_err(E::custom)
         }
 
         // The shape written before this adapter: one number per byte.
@@ -157,7 +170,7 @@ pub fn deserialize<'de, D: Deserializer<'de>>(
             while let Some(b) = seq.next_element::<u8>()? {
                 bytes.push(b);
             }
-            Ok(Some(bytes))
+            Ok(Some(bytes.into()))
         }
 
         fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
@@ -178,7 +191,7 @@ pub fn deserialize<'de, D: Deserializer<'de>>(
                 })
         }
     }
-    deserializer.deserialize_any(Bytes)
+    deserializer.deserialize_any(Shapes)
 }
 
 #[cfg(test)]
@@ -188,12 +201,12 @@ mod tests {
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Item {
         #[serde(default, with = "super")]
-        image_bytes: Option<Vec<u8>>,
+        image_bytes: Option<bytes::Bytes>,
     }
 
     fn item(bytes: &[u8]) -> Item {
         Item {
-            image_bytes: Some(bytes.to_vec()),
+            image_bytes: Some(bytes.to_vec().into()),
         }
     }
 

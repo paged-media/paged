@@ -83,7 +83,7 @@ pub struct Built {
     pub diagnostics: Vec<LossEntry>,
     /// The media the deck's video and audio name (slide ADR 718), by
     /// container path (`paged/core/media/…`, engine ADR 1027).
-    pub media: BTreeMap<String, Vec<u8>>,
+    pub media: BTreeMap<String, bytes::Bytes>,
 }
 
 /// Where PowerPoint puts a text frame's first baseline, in pt below the top
@@ -779,7 +779,7 @@ struct Builder<'a> {
     object_styles: Vec<(String, ObjectStyleDef)>,
     diagnostics: Vec<LossEntry>,
     /// The media parts the video and audio pictures name, by container path.
-    media: BTreeMap<String, Vec<u8>>,
+    media: BTreeMap<String, bytes::Bytes>,
     /// How the slide being built plays its media, by `spid` (slide ADR 718).
     media_timing: BTreeMap<String, pptx_core::av::MediaTiming>,
 }
@@ -1134,7 +1134,7 @@ impl Builder<'_> {
                     has_image_element: true,
                     image_link: Some(uri),
                     image_item_transform: Some(matrix(&m)),
-                    image_bytes: Some(bytes),
+                    image_bytes: Some(bytes.into()),
                     opacity: tr.opacity,
                     drop_shadow: tr.shadow,
                     effects: tr.effects,
@@ -1192,7 +1192,7 @@ impl Builder<'_> {
                 return None;
             };
             let path = paged_store::media_part_path(&bytes, ext);
-            self.media.entry(path.clone()).or_insert(bytes);
+            self.media.entry(path.clone()).or_insert(bytes.into());
             MediaSource::Part { path }
         } else if let Some(uri) = &m.link {
             MediaSource::Link { uri: uri.clone() }
@@ -2009,9 +2009,8 @@ fn place_tile(
     poly.has_image_element = true;
     poly.image_link = Some(format!("file:pattern-{id}.png"));
     poly.image_item_transform = Some(matrix(&m));
-    poly.image_bytes = Some(pptx_core::transcode::png_indexed(
-        t.w, t.h, &t.palette, &t.indices,
-    ));
+    poly.image_bytes =
+        Some(pptx_core::transcode::png_indexed(t.w, t.h, &t.palette, &t.indices).into());
 }
 
 pub fn slide_key(it: &Item) -> String {

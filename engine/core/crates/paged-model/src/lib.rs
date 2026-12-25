@@ -2182,7 +2182,7 @@ pub struct Rectangle {
     /// majority of placed images. `None` for swatch-only Rectangles or
     /// link-only Image elements.
     #[serde(default, with = "crate::image_bytes")]
-    pub image_bytes: Option<Vec<u8>>,
+    pub image_bytes: Option<bytes::Bytes>,
     /// W1.21: `<ClippingPathSettings>` parsed from the nested `<Image>`.
     /// `None` ⇒ no clip (the frame outline is the only crop). When
     /// present with renderable geometry the image is additionally
@@ -2875,7 +2875,7 @@ pub struct Oval {
     pub image_item_transform: Option<[f32; 6]>,
     /// Q-03: see [`Rectangle::image_bytes`].
     #[serde(default, with = "crate::image_bytes")]
-    pub image_bytes: Option<Vec<u8>>,
+    pub image_bytes: Option<bytes::Bytes>,
     /// W1.21: see [`Rectangle::image_clip`].
     pub image_clip: Option<ClippingPathSettings>,
     /// Engine ADR 1398 — see [`Rectangle::frame_fitting`].
@@ -3513,7 +3513,7 @@ pub struct Polygon {
     pub image_item_transform: Option<[f32; 6]>,
     /// Q-03: see [`Rectangle::image_bytes`].
     #[serde(default, with = "crate::image_bytes")]
-    pub image_bytes: Option<Vec<u8>>,
+    pub image_bytes: Option<bytes::Bytes>,
     /// W1.21: see [`Rectangle::image_clip`].
     pub image_clip: Option<ClippingPathSettings>,
     /// Engine ADR 1398 — see [`Rectangle::frame_fitting`].
@@ -8157,8 +8157,15 @@ pub struct AnchoredFrame {
     /// `<Contents>`), the anchored twin of [`Rectangle::image_bytes`]:
     /// drawn in place of the link, written back as `<Contents>`. A relink
     /// with the bytes of a picked file lands here (engine ADR 1313).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub image_bytes: Option<Vec<u8>>,
+    /// Written as numbers, which every version 4 reader takes; read in any
+    /// of the shapes of [`image_bytes`].
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "image_bytes::serialize_numbers",
+        deserialize_with = "image_bytes::deserialize"
+    )]
+    pub image_bytes: Option<bytes::Bytes>,
     /// How the frame fits the picture placed in it, as
     /// [`Rectangle::frame_fitting`]: a picture with neither crops nor a
     /// placement of its own is placed by it. Read from an IDML frame

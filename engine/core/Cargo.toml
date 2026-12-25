@@ -187,7 +187,7 @@ too_many_arguments = "allow"
 paged-test-resources = { path = "../../platform/shared/test-resources" }
 thiserror = "2"
 anyhow = "1"
-bytes = "1"
+bytes = { version = "1", features = ["serde"] }
 # zip 9's `deflate` feature turns on flate2's zlib-rs backend (and zopfli),
 # and flate2 picks one backend for the whole graph, PDF export and PNG
 # included. Take `deflate-flate2` instead and ask for flate2's

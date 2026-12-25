@@ -896,6 +896,9 @@ name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "cast"
@@ -4897,6 +4900,7 @@ name = "paged-model"
 version = "0.0.0"
 dependencies = [
  "base64",
+ "bytes",
  "paged-colour-math",
  "paged-loss",
  "paged-math",
@@ -5205,6 +5209,7 @@ name = "paged-scene"
 version = "0.0.0"
 dependencies = [
  "blake3",
+ "bytes",
  "idml-import",
  "paged-composition",
  "paged-flow",
@@ -5301,6 +5306,7 @@ name = "paged-store"
 version = "0.0.0"
 dependencies = [
  "blake3",
+ "bytes",
  "flate2",
  "idml-import",
  "paged-fmt",
@@ -5492,6 +5498,7 @@ name = "pdf-import"
 version = "0.0.0"
 dependencies = [
  "base64",
+ "bytes",
  "flate2",
  "hayro-interpret",
  "idml-import",
@@ -7067,6 +7074,7 @@ dependencies = [
 name = "slide-native"
 version = "0.0.0"
 dependencies = [
+ "bytes",
  "dml-geom",
  "dml-native",
  "flate2",

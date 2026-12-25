@@ -144,7 +144,7 @@ fn a_frame_holding_bytes_and_a_link_still_gets_its_link() {
     let mut doc = pkg::open(&src);
     let r = &mut doc.spreads[0].spread.rectangles[0];
     r.image_link = Some("assets/photos/apples.jpg".into());
-    r.image_bytes = Some(vec![1, 2, 3, 4]);
+    r.image_bytes = Some(vec![1, 2, 3, 4].into());
     let out = write_idml(&doc, &src).expect("write");
     let xml = pkg::entry(&out, "Spreads/Spread_s1.xml").expect("spread");
     assert!(
@@ -219,7 +219,7 @@ fn a_bytes_placed_image_gets_a_file_under_the_base_and_its_bytes_come_back() {
     let src = source(SPREAD_WITH_RECT);
     let mut doc = pkg::open(&src);
     let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
-    doc.spreads[0].spread.rectangles[0].image_bytes = Some(png.clone());
+    doc.spreads[0].spread.rectangles[0].image_bytes = Some(png.clone().into());
     // No base: an image that is only bytes is EMBEDDED — named from its
     // frame and its magic, the bytes as `<Contents>` — so the picture
     // opens wherever the file does, and the re-parse holds the bytes.
@@ -272,7 +272,7 @@ fn a_frame_with_a_link_and_edited_bytes_hands_the_bytes_back_under_the_links_nam
     let mut doc = pkg::open(&src);
     let r = &mut doc.spreads[0].spread.rectangles[0];
     r.image_link = Some("file:C:/Users/SDR1/Desktop/Line%20Sheet/Links/CODE%201.jpg".into());
-    r.image_bytes = Some(vec![0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]);
+    r.image_bytes = Some(vec![0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3].into());
     let out = with_base(&doc, &src, "/tmp/Links");
     let xml = pkg::entry(&out.bytes, "Spreads/Spread_s1.xml").expect("spread");
     assert!(

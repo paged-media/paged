@@ -380,11 +380,7 @@ fn splice_page_tail(
     for (path, key) in delta.paths[paths..].iter().zip(&delta.path_keys[paths..]) {
         page.list.paths.replay(*key, path.clone());
     }
-    for cmd in &delta.commands[cmds..] {
-        let mut c = cmd.clone();
-        super::rebase_path_ids(&mut c, snap.0 as i64);
-        page.list.commands.push(c);
-    }
+    super::append_commands(&mut page.list, &delta.commands[cmds..], snap.0 as i64);
     page.story_layout
         .extend(shift_lines(&delta.story_layout[lines..], para_shift));
 }
@@ -422,11 +418,7 @@ pub(super) fn splice_prefix(
         for (path, key) in delta.paths[..end.0].iter().zip(&delta.path_keys[..end.0]) {
             page.list.paths.replay(*key, path.clone());
         }
-        for cmd in &delta.commands[..end.1] {
-            let mut c = cmd.clone();
-            super::rebase_path_ids(&mut c, new_base);
-            page.list.commands.push(c);
-        }
+        super::append_commands(&mut page.list, &delta.commands[..end.1], new_base);
         page.story_layout
             .extend(delta.story_layout[..end.2].iter().cloned());
     }

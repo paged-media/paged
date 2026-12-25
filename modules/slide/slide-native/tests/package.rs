@@ -50,7 +50,7 @@ fn open(paged: &[u8]) -> Opened {
         if name == paged_store::DOCUMENT_PGM_PATH {
             pgm = bytes;
         } else if let Some(b) = paged_store::blob_name_of(&name) {
-            blobs.insert(b.to_string(), bytes);
+            blobs.insert(b.to_string(), bytes.into());
         }
         names.push(name);
     }

@@ -72,7 +72,8 @@ impl CanvasModel {
         // Engine ADR 1313 (UX audit F-43) — a picture whose bytes live in
         // the document is a placed link too, "Embedded": its link source
         // when it keeps one, else `inline:<host id>`.
-        let source = |self_id: &str, link: &Option<String>, bytes: &Option<Vec<u8>>| match link {
+        let source = |self_id: &str, link: &Option<String>, bytes: &Option<bytes::Bytes>| match link
+        {
             Some(uri) => Some((uri.clone(), bytes.is_some())),
             None => bytes.as_ref().map(|_| (format!("inline:{self_id}"), true)),
         };

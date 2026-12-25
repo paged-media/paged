@@ -101,6 +101,11 @@ pub(crate) fn relocate_text_blocks(list: &mut DisplayList, blocks: &mut [TextBlo
     // that could not be placed, which the debug assert below rejects.
     let mut remap = vec![u32::MAX; n];
     let mut out: Vec<paged_compose::DisplayCommand> = Vec::with_capacity(n);
+    // Every command is placed once at most (the blocks are disjoint): moved.
+    let mut from: Vec<Option<paged_compose::DisplayCommand>> = std::mem::take(&mut list.commands)
+        .into_iter()
+        .map(Some)
+        .collect();
     let mut next = 0usize;
     for i in 0..=n {
         while next < blocks.len() && blocks[next].slot <= i {
@@ -109,15 +114,15 @@ pub(crate) fn relocate_text_blocks(list: &mut DisplayList, blocks: &mut [TextBlo
                 next += 1;
                 continue;
             }
-            for (offset, cmd) in list.commands[b.start..b.end.min(n)].iter().enumerate() {
-                remap[b.start + offset] = out.len() as u32;
-                out.push(cmd.clone());
+            for at in b.start..b.end.min(n) {
+                remap[at] = out.len() as u32;
+                out.extend(from[at].take());
             }
             next += 1;
         }
         if i < n && !covered[i] {
             remap[i] = out.len() as u32;
-            out.push(list.commands[i].clone());
+            out.extend(from[i].take());
         }
     }
     // A block whose slot sits past the end of the list still has to land.
@@ -127,9 +132,9 @@ pub(crate) fn relocate_text_blocks(list: &mut DisplayList, blocks: &mut [TextBlo
             next += 1;
             continue;
         }
-        for (offset, cmd) in list.commands[b.start..b.end.min(n)].iter().enumerate() {
-            remap[b.start + offset] = out.len() as u32;
-            out.push(cmd.clone());
+        for at in b.start..b.end.min(n) {
+            remap[at] = out.len() as u32;
+            out.extend(from[at].take());
         }
         next += 1;
     }

@@ -337,7 +337,7 @@ fn capture<T: serde::Serialize>(
     parsed: &mut paged_scene::ParsedSpread,
     node: &NodeId,
     item: &T,
-    image_bytes: Option<Vec<u8>>,
+    image_bytes: Option<bytes::Bytes>,
     emptied: Vec<serde_json::Value>,
 ) -> NodeSpec {
     let id = node.self_id();

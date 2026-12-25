@@ -116,7 +116,7 @@ fn a_part_missing_its_image_blob_falls_back_and_says_so() {
     let mut doc = idml_import::import_idml_doc(&bytes).expect("import");
     let mut spread = paged_model::Spread::default();
     let mut rect = paged_model::Rectangle::new("blobbed", paged_model::Bounds::ZERO);
-    rect.image_bytes = Some(vec![9, 8, 7]);
+    rect.image_bytes = Some(vec![9, 8, 7].into());
     spread.rectangles.push(rect);
     doc.spreads.push(paged_scene::ParsedSpread {
         src: "Spreads/Spread_blobbed.xml".into(),

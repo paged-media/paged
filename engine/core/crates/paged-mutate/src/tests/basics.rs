@@ -527,14 +527,14 @@ fn serde_round_trip_for_every_variant() {
         // C-1 Stage B — pixel save-back.
         Operation::ReplaceImageBytes {
             frame: NodeId::Rectangle("Rectangle/u1".to_string()),
-            bytes: Some(vec![1, 2, 3, 4]),
+            bytes: Some(vec![1, 2, 3, 4].into()),
             prior_has_image_element: Some(false),
         },
         // Engine ADR 1308 — relink.
         Operation::RelinkImage {
             frame: NodeId::Rectangle("Rectangle/u1".to_string()),
             image_uri: Some("file:cover-v2.png".to_string()),
-            bytes: Some(vec![1, 2, 3, 4]),
+            bytes: Some(vec![1, 2, 3, 4].into()),
             image_transform: Some([0.5, 0.0, 0.0, 0.5, 10.0, 20.0]),
             metadata_json: None,
             has_image_element: Some(true),

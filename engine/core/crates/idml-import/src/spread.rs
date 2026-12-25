@@ -3046,13 +3046,13 @@ fn mark_inline_eps(out: &mut Spread, kind: CurrentFrameKind) {
 fn set_image_bytes(out: &mut Spread, kind: CurrentFrameKind, bytes: Vec<u8>) {
     match kind {
         CurrentFrameKind::Rect(i) if i < out.rectangles.len() => {
-            out.rectangles[i].image_bytes = Some(bytes);
+            out.rectangles[i].image_bytes = Some(bytes.into());
         }
         CurrentFrameKind::Oval(i) if i < out.ovals.len() => {
-            out.ovals[i].image_bytes = Some(bytes);
+            out.ovals[i].image_bytes = Some(bytes.into());
         }
         CurrentFrameKind::Polygon(i) if i < out.polygons.len() => {
-            out.polygons[i].image_bytes = Some(bytes);
+            out.polygons[i].image_bytes = Some(bytes.into());
         }
         // TextFrame / GraphicLine don't carry image_bytes — IDML
         // doesn't put `<Image>` children under them.

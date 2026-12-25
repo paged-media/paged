@@ -93,7 +93,7 @@ fn fill_proportionally() -> idml_import::FrameFittingOption {
 fn a_named_fit_comes_back_at_full_precision() {
     let src = source(SPREAD);
     let mut doc = pkg::open(&src);
-    doc.spreads[0].spread.rectangles[0].image_bytes = Some(png(2200, 1469));
+    doc.spreads[0].spread.rectangles[0].image_bytes = Some(png(2200, 1469).into());
     doc.spreads[0].spread.rectangles[0].frame_fitting = Some(fill_proportionally());
     let want = paged_model::fitting::fit_transform(
         paged_model::fitting::FitMode::FillProportionally,
@@ -118,7 +118,7 @@ fn a_named_fit_comes_back_at_full_precision() {
 fn a_tiff_is_placed_by_its_size() {
     let src = source(SPREAD);
     let mut doc = pkg::open(&src);
-    doc.spreads[0].spread.rectangles[0].image_bytes = Some(tiff(800, 534));
+    doc.spreads[0].spread.rectangles[0].image_bytes = Some(tiff(800, 534).into());
     let out = write_idml(&doc, &src).expect("write");
     let xml = pkg::entry(&out, "Spreads/Spread_s1.xml").expect("spread");
     assert!(
@@ -159,7 +159,7 @@ fn a_placement_an_older_export_wrote_is_corrected() {
     );
     // The engine's model of that frame: bytes, no transform of its own.
     doc.spreads[0].spread.rectangles[0].image_item_transform = None;
-    doc.spreads[0].spread.rectangles[0].image_bytes = Some(tiff(800, 534));
+    doc.spreads[0].spread.rectangles[0].image_bytes = Some(tiff(800, 534).into());
     doc.spreads[0].spread.rectangles[0].image_link = Some("r1.tif".into());
     let out = write_idml(&doc, &src).expect("write");
     let xml = pkg::entry(&out, "Spreads/Spread_s1.xml").expect("spread");
@@ -180,7 +180,7 @@ fn a_placement_an_older_export_wrote_is_corrected() {
     let src = source(&rounded);
     let mut doc = pkg::open(&src);
     doc.spreads[0].spread.rectangles[0].image_item_transform = None;
-    doc.spreads[0].spread.rectangles[0].image_bytes = Some(png(2200, 1469));
+    doc.spreads[0].spread.rectangles[0].image_bytes = Some(png(2200, 1469).into());
     doc.spreads[0].spread.rectangles[0].frame_fitting = Some(fill_proportionally());
     let want = paged_model::fitting::fit_transform(
         paged_model::fitting::FitMode::FillProportionally,
@@ -203,7 +203,7 @@ fn a_transform_the_model_holds_keeps_its_bytes() {
     );
     let src = source(&indesign);
     let mut doc = pkg::open(&src);
-    doc.spreads[0].spread.rectangles[0].image_bytes = Some(png(1277, 1858));
+    doc.spreads[0].spread.rectangles[0].image_bytes = Some(png(1277, 1858).into());
     let out = write_idml(&doc, &src).expect("write");
     let xml = pkg::entry(&out, "Spreads/Spread_s1.xml").expect("spread");
     assert!(

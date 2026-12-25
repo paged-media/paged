@@ -142,11 +142,20 @@ pub(super) fn splice_master_text_delta(
     for (path, key) in delta.paths.iter().zip(&delta.path_keys) {
         list.paths.replay(*key, path.clone());
     }
-    for cmd in &delta.commands {
+    append_commands(list, &delta.commands, new_base);
+}
+
+/// Append cached `commands`, their path ids shifted by `base`.
+pub(super) fn append_commands(
+    list: &mut paged_compose::DisplayList,
+    commands: &[paged_compose::DisplayCommand],
+    base: i64,
+) {
+    list.commands.extend(commands.iter().map(|cmd| {
         let mut c = cmd.clone();
-        rebase_path_ids(&mut c, new_base);
-        list.commands.push(c);
-    }
+        rebase_path_ids(&mut c, base);
+        c
+    }));
 }
 
 /// Perf-BodyStory — splice one page's captured body-story emission
@@ -158,11 +167,7 @@ pub(super) fn splice_body_story_page_delta(page: &mut BuiltPage, delta: &BodySto
     for (path, key) in delta.paths.iter().zip(&delta.path_keys) {
         page.list.paths.replay(*key, path.clone());
     }
-    for cmd in &delta.commands {
-        let mut c = cmd.clone();
-        rebase_path_ids(&mut c, new_base);
-        page.list.commands.push(c);
-    }
+    append_commands(&mut page.list, &delta.commands, new_base);
     page.story_layout.extend(delta.story_layout.iter().cloned());
     page.footnotes.extend(delta.footnotes.iter().cloned());
     page.cell_rects.extend(delta.cell_rects.iter().cloned());

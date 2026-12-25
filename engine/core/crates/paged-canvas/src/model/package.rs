@@ -548,7 +548,7 @@ impl CanvasModel {
             }
             for (path, bytes) in blobs {
                 if !held.contains(path.as_str()) {
-                    parts.insert(path, bytes);
+                    parts.insert(path, bytes.into());
                 }
             }
         }

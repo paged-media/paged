@@ -121,7 +121,7 @@ pub fn open_document(bytes: &[u8]) -> Result<Opened, OpenError> {
                 .entries
                 .iter()
                 .filter_map(|(path, bytes)| {
-                    paged_store::blob_name_of(path).map(|name| (name.to_string(), bytes.to_vec()))
+                    paged_store::blob_name_of(path).map(|name| (name.to_string(), bytes.clone()))
                 })
                 .collect(),
         )

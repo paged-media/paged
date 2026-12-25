@@ -32,7 +32,7 @@ use paged_store::package::{self, MANIFEST_NAME, MIMETYPE};
 fn doc() -> Document {
     let mut spread = Spread::default();
     spread.rectangles.push(Rectangle {
-        image_bytes: Some(b"\x89PNG\r\n\x1a\n not really a png".to_vec()),
+        image_bytes: Some(b"\x89PNG\r\n\x1a\n not really a png".to_vec().into()),
         ..Rectangle::new(
             "rect",
             Bounds {
@@ -79,7 +79,7 @@ fn a_wrapped_document_is_laid_out_as_the_format_says() {
     let clip = b"\0\0\0\x18ftypmp42 a small clip".to_vec();
     let media = paged_store::media_part_path(&clip, "mp4");
     let mut parts = paged_store::BlobParts::new();
-    parts.insert(media.clone(), clip);
+    parts.insert(media.clone(), clip.into());
     let bytes =
         package::wrap_document_with_parts(&doc(), "doc", 612.0, 792.0, &parts).expect("wrap");
     let all = entries(&bytes);

@@ -26,6 +26,7 @@ paged-colour-math = { path = "../paged-colour-math" }
 # Equations in text: the math tree a paragraph stores (engine ADR 1090).
 paged-math = { path = "../paged-math", features = ["serde"] }
 base64 = { workspace = true }
+bytes = { workspace = true }
 # The effect stack's IDML label (engine ADR 1008).
 serde_json = "1"
 # The wire derives of RasterOp (engine ADR 1037).

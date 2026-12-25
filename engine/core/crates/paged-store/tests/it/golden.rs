@@ -111,7 +111,7 @@ fn golden_document() -> Document {
     );
     spread.text_frames.extend([head, tail]);
     let mut image = paged_model::Rectangle::new("u14", bounds(36.0, 320.0, 136.0, 420.0));
-    image.image_bytes = Some(b"not a real image".to_vec());
+    image.image_bytes = Some(b"not a real image".to_vec().into());
     spread.rectangles.push(image);
     spread.ovals.push(paged_model::Oval::new(
         "u15",
