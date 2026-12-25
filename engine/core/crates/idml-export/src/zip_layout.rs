@@ -32,12 +32,13 @@
 //! closed with [`finish`]:
 //!
 //! * [`copy_entry`] copies through `raw_copy_file_touch` with the timestamp
-//!   and Unix mode zip 2 derived from the source. That call drops the
-//!   source's extra fields, as zip 2 did.
-//! * [`finish`] restores the central-directory fields zip 2 wrote for
+//!   and Unix mode zip 2 derived from the source.
+//! * [`finish`] drops the extra fields a copy brought along (zip 9.1.1 and
+//!   later keep them; zip 2 wrote none but its own ZIP64 one) and restores
+//!   the central-directory fields zip 2 wrote for
 //!   every entry and zip 9 can take from a source instead: host system
-//!   Unix, attributes holding only the Unix mode (no MS-DOS attribute
-//!   byte), no entry comment, the UTF-8 flag set by the name alone, and
+//!   Unix, attributes holding only the Unix mode of a regular file (no
+//!   MS-DOS attribute byte, no directory or link type), no entry comment, the UTF-8 flag set by the name alone, and
 //!   the version zip 2 needed for an MS-DOS directory entry. Entries
 //!   written with `start_file` already have these values; the pass leaves
 //!   them as they are.
@@ -60,7 +61,9 @@ const EOCD_LEN: usize = 22;
 const ZIP64_LOCATOR_LEN: usize = 20;
 const UTF8_FLAG: u16 = 1 << 11;
 const HOST_UNIX: u8 = 3;
-const HOST_DOS: u8 = 0;
+const REGULAR_FILE: u32 = 0o100_000;
+const PERMISSIONS: u32 = 0o7777;
+const LOCAL_LEN: usize = 30;
 const DOS_DIRECTORY: u32 = 0x10;
 const DOS_READ_ONLY: u32 = 0x01;
 const METHOD_STORED: u16 = 0;
@@ -83,7 +86,7 @@ pub fn copy_entry<W: Write + Seek, R: Read>(
 
 /// Finish `zip` and return its bytes in zip 2's layout (see the module docs).
 pub fn finish(zip: ZipWriter<Cursor<Vec<u8>>>) -> ZipResult<Vec<u8>> {
-    let mut bytes = zip.finish()?.into_inner();
+    let mut bytes = drop_copied_extra_fields(zip.finish()?.into_inner())?;
     restore_central_directory(&mut bytes)?;
     Ok(bytes)
 }
@@ -215,6 +218,99 @@ fn local_offset(record: &[u8], name_len: usize, extra_len: usize) -> ZipResult<u
     Err(invalid("offset sentinel without a ZIP64 extra field"))
 }
 
+/// The ZIP64 field of `extra`, the only one zip 2 wrote.
+fn zip64_field(extra: &[u8]) -> ZipResult<&[u8]> {
+    let mut at = 0;
+    while at + 4 <= extra.len() {
+        let next = at + 4 + u16_at(extra, at + 2)? as usize;
+        if u16_at(extra, at)? == ZIP64_EXTRA_ID {
+            return extra
+                .get(at..next)
+                .ok_or_else(|| invalid("truncated extra field"));
+        }
+        at = next;
+    }
+    Ok(&[])
+}
+
+/// The archive without the extra fields its copied entries brought along.
+/// `ZipWriter` writes the entries one after another, in directory order, so
+/// an entry reaches to the next one's header.
+fn drop_copied_extra_fields(bytes: Vec<u8>) -> ZipResult<Vec<u8>> {
+    let dir = directory(&bytes)?;
+    let slice = |from: usize, to: usize| {
+        bytes
+            .get(from..to)
+            .ok_or_else(|| invalid("truncated record"))
+    };
+    let mut records = Vec::new();
+    let mut at = dir.start;
+    let mut foreign = false;
+    for _ in 0..dir.entries {
+        let name_len = u16_at(&bytes, at + 28)? as usize;
+        let extra_len = u16_at(&bytes, at + 30)? as usize;
+        let comment_len = u16_at(&bytes, at + 32)? as usize;
+        let next = at + CENTRAL_LEN + name_len + extra_len + comment_len;
+        let record = slice(at, next)?;
+        let local = local_offset(record, name_len, extra_len)?;
+        let name_end = local + LOCAL_LEN + u16_at(&bytes, local + 26)? as usize;
+        let data = name_end + u16_at(&bytes, local + 28)? as usize;
+        let extra_at = CENTRAL_LEN + name_len;
+        foreign |= zip64_field(slice(name_end, data)?)?.len() != data - name_end
+            || zip64_field(&record[extra_at..extra_at + extra_len])?.len() != extra_len;
+        records.push((record, name_len, extra_len, local, name_end, data));
+        at = next;
+    }
+    if !foreign {
+        return Ok(bytes);
+    }
+
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut central = Vec::with_capacity(dir.size);
+    for (i, &(record, name_len, extra_len, local, name_end, data)) in records.iter().enumerate() {
+        let entry_end = records.get(i + 1).map_or(dir.start, |next| next.3);
+        let offset = out.len();
+        let extra = zip64_field(slice(name_end, data)?)?;
+        out.extend_from_slice(slice(local, name_end)?);
+        out[offset + 28..offset + 30].copy_from_slice(&(extra.len() as u16).to_le_bytes());
+        out.extend_from_slice(extra);
+        out.extend_from_slice(slice(data, entry_end)?);
+
+        let extra_at = CENTRAL_LEN + name_len;
+        let extra = zip64_field(&record[extra_at..extra_at + extra_len])?;
+        let from = central.len();
+        central.extend_from_slice(&record[..extra_at]);
+        central[from + 30..from + 32].copy_from_slice(&(extra.len() as u16).to_le_bytes());
+        central.extend_from_slice(extra);
+        if u32_at(record, 42)? == u32::MAX {
+            // The offset is the ZIP64 field's last value.
+            let end = central.len();
+            central[end - 8..].copy_from_slice(&(offset as u64).to_le_bytes());
+        } else {
+            central[from + 42..from + 46].copy_from_slice(&(offset as u32).to_le_bytes());
+        }
+        central.extend_from_slice(&record[extra_at + extra_len..]);
+    }
+
+    let start = out.len();
+    let tail = start + central.len();
+    out.extend_from_slice(&central);
+    out.extend_from_slice(slice(dir.start + dir.size, bytes.len())?);
+    let eocd = out.len() - EOCD_LEN;
+    for (field, value) in [(12, central.len()), (16, start)] {
+        if u32_at(&out, eocd + field)? != u32::MAX {
+            out[eocd + field..eocd + field + 4].copy_from_slice(&(value as u32).to_le_bytes());
+        }
+    }
+    if dir.zip64_end.is_some() {
+        out[tail + 40..tail + 48].copy_from_slice(&(central.len() as u64).to_le_bytes());
+        out[tail + 48..tail + 56].copy_from_slice(&(start as u64).to_le_bytes());
+        let locator = eocd - ZIP64_LOCATOR_LEN;
+        out[locator + 8..locator + 16].copy_from_slice(&(tail as u64).to_le_bytes());
+    }
+    Ok(out)
+}
+
 fn restore_central_directory(bytes: &mut Vec<u8>) -> ZipResult<()> {
     let dir = directory(bytes)?;
     let end = dir.start + dir.size;
@@ -235,13 +331,11 @@ fn restore_central_directory(bytes: &mut Vec<u8>) -> ZipResult<()> {
         let mut record = bytes[at..at + kept].to_vec();
         let name = &record[CENTRAL_LEN..CENTRAL_LEN + name_len];
 
-        let host = record[5];
-        let attributes = u32_at(&record, 38)?;
+        let mode = u32_at(&record, 38)? >> 16;
         let mut version_needed = u16_at(&record, 6)?;
-        // zip 9 counts an MS-DOS directory bit toward the version needed;
-        // zip 2 gave the copy a file mode, so a stored entry needed 1.0.
-        if host == HOST_DOS
-            && attributes & DOS_DIRECTORY != 0
+        // zip 9 counts a directory toward the version needed; zip 2 gave the
+        // copy a file mode, so a stored entry needed 1.0.
+        if name.ends_with(b"/")
             && u16_at(&record, 10)? == METHOD_STORED
             && version_needed == VERSION_DIRECTORY
         {
@@ -255,7 +349,8 @@ fn restore_central_directory(bytes: &mut Vec<u8>) -> ZipResult<()> {
         record[6..8].copy_from_slice(&version_needed.to_le_bytes());
         record[8..10].copy_from_slice(&flags.to_le_bytes());
         record[32..34].copy_from_slice(&0u16.to_le_bytes());
-        record[38..42].copy_from_slice(&(attributes & 0xFFFF_0000).to_le_bytes());
+        let mode = REGULAR_FILE | (mode & PERMISSIONS);
+        record[38..42].copy_from_slice(&(mode << 16).to_le_bytes());
 
         // The local header repeats the version needed and the flags.
         let local = local_offset(&record, name_len, extra_len)?;
@@ -330,5 +425,44 @@ mod tests {
         let mut restored = plain.clone();
         restore_central_directory(&mut restored).unwrap();
         assert_eq!(restored, plain);
+    }
+
+    /// The ZIP64 field of an entry survives while a copied entry's own extra
+    /// fields go, and the entries behind it are still found.
+    #[test]
+    fn dropping_extra_fields_keeps_zip64_and_the_offsets() {
+        let source = include_bytes!("../tests/fixtures/zip-layout/source.zip");
+        let mut src = zip::ZipArchive::new(Cursor::new(&source[..])).unwrap();
+        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        let mut names = Vec::new();
+        for i in 0..src.len() {
+            let entry = src.by_index_raw(i).unwrap();
+            names.push(entry.name_raw().to_vec());
+            copy_entry(&mut zip, entry).unwrap();
+        }
+        let large = SimpleFileOptions::default().large_file(true);
+        zip.start_file("large.xml", large).unwrap();
+        zip.write_all(b"<Large/>").unwrap();
+        zip.start_file("last.xml", SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(b"<Last/>").unwrap();
+        names.extend([b"large.xml".to_vec(), b"last.xml".to_vec()]);
+
+        let out = finish(zip).unwrap();
+        let mut saved = zip::ZipArchive::new(Cursor::new(&out)).unwrap();
+        assert_eq!(saved.len(), names.len());
+        for (i, name) in names.iter().enumerate() {
+            let mut entry = saved.by_index(i).unwrap();
+            assert_eq!(entry.name_raw(), &name[..]);
+            let mut content = Vec::new();
+            entry.read_to_end(&mut content).unwrap();
+            match &name[..] {
+                b"large.xml" => assert_eq!(content, b"<Large/>"),
+                b"last.xml" => assert_eq!(content, b"<Last/>"),
+                _ => {}
+            }
+        }
+        let at = out.windows(9).position(|w| w == b"large.xml").unwrap();
+        assert_eq!(u16_at(&out, at + 9).unwrap(), ZIP64_EXTRA_ID);
     }
 }
