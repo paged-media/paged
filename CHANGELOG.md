@@ -94,6 +94,8 @@ repeated here.
 
 ### Fixed
 
+- **PDF export:** a gradient on any shape but a plain rectangle (a polygon, a placed SVG) lies where
+  the canvas draws it; it was written far off the page, so the shape came out flat or missing.
 - **PDF/X:** the output intent names its printing condition, and PDF/X-4 carries no annotation.
 - **Engine:** a saved document opens with the rendering intent and black point it was saved with;
   undoing a deletion puts bookmarks and tags back where they were; a failed batch keeps the redo

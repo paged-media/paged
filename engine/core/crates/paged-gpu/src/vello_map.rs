@@ -237,8 +237,7 @@ pub(crate) fn resolve_paint(
             if g.stops.len() < 2 {
                 return None;
             }
-            let (sx, sy) = transform.apply(g.start.0, g.start.1);
-            let (ex, ey) = transform.apply(g.end.0, g.end.1);
+            let ((sx, sy), (ex, ey)) = g.on_page(transform);
             let stops = stops_of(&g.stops);
             Some(PaintBrush::Gradient(
                 PenikoGradient::new_linear(
@@ -253,17 +252,7 @@ pub(crate) fn resolve_paint(
             if g.stops.len() < 2 {
                 return None;
             }
-            let (cx, cy) = transform.apply(g.center.0, g.center.1);
-            // One circle for a non-square unit rect: the two mapped
-            // per-axis radii averaged, so the gradient ovals with the
-            // path the way InDesign warps a radial fill.
-            let [a, b, c, d, _, _] = transform.0;
-            let rx = (a * g.radius).hypot(b * g.radius);
-            let ry = (c * g.radius).hypot(d * g.radius);
-            let radius = (rx + ry) * 0.5;
-            if !radius.is_finite() || radius <= 0.0 {
-                return None;
-            }
+            let ((cx, cy), radius) = g.on_page(transform)?;
             let stops = stops_of(&g.stops);
             Some(PaintBrush::Gradient(
                 PenikoGradient::new_radial(kurbo::Point::new(cx as f64, cy as f64), radius)
@@ -275,15 +264,12 @@ pub(crate) fn resolve_paint(
             if g.stops.len() < 2 {
                 return None;
             }
-            let (cx, cy) = transform.apply(g.center.0, g.center.1);
             // Radians, clockwise in a y-down space — the IR's own
-            // convention — over one full turn. The angle is the path's
-            // own, so it turns with the transform's rotation (engine ADR
-            // 1007: a conic fill on a rotated frame turns with it); a
-            // scale alone leaves it. Both rasterisers read a sweep's angle
-            // in 0..2π only (a start past 0 shortens the turn), so the
-            // sweep always runs 0..2π and the START moves into the stops.
-            let start = g.start_angle + sweep_rotation(transform);
+            // convention — over one full turn. Both rasterisers read a
+            // sweep's angle in 0..2π only (a start past 0 shortens the
+            // turn), so the sweep always runs 0..2π and the START moves into
+            // the stops.
+            let ((cx, cy), start) = g.on_page(transform);
             let turned = turn_sweep_stops(&g.stops, start / std::f32::consts::TAU);
             let stops = stops_of(&turned);
             Some(PaintBrush::Gradient(
@@ -343,18 +329,6 @@ pub(crate) fn turn_sweep_stops(
         color: seam,
     });
     out
-}
-
-/// The rotation a transform gives the x axis, in radians (clockwise in
-/// y-down space) — what a sweep gradient's start angle turns by. The PDF
-/// writer reads the same.
-pub(crate) fn sweep_rotation(t: &Transform) -> f32 {
-    let [a, b, ..] = t.0;
-    if a.hypot(b) < 1e-9 {
-        0.0
-    } else {
-        b.atan2(a)
-    }
 }
 
 /// Our `BlendMode` as peniko's `(Mix, Compose)` pair. `Normal` is

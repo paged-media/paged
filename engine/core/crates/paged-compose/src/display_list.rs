@@ -153,11 +153,11 @@ pub struct GradientStop {
     pub color: Color,
 }
 
-/// Linear gradient definition. Endpoints are unit coordinates
-/// (`(0, 0)..(1, 0)` is left → right; `(0, 0)..(0, 1)` is
-/// top → bottom). The path's transform maps the unit square to its
-/// final geometry, so the same gradient reused on N rectangles
-/// renders correctly on each.
+/// Linear gradient definition. Endpoints are in the path's own
+/// coordinates: for the shared unit rect `(0, 0)..(1, 0)` is left →
+/// right and `(0, 0)..(0, 1)` top → bottom. The path's transform maps
+/// them to the page ([`LinearGradient::on_page`]), so the same gradient
+/// reused on N rectangles renders correctly on each.
 #[derive(Debug, Clone)]
 pub struct LinearGradient {
     pub start: (f32, f32),
@@ -193,6 +193,48 @@ pub struct SweepGradient {
     pub center: (f32, f32),
     pub start_angle: f32,
     pub stops: Vec<GradientStop>,
+}
+
+/// Where a gradient lies on the page: the one rule every rasterizer and
+/// the PDF writer place a ramp by. Its geometry is mapped as points, so a
+/// ramp's bands stay square to its axis under any transform.
+impl LinearGradient {
+    /// The endpoints under the fill's `transform`.
+    pub fn on_page(&self, transform: &Transform) -> ((f32, f32), (f32, f32)) {
+        (
+            transform.apply(self.start.0, self.start.1),
+            transform.apply(self.end.0, self.end.1),
+        )
+    }
+}
+
+impl RadialGradient {
+    /// The centre and radius under the fill's `transform`: one circle for a
+    /// non-square unit rect, the two mapped per-axis radii averaged. `None`
+    /// when no circle is left, and nothing is drawn.
+    pub fn on_page(&self, transform: &Transform) -> Option<((f32, f32), f32)> {
+        let [a, b, c, d, _, _] = transform.0;
+        let rx = (a * self.radius).hypot(b * self.radius);
+        let ry = (c * self.radius).hypot(d * self.radius);
+        let radius = (rx + ry) * 0.5;
+        (radius.is_finite() && radius > 0.0)
+            .then(|| (transform.apply(self.center.0, self.center.1), radius))
+    }
+}
+
+impl SweepGradient {
+    /// The centre and start angle under the fill's `transform`. The angle is
+    /// the path's own, so it turns with the transform's rotation (engine ADR
+    /// 1007: a conic fill on a rotated frame turns with it); a scale alone
+    /// leaves it.
+    pub fn on_page(&self, transform: &Transform) -> ((f32, f32), f32) {
+        let [a, b, ..] = transform.0;
+        let turn = if a.hypot(b) < 1e-9 { 0.0 } else { b.atan2(a) };
+        (
+            transform.apply(self.center.0, self.center.1),
+            self.start_angle + turn,
+        )
+    }
 }
 
 /// 2×3 affine transform stored as `[a b c d tx ty]` —

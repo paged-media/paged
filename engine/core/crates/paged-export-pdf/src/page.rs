@@ -1558,57 +1558,10 @@ impl<'a, 'b> Walker<'a, 'b> {
             );
         }
         // Engine ADR 1007 — a ramp with translucent stops paints under a
-        // luminosity soft mask of its alpha. The mask is set before the
-        // path's transform, so it lives in page space; its form repeats
-        // the transform to lay the alpha shading where the colour one goes.
-        if let Some(stops) = gradient_stops(list, paint) {
-            if crate::color::stops_translucent(stops) {
-                let page_path = transform_path(path, transform);
-                let bbox = path_bbox(&page_path);
-                let mut mask = Content::new();
-                let alpha_sh = match paint {
-                    Paint::LinearGradient(id) => list.linear_gradient(*id).map(|g| {
-                        mask.transform(transform.0);
-                        crate::color::write_linear_shading_of(
-                            self.state,
-                            self.input,
-                            g,
-                            path_bbox(path),
-                            crate::color::ShadeChannels::Alpha,
-                        )
-                    }),
-                    Paint::RadialGradient(id) => list.radial_gradient(*id).map(|g| {
-                        mask.transform(transform.0);
-                        crate::color::write_radial_shading_of(
-                            self.state,
-                            self.input,
-                            g,
-                            path_bbox(path),
-                            crate::color::ShadeChannels::Alpha,
-                        )
-                    }),
-                    Paint::SweepGradient(id) => list.sweep_gradient(*id).map(|g| {
-                        let (center, start) = page_sweep(g, transform);
-                        crate::color::write_sweep_shading(
-                            self.state,
-                            &g.stops,
-                            center,
-                            start,
-                            bbox,
-                            crate::color::ShadeChannels::Alpha,
-                        )
-                    }),
-                    _ => None,
-                };
-                if let Some(sh) = alpha_sh {
-                    let name = format!("Sh{}", self.resources.shadings.len());
-                    self.resources.shadings.insert(name.clone(), sh);
-                    mask.shading(Name(name.as_bytes()));
-                    let gs = self.alpha_mask_gs(mask, bbox);
-                    content.set_parameters(Name(gs.as_bytes()));
-                }
-            }
-        }
+        // luminosity soft mask of its alpha.
+        self.mask_translucent_ramp(content, paint, transform, || {
+            path_bbox(&transform_path(path, transform))
+        });
         match paint {
             // Engine ADR 1041 — a tiling pattern through `/Pattern`.
             Paint::Pattern(id) => {
@@ -1620,56 +1573,18 @@ impl<'a, 'b> Walker<'a, 'b> {
                     crate::path::fill(content, path);
                 }
             }
-            Paint::SweepGradient(id) => {
-                if let Some(g) = list.sweep_gradient(*id) {
-                    // Engine ADR 1007 — the sweep is defined in page
-                    // space (its angle is the page's, as the rasterisers
-                    // read it), so the path is too.
-                    let page_path = transform_path(path, transform);
+            Paint::LinearGradient(_) | Paint::RadialGradient(_) | Paint::SweepGradient(_) => {
+                // Clip to the path and paint the shading, both in page
+                // space, where the ramp is placed.
+                let page_path = transform_path(path, transform);
+                let area = path_bbox(&page_path);
+                let color = crate::color::ShadeChannels::Color;
+                if let Some(shading) = self.ramp_shading(paint, transform, area, color) {
                     crate::path::emit_path(content, &page_path);
                     crate::path::clip(content, &page_path);
                     content.end_path();
-                    let (center, start) = page_sweep(g, transform);
-                    let sh_ref = crate::color::write_sweep_shading(
-                        self.state,
-                        &g.stops,
-                        center,
-                        start,
-                        path_bbox(&page_path),
-                        crate::color::ShadeChannels::Color,
-                    );
                     let name = format!("Sh{}", self.resources.shadings.len());
-                    self.resources.shadings.insert(name.clone(), sh_ref);
-                    content.shading(Name(name.as_bytes()));
-                }
-            }
-            Paint::LinearGradient(id) => {
-                if let Some(g) = list.linear_gradient(*id) {
-                    // Clip to the path, then paint the shading over the
-                    // path's bbox in local space.
-                    content.transform(transform.0);
-                    crate::path::emit_path(content, path);
-                    crate::path::clip(content, path);
-                    content.end_path();
-                    let bbox = path_bbox(path);
-                    let sh_ref =
-                        crate::color::write_linear_shading(self.state, self.input, g, bbox);
-                    let name = format!("Sh{}", self.resources.shadings.len());
-                    self.resources.shadings.insert(name.clone(), sh_ref);
-                    content.shading(Name(name.as_bytes()));
-                }
-            }
-            Paint::RadialGradient(id) => {
-                if let Some(g) = list.radial_gradient(*id) {
-                    content.transform(transform.0);
-                    crate::path::emit_path(content, path);
-                    crate::path::clip(content, path);
-                    content.end_path();
-                    let bbox = path_bbox(path);
-                    let sh_ref =
-                        crate::color::write_radial_shading(self.state, self.input, g, bbox);
-                    let name = format!("Sh{}", self.resources.shadings.len());
-                    self.resources.shadings.insert(name.clone(), sh_ref);
+                    self.resources.shadings.insert(name.clone(), shading);
                     content.shading(Name(name.as_bytes()));
                 }
             }
@@ -1688,6 +1603,66 @@ impl<'a, 'b> Walker<'a, 'b> {
             }
         }
         content.restore_state();
+    }
+
+    /// The shading of a gradient `paint` in page space, where the
+    /// rasterizers place it (`on_page`); `area` bounds a sweep. `None` for
+    /// another paint, and for a ramp that draws nothing.
+    fn ramp_shading(
+        &mut self,
+        paint: &Paint,
+        transform: &Transform,
+        area: paged_compose::Rect,
+        channels: crate::color::ShadeChannels,
+    ) -> Option<pdf_writer::Ref> {
+        use crate::color::{write_shading, write_sweep_shading, ShadingGeometry};
+        let list = self.list;
+        let stops = gradient_stops(list, paint).filter(|s| s.len() >= 2)?;
+        let geometry = match paint {
+            Paint::LinearGradient(id) => {
+                let ((sx, sy), (ex, ey)) = list.linear_gradient(*id)?.on_page(transform);
+                ShadingGeometry::Axial([sx, sy, ex, ey])
+            }
+            Paint::RadialGradient(id) => {
+                let ((x, y), r) = list.radial_gradient(*id)?.on_page(transform)?;
+                ShadingGeometry::Radial([x, y, 0.0, x, y, r])
+            }
+            Paint::SweepGradient(id) => {
+                let (center, start) = list.sweep_gradient(*id)?.on_page(transform);
+                let state = &mut *self.state;
+                return Some(write_sweep_shading(
+                    state, stops, center, start, area, channels,
+                ));
+            }
+            _ => return None,
+        };
+        Some(write_shading(self.state, stops, geometry, channels))
+    }
+
+    /// Engine ADR 1007 — set the luminosity soft mask of a ramp with
+    /// translucent stops: its alpha, laid where its colour is, over `area`.
+    /// Nothing for another paint.
+    fn mask_translucent_ramp(
+        &mut self,
+        content: &mut Content,
+        paint: &Paint,
+        transform: &Transform,
+        area: impl FnOnce() -> paged_compose::Rect,
+    ) {
+        if !gradient_stops(self.list, paint).is_some_and(crate::color::stops_translucent) {
+            return;
+        }
+        let area = area();
+        let alpha = crate::color::ShadeChannels::Alpha;
+        let Some(shading) = self.ramp_shading(paint, transform, area, alpha) else {
+            return;
+        };
+        let name = format!("Sh{}", self.resources.shadings.len());
+        self.resources.shadings.insert(name.clone(), shading);
+        let mut mask = Content::new();
+        mask.shading(Name(name.as_bytes()));
+        let gs = self.alpha_mask_gs(mask, area);
+        content.set_parameters(Name(gs.as_bytes()));
     }
 
     fn emit_stroke(
@@ -1720,89 +1695,17 @@ impl<'a, 'b> Walker<'a, 'b> {
         // A gradient stroke: PDF strokes have no shading operator, so
         // the shading becomes a pattern and paints through the
         // `/Pattern` colour space (the annual's page-56 gradient stroke
-        // printed solid black before this). The shading spans the
-        // stroked path's bbox in document space; the pattern matrix is
-        // the page CTM, which maps that space to the page's default
-        // space the pattern is defined in.
-        let shading = match paint {
-            Paint::LinearGradient(id) => list.linear_gradient(*id).map(|g| {
-                crate::color::write_linear_shading(
-                    self.state,
-                    self.input,
-                    g,
-                    path_bbox(&transformed),
-                )
-            }),
-            Paint::RadialGradient(id) => list.radial_gradient(*id).map(|g| {
-                crate::color::write_radial_shading(
-                    self.state,
-                    self.input,
-                    g,
-                    path_bbox(&transformed),
-                )
-            }),
-            Paint::SweepGradient(id) => list.sweep_gradient(*id).map(|g| {
-                let (center, start) = page_sweep(g, transform);
-                crate::color::write_sweep_shading(
-                    self.state,
-                    &g.stops,
-                    center,
-                    start,
-                    stroke_bbox(&transformed, stroke.width),
-                    crate::color::ShadeChannels::Color,
-                )
-            }),
-            _ => None,
-        };
+        // printed solid black before this). The shading lies in document
+        // space; the pattern matrix is the page CTM, which maps that space
+        // to the page's default space the pattern is defined in.
+        let reach = stroke_bbox(&transformed, stroke.width);
+        let color = crate::color::ShadeChannels::Color;
+        let shading = self.ramp_shading(paint, transform, reach, color);
         // Engine ADR 1007 — a translucent ramp strokes under a soft mask
-        // of its alpha, the same shading in DeviceGray over the stroke's
-        // reach (the stroke itself bounds what it paints).
+        // of its alpha over the stroke's reach (the stroke itself bounds
+        // what it paints).
         if shading.is_some() {
-            if let Some(stops) = gradient_stops(list, paint) {
-                if crate::color::stops_translucent(stops) {
-                    let reach = stroke_bbox(&transformed, stroke.width);
-                    let alpha = match paint {
-                        Paint::LinearGradient(id) => list.linear_gradient(*id).map(|g| {
-                            crate::color::write_linear_shading_of(
-                                self.state,
-                                self.input,
-                                g,
-                                path_bbox(&transformed),
-                                crate::color::ShadeChannels::Alpha,
-                            )
-                        }),
-                        Paint::RadialGradient(id) => list.radial_gradient(*id).map(|g| {
-                            crate::color::write_radial_shading_of(
-                                self.state,
-                                self.input,
-                                g,
-                                path_bbox(&transformed),
-                                crate::color::ShadeChannels::Alpha,
-                            )
-                        }),
-                        Paint::SweepGradient(id) => list.sweep_gradient(*id).map(|g| {
-                            let (center, start) = page_sweep(g, transform);
-                            crate::color::write_sweep_shading(
-                                self.state,
-                                &g.stops,
-                                center,
-                                start,
-                                reach,
-                                crate::color::ShadeChannels::Alpha,
-                            )
-                        }),
-                        _ => None,
-                    };
-                    if let Some(sh) = alpha {
-                        let name = format!("Sh{}", self.resources.shadings.len());
-                        self.resources.shadings.insert(name.clone(), sh);
-                        let mut mask = Content::new();
-                        mask.shading(Name(name.as_bytes()));
-                        let gs = self.alpha_mask_gs(mask, reach);
-                        content.set_parameters(Name(gs.as_bytes()));
-                    }
-                }
-            }
+            self.mask_translucent_ramp(content, paint, transform, || reach);
         }
         // Engine ADR 1041 — a pattern stroke paints through `/Pattern`.
         let tiling = match paint {
@@ -1921,15 +1824,6 @@ fn gradient_stops<'a>(
         Paint::SweepGradient(id) => list.sweep_gradient(*id).map(|g| g.stops.as_slice()),
         _ => None,
     }
-}
-
-/// Engine ADR 1007 — a sweep gradient's centre and start angle in page
-/// space: the centre through the transform, the angle turned by the
-/// transform's rotation (`paged_gpu::vello_map::sweep_rotation`).
-fn page_sweep(g: &paged_compose::SweepGradient, t: &Transform) -> ((f32, f32), f32) {
-    let [a, b, ..] = t.0;
-    let turn = if a.hypot(b) < 1e-9 { 0.0 } else { b.atan2(a) };
-    (t.apply(g.center.0, g.center.1), g.start_angle + turn)
 }
 
 /// A path's bbox grown by half a stroke width (and a miter's reach).

@@ -92,15 +92,24 @@ fn doc(item: &str, edit: impl FnOnce(&mut Document)) -> Document {
 }
 
 fn export(document: &Document) -> Vec<u8> {
+    export_edited(document, |_| {})
+}
+
+/// The export after `edit` changed what the page draws.
+fn export_edited(
+    document: &Document,
+    edit: impl FnOnce(&mut paged_compose::DisplayList),
+) -> Vec<u8> {
     let opts = PipelineOptions::default();
     let fonts = FontTable::build(document, &opts);
-    let built = {
+    let mut built = {
         let o = PipelineOptions {
             pre_built_font_table: Some(&fonts),
             ..PipelineOptions::default()
         };
         pipeline::build_document(document, &o).expect("build document")
     };
+    edit(&mut built.pages[0].list);
     let cmm = IccCmm::new(None, DisplaySetup::default());
     export_pdf(ExportInput {
         doc: &built,
@@ -274,4 +283,76 @@ fn a_stroke_along_its_path_arrives_as_bands__feat__color_swatches_paint_v2() {
             "the ramp moved on along the path: {top:?} {bottom:?}"
         );
     }
+}
+
+/// A ramp lies where the rasterizers lay it: its ends are in the path's own
+/// coordinates, whatever box the path fills, and its bands stay square to its
+/// axis on a box that is not. The exporter read them as fractions of the
+/// path's box, so on any path but the unit rect the ramp ended up off the
+/// page and the shape was flat or not there.
+#[test]
+fn a_ramp_lies_where_the_canvas_draws_it__feat__color_swatches_paint_v2() {
+    use paged_compose::{
+        DisplayCommand, GradientStop, LinearGradient, Paint, PathData, PathSegment, RadialGradient,
+        Transform,
+    };
+    let color = |r, a| paged_compose::Color {
+        r,
+        g: 0.0,
+        b: 0.0,
+        a,
+    };
+    let stops = |a| {
+        let at = |offset, color| GradientStop { offset, color };
+        vec![at(0.0, color(1.0, 1.0)), at(1.0, color(0.0, a))]
+    };
+    let triangle = |x: f32, y: f32| {
+        PathData::new(vec![
+            PathSegment::MoveTo { x, y },
+            PathSegment::LineTo { x: x + 80.0, y },
+            PathSegment::LineTo { x, y: y + 40.0 },
+            PathSegment::Close,
+        ])
+    };
+    let fill = |path_id, paint, transform| DisplayCommand::FillPath {
+        path_id,
+        paint,
+        transform,
+    };
+    let pdf = export_edited(&doc("", |_| {}), |list| {
+        let (path, _) = list.paths.intern(1, triangle(-300.0, 100.0));
+        let ramp = list.push_linear_gradient(LinearGradient {
+            start: (-300.0, 100.0),
+            end: (-220.0, 100.0),
+            stops: stops(0.0),
+        });
+        let at = Transform::translate(350.0, 0.0);
+        list.push(fill(path, Paint::LinearGradient(ramp), at));
+        let glow = list.push_radial_gradient(RadialGradient {
+            center: (-260.0, 120.0),
+            radius: 40.0,
+            stops: stops(1.0),
+        });
+        list.push(fill(path, Paint::RadialGradient(glow), at));
+        // The unit rect, twice as wide as high, its ramp corner to corner.
+        let (unit, _) = list.paths.intern(2, triangle(0.0, 0.0));
+        let across = list.push_linear_gradient(LinearGradient {
+            start: (0.0, 0.0),
+            end: (1.0, 1.0),
+            stops: stops(1.0),
+        });
+        let at = Transform([2.0, 0.0, 0.0, 1.0, 10.0, 20.0]);
+        list.push(fill(unit, Paint::LinearGradient(across), at));
+    });
+    let coords: Vec<Vec<f32>> = dicts(&pdf)
+        .iter()
+        .filter(|d| d.has(b"ShadingType"))
+        .map(|d| d.get(b"Coords").and_then(Object::as_array).unwrap())
+        .map(|c| c.iter().map(|n| n.as_float().unwrap()).collect())
+        .collect();
+    let has = |want: &[f32]| coords.iter().filter(|c| c.as_slice() == want).count();
+    // The colour, and the alpha under it.
+    assert_eq!(has(&[50.0, 100.0, 130.0, 100.0]), 2, "{coords:?}");
+    assert_eq!(has(&[90.0, 120.0, 0.0, 90.0, 120.0, 40.0]), 1, "{coords:?}");
+    assert_eq!(has(&[10.0, 20.0, 12.0, 21.0]), 1, "{coords:?}");
 }

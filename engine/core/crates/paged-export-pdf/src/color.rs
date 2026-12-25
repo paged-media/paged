@@ -42,7 +42,7 @@
 //!   from the evaluator the rasterisers draw; translucent colours under
 //!   a luminosity soft mask of the same patches in DeviceGray.
 
-use paged_compose::{Color, GradientStop, LinearGradient, Paint, RadialGradient, SpotInk};
+use paged_compose::{Color, GradientStop, Paint, SpotInk};
 use pdf_writer::{Content, Finish, Name, Ref};
 
 use crate::writer::{DocState, PageResources};
@@ -667,71 +667,6 @@ pub fn stops_translucent(stops: &[GradientStop]) -> bool {
     stops.iter().any(|s| s.color.a < 0.999)
 }
 
-/// Write a `/Shading` dict (type 2 linear / type 3 radial) for a
-/// gradient, with a Type-3 stitching function over the stops. v1
-/// emits sRGB-encoded stops (DeviceRGB / ICCBased sRGB); native
-/// CMYK/Lab shadings are the documented v2.
-pub fn write_linear_shading(
-    state: &mut DocState,
-    input: &ExportInput<'_>,
-    g: &LinearGradient,
-    bbox: paged_compose::Rect,
-) -> Ref {
-    write_linear_shading_of(state, input, g, bbox, ShadeChannels::Color)
-}
-
-/// [`write_linear_shading`] carrying `channels`.
-pub fn write_linear_shading_of(
-    state: &mut DocState,
-    input: &ExportInput<'_>,
-    g: &LinearGradient,
-    bbox: paged_compose::Rect,
-    channels: ShadeChannels,
-) -> Ref {
-    let coords = [
-        bbox.x + g.start.0 * bbox.w,
-        bbox.y + g.start.1 * bbox.h,
-        bbox.x + g.end.0 * bbox.w,
-        bbox.y + g.end.1 * bbox.h,
-    ];
-    write_shading(
-        state,
-        input,
-        &g.stops,
-        ShadingGeometry::Axial(coords),
-        channels,
-    )
-}
-
-pub fn write_radial_shading(
-    state: &mut DocState,
-    input: &ExportInput<'_>,
-    g: &RadialGradient,
-    bbox: paged_compose::Rect,
-) -> Ref {
-    write_radial_shading_of(state, input, g, bbox, ShadeChannels::Color)
-}
-
-/// [`write_radial_shading`] carrying `channels`.
-pub fn write_radial_shading_of(
-    state: &mut DocState,
-    input: &ExportInput<'_>,
-    g: &RadialGradient,
-    bbox: paged_compose::Rect,
-    channels: ShadeChannels,
-) -> Ref {
-    let cx = bbox.x + g.center.0 * bbox.w;
-    let cy = bbox.y + g.center.1 * bbox.h;
-    let r = g.radius * bbox.w.max(bbox.h);
-    write_shading(
-        state,
-        input,
-        &g.stops,
-        ShadingGeometry::Radial([cx, cy, 0.0, cx, cy, r]),
-        channels,
-    )
-}
-
 /// Engine ADR 1007 — a conic (sweep) gradient as a type-1 function
 /// shading over `domain` (the painted area, in the current user space):
 /// a Type-4 calculator function takes `(x, y)` to the angle about
@@ -850,7 +785,8 @@ pub(crate) fn sweep_function_code(
     code
 }
 
-enum ShadingGeometry {
+/// Where a ramp runs, in the current user space.
+pub enum ShadingGeometry {
     Axial([f32; 4]),
     Radial([f32; 6]),
 }
@@ -890,9 +826,10 @@ fn device_cmyk_stops(stops: &[GradientStop]) -> Vec<GradientStop> {
     out
 }
 
-fn write_shading(
+/// Write a `/Shading` dict for a linear (type 2) or radial (type 3) ramp,
+/// with a Type-3 stitching function over the stops.
+pub fn write_shading(
     state: &mut DocState,
-    _input: &ExportInput<'_>,
     stops: &[paged_compose::GradientStop],
     geometry: ShadingGeometry,
     channels: ShadeChannels,
