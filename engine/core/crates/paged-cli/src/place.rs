@@ -109,8 +109,7 @@ pub fn run(
         Some(dest) => {
             let format = crate::export::format_for(dest)?;
             let out_bytes = crate::export::export_bytes(&mut session, format, pdf)?;
-            std::fs::write(dest, &out_bytes)
-                .with_context(|| format!("write {}", dest.display()))?;
+            paged_host::write_whole(dest, &out_bytes)?;
             println!(
                 "{frame} ← {} ({what}) → {} — {format}, {} bytes",
                 image.display(),

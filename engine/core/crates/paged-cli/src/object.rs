@@ -124,7 +124,7 @@ pub fn set(
         Some(dest) => {
             let format = crate::export::format_for(dest)?;
             let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
-            std::fs::write(dest, &bytes).with_context(|| format!("write {}", dest.display()))?;
+            paged_host::write_whole(dest, &bytes)?;
         }
     }
     if let Some(v) = read {

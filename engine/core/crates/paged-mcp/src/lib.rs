@@ -232,15 +232,27 @@ pub fn block_on<F: Future>(f: F) -> F::Output {
 
 /// The stdio transport: one JSON-RPC message per line in, one per line out.
 pub fn serve_stdio(host: &impl Host) -> std::io::Result<()> {
-    use std::io::{BufRead, Write};
-    let stdin = std::io::stdin();
-    let mut out = std::io::stdout();
-    for line in stdin.lock().lines() {
-        let line = line?;
-        if line.trim().is_empty() {
+    serve_lines(host, std::io::stdin().lock(), std::io::stdout())
+}
+
+/// The stdio transport over any pair of streams, until `input` ends. A line
+/// that is no JSON, or no UTF-8, is answered with a parse error.
+pub fn serve_lines(
+    host: &impl Host,
+    mut input: impl std::io::BufRead,
+    mut out: impl std::io::Write,
+) -> std::io::Result<()> {
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        if input.read_until(b'\n', &mut line)? == 0 {
+            break;
+        }
+        let line = line.trim_ascii();
+        if line.is_empty() {
             continue;
         }
-        let reply = match serde_json::from_str::<Value>(&line) {
+        let reply = match serde_json::from_slice::<Value>(line) {
             Ok(msg) => block_on(handle(host, &msg)),
             Err(e) => Some(error(&Value::Null, -32700, &format!("parse error: {e}"))),
         };

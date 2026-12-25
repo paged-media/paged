@@ -26,7 +26,8 @@
 //! - A call goes to any free instance ([`Affinity::Any`]), to one instance
 //!   ([`Affinity::Instance`]: a port of its own), or to the instance a
 //!   [`Sticky`] binding holds (a session stays on its instance).
-//! - The queue is bounded: a call beyond it is [`CallError::Busy`] at once.
+//! - The queue is bounded in its calls and their bytes: a call beyond it is
+//!   [`CallError::Busy`] at once.
 //! - A panic answers [`CallError::Panicked`]; in a child, a crash (an
 //!   abort, a stack overflow, an out-of-memory abort, an exit) answers
 //!   [`CallError::Crashed`]; a call past the pool's deadline whose child is
@@ -39,6 +40,7 @@
 use std::collections::VecDeque;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -133,6 +135,9 @@ pub struct PoolConfig {
     /// Calls that wait for an instance; one more is answered
     /// [`CallError::Busy`].
     pub queue: usize,
+    /// The bytes of the calls that wait, together; a call that would have
+    /// to wait past them is answered [`CallError::Busy`].
+    pub queue_bytes: usize,
     /// How long a call may run; `None` lets it run (InDesign Server sets
     /// none). A child past it is killed.
     pub call_timeout: Option<Duration>,
@@ -147,6 +152,9 @@ pub struct PoolConfig {
     pub events: EventLog,
 }
 
+/// [`PoolConfig::queue_bytes`]' default: 1 GiB.
+pub const DEFAULT_QUEUE_BYTES: usize = 1 << 30;
+
 impl Default for PoolConfig {
     /// One instance, as InDesign Server runs one: calls are answered in
     /// order and the state persists between them.
@@ -155,6 +163,7 @@ impl Default for PoolConfig {
             name: "instance".into(),
             instances: 1,
             queue: 64,
+            queue_bytes: DEFAULT_QUEUE_BYTES,
             call_timeout: None,
             start_timeout: Duration::from_secs(120),
             spares: 0,
@@ -266,6 +275,16 @@ pub struct InstanceStatus {
 pub(crate) struct Job {
     pub request: Vec<u8>,
     pub reply: SyncSender<Result<Vec<u8>, CallError>>,
+    /// Set by the caller to withdraw the call while it waits.
+    pub withdrawn: Option<Arc<AtomicBool>>,
+}
+
+impl Job {
+    fn is_withdrawn(&self) -> bool {
+        self.withdrawn
+            .as_ref()
+            .is_some_and(|w| w.load(Ordering::SeqCst))
+    }
 }
 
 /// What the dispatcher knows of one instance.
@@ -291,6 +310,7 @@ pub(crate) struct Shared {
     pub book: Mutex<Book>,
     pub cv: Condvar,
     pub queue: usize,
+    pub queue_bytes: usize,
     pub events: EventLog,
     pub call_timeout: Option<Duration>,
     pub start_timeout: Duration,
@@ -344,6 +364,11 @@ impl Shared {
                 None => book.any.pop_front(),
             };
             if let Some(job) = job {
+                if job.is_withdrawn() {
+                    // Its caller is answered by the reply's end.
+                    book.slots[i].status.queued = book.slots[i].pinned.len();
+                    continue;
+                }
                 book.slots[i].status.state = InstanceState::Busy;
                 book.slots[i].status.queued = book.slots[i].pinned.len();
                 return Next::Run(job);
@@ -544,6 +569,7 @@ impl Pool {
             }),
             cv: Condvar::new(),
             queue: config.queue,
+            queue_bytes: config.queue_bytes,
             events: config.events.clone(),
             call_timeout: config.call_timeout,
             start_timeout: config.start_timeout,
@@ -607,6 +633,19 @@ impl Pool {
     /// Run `request` where `affinity` says and wait for its answer. Answers
     /// [`CallError::Busy`] at once when the queue is full.
     pub fn call_on(&self, affinity: Affinity, request: Vec<u8>) -> Result<Vec<u8>, CallError> {
+        self.call_unless(affinity, request, None)
+    }
+
+    /// [`Pool::call_on`] for a call its caller may take back: once
+    /// `withdrawn` is set, the call is not started (and answers
+    /// [`CallError::Stopped`]). Set it before [`Pool::restart`], and the
+    /// call either never starts or is ended by the restart.
+    pub fn call_unless(
+        &self,
+        affinity: Affinity,
+        request: Vec<u8>,
+        withdrawn: Option<Arc<AtomicBool>>,
+    ) -> Result<Vec<u8>, CallError> {
         let shared = self.shared();
         let (reply, answer) = sync_channel::<Result<Vec<u8>, CallError>>(1);
         {
@@ -614,14 +653,27 @@ impl Pool {
             let alive = |s: &Slot| s.status.state != InstanceState::Stopped;
             let free = |s: &Slot| s.status.state == InstanceState::Idle && s.pinned.is_empty();
             let waiting = book.any.len() + book.slots.iter().map(|s| s.pinned.len()).sum::<usize>();
-            let job = Job { request, reply };
+            // Whether this call, having to wait, has room to.
+            let held: usize = book
+                .slots
+                .iter()
+                .flat_map(|s| s.pinned.iter())
+                .chain(book.any.iter())
+                .map(|job| job.request.len())
+                .sum();
+            let fits = held.saturating_add(request.len()) <= shared.queue_bytes;
+            let job = Job {
+                request,
+                reply,
+                withdrawn,
+            };
             match affinity {
                 Affinity::Any => {
                     if !book.slots.iter().any(alive) {
                         return Err(CallError::Stopped);
                     }
                     let idle = book.slots.iter().filter(|s| free(s)).count();
-                    if waiting >= shared.queue + idle {
+                    if waiting >= shared.queue + idle || (waiting >= idle && !fits) {
                         return Err(CallError::Busy);
                     }
                     book.any.push_back(job);
@@ -634,7 +686,7 @@ impl Pool {
                         return Err(CallError::Stopped);
                     }
                     let idle = usize::from(free(slot));
-                    if waiting >= shared.queue + idle {
+                    if waiting >= shared.queue + idle || (idle == 0 && !fits) {
                         return Err(CallError::Busy);
                     }
                     book.slots[i].pinned.push_back(job);
@@ -853,7 +905,8 @@ fn thread_instance(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::mpsc::{channel, Receiver, Sender};
 
     /// Appends each request to its state and answers the state.
     struct Append(Vec<u8>);
@@ -997,5 +1050,101 @@ mod tests {
             Err(CallError::Restarted)
         );
         assert_eq!(pool.call_sticky(&mut s, b"c".to_vec()).unwrap(), b"c");
+    }
+
+    /// The calls a worker was given.
+    type Calls = Arc<Mutex<Vec<Vec<u8>>>>;
+
+    /// A pool that records its calls; one of `wait` says it was entered and
+    /// holds until the gate opens.
+    fn gated(config: PoolConfig) -> (Pool, Calls, Receiver<()>, Sender<()>) {
+        struct Gated {
+            seen: Calls,
+            entered: Sender<()>,
+            gate: Arc<Mutex<Receiver<()>>>,
+        }
+        impl Worker for Gated {
+            fn call(&mut self, request: &[u8]) -> Vec<u8> {
+                self.seen.lock().unwrap().push(request.to_vec());
+                if request.starts_with(b"wait") {
+                    self.entered.send(()).unwrap();
+                    self.gate.lock().unwrap().recv().unwrap();
+                }
+                Vec::new()
+            }
+        }
+        let seen = Calls::default();
+        let (entered, inside) = channel();
+        let (open, gate) = channel();
+        let gate = Arc::new(Mutex::new(gate));
+        let entered = Mutex::new(entered);
+        let record = seen.clone();
+        let factory: WorkerFactory = Arc::new(move |_| {
+            Ok(Box::new(Gated {
+                seen: record.clone(),
+                entered: entered.lock().unwrap().clone(),
+                gate: gate.clone(),
+            }))
+        });
+        let pool = Pool::start(config, Isolation::Thread(factory)).unwrap();
+        (pool, seen, inside, open)
+    }
+
+    fn queued(pool: &Pool, n: usize) {
+        while pool.status()[0].queued != n {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    #[test]
+    fn a_withdrawn_call_is_never_started() {
+        let (pool, seen, inside, open) = gated(PoolConfig::default());
+        let on = Affinity::Instance(0);
+        std::thread::scope(|s| {
+            let first = s.spawn(|| pool.call_on(on, b"wait".to_vec()));
+            inside.recv().unwrap();
+            let withdrawn = Arc::new(AtomicBool::new(false));
+            let token = Some(withdrawn.clone());
+            let second = s.spawn(|| pool.call_unless(on, b"second".to_vec(), token));
+            queued(&pool, 1);
+            withdrawn.store(true, Ordering::SeqCst);
+            pool.restart(0).unwrap();
+            open.send(()).unwrap();
+            assert!(first.join().unwrap().is_ok());
+            assert_eq!(second.join().unwrap(), Err(CallError::Stopped));
+        });
+        // Also when it is withdrawn before it is queued.
+        let token = Some(Arc::new(AtomicBool::new(true)));
+        assert!(pool.call_unless(on, b"third".to_vec(), token).is_err());
+        assert!(pool.call_on(on, b"fourth".to_vec()).is_ok());
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [b"wait".to_vec(), b"fourth".to_vec()]
+        );
+    }
+
+    #[test]
+    fn the_calls_that_wait_are_bounded_in_bytes() {
+        let (pool, _, inside, open) = gated(PoolConfig {
+            queue_bytes: 10,
+            ..PoolConfig::default()
+        });
+        for on in [Affinity::Any, Affinity::Instance(0)] {
+            std::thread::scope(|s| {
+                // Larger than the queue, but it does not wait.
+                let first = s.spawn(|| pool.call_on(on, b"wait past the limit".to_vec()));
+                inside.recv().unwrap();
+                let second = s.spawn(|| pool.call_on(Affinity::Instance(0), vec![0; 6]));
+                queued(&pool, 1);
+                assert_eq!(pool.call_on(on, vec![0; 5]), Err(CallError::Busy));
+                open.send(()).unwrap();
+                assert!(first.join().unwrap().is_ok());
+                assert!(second.join().unwrap().is_ok());
+            });
+            // The instance is idle once it asks for its next call.
+            while pool.status()[0].state != InstanceState::Idle {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
     }
 }

@@ -29,7 +29,8 @@ paged jobs serve --ids-cloud                            # also the InDesign clou
 - **Store.** `--store DIR` (default `paged-jobs` in the temporary folder), made the server's own
   (mode 0700; a link, or a folder another user made, is refused). An ended job and its
   outputs are kept `--retention` hours (24); at most `--max-jobs` jobs (1000; the one that ended first
-  makes room), `--max-queued` waiting (256; one more is 429), `--max-input-bytes` of inputs a job
+  makes room), `--max-queued` waiting (256; one more is 429) with
+  `--max-queued-bytes` between them (1 GiB, inline inputs included; one more is 429), `--max-input-bytes` of inputs a job
   (1 GiB). Records live in memory: a restart forgets them and removes their folders. An output is
   a plain file the job wrote below its `out/`; a link there is not served.
 - **Links.** A job's documents read their links below the mounts and `--link-folder`s only; a link
@@ -166,6 +167,7 @@ Errors answer `{"error": {"code", "message", "path"}}`.
 | `script-error`, `script-failure`       | a script threw, or answered failure                                 |
 | `denied`                               | a `local` output outside a writable mount                           |
 | `queue-full`, `store-full`, `stopping` | the server cannot take the job now                                  |
+| `busy`                                 | the server holds as many request bodies as it may (503)             |
 | `request-id-reused`                    | the `requestId` made another request's job                          |
 | `unauthenticated`, `unauthorized`      | no key, an unknown key                                              |
 | `url-expired`, `bad-signature`         | a signed URL refused                                                |

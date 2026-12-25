@@ -122,7 +122,7 @@ fn save_container(session: &mut Session, doc: &Path, save: &str, what: &str) -> 
     }
     match reply {
         WorkerToMainKind::PagedExported { bytes } => {
-            std::fs::write(dest, bytes.as_slice())?;
+            paged_host::write_whole(dest, bytes.as_slice())?;
             eprintln!(
                 "{what}: saved container ({} bytes) → {}",
                 bytes.as_slice().len(),
@@ -232,7 +232,7 @@ pub fn run(what: &PartsCommand) -> Result<()> {
                 }
                 WorkerToMainKind::PagedPartRead { bytes, .. } => match out {
                     Some(dest) => {
-                        std::fs::write(dest, bytes.as_slice())?;
+                        paged_host::write_whole(dest, bytes.as_slice())?;
                         eprintln!(
                             "{path}: {} bytes → {}",
                             bytes.as_slice().len(),

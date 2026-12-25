@@ -35,7 +35,7 @@ use paged_mcp::{tools, Content, Host, Outcome};
 use paged_repo::{Actor, Commit, Ctx, Hash, PackStore, Provenance, Repo};
 use serde_json::{json, Value};
 
-use crate::library::{valid_name, DiskLibrary, LOCAL_OWNER};
+use crate::library::{valid_name, DiskLibrary, RepoLock, LOCAL_OWNER};
 use crate::options::DocumentOptions;
 use crate::session::EngineSession;
 
@@ -67,8 +67,9 @@ fn reference(args: &Value, key: &str) -> String {
         .to_string()
 }
 
+/// A failure as the tool's answer, its causes included.
 fn fail(e: impl std::fmt::Display) -> Outcome {
-    Outcome::error(e.to_string())
+    Outcome::error(format!("{e:#}"))
 }
 
 impl LocalHost {
@@ -97,14 +98,36 @@ impl LocalHost {
         }
     }
 
-    fn document(&self, args: &Value) -> Result<(String, Repo<PackStore>), Outcome> {
+    /// The document `args` name; held for writing when the tool `writes`.
+    fn document(
+        &self,
+        args: &Value,
+        writes: bool,
+    ) -> Result<(String, Repo<PackStore>, Option<RepoLock>), Outcome> {
         let d = args["document"].as_str().unwrap_or("");
         if !valid_name(d) {
             return Err(Outcome::error(format!(
                 "`{d}` is not a document name in this library"
             )));
         }
-        self.lib.open(d).map(|r| (d.to_string(), r)).map_err(fail)
+        let opened = if writes {
+            self.lib
+                .lock(d)
+                .and_then(|lock| Ok((self.lib.open_held(&lock)?, Some(lock))))
+        } else {
+            self.lib.open(d).map(|repo| (repo, None))
+        };
+        opened
+            .map(|(repo, lock)| (d.to_string(), repo, lock))
+            .map_err(fail)
+    }
+
+    /// Write what the tool changed, under the lock it took.
+    fn persist(&self, lock: &Option<RepoLock>, repo: &mut Repo<PackStore>) -> anyhow::Result<()> {
+        let lock = lock
+            .as_ref()
+            .ok_or_else(|| anyhow::anyhow!("the document was opened to read only"))?;
+        self.lib.persist(lock, repo)
     }
 
     fn version(repo: &Repo<PackStore>, r: &str) -> Option<Hash> {
@@ -135,7 +158,11 @@ impl LocalHost {
                 Err(e) => fail(e),
             };
         }
-        let (name, mut repo) = match self.document(args) {
+        let writes = matches!(
+            tool,
+            "create_branch" | "commit_parts" | "propose_change" | "download_link"
+        );
+        let (name, mut repo, lock) = match self.document(args, writes) {
             Ok(x) => x,
             Err(o) => return o,
         };
@@ -204,7 +231,7 @@ impl LocalHost {
                     let at = self.lib.run(&name, &mut repo, |r| {
                         r.branch(&reference(args, "from"), &to, &ctx)
                     })?;
-                    self.lib.persist(&name, &mut repo)?;
+                    self.persist(&lock, &mut repo)?;
                     Ok(json!({ "ref": to, "at": at.to_hex() }))
                 }
                 "commit_parts" => {
@@ -250,7 +277,7 @@ impl LocalHost {
                     let at = self.lib.run(&name, &mut repo, |r| {
                         r.commit(objects.clone(), th, &branch, &ctx, &message, None)
                     })?;
-                    self.lib.persist(&name, &mut repo)?;
+                    self.persist(&lock, &mut repo)?;
                     Ok(json!({ "ref": branch, "at": at.to_hex() }))
                 }
                 "propose_change" | "list_changes" => {
@@ -273,7 +300,7 @@ impl LocalHost {
                     let cr = json!({ "id": list.len() + 1, "source": source, "target": reference(args, "target"),
                                      "title": args["title"], "author": ctx.actor.id, "status": "open", "created": now() });
                     list.push(cr.clone());
-                    std::fs::write(&path, serde_json::to_vec_pretty(&list)?)?;
+                    paged_host::write_whole(&path, serde_json::to_vec_pretty(&list)?)?;
                     Ok(
                         json!({ "change_request": cr, "next": "The library's owner reviews and merges it; it is not on main yet." }),
                     )
@@ -285,14 +312,14 @@ impl LocalHost {
                     let bytes = self.lib.run(&name, &mut repo, |r| {
                         r.export_commit(at, &target, &ctx, false)
                     })?;
-                    self.lib.persist(&name, &mut repo)?;
+                    self.persist(&lock, &mut repo)?;
                     let out = self
                         .lib
                         .root()
                         .join("exports")
                         .join(format!("{name}-{}.paged", &at.to_hex()[..12]));
                     std::fs::create_dir_all(out.parent().expect("has a parent"))?;
-                    std::fs::write(&out, bytes)?;
+                    paged_host::write_whole(&out, bytes)?;
                     Ok(json!({ "url": format!("file://{}", out.display()) }))
                 }
                 other => anyhow::bail!("no tool {other}"),
@@ -309,8 +336,8 @@ impl LocalHost {
         let out = (|| -> anyhow::Result<Outcome> {
             match tool {
                 "open_document" => {
-                    let (name, mut repo) = self
-                        .document(args)
+                    let (name, mut repo, lock) = self
+                        .document(args, true)
                         .map_err(|o| anyhow::anyhow!("{:?}", o.content))?;
                     let r = reference(args, "ref");
                     let at = Self::version(&repo, &r)
@@ -319,9 +346,10 @@ impl LocalHost {
                     let bytes = self
                         .lib
                         .run(&name, &mut repo, |x| x.export_commit(at, &r, &ctx, false))?;
-                    self.lib.persist(&name, &mut repo)?;
+                    self.persist(&lock, &mut repo)?;
+                    drop(lock);
                     let path = self.file("paged");
-                    std::fs::write(&path, bytes)?;
+                    paged_host::write_whole(&path, bytes)?;
                     let loaded = engine.request(json!({ "cmd": "load", "path": path }))?;
                     let branch = r.starts_with("agent/").then_some(r.clone());
                     *self.opened.borrow_mut() = Some(Opened {
@@ -368,7 +396,8 @@ impl LocalHost {
                     engine.request(json!({ "cmd": "export", "format": "paged", "out": path }))?;
                     let snap = paged_repo::import(&std::fs::read(&path)?, "save")
                         .map_err(|e| anyhow::anyhow!("{e}"))?;
-                    let mut repo = self.lib.open(&o.document)?;
+                    let lock = self.lib.lock(&o.document)?;
+                    let mut repo = self.lib.open_held(&lock)?;
                     let ctx = self.ctx();
                     let branch = match &o.branch {
                         Some(b) => b.clone(),
@@ -393,7 +422,7 @@ impl LocalHost {
                             None,
                         )
                     })?;
-                    self.lib.persist(&o.document, &mut repo)?;
+                    self.lib.persist(&lock, &mut repo)?;
                     o.version = at;
                     Ok(Outcome::json(json!({ "ref": branch, "at": at.to_hex(),
                         "next": "On your branch; propose_change asks for it to reach main." })))

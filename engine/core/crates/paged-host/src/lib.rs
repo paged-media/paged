@@ -48,6 +48,8 @@
 //! * [`export`] — IDML, `.paged` and PDF through the editor's exporters;
 //!   [`render`] — pages as the editor rasterises them; [`package`] — the
 //!   document, its links and its fonts collected into one folder.
+//! * [`write_whole`] — how every one of these files is written: whole or not
+//!   at all (engine ADR 1383).
 //!
 //! **Options are defined once.** [`OpenOptions`], [`PdfExportOptions`],
 //! [`RenderOptions`], [`PackageOptions`] and [`PlaceOptions`] are plain
@@ -85,6 +87,7 @@ pub mod render;
 mod session;
 pub mod template;
 pub mod warm;
+mod whole;
 pub mod xml;
 
 pub use app::{App, AppOptions, ConsoleSink, Mount, MountFs};
@@ -96,6 +99,7 @@ pub use package::PackageOptions;
 pub use render::RenderOptions;
 pub use session::{DocSession, Notice, NoticeSink};
 pub use warm::warm;
+pub use whole::{write_whole, write_whole_with};
 
 /// What [`expect_reply!`] names, so a caller needs neither crate itself.
 #[doc(hidden)]

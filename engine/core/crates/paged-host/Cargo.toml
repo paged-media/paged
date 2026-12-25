@@ -37,6 +37,8 @@ paged-template = { path = "../paged-template" }
 # declared profile), read off the designmap BEFORE the load.
 paged-color = { path = "../paged-color" }
 idml-import = { path = "../idml-import" }
+# Two entries of a package read without the rest: its declared profile.
+zip = { workspace = true }
 # Place: the fit resolved into the picture's transform, its pixel size from
 # its header, the SVG import's options, the frame addresses.
 paged-model = { path = "../paged-model" }

@@ -63,6 +63,11 @@ pub fn error_response(status: u16, error: &JobError) -> Response {
     json_response(status, &json!({ "error": error }))
 }
 
+/// The request's path without a trailing `/`.
+fn route(request: &Request) -> &str {
+    request.path.trim_end_matches('/')
+}
+
 fn not_found(what: &str) -> Response {
     error_response(404, &JobError::new("not-found", format!("no {what}")))
 }
@@ -109,20 +114,7 @@ impl JobsService {
         }
     }
 
-    fn output(&self, request: &Request, id: &str, path: &str) -> Response {
-        let signer = &self.jobs.config().signer;
-        if let Err(e) = signer.check(
-            "GET",
-            &request.path,
-            request.query.as_deref(),
-            now_ms() / 1000,
-        ) {
-            let code = match e {
-                crate::sign::SignatureError::Expired => "url-expired",
-                _ => "bad-signature",
-            };
-            return error_response(403, &JobError::new(code, e.to_string()));
-        }
+    fn output(&self, id: &str, path: &str) -> Response {
         let Some(path) = crate::decode_path(path) else {
             return not_found("such output");
         };
@@ -141,33 +133,59 @@ impl Service for JobsService {
         "paged-jobs"
     }
 
-    fn call(&self, request: Request, _: &mut ConnectionCtx) -> Response {
-        let path = request.path.trim_end_matches('/').to_string();
-        let parts: Vec<&str> = path.split('/').skip(1).collect();
+    /// Everything a request's head decides: the routes that need no key,
+    /// and who may use the others.
+    fn authorize(&self, request: &Request) -> Option<Response> {
+        let parts: Vec<&str> = route(request).split('/').skip(1).collect();
         let method = request.method.as_str();
         if parts == ["healthz"] && method == "GET" {
-            return json_response(200, &json!("ok"));
+            return Some(json_response(200, &json!("ok")));
         }
         if parts.first() != Some(&"jobs") {
-            return not_found("such route");
+            return Some(not_found("such route"));
         }
         // A signed output URL is its own credential.
-        if let ["jobs", id, "outputs", _, ..] = parts.as_slice() {
+        if let ["jobs", _, "outputs", _, ..] = parts.as_slice() {
             if method != "GET" {
-                return error_response(405, &JobError::new("method", "GET an output"));
+                let e = JobError::new("method", "GET an output");
+                return Some(error_response(405, &e));
             }
-            let prefix = format!("/jobs/{id}/outputs/");
-            let rest = path.strip_prefix(&prefix).unwrap_or_default();
-            return self.output(&request, id, rest);
+            let signer = &self.jobs.config().signer;
+            let signed = signer.check(
+                "GET",
+                &request.path,
+                request.query.as_deref(),
+                now_ms() / 1000,
+            );
+            return signed.err().map(|e| {
+                let code = match e {
+                    crate::sign::SignatureError::Expired => "url-expired",
+                    _ => "bad-signature",
+                };
+                error_response(403, &JobError::new(code, e.to_string()))
+            });
         }
-        if let Err(e) = self.auth.check(&request) {
+        self.auth.check(request).err().map(|e| {
             let code = match e {
                 AuthError::Missing => "unauthenticated",
                 AuthError::Unknown => "unauthorized",
             };
-            return error_response(401, &JobError::new(code, e.to_string()))
-                .header("www-authenticate", "Bearer");
+            error_response(401, &JobError::new(code, e.to_string()))
+                .header("www-authenticate", "Bearer")
+        })
+    }
+
+    fn call(&self, request: Request, _: &mut ConnectionCtx) -> Response {
+        if let Some(answer) = self.authorize(&request) {
+            return answer;
         }
+        let path = route(&request);
+        let parts: Vec<&str> = path.split('/').skip(1).collect();
+        if let ["jobs", id, "outputs", _, ..] = parts.as_slice() {
+            let prefix = format!("/jobs/{id}/outputs/");
+            return self.output(id, path.strip_prefix(&prefix).unwrap_or_default());
+        }
+        let method = request.method.as_str();
         match (method, parts.as_slice()) {
             ("POST", ["jobs"]) => self.submit(&request.body),
             ("GET", ["jobs"]) => json_response(200, &json!({ "jobs": self.jobs.list() })),
@@ -210,5 +228,9 @@ impl Service for JobsService {
             Rejection::BadBody(_) => "bad-request",
         };
         error_response(why.status(), &JobError::new(code, why.to_string()))
+    }
+
+    fn overloaded(&self) -> Response {
+        error_response(503, &JobError::new("busy", paged_serve::OVERLOADED))
     }
 }

@@ -252,10 +252,17 @@ impl Service for Admin {
         64 * 1024
     }
 
+    fn authorize(&self, head: &Request) -> Option<Response> {
+        let e = self.keys.check(head).err()?;
+        Some(
+            json_response(401, &json!({ "error": e.to_string() }))
+                .header("www-authenticate", "Bearer"),
+        )
+    }
+
     fn call(&self, request: Request, _: &mut ConnectionCtx) -> Response {
-        if let Err(e) = self.keys.check(&request) {
-            return json_response(401, &json!({ "error": e.to_string() }))
-                .header("www-authenticate", "Bearer");
+        if let Some(refusal) = self.authorize(&request) {
+            return refusal;
         }
         let parts: Vec<&str> = request.path.split('/').filter(|p| !p.is_empty()).collect();
         match (request.method.as_str(), parts.as_slice()) {

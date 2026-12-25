@@ -20,12 +20,19 @@
 //! the browser (core ADR 180, `docs/reference/paged-repo-format.md`):
 //! `repos/<name>/{meta.json, refs.json, evidence.jsonl, packs/<n>.pack|idx}`.
 //! `paged library` fills it; `paged mcp` serves it.
+//!
+//! Several processes may use one library: a writer holds the repository's
+//! `.lock` from before it reads the refs until its files are written
+//! ([`DiskLibrary::lock`]), and a reader shares it while it opens. Each file
+//! is written whole, a pack never over another, and `meta.json`, which says
+//! the document is there, last.
 
 use std::fs;
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, bail, Context as _, Result};
+use paged_host::write_whole;
 use paged_repo::{faulting, Ctx, Error, Loc, PackStore, Policy, Repo};
 use serde_json::{json, Value};
 
@@ -34,6 +41,26 @@ pub const LOCAL_OWNER: &str = "user:local";
 
 pub struct DiskLibrary {
     root: PathBuf,
+}
+
+/// The file in a repository's folder its writers lock.
+const LOCK: &str = ".lock";
+
+/// One repository held for writing: nobody else writes or opens it until
+/// this is dropped (or its process ends).
+#[derive(Debug)]
+pub struct RepoLock {
+    name: String,
+    _file: fs::File,
+}
+
+/// The lock `taken`; a file system without locks has one writer at a time by
+/// agreement, as before there was a lock.
+fn held(taken: std::io::Result<()>) -> std::io::Result<()> {
+    match taken {
+        Err(e) if e.kind() == ErrorKind::Unsupported => Ok(()),
+        taken => taken,
+    }
 }
 
 pub fn valid_name(name: &str) -> bool {
@@ -77,9 +104,10 @@ impl DiskLibrary {
         Ok(self.root.join("repos").join(name))
     }
 
-    /// Whether the library holds a document named `name`.
+    /// Whether the library holds a document named `name`: its import ended,
+    /// so it has both its refs and its `meta.json`.
     pub fn exists(&self, name: &str) -> bool {
-        self.dir(name).is_ok_and(|d| d.join("meta.json").exists())
+        self.dir(name).is_ok_and(|d| complete(&d))
     }
 
     pub fn list(&self) -> Result<Vec<Value>> {
@@ -87,7 +115,7 @@ impl DiskLibrary {
         let Ok(entries) = fs::read_dir(self.root.join("repos")) else {
             return Ok(out);
         };
-        for e in entries.flatten() {
+        for e in entries.flatten().filter(|e| complete(&e.path())) {
             if let Ok(meta) = fs::read(e.path().join("meta.json")) {
                 out.push(serde_json::from_slice(&meta)?);
             }
@@ -96,12 +124,40 @@ impl DiskLibrary {
         Ok(out)
     }
 
-    /// The repository `name`, with its commits, trees and chunk lists read in.
-    pub fn open(&self, name: &str) -> Result<Repo<PackStore>> {
+    /// The folder of the document `name`, which must be there.
+    fn existing(&self, name: &str) -> Result<PathBuf> {
         let dir = self.dir(name)?;
-        if !dir.join("meta.json").exists() {
+        if !complete(&dir) {
             bail!("no document `{name}` in {}", self.root.display());
         }
+        Ok(dir)
+    }
+
+    /// The document `name` held for writing. Take it before
+    /// [`DiskLibrary::open_held`]: what is read under it is what the write
+    /// builds on.
+    pub fn lock(&self, name: &str) -> Result<RepoLock> {
+        lock_dir(name, &self.existing(name)?)
+    }
+
+    /// The repository `name`, with its commits, trees and chunk lists read
+    /// in, to read from. It waits for a writer to finish.
+    pub fn open(&self, name: &str) -> Result<Repo<PackStore>> {
+        let dir = self.existing(name)?;
+        // A library nothing wrote since there are locks has no lock file.
+        let lock = fs::File::open(dir.join(LOCK)).ok();
+        if let Some(lock) = &lock {
+            held(lock.lock_shared()).with_context(|| format!("locking {}", dir.display()))?;
+        }
+        self.load(name, &dir)
+    }
+
+    /// The repository a writer holds, as it is now.
+    pub fn open_held(&self, lock: &RepoLock) -> Result<Repo<PackStore>> {
+        self.load(&lock.name, &self.existing(&lock.name)?)
+    }
+
+    fn load(&self, name: &str, dir: &Path) -> Result<Repo<PackStore>> {
         let mut store = PackStore::new();
         if let Ok(packs) = fs::read_dir(dir.join("packs")) {
             for p in packs.flatten() {
@@ -160,27 +216,42 @@ impl DiskLibrary {
         .map_err(|e| anyhow!("{e}"))
     }
 
-    /// Writes what the last operations changed: pack, then index, then refs.
-    pub fn persist(&self, name: &str, repo: &mut Repo<PackStore>) -> Result<()> {
+    /// Writes what the last operations changed: pack, index, refs, evidence,
+    /// then `meta.json`. `repo` was opened under `lock`.
+    pub fn persist(&self, lock: &RepoLock, repo: &mut Repo<PackStore>) -> Result<()> {
+        let name = &lock.name;
         let dir = self.dir(name)?;
-        fs::create_dir_all(dir.join("packs"))?;
+        let packs = dir.join("packs");
+        fs::create_dir_all(&packs)?;
         let f = repo.store.flush();
         if let Some(p) = f.pack {
-            fs::write(dir.join("packs").join(format!("{}.pack", p.id)), &p.data)?;
-            fs::write(dir.join("packs").join(format!("{}.idx", p.id)), &p.index)?;
-        }
-        let tmp = dir.join("refs.json.tmp");
-        fs::write(&tmp, &f.refs)?;
-        fs::rename(&tmp, dir.join("refs.json"))?;
-        if !f.evidence.is_empty() {
-            let mut ev = fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(dir.join("evidence.jsonl"))?;
-            for line in f.evidence {
-                ev.write_all(&line)?;
-                ev.write_all(b"\n")?;
+            let pack = packs.join(format!("{}.pack", p.id));
+            let index = packs.join(format!("{}.idx", p.id));
+            // A pack with no index is a write that did not finish.
+            if pack.exists() && !index.exists() {
+                fs::remove_file(&pack)?;
             }
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&pack)
+                .and_then(|mut file| file.write_all(&p.data))
+                .with_context(|| format!("writing {}", pack.display()))?;
+            write_whole(&index, &p.index)?;
+        }
+        write_whole(dir.join("refs.json"), &f.refs)?;
+        if !f.evidence.is_empty() {
+            let path = dir.join("evidence.jsonl");
+            let mut lines = match fs::read(&path) {
+                Ok(lines) => lines,
+                Err(e) if e.kind() == ErrorKind::NotFound => Vec::new(),
+                Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+            };
+            for line in f.evidence {
+                lines.extend_from_slice(&line);
+                lines.push(b'\n');
+            }
+            write_whole(&path, lines)?;
         }
         let meta_path = dir.join("meta.json");
         let mut meta: Value = fs::read(&meta_path)
@@ -189,31 +260,62 @@ impl DiskLibrary {
             .unwrap_or_else(|| json!({ "id": name, "name": name, "createdAt": now() }));
         meta["updatedAt"] = json!(now());
         meta["head"] = json!(repo.head("main").map(|h| h.to_hex()));
-        fs::write(meta_path, serde_json::to_vec(&meta)?)?;
+        write_whole(meta_path, serde_json::to_vec(&meta)?)?;
         Ok(())
     }
 
     /// Opens a file as a new document named `name`.
     pub fn import(&self, name: &str, file: &[u8], file_name: &str) -> Result<String> {
+        let taken = || anyhow!("a document named `{name}` exists");
         let dir = self.dir(name)?;
-        if dir.join("meta.json").exists() {
-            bail!("a document named `{name}` exists");
+        if complete(&dir) {
+            return Err(taken());
         }
-        fs::create_dir_all(dir.join("packs"))
-            .with_context(|| format!("creating {}", dir.display()))?;
-        fs::write(
-            dir.join("meta.json"),
-            serde_json::to_vec(
-                &json!({ "id": name, "name": name, "createdAt": now(), "updatedAt": now() }),
-            )?,
-        )?;
+        // In memory first: a file that is no document leaves nothing.
         let mut repo = Repo::new(PackStore::new(), Ok(Policy::local(LOCAL_OWNER)));
         let head = repo
             .import(file, file_name, "main", &Ctx::human(LOCAL_OWNER, now()))
             .map_err(|e| anyhow!("{e}"))?;
-        self.persist(name, &mut repo)?;
+        fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+        let lock = lock_dir(name, &dir)?;
+        if complete(&dir) {
+            return Err(taken());
+        }
+        // What an import that did not finish left.
+        for left in ["packs", "refs.json", "evidence.jsonl", "meta.json"] {
+            let left = dir.join(left);
+            let gone = match fs::symlink_metadata(&left) {
+                Ok(m) if m.is_dir() => fs::remove_dir_all(&left),
+                Ok(_) => fs::remove_file(&left),
+                Err(_) => Ok(()),
+            };
+            gone.with_context(|| format!("removing {}", left.display()))?;
+        }
+        self.persist(&lock, &mut repo)?;
         Ok(head.to_hex())
     }
+}
+
+/// Whether `dir` holds a document: `meta.json` is written last, but an
+/// import before it was could fail with only that written.
+fn complete(dir: &Path) -> bool {
+    dir.join("meta.json").exists() && dir.join("refs.json").exists()
+}
+
+/// Hold the folder `dir` of `name` for writing.
+fn lock_dir(name: &str, dir: &Path) -> Result<RepoLock> {
+    let locking = || format!("locking {}", dir.display());
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join(LOCK))
+        .with_context(locking)?;
+    held(file.lock()).with_context(locking)?;
+    Ok(RepoLock {
+        name: name.to_string(),
+        _file: file,
+    })
 }
 
 /// `paged library import <file> [--name]` and `paged library list`.
@@ -249,4 +351,98 @@ pub fn list_cmd(root: &Path) -> Result<()> {
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn document() -> Vec<u8> {
+        paged_gen::fixtures::tagged_template_idml()
+    }
+
+    #[test]
+    fn a_failed_import_leaves_the_name_free() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = DiskLibrary::new(dir.path());
+        assert!(lib.import("book", b"no document", "book.idml").is_err());
+        assert!(lib.list().unwrap().is_empty());
+        lib.import("book", &document(), "book.idml").unwrap();
+        let again = lib.import("book", &document(), "book.idml").unwrap_err();
+        assert_eq!(again.to_string(), "a document named `book` exists");
+    }
+
+    /// Before, `meta.json` was written first: what such an import left does
+    /// not hold the name either.
+    #[test]
+    fn what_an_unfinished_import_left_is_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = DiskLibrary::new(dir.path());
+        let repo = dir.path().join("repos/book");
+        fs::create_dir_all(repo.join("packs")).unwrap();
+        fs::write(repo.join("meta.json"), br#"{"name":"book","createdAt":1}"#).unwrap();
+        fs::write(repo.join("packs/0.pack"), b"half").unwrap();
+        assert!(!lib.exists("book"));
+        assert!(lib.list().unwrap().is_empty());
+        lib.import("book", &document(), "book.idml").unwrap();
+        lib.open("book").unwrap();
+    }
+
+    #[test]
+    fn an_unknown_document_is_not_created_by_locking_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = DiskLibrary::new(dir.path());
+        let e = lib.lock("none").unwrap_err().to_string();
+        assert!(e.starts_with("no document `none` in "), "{e}");
+        assert!(!dir.path().join("repos").exists());
+    }
+
+    /// Writers at once: every one's branch and pack is there afterwards.
+    #[test]
+    fn writers_at_once_lose_nothing() {
+        const WRITERS: usize = 6;
+        const ROUNDS: usize = 5;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        DiskLibrary::new(root)
+            .import("book", &document(), "book.idml")
+            .unwrap();
+        std::thread::scope(|s| {
+            for w in 0..WRITERS {
+                s.spawn(move || {
+                    let lib = DiskLibrary::new(root);
+                    for n in 0..ROUNDS {
+                        let lock = lib.lock("book").unwrap();
+                        let mut repo = lib.open_held(&lock).unwrap();
+                        let ctx = Ctx::human(LOCAL_OWNER, 1);
+                        let to = format!("b/{w}-{n}");
+                        let at = lib
+                            .run("book", &mut repo, |r| r.branch("main", &to, &ctx))
+                            .unwrap();
+                        let tree = lib
+                            .run("book", &mut repo, |r| Ok(r.read_commit(&at)?.tree))
+                            .unwrap();
+                        lib.run("book", &mut repo, |r| {
+                            r.commit(Default::default(), tree, &to, &ctx, &to, None)
+                        })
+                        .unwrap();
+                        lib.persist(&lock, &mut repo).unwrap();
+                        drop(lock);
+                        lib.open("book").unwrap();
+                    }
+                });
+            }
+        });
+        let lib = DiskLibrary::new(root);
+        let mut repo = lib.open("book").unwrap();
+        for w in 0..WRITERS {
+            for n in 0..ROUNDS {
+                let at = format!("b/{w}-{n}");
+                let log = lib.run("book", &mut repo, |r| r.log(&at)).unwrap();
+                assert_eq!(log.len(), 2, "{at}");
+            }
+        }
+        let packs = fs::read_dir(root.join("repos/book/packs")).unwrap().count();
+        assert_eq!(packs, 2 * (1 + WRITERS * ROUNDS));
+    }
 }
