@@ -352,9 +352,14 @@ pub fn read_document(paged: &[u8]) -> Result<Document, String> {
         }
         let mut bytes = Vec::new();
         entry
-            .take(MAX_ENTRY_BYTES)
+            .take(MAX_ENTRY_BYTES + 1)
             .read_to_end(&mut bytes)
             .map_err(|e| e.to_string())?;
+        if bytes.len() as u64 > MAX_ENTRY_BYTES {
+            return Err(format!(
+                "the part {name} holds more than the {MAX_ENTRY_BYTES} bytes one part may"
+            ));
+        }
         if is_model {
             model = Some(bytes);
         } else if let Some(blob) = crate::blob_name_of(&name) {

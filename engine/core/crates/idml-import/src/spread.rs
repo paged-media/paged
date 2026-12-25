@@ -2819,6 +2819,7 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
     // Engine ADR 1027 — a movie or sound frame's medium rides a label.
     paged_model::media::adopt_labels(&mut out);
     restore_mesh_fills(&mut out);
+    out.limit_nesting();
     Ok((out, provenance))
 }
 

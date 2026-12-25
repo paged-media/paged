@@ -192,6 +192,10 @@ pub enum WriteError {
     /// than a read allows (a decompression bomb, usually).
     #[error("source package too large: {0}")]
     Budget(#[from] idml_import::zip_budget::BudgetError),
+    /// What was written is more than a read takes, so the file could not
+    /// be opened again.
+    #[error("the document is too large to be saved in one file: {0}")]
+    TooLarge(idml_import::zip_budget::BudgetError),
     #[error("xml rewrite of {entry}: {source}")]
     Rewrite {
         entry: String,

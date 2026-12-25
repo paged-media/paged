@@ -38,6 +38,7 @@ pub use canvas_layout::{
     canvas_layout, CanvasPage, CanvasSlot, PageArrangement, PageBinding, PageJoin, PageJoins,
     CANVAS_PAGE_GAP_PT,
 };
+pub use nesting::MAX_ITEM_DEPTH;
 pub mod comments;
 pub mod content_control;
 pub mod effect_stack;
@@ -52,6 +53,7 @@ pub mod layer_style;
 pub mod live_shape;
 pub mod media;
 pub mod mesh;
+mod nesting;
 mod order;
 pub mod otf_tags;
 pub mod pattern;

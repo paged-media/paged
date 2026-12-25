@@ -283,3 +283,63 @@ fn a_spread_without_a_page_paints_nothing() {
         );
     }
 }
+
+/// [`build_idml`]'s document with `n` groups around its body rectangle,
+/// each holding the next.
+fn nested_groups(n: usize) -> paged_scene::Document {
+    let mut doc = idml_import::import_idml_doc(&build_idml(IDENTITY, IDENTITY)).unwrap();
+    let grouped = std::io::Cursor::new(build_idml(IDENTITY, IDENTITY));
+    let mut zip = zip::ZipArchive::new(grouped).unwrap();
+    let mut xml = String::new();
+    std::io::Read::read_to_string(
+        &mut zip.by_name("Spreads/Spread_sp1.xml").unwrap(),
+        &mut xml,
+    )
+    .unwrap();
+    let at = xml.find("<Rectangle").unwrap();
+    let end = xml.find("</Spread>").unwrap();
+    let open: String = (0..n)
+        .map(|i| format!(r#"<Group Self="g{i}" ItemTransform="1 0 0 1 0 0">"#))
+        .collect();
+    let xml = format!(
+        "{}{open}{}{}{}",
+        &xml[..at],
+        &xml[at..end],
+        "</Group>".repeat(n),
+        &xml[end..]
+    );
+    doc.spreads[0].spread = idml_import::parse_spread(xml.as_bytes()).unwrap();
+    doc.rebuild_indexes();
+    doc
+}
+
+/// However deep a file nests its groups, the build comes back with the
+/// item painted.
+#[test]
+fn deeply_nested_groups_do_not_exhaust_the_stack() {
+    let paint = |n| {
+        let doc = nested_groups(n);
+        let built = pipeline::build_document(&doc, &PipelineOptions::default()).unwrap();
+        built.pages[0].list.commands.len()
+    };
+    let one = paint(1);
+    assert!(one > 0);
+    assert_eq!(paint(20_000), one);
+}
+
+/// A native part whose groups hold each other still opens and builds.
+#[test]
+fn groups_that_hold_each_other_open() {
+    let mut doc = nested_groups(2);
+    let spread = &mut doc.spreads[0].spread;
+    spread.groups[1]
+        .members
+        .push(paged_model::FrameRef::Group(0));
+    spread.groups[0]
+        .members
+        .push(paged_model::FrameRef::Group(1));
+    let (part, blobs) = paged_store::to_parts(&doc).unwrap();
+    let doc = paged_store::from_parts(&part, blobs.into_iter().collect()).unwrap();
+    let built = pipeline::build_document(&doc, &PipelineOptions::default()).unwrap();
+    assert!(!built.pages[0].list.commands.is_empty());
+}
