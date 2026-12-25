@@ -894,7 +894,7 @@ pub struct CanvasModel {
     /// operation). Every compound authoring gesture — insert a frame,
     /// pour its text, style it, put it on a layer — used to pay that
     /// per child.
-    rebuild_deferred: bool,
+    pub(crate) rebuild_deferred: bool,
     /// Engine ADR 1040 — set while a tracked text edit's lowered batch
     /// applies, so its own untracked children are not lowered again.
     tracked_lowering: bool,

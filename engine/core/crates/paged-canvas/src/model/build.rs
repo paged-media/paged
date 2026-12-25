@@ -659,7 +659,7 @@ impl CanvasModel {
 
     /// Settle a build a batch still owes, so an op that reads the layout
     /// (Update Table of Contents, Generate Index) reads the current one.
-    pub(super) fn settle_owed_build(
+    pub(crate) fn settle_owed_build(
         &mut self,
         op: &str,
     ) -> Result<(), crate::channel::WorkerError> {
@@ -834,6 +834,8 @@ impl CanvasModel {
             self.rebuild_owed = true;
             return Ok(());
         }
+        // This build pays whatever was owed.
+        self.rebuild_owed = false;
         // Engine ADR 1314 — a rebuild is the whole document's build: it
         // ends a provisional composition, and no provisional page is
         // adopted or reported as unchanged.

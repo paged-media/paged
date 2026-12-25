@@ -200,6 +200,14 @@ pub(crate) fn min_ragged_breaks<T>(
         None => lengths.len().max(free_after),
     };
     let balance = lines.balance_lines.is_some();
+    // Every line ends at a candidate of its own, so no paragraph has more
+    // lines than candidates: without this, a short paragraph of a long
+    // thread keeps a row for every line of the thread.
+    let horizon = if balance {
+        horizon
+    } else {
+        horizon.min(candidates.len())
+    };
     let measure = |l: usize| lengths[l.min(lengths.len() - 1)] as i64;
 
     // dp[c][l]: the cheapest way to end a line at candidate `c` with

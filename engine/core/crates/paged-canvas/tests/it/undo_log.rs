@@ -513,3 +513,25 @@ fn a_batch_refused_part_way_through_its_redo_changes_nothing() {
     assert_eq!((m.applied_log_len(), m.redo_log_len()), (1, 0));
     assert_eq!(m.scene().spreads[0].spread.rectangles.len(), 2);
 }
+
+/// Moving several steps through the history lays the document out once, for
+/// where the walk ends, and the layout is the one a cold build gives.
+#[test]
+fn a_walk_through_the_history_builds_once() {
+    let mut m = load();
+    let first = m.apply_mutation(&frame_at(20.0)).expect("1").applied_seq;
+    let mut last = first;
+    for x in [150.0, 300.0, 400.0] {
+        last = m.apply_mutation(&frame_at(x)).expect("frame").applied_seq;
+    }
+    let builds = |m: &CanvasModel| m.last_rebuild_stats().rebuilds;
+    let before = builds(&m);
+    let undone = m.undo_to(first).expect("undo to the first");
+    assert_eq!(undone.len(), 4);
+    assert_eq!(builds(&m), before + 1);
+    assert!(undone.iter().all(|o| !o.page_ids.is_empty()));
+    m.digest_gate_check().expect("the layout after the undos");
+    m.redo_to(last).expect("redo to the last");
+    assert_eq!(builds(&m), before + 2);
+    m.digest_gate_check().expect("the layout after the redos");
+}
