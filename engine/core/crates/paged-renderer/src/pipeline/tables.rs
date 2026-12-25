@@ -200,9 +200,9 @@ fn emit_table(
         .as_deref()
         .map(|id| em.document.styles.resolve_table(id))
         .unwrap_or_default();
-    let header_count = table.header_row_count as usize;
-    let footer_count = table.footer_row_count as usize;
     let total_rows = table.rows.len();
+    let header_count = (table.header_row_count as usize).min(total_rows);
+    let footer_count = (table.footer_row_count as usize).min(total_rows - header_count);
     let total_cols = col_widths.len();
 
     // Rows grown to their content, by InDesign's rules (`grow_rows`).
@@ -1903,9 +1903,9 @@ fn region_cell_style<'a>(
     c: usize,
     r: usize,
 ) -> Option<&'a str> {
-    let header_count = table.header_row_count as usize;
-    let footer_count = table.footer_row_count as usize;
     let total_rows = table.rows.len();
+    let header_count = (table.header_row_count as usize).min(total_rows);
+    let footer_count = (table.footer_row_count as usize).min(total_rows - header_count);
     if r < header_count {
         return resolved_table.header_region_cell_style.as_deref();
     }

@@ -1599,6 +1599,15 @@ impl Default for ColumnRule {
     }
 }
 
+/// The most text columns a frame lays out: what a page may have
+/// (InDesign's own limit there).
+pub const MAX_TEXT_COLUMNS: u32 = 216;
+
+/// The columns a frame of `count` declared columns lays out.
+pub fn text_columns(count: Option<u32>) -> u32 {
+    count.unwrap_or(1).clamp(1, MAX_TEXT_COLUMNS)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TextFrame {
     pub self_id: Option<String>,
@@ -4598,12 +4607,12 @@ impl<'a> SectionWalk<'a> {
                 let sec = &self.sections[si];
                 self.active = Some(si);
                 self.current_number = if sec.continue_numbering {
-                    self.current_number + 1
+                    self.current_number.saturating_add(1)
                 } else {
                     sec.start_at.unwrap_or(1)
                 };
             }
-            None => self.current_number += 1,
+            None => self.current_number = self.current_number.saturating_add(1),
         }
     }
 

@@ -317,7 +317,7 @@ fn content_box_geometry(
     paged_flow::RegionGeometry {
         width_pt: width,
         height_pt: height,
-        columns: column_count.unwrap_or(1).max(1),
+        columns: paged_model::text_columns(column_count),
         column_gap_pt: column_gutter.unwrap_or(DEFAULT_COLUMN_GUTTER_PT),
     }
 }

@@ -493,6 +493,9 @@ pub fn drop_cap_column_widths(spec: &DropCapSpec, base_width: i32) -> Vec<i32> {
     drop_cap_column_widths_with_min(spec, base_width, 0)
 }
 
+/// The most lines a drop cap narrows (InDesign takes up to 25).
+const MAX_DROP_CAP_LINES: u32 = 1_000;
+
 /// Variant of [`drop_cap_column_widths`] that guarantees each carved
 /// line width is at least `min_width` (typically the paragraph's
 /// widest word). When the cap's footprint would shrink the column
@@ -520,7 +523,7 @@ pub fn drop_cap_column_widths_with_min(
     let narrow = (base_width - indent).max(0);
     let floor = min_width.max(0);
     let clamped = narrow.max(floor);
-    vec![clamped; spec.lines as usize]
+    vec![clamped; spec.lines.min(MAX_DROP_CAP_LINES) as usize]
 }
 
 /// Result of [`compose_paragraph_with_drop_cap`].

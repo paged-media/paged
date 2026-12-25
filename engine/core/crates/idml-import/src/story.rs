@@ -282,6 +282,10 @@ fn deleted_text(inner: &[u8]) -> String {
     out
 }
 
+/// The most rows one section of a table may declare (InDesign makes
+/// tables of up to 10,000 rows): the counts are added up all over.
+const MAX_TABLE_ROWS: u32 = 1 << 20;
+
 pub fn parse_story(xml: &[u8]) -> Result<Story, ParseError> {
     parse_story_with_provenance(xml).map(|(story, _)| story)
 }
@@ -1041,13 +1045,16 @@ pub fn parse_story_with_provenance(xml: &[u8]) -> Result<(Story, StoryProvenance
                                 self_id: attr(&e, b"Self"),
                                 header_row_count: attr(&e, b"HeaderRowCount")
                                     .and_then(|s| s.parse().ok())
-                                    .unwrap_or(0),
+                                    .unwrap_or(0)
+                                    .min(MAX_TABLE_ROWS),
                                 footer_row_count: attr(&e, b"FooterRowCount")
                                     .and_then(|s| s.parse().ok())
-                                    .unwrap_or(0),
+                                    .unwrap_or(0)
+                                    .min(MAX_TABLE_ROWS),
                                 body_row_count: attr(&e, b"BodyRowCount")
                                     .and_then(|s| s.parse().ok())
-                                    .unwrap_or(0),
+                                    .unwrap_or(0)
+                                    .min(MAX_TABLE_ROWS),
                                 column_count: attr(&e, b"ColumnCount")
                                     .and_then(|s| s.parse().ok())
                                     .unwrap_or(0),

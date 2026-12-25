@@ -57,9 +57,15 @@ pub enum Round {
     Truncate,
 }
 
+/// The farthest a pass reads, in pixels: past any picture an effect draws
+/// into, where a wider blur only spreads what is spread already. An effect
+/// size out of a broken file would else never end.
+const MAX_REACH: usize = 1 << 14;
+
 /// 1-D Gaussian kernel sampled at integer pixel offsets, truncated at
 /// 3σ on each side (at least one pixel) and normalised to sum to 1.
 pub fn gaussian_kernel(sigma: f32) -> Vec<f32> {
+    let sigma = sigma.min(MAX_REACH as f32 / 3.0);
     let radius = (3.0 * sigma).ceil().max(1.0) as i32;
     let two_sigma_sq = 2.0 * sigma * sigma;
     let mut k = Vec::with_capacity(2 * radius as usize + 1);
@@ -210,6 +216,7 @@ pub fn box_pass<const C: usize>(
     } else {
         (w, h, w * C, C)
     };
+    let reach = (reach.0.min(MAX_REACH), reach.1.min(MAX_REACH));
     let (left, right) = (reach.0 as isize, reach.1 as isize);
     let n = (reach.0 + reach.1 + 1) as u32;
     let mut line = vec![0u8; len * C];
