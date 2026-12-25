@@ -36,6 +36,7 @@ import { covers, createFakeEditor } from "@paged-media/test-kit";
 import manifestJson from "../manifest.json";
 import { activate } from "../src/activate";
 import {
+  CHOOSE_PAGE_COMMAND,
   CONVERT_PLACED_COMMAND,
   IMPORT_PDF_COMMAND,
   INSPECT_PDF_COMMAND,
@@ -264,6 +265,30 @@ describe("place-as-vectors (unit, publish ADR 658)", () => {
       }),
     ).rejects.toThrow(/aiWithoutPdf: /);
     b.dispose();
+  }, 60_000);
+
+  it("choosePage opens the import panel where the host has panels, and only answers where it has none", async () => {
+    covers("command:media.paged.pdf.choosePage");
+    const args = { bytes: PDF, name: "two.pdf" };
+    const opened: string[] = [];
+    const withPanels = boot({
+      shell: {
+        openPanel: (id: string) => void opened.push(id),
+        closePanel: () => {},
+      },
+    });
+    expect(
+      await withPanels.host.objects.invoke(CHOOSE_PAGE_COMMAND, args),
+    ).toEqual({ opened: true, pageCount: 2 });
+    expect(opened).toEqual([IMPORT_VECTORS_PANEL]);
+    expect(withPanels.fake.mutations()).toEqual([]);
+    withPanels.dispose();
+
+    const without = boot();
+    expect(
+      await without.host.objects.invoke(CHOOSE_PAGE_COMMAND, args),
+    ).toEqual({ opened: false, pageCount: 2 });
+    without.dispose();
   }, 60_000);
 
   it("placeVectors sends ONE mutation: a paste of the page's snippet onto the page", async () => {

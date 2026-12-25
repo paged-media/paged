@@ -200,8 +200,8 @@ for (const [where, search] of [
     for await (const c of await (await download).createReadStream())
       chunks.push(c as Buffer);
     const zip = Buffer.concat(chunks);
-    expect(zipEntryNames(zip).toSorted()).toEqual(
-      NAMES.flatMap((n) => [`${n}.png`, `${n}.svg`, `${n}@2x.png`]).toSorted(),
+    expect(zipEntryNames(zip).sort()).toEqual(
+      NAMES.flatMap((n) => [`${n}.png`, `${n}.svg`, `${n}@2x.png`]).sort(),
     );
     const widthOf = (name: string) => readZipEntry(zip, name)!.readUInt32BE(16);
     expect(widthOf("Spine@2x.png")).toBe(2 * widthOf("Spine.png"));
