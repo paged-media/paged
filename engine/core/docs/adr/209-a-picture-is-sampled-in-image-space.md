@@ -1,7 +1,7 @@
 # ADR 209 — A picture is sampled in image space, not where the atlas put it
 
 - **Status:** Accepted 2026-10-21.
-- **Scope:** `vendor/vello_shaders` (vello_shaders 0.11.0 with one change to
+- **Scope:** `vendor/vello_shaders` (vello_shaders 0.12.1 with one change to
   `shader/fine.wgsl`) and the `[patch.crates-io]` entry that selects it
   (`engine/core/Cargo.toml`); the regression test
   `a_photo_samples_the_same_wherever_the_atlas_places_it`

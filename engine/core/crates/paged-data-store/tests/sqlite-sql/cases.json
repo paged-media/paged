@@ -29,7 +29,7 @@
     { "id": "dates", "sql": "SELECT date('2024-02-29', '+1 day') AS next, date('2024-01-31', '+1 month') AS overflow, strftime('%Y-%m', '2024-02-29') AS ym, julianday('2024-03-01') - julianday('2024-02-28') AS days" },
     { "id": "strings", "sql": "SELECT substr('Größe', 2, 3) AS sub, instr('hello', 'l') AS at, replace('a-b-c', '-', '+') AS rep, trim('  x  ') AS t, printf('%05.1f', 3.14159) AS p" },
     { "id": "generate-series", "sql": "SELECT value FROM generate_series(1, 5, 2)" },
-    { "id": "ordered-aggregate", "sql": "SELECT group_concat(name, '|' ORDER BY id DESC) AS names FROM utf8 WHERE city = 'Wien'", "gap": "Turso 0.8.3: ORDER BY inside an aggregate is not supported yet" },
+    { "id": "ordered-aggregate", "sql": "SELECT group_concat(name, '|' ORDER BY id DESC) AS names FROM utf8 WHERE city = 'Wien'", "gap": "Turso 0.8.4: ORDER BY inside an aggregate is not supported yet" },
     { "id": "recursive-cte", "sql": "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3) SELECT i FROM n" },
     { "id": "window-lag", "sql": "SELECT id, lag(id) OVER (ORDER BY id) AS prev FROM utf8 WHERE id < 4 ORDER BY id" }
   ]

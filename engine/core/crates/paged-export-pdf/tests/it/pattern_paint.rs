@@ -180,7 +180,7 @@ fn tiling_patterns(pdf: &[u8]) -> Vec<(Dictionary, String)> {
 fn num(d: &Dictionary, key: &[u8]) -> f32 {
     match d.get(key).expect("key") {
         Object::Integer(i) => *i as f32,
-        Object::Real(r) => *r,
+        Object::Real(r) => *r as f32,
         o => panic!("{o:?}"),
     }
 }

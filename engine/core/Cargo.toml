@@ -256,8 +256,8 @@ kurbo = "0.13"
 png = "0.18"
 # The fontations stack, pinned once (engine ADR 1058): shaping (harfrust) and glyph
 # outlines and metrics (skrifa) of paged-text, image-js and pptx-fonts.
-harfrust = "0.14"
-skrifa = "0.48"
+harfrust = "0.16"
+skrifa = "0.50"
 # paged.draw's image-trace kernel, the colour clustering, path walking and spline
 # fitting under vtracer (MIT/Apache-2.0). It pulls bit-vec, num-traits and
 # flo_curves 0.3. READ THIS BEFORE BUMPING: the engine's [patch] below replaces
@@ -383,7 +383,7 @@ idml-import = { path = "crates/idml-import" }
 # depth, and it is what protects a build that does not carry this patch.
 [patch.crates-io]
 flo_curves = { path = "vendor/flo_curves" }
-# vello_shaders 0.11.0 with one change to `shader/fine.wgsl`: an image is
+# vello_shaders 0.12.1 with one change to `shader/fine.wgsl`: an image is
 # sampled in image space and its atlas offset is added to the integer texel
 # index, so where Vello's persistent image atlas happens to place a picture
 # cannot change its pixels (ADR 209). Upstream adds the offset to the f32

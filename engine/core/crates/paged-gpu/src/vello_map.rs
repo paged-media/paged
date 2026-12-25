@@ -23,8 +23,8 @@
 //! blend modes and kurbo strokes. This module is the one place a
 //! display-list path, paint, stroke, colour or blend mode becomes that
 //! model, so the two lanes cannot map a command differently. Both
-//! renderers link the same `peniko` and `kurbo` releases (vello 0.11 and
-//! vello_cpu 0.3 are one Linebender release train), so the types here
+//! renderers link the same `peniko` and `kurbo` releases (vello 0.12 and
+//! vello_cpu 0.5 are one Linebender release train), so the types here
 //! are the types each renderer takes.
 
 use paged_compose::{
@@ -958,6 +958,15 @@ pub(crate) fn mesh_image(
         return None;
     }
     Some((raster.clone(), local_to_px * affine_of(&raster.to_local)))
+}
+
+/// Empty a CPU render context and give it a new size, keeping its memory.
+#[cfg(feature = "cpu")]
+pub(crate) fn reset_to(ctx: &mut vello_cpu::RenderContext, width: u16, height: u16) {
+    ctx.reset_with(vello_cpu::ResetOptions {
+        size: Some((width, height)),
+        shrink: false,
+    });
 }
 
 #[cfg(test)]

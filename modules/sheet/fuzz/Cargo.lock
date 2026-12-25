@@ -260,9 +260,9 @@ dependencies = [
 
 [[package]]
 name = "fancy-regex"
-version = "0.17.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "72cf461f865c862bb7dc573f643dd6a2b6842f7c30b07882b56bd148cc2761b8"
+checksum = "1996b6de38a7c9efb92dddfc0f5da1a909aa1bee8a91641da1372caa861157b7"
 dependencies = [
  "bit-set",
  "regex-automata",
@@ -650,6 +650,18 @@ dependencies = [
 [[package]]
 name = "paged-colour-math"
 version = "0.0.0"
+
+[[package]]
+name = "paged-data-core"
+version = "0.0.0"
+dependencies = [
+ "compact_str",
+ "paged-fmt",
+ "serde",
+ "serde_norway",
+ "smallvec",
+ "thiserror",
+]
 
 [[package]]
 name = "paged-fmt"
@@ -1042,6 +1054,7 @@ dependencies = [
  "console_error_panic_hook",
  "dml-geom",
  "dml-native",
+ "paged-data-core",
  "paged-fmt",
  "paged-image-adjust",
  "paged-model",
@@ -1126,6 +1139,9 @@ name = "smallvec"
 version = "1.16.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f9395f0f0eee849a9b707b2f06bb92a6a422090e2123bb2ef8e87a0e61892a8e"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "stable_deref_trait"

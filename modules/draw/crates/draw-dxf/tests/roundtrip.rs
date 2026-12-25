@@ -151,7 +151,7 @@ fn sample() -> Drawing {
 use paged_svg::usvg;
 
 fn tree(svg: &str) -> usvg::Tree {
-    usvg::Tree::from_str(svg, &usvg::Options::default()).unwrap()
+    usvg::Tree::from_str(svg, &usvg::Options::default(), &usvg::Resolvers::default()).unwrap()
 }
 
 #[test]

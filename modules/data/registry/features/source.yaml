@@ -63,7 +63,7 @@
   spec: plugin-data data-store/src (PM-0015, ADR 561)
   status: implemented
   provenance:
-    - "turso_core 0.8.3 (MIT) behind data_core::RecordSet; CSV/TSV/JSON/Parquet/XLSX readers in Rust; the SQLite oracle replayed (24 of 25 agree, one pinned gap)"
+    - "turso_core 0.8.4 (MIT) behind data_core::RecordSet; CSV/TSV/JSON/Parquet/XLSX readers in Rust; the SQLite oracle replayed (24 of 25 agree, one pinned gap)"
   tests:
     rust:
       - "engine:paged-data-store/tests/it.rs::csv_columns_are_typed_from_their_fields__feat__data_store_turso"

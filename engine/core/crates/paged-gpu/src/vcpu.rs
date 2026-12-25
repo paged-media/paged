@@ -577,7 +577,7 @@ impl Scratch {
         }
         let ctx = match self.ctx.as_mut() {
             Some(ctx) => {
-                ctx.reset_and_resize(w as u16, h as u16);
+                crate::vello_map::reset_to(ctx, w as u16, h as u16);
                 ctx
             }
             None => self.ctx.insert(RenderContext::new_with(

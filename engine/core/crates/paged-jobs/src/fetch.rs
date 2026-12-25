@@ -794,6 +794,10 @@ mod client {
 
     /// rustls on `ring` with the platform's roots (none for plain http,
     /// which needs no trust store).
+    #[expect(
+        deprecated,
+        reason = "ring has no post-quantum key exchange; it stays because aws-lc-rs needs cmake and a larger C toolchain (ADR 1014, amendment 5)"
+    )]
     pub fn tls_config(url: &str) -> Result<TlsConfig, String> {
         let roots = if url
             .get(..8)

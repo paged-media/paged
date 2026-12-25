@@ -248,6 +248,7 @@ keeping every meaning, and a new code fails until its meaning is written.
 | ------------------------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `blend.group`            | approximated          | A clipped or masked group's blend mode is applied to each of its items.                                                          |
 | `blend.nested`           | approximated          | A blend mode over an item that blends itself keeps the inner one.                                                                |
+| `blend.plusLighter`      | approximated          | The plus-lighter blend mode, which the document model does not have, is drawn as Normal.                                         |
 | `clip.compound`          | approximated          | A clip path of several even-odd shapes clips by their non-zero union.                                                            |
 | `clip.empty`             | approximated          | A clip path with no shape is ignored (the content shows unclipped).                                                              |
 | `clip.group`             | dropped               | A clip over a group could not be applied; the group shows unclipped.                                                             |

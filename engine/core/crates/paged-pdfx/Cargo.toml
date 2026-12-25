@@ -13,4 +13,4 @@ workspace = true
 [dependencies]
 serde = { workspace = true }
 # Default features add chrono (PDF date helpers) and rayon, neither used.
-lopdf = { version = "0.45", default-features = false }
+lopdf = { version = "0.48", default-features = false }

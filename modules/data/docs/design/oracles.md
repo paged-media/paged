@@ -49,10 +49,10 @@ or a number within 1e-12 relative (the CLI prints 1e300 as `9.999999999999999e+2
 **Agreement today:** 24 of 25 cases agree in full. One is a pinned gap:
 
 - **SQ-1.** `group_concat(… ORDER BY …)`, an ordered aggregate, is not supported by Turso
-  0.8.3 ("ORDER BY clause is not supported yet in aggregate functions"). The case is marked
+  0.8.4 ("ORDER BY clause is not supported yet in aggregate functions"). The case is marked
   `gap`; the replay fails the day Turso answers it, and the pin goes in that commit.
 
-Turso's own compatibility list names `WITH RECURSIVE` and `lag` as unsupported; 0.8.3 answers
+Turso's own compatibility list names `WITH RECURSIVE` and `lag` as unsupported; 0.8.4 answers
 both as SQLite does, and the lane pins that.
 
 **Re-recording.** Any recent `sqlite3` (the one macOS ships is enough; Turso tracks SQLite

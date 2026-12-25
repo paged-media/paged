@@ -206,7 +206,7 @@ pub fn regextest(args: &[Arg], _ctx: &EvalCtx) -> CellValue {
     let pat = tri!(arg_text(args.get(1)));
     let ci = tri!(flag(args.get(2), &[0, 1]));
     let re = tri!(compile(&pat, ci == 1));
-    match re.is_match(&text) {
+    match re.is_match(text.as_str()) {
         Ok(b) => CellValue::Bool(b),
         Err(_) => err(CellError::Value),
     }
@@ -385,7 +385,7 @@ fn parse_replacement(rep: &str, re: &fancy_regex::Regex) -> Result<Vec<Piece>, C
 }
 
 /// Expand a parsed replacement for one match, applying the case escapes.
-fn expand(pieces: &[Piece], caps: &fancy_regex::Captures, out: &mut String) {
+fn expand(pieces: &[Piece], caps: &fancy_regex::Captures<str>, out: &mut String) {
     let mut one: Option<char> = None; // 'u' / 'l' for the next character
     let mut all: Option<char> = None; // 'U' / 'L' until \E
     let mut push = |s: &str, one: &mut Option<char>, all: Option<char>| {
@@ -445,7 +445,7 @@ pub fn regexreplace(args: &[Arg], _ctx: &EvalCtx) -> CellValue {
             continue;
         }
         out.push_str(&text[last..s]);
-        match re.captures_from_pos(&text, s) {
+        match re.captures_from_pos(text.as_str(), s) {
             Ok(Some(c)) => expand(&pieces, &c, &mut out),
             _ => return err(CellError::Value),
         }
