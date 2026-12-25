@@ -388,3 +388,93 @@ fn a_locked_layer_still_takes_layer_writes() {
         .expect("a locked layer must accept a lock write");
     assert!(!layer_of(&project).locked);
 }
+
+/// Inserts a rectangle on top of the spread and answers its layer.
+fn insert_rect(doc: &mut Document, id: &str) -> Option<String> {
+    let op = Operation::InsertNode {
+        z_slot: None,
+        parent: NodeId::Spread("Spread/u_main".to_string()),
+        position: doc.spreads[0].spread.rectangles.len(),
+        node: NodeSpec::Rectangle {
+            self_id: id.to_string(),
+            bounds: [0.0, 0.0, 10.0, 10.0],
+            fill_color: None,
+            stroke_color: None,
+            stroke_weight: None,
+            item_transform: None,
+        },
+    };
+    crate::apply(doc, &op).expect("insert");
+    let rects = &doc.spreads[0].spread.rectangles;
+    rects
+        .iter()
+        .find(|r| r.self_id.as_deref() == Some(id))
+        .expect("inserted")
+        .item_layer
+        .clone()
+}
+
+/// A document whose one frame is on "back", under "front".
+fn document_with_two_layers() -> Document {
+    let mut doc = document_with_one_textframe("TextFrame/u1");
+    doc.designmap.layers = vec![layer("back", None), layer("front", None)];
+    doc.spreads[0].spread.text_frames[0].item_layer = Some("back".to_string());
+    doc
+}
+
+/// Engine ADR 1503 — a new item goes on the frontmost layer that draws,
+/// prints and is not locked; on none when there is no such layer.
+#[test]
+fn a_new_item_goes_on_the_frontmost_open_layer() {
+    let on = |f: &dyn Fn(&mut Document)| {
+        let mut doc = document_with_two_layers();
+        f(&mut doc);
+        insert_rect(&mut doc, "Rectangle/n")
+    };
+    assert_eq!(on(&|_| ()).as_deref(), Some("front"));
+    assert_eq!(
+        on(&|d| d.designmap.layers[1].locked = true).as_deref(),
+        Some("back")
+    );
+    assert_eq!(
+        on(&|d| d.designmap.layers[1].visible = false).as_deref(),
+        Some("back")
+    );
+    assert_eq!(
+        on(&|d| d.designmap.layers[1].printable = false).as_deref(),
+        Some("back")
+    );
+    assert_eq!(
+        on(&|d| d.designmap.layers.iter_mut().for_each(|l| l.locked = true)),
+        None
+    );
+    assert_eq!(on(&|d| d.designmap.layers.clear()), None);
+}
+
+/// Engine ADR 1503 — an item on no layer draws in front of every layer, so
+/// a new item on its spread joins it rather than land behind it.
+#[test]
+fn a_new_item_joins_the_items_in_front_of_every_layer() {
+    let mut doc = document_with_two_layers();
+    doc.spreads[0].spread.text_frames[0].item_layer = None;
+    assert_eq!(insert_rect(&mut doc, "Rectangle/n"), None);
+}
+
+/// Engine ADR 1503 — undo and redo of an insert leave the same document.
+#[test]
+fn a_new_items_layer_survives_undo_and_redo() {
+    let mut doc = document_with_two_layers();
+    insert_rect(&mut doc, "Rectangle/a");
+    let once = serde_json::to_string(&doc.spreads[0].spread).unwrap();
+    let removed = crate::apply(
+        &mut doc,
+        &Operation::RemoveNode {
+            node: NodeId::Rectangle("Rectangle/a".to_string()),
+        },
+    )
+    .expect("remove");
+    // Another front layer in between: the item goes back where it was.
+    doc.designmap.layers.push(layer("newer", None));
+    crate::apply(&mut doc, &removed.inverse).expect("undo the removal");
+    assert_eq!(serde_json::to_string(&doc.spreads[0].spread).unwrap(), once);
+}

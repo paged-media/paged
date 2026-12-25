@@ -99,6 +99,14 @@ fn backing() -> String {
     ))
 }
 
+/// The one layer of a new document (engine ADR 1503), as InDesign's new
+/// document has. The id is not one InDesign writes (`u` and hex digits),
+/// so an item copied into another document never lands on a layer that
+/// only shares the id.
+const LAYER: &str = "<Layer Self=\"ulayer1\" Name=\"Layer 1\" Visible=\"true\" Locked=\"false\" \
+IgnoreWrap=\"false\" ShowGuides=\"true\" LockGuides=\"false\" UI=\"true\" Expendable=\"true\" \
+Printable=\"true\"/>";
+
 fn designmap(name: &str, spread_ids: &[String]) -> String {
     let spreads: String = spread_ids
         .iter()
@@ -112,6 +120,7 @@ fn designmap(name: &str, spread_ids: &[String]) -> String {
 <idPkg:Styles src=\"Resources/Styles.xml\"/>\n\
 <idPkg:Preferences src=\"Resources/Preferences.xml\"/>\n\
 <idPkg:Tags src=\"XML/Tags.xml\"/>\n\
+{LAYER}\n\
 <idPkg:MasterSpread src=\"MasterSpreads/MasterSpread_um.xml\"/>\n\
 {spreads}<idPkg:BackingStory src=\"XML/BackingStory.xml\"/>\n\
 </Document>"
@@ -290,6 +299,19 @@ mod tests {
         assert_eq!(doc.spreads.len(), 1);
         assert_eq!(doc.spreads[0].spread.pages.len(), 1);
         assert!(doc.stories.is_empty());
+    }
+
+    /// Engine ADR 1503 — a new document has one layer, open to work on.
+    #[test]
+    fn blank_idml_has_layer_1() {
+        let doc = idml_import::import_idml(&blank_idml(612.0, 792.0))
+            .unwrap()
+            .0;
+        let [layer] = doc.designmap.layers.as_slice() else {
+            panic!("one layer, got {:?}", doc.designmap.layers);
+        };
+        assert_eq!(layer.name.as_deref(), Some("Layer 1"));
+        assert!(layer.visible && layer.printable && !layer.locked);
     }
 
     /// Engine ADR 1002 — InDesign's default structure: the `Root` tag and

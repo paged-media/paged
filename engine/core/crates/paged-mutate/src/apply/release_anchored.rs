@@ -71,6 +71,7 @@ fn page_item(
     af: &AnchoredFrame,
     x: f32,
     y: f32,
+    layer: Option<String>,
 ) -> Result<(NodeId, String, Option<Vec<u8>>), OperationError> {
     let id = af.self_id.clone().unwrap_or_default();
     let b = af.bounds.unwrap_or(Bounds {
@@ -100,6 +101,7 @@ fn page_item(
             let mut f = merged(base, &own).map_err(bad)?;
             f.bounds = size;
             f.item_transform = at;
+            f.item_layer = layer;
             f.text_wrap = own.layout.text_wrap;
             f.inset_spacing = own.layout.inset_spacing.or(f.inset_spacing);
             (NodeId::TextFrame(id.clone()), serde_json::to_value(f))
@@ -109,6 +111,7 @@ fn page_item(
             let mut r = merged(base, &own).map_err(bad)?;
             r.bounds = size;
             r.item_transform = at;
+            r.item_layer = layer;
             r.text_wrap = own.layout.text_wrap;
             (NodeId::Rectangle(id.clone()), serde_json::to_value(r))
         }
@@ -150,7 +153,13 @@ pub(super) fn apply_release_anchored_frame(
             "a member of an anchored group is released with its group",
         ));
     }
-    let (node, json, image_bytes) = page_item(&frame, *x, *y)?;
+    let front = super::new_item_layer::front_open_layer(&doc.designmap);
+    let layer = {
+        let spread = super::helpers::find_spread_mut(doc, spread_id)
+            .ok_or_else(|| OperationError::NodeNotFound(NodeId::Spread(spread_id.clone())))?;
+        super::new_item_layer::new_item_layer(&spread.spread, front)
+    };
+    let (node, json, image_bytes) = page_item(&frame, *x, *y, layer)?;
     let position = {
         let spread = super::helpers::find_spread_mut(doc, spread_id)
             .ok_or_else(|| OperationError::NodeNotFound(NodeId::Spread(spread_id.clone())))?;

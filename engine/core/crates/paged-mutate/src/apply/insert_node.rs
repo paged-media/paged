@@ -892,8 +892,23 @@ pub(super) fn apply_insert_node(
         .is_some()
         .then(|| crate::text_defaults::TextDefaults::read(&doc.designmap.labels));
 
+    // Engine ADR 1503 — read before the item is in the lists.
+    let front = super::new_item_layer::front_open_layer(&doc.designmap);
+
     let spread = find_spread_mut(doc, parent_id)
         .ok_or_else(|| OperationError::NodeNotFound(parent.clone()))?;
+    let item_layer = match &group_home {
+        Some(gid) => {
+            let group_idx = spread
+                .spread
+                .groups
+                .iter()
+                .position(|g| g.self_id.as_deref() == Some(gid.as_str()))
+                .expect("resolved above: the group is on this spread");
+            super::new_item_layer::new_member_layer(&spread.spread, group_idx, front)
+        }
+        None => super::new_item_layer::new_item_layer(&spread.spread, front),
+    };
 
     let invalidation = InvalidationHint {
         structural: true,
@@ -926,6 +941,7 @@ pub(super) fn apply_insert_node(
             frame.stroke_color = stroke_color.clone();
             frame.stroke_weight = *stroke_weight;
             frame.item_transform = *item_transform;
+            frame.item_layer = item_layer;
             if let Some(defaults) = &defaults {
                 defaults.apply_to_frame(&mut frame);
             }
@@ -958,6 +974,7 @@ pub(super) fn apply_insert_node(
             rect.stroke_color = stroke_color.clone();
             rect.stroke_weight = *stroke_weight;
             rect.item_transform = *item_transform;
+            rect.item_layer = item_layer;
             spread.spread.rectangles.insert(position, rect);
             register_frame_ref(&mut spread.spread, FrameRef::Rectangle(0), position, z_slot);
         }
@@ -985,6 +1002,7 @@ pub(super) fn apply_insert_node(
             oval.stroke_color = stroke_color.clone();
             oval.stroke_weight = *stroke_weight;
             oval.item_transform = *item_transform;
+            oval.item_layer = item_layer;
             spread.spread.ovals.insert(position, oval);
             register_frame_ref(&mut spread.spread, FrameRef::Oval(0), position, z_slot);
         }
@@ -1016,6 +1034,7 @@ pub(super) fn apply_insert_node(
                 *stroke_weight,
             );
             line.item_transform = *item_transform;
+            line.item_layer = item_layer;
             spread.spread.graphic_lines.insert(position, line);
             register_frame_ref(
                 &mut spread.spread,
@@ -1060,6 +1079,7 @@ pub(super) fn apply_insert_node(
                 *stroke_weight,
             );
             poly.item_transform = *item_transform;
+            poly.item_layer = item_layer;
             spread.spread.polygons.insert(position, poly);
             register_frame_ref(&mut spread.spread, FrameRef::Polygon(0), position, z_slot);
         }

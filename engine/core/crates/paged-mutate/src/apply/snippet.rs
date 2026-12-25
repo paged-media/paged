@@ -283,6 +283,8 @@ struct Graft<'a> {
     /// Paste only: the target's layer ids; an item on another layer goes
     /// to the default layer.
     layers: Option<HashSet<String>>,
+    /// The layer of a copy whose own the target lacks (engine ADR 1503).
+    new_layer: Option<String>,
     /// `(source story id, copy's story id)` for every story copied.
     copied: Vec<(String, String)>,
 }
@@ -295,6 +297,7 @@ impl<'a> Graft<'a> {
             ids: None,
             story_ids: None,
             layers: None,
+            new_layer: None,
             copied: Vec::new(),
         }
     }
@@ -330,8 +333,10 @@ impl<'a> Graft<'a> {
 
     fn layer(&self, layer: Option<String>) -> Option<String> {
         match (&self.layers, layer) {
-            (Some(known), Some(l)) if !known.contains(&l) => None,
-            (_, l) => l,
+            (Some(known), l) => l
+                .filter(|l| known.contains(l))
+                .or_else(|| self.new_layer.clone()),
+            (None, l) => l,
         }
     }
 
@@ -540,6 +545,8 @@ pub(super) fn graft_roots(
         ids: Some(ids.iter()),
         story_ids: Some(story_ids.iter()),
         layers: Some(layers),
+        // The caller puts the copies on the instance's layer.
+        new_layer: None,
         copied: Vec::new(),
     };
     let (spreads, doc_stories) = (&mut doc.spreads, &mut doc.stories);
@@ -730,12 +737,15 @@ pub(super) fn apply_insert_snippet(
         .iter()
         .map(|l| l.self_id.clone())
         .collect();
+    let front = super::new_item_layer::front_open_layer(&doc.designmap);
+    let new_layer = super::new_item_layer::new_item_layer(&doc.spreads[si].spread, front);
     let mut graft = Graft {
         dx,
         dy,
         ids: Some(ids.iter()),
         story_ids: Some(story_ids.iter()),
         layers: Some(layers),
+        new_layer,
         copied: Vec::new(),
     };
     {

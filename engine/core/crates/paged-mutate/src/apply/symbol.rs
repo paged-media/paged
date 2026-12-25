@@ -304,7 +304,9 @@ fn set_subtree_layer(spread: &mut Spread, r: FrameRef, layer: &Option<String>) {
     }
 }
 
-fn item_layer_of(spread: &Spread, r: FrameRef) -> Option<String> {
+/// The layer of the item at `r`: a group's is its first member's that
+/// names one.
+pub(super) fn item_layer_of(spread: &Spread, r: FrameRef) -> Option<String> {
     match r {
         FrameRef::TextFrame(i) => spread.text_frames.get(i)?.item_layer.clone(),
         FrameRef::Rectangle(i) => spread.rectangles.get(i)?.item_layer.clone(),
@@ -689,14 +691,16 @@ pub(super) fn apply_place_symbol_instance(
     let symbol_id = symbol_id.to_string();
     let spread_id = spread.to_string();
     transact(doc, &[si], move |doc, _| {
+        let front = super::new_item_layer::front_open_layer(&doc.designmap);
         let target = &mut doc.spreads[si].spread;
         ensure_frames_in_order(target);
+        let item_layer = super::new_item_layer::new_item_layer(target, front);
         let idx = target.instances.len();
         target.instances.push(SymbolInstance {
             self_id: Some(instance_id.clone()),
             symbol: symbol_id.clone(),
             item_transform: transform,
-            item_layer: None,
+            item_layer,
             visible: true,
             locked: false,
             overrides: SymbolOverrides::default(),
