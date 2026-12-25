@@ -524,7 +524,7 @@ fn drawable(width_pt: f32, height_pt: f32, dpi: f32, what: &str) -> Result<()> {
     Err(Error::invalid(format!(
         "{what} at {dpi} dpi is {w} × {h} px, past the {MAX_SNAPSHOT_SIDE_PX} px a side the engine \
          draws: at most {} dpi",
-        (f64::from(dpi) * most / w.max(h)).floor()
+        (most * 72.0 / f64::from(width_pt.max(height_pt))).floor()
     )))
 }
 
@@ -797,7 +797,7 @@ mod tests {
             let out = dir.path().join("p.png");
             let e = render_pages(&mut session, &handle, &opts, &out, |_| {}).unwrap_err();
             assert!(e.to_string().starts_with("page 1 at "), "{dpi}: {e}");
-            assert!(e.to_string().contains("at most 1400 dpi"), "{dpi}: {e}");
+            assert!(e.to_string().contains("at most 1401 dpi"), "{dpi}: {e}");
             assert!(!out.exists());
         }
         assert!(filled(u32::MAX, u32::MAX, 0).is_err());

@@ -375,6 +375,7 @@ mod tests {
             let args = match (arg.get_action().takes_values(), long) {
                 (false, _) => vec![flag.as_str()],
                 (true, "pages") => vec![flag.as_str(), "0-1"],
+                (true, "bleed" | "slug") => vec![flag.as_str(), "3,3,3,3"],
                 (true, "standard") => vec![flag.as_str(), "pdfx4"],
                 (true, _) => vec![flag.as_str(), "3"],
             };

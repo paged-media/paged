@@ -411,6 +411,7 @@ fn declared_cmyk_profile(bytes: &[u8]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{Read as _, Write as _};
 
     #[test]
     fn a_profile_that_is_not_cmyk_says_what_it_is() {
@@ -483,88 +484,49 @@ mod tests {
         assert_eq!(family()[0].0, "Inter");
     }
 
+    /// The tagged template, its text set in Lora.
+    fn set_in_lora() -> Vec<u8> {
+        let sample = paged_gen::fixtures::tagged_template_idml();
+        let mut from = zip::ZipArchive::new(std::io::Cursor::new(sample)).unwrap();
+        let mut to = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for i in 0..from.len() {
+            let mut entry = from.by_index(i).unwrap();
+            let mut body = String::new();
+            entry.read_to_string(&mut body).unwrap();
+            let options =
+                zip::write::SimpleFileOptions::default().compression_method(entry.compression());
+            to.start_file(entry.name().unwrap(), options).unwrap();
+            let named = r#"<CharacterStyleRange AppliedFont="Lora" "#;
+            let body = body.replace("<CharacterStyleRange ", named);
+            to.write_all(body.as_bytes()).unwrap();
+        }
+        to.finish().unwrap().into_inner()
+    }
+
     /// Opening a second document does not lay the first out in its fonts.
     #[test]
     fn fonts_for_the_next_document_leave_the_loaded_one() {
-        let sample = paged_gen::fixtures::tagged_template_idml();
+        let missing = |session: &DocSession| {
+            let fonts = session.model().unwrap().fonts();
+            let lora = fonts.iter().find(|f| f.family == "Lora");
+            lora.expect("the document asks for Lora").is_missing
+        };
         let mut session = DocSession::with_sink(crate::NoticeSink::Keep);
-        let opts = OpenOptions::default();
-        session.open_bytes(sample, "sample", &opts).unwrap();
-        let before = session.model().unwrap().fonts().len();
+        // The machine may have the family itself.
+        let opts = OpenOptions {
+            no_system_fonts: true,
+            ..OpenOptions::default()
+        };
+        session.open_bytes(set_in_lora(), "sample", &opts).unwrap();
+        assert!(missing(&session));
         let fonts = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/fonts");
         let more = OpenOptions {
             fonts: vec![fonts.join("Lora.ttf")],
-            ..OpenOptions::default()
+            ..opts.clone()
         };
         session.register_fonts(&more).unwrap();
-        assert_eq!(session.model().unwrap().fonts().len(), before);
-        let sample = paged_gen::fixtures::tagged_template_idml();
-        session.open_bytes(sample, "sample", &more).unwrap();
-        assert!(session
-            .registered_fonts()
-            .iter()
-            .any(|e| e.family == "Lora"));
-        assert_ne!(session.model().unwrap().fonts().len(), before);
-    }
-
-    #[test]
-    #[ignore = "a measurement"]
-    fn zz_measure() {
-        let ms = |t: std::time::Instant| t.elapsed().as_secs_f64() * 1000.0;
-        let fonts = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/fonts");
-        let opts = OpenOptions {
-            fonts: vec![fonts],
-            ..OpenOptions::default()
-        };
-        let time = |name: &str, f: &mut dyn FnMut()| {
-            let mut all: Vec<f64> = (0..15)
-                .map(|_| {
-                    let t = std::time::Instant::now();
-                    f();
-                    ms(t)
-                })
-                .collect();
-            all.sort_by(f64::total_cmp);
-            eprintln!("{name}: median {:.3} ms, min {:.3}", all[7], all[0]);
-        };
-        let _ = opts.font_entries().unwrap();
-        time("fonts before", &mut || {
-            for f in paged_canvas::font_files_from_paths(&opts.fonts) {
-                crate::fonts::shared().intern(&f.path, f.bytes.into());
-            }
-        });
-        time("fonts after", &mut || {
-            opts.font_entries().unwrap();
-        });
-        let doc = std::fs::read(std::env::var("MEASURE_IDML").unwrap()).unwrap();
-        time("profile before", &mut || {
-            idml_import::open_source_archive(&doc).unwrap();
-        });
-        time("profile after", &mut || {
-            declared_cmyk_profile(&doc);
-        });
-        for staged in [false, true] {
-            let mut took = Vec::new();
-            for _ in 0..5 {
-                let mut session = DocSession::with_sink(crate::NoticeSink::Keep);
-                session
-                    .open_bytes(doc.clone(), "a", &OpenOptions::default())
-                    .unwrap();
-                let t = std::time::Instant::now();
-                for e in opts.font_entries().unwrap() {
-                    if staged {
-                        session.stage_face(e);
-                    } else {
-                        session.register_face(e).unwrap();
-                    }
-                }
-                took.push(ms(t));
-            }
-            took.sort_by(f64::total_cmp);
-            eprintln!(
-                "second load's fonts, staged {staged}: median {:.3} ms",
-                took[2]
-            );
-        }
+        assert!(missing(&session), "the loaded document stays as it was");
+        session.open_bytes(set_in_lora(), "sample", &more).unwrap();
+        assert!(!missing(&session));
     }
 }

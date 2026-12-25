@@ -306,6 +306,7 @@ is not written yet.
 | [1512](1512-a-document-opened-for-output-is-laid-out-once.md) | A document opened for output (`paged export` to PDF, `paged render`) is laid out once, with the export's options; an export session reads the model's cached export build; the first build after a load honours the saved rendering intent and black point | Accepted 2026-12-25 |
 | [1513](1513-pictures-are-prepared-ahead-on-a-native-host.md) | A PDF export prepares its pictures ahead, one a thread, on a native host and writes them in page order, so the file is the same; a picture placed again is written once | Accepted 2026-12-25 |
 | [1514](1514-the-viewer-session-owns-what-it-holds.md) | The viewer session owns its decoded pictures, GPU resources and presenters and gives them back; a scene's budget counts its pictures; a page is on screen while its bleed or pasteboard art is; an engine trap is one fatal error; the canvas keeps its CSS size | Accepted 2026-12-25 |
+| [1515](1515-an-exports-name-says-its-format.md) | `paged export` takes its format from the output's name (`.pdf`, `.idml`, `.paged`), refuses a `--format` that contradicts it and a PDF flag on another format | Accepted 2026-12-25 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

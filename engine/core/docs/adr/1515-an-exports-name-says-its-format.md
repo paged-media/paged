@@ -1,4 +1,4 @@
-# ADR XXXX — An export's name says its format
+# ADR 1515 — An export's name says its format
 
 - **Status:** Accepted 2026-12-25.
 - **Scope:** `paged-cli` (`paged export`: `cli.rs`, `export.rs`).

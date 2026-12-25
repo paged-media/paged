@@ -415,7 +415,7 @@ mod tests {
                         let lock = lib.lock("book").unwrap();
                         let mut repo = lib.open_held(&lock).unwrap();
                         let ctx = Ctx::human(LOCAL_OWNER, 1);
-                        let to = format!("b/{w}-{n}");
+                        let to = format!("drafts/{LOCAL_OWNER}/{w}-{n}");
                         let at = lib
                             .run("book", &mut repo, |r| r.branch("main", &to, &ctx))
                             .unwrap();
@@ -437,7 +437,7 @@ mod tests {
         let mut repo = lib.open("book").unwrap();
         for w in 0..WRITERS {
             for n in 0..ROUNDS {
-                let at = format!("b/{w}-{n}");
+                let at = format!("drafts/{LOCAL_OWNER}/{w}-{n}");
                 let log = lib.run("book", &mut repo, |r| r.log(&at)).unwrap();
                 assert_eq!(log.len(), 2, "{at}");
             }

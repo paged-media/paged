@@ -269,3 +269,18 @@ fn a_bundle_that_does_not_hold_is_refused() {
     );
     assert_eq!((r.status, error_code(&r)), (400, "invalid_request".into()));
 }
+
+/// What the head decides is answered without the body.
+#[test]
+fn a_request_without_a_key_is_refused_by_its_head() {
+    use paged_serve::{Request, Service as _};
+    const KEY: &str = "test-key-not-a-secret-0123456789";
+    let s = server(Auth::with_keys([KEY.to_string()]).unwrap(), None);
+    let refused = s.cloud.authorize(&Request::new("POST", "/v3/scripts"));
+    assert_eq!(refused.unwrap().status, 401);
+    let mut keyed = Request::new("POST", "/v3/scripts");
+    keyed.headers.push(("x-api-key".into(), KEY.into()));
+    assert!(s.cloud.authorize(&keyed).is_none());
+    let unsigned = Request::new("GET", "/ids-cloud/scripts/x/bundle.zip");
+    assert_eq!(s.cloud.authorize(&unsigned).unwrap().status, 403);
+}
