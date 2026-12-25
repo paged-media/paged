@@ -2383,7 +2383,7 @@ dependencies = [
  "bitflags",
  "hayro-cmap",
  "hayro-syntax",
- "kurbo 0.13.2",
+ "kurbo 0.13.1",
  "moxcms",
  "phf 0.13.1",
  "rustc-hash 2.1.5",
@@ -3346,9 +3346,9 @@ dependencies = [
 
 [[package]]
 name = "kurbo"
-version = "0.13.2"
+version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d81955189231c3ba88324091588384f55ff31b2b651958892675a852cc0237ed"
+checksum = "4b60dfc32f652b926df6192e55525b16d186c69d47876c3ead4da5cc9f8450e2"
 dependencies = [
  "arrayvec",
  "euclid",
@@ -4971,7 +4971,7 @@ name = "paged-pdf-page"
 version = "0.0.0"
 dependencies = [
  "hayro-interpret",
- "kurbo 0.13.2",
+ "kurbo 0.13.1",
  "paged-blend",
 ]
 
@@ -5100,7 +5100,7 @@ dependencies = [
  "image",
  "jpeg-decoder",
  "kurbo 0.11.3",
- "kurbo 0.13.2",
+ "kurbo 0.13.1",
  "paged-color",
  "paged-compose",
  "paged-fidelity",
@@ -5479,7 +5479,7 @@ dependencies = [
  "hayro-interpret",
  "idml-import",
  "image",
- "kurbo 0.13.2",
+ "kurbo 0.13.1",
  "paged-blend",
  "paged-gen",
  "paged-loss",
@@ -5518,7 +5518,7 @@ checksum = "839c8299360d2e998bdb106dc0a6cd71dcc5f4df51df1b620361bf50e283cca6"
 dependencies = [
  "bytemuck",
  "color",
- "kurbo 0.13.2",
+ "kurbo 0.13.1",
  "linebender_resource_handle",
  "smallvec",
 ]
@@ -7309,7 +7309,7 @@ version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "38803281d1c23166c5ebcb455439a5d2afe711cc909cf88af72448c297756ad6"
 dependencies = [
- "kurbo 0.13.2",
+ "kurbo 0.13.1",
  "rustc-hash 2.1.5",
  "skrifa 0.42.1",
  "write-fonts",
@@ -7333,7 +7333,7 @@ version = "0.16.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f12b12995e3638c70618c1facb1ce65302f6a6f706b675f07c58a5d7391120e"
 dependencies = [
- "kurbo 0.13.2",
+ "kurbo 0.13.1",
  "siphasher",
 ]
 
@@ -7980,7 +7980,7 @@ dependencies = [
  "fontdb",
  "harfrust",
  "imagesize",
- "kurbo 0.13.2",
+ "kurbo 0.13.1",
  "log",
  "pico-args",
  "roxmltree",
@@ -8751,7 +8751,7 @@ checksum = "cb731d4c4d93eacc69a1ad2f270f905788a98e4a3438267bcafbe08d3431c8d8"
 dependencies = [
  "font-types 0.11.3",
  "indexmap",
- "kurbo 0.13.2",
+ "kurbo 0.13.1",
  "log",
  "read-fonts 0.39.2",
 ]
