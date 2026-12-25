@@ -275,7 +275,7 @@ mod tests {
             runs.push(paged_compose::GlyphRunEntry {
                 command_index: i,
                 font_id: 0,
-                face_id: Some(0),
+                face: Some(paged_compose::FontFace::plain(0)),
                 glyph_id: i,
                 font_size: 10.0,
                 transform: Transform::IDENTITY,
@@ -356,7 +356,7 @@ mod tests {
             runs.push(paged_compose::GlyphRunEntry {
                 command_index: i,
                 font_id: 0,
-                face_id: Some(0),
+                face: Some(paged_compose::FontFace::plain(0)),
                 glyph_id: i,
                 font_size: 10.0,
                 transform: Transform::IDENTITY,

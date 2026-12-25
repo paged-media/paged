@@ -752,24 +752,23 @@ impl<'a, 'b> Walker<'a, 'b> {
             if let Some(entries) = self.glyph_by_cmd.get(&(i as u32)) {
                 let entry = entries[0];
                 let overprint = self.overprints(i);
-                // `face_id`, not `font_id`. The first resolves to face
+                // `face`, not `font_id`. The first resolves to face
                 // BYTES; the second is the glyph-outline cache key with
                 // the wght mixed in. Asking with the second missed
                 // every time, and a miss reads as "this font forbids
                 // embedding" — so every PDF came out with its text
                 // drawn as outlines and nothing said why.
                 //
-                // `face_id: None` is the honest case: the outlines have
-                // a wght variation baked in, so the bytes alone would
-                // render the wrong weight and outlines are correct.
+                // `face: None` is the honest case: no bytes answer for
+                // the outlines, and outlines are correct.
                 let embeddable = match self.outline_font.get(&entry.font_id) {
                     Some(ok) => *ok,
                     None => {
                         let ok = entry
-                            .face_id
+                            .face
                             .and_then(|face| {
                                 let fonts = input.fonts?;
-                                Some((fonts.font_bytes(face)?, fonts.face_index(face)))
+                                Some((fonts.font_bytes(face.bytes)?, fonts.face_index(face.bytes)))
                             })
                             .map(|(bytes, index)| {
                                 self.state
@@ -819,7 +818,7 @@ impl<'a, 'b> Walker<'a, 'b> {
                                 let (name, fref, new_gid, mapped) = self.state.fonts.use_glyph(
                                     &mut self.state.refs,
                                     e.font_id,
-                                    e.face_id,
+                                    e.face,
                                     e.glyph_id,
                                     text.as_deref(),
                                 );
@@ -834,10 +833,11 @@ impl<'a, 'b> Walker<'a, 'b> {
                             .or_insert(font_ref);
                         let upem = *self.upem_cache.entry(entry.font_id).or_insert_with(|| {
                             entry
-                                .face_id
+                                .face
                                 .and_then(|face| {
                                     let fonts = input.fonts?;
-                                    Some((fonts.font_bytes(face)?, fonts.face_index(face)))
+                                    let index = fonts.face_index(face.bytes);
+                                    Some((fonts.font_bytes(face.bytes)?, index))
                                 })
                                 .and_then(|(b, index)| ttf_parser::Face::parse(b, index).ok())
                                 .map(|f| f.units_per_em() as f32)

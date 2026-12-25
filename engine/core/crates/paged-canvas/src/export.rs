@@ -139,7 +139,7 @@ impl CanvasExportSession {
             .blending_space();
 
         // Face bytes for every font the glyph tables reference, keyed
-        // by `face_id` — the id that resolves to BYTES. `font_id` is
+        // by the face's id — the one that resolves to BYTES. `font_id` is
         // the glyph-outline cache key with the wght mixed in; keying
         // this map on it meant `face_data` missed every time, the
         // `retain` below dropped the whole map, and the exporter fell
@@ -149,13 +149,13 @@ impl CanvasExportSession {
         for page in &built.pages {
             if let Some(table) = &page.list.glyph_runs {
                 for entry in &table.entries {
-                    let Some(face_id) = entry.face_id else {
+                    let Some(face) = entry.face else {
                         continue;
                     };
-                    face_bytes.entry(face_id).or_insert_with(|| {
+                    face_bytes.entry(face.bytes).or_insert_with(|| {
                         model
                             .font_table()
-                            .face_data(face_id)
+                            .face_data(face.bytes)
                             .map(|b| b.to_vec())
                             .unwrap_or_default()
                     });

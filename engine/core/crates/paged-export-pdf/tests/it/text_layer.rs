@@ -74,6 +74,10 @@ fn package() -> Vec<u8> {
 
 /// The page of [`package`] with `frame_story` in its text frame.
 fn package_of(frame_story: (String, String)) -> Vec<u8> {
+    package_with(frame_story, story("s2", PATH_TEXT))
+}
+
+fn package_with(frame_story: (String, String), path_story: (String, String)) -> Vec<u8> {
     let mut zip = ZipWriter::new(std::io::Cursor::new(Vec::new()));
     let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
@@ -125,7 +129,7 @@ fn package_of(frame_story: (String, String)) -> Vec<u8> {
                 .to_string(),
         ),
         frame_story,
-        story("s2", PATH_TEXT),
+        path_story,
     ];
     for (name, body) in files {
         zip.start_file(name, deflated).unwrap();
@@ -149,9 +153,15 @@ fn export_of(package: &[u8]) -> Vec<u8> {
     export_with_fonts(package, &[("Open Sans", corpus_font("OpenSans.ttf"))])
 }
 
-/// Export `package` with each `(family, bytes)` registered as that
+type Built = (
+    paged_scene::Document,
+    FontTable,
+    paged_renderer::BuiltDocument,
+);
+
+/// `package` laid out with each `(family, bytes)` registered as that
 /// family's font.
-fn export_with_fonts(package: &[u8], families: &[(&str, Vec<u8>)]) -> Vec<u8> {
+fn build_with_fonts(package: &[u8], families: &[(&str, Vec<u8>)]) -> Built {
     let mut assets = BytesResolver::new();
     for (family, bytes) in families {
         assets.add_font(family, None, bytes.clone());
@@ -170,6 +180,12 @@ fn export_with_fonts(package: &[u8], families: &[(&str, Vec<u8>)]) -> Vec<u8> {
         };
         pipeline::build_document(&document, &o).expect("build document")
     };
+    (document, fonts, doc)
+}
+
+/// [`build_with_fonts`], exported.
+fn export_with_fonts(package: &[u8], families: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    let (document, fonts, doc) = build_with_fonts(package, families);
     let cmm = paged_color::IccCmm::new(None, paged_color::DisplaySetup::default());
     export_pdf(ExportInput {
         doc: &doc,
@@ -342,17 +358,12 @@ fn ligatures_and_text_on_a_path_extract_as_typed() {
     }
     // A space draws nothing and has no glyph in the layer; the letters
     // are what a search finds.
-    let mut got: Vec<String> = objects.iter().map(|o| letters(o)).collect();
-    got.retain(|o| !o.is_empty());
-    got.sort();
-    let mut want = vec![letters(FRAME_TEXT), letters(PATH_TEXT)];
-    want.sort();
-    assert_eq!(
-        got.concat().len(),
-        want.concat().len(),
-        "every letter once: {objects:?}"
+    let got = letters(&objects.concat());
+    let (frame, path) = (letters(FRAME_TEXT), letters(PATH_TEXT));
+    assert!(
+        got == format!("{frame}{path}") || got == format!("{path}{frame}"),
+        "{objects:?}, ligature mappings: {ligatures:?}"
     );
-    assert_eq!(got, want, "ligature mappings: {ligatures:?}");
 }
 
 /// The same for the text set apart from its line: a drop cap, a ruby and
@@ -517,4 +528,94 @@ fn every_face_of_a_font_collection_is_set_and_embedded() {
         ],
     );
     assert_ne!(from_collection, embedded_fonts(&face0));
+}
+
+/// Bold and light text of one variable font is text: each weight is
+/// embedded as the instance it was set in, its widths that weight's own.
+/// Every weight but the font's default was drawn as shapes.
+#[test]
+fn every_weight_of_a_variable_font_is_embedded() {
+    let run = |style: &str, text: &str| {
+        format!(
+            r#"<CharacterStyleRange AppliedFont="Open Sans" FontStyle="{style}" PointSize="24" FillColor="Color/Black"><Content>{text}</Content></CharacterStyleRange>"#
+        )
+    };
+    let paragraph = |attrs: &str, runs: &str| {
+        format!("<ParagraphStyleRange {attrs}>{runs}</ParagraphStyleRange>")
+    };
+    let body = paragraph(
+        "",
+        &(run("Regular", "plain ") + &run("Bold", "bold ") + &run("Light", "light")),
+    );
+    let story = (
+        "Stories/Story_s1.xml".to_string(),
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<idPkg:Story xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging" DOMVersion="20.0"><Story Self="s1">{body}</Story></idPkg:Story>"#
+        ),
+    );
+    let pdf = export_of(&package_of(story));
+    let (objects, _) = extract(&pdf);
+    assert!(
+        letters(&objects.concat()).starts_with("plainboldlight"),
+        "{objects:?}"
+    );
+    let doc = lopdf::Document::load_mem(&pdf).unwrap();
+    // Per weight: the width of its widest glyph, in thousandths of an em.
+    let mut widths: HashMap<String, f32> = HashMap::new();
+    for object in doc.objects.values() {
+        let Ok(font) = object.as_dict() else { continue };
+        let Ok(run) = font.get(b"W").and_then(|w| w.as_array()) else {
+            continue;
+        };
+        let name = String::from_utf8_lossy(font.get(b"BaseFont").unwrap().as_name().unwrap());
+        let widest = (run[1].as_array().unwrap().iter())
+            .map(|w| w.as_float().unwrap())
+            .fold(0.0, f32::max);
+        let name = name.split_once('+').expect("a subset tag").1.to_string();
+        widths.insert(name, widest);
+    }
+    let of = |suffix: &str| {
+        let found = widths.iter().find(|(name, _)| name.ends_with(suffix));
+        *found
+            .unwrap_or_else(|| panic!("no {suffix} in {widths:?}"))
+            .1
+    };
+    assert_eq!(widths.len(), 3, "{widths:?}");
+    assert!(of("_700wght") > of("_300wght"), "{widths:?}");
+}
+
+/// A drop cap and text on a path are drawn in the weight they are set in.
+/// Both were shaped in it and drawn from the font's default outlines.
+#[test]
+fn a_drop_cap_and_text_on_a_path_are_drawn_in_their_weight() {
+    let outlines = |style: &str| {
+        let (name, body) = rich_story();
+        let set =
+            |xml: &str| xml.replace(r#"FontStyle="Regular""#, &format!(r#"FontStyle="{style}""#));
+        let package = package_with((name, set(&body)), {
+            let (name, body) = story("s2", PATH_TEXT);
+            (name, set(&body))
+        });
+        let (_, _, doc) = build_with_fonts(&package, &[("Open Sans", corpus_font("OpenSans.ttf"))]);
+        let list = &doc.pages[0].list;
+        let runs = list.glyph_runs.as_ref().expect("the glyph runs");
+        (runs.entries.iter())
+            // The numbers of the note are set apart; the letters are asked.
+            .filter(|e| e.unicode.is_some_and(char::is_alphabetic))
+            .map(|e| match &list.commands[e.command_index as usize] {
+                paged_compose::DisplayCommand::FillPath { path_id, .. } => {
+                    (e.unicode, list.paths.get(*path_id).cloned())
+                }
+                other => panic!("a glyph is a fill: {other:?}"),
+            })
+            .collect::<Vec<_>>()
+    };
+    let (regular, bold) = (outlines("Regular"), outlines("Bold"));
+    assert_eq!(regular.len(), bold.len());
+    let same: String = (regular.iter().zip(&bold))
+        .filter(|(r, b)| r.1 == b.1)
+        .filter_map(|(r, _)| r.0)
+        .collect();
+    assert_eq!(same, "", "drawn in the regular weight");
 }

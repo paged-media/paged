@@ -53,7 +53,8 @@ use paged_compose::{
 };
 use paged_text::shape::ADVANCE_PRECISION;
 
-use super::font_table::em_box;
+use super::font_table::{em_box, font_id, outline_face};
+use bytes::Bytes;
 
 /// One ruby annotation: the base characters it stands over and its text.
 pub(super) struct RubyGroup {
@@ -556,6 +557,21 @@ pub(super) type MarkFace<'f> = (
     &'f ttf_parser::Face<'f>,
     paged_compose::FontRef,
 );
+
+/// The faces a mark's own font shapes and draws with at its weight, and its
+/// outline id.
+pub(super) fn own_face(
+    (bytes, wght): &(Bytes, f32),
+) -> Option<(paged_text::Face<'_>, ttf_parser::Face<'_>, u32)> {
+    let mut shaping = paged_text::Face::from_bytes(bytes, 0)?;
+    // Nothing on a face without the axis.
+    shaping.set_variations(&[paged_text::Variation {
+        tag: ttf_parser::Tag::from_bytes(b"wght"),
+        value: *wght,
+    }]);
+    let outline = outline_face(bytes, *wght)?;
+    Some((shaping, outline, font_id(bytes) ^ wght.to_bits()))
+}
 
 /// Draw the ruby of `groups` whose base lies on `line`. `em_of` gives the
 /// em box of the font a base glyph is drawn in, `face_of` the face a

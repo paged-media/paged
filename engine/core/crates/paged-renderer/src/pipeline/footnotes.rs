@@ -75,10 +75,10 @@ pub(super) struct ComposedFootnote {
     /// Per paragraph, where in its text the note's number prints, for
     /// the break records.
     numbers: Vec<Vec<super::GeneratedRange>>,
-    /// Outline bytes keyed by the `font_id` carried on each positioned
-    /// glyph, so the emit pass can build a [`TtfOutliner`] per font
+    /// Outline bytes and their weight keyed by the `font_id` carried on
+    /// each positioned glyph, so the emit pass can build a [`TtfOutliner`] per font
     /// group (a footnote that mixes faces/weights needs more than one).
-    font_outline_bytes: HashMap<u32, Bytes>,
+    font_outline_bytes: HashMap<u32, (Bytes, f32)>,
     /// Per-run resolved attrs, one Vec per source paragraph, so the
     /// emit pass can build a per-cluster paint picker (per-run
     /// `FillColor`/tint) matching the styled-run text.
@@ -138,7 +138,7 @@ pub(super) fn compose_footnote_paragraphs(
     let mut space_above: Vec<f32> = Vec::new();
     let mut texts: Vec<String> = Vec::new();
     let mut numbers = Vec::new();
-    let mut font_outline_bytes: HashMap<u32, Bytes> = HashMap::new();
+    let mut font_outline_bytes: HashMap<u32, (Bytes, f32)> = HashMap::new();
     let mut resolved_runs_per_para: Vec<Vec<paged_scene::ResolvedRunAttrs>> = Vec::new();
     let mut run_text_lens_per_para: Vec<Vec<usize>> = Vec::new();
     // The paragraph before's `SpaceAfter`, counted when another follows.
@@ -228,8 +228,10 @@ pub(super) fn compose_footnote_paragraphs(
                 .zip(wghts.iter())
                 .map(|(b, w)| font_id(b) ^ w.to_bits())
                 .collect();
-            for (fid, b) in font_ids.iter().zip(bytes_pool.iter()) {
-                font_outline_bytes.entry(*fid).or_insert_with(|| b.clone());
+            for (fid, (b, w)) in font_ids.iter().zip(bytes_pool.iter().zip(&wghts)) {
+                font_outline_bytes
+                    .entry(*fid)
+                    .or_insert_with(|| (b.clone(), *w));
             }
 
             // Owned shaped texts, the number in its run's formatting. Owned
@@ -1127,10 +1129,8 @@ pub(super) fn emit_footnote_pools(
                 let ttf_faces: HashMap<u32, ttf_parser::Face> = c
                     .font_outline_bytes
                     .iter()
-                    .filter_map(|(fid, bytes)| {
-                        ttf_parser::Face::parse(bytes.as_ref(), 0)
-                            .ok()
-                            .map(|f| (*fid, f))
+                    .filter_map(|(fid, (bytes, wght))| {
+                        outline_face(bytes, *wght).map(|f| (*fid, f))
                     })
                     .collect();
                 for (p_idx, laid) in c.paragraphs.iter().enumerate() {

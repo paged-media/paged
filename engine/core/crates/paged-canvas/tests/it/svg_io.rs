@@ -727,3 +727,26 @@ fn text_exports_as_text_naming_its_font() {
         .unwrap();
     assert!(!outlines.contains("<text"), "{outlines}");
 }
+
+/// Two weights of one variable font are two weights in the SVG: the bold
+/// one says so, the regular one does not take its name.
+#[test]
+#[allow(non_snake_case)]
+fn text_exports_in_its_weight() {
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">
+        <text x="20" y="60" font-family="Inter" font-size="24">Plain</text>
+        <text x="20" y="120" font-family="Inter" font-weight="bold" font-size="24">Strong</text></svg>"##;
+    let (mut m, page) = blank_with(vec![inter()]);
+    import(&mut m, &page, svg, &at_origin());
+    let options = SvgExportOptions {
+        text: Some(SvgTextMode::Text),
+        ..Default::default()
+    };
+    let (text, _) = m.export_svg(&page, &[], &options).unwrap();
+    let element = |word: &str| {
+        let end = text.find(&format!(">{word}</text>")).expect(&text);
+        &text[text[..end].rfind("<text").unwrap()..end]
+    };
+    assert!(element("Strong").contains(r#"font-weight="700""#), "{text}");
+    assert!(!element("Plain").contains("font-weight"), "{text}");
+}
