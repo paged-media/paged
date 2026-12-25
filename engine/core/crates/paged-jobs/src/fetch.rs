@@ -792,6 +792,14 @@ mod client {
         Ok(roots)
     }
 
+    /// The `ring` provider (core ADR 1014, amendment 5). rustls 0.23.48 deprecates
+    /// it for having no post-quantum key exchange; the provider it names instead
+    /// links a C library.
+    #[allow(deprecated)]
+    fn ring_provider() -> rustls::crypto::CryptoProvider {
+        rustls::crypto::ring::default_provider()
+    }
+
     /// rustls on `ring` with the platform's roots (none for plain http,
     /// which needs no trust store).
     #[expect(
@@ -810,7 +818,7 @@ mod client {
         Ok(TlsConfig::builder()
             .provider(TlsProvider::Rustls)
             .root_certs(RootCerts::Specific(Arc::new(roots)))
-            .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            .unversioned_rustls_crypto_provider(Arc::new(ring_provider()))
             .build())
     }
 
