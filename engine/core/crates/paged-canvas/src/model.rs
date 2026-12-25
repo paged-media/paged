@@ -823,6 +823,9 @@ pub struct CanvasModel {
     /// in the current test harness; this stays as forward-looking
     /// infra for when asset resolvers wire up.
     image_decode_cache: std::cell::RefCell<HashMap<String, paged_compose::DecodedImage>>,
+    /// Engine ADR 1501 — the alpha outlines this document's contour wraps
+    /// traced, kept across rebuilds.
+    pub(crate) alpha_wrap_cache: paged_renderer::pipeline::geom::AlphaWrapCache,
     /// Engine ADR 1039 — built symbol definitions, per revision, kept
     /// across rebuilds.
     symbol_cache: paged_renderer::pipeline::SymbolCache,

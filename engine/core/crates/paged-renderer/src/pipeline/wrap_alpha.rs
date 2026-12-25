@@ -35,41 +35,66 @@ const CELLS: u32 = 256;
 /// A picture's alpha outline: closed paths in picture space (pixels).
 pub type AlphaPaths = Arc<Vec<Vec<(f32, f32)>>>;
 
-thread_local! {
-    /// Traced outlines by picture, so a rebuild does not decode again.
-    static TRACED: RefCell<HashMap<u64, Option<AlphaPaths>>> = RefCell::new(HashMap::new());
+/// The outlines one [`AlphaWrapCache`] keeps, oldest out first.
+const MAX_TRACED: usize = 256;
+
+/// Traced outlines by picture, so a rebuild does not decode again. One
+/// document's: a link names a file of that document, which can change
+/// ([`AlphaWrapCache::forget`]).
+#[derive(Debug, Default)]
+pub struct AlphaWrapCache {
+    /// `None` for a picture that was read and holds no alpha. A picture that
+    /// could not be read is not kept: its file may still arrive.
+    traced: RefCell<Vec<(PictureKey, Option<AlphaPaths>)>>,
 }
 
-/// The alpha outline of the picture `uri` / `inline` names, traced once
-/// per picture; `None` when it cannot be read or holds no alpha.
-pub fn alpha_paths(
-    uri: Option<&str>,
-    inline: Option<&[u8]>,
-    assets: Option<&dyn crate::asset::AssetResolver>,
-) -> Option<AlphaPaths> {
-    let key = match (inline, uri) {
-        (Some(bytes), _) => {
-            let head = &bytes[..bytes.len().min(4096)];
-            let tail = &bytes[bytes.len().saturating_sub(4096)..];
-            super::geom::fnv_1a_u64(head)
-                ^ super::geom::fnv_1a_u64(tail).rotate_left(1)
-                ^ bytes.len() as u64
-        }
-        (None, Some(uri)) => super::geom::fnv_1a_u64(uri.as_bytes()),
-        (None, None) => return None,
-    };
-    if let Some(hit) = TRACED.with(|t| t.borrow().get(&key).cloned()) {
-        return hit;
+#[derive(Debug, PartialEq, Eq)]
+enum PictureKey {
+    Link(String),
+    /// The hash of the picture's own bytes.
+    Inline(blake3::Hash),
+}
+
+impl AlphaWrapCache {
+    /// Trace the pictures `uris` link again: their files changed.
+    pub fn forget(&self, uris: &[String]) {
+        self.traced
+            .borrow_mut()
+            .retain(|(key, _)| !matches!(key, PictureKey::Link(u) if uris.contains(u)));
     }
-    let bytes: Option<Vec<u8>> = match (inline, uri) {
-        (Some(b), _) => Some(b.to_vec()),
-        (None, Some(u)) => super::images::data_uri_bytes(u)
-            .or_else(|| assets.and_then(|a| a.resolve_image(u)).map(|b| b.to_vec())),
-        _ => None,
-    };
-    let traced = bytes.and_then(|b| trace(&b)).map(Arc::new);
-    TRACED.with(|t| t.borrow_mut().insert(key, traced.clone()));
-    traced
+
+    /// The alpha outline of the picture `uri` / `inline` names, traced once
+    /// per picture; `None` when it cannot be read or holds no alpha.
+    pub fn paths(
+        &self,
+        uri: Option<&str>,
+        inline: Option<&[u8]>,
+        assets: Option<&dyn crate::asset::AssetResolver>,
+    ) -> Option<AlphaPaths> {
+        let key = match (inline, uri) {
+            (Some(bytes), _) => PictureKey::Inline(blake3::hash(bytes)),
+            (None, Some(uri)) => PictureKey::Link(uri.to_string()),
+            (None, None) => return None,
+        };
+        if let Some((_, hit)) = self.traced.borrow().iter().find(|(k, _)| *k == key) {
+            return hit.clone();
+        }
+        let traced = match (inline, uri) {
+            (Some(bytes), _) => trace(bytes),
+            (None, Some(uri)) => match super::images::data_uri_bytes(uri) {
+                Some(bytes) => trace(&bytes),
+                None => trace(&assets?.resolve_image(uri)?),
+            },
+            (None, None) => return None,
+        }
+        .map(Arc::new);
+        let mut kept = self.traced.borrow_mut();
+        if kept.len() >= MAX_TRACED {
+            kept.remove(0);
+        }
+        kept.push((key, traced.clone()));
+        traced
+    }
 }
 
 /// Decode `bytes` and trace its alpha.

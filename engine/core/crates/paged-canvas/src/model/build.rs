@@ -81,6 +81,7 @@ impl CanvasModel {
             // Perf-S — the decode cache is content-addressed (URI →
             // DecodedImage), not positional, so every build may share it.
             image_decode_cache: Some(&self.image_decode_cache),
+            alpha_wrap_cache: Some(&self.alpha_wrap_cache),
             symbol_cache: Some(&self.symbol_cache),
             grow_hint: Some(&self.grow_hint),
             // Perf-FontTable — reuse the shaping table built at load

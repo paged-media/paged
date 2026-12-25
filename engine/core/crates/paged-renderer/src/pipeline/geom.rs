@@ -678,7 +678,7 @@ pub struct WrapItem<'a> {
     pub picture: Option<WrapGraphic<'a>>,
 }
 
-pub use super::wrap_alpha::{alpha_paths, AlphaPaths};
+pub use super::wrap_alpha::{AlphaPaths, AlphaWrapCache};
 pub use super::wrap_zone::{ContourSource, WrapGraphic};
 
 /// Engine ADR 1394 — what [`wrap_outline`] answers: the outline text keeps
@@ -921,6 +921,8 @@ pub(super) fn collect_wrap_rects_per_page(
     auto_sized_bounds: &HashMap<String, paged_model::Bounds>,
     options: &PipelineOptions<'_>,
 ) -> Vec<Vec<WrapShape>> {
+    let own = AlphaWrapCache::default();
+    let traced = options.alpha_wrap_cache.unwrap_or(&own);
     let total_pages: usize = spread_page_ranges.last().map(|r| r.end).unwrap_or(0);
     let mut out: Vec<Vec<WrapShape>> = (0..total_pages).map(|_| Vec::new()).collect();
     for (spread_idx, parsed) in document.spreads.iter().enumerate() {
@@ -1014,6 +1016,7 @@ pub(super) fn collect_wrap_rects_per_page(
                     r.image_clip.as_ref(),
                     (r.image_link.as_deref(), r.image_bytes.as_deref()),
                     styles.item_text_wrap(r.text_wrap, r.applied_object_style.as_deref()),
+                    traced,
                     options.assets,
                 ),
             );
@@ -1037,6 +1040,7 @@ pub(super) fn collect_wrap_rects_per_page(
                     o.image_clip.as_ref(),
                     (o.image_link.as_deref(), o.image_bytes.as_deref()),
                     styles.item_text_wrap(o.text_wrap, o.applied_object_style.as_deref()),
+                    traced,
                     options.assets,
                 ),
             );
@@ -1060,6 +1064,7 @@ pub(super) fn collect_wrap_rects_per_page(
                     p.image_clip.as_ref(),
                     (p.image_link.as_deref(), p.image_bytes.as_deref()),
                     styles.item_text_wrap(p.text_wrap, p.applied_object_style.as_deref()),
+                    traced,
                     options.assets,
                 ),
             );
@@ -1117,6 +1122,7 @@ fn wrap_graphic<'a>(
     clip: Option<&'a paged_model::ClippingPathSettings>,
     picture: (Option<&str>, Option<&[u8]>),
     wrap: Option<paged_model::TextWrap>,
+    traced: &AlphaWrapCache,
     assets: Option<&dyn crate::asset::AssetResolver>,
 ) -> Option<super::wrap_zone::WrapGraphic<'a>> {
     let alpha_wrap = wrap.is_some_and(|w| {
@@ -1127,7 +1133,7 @@ fn wrap_graphic<'a>(
         image_transform,
         clip,
         alpha: alpha_wrap
-            .then(|| super::wrap_alpha::alpha_paths(picture.0, picture.1, assets))
+            .then(|| traced.paths(picture.0, picture.1, assets))
             .flatten(),
     })
 }

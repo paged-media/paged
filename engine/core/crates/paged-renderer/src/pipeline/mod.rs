@@ -326,6 +326,9 @@ pub struct PipelineOptions<'a> {
     /// behaviour: a fresh local cache per call.
     pub image_decode_cache:
         Option<&'a std::cell::RefCell<HashMap<String, paged_compose::DecodedImage>>>,
+    /// Engine ADR 1501 — the alpha outlines traced for contour wraps, kept
+    /// across the builds of one document. `None` traces anew per build.
+    pub alpha_wrap_cache: Option<&'a geom::AlphaWrapCache>,
     /// Engine ADR 1037 — the display density, in device pixels per point,
     /// an image frame's filter stack is evaluated for: a picture larger
     /// than that is reduced first (to a power-of-two share, so zooming
@@ -637,6 +640,7 @@ impl Default for PipelineOptions<'_> {
             break_story_filter: None,
             break_page_range: None,
             image_decode_cache: None,
+            alpha_wrap_cache: None,
             image_adjust_px_per_pt: None,
             pre_built_font_table: None,
             cmyk_transform_cache: None,
@@ -1389,6 +1393,12 @@ pub fn build_document(
             ..options.clone()
         };
         return build_document(&printed, &options);
+    }
+    // A spread without a page (its pages missing from the file, or without
+    // readable bounds) has nowhere to paint its items: they are left out,
+    // never routed to a neighbour's page.
+    if document.has_pageless_items() {
+        return build_document(&document.without_pageless_items(), options);
     }
     let growing = document.growing_stories();
     if growing.is_empty() {

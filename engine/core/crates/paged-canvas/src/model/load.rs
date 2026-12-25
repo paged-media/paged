@@ -209,6 +209,7 @@ impl CanvasModel {
         // mutation-driven rebuild after that reuses.
         let image_decode_cache: std::cell::RefCell<HashMap<String, paged_compose::DecodedImage>> =
             std::cell::RefCell::new(HashMap::new());
+        let alpha_wrap_cache = paged_renderer::pipeline::geom::AlphaWrapCache::default();
         let grow_hint: std::cell::RefCell<HashMap<String, u32>> =
             std::cell::RefCell::new(HashMap::new());
         // Perf-FontTable — pre-build the shaping table once so the
@@ -235,6 +236,7 @@ impl CanvasModel {
                     .map(|r| r as &dyn paged_renderer::AssetResolver),
                 cmyk_icc_profile: icc_bytes.as_deref(),
                 image_decode_cache: Some(&image_decode_cache),
+                alpha_wrap_cache: Some(&alpha_wrap_cache),
                 grow_hint: Some(&grow_hint),
                 pre_built_font_table: Some(&font_table),
                 cmyk_transform_cache: Some(&cmyk_transform_cache),
@@ -358,6 +360,7 @@ impl CanvasModel {
             // above; subsequent rebuild_after_mutation calls share
             // this RefCell so decode cost amortises.
             image_decode_cache,
+            alpha_wrap_cache,
             symbol_cache: paged_renderer::pipeline::SymbolCache::default(),
             grow_hint,
             // Perf-FontTable — built once above and reused by every
