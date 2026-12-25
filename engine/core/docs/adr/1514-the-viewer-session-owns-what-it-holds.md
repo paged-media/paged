@@ -1,4 +1,4 @@
-# ADR XXXX — The viewer session owns what it holds
+# ADR 1514 — The viewer session owns what it holds
 
 - **Status:** Accepted 2026-12-25.
 - **Scope:** `paged-sdk` (`ViewerSession`, `gpu_slots.rs`, `scene_cache.rs`, `shown.rs`),

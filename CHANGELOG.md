@@ -24,6 +24,11 @@ repeated here.
   stays one page under the other.
 - **Viewer:** the `loaded` event carries `warnings` (an effect the viewer draws without);
   the error codes `ENGINE_FAILED` (fatal, sent once) and `DISPOSED`.
+- **Preflight:** a document is checked against a printer's specification (output intent, bleed
+  and the art that fills it, safety margin, resolution, ink limit, thin lines): the profile
+  `print` of `paged preflight` with `--spec` and `--strict`, and "Print check" in the editor.
+  `paged preflight FILE.pdf` reads a finished PDF back.
+- **PDF export:** the profile `print-coated` (PDF/X-4, PSO Coated v3, 3 mm of bleed, 300 ppi).
 - **Extension SDK:** a README for `@paged-media/plugin-sdk`; `explainApiMismatch` and
   `API_GENERATION_RANGE`; the API version reference
   (`platform/extensions/docs/reference/api-version.md`).
@@ -37,6 +42,11 @@ repeated here.
 
 ### Changed
 
+- **PDF export:** about three times faster from the command line on a document with photographs
+  (one layout instead of two, pictures compressed on several cores), and a picture placed several
+  times is stored once.
+- **Editor:** exporting a job that was just checked hands over the checked PDF instead of writing it
+  again. The press preset no longer takes whichever profile is registered first.
 - **Extension SDK:** `API_VERSION` is `0.<generation>.<revision>` and moves with the
   contract (it was `0.2.0` throughout). A manifest's `"^0.2"` loads as before;
   `"^0.2.<n>"` is refused by a host older than revision `n`, and the refusal says which
@@ -84,6 +94,11 @@ repeated here.
 
 ### Fixed
 
+- **PDF/X:** the output intent names its printing condition, and PDF/X-4 carries no annotation.
+- **Engine:** a saved document opens with the rendering intent and black point it was saved with;
+  undoing a deletion puts bookmarks and tags back where they were; a failed batch keeps the redo
+  steps; an equation left out of an IDML export is reported; numbers and nesting no file should
+  hold no longer hang or crash an import.
 - **Viewer:** a canvas without a CSS size no longer doubles at every resize on a high-density
   screen; a hidden one is drawn when it shows; bleed and pasteboard art stays in view at the
   viewport's edge; pictures are decoded for the zoom; a lost GPU can be asked for again; a
