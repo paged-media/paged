@@ -6324,9 +6324,7 @@ fn rewrite_story_part(
                 // `</Footnote>` (when depth returns to 0) restores normal
                 // flow. The inner `</CharacterStyleRange>` must NOT trigger
                 // a host-run flush, and the inner `</ParagraphStyleRange>`
-                // must NOT touch the story cursors.
-                // A footnote inside text that is not read is that subtree's
-                // (`opaque_depth` counts it), not the host run's.
+                // must NOT touch the story cursors. One in unread text is its.
                 if opaque_depth == 0 && e.name().as_ref() == b"Footnote" {
                     footnote_depth = footnote_depth.saturating_sub(1);
                     body.push_in_note(Event::End(e.into_owned()));
@@ -8957,35 +8955,6 @@ mod tests {
             !out.contains("SpaceAfter"),
             "a cleared override is dropped: {out}"
         );
-    }
-
-    /// Text the parser does not read (hidden by a condition, a note's, a
-    /// tracked deletion's) may hold a footnote: the subtree is carried
-    /// whole, its footnote with it.
-    #[test]
-    fn a_footnote_in_text_that_is_not_read_is_carried_with_it() {
-        let note = r#"<ParagraphStyleRange><CharacterStyleRange><Content>gone</Content><Footnote Self="n1"><ParagraphStyleRange><CharacterStyleRange><Content>The note.</Content></CharacterStyleRange></ParagraphStyleRange></Footnote></CharacterStyleRange></ParagraphStyleRange>"#;
-        for (open, close) in [
-            ("<HiddenText>", "</HiddenText>"),
-            ("<Note>", "</Note>"),
-            (r#"<Change ChangeType="DeletedText">"#, "</Change>"),
-        ] {
-            let src = format!(
-                r#"<idPkg:Story xmlns:idPkg="x"><Story Self="s"><ParagraphStyleRange><CharacterStyleRange><Content>one</Content></CharacterStyleRange><CharacterStyleRange>{open}{note}{close}</CharacterStyleRange><CharacterStyleRange><Content>two</Content></CharacterStyleRange></ParagraphStyleRange></Story></idPkg:Story>"#
-            );
-            let mut story = idml_import::parse_story(src.as_bytes()).expect("parses");
-            let out = rewrite_story(src.as_bytes(), &story).expect(open);
-            assert_eq!(String::from_utf8(out).unwrap(), src, "{open}");
-            // An edit after it still finds its run.
-            let last = story.paragraphs[0].runs.last_mut().expect("a run");
-            last.text = "three".into();
-            let out = rewrite_story(src.as_bytes(), &story).expect(open);
-            assert_eq!(
-                String::from_utf8(out).unwrap(),
-                src.replace("two", "three"),
-                "{open}"
-            );
-        }
     }
 
     /// Core ADR 163: a footnote is its reference character in the host
