@@ -439,7 +439,28 @@ lto = "fat"
 codegen-units = 1
 
 # Run once at a person's request, never in a frame or an edit: size over speed.
+[profile.wasm-release.package.paged-introspect]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-introspect-wasm]
+opt-level = "s"
+
 [profile.wasm-release.package.paged-preflight]
+opt-level = "s"
+
+# The PostScript interpreter runs once for a placed EPS picture.
+[profile.wasm-release.package.paged-ps]
+opt-level = "s"
+
+# With the container code, whose zip reader and writer are generic: they are
+# compiled in the crate that uses them.
+[profile.wasm-release.package.paged-ocf]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-repo]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-repo-wasm]
 opt-level = "s"
 
 [profile.wasm-release.package.paged-snippet]
