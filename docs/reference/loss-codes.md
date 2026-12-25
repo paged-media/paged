@@ -22,7 +22,7 @@ emits a code this list lacks, when a listed code is emitted nowhere, and when a
 listed severity does not cover the source's; `--write` brings the list to the tree,
 keeping every meaning, and a new code fails until its meaning is written.
 
-361 codes in 25 components.
+362 codes in 25 components.
 
 ## doc/docx-lower
 
