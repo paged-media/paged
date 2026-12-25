@@ -151,8 +151,8 @@ only the two files named above and the patched lines may differ; applying
 |             |                                                                 |
 | ----------- | --------------------------------------------------------------- |
 | Upstream    | <https://github.com/linebender/vello>, `vello_shaders`          |
-| Version     | 0.11.0 from crates.io                                           |
-| `.crate`    | sha256 `2e653222cee49f2571729c3e4b0fa99bc4f826c6bb9487dbb88b825d552b3a27` |
+| Version     | 0.12.1 from crates.io                                           |
+| `.crate`    | sha256 `8fdaff6a2d0c6649be17a2a454ad38323f5e733c7c9a8ec43f857232d5cd6df8` |
 | Licence     | Apache-2.0 OR MIT (`vello_shaders/LICENSE-APACHE`, `LICENSE-MIT`) |
 | Patch       | `vello_shaders.patch`                                           |
 | Decision    | `docs/adr/209-a-picture-is-sampled-in-image-space.md`           |

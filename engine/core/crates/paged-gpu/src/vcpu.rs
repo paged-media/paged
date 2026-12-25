@@ -79,7 +79,7 @@ use vello_cpu::peniko::{
 };
 use vello_cpu::{
     Image, ImageSource, Level, Mask, PixelMetadata, Pixmap, RasterizerSettings, RenderContext,
-    RenderMode, RenderSettings, Resources, TargetInit,
+    RenderMode, RenderSettings, ResetOptions, Resources, TargetInit,
 };
 
 use crate::ink_planes::{self, CmykPlanes, Coverage};
@@ -577,7 +577,10 @@ impl Scratch {
         }
         let ctx = match self.ctx.as_mut() {
             Some(ctx) => {
-                ctx.reset_and_resize(w as u16, h as u16);
+                ctx.reset_with(ResetOptions {
+                    size: Some((w as u16, h as u16)),
+                    shrink: false,
+                });
                 ctx
             }
             None => self.ctx.insert(RenderContext::new_with(

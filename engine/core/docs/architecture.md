@@ -58,7 +58,7 @@ in Rust, the fork in `vendor/tintbox`), on native and `wasm32` alike
 
 **Output.** `paged-compose` defines the display list, the effect masks and the scene-layer
 types plugins submit. `paged-gpu` owns the `PathRasterizer` trait and two implementations
-behind Cargo features: `cpu` (`vello_cpu` 0.3, the default) and `vello-backend` (Vello 0.11
+behind Cargo features: `cpu` (`vello_cpu` 0.5, the default) and `vello-backend` (Vello 0.12
 on wgpu 30), which share one mapping from the display list (`vello_map.rs`)
 ([ADR 100](adr/100-two-rasterisers-one-trait.md), [ADR 189](adr/189-one-rendering-model.md)). `paged-renderer` is the
 pipeline: `pipeline::build_document`, the asset resolver, diagnostics, and the

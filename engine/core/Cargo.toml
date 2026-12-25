@@ -382,7 +382,7 @@ idml-import = { path = "crates/idml-import" }
 # depth, and it is what protects a build that does not carry this patch.
 [patch.crates-io]
 flo_curves = { path = "vendor/flo_curves" }
-# vello_shaders 0.11.0 with one change to `shader/fine.wgsl`: an image is
+# vello_shaders 0.12.1 with one change to `shader/fine.wgsl`: an image is
 # sampled in image space and its atlas offset is added to the integer texel
 # index, so where Vello's persistent image atlas happens to place a picture
 # cannot change its pixels (ADR 209). Upstream adds the offset to the f32
