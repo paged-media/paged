@@ -26,9 +26,12 @@ repeated here.
   the error codes `ENGINE_FAILED` (fatal, sent once) and `DISPOSED`.
 - **Preflight:** a document is checked against a printer's specification (output intent, bleed
   and the art that fills it, safety margin, resolution, ink limit, thin lines): the profile
-  `print` of `paged preflight` with `--spec` and `--strict`, and "Print check" in the editor.
+  `print` of `paged preflight` with `--spec` and `--strict`, and "Print check" in the editor,
+  whose findings Publication health lists. The publication contract's bleed, output intent and
+  resolution are the specification when it names them.
   `paged preflight FILE.pdf` reads a finished PDF back.
-- **PDF export:** the profile `print-coated` (PDF/X-4, PSO Coated v3, 3 mm of bleed, 300 ppi).
+- **PDF export:** the profile `print-coated` (PDF/X-4, PSO Coated v3, 3 mm of bleed, 300 ppi),
+  and the editor's preset for coated paper.
 - **Extension SDK:** a README for `@paged-media/plugin-sdk`; `explainApiMismatch` and
   `API_GENERATION_RANGE`; the API version reference
   (`platform/extensions/docs/reference/api-version.md`).
@@ -94,6 +97,8 @@ repeated here.
 
 ### Fixed
 
+- **IDML export:** a document whose hidden conditional text, note or tracked deletion holds a
+  footnote is exported; the export failed.
 - **PDF export:** text in any weight of a variable font is embedded, searchable text; every weight
   but the font's default was written as outlines. A font with CFF2 outlines no longer stops the
   export.
