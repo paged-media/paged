@@ -93,6 +93,12 @@ pub struct OpenOptions {
     /// read wherever it is, as on the operator's own machine.
     #[serde(skip)]
     pub link_roots: Option<Vec<PathBuf>>,
+    /// The document is opened to be written out, not edited (engine ADR
+    /// 1512): it is laid out once, as the exports draw it. A command that
+    /// only exports, renders or checks sets it; a script's options never
+    /// carry it.
+    #[serde(skip)]
+    pub for_output: bool,
 }
 
 /// One `FROM=TO` entry of [`OpenOptions::link_map`]: `None` without the

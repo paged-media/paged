@@ -22,7 +22,7 @@ emits a code this list lacks, when a listed code is emitted nowhere, and when a
 listed severity does not cover the source's; `--write` brings the list to the tree,
 keeping every meaning, and a new code fails until its meaning is written.
 
-360 codes in 25 components.
+361 codes in 25 components.
 
 ## doc/docx-lower
 
@@ -116,6 +116,7 @@ keeping every meaning, and a new code fails until its meaning is written.
 | `idml.conditionSet.missing`         | dropped      | Condition set `<id>` is missing from the export — the IDML exporter does not yet serialise a \<ConditionSet> the source archive lacks.                                                                                                      |
 | `idml.effect.order`                 | approximated | The order of the InDesign effects on \<kind> `<id>`\<on> differs from InDesign's fixed order — InDesign draws them in its own; the order is kept in the item's `paged:effectStack` label.                                                   |
 | `idml.effect.unsupported`           | approximated | Effect `<value>` on \<kind> `<id>`\<on> has no IDML form — InDesign has its nine effects only; it is kept in the item's `paged:effectStack` label, which InDesign preserves and does not draw. Save as `.paged` to keep it visible ev…      |
+| `idml.equation`                     | dropped      | An equation has no IDML form: it is left out of the IDML export, and the text around it closes up. Save as `.paged` to keep it.                                                                                                             |
 | `idml.export.failed`                | dropped      | The IDML export itself failed (\<e>) — no construct below it could be measured.                                                                                                                                                             |
 | `idml.export.unreadable`            | dropped      | The exported IDML does not re-parse (\<e>) — every construct is at risk and none below could be measured.                                                                                                                                   |
 | `idml.fillRule.evenOdd`             | approximated | Even-odd fill rule on \<kind> `<value>` is a paged-native property — IDML fills non-zero and its contours cross, so no re-winding fills the same area; it exports filled non-zero. Save as `.paged` to keep it.                             |

@@ -129,6 +129,7 @@ impl CanvasModel {
         let font_registry = opts.font_registry;
         let scene_font_registry = opts.scene_font_registry;
         let asset_source = opts.asset_source;
+        let for_output = opts.for_output;
         // Concept 2 — profile registry + activation precedence:
         // explicit CanvasOptions::cmyk_icc_profile wins; else a
         // registered profile whose name matches the designmap's
@@ -240,15 +241,24 @@ impl CanvasModel {
                 grow_hint: Some(&grow_hint),
                 pre_built_font_table: Some(&font_table),
                 cmyk_transform_cache: Some(&cmyk_transform_cache),
-                master_text_emit_cache: Some(&master_text_emit_cache),
-                body_story_emit_cache: Some(&body_story_emit_cache),
+                // The intent and black point the document was saved with,
+                // as every later build reads them.
+                cmyk_intent: color_settings.intent,
+                cmyk_bpc: color_settings.bpc,
+                // Engine ADR 1512 — a document opened for output builds as
+                // the exports do (`PipelinePurpose::Export`): with the
+                // glyph tables, which no spliced emission can carry.
+                collect_glyph_runs: for_output,
+                omit_nonprinting: for_output,
+                master_text_emit_cache: (!for_output).then_some(&master_text_emit_cache),
+                body_story_emit_cache: (!for_output).then_some(&body_story_emit_cache),
                 // A5 — interactive canvas builds surface degraded-asset
                 // markers (pink substituted-font highlight, inline-
                 // EPS/PDF ghost-cross); export builds keep the default
                 // `false` so output stays pixel-faithful.
-                degraded_asset_markers: true,
+                degraded_asset_markers: !for_output,
                 // Engine ADR 1037 — the first build is a live one too.
-                image_adjust_px_per_pt: Some(LIVE_IMAGE_ADJUST_PX_PER_PT),
+                image_adjust_px_per_pt: (!for_output).then_some(LIVE_IMAGE_ADJUST_PX_PER_PT),
                 ..PipelineOptions::default()
             };
             // Phase 4 Step 1 — install an empty cache for the initial
@@ -319,7 +329,8 @@ impl CanvasModel {
             paged_parts: std::collections::BTreeMap::new(),
             paged_part_tombstones: std::collections::BTreeSet::new(),
             scene_image_copies: 0,
-            built,
+            built: std::rc::Rc::new(built),
+            for_output,
             page_index,
             scene_layers: HashMap::new(),
             scene_layer_owner: HashMap::new(),

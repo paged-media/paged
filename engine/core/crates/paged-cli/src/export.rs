@@ -242,7 +242,11 @@ pub fn run(
     out: &Path,
 ) -> Result<()> {
     let mut session = Session::new();
-    opts.open(&mut session, doc)?;
+    if ExportFormat::parse(format) == Some(ExportFormat::Pdf) {
+        opts.open_for_output(&mut session, doc)?;
+    } else {
+        opts.open(&mut session, doc)?;
+    }
     let bytes = export_bytes(&mut session, format, pdf)?;
     write_whole(out, &bytes)?;
     println!("{} — {format}, {} bytes", out.display(), bytes.len());

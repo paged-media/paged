@@ -1139,9 +1139,16 @@ pub(crate) fn digest128(bytes: &[u8]) -> [u8; 16] {
     use paged_pixel::{fnv1a_64_update, FNV1A_64_OFFSET};
     // The length, so a run of zero bytes of another length differs.
     let len = (bytes.len() as u64).to_be_bytes();
-    let a = fnv1a_64_update(fnv1a_64_update(FNV1A_64_OFFSET, bytes), &len);
-    let start = fnv1a_64_update(FNV1A_64_OFFSET, b"paged-export-pdf/id");
-    let b = fnv1a_64_update(fnv1a_64_update(start, &len), bytes);
+    let mut a = FNV1A_64_OFFSET;
+    let mut b = fnv1a_64_update(fnv1a_64_update(a, b"paged-export-pdf/id"), &len);
+    // Both lanes over the file in one pass: each waits on its own last
+    // multiplication, so the second one is nearly free.
+    for byte in bytes {
+        let byte = std::slice::from_ref(byte);
+        a = fnv1a_64_update(a, byte);
+        b = fnv1a_64_update(b, byte);
+    }
+    let a = fnv1a_64_update(a, &len);
     let mut out = [0u8; 16];
     out[..8].copy_from_slice(&a.to_be_bytes());
     out[8..].copy_from_slice(&b.to_be_bytes());

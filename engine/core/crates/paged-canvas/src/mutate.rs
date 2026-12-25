@@ -43,6 +43,7 @@
 //! run topologies.
 
 use crate::selection::TextCellAddr;
+pub use crate::text_snapshot::{ParagraphSnapshot, StoryAnchors};
 use paged_model::CharacterRun;
 use paged_scene::Document;
 use serde::{Deserialize, Serialize};
@@ -116,41 +117,6 @@ pub enum TextOp {
     },
 }
 
-/// v69 — paragraphs captured by a `DeleteRange` for its undo. Compared by
-/// their serialisation (`CharacterRun` has no `PartialEq`; same approach as
-/// [`runs_mergeable`]).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ParagraphSnapshot {
-    pub paragraphs: Vec<paged_model::Paragraph>,
-    /// The story's text destinations and tagged ranges as they stood: a
-    /// deletion moves the ones inside it to the cut, which no longer says
-    /// where they came from. `None` for a cell, or a story with neither.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub anchors: Option<StoryAnchors>,
-}
-
-/// What of a story stands at places in its text without being part of it.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct StoryAnchors {
-    pub destinations: Vec<paged_model::StoryDestination>,
-    pub xml_elements: Vec<paged_model::xml::XmlElement>,
-}
-
-impl StoryAnchors {
-    fn of(story: &paged_model::Story) -> Option<StoryAnchors> {
-        (!(story.destinations.is_empty() && story.xml_elements.is_empty())).then(|| StoryAnchors {
-            destinations: story.destinations.clone(),
-            xml_elements: story.xml_elements.clone(),
-        })
-    }
-}
-
-impl PartialEq for ParagraphSnapshot {
-    fn eq(&self, other: &Self) -> bool {
-        serde_json::to_vec(self).ok() == serde_json::to_vec(other).ok()
-    }
-}
-
 impl TextOp {
     /// W1.13 — the cell qualifier this op addresses (`None` for body).
     pub fn cell(&self) -> &Option<TextCellAddr> {
@@ -199,38 +165,12 @@ fn on_char_boundary(paragraphs: &[paged_model::Paragraph], offset: u32) -> bool 
 /// affected story id. Caller (CanvasModel::apply_mutation) wraps
 /// the returned inverse into its applied-log + invalidates caches.
 pub fn apply(doc: &mut Document, op: &TextOp) -> Result<AppliedText, TextOpError> {
-    // The undo of a body deletion puts back what stood in the text, exactly
-    // as the deletion found it.
-    if let TextOp::InsertText {
-        story_id,
-        cell: None,
-        restore:
-            Some(ParagraphSnapshot {
-                anchors: Some(anchors),
-                ..
-            }),
-        ..
-    } = op
-    {
+    if let Some(anchors) = StoryAnchors::restored_by(op) {
         let applied = apply_text_op(doc, op)?;
-        if let Some(s) = doc.stories.iter_mut().find(|s| &s.self_id == story_id) {
-            s.story.destinations = anchors.destinations.clone();
-            s.story.xml_elements = anchors.xml_elements.clone();
-        }
+        anchors.put_back(doc, &applied.story_id);
         return Ok(applied);
     }
-    let anchors = match op {
-        TextOp::DeleteRange {
-            story_id,
-            cell: None,
-            ..
-        } => doc
-            .stories
-            .iter()
-            .find(|s| &s.self_id == story_id)
-            .and_then(|s| StoryAnchors::of(&s.story)),
-        _ => None,
-    };
+    let anchors = StoryAnchors::before(doc, op);
     // Engine ADR 1002 — where the edit stands among the story's tagged
     // ranges, in story characters, before it applies.
     let tagged = match op {
@@ -288,13 +228,7 @@ pub fn apply(doc: &mut Document, op: &TextOp) -> Result<AppliedText, TextOpError
         _ => None,
     };
     let mut applied = apply_text_op(doc, op)?;
-    if let TextOp::InsertText {
-        restore: Some(snapshot),
-        ..
-    } = &mut applied.inverse
-    {
-        snapshot.anchors = anchors;
-    }
+    StoryAnchors::keep(anchors, &mut applied.inverse);
     if let Some((story_id, at, before_paragraphs, deleted)) = anchored {
         if let Some(s) = doc.stories.iter_mut().find(|s| s.self_id == story_id) {
             let count = |ps: &[paged_model::Paragraph]| -> u32 {

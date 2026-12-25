@@ -31,8 +31,10 @@ use paged_mutate::{NodeId, Operation};
 use paged_renderer::BuiltPage;
 
 use crate::gesture::{
-    constrain_to_dominant_axis, gesture_ops, GestureSession, GestureType, NodeSnapshot,
+    constrain_to_dominant_axis, gesture_ops, GestureError, GestureSession, GestureType,
+    NodeSnapshot,
 };
+use crate::model::FrameMutationOutcome;
 use crate::snap_pages::snapshot_aabb_in_spread;
 use crate::CanvasModel;
 
@@ -48,6 +50,55 @@ pub(crate) struct DropTarget {
 }
 
 impl CanvasModel {
+    /// The commit's op, applied to the scene the gesture started from.
+    /// Answers whether it was a duplicate.
+    pub(crate) fn commit_restored(
+        &mut self,
+        session: &GestureSession,
+        delta: (f32, f32),
+    ) -> Result<(FrameMutationOutcome, bool), GestureError> {
+        // Step 2: build the canonical op (Batch when N>1).
+        // Phase H — Alt+Translate commits as ONE paste of a copy of the
+        // dragged items (`InsertSnippet`, ADR 193); the originals stay put.
+        // For all other gesture types, emit per-snapshot SetProperty ops.
+        // v80 (engine ADR 1302) — a selection found not to copy was
+        // previewed as a move, and commits as one.
+        let duplicate = session.modifiers.alt
+            && matches!(session.gesture, GestureType::Translate)
+            && !matches!(session.duplicate_check, Some(Some(_)));
+        let ops: Vec<Operation> = if duplicate {
+            // Track K, engine ADR 1011 amendment 3 — the copy lands on the
+            // spread the pointer let go over (`gesture_drop`).
+            let destination = self.drop_target(session, delta);
+            // K-spec hook: when crossing into a different spread,
+            // the JS spec captures this console line to confirm
+            // the gesture-spine half of cross-spread routing fired.
+            #[cfg(target_arch = "wasm32")]
+            if destination.is_some() {
+                web_sys::console::log_1(&"[K-debug] dest spread origin = (resolved)".into());
+            }
+            self.alt_duplicate_ops(&session.snapshots, delta, destination.as_ref())
+                .map_err(GestureError::DuplicateRefused)?
+        } else if let Some(ops) = self.moved_onto_drop(session, delta) {
+            // Engine ADR 1011, amendment 3 — a move let go over another
+            // spread hands its items to that spread.
+            ops
+        } else {
+            gesture_ops(session, delta)
+        };
+        let op = if ops.len() == 1 {
+            ops.into_iter().next().unwrap()
+        } else {
+            Operation::Batch { ops }
+        };
+        // Step 3: apply through the canonical bridge so the log entry
+        // is `LoggedMutation::Frame(AppliedOperation)`.
+        let outcome = self
+            .apply_operation(op)
+            .map_err(|e| GestureError::Mutate(format!("{e:?}")))?;
+        Ok((outcome, duplicate))
+    }
+
     /// The spread under the pointer once the drag has moved `delta`, when
     /// it is another than the one every dragged item is on; `None` while
     /// the pointer stays over its own spread, for a selection on several

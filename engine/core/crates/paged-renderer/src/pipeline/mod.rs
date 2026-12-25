@@ -72,6 +72,7 @@ pub(crate) use image_decode::decode_image_bytes_with;
 mod images;
 pub use images::pt_per_source_px;
 mod keeps;
+mod paintable;
 mod structure;
 pub use structure::{structure_name, structure_role};
 mod placed_eps;
@@ -1386,19 +1387,8 @@ pub fn build_document(
     document: &Document,
     options: &PipelineOptions,
 ) -> anyhow::Result<BuiltDocument> {
-    if options.omit_nonprinting && document.has_nonprinting() {
-        let printed = document.without_nonprinting();
-        let options = PipelineOptions {
-            omit_nonprinting: false,
-            ..options.clone()
-        };
-        return build_document(&printed, &options);
-    }
-    // A spread without a page (its pages missing from the file, or without
-    // readable bounds) has nowhere to paint its items: they are left out,
-    // never routed to a neighbour's page.
-    if document.has_pageless_items() {
-        return build_document(&document.without_pageless_items(), options);
+    if let Some((document, options)) = paintable::reduced(document, options) {
+        return build_document(&document, &options);
     }
     let growing = document.growing_stories();
     if growing.is_empty() {

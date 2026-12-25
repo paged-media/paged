@@ -153,6 +153,12 @@ pub struct CanvasOptions {
     /// not embed and a family no registered face serves. A native host
     /// sets it; the editor's worker leaves it out (`None`).
     pub asset_source: Option<std::sync::Arc<dyn paged_renderer::AssetSource>>,
+    /// Engine ADR 1512 — the document is opened to be written out, not
+    /// edited: every build is the exports' own (glyph tables, no editor
+    /// markers, no nonprinting items, the working colour space), so an
+    /// export writes from the load's build instead of making a second one.
+    /// An edit is still allowed and lays the whole document out again.
+    pub for_output: bool,
 }
 
 /// Concept 2 — one named ICC profile payload.
@@ -661,7 +667,11 @@ pub struct CanvasModel {
     /// v66 — tile patches that had to copy a shared scene image
     /// (`patch_scene_image_as`); a count for budgets and tests.
     scene_image_copies: u64,
-    pub(crate) built: BuiltDocument,
+    /// Shared with [`Self::export_build`]'s callers when the model is
+    /// opened for output; this model's alone otherwise.
+    pub(crate) built: std::rc::Rc<BuiltDocument>,
+    /// [`CanvasOptions::for_output`].
+    for_output: bool,
     /// Index from `PageId` to `BuiltDocument::pages` position. Built
     /// once at load and refreshed after every rebuild. Worker callers
     /// (display-list-for-page, snapshot rendering, hit-test) all key

@@ -203,6 +203,7 @@ impl App {
             .map(|m| format!("{}={}", m.at, m.dir.display()));
         OpenOptions {
             copy: options.copy,
+            for_output: options.for_output,
             font_folders: chain(&base.font_folders, &options.font_folders),
             no_system_fonts: options.no_system_fonts || base.no_system_fonts,
             link_folders: chain(&base.link_folders, &options.link_folders),
