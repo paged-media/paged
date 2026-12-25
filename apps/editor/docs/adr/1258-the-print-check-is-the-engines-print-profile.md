@@ -4,7 +4,7 @@
   (the press preset's output intent) and extends
   [ADR 1244](1244-the-publication-contract-is-checked-by-the-engine.md).
 - **Scope:** Preflight (`panels/output/print-check.tsx`, `finding-group.tsx`),
-  `contract/engine-check.ts`, the Export dialog's presets, `LOW_RES_PPI`.
+  `contract/engine-check.ts`, `state/checked-pdf.ts`, the Export dialog's presets, `LOW_RES_PPI`.
 
 ## Context
 
@@ -26,7 +26,12 @@ intent, whichever press it was for, and the 150 ppi floor was written in six pla
    PSO Coated v3 (FOGRA51) among several; else none, and the readiness says what is missing.
 4. **One floor.** `LOW_RES_PPI` is the shell's, read by every surface.
 
+5. **A checked PDF is the exported PDF.** The job's check is a real export. Its file (up to 128 MB)
+   is kept until the next check, and Export hands it over when the options and the document's
+   revision are the ones it was written with; anything else exports anew
+   (`packages/shell/src/state/checked-pdf.ts`).
+
 ## Evidence
 
 `test/panels/cockpit-preflight-panel.dom.test.tsx` (the print check), `options.test.ts` (the press
-preset).
+preset), `packages/shell/test/state/checked-pdf.test.ts`.
