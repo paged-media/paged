@@ -1103,7 +1103,9 @@ impl<'a, 'b> Walker<'a, 'b> {
                     let mut artwork = Content::new();
                     let mut artwork_stack = StateStack::new();
                     self.form_depth += 1;
+                    let was = std::mem::replace(&mut self.state.mask_artwork, true);
                     self.walk(&mut artwork, &mut artwork_stack, i + 1..mid.min(range.end));
+                    self.state.mask_artwork = was;
                     self.form_depth -= 1;
                     artwork_stack.flush(&mut artwork);
                     let form_ref = self.state.refs.alloc();
@@ -1288,11 +1290,8 @@ impl<'a, 'b> Walker<'a, 'b> {
     ) {
         content.save_state();
         if mesh.is_translucent() {
-            if let Some(alpha) = crate::color::write_mesh_shading(
-                self.state,
-                mesh,
-                crate::color::ShadeChannels::Alpha,
-            ) {
+            let channels = crate::color::ShadeChannels::Alpha;
+            if let Some(alpha) = crate::color::write_mesh_shading(self.state, mesh, channels) {
                 let mut mask = Content::new();
                 mask.transform(transform.0);
                 let name = format!("Sh{}", self.resources.shadings.len());
@@ -1471,9 +1470,8 @@ impl<'a, 'b> Walker<'a, 'b> {
         }
         // Engine ADR 1007 — a ramp with translucent stops paints under a
         // luminosity soft mask of its alpha.
-        self.mask_translucent_ramp(content, paint, transform, || {
-            path_bbox(&transform_path(path, transform))
-        });
+        let reach = || path_bbox(&transform_path(path, transform));
+        self.mask_translucent_ramp(content, paint, transform, reach);
         match paint {
             // Engine ADR 1041 — a tiling pattern through `/Pattern`.
             Paint::Pattern(id) => {

@@ -6016,16 +6016,8 @@ mod tests {
             start: (0.0, 0.0),
             end: (1.0, 0.0),
             stops: vec![
-                paged_compose::GradientStop {
-                    offset: 0.0,
-                    color: Color::rgba(0.0, 0.0, 0.0, 1.0),
-                    ink: None,
-                },
-                paged_compose::GradientStop {
-                    offset: 1.0,
-                    color: Color::rgba(1.0, 1.0, 1.0, 1.0),
-                    ink: None,
-                },
+                paged_compose::GradientStop::new(0.0, Color::rgba(0.0, 0.0, 0.0, 1.0)),
+                paged_compose::GradientStop::new(1.0, Color::rgba(1.0, 1.0, 1.0, 1.0)),
             ],
         });
         soft_masked_black_rect(

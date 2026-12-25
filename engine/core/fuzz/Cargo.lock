@@ -489,6 +489,9 @@ name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "castaway"
@@ -1323,8 +1326,6 @@ dependencies = [
 [[package]]
 name = "hayro-interpret"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac9df074ff163a63864cec9b0bf640ccbff8abf4e44481df7369ce0ac172ffbe"
 dependencies = [
  "bitflags",
  "hayro-cmap",
@@ -2520,6 +2521,7 @@ dependencies = [
  "paged-pixel",
  "paged-scene",
  "paged-text",
+ "rustc-hash 2.1.5",
  "serde",
  "thiserror",
  "tracing",
@@ -2744,6 +2746,7 @@ name = "paged-model"
 version = "0.0.0"
 dependencies = [
  "base64",
+ "bytes",
  "paged-colour-math",
  "paged-loss",
  "paged-math",
@@ -2758,6 +2761,7 @@ dependencies = [
 name = "paged-mutate"
 version = "0.0.0"
 dependencies = [
+ "bytes",
  "flo_curves",
  "kurbo 0.11.3",
  "paged-color",
@@ -2825,6 +2829,9 @@ name = "paged-preflight"
 version = "0.0.0"
 dependencies = [
  "paged-canvas",
+ "paged-color",
+ "paged-compose",
+ "paged-export-pdf",
  "paged-host-api",
  "paged-renderer",
  "paged-template",
@@ -2905,6 +2912,7 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "base64",
+ "blake3",
  "bytes",
  "clap",
  "hayro-interpret",
@@ -2959,6 +2967,7 @@ name = "paged-scene"
 version = "0.0.0"
 dependencies = [
  "blake3",
+ "bytes",
  "paged-composition",
  "paged-flow",
  "paged-model",
@@ -3023,6 +3032,7 @@ name = "paged-store"
 version = "0.0.0"
 dependencies = [
  "blake3",
+ "bytes",
  "flate2",
  "paged-fmt",
  "paged-model",
@@ -3164,6 +3174,7 @@ name = "pdf-import"
 version = "0.0.0"
 dependencies = [
  "base64",
+ "bytes",
  "hayro-interpret",
  "image",
  "kurbo 0.13.1",

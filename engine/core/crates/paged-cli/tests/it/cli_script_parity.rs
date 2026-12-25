@@ -26,7 +26,7 @@
 
 use std::collections::BTreeSet;
 
-use clap::{Args, CommandFactory};
+use clap::Args;
 use paged_cli::parity::{Counterpart, CAPABILITIES, COMMANDS, OPTION_MAPS};
 use serde_json::Value;
 

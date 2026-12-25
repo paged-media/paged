@@ -164,15 +164,7 @@ pub(crate) fn prepare(bytes: &[u8], options: &PipelineOptions<'_>) -> Option<Eps
         tracing::info!(code = %what.code, what = %what.message, "EPS feature skipped");
     }
     let [x0, y0, x1, y1] = art.bbox;
-    let cmyk = options
-        .cmyk_icc_profile
-        .and_then(|p| match options.cmyk_transform_cache {
-            Some(cache) => cache.get(p, options.cmyk_intent, options.cmyk_bpc),
-            None => {
-                super::color_paint::build_cmyk_transform(p, options.cmyk_intent, options.cmyk_bpc)
-                    .map(super::color_paint::CmykTransformRef::Owned)
-            }
-        });
+    let cmyk = super::color_paint::cmyk_transform(options);
     let icc = cmyk.as_deref();
     let mut ops = Vec::with_capacity(art.elements.len());
     for e in &art.elements {

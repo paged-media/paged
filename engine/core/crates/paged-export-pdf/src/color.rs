@@ -199,7 +199,7 @@ pub fn set_fill_paint(
         }
         // Engine ADR 1377 — the sRGB destination: process and spot
         // colours as the sRGB the document shows.
-        Paint::Cmyk { rgb, .. } if state.srgb_destination => {
+        Paint::Cmyk { rgb, .. } if state.srgb_destination || state.mask_artwork => {
             set_rgb(content, state, resources, input, srgb_of(*rgb), false);
             true
         }
@@ -245,7 +245,7 @@ pub fn set_stroke_paint(
             true
         }
         // Engine ADR 1377 — the sRGB destination, as for fills.
-        Paint::Cmyk { rgb, .. } if state.srgb_destination => {
+        Paint::Cmyk { rgb, .. } if state.srgb_destination || state.mask_artwork => {
             set_rgb(content, state, resources, input, srgb_of(*rgb), true);
             true
         }
@@ -331,8 +331,9 @@ fn set_solid(
         set_cmyk(content, state, resources, input, cmyk, stroke);
         return;
     }
-    // Engine ADR 1377 — the sRGB destination: the colour as it is.
-    if state.srgb_destination {
+    // Engine ADR 1377 — the sRGB destination, and a mask's artwork: the
+    // colour as it is.
+    if state.srgb_destination || state.mask_artwork {
         set_rgb(content, state, resources, input, rgb, stroke);
         return;
     }
@@ -704,7 +705,7 @@ impl Shade {
         sorted.sort_by(|a, b| a.offset.total_cmp(&b.offset));
         let inked = !sorted.is_empty() && sorted.iter().all(|s| s.ink.is_some());
         match Self::of(state, channels) {
-            Shade::Rgb if state.srgb_destination => (Shade::Rgb, sorted),
+            Shade::Rgb if state.srgb_destination || state.mask_artwork => (Shade::Rgb, sorted),
             Shade::Rgb if inked => (Shade::Inks(process_space(state, input)), sorted),
             Shade::Rgb => {
                 let convert = |c: Color| {

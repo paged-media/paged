@@ -3202,16 +3202,8 @@ mod tests {
             center: (0.5, 0.5),
             radius: 0.5,
             stops: vec![
-                GradientStop {
-                    offset: 0.0,
-                    color: DLColor::rgba(1.0, 0.0, 0.0, 1.0),
-                    ink: None,
-                },
-                GradientStop {
-                    offset: 1.0,
-                    color: DLColor::rgba(0.0, 0.0, 1.0, 1.0),
-                    ink: None,
-                },
+                GradientStop::new(0.0, DLColor::rgba(1.0, 0.0, 0.0, 1.0)),
+                GradientStop::new(1.0, DLColor::rgba(0.0, 0.0, 1.0, 1.0)),
             ],
         });
 
@@ -5521,16 +5513,8 @@ mod tests {
             let mut list = DisplayList::new();
             let rect = unit_rect_path(&mut list);
             let stops = vec![
-                GradientStop {
-                    offset: 0.0,
-                    color: red(1.0),
-                    ink: None,
-                },
-                GradientStop {
-                    offset: 1.0,
-                    color: red(0.0),
-                    ink: None,
-                },
+                GradientStop::new(0.0, red(1.0)),
+                GradientStop::new(1.0, red(0.0)),
             ];
             let paint = if radial {
                 Paint::RadialGradient(list.push_radial_gradient(RadialGradient {
@@ -5815,21 +5799,9 @@ mod tests {
                 center: (0.5, 0.5),
                 start_angle: 0.0,
                 stops: vec![
-                    GradientStop {
-                        offset: 0.0,
-                        color: c(1.0, 0.0, 0.0),
-                        ink: None,
-                    },
-                    GradientStop {
-                        offset: 0.5,
-                        color: c(0.0, 0.0, 1.0),
-                        ink: None,
-                    },
-                    GradientStop {
-                        offset: 1.0,
-                        color: c(1.0, 0.0, 0.0),
-                        ink: None,
-                    },
+                    GradientStop::new(0.0, c(1.0, 0.0, 0.0)),
+                    GradientStop::new(0.5, c(0.0, 0.0, 1.0)),
+                    GradientStop::new(1.0, c(1.0, 0.0, 0.0)),
                 ],
             });
             // A 60 x 60 square centred at (60, 30); turned, the same

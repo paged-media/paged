@@ -97,14 +97,18 @@ placements land where InDesign puts them; what remains is edge antialiasing. The
 ## Not yet
 
 Each of these is drawn as stated, and recorded in `status.md`:
-- **CMYK goes through hayro's RGB conversion**, not the document's CMYK profile, so a placed
+- ~~**CMYK goes through hayro's RGB conversion**, not the document's CMYK profile, so a placed
   CMYK colour can differ from the same colour set in the document. Needs component access from
-  the interpreter.
+  the interpreter.~~ Closed 2026-12-25 for fills, strokes and text, see the amendment below.
 - ~~**Even-odd fills and clips (`f*`, `W*`) are filled non-zero.**~~ Closed 2026-10-24, see the
   amendment below.
-- **Patterns and shadings paint mid-grey.**
-- **Soft masks on transparency groups are ignored**; the group's opacity and blend apply.
-- **Stencil images (`ImageMask`) and Type 3 glyphs are skipped.**
+- **Patterns and shadings paint mid-grey.** Since 2026-12-25 only tiling patterns, meshes,
+  function-based shadings and radial shadings between circles of different centres, and the frame
+  reports it.
+- ~~**Soft masks on transparency groups are ignored**; the group's opacity and blend apply.~~ Closed
+  2026-12-25, but for a mask with a light backdrop or a transfer function, which is reported.
+- **Type 3 glyphs are skipped**, and reported since 2026-12-25. ~~Stencil images (`ImageMask`)
+  too.~~ Drawn since then.
 - **The first page is drawn.** `PDFAttribute@PageNumber` and `@PDFCrop` are not read; the page's
   crop box is used.
 - **EPS is not interpreted.** An Illustrator EPS that carries PDF-compatible data could take
@@ -117,3 +121,30 @@ path. `ListDevice` sets it from hayro's: a path drawn `f*` or `B*` fills even-od
 if any, ignores the rule), and a `W*` clip clips even-odd, on both rasterizers and in the PDF
 export (`f*`, `W* n`). A compound path whose subpaths wind the same way keeps its holes
 (`placed_pdf_page.rs`, `a_placed_pdf_fills_and_clips_even_odd__feat__frames_paths_fill_rule_even_odd`).
+
+## Amendment — 2026-12-25: a placed colour keeps its inks, and more of the page is drawn
+
+A placed page's colours reached the display list as sRGB, so a PDF export wrote them as RGB: black
+text in a placed advertisement separated into all four inks. InDesign writes the placed file's
+numbers.
+
+- The vendored `hayro-interpret` gives a colour's DeviceCMYK or DeviceGray components
+  (`vendor/hayro-interpret.patch`). Such a fill, stroke or glyph is a `Paint::Cmyk` with those
+  inks, gray as black ink alone. CMYK is shown through the document's CMYK profile, as the
+  document's own swatches are; gray is shown as it was.
+- A paint's opacity (`/ca`, `/CA`) rides on the colour, and the exporter writes it.
+- Still sRGB: a colour in an ICC-based, Separation, DeviceN or Lab space, and a placed page's
+  pictures.
+
+The same page drew other things wrong, silently:
+
+- An object's own blend mode and soft mask (`/BM`, `/SMask` in its ExtGState) were ignored; a
+  multiplied shadow covered what lay under it. Each such object is now a blend group, under a soft
+  mask whose artwork is the mask's own operations.
+- An axial shading is a linear ramp and a radial one a radial ramp, its function read at 65 points,
+  in the shading's inks where it has some.
+- A stencil image is its paint under the stencil as an alpha mask, so a black logo stays black ink.
+- What is still left out raises `imageContentUnrenderable` on the frame, which the preflight
+  lists as `images.unrenderable`.
+- An opacity mask's artwork, whatever it comes from, is written as it shows and never as inks; the
+  PDF/X-1a and X-3 flattener converted it with the page's colours and so changed how much it hides.

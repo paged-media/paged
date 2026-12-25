@@ -197,6 +197,9 @@ pub struct DocState {
     /// ([`crate::ColorDestination::Srgb`] under
     /// [`crate::ExportColorPolicy::ConvertToDestination`]).
     pub srgb_destination: bool,
+    /// The content being written is an opacity mask's artwork: its colours
+    /// are the mask's values, so they are written as they show, not as inks.
+    pub mask_artwork: bool,
     /// Engine ADR 1377 — the JPEG quality of effect rasters, `None` for
     /// lossless ([`crate::ExportOptions::effect_jpeg_quality`]).
     pub effect_jpeg_quality: Option<u8>,
@@ -279,6 +282,7 @@ impl DocState {
             header_version: input.options.header_version(),
             icc_profiles: input.options.icc_profiles,
             srgb_destination: srgb_destination(input),
+            mask_artwork: false,
             effect_jpeg_quality: input.options.effect_jpeg_quality.map(|q| q.clamp(1, 100)),
         };
         if needs_default_rgb(input) {

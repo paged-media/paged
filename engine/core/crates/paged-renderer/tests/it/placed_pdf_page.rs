@@ -319,3 +319,79 @@ fn a_placed_pdf_fills_and_clips_even_odd__feat__frames_paths_fill_rule_even_odd(
     assert_eq!(at(&clip, 20, 60), "blue", "inside the clip");
     assert_eq!(at(&clip, 60, 60), "white", "W* clips the middle away");
 }
+
+/// What an advertisement's page draws with beyond flat colour: an axial and a
+/// radial shading, a multiply blend, an opacity mask and a stencil. Each used
+/// to come out in mid grey, unblended, whole, or not at all.
+#[test]
+fn a_placed_pdf_draws_its_shadings_blends_masks_and_stencils() {
+    let stream = |dict: &str, data: &str| {
+        format!(
+            "<< {dict} /Length {} >>\nstream\n{data}\nendstream",
+            data.len()
+        )
+    };
+    let ramp = "<< /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >>";
+    let resources = format!(
+        "/Shading << /Axial << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [20 0 40 0] \
+         /Extend [true false] /Function {ramp} >> >> \
+         /Pattern << /Radial << /PatternType 2 /Matrix [1 0 0 1 50 0] /Shading << /ShadingType 3 \
+         /ColorSpace /DeviceRGB /Coords [25 25 0 25 25 20] /Extend [true true] /Function {ramp} \
+         >> >> >> \
+         /ExtGState << /Mul << /BM /Multiply >> /Mask << /SMask << /S /Luminosity /G 5 0 R >> >> \
+         >> /XObject << /Logo 6 0 R >>"
+    );
+    let content = "q 0 0 50 50 re W n /Axial sh Q \
+         /Pattern cs /Radial scn 50 0 50 50 re f \
+         1 1 0 rg 0 80 20 20 re f q /Mul gs 0 1 1 rg 0 80 20 20 re f Q \
+         q /Mask gs 1 0 0 rg 30 80 40 20 re f Q \
+         0 0 1 rg q 20 0 0 20 80 80 cm /Logo Do Q";
+    let objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+        format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R /Resources << {resources} >> >>"
+        ),
+        stream("", content),
+        // White over the left half of what it masks.
+        stream(
+            "/Type /XObject /Subtype /Form /BBox [0 0 100 100] \
+             /Group << /S /Transparency /CS /DeviceGray >>",
+            "1 g 30 80 20 20 re f",
+        ),
+        // One row of two samples: painted, then not.
+        stream(
+            "/Type /XObject /Subtype /Image /ImageMask true /Width 2 /Height 1 /BitsPerComponent 1",
+            "@",
+        ),
+    ];
+    let mut art = b"%PDF-1.4\n".to_vec();
+    for (i, o) in objects.iter().enumerate() {
+        art.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    art.extend_from_slice(b"trailer\n<< /Size 7 /Root 1 0 R >>\n%%EOF\n");
+
+    let mut br = paged_renderer::BytesResolver::new();
+    br.add_image("art.pdf", art);
+    let options = PipelineOptions {
+        assets: Some(&br),
+        ..PipelineOptions::default()
+    };
+    let document = idml_import::import_idml_doc(&package("")).unwrap();
+    let (built, images) =
+        pipeline::render_document(&document, &options, 72.0, Color::WHITE).unwrap();
+    let img = &images[0];
+    // PDF (x, y) is page (10 + x, 110 - y).
+    let px = |x: u32, y: u32| at(img, 10 + x, 110 - y);
+    assert_eq!(px(5, 25), "red", "before the axis, extended");
+    assert_eq!(px(39, 25), "blue", "at its end");
+    assert_eq!(px(45, 25), "white", "past an end that is not extended");
+    assert_eq!(px(75, 25), "red", "the radial centre");
+    assert_eq!(px(52, 48), "blue", "and beyond its circle");
+    assert_eq!(px(10, 90), "green", "cyan multiplied onto yellow");
+    assert_eq!(px(40, 90), "red", "under the mask's white");
+    assert_eq!(px(60, 90), "white", "under its nothing");
+    assert_eq!(px(83, 90), "blue", "a painted stencil sample");
+    assert_eq!(px(97, 90), "white", "and one that is not");
+    assert!(built.pages[0].diagnostics.is_empty());
+}

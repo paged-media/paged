@@ -346,7 +346,70 @@ fn ink_list(
             };
         }
     }
+    keep_mask_artwork(list, &mut out);
     out
+}
+
+/// An opacity mask's artwork is read for its lightness or its opacity, not
+/// printed: its commands and what they paint with go back to `list`'s.
+fn keep_mask_artwork(list: &DisplayList, out: &mut DisplayList) {
+    let mut open = Vec::new();
+    for (i, cmd) in list.commands.iter().enumerate() {
+        match cmd {
+            C::BeginSoftMask { .. } => open.push(true),
+            C::BeginMaskedContent(_) => {
+                if let Some(artwork) = open.last_mut() {
+                    *artwork = false;
+                }
+            }
+            C::EndSoftMask(_) => {
+                open.pop();
+            }
+            _ if !open.contains(&true) => {}
+            _ => {
+                let mut kept = cmd.clone();
+                match &mut kept {
+                    C::FillPath { paint, .. }
+                    | C::FillPathBlend { paint, .. }
+                    | C::FillPathOverprint { paint, .. }
+                    | C::StrokePath { paint, .. }
+                    | C::StrokePathOverprint { paint, .. } => *paint = keep_paint(list, out, paint),
+                    C::Image { image_id, .. } => {
+                        if let Some(img) = list.image(*image_id) {
+                            *image_id = out.push_image(img.clone());
+                        }
+                    }
+                    C::MeshShade { mesh_id, .. } => {
+                        if let Some(mesh) = list.mesh(*mesh_id) {
+                            *mesh_id = out.push_mesh(mesh.clone());
+                        }
+                    }
+                    _ => {}
+                }
+                out.commands[i] = kept;
+            }
+        }
+    }
+}
+
+/// `paint` of `list` with its ramp or pattern carried into `out` as it is.
+fn keep_paint(list: &DisplayList, out: &mut DisplayList, paint: &Paint) -> Paint {
+    let kept = match paint {
+        Paint::LinearGradient(id) => list
+            .linear_gradient(*id)
+            .map(|g| Paint::LinearGradient(out.push_linear_gradient(g.clone()))),
+        Paint::RadialGradient(id) => list
+            .radial_gradient(*id)
+            .map(|g| Paint::RadialGradient(out.push_radial_gradient(g.clone()))),
+        Paint::SweepGradient(id) => list
+            .sweep_gradient(*id)
+            .map(|g| Paint::SweepGradient(out.push_sweep_gradient(g.clone()))),
+        Paint::Pattern(id) => list
+            .pattern(*id)
+            .map(|p| Paint::Pattern(out.push_pattern(p.clone()))),
+        Paint::Solid(_) | Paint::Cmyk { .. } => None,
+    };
+    kept.unwrap_or(*paint)
 }
 
 /// A picture's four ink greys (RGBA, its alpha kept), made once a session.
@@ -441,5 +504,57 @@ mod tests {
         // A 75 % shadow of that swatch is black alone, whatever its alpha.
         let shadow = Color::rgba(0.02, 0.02, 0.02, 0.75);
         assert_eq!(inks.get(&rgb_key(shadow)), Some(&[0.0, 0.0, 0.0, 1.0]));
+    }
+
+    /// A mask's grey artwork is its values: a ramp and a fill of it stay as
+    /// they are on every ink's plane, where what it masks becomes the ink.
+    #[test]
+    fn a_masks_artwork_is_no_ink() {
+        let mut list = DisplayList::default();
+        let half = Color::rgba(0.5, 0.5, 0.5, 1.0);
+        let ramp = |list: &mut DisplayList| {
+            Paint::LinearGradient(list.push_linear_gradient(paged_compose::LinearGradient {
+                start: (0.0, 0.0),
+                end: (1.0, 0.0),
+                stops: vec![paged_compose::GradientStop::new(0.0, half)],
+            }))
+        };
+        let fill = |paint| C::FillPath {
+            path_id: PathId(0),
+            paint,
+            transform: Transform::IDENTITY,
+        };
+        let artwork = ramp(&mut list);
+        list.commands = vec![
+            C::BeginSoftMask {
+                mask_type: paged_compose::SoftMaskType::Luminosity,
+                invert: false,
+                transform: Transform::IDENTITY,
+            },
+            fill(artwork),
+            fill(Paint::Solid(half)),
+            C::BeginMaskedContent(Transform::IDENTITY),
+            fill(artwork),
+            C::EndSoftMask(Transform::IDENTITY),
+        ];
+        let mut out = list.clone();
+        let paints = |l: &DisplayList| -> Vec<Color> {
+            l.commands
+                .iter()
+                .filter_map(|c| match c {
+                    C::FillPath { paint, .. } => Some(match paint {
+                        Paint::LinearGradient(id) => l.linear_gradient(*id).unwrap().stops[0].color,
+                        Paint::Solid(c) => *c,
+                        _ => Color::BLACK,
+                    }),
+                    _ => None,
+                })
+                .collect()
+        };
+        // What the ink planes do to every colour of the list.
+        out.gradients[0].stops[0].color = Color::WHITE;
+        out.commands[2] = fill(Paint::Solid(Color::WHITE));
+        keep_mask_artwork(&list, &mut out);
+        assert_eq!(paints(&out), [half, half, Color::WHITE]);
     }
 }

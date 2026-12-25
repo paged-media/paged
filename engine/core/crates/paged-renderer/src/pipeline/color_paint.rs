@@ -167,6 +167,16 @@ impl CmykTransformCache {
     }
 }
 
+/// The document's CMYK profile as a transform, from the build's cache.
+pub(super) fn cmyk_transform<'a>(options: &'a PipelineOptions<'_>) -> Option<CmykTransformRef<'a>> {
+    let profile = options.cmyk_icc_profile?;
+    let (intent, bpc) = (options.cmyk_intent, options.cmyk_bpc);
+    match options.cmyk_transform_cache {
+        Some(cache) => cache.get(profile, intent, bpc),
+        None => build_cmyk_transform(profile, intent, bpc).map(CmykTransformRef::Owned),
+    }
+}
+
 impl std::fmt::Debug for CmykTransformCache {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let slot = self.slot.try_borrow().ok();

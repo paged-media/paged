@@ -102,6 +102,13 @@ repeated here.
 
 ### Fixed
 
+- **PDF export:** a gradient between CMYK swatches, and the CMYK and gray colours of a placed PDF,
+  are written in their own inks: black text and black ramps print on the black plate alone. They
+  went out as RGB.
+- **Placed PDF:** gradients, multiplied and masked objects and one-bit pictures (stencils) are drawn;
+  they came out in flat grey, unblended, whole or not at all. What the engine still cannot draw is
+  reported.
+- **PDF/X-1a, X-3:** flattening no longer changes how much an opacity mask hides.
 - **PDF export:** a translucent colour of a placed PDF or SVG keeps its opacity (it was painted
   solid); a gradient feather fades its object instead of painting white over it, and a feathered
   object's fill no longer shows through its stroke.
