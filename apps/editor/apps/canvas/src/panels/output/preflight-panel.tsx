@@ -44,13 +44,12 @@ import {
   clockWords,
   formatWords,
   jobWords,
-  locatorWords,
   nextIssueIndex,
   pagesWords,
   useCollectionRead,
   useDocumentMeta,
   useCheckClock,
-  type CheckFinding,
+  LOW_RES_PPI,
   type CheckView,
 } from "@paged-media/shell";
 import type { LinkSummary } from "@paged-media/client";
@@ -58,8 +57,10 @@ import type { LinkSummary } from "@paged-media/client";
 import { LoadFailed } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { FindingGroup, GroupKicker } from "./finding-group";
 import { useJobCheck, useRevealFinding } from "./job-check";
 import { useObjectNames } from "./object-names";
+import { PrintCheck } from "./print-check";
 
 const M = defineMessages("app.cockpitPreflightPanel", {
   title: "Preflight",
@@ -74,13 +75,11 @@ const M = defineMessages("app.cockpitPreflightPanel", {
   linksFailed: "The placed links could not be read.",
   imagesNotChecked: "Not checked: the placed links could not be read.",
   openToInspectLinks: "Open a document to inspect links.",
-  imagesBleed: "Images & bleed",
+  images: "Image resolution",
   openToCheckImages: "Open a document to check its images.",
   noResolution: "No placed image reports its resolution.",
   allAbove: "Every placed image is at {ppi} ppi or more.",
   someBelow: "{low} of {total} placed images below {ppi} ppi.",
-  bleedNotChecked: "Bleed coverage is not checked yet.",
-  openFinding: "Open {where}",
 });
 
 /** The status pill of a view: what the shown result says, or why it does
@@ -287,6 +286,7 @@ export function PreflightPanel() {
               names={names}
               cursor={cursor}
               onOpen={openFinding}
+              source={strings.t(CHECK.sourcePdf)}
             />
           )}
           {warnings.length > 0 && (
@@ -299,6 +299,7 @@ export function PreflightPanel() {
               names={names}
               cursor={cursor}
               onOpen={openFinding}
+              source={strings.t(CHECK.sourcePdf)}
             />
           )}
 
@@ -407,7 +408,9 @@ export function PreflightPanel() {
         )}
       </CockpitSection>
 
-      <CockpitSection title={strings.t(M.imagesBleed)} defaultOpen={false}>
+      <PrintCheck loaded={loaded} />
+
+      <CockpitSection title={strings.t(M.images)} defaultOpen={false}>
         <ImagesCheck
           links={links}
           loaded={loaded}
@@ -418,15 +421,9 @@ export function PreflightPanel() {
   );
 }
 
-/** Below this effective resolution a placed image reads as low
- *  resolution: the 150-ppi convention Health and Output readiness count
- *  by. */
-const LOW_RES_PPI = 150;
-
 /** The effective-PPI check, from the links collection, which carries each
  *  placement's effective resolution (PN-302: the seam that said the check
- *  waited for engine accessors outlived its gap). Bleed coverage is not
- *  checked yet, and the section says so. */
+ *  waited for engine accessors outlived its gap). */
 function ImagesCheck({
   links,
   loaded,
@@ -471,131 +468,6 @@ function ImagesCheck({
           ppi
         </span>
       ))}
-      <span className="pg-ui-xs" style={{ color: "var(--pg-muted-fg)" }}>
-        {strings.t(M.bleedNotChecked)}
-      </span>
     </div>
-  );
-}
-
-function GroupKicker({
-  groupKey,
-  label,
-  count,
-  tone,
-}: {
-  groupKey: string;
-  label: string;
-  count: number;
-  tone: string;
-}) {
-  return (
-    <div
-      className="pg-label"
-      data-preflight-group={groupKey}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 6,
-        color: tone,
-        marginTop: 2,
-      }}
-    >
-      <span
-        style={{
-          width: 7,
-          height: 7,
-          borderRadius: "50%",
-          background: tone,
-        }}
-      />
-      {label} · {count}
-    </div>
-  );
-}
-
-/** A severity group: its kicker and its findings, each opening its object
- *  or page. */
-function FindingGroup({
-  groupKey,
-  label,
-  tone,
-  findings,
-  all,
-  names,
-  cursor,
-  onOpen,
-}: {
-  groupKey: string;
-  label: string;
-  tone: string;
-  findings: readonly CheckFinding[];
-  all: readonly CheckFinding[];
-  names: ReadonlyMap<string, string>;
-  cursor: number;
-  onOpen: (index: number) => void;
-}) {
-  const strings = useStrings();
-  return (
-    <>
-      <GroupKicker
-        groupKey={groupKey}
-        label={label}
-        count={findings.length}
-        tone={tone}
-      />
-      {findings.map((f) => {
-        const index = all.indexOf(f);
-        const where = locatorWords(strings, f, names);
-        const opens = f.item !== null || f.pageIndex !== null;
-        return (
-          <button
-            key={index}
-            type="button"
-            data-preflight-finding
-            data-finding-code={f.code}
-            data-finding-page={f.pageIndex ?? undefined}
-            data-finding-item={f.item ? "" : undefined}
-            aria-current={index === cursor ? "true" : undefined}
-            disabled={!opens}
-            title={
-              where
-                ? `${strings.t(M.openFinding, { where })} · ${f.code}`
-                : f.code
-            }
-            onClick={opens ? () => onOpen(index) : undefined}
-            className="pg-ui-xs"
-            style={{
-              display: "block",
-              width: "100%",
-              textAlign: "left",
-              border: "1px solid var(--pg-border)",
-              borderLeft: `3px solid ${tone}`,
-              borderRadius: "var(--radius-sm)",
-              padding: "6px 8px",
-              lineHeight: 1.35,
-              background:
-                index === cursor
-                  ? "var(--pg-selected-ref, transparent)"
-                  : "transparent",
-              color: "var(--pg-fg)",
-              cursor: opens ? "pointer" : "default",
-              font: "inherit",
-            }}
-          >
-            <span style={{ display: "block" }}>{f.message}</span>
-            <span
-              data-finding-where=""
-              style={{ display: "flex", gap: 6, marginTop: 2 }}
-            >
-              {where && <span>{where}</span>}
-              <span style={{ color: "var(--pg-text-secondary)" }}>
-                {strings.t(CHECK.sourcePdf)}
-              </span>
-            </span>
-          </button>
-        );
-      })}
-    </>
   );
 }

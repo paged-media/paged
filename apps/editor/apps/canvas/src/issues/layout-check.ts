@@ -40,6 +40,7 @@ import {
   type StorySummary,
 } from "@paged-media/client";
 import {
+  LOW_RES_PPI,
   attachCheckResults,
   beginCheckRun,
   checkJob,
@@ -53,7 +54,7 @@ import {
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { hostElement, LOW_RES_PPI } from "./publication-issues";
+import { hostElement } from "./publication-issues";
 
 const M = defineMessages("app.layoutCheck", {
   overset: "Overset text",

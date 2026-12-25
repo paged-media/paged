@@ -211,6 +211,11 @@ describe("the presets", () => {
     expect(
       withPreset(pdf17, press.fields, none, ["Press CMYK"]).outputIntentProfile,
     ).toBe("Press CMYK");
+    // Of several, the one for coated paper; never whichever comes first.
+    const among = (profiles: string[]) =>
+      withPreset(pdf17, press.fields, none, profiles).outputIntentProfile;
+    expect(among(["Newsprint", "PSO Coated v3"])).toBe("PSO Coated v3");
+    expect(among(["Newsprint", "House press"])).toBe("");
     // One already chosen and registered stays.
     expect(
       withPreset(
